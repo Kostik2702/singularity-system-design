@@ -65,7 +65,9 @@
       "selectedCount_one": "{{count}} item selected",
       "selectedCount_other": "{{count}} items selected",
       "deleteSelected": "Delete selected",
-      "edgeUnnamed": "Unnamed edge"
+      "edgeUnnamed": "Unnamed edge",
+      "selectedNode": "Selected node",
+      "selectedEdge": "Selected edge"
     },
     "status": {
       "saved": "Saved",

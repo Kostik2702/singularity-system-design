@@ -69,7 +69,9 @@
       "selectedCount_few": "Выбрано {{count}} элемента",
       "selectedCount_many": "Выбрано {{count}} элементов",
       "deleteSelected": "Удалить выбранное",
-      "edgeUnnamed": "Связь без названия"
+      "edgeUnnamed": "Связь без названия",
+      "selectedNode": "Выбранный узел",
+      "selectedEdge": "Выбранная связь"
     },
     "status": {
       "saved": "Сохранено",

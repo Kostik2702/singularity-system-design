@@ -69,7 +69,9 @@
       "selectedCount_few": "Вибрано {{count}} елементи",
       "selectedCount_many": "Вибрано {{count}} елементів",
       "deleteSelected": "Видалити вибране",
-      "edgeUnnamed": "Зв’язок без назви"
+      "edgeUnnamed": "Зв’язок без назви",
+      "selectedNode": "Вибраний вузол",
+      "selectedEdge": "Вибраний зв’язок"
     },
     "status": {
       "saved": "Збережено",
