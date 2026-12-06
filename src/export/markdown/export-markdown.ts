@@ -1,0 +1,145 @@
+import type {
+  ProjectFile,
+  ProjectSchemaEntry,
+  SchemaEdge,
+  SchemaFile,
+  SchemaNode,
+} from '../../model';
+import { getEdgeType, getNodeType } from '../../model/registry';
+
+/**
+ * Ready-made strings in the interface language. The module adds no natural-language words of its own:
+ * everything that is neither schema data nor markup comes from here.
+ */
+export interface MarkdownLabels {
+  /** Heading of the nodes section. */
+  readonly nodes: string;
+  /** Heading of the edges section. */
+  readonly edges: string;
+  /** Heading of the notes section. */
+  readonly notes: string;
+  /** Heading of the schemas list in the project index. */
+  readonly schemas: string;
+  /** Property captions by registry field key (`tech` -> "Technology"). A missing key falls back to the key itself. */
+  readonly fields: Readonly<Record<string, string>>;
+}
+
+const SPECIAL = /[\\`*_[\]<|]/g;
+const TERMINAL = /[.!?…]$/;
+
+/** One line of Markdown-safe text: line breaks become spaces, specials are escaped. */
+function inline(text: string): string {
+  const flat = text.replace(/\s*[\r\n\u2028\u2029]+\s*/g, ' ').trim();
+  return flat.replace(SPECIAL, '\\$&').replace(/^#/, '\\#');
+}
+
+/** `text` closed with a period unless it already ends with terminal punctuation. */
+function sentence(text: string): string {
+  return TERMINAL.test(text) ? text : `${text}.`;
+}
+
+function stringifyValue(value: unknown): string {
+  if (value === null || value === undefined) return '';
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') {
+    return String(value);
+  }
+  if (Array.isArray(value) ? value.length === 0 : Object.keys(value).length === 0) return '';
+  return JSON.stringify(value);
+}
+
+const hasOwn = (obj: object, key: string): boolean =>
+  Object.prototype.hasOwnProperty.call(obj, key);
+
+/** Props sentences: registry fields first (captioned), then unknown keys as `key: value`, in file order. */
+function propSentences(
+  props: Readonly<Record<string, unknown>> | undefined,
+  fields: readonly { readonly key: string }[],
+  labels: MarkdownLabels,
+): string[] {
+  if (!props) return [];
+  const known = new Set(fields.map((f) => f.key));
+  const keys = [...fields.map((f) => f.key), ...Object.keys(props).filter((k) => !known.has(k))];
+  const out: string[] = [];
+  for (const key of keys) {
+    if (!hasOwn(props, key)) continue;
+    const value = inline(stringifyValue(props[key]));
+    if (value === '') continue;
+    const captioned = known.has(key) && hasOwn(labels.fields, key) ? labels.fields[key] : undefined;
+    out.push(sentence(`${captioned ?? inline(key)}: ${value}`));
+  }
+  return out;
+}
+
+const displayName = (name: string, id: string): string => inline(name) || inline(id);
+
+function nodeLine(node: SchemaNode, showType: boolean, labels: MarkdownLabels): string {
+  const def = getNodeType(node.type);
+  const head = `- **${displayName(node.name, node.id)}**${showType ? ` (${inline(node.type)})` : ''}`;
+  const description = inline(node.description ?? '');
+  const props = propSentences(node.props, def.fields, labels);
+  if (description) return `${head} — ${[sentence(description), ...props].join(' ')}`;
+  if (props.length > 0) return `${head}. ${props.join(' ')}`;
+  return head;
+}
+
+function edgeLine(
+  edge: SchemaEdge,
+  names: ReadonlyMap<string, string>,
+  labels: MarkdownLabels,
+): string {
+  const def = getEdgeType(edge.type);
+  const nodeName = (id: string): string => names.get(id) ?? inline(id);
+  const arrow = def.arrows === 'both' ? '↔' : '→';
+  const name = inline(edge.name ?? '');
+  const description = inline(edge.description ?? '');
+  const props = propSentences(edge.props, def.fields, labels);
+  const head = `- ${nodeName(edge.from.node)} ${arrow} ${nodeName(edge.to.node)}, ${inline(def.label)}`;
+  const first = name ? `${head}: ${sentence(name)}` : `${head}.`;
+  return [first, ...(description ? [sentence(description)] : []), ...props].join(' ');
+}
+
+function section(heading: string, lines: readonly string[]): string[] {
+  return lines.length === 0 ? [] : [`## ${heading}`, ...lines];
+}
+
+/** Blocks separated by a blank line, one trailing newline, no trailing spaces. */
+function join(blocks: readonly (readonly string[])[]): string {
+  return `${blocks
+    .filter((b) => b.length > 0)
+    .map((b) => b.join('\n'))
+    .join('\n\n')}\n`;
+}
+
+/** Markdown spec of one schema: title, nodes, edges, notes. Empty sections are skipped. */
+export function exportSchemaMarkdown(schema: SchemaFile, labels: MarkdownLabels): string {
+  const names = new Map(schema.nodes.map((n) => [n.id, displayName(n.name, n.id)] as const));
+  const isNote = (n: SchemaNode): boolean => !getNodeType(n.type).semantic;
+  const nodes = schema.nodes.filter((n) => !isNote(n)).map((n) => nodeLine(n, true, labels));
+  const edges = schema.edges.map((e) => edgeLine(e, names, labels));
+  const notes = schema.nodes.filter(isNote).map((n) => nodeLine(n, false, labels));
+  return join([
+    [`# ${displayName(schema.name, schema.id)}`],
+    section(labels.nodes, nodes),
+    section(labels.edges, edges),
+    section(labels.notes, notes),
+  ]);
+}
+
+/** `schemas/system-overview.json` -> `system-overview.md`. */
+export function schemaMarkdownFileName(entry: Pick<ProjectSchemaEntry, 'file'>): string {
+  const base = entry.file.split(/[\\/]/).pop() ?? entry.file;
+  const dot = base.lastIndexOf('.');
+  return `${dot > 0 ? base.slice(0, dot) : base}.md`;
+}
+
+/** Markdown index of a project: its title and the schemas in manifest order, linked to their spec files. */
+export function exportProjectIndexMarkdown(project: ProjectFile, labels: MarkdownLabels): string {
+  const items = project.schemas.map((entry) => {
+    const fileName = schemaMarkdownFileName(entry);
+    const text = inline(entry.name) || inline(fileName);
+    const target = encodeURIComponent(fileName).replace(/\(/g, '%28').replace(/\)/g, '%29');
+    return `- [${text}](${target})`;
+  });
+  return join([[`# ${displayName(project.name, project.id)}`], section(labels.schemas, items)]);
+}

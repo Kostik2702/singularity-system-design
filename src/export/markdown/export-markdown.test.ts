@@ -1,0 +1,279 @@
+import { describe, expect, it } from 'vitest';
+import type { ProjectFile, SchemaEdge, SchemaFile, SchemaNode } from '../../model';
+import {
+  exportProjectIndexMarkdown,
+  exportSchemaMarkdown,
+  schemaMarkdownFileName,
+  type MarkdownLabels,
+} from './index';
+
+const LABELS: MarkdownLabels = {
+  nodes: 'Узлы',
+  edges: 'Связи',
+  notes: 'Заметки',
+  schemas: 'Схемы',
+  fields: { tech: 'Технология' },
+};
+
+const node = (
+  id: string,
+  type: string,
+  name: string,
+  extra: Partial<SchemaNode> = {},
+): SchemaNode => ({ id, type, name, ...extra });
+
+const edge = (
+  id: string,
+  type: string,
+  from: string,
+  to: string,
+  extra: Partial<SchemaEdge> = {},
+): SchemaEdge => ({ id, type, from: { node: from }, to: { node: to }, ...extra });
+
+const schema = (name: string, nodes: SchemaNode[], edges: SchemaEdge[] = []): SchemaFile => ({
+  formatVersion: 1,
+  id: 'sch_1',
+  kind: 'architecture',
+  name,
+  nodes,
+  edges,
+  layout: { nodes: {}, edges: {} },
+});
+
+const CHAT = schema(
+  'Обзор системы',
+  [
+    node('n_ui', 'client', 'Chat UI', { props: { tech: 'React' } }),
+    node('n_gw', 'gateway', 'API Gateway'),
+    node('n_srv', 'service', 'Chat Server', {
+      description: 'Держит соединения с клиентами',
+      props: { tech: 'Go' },
+    }),
+    node('n_db', 'database', 'Messages DB', { props: { tech: 'PostgreSQL' } }),
+    node('n_cache', 'cache', 'Session Cache', { description: 'Хранит сессии.' }),
+    node('n_q', 'queue', 'Push Queue', { props: { tech: 'Kafka' } }),
+    node('n_push', 'external', 'Push Provider', { description: 'Доставляет уведомления' }),
+    node('n_note', 'note', 'Вопрос', { description: 'Нужен ли офлайн-режим' }),
+  ],
+  [
+    edge('e_ws', 'websocket', 'n_ui', 'n_srv', { name: 'Обмен сообщениями' }),
+    edge('e_http', 'http', 'n_ui', 'n_gw', {
+      name: 'Авторизация',
+      description: 'Токен в заголовке',
+    }),
+    edge('e_grpc', 'grpc', 'n_gw', 'n_srv', { name: 'Маршрутизация' }),
+    edge('e_db', 'data', 'n_srv', 'n_db'),
+    edge('e_q', 'async', 'n_srv', 'n_q', { name: 'Уведомления' }),
+    edge('e_push', 'async', 'n_q', 'n_push', { name: 'Отправка' }),
+  ],
+);
+
+const CHAT_EXPECTED = `# Обзор системы
+
+## Узлы
+- **Chat UI** (client). Технология: React.
+- **API Gateway** (gateway)
+- **Chat Server** (service) — Держит соединения с клиентами. Технология: Go.
+- **Messages DB** (database). Технология: PostgreSQL.
+- **Session Cache** (cache) — Хранит сессии.
+- **Push Queue** (queue). Технология: Kafka.
+- **Push Provider** (external) — Доставляет уведомления.
+
+## Связи
+- Chat UI ↔ Chat Server, WebSocket: Обмен сообщениями.
+- Chat UI → API Gateway, HTTP: Авторизация. Токен в заголовке.
+- API Gateway → Chat Server, gRPC: Маршрутизация.
+- Chat Server → Messages DB, Data.
+- Chat Server → Push Queue, Async: Уведомления.
+- Push Queue → Push Provider, Async: Отправка.
+
+## Заметки
+- **Вопрос** — Нужен ли офлайн-режим.
+`;
+
+describe('exportSchemaMarkdown', () => {
+  it('renders the chat example exactly', () => {
+    expect(exportSchemaMarkdown(CHAT, LABELS)).toBe(CHAT_EXPECTED);
+  });
+
+  it('is deterministic and ends with a single newline without trailing spaces', () => {
+    const a = exportSchemaMarkdown(CHAT, LABELS);
+    expect(exportSchemaMarkdown(structuredClone(CHAT), LABELS)).toBe(a);
+    expect(a.endsWith('\n')).toBe(true);
+    expect(a.endsWith('\n\n')).toBe(false);
+    expect(/[ \t]$/m.test(a)).toBe(false);
+  });
+
+  it('exports an empty schema as the title only', () => {
+    expect(exportSchemaMarkdown(schema('Пусто', []), LABELS)).toBe('# Пусто\n');
+  });
+
+  it('puts a schema of notes only into the notes section', () => {
+    const s = schema('Заметки', [
+      node('a', 'note', 'Первая'),
+      node('b', 'note', 'Вторая', { description: 'Текст' }),
+    ]);
+    expect(exportSchemaMarkdown(s, LABELS)).toBe(
+      '# Заметки\n\n## Заметки\n- **Первая**\n- **Вторая** — Текст.\n',
+    );
+  });
+
+  it('marks a two-way edge with a double arrow and a one-way edge with a single arrow', () => {
+    const s = schema(
+      'S',
+      [node('a', 'client', 'A'), node('b', 'service', 'B')],
+      [edge('e1', 'websocket', 'a', 'b'), edge('e2', 'http', 'a', 'b')],
+    );
+    expect(exportSchemaMarkdown(s, LABELS)).toBe(
+      '# S\n\n## Узлы\n- **A** (client)\n- **B** (service)\n\n## Связи\n- A ↔ B, WebSocket.\n- A → B, HTTP.\n',
+    );
+  });
+
+  it('prints an unknown node type and an unknown edge type by their keys', () => {
+    const s = schema(
+      'S',
+      [node('a', 'mainframe', 'A'), node('b', 'service', 'B')],
+      [edge('e1', 'carrier-pigeon', 'a', 'b', { name: 'Письмо' })],
+    );
+    expect(exportSchemaMarkdown(s, LABELS)).toBe(
+      '# S\n\n## Узлы\n- **A** (mainframe)\n- **B** (service)\n\n## Связи\n- A → B, carrier-pigeon: Письмо.\n',
+    );
+  });
+
+  it('escapes Markdown specials in titles, names and descriptions', () => {
+    const s = schema(
+      '#1 *Title*',
+      [node('a', 'service', 'a_b [x] `c` <d> e|f \\g', { description: '# not *a* heading_' })],
+      [edge('e1', 'http', 'a', 'a', { name: '*bold*', description: '[link](u)' })],
+    );
+    expect(exportSchemaMarkdown(s, LABELS)).toBe(
+      [
+        '# \\#1 \\*Title\\*',
+        '',
+        '## Узлы',
+        '- **a\\_b \\[x\\] \\`c\\` \\<d> e\\|f \\\\g** (service) — \\# not \\*a\\* heading\\_.',
+        '',
+        '## Связи',
+        '- a\\_b \\[x\\] \\`c\\` \\<d> e\\|f \\\\g → a\\_b \\[x\\] \\`c\\` \\<d> e\\|f \\\\g, HTTP: \\*bold\\*. \\[link\\](u).',
+        '',
+      ].join('\n'),
+    );
+  });
+
+  it('turns line breaks in names into spaces and keeps a multi-line description in one list item', () => {
+    const s = schema('Two\nlines', [
+      node('a', 'service', 'Chat\r\nServer', { description: 'Первая строка.\n\nВторая\nстрока' }),
+    ]);
+    expect(exportSchemaMarkdown(s, LABELS)).toBe(
+      '# Two lines\n\n## Узлы\n- **Chat Server** (service) — Первая строка. Вторая строка.\n',
+    );
+  });
+
+  it('keeps unknown props as "key: value" after the registry fields and skips empty values', () => {
+    const s = schema('S', [
+      node('a', 'service', 'A', {
+        props: {
+          owner: 'team_x',
+          tech: 'Go',
+          empty: '',
+          blank: '  ',
+          none: null,
+          n: 3,
+          flag: false,
+          list: [],
+        },
+      }),
+    ]);
+    expect(exportSchemaMarkdown(s, LABELS)).toBe(
+      '# S\n\n## Узлы\n- **A** (service). Технология: Go. owner: team\\_x. n: 3. flag: false.\n',
+    );
+  });
+
+  it('prints props of an unknown node type and of an edge as "key: value"', () => {
+    const s = schema(
+      'S',
+      [node('a', 'mainframe', 'A', { props: { tech: 'COBOL' } }), node('b', 'service', 'B')],
+      [edge('e1', 'http', 'a', 'b', { props: { timeout: '5s' } })],
+    );
+    expect(exportSchemaMarkdown(s, LABELS)).toBe(
+      '# S\n\n## Узлы\n- **A** (mainframe). tech: COBOL.\n- **B** (service)\n\n## Связи\n- A → B, HTTP. timeout: 5s.\n',
+    );
+  });
+
+  it('falls back to the field key when labels have no caption for it', () => {
+    const s = schema('S', [node('a', 'service', 'A', { props: { tech: 'Go' } })]);
+    expect(exportSchemaMarkdown(s, { ...LABELS, fields: {} })).toContain('(service). tech: Go.');
+  });
+
+  it('does not fail on an edge to a missing node and prints its id', () => {
+    const s = schema('S', [node('a', 'service', 'A')], [edge('e1', 'http', 'a', 'n_gone')]);
+    expect(exportSchemaMarkdown(s, LABELS)).toBe(
+      '# S\n\n## Узлы\n- **A** (service)\n\n## Связи\n- A → n\\_gone, HTTP.\n',
+    );
+  });
+
+  it('does not fail on a node without a name and prints its id', () => {
+    const s = schema(
+      '',
+      [node('n_1', 'service', ''), node('n_2', 'note', '  ', { description: 'x' })],
+      [edge('e1', 'async', 'n_1', 'n_1')],
+    );
+    expect(exportSchemaMarkdown(s, LABELS)).toBe(
+      '# sch\\_1\n\n## Узлы\n- **n\\_1** (service)\n\n## Связи\n- n\\_1 → n\\_1, Async.\n\n## Заметки\n- **n\\_2** — x.\n',
+    );
+  });
+
+  it('does not treat names like constructor or toString specially', () => {
+    const s = schema('S', [
+      node('a', 'constructor', 'toString', { props: { constructor: 'c', tech: 'T' } }),
+    ]);
+    expect(exportSchemaMarkdown(s, { ...LABELS, fields: {} })).toBe(
+      '# S\n\n## Узлы\n- **toString** (constructor). constructor: c. tech: T.\n',
+    );
+  });
+});
+
+const PROJECT: ProjectFile = {
+  formatVersion: 1,
+  id: 'prj_1',
+  name: 'Chat *app*',
+  createdAt: '2026-12-06T10:00:00Z',
+  updatedAt: '2026-12-06T10:00:00Z',
+  schemas: [
+    { id: 's1', file: 'schemas/system-overview.json', name: 'Обзор системы' },
+    { id: 's2', file: 'schemas/message exchange (v2).json', name: 'Обмен [сообщениями]' },
+  ],
+};
+
+describe('exportProjectIndexMarkdown', () => {
+  it('lists schemas in manifest order as links to the spec files', () => {
+    expect(exportProjectIndexMarkdown(PROJECT, LABELS)).toBe(
+      [
+        '# Chat \\*app\\*',
+        '',
+        '## Схемы',
+        '- [Обзор системы](system-overview.md)',
+        '- [Обмен \\[сообщениями\\]](message%20exchange%20%28v2%29.md)',
+        '',
+      ].join('\n'),
+    );
+  });
+
+  it('exports a project without schemas as the title only', () => {
+    expect(exportProjectIndexMarkdown({ ...PROJECT, schemas: [] }, LABELS)).toBe(
+      '# Chat \\*app\\*\n',
+    );
+  });
+});
+
+describe('schemaMarkdownFileName', () => {
+  it.each([
+    ['schemas/system-overview.json', 'system-overview.md'],
+    ['schemas\\win.json', 'win.md'],
+    ['plain.json', 'plain.md'],
+    ['schemas/a.b.json', 'a.b.md'],
+    ['schemas/noext', 'noext.md'],
+  ])('%s -> %s', (file, expected) => {
+    expect(schemaMarkdownFileName({ file })).toBe(expected);
+  });
+});
