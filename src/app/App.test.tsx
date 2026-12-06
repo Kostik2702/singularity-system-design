@@ -1,11 +1,12 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useEffect } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAppContext } from '../features/app-context';
 import type { AppContextValue } from '../features/app-context';
 import { i18n } from '../i18n';
 import { MemoryStorage } from '../storage/adapters/memory/memory-storage';
+import { createProject } from '../storage/projects';
 import { DEFAULT_SETTINGS, loadSettings, saveSettings } from '../storage/settings';
 import type { Settings } from '../storage/settings';
 import { App } from './App';
@@ -121,32 +122,69 @@ describe('App startup', () => {
 });
 
 describe('navigation', () => {
-  it('goes list -> editor -> back', async () => {
+  const DEFAULT_ROOT = '/docs/singularity-system-design';
+
+  // The real editor mounts React Flow and Radix poppers; jsdom has no ResizeObserver.
+  beforeAll(() => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+  });
+  afterAll(() => {
+    vi.unstubAllGlobals();
+  });
+
+  async function openSettingsAndClose() {
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    expect(await screen.findByRole('dialog')).toBeTruthy();
+    await userEvent.click(screen.getByText('Done'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  }
+
+  it('goes list -> editor of that project -> back', async () => {
     render(<App platform={loader(makePlatform())} />);
-    await userEvent.click(await screen.findByText('New project'));
-    expect(await screen.findByRole('heading', { name: 'Placeholder' })).toBeTruthy();
+    await userEvent.click(await screen.findByTestId('create-project'));
+    await userEvent.type(screen.getByLabelText('Project name'), 'Alpha');
+    await userEvent.keyboard('{Enter}');
+    const row = await screen.findByTestId('project-row');
+    // Creating a project does not open it.
+    expect(screen.getByRole('heading', { name: 'Projects' })).toBeTruthy();
+    await userEvent.click(row);
+    expect(await screen.findByTestId('editor-no-sheet')).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Projects' })).toBeNull();
-    await userEvent.click(screen.getByText('Back to projects'));
+    // A sheet makes the top bar show the project name: it is the editor of THIS project.
+    await userEvent.click(screen.getByTestId('create-first-schema'));
+    const back = await screen.findByRole('button', { name: /Alpha\s+Back to projects/ });
+    expect(screen.getByTestId('title-block')).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Projects' })).toBeNull();
+    await userEvent.click(back);
     expect(await screen.findByRole('heading', { name: 'Projects' })).toBeTruthy();
+    expect(screen.queryByTestId('title-block')).toBeNull();
+    expect((await screen.findByTestId('project-row')).textContent).toContain('Alpha');
   });
 
   it('opens and closes the settings dialog from the project list', async () => {
     render(<App platform={loader(makePlatform())} />);
-    await userEvent.click(await screen.findByText('Settings'));
-    expect(await screen.findByRole('dialog')).toBeTruthy();
-    await userEvent.click(screen.getByText('Done'));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await screen.findByRole('heading', { name: 'Projects' });
+    await openSettingsAndClose();
   });
 
-  it('opens and closes the settings dialog from the editor', async () => {
-    render(<App platform={loader(makePlatform())} />);
-    await userEvent.click(await screen.findByText('New project'));
-    await screen.findByRole('heading', { name: 'Placeholder' });
-    expect(screen.queryByRole('dialog')).toBeNull();
-    await userEvent.click(screen.getByText('Settings'));
-    expect(await screen.findByRole('dialog')).toBeTruthy();
-    await userEvent.click(screen.getByText('Done'));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  it('opens and closes the settings dialog after returning from the editor to the list', async () => {
+    const storage = new MemoryStorage();
+    const created = await createProject(storage, DEFAULT_ROOT, 'Beta');
+    expect(created.ok).toBe(true);
+    render(<App platform={loader(makePlatform(storage))} />);
+    await userEvent.click(await screen.findByTestId('project-row'));
+    await userEvent.click(await screen.findByRole('button', { name: 'Back to projects' }));
+    expect(await screen.findByRole('heading', { name: 'Projects' })).toBeTruthy();
+    expect(screen.queryByTestId('editor-no-sheet')).toBeNull();
+    await openSettingsAndClose();
   });
 });
 
