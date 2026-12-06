@@ -1,0 +1,107 @@
+/*
+ * Единственный источник токенов дизайн-системы.
+ * Тёмная тема - значения в @theme (она же по умолчанию, без атрибута data-theme).
+ * Светлая - те же ключи в блоке [data-theme='light'] ниже.
+ * Tailwind 4 строит из @theme утилиты (bg-canvas, h-control-sm, rounded-md, text-title ...),
+ * а сами значения остаются CSS-переменными: var(--color-canvas).
+ */
+@theme static {
+  --color-*: initial;
+  --spacing-*: initial;
+  --radius-*: initial;
+  --text-*: initial;
+  --font-*: initial;
+
+  /* Поверхности и линии */
+  --color-canvas: #1a1d22;
+  --color-panel: #22262d;
+  --color-field: #2a2f37;
+  --color-node: #2d323b;
+  --color-border: #363c46;
+  --color-grid: #343a44;
+  --color-edge: #8d96a5;
+
+  /* Текст */
+  --color-text: #e6e9ee;
+  --color-muted: #a3abb8;
+  --color-faint: #949dac;
+
+  /* Акцент и опасность */
+  --color-accent: #5b9dff;
+  --color-accent-hover: #8dbbff;
+  --color-on-accent: #0e1622;
+  --color-danger: #ff8f8f;
+
+  /* Заметка */
+  --color-note-bg: #3a3626;
+  --color-note-border: #6b6235;
+  --color-note-text: #eadfa6;
+
+  /* Типы узлов */
+  --color-node-client: #b39dff;
+  --color-node-service: #45c8b8;
+  --color-node-database: #e8b33a;
+  --color-node-cache: #f07aa5;
+  --color-node-queue: #a9cf45;
+  --color-node-gateway: #ff8a5b;
+  --color-node-external: #a7aebb;
+
+  /* Размеры: шаг 4, отступы 4/8/12/16/24 = p-1, p-2, p-3, p-4, p-6 */
+  --spacing: 4px;
+  --spacing-control-xs: 24px;
+  --spacing-control-sm: 30px;
+  --spacing-control-md: 32px;
+  --spacing-node: 64px;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+
+  /* Текст: размер / начертание */
+  --text-title: 15px;
+  --text-title--line-height: 1.4;
+  --text-title--font-weight: 600;
+  --text-body: 13px;
+  --text-body--line-height: 1.4;
+  --text-body--font-weight: 400;
+  --text-caption: 12px;
+  --text-caption--line-height: 1.4;
+  --text-caption--font-weight: 400;
+  --text-mono: 12px;
+  --text-mono--line-height: 1.4;
+  --text-mono--font-weight: 400;
+
+  --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+}
+
+[data-theme='light'] {
+  --color-canvas: #eef0f3;
+  --color-panel: #ffffff;
+  --color-field: #f3f4f7;
+  --color-node: #ffffff;
+  --color-border: #d5d9e0;
+  --color-grid: #c3c9d2;
+  --color-edge: #6b7482;
+
+  --color-text: #1d2129;
+  --color-muted: #4f5866;
+  --color-faint: #5f6875;
+
+  --color-accent: #1f6feb;
+  --color-accent-hover: #1558c0;
+  --color-on-accent: #ffffff;
+  --color-danger: #c62828;
+
+  --color-note-bg: #fff6c7;
+  --color-note-border: #d9c76a;
+  --color-note-text: #5a4b00;
+
+  --color-node-client: #6d4fd6;
+  --color-node-service: #0e8f80;
+  --color-node-database: #a56a00;
+  --color-node-cache: #c2356b;
+  --color-node-queue: #5e7f12;
+  --color-node-gateway: #c7501f;
+  --color-node-external: #606a78;
+}

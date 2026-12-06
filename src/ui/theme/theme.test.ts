@@ -1,0 +1,82 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { applyTheme } from './theme';
+
+type Listener = () => void;
+
+/** matchMedia с управляемым значением: setLight() меняет настройку ОС и рассылает change. */
+function mockSystem(initialLight: boolean) {
+  let light = initialLight;
+  const listeners = new Set<Listener>();
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    get matches() {
+      return query.includes('light') ? light : !light;
+    },
+    media: query,
+    addEventListener: (_type: string, l: Listener) => listeners.add(l),
+    removeEventListener: (_type: string, l: Listener) => listeners.delete(l),
+  }));
+  return {
+    setLight(value: boolean) {
+      light = value;
+      listeners.forEach((l) => l());
+    },
+    listenerCount: () => listeners.size,
+  };
+}
+
+const theme = () => document.documentElement.getAttribute('data-theme');
+
+describe('applyTheme', () => {
+  beforeEach(() => {
+    document.documentElement.removeAttribute('data-theme');
+  });
+  afterEach(() => {
+    applyTheme('dark');
+    vi.unstubAllGlobals();
+  });
+
+  it('sets the explicit theme on <html> and switches without reload', () => {
+    applyTheme('light');
+    expect(theme()).toBe('light');
+    applyTheme('dark');
+    expect(theme()).toBe('dark');
+  });
+
+  it('system follows the OS setting at the moment of the call', () => {
+    mockSystem(true);
+    applyTheme('system');
+    expect(theme()).toBe('light');
+  });
+
+  it('system reacts to an OS setting change, both directions', () => {
+    const os = mockSystem(false);
+    applyTheme('system');
+    expect(theme()).toBe('dark');
+    os.setLight(true);
+    expect(theme()).toBe('light');
+    os.setLight(false);
+    expect(theme()).toBe('dark');
+  });
+
+  it('an explicit mode stops following the OS', () => {
+    const os = mockSystem(false);
+    applyTheme('system');
+    applyTheme('light');
+    expect(os.listenerCount()).toBe(0);
+    os.setLight(false);
+    expect(theme()).toBe('light');
+  });
+
+  it('repeated system calls do not pile up listeners', () => {
+    const os = mockSystem(false);
+    applyTheme('system');
+    applyTheme('system');
+    expect(os.listenerCount()).toBe(1);
+  });
+
+  it('system falls back to dark when matchMedia is unavailable', () => {
+    vi.stubGlobal('matchMedia', undefined);
+    applyTheme('system');
+    expect(theme()).toBe('dark');
+  });
+});

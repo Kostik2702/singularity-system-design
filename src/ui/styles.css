@@ -1,0 +1,13 @@
+@import 'tailwindcss';
+@import './tokens/fonts.css';
+@import './tokens/tokens.css';
+
+@layer base {
+  html {
+    background-color: var(--color-canvas);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    font-weight: 400;
+  }
+}
