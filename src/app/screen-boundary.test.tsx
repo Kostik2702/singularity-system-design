@@ -1,0 +1,71 @@
+import { cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { initI18n } from '../i18n';
+import { ScreenBoundary } from './screen-boundary';
+
+let broken = true;
+
+function Screen() {
+  if (broken) throw new Error('boom');
+  return <p>screen ok</p>;
+}
+
+beforeEach(() => {
+  initI18n('en');
+  broken = true;
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+describe('ScreenBoundary', () => {
+  it('shows the error message instead of the screen and keeps the rest alive', () => {
+    render(
+      <>
+        <p>outside</p>
+        <ScreenBoundary onBack={() => {}}>
+          <Screen />
+        </ScreenBoundary>
+      </>,
+    );
+    expect(screen.getByRole('alert').textContent).toContain('Something went wrong');
+    expect(screen.getByText('Try again')).toBeTruthy();
+    expect(screen.getByText('outside')).toBeTruthy();
+    expect(screen.queryByText('screen ok')).toBeNull();
+  });
+
+  it('Try again renders the screen again', async () => {
+    render(
+      <ScreenBoundary onBack={() => {}}>
+        <Screen />
+      </ScreenBoundary>,
+    );
+    broken = false;
+    await userEvent.click(screen.getByText('Try again'));
+    expect(screen.getByText('screen ok')).toBeTruthy();
+  });
+
+  it('Try again on a still broken screen shows the message again', async () => {
+    render(
+      <ScreenBoundary onBack={() => {}}>
+        <Screen />
+      </ScreenBoundary>,
+    );
+    await userEvent.click(screen.getByText('Try again'));
+    expect(screen.getByRole('alert')).toBeTruthy();
+  });
+
+  it('the back button calls onBack', async () => {
+    const onBack = vi.fn();
+    render(
+      <ScreenBoundary onBack={onBack}>
+        <Screen />
+      </ScreenBoundary>,
+    );
+    await userEvent.click(screen.getByText('Back to projects'));
+    expect(onBack).toHaveBeenCalledTimes(1);
+  });
+});

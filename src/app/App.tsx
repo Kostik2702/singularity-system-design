@@ -1,3 +1,132 @@
-export function App() {
-  return <h1>Singularity System Design</h1>;
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AppContextProvider } from '../features/app-context';
+import type { AppContextValue, SaveSettingsResult } from '../features/app-context';
+import { EditorScreen } from '../features/editor';
+import type { EditorProject } from '../features/editor';
+import { ProjectsScreen } from '../features/projects';
+import { SettingsDialog } from '../features/settings';
+import { detectLanguage, i18n, initI18n, setLanguage, useTranslation } from '../i18n';
+import { saveSettings } from '../storage/settings';
+import type { Settings } from '../storage/settings';
+import { applyTheme } from '../ui/theme';
+import { boot } from './boot';
+import type { BootResult } from './boot';
+import { loadPlatform } from './platform';
+import type { PlatformLoader } from './platform';
+import { ErrorPanel, ScreenBoundary } from './screen-boundary';
+
+type BootState =
+  { status: 'loading' } | { status: 'failed' } | { status: 'ready'; result: BootResult };
+
+type Screen = { name: 'projects' } | { name: 'editor'; project: EditorProject };
+
+export function App({ platform = loadPlatform }: { platform?: PlatformLoader }) {
+  // The loading and failure screens need texts before the settings are known.
+  if (!i18n.isInitialized) initI18n(null);
+
+  const [attempt, setAttempt] = useState(0);
+  const [state, setState] = useState<BootState>({ status: 'loading' });
+
+  useEffect(() => {
+    let cancelled = false;
+    boot(platform).then(
+      (result) => {
+        if (!cancelled) setState({ status: 'ready', result });
+      },
+      (error: unknown) => {
+        console.error('Startup failed', error);
+        if (!cancelled) setState({ status: 'failed' });
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [platform, attempt]);
+
+  if (state.status === 'loading') return <Loading />;
+  if (state.status === 'failed') {
+    return (
+      <ErrorPanel
+        onRetry={() => {
+          setState({ status: 'loading' });
+          setAttempt((n) => n + 1);
+        }}
+      />
+    );
+  }
+  return <AppShell result={state.result} />;
+}
+
+function Loading() {
+  const { t } = useTranslation();
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-canvas text-body text-muted">
+      {t('app.loading')}
+    </main>
+  );
+}
+
+function AppShell({ result }: { result: BootResult }) {
+  const { platform } = result;
+  const [settings, setSettings] = useState<Settings>(result.settings);
+  const latest = useRef(settings);
+  const saveQueue = useRef<Promise<unknown>>(Promise.resolve());
+  const [screen, setScreen] = useState<Screen>({ name: 'projects' });
+  const [settingsOpen, setSettingsOpen] = useState(false);
+
+  const updateSettings = useCallback(
+    (patch: Partial<Settings>): Promise<SaveSettingsResult> => {
+      const next = { ...latest.current, ...patch };
+      latest.current = next;
+      setSettings(next);
+      if ('theme' in patch) applyTheme(next.theme);
+      if ('language' in patch) void setLanguage(next.language ?? detectLanguage());
+      // One write at a time, in order: an older state must not land after a newer one.
+      const saved = saveQueue.current.then(async (): Promise<SaveSettingsResult> => {
+        try {
+          await saveSettings(platform.storage, platform.settingsPath, next);
+          return { ok: true };
+        } catch (error) {
+          return { ok: false, error };
+        }
+      });
+      saveQueue.current = saved;
+      return saved;
+    },
+    [platform],
+  );
+
+  const openSettings = useCallback(() => setSettingsOpen(true), []);
+
+  const value = useMemo<AppContextValue>(
+    () => ({
+      storage: platform.storage,
+      settings,
+      updateSettings,
+      projectsRoot: settings.projectsRoot ?? platform.defaultProjectsRoot,
+      platform: {
+        kind: platform.kind,
+        pickDirectory: platform.pickDirectory,
+        defaultProjectsRoot: platform.defaultProjectsRoot,
+      },
+      openSettings,
+      settingsWarnings: result.warnings,
+    }),
+    [platform, settings, updateSettings, openSettings, result.warnings],
+  );
+
+  const toProjects = useCallback(() => setScreen({ name: 'projects' }), []);
+
+  return (
+    <AppContextProvider value={value}>
+      <ScreenBoundary key={screen.name} onBack={toProjects}>
+        {screen.name === 'projects' ? (
+          <ProjectsScreen onOpen={(project) => setScreen({ name: 'editor', project })} />
+        ) : (
+          <EditorScreen project={screen.project} onBack={toProjects} />
+        )}
+      </ScreenBoundary>
+      <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+    </AppContextProvider>
+  );
 }
