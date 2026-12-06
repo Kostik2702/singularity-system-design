@@ -31,6 +31,27 @@ module.exports = {
         path: '(^|/)node_modules/(react|react-dom|zustand|@xyflow|@radix-ui|i18next|react-i18next|@tauri-apps|html-to-image)/',
       },
     },
+    {
+      name: 'storage-export-no-ui-packages',
+      severity: 'error',
+      comment:
+        'src/storage и src/export не знают про интерфейс: без react, react-dom, @xyflow/*, @radix-ui/*, i18next, react-i18next. @tauri-apps/* в storage и html-to-image в export разрешены.',
+      from: { path: '^src/(storage|export)/' },
+      to: {
+        path: '(^|/)node_modules/(react|react-dom|@xyflow|@radix-ui|i18next|react-i18next)/',
+      },
+    },
+    {
+      name: 'no-node-builtins-in-src',
+      severity: 'error',
+      comment:
+        'Встроенные модули Node (fs, node:fs, path и т.п.) запрещены в src/**, кроме тестов (*.test.ts, *.test.tsx). Исключение по точному пути - src/ui/tokens/read-tokens.ts: читает tokens.css через node:fs и используется только тестами.',
+      from: {
+        path: '^src/',
+        pathNot: ['\\.test\\.tsx?$', '^src/ui/tokens/read-tokens\\.ts$'],
+      },
+      to: { dependencyTypes: ['core'] },
+    },
     onlyLayers('storage', ['model']),
     onlyLayers('export', ['model']),
     onlyLayers('editor', ['model', 'storage']),
