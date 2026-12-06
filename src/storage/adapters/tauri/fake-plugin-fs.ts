@@ -1,0 +1,178 @@
+import { vi } from 'vitest';
+
+// An in-memory stand-in for @tauri-apps/plugin-fs. Assumptions about the real plugin, derived from its
+// index.d.ts and the Rust fs semantics it wraps (not verified on a real disk):
+// - exists() resolves false for a missing path and for a path below a file; it does not reject.
+// - stat() rejects for a missing path (and below a file); it follows symlinks.
+// - readDir / readTextFile reject for a missing path or the wrong kind.
+// - writeFile / writeTextFile create the file (create defaults to true), never the parent; they reject
+//   when the parent is missing or not a directory, or when the target is a directory.
+// - rename replaces an existing non-directory target and rejects when the source is missing.
+// - mkdir with recursive creates ancestors and accepts an existing directory; it rejects through a file.
+// - remove rejects for a missing path and for a non-empty directory unless recursive is set.
+
+type Node = { kind: 'dir' } | { kind: 'file'; bytes: Uint8Array };
+
+const nodes = new Map<string, Node>();
+const failures: { fn: string; match: (path: string) => boolean; error: Error }[] = [];
+
+function key(path: string): string {
+  return `/${path
+    .split('/')
+    .filter((s) => s !== '')
+    .join('/')}`;
+}
+
+function enoent(path: string): Error {
+  return new Error(`No such file or directory (os error 2): ${path}`);
+}
+
+function checkInjected(fn: string, path: string): void {
+  const hit = failures.find((f) => f.fn === fn && f.match(path));
+  if (hit) throw hit.error;
+}
+
+function lookup(path: string): Node | undefined {
+  const k = key(path);
+  if (k === '/') return { kind: 'dir' };
+  const parts = k.slice(1).split('/');
+  let ancestor = '';
+  for (const part of parts.slice(0, -1)) {
+    ancestor += `/${part}`;
+    if (nodes.get(ancestor)?.kind !== 'dir') return undefined;
+  }
+  return nodes.get(k);
+}
+
+function requireParentDir(path: string): void {
+  const parts = key(path).slice(1).split('/');
+  let ancestor = '';
+  for (const part of parts.slice(0, -1)) {
+    ancestor += `/${part}`;
+    const node = nodes.get(ancestor);
+    if (node === undefined) throw enoent(path);
+    if (node.kind === 'file') throw new Error(`Not a directory (os error 20): ${path}`);
+  }
+}
+
+function children(path: string): [string, Node][] {
+  const prefix = key(path) === '/' ? '/' : `${key(path)}/`;
+  const result: [string, Node][] = [];
+  for (const [k, node] of nodes) {
+    if (!k.startsWith(prefix)) continue;
+    const name = k.slice(prefix.length);
+    if (name !== '' && !name.includes('/')) result.push([name, node]);
+  }
+  return result;
+}
+
+function put(path: string, bytes: Uint8Array, fn: string): void {
+  checkInjected(fn, path);
+  requireParentDir(path);
+  if (lookup(path)?.kind === 'dir') throw new Error(`Is a directory (os error 21): ${path}`);
+  nodes.set(key(path), { kind: 'file', bytes: bytes.slice() });
+}
+
+const decoder = new TextDecoder();
+const encoder = new TextEncoder();
+
+export const fsModule = {
+  exists: vi.fn(async (path: string) => {
+    checkInjected('exists', path);
+    return lookup(path) !== undefined;
+  }),
+  stat: vi.fn(async (path: string) => {
+    checkInjected('stat', path);
+    const node = lookup(path);
+    if (node === undefined) throw enoent(path);
+    return { isFile: node.kind === 'file', isDirectory: node.kind === 'dir', isSymlink: false };
+  }),
+  readDir: vi.fn(async (path: string) => {
+    checkInjected('readDir', path);
+    const node = lookup(path);
+    if (node === undefined) throw enoent(path);
+    if (node.kind === 'file') throw new Error(`Not a directory (os error 20): ${path}`);
+    // Real readDir order is unspecified; reverse so that sorting must be done by the adapter.
+    return children(path)
+      .map(([name, child]) => ({
+        name,
+        isDirectory: child.kind === 'dir',
+        isFile: child.kind === 'file',
+        isSymlink: false,
+      }))
+      .reverse();
+  }),
+  readTextFile: vi.fn(async (path: string) => {
+    checkInjected('readTextFile', path);
+    const node = lookup(path);
+    if (node === undefined) throw enoent(path);
+    if (node.kind === 'dir') throw new Error(`Is a directory (os error 21): ${path}`);
+    return decoder.decode(node.bytes);
+  }),
+  writeTextFile: vi.fn(async (path: string, data: string) => {
+    put(path, encoder.encode(data), 'writeTextFile');
+  }),
+  writeFile: vi.fn(async (path: string, data: Uint8Array) => {
+    put(path, data, 'writeFile');
+  }),
+  rename: vi.fn(async (from: string, to: string) => {
+    checkInjected('rename', from);
+    const node = lookup(from);
+    if (node === undefined) throw enoent(from);
+    requireParentDir(to);
+    if (lookup(to)?.kind === 'dir') throw new Error(`Is a directory (os error 21): ${to}`);
+    nodes.delete(key(from));
+    nodes.set(key(to), node);
+  }),
+  mkdir: vi.fn(async (path: string, options?: { recursive?: boolean }) => {
+    checkInjected('mkdir', path);
+    const existing = lookup(path);
+    if (existing?.kind === 'dir' && options?.recursive === true) return;
+    if (existing !== undefined) throw new Error(`File exists (os error 17): ${path}`);
+    const parts = key(path).slice(1).split('/');
+    let current = '';
+    for (const [index, part] of parts.entries()) {
+      current += `/${part}`;
+      const node = nodes.get(current);
+      if (node?.kind === 'file') throw new Error(`Not a directory (os error 20): ${path}`);
+      if (node === undefined) {
+        if (options?.recursive !== true && index < parts.length - 1) throw enoent(path);
+        nodes.set(current, { kind: 'dir' });
+      }
+    }
+  }),
+  remove: vi.fn(async (path: string, options?: { recursive?: boolean }) => {
+    checkInjected('remove', path);
+    const node = lookup(path);
+    if (node === undefined) throw enoent(path);
+    if (node.kind === 'dir' && children(path).length > 0 && options?.recursive !== true) {
+      throw new Error(`Directory not empty (os error 39): ${path}`);
+    }
+    const prefix = `${key(path)}/`;
+    for (const k of [...nodes.keys()]) {
+      if (k === key(path) || k.startsWith(prefix)) nodes.delete(k);
+    }
+  }),
+};
+
+export const fake = {
+  /** Empties the file system (leaving the directory /work) and clears call records and injected failures. */
+  reset(): void {
+    nodes.clear();
+    failures.length = 0;
+    nodes.set('/work', { kind: 'dir' });
+    for (const mock of Object.values(fsModule)) mock.mockClear();
+  },
+  /** Makes plugin function `fn` reject for paths accepted by `match`; returns the error it will throw. */
+  failOn(fn: keyof typeof fsModule, match: (path: string) => boolean = () => true): Error {
+    const error = new Error(`injected ${fn} failure`);
+    failures.push({ fn, match, error });
+    return error;
+  },
+  /** Sorted names of the direct children of `dir`, straight from the fake (bypasses the adapter). */
+  names(dir: string): string[] {
+    return children(dir)
+      .map(([name]) => name)
+      .sort();
+  },
+};
