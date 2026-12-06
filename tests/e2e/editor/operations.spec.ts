@@ -57,7 +57,7 @@ test.describe('Редактор: операции на листе', () => {
   }) => {
     await openEmptySheet(page);
     const canvas = (await canvasOf(page).boundingBox())!;
-    // первый узел на пустом листе проверяется отдельно (E4d); здесь он только занимает лист
+    // положение первого узла на пустом листе проверяет E4d; здесь он только занимает лист
     await dropNode(page, 'cache', 40, 40);
     const centres: { x: number; y: number }[] = [];
     for (const d of [
@@ -76,11 +76,6 @@ test.describe('Редактор: операции на листе', () => {
   });
 
   test('E4d, П2: первый узел на пустом листе появляется в месте броска', async ({ page }) => {
-    // ДЕФЕКТ D1: первый брошенный на пустой лист узел встаёт в центр листа (fitView, canvas.tsx:185)
-    test.fail(
-      true,
-      'ДЕФЕКТ D1: первый узел на пустом листе смещается в центр, а не в место броска',
-    );
     await openEmptySheet(page);
     const canvas = (await canvasOf(page).boundingBox())!;
     const d = { x: 120, y: 140 };

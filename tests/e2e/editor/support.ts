@@ -79,6 +79,38 @@ export async function dropNode(page: Page, type: NodeType, x: number, y: number)
   return nodes(page).last();
 }
 
+/**
+ * Узлы лежат целиком в пределах листа, не перекрывают друг друга и штамп. Лист не перецентровывается,
+ * узел остаётся там, куда брошен, и жесты по координатам экрана попадают только туда, где узлы разведены.
+ */
+export async function expectNodesApart(page: Page): Promise<void> {
+  const sheet = (await canvasOf(page).boundingBox())!;
+  const stamp = await tid(page, 'title-block').boundingBox();
+  const items: { name: string; x: number; y: number; width: number; height: number }[] = [];
+  for (const node of await nodes(page).all()) {
+    const b = (await node.boundingBox())!;
+    items.push({ name: ((await node.textContent()) ?? '').slice(0, 24), ...b });
+  }
+  const overlap = (a: { x: number; y: number; width: number; height: number }, b: typeof a) =>
+    a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+  for (const a of items) {
+    expect(a.x, `${a.name}: левый край в пределах листа`).toBeGreaterThanOrEqual(sheet.x);
+    expect(a.y, `${a.name}: верхний край в пределах листа`).toBeGreaterThanOrEqual(sheet.y);
+    expect(a.x + a.width, `${a.name}: правый край в пределах листа`).toBeLessThanOrEqual(
+      sheet.x + sheet.width,
+    );
+    expect(a.y + a.height, `${a.name}: нижний край в пределах листа`).toBeLessThanOrEqual(
+      sheet.y + sheet.height,
+    );
+    if (stamp) expect(overlap(a, stamp), `${a.name} не лежит на штампе`).toBe(false);
+  }
+  for (const [i, a] of items.entries()) {
+    for (const b of items.slice(i + 1)) {
+      expect(overlap(a, b), `узлы «${a.name}» и «${b.name}» не перекрываются`).toBe(false);
+    }
+  }
+}
+
 /** Клик по пустому месту листа (правый верхний угол) снимает выделение. */
 export async function blank(page: Page): Promise<void> {
   const c = (await canvasOf(page).boundingBox())!;

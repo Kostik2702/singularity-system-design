@@ -8,6 +8,7 @@ import {
   counts,
   dropNode,
   edges,
+  expectNodesApart,
   nodes,
   openEmptySheet,
   place,
@@ -251,12 +252,17 @@ test.describe('Редактор: связь узла с самим собой', 
     page,
   }) => {
     await openEmptySheet(page);
-    const dropped = await dropNode(page, 'note', 150, 120);
+    // Заметку тянут влево и вверх (около 180 и 90 px): она стоит в середине листа, чтобы жесты шли
+    // внутри листа. У края листа тяга уводит указатель за край, лист сам сдвигается, и узлы уезжают.
+    const dropped = await dropNode(page, 'note', 450, 160);
     const noteId = await dropped.getAttribute('data-node-id');
     const note = page.locator(`[data-testid=canvas-node][data-node-id="${noteId}"]`);
     const a = await place(page, 'client', 150, 420, 'Alpha');
     const b = await place(page, 'service', 650, 420, 'Beta');
     await blank(page);
+    await expectNodesApart(page);
+    const aStart = await box(a);
+    const bStart = await box(b);
 
     // у заметки нет точек соединения, у обычного узла они есть (контроль, что селектор что-то находит)
     await note.hover();
@@ -290,6 +296,9 @@ test.describe('Редактор: связь узла с самим собой', 
     expect((await counts(page)).edges, 'ни одной связи с заметкой').toBe(0);
     await expect(tid(page, 'edge-count')).toContainText('0');
     await expect(nodes(page)).toHaveCount(3);
+    // лист за время жестов не сдвигался: обычные узлы на тех же местах
+    expect(await box(a), 'Alpha не сдвинулся').toEqual(aStart);
+    expect(await box(b), 'Beta не сдвинулся').toEqual(bStart);
 
     // контроль: тем же приёмом (мышь от точки к точке по координатам экрана) обычные узлы связываются
     await a.hover();

@@ -44,7 +44,7 @@ test.describe('Редактор: 100 узлов', () => {
   }) => {
     test.setTimeout(120_000);
     await openEmptySheet(page, 'Big');
-    // первый узел на пустом листе перенастраивает вид (дефект D1), поэтому масштаб уменьшаем после него
+    // масштаб уменьшаем после первого узла: на пустом листе узел падает в точку броска (E4d)
     await dropNode(page, 'service', 60, 50);
     const level = tid(page, 'zoom-level');
     const zoomOut = page.getByRole('button', { name: 'Zoom out', exact: true });

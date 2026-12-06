@@ -8,6 +8,7 @@ import {
   connect,
   counts,
   edges,
+  expectNodesApart,
   nodeByName,
   nodes,
   numberIn,
@@ -21,15 +22,18 @@ import {
 } from './support';
 
 // Пример из спецификации §6 (эталон tests/fixtures/format/good/chat-full.schema.json).
+// Координаты — центр узла относительно листа (900×828 в окне 1440×900); узел 184×64, заметка 184×88.
+// Лист не перецентровывается: узлы стоят там, куда брошены, поэтому они целиком в пределах листа
+// и не перекрываются; линия «клиент — чат-сервис» идёт ниже шлюза, а не через него.
 const CHAT_NODES: { type: NodeType; name: string; x: number; y: number }[] = [
-  { type: 'client', name: 'Web Client', x: 40, y: 330 },
-  { type: 'gateway', name: 'API Gateway', x: 250, y: 330 },
-  { type: 'service', name: 'Chat Service', x: 460, y: 330 },
-  { type: 'cache', name: 'Presence Cache', x: 460, y: 120 },
-  { type: 'database', name: 'Message Store', x: 670, y: 330 },
-  { type: 'queue', name: 'Delivery Queue', x: 460, y: 540 },
-  { type: 'external', name: 'Push Provider', x: 670, y: 540 },
-  { type: 'note', name: 'Шардирование по chat_id', x: 40, y: 540 },
+  { type: 'client', name: 'Web Client', x: 120, y: 330 },
+  { type: 'gateway', name: 'API Gateway', x: 400, y: 230 },
+  { type: 'service', name: 'Chat Service', x: 680, y: 330 },
+  { type: 'cache', name: 'Presence Cache', x: 120, y: 110 },
+  { type: 'database', name: 'Message Store', x: 680, y: 130 },
+  { type: 'queue', name: 'Delivery Queue', x: 680, y: 540 },
+  { type: 'external', name: 'Push Provider', x: 400, y: 540 },
+  { type: 'note', name: 'Шардирование по chat_id', x: 120, y: 540 },
 ];
 
 const CHAT_EDGES: {
@@ -41,16 +45,16 @@ const CHAT_EDGES: {
 }[] = [
   { from: 'Web Client', fromSide: 'right', to: 'API Gateway', toSide: 'left', type: 'http' },
   { from: 'API Gateway', fromSide: 'right', to: 'Chat Service', toSide: 'left', type: 'grpc' },
-  { from: 'Chat Service', fromSide: 'right', to: 'Message Store', toSide: 'left', type: 'data' },
+  { from: 'Chat Service', fromSide: 'top', to: 'Message Store', toSide: 'bottom', type: 'data' },
   { from: 'Chat Service', fromSide: 'bottom', to: 'Delivery Queue', toSide: 'top', type: 'async' },
   {
     from: 'Delivery Queue',
-    fromSide: 'right',
+    fromSide: 'left',
     to: 'Push Provider',
-    toSide: 'left',
+    toSide: 'right',
     type: 'generic',
   },
-  // клиент -> чат-сервис идёт по верхней дуге: прямая линия закрыла бы шлюз
+  // клиент -> чат-сервис: от верхней точки к верхней
   { from: 'Web Client', fromSide: 'top', to: 'Chat Service', toSide: 'top', type: 'websocket' },
 ];
 
@@ -80,6 +84,7 @@ test.describe('Редактор: сценарий «чат»', () => {
     await openEmptySheet(page, 'Chat');
     for (const n of CHAT_NODES) await place(page, n.type, n.x, n.y, n.name);
     await expect(nodes(page)).toHaveCount(8);
+    await expectNodesApart(page);
 
     for (const e of CHAT_EDGES) {
       const before = await edges(page).count();

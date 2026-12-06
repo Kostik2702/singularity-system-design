@@ -47,7 +47,7 @@ test.describe('Редактор: история и счётчики', () => {
     await expect(undo(page)).toBeDisabled();
     await expect(redo(page)).toBeDisabled();
 
-    // занимаем лист, чтобы первый узел цепочки не попал под особый случай E4d
+    // сначала занимаем лист: положение первого узла проверяет отдельно E4d
     const ids = { a: '', b: '', c: '', d: '', e: '' };
     const states: Snapshot[] = [await snapshot(page)];
     const log: string[] = [];
