@@ -84,6 +84,8 @@ describe('boot: projects folder on a first run', () => {
 
   it('does not reject when the default projects folder cannot be created', async () => {
     const storage = new RefusingStorage([DEFAULT_ROOT]);
+    await storage.mkdir(SETTINGS_DIR);
+    await saveSettings(storage, SETTINGS_PATH, { ...DEFAULT_SETTINGS, theme: 'light' });
 
     const result = await boot(async () => makePlatform(storage));
 
@@ -92,7 +94,7 @@ describe('boot: projects folder on a first run', () => {
     expect(result.warnings).toEqual([]);
     expect(await storage.exists(DEFAULT_ROOT)).toBe(false);
     // The rest of the startup still ran.
-    expect(document.documentElement.getAttribute('data-theme')).toBe(result.settings.theme);
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light');
   });
 
   it('still rejects when the settings folder cannot be created', async () => {

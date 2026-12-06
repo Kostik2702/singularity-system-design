@@ -190,14 +190,26 @@ describe('ProjectsScreen: открытие', () => {
     expect(onOpen).toHaveBeenCalledTimes(2);
   });
 
-  it('создание нового проекта не вызывает onOpen для остальных', async () => {
+  it('создание нового проекта не открывает ни его, ни соседей; открытие после этого идёт с нужным проектом', async () => {
     const storage = new MemoryStorage();
     await createProject(storage, ROOT, 'Alpha');
     const { onOpen } = setup({ storage });
     await screen.findAllByTestId('project-row');
     await createViaDialog('Beta');
     await waitFor(() => expect(rows()).toHaveLength(2));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(rows().map((r) => r.textContent)).toEqual([
+      expect.stringContaining('Alpha'),
+      expect.stringContaining('Beta'),
+    ]);
+    expect(await storage.exists(storage.join(ROOT, 'beta', 'project.json'))).toBe(true);
     expect(onOpen).not.toHaveBeenCalled();
+    // The spy is live: a click after the creation reaches it, with the clicked project.
+    await userEvent.click(rows()[0]!);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect((onOpen.mock.calls[0]![0] as { manifest: { name: string } }).manifest.name).toBe(
+      'Alpha',
+    );
   });
 });
 
@@ -226,6 +238,27 @@ describe('ProjectsScreen: повреждённый проект', () => {
     await userEvent.click(good);
     expect(onOpen).toHaveBeenCalledTimes(1);
     expect((onOpen.mock.calls[0]![0] as { manifest: { name: string } }).manifest.name).toBe('Good');
+  });
+
+  it('проект новее версии формата: своя пометка, не «повреждён», не открывается; целый сосед открывается', async () => {
+    const storage = new MemoryStorage();
+    await createProject(storage, ROOT, 'Good');
+    await storage.mkdir(storage.join(ROOT, 'future'));
+    await storage.writeText(storage.join(ROOT, 'future', 'project.json'), '{ "formatVersion": 2 }');
+    const { onOpen } = setup({ storage });
+    await waitFor(() => expect(rows()).toHaveLength(2));
+    const future = rows().find((r) => r.textContent?.includes('future'))!;
+    const good = rows().find((r) => r.textContent?.includes('Good'))!;
+    expect(future.textContent).toContain('created by a newer version, cannot be opened');
+    expect(future.textContent).not.toContain('damaged');
+    expect((future as HTMLButtonElement).disabled).toBe(true);
+    await userEvent.click(future);
+    future.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(onOpen).not.toHaveBeenCalled();
+    expect(good.textContent).not.toContain('newer version');
+    await userEvent.click(good);
+    expect(onOpen).toHaveBeenCalledTimes(1);
   });
 });
 

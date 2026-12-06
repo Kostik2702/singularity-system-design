@@ -62,17 +62,29 @@ describe('CloseGuardDialog', () => {
   });
 
   it.each([
-    ['close-guard-save', 'save'],
-    ['close-guard-discard', 'discard'],
-    ['close-guard-cancel', 'cancel'],
-  ] as const)('the button %s gives the answer %s', async (testId, expected) => {
-    const guard = createCloseGuard({ getWork: failingWork, getAutosave: () => false });
-    const answer = vi.spyOn(guard, 'answer');
+    ['close-guard-save', { saved: 1, prevented: 0 }],
+    ['close-guard-discard', { saved: 0, prevented: 0 }],
+    ['close-guard-cancel', { saved: 0, prevented: 1 }],
+  ] as const)('the button %s decides the fate of the window: %o', async (testId, expected) => {
+    let dirty = true;
+    let saves = 0;
+    const work: UnsavedWork = {
+      hasUnsavedChanges: () => dirty,
+      lastError: () => null,
+      flush: async () => {},
+      save: async () => {
+        saves += 1;
+        dirty = false;
+      },
+    };
+    const guard = createCloseGuard({ getWork: () => work, getAutosave: () => false });
     render(<CloseGuardDialog guard={guard} />);
-    void guard.onCloseRequest({ preventDefault: () => {} });
+    const request = { preventDefault: vi.fn() };
+    const settled = guard.onCloseRequest(request);
     await screen.findByTestId('close-guard-dialog');
     await userEvent.click(screen.getByTestId(testId));
-    expect(answer).toHaveBeenCalledTimes(1);
-    expect(answer).toHaveBeenCalledWith(expected);
+    await settled;
+    expect({ saved: saves, prevented: request.preventDefault.mock.calls.length }).toEqual(expected);
+    expect(screen.queryByTestId('close-guard-dialog')).toBeNull();
   });
 });

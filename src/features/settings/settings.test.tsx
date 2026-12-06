@@ -210,9 +210,19 @@ describe('SettingsDialog', () => {
     expect(screen.queryByTestId('settings-error')).toBeNull();
   });
 
-  it('closes with Done', async () => {
-    const { onClose } = setup();
+  it('closes with Done and writes nothing', async () => {
+    const { onClose, saved } = setup();
     await userEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(onClose).toHaveBeenCalledTimes(1);
+    expect(saved).toEqual([]);
+  });
+
+  it('closes with Escape and writes nothing, also after a cancelled folder choice', async () => {
+    const { onClose, saved } = setup({ pick: null });
+    await userEvent.click(screen.getByTestId('settings-change-folder'));
+    await userEvent.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(saved).toEqual([]);
+    expect(screen.getByTestId('settings-projects-folder').textContent).toBe(ROOT);
   });
 });

@@ -157,7 +157,13 @@ describe('navigation', () => {
   async function openSettingsAndClose() {
     expect(screen.queryByRole('dialog')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
-    expect(await screen.findByRole('dialog')).toBeTruthy();
+    const dialog = await screen.findByRole('dialog', { name: 'Settings' });
+    expect(within(dialog).getByTestId('settings-projects-folder').textContent).toBe(DEFAULT_ROOT);
+    expect(
+      within(within(dialog).getByTestId('settings-theme'))
+        .getByRole('radio', { name: 'Dark' })
+        .getAttribute('aria-checked'),
+    ).toBe('true');
     await userEvent.click(screen.getByText('Done'));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   }
@@ -200,6 +206,100 @@ describe('navigation', () => {
     expect(await screen.findByRole('heading', { name: 'Projects' })).toBeTruthy();
     expect(screen.queryByTestId('editor-no-sheet')).toBeNull();
     await openSettingsAndClose();
+  });
+});
+
+describe('settings dialog wired through the app', () => {
+  // The same jsdom gaps as in the settings dialog tests: Radix Select and the editor need them.
+  beforeAll(() => {
+    Element.prototype.scrollIntoView = vi.fn();
+    Element.prototype.hasPointerCapture = vi.fn(() => false);
+    Element.prototype.setPointerCapture = vi.fn();
+    Element.prototype.releasePointerCapture = vi.fn();
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+  });
+  afterAll(() => {
+    vi.unstubAllGlobals();
+  });
+
+  async function startAndOpen(storage: MemoryStorage) {
+    render(<App platform={loader(makePlatform(storage))} />);
+    await screen.findByRole('heading', { name: /Projects|Проекты/ });
+    await userEvent.click(screen.getByRole('button', { name: /Settings|Настройки/ }));
+    return screen.findByRole('dialog', { name: /Settings|Настройки/ });
+  }
+
+  it('choosing a theme repaints the app at once and the settings file holds it', async () => {
+    const storage = new MemoryStorage();
+    const dialog = await startAndOpen(storage);
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+    await userEvent.click(within(dialog).getByRole('radio', { name: 'Light' }));
+    await waitFor(() => expect(document.documentElement.getAttribute('data-theme')).toBe('light'));
+    expect(within(dialog).getByRole('radio', { name: 'Light' }).getAttribute('aria-checked')).toBe(
+      'true',
+    );
+    await waitFor(async () => expect((await reread(storage)).theme).toBe('light'));
+    expect(within(dialog).queryByTestId('settings-error')).toBeNull();
+  });
+
+  it('choosing a language relabels the window and the screen behind it, and the file holds it', async () => {
+    const storage = new MemoryStorage();
+    const dialog = await startAndOpen(storage);
+    await userEvent.click(within(dialog).getByTestId('settings-language'));
+    await userEvent.click(await screen.findByRole('option', { name: 'Русский' }));
+    expect(await screen.findByRole('dialog', { name: 'Настройки' })).toBeTruthy();
+    expect(screen.getByText('Проекты', { selector: 'h1,h2' })).toBeTruthy();
+    await waitFor(async () => expect((await reread(storage)).language).toBe('ru'));
+  });
+
+  it('a failed write shows the error in the window; the chosen theme stays applied, the file keeps the old one', async () => {
+    const storage = new MemoryStorage();
+    const dialog = await startAndOpen(storage);
+    storage.failNextWrite();
+    await userEvent.click(within(dialog).getByRole('radio', { name: 'Light' }));
+    expect((await within(dialog).findByTestId('settings-error')).textContent).toBe(
+      'Could not save the settings.',
+    );
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+    expect(within(dialog).getByRole('radio', { name: 'Light' }).getAttribute('aria-checked')).toBe(
+      'true',
+    );
+    expect((await reread(storage)).theme).toBe('dark');
+  });
+
+  it.each([
+    ['Done', async () => userEvent.click(screen.getByText('Done'))],
+    ['Escape', async () => userEvent.keyboard('{Escape}')],
+  ])('closing with %s writes nothing to the settings file', async (_name, close) => {
+    const storage = await seed({ theme: 'light', autosave: false });
+    const before = await storage.readText(SETTINGS_PATH);
+    const write = vi.spyOn(storage, 'writeText');
+    await startAndOpen(storage);
+    await close();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(write).not.toHaveBeenCalled();
+    expect(await storage.readText(SETTINGS_PATH)).toBe(before);
+    expect(await reread(storage)).toMatchObject({ theme: 'light', autosave: false });
+    write.mockRestore();
+  });
+
+  it('closing the window returns the focus to the button that opened it', async () => {
+    const storage = new MemoryStorage();
+    render(<App platform={loader(makePlatform(storage))} />);
+    await screen.findByRole('heading', { name: 'Projects' });
+    const button = screen.getByRole('button', { name: 'Settings' });
+    await userEvent.click(button);
+    await screen.findByRole('dialog', { name: 'Settings' });
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(document.activeElement).toBe(button);
   });
 });
 

@@ -85,11 +85,34 @@ describe('loadPlatform', () => {
   it('inside a Tauri window hands the close requests of the window to the handler', async () => {
     Object.assign(window, { __TAURI_INTERNALS__: {} });
     const platform = await loadPlatform();
-    const handler = vi.fn(async () => {});
+    let finish: () => void = () => {};
+    const handler = vi.fn(
+      (request: { preventDefault(): void }) =>
+        new Promise<void>((resolve) => {
+          request.preventDefault();
+          finish = resolve;
+        }),
+    );
     const unlisten = await platform.onCloseRequested!(handler);
-    const request = { preventDefault: () => {} };
-    await probe.windowHandler!(request);
-    expect(handler).toHaveBeenCalledWith(request);
+    let prevented = 0;
+    const request = {
+      preventDefault: () => {
+        prevented += 1;
+      },
+    };
+    let settled = false;
+    const answer = probe.windowHandler!(request).then(() => {
+      settled = true;
+    });
+    expect(handler.mock.calls).toHaveLength(1);
+    expect(handler.mock.calls[0]![0]).toBe(request);
+    // The window decides by the moment the handler settles, so the platform must not settle earlier.
+    await Promise.resolve();
+    expect(settled).toBe(false);
+    expect(prevented).toBe(1);
+    finish();
+    await answer;
+    expect(settled).toBe(true);
     expect(unlisten).toBe(probe.unlisten);
   });
 
