@@ -28,7 +28,7 @@ const isLanguage = (value: string | undefined): value is Language =>
 
 type SettingsError = 'settings.saveFailed' | 'projects.changeFolderFailed';
 
-const rowClass = 'grid grid-cols-[10rem_1fr] items-center gap-x-4';
+const rowClass = 'grid grid-cols-[--spacing(40)_minmax(0,1fr)] gap-x-4';
 
 export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
   const { t, i18n } = useTranslation();
@@ -62,6 +62,7 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
         if (!next) onClose();
       }}
       title={t('settings.title')}
+      size="lg"
       actions={
         <DialogClose asChild>
           <Button variant="primary" data-testid="settings-done">
@@ -74,25 +75,28 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
         <Select
           label={t('settings.language')}
           data-testid="settings-language"
+          labelPlacement="start"
+          triggerWidth="fixed"
           options={LANGUAGES.map((code) => ({ value: code, label: LANGUAGE_NAMES[code] }))}
           value={shownLanguage}
           onValueChange={(value) => {
             if (isLanguage(value)) void apply({ language: value }, 'settings.saveFailed');
           }}
         />
-        <div className={rowClass}>
+        <div className={`${rowClass} items-center`}>
           <span id="settings-theme-label" className="text-caption text-muted">
             {t('settings.theme.title')}
           </span>
           <SegmentedControl
             data-testid="settings-theme"
+            className="justify-self-start"
             aria-labelledby="settings-theme-label"
             value={settings.theme}
             onValueChange={(value) => void apply({ theme: value as Theme }, 'settings.saveFailed')}
             options={THEMES.map((theme) => ({ value: theme, label: t(`settings.theme.${theme}`) }))}
           />
         </div>
-        <div className={rowClass}>
+        <div className={`${rowClass} items-start`}>
           <span id="settings-autosave-label" className="text-caption text-muted">
             {t('settings.autosave.title')}
           </span>
@@ -108,7 +112,7 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
             <p className="text-caption text-muted">{t('settings.autosave.hint')}</p>
           </div>
         </div>
-        <div className={rowClass}>
+        <div className={`${rowClass} items-center`}>
           <span className="text-caption text-muted">{t('settings.projectsFolder')}</span>
           <div className="flex items-center justify-between gap-3">
             <code

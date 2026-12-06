@@ -19,13 +19,17 @@ export type DialogProps = {
    * Показано, пока open (или defaultOpen) истинно; Esc и фокус Radix не обрабатывает.
    */
   inline?: boolean;
+  /** Ширина окна: md — 384px (по умолчанию), lg — 600px; на узком экране окно сужается до экрана. */
+  size?: 'md' | 'lg';
 };
 
 /** Кнопку внутри окна, которая его закрывает, оборачивают так: <DialogClose asChild>. */
 export const DialogClose = RadixDialog.Close;
 
 const panelClass =
-  'flex w-96 max-w-full flex-col gap-3 rounded-lg border border-border bg-panel p-4 text-text';
+  'flex max-w-full flex-col gap-3 rounded-lg border border-border bg-panel p-4 text-text';
+
+const sizeClass = { md: 'w-96', lg: 'w-150' } as const;
 
 export function Dialog({
   open,
@@ -37,7 +41,9 @@ export function Dialog({
   children,
   actions,
   inline = false,
+  size = 'md',
 }: DialogProps) {
+  const panel = `${sizeClass[size]} ${panelClass}`;
   const titleId = useId();
   const descriptionId = useId();
   // Без описания Radix предупреждает об отсутствии Description; явный undefined это снимает.
@@ -74,7 +80,7 @@ export function Dialog({
             role="dialog"
             aria-labelledby={titleId}
             aria-describedby={description ? descriptionId : undefined}
-            className={`relative ${panelClass}`}
+            className={`relative ${panel}`}
           >
             {content}
           </div>
@@ -84,7 +90,7 @@ export function Dialog({
           <RadixDialog.Overlay className="fixed inset-0 z-40 bg-canvas/70" />
           <RadixDialog.Content
             {...noDescription}
-            className={`fixed top-1/2 left-1/2 z-50 -translate-x-1/2 -translate-y-1/2 ${panelClass}`}
+            className={`fixed top-1/2 left-1/2 z-50 -translate-x-1/2 -translate-y-1/2 ${panel}`}
           >
             {content}
           </RadixDialog.Content>

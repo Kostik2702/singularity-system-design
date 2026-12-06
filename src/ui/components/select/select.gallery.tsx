@@ -16,8 +16,16 @@ const gallery: GalleryDefinition = {
       render: () => <Select label="Type" options={options} defaultValue="service" />,
     },
     {
-      name: 'placeholder',
-      render: () => <Select label="Type" options={options} placeholder="Choose a type" />,
+      name: 'placeholder / подпись слева, ширина 220',
+      render: () => (
+        <Select
+          label="Type"
+          options={options}
+          placeholder="Choose a type"
+          labelPlacement="start"
+          triggerWidth="fixed"
+        />
+      ),
     },
     {
       name: 'hover',

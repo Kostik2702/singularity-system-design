@@ -17,6 +17,10 @@ export type SelectProps = Omit<
   placeholder?: ReactNode;
   /** Только для галереи: открывает список сразу. */
   defaultOpen?: boolean;
+  /** Подпись над списком (top, по умолчанию) или слева в колонке 160px (start). */
+  labelPlacement?: 'top' | 'start';
+  /** Ширина кнопки и списка: на всю ширину (fill, по умолчанию) или 220px (fixed). */
+  triggerWidth?: 'fill' | 'fixed';
 };
 
 /**
@@ -31,6 +35,8 @@ export function Select({
   onValueChange,
   placeholder,
   defaultOpen,
+  labelPlacement = 'top',
+  triggerWidth = 'fill',
   disabled,
   name,
   id,
@@ -40,7 +46,13 @@ export function Select({
   const autoId = useId();
   const triggerId = id ?? autoId;
   return (
-    <div className="flex flex-col gap-1">
+    <div
+      className={
+        labelPlacement === 'start'
+          ? 'grid grid-cols-[--spacing(40)_minmax(0,1fr)] items-center gap-x-4'
+          : 'flex flex-col gap-1'
+      }
+    >
       <label htmlFor={triggerId} className="text-caption text-muted">
         {label}
       </label>
@@ -55,7 +67,7 @@ export function Select({
         <RadixSelect.Trigger
           {...rest}
           id={triggerId}
-          className={`inline-flex h-control-md cursor-pointer items-center justify-between gap-2 rounded-md border border-border bg-field px-2 text-body text-text outline-accent outline-offset-1 data-placeholder:text-faint enabled:hover:border-edge focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-50 data-preview-hover:border-edge data-preview-focus:outline-2${className ? ` ${className}` : ''}`}
+          className={`inline-flex h-control-md ${triggerWidth === 'fixed' ? 'w-55 max-w-full' : ''} cursor-pointer items-center justify-between gap-2 rounded-md border border-border bg-field px-2 text-body text-text outline-accent outline-offset-1 data-placeholder:text-faint enabled:hover:border-edge focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-50 data-preview-hover:border-edge data-preview-focus:outline-2${className ? ` ${className}` : ''}`}
         >
           <RadixSelect.Value placeholder={placeholder} />
           <RadixSelect.Icon>

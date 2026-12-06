@@ -76,6 +76,21 @@ const gallery: GalleryDefinition = {
         />
       ),
     },
+    {
+      name: 'открыт / size lg (600px)',
+      render: () => (
+        <Dialog
+          {...props}
+          size="lg"
+          actions={
+            <>
+              <Button variant="quiet">Cancel</Button>
+              <Button variant="primary">Delete</Button>
+            </>
+          }
+        />
+      ),
+    },
   ],
 };
 

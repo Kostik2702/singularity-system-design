@@ -161,3 +161,27 @@ describe('Dialog', () => {
     expect(screen.getByRole('dialog', { name: 'Static' })).toBeTruthy();
   });
 });
+
+describe('Dialog size', () => {
+  const inlineProps = { inline: true, open: true, title: 'T' } as const;
+
+  it('по умолчанию окно прежней ширины 384px (w-96)', () => {
+    render(<Dialog {...inlineProps} />);
+    const cls = screen.getByRole('dialog').className;
+    expect(cls).toContain('w-96');
+    expect(cls).not.toContain('w-150');
+  });
+
+  it('size="lg" даёт 600px (w-150) и сохраняет max-w-full', () => {
+    render(<Dialog {...inlineProps} size="lg" />);
+    const cls = screen.getByRole('dialog').className;
+    expect(cls).toContain('w-150');
+    expect(cls).toContain('max-w-full');
+    expect(cls).not.toContain('w-96');
+  });
+
+  it('size="lg" действует и у окна в портале', async () => {
+    render(<Dialog defaultOpen title="T" size="lg" />);
+    expect(screen.getByRole('dialog').className).toContain('w-150');
+  });
+});

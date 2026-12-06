@@ -116,3 +116,27 @@ describe('Select', () => {
     expect(cls).toContain('outline-accent');
   });
 });
+
+describe('Select layout', () => {
+  it('по умолчанию подпись над списком, кнопка без ограничения ширины', () => {
+    render(<Select label="Type" options={options} defaultValue="a" />);
+    const label = screen.getByText('Type');
+    expect(label.parentElement?.className).toBe('flex flex-col gap-1');
+    expect(screen.getByRole('combobox').className).not.toContain('w-55');
+  });
+
+  it('labelPlacement="start" кладёт подпись в колонку 160px слева; label for сохранён', () => {
+    render(<Select label="Type" options={options} defaultValue="a" labelPlacement="start" />);
+    const label = screen.getByText('Type');
+    expect(label.parentElement?.className).toContain('grid-cols-[--spacing(40)_minmax(0,1fr)]');
+    expect(label.tagName).toBe('LABEL');
+    expect(screen.getByLabelText('Type')).toBe(screen.getByRole('combobox'));
+  });
+
+  it('triggerWidth="fixed" ограничивает кнопку 220px (w-55) и не шире окна', () => {
+    render(<Select label="Type" options={options} defaultValue="a" triggerWidth="fixed" />);
+    const cls = screen.getByRole('combobox').className;
+    expect(cls).toContain('w-55');
+    expect(cls).toContain('max-w-full');
+  });
+});
