@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { sampleSchema } from './fixtures';
-import { FLOW_NODE_TYPE, layoutPosition, nodeData, toFlowNodes } from './flow-nodes';
+import { FLOW_NODE_TYPE, layoutPosition, nodeData, takesEdges, toFlowNodes } from './flow-nodes';
 import { NODE_HEIGHT, NODE_WIDTH } from './metrics';
 
 const none = new Set<string>();
@@ -21,8 +21,17 @@ describe('toFlowNodes', () => {
       expect(node.height).toBe(NODE_HEIGHT);
       // React Flow refuses to drag a node it has no measured size for
       expect(node.measured).toEqual({ width: NODE_WIDTH, height: NODE_HEIGHT });
-      expect(node.connectable).toBe(false);
     }
+  });
+
+  it('lets every node but the note take part in a connection', () => {
+    const nodes = toFlowNodes(sampleSchema(), none);
+    expect(nodes.map((n) => [n.id, n.connectable])).toEqual([
+      ['n_ui', true],
+      ['n_ext', true],
+      ['n_note', false],
+      ['n_odd', true],
+    ]);
   });
 
   it('carries the stored type key, name, and the icon and colour of the type', () => {
@@ -107,5 +116,14 @@ describe('toFlowNodes', () => {
     schema.edges = [];
     schema.layout = { nodes: {}, edges: {} };
     expect(toFlowNodes(schema, none)).toEqual([]);
+  });
+});
+
+describe('takesEdges', () => {
+  it('is false only for the note', () => {
+    expect(['client', 'external', 'database', 'teleporter', 'constructor'].map(takesEdges)).toEqual(
+      [true, true, true, true, true],
+    );
+    expect(takesEdges('note')).toBe(false);
   });
 });

@@ -40,6 +40,11 @@ beforeAll(() => {
     offsetWidth: { configurable: true, get: () => SHEET_WIDTH },
     offsetHeight: { configurable: true, get: () => SHEET_HEIGHT },
   });
+  // the text of an edge measures itself to size the box behind it; jsdom has no SVG layout either
+  Object.defineProperty(SVGElement.prototype, 'getBBox', {
+    configurable: true,
+    value: () => ({ x: 0, y: 0, width: 40, height: 12 }),
+  });
   vi.stubGlobal(
     'DOMMatrixReadOnly',
     class {
@@ -63,6 +68,11 @@ function mount(
   );
   return store;
 }
+
+const edgeEl = (id: string) =>
+  screen
+    .getAllByTestId('canvas-edge')
+    .find((el) => el.getAttribute('data-edge-id') === id) as HTMLElement;
 
 const nodeEl = (id: string) =>
   screen
@@ -133,6 +143,105 @@ describe('Canvas test contract', () => {
     mount(createEditorStore(schema));
     expect(screen.getAllByTestId('canvas-node')).toHaveLength(4);
   });
+
+  it('does not show the attribution plate of React Flow', () => {
+    mount();
+    expect(screen.getByTestId('canvas').querySelector('.react-flow__attribution')).toBeNull();
+    expect(document.body.textContent).not.toContain('React Flow');
+  });
+});
+
+describe('Canvas edges', () => {
+  it('draws one canvas-edge per schema edge with its id and stored type', () => {
+    const schema = sampleSchema();
+    schema.edges.push({
+      id: 'e_2',
+      type: 'carrier-pigeon',
+      from: { node: 'n_ext' },
+      to: { node: 'n_odd' },
+    });
+    mount(createEditorStore(schema));
+    const edges = screen.getAllByTestId('canvas-edge');
+    expect(edges.map((el) => el.getAttribute('data-edge-id'))).toEqual(['e_1', 'e_2']);
+    expect(edges.map((el) => el.getAttribute('data-edge-type'))).toEqual([
+      'http',
+      'carrier-pigeon',
+    ]);
+    expect(edges.every((el) => el.getAttribute('data-selected') === 'false')).toBe(true);
+  });
+
+  it('writes the name of the edge on the line, else the label of its type, else the stored key', () => {
+    const schema = sampleSchema();
+    schema.edges = [
+      { id: 'e_1', type: 'http', name: 'Orders', from: { node: 'n_ui' }, to: { node: 'n_ext' } },
+      { id: 'e_2', type: 'async', from: { node: 'n_ext' }, to: { node: 'n_odd' } },
+      { id: 'e_3', type: 'carrier-pigeon', from: { node: 'n_odd' }, to: { node: 'n_ui' } },
+    ];
+    mount(createEditorStore(schema));
+    expect(screen.getAllByTestId('canvas-edge').map((el) => el.textContent)).toEqual([
+      'Orders',
+      'Async',
+      'carrier-pigeon',
+    ]);
+  });
+
+  it('draws the line of the type: dashed only for async, arrows at both ends only for websocket', () => {
+    const schema = sampleSchema();
+    schema.edges = [
+      { id: 'e_1', type: 'http', from: { node: 'n_ui' }, to: { node: 'n_ext' } },
+      { id: 'e_2', type: 'async', from: { node: 'n_ext' }, to: { node: 'n_odd' } },
+      { id: 'e_3', type: 'websocket', from: { node: 'n_odd' }, to: { node: 'n_ui' } },
+    ];
+    mount(createEditorStore(schema));
+    const look = (id: string) => {
+      const el = screen
+        .getAllByTestId('canvas-edge')
+        .find((e) => e.getAttribute('data-edge-id') === id) as Element;
+      const path = el.querySelector('.react-flow__edge-path') as SVGPathElement;
+      return {
+        dashed: path.style.strokeDasharray !== '',
+        start: path.getAttribute('marker-start') !== null,
+        end: path.getAttribute('marker-end') !== null,
+      };
+    };
+    expect(look('e_1')).toEqual({ dashed: false, start: false, end: true });
+    expect(look('e_2')).toEqual({ dashed: true, start: false, end: true });
+    expect(look('e_3')).toEqual({ dashed: false, start: true, end: true });
+  });
+
+  it('shows an edge added to the editor and drops one that is removed', () => {
+    const store = mount();
+    act(() => {
+      store.getState().dispatch({
+        type: 'addEdge',
+        args: { id: 'e_new', type: 'generic', from: 'n_ui', to: 'n_odd' },
+      });
+    });
+    expect(screen.getAllByTestId('canvas-edge')).toHaveLength(2);
+    act(() => store.getState().undo());
+    expect(screen.getAllByTestId('canvas-edge')).toHaveLength(1);
+  });
+
+  it('draws a connection point on each side of every node but the note', () => {
+    mount();
+    const sides = (id: string) =>
+      [...nodeEl(id).parentElement!.querySelectorAll('.react-flow__handle')]
+        .map((h) => h.getAttribute('data-handlepos'))
+        .sort();
+    expect(sides('n_ui')).toEqual(['bottom', 'left', 'right', 'top']);
+    expect(sides('n_odd')).toEqual(['bottom', 'left', 'right', 'top']);
+    expect(sides('n_note')).toEqual([]);
+  });
+
+  it('lets a connection start and end at every connection point', () => {
+    mount();
+    const handles = [...nodeEl('n_ui').parentElement!.querySelectorAll('.react-flow__handle')];
+    expect(handles).toHaveLength(4);
+    for (const handle of handles) {
+      expect(handle.classList.contains('connectablestart')).toBe(true);
+      expect(handle.classList.contains('connectableend')).toBe(true);
+    }
+  });
 });
 
 describe('Canvas selection', () => {
@@ -153,6 +262,43 @@ describe('Canvas selection', () => {
     expect(nodeEl('n_note').getAttribute('data-selected')).toBe('true');
     fireEvent.click(nodeEl('n_ui'));
     expect(store.getState().selection.nodes).toEqual(['n_ui']);
+  });
+
+  it('shows the selected edges of the editor in data-selected', () => {
+    const store = mount();
+    act(() => store.getState().select({ nodes: [], edges: ['e_1'] }));
+    expect(edgeEl('e_1').getAttribute('data-selected')).toBe('true');
+    expect(edgeEl('e_1').classList.contains('selected')).toBe(true);
+    act(() => store.getState().select({ nodes: [], edges: [] }));
+    expect(edgeEl('e_1').getAttribute('data-selected')).toBe('false');
+  });
+
+  it('writes a click on an edge into the editor selection and takes the selection off the nodes', () => {
+    const store = mount();
+    fireEvent.click(nodeEl('n_ui'));
+    expect(store.getState().selection).toEqual({ nodes: ['n_ui'], edges: [] });
+    fireEvent.click(edgeEl('e_1'));
+    expect(store.getState().selection).toEqual({ nodes: [], edges: ['e_1'] });
+    expect(edgeEl('e_1').getAttribute('data-selected')).toBe('true');
+    expect(nodeEl('n_ui').getAttribute('data-selected')).toBe('false');
+  });
+
+  it('takes the selection off the edges when a node is clicked', () => {
+    const store = mount();
+    fireEvent.click(edgeEl('e_1'));
+    expect(store.getState().selection).toEqual({ nodes: [], edges: ['e_1'] });
+    fireEvent.click(nodeEl('n_odd'));
+    expect(store.getState().selection).toEqual({ nodes: ['n_odd'], edges: [] });
+    expect(edgeEl('e_1').getAttribute('data-selected')).toBe('false');
+  });
+
+  it('adds to the selection with the modifier key, nodes and edges together', async () => {
+    const store = mount();
+    fireEvent.click(nodeEl('n_odd'));
+    await userEvent.keyboard('{Control>}');
+    fireEvent.click(edgeEl('e_1'), { ctrlKey: true });
+    await userEvent.keyboard('{/Control}');
+    expect(store.getState().selection).toEqual({ nodes: ['n_odd'], edges: ['e_1'] });
   });
 });
 
@@ -279,6 +425,54 @@ describe('Canvas delete', () => {
       expect(store.getState().canUndo).toBe(false);
     },
   );
+
+  it.each(['{Delete}', '{Backspace}'])(
+    '%s removes the selected edge in one command',
+    async (key) => {
+      const store = mount();
+      fireEvent.click(edgeEl('e_1'));
+      await userEvent.keyboard(key);
+      await waitFor(() => expect(screen.queryAllByTestId('canvas-edge')).toHaveLength(0));
+      expect(store.getState().schema.edges).toEqual([]);
+      expect(screen.getAllByTestId('canvas-node')).toHaveLength(4);
+      act(() => store.getState().undo());
+      expect(store.getState().schema.edges).toHaveLength(1);
+      expect(store.getState().canUndo).toBe(false);
+    },
+  );
+
+  it('removes a selected node with its edges in one command', async () => {
+    const store = mount();
+    act(() => store.getState().select({ nodes: ['n_ui'], edges: ['e_1'] }));
+    await userEvent.keyboard('{Delete}');
+    await waitFor(() => expect(screen.getAllByTestId('canvas-node')).toHaveLength(3));
+    expect(store.getState().schema.edges).toEqual([]);
+    act(() => store.getState().undo());
+    expect(store.getState().schema.edges).toHaveLength(1);
+    expect(store.getState().canUndo).toBe(false);
+  });
+
+  it('removes selected nodes and an edge that is not theirs, edges first', async () => {
+    const schema = sampleSchema();
+    schema.edges.push({ id: 'e_2', type: 'async', from: { node: 'n_ext' }, to: { node: 'n_odd' } });
+    const store = mount(createEditorStore(schema));
+    const commands: string[] = [];
+    store.subscribe((state, previous) => {
+      if (state.schema.edges.length < previous.schema.edges.length) commands.push('edges');
+      if (state.schema.nodes.length < previous.schema.nodes.length) commands.push('nodes');
+    });
+    act(() => store.getState().select({ nodes: ['n_note'], edges: ['e_2'] }));
+    await userEvent.keyboard('{Delete}');
+    await waitFor(() => expect(screen.getAllByTestId('canvas-node')).toHaveLength(3));
+    expect(commands).toEqual(['edges', 'nodes']);
+    expect(store.getState().schema.edges.map((e) => e.id)).toEqual(['e_1']);
+    // the editor has no command for both: two undo steps
+    act(() => store.getState().undo());
+    expect(store.getState().schema.nodes).toHaveLength(4);
+    act(() => store.getState().undo());
+    expect(store.getState().schema.edges).toHaveLength(2);
+    expect(store.getState().canUndo).toBe(false);
+  });
 
   it('does nothing while the focus is in a text field', async () => {
     const store = mount();

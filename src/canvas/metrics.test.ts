@@ -1,6 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { darkTokens, lightTokens } from '../ui/tokens/read-tokens';
-import { DOT_GAP, NODE_HEIGHT, NODE_WIDTH, SNAP_STEP, SPACING_STEP, snapToGrid } from './metrics';
+import {
+  DOT_GAP,
+  EDGE_DASH,
+  EDGE_LABEL_PADDING,
+  EDGE_LABEL_RADIUS,
+  EDGE_STROKE,
+  EDGE_STROKE_SELECTED,
+  HANDLE_SIZE,
+  NODE_HEIGHT,
+  NODE_WIDTH,
+  SNAP_STEP,
+  SPACING_STEP,
+  snapToGrid,
+} from './metrics';
 
 const px = (token: string | undefined): number => {
   const match = /^(\d+)px$/.exec(token ?? '');
@@ -26,6 +39,25 @@ describe('canvas metrics vs design tokens', () => {
   ])('%s is %i, a whole number of steps', (_name, value, expected) => {
     expect(value).toBe(expected);
     expect(value % px(darkTokens['--spacing'])).toBe(0);
+  });
+});
+
+describe('edge metrics', () => {
+  it('the dash, the label padding and the connection point are whole steps', () => {
+    const step = px(darkTokens['--spacing']);
+    expect(EDGE_DASH.split(' ').map(Number)).toEqual([8, 4]);
+    for (const value of [...EDGE_DASH.split(' ').map(Number), ...EDGE_LABEL_PADDING, HANDLE_SIZE]) {
+      expect(value % step).toBe(0);
+    }
+    expect(HANDLE_SIZE).toBe(12);
+  });
+
+  it('the corner of the label box is --radius-sm', () => {
+    expect(EDGE_LABEL_RADIUS).toBe(px(darkTokens['--radius-sm']));
+  });
+
+  it('a selected line is heavier than a plain one', () => {
+    expect(EDGE_STROKE_SELECTED).toBeGreaterThan(EDGE_STROKE);
   });
 });
 

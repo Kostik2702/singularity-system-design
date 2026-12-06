@@ -1,7 +1,7 @@
-import type { Node } from '@xyflow/react';
+import { Position, type Node, type NodeHandle } from '@xyflow/react';
 import type { SchemaFile, SchemaNode } from '../model';
 import { getNodeType, isNodeTypeKey, type ColorTokenName, type IconName } from '../model/registry';
-import { NODE_HEIGHT, NODE_WIDTH } from './metrics';
+import { HANDLE_SIZE, NODE_HEIGHT, NODE_WIDTH } from './metrics';
 
 export const FLOW_NODE_TYPE = 'schema';
 
@@ -36,6 +36,30 @@ function lookOf(typeKey: string): NodeLook {
   return 'standard';
 }
 
+/** A note is free text, not a part of the system: no edge starts or ends at it. */
+export function takesEdges(typeKey: string): boolean {
+  return lookOf(typeKey) !== 'note';
+}
+
+const HALF = HANDLE_SIZE / 2;
+
+/**
+ * Where the four connection points of a node sit, in the node's own coordinates: centred on the
+ * middle of each side. The node has a fixed size, so React Flow is told instead of measuring, and
+ * an edge is drawn from the first frame (and in jsdom, which cannot measure).
+ */
+export const NODE_HANDLES: NodeHandle[] = [
+  { id: Position.Top, position: Position.Top, x: NODE_WIDTH / 2 - HALF, y: -HALF },
+  { id: Position.Right, position: Position.Right, x: NODE_WIDTH - HALF, y: NODE_HEIGHT / 2 - HALF },
+  {
+    id: Position.Bottom,
+    position: Position.Bottom,
+    x: NODE_WIDTH / 2 - HALF,
+    y: NODE_HEIGHT - HALF,
+  },
+  { id: Position.Left, position: Position.Left, x: -HALF, y: NODE_HEIGHT / 2 - HALF },
+].map((handle) => ({ ...handle, type: 'source', width: HANDLE_SIZE, height: HANDLE_SIZE }));
+
 export function nodeData(node: SchemaNode): SchemaNodeData {
   const { icon, colorToken } = getNodeType(node.type);
   return { name: node.name, typeKey: node.type, look: lookOf(node.type), icon, colorToken };
@@ -69,7 +93,8 @@ export function toFlowNodes(
       height: NODE_HEIGHT,
       // the size is fixed, so there is nothing to measure; without it React Flow refuses to drag the node
       measured: { width: NODE_WIDTH, height: NODE_HEIGHT },
-      connectable: false,
+      connectable: takesEdges(node.type),
+      handles: takesEdges(node.type) ? NODE_HANDLES : [],
     };
   });
 }

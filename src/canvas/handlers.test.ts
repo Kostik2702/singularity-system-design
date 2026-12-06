@@ -1,4 +1,4 @@
-import type { NodeChange } from '@xyflow/react';
+import type { EdgeChange, NodeChange } from '@xyflow/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { EditorCommand, EditorSelection } from '../editor';
 import type { SchemaFile } from '../model';
@@ -9,8 +9,11 @@ import {
   NODE_TYPE_MIME,
   acceptsNodeDrag,
   applySelectionChanges,
+  canConnect,
+  handleConnect,
   handleDelete,
   handleDrop,
+  handleEdgeChanges,
   handleNodeChanges,
   type DragEventLike,
   type NodeChangeDeps,
@@ -73,6 +76,21 @@ function nodeChangeDeps(overrides: Partial<NodeChangeDeps> = {}) {
     dragged: () => dragged,
   };
 }
+
+describe('applySelectionChanges: edges', () => {
+  it('takes the select changes of edges the same way', () => {
+    const change = (id: string, selected: boolean): EdgeChange => ({
+      id,
+      type: 'select',
+      selected,
+    });
+    expect(applySelectionChanges(['e_1'], [change('e_2', true), change('e_1', false)])).toEqual([
+      'e_2',
+    ]);
+    const current = ['e_1'];
+    expect(applySelectionChanges(current, [{ id: 'e_1', type: 'remove' }])).toBe(current);
+  });
+});
 
 describe('handleNodeChanges: selection', () => {
   it('writes the selected nodes into the editor and leaves the selected edges alone', () => {
@@ -291,7 +309,10 @@ describe('acceptsNodeDrag', () => {
 describe('handleDelete', () => {
   it('removes all selected nodes with one command', () => {
     const dispatch = vi.fn<(c: EditorCommand) => { ok: true }>(() => ({ ok: true }));
-    handleDelete({ nodes: ['n_ui', 'n_note'], edges: [] }, { dispatch, onRejected: vi.fn() });
+    handleDelete(
+      { nodes: ['n_ui', 'n_note'], edges: [] },
+      { dispatch, onRejected: vi.fn(), getSchema: sampleSchema },
+    );
     expect(dispatch).toHaveBeenCalledExactlyOnceWith({
       type: 'removeNodes',
       ids: ['n_ui', 'n_note'],
@@ -300,7 +321,10 @@ describe('handleDelete', () => {
 
   it('does nothing when no node is selected', () => {
     const dispatch = vi.fn<(c: EditorCommand) => { ok: true }>(() => ({ ok: true }));
-    handleDelete({ nodes: [], edges: [] }, { dispatch, onRejected: vi.fn() });
+    handleDelete(
+      { nodes: [], edges: [] },
+      { dispatch, onRejected: vi.fn(), getSchema: sampleSchema },
+    );
     expect(dispatch).not.toHaveBeenCalled();
   });
 
@@ -309,8 +333,226 @@ describe('handleDelete', () => {
     const onRejected = vi.fn();
     handleDelete(
       { nodes: ['x'], edges: [] },
-      { dispatch: () => ({ ok: false, error }), onRejected },
+      { dispatch: () => ({ ok: false, error }), onRejected, getSchema: sampleSchema },
     );
     expect(onRejected).toHaveBeenCalledExactlyOnceWith(error);
+  });
+});
+
+const edgeSelect = (id: string, selected: boolean): EdgeChange => ({
+  id,
+  type: 'select',
+  selected,
+});
+
+function edgeChangeDeps(initial: EditorSelection) {
+  let selection = initial;
+  const select = vi.fn((next: EditorSelection) => {
+    selection = next;
+  });
+  return { deps: { getSelection: () => selection, select }, select, selection: () => selection };
+}
+
+describe('handleEdgeChanges', () => {
+  it('writes the selected edges into the editor and leaves the selected nodes alone', () => {
+    const ctx = edgeChangeDeps({ nodes: ['n_ui'], edges: [] });
+    handleEdgeChanges([edgeSelect('e_1', true)], ctx.deps);
+    expect(ctx.selection()).toEqual({ nodes: ['n_ui'], edges: ['e_1'] });
+  });
+
+  it('removes a deselected edge', () => {
+    const ctx = edgeChangeDeps({ nodes: [], edges: ['e_1', 'e_2'] });
+    handleEdgeChanges([edgeSelect('e_1', false)], ctx.deps);
+    expect(ctx.selection()).toEqual({ nodes: [], edges: ['e_2'] });
+  });
+
+  it('does not call select when nothing changes', () => {
+    const ctx = edgeChangeDeps({ nodes: [], edges: ['e_1'] });
+    handleEdgeChanges([edgeSelect('e_1', true), edgeSelect('x', false)], ctx.deps);
+    handleEdgeChanges([], ctx.deps);
+    expect(ctx.select).not.toHaveBeenCalled();
+  });
+
+  it('a click on a node and its edge changes, reported one after the other, end in the same selection', () => {
+    // what React Flow reports for a plain click on a node while an edge is selected
+    const ctx = nodeChangeDeps();
+    ctx.deps.select({ nodes: ['n_ext'], edges: ['e_1'] });
+    handleNodeChanges([select('n_ext', false), select('n_ui', true)], ctx.deps);
+    handleEdgeChanges([edgeSelect('e_1', false)], ctx.deps);
+    expect(ctx.selection()).toEqual({ nodes: ['n_ui'], edges: [] });
+  });
+
+  it('a click on an edge deselects the nodes, a click with a modifier keeps them', () => {
+    const plain = nodeChangeDeps();
+    plain.deps.select({ nodes: ['n_ui'], edges: [] });
+    handleNodeChanges([select('n_ui', false)], plain.deps);
+    handleEdgeChanges([edgeSelect('e_1', true)], plain.deps);
+    expect(plain.selection()).toEqual({ nodes: [], edges: ['e_1'] });
+
+    const modified = nodeChangeDeps();
+    modified.deps.select({ nodes: ['n_ui'], edges: [] });
+    handleEdgeChanges([edgeSelect('e_1', true)], modified.deps);
+    expect(modified.selection()).toEqual({ nodes: ['n_ui'], edges: ['e_1'] });
+  });
+});
+
+describe('canConnect', () => {
+  const pair = (source: string, target: string) => canConnect(sampleSchema(), { source, target });
+
+  it('accepts two different nodes, also of the external and the unknown kind', () => {
+    expect(pair('n_ui', 'n_ext')).toBe(true);
+    expect(pair('n_odd', 'n_ui')).toBe(true);
+  });
+
+  it('refuses a node with itself', () => {
+    expect(pair('n_ui', 'n_ui')).toBe(false);
+  });
+
+  it('refuses a note at either end', () => {
+    expect(pair('n_note', 'n_ui')).toBe(false);
+    expect(pair('n_ui', 'n_note')).toBe(false);
+  });
+
+  it('refuses a node the schema does not have', () => {
+    expect(pair('ghost', 'n_ui')).toBe(false);
+    expect(pair('n_ui', 'ghost')).toBe(false);
+    expect(pair('constructor', 'n_ui')).toBe(false);
+  });
+
+  it('allows a pair that is already joined', () => {
+    expect(sampleSchema().edges[0]).toMatchObject({
+      from: { node: 'n_ui' },
+      to: { node: 'n_ext' },
+    });
+    expect(pair('n_ui', 'n_ext')).toBe(true);
+    expect(pair('n_ext', 'n_ui')).toBe(true);
+  });
+});
+
+function connectDeps(overrides: Partial<Parameters<typeof handleConnect>[1]> = {}) {
+  const commands: EditorCommand[] = [];
+  const onRejected = vi.fn();
+  const deps = {
+    dispatch: (command: EditorCommand) => {
+      commands.push(command);
+      return { ok: true } as const;
+    },
+    onRejected,
+    getSchema: sampleSchema,
+    newId: () => 'e_new',
+    ...overrides,
+  };
+  return { deps, commands, onRejected };
+}
+
+describe('handleConnect', () => {
+  it('sends exactly one addEdge of the generic type from the source to the target', () => {
+    const ctx = connectDeps();
+    handleConnect({ source: 'n_ui', target: 'n_ext' }, ctx.deps);
+    expect(ctx.commands).toEqual([
+      { type: 'addEdge', args: { id: 'e_new', type: 'generic', from: 'n_ui', to: 'n_ext' } },
+    ]);
+  });
+
+  it('does not put the sides it was dragged between into the command', () => {
+    const ctx = connectDeps();
+    handleConnect(
+      { source: 'n_ui', target: 'n_ext', sourceHandle: 'top', targetHandle: 'left' } as never,
+      ctx.deps,
+    );
+    expect(JSON.stringify(ctx.commands)).not.toMatch(/top|left|Handle/);
+  });
+
+  it('joins a pair that is already joined once more, with a new id', () => {
+    const ctx = connectDeps();
+    handleConnect({ source: 'n_ui', target: 'n_ext' }, ctx.deps);
+    expect(ctx.commands).toHaveLength(1);
+  });
+
+  it.each([
+    ['a node with itself', 'n_ui', 'n_ui'],
+    ['a note as the start', 'n_note', 'n_ui'],
+    ['a note as the end', 'n_ui', 'n_note'],
+    ['a node the schema does not have', 'ghost', 'n_ui'],
+  ])('sends nothing for %s', (_what, source, target) => {
+    const ctx = connectDeps();
+    handleConnect({ source, target }, ctx.deps);
+    expect(ctx.commands).toEqual([]);
+    expect(ctx.onRejected).not.toHaveBeenCalled();
+  });
+
+  it('asks for a new id only when it sends a command', () => {
+    const newId = vi.fn(() => 'e_new');
+    handleConnect({ source: 'n_ui', target: 'n_ui' }, connectDeps({ newId }).deps);
+    expect(newId).not.toHaveBeenCalled();
+  });
+
+  it('reports a rejected addEdge', () => {
+    const error = new ModelError('unknown_node', 'gone');
+    const ctx = connectDeps({ dispatch: () => ({ ok: false, error }) });
+    handleConnect({ source: 'n_ui', target: 'n_ext' }, ctx.deps);
+    expect(ctx.onRejected).toHaveBeenCalledExactlyOnceWith(error);
+  });
+});
+
+function deleteDeps(overrides: Partial<Parameters<typeof handleDelete>[1]> = {}) {
+  const schema = sampleSchema();
+  schema.edges.push(
+    { id: 'e_2', type: 'async', from: { node: 'n_ext' }, to: { node: 'n_odd' } },
+    { id: 'e_3', type: 'data', from: { node: 'n_odd' }, to: { node: 'n_note' } },
+  );
+  const commands: EditorCommand[] = [];
+  const onRejected = vi.fn();
+  const deps = {
+    dispatch: (command: EditorCommand) => {
+      commands.push(command);
+      return { ok: true } as const;
+    },
+    onRejected,
+    getSchema: () => schema,
+    ...overrides,
+  };
+  return { deps, commands, onRejected };
+}
+
+describe('handleDelete: edges', () => {
+  it('removes the selected edges with one removeEdges, and nothing else', () => {
+    const ctx = deleteDeps();
+    handleDelete({ nodes: [], edges: ['e_1', 'e_2'] }, ctx.deps);
+    expect(ctx.commands).toEqual([{ type: 'removeEdges', ids: ['e_1', 'e_2'] }]);
+  });
+
+  it('leaves the edges of a removed node to removeNodes, which takes them in the model', () => {
+    const ctx = deleteDeps();
+    // React Flow lists e_1 and e_2 because n_ext goes; only e_3 was selected on its own
+    handleDelete({ nodes: ['n_ext'], edges: ['e_1', 'e_2', 'e_3'] }, ctx.deps);
+    expect(ctx.commands).toEqual([
+      { type: 'removeEdges', ids: ['e_3'] },
+      { type: 'removeNodes', ids: ['n_ext'] },
+    ]);
+  });
+
+  it('sends no removeEdges when every listed edge belongs to a removed node', () => {
+    const ctx = deleteDeps();
+    handleDelete({ nodes: ['n_ext'], edges: ['e_1', 'e_2'] }, ctx.deps);
+    expect(ctx.commands).toEqual([{ type: 'removeNodes', ids: ['n_ext'] }]);
+  });
+
+  it('skips an edge id the schema does not have instead of failing the whole delete', () => {
+    const ctx = deleteDeps();
+    handleDelete({ nodes: [], edges: ['ghost', 'e_2'] }, ctx.deps);
+    expect(ctx.commands).toEqual([{ type: 'removeEdges', ids: ['e_2'] }]);
+    const none = deleteDeps();
+    handleDelete({ nodes: [], edges: ['ghost'] }, none.deps);
+    expect(none.commands).toEqual([]);
+  });
+
+  it('reports a rejected removeEdges and does not go on to the nodes', () => {
+    const error = new ModelError('not_found', 'gone');
+    const ctx = deleteDeps({ dispatch: () => ({ ok: false, error }) });
+    const dispatch = vi.spyOn(ctx.deps, 'dispatch');
+    handleDelete({ nodes: ['n_ui'], edges: ['e_2'] }, ctx.deps);
+    expect(ctx.onRejected).toHaveBeenCalledExactlyOnceWith(error);
+    expect(dispatch).toHaveBeenCalledOnce();
   });
 });

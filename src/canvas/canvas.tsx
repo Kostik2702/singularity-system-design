@@ -2,33 +2,44 @@ import '@xyflow/react/dist/style.css';
 import {
   Background,
   BackgroundVariant,
+  ConnectionLineType,
+  ConnectionMode,
   ReactFlow,
   useReactFlow,
+  type IsValidConnection,
   type NodeTypes,
   type OnBeforeDelete,
+  type OnConnect,
+  type OnEdgesChange,
   type OnNodesChange,
 } from '@xyflow/react';
-import { useCallback, useMemo, useState, type DragEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { useTranslation } from '../i18n';
-import { useEditor } from '../editor';
+import { useEditor, type EditorSelection } from '../editor';
 import { newId } from '../model';
 import type { ModelError } from '../model/ops';
 import { CanvasProvider, useHasCanvasProvider } from './canvas-api';
+import { toFlowEdges } from './flow-edges';
 import { FLOW_NODE_TYPE, toFlowNodes, type Point, type SchemaFlowNode } from './flow-nodes';
 import {
   acceptsNodeDrag,
+  canConnect,
+  handleConnect,
   handleDelete,
   handleDrop,
+  handleEdgeChanges,
   handleNodeChanges,
   type CommandDeps,
 } from './handlers';
-import { DOT_GAP, FIT_VIEW_MAX_ZOOM, SNAP_STEP } from './metrics';
+import { DOT_GAP, EDGE_STROKE_SELECTED, FIT_VIEW_MAX_ZOOM, SNAP_STEP } from './metrics';
 import { SchemaNode } from './schema-node';
 
 const NODE_TYPES: NodeTypes = { [FLOW_NODE_TYPE]: SchemaNode };
 const SNAP_GRID: [number, number] = [SNAP_STEP, SNAP_STEP];
 const DELETE_KEYS = ['Delete', 'Backspace'];
 const FIT_VIEW_OPTIONS = { maxZoom: FIT_VIEW_MAX_ZOOM };
+const PRO_OPTIONS = { hideAttribution: true };
+const CONNECTION_LINE_STYLE = { stroke: 'var(--color-accent)', strokeWidth: EDGE_STROKE_SELECTED };
 
 export interface CanvasProps {
   /**
@@ -42,7 +53,7 @@ function logRejected(error: ModelError): void {
   console.error(error);
 }
 
-/** The sheet: draws the nodes of the editor's schema and turns gestures into editor commands. */
+/** The sheet: draws the nodes and edges of the editor's schema and turns gestures into editor commands. */
 export function Canvas(props: CanvasProps) {
   const hasProvider = useHasCanvasProvider();
   if (hasProvider) return <Sheet {...props} />;
@@ -68,6 +79,27 @@ function Sheet({ onCommandRejected = logRejected }: CanvasProps) {
     () => toFlowNodes(schema, new Set(selection.nodes), dragged),
     [schema, selection, dragged],
   );
+  const edges = useMemo(
+    () => toFlowEdges(schema, new Set(selection.edges), dragged),
+    [schema, selection, dragged],
+  );
+
+  // A click reports its node and edge changes in the same tick, before this component renders
+  // again: the second report must see what the first one wrote, so the selection is kept here too.
+  const currentSelection = useRef(selection);
+  useEffect(() => {
+    currentSelection.current = selection;
+  }, [selection]);
+  const selectionDeps = useMemo(
+    () => ({
+      getSelection: () => currentSelection.current,
+      select: (next: EditorSelection) => {
+        currentSelection.current = next;
+        select(next);
+      },
+    }),
+    [select],
+  );
 
   const deps = useMemo<CommandDeps>(
     () => ({ dispatch, onRejected: onCommandRejected }),
@@ -78,24 +110,39 @@ function Sheet({ onCommandRejected = logRejected }: CanvasProps) {
     (changes) =>
       handleNodeChanges(changes.toArray(), {
         ...deps,
+        ...selectionDeps,
         getSchema: () => schema,
-        getSelection: () => selection,
-        select,
         setDragged,
       }),
-    [deps, schema, selection, select],
+    [deps, selectionDeps, schema],
+  );
+
+  const onEdgesChange = useCallback<OnEdgesChange>(
+    (changes) => handleEdgeChanges(changes.toArray(), selectionDeps),
+    [selectionDeps],
+  );
+
+  const isValidConnection = useCallback<IsValidConnection>(
+    (connection) => 'source' in connection && canConnect(schema, connection),
+    [schema],
+  );
+
+  const onConnect = useCallback<OnConnect>(
+    (connection) =>
+      handleConnect(connection, { ...deps, getSchema: () => schema, newId: () => newId('e') }),
+    [deps, schema],
   );
 
   // React Flow would remove the nodes itself; the editor owns the schema, so it is told instead.
   const onBeforeDelete = useCallback<OnBeforeDelete<SchemaFlowNode>>(
-    async ({ nodes: doomed, edges }) => {
+    async ({ nodes: doomed, edges: removed }) => {
       handleDelete(
-        { nodes: doomed.map((node) => node.id), edges: edges.map((edge) => edge.id) },
-        deps,
+        { nodes: doomed.map((node) => node.id), edges: removed.map((edge) => edge.id) },
+        { ...deps, getSchema: () => schema },
       );
       return false;
     },
-    [deps],
+    [deps, schema],
   );
 
   const onDragOver = useCallback((event: DragEvent) => {
@@ -119,15 +166,22 @@ function Sheet({ onCommandRejected = logRejected }: CanvasProps) {
       data-testid="canvas"
       aria-label={t('editor.canvas.label')}
       nodes={nodes}
+      edges={edges}
       nodeTypes={NODE_TYPES}
       onNodesChange={onNodesChange}
+      onEdgesChange={onEdgesChange}
+      onConnect={onConnect}
+      isValidConnection={isValidConnection}
+      connectionMode={ConnectionMode.Loose}
+      connectionLineType={ConnectionLineType.SmoothStep}
+      connectionLineStyle={CONNECTION_LINE_STYLE}
+      proOptions={PRO_OPTIONS}
       onBeforeDelete={onBeforeDelete}
       deleteKeyCode={DELETE_KEYS}
       onDragOver={onDragOver}
       onDrop={onDrop}
       snapToGrid
       snapGrid={SNAP_GRID}
-      nodesConnectable={false}
       fitView
       fitViewOptions={FIT_VIEW_OPTIONS}
     >

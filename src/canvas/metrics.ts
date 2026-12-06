@@ -10,8 +10,20 @@ export const NODE_WIDTH = 46 * SPACING_STEP;
 export const NODE_HEIGHT = 16 * SPACING_STEP;
 /** Node positions snap to this grid: 3 steps. */
 export const SNAP_STEP = 3 * SPACING_STEP;
+/** Side of a connection point: 3 steps (`size-3` on the handle in schema-node.tsx). */
+export const HANDLE_SIZE = 3 * SPACING_STEP;
 /** Distance between the background dots: 6 steps. */
 export const DOT_GAP = 6 * SPACING_STEP;
+
+/** Dash and gap of a dashed edge: 2 and 1 steps. */
+export const EDGE_DASH = '8 4';
+/** Line weights, not layout: a plain edge, and one that is selected or being drawn. */
+export const EDGE_STROKE = 2;
+export const EDGE_STROKE_SELECTED = 3;
+/** Space between an edge's name and the box behind it (horizontal, vertical): 2 and 1 steps. */
+export const EDGE_LABEL_PADDING: [number, number] = [8, 4];
+/** Same value as `--radius-sm`. */
+export const EDGE_LABEL_RADIUS = 4;
 
 /** The initial view never zooms in past 100%. */
 export const FIT_VIEW_MAX_ZOOM = 1;

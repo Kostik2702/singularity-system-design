@@ -1,9 +1,9 @@
-import type { NodeChange } from '@xyflow/react';
+import type { EdgeChange, NodeChange } from '@xyflow/react';
 import type { DispatchResult, EditorCommand, EditorSelection } from '../editor';
 import type { SchemaFile } from '../model';
 import type { ModelError } from '../model/ops';
 import { getNodeType, isNodeTypeKey } from '../model/registry';
-import { layoutPosition, type Point } from './flow-nodes';
+import { layoutPosition, takesEdges, type Point } from './flow-nodes';
 import { snapToGrid } from './metrics';
 
 /** Drag-and-drop data type of the palette; the value is a node type key. */
@@ -19,15 +19,17 @@ export interface CommandDeps {
   onRejected: (error: ModelError) => void;
 }
 
-function run(deps: CommandDeps, command: EditorCommand): void {
+/** Sends the command; false when the editor rejected it (and `onRejected` has been told). */
+function run(deps: CommandDeps, command: EditorCommand): boolean {
   const result = deps.dispatch(command);
   if (!result.ok) deps.onRejected(result.error);
+  return result.ok;
 }
 
-/** Applies select / deselect changes to the selected node ids; returns `current` itself when nothing changed. */
+/** Applies select / deselect changes to the selected ids (of nodes or of edges); returns `current` itself when nothing changed. */
 export function applySelectionChanges(
   current: readonly string[],
-  changes: readonly NodeChange[],
+  changes: readonly (NodeChange | EdgeChange)[],
 ): readonly string[] {
   const next = new Set(current);
   for (const change of changes) {
@@ -39,10 +41,14 @@ export function applySelectionChanges(
   return same ? current : [...next];
 }
 
-export interface NodeChangeDeps extends CommandDeps {
-  getSchema: () => SchemaFile;
+export interface SelectionDeps {
+  /** Must return the selection as it is now: a click reports its node and edge changes one after the other. */
   getSelection: () => EditorSelection;
   select: (selection: EditorSelection) => void;
+}
+
+export interface NodeChangeDeps extends CommandDeps, SelectionDeps {
+  getSchema: () => SchemaFile;
   /** Positions of the nodes being dragged; they live in the canvas until the drag ends. */
   setDragged: (
     update: (previous: ReadonlyMap<string, Point>) => ReadonlyMap<string, Point>,
@@ -87,6 +93,17 @@ export function handleNodeChanges(changes: readonly NodeChange[], deps: NodeChan
   });
 }
 
+/**
+ * Select / deselect of edges goes into the editor selection, the nodes stay as they are. A plain
+ * click on an edge deselects the nodes in the same event, and a plain click on a node deselects the
+ * edges: React Flow reports each half separately, `handleNodeChanges` and this one write their own.
+ */
+export function handleEdgeChanges(changes: readonly EdgeChange[], deps: SelectionDeps): void {
+  const selection = deps.getSelection();
+  const edges = applySelectionChanges(selection.edges, changes);
+  if (edges !== selection.edges) deps.select({ nodes: [...selection.nodes], edges: [...edges] });
+}
+
 /** The part of a drag event the drop logic reads; React's DragEvent fits it. */
 export interface DragEventLike {
   dataTransfer: Pick<DataTransfer, 'getData' | 'types'> | null;
@@ -123,15 +140,69 @@ export function handleDrop(event: DragEventLike, deps: DropDeps): void {
   });
 }
 
+/** Type of an edge the sheet creates; the type is changed later, in the properties panel. */
+export const NEW_EDGE_TYPE = 'generic';
+
+/** What React Flow gives of a finished connection; the sides it was dragged between are not stored. */
+export interface ConnectionLike {
+  source: string;
+  target: string;
+}
+
+/** An edge needs two different nodes of the schema, and neither of them may be a note. */
+export function canConnect(schema: SchemaFile, connection: ConnectionLike): boolean {
+  if (connection.source === connection.target) return false;
+  return [connection.source, connection.target].every((id) => {
+    const node = schema.nodes.find((n) => n.id === id);
+    return node !== undefined && takesEdges(node.type);
+  });
+}
+
+export interface ConnectDeps extends CommandDeps {
+  getSchema: () => SchemaFile;
+  newId: () => string;
+}
+
+/** A connection dragged between two nodes is one `addEdge` of the generic type; one that cannot be an edge sends nothing. */
+export function handleConnect(connection: ConnectionLike, deps: ConnectDeps): void {
+  if (!canConnect(deps.getSchema(), connection)) return;
+  run(deps, {
+    type: 'addEdge',
+    args: {
+      id: deps.newId(),
+      type: NEW_EDGE_TYPE,
+      from: connection.source,
+      to: connection.target,
+    },
+  });
+}
+
 export interface DeleteTarget {
   nodes: readonly string[];
   edges: readonly string[];
 }
 
+export interface DeleteDeps extends CommandDeps {
+  getSchema: () => SchemaFile;
+}
+
 /**
- * Delete / Backspace: the selected nodes go in one `removeNodes` (it also removes their edges in the model).
- * Selected edges are not handled yet: `target.edges` is where the edge ticket adds its command.
+ * Delete / Backspace. React Flow also lists the edges of the nodes it is about to remove; those
+ * go with the nodes in the model, so only the other selected edges get their own `removeEdges`
+ * (ids the schema does not have are skipped), and it runs first. The editor has no command that
+ * removes nodes and edges together, so a mix of both takes two undo steps: the first brings back
+ * the nodes (with their edges), the second the edges that were selected on their own.
+ * The first rejected command stops the rest.
  */
-export function handleDelete(target: DeleteTarget, deps: CommandDeps): void {
+export function handleDelete(target: DeleteTarget, deps: DeleteDeps): void {
+  const doomed = new Set(target.nodes);
+  const schema = deps.getSchema();
+  const own = new Set(
+    schema.edges
+      .filter((edge) => !doomed.has(edge.from.node) && !doomed.has(edge.to.node))
+      .map((edge) => edge.id),
+  );
+  const edges = target.edges.filter((id) => own.has(id));
+  if (edges.length > 0 && !run(deps, { type: 'removeEdges', ids: edges })) return;
   if (target.nodes.length > 0) run(deps, { type: 'removeNodes', ids: [...target.nodes] });
 }
