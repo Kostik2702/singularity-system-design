@@ -1,0 +1,191 @@
+/// <reference lib="dom" />
+import AxeBuilder from '@axe-core/playwright';
+import { expect, type Locator, type Page } from '@playwright/test';
+import { blank, connect, nodeByName, nodes, edges, place, tid } from '../editor/support';
+
+export { blank, connect, nodeByName, nodes, edges, place, tid };
+
+/** Адрес веб-сборки, где хранилище (и настройки) переживает `page.reload()`. */
+export const PERSIST_URL = '/?storage=session';
+
+export type Lang = 'en' | 'ru' | 'uk';
+export const LANGS: Lang[] = ['en', 'ru', 'uk'];
+export type Theme = 'dark' | 'light';
+export const THEMES: Theme[] = ['dark', 'light'];
+
+/** Надписи, написаны руками по спецификации и файлам переводов; каждая отличает язык от двух остальных. */
+export const TEXT: Record<
+  Lang,
+  {
+    projectsTitle: string;
+    newProject: string;
+    settings: string;
+    language: string;
+    theme: string;
+    themeDark: string;
+    themeLight: string;
+    themeSystem: string;
+    autosave: string;
+    done: string;
+    back: string;
+    diagrams: string;
+    newDiagram: string;
+    nameLabel: string;
+    langName: string;
+  }
+> = {
+  en: {
+    projectsTitle: 'Projects',
+    newProject: 'New project',
+    settings: 'Settings',
+    language: 'Language',
+    theme: 'Theme',
+    themeDark: 'Dark',
+    themeLight: 'Light',
+    themeSystem: 'Match system',
+    autosave: 'Autosave',
+    done: 'Done',
+    back: 'Back to projects',
+    diagrams: 'Diagrams',
+    newDiagram: 'New diagram',
+    nameLabel: 'Project name',
+    langName: 'English',
+  },
+  ru: {
+    projectsTitle: 'Проекты',
+    newProject: 'Создать проект',
+    settings: 'Настройки',
+    language: 'Язык',
+    theme: 'Тема',
+    themeDark: 'Тёмная',
+    themeLight: 'Светлая',
+    themeSystem: 'Как в системе',
+    autosave: 'Автосохранение',
+    done: 'Готово',
+    back: 'К проектам',
+    diagrams: 'Схемы',
+    newDiagram: 'Создать схему',
+    nameLabel: 'Название проекта',
+    langName: 'Русский',
+  },
+  uk: {
+    projectsTitle: 'Проєкти',
+    newProject: 'Створити проєкт',
+    settings: 'Налаштування',
+    language: 'Мова',
+    theme: 'Тема',
+    themeDark: 'Темна',
+    themeLight: 'Світла',
+    themeSystem: 'Як у системі',
+    autosave: 'Автозбереження',
+    done: 'Готово',
+    back: 'До проєктів',
+    diagrams: 'Схеми',
+    newDiagram: 'Створити схему',
+    nameLabel: 'Назва проєкту',
+    langName: 'Українська',
+  },
+};
+
+export const rows = (page: Page): Locator => tid(page, 'project-row');
+export const row = (page: Page, name: string): Locator => rows(page).filter({ hasText: name });
+export const settingsDialog = (page: Page): Locator => tid(page, 'settings-dialog');
+export const langBox = (page: Page): Locator => tid(page, 'settings-language');
+export const themeGroup = (page: Page): Locator => tid(page, 'settings-theme');
+export const autosaveSwitch = (page: Page): Locator => tid(page, 'settings-autosave');
+
+export async function gotoProjects(page: Page, url = PERSIST_URL): Promise<void> {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(url);
+  await expect(tid(page, 'create-project')).toBeVisible();
+}
+
+export async function createProject(page: Page, name: string): Promise<void> {
+  const before = await rows(page).count();
+  await tid(page, 'create-project').click();
+  await page.getByRole('dialog').locator('input').fill(name);
+  await page.keyboard.press('Enter');
+  await expect(rows(page)).toHaveCount(before + 1);
+}
+
+/** Открывает проект; если в нём нет схем — создаёт первую. Ждёт лист. */
+export async function openProject(page: Page, rowLocator: Locator): Promise<void> {
+  await rowLocator.click();
+  await expect(tid(page, 'title-block').or(tid(page, 'create-first-schema'))).toBeVisible();
+  if (await tid(page, 'create-first-schema').isVisible()) {
+    await tid(page, 'create-first-schema').click();
+  }
+  await expect(tid(page, 'title-block')).toBeVisible();
+  await expect(tid(page, 'canvas')).toBeVisible();
+  const active = tid(page, 'schema-item').and(page.locator('[data-active=true]'));
+  await expect(active).toHaveCount(1);
+}
+
+/** Два узла с именами и связь между ними; ждёт, пока связь появится на листе. */
+export async function drawPair(page: Page, a: string, b: string): Promise<void> {
+  const na = await place(page, 'client', 120, 140, a);
+  const nb = await place(page, 'service', 480, 140, b);
+  await connect(page, na, 'right', nb, 'left');
+  await expect(edges(page)).toHaveCount(1);
+}
+
+export async function backToProjects(page: Page, lang: Lang = 'en'): Promise<void> {
+  await page.getByRole('button', { name: TEXT[lang].back }).click();
+  await expect(tid(page, 'create-project')).toBeVisible();
+}
+
+export async function openSettings(page: Page, lang: Lang = 'en'): Promise<void> {
+  await page.getByRole('button', { name: TEXT[lang].settings, exact: true }).click();
+  await expect(settingsDialog(page)).toBeVisible();
+}
+
+export async function closeSettings(page: Page): Promise<void> {
+  await tid(page, 'settings-done').click();
+  await expect(settingsDialog(page)).toBeHidden();
+}
+
+/** Выбирает язык в выпадающем списке окна настроек (названия языков не переводятся). */
+export async function chooseLanguage(page: Page, lang: Lang): Promise<void> {
+  await langBox(page).click();
+  await page.getByRole('option', { name: TEXT[lang].langName, exact: true }).click();
+}
+
+export async function chooseTheme(page: Page, lang: Lang, theme: Theme | 'system'): Promise<void> {
+  const label =
+    theme === 'dark'
+      ? TEXT[lang].themeDark
+      : theme === 'light'
+        ? TEXT[lang].themeLight
+        : TEXT[lang].themeSystem;
+  await themeGroup(page).getByRole('radio', { name: label, exact: true }).click();
+}
+
+/** Признак темы на документе. */
+export const themeAttr = (page: Page): Promise<string | null> =>
+  page.evaluate(() => document.documentElement.getAttribute('data-theme'));
+
+/** Фактический цвет фона корневого элемента приложения: тема видна глазом, а не только атрибутом. */
+export const appBackground = (page: Page): Promise<string> =>
+  page.evaluate(() => {
+    const el = document.querySelector('#root')?.firstElementChild ?? document.body;
+    return getComputedStyle(el).backgroundColor;
+  });
+
+export async function expectTheme(page: Page, theme: Theme): Promise<void> {
+  await expect.poll(() => themeAttr(page)).toBe(theme);
+}
+
+export async function axeScan(page: Page) {
+  const results = await new AxeBuilder({ page }).analyze();
+  const blocking = results.violations.filter(
+    (v) => v.impact === 'serious' || v.impact === 'critical',
+  );
+  return { results, blocking };
+}
+
+export const describeViolations = (
+  violations: { id: string; impact?: string | null; nodes: { target: unknown }[] }[],
+): string =>
+  violations
+    .map((v) => `${v.impact} ${v.id}: ${v.nodes.map((n) => JSON.stringify(n.target)).join(' ; ')}`)
+    .join('\n');

@@ -1,0 +1,151 @@
+import { expect, test } from '@playwright/test';
+import {
+  backToProjects,
+  createProject,
+  drawPair,
+  edges,
+  gotoProjects,
+  nodeByName,
+  nodes,
+  openProject,
+  place,
+  rows,
+  row,
+  tid,
+} from './support';
+
+test.describe('проекты: сквозной сценарий', () => {
+  test('P1: свежий запуск — строк нет, созданный проект появляется в списке', async ({ page }) => {
+    await gotoProjects(page);
+    await expect(rows(page)).toHaveCount(0);
+    await expect(page.getByText('No projects yet. Create your first one.')).toBeVisible();
+    await createProject(page, 'Alpha project');
+    await expect(row(page, 'Alpha project')).toHaveCount(1);
+    await expect(rows(page)).toHaveCount(1);
+  });
+
+  test('P2: проект → схема → узлы и связь → к списку → открыть снова: данные на месте', async ({
+    page,
+  }) => {
+    await gotoProjects(page);
+    await createProject(page, 'Chat');
+    await openProject(page, row(page, 'Chat'));
+    await drawPair(page, 'Gateway-A', 'Billing-B');
+    await expect(nodes(page)).toHaveCount(2);
+
+    await backToProjects(page);
+    // в списке отражено, что в проекте одна схема
+    await expect(row(page, 'Chat')).toContainText('1 diagram');
+
+    await openProject(page, row(page, 'Chat'));
+    await expect(nodes(page)).toHaveCount(2);
+    await expect(nodeByName(page, 'Gateway-A')).toHaveCount(1);
+    await expect(nodeByName(page, 'Billing-B')).toHaveCount(1);
+    await expect(edges(page)).toHaveCount(1);
+    await expect(tid(page, 'node-count')).toContainText('2');
+    await expect(tid(page, 'edge-count')).toContainText('1');
+    await expect(tid(page, 'title-block')).toContainText('Chat');
+  });
+
+  test('P3: то же после перезагрузки страницы между возвратом и повторным открытием', async ({
+    page,
+  }) => {
+    await gotoProjects(page);
+    await createProject(page, 'Chat');
+    await openProject(page, row(page, 'Chat'));
+    await drawPair(page, 'Gateway-A', 'Billing-B');
+    await backToProjects(page);
+
+    await page.reload();
+    await expect(row(page, 'Chat')).toHaveCount(1);
+    await openProject(page, row(page, 'Chat'));
+    await expect(nodeByName(page, 'Gateway-A')).toHaveCount(1);
+    await expect(nodeByName(page, 'Billing-B')).toHaveCount(1);
+    await expect(nodes(page)).toHaveCount(2);
+    await expect(edges(page)).toHaveCount(1);
+  });
+
+  test('P4: данные двух проектов не смешиваются', async ({ page }) => {
+    await gotoProjects(page);
+    await createProject(page, 'One');
+    await createProject(page, 'Two');
+
+    await openProject(page, row(page, 'One'));
+    await drawPair(page, 'One-A', 'One-B');
+    await backToProjects(page);
+
+    await openProject(page, row(page, 'Two'));
+    // чужие узлы не видны, лист пуст
+    await expect(nodes(page)).toHaveCount(0);
+    await expect(edges(page)).toHaveCount(0);
+    await expect(nodeByName(page, 'One-A')).toHaveCount(0);
+    await place(page, 'database', 200, 200, 'Two-X');
+    await expect(nodeByName(page, 'Two-X')).toHaveCount(1);
+    await backToProjects(page);
+
+    await openProject(page, row(page, 'One'));
+    await expect(nodes(page)).toHaveCount(2);
+    await expect(edges(page)).toHaveCount(1);
+    await expect(nodeByName(page, 'Two-X')).toHaveCount(0);
+    await backToProjects(page);
+
+    await openProject(page, row(page, 'Two'));
+    await expect(nodes(page)).toHaveCount(1);
+    await expect(edges(page)).toHaveCount(0);
+    await expect(nodeByName(page, 'Two-X')).toHaveCount(1);
+    await expect(nodeByName(page, 'One-A')).toHaveCount(0);
+  });
+
+  test('P5: два проекта с одинаковым именем — две строки, данные не смешаны', async ({ page }) => {
+    await gotoProjects(page);
+    await createProject(page, 'Same');
+    await createProject(page, 'Same');
+    await expect(row(page, 'Same')).toHaveCount(2);
+
+    await openProject(page, row(page, 'Same').first());
+    await drawPair(page, 'S-A', 'S-B');
+    await backToProjects(page);
+
+    // строка с данными отличается счётчиком схем, порядок строк не важен
+    await expect(row(page, 'Same').filter({ hasText: '1 diagram' })).toHaveCount(1);
+    await expect(row(page, 'Same').filter({ hasText: '0 diagrams' })).toHaveCount(1);
+
+    await row(page, 'Same').filter({ hasText: '0 diagrams' }).click();
+    await expect(tid(page, 'create-first-schema')).toBeVisible();
+    await expect(nodes(page)).toHaveCount(0);
+    await backToProjects(page);
+
+    await openProject(page, row(page, 'Same').filter({ hasText: '1 diagram' }));
+    await expect(nodes(page)).toHaveCount(2);
+    await expect(edges(page)).toHaveCount(1);
+  });
+
+  test('P6: пустое и пробельное имя проект не создаёт', async ({ page }) => {
+    await gotoProjects(page);
+    await tid(page, 'create-project').click();
+    const dialog = page.getByRole('dialog');
+    const create = dialog.getByRole('button', { name: 'Create' });
+    await expect(create).toBeDisabled();
+    await page.keyboard.press('Enter');
+    await expect(rows(page)).toHaveCount(0);
+    await dialog.locator('input').fill('   ');
+    await expect(create).toBeDisabled();
+    await page.keyboard.press('Enter');
+    await expect(dialog).toBeVisible();
+    await expect(rows(page)).toHaveCount(0);
+    // контроль: непустое имя создаёт
+    await dialog.locator('input').fill('Real');
+    await expect(create).toBeEnabled();
+    await page.keyboard.press('Enter');
+    await expect(rows(page)).toHaveCount(1);
+  });
+
+  test('P6b: отмена создания проекта ничего не создаёт', async ({ page }) => {
+    await gotoProjects(page);
+    await tid(page, 'create-project').click();
+    await page.getByRole('dialog').locator('input').fill('Never');
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await expect(rows(page)).toHaveCount(0);
+  });
+});

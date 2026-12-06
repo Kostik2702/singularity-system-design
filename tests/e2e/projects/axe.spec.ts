@@ -1,0 +1,101 @@
+import { expect, test } from '@playwright/test';
+import {
+  LANGS,
+  TEXT,
+  THEMES,
+  axeScan,
+  chooseLanguage,
+  chooseTheme,
+  closeSettings,
+  createProject,
+  describeViolations,
+  drawPair,
+  gotoProjects,
+  openProject,
+  openSettings,
+  row,
+  expectTheme,
+} from './support';
+
+// П3: на экранах проектов, редактора и окна настроек нет нарушений serious/critical.
+// Ни одно правило и ни одна область не исключены.
+
+test('A4 контроль: сканер видит нарушение на экране проектов (кнопка без имени)', async ({
+  page,
+}) => {
+  await gotoProjects(page);
+  await page.evaluate(() => {
+    const b = document.createElement('button');
+    b.id = 'axe-control';
+    b.innerHTML = '<svg width="10" height="10"></svg>';
+    document.querySelector('main')?.append(b);
+  });
+  const { blocking } = await axeScan(page);
+  expect(blocking.map((v) => v.id)).toContain('button-name');
+});
+
+for (const theme of THEMES) {
+  test(`A1: экран проектов, тема ${theme}: нет serious/critical`, async ({ page }, info) => {
+    await gotoProjects(page);
+    await createProject(page, 'Chat'); // непустой список: строки проекта тоже сканируются
+    await openSettings(page);
+    await chooseTheme(page, 'en', theme);
+    await closeSettings(page);
+    await expectTheme(page, theme);
+    await expect(row(page, 'Chat')).toHaveCount(1);
+    const { results, blocking } = await axeScan(page);
+    await info.attach(`axe-projects-${theme}.json`, {
+      body: JSON.stringify(results.violations, null, 2),
+      contentType: 'application/json',
+    });
+    // правило контраста действительно выполнялось на тексте экрана
+    const contrast = [...results.passes, ...results.violations].find(
+      (r) => r.id === 'color-contrast',
+    );
+    expect(contrast?.nodes.length ?? 0).toBeGreaterThan(3);
+    expect(blocking.length, describeViolations(blocking)).toBe(0);
+  });
+
+  test(`A2: редактор с узлами и связью, тема ${theme}: нет serious/critical`, async ({
+    page,
+  }, info) => {
+    await gotoProjects(page);
+    await createProject(page, 'Chat');
+    await openSettings(page);
+    await chooseTheme(page, 'en', theme);
+    await closeSettings(page);
+    await openProject(page, row(page, 'Chat'));
+    await drawPair(page, 'Gateway-A', 'Billing-B');
+    await expectTheme(page, theme);
+    const { results, blocking } = await axeScan(page);
+    await info.attach(`axe-editor-${theme}.json`, {
+      body: JSON.stringify(results.violations, null, 2),
+      contentType: 'application/json',
+    });
+    const contrast = [...results.passes, ...results.violations].find(
+      (r) => r.id === 'color-contrast',
+    );
+    expect(contrast?.nodes.length ?? 0).toBeGreaterThan(10);
+    expect(blocking.length, describeViolations(blocking)).toBe(0);
+  });
+
+  for (const lang of LANGS) {
+    test(`A3: окно настроек, тема ${theme}, язык ${lang}: нет serious/critical`, async ({
+      page,
+    }) => {
+      await gotoProjects(page);
+      await openSettings(page);
+      await chooseLanguage(page, lang);
+      await chooseTheme(page, lang, theme);
+      await expectTheme(page, theme);
+      await expect(page.getByRole('dialog', { name: TEXT[lang].settings })).toBeVisible();
+      const { results, blocking } = await axeScan(page);
+      // сканер видит само окно: кнопка «Готово» попала в проверенные узлы
+      const scanned = [...results.passes, ...results.violations].some((r) =>
+        r.nodes.some((n) => JSON.stringify(n.target).includes('settings-done')),
+      );
+      expect(scanned, 'окно настроек не попало в область сканирования').toBe(true);
+      expect(blocking.length, describeViolations(blocking)).toBe(0);
+    });
+  }
+}
