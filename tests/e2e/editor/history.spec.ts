@@ -1,0 +1,329 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import {
+  blank,
+  canvasOf,
+  connect,
+  dropNode,
+  edges,
+  nodes,
+  numberIn,
+  openEmptySheet,
+  selectEdgeVia,
+  selectNode,
+  setName,
+  setType,
+  snapshot,
+  tid,
+  type Snapshot,
+} from './support';
+
+test.use({ locale: 'en-US' });
+
+const undo = (page: Page) => tid(page, 'btn-undo');
+const redo = (page: Page) => tid(page, 'btn-redo');
+const byId = (page: Page, id: string): Locator =>
+  page.locator(`[data-testid=canvas-node][data-node-id="${id}"]`);
+
+async function dragNode(page: Page, node: Locator, dx: number, dy: number, steps = 30) {
+  const b = (await node.boundingBox())!;
+  const x = b.x + b.width / 2;
+  const y = b.y + b.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + dx, y + dy, { steps });
+  await page.mouse.up();
+}
+
+async function dropAndId(page: Page, type: Parameters<typeof dropNode>[1], x: number, y: number) {
+  const node = await dropNode(page, type, x, y);
+  return (await node.getAttribute('data-node-id'))!;
+}
+
+test.describe('Редактор: история и счётчики', () => {
+  test('E14, E15, П7: цепочка из 20 разных действий: отмена и повтор без расхождений', async ({
+    page,
+  }) => {
+    await openEmptySheet(page, 'History');
+    await expect(undo(page)).toBeDisabled();
+    await expect(redo(page)).toBeDisabled();
+
+    // занимаем лист, чтобы первый узел цепочки не попал под особый случай E4d
+    const ids = { a: '', b: '', c: '', d: '', e: '' };
+    const states: Snapshot[] = [await snapshot(page)];
+    const log: string[] = [];
+
+    const actions: [string, () => Promise<void>][] = [
+      ['1 создать Client A', async () => void (ids.a = await dropAndId(page, 'client', 60, 120))],
+      [
+        '2 создать Service B',
+        async () => void (ids.b = await dropAndId(page, 'service', 400, 120)),
+      ],
+      [
+        '3 создать Database C',
+        async () => void (ids.c = await dropAndId(page, 'database', 740, 120)),
+      ],
+      [
+        '4 переименовать A',
+        async () => {
+          await selectNode(page, byId(page, ids.a));
+          await setName(page, 'Alpha');
+        },
+      ],
+      [
+        '5 переименовать B',
+        async () => {
+          await selectNode(page, byId(page, ids.b));
+          await setName(page, 'Beta');
+        },
+      ],
+      ['6 сдвинуть B', async () => dragNode(page, byId(page, ids.b), 0, 150)],
+      [
+        '7 связь A-B',
+        async () => connect(page, byId(page, ids.a), 'right', byId(page, ids.b), 'left'),
+      ],
+      [
+        '8 связь B-C',
+        async () => connect(page, byId(page, ids.b), 'right', byId(page, ids.c), 'left'),
+      ],
+      [
+        '9 тип связи A-B: WebSocket',
+        async () => {
+          await selectEdgeVia(page, byId(page, ids.a), 'Beta');
+          await setType(page, 'WebSocket');
+        },
+      ],
+      [
+        '10 тип связи B-C: Async',
+        async () => {
+          await selectEdgeVia(page, byId(page, ids.c), 'Beta');
+          await setType(page, 'Async');
+        },
+      ],
+      ['11 создать Queue D', async () => void (ids.d = await dropAndId(page, 'queue', 400, 560))],
+      [
+        '12 связь B-D',
+        async () => connect(page, byId(page, ids.b), 'bottom', byId(page, ids.d), 'top'),
+      ],
+      [
+        '13 тип узла B: Gateway',
+        async () => {
+          await selectNode(page, byId(page, ids.b));
+          await setType(page, 'Gateway');
+        },
+      ],
+      [
+        '14 тип узла A: External',
+        async () => {
+          await selectNode(page, byId(page, ids.a));
+          await setType(page, 'External');
+        },
+      ],
+      ['15 создать Note E', async () => void (ids.e = await dropAndId(page, 'note', 60, 560))],
+      [
+        '16 удалить C (со связью B-C)',
+        async () => {
+          await selectNode(page, byId(page, ids.c));
+          await tid(page, 'inspector-delete').click();
+        },
+      ],
+      ['17 сдвинуть D', async () => dragNode(page, byId(page, ids.d), 200, -60)],
+      [
+        '18 переименовать D',
+        async () => {
+          await selectNode(page, byId(page, ids.d));
+          await setName(page, 'Delta');
+        },
+      ],
+      [
+        '19 удалить связь B-D',
+        async () => {
+          await selectEdgeVia(page, byId(page, ids.d), 'Beta');
+          await tid(page, 'inspector-delete').click();
+        },
+      ],
+      [
+        '20 тип узла D: Cache',
+        async () => {
+          await selectNode(page, byId(page, ids.d));
+          await setType(page, 'Cache');
+        },
+      ],
+    ];
+    expect(actions).toHaveLength(20);
+
+    for (const [name, run] of actions) {
+      await blank(page);
+      await run();
+      await blank(page);
+      const s = await snapshot(page);
+      expect(s, `действие «${name}» ничего не изменило`).not.toEqual(states[states.length - 1]);
+      states.push(s);
+      log.push(name);
+    }
+    const final = states[20]!;
+    expect(final.nodes).toHaveLength(4); // A, B, D, E: C удалён
+    expect(final.edges).toHaveLength(1); // A-B
+
+    // назад: после k-й отмены лист равен состоянию до действия 20-k+1
+    await blank(page);
+    for (let k = 19; k >= 0; k--) {
+      await undo(page).click();
+      await expect.poll(() => snapshot(page), `отмена до состояния ${k}`).toEqual(states[k]);
+    }
+    await expect(undo(page)).toBeDisabled();
+    await expect(nodes(page)).toHaveCount(0);
+    await expect(redo(page)).toBeEnabled();
+
+    // вперёд
+    for (let k = 1; k <= 20; k++) {
+      await redo(page).click();
+      await expect.poll(() => snapshot(page), `повтор до состояния ${k}`).toEqual(states[k]);
+    }
+    await expect(redo(page)).toBeDisabled();
+    await expect(tid(page, 'node-count')).toContainText('4');
+    await expect(tid(page, 'edge-count')).toContainText('1');
+
+    // и ещё раз туда и обратно на половину пути: расхождений не накопилось
+    for (let k = 19; k >= 10; k--) {
+      await undo(page).click();
+      await expect.poll(() => snapshot(page)).toEqual(states[k]);
+    }
+    for (let k = 11; k <= 20; k++) {
+      await redo(page).click();
+      await expect.poll(() => snapshot(page)).toEqual(states[k]);
+    }
+  });
+
+  test('E15b: новое действие после отмены сбрасывает повтор', async ({ page }) => {
+    await openEmptySheet(page);
+    await dropNode(page, 'cache', 40, 40);
+    await dropNode(page, 'service', 300, 200);
+    await undo(page).click();
+    await expect(nodes(page)).toHaveCount(1);
+    await expect(redo(page)).toBeEnabled();
+    await dropNode(page, 'queue', 500, 300);
+    await expect(redo(page)).toBeDisabled();
+  });
+
+  test('E16: горячие клавиши отмены и повтора на листе', async ({ page }) => {
+    await openEmptySheet(page);
+    await dropNode(page, 'cache', 40, 40);
+    await dropNode(page, 'service', 300, 200);
+    await blank(page);
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(nodes(page)).toHaveCount(1);
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(nodes(page)).toHaveCount(0);
+    await page.keyboard.press('ControlOrMeta+Shift+z');
+    await expect(nodes(page)).toHaveCount(1);
+    await page.keyboard.press('ControlOrMeta+Shift+z');
+    await expect(nodes(page)).toHaveCount(2);
+    await expect(redo(page)).toBeDisabled();
+  });
+
+  test('E17, П8: перетаскивание узла — одна запись в истории', async ({ page }) => {
+    await openEmptySheet(page);
+    const first = await dropAndId(page, 'service', 100, 100);
+    await dropNode(page, 'client', 500, 300);
+    await blank(page);
+    const node = byId(page, first);
+    const before = await snapshot(page);
+    const start = (await node.boundingBox())!;
+
+    await dragNode(page, node, 240, 160, 40); // 40 движений мыши
+
+    const moved = await snapshot(page);
+    const end = (await node.boundingBox())!;
+    expect(end.x - start.x).toBeGreaterThan(150);
+    expect(end.y - start.y).toBeGreaterThan(100);
+    await undo(page).click(); // одна отмена — исходное положение
+    await expect.poll(() => snapshot(page)).toEqual(before);
+    await redo(page).click(); // один повтор — конечное положение
+    await expect.poll(() => snapshot(page)).toEqual(moved);
+    await undo(page).click();
+    await expect.poll(() => snapshot(page)).toEqual(before);
+    // следующая отмена откатывает уже создание второго узла, а не часть движения
+    await undo(page).click();
+    await expect(nodes(page)).toHaveCount(1);
+    await expect.poll(async () => (await snapshot(page)).nodes[0]?.id).toBe(first);
+    expect((await byId(page, first).boundingBox())!.x).toBe(start.x);
+  });
+
+  test('E18: клик и дрожание на месте не пишут в историю', async ({ page }) => {
+    await openEmptySheet(page);
+    await dropNode(page, 'service', 100, 100); // одна запись: создание
+    const node = nodes(page).first();
+    await node.click();
+    await dragNode(page, node, 0, 0, 5); // нажали, подвигали на месте, отпустили
+    await blank(page);
+    await undo(page).click(); // эта отмена откатывает создание: значит, клик записи не добавил
+    await expect(nodes(page)).toHaveCount(0);
+    await expect(undo(page)).toBeDisabled();
+  });
+
+  test('E19, П9: счётчики равны числу узлов и связей после каждого действия', async ({ page }) => {
+    await openEmptySheet(page);
+    const check = async (n: number, e: number, why: string) => {
+      await expect(nodes(page), why).toHaveCount(n);
+      await expect(edges(page), why).toHaveCount(e);
+      expect(await numberIn(tid(page, 'node-count')), `${why}: узлы`).toBe(n);
+      expect(await numberIn(tid(page, 'edge-count')), `${why}: связи`).toBe(e);
+    };
+    await check(0, 0, 'пустой лист');
+    const a = await dropAndId(page, 'client', 100, 150);
+    await check(1, 0, 'узел 1');
+    const b = await dropAndId(page, 'service', 500, 150);
+    await check(2, 0, 'узел 2');
+    await connect(page, byId(page, a), 'right', byId(page, b), 'left');
+    await check(2, 1, 'связь');
+    const c = await dropAndId(page, 'database', 500, 450);
+    await connect(page, byId(page, b), 'bottom', byId(page, c), 'top');
+    await check(3, 2, 'узел 3 и связь');
+    await selectNode(page, byId(page, b));
+    await tid(page, 'inspector-delete').click();
+    await check(2, 0, 'удалён узел со связями');
+    await undo(page).click();
+    await check(3, 2, 'отмена удаления');
+    await redo(page).click();
+    await check(2, 0, 'повтор удаления');
+    // формулировка единственного числа
+    await selectNode(page, byId(page, a));
+    await tid(page, 'inspector-delete').click();
+    await check(1, 0, 'один узел');
+    await expect(tid(page, 'node-count')).toHaveText(/\b1 node\b(?!s)/);
+  });
+
+  test('E20, П9: штамп показывает проект, схему, номер листа и дату; следует за выбранной схемой', async ({
+    page,
+  }) => {
+    await openEmptySheet(page, 'Stamp Project');
+    const stamp = tid(page, 'title-block');
+    await expect(tid(page, 'title-block-project')).toHaveText('Stamp Project');
+    const schemaName = (await tid(page, 'title-block-schema').textContent())!.trim();
+    expect(schemaName.length).toBeGreaterThan(0);
+    await expect(tid(page, 'schema-item')).toHaveCount(1);
+    await expect(tid(page, 'schema-item').first()).toContainText(schemaName);
+    await expect(tid(page, 'title-block-sheet')).toHaveText('1 of 1');
+    // дата: сегодня, длинный формат
+    const modified = (await tid(page, 'title-block-modified').textContent())!;
+    const today = new Intl.DateTimeFormat('en-US', { dateStyle: 'long' }).format(new Date());
+    expect(modified).toBe(today);
+    await expect(stamp).toBeVisible();
+    // штамп в правом нижнем углу листа
+    const c = (await canvasOf(page).boundingBox())!;
+    const s = (await stamp.boundingBox())!;
+    expect(s.x + s.width / 2).toBeGreaterThan(c.x + c.width / 2);
+    expect(s.y + s.height / 2).toBeGreaterThan(c.y + c.height / 2);
+
+    // вторая схема: номер листа «2 of 2» у неё, и «1 of 2» у первой
+    await tid(page, 'create-schema').click();
+    await page.getByTestId('schema-name-editor').locator('input').fill('Second sheet');
+    await page.keyboard.press('Enter');
+    await expect(tid(page, 'title-block-schema')).toHaveText('Second sheet');
+    await expect(tid(page, 'title-block-sheet')).toHaveText('2 of 2');
+    await tid(page, 'schema-item').first().click();
+    await expect(tid(page, 'title-block-schema')).toHaveText(schemaName);
+    await expect(tid(page, 'title-block-sheet')).toHaveText('1 of 2');
+    await expect(tid(page, 'title-block-project')).toHaveText('Stamp Project');
+  });
+});

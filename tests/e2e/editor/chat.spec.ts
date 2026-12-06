@@ -1,0 +1,146 @@
+import { expect, test } from '@playwright/test';
+import {
+  EDGE_LABEL,
+  NODE_LABEL,
+  NODE_TYPES,
+  blank,
+  canvasOf,
+  connect,
+  counts,
+  edges,
+  nodeByName,
+  nodes,
+  numberIn,
+  openEmptySheet,
+  place,
+  selectEdgeVia,
+  setType,
+  tid,
+  type EdgeType,
+  type NodeType,
+} from './support';
+
+// Пример из спецификации §6 (эталон tests/fixtures/format/good/chat-full.schema.json).
+const CHAT_NODES: { type: NodeType; name: string; x: number; y: number }[] = [
+  { type: 'client', name: 'Web Client', x: 40, y: 330 },
+  { type: 'gateway', name: 'API Gateway', x: 250, y: 330 },
+  { type: 'service', name: 'Chat Service', x: 460, y: 330 },
+  { type: 'cache', name: 'Presence Cache', x: 460, y: 120 },
+  { type: 'database', name: 'Message Store', x: 670, y: 330 },
+  { type: 'queue', name: 'Delivery Queue', x: 460, y: 540 },
+  { type: 'external', name: 'Push Provider', x: 670, y: 540 },
+  { type: 'note', name: 'Шардирование по chat_id', x: 40, y: 540 },
+];
+
+const CHAT_EDGES: {
+  from: string;
+  fromSide: 'top' | 'right' | 'bottom' | 'left';
+  to: string;
+  toSide: 'top' | 'right' | 'bottom' | 'left';
+  type: EdgeType;
+}[] = [
+  { from: 'Web Client', fromSide: 'right', to: 'API Gateway', toSide: 'left', type: 'http' },
+  { from: 'API Gateway', fromSide: 'right', to: 'Chat Service', toSide: 'left', type: 'grpc' },
+  { from: 'Chat Service', fromSide: 'right', to: 'Message Store', toSide: 'left', type: 'data' },
+  { from: 'Chat Service', fromSide: 'bottom', to: 'Delivery Queue', toSide: 'top', type: 'async' },
+  {
+    from: 'Delivery Queue',
+    fromSide: 'right',
+    to: 'Push Provider',
+    toSide: 'left',
+    type: 'generic',
+  },
+  // клиент -> чат-сервис идёт по верхней дуге: прямая линия закрыла бы шлюз
+  { from: 'Web Client', fromSide: 'top', to: 'Chat Service', toSide: 'top', type: 'websocket' },
+];
+
+test.describe('Редактор: сценарий «чат»', () => {
+  test('E1: новая схема — пустой лист, палитра из 8 типов реестра', async ({ page }) => {
+    await openEmptySheet(page);
+    await expect(tid(page, 'node-count')).toContainText('0');
+    await expect(tid(page, 'edge-count')).toContainText('0');
+    await expect(nodes(page)).toHaveCount(0);
+    const palette = page.locator('[data-testid=palette-item]');
+    await expect(palette).toHaveCount(NODE_TYPES.length);
+    const types = await palette.evaluateAll((els) =>
+      els.map((e) => (e as HTMLElement).dataset.nodeType),
+    );
+    expect(types.sort()).toEqual([...NODE_TYPES].sort());
+    // контроль: имя типа — из реестра, на экране
+    for (const t of NODE_TYPES) {
+      await expect(page.locator(`[data-testid=palette-item][data-node-type=${t}]`)).toContainText(
+        NODE_LABEL[t],
+      );
+    }
+  });
+
+  test('E2, E3, П1: от пустого листа собрать «чат» — 7 узлов, заметка, 6 связей', async ({
+    page,
+  }) => {
+    await openEmptySheet(page, 'Chat');
+    for (const n of CHAT_NODES) await place(page, n.type, n.x, n.y, n.name);
+    await expect(nodes(page)).toHaveCount(8);
+
+    for (const e of CHAT_EDGES) {
+      const before = await edges(page).count();
+      await connect(page, nodeByName(page, e.from), e.fromSide, nodeByName(page, e.to), e.toSide);
+      await expect(edges(page), `связь ${e.from} -> ${e.to}`).toHaveCount(before + 1);
+    }
+
+    // типы связей: по умолчанию их назначает приложение, спецификация требует типы из §7
+    for (const e of CHAT_EDGES) {
+      await selectEdgeVia(page, nodeByName(page, e.from), e.to);
+      await setType(page, EDGE_LABEL[e.type]);
+      await expect(tid(page, 'inspector-type')).toContainText(EDGE_LABEL[e.type]);
+    }
+    await blank(page);
+
+    // типы узлов
+    const gotNodes = await nodes(page).evaluateAll((els) =>
+      els.map((e) => ({
+        type: (e as HTMLElement).dataset.nodeType,
+        text: e.textContent ?? '',
+      })),
+    );
+    for (const n of CHAT_NODES) {
+      const found = gotNodes.filter((g) => g.text.includes(n.name));
+      expect(found, n.name).toHaveLength(1);
+      expect(found[0]?.type, n.name).toBe(n.type);
+    }
+    expect(gotNodes.filter((g) => g.type === 'note')).toHaveLength(1);
+    expect(gotNodes).toHaveLength(8);
+
+    // типы связей: ровно 6, мультимножество равно эталону
+    const gotEdges = await edges(page).evaluateAll((els) =>
+      els.map((e) => (e as HTMLElement).dataset.edgeType),
+    );
+    expect(gotEdges.sort()).toEqual(CHAT_EDGES.map((e) => e.type).sort());
+
+    // концы связей: у каждого узла в панели свойств столько строк связей, сколько у него связей в эталоне
+    for (const n of CHAT_NODES) {
+      const expected = CHAT_EDGES.filter((e) => e.from === n.name || e.to === n.name);
+      await nodeByName(page, n.name).click();
+      await expect(tid(page, 'inspector-edge-row'), n.name).toHaveCount(expected.length);
+      for (const e of expected) {
+        const other = e.from === n.name ? e.to : e.from;
+        const row = tid(page, 'inspector-edge-row').filter({ hasText: other });
+        await expect(row, `${n.name} <-> ${other}`).toHaveCount(1);
+        // направление: у начала связи она исходящая, у конца входящая; двусторонняя видна с обеих сторон
+        const direction = await row.getAttribute('data-direction');
+        const outgoing = e.from === n.name;
+        expect(['both', outgoing ? 'outgoing' : 'incoming'], `${n.name} -> ${other}`).toContain(
+          direction,
+        );
+      }
+    }
+    await blank(page);
+
+    // счётчики и штамп
+    expect(await numberIn(tid(page, 'node-count'))).toBe(8);
+    expect(await numberIn(tid(page, 'edge-count'))).toBe(6);
+    const stamp = tid(page, 'title-block');
+    await expect(stamp).toContainText('Chat');
+    expect(await counts(page)).toEqual({ nodes: 8, edges: 6 });
+    await expect(canvasOf(page)).toBeVisible();
+  });
+});
