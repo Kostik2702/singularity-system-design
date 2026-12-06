@@ -1,0 +1,78 @@
+import type { SchemaFile } from '../../model';
+import {
+  addEdge,
+  addNode,
+  moveNodes,
+  removeEdges,
+  removeNodes,
+  renameSchema,
+  updateEdge,
+  updateNode,
+  type AddEdgeArgs,
+  type AddNodeArgs,
+  type EdgePatch,
+  type NodeMove,
+  type NodePatch,
+} from '../../model/ops';
+
+/** One command per model operation; the fields repeat the operation's arguments after `draft`. */
+export type EditorCommand =
+  | { type: 'addNode'; args: AddNodeArgs }
+  | { type: 'updateNode'; id: string; patch: NodePatch }
+  | { type: 'moveNodes'; moves: readonly NodeMove[] }
+  | { type: 'removeNodes'; ids: readonly string[] }
+  | { type: 'addEdge'; args: AddEdgeArgs }
+  | { type: 'updateEdge'; id: string; patch: EdgePatch }
+  | { type: 'removeEdges'; ids: readonly string[] }
+  | { type: 'renameSchema'; name: string };
+
+/** Immer recipe body: runs the model operation on the draft. A ModelError leaves the draft untouched. */
+export function applyCommand(draft: SchemaFile, command: EditorCommand): void {
+  switch (command.type) {
+    case 'addNode':
+      return addNode(draft, command.args);
+    case 'updateNode':
+      return updateNode(draft, command.id, command.patch);
+    case 'moveNodes':
+      return moveNodes(draft, command.moves);
+    case 'removeNodes':
+      return removeNodes(draft, command.ids);
+    case 'addEdge':
+      return addEdge(draft, command.args);
+    case 'updateEdge':
+      return updateEdge(draft, command.id, command.patch);
+    case 'removeEdges':
+      return removeEdges(draft, command.ids);
+    case 'renameSchema':
+      return renameSchema(draft, command.name);
+  }
+}
+
+/** The only patch key that carries a value, or null when there are none or several. */
+function singleField(patch: object): string | null {
+  const keys = Object.entries(patch)
+    .filter(([, value]) => value !== undefined)
+    .map(([key]) => key);
+  return keys.length === 1 ? (keys[0] ?? null) : null;
+}
+
+/**
+ * Two consecutive commands may share one history entry only if their keys are equal:
+ * same field of the same element. null = never merges (moveNodes, add/remove, multi-field patches).
+ */
+export function mergeKey(command: EditorCommand): string | null {
+  switch (command.type) {
+    case 'updateNode': {
+      const field = singleField(command.patch);
+      return field === null ? null : JSON.stringify(['node', command.id, field]);
+    }
+    case 'updateEdge': {
+      const field = singleField(command.patch);
+      return field === null ? null : JSON.stringify(['edge', command.id, field]);
+    }
+    case 'renameSchema':
+      return JSON.stringify(['schema', 'name']);
+    default:
+      return null;
+  }
+}
