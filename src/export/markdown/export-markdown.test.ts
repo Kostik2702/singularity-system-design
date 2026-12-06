@@ -129,6 +129,24 @@ describe('exportSchemaMarkdown', () => {
     );
   });
 
+  it('describes an edge from a node to itself with that one node at both ends, in file order', () => {
+    const s = schema(
+      'S',
+      [node('a', 'service', 'Chat Server'), node('b', 'database', 'DB')],
+      [
+        edge('e1', 'http', 'a', 'b'),
+        edge('e2', 'async', 'a', 'a', { name: 'Повтор отправки', description: 'Раз в минуту' }),
+        edge('e3', 'websocket', 'b', 'b'),
+      ],
+    );
+    expect(exportSchemaMarkdown(s, LABELS)).toBe(
+      '# S\n\n## Узлы\n- **Chat Server** (service)\n- **DB** (database)\n\n## Связи\n' +
+        '- Chat Server → DB, HTTP.\n' +
+        '- Chat Server → Chat Server, Async: Повтор отправки. Раз в минуту.\n' +
+        '- DB ↔ DB, WebSocket.\n',
+    );
+  });
+
   it('prints an unknown node type and an unknown edge type by their keys', () => {
     const s = schema(
       'S',

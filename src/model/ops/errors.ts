@@ -1,5 +1,6 @@
 export type ModelErrorCode =
   | 'empty_name'
+  /** No operation throws it any more (a node may be linked to itself); kept so that code which handles it still compiles. */
   | 'self_loop'
   | 'unknown_node'
   | 'duplicate_id'

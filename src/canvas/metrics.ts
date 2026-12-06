@@ -20,6 +20,10 @@ export const EDGE_DASH = '8 4';
 /** Line weights, not layout: a plain edge, and one that is selected or being drawn. */
 export const EDGE_STROKE = 2;
 export const EDGE_STROKE_SELECTED = 3;
+/** How far the loop of an edge from a node to itself reaches out of the node: 10 steps. */
+export const SELF_LOOP_REACH = 10 * SPACING_STEP;
+/** Rounding of the corners of that loop: 2 steps. */
+export const SELF_LOOP_RADIUS = 2 * SPACING_STEP;
 /** Space between an edge's name and the box behind it (horizontal, vertical): 2 and 1 steps. */
 export const EDGE_LABEL_PADDING: [number, number] = [8, 4];
 /** Same value as `--radius-sm`. */

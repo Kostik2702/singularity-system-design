@@ -6,6 +6,7 @@ import {
   ConnectionMode,
   ReactFlow,
   useReactFlow,
+  type EdgeTypes,
   type IsValidConnection,
   type NodeTypes,
   type OnBeforeDelete,
@@ -19,7 +20,7 @@ import { useEditor, type EditorSelection } from '../editor';
 import { newId } from '../model';
 import type { ModelError } from '../model/ops';
 import { CanvasProvider, useHasCanvasProvider } from './canvas-api';
-import { toFlowEdges } from './flow-edges';
+import { LOOP_EDGE_TYPE, toFlowEdges } from './flow-edges';
 import { FLOW_NODE_TYPE, toFlowNodes, type Point, type SchemaFlowNode } from './flow-nodes';
 import {
   acceptsNodeDrag,
@@ -33,8 +34,10 @@ import {
 } from './handlers';
 import { DOT_GAP, EDGE_STROKE_SELECTED, FIT_VIEW_MAX_ZOOM, SNAP_STEP } from './metrics';
 import { SchemaNode } from './schema-node';
+import { SelfLoopEdge } from './self-loop-edge';
 
 const NODE_TYPES: NodeTypes = { [FLOW_NODE_TYPE]: SchemaNode };
+const EDGE_TYPES: EdgeTypes = { [LOOP_EDGE_TYPE]: SelfLoopEdge };
 const SNAP_GRID: [number, number] = [SNAP_STEP, SNAP_STEP];
 const DELETE_KEYS = ['Delete', 'Backspace'];
 const FIT_VIEW_OPTIONS = { maxZoom: FIT_VIEW_MAX_ZOOM };
@@ -168,6 +171,7 @@ function Sheet({ onCommandRejected = logRejected }: CanvasProps) {
       nodes={nodes}
       edges={edges}
       nodeTypes={NODE_TYPES}
+      edgeTypes={EDGE_TYPES}
       onNodesChange={onNodesChange}
       onEdgesChange={onEdgesChange}
       onConnect={onConnect}

@@ -125,6 +125,69 @@ function dataOf<T>(r: { ok: true; data: T } | { ok: false; errors: unknown }): T
   return r.data;
 }
 
+// An edge whose two ends are one node (decision of 2026-12-06): the file is written by hand.
+const SELF_LOOP_SCHEMA = `{
+  "formatVersion": 1,
+  "id": "sch_loop",
+  "kind": "architecture",
+  "name": "Loop",
+  "nodes": [
+    {
+      "id": "n_srv",
+      "type": "service",
+      "name": "Server"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e_retry",
+      "type": "async",
+      "from": {
+        "node": "n_srv"
+      },
+      "to": {
+        "node": "n_srv"
+      },
+      "name": "Retry"
+    }
+  ],
+  "layout": {
+    "nodes": {
+      "n_srv": {
+        "x": 12,
+        "y": 24
+      }
+    },
+    "edges": {
+      "e_retry": {
+        "waypoints": []
+      }
+    }
+  }
+}
+`;
+
+describe('an edge from a node to itself', () => {
+  it('is read and written back byte-for-byte, with both ends on the same node', () => {
+    const parsed = parseSchemaFile(SELF_LOOP_SCHEMA);
+    expect(parsed.ok && parsed.warnings).toEqual([]);
+    const model = dataOf(parsed);
+    expect(model.edges).toEqual([
+      {
+        id: 'e_retry',
+        type: 'async',
+        from: { node: 'n_srv' },
+        to: { node: 'n_srv' },
+        name: 'Retry',
+      },
+    ]);
+    expect(model.layout.edges).toEqual({ e_retry: { waypoints: [] } });
+    const written = serializeSchema(model);
+    expect(written).toBe(SELF_LOOP_SCHEMA);
+    expect(dataOf(parseSchemaFile(written))).toEqual(model);
+  });
+});
+
 describe('round trip: parse -> serialize is byte-for-byte', () => {
   it('a canonical schema file with non-ASCII text and unknown fields on every level', () => {
     const parsed = parseSchemaFile(CANONICAL_SCHEMA);

@@ -149,9 +149,8 @@ export interface ConnectionLike {
   target: string;
 }
 
-/** An edge needs two different nodes of the schema, and neither of them may be a note. */
+/** An edge needs two nodes of the schema (the same one twice is fine), and neither of them may be a note. */
 export function canConnect(schema: SchemaFile, connection: ConnectionLike): boolean {
-  if (connection.source === connection.target) return false;
   return [connection.source, connection.target].every((id) => {
     const node = schema.nodes.find((n) => n.id === id);
     return node !== undefined && takesEdges(node.type);
@@ -163,7 +162,7 @@ export interface ConnectDeps extends CommandDeps {
   newId: () => string;
 }
 
-/** A connection dragged between two nodes is one `addEdge` of the generic type; one that cannot be an edge sends nothing. */
+/** A connection dragged between two points of the nodes (of one node too) is one `addEdge` of the generic type; one that cannot be an edge sends nothing. */
 export function handleConnect(connection: ConnectionLike, deps: ConnectDeps): void {
   if (!canConnect(deps.getSchema(), connection)) return;
   run(deps, {

@@ -147,13 +147,13 @@ export function removeNodes(draft: SchemaFile, ids: readonly string[]): void {
   for (const id of doomedEdges) delete draft.layout.edges[id];
 }
 
-/** Checks in order: invalid_id, duplicate_id, self_loop, unknown_node (from, then to). Parallel edges are allowed. */
+/**
+ * Checks in order: invalid_id, duplicate_id, unknown_node (from, then to). Parallel edges are allowed,
+ * and so is an edge from a node to itself (decision of 2026-12-06).
+ */
 export function addEdge(draft: SchemaFile, args: AddEdgeArgs): void {
   assertIdValid(args.id);
   assertIdFree(draft, args.id);
-  if (args.from === args.to) {
-    throw new ModelError('self_loop', `Edge "${args.id}" connects node "${args.from}" to itself`);
-  }
   for (const end of [args.from, args.to]) {
     if (!draft.nodes.some((n) => n.id === end)) {
       throw new ModelError('unknown_node', `Edge "${args.id}" points to unknown node "${end}"`);

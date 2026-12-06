@@ -404,8 +404,18 @@ describe('canConnect', () => {
     expect(pair('n_odd', 'n_ui')).toBe(true);
   });
 
-  it('refuses a node with itself', () => {
-    expect(pair('n_ui', 'n_ui')).toBe(false);
+  it('accepts a node with itself, of every kind but a note', () => {
+    expect(pair('n_ui', 'n_ui')).toBe(true);
+    expect(pair('n_ext', 'n_ext')).toBe(true);
+    expect(pair('n_odd', 'n_odd')).toBe(true);
+  });
+
+  it('refuses a note with itself', () => {
+    expect(pair('n_note', 'n_note')).toBe(false);
+  });
+
+  it('refuses a node the schema does not have, also with itself', () => {
+    expect(pair('ghost', 'ghost')).toBe(false);
   });
 
   it('refuses a note at either end', () => {
@@ -469,8 +479,18 @@ describe('handleConnect', () => {
     expect(ctx.commands).toHaveLength(1);
   });
 
+  it('sends exactly one addEdge from a node to itself', () => {
+    const ctx = connectDeps();
+    handleConnect({ source: 'n_ui', target: 'n_ui' }, ctx.deps);
+    expect(ctx.commands).toEqual([
+      { type: 'addEdge', args: { id: 'e_new', type: 'generic', from: 'n_ui', to: 'n_ui' } },
+    ]);
+    expect(ctx.onRejected).not.toHaveBeenCalled();
+  });
+
   it.each([
-    ['a node with itself', 'n_ui', 'n_ui'],
+    ['a note with itself', 'n_note', 'n_note'],
+    ['a node the schema does not have, with itself', 'ghost', 'ghost'],
     ['a note as the start', 'n_note', 'n_ui'],
     ['a note as the end', 'n_ui', 'n_note'],
     ['a node the schema does not have', 'ghost', 'n_ui'],
@@ -483,7 +503,7 @@ describe('handleConnect', () => {
 
   it('asks for a new id only when it sends a command', () => {
     const newId = vi.fn(() => 'e_new');
-    handleConnect({ source: 'n_ui', target: 'n_ui' }, connectDeps({ newId }).deps);
+    handleConnect({ source: 'n_note', target: 'n_note' }, connectDeps({ newId }).deps);
     expect(newId).not.toHaveBeenCalled();
   });
 

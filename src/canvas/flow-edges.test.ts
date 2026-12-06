@@ -2,8 +2,22 @@ import { Position } from '@xyflow/react';
 import { describe, expect, it } from 'vitest';
 import type { SchemaFile } from '../model';
 import { sampleSchema } from './fixtures';
-import { FLOW_EDGE_TYPE, edgeLabel, nearestSides, toFlowEdges } from './flow-edges';
-import { EDGE_DASH, EDGE_STROKE, EDGE_STROKE_SELECTED, NODE_HEIGHT, NODE_WIDTH } from './metrics';
+import {
+  FLOW_EDGE_TYPE,
+  LOOP_EDGE_TYPE,
+  edgeLabel,
+  nearestSides,
+  selfLoopGeometry,
+  toFlowEdges,
+} from './flow-edges';
+import {
+  EDGE_DASH,
+  EDGE_STROKE,
+  EDGE_STROKE_SELECTED,
+  NODE_HEIGHT,
+  NODE_WIDTH,
+  SELF_LOOP_REACH,
+} from './metrics';
 
 const none = new Set<string>();
 
@@ -187,5 +201,81 @@ describe('nearestSides', () => {
     expect([rest?.sourceHandle, rest?.targetHandle]).toEqual(['right', 'left']);
     const [dragged] = toFlowEdges(schema, none, new Map([['n_ext', { x: 0, y: 240 }]]));
     expect([dragged?.sourceHandle, dragged?.targetHandle]).toEqual(['bottom', 'top']);
+  });
+});
+
+describe('an edge from a node to itself', () => {
+  const loop = (edge: Record<string, unknown> = {}, selected = false) => {
+    const schema = schemaWithEdge({
+      type: 'async',
+      from: { node: 'n_ui' },
+      to: { node: 'n_ui' },
+      ...edge,
+    });
+    const [flow] = toFlowEdges(schema, new Set(selected ? ['e_x'] : []));
+    if (flow === undefined) throw new Error('no edge');
+    return flow;
+  };
+
+  it('is its own kind of line, from the right side of the node to its top side', () => {
+    const flow = loop();
+    expect(flow.type).toBe(LOOP_EDGE_TYPE);
+    expect([flow.source, flow.target]).toEqual(['n_ui', 'n_ui']);
+    expect([flow.sourceHandle, flow.targetHandle]).toEqual(['right', 'top']);
+  });
+
+  it('keeps everything an ordinary edge has: attributes, label, dash, arrow, selection colour', () => {
+    const flow = loop({ name: 'Retry' });
+    expect(flow.domAttributes).toEqual({
+      'data-testid': 'canvas-edge',
+      'data-edge-id': 'e_x',
+      'data-edge-type': 'async',
+      'data-selected': 'false',
+    });
+    expect(flow.label).toBe('Retry');
+    expect(flow.ariaLabel).toBe('Retry');
+    expect(flow.style?.strokeDasharray).toBe(EDGE_DASH);
+    expect(flow.markerEnd).toMatchObject({ type: 'arrowclosed' });
+    expect(loop({}, true).style?.stroke).toBe('var(--color-accent)');
+    expect(loop({}, true).domAttributes).toMatchObject({ 'data-selected': 'true' });
+  });
+
+  it('does not change the kind of an edge between two different nodes', () => {
+    expect(only({}).type).toBe(FLOW_EDGE_TYPE);
+  });
+});
+
+describe('selfLoopGeometry', () => {
+  // the right side and the top side of a node at the origin: where the connection points are
+  const start = { x: NODE_WIDTH, y: NODE_HEIGHT / 2 };
+  const end = { x: NODE_WIDTH / 2, y: 0 };
+  const corners = (path: string) =>
+    (path.match(/-?\d+(\.\d+)?/g) ?? []).map(Number).reduce<number[][]>((pairs, n, i) => {
+      if (i % 2 === 0) pairs.push([n]);
+      else pairs[pairs.length - 1]?.push(n);
+      return pairs;
+    }, []);
+
+  it('starts at the right side and ends at the top side', () => {
+    const { path } = selfLoopGeometry(start, end);
+    const points = corners(path);
+    expect(points[0]).toEqual([start.x, start.y]);
+    expect(points[points.length - 1]).toEqual([end.x, end.y]);
+  });
+
+  it('goes out of the node: right of it and above it by the reach, and comes back', () => {
+    const points = corners(selfLoopGeometry(start, end).path);
+    const xs = points.map(([x]) => x ?? 0);
+    const ys = points.map(([, y]) => y ?? 0);
+    expect(Math.max(...xs)).toBe(NODE_WIDTH + SELF_LOOP_REACH);
+    expect(Math.min(...ys)).toBe(-SELF_LOOP_REACH);
+    expect(SELF_LOOP_REACH).toBeGreaterThan(0);
+  });
+
+  it('puts the name on the upper stretch, outside the node, between the two ends of that stretch', () => {
+    const { labelX, labelY } = selfLoopGeometry(start, end);
+    expect(labelY).toBe(-SELF_LOOP_REACH);
+    expect(labelX).toBeGreaterThan(end.x);
+    expect(labelX).toBeLessThan(NODE_WIDTH + SELF_LOOP_REACH);
   });
 });

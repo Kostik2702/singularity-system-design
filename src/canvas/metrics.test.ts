@@ -10,6 +10,8 @@ import {
   HANDLE_SIZE,
   NODE_HEIGHT,
   NODE_WIDTH,
+  SELF_LOOP_RADIUS,
+  SELF_LOOP_REACH,
   SNAP_STEP,
   SPACING_STEP,
   snapToGrid,
@@ -54,6 +56,13 @@ describe('edge metrics', () => {
 
   it('the corner of the label box is --radius-sm', () => {
     expect(EDGE_LABEL_RADIUS).toBe(px(darkTokens['--radius-sm']));
+  });
+
+  it('the loop of an edge from a node to itself is a whole number of steps, and its corners fit in it', () => {
+    const step = px(darkTokens['--spacing']);
+    expect(SELF_LOOP_REACH % step).toBe(0);
+    expect(SELF_LOOP_RADIUS % step).toBe(0);
+    expect(SELF_LOOP_REACH).toBeGreaterThan(2 * SELF_LOOP_RADIUS);
   });
 
   it('a selected line is heavier than a plain one', () => {

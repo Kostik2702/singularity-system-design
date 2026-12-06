@@ -36,6 +36,27 @@ function errorsOf(result: { ok: boolean; errors?: FormatError[] }): FormatError[
   return result.errors;
 }
 
+describe('an edge from a node to itself', () => {
+  const loop = [{ id: 'e', type: 'http', from: { node: 'a' }, to: { node: 'a' } }];
+
+  it('is a valid file, without errors or warnings', () => {
+    const result = parseSchemaFile(schemaJson({ edges: loop }));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.warnings).toEqual([]);
+    expect(result.data.edges).toEqual(loop);
+    expect(result.data.layout.edges).toEqual({ e: { waypoints: [] } });
+  });
+
+  it('is still checked for its node: a loop on a missing node is dangling at both ends', () => {
+    const ghost = [{ id: 'e', type: 'http', from: { node: 'ghost' }, to: { node: 'ghost' } }];
+    expect(errorsOf(parseSchemaFile(schemaJson({ edges: ghost })))).toEqual([
+      expect.objectContaining({ code: 'dangling_edge', path: 'edges[0].from.node' }),
+      expect.objectContaining({ code: 'dangling_edge', path: 'edges[0].to.node' }),
+    ]);
+  });
+});
+
 describe('parse errors, one per code', () => {
   it('invalid_json: text that is not JSON, and empty text', () => {
     for (const text of ['{', '', 'not json', '{"a":1,}']) {

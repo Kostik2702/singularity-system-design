@@ -330,8 +330,38 @@ describe('addEdge', () => {
     expect(next.edges.map((e) => e.id)).toEqual(['e1', 'e2', 'e3', 'p1', 'p2', 'p3']);
   });
 
-  it('rejects a self loop', () => {
-    expectRejected('self_loop', (d) => addEdge(d, { id: 'e9', type: 't', from: 'a', to: 'a' }));
+  it('accepts an edge from a node to itself, with an empty layout entry', () => {
+    const next = run((d) => addEdge(d, { id: 'e9', type: 'http', from: 'a', to: 'a' }));
+    expect(next.edges[3]).toEqual({
+      id: 'e9',
+      type: 'http',
+      from: { node: 'a' },
+      to: { node: 'a' },
+    });
+    expect(next.layout.edges['e9']).toEqual({ waypoints: [] });
+  });
+
+  it('allows several loops on one node, next to its ordinary edges', () => {
+    const next = run((d) => {
+      addEdge(d, { id: 'l1', type: 'http', from: 'a', to: 'a' });
+      addEdge(d, { id: 'l2', type: 'async', from: 'a', to: 'a' });
+    });
+    expect(next.edges.map((e) => e.id)).toEqual(['e1', 'e2', 'e3', 'l1', 'l2']);
+  });
+
+  it('still rejects a loop on a node that does not exist', () => {
+    expectRejected('unknown_node', (d) =>
+      addEdge(d, { id: 'e9', type: 't', from: 'nope', to: 'nope' }),
+    );
+  });
+
+  it('a loop is removed with its node, and its layout entry too', () => {
+    const next = run((d) => {
+      addEdge(d, { id: 'l1', type: 'http', from: 'c', to: 'c' });
+      removeNodes(d, ['c']);
+    });
+    expect(next.edges.map((e) => e.id)).toEqual(['e1']);
+    expect(next.layout.edges['l1']).toBeUndefined();
   });
 
   it('rejects an end that is not a node', () => {
@@ -358,7 +388,7 @@ describe('addEdge: invalid id', () => {
     );
   });
 
-  it('is checked before self_loop and unknown_node', () => {
+  it('is checked before unknown_node, for a loop as well', () => {
     expectRejected('invalid_id', (d) => addEdge(d, { id: '', type: 't', from: 'a', to: 'a' }));
     expectRejected('invalid_id', (d) => addEdge(d, { id: '', type: 't', from: 'nope', to: 'a' }));
   });

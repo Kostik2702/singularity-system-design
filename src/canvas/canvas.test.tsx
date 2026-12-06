@@ -16,7 +16,7 @@ import { Canvas } from './canvas';
 import { CanvasProvider, useCanvasApi } from './canvas-api';
 import { sampleSchema } from './fixtures';
 import { NODE_TYPE_MIME } from './handlers';
-import { SNAP_STEP } from './metrics';
+import { NODE_HEIGHT, NODE_WIDTH, SNAP_STEP } from './metrics';
 
 const SHEET_WIDTH = 1000;
 const SHEET_HEIGHT = 800;
@@ -220,6 +220,77 @@ describe('Canvas edges', () => {
     expect(screen.getAllByTestId('canvas-edge')).toHaveLength(2);
     act(() => store.getState().undo());
     expect(screen.getAllByTestId('canvas-edge')).toHaveLength(1);
+  });
+
+  describe('an edge from a node to itself', () => {
+    const loopSchema = () => {
+      const schema = sampleSchema();
+      schema.edges.push({
+        id: 'e_loop',
+        type: 'http',
+        from: { node: 'n_ui' },
+        to: { node: 'n_ui' },
+      });
+      return schema;
+    };
+    const pathOf = (id: string) =>
+      edgeEl(id).querySelector('.react-flow__edge-path') as SVGPathElement;
+
+    it('is one canvas-edge with the attributes of any other, its type and the text of its type', () => {
+      mount(createEditorStore(loopSchema()));
+      expect(screen.getAllByTestId('canvas-edge')).toHaveLength(2);
+      const loop = edgeEl('e_loop');
+      expect(loop.getAttribute('data-edge-type')).toBe('http');
+      expect(loop.getAttribute('data-selected')).toBe('false');
+      expect(loop.textContent).toBe('HTTP');
+    });
+
+    it('is drawn as a line that goes out of the node and back, not as a point or a stub', () => {
+      mount(createEditorStore(loopSchema()));
+      const d = pathOf('e_loop').getAttribute('d') ?? '';
+      const numbers = (d.match(/-?\d+(\.\d+)?/g) ?? []).map(Number);
+      const xs = numbers.filter((_, i) => i % 2 === 0);
+      const ys = numbers.filter((_, i) => i % 2 === 1);
+      expect(d.startsWith('M')).toBe(true);
+      expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(NODE_WIDTH / 2);
+      expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(NODE_HEIGHT / 2);
+      expect(pathOf('e_loop').getAttribute('marker-end')).not.toBeNull();
+    });
+
+    it('leaves the line of an ordinary edge as it was', () => {
+      mount(createEditorStore(loopSchema()));
+      expect(pathOf('e_1').getAttribute('d')).not.toBe(pathOf('e_loop').getAttribute('d'));
+      expect(edgeEl('e_1').textContent).toBe('HTTP');
+    });
+
+    it('is selected by a click, and drawn dashed with the text of its new type when it becomes async', () => {
+      const store = mount(createEditorStore(loopSchema()));
+      fireEvent.click(edgeEl('e_loop'));
+      expect(store.getState().selection).toEqual({ nodes: [], edges: ['e_loop'] });
+      expect(edgeEl('e_loop').getAttribute('data-selected')).toBe('true');
+      act(() =>
+        store.getState().dispatch({ type: 'updateEdge', id: 'e_loop', patch: { type: 'async' } }),
+      );
+      expect(edgeEl('e_loop').getAttribute('data-edge-type')).toBe('async');
+      expect(edgeEl('e_loop').textContent).toBe('Async');
+      expect(pathOf('e_loop').style.strokeDasharray).not.toBe('');
+    });
+
+    it('is added by one command and removed and restored by undo and redo', () => {
+      const store = mount();
+      act(() => {
+        store.getState().dispatch({
+          type: 'addEdge',
+          args: { id: 'e_new', type: 'generic', from: 'n_ui', to: 'n_ui' },
+        });
+      });
+      expect(screen.getAllByTestId('canvas-edge')).toHaveLength(2);
+      act(() => store.getState().undo());
+      expect(screen.getAllByTestId('canvas-edge')).toHaveLength(1);
+      act(() => store.getState().redo());
+      expect(screen.getAllByTestId('canvas-edge')).toHaveLength(2);
+      expect(edgeEl('e_new').getAttribute('data-edge-type')).toBe('generic');
+    });
   });
 
   it('draws a connection point on each side of every node but the note', () => {

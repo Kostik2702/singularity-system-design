@@ -44,6 +44,12 @@ describe('parseSchemaFile', () => {
     expect(r).toEqual({ ok: true, data: specExample(), warnings: [] });
   });
 
+  it('accepts an edge from a node to itself, unchanged and without warnings', () => {
+    const f = specExample();
+    f.edges[0]!.to = { node: 'n_ui' };
+    expect(parseSchemaFile(f)).toEqual({ ok: true, data: f, warnings: [] });
+  });
+
   it('keeps unknown keys at every level', () => {
     const f = specExample() as Record<string, unknown> & ReturnType<typeof specExample>;
     f.futureTop = 1;

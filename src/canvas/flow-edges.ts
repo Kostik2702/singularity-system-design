@@ -10,6 +10,8 @@ import {
   EDGE_STROKE_SELECTED,
   NODE_HEIGHT,
   NODE_WIDTH,
+  SELF_LOOP_RADIUS,
+  SELF_LOOP_REACH,
 } from './metrics';
 
 /** React Flow's built-in orthogonal edge: right angles with rounded corners. */
@@ -22,7 +24,39 @@ export interface SchemaEdgeData extends Record<string, unknown> {
   label: string;
 }
 
-export type SchemaFlowEdge = Edge<SchemaEdgeData, typeof FLOW_EDGE_TYPE>;
+/** The edge of a node to itself: it has no other node to run to, so it is its own component (self-loop-edge.tsx). */
+export const LOOP_EDGE_TYPE = 'selfLoop';
+
+export type SchemaFlowEdge = Edge<SchemaEdgeData, typeof FLOW_EDGE_TYPE | typeof LOOP_EDGE_TYPE>;
+
+/** The line of an edge from a node to itself, and the middle of its upper stretch, where the name goes. */
+export interface SelfLoopGeometry {
+  path: string;
+  labelX: number;
+  labelY: number;
+}
+
+/**
+ * The loop of a node on itself: it leaves the node at `start` (the middle of the right side), runs
+ * `SELF_LOOP_REACH` out to the right, up and `SELF_LOOP_REACH` above the node, back to the left over
+ * `end` (the middle of the top side) and comes down into it. The corners are rounded.
+ */
+export function selfLoopGeometry(start: Point, end: Point): SelfLoopGeometry {
+  const r = SELF_LOOP_RADIUS;
+  const right = start.x + SELF_LOOP_REACH;
+  const top = Math.min(start.y, end.y) - SELF_LOOP_REACH;
+  const path = [
+    `M ${start.x} ${start.y}`,
+    `L ${right - r} ${start.y}`,
+    `Q ${right} ${start.y} ${right} ${start.y - r}`,
+    `L ${right} ${top + r}`,
+    `Q ${right} ${top} ${right - r} ${top}`,
+    `L ${end.x + r} ${top}`,
+    `Q ${end.x} ${top} ${end.x} ${top + r}`,
+    `L ${end.x} ${end.y}`,
+  ].join(' ');
+  return { path, labelX: (right + end.x) / 2, labelY: top };
+}
 
 /** The name of the edge; without one (or with a blank one) the label of the type, for an unknown type its key. */
 export function edgeLabel(edge: SchemaEdge): string {
@@ -68,7 +102,10 @@ export function toFlowEdges(
     const label = edgeLabel(edge);
     const color = selected ? 'var(--color-accent)' : 'var(--color-edge)';
     const marker: EdgeMarker = { type: MarkerType.ArrowClosed, color };
-    const sides = nearestSides(position(edge.from.node), position(edge.to.node));
+    const isLoop = edge.from.node === edge.to.node;
+    const sides = isLoop
+      ? { source: Position.Right, target: Position.Top }
+      : nearestSides(position(edge.from.node), position(edge.to.node));
     const attributes: EdgeAttributes = {
       'data-testid': 'canvas-edge',
       'data-edge-id': edge.id,
@@ -77,7 +114,7 @@ export function toFlowEdges(
     };
     return {
       id: edge.id,
-      type: FLOW_EDGE_TYPE,
+      type: isLoop ? LOOP_EDGE_TYPE : FLOW_EDGE_TYPE,
       source: edge.from.node,
       target: edge.to.node,
       sourceHandle: sides.source,
