@@ -1,0 +1,325 @@
+// SSD-47, §5 «Экспорт», сквозные: окно экспорта в веб-сборке с хранилищем `?storage=session`.
+// Проекты кладутся в снимок до загрузки, записанные файлы читаются из него же. Кейсы X2, X8–X15, X17, X18: tests/export/TEST-CASES.md.
+import { expect, test } from '@playwright/test';
+import {
+  asText,
+  fixture,
+  inspectPng,
+  openSeeded,
+  parseXml,
+  runExport,
+  schemaText,
+  seedProjects,
+  stampText,
+  tid,
+  writtenFiles,
+  type SeedProject,
+} from './support';
+
+test.use({ locale: 'ru-RU' });
+
+const CHAT_NAMES = [
+  'Chat UI',
+  'API Gateway',
+  'Chat Server',
+  'Messages DB',
+  'Presence Cache',
+  'Delivery Queue',
+  'Push Provider',
+];
+const ADMIN_NAMES = ['Admin & Co <UI>', 'Отчёты «квартал»'];
+
+const PROJECTS: SeedProject[] = [
+  {
+    folder: 'chat-app',
+    id: 'prj_chatex',
+    name: 'Chat App',
+    schemas: [
+      {
+        id: 'sch_chatex',
+        file: 'schemas/system-overview.json',
+        name: 'Обзор системы',
+        text: fixture('chat.schema.json'),
+      },
+      {
+        id: 'sch_empty01',
+        file: 'schemas/empty.json',
+        name: 'Пустая',
+        text: schemaText('sch_empty01', 'Пустая'),
+      },
+      {
+        id: 'sch_admin01',
+        file: 'schemas/admin.json',
+        name: 'Админка',
+        text: schemaText(
+          'sch_admin01',
+          'Админка',
+          [
+            { id: 'a1', type: 'client', name: ADMIN_NAMES[0]! },
+            { id: 'a2', type: 'service', name: ADMIN_NAMES[1]! },
+          ],
+          [{ id: 'ae1', type: 'http', from: 'a1', to: 'a2' }],
+        ),
+      },
+    ],
+  },
+  {
+    folder: 'dup',
+    id: 'prj_dup001',
+    name: 'Dup',
+    schemas: [
+      {
+        id: 'sch_dup001',
+        file: 'schemas/a.json',
+        name: 'Same',
+        text: schemaText('sch_dup001', 'Same', [{ id: 'd1', type: 'service', name: 'First' }]),
+      },
+      {
+        id: 'sch_dup002',
+        file: 'schemas/b.json',
+        name: 'Same',
+        text: schemaText('sch_dup002', 'Same', [{ id: 'd2', type: 'service', name: 'Second' }]),
+      },
+    ],
+  },
+];
+
+test.beforeEach(async ({ page }) => {
+  await seedProjects(page, PROJECTS);
+});
+
+const base = (p: string) => p.slice(p.lastIndexOf('/') + 1);
+
+test.describe('Экспорт: Markdown', () => {
+  test('X2: «чат» через окно экспорта — записанный файл равен эталону, написанному руками', async ({
+    page,
+  }) => {
+    await openSeeded(page, 'Chat App', 'Обзор системы');
+    const names = await runExport(page, 'Текущая схема', 'markdown');
+    expect(names).toHaveLength(1);
+    const md = await writtenFiles(page, '.md');
+    expect(md).toHaveLength(1);
+    expect(base(md[0]!.path)).toBe('system-overview.md');
+    expect(asText(md[0]!)).toBe(fixture('chat.expected.md.txt'));
+  });
+});
+
+test.describe('Экспорт: SVG', () => {
+  test('X8–X10: разбирается как XML, содержит названия всех узлов и штамп листа', async ({
+    page,
+  }) => {
+    await openSeeded(page, 'Chat App', 'Обзор системы');
+    const live = await stampText(tid(page, 'title-block'));
+    expect(live, 'контроль: на листе штамп с проектом и схемой').toContain('Chat App');
+    await runExport(page, 'Текущая схема', 'svg');
+    const svg = await writtenFiles(page, '.svg');
+    expect(svg).toHaveLength(1);
+    const xml = await parseXml(page, asText(svg[0]!));
+    expect(xml.root).toBe('svg');
+    for (const name of CHAT_NAMES) expect(xml.text, `узел «${name}»`).toContain(name);
+    expect(xml.stamp, 'в картинке есть штамп листа').not.toBeNull();
+    const stamp = xml.stamp!.replace(/\s+/g, ' ').trim();
+    expect(stamp).toContain('Chat App');
+    expect(stamp).toContain('Обзор системы');
+    // каждое слово штампа на листе (проект, схема, номер листа, дата) есть и в штампе картинки
+    for (const token of live.split(' ').filter(Boolean)) {
+      expect(stamp, `слово штампа «${token}»`).toContain(token);
+    }
+    // отрицательный контроль: названий узлов другой схемы в картинке нет
+    for (const other of ADMIN_NAMES) expect(xml.text).not.toContain(other);
+  });
+
+  test('X9: названия с «&», «<» и кавычками экранированы: SVG остаётся корректным XML и несёт названия', async ({
+    page,
+  }) => {
+    await openSeeded(page, 'Chat App', 'Админка');
+    await runExport(page, 'Текущая схема', 'svg');
+    const svg = await writtenFiles(page, '.svg');
+    expect(svg).toHaveLength(1);
+    const xml = await parseXml(page, asText(svg[0]!));
+    for (const name of ADMIN_NAMES) expect(xml.text).toContain(name);
+    expect(xml.text).not.toContain('Presence Cache');
+  });
+});
+
+test.describe('Экспорт: PNG', () => {
+  test('X11–X12: настоящий PNG, не пустой, размеры согласованы с SVG листа; с узлами «чернил» больше, чем без', async ({
+    page,
+  }) => {
+    await openSeeded(page, 'Chat App', 'Обзор системы');
+    await runExport(page, 'Текущая схема', 'png');
+    await runExport(page, 'Текущая схема', 'svg');
+    const png = await writtenFiles(page, '.png');
+    const svg = await writtenFiles(page, '.svg');
+    expect(png).toHaveLength(1);
+    expect(svg).toHaveLength(1);
+    const chat = await inspectPng(page, png[0]!.bytes);
+    expect(chat.signature, 'сигнатура PNG').toBe(true);
+    expect(chat.width).toBeGreaterThan(200);
+    expect(chat.height).toBeGreaterThan(200);
+    expect(chat.colours, 'не однотонный').toBeGreaterThan(2);
+    expect(chat.ink).toBeGreaterThan(1000);
+
+    const xml = await parseXml(page, asText(svg[0]!));
+    const [vw, vh] = (xml.viewBox ?? `0 0 ${xml.width} ${xml.height}`)
+      .split(/[\s,]+/)
+      .slice(2)
+      .map(Number);
+    expect(vw).toBeGreaterThan(0);
+    expect(vh).toBeGreaterThan(0);
+    const scale = chat.width / vw!;
+    expect(scale, 'PNG не мельче SVG').toBeGreaterThanOrEqual(1);
+    expect(chat.height / vh!, 'то же отношение сторон, что у SVG').toBeCloseTo(scale, 1);
+
+    // Габарит листа, посчитанный руками из раскладки chat.schema.json (спека полей не задаёт, поэтому
+    // проверяем «все узлы целиком помещаются» и «не в разы больше»):
+    //   по x узлы стоят в 72…720, узел 184 шириной → 720 − 72 + 184 = 832;
+    //   по y узлы в 96…480, нижний — заметка высотой 88 → 480 + 88 − 96 = 472; ниже узлов штамп
+    //   (проект, схема, лист, дата — четыре строки) не ниже 80, итого высота ≥ 552.
+    // Верхняя граница — втрое больше габарита (поля и запас под штамп не бывают в разы больше узлов).
+    const MIN_W = 832;
+    const MIN_H = 472 + 80;
+    const MAX_W = 3 * MIN_W;
+    const MAX_H = 3 * (472 + 120);
+    expect(vw, 'SVG: все узлы по ширине помещаются').toBeGreaterThanOrEqual(MIN_W);
+    expect(vw, 'SVG: не в разы шире узлов').toBeLessThanOrEqual(MAX_W);
+    expect(vh, 'SVG: узлы и штамп по высоте помещаются').toBeGreaterThanOrEqual(MIN_H);
+    expect(vh, 'SVG: не в разы выше узлов').toBeLessThanOrEqual(MAX_H);
+    expect(chat.width, 'PNG: все узлы по ширине помещаются').toBeGreaterThanOrEqual(MIN_W);
+    expect(chat.width, 'PNG: не в разы шире узлов').toBeLessThanOrEqual(MAX_W * scale);
+    expect(chat.height, 'PNG: узлы и штамп по высоте помещаются').toBeGreaterThanOrEqual(MIN_H);
+    expect(chat.height, 'PNG: не в разы выше узлов').toBeLessThanOrEqual(MAX_H * scale);
+
+    // контроль чувствительности: пустая схема тоже PNG, но «чернил» заметно меньше
+    await tid(page, 'schema-item').filter({ hasText: 'Пустая' }).click();
+    await expect(tid(page, 'title-block')).toContainText('Пустая');
+    await runExport(page, 'Текущая схема', 'png');
+    const all = await writtenFiles(page, '.png');
+    expect(all).toHaveLength(2);
+    const emptyFile = all.find((f) => base(f.path) === 'empty.png');
+    expect(emptyFile, 'файл пустой схемы').toBeDefined();
+    const empty = await inspectPng(page, emptyFile!.bytes);
+    expect(empty.width).toBeGreaterThan(0);
+    expect(empty.height).toBeGreaterThan(0);
+    expect(chat.ink).toBeGreaterThan(empty.ink * 2);
+  });
+});
+
+test.describe('Экспорт: область «весь проект»', () => {
+  test('X13–X14: по файлу на схему в каждом формате; в каждом — узлы своей схемы; «текущая» даёт один', async ({
+    page,
+  }) => {
+    await openSeeded(page, 'Chat App', 'Обзор системы');
+    const one = await runExport(page, 'Текущая схема', 'svg');
+    expect(one, 'X14: область «схема» — один файл').toHaveLength(1);
+
+    const mdNames = await runExport(page, 'Весь проект', 'markdown');
+    const svgNames = await runExport(page, 'Весь проект', 'svg');
+    const pngNames = await runExport(page, 'Весь проект', 'png');
+    expect(svgNames.map(base).sort()).toEqual(['admin.svg', 'empty.svg', 'system-overview.svg']);
+    expect(pngNames.map(base).sort()).toEqual(['admin.png', 'empty.png', 'system-overview.png']);
+    // Markdown: по файлу на схему плюс общий список схем проекта (index.md) — он не «схема»
+    expect(mdNames.map(base).sort()).toEqual([
+      'admin.md',
+      'empty.md',
+      'index.md',
+      'system-overview.md',
+    ]);
+
+    const md = await writtenFiles(page, '.md');
+    const mdBy = new Map(md.map((f) => [base(f.path), asText(f)]));
+    expect(mdBy.get('system-overview.md')).toBe(fixture('chat.expected.md.txt'));
+    expect(mdBy.get('admin.md')).toContain('Admin & Co');
+    expect(mdBy.get('admin.md')).not.toContain('Chat Server');
+    expect(mdBy.get('empty.md')).toContain('Пустая');
+    expect(mdBy.get('empty.md')).not.toContain('Chat');
+    expect(mdBy.get('empty.md')).not.toContain('Admin');
+    for (const name of ['Обзор системы', 'Пустая', 'Админка']) {
+      expect(mdBy.get('index.md'), `индекс называет схему «${name}»`).toContain(name);
+    }
+
+    const svg = await writtenFiles(page, '.svg');
+    expect(svg).toHaveLength(3);
+    const svgBy = new Map<string, string>();
+    for (const f of svg) svgBy.set(base(f.path), (await parseXml(page, asText(f))).text);
+    for (const name of CHAT_NAMES) expect(svgBy.get('system-overview.svg')).toContain(name);
+    for (const name of ADMIN_NAMES) expect(svgBy.get('admin.svg')).toContain(name);
+    expect(svgBy.get('admin.svg')).not.toContain('Chat Server');
+    expect(svgBy.get('empty.svg')).not.toContain('Chat Server');
+
+    const png = await writtenFiles(page, '.png');
+    expect(png).toHaveLength(3);
+    for (const f of png) expect((await inspectPng(page, f.bytes)).width).toBeGreaterThan(0);
+  });
+
+  test('X18: схемы с одинаковым названием не затирают друг друга — два файла, содержимое своё', async ({
+    page,
+  }) => {
+    await page.goto('/?storage=session');
+    await tid(page, 'project-row').filter({ hasText: 'Dup' }).click();
+    await expect(tid(page, 'schema-item')).toHaveCount(2);
+    await tid(page, 'schema-item').first().click();
+    await expect(tid(page, 'title-block')).toContainText('Same');
+    const names = await runExport(page, 'Весь проект', 'svg');
+    expect(new Set(names.map(base)).size).toBe(2);
+    const svg = await writtenFiles(page, '.svg');
+    expect(svg).toHaveLength(2);
+    const texts = await Promise.all(svg.map(async (f) => (await parseXml(page, asText(f))).text));
+    expect(texts.filter((t) => t.includes('First'))).toHaveLength(1);
+    expect(texts.filter((t) => t.includes('Second'))).toHaveLength(1);
+  });
+});
+
+test.describe('Экспорт: пустая схема', () => {
+  for (const format of ['markdown', 'svg', 'png'] as const) {
+    test(`X15: пустая схема экспортируется в ${format} без ошибки, файл не пуст`, async ({
+      page,
+    }) => {
+      await openSeeded(page, 'Chat App', 'Пустая');
+      expect(await tid(page, 'canvas-node').count(), 'контроль: схема правда пуста').toBe(0);
+      const names = await runExport(page, 'Текущая схема', format);
+      expect(names).toHaveLength(1);
+      const ext = format === 'markdown' ? '.md' : `.${format}`;
+      const files = await writtenFiles(page, ext);
+      expect(files).toHaveLength(1);
+      expect(base(files[0]!.path)).toBe(`empty${ext}`);
+      expect(files[0]!.bytes.length).toBeGreaterThan(0);
+      if (format === 'markdown') {
+        const text = asText(files[0]!);
+        expect(text).toContain('Пустая');
+        expect(text.split('\n').filter((l) => l.startsWith('- '))).toEqual([]);
+      } else if (format === 'svg') {
+        const xml = await parseXml(page, asText(files[0]!));
+        expect(xml.root).toBe('svg');
+        expect(xml.stamp).toContain('Chat App');
+        expect(xml.text).not.toContain('Chat UI');
+      } else {
+        const png = await inspectPng(page, files[0]!.bytes);
+        expect(png.signature).toBe(true);
+        expect(png.width).toBeGreaterThan(0);
+        expect(png.colours).toBeGreaterThan(1);
+      }
+    });
+  }
+
+  test('X17: проект из пустой и непустых схем — пустая без узлов, непустые с узлами (проверка видит данные)', async ({
+    page,
+  }) => {
+    await openSeeded(page, 'Chat App', 'Пустая');
+    await runExport(page, 'Весь проект', 'markdown');
+    const md = await writtenFiles(page, '.md');
+    const by = new Map(md.map((f) => [base(f.path), asText(f)]));
+    expect(
+      by
+        .get('empty.md')
+        ?.split('\n')
+        .filter((l) => l.startsWith('- ')),
+    ).toEqual([]);
+    expect(
+      by
+        .get('admin.md')
+        ?.split('\n')
+        .filter((l) => l.startsWith('- ')).length,
+    ).toBeGreaterThan(0);
+  });
+});

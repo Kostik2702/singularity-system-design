@@ -1,0 +1,223 @@
+/// <reference lib="dom" />
+// SSD-47: общие помощники сквозных тестов экспорта. Проект кладётся в хранилище веб-сборки
+// (`?storage=session`) снимком в sessionStorage до загрузки страницы; записанные экспортом файлы
+// читаются оттуда же. Формат снимка: {version:1, nodes:[{path,kind:'dir'}|{path,kind:'file',data:base64}]}.
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { expect, type Locator, type Page } from '@playwright/test';
+import { tid } from '../editor/support';
+
+export { tid };
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+export const fixture = (name: string): string =>
+  readFileSync(path.resolve(here, '../../fixtures/export', name), 'utf8');
+
+const SNAPSHOT_KEY = 'ssd.web-storage.v1';
+const PROJECTS_ROOT = '/projects';
+const STAMP_DATE = '2026-12-07T08:30:00.000Z';
+
+export interface SeedSchema {
+  id: string;
+  file: string; // относительно папки проекта, например «schemas/overview.json»
+  name: string;
+  text: string; // содержимое файла схемы
+}
+
+export interface SeedProject {
+  folder: string;
+  id: string;
+  name: string;
+  schemas: SeedSchema[];
+}
+
+export function schemaText(
+  id: string,
+  name: string,
+  nodes: { id: string; type: string; name: string; description?: string }[] = [],
+  edges: { id: string; type: string; from: string; to: string }[] = [],
+): string {
+  return JSON.stringify({
+    formatVersion: 1,
+    id,
+    kind: 'architecture',
+    name,
+    nodes,
+    edges: edges.map((e) => ({
+      id: e.id,
+      type: e.type,
+      from: { node: e.from },
+      to: { node: e.to },
+    })),
+    layout: {
+      nodes: Object.fromEntries(
+        nodes.map((n, i) => [n.id, { x: 72 + (i % 4) * 216, y: 96 + Math.floor(i / 4) * 172 }]),
+      ),
+      edges: Object.fromEntries(edges.map((e) => [e.id, { waypoints: [] }])),
+    },
+  });
+}
+
+/** Кладёт проекты в снимок хранилища до загрузки страницы; повторная загрузка снимок не затирает. */
+export async function seedProjects(page: Page, projects: SeedProject[]): Promise<void> {
+  const files: Record<string, string> = {};
+  for (const project of projects) {
+    files[`${PROJECTS_ROOT}/${project.folder}/project.json`] = JSON.stringify({
+      formatVersion: 1,
+      id: project.id,
+      name: project.name,
+      createdAt: STAMP_DATE,
+      updatedAt: STAMP_DATE,
+      schemas: project.schemas.map((s) => ({
+        id: s.id,
+        file: s.file,
+        name: s.name,
+        updatedAt: STAMP_DATE,
+      })),
+    });
+    for (const s of project.schemas) files[`${PROJECTS_ROOT}/${project.folder}/${s.file}`] = s.text;
+  }
+  await page.addInitScript(
+    ([key, root, entries]) => {
+      if (sessionStorage.getItem(key as string)) return;
+      const b64 = (text: string) => {
+        const bytes = new TextEncoder().encode(text);
+        let bin = '';
+        for (const b of bytes) bin += String.fromCharCode(b);
+        return btoa(bin);
+      };
+      const dirs = new Set<string>([root as string]);
+      const nodes: { path: string; kind: string; data?: string }[] = [];
+      for (const [p, text] of Object.entries(entries as Record<string, string>)) {
+        const parts = p.split('/');
+        for (let i = 2; i < parts.length; i++) dirs.add(parts.slice(0, i).join('/'));
+        nodes.push({ path: p, kind: 'file', data: b64(text) });
+      }
+      const all = [...[...dirs].map((d) => ({ path: d, kind: 'dir' })), ...nodes];
+      sessionStorage.setItem(key as string, JSON.stringify({ version: 1, nodes: all }));
+    },
+    [SNAPSHOT_KEY, PROJECTS_ROOT, files] as const,
+  );
+}
+
+/** Открывает проект с экрана проектов и схему из списка схем; ждёт лист с этой схемой. */
+export async function openSeeded(page: Page, projectName: string, schemaName: string) {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/?storage=session');
+  const row = tid(page, 'project-row').filter({ hasText: projectName });
+  await expect(row).toHaveCount(1);
+  await row.click();
+  await expect(tid(page, 'schema-list')).toBeVisible();
+  const item = tid(page, 'schema-item').filter({ hasText: schemaName });
+  await expect(item).toHaveCount(1);
+  await item.click();
+  await expect(tid(page, 'title-block')).toContainText(schemaName);
+}
+
+export type Scope = 'Текущая схема' | 'Весь проект';
+export type Format = 'markdown' | 'png' | 'svg';
+
+/** Окно экспорта: выбрать область и формат, запустить; возвращает имена файлов из результата. */
+export async function runExport(page: Page, scope: Scope, format: Format): Promise<string[]> {
+  await tid(page, 'btn-export').click();
+  await expect(tid(page, 'export-dialog')).toBeVisible();
+  // окно дочитывает настройки и папку; до этого его кнопки могут быть перерисованы под рукой
+  await expect(tid(page, 'export-folder')).not.toBeEmpty();
+  await tid(page, 'export-scope').getByText(scope, { exact: true }).click();
+  await tid(page, `export-format-${format}`).click();
+  await tid(page, 'export-run').click();
+  await expect(tid(page, 'export-result')).toBeVisible({ timeout: 30_000 });
+  await expect(tid(page, 'export-error')).toHaveCount(0);
+  const names = await tid(page, 'export-result-file').allTextContents();
+  await tid(page, 'export-cancel').click();
+  await expect(tid(page, 'export-dialog')).toHaveCount(0);
+  return names;
+}
+
+export interface Written {
+  path: string;
+  bytes: number[];
+}
+
+/** Файлы снимка хранилища (только файлы) с путём, оканчивающимся на `suffix`; байты — числами. */
+export async function writtenFiles(page: Page, suffix: string): Promise<Written[]> {
+  return page.evaluate(
+    ([key, ext]) => {
+      const raw = sessionStorage.getItem(key!);
+      if (!raw) return [];
+      const snap = JSON.parse(raw) as { nodes: { path: string; kind: string; data?: string }[] };
+      return snap.nodes
+        .filter((n) => n.kind === 'file' && n.path.endsWith(ext!) && n.data !== undefined)
+        .map((n) => ({
+          path: n.path,
+          bytes: [...Uint8Array.from(atob(n.data!), (c) => c.charCodeAt(0))],
+        }));
+    },
+    [SNAPSHOT_KEY, suffix],
+  );
+}
+
+export const asText = (f: Written): string => new TextDecoder().decode(Uint8Array.from(f.bytes));
+
+/** Разбирает текст как XML в странице; возвращает корень и весь видимый текст. */
+export async function parseXml(
+  page: Page,
+  text: string,
+): Promise<{
+  root: string;
+  text: string;
+  stamp: string | null;
+  width: string | null;
+  height: string | null;
+  viewBox: string | null;
+}> {
+  return page.evaluate((src) => {
+    const doc = new DOMParser().parseFromString(src, 'image/svg+xml');
+    const bad = doc.getElementsByTagName('parsererror');
+    if (bad.length > 0) throw new Error(`SVG не разобран как XML: ${bad[0]!.textContent}`);
+    const el = doc.documentElement;
+    return {
+      root: el.localName,
+      text: el.textContent ?? '',
+      stamp: el.querySelector('[data-testid="export-sheet-stamp"]')?.textContent ?? null,
+      width: el.getAttribute('width'),
+      height: el.getAttribute('height'),
+      viewBox: el.getAttribute('viewBox'),
+    };
+  }, text);
+}
+
+/** Декодирует PNG в странице: размеры, число разных цветов, число пикселей, не равных самому частому цвету. */
+export async function inspectPng(
+  page: Page,
+  bytes: number[],
+): Promise<{ width: number; height: number; colours: number; ink: number; signature: boolean }> {
+  return page.evaluate(async (data) => {
+    const arr = Uint8Array.from(data);
+    const sig = [137, 80, 78, 71, 13, 10, 26, 10].every((b, i) => arr[i] === b);
+    const bmp = await createImageBitmap(new Blob([arr], { type: 'image/png' }));
+    const canvas = document.createElement('canvas');
+    canvas.width = bmp.width;
+    canvas.height = bmp.height;
+    const ctx = canvas.getContext('2d')!;
+    ctx.drawImage(bmp, 0, 0);
+    const px = ctx.getImageData(0, 0, bmp.width, bmp.height).data;
+    const counts = new Map<number, number>();
+    for (let i = 0; i < px.length; i += 4) {
+      const key = ((px[i]! << 24) | (px[i + 1]! << 16) | (px[i + 2]! << 8) | px[i + 3]!) >>> 0;
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    const most = Math.max(...counts.values());
+    return {
+      width: bmp.width,
+      height: bmp.height,
+      colours: counts.size,
+      ink: bmp.width * bmp.height - most,
+      signature: sig,
+    };
+  }, bytes);
+}
+
+export const stampText = async (stamp: Locator): Promise<string> =>
+  ((await stamp.textContent()) ?? '').replace(/\s+/g, ' ').trim();

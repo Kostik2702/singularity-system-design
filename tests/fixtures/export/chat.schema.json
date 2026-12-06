@@ -1,0 +1,129 @@
+{
+  "formatVersion": 1,
+  "id": "sch_chatex",
+  "kind": "architecture",
+  "name": "Обзор системы",
+  "nodes": [
+    {
+      "id": "n_ui",
+      "type": "client",
+      "name": "Chat UI",
+      "description": "Веб-клиент чата",
+      "props": { "tech": "React" }
+    },
+    {
+      "id": "n_gw",
+      "type": "gateway",
+      "name": "API Gateway",
+      "description": "Единая точка входа"
+    },
+    {
+      "id": "n_srv",
+      "type": "service",
+      "name": "Chat Server",
+      "description": "Держит соединения с клиентами",
+      "props": { "tech": "Go" }
+    },
+    {
+      "id": "n_db",
+      "type": "database",
+      "name": "Messages DB",
+      "description": "Хранит историю сообщений",
+      "props": { "tech": "PostgreSQL" }
+    },
+    {
+      "id": "n_cache",
+      "type": "cache",
+      "name": "Presence Cache",
+      "description": "Хранит статус онлайн",
+      "props": { "tech": "Redis" }
+    },
+    {
+      "id": "n_q",
+      "type": "queue",
+      "name": "Delivery Queue",
+      "description": "Очередь доставки",
+      "props": { "tech": "Kafka" }
+    },
+    {
+      "id": "n_push",
+      "type": "external",
+      "name": "Push Provider",
+      "description": "Доставляет уведомления"
+    },
+    {
+      "id": "n_note",
+      "type": "note",
+      "name": "Вопрос",
+      "description": "Нужен ли офлайн-режим"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e_ws",
+      "type": "websocket",
+      "from": { "node": "n_ui" },
+      "to": { "node": "n_srv" },
+      "name": "Обмен сообщениями"
+    },
+    {
+      "id": "e_http",
+      "type": "http",
+      "from": { "node": "n_ui" },
+      "to": { "node": "n_gw" },
+      "name": "Авторизация"
+    },
+    {
+      "id": "e_grpc",
+      "type": "grpc",
+      "from": { "node": "n_gw" },
+      "to": { "node": "n_srv" }
+    },
+    {
+      "id": "e_data",
+      "type": "data",
+      "from": { "node": "n_srv" },
+      "to": { "node": "n_db" }
+    },
+    {
+      "id": "e_cache",
+      "type": "data",
+      "from": { "node": "n_srv" },
+      "to": { "node": "n_cache" }
+    },
+    {
+      "id": "e_async",
+      "type": "async",
+      "from": { "node": "n_srv" },
+      "to": { "node": "n_q" },
+      "name": "Доставка"
+    },
+    {
+      "id": "e_gen",
+      "type": "generic",
+      "from": { "node": "n_q" },
+      "to": { "node": "n_push" }
+    }
+  ],
+  "layout": {
+    "nodes": {
+      "n_ui": { "x": 72, "y": 268 },
+      "n_gw": { "x": 288, "y": 268 },
+      "n_srv": { "x": 504, "y": 268 },
+      "n_cache": { "x": 504, "y": 96 },
+      "n_db": { "x": 720, "y": 268 },
+      "n_q": { "x": 504, "y": 440 },
+      "n_push": { "x": 720, "y": 440 },
+      "n_note": { "x": 72, "y": 480 }
+    },
+    "edges": {
+      "e_ws": { "waypoints": [] },
+      "e_http": { "waypoints": [] },
+      "e_grpc": { "waypoints": [] },
+      "e_data": { "waypoints": [] },
+      "e_cache": { "waypoints": [] },
+      "e_async": { "waypoints": [] },
+      "e_gen": { "waypoints": [] }
+    }
+  }
+}

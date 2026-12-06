@@ -1,0 +1,22 @@
+# Обзор системы
+
+## Узлы
+- **Chat UI** (client) — Веб-клиент чата. Технология: React.
+- **API Gateway** (gateway) — Единая точка входа.
+- **Chat Server** (service) — Держит соединения с клиентами. Технология: Go.
+- **Messages DB** (database) — Хранит историю сообщений. Технология: PostgreSQL.
+- **Presence Cache** (cache) — Хранит статус онлайн. Технология: Redis.
+- **Delivery Queue** (queue) — Очередь доставки. Технология: Kafka.
+- **Push Provider** (external) — Доставляет уведомления.
+
+## Связи
+- Chat UI ↔ Chat Server, WebSocket: Обмен сообщениями.
+- Chat UI → API Gateway, HTTP: Авторизация.
+- API Gateway → Chat Server, gRPC.
+- Chat Server → Messages DB, Data.
+- Chat Server → Presence Cache, Data.
+- Chat Server → Delivery Queue, Async: Доставка.
+- Delivery Queue → Push Provider, Generic.
+
+## Заметки
+- **Вопрос** — Нужен ли офлайн-режим.
