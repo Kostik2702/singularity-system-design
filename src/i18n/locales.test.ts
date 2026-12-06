@@ -56,16 +56,24 @@ describe('locales', () => {
 
   it('у каждого ключа-числительного ровно нужные формы языка', () => {
     for (const lang of ['en', 'ru', 'uk'] as const) {
-      for (const base of ['count.nodes', 'count.edges']) {
+      const pluralBases = new Set(
+        ['en', 'ru', 'uk'].flatMap((l) =>
+          Object.keys(flat[l as keyof typeof flat])
+            .filter((k) => PLURAL.test(k))
+            .map(baseOf),
+        ),
+      );
+      expect(pluralBases.size, 'числительные найдены').toBeGreaterThan(0);
+      for (const base of pluralBases) {
         expect(formsOf(lang, base), `${lang}: ${base}`).toEqual([...FORMS[lang]].sort());
       }
     }
   });
 
-  it('ключи вида <область>.<имя>, формы числительных везде содержат {{count}}', () => {
+  it('ключи вида <область>.<имя> (2-4 уровня), формы числительных везде содержат {{count}}', () => {
     for (const lang of ['en', 'ru', 'uk'] as const) {
       for (const key of Object.keys(flat[lang])) {
-        expect(key, lang).toMatch(/^[a-z]+\.[A-Za-z]+(_[a-z]+)?$/);
+        expect(key, lang).toMatch(/^[a-z]+(\.[A-Za-z]+){1,3}(_[a-z]+)?$/);
         if (PLURAL.test(key)) expect(flat[lang][key], `${lang}: ${key}`).toContain('{{count}}');
       }
     }

@@ -12,5 +12,122 @@
     "edges_one": "{{count}} зв'язок",
     "edges_few": "{{count}} зв'язки",
     "edges_many": "{{count}} зв'язків"
+  },
+  "projects": {
+    "title": "Проєкти",
+    "subtitle": "Кожен проєкт — окрема тека зі схемами на диску.",
+    "createProject": "Створити проєкт",
+    "diagramCount_one": "{{count}} схема",
+    "diagramCount_few": "{{count}} схеми",
+    "diagramCount_many": "{{count}} схем",
+    "modified": "змінено {{date}}",
+    "folder": "Тека проєктів",
+    "changeFolder": "Змінити теку",
+    "create": {
+      "name": "Назва проєкту"
+    },
+    "empty": "Проєктів поки немає. Створіть перший."
+  },
+  "editor": {
+    "topBar": {
+      "undo": "Скасувати",
+      "redo": "Повторити",
+      "export": "Експорт"
+    },
+    "left": {
+      "diagrams": "Схеми",
+      "createDiagram": "Створити схему",
+      "nodes": "Вузли",
+      "dragHint": "Перетягніть вузол на аркуш",
+      "rename": "Перейменувати"
+    },
+    "inspector": {
+      "name": "Назва",
+      "type": "Тип",
+      "description": "Опис",
+      "nodeEdges": "Зв’язки вузла",
+      "from": "Звідки",
+      "to": "Куди",
+      "deleteNode": "Видалити вузол",
+      "deleteEdge": "Видалити зв’язок",
+      "nothingSelected": "Нічого не вибрано",
+      "direction": {
+        "outgoing": "вихідний",
+        "incoming": "вхідний",
+        "both": "в обидва боки"
+      }
+    },
+    "status": {
+      "saved": "Збережено",
+      "unsaved": "Не збережено",
+      "saving": "Зберігається",
+      "saveError": "Помилка збереження",
+      "autosave": "Автозбереження",
+      "fitView": "Показати все"
+    },
+    "titleBlock": {
+      "project": "Проєкт",
+      "diagram": "Схема",
+      "sheet": "Аркуш",
+      "sheetOf": "{{current}} з {{total}}",
+      "modified": "Змінено"
+    }
+  },
+  "settings": {
+    "title": "Налаштування",
+    "language": "Мова",
+    "theme": {
+      "title": "Тема",
+      "dark": "Темна",
+      "light": "Світла",
+      "system": "Як у системі"
+    },
+    "autosave": {
+      "title": "Автозбереження",
+      "hint": "Зміни зберігаються самі, без натискання «Зберегти»."
+    },
+    "projectsFolder": "Тека проєктів"
+  },
+  "export": {
+    "title": "Експорт",
+    "scope": {
+      "title": "Що експортувати",
+      "currentDiagram": "Поточна схема",
+      "wholeProject": "Увесь проєкт"
+    },
+    "format": {
+      "title": "Формат",
+      "markdown": {
+        "title": "Специфікація в Markdown",
+        "hint": "Текст для виконавця: вузли з типами й описами, зв’язки з напрямками."
+      },
+      "png": {
+        "title": "Зображення PNG",
+        "hint": "Аркуш зі штампом, для документів і чатів."
+      },
+      "svg": {
+        "title": "Зображення SVG",
+        "hint": "Той самий аркуш у векторі: не втрачає чіткості при збільшенні."
+      }
+    },
+    "destination": "Куди зберегти",
+    "chooseFolder": "Вибрати теку",
+    "run": "Експортувати",
+    "result": {
+      "success": "Експорт завершено: {{path}}",
+      "failure": "Не вдалося виконати експорт."
+    }
+  },
+  "errors": {
+    "readFailed": "Не вдалося прочитати файл: {{path}}",
+    "writeFailed": "Не вдалося записати файл: {{path}}",
+    "fileCorrupted": "Файл пошкоджено: {{path}}",
+    "fileTooNew": "Файл створено новішою версією застосунку: {{path}}",
+    "folderUnavailable": "Тека недоступна: {{path}}"
+  },
+  "registry": {
+    "field": {
+      "tech": "Технологія"
+    }
   }
 }

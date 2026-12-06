@@ -12,5 +12,122 @@
     "edges_one": "{{count}} связь",
     "edges_few": "{{count}} связи",
     "edges_many": "{{count}} связей"
+  },
+  "projects": {
+    "title": "Проекты",
+    "subtitle": "Каждый проект — отдельная папка со схемами на диске.",
+    "createProject": "Создать проект",
+    "diagramCount_one": "{{count}} схема",
+    "diagramCount_few": "{{count}} схемы",
+    "diagramCount_many": "{{count}} схем",
+    "modified": "изменён {{date}}",
+    "folder": "Папка проектов",
+    "changeFolder": "Изменить папку",
+    "create": {
+      "name": "Название проекта"
+    },
+    "empty": "Проектов пока нет. Создайте первый."
+  },
+  "editor": {
+    "topBar": {
+      "undo": "Отменить",
+      "redo": "Повторить",
+      "export": "Экспорт"
+    },
+    "left": {
+      "diagrams": "Схемы",
+      "createDiagram": "Создать схему",
+      "nodes": "Узлы",
+      "dragHint": "Перетащите узел на лист",
+      "rename": "Переименовать"
+    },
+    "inspector": {
+      "name": "Название",
+      "type": "Тип",
+      "description": "Описание",
+      "nodeEdges": "Связи узла",
+      "from": "Откуда",
+      "to": "Куда",
+      "deleteNode": "Удалить узел",
+      "deleteEdge": "Удалить связь",
+      "nothingSelected": "Ничего не выбрано",
+      "direction": {
+        "outgoing": "исходящая",
+        "incoming": "входящая",
+        "both": "в обе стороны"
+      }
+    },
+    "status": {
+      "saved": "Сохранено",
+      "unsaved": "Не сохранено",
+      "saving": "Сохраняется",
+      "saveError": "Ошибка сохранения",
+      "autosave": "Автосохранение",
+      "fitView": "Показать всё"
+    },
+    "titleBlock": {
+      "project": "Проект",
+      "diagram": "Схема",
+      "sheet": "Лист",
+      "sheetOf": "{{current}} из {{total}}",
+      "modified": "Изменено"
+    }
+  },
+  "settings": {
+    "title": "Настройки",
+    "language": "Язык",
+    "theme": {
+      "title": "Тема",
+      "dark": "Тёмная",
+      "light": "Светлая",
+      "system": "Как в системе"
+    },
+    "autosave": {
+      "title": "Автосохранение",
+      "hint": "Изменения сохраняются сами, без нажатия «Сохранить»."
+    },
+    "projectsFolder": "Папка проектов"
+  },
+  "export": {
+    "title": "Экспорт",
+    "scope": {
+      "title": "Что экспортировать",
+      "currentDiagram": "Текущая схема",
+      "wholeProject": "Весь проект"
+    },
+    "format": {
+      "title": "Формат",
+      "markdown": {
+        "title": "Спека в Markdown",
+        "hint": "Текст для исполнителя: узлы с типами и описаниями, связи с направлениями."
+      },
+      "png": {
+        "title": "Картинка PNG",
+        "hint": "Лист со штампом, для документов и чатов."
+      },
+      "svg": {
+        "title": "Картинка SVG",
+        "hint": "Тот же лист в векторе: не теряет чёткость при увеличении."
+      }
+    },
+    "destination": "Куда сохранить",
+    "chooseFolder": "Выбрать папку",
+    "run": "Экспортировать",
+    "result": {
+      "success": "Экспорт готов: {{path}}",
+      "failure": "Не удалось выполнить экспорт."
+    }
+  },
+  "errors": {
+    "readFailed": "Не удалось прочитать файл: {{path}}",
+    "writeFailed": "Не удалось записать файл: {{path}}",
+    "fileCorrupted": "Файл повреждён: {{path}}",
+    "fileTooNew": "Файл создан более новой версией приложения: {{path}}",
+    "folderUnavailable": "Папка недоступна: {{path}}"
+  },
+  "registry": {
+    "field": {
+      "tech": "Технология"
+    }
   }
 }

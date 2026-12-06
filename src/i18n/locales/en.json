@@ -10,5 +10,121 @@
     "nodes_other": "{{count}} nodes",
     "edges_one": "{{count}} edge",
     "edges_other": "{{count}} edges"
+  },
+  "projects": {
+    "title": "Projects",
+    "subtitle": "Each project is a folder of diagrams on your disk.",
+    "createProject": "New project",
+    "diagramCount_one": "{{count}} diagram",
+    "diagramCount_other": "{{count}} diagrams",
+    "modified": "modified {{date}}",
+    "folder": "Projects folder",
+    "changeFolder": "Change folder",
+    "create": {
+      "name": "Project name"
+    },
+    "empty": "No projects yet. Create your first one."
+  },
+  "editor": {
+    "topBar": {
+      "undo": "Undo",
+      "redo": "Redo",
+      "export": "Export"
+    },
+    "left": {
+      "diagrams": "Diagrams",
+      "createDiagram": "New diagram",
+      "nodes": "Nodes",
+      "dragHint": "Drag a node onto the sheet",
+      "rename": "Rename"
+    },
+    "inspector": {
+      "name": "Name",
+      "type": "Type",
+      "description": "Description",
+      "nodeEdges": "Node edges",
+      "from": "From",
+      "to": "To",
+      "deleteNode": "Delete node",
+      "deleteEdge": "Delete edge",
+      "nothingSelected": "Nothing selected",
+      "direction": {
+        "outgoing": "outgoing",
+        "incoming": "incoming",
+        "both": "both ways"
+      }
+    },
+    "status": {
+      "saved": "Saved",
+      "unsaved": "Unsaved",
+      "saving": "Saving",
+      "saveError": "Save failed",
+      "autosave": "Autosave",
+      "fitView": "Fit to view"
+    },
+    "titleBlock": {
+      "project": "Project",
+      "diagram": "Diagram",
+      "sheet": "Sheet",
+      "sheetOf": "{{current}} of {{total}}",
+      "modified": "Modified"
+    }
+  },
+  "settings": {
+    "title": "Settings",
+    "language": "Language",
+    "theme": {
+      "title": "Theme",
+      "dark": "Dark",
+      "light": "Light",
+      "system": "Match system"
+    },
+    "autosave": {
+      "title": "Autosave",
+      "hint": "Changes are saved automatically, no need to press Save."
+    },
+    "projectsFolder": "Projects folder"
+  },
+  "export": {
+    "title": "Export",
+    "scope": {
+      "title": "What to export",
+      "currentDiagram": "Current diagram",
+      "wholeProject": "Whole project"
+    },
+    "format": {
+      "title": "Format",
+      "markdown": {
+        "title": "Markdown spec",
+        "hint": "Text for the implementer: nodes with types and descriptions, edges with directions."
+      },
+      "png": {
+        "title": "PNG image",
+        "hint": "The sheet with its title block, for documents and chats."
+      },
+      "svg": {
+        "title": "SVG image",
+        "hint": "The same sheet as vector: stays sharp at any zoom."
+      }
+    },
+    "destination": "Save to",
+    "chooseFolder": "Choose folder",
+    "run": "Export",
+    "result": {
+      "success": "Export complete: {{path}}",
+      "failure": "Export failed."
+    }
+  },
+  "errors": {
+    "readFailed": "Could not read the file: {{path}}",
+    "writeFailed": "Could not write the file: {{path}}",
+    "fileCorrupted": "The file is damaged: {{path}}",
+    "fileTooNew": "The file was created by a newer version of the app: {{path}}",
+    "folderUnavailable": "The folder is unavailable: {{path}}"
+  },
+  "registry": {
+    "field": {
+      "tech": "Technology"
+    }
   }
 }
