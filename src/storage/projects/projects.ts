@@ -190,7 +190,11 @@ export async function loadSchema(
 ): Promise<ProjectResult<SchemaFile>> {
   const located = locate(adapter, project, schemaId);
   if (!located.ok) return located;
-  return readParsed(adapter, located.value.path, parseSchemaFile);
+  const read = await readParsed(adapter, located.value.path, parseSchemaFile);
+  // A save finds the entry by the id inside the file; a mismatch would make it overwrite another schema's file.
+  if (read.ok && read.value.id !== schemaId)
+    return fail({ code: 'corrupt', path: located.value.path });
+  return read;
 }
 
 function touched(project: Project, changes: Partial<ProjectFile>, now: string): ProjectFile {

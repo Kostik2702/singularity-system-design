@@ -704,6 +704,37 @@ describe('deleteSchema', () => {
 });
 
 describe('loadSchema and saveSchema', () => {
+  it('refuses a file whose id differs from its manifest entry, and leaves every file alone', async () => {
+    const { storage, project } = await setup(new MemoryStorage());
+    const created = unwrap(await createSchema(storage, project, 'Alpha', at(T1)));
+    const original = '/projects/chat-app/schemas/alpha.json';
+    const copy = '/projects/chat-app/schemas/copy.json';
+    await storage.writeText(copy, await storage.readText(original));
+    const manifestPath = '/projects/chat-app/project.json';
+    const manifest = JSON.parse(await storage.readText(manifestPath)) as {
+      schemas: { id: string; file: string; name: string; updatedAt: string }[];
+    };
+    manifest.schemas.push({
+      id: 'sch_copy0001',
+      file: 'schemas/copy.json',
+      name: 'Copy',
+      updatedAt: T1,
+    });
+    await storage.writeText(manifestPath, JSON.stringify(manifest));
+    const reopened = unwrap(await openProject(storage, project.dir));
+    const before = await storage.readText(original);
+    const copyBefore = await storage.readText(copy);
+
+    const result = await loadSchema(storage, reopened, 'sch_copy0001');
+
+    expect(result).toEqual({ ok: false, error: { code: 'corrupt', path: copy } });
+    expect(await storage.readText(original)).toBe(before);
+    expect(await storage.readText(copy)).toBe(copyBefore);
+    expect(unwrap(await loadSchema(storage, reopened, created.schema.id)).id).toBe(
+      created.schema.id,
+    );
+  });
+
   it('saves a schema, sets updatedAt in project.json, and reads it back', async () => {
     const { storage, project } = await setup(new MemoryStorage());
     const created = unwrap(await createSchema(storage, project, 'Overview', at(T1)));
