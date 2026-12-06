@@ -336,7 +336,7 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
 
       const manifest = json(await b.readRaw(b.adapter.join(project.dir, 'project.json')));
       expect(manifest['schemas']).toEqual([
-        { id: made.schema.id, file: entry?.file, name: 'System overview' },
+        { id: made.schema.id, file: entry?.file, name: 'System overview', updatedAt: ISO_2 },
       ]);
       expect(manifest['updatedAt']).toBe(ISO_2);
       expect(manifest['createdAt']).toBe(ISO_1);
@@ -419,6 +419,7 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
         id: first.schema.id,
         file: entryBefore?.file,
         name: 'Совсем новое имя',
+        updatedAt: ISO_2,
       });
       const file = json(await b.readRaw(b.adapter.join(before.dir, entryBefore?.file ?? '?')));
       expect(file['name']).toBe('Совсем новое имя');
