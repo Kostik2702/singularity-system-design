@@ -40,6 +40,21 @@ export interface EdgePatch {
   props?: Record<string, unknown>;
 }
 
+// Same id the file parser reserves: a layout key under it is silently dropped on load.
+const RESERVED_ID = '__proto__';
+
+function assertIdValid(id: string): void {
+  if (id === '' || id === RESERVED_ID) {
+    throw new ModelError('invalid_id', `Id "${id}" is not allowed`);
+  }
+}
+
+function assertFinitePosition(x: number, y: number): void {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) {
+    throw new ModelError('invalid_position', `Position (${x}, ${y}) must be finite numbers`);
+  }
+}
+
 function assertIdFree(draft: SchemaFile, id: string): void {
   if (draft.nodes.some((n) => n.id === id) || draft.edges.some((e) => e.id === id)) {
     throw new ModelError('duplicate_id', `Id "${id}" is already taken`);
@@ -75,8 +90,10 @@ function setOptionalText(
   else target[key] = trimmed;
 }
 
-/** Checks: duplicate_id, then empty_name. */
+/** Checks in order: invalid_id, invalid_position, duplicate_id, empty_name. */
 export function addNode(draft: SchemaFile, args: AddNodeArgs): void {
+  assertIdValid(args.id);
+  assertFinitePosition(args.position.x, args.position.y);
   assertIdFree(draft, args.id);
   const name = trimmedName(args.name, 'node');
   draft.nodes.push({ id: args.id, type: args.type, name });
@@ -94,9 +111,15 @@ export function updateNode(draft: SchemaFile, id: string, patch: NodePatch): voi
   if (patch.props !== undefined) node.props = patch.props;
 }
 
-/** All-or-nothing. Checks: not_found for any id. A repeated id is allowed, the last position wins. */
+/**
+ * All-or-nothing. Checks per move, in list order: not_found, then invalid_position; the first failing move
+ * decides the error. A repeated id is allowed, the last position wins.
+ */
 export function moveNodes(draft: SchemaFile, moves: readonly NodeMove[]): void {
-  for (const m of moves) findNode(draft, m.id);
+  for (const m of moves) {
+    findNode(draft, m.id);
+    assertFinitePosition(m.x, m.y);
+  }
   for (const m of moves) {
     const position = draft.layout.nodes[m.id];
     if (position === undefined) draft.layout.nodes[m.id] = { x: m.x, y: m.y };
@@ -124,8 +147,9 @@ export function removeNodes(draft: SchemaFile, ids: readonly string[]): void {
   for (const id of doomedEdges) delete draft.layout.edges[id];
 }
 
-/** Checks in order: duplicate_id, self_loop, unknown_node (from, then to). Parallel edges are allowed. */
+/** Checks in order: invalid_id, duplicate_id, self_loop, unknown_node (from, then to). Parallel edges are allowed. */
 export function addEdge(draft: SchemaFile, args: AddEdgeArgs): void {
+  assertIdValid(args.id);
   assertIdFree(draft, args.id);
   if (args.from === args.to) {
     throw new ModelError('self_loop', `Edge "${args.id}" connects node "${args.from}" to itself`);

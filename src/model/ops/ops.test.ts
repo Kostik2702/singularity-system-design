@@ -87,6 +87,33 @@ describe('addNode', () => {
   });
 });
 
+describe('addNode: invalid input', () => {
+  const add =
+    (id: string, x: number, y: number): Op =>
+    (d) =>
+      addNode(d, { id, type: 't', name: 'X', position: { x, y } });
+
+  it('rejects a coordinate that is not a finite number', () => {
+    for (const bad of [NaN, Infinity, -Infinity]) {
+      expectRejected('invalid_position', add('n', bad, 0));
+      expectRejected('invalid_position', add('n', 0, bad));
+    }
+  });
+
+  it('rejects an empty id and the reserved id', () => {
+    expectRejected('invalid_id', add('', 0, 0));
+    expectRejected('invalid_id', add('__proto__', 0, 0));
+  });
+
+  it('checks the id first, then the position, then duplicate_id and the name', () => {
+    expectRejected('invalid_id', add('', NaN, 0));
+    expectRejected('invalid_position', add('a', NaN, 0));
+    expectRejected('invalid_position', (d) =>
+      addNode(d, { id: 'n', type: 't', name: ' ', position: { x: NaN, y: 0 } }),
+    );
+  });
+});
+
 describe('updateNode', () => {
   it('changes name (trimmed), type, description and props', () => {
     const next = run((d) =>
@@ -202,6 +229,49 @@ describe('moveNodes', () => {
   });
 });
 
+describe('moveNodes: invalid position', () => {
+  it('rejects a coordinate that is not a finite number', () => {
+    for (const bad of [NaN, Infinity, -Infinity]) {
+      expectRejected('invalid_position', (d) => moveNodes(d, [{ id: 'a', x: bad, y: 0 }]));
+      expectRejected('invalid_position', (d) => moveNodes(d, [{ id: 'a', x: 0, y: bad }]));
+    }
+  });
+
+  it('is all-or-nothing: the third move is bad, the first two are not applied', () => {
+    for (const bad of [NaN, Infinity, -Infinity]) {
+      expectRejected('invalid_position', (d) =>
+        moveNodes(d, [
+          { id: 'a', x: 100, y: 100 },
+          { id: 'b', x: 200, y: 200 },
+          { id: 'c', x: bad, y: 300 },
+        ]),
+      );
+      expectRejected('invalid_position', (d) =>
+        moveNodes(d, [
+          { id: 'a', x: 100, y: 100 },
+          { id: 'b', x: 200, y: 200 },
+          { id: 'c', x: 300, y: bad },
+        ]),
+      );
+    }
+  });
+
+  it('the first failing move in list order decides the error', () => {
+    expectRejected('invalid_position', (d) =>
+      moveNodes(d, [
+        { id: 'a', x: NaN, y: 0 },
+        { id: 'nope', x: 0, y: 0 },
+      ]),
+    );
+    expectRejected('not_found', (d) =>
+      moveNodes(d, [
+        { id: 'nope', x: 0, y: 0 },
+        { id: 'a', x: NaN, y: 0 },
+      ]),
+    );
+  });
+});
+
 describe('removeNodes', () => {
   it('removes the nodes, their edges and their layout, and leaves the rest alone', () => {
     const next = run((d) => removeNodes(d, ['b']));
@@ -277,6 +347,20 @@ describe('addEdge', () => {
   it('rejects an id taken by an edge or by a node', () => {
     expectRejected('duplicate_id', (d) => addEdge(d, { id: 'e1', type: 't', from: 'a', to: 'b' }));
     expectRejected('duplicate_id', (d) => addEdge(d, { id: 'c', type: 't', from: 'a', to: 'b' }));
+  });
+});
+
+describe('addEdge: invalid id', () => {
+  it('rejects an empty id and the reserved id', () => {
+    expectRejected('invalid_id', (d) => addEdge(d, { id: '', type: 't', from: 'a', to: 'b' }));
+    expectRejected('invalid_id', (d) =>
+      addEdge(d, { id: '__proto__', type: 't', from: 'a', to: 'b' }),
+    );
+  });
+
+  it('is checked before self_loop and unknown_node', () => {
+    expectRejected('invalid_id', (d) => addEdge(d, { id: '', type: 't', from: 'a', to: 'a' }));
+    expectRejected('invalid_id', (d) => addEdge(d, { id: '', type: 't', from: 'nope', to: 'a' }));
   });
 });
 
@@ -392,6 +476,34 @@ describe('through Immer', () => {
     expect(result.data.edges.map((e) => e.id)).toEqual(['e3', 'e9']);
     expect(result.data.layout.nodes['n1']).toEqual({ x: 50, y: 60 });
     expect(result.data.layout.edges).toEqual({ e3: { waypoints: [] }, e9: { waypoints: [] } });
+  });
+
+  it('a long chain of all eight operations gives a file that parseSchemaFile accepts as is', () => {
+    const next = produce(base(), (d) => {
+      addNode(d, { id: 'n1', type: 'cache', name: 'Redis', position: { x: 10.5, y: -10 } });
+      addNode(d, { id: 'n2', type: 'queue', name: ' Kafka ', position: { x: 0, y: 0 } });
+      addNode(d, { id: 'n3', type: 'db', name: 'PG', position: { x: 1e6, y: -1e6 } });
+      addEdge(d, { id: 'x1', type: 'http', from: 'a', to: 'n1' });
+      addEdge(d, { id: 'x2', type: 'http', from: 'n1', to: 'n2' });
+      addEdge(d, { id: 'x3', type: 'http', from: 'n2', to: 'n3' });
+      updateNode(d, 'n1', { name: 'Redis 2', description: 'cache', props: { ttl: 5 } });
+      updateNode(d, 'n3', { type: 'storage' });
+      updateEdge(d, 'x1', { name: 'reads', props: { qos: 1 } });
+      updateEdge(d, 'x2', { description: 'async' });
+      moveNodes(d, [
+        { id: 'n1', x: 50, y: 60 },
+        { id: 'n2', x: -70, y: 0.25 },
+        { id: 'a', x: 0, y: 0 },
+      ]);
+      removeEdges(d, ['x3', 'e2']);
+      removeNodes(d, ['n3', 'b']);
+      renameSchema(d, ' Final ');
+    });
+    const result = parseSchemaFile(next);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.warnings).toEqual([]);
+    expect(result.data).toEqual(next);
   });
 
   it('a failure in the middle of a recipe rejects the whole produce', () => {

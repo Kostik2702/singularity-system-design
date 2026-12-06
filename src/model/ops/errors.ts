@@ -1,5 +1,11 @@
 export type ModelErrorCode =
-  'empty_name' | 'self_loop' | 'unknown_node' | 'duplicate_id' | 'not_found';
+  | 'empty_name'
+  | 'self_loop'
+  | 'unknown_node'
+  | 'duplicate_id'
+  | 'not_found'
+  | 'invalid_position'
+  | 'invalid_id';
 
 /** Thrown by an operation before it writes anything to the draft. */
 export class ModelError extends Error {
