@@ -16,6 +16,18 @@ function parentDir(path: string): string {
 }
 
 /**
+ * First run: the projects folder does not exist yet and only `createProject` would make it. A failure is
+ * not fatal: the projects screen reports a folder it cannot read, and the user can pick another one.
+ */
+async function ensureDefaultProjectsRoot(platform: Platform): Promise<void> {
+  try {
+    await platform.storage.mkdir(platform.defaultProjectsRoot);
+  } catch {
+    // Swallowed on purpose, see above.
+  }
+}
+
+/**
  * Picks the platform, reads the settings and applies theme and language. Rejects when the storage is
  * unusable; a bad settings FILE does not reject (defaults and warnings come back instead).
  */
@@ -25,6 +37,7 @@ export async function boot(load: PlatformLoader): Promise<BootResult> {
   const dir = parentDir(platform.settingsPath);
   if (dir !== '') await platform.storage.mkdir(dir);
   const { settings, warnings } = await loadSettings(platform.storage, platform.settingsPath);
+  if (settings.projectsRoot === null) await ensureDefaultProjectsRoot(platform);
   applyTheme(settings.theme);
   initI18n(settings.language);
   return { platform, settings, warnings };

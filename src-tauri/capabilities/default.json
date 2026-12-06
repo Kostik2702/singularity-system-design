@@ -1,7 +1,35 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Базовые права окна. Права на fs и dialog не выдаются: их настраивает SSD-32.",
+  "description": "Права окна: диск только в папке проектов по умолчанию и в папке настроек приложения; остальные папки добавляются выбором в системном диалоге.",
   "windows": ["main"],
-  "permissions": ["core:default"]
+  "permissions": [
+    "core:default",
+    "core:window:allow-destroy",
+    "dialog:allow-open",
+    "fs:allow-mkdir",
+    "fs:allow-read-dir",
+    "fs:allow-read-text-file",
+    "fs:allow-remove",
+    "fs:allow-rename",
+    "fs:allow-write-file",
+    "fs:allow-write-text-file",
+    {
+      "identifier": "fs:allow-exists",
+      "allow": [{ "path": "$DOCUMENT" }, { "path": "$CONFIG" }]
+    },
+    {
+      "identifier": "fs:allow-stat",
+      "allow": [{ "path": "$DOCUMENT" }, { "path": "$CONFIG" }]
+    },
+    {
+      "identifier": "fs:scope",
+      "allow": [
+        { "path": "$DOCUMENT/singularity-system-design" },
+        { "path": "$DOCUMENT/singularity-system-design/**" },
+        { "path": "$APPCONFIG" },
+        { "path": "$APPCONFIG/**" }
+      ]
+    }
+  ]
 }

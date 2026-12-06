@@ -207,14 +207,25 @@ describe('pickDirectory', () => {
     const open = await dialogOpen();
     open.mockReset().mockResolvedValue('/home/u/proj');
     expect(await pickDirectory()).toBe('/home/u/proj');
-    expect(open).toHaveBeenLastCalledWith({ directory: true, multiple: false });
+    expect(open).toHaveBeenLastCalledWith({ directory: true, multiple: false, recursive: true });
     await pickDirectory({ title: 'Pick', defaultPath: '/home/u' });
     expect(open).toHaveBeenLastCalledWith({
       directory: true,
       multiple: false,
+      recursive: true,
       title: 'Pick',
       defaultPath: '/home/u',
     });
+  });
+
+  it('always asks for a recursive scope, so subfolders of the chosen folder stay reachable', async () => {
+    const open = await dialogOpen();
+    open.mockReset().mockResolvedValue('/home/u/proj');
+    await pickDirectory();
+    await pickDirectory({ title: 'Pick', defaultPath: '/home/u' });
+    expect(
+      open.mock.calls.map(([options]) => (options as { recursive?: boolean }).recursive),
+    ).toEqual([true, true]);
   });
 
   it('returns null when the user cancels', async () => {

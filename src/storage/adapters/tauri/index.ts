@@ -193,7 +193,11 @@ export function createTauriStorage(): StorageAdapter {
 
 const WINDOWS_PATH = /^(?:[A-Za-z]:[\\/]|\\\\)/;
 
-/** Opens the native folder picker; null when the user cancels. */
+/**
+ * Opens the native folder picker; null when the user cancels. `recursive` makes the dialog plugin extend
+ * the fs scope to the folder AND its subfolders (without it only the folder's direct children are
+ * allowed, and projects are subfolders).
+ */
 export async function pickDirectory(options?: {
   defaultPath?: string;
   title?: string;
@@ -201,6 +205,7 @@ export async function pickDirectory(options?: {
   const picked = await open({
     directory: true,
     multiple: false,
+    recursive: true,
     ...(options?.defaultPath === undefined ? {} : { defaultPath: options.defaultPath }),
     ...(options?.title === undefined ? {} : { title: options.title }),
   });
