@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from '../../../i18n';
-import type { Project } from '../../../storage/projects';
+import { openProject, type Project, type ProjectError } from '../../../storage/projects';
 import { useAppContext } from '../../app-context';
 import { AlertBar } from './alert-bar';
-import { noticeText } from './errors';
+import { describeProjectError, noticeText } from './errors';
 import { LeftColumn } from './left-column';
 import { NoSession } from './no-session';
 import { SessionView } from './session-view';
@@ -14,8 +14,48 @@ export interface EditorScreenProps {
   onBack(): void;
 }
 
+type ProjectRead =
+  | { status: 'loading' }
+  | { status: 'ready'; project: Project }
+  | { status: 'failed'; error: ProjectError };
+
+/**
+ * Opens the project from the disk on every mount: the manifest the caller holds is a snapshot from the
+ * moment the project was opened, and the schema list changes inside this screen. Only `hint.dir` is used.
+ */
+export function EditorScreen({ project: hint, onBack }: EditorScreenProps) {
+  const { t } = useTranslation();
+  const { storage } = useAppContext();
+  const [read, setRead] = useState<ProjectRead>({ status: 'loading' });
+
+  useEffect(() => {
+    let cancelled = false;
+    void openProject(storage, hint.dir).then((result) => {
+      if (cancelled) return;
+      setRead(
+        result.ok
+          ? { status: 'ready', project: result.value }
+          : { status: 'failed', error: result.error },
+      );
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [storage, hint.dir]);
+
+  if (read.status === 'ready') return <LoadedEditorScreen project={read.project} onBack={onBack} />;
+  return (
+    <div className="flex h-screen flex-col bg-canvas text-body text-text">
+      {read.status === 'failed' ? (
+        <AlertBar message={describeProjectError(t, read.error, 'read')} />
+      ) : null}
+      <NoSession kind={read.status} onCreateFirst={() => {}} onBack={onBack} />
+    </div>
+  );
+}
+
 /** Assembles the panels, the sheet, the editor core and the saving around one project. */
-export function EditorScreen({ project: initial, onBack }: EditorScreenProps) {
+function LoadedEditorScreen({ project: initial, onBack }: EditorScreenProps) {
   const { t } = useTranslation();
   const { storage, settings, updateSettings, setUnsavedWork } = useAppContext();
 

@@ -1,9 +1,9 @@
 import { useTranslation } from '../../../i18n';
 import { Button } from '../../../ui/components/button';
 
-export type NoSessionKind = 'loading' | 'empty' | 'none-open';
+export type NoSessionKind = 'loading' | 'failed' | 'empty' | 'none-open';
 
-/** The centre when there is no sheet: loading, a project without diagrams, or nothing chosen. */
+/** The centre when there is no sheet: loading, a project that could not be read, no diagrams, or nothing chosen. */
 export function NoSession({
   kind,
   onCreateFirst,

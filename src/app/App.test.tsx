@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useEffect } from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,6 +9,7 @@ import { MemoryStorage } from '../storage/adapters/memory/memory-storage';
 import { createProject, createSchema, loadSchema, openProject } from '../storage/projects';
 import { DEFAULT_SETTINGS, loadSettings, saveSettings } from '../storage/settings';
 import type { Settings } from '../storage/settings';
+import type { CanvasProps } from '../canvas';
 import { App } from './App';
 import type { CloseRequestHandler, Platform, PlatformLoader } from './platform';
 
@@ -53,8 +54,22 @@ vi.mock('../features/projects', async (importOriginal) => {
   };
 });
 
+// The sheet of the open schema fails on demand: the error screen of the app is what the retry tests need.
+const sheet = { crash: false };
+vi.mock('../canvas', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../canvas')>();
+  return {
+    ...original,
+    Canvas: (props: CanvasProps) => {
+      if (sheet.crash) throw new Error('sheet crashed');
+      return <original.Canvas {...props} />;
+    },
+  };
+});
+
 beforeEach(() => {
   captured = null;
+  sheet.crash = false;
   document.documentElement.removeAttribute('data-theme');
 });
 afterEach(cleanup);
@@ -384,5 +399,128 @@ describe('closing the window with unsaved work', () => {
       unmount();
       expect(unload()).toBe(false);
     });
+  });
+});
+
+describe('retry after the editor screen failed', () => {
+  const ROOT = '/docs/singularity-system-design';
+
+  beforeAll(() => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+  });
+  afterAll(() => {
+    vi.unstubAllGlobals();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  /** Autosave is off, so what is on the disk is only what the test saved on purpose. */
+  async function openProjectOf(schemaNames: string[]) {
+    const storage = await seed({ autosave: false });
+    const created = await createProject(storage, ROOT, 'Alpha');
+    if (!created.ok) throw new Error('setup');
+    let project = created.value;
+    for (const name of schemaNames) {
+      const made = await createSchema(storage, project, name);
+      if (!made.ok) throw new Error('setup');
+      project = made.value.project;
+    }
+    render(<App platform={loader(makePlatform(storage))} />);
+    await userEvent.click(await screen.findByTestId('project-row'));
+    return { storage, dir: project.dir };
+  }
+
+  const schemaNames = () =>
+    screen.getAllByTestId('schema-item').map((el) => el.textContent?.trim() ?? '');
+
+  async function addServiceNode() {
+    const palette = screen
+      .getAllByTestId('palette-item')
+      .find((el) => el.getAttribute('data-node-type') === 'service') as HTMLElement;
+    palette.focus();
+    await userEvent.keyboard('{Enter}');
+  }
+
+  async function saveNow() {
+    await userEvent.click(screen.getByTestId('btn-save'));
+    await waitFor(() =>
+      expect(screen.getByTestId('save-status').getAttribute('data-state')).toBe('saved'),
+    );
+  }
+
+  /** The sheet throws on its next render (the node is not saved), then the user presses "Try again". */
+  async function crashAndRetry() {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    sheet.crash = true;
+    await addServiceNode();
+    await screen.findByRole('alert');
+    sheet.crash = false;
+    await userEvent.click(screen.getByText('Try again'));
+  }
+
+  const manifestOf = async (storage: MemoryStorage, dir: string) => {
+    const opened = await openProject(storage, dir);
+    if (!opened.ok) throw new Error('reopen');
+    return opened.value.manifest;
+  };
+
+  it('shows the schema created and saved before the failure, with its node', async () => {
+    await openProjectOf([]);
+    await userEvent.click(await screen.findByTestId('create-first-schema'));
+    await screen.findByTestId('title-block');
+    await addServiceNode();
+    await saveNow();
+    await crashAndRetry();
+    await screen.findByTestId('title-block');
+    expect(schemaNames()).toEqual(['Diagram 1']);
+    expect(screen.queryByTestId('create-first-schema')).toBeNull();
+    expect(screen.getByTestId('node-count').textContent).toBe('1 node');
+  });
+
+  it('keeps both schemas in project.json when another one is created after the retry', async () => {
+    const { storage, dir } = await openProjectOf([]);
+    await userEvent.click(await screen.findByTestId('create-first-schema'));
+    await screen.findByTestId('title-block');
+    await addServiceNode();
+    await saveNow();
+    await crashAndRetry();
+    await screen.findByTestId('title-block');
+    await userEvent.click(screen.getByTestId('create-schema'));
+    await userEvent.type(screen.getByLabelText('Diagram name'), 'Second{Enter}');
+    await waitFor(() => expect(schemaNames()).toHaveLength(2));
+    const manifest = await manifestOf(storage, dir);
+    expect(manifest.schemas.map((e) => e.name)).toEqual(['Diagram 1', 'Second']);
+  });
+
+  it('shows a rename and a deletion made before the failure', async () => {
+    const { storage, dir } = await openProjectOf(['Alpha', 'Beta', 'Gamma']);
+    await screen.findByTestId('title-block');
+    const row = (name: string) =>
+      screen
+        .getAllByTestId('schema-item')
+        .find((el) => el.textContent?.includes(name)) as HTMLElement;
+    await userEvent.click(within(row('Alpha')).getByRole('button', { name: 'Rename' }));
+    const field = screen.getByLabelText('Diagram name');
+    await userEvent.clear(field);
+    await userEvent.type(field, 'Overview{Enter}');
+    await waitFor(() => expect(schemaNames()).toContain('Overview'));
+    await userEvent.click(within(row('Beta')).getByRole('button', { name: 'Delete diagram' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(schemaNames()).toHaveLength(2));
+    await crashAndRetry();
+    await screen.findByTestId('title-block');
+    expect(schemaNames()).toEqual(['Overview', 'Gamma']);
+    expect((await manifestOf(storage, dir)).schemas.map((e) => e.name)).toEqual([
+      'Overview',
+      'Gamma',
+    ]);
   });
 });

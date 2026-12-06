@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Component, useEffect, useState, type ReactNode } from 'react';
+import { Component, StrictMode, useEffect, useState, type ReactNode } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CanvasProps } from '../../../canvas';
 import { AUTOSAVE_DELAY_MS, useEditor } from '../../../editor';
@@ -59,9 +59,16 @@ afterEach(cleanup);
 class LoggingStorage extends MemoryStorage {
   readonly log: string[] = [];
   failSchemaWrites = false;
+  failManifestReads = false;
+  /** While set, a read of `project.json` waits for it. */
+  manifestGate: Promise<void> | null = null;
 
   override async readText(path: string): Promise<string> {
     this.log.push(`read ${path}`);
+    if (path.endsWith('/project.json')) {
+      await this.manifestGate;
+      if (this.failManifestReads) throw new Error('disk gone');
+    }
     return super.readText(path);
   }
 
@@ -139,7 +146,7 @@ async function open(names: string[] = ['Alpha', 'Beta'], autosave = true) {
       onSettings={onSettings}
     />,
   );
-  if (names.length > 0) await screen.findByTestId('title-block');
+  await screen.findByTestId(names.length > 0 ? 'title-block' : 'create-first-schema');
   // what the setup and the first load did is not what the tests look at
   storage.log.length = 0;
   return { storage, project, onBack, onSettings, user: userEvent.setup() };
@@ -165,6 +172,110 @@ async function addNode(user: ReturnType<typeof userEvent.setup>, type = 'service
   palette.focus();
   await user.keyboard('{Enter}');
 }
+
+describe('EditorScreen: the project is read from the disk at every mount', () => {
+  async function mount(storage: LoggingStorage, hint: Project) {
+    render(
+      <Host
+        storage={storage}
+        project={hint}
+        autosave={true}
+        onBack={() => {}}
+        onSettings={() => {}}
+      />,
+    );
+  }
+
+  it('lists the schemas of the disk, not those of the snapshot it was given', async () => {
+    const storage = new LoggingStorage();
+    const stale = await makeProject(storage, []);
+    const current = await createSchema(storage, stale, 'Alpha', { now: OLD_DATE });
+    if (!current.ok) throw new Error('setup');
+    await mount(storage, stale);
+    await screen.findByTestId('title-block');
+    expect(screen.getAllByTestId('schema-item').map((el) => el.textContent?.trim())).toEqual([
+      'Alpha',
+    ]);
+    expect(screen.queryByTestId('create-first-schema')).toBeNull();
+  });
+
+  it('shows loading, without the invitation to create a schema, until the read ends', async () => {
+    const storage = new LoggingStorage();
+    const stale = await makeProject(storage, []);
+    const current = await createSchema(storage, stale, 'Alpha', { now: OLD_DATE });
+    if (!current.ok) throw new Error('setup');
+    let release = () => {};
+    storage.manifestGate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await mount(storage, stale);
+    const sheetless = await screen.findByTestId('editor-no-sheet');
+    expect(sheetless.getAttribute('data-kind')).toBe('loading');
+    expect(screen.queryByTestId('create-first-schema')).toBeNull();
+    expect(screen.queryByTestId('schema-list')).toBeNull();
+    release();
+    await screen.findByTestId('title-block');
+  });
+
+  it('shows the failure, not an empty project, when project.json cannot be read', async () => {
+    const storage = new LoggingStorage();
+    const stale = await makeProject(storage, ['Alpha']);
+    storage.failManifestReads = true;
+    await mount(storage, stale);
+    expect((await screen.findByRole('alert')).textContent).toContain('Could not read the file');
+    expect(screen.getByTestId('editor-no-sheet').getAttribute('data-kind')).toBe('failed');
+    expect(screen.queryByTestId('create-first-schema')).toBeNull();
+    expect(screen.queryByText('No diagrams in this project yet')).toBeNull();
+    expect(screen.queryByTestId('schema-list')).toBeNull();
+  });
+
+  it('shows a damaged project.json as damaged', async () => {
+    const storage = new LoggingStorage();
+    const stale = await makeProject(storage, ['Alpha']);
+    await storage.writeText('/p/chat/project.json', '{ not json');
+    await mount(storage, stale);
+    expect((await screen.findByRole('alert')).textContent).toContain('The file is damaged');
+    expect(screen.queryByTestId('create-first-schema')).toBeNull();
+  });
+
+  it('survives the double mount of StrictMode: one list, no second sheet', async () => {
+    const storage = new LoggingStorage();
+    const project = await makeProject(storage, ['Alpha']);
+    render(
+      <StrictMode>
+        <Host
+          storage={storage}
+          project={project}
+          autosave={true}
+          onBack={() => {}}
+          onSettings={() => {}}
+        />
+      </StrictMode>,
+    );
+    await screen.findByTestId('title-block');
+    expect(screen.getAllByTestId('schema-item')).toHaveLength(1);
+    expect(screen.getAllByTestId('title-block')).toHaveLength(1);
+  });
+
+  it('lets the user go back while the read runs and after it failed', async () => {
+    const storage = new LoggingStorage();
+    const stale = await makeProject(storage, ['Alpha']);
+    storage.failManifestReads = true;
+    const onBack = vi.fn();
+    render(
+      <Host
+        storage={storage}
+        project={stale}
+        autosave={true}
+        onBack={onBack}
+        onSettings={() => {}}
+      />,
+    );
+    await screen.findByRole('alert');
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Back to projects' }));
+    expect(onBack).toHaveBeenCalledTimes(1);
+  });
+});
 
 describe('EditorScreen: assembly', () => {
   it('puts the panels, the sheet and the title block on the screen', async () => {
