@@ -1,0 +1,210 @@
+import { describe, expect, it } from 'vitest';
+import {
+  COLOR_TOKEN_NAMES,
+  EDGE_TYPES,
+  EDGE_TYPE_KEYS,
+  ICON_NAMES,
+  NODE_TYPES,
+  NODE_TYPE_KEYS,
+  getEdgeType,
+  getNodeType,
+  isEdgeTypeKey,
+  isNodeTypeKey,
+} from './index';
+
+const TECH = [{ key: 'tech', labelKey: 'registry.field.tech', kind: 'text' }];
+
+const EXPECTED_NODES = [
+  {
+    key: 'client',
+    label: 'Client',
+    icon: 'client',
+    colorToken: 'node-client',
+    semantic: true,
+    fields: TECH,
+  },
+  {
+    key: 'service',
+    label: 'Service',
+    icon: 'service',
+    colorToken: 'node-service',
+    semantic: true,
+    fields: TECH,
+  },
+  {
+    key: 'database',
+    label: 'Database',
+    icon: 'database',
+    colorToken: 'node-database',
+    semantic: true,
+    fields: TECH,
+  },
+  {
+    key: 'cache',
+    label: 'Cache',
+    icon: 'cache',
+    colorToken: 'node-cache',
+    semantic: true,
+    fields: TECH,
+  },
+  {
+    key: 'queue',
+    label: 'Queue',
+    icon: 'queue',
+    colorToken: 'node-queue',
+    semantic: true,
+    fields: TECH,
+  },
+  {
+    key: 'gateway',
+    label: 'Gateway',
+    icon: 'gateway',
+    colorToken: 'node-gateway',
+    semantic: true,
+    fields: TECH,
+  },
+  {
+    key: 'external',
+    label: 'External',
+    icon: 'external',
+    colorToken: 'node-external',
+    semantic: true,
+    fields: [],
+  },
+  {
+    key: 'note',
+    label: 'Note',
+    icon: 'note',
+    colorToken: 'note-border',
+    semantic: false,
+    fields: [],
+  },
+];
+
+const EXPECTED_EDGES = [
+  { key: 'http', label: 'HTTP', line: 'solid', arrows: 'end', fields: [] },
+  { key: 'websocket', label: 'WebSocket', line: 'solid', arrows: 'both', fields: [] },
+  { key: 'grpc', label: 'gRPC', line: 'solid', arrows: 'end', fields: [] },
+  { key: 'async', label: 'Async', line: 'dashed', arrows: 'end', fields: [] },
+  { key: 'data', label: 'Data', line: 'solid', arrows: 'end', fields: [] },
+  { key: 'generic', label: 'Generic', line: 'solid', arrows: 'end', fields: [] },
+];
+
+const UNKNOWN = [
+  'mystery',
+  '',
+  'Service',
+  'constructor',
+  'toString',
+  '__proto__',
+  'hasOwnProperty',
+  'valueOf',
+];
+
+describe('registry lists', () => {
+  it('node keys are in palette order', () => {
+    expect([...NODE_TYPE_KEYS]).toEqual(EXPECTED_NODES.map((n) => n.key));
+    expect(NODE_TYPES.map((n) => n.key)).toEqual(EXPECTED_NODES.map((n) => n.key));
+  });
+
+  it('edge keys are in list order', () => {
+    expect([...EDGE_TYPE_KEYS]).toEqual(EXPECTED_EDGES.map((e) => e.key));
+    expect(EDGE_TYPES.map((e) => e.key)).toEqual(EXPECTED_EDGES.map((e) => e.key));
+  });
+
+  it('every node type matches the contract', () => {
+    expect(NODE_TYPES).toEqual(EXPECTED_NODES);
+    for (const exp of EXPECTED_NODES) expect(getNodeType(exp.key)).toEqual(exp);
+  });
+
+  it('every edge type matches the contract', () => {
+    expect(EDGE_TYPES).toEqual(EXPECTED_EDGES);
+    for (const exp of EXPECTED_EDGES) expect(getEdgeType(exp.key)).toEqual(exp);
+  });
+
+  it('only note is non-semantic', () => {
+    expect(NODE_TYPES.filter((n) => !n.semantic).map((n) => n.key)).toEqual(['note']);
+  });
+
+  it('known keys are recognised by the guards', () => {
+    expect(NODE_TYPE_KEYS.every(isNodeTypeKey)).toBe(true);
+    expect(EDGE_TYPE_KEYS.every(isEdgeTypeKey)).toBe(true);
+    expect(isNodeTypeKey('http')).toBe(false);
+    expect(isEdgeTypeKey('client')).toBe(false);
+  });
+});
+
+describe('unknown keys', () => {
+  it.each(UNKNOWN)('node %j gives the generic description', (key) => {
+    expect(isNodeTypeKey(key)).toBe(false);
+    expect(getNodeType(key)).toEqual({
+      key,
+      label: key,
+      icon: 'external',
+      colorToken: 'node-external',
+      semantic: true,
+      fields: [],
+    });
+  });
+
+  it.each(UNKNOWN)('edge %j gives the generic look', (key) => {
+    expect(isEdgeTypeKey(key)).toBe(false);
+    expect(getEdgeType(key)).toEqual({ key, label: key, line: 'solid', arrows: 'end', fields: [] });
+  });
+});
+
+describe('icon and color token names', () => {
+  it('lists are written out by hand', () => {
+    expect([...ICON_NAMES]).toEqual([
+      'client',
+      'service',
+      'database',
+      'cache',
+      'queue',
+      'gateway',
+      'external',
+      'note',
+    ]);
+    expect([...COLOR_TOKEN_NAMES]).toEqual([
+      'node-client',
+      'node-service',
+      'node-database',
+      'node-cache',
+      'node-queue',
+      'node-gateway',
+      'node-external',
+      'note-border',
+    ]);
+  });
+
+  it('every icon and colorToken, also of the generic type, is in the lists', () => {
+    const icons: readonly string[] = ICON_NAMES;
+    const tokens: readonly string[] = COLOR_TOKEN_NAMES;
+    for (const def of [...NODE_TYPES, getNodeType('mystery')]) {
+      expect(icons).toContain(def.icon);
+      expect(tokens).toContain(def.colorToken);
+    }
+  });
+});
+
+describe('immutability', () => {
+  it('descriptions and lists are frozen at runtime', () => {
+    expect(Object.isFrozen(NODE_TYPES)).toBe(true);
+    expect(Object.isFrozen(EDGE_TYPES)).toBe(true);
+    for (const d of NODE_TYPES) {
+      expect(Object.isFrozen(d)).toBe(true);
+      expect(Object.isFrozen(d.fields)).toBe(true);
+    }
+    for (const d of EDGE_TYPES) expect(Object.isFrozen(d)).toBe(true);
+    expect(Object.isFrozen(getNodeType('mystery'))).toBe(true);
+    expect(Object.isFrozen(getEdgeType('mystery'))).toBe(true);
+  });
+
+  it('a mutation does not compile', () => {
+    const n = getNodeType('client');
+    // @ts-expect-error readonly property
+    expect(() => (n.label = 'x')).toThrow();
+    // @ts-expect-error readonly array has no push
+    expect(() => n.fields.push(n.fields[0])).toThrow();
+  });
+});
