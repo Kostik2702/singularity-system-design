@@ -1085,3 +1085,136 @@ describe('the date of a schema entry', () => {
     expect(unwrap(await loadSchema(storage, project, first.id)).kind).toBe('changed');
   });
 });
+
+describe('a project.json changed by another writer since this copy was read', () => {
+  const MANIFEST = '/projects/chat-app/project.json';
+
+  /** `stale` is writer B's copy: it knows One only. Writer A then adds Two on disk from the same copy. */
+  async function writerAAddedTwo<S extends MemoryStorage>(storage: S) {
+    const { project: empty } = await setup(storage);
+    const one = unwrap(await createSchema(storage, empty, 'One', at(T1)));
+    const stale = one.project;
+    const two = unwrap(await createSchema(storage, stale, 'Two', at(T2)));
+    return { storage, stale, one: one.schema, two: two.schema };
+  }
+
+  const ids = (project: Project): string[] => project.manifest.schemas.map((entry) => entry.id);
+  const onDiskIds = async (storage: MemoryStorage): Promise<string[]> =>
+    (JSON.parse(await storage.readText(MANIFEST)) as { schemas: { id: string }[] }).schemas.map(
+      (entry) => entry.id,
+    );
+
+  it('saveSchema keeps the schema the other writer added, and its file opens', async () => {
+    const { storage, stale, one, two } = await writerAAddedTwo(new MemoryStorage());
+    deepFreeze(stale);
+
+    const saved = unwrap(await saveSchema(storage, stale, { ...one, kind: 'changed' }, at(T3)));
+
+    expect(ids(saved)).toEqual([one.id, two.id]);
+    expect(await onDiskIds(storage)).toEqual([one.id, two.id]);
+    const reopened = unwrap(await openProject(storage, stale.dir));
+    expect(reopened).toEqual(saved);
+    expect(unwrap(await loadSchema(storage, reopened, two.id))).toEqual(two);
+    expect(unwrap(await loadSchema(storage, reopened, one.id)).kind).toBe('changed');
+    // the returned project is no longer a stale copy: the next save of the foreign schema works
+    const next = unwrap(await saveSchema(storage, saved, { ...two, kind: 'again' }, at(T3)));
+    expect(ids(next)).toEqual([one.id, two.id]);
+  });
+
+  it('renameSchema keeps the schema the other writer added', async () => {
+    const { storage, stale, one, two } = await writerAAddedTwo(new MemoryStorage());
+
+    const renamed = unwrap(await renameSchema(storage, stale, one.id, 'Uno', at(T3)));
+
+    expect(renamed.manifest.schemas.map((entry) => entry.name)).toEqual(['Uno', 'Two']);
+    expect(await onDiskIds(storage)).toEqual([one.id, two.id]);
+    expect(unwrap(await loadSchema(storage, renamed, two.id))).toEqual(two);
+  });
+
+  it('createSchema keeps the schema the other writer added, ours first and theirs after', async () => {
+    const { storage, stale, one, two } = await writerAAddedTwo(new MemoryStorage());
+
+    const made = unwrap(await createSchema(storage, stale, 'Two', at(T3)));
+
+    expect(ids(made.project)).toEqual([one.id, made.schema.id, two.id]);
+    expect(await onDiskIds(storage)).toEqual([one.id, made.schema.id, two.id]);
+    const files = made.project.manifest.schemas.map((entry) => entry.file);
+    expect(new Set(files).size).toBe(3);
+    expect(unwrap(await loadSchema(storage, made.project, two.id))).toEqual(two);
+    expect(unwrap(await loadSchema(storage, made.project, made.schema.id))).toEqual(made.schema);
+  });
+
+  it('for an entry in both copies the copy in memory wins; unknown fields of the other writer entries stay', async () => {
+    const { storage, stale, one, two } = await writerAAddedTwo(new MemoryStorage());
+    const raw = JSON.parse(await storage.readText(MANIFEST)) as {
+      schemas: Record<string, unknown>[];
+    };
+    raw.schemas[0]!['name'] = 'Named by A';
+    raw.schemas[1]!['icon'] = 'x';
+    await storage.writeText(MANIFEST, JSON.stringify(raw));
+
+    const saved = unwrap(await saveSchema(storage, stale, { ...one, name: 'Named by B' }, at(T3)));
+
+    expect(saved.manifest.schemas[0]).toMatchObject({ id: one.id, name: 'Named by B' });
+    expect(saved.manifest.schemas[1]).toMatchObject({ id: two.id, icon: 'x' });
+  });
+
+  it('deleteSchema does not bring the deleted entry back (it is still on disk) and keeps the schema the other writer added', async () => {
+    const { storage, stale, one, two } = await writerAAddedTwo(new MemoryStorage());
+    const x = unwrap(await createSchema(storage, stale, 'Gone', at(T2)));
+    // writer B: knows One and Gone, not Two (A added Two before Gone was made)
+    const b: Project = {
+      dir: stale.dir,
+      manifest: {
+        ...x.project.manifest,
+        schemas: x.project.manifest.schemas.filter((entry) => entry.id !== two.id),
+      },
+    };
+    expect(ids(b)).toEqual([one.id, x.schema.id]);
+    expect(await onDiskIds(storage)).toContain(x.schema.id);
+
+    const next = unwrap(await deleteSchema(storage, b, x.schema.id, at(T3)));
+
+    expect(ids(next)).toEqual([one.id, two.id]);
+    expect(await onDiskIds(storage)).toEqual([one.id, two.id]);
+    expect(unwrap(await loadSchema(storage, next, two.id))).toEqual(two);
+  });
+
+  it('an entry deleted by this writer earlier does not come back on a later write', async () => {
+    const { storage, stale, one, two } = await writerAAddedTwo(new MemoryStorage());
+    const afterDelete = unwrap(await deleteSchema(storage, stale, one.id, at(T3)));
+    expect(ids(afterDelete)).toEqual([two.id]);
+
+    const created = unwrap(await createSchema(storage, afterDelete, 'Three', at(T3)));
+
+    expect(ids(created.project)).toEqual([two.id, created.schema.id]);
+    expect(ids(created.project)).not.toContain(one.id);
+  });
+
+  it.each([
+    ['broken JSON', '{not json'],
+    ['not a project', '{"hello":1}'],
+    ['a newer format', JSON.stringify({ formatVersion: 99, schemas: [] })],
+  ])(
+    'a manifest on disk that is %s is overwritten as before, with no new error',
+    async (_, text) => {
+      const { storage, stale, one } = await writerAAddedTwo(new MemoryStorage());
+      await storage.writeText(MANIFEST, text);
+
+      const saved = unwrap(await saveSchema(storage, stale, { ...one, kind: 'changed' }, at(T3)));
+
+      expect(ids(saved)).toEqual([one.id]);
+      expect(await onDiskIds(storage)).toEqual([one.id]);
+    },
+  );
+
+  it('a missing manifest is written as before', async () => {
+    const { storage, stale, one } = await writerAAddedTwo(new MemoryStorage());
+    await storage.remove(MANIFEST);
+
+    const saved = unwrap(await saveSchema(storage, stale, { ...one, kind: 'changed' }, at(T3)));
+
+    expect(ids(saved)).toEqual([one.id]);
+    expect(await onDiskIds(storage)).toEqual([one.id]);
+  });
+});
