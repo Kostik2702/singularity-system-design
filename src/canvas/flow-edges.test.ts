@@ -3,8 +3,10 @@ import { describe, expect, it } from 'vitest';
 import type { SchemaFile } from '../model';
 import { sampleSchema } from './fixtures';
 import {
+  EDGE_RAISE,
   FLOW_EDGE_TYPE,
   LOOP_EDGE_TYPE,
+  edgeColor,
   edgeLabel,
   nearestSides,
   selfLoopGeometry,
@@ -47,7 +49,7 @@ describe('toFlowEdges: the line of every type', () => {
     ['generic', 'Generic', 'solid', 'end'],
   ])('%s: label %s, %s line, arrow at %s', (type, label, line, arrows) => {
     const flow = only({ type });
-    expect(flow.label).toBe(label);
+    expect(flow.data?.label).toBe(label);
     expect(flow.style?.strokeDasharray).toBe(line === 'dashed' ? EDGE_DASH : undefined);
     expect(flow.markerEnd).toMatchObject({ type: 'arrowclosed' });
     if (arrows === 'both') expect(flow.markerStart).toMatchObject({ type: 'arrowclosed' });
@@ -56,7 +58,7 @@ describe('toFlowEdges: the line of every type', () => {
 
   it('draws an unknown type as a solid line with an arrow at the end, labelled with its key', () => {
     const flow = only({ type: 'carrier-pigeon' });
-    expect(flow.label).toBe('carrier-pigeon');
+    expect(flow.data?.label).toBe('carrier-pigeon');
     expect(flow.style?.strokeDasharray).toBeUndefined();
     expect(flow.markerEnd).toBeDefined();
     expect(flow.markerStart).toBeUndefined();
@@ -65,7 +67,7 @@ describe('toFlowEdges: the line of every type', () => {
 
   it('does not take an inherited property name for a known type', () => {
     const flow = only({ type: 'constructor' });
-    expect(flow.label).toBe('constructor');
+    expect(flow.data?.label).toBe('constructor');
     expect(flow.style?.strokeDasharray).toBeUndefined();
   });
 
@@ -84,7 +86,7 @@ describe('edgeLabel', () => {
     expect(
       edgeLabel({ id: 'e', type: 'http', name: 'Orders', from: { node: 'a' }, to: { node: 'b' } }),
     ).toBe('Orders');
-    expect(only({ name: 'Orders' }).label).toBe('Orders');
+    expect(only({ name: 'Orders' }).data?.label).toBe('Orders');
   });
 
   it.each([
@@ -92,19 +94,32 @@ describe('edgeLabel', () => {
     ['an empty name', ''],
     ['a blank name', '   '],
   ])('is the label of the type for %s', (_what, name) => {
-    expect(only({ type: 'grpc', name }).label).toBe('gRPC');
+    expect(only({ type: 'grpc', name }).data?.label).toBe('gRPC');
   });
 
   it('keeps the name as it is written, also when it looks like a type', () => {
-    expect(only({ type: 'http', name: 'grpc' }).label).toBe('grpc');
+    expect(only({ type: 'http', name: 'grpc' }).data?.label).toBe('grpc');
   });
 
   it('is put on the flow edge as the text of the line and for assistive technology', () => {
     const flow = only({ type: 'async', name: 'Events' });
-    expect(flow.label).toBe('Events');
+    expect(flow.data?.label).toBe('Events');
     expect(flow.ariaLabel).toBe('Events');
-    expect(flow.data).toEqual({ typeKey: 'async', label: 'Events' });
-    expect(flow.labelShowBg).toBe(true);
+    expect(flow.data).toEqual({ typeKey: 'async', label: 'Events', labelLayer: 0 });
+  });
+
+  it('is not drawn by React Flow inside the edge: the layer of names draws it over all the lines', () => {
+    const flow = only({ type: 'async', name: 'Events' });
+    for (const field of [
+      'label',
+      'labelStyle',
+      'labelShowBg',
+      'labelBgStyle',
+      'labelBgPadding',
+      'labelBgBorderRadius',
+    ]) {
+      expect(flow).not.toHaveProperty(field);
+    }
   });
 });
 
@@ -144,6 +159,50 @@ describe('toFlowEdges: test contract and selection', () => {
     expect(picked?.markerEnd).toMatchObject({ color: 'var(--color-accent)' });
     expect(plain?.style?.stroke).toBe('var(--color-edge)');
     expect(plain?.style?.stroke).not.toBe(picked?.style?.stroke);
+  });
+
+  describe('the layer of names', () => {
+    // n_ui -e_1-> n_ext, n_ext -e_2-> n_odd; n_note has no edge
+    const twoEdges = () => {
+      const schema = sampleSchema();
+      schema.edges.push({
+        id: 'e_2',
+        type: 'http',
+        from: { node: 'n_ext' },
+        to: { node: 'n_odd' },
+      });
+      return schema;
+    };
+    const layers = (edges: ReturnType<typeof toFlowEdges>) => edges.map((e) => e.data?.labelLayer);
+
+    it('is not raised while nothing is selected', () => {
+      expect(layers(toFlowEdges(twoEdges(), none))).toEqual([0, 0]);
+    });
+
+    it('lies over the selected edge, and the same for every edge, not only for the selected one', () => {
+      expect(layers(toFlowEdges(twoEdges(), new Set(['e_2'])))).toEqual([EDGE_RAISE, EDGE_RAISE]);
+    });
+
+    it('lies over the edges that run to a selected node, and not for a node without an edge', () => {
+      expect(layers(toFlowEdges(twoEdges(), none, new Map(), new Set(['n_odd'])))).toEqual([
+        EDGE_RAISE,
+        EDGE_RAISE,
+      ]);
+      expect(
+        layers(toFlowEdges(twoEdges(), none, new Map(), new Set(['n_note', 'ghost']))),
+      ).toEqual([0, 0]);
+    });
+
+    it('lies over a selected edge that runs to a selected node, which React Flow raises twice', () => {
+      expect(
+        layers(toFlowEdges(twoEdges(), new Set(['e_1']), new Map(), new Set(['n_ui']))),
+      ).toEqual([2 * EDGE_RAISE, 2 * EDGE_RAISE]);
+    });
+
+    it('has the colour of the line for the frame of the name: accent only for a selected edge', () => {
+      expect(edgeColor(true)).toBe('var(--color-accent)');
+      expect(edgeColor(false)).toBe('var(--color-edge)');
+    });
   });
 
   it('returns an empty list for a schema without edges', () => {
@@ -232,7 +291,7 @@ describe('an edge from a node to itself', () => {
       'data-edge-type': 'async',
       'data-selected': 'false',
     });
-    expect(flow.label).toBe('Retry');
+    expect(flow.data?.label).toBe('Retry');
     expect(flow.ariaLabel).toBe('Retry');
     expect(flow.style?.strokeDasharray).toBe(EDGE_DASH);
     expect(flow.markerEnd).toMatchObject({ type: 'arrowclosed' });

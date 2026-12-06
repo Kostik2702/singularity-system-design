@@ -76,6 +76,12 @@ const edgeEl = (id: string) =>
     .getAllByTestId('canvas-edge')
     .find((el) => el.getAttribute('data-edge-id') === id) as HTMLElement;
 
+/** The name of an edge: it is in the layer of names, not inside the element of the edge. */
+const labelEl = (id: string) =>
+  screen
+    .getAllByTestId('canvas-edge-label')
+    .find((el) => el.getAttribute('data-edge-id') === id) as HTMLElement;
+
 const nodeEl = (id: string) =>
   screen
     .getAllByTestId('canvas-node')
@@ -237,7 +243,7 @@ describe('Canvas edges', () => {
       { id: 'e_3', type: 'carrier-pigeon', from: { node: 'n_odd' }, to: { node: 'n_ui' } },
     ];
     mount(createEditorStore(schema));
-    expect(screen.getAllByTestId('canvas-edge').map((el) => el.textContent)).toEqual([
+    expect(screen.getAllByTestId('canvas-edge-label').map((el) => el.textContent)).toEqual([
       'Orders',
       'Async',
       'carrier-pigeon',
@@ -301,7 +307,7 @@ describe('Canvas edges', () => {
       const loop = edgeEl('e_loop');
       expect(loop.getAttribute('data-edge-type')).toBe('http');
       expect(loop.getAttribute('data-selected')).toBe('false');
-      expect(loop.textContent).toBe('HTTP');
+      expect(labelEl('e_loop').textContent).toBe('HTTP');
     });
 
     it('is drawn as a line that goes out of the node and back, not as a point or a stub', () => {
@@ -319,7 +325,7 @@ describe('Canvas edges', () => {
     it('leaves the line of an ordinary edge as it was', () => {
       mount(createEditorStore(loopSchema()));
       expect(pathOf('e_1').getAttribute('d')).not.toBe(pathOf('e_loop').getAttribute('d'));
-      expect(edgeEl('e_1').textContent).toBe('HTTP');
+      expect(labelEl('e_1').textContent).toBe('HTTP');
     });
 
     it('is selected by a click, and drawn dashed with the text of its new type when it becomes async', () => {
@@ -331,7 +337,7 @@ describe('Canvas edges', () => {
         store.getState().dispatch({ type: 'updateEdge', id: 'e_loop', patch: { type: 'async' } }),
       );
       expect(edgeEl('e_loop').getAttribute('data-edge-type')).toBe('async');
-      expect(edgeEl('e_loop').textContent).toBe('Async');
+      expect(labelEl('e_loop').textContent).toBe('Async');
       expect(pathOf('e_loop').style.strokeDasharray).not.toBe('');
     });
 
@@ -371,6 +377,186 @@ describe('Canvas edges', () => {
       expect(handle.classList.contains('connectablestart')).toBe(true);
       expect(handle.classList.contains('connectableend')).toBe(true);
     }
+  });
+});
+
+describe('Canvas names of edges', () => {
+  // e_1 and e_2 run side by side, so the line of one can cross the name of the other; e_loop is a loop
+  const schemaWithNames = () => {
+    const schema = sampleSchema();
+    schema.edges = [
+      { id: 'e_1', type: 'http', from: { node: 'n_ui' }, to: { node: 'n_ext' } },
+      { id: 'e_2', type: 'async', name: 'Orders', from: { node: 'n_ui' }, to: { node: 'n_odd' } },
+      { id: 'e_loop', type: 'grpc', from: { node: 'n_ext' }, to: { node: 'n_ext' } },
+    ];
+    return schema;
+  };
+  const follows = (before: Element, after: Element) =>
+    Boolean(before.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING);
+  /** The z-index React Flow gave the SVG of an edge. */
+  const lineZ = (id: string) => Number((edgeEl(id).closest('svg') as SVGElement).style.zIndex);
+  const nameZ = (id: string) => Number(labelEl(id).style.zIndex);
+
+  it('writes the name of every edge once, in an element of its own that carries the id of the edge', () => {
+    mount(createEditorStore(schemaWithNames()));
+    const labels = screen.getAllByTestId('canvas-edge-label');
+    expect(labels.map((el) => [el.getAttribute('data-edge-id'), el.textContent])).toEqual([
+      ['e_1', 'HTTP'],
+      ['e_2', 'Orders'],
+      ['e_loop', 'gRPC'],
+    ]);
+    // the text is in the document once: found by text once, and not repeated inside the edge
+    expect(screen.getAllByText('Orders')).toHaveLength(1);
+    expect(document.body.textContent?.split('Orders')).toHaveLength(2);
+    for (const el of screen.getAllByTestId('canvas-edge')) {
+      expect(el.textContent).toBe('');
+    }
+  });
+
+  it('leaves the name to assistive technology on the edge, and hides the drawn one from it', () => {
+    mount(createEditorStore(schemaWithNames()));
+    expect(
+      screen.getAllByTestId('canvas-edge').map((el) => [el.getAttribute('aria-label'), el.role]),
+    ).toEqual([
+      ['HTTP', 'group'],
+      ['Orders', 'group'],
+      ['gRPC', 'group'],
+    ]);
+    for (const el of screen.getAllByTestId('canvas-edge-label')) {
+      expect(el.getAttribute('aria-hidden')).toBe('true');
+      expect(el.closest('[data-testid=canvas-edge]')).toBeNull();
+    }
+    // `getByRole` skips what is hidden: the name is read once, from the edge
+    expect(screen.getAllByRole('group', { name: 'Orders' })).toHaveLength(1);
+  });
+
+  it('draws the names after all the lines, so that no line crosses a name', () => {
+    mount(createEditorStore(schemaWithNames()));
+    const lines = screen.getAllByTestId('canvas-edge');
+    const labels = screen.getAllByTestId('canvas-edge-label');
+    expect(lines).toHaveLength(3);
+    for (const label of labels) {
+      for (const line of lines) expect(follows(line, label)).toBe(true);
+      for (const line of lines)
+        expect(nameZ(label.dataset.edgeId as string)).toBeGreaterThanOrEqual(
+          lineZ(line.dataset.edgeId as string),
+        );
+    }
+  });
+
+  it.each([
+    ['nothing is selected', { nodes: [], edges: [] }],
+    ['an edge is selected', { nodes: [], edges: ['e_2'] }],
+    ['a node is selected, and the lines of its edges are raised', { nodes: ['n_ui'], edges: [] }],
+    ['a node and one of its edges are selected', { nodes: ['n_ui'], edges: ['e_2'] }],
+    ['the loop is selected, with its node', { nodes: ['n_ext'], edges: ['e_loop'] }],
+  ])(
+    'keeps every name over the line that React Flow raised highest when %s',
+    (_what, selection) => {
+      const store = mount(createEditorStore(schemaWithNames()));
+      act(() => store.getState().select(selection));
+      const highest = Math.max(...['e_1', 'e_2', 'e_loop'].map(lineZ));
+      for (const id of ['e_1', 'e_2', 'e_loop']) {
+        expect(nameZ(id)).toBeGreaterThanOrEqual(highest);
+      }
+    },
+  );
+
+  it('does not lift the names over the nodes while no line is raised', () => {
+    mount(createEditorStore(schemaWithNames()));
+    const layer = labelEl('e_1').parentElement as HTMLElement;
+    const nodes = nodeEl('n_ui').closest('.react-flow__nodes') as HTMLElement;
+    expect(follows(layer, nodes)).toBe(true);
+    expect(nameZ('e_1')).toBe(0);
+    expect(Number((nodeEl('n_ui').closest('.react-flow__node') as HTMLElement).style.zIndex)).toBe(
+      0,
+    );
+  });
+
+  it('frames the name in the colour of the line: accent for the selected edge, also for a loop', () => {
+    const store = mount(createEditorStore(schemaWithNames()));
+    expect(labelEl('e_1').style.borderColor).toBe('var(--color-edge)');
+    act(() => store.getState().select({ nodes: [], edges: ['e_1'] }));
+    expect(labelEl('e_1').style.borderColor).toBe('var(--color-accent)');
+    expect(labelEl('e_2').style.borderColor).toBe('var(--color-edge)');
+    act(() => store.getState().select({ nodes: [], edges: ['e_loop'] }));
+    expect(labelEl('e_loop').style.borderColor).toBe('var(--color-accent)');
+    expect(labelEl('e_loop').textContent).toBe('gRPC');
+    expect(screen.getAllByTestId('canvas-edge-label')).toHaveLength(3);
+    expect(labelEl('e_1').style.borderColor).toBe('var(--color-edge)');
+  });
+
+  it('sets the name in the middle of the line, and the name of a loop on its upper stretch', () => {
+    mount(createEditorStore(schemaWithNames()));
+    const at = (id: string) => {
+      const [x = NaN, y = NaN] = [
+        ...labelEl(id).style.transform.matchAll(/translate\(([-\d.]+)px, ([-\d.]+)px\)/g),
+      ].flatMap((m) => [Number(m[1]), Number(m[2])]);
+      return { x, y };
+    };
+    const points = (id: string) =>
+      ((edgeEl(id).querySelector('.react-flow__edge-path') as Element).getAttribute('d') ?? '')
+        .match(/-?\d+(\.\d+)?/g)!
+        .map(Number);
+    // e_1 is a straight line from the right side of one node to the left side of the next
+    const [x0 = NaN, y0 = NaN, x1 = NaN, y1 = NaN] = points('e_1');
+    expect(at('e_1')).toEqual({ x: (x0 + x1) / 2, y: (y0 + y1) / 2 });
+    const loop = points('e_loop');
+    expect(at('e_loop').y).toBe(Math.min(...loop.filter((_, i) => i % 2 === 1)));
+  });
+
+  it('selects the edge by a click on its name, as a click on the line does', () => {
+    const store = mount(createEditorStore(schemaWithNames()));
+    fireEvent.click(nodeEl('n_ui'));
+    expect(store.getState().selection).toEqual({ nodes: ['n_ui'], edges: [] });
+    fireEvent.click(labelEl('e_2'));
+    expect(store.getState().selection).toEqual({ nodes: [], edges: ['e_2'] });
+    expect(edgeEl('e_2').getAttribute('data-selected')).toBe('true');
+    expect(nodeEl('n_ui').getAttribute('data-selected')).toBe('false');
+    fireEvent.click(edgeEl('e_1'));
+    const byLine = store.getState().selection;
+    fireEvent.click(labelEl('e_1'));
+    expect(store.getState().selection).toEqual(byLine);
+    expect(store.getState().selection).toEqual({ nodes: [], edges: ['e_1'] });
+  });
+
+  it('selects a loop by a click on its name', () => {
+    const store = mount(createEditorStore(schemaWithNames()));
+    fireEvent.click(labelEl('e_loop'));
+    expect(store.getState().selection).toEqual({ nodes: [], edges: ['e_loop'] });
+    expect(edgeEl('e_loop').getAttribute('data-selected')).toBe('true');
+  });
+
+  it('adds to the selection by a click on a name with the modifier key, as a click on the line does', async () => {
+    const store = mount(createEditorStore(schemaWithNames()));
+    fireEvent.click(labelEl('e_1'));
+    await userEvent.keyboard('{Control>}');
+    fireEvent.click(labelEl('e_2'), { ctrlKey: true });
+    await userEvent.keyboard('{/Control}');
+    expect([...store.getState().selection.edges].sort()).toEqual(['e_1', 'e_2']);
+  });
+
+  it('draws no name for an edge that has nothing to write, and still draws the edge', () => {
+    const schema = schemaWithNames();
+    schema.edges = [{ id: 'e_1', type: '', from: { node: 'n_ui' }, to: { node: 'n_ext' } }];
+    mount(createEditorStore(schema));
+    expect(screen.getAllByTestId('canvas-edge')).toHaveLength(1);
+    expect(screen.queryByTestId('canvas-edge-label')).toBeNull();
+  });
+
+  it('follows the edge: gone with it, back with undo, and rewritten with its name and type', () => {
+    const store = mount(createEditorStore(schemaWithNames()));
+    act(() => store.getState().dispatch({ type: 'removeEdges', ids: ['e_2'] }));
+    expect(screen.getAllByTestId('canvas-edge-label')).toHaveLength(2);
+    expect(screen.queryByText('Orders')).toBeNull();
+    act(() => store.getState().undo());
+    expect(labelEl('e_2').textContent).toBe('Orders');
+    act(() =>
+      store.getState().dispatch({ type: 'updateEdge', id: 'e_2', patch: { name: 'Billing' } }),
+    );
+    expect(labelEl('e_2').textContent).toBe('Billing');
+    expect(edgeEl('e_2').getAttribute('aria-label')).toBe('Billing');
+    expect(screen.queryByText('Orders')).toBeNull();
   });
 });
 

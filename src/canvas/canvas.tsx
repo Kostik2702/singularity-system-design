@@ -21,7 +21,8 @@ import { useEditor, type EditorSelection } from '../editor';
 import { newId } from '../model';
 import type { ModelError } from '../model/ops';
 import { CanvasProvider, useHasCanvasProvider } from './canvas-api';
-import { LOOP_EDGE_TYPE, toFlowEdges } from './flow-edges';
+import { FlowEdge } from './flow-edge';
+import { FLOW_EDGE_TYPE, LOOP_EDGE_TYPE, toFlowEdges } from './flow-edges';
 import { FLOW_NODE_TYPE, toFlowNodes, type Point, type SchemaFlowNode } from './flow-nodes';
 import {
   acceptsNodeDrag,
@@ -39,7 +40,7 @@ import { SchemaNode } from './schema-node';
 import { SelfLoopEdge } from './self-loop-edge';
 
 const NODE_TYPES: NodeTypes = { [FLOW_NODE_TYPE]: SchemaNode };
-const EDGE_TYPES: EdgeTypes = { [LOOP_EDGE_TYPE]: SelfLoopEdge };
+const EDGE_TYPES: EdgeTypes = { [FLOW_EDGE_TYPE]: FlowEdge, [LOOP_EDGE_TYPE]: SelfLoopEdge };
 const SNAP_GRID: [number, number] = [SNAP_STEP, SNAP_STEP];
 const DELETE_KEYS = ['Delete', 'Backspace'];
 const FIT_VIEW_OPTIONS = { maxZoom: FIT_VIEW_MAX_ZOOM };
@@ -95,7 +96,7 @@ function Sheet({ onCommandRejected = logRejected }: CanvasProps) {
     [schema, selection, dragged],
   );
   const edges = useMemo(
-    () => toFlowEdges(schema, new Set(selection.edges), dragged),
+    () => toFlowEdges(schema, new Set(selection.edges), dragged, new Set(selection.nodes)),
     [schema, selection, dragged],
   );
 

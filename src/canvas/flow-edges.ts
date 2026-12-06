@@ -4,8 +4,6 @@ import { getEdgeType } from '../model/registry';
 import { layoutPosition, type Point } from './flow-nodes';
 import {
   EDGE_DASH,
-  EDGE_LABEL_PADDING,
-  EDGE_LABEL_RADIUS,
   EDGE_STROKE,
   EDGE_STROKE_SELECTED,
   NODE_HEIGHT,
@@ -14,7 +12,7 @@ import {
   SELF_LOOP_REACH,
 } from './metrics';
 
-/** React Flow's built-in orthogonal edge: right angles with rounded corners. */
+/** The orthogonal edge, right angles with rounded corners, drawn as React Flow's `smoothstep` is (flow-edge.tsx). */
 export const FLOW_EDGE_TYPE = 'smoothstep';
 
 export interface SchemaEdgeData extends Record<string, unknown> {
@@ -22,6 +20,11 @@ export interface SchemaEdgeData extends Record<string, unknown> {
   typeKey: string;
   /** What is written on the line: the edge's name, else the label of its type. */
   label: string;
+  /**
+   * The z-index of the layer of names: above the line that React Flow raised highest, so that no
+   * line crosses a name. The names are drawn by `EdgeLabel`, outside of the edges.
+   */
+  labelLayer: number;
 }
 
 /** The edge of a node to itself: it has no other node to run to, so it is its own component (self-loop-edge.tsx). */
@@ -58,6 +61,17 @@ export function selfLoopGeometry(start: Point, end: Point): SelfLoopGeometry {
   return { path, labelX: (right + end.x) / 2, labelY: top };
 }
 
+/** The colour of an edge's line, and of the frame of its name: accent while it is selected. */
+export function edgeColor(selected: boolean): string {
+  return selected ? 'var(--color-accent)' : 'var(--color-edge)';
+}
+
+/**
+ * How much React Flow adds to the z-index of a selected edge, and of an edge that runs to a selected
+ * node (`elevateEdgesOnSelect`). The library does not export the number.
+ */
+export const EDGE_RAISE = 1000;
+
 /** The name of the edge; without one (or with a blank one) the label of the type, for an unknown type its key. */
 export function edgeLabel(edge: SchemaEdge): string {
   const name = edge.name?.trim();
@@ -87,20 +101,30 @@ type EdgeAttributes = NonNullable<Edge['domAttributes']> & Record<`data-${string
 
 /**
  * Editor state -> React Flow edges. `dragged` holds positions of nodes that are being dragged right
- * now, so the line follows the node. The `waypoints` of the layout are not read: the line is
+ * now, so the line follows the node. `selectedNodeIds` only decides how high the layer of names
+ * goes: it must lie over the edges that React Flow raised for the selected nodes. The `waypoints` of the layout are not read: the line is
  * always drawn by React Flow, and the file keeps them as they are.
  */
 export function toFlowEdges(
   schema: SchemaFile,
   selectedIds: ReadonlySet<string>,
   dragged: ReadonlyMap<string, Point> = new Map(),
+  selectedNodeIds: ReadonlySet<string> = new Set(),
 ): SchemaFlowEdge[] {
   const position = (id: string) => dragged.get(id) ?? layoutPosition(schema, id);
+  const labelLayer = Math.max(
+    0,
+    ...schema.edges.map(
+      (edge) =>
+        (selectedIds.has(edge.id) ? EDGE_RAISE : 0) +
+        (selectedNodeIds.has(edge.from.node) || selectedNodeIds.has(edge.to.node) ? EDGE_RAISE : 0),
+    ),
+  );
   return schema.edges.map((edge) => {
     const { line, arrows } = getEdgeType(edge.type);
     const selected = selectedIds.has(edge.id);
     const label = edgeLabel(edge);
-    const color = selected ? 'var(--color-accent)' : 'var(--color-edge)';
+    const color = edgeColor(selected);
     const marker: EdgeMarker = { type: MarkerType.ArrowClosed, color };
     const isLoop = edge.from.node === edge.to.node;
     const sides = isLoop
@@ -120,7 +144,7 @@ export function toFlowEdges(
       sourceHandle: sides.source,
       targetHandle: sides.target,
       selected,
-      data: { typeKey: edge.type, label },
+      data: { typeKey: edge.type, label, labelLayer },
       style: {
         stroke: color,
         strokeWidth: selected ? EDGE_STROKE_SELECTED : EDGE_STROKE,
@@ -128,21 +152,7 @@ export function toFlowEdges(
       },
       markerEnd: marker,
       markerStart: arrows === 'both' ? marker : undefined,
-      label,
-      labelStyle: {
-        fill: 'var(--color-text)',
-        fontFamily: 'var(--font-sans)',
-        fontSize: 'var(--text-caption)',
-      },
-      labelShowBg: true,
-      labelBgStyle: {
-        fill: 'var(--color-canvas)',
-        fillOpacity: 1,
-        stroke: color,
-      },
-      labelBgPadding: EDGE_LABEL_PADDING,
-      labelBgBorderRadius: EDGE_LABEL_RADIUS,
-      // the name is already the visible text; the library's own text is English and spells out ids
+      // the name is drawn by `EdgeLabel`, not inside the edge; the library's own text is English and spells out ids
       ariaLabel: label,
       domAttributes: attributes,
     };

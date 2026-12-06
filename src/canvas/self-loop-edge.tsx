@@ -1,12 +1,16 @@
 import { BaseEdge, type EdgeProps } from '@xyflow/react';
-import { selfLoopGeometry, type SchemaFlowEdge } from './flow-edges';
+import { EdgeLabel } from './edge-label';
+import { edgeColor, selfLoopGeometry, type SchemaFlowEdge } from './flow-edges';
 
 /**
  * An edge from a node to itself. React Flow gives it the two connection points (right side to top
- * side, see `toFlowEdges`) and the same label, style and arrow options as to any other edge.
+ * side, see `toFlowEdges`) and the same style and arrow options as to any other edge; its name is
+ * drawn by `EdgeLabel`, over the middle of the upper stretch.
  */
 export function SelfLoopEdge({
   id,
+  data,
+  selected = false,
   sourceX,
   sourceY,
   targetX,
@@ -15,33 +19,29 @@ export function SelfLoopEdge({
   markerEnd,
   style,
   interactionWidth,
-  label,
-  labelStyle,
-  labelShowBg,
-  labelBgStyle,
-  labelBgPadding,
-  labelBgBorderRadius,
 }: EdgeProps<SchemaFlowEdge>) {
   const { path, labelX, labelY } = selfLoopGeometry(
     { x: sourceX, y: sourceY },
     { x: targetX, y: targetY },
   );
   return (
-    <BaseEdge
-      id={id}
-      path={path}
-      labelX={labelX}
-      labelY={labelY}
-      markerStart={markerStart}
-      markerEnd={markerEnd}
-      style={style}
-      interactionWidth={interactionWidth}
-      label={label}
-      labelStyle={labelStyle}
-      labelShowBg={labelShowBg}
-      labelBgStyle={labelBgStyle}
-      labelBgPadding={labelBgPadding}
-      labelBgBorderRadius={labelBgBorderRadius}
-    />
+    <>
+      <BaseEdge
+        id={id}
+        path={path}
+        markerStart={markerStart}
+        markerEnd={markerEnd}
+        style={style}
+        interactionWidth={interactionWidth}
+      />
+      <EdgeLabel
+        edgeId={id}
+        text={data?.label ?? ''}
+        x={labelX}
+        y={labelY}
+        color={edgeColor(selected)}
+        layer={data?.labelLayer ?? 0}
+      />
+    </>
   );
 }
