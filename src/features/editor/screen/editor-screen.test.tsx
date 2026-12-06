@@ -62,6 +62,9 @@ class LoggingStorage extends MemoryStorage {
   failManifestReads = false;
   /** While set, a read of `project.json` waits for it. */
   manifestGate: Promise<void> | null = null;
+  /** The next write of a schema file starts, but ends only when its entry here is called. */
+  holdNextSchemaWrite = false;
+  readonly heldSchemaWrites: (() => void)[] = [];
 
   override async readText(path: string): Promise<string> {
     this.log.push(`read ${path}`);
@@ -78,6 +81,10 @@ class LoggingStorage extends MemoryStorage {
       throw new Error('disk full');
     }
     this.log.push(`write ${path}`);
+    if (this.holdNextSchemaWrite && path.includes('/schemas/')) {
+      this.holdNextSchemaWrite = false;
+      await new Promise<void>((resolve) => this.heldSchemaWrites.push(resolve));
+    }
     return super.writeText(path, text);
   }
 }
@@ -451,6 +458,69 @@ describe('EditorScreen: the screen goes away with unsaved changes', () => {
       probe.crashWhenNodes = false;
       errors.mockRestore();
     }
+  });
+});
+
+describe('EditorScreen: the screen goes away while a write is running', () => {
+  const nodesOnDisk = async (storage: LoggingStorage, project: Project) => {
+    const path = storage.join(project.dir, project.manifest.schemas[0]!.file);
+    return (JSON.parse(await storage.readText(path)) as { nodes: unknown[] }).nodes.length;
+  };
+  const schemaWrites = (storage: LoggingStorage) =>
+    storage.log.filter((l) => l.startsWith('write ') && l.includes('/schemas/'));
+  /** The autosave timer fires and the (held) write of the first edit starts. */
+  async function startHeldWrite(storage: LoggingStorage) {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, AUTOSAVE_DELAY_MS + 200));
+    });
+    expect(storage.heldSchemaWrites).toHaveLength(1);
+  }
+
+  it('edit A, write A running, edit B, unmount: both are on the disk (autosave on)', async () => {
+    const { storage, project, user } = await open(['Alpha'], true);
+    storage.holdNextSchemaWrite = true;
+    await addNode(user);
+    await startHeldWrite(storage);
+    await addNode(user); // while the write of the first edit runs
+    cleanup();
+    storage.heldSchemaWrites[0]!();
+    await waitFor(async () => expect(await nodesOnDisk(storage, project)).toBe(2));
+    expect(schemaWrites(storage)).toHaveLength(2);
+  });
+
+  it('the final write fails: the error is reported, not lost', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const { storage, project, user } = await open(['Alpha'], true);
+      await addNode(user);
+      storage.failSchemaWrites = true;
+      cleanup();
+      await waitFor(() =>
+        expect(errors).toHaveBeenCalledWith(
+          'The final save of the schema failed',
+          expect.objectContaining({ name: 'ProjectOpError' }),
+        ),
+      );
+      expect(await nodesOnDisk(storage, project)).toBe(0);
+    } finally {
+      errors.mockRestore();
+    }
+  });
+
+  it('autosave off: as before, a running write ends and nothing more is written', async () => {
+    const { storage, project, user } = await open(['Alpha'], false);
+    storage.holdNextSchemaWrite = true;
+    await addNode(user);
+    void registry.work!.save();
+    await waitFor(() => expect(storage.heldSchemaWrites).toHaveLength(1));
+    await addNode(user);
+    cleanup();
+    storage.heldSchemaWrites[0]!();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, AUTOSAVE_DELAY_MS + 200));
+    });
+    expect(schemaWrites(storage)).toHaveLength(1);
+    expect(await nodesOnDisk(storage, project)).toBe(1);
   });
 });
 

@@ -761,6 +761,208 @@ describe('dispose()', () => {
   });
 });
 
+describe('close()', () => {
+  it('edit A, write A running, edit B, close: the disk ends with A and B', async () => {
+    const { store, p, stub } = setup();
+    edit(store, 'A');
+    await tick(1000); // write A started
+    edit(store, 'B');
+    const closed = track(p.close().then(() => undefined));
+    stub.calls[0]!.resolve();
+    await tick(0);
+    expect(stub.names()).toEqual(['A', 'B']);
+    expect(closed.done).toBe(false);
+    stub.calls[1]!.resolve();
+    await tick(0);
+    expect(closed.done).toBe(true);
+    // the last write is the latest state, and the store knows it is saved
+    expect(stub.calls.at(-1)!.schema).toBe(store.getState().schema);
+    expect(p.hasUnsavedChanges()).toBe(false);
+    expect(p.status).toBe('saved');
+    expect(stub.maxActive()).toBe(1);
+  });
+
+  it('the timer of the edit fired during the write: still one repeated write, not two', async () => {
+    const { store, p, stub } = setup();
+    edit(store, 'A');
+    await tick(1000);
+    edit(store, 'B');
+    await tick(1000); // the timer fired during the write: a repeat is due
+    const result = p.close();
+    stub.calls[0]!.resolve();
+    await tick(0);
+    stub.calls[1]!.resolve();
+    await expect(result).resolves.toEqual({ ok: true });
+    await tick(10_000);
+    expect(stub.names()).toEqual(['A', 'B']);
+  });
+
+  it('a pending edit with no write running: written at once, close resolves after the write', async () => {
+    const { store, p, stub } = setup();
+    edit(store, 'A');
+    const closed = track(p.close().then(() => undefined));
+    expect(stub.names()).toEqual(['A']);
+    expect(closed.done).toBe(false);
+    stub.calls[0]!.resolve();
+    await tick(0);
+    expect(closed.done).toBe(true);
+  });
+
+  it('nothing unsaved: resolves ok, no write', async () => {
+    const { p, stub } = setup();
+    await expect(p.close()).resolves.toEqual({ ok: true });
+    expect(stub.save).not.toHaveBeenCalled();
+  });
+
+  it('after it, the timer starts no write and the store subscription is gone', async () => {
+    const { store, p, stub } = setup();
+    edit(store, 'A');
+    await tick(1000);
+    edit(store, 'B');
+    const result = p.close();
+    stub.calls[0]!.resolve();
+    await tick(0);
+    stub.calls[1]!.resolve();
+    await result;
+    expect(vi.getTimerCount()).toBe(0);
+    const listener = vi.fn();
+    p.subscribe(listener);
+    edit(store, 'late'); // the screen is gone: this should not happen, and must not write
+    expect(vi.getTimerCount()).toBe(0); // a live store subscription would arm the autosave timer
+    await tick(10_000);
+    await p.flush();
+    expect(stub.names()).toEqual(['A', 'B']);
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it('from the first call, whatever autosave says: the timer is cleared, a late edit arms none', async () => {
+    const { store, p } = setup(false); // no final write starts here, so only close() can clear the timer
+    edit(store, 'A');
+    expect(vi.getTimerCount()).toBe(1);
+    const closed = p.close();
+    expect(vi.getTimerCount()).toBe(0);
+    await closed;
+    edit(store, 'late');
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('from the first call: the store subscription is dropped, once', async () => {
+    const store = createEditorStore(base());
+    const subscribe = store.subscribe.bind(store);
+    let dropped = 0;
+    store.subscribe = (listener) => {
+      const off = subscribe(listener);
+      return () => {
+        dropped += 1;
+        off();
+      };
+    };
+    const stub = saveStub();
+    const p = createPersistence({ store, save: stub.save, getAutosave: () => true });
+    edit(store, 'A');
+    void p.close();
+    expect(dropped).toBe(1);
+    stub.calls[0]!.resolve();
+    await tick(0);
+    expect(dropped).toBe(1);
+  });
+
+  it('the final write fails: the result has the error, the status shows it, no retry', async () => {
+    const { store, p, stub } = setup();
+    edit(store, 'A');
+    const result = p.close();
+    stub.calls[0]!.reject(new Error('EIO'));
+    const closed = await result;
+    expect(closed).toEqual({ ok: false, error: expect.objectContaining({ message: 'EIO' }) });
+    expect(p.status).toBe('error');
+    expect(p.lastError).toBe(closed.ok ? null : closed.error);
+    expect(p.hasUnsavedChanges()).toBe(true);
+    await tick(10_000);
+    expect(stub.save).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('the running write fails, an edit is waiting: the error is returned, the edit is not written', async () => {
+    const { store, p, stub } = setup();
+    edit(store, 'A');
+    await tick(1000);
+    edit(store, 'B');
+    const result = p.close();
+    stub.calls[0]!.reject(new Error('EIO'));
+    await expect(result).resolves.toEqual({ ok: false, error: expect.any(Error) });
+    await tick(10_000);
+    expect(stub.names()).toEqual(['A']);
+    expect(p.status).toBe('error');
+  });
+
+  it('the first write of the final flush ends, the repeat fails: the error is the last one', async () => {
+    const { store, p, stub } = setup();
+    edit(store, 'A');
+    await tick(1000);
+    edit(store, 'B');
+    const result = p.close();
+    stub.calls[0]!.resolve();
+    await tick(0);
+    stub.calls[1]!.reject(new Error('second'));
+    await expect(result).resolves.toEqual({
+      ok: false,
+      error: expect.objectContaining({ message: 'second' }),
+    });
+  });
+
+  it('autosave off: no write is started, unsaved edits are not an error', async () => {
+    const { store, p, stub } = setup(false);
+    edit(store, 'A');
+    await expect(p.close()).resolves.toEqual({ ok: true });
+    await tick(10_000);
+    expect(stub.save).not.toHaveBeenCalled();
+    expect(p.hasUnsavedChanges()).toBe(true);
+  });
+
+  it('autosave off with a running write: waits for it, starts no repeat', async () => {
+    const { store, p, stub } = setup(false);
+    edit(store, 'A');
+    void p.save();
+    edit(store, 'B');
+    const closed = track(p.close().then(() => undefined));
+    await tick(0);
+    expect(closed.done).toBe(false);
+    stub.calls[0]!.resolve();
+    await tick(10_000);
+    expect(closed.done).toBe(true);
+    expect(stub.names()).toEqual(['A']);
+  });
+
+  it('the listeners hear the whole final flush, and none after it', async () => {
+    const { store, p, stub } = setup();
+    const seen: PersistenceStatus[] = [];
+    p.subscribe(() => seen.push(p.status));
+    edit(store, 'A');
+    const result = p.close();
+    stub.calls[0]!.resolve();
+    await result;
+    expect(seen).toEqual(['dirty', 'saving', 'saved']);
+    edit(store, 'late');
+    expect(seen).toHaveLength(3);
+  });
+
+  it('is idempotent; after dispose() it writes nothing', async () => {
+    const first = setup();
+    edit(first.store, 'A');
+    const one = first.p.close();
+    expect(first.p.close()).toBe(one);
+    first.stub.calls[0]!.resolve();
+    await one;
+    expect(first.stub.save).toHaveBeenCalledTimes(1);
+
+    const second = setup();
+    edit(second.store, 'A');
+    second.p.dispose();
+    await expect(second.p.close()).resolves.toEqual({ ok: true });
+    expect(second.stub.save).not.toHaveBeenCalled();
+  });
+});
+
 describe('subscribe()', () => {
   it('reports every status change, in order, and stops after unsubscribe', async () => {
     const { store, p, stub } = setup();

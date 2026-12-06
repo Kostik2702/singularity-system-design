@@ -191,10 +191,13 @@ export function useEditorSession({
     () => () => {
       const current = sessionRef.current;
       if (current === null) return;
-      // A cleanup cannot wait: `flush` only starts the write (and only with autosave on), `dispose`
-      // does not cancel a running write. Edits made while an earlier write runs are not written.
-      void current.persistence.flush();
-      current.persistence.dispose();
+      // A cleanup cannot wait, so the final flush runs on its own: `close` detaches the timer and the
+      // store at once and, with autosave on, writes until the schema is clean (also what was edited
+      // while an earlier write ran) or a write fails. It never rejects; the error stays in
+      // `persistence.lastError` of the session this ref still holds.
+      void current.persistence.close().then((result) => {
+        if (!result.ok) console.error('The final save of the schema failed', result.error);
+      });
     },
     [],
   );

@@ -7,6 +7,9 @@ export type PersistenceStatus = 'saved' | 'dirty' | 'saving' | 'error';
 /** Quiet period after the LAST edit before the autosave writes, ms. */
 export const AUTOSAVE_DELAY_MS = 1000;
 
+/** How `close()` ended: `error` is the error of the last failed write (also kept in `lastError`). */
+export type CloseResult = { ok: true } | { ok: false; error: Error };
+
 export interface PersistenceOptions {
   store: EditorStore;
   /** Writes one schema. Never called concurrently with itself. */
@@ -35,6 +38,14 @@ export interface Persistence {
   subscribe(listener: () => void): () => void;
   /** Drops the store subscription, the timer and the listeners. A running write is not cancelled. */
   dispose(): void;
+  /**
+   * The final flush of a session that goes away: at once drops the store subscription and the timer
+   * (no write starts from them any more), then, with autosave on, waits for the running write and
+   * writes again while the schema is unsaved, until it is clean or a write fails. With autosave off
+   * it only waits for a running write. Then drops the listeners (they hear the whole run). Never
+   * rejects; a failed write is in the result and stays in `status` / `lastError`. Idempotent.
+   */
+  close(): Promise<CloseResult>;
 }
 
 export function createPersistence(options: PersistenceOptions): Persistence {
@@ -121,17 +132,30 @@ export function createPersistence(options: PersistenceOptions): Persistence {
     if (isDirty()) startWrite();
   };
 
-  /** Waits for the running write and keeps writing while `mayStart()` allows; stops at the first failure. */
-  const settle = async (mayStart: () => boolean) => {
+  /**
+   * Waits for the running write and keeps writing while `mayStart()` allows; stops at the first
+   * failure. After `dispose()` nothing is started, unless `afterDetach` (the final flush of `close()`).
+   */
+  const settle = async (mayStart: () => boolean, afterDetach = false) => {
     for (;;) {
       if (inFlight !== null) {
         if (!(await inFlight)) return;
         continue;
       }
-      if (disposed || !isDirty() || !mayStart()) return;
+      if ((disposed && !afterDetach) || !isDirty() || !mayStart()) return;
       startWrite();
     }
   };
+
+  // no write starts from the timer or the store any more; the listeners stay
+  const detach = () => {
+    disposed = true;
+    rerun = false;
+    clearTimer();
+    unsubscribe();
+  };
+
+  let closing: Promise<CloseResult> | null = null;
 
   const unsubscribe = store.subscribe((state, prev) => {
     if (disposed) return;
@@ -171,11 +195,19 @@ export function createPersistence(options: PersistenceOptions): Persistence {
       };
     },
     dispose: () => {
-      disposed = true;
-      rerun = false;
-      clearTimer();
-      unsubscribe();
+      detach();
       listeners.clear();
+    },
+    close: () => {
+      closing ??= (async () => {
+        // already disposed: the session is closed, there is nothing to write any more
+        const mayWrite = !disposed;
+        detach();
+        await settle(getAutosave, mayWrite);
+        listeners.clear();
+        return lastError === null ? { ok: true } : { ok: false, error: lastError };
+      })();
+      return closing;
     },
   };
 }
