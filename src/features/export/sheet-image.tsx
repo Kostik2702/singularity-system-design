@@ -3,7 +3,8 @@ import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { Canvas } from '../../canvas';
 import { layoutPosition } from '../../canvas/flow-nodes';
-import { NODE_HEIGHT, NODE_WIDTH } from '../../canvas/metrics';
+import { NODE_HEIGHT, NODE_WIDTH, NOTE_HEIGHT } from '../../canvas/metrics';
+import { getNodeType, isNodeTypeKey } from '../../model/registry';
 import { createEditorStore, EditorProvider } from '../../editor';
 import { exportElementToPng, exportElementToSvg } from '../../export/image';
 import { TitleBlock } from '../editor/title-block';
@@ -27,7 +28,7 @@ interface PaneSize {
 }
 
 /** The part of the sheet above the stamp: big enough for every node at 100% with the margin around. */
-function paneSize({ schema }: SheetJob): PaneSize {
+export function paneSize({ schema }: SheetJob): PaneSize {
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
@@ -37,7 +38,8 @@ function paneSize({ schema }: SheetJob): PaneSize {
     minX = Math.min(minX, x);
     minY = Math.min(minY, y);
     maxX = Math.max(maxX, x + NODE_WIDTH);
-    maxY = Math.max(maxY, y + NODE_HEIGHT);
+    const isNote = isNodeTypeKey(node.type) && !getNodeType(node.type).semantic;
+    maxY = Math.max(maxY, y + (isNote ? NOTE_HEIGHT : NODE_HEIGHT));
   }
   const hasNodes = schema.nodes.length > 0;
   const width = hasNodes ? (maxX - minX) * FIT_ROOM + 2 * MARGIN : 0;

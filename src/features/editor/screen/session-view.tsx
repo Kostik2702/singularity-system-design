@@ -100,7 +100,7 @@ function SessionContent({ model, session, autosave, onToggleAutosave }: SessionV
         id: newId('n'),
         type,
         name: getNodeType(type).label,
-        position: newNodePosition(schema, center),
+        position: newNodePosition(schema, center, type),
       },
     });
   };
