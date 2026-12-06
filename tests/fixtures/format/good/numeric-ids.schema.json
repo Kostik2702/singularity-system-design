@@ -1,0 +1,69 @@
+{
+  "formatVersion": 1,
+  "id": "sch_num001",
+  "kind": "architecture",
+  "name": "Integer-like ids keep array order",
+  "nodes": [
+    {
+      "id": "9",
+      "type": "client",
+      "name": "Nine"
+    },
+    {
+      "id": "10",
+      "type": "service",
+      "name": "Ten"
+    },
+    {
+      "id": "2",
+      "type": "database",
+      "name": "Two"
+    }
+  ],
+  "edges": [
+    {
+      "id": "11",
+      "type": "http",
+      "from": {
+        "node": "9"
+      },
+      "to": {
+        "node": "10"
+      }
+    },
+    {
+      "id": "7",
+      "type": "data",
+      "from": {
+        "node": "10"
+      },
+      "to": {
+        "node": "2"
+      }
+    }
+  ],
+  "layout": {
+    "nodes": {
+      "9": {
+        "x": 1,
+        "y": 1
+      },
+      "10": {
+        "x": 2,
+        "y": 2
+      },
+      "2": {
+        "x": 3,
+        "y": 3
+      }
+    },
+    "edges": {
+      "11": {
+        "waypoints": []
+      },
+      "7": {
+        "waypoints": []
+      }
+    }
+  }
+}

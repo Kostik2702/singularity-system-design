@@ -1,0 +1,52 @@
+{
+  "formatVersion": "1",
+  "id": "sch_8fk2m1",
+  "kind": "architecture",
+  "name": "Обзор системы",
+  "nodes": [
+    {
+      "id": "n_ui",
+      "type": "client",
+      "name": "Chat UI"
+    },
+    {
+      "id": "n_srv",
+      "type": "service",
+      "name": "Chat Server",
+      "description": "Держит соединения с клиентами",
+      "props": {
+        "tech": "Go"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e_ws",
+      "type": "websocket",
+      "from": {
+        "node": "n_ui"
+      },
+      "to": {
+        "node": "n_srv"
+      },
+      "name": "Обмен сообщениями"
+    }
+  ],
+  "layout": {
+    "nodes": {
+      "n_ui": {
+        "x": 72,
+        "y": 268
+      },
+      "n_srv": {
+        "x": 360,
+        "y": 268
+      }
+    },
+    "edges": {
+      "e_ws": {
+        "waypoints": []
+      }
+    }
+  }
+}

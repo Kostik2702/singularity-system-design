@@ -1,0 +1,98 @@
+{
+  "formatVersion": 1,
+  "id": "sch_typ001",
+  "kind": "sequence",
+  "name": "Unknown types",
+  "nodes": [
+    {
+      "id": "n_q",
+      "type": "quantum-bus",
+      "name": "Quantum Bus",
+      "description": "Тип, которого нет в реестре",
+      "props": {
+        "qubits": 64,
+        "vendor": {
+          "name": "Acme"
+        }
+      }
+    },
+    {
+      "id": "n_up",
+      "type": "Service",
+      "name": "Wrong case"
+    },
+    {
+      "id": "n_ts",
+      "type": "toString",
+      "name": "Prototype member as type"
+    },
+    {
+      "id": "n_ctor",
+      "type": "constructor",
+      "name": "Another one"
+    },
+    {
+      "id": "n_ok",
+      "type": "service",
+      "name": "Known"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e_cp",
+      "type": "carrier-pigeon",
+      "from": {
+        "node": "n_q"
+      },
+      "to": {
+        "node": "n_ok"
+      },
+      "name": "Pigeon",
+      "props": {
+        "speed": "slow"
+      }
+    },
+    {
+      "id": "e_pr",
+      "type": "hasOwnProperty",
+      "from": {
+        "node": "n_ok"
+      },
+      "to": {
+        "node": "n_ts"
+      }
+    }
+  ],
+  "layout": {
+    "nodes": {
+      "n_q": {
+        "x": 0,
+        "y": 0
+      },
+      "n_up": {
+        "x": 100,
+        "y": 0
+      },
+      "n_ts": {
+        "x": 200,
+        "y": 0
+      },
+      "n_ctor": {
+        "x": 300,
+        "y": 0
+      },
+      "n_ok": {
+        "x": 400,
+        "y": 0
+      }
+    },
+    "edges": {
+      "e_cp": {
+        "waypoints": []
+      },
+      "e_pr": {
+        "waypoints": []
+      }
+    }
+  }
+}

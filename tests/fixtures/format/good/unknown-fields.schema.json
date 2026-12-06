@@ -1,0 +1,112 @@
+{
+  "formatVersion": 1,
+  "id": "sch_unk001",
+  "kind": "architecture",
+  "name": "Unknown fields everywhere",
+  "nodes": [
+    {
+      "id": "n_a",
+      "type": "service",
+      "name": "A",
+      "description": "d",
+      "props": {
+        "tech": "Go"
+      },
+      "Zeta": true,
+      "x-color": "#ff0000",
+      "x-meta": {
+        "alpha": [
+          {
+            "k": "b",
+            "n": 3
+          },
+          {
+            "k": "a",
+            "n": 1
+          }
+        ],
+        "beta": {
+          "deep": {
+            "deeper": [
+              {
+                "k": "v",
+                "n": 2
+              },
+              {
+                "k": "w",
+                "n": 1
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "n_b",
+      "type": "database",
+      "name": "B",
+      "x-null": null
+    }
+  ],
+  "edges": [
+    {
+      "id": "e_a",
+      "type": "http",
+      "from": {
+        "node": "n_a",
+        "port": "p1",
+        "x-lane": 1
+      },
+      "to": {
+        "node": "n_b",
+        "x-lane": 2
+      },
+      "name": "A to B",
+      "x-latency": {
+        "p99": 12.5,
+        "unit": "ms"
+      }
+    }
+  ],
+  "layout": {
+    "nodes": {
+      "n_a": {
+        "x": 10,
+        "y": 20,
+        "z": 5
+      },
+      "n_b": {
+        "x": 30,
+        "y": 40
+      }
+    },
+    "edges": {
+      "e_a": {
+        "waypoints": [
+          {
+            "x": 1,
+            "y": 2,
+            "x-kind": "bend"
+          }
+        ],
+        "x-style": "dashed"
+      }
+    },
+    "x-grid": {
+      "size": 8,
+      "snap": true
+    }
+  },
+  "Alpha": "upper-case key sorts before lower-case",
+  "x-future": [
+    {
+      "a": 2,
+      "b": null
+    },
+    {
+      "a": 1,
+      "b": []
+    }
+  ],
+  "x-owner": "qa"
+}

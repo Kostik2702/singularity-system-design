@@ -1,0 +1,19 @@
+{
+  "formatVersion": 1,
+  "id": "prj_chat01",
+  "name": "Chat App",
+  "createdAt": "2026-12-06T10:00:00.000Z",
+  "updatedAt": "2026-12-06T12:30:00.000Z",
+  "schemas": [
+    {
+      "id": "sch_8fk2m1",
+      "file": "system-overview.json",
+      "name": "Обзор системы"
+    },
+    {
+      "id": "sch_chatfl",
+      "file": "message-exchange.json",
+      "name": "Message exchange"
+    }
+  ]
+}

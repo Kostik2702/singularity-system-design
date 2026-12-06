@@ -1,0 +1,12 @@
+{
+  "formatVersion": 1,
+  "id": "sch_min001",
+  "kind": "architecture",
+  "name": "Empty",
+  "nodes": [],
+  "edges": [],
+  "layout": {
+    "nodes": {},
+    "edges": {}
+  }
+}

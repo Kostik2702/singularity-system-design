@@ -1,0 +1,86 @@
+{
+  "formatVersion": 1,
+  "id": "sch_val001",
+  "kind": "architecture",
+  "name": "Юникод и значения: 🚀",
+  "nodes": [
+    {
+      "id": "n_emoji",
+      "type": "client",
+      "name": "Клиент 🚀 日本語",
+      "description": "quote \" backslash \\ newline \n tab \t end"
+    },
+    {
+      "id": "n_empty",
+      "type": "service",
+      "name": "",
+      "description": ""
+    },
+    {
+      "id": "n_props",
+      "type": "database",
+      "name": "Props",
+      "props": {
+        "empty": {},
+        "list": [],
+        "nested": {
+          "a": {
+            "b": {
+              "c": [
+                1,
+                2,
+                {
+                  "d": "e"
+                }
+              ]
+            }
+          }
+        },
+        "zero": 0,
+        "ключ": "значение"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e_1",
+      "type": "data",
+      "from": {
+        "node": "n_emoji"
+      },
+      "to": {
+        "node": "n_props"
+      }
+    }
+  ],
+  "layout": {
+    "nodes": {
+      "n_emoji": {
+        "x": -12.5,
+        "y": 0.1
+      },
+      "n_empty": {
+        "x": 1000000,
+        "y": -3
+      },
+      "n_props": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    "edges": {
+      "e_1": {
+        "waypoints": [
+          {
+            "x": -1.25,
+            "y": 2.5
+          },
+          {
+            "x": 3,
+            "y": -4
+          }
+        ]
+      }
+    }
+  }
+}

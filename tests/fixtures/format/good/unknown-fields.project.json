@@ -1,0 +1,29 @@
+{
+  "formatVersion": 1,
+  "id": "prj_unk001",
+  "name": "Unknown fields",
+  "createdAt": "2026-12-06T10:00:00.000Z",
+  "updatedAt": "2026-12-06T10:00:00.000Z",
+  "schemas": [
+    {
+      "id": "sch_8fk2m1",
+      "file": "system-overview.json",
+      "name": "Обзор",
+      "x-order": 1,
+      "x-tags": [
+        {
+          "t": "b",
+          "w": 2
+        },
+        {
+          "t": "a",
+          "w": 1
+        }
+      ]
+    }
+  ],
+  "Zeta": 1,
+  "x-sync": {
+    "remote": null
+  }
+}

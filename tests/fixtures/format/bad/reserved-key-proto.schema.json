@@ -1,0 +1,23 @@
+{
+  "formatVersion": 1,
+  "id": "sch_rsv001",
+  "kind": "architecture",
+  "name": "Ключ __proto__ в props узла",
+  "nodes": [
+    {
+      "id": "n_a",
+      "type": "service",
+      "name": "A",
+      "props": {
+        "__proto__": {
+          "polluted": true
+        }
+      }
+    }
+  ],
+  "edges": [],
+  "layout": {
+    "nodes": {},
+    "edges": {}
+  }
+}

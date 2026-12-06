@@ -1,0 +1,204 @@
+{
+  "formatVersion": 1,
+  "id": "sch_chatfl",
+  "kind": "architecture",
+  "name": "Chat: message exchange",
+  "nodes": [
+    {
+      "id": "n_client",
+      "type": "client",
+      "name": "Web Client",
+      "description": "Браузерный клиент"
+    },
+    {
+      "id": "n_gw",
+      "type": "gateway",
+      "name": "API Gateway",
+      "props": {
+        "rateLimit": 100,
+        "tech": "Envoy"
+      }
+    },
+    {
+      "id": "n_chat",
+      "type": "service",
+      "name": "Chat Service",
+      "description": "Хранит историю и рассылает сообщения",
+      "props": {
+        "replicas": 3,
+        "tech": "Go"
+      }
+    },
+    {
+      "id": "n_cache",
+      "type": "cache",
+      "name": "Presence Cache",
+      "props": {
+        "tech": "Redis"
+      }
+    },
+    {
+      "id": "n_db",
+      "type": "database",
+      "name": "Message Store",
+      "props": {
+        "tech": "PostgreSQL"
+      }
+    },
+    {
+      "id": "n_queue",
+      "type": "queue",
+      "name": "Delivery Queue",
+      "props": {
+        "tech": "Kafka"
+      }
+    },
+    {
+      "id": "n_push",
+      "type": "external",
+      "name": "Push Provider"
+    },
+    {
+      "id": "n_note",
+      "type": "note",
+      "name": "Note",
+      "description": "Шардирование по chat_id"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e_http",
+      "type": "http",
+      "from": {
+        "node": "n_client"
+      },
+      "to": {
+        "node": "n_gw"
+      },
+      "name": "Login"
+    },
+    {
+      "id": "e_ws",
+      "type": "websocket",
+      "from": {
+        "node": "n_client",
+        "port": "out"
+      },
+      "to": {
+        "node": "n_chat"
+      },
+      "name": "Messages"
+    },
+    {
+      "id": "e_grpc",
+      "type": "grpc",
+      "from": {
+        "node": "n_gw"
+      },
+      "to": {
+        "node": "n_chat"
+      }
+    },
+    {
+      "id": "e_data",
+      "type": "data",
+      "from": {
+        "node": "n_chat"
+      },
+      "to": {
+        "node": "n_db"
+      },
+      "description": "Запись и чтение истории"
+    },
+    {
+      "id": "e_async",
+      "type": "async",
+      "from": {
+        "node": "n_chat"
+      },
+      "to": {
+        "node": "n_queue"
+      },
+      "name": "Delivery",
+      "description": "Событие о новом сообщении",
+      "props": {
+        "topic": "delivery"
+      }
+    },
+    {
+      "id": "e_gen",
+      "type": "generic",
+      "from": {
+        "node": "n_queue"
+      },
+      "to": {
+        "node": "n_push"
+      }
+    }
+  ],
+  "layout": {
+    "nodes": {
+      "n_client": {
+        "x": 72,
+        "y": 268
+      },
+      "n_gw": {
+        "x": 288,
+        "y": 268
+      },
+      "n_chat": {
+        "x": 504,
+        "y": 268
+      },
+      "n_cache": {
+        "x": 504,
+        "y": 96
+      },
+      "n_db": {
+        "x": 720,
+        "y": 268
+      },
+      "n_queue": {
+        "x": 504,
+        "y": 440
+      },
+      "n_push": {
+        "x": 720,
+        "y": 440
+      },
+      "n_note": {
+        "x": 72,
+        "y": 480
+      }
+    },
+    "edges": {
+      "e_http": {
+        "waypoints": []
+      },
+      "e_ws": {
+        "waypoints": [
+          {
+            "x": 200,
+            "y": 120
+          },
+          {
+            "x": 400,
+            "y": 120
+          }
+        ]
+      },
+      "e_grpc": {
+        "waypoints": []
+      },
+      "e_data": {
+        "waypoints": []
+      },
+      "e_async": {
+        "waypoints": []
+      },
+      "e_gen": {
+        "waypoints": []
+      }
+    }
+  }
+}

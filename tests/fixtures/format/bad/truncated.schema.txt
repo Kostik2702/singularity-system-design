@@ -1,0 +1,5 @@
+{
+  "formatVersion": 1,
+  "id": "sch_8fk2m1",
+  "kind": "architecture",
+  "name": "Обзор сис

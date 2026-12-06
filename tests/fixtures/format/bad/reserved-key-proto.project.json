@@ -1,0 +1,17 @@
+{
+  "formatVersion": 1,
+  "id": "prj_rsv001",
+  "name": "Ключ __proto__ в записи схемы",
+  "createdAt": "2026-01-01T00:00:00.000Z",
+  "updatedAt": "2026-01-01T00:00:00.000Z",
+  "schemas": [
+    {
+      "id": "sch_rsv001",
+      "file": "a.schema.json",
+      "name": "A",
+      "__proto__": {
+        "polluted": true
+      }
+    }
+  ]
+}
