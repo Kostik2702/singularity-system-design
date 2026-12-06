@@ -1,0 +1,58 @@
+import { cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createRef } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { IconButton } from './icon-button';
+
+afterEach(cleanup);
+
+describe('IconButton', () => {
+  it('без aria-label - ошибка типов', () => {
+    // @ts-expect-error aria-label обязателен
+    render(<IconButton icon="plus" />);
+    expect(screen.getByRole('button')).toBeTruthy();
+  });
+
+  it('доступное имя берётся из aria-label, ref и атрибуты проброшены', () => {
+    const ref = createRef<HTMLButtonElement>();
+    render(<IconButton ref={ref} icon="plus" aria-label="Add node" data-testid="ib" />);
+    const el = screen.getByRole('button', { name: 'Add node' });
+    expect(el).toBe(screen.getByTestId('ib'));
+    expect(ref.current).toBe(el);
+    expect(el.getAttribute('type')).toBe('button');
+  });
+
+  it('размеры 30 и 24', () => {
+    render(
+      <>
+        <IconButton icon="plus" aria-label="a" />
+        <IconButton icon="plus" aria-label="b" size={24} />
+      </>,
+    );
+    expect(screen.getByRole('button', { name: 'a' }).className).toContain('size-control-sm');
+    expect(screen.getByRole('button', { name: 'b' }).className).toContain('size-control-xs');
+  });
+
+  it('выключенная не вызывает обработчик, включённая вызывает', async () => {
+    const onClick = vi.fn();
+    render(
+      <>
+        <IconButton icon="plus" aria-label="off" disabled onClick={onClick} />
+        <IconButton icon="plus" aria-label="on" onClick={onClick} />
+      </>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'off' }));
+    expect(onClick).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'on' }));
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
+  it('фокус клавишей Tab и видимый фокус на accent', async () => {
+    render(<IconButton icon="plus" aria-label="a" />);
+    await userEvent.tab();
+    const el = screen.getByRole('button');
+    expect(document.activeElement).toBe(el);
+    expect(el.className).toContain('focus-visible:outline-2');
+    expect(el.className).toContain('outline-accent');
+  });
+});

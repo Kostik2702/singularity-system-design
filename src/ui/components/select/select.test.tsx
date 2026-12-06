@@ -1,0 +1,118 @@
+import { cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createRef, useState } from 'react';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { Select, type SelectOption } from './select';
+
+// jsdom не знает этих API, а Radix Select их вызывает.
+beforeAll(() => {
+  Element.prototype.scrollIntoView = vi.fn();
+  Element.prototype.hasPointerCapture = vi.fn(() => false);
+  Element.prototype.setPointerCapture = vi.fn();
+  Element.prototype.releasePointerCapture = vi.fn();
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+});
+
+const options: SelectOption[] = [
+  { value: 'a', label: 'Alpha' },
+  { value: 'b', label: 'Beta' },
+  { value: 'c', label: 'Gamma' },
+];
+
+function Controlled({ onValueChange }: { onValueChange: (v: string) => void }) {
+  const [value, setValue] = useState('a');
+  return (
+    <Select
+      label="Type"
+      options={options}
+      value={value}
+      onValueChange={(v) => {
+        setValue(v);
+        onValueChange(v);
+      }}
+    />
+  );
+}
+
+afterEach(cleanup);
+
+describe('Select', () => {
+  it('подпись связана с триггером (поиск по подписи)', () => {
+    render(<Select label="Type" options={options} defaultValue="a" />);
+    const trigger = screen.getByLabelText('Type');
+    expect(trigger.getAttribute('role')).toBe('combobox');
+    expect(trigger.tagName).toBe('BUTTON');
+    expect(screen.getByText('Type').tagName).toBe('LABEL');
+  });
+
+  it('управляется с клавиатуры: открыть, выбрать стрелками и Enter, закрыть Escape', async () => {
+    const onValueChange = vi.fn();
+    const user = userEvent.setup();
+    render(<Controlled onValueChange={onValueChange} />);
+
+    await user.tab();
+    const trigger = screen.getByRole('combobox', { name: 'Type' });
+    expect(document.activeElement).toBe(trigger);
+    expect(screen.queryByRole('listbox')).toBeNull();
+
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('listbox')).toBeTruthy();
+
+    await user.keyboard('{ArrowDown}{ArrowDown}{Enter}');
+    expect(onValueChange).toHaveBeenCalledTimes(1);
+    expect(onValueChange).toHaveBeenCalledWith('c');
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(trigger.textContent).toContain('Gamma');
+    expect(document.activeElement).toBe(trigger);
+
+    await user.keyboard('{ArrowDown}');
+    expect(screen.getByRole('listbox')).toBeTruthy();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(onValueChange).toHaveBeenCalledTimes(1);
+    expect(trigger.textContent).toContain('Gamma');
+  });
+
+  it('выключенный Select не открывается и пропускается Tab', async () => {
+    const user = userEvent.setup();
+    render(<Select label="Type" options={options} defaultValue="a" disabled />);
+    await user.tab();
+    const trigger = screen.getByRole('combobox', { name: 'Type' });
+    expect(document.activeElement).not.toBe(trigger);
+    await user.click(trigger);
+    expect(screen.queryByRole('listbox')).toBeNull();
+  });
+
+  it('пробрасывает ref и атрибуты на триггер, показывает placeholder', () => {
+    const ref = createRef<HTMLButtonElement>();
+    render(
+      <Select
+        ref={ref}
+        label="Type"
+        options={options}
+        placeholder="Choose"
+        data-testid="sel"
+        aria-describedby="h"
+      />,
+    );
+    const trigger = screen.getByTestId('sel');
+    expect(ref.current).toBe(trigger);
+    expect(trigger.getAttribute('aria-describedby')).toBe('h');
+    expect(trigger.textContent).toContain('Choose');
+  });
+
+  it('высота поля 32 и видимый фокус на accent', () => {
+    render(<Select label="Type" options={options} />);
+    const cls = screen.getByLabelText('Type').className;
+    expect(cls).toContain('h-control-md');
+    expect(cls).toContain('focus-visible:outline-2');
+    expect(cls).toContain('outline-accent');
+  });
+});

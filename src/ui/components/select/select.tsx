@@ -1,0 +1,92 @@
+import * as RadixSelect from '@radix-ui/react-select';
+import { useId, type ComponentProps, type ReactNode } from 'react';
+import { Icon } from '../icon';
+
+export type SelectOption = { value: string; label: ReactNode; disabled?: boolean };
+
+export type SelectProps = Omit<
+  ComponentProps<'button'>,
+  'value' | 'defaultValue' | 'children' | 'dir' | 'onChange'
+> & {
+  /** Подпись поля: рендерится настоящим <label for>, связанным с кнопкой-триггером. */
+  label: ReactNode;
+  options: SelectOption[];
+  value?: string;
+  defaultValue?: string;
+  onValueChange?: (value: string) => void;
+  placeholder?: ReactNode;
+  /** Только для галереи: открывает список сразу. */
+  defaultOpen?: boolean;
+};
+
+/**
+ * Остальные атрибуты (id, disabled, aria-*, data-*, ref, className) попадают на кнопку-триггер.
+ * data-preview-hover / data-preview-focus показывают состояния в галерее без мыши.
+ */
+export function Select({
+  label,
+  options,
+  value,
+  defaultValue,
+  onValueChange,
+  placeholder,
+  defaultOpen,
+  disabled,
+  name,
+  id,
+  className,
+  ...rest
+}: SelectProps) {
+  const autoId = useId();
+  const triggerId = id ?? autoId;
+  return (
+    <div className="flex flex-col gap-1">
+      <label htmlFor={triggerId} className="text-caption text-muted">
+        {label}
+      </label>
+      <RadixSelect.Root
+        value={value}
+        defaultValue={defaultValue}
+        onValueChange={onValueChange}
+        defaultOpen={defaultOpen}
+        disabled={disabled}
+        name={name}
+      >
+        <RadixSelect.Trigger
+          {...rest}
+          id={triggerId}
+          className={`inline-flex h-control-md cursor-pointer items-center justify-between gap-2 rounded-md border border-border bg-field px-2 text-body text-text outline-accent outline-offset-1 data-placeholder:text-faint enabled:hover:border-edge focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-50 data-preview-hover:border-edge data-preview-focus:outline-2${className ? ` ${className}` : ''}`}
+        >
+          <RadixSelect.Value placeholder={placeholder} />
+          <RadixSelect.Icon>
+            <Icon name="chevron-down" />
+          </RadixSelect.Icon>
+        </RadixSelect.Trigger>
+        <RadixSelect.Portal>
+          <RadixSelect.Content
+            position="popper"
+            sideOffset={4}
+            style={{ minWidth: 'var(--radix-select-trigger-width)' }}
+            className="z-50 overflow-hidden rounded-md border border-border bg-panel text-text"
+          >
+            <RadixSelect.Viewport className="p-1">
+              {options.map((option) => (
+                <RadixSelect.Item
+                  key={option.value}
+                  value={option.value}
+                  disabled={option.disabled}
+                  className="flex h-control-sm cursor-pointer items-center gap-2 rounded-sm px-2 text-body outline-none data-disabled:cursor-not-allowed data-disabled:opacity-50 data-highlighted:bg-field"
+                >
+                  <RadixSelect.ItemText>{option.label}</RadixSelect.ItemText>
+                  <RadixSelect.ItemIndicator className="ml-auto text-accent">
+                    <Icon name="check" />
+                  </RadixSelect.ItemIndicator>
+                </RadixSelect.Item>
+              ))}
+            </RadixSelect.Viewport>
+          </RadixSelect.Content>
+        </RadixSelect.Portal>
+      </RadixSelect.Root>
+    </div>
+  );
+}

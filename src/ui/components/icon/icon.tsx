@@ -1,0 +1,85 @@
+import type { ComponentProps } from 'react';
+
+/** Сетка 16x16, линия 1.5, round-концы; каждый значок - список контуров. */
+const paths = {
+  client: [
+    'M3 3h10a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z',
+    'M6 14h4',
+    'M8 11v3',
+  ],
+  service: ['M8 1.5l5.5 3.2v6.6L8 14.5l-5.5-3.2V4.7z', 'M2.5 4.7L8 8l5.5-3.3', 'M8 8v6.5'],
+  database: [
+    'M3 4c0-1.1 2.2-2 5-2s5 .9 5 2-2.2 2-5 2-5-.9-5-2z',
+    'M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4',
+    'M3 8c0 1.1 2.2 2 5 2s5-.9 5-2',
+  ],
+  cache: ['M9 1.5L3.5 9H8l-1 5.5L12.5 7H8z'],
+  queue: ['M2 5h3v6H2z', 'M6.5 5h3v6h-3z', 'M11 5h3v6h-3z'],
+  gateway: ['M3 14V7a5 5 0 0 1 10 0v7', 'M1.5 14h13', 'M8 14V9'],
+  external: [
+    'M12 9v4a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h4',
+    'M10 2h4v4',
+    'M14 2L7.5 8.5',
+  ],
+  note: ['M3 2h10v8l-4 4H3z', 'M13 10H9v4', 'M5.5 5.5h5', 'M5.5 8h3'],
+  folder: ['M2 4.5a1 1 0 0 1 1-1h3l1.5 1.5H13a1 1 0 0 1 1 1V12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z'],
+  sheet: ['M4 2h5l3 3v9H4z', 'M9 2v3h3', 'M6.5 8.5h3', 'M6.5 11h3'],
+  'chevron-down': ['M4 6l4 4 4-4'],
+  undo: ['M5.5 3l-3 3 3 3', 'M2.5 6H9a4 4 0 0 1 0 8H6'],
+  redo: ['M10.5 3l3 3-3 3', 'M13.5 6H7a4 4 0 0 0 0 8h3'],
+  save: [
+    'M3 2h8l3 3v8a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z',
+    'M5 2v4h5V2',
+    'M5 14v-4h6v4',
+  ],
+  export: ['M8 10V2', 'M5 5l3-3 3 3', 'M3 9v4a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V9'],
+  plus: ['M8 3v10', 'M3 8h10'],
+  minus: ['M3 8h10'],
+  settings: [
+    'M2 4h4.25',
+    'M9.75 4H14',
+    'M8 2.25a1.75 1.75 0 1 0 0 3.5 1.75 1.75 0 0 0 0-3.5z',
+    'M2 12h2.25',
+    'M7.75 12H14',
+    'M6 10.25a1.75 1.75 0 1 0 0 3.5 1.75 1.75 0 0 0 0-3.5z',
+  ],
+  check: ['M3 8.5l3.5 3.5L13 4.5'],
+  close: ['M4 4l8 8', 'M12 4l-8 8'],
+} as const;
+
+export type IconName = keyof typeof paths;
+
+/** Имена всех значков в порядке тикета SSD-7. */
+export const iconNames = Object.keys(paths) as IconName[];
+
+export type IconProps = Omit<ComponentProps<'svg'>, 'name' | 'children'> & {
+  name: IconName;
+  /** sm = 16, md = 20. */
+  size?: 'sm' | 'md';
+};
+
+const sizeClass = { sm: 'size-4', md: 'size-5' } as const;
+
+/** Декоративный по умолчанию (aria-hidden); с aria-label становится role="img". */
+export function Icon({ name, size = 'sm', className, ...rest }: IconProps) {
+  const labelled = rest['aria-label'] !== undefined;
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden={labelled ? undefined : true}
+      role={labelled ? 'img' : undefined}
+      data-icon={name}
+      {...rest}
+      className={`${sizeClass[size]} shrink-0${className ? ` ${className}` : ''}`}
+    >
+      {paths[name].map((d) => (
+        <path key={d} d={d} />
+      ))}
+    </svg>
+  );
+}
