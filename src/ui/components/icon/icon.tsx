@@ -45,6 +45,14 @@ const paths = {
   ],
   check: ['M3 8.5l3.5 3.5L13 4.5'],
   close: ['M4 4l8 8', 'M12 4l-8 8'],
+  edit: ['M10.5 2.5l3 3L5 14H2v-3z', 'M9 4l3 3'],
+  trash: [
+    'M2.5 4h11',
+    'M6 4V2.5h4V4',
+    'M3.5 4l.7 8.9a1 1 0 0 0 1 .9h5.6a1 1 0 0 0 1-.9l.7-8.9',
+    'M6.5 7v4',
+    'M9.5 7v4',
+  ],
 } as const;
 
 export type IconName = keyof typeof paths;

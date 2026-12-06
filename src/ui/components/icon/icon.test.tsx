@@ -23,6 +23,8 @@ const expected = [
   'settings',
   'check',
   'close',
+  'edit',
+  'trash',
 ];
 
 afterEach(cleanup);
