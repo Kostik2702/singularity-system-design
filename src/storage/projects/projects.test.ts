@@ -267,9 +267,46 @@ describe('listProjects', () => {
     ]);
   });
 
-  it('fails with not_found when the root does not exist', async () => {
-    const result = await listProjects(new MemoryStorage(), ROOT);
-    expect(result).toEqual({ ok: false, error: { code: 'not_found', path: ROOT } });
+  it('returns [] when the root does not exist (first run)', async () => {
+    expect(await listProjects(new MemoryStorage(), ROOT)).toEqual({ ok: true, value: [] });
+  });
+
+  it('fails with io when listing the root is refused', async () => {
+    class DeniedRoot extends MemoryStorage {
+      override async list(path: string): ReturnType<MemoryStorage['list']> {
+        throw new StorageError('io', 'injected list failure', { path });
+      }
+    }
+    expect(await listProjects(new DeniedRoot(), ROOT)).toEqual({
+      ok: false,
+      error: { code: 'io', path: ROOT, storageCode: 'io' },
+    });
+  });
+
+  it('does not throw when exists fails for one project: that entry has an error, the rest are listed', async () => {
+    class BrokenExists extends MemoryStorage {
+      override async exists(path: string): Promise<boolean> {
+        if (path === '/projects/b/project.json') {
+          throw new StorageError('io', 'injected exists failure', { path });
+        }
+        return super.exists(path);
+      }
+    }
+    const storage = new BrokenExists();
+    const a = unwrap(await createProject(storage, ROOT, 'a', at(T0)));
+    unwrap(await createProject(storage, ROOT, 'b', at(T0)));
+    const c = unwrap(await createProject(storage, ROOT, 'c', at(T1)));
+
+    const result = await listProjects(storage, ROOT);
+
+    expect(unwrap(result)).toEqual([
+      { dir: '/projects/a', manifest: a.manifest },
+      {
+        dir: '/projects/b',
+        error: { code: 'io', path: '/projects/b/project.json', storageCode: 'io' },
+      },
+      { dir: '/projects/c', manifest: c.manifest },
+    ]);
   });
 
   it('fails with io when the root is a file', async () => {
@@ -280,6 +317,27 @@ describe('listProjects', () => {
       ok: false,
       error: { code: 'io', path: ROOT, storageCode: 'not_a_directory' },
     });
+  });
+});
+
+describe('reserved Windows names', () => {
+  it('a project named Con gets the folder con-2; console stays console', async () => {
+    const storage = new MemoryStorage();
+    expect(unwrap(await createProject(storage, ROOT, 'Con', at(T0))).dir).toBe('/projects/con-2');
+    expect(unwrap(await createProject(storage, ROOT, 'console', at(T0))).dir).toBe(
+      '/projects/console',
+    );
+  });
+
+  it('a schema named NUL gets the file nul-2.json; console stays console.json', async () => {
+    const { storage, project } = await setup(new MemoryStorage());
+    const nul = unwrap(await createSchema(storage, project, 'NUL', at(T1)));
+    const console_ = unwrap(await createSchema(storage, nul.project, 'console', at(T1)));
+    expect(console_.project.manifest.schemas.map((entry) => entry.file)).toEqual([
+      'schemas/nul-2.json',
+      'schemas/console.json',
+    ]);
+    expect(nul.project.manifest.schemas[0]?.name).toBe('NUL');
   });
 });
 
@@ -611,6 +669,24 @@ describe('loadSchema and saveSchema', () => {
     const reopened = unwrap(await openProject(storage, project.dir));
     expect(reopened.manifest.updatedAt).toBe(T2);
     expect(unwrap(await loadSchema(storage, reopened, edited.id))).toEqual(edited);
+  });
+
+  it('a changed schema.name goes into project.json and the file; openProject returns it', async () => {
+    const { storage, project } = await setup(new MemoryStorage());
+    const created = unwrap(await createSchema(storage, project, 'Overview', at(T1)));
+    const second = unwrap(await createSchema(storage, created.project, 'Other', at(T1)));
+    const edited: SchemaFile = { ...created.schema, name: 'Big picture' };
+
+    const saved = unwrap(await saveSchema(storage, second.project, edited, at(T2)));
+
+    expect(saved.manifest.schemas).toEqual([
+      { id: created.schema.id, file: 'schemas/overview.json', name: 'Big picture' },
+      { id: second.schema.id, file: 'schemas/other.json', name: 'Other' },
+    ]);
+    const reopened = unwrap(await openProject(storage, project.dir));
+    expect(reopened.manifest).toEqual(saved.manifest);
+    expect(reopened.manifest.schemas[0]?.name).toBe('Big picture');
+    expect(unwrap(await loadSchema(storage, reopened, edited.id)).name).toBe('Big picture');
   });
 
   it('refuses a schema that is not in the project, without creating a file', async () => {

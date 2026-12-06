@@ -59,8 +59,12 @@ export function slugify(name: string, fallback: string): string {
   return slug === '' ? fallback : slug;
 }
 
+// Windows device names; a file of this name (with any extension) cannot be created there.
+const RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/;
+
 /**
- * `base`, or `base-2`, `base-3`, ... — the first one whose `base + extension` is not in `taken`.
+ * `base`, or `base-2`, `base-3`, ... — the first one whose `base + extension` is not in `taken`
+ * and whose name is not a reserved Windows device name.
  * `taken` holds lowercase names; the comparison ignores case. The base (with its suffix) stays within 60 characters.
  */
 export function uniqueName(base: string, extension: string, taken: ReadonlySet<string>): string {
@@ -68,6 +72,7 @@ export function uniqueName(base: string, extension: string, taken: ReadonlySet<s
     const suffix = n === 1 ? '' : `-${n}`;
     const stem = trimHyphens(base.slice(0, MAX_LENGTH - suffix.length));
     const candidate = `${stem}${suffix}`;
+    if (RESERVED.test(candidate.toLowerCase())) continue;
     if (!taken.has(`${candidate}${extension}`.toLowerCase())) return candidate;
   }
 }

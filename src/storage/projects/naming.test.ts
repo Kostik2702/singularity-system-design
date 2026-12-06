@@ -78,4 +78,24 @@ describe('uniqueName', () => {
     const base = `${'a'.repeat(57)}-bb`;
     expect(uniqueName(base, '', new Set([base]))).toBe(`${'a'.repeat(57)}-2`);
   });
+
+  it.each(['con', 'prn', 'aux', 'nul', 'com1', 'com9', 'lpt1', 'lpt9'])(
+    'skips the reserved name %s',
+    (name) => {
+      expect(uniqueName(name, '', new Set())).toBe(`${name}-2`);
+      expect(uniqueName(name, '.json', new Set())).toBe(`${name}-2`);
+    },
+  );
+
+  it('ignores case, and takes the next free suffix after a reserved name', () => {
+    expect(uniqueName('CON', '', new Set())).toBe('CON-2');
+    expect(uniqueName('con', '', new Set(['con-2']))).toBe('con-3');
+  });
+
+  it.each(['console', 'con-app', 'com0', 'com10', 'lpt', 'nulls'])(
+    'does not treat %s as reserved',
+    (name) => {
+      expect(uniqueName(name, '', new Set())).toBe(name);
+    },
+  );
 });

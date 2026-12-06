@@ -97,20 +97,26 @@ export async function openProject(
 
 /**
  * One entry per folder of `root` that has a `project.json`; files and folders without one are skipped.
- * A project that cannot be read is an entry with `error`, the rest are unaffected. Fails only when `root`
- * itself cannot be listed.
+ * A project that cannot be read is an entry with `error`, the rest are unaffected. A missing `root` is the
+ * first-run state and gives `[]`; any other failure to list `root` is an error.
  */
 export async function listProjects(
   adapter: StorageAdapter,
   root: string,
 ): Promise<ProjectResult<ProjectListing[]>> {
   const listed = await attempt(root, () => adapter.list(root));
-  if (!listed.ok) return listed;
+  if (!listed.ok) return listed.error.code === 'not_found' ? ok([]) : listed;
   const entries: ProjectListing[] = [];
   for (const entry of listed.value) {
     if (entry.kind !== 'dir') continue;
     const dir = adapter.join(root, entry.name);
-    if (!(await adapter.exists(manifestPath(adapter, dir)))) continue;
+    const manifest = manifestPath(adapter, dir);
+    const found = await attempt(manifest, () => adapter.exists(manifest));
+    if (!found.ok) {
+      entries.push({ dir, error: found.error });
+      continue;
+    }
+    if (!found.value) continue;
     const opened = await openProject(adapter, dir);
     entries.push(
       opened.ok ? { dir, manifest: opened.value.manifest } : { dir, error: opened.error },
@@ -300,8 +306,8 @@ export async function deleteSchema(
 }
 
 /**
- * Writes the schema into its file and sets `updatedAt` in `project.json`. The schema must already be in the project.
- * The name inside `schema` is written as given; the name in `project.json` changes only through `renameSchema`.
+ * Writes the schema into its file, then sets `updatedAt` and the schema's name (taken from `schema.name`) in
+ * `project.json`, so the two always agree. The schema must already be in the project.
  */
 export async function saveSchema(
   adapter: StorageAdapter,
@@ -311,9 +317,12 @@ export async function saveSchema(
 ): Promise<ProjectResult<Project>> {
   const located = locate(adapter, project, schema.id);
   if (!located.ok) return located;
-  const { path } = located.value;
+  const { path, index } = located.value;
 
   const written = await attempt(path, () => adapter.writeText(path, serializeSchema(schema)));
   if (!written.ok) return written;
-  return writeManifest(adapter, project.dir, touched(project, {}, timestamp(options)));
+  const schemas = project.manifest.schemas.map((entry, i) =>
+    i === index ? { ...entry, name: schema.name } : entry,
+  );
+  return writeManifest(adapter, project.dir, touched(project, { schemas }, timestamp(options)));
 }
