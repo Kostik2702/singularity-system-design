@@ -1,0 +1,76 @@
+import { describe, expect, it } from 'vitest';
+import {
+  CURRENT_FORMAT_VERSION,
+  PROJECT_MIGRATIONS,
+  SCHEMA_MIGRATIONS,
+  migrateToCurrent,
+  type MigrationTable,
+} from './index';
+
+describe('migrateToCurrent', () => {
+  it('the real tables are empty while there is one format version', () => {
+    expect(CURRENT_FORMAT_VERSION).toBe(1);
+    expect(Object.keys(SCHEMA_MIGRATIONS)).toEqual([]);
+    expect(Object.keys(PROJECT_MIGRATIONS)).toEqual([]);
+  });
+
+  it('the current version passes through unchanged and needs no step', () => {
+    const raw = { formatVersion: 1, a: 1 };
+    expect(migrateToCurrent(raw, 1, {})).toEqual({ ok: true, data: raw });
+  });
+
+  it('applies an artificial step 0 -> 1 and stamps the version', () => {
+    const table: MigrationTable = { 0: (raw) => ({ ...raw, added: true, formatVersion: 'junk' }) };
+    expect(migrateToCurrent({ formatVersion: 0 }, 0, table)).toEqual({
+      ok: true,
+      data: { formatVersion: 1, added: true },
+    });
+  });
+
+  it('runs a chain in order up to the target', () => {
+    const calls: number[] = [];
+    const table: MigrationTable = {
+      0: (raw) => (calls.push(0), { ...raw, trail: 'a' }),
+      1: (raw) => (calls.push(1), { ...raw, trail: `${String(raw.trail)}b` }),
+      2: (raw) => (calls.push(2), { ...raw, trail: `${String(raw.trail)}c` }),
+    };
+    expect(migrateToCurrent({ formatVersion: 0 }, 0, table, 3)).toEqual({
+      ok: true,
+      data: { formatVersion: 3, trail: 'abc' },
+    });
+    expect(calls).toEqual([0, 1, 2]);
+  });
+
+  it('does not change the input object, even if a step mutates its argument', () => {
+    const raw = { formatVersion: 0, name: 'x' };
+    const table: MigrationTable = {
+      0: (r) => {
+        r.name = 'changed';
+        return r;
+      },
+    };
+    migrateToCurrent(raw, 0, table);
+    expect(raw).toEqual({ formatVersion: 0, name: 'x' });
+  });
+
+  it('a missing step is an error', () => {
+    const result = migrateToCurrent({ formatVersion: 0 }, 0, {});
+    expect(result).toMatchObject({ ok: false, code: 'missing_step' });
+    expect(migrateToCurrent({}, 1, { 1: (r) => r }, 3)).toMatchObject({
+      ok: false,
+      code: 'missing_step',
+    });
+  });
+
+  it('a step is looked up as an own key only', () => {
+    const table = Object.create({ 0: (r: Record<string, unknown>) => r }) as MigrationTable;
+    expect(migrateToCurrent({}, 0, table)).toMatchObject({ ok: false, code: 'missing_step' });
+  });
+
+  it('a version above the target is newer_version and no step runs', () => {
+    let called = false;
+    const table: MigrationTable = { 1: (r) => ((called = true), r) };
+    expect(migrateToCurrent({}, 2, table)).toMatchObject({ ok: false, code: 'newer_version' });
+    expect(called).toBe(false);
+  });
+});

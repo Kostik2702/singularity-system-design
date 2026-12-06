@@ -1,0 +1,390 @@
+import { describe, expect, it } from 'vitest';
+import type { ProjectFile, SchemaFile } from '../../model';
+import { parseProjectFile, parseSchemaFile, serializeProject, serializeSchema } from './index';
+
+// Expected texts below are written by hand from docs/concept-and-poc-plan.md §6 (key order
+// of the contract) and the ticket: 2-space indent, LF, trailing newline, known keys first,
+// unknown keys by UTF-16 code units, arrays as stored, layout entries in array order.
+// String.raw keeps the JSON escapes (\" \\ \t) exactly as they appear in the file.
+
+const CANONICAL_SCHEMA = String.raw`{
+  "formatVersion": 1,
+  "id": "sch_8fk2m1",
+  "kind": "architecture",
+  "name": "Обзор системы",
+  "nodes": [
+    {
+      "id": "n_ui",
+      "type": "client",
+      "name": "Chat UI",
+      "accent": "синий"
+    },
+    {
+      "id": "n_srv",
+      "type": "service",
+      "name": "Chat Server",
+      "description": "Держит соединения с клиентами",
+      "props": {
+        "Zed": true,
+        "replicas": 3,
+        "tags": [
+          "go",
+          "ws"
+        ],
+        "tech": "Go",
+        "Ёж": {
+          "a": null,
+          "b": false
+        }
+      },
+      "owner": "Ольга"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e_ws",
+      "type": "websocket",
+      "from": {
+        "node": "n_ui",
+        "port": "out",
+        "side": "right"
+      },
+      "to": {
+        "node": "n_srv"
+      },
+      "name": "Обмен сообщениями",
+      "description": "Кавычки \" и \\ и таб \t и 😀",
+      "props": {},
+      "weight": 1.5,
+      "z_style": "dashed"
+    }
+  ],
+  "layout": {
+    "nodes": {
+      "n_ui": {
+        "x": 72,
+        "y": 268
+      },
+      "n_srv": {
+        "x": 360.5,
+        "y": -12,
+        "z": 0
+      }
+    },
+    "edges": {
+      "e_ws": {
+        "waypoints": [
+          {
+            "x": 216,
+            "y": 100
+          },
+          {
+            "x": 216,
+            "y": 200,
+            "pin": true
+          }
+        ],
+        "label": "x"
+      }
+    },
+    "grid": {
+      "size": 8
+    }
+  },
+  "createdBy": "Иван",
+  "empty": {},
+  "zeta": []
+}
+`;
+
+const CANONICAL_PROJECT = `{
+  "formatVersion": 1,
+  "id": "prj_1",
+  "name": "Чат-приложение",
+  "createdAt": "2026-12-06T10:00:00.000Z",
+  "updatedAt": "2026-12-06T12:30:00.000Z",
+  "schemas": [
+    {
+      "id": "sch_b",
+      "file": "system-overview.json",
+      "name": "Обзор",
+      "color": "red"
+    },
+    {
+      "id": "sch_a",
+      "file": "message-exchange.json",
+      "name": "Обмен сообщениями"
+    }
+  ],
+  "author": "Ян"
+}
+`;
+
+function dataOf<T>(r: { ok: true; data: T } | { ok: false; errors: unknown }): T {
+  if (!r.ok) throw new Error(`expected ok, got ${JSON.stringify(r.errors)}`);
+  return r.data;
+}
+
+describe('round trip: parse -> serialize is byte-for-byte', () => {
+  it('a canonical schema file with non-ASCII text and unknown fields on every level', () => {
+    const parsed = parseSchemaFile(CANONICAL_SCHEMA);
+    expect(parsed.ok && parsed.warnings).toEqual([]);
+    expect(serializeSchema(dataOf(parsed))).toBe(CANONICAL_SCHEMA);
+  });
+
+  it('a canonical project file', () => {
+    const parsed = parseProjectFile(CANONICAL_PROJECT);
+    expect(parsed.ok && parsed.warnings).toEqual([]);
+    expect(serializeProject(dataOf(parsed))).toBe(CANONICAL_PROJECT);
+  });
+
+  it('ends with exactly one LF, has no CR and does not escape non-ASCII', () => {
+    const text = serializeSchema(dataOf(parseSchemaFile(CANONICAL_SCHEMA)));
+    expect(text.endsWith('}\n')).toBe(true);
+    expect(text.endsWith('\n\n')).toBe(false);
+    expect(text).not.toContain('\r');
+    expect(text).toContain('Обзор системы');
+    expect(text).toContain('😀');
+    expect(text).not.toContain('\\u');
+  });
+
+  it('writes a file whose text is not in canonical order into the canonical order', () => {
+    // Same content as the expected text below, but on one line with the keys shuffled.
+    const messy =
+      '{"layout":{"edges":{},"nodes":{"n":{"y":2,"x":1}}},"zz":1,"nodes":[{"name":"N","type":"note","id":"n"}],' +
+      '"edges":[],"name":"S","kind":"architecture","id":"s","formatVersion":1}';
+    const expected = `{
+  "formatVersion": 1,
+  "id": "s",
+  "kind": "architecture",
+  "name": "S",
+  "nodes": [
+    {
+      "id": "n",
+      "type": "note",
+      "name": "N"
+    }
+  ],
+  "edges": [],
+  "layout": {
+    "nodes": {
+      "n": {
+        "x": 1,
+        "y": 2
+      }
+    },
+    "edges": {}
+  },
+  "zz": 1
+}
+`;
+    expect(serializeSchema(dataOf(parseSchemaFile(messy)))).toBe(expected);
+  });
+});
+
+describe('stable bytes for equal models', () => {
+  // Hand-written output for the two models below. Layout entries follow the `nodes` / `edges`
+  // arrays ("10", "9", "n_b", "n_a"), not the order a JS object would list them in; unknown
+  // file keys "10", "a", "b" come after the known ones in code-unit order; props keys
+  // "～" and "😀" show code-unit (not code-point) order: the surrogate 0xD83D < 0xFF5E.
+  const EXPECTED = `{
+  "formatVersion": 1,
+  "id": "s",
+  "kind": "architecture",
+  "name": "N",
+  "nodes": [
+    {
+      "id": "10",
+      "type": "note",
+      "name": "ten",
+      "props": {
+        "😀": 1,
+        "～": 2
+      },
+      "extra": 1
+    },
+    {
+      "id": "9",
+      "type": "note",
+      "name": "nine"
+    },
+    {
+      "id": "n_b",
+      "type": "note",
+      "name": "b"
+    },
+    {
+      "id": "n_a",
+      "type": "note",
+      "name": "a"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e2",
+      "type": "generic",
+      "from": {
+        "node": "10"
+      },
+      "to": {
+        "node": "9",
+        "port": "p"
+      }
+    },
+    {
+      "id": "e1",
+      "type": "generic",
+      "from": {
+        "node": "n_a"
+      },
+      "to": {
+        "node": "n_b"
+      }
+    }
+  ],
+  "layout": {
+    "nodes": {
+      "10": {
+        "x": 3,
+        "y": 4
+      },
+      "9": {
+        "x": 1,
+        "y": 2
+      },
+      "n_b": {
+        "x": 7,
+        "y": 8
+      },
+      "n_a": {
+        "x": 5,
+        "y": 6
+      }
+    },
+    "edges": {
+      "e2": {
+        "waypoints": []
+      },
+      "e1": {
+        "waypoints": []
+      }
+    }
+  },
+  "10": 3,
+  "a": 2,
+  "b": 1
+}
+`;
+
+  const modelA = {
+    formatVersion: 1,
+    id: 's',
+    kind: 'architecture',
+    name: 'N',
+    nodes: [
+      { id: '10', type: 'note', name: 'ten', extra: 1, props: { '😀': 1, '～': 2 } },
+      { id: '9', type: 'note', name: 'nine' },
+      { id: 'n_b', type: 'note', name: 'b' },
+      { id: 'n_a', type: 'note', name: 'a' },
+    ],
+    edges: [
+      { id: 'e2', type: 'generic', from: { node: '10' }, to: { node: '9', port: 'p' } },
+      { id: 'e1', type: 'generic', from: { node: 'n_a' }, to: { node: 'n_b' } },
+    ],
+    layout: {
+      nodes: {
+        '9': { x: 1, y: 2 },
+        '10': { x: 3, y: 4 },
+        n_a: { x: 5, y: 6 },
+        n_b: { x: 7, y: 8 },
+      },
+      edges: { e1: { waypoints: [] }, e2: { waypoints: [] } },
+    },
+    b: 1,
+    a: 2,
+    '10': 3,
+  } satisfies SchemaFile;
+
+  // The same content as modelA, every object built with the opposite key insertion order.
+  const modelB = {
+    '10': 3,
+    a: 2,
+    b: 1,
+    layout: {
+      edges: { e2: { waypoints: [] }, e1: { waypoints: [] } },
+      nodes: {
+        n_b: { y: 8, x: 7 },
+        n_a: { y: 6, x: 5 },
+        '10': { y: 4, x: 3 },
+        '9': { y: 2, x: 1 },
+      },
+    },
+    edges: [
+      { to: { port: 'p', node: '9' }, from: { node: '10' }, type: 'generic', id: 'e2' },
+      { to: { node: 'n_b' }, from: { node: 'n_a' }, type: 'generic', id: 'e1' },
+    ],
+    nodes: [
+      { props: { '～': 2, '😀': 1 }, extra: 1, name: 'ten', type: 'note', id: '10' },
+      { name: 'nine', type: 'note', id: '9' },
+      { name: 'b', type: 'note', id: 'n_b' },
+      { name: 'a', type: 'note', id: 'n_a' },
+    ],
+    name: 'N',
+    kind: 'architecture',
+    id: 's',
+    formatVersion: 1,
+  } satisfies SchemaFile;
+
+  it('two models equal in content give identical bytes', () => {
+    expect(serializeSchema(modelA)).toBe(EXPECTED);
+    expect(serializeSchema(modelB)).toBe(EXPECTED);
+  });
+
+  it('the same text comes out after re-reading', () => {
+    expect(serializeSchema(dataOf(parseSchemaFile(EXPECTED)))).toBe(EXPECTED);
+  });
+
+  it('project files built in a different key order give identical bytes', () => {
+    const a: ProjectFile = {
+      formatVersion: 1,
+      id: 'p',
+      name: 'P',
+      createdAt: 'c',
+      updatedAt: 'u',
+      schemas: [{ id: 's2', file: 'f2.json', name: 'two', zz: 1, aa: 2 }],
+    };
+    const b: ProjectFile = {
+      schemas: [{ aa: 2, zz: 1, name: 'two', file: 'f2.json', id: 's2' }],
+      updatedAt: 'u',
+      createdAt: 'c',
+      name: 'P',
+      id: 'p',
+      formatVersion: 1,
+    };
+    const expected = `{
+  "formatVersion": 1,
+  "id": "p",
+  "name": "P",
+  "createdAt": "c",
+  "updatedAt": "u",
+  "schemas": [
+    {
+      "id": "s2",
+      "file": "f2.json",
+      "name": "two",
+      "aa": 2,
+      "zz": 1
+    }
+  ]
+}
+`;
+    expect(serializeProject(a)).toBe(expected);
+    expect(serializeProject(b)).toBe(expected);
+  });
+
+  it('does not change the model it writes', () => {
+    const before = JSON.stringify(modelB);
+    serializeSchema(modelB);
+    expect(JSON.stringify(modelB)).toBe(before);
+  });
+});

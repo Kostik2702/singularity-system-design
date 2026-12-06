@@ -1,0 +1,129 @@
+import type { ProjectFile, SchemaFile } from '../../model';
+
+// Own emitter instead of JSON.stringify over a rebuilt object: a JS object lists integer-like
+// keys ("9", "10") first in ascending order, so layout entries could not follow the `nodes` array.
+// Leaves go to JSON.stringify (escaping, numbers); structure and key order are decided here.
+
+const INDENT = '  ';
+
+type Emit = (value: unknown, depth: number) => string;
+
+/** Own keys with a defined value, the same ones JSON.stringify would write. */
+const definedKeys = (obj: object): string[] =>
+  Object.keys(obj).filter((k) => (obj as Record<string, unknown>)[k] !== undefined);
+
+// Default sort compares UTF-16 code units, locale-free.
+const byCodeUnits = (keys: string[]): string[] => keys.sort();
+
+function emitMembers(
+  keys: readonly string[],
+  obj: Record<string, unknown>,
+  depth: number,
+  emitValue: (key: string) => Emit,
+): string {
+  if (keys.length === 0) return '{}';
+  const pad = INDENT.repeat(depth + 1);
+  const members = keys.map(
+    (key) => `${pad}${JSON.stringify(key)}: ${emitValue(key)(obj[key], depth + 1)}`,
+  );
+  return `{\n${members.join(',\n')}\n${INDENT.repeat(depth)}}`;
+}
+
+/** Any JSON value; object keys by code units. Used where the format has no known keys (props, unknown fields). */
+const emitAny: Emit = (value, depth) => {
+  if (Array.isArray(value)) return emitArray(value, depth, emitAny);
+  if (typeof value === 'object' && value !== null) {
+    const obj = value as Record<string, unknown>;
+    return emitMembers(byCodeUnits(definedKeys(obj)), obj, depth, () => emitAny);
+  }
+  // undefined / functions inside arrays become null, as in JSON.stringify.
+  return JSON.stringify(value) ?? 'null';
+};
+
+function emitArray(items: readonly unknown[], depth: number, emitItem: Emit): string {
+  if (items.length === 0) return '[]';
+  const pad = INDENT.repeat(depth + 1);
+  const lines = items.map((item) => `${pad}${emitItem(item, depth + 1)}`);
+  return `[\n${lines.join(',\n')}\n${INDENT.repeat(depth)}]`;
+}
+
+/**
+ * Object with a fixed key order: `known` first (as listed), then unknown keys by code units.
+ * `children` overrides the emitter for specific keys; the rest use `emitAny`.
+ */
+const record =
+  (known: readonly string[], children: Record<string, Emit> = {}): Emit =>
+  (value, depth) => {
+    if (typeof value !== 'object' || value === null) return emitAny(value, depth);
+    const obj = value as Record<string, unknown>;
+    const present = new Set(definedKeys(obj));
+    const keys = [
+      ...known.filter((k) => present.has(k)),
+      ...byCodeUnits([...present].filter((k) => !known.includes(k))),
+    ];
+    return emitMembers(keys, obj, depth, (key) => children[key] ?? emitAny);
+  };
+
+const arrayOf =
+  (emitItem: Emit): Emit =>
+  (value, depth) =>
+    Array.isArray(value) ? emitArray(value, depth, emitItem) : emitAny(value, depth);
+
+/**
+ * Object keyed by element id, written in the order of `ids` (the element array). Entries whose
+ * id is not in the array cannot come from a parsed file (the model drops them); they are kept,
+ * after the ordered ones by code units, so nothing is lost silently.
+ */
+const keyedBy =
+  (ids: readonly string[], emitEntry: Emit): Emit =>
+  (value, depth) => {
+    if (typeof value !== 'object' || value === null) return emitAny(value, depth);
+    const obj = value as Record<string, unknown>;
+    const present = new Set(definedKeys(obj));
+    const listed = new Set<string>();
+    const ordered: string[] = [];
+    for (const id of ids) {
+      if (present.has(id) && !listed.has(id)) {
+        listed.add(id);
+        ordered.push(id);
+      }
+    }
+    const keys = [...ordered, ...byCodeUnits([...present].filter((k) => !listed.has(k)))];
+    return emitMembers(keys, obj, depth, () => emitEntry);
+  };
+
+const idsOf = (items: unknown): string[] =>
+  Array.isArray(items)
+    ? items.flatMap((item: { id?: unknown }) => (typeof item?.id === 'string' ? [item.id] : []))
+    : [];
+
+const position = record(['x', 'y']);
+const edgeEnd = record(['node', 'port']);
+const node = record(['id', 'type', 'name', 'description', 'props']);
+const edge = record(['id', 'type', 'from', 'to', 'name', 'description', 'props'], {
+  from: edgeEnd,
+  to: edgeEnd,
+});
+const edgeLayout = record(['waypoints'], { waypoints: arrayOf(position) });
+
+/** Canonical text of a schema file: 2-space indent, LF, trailing newline, stable key order. */
+export function serializeSchema(schema: SchemaFile): string {
+  const layout = record(['nodes', 'edges'], {
+    nodes: keyedBy(idsOf(schema.nodes), position),
+    edges: keyedBy(idsOf(schema.edges), edgeLayout),
+  });
+  const file = record(['formatVersion', 'id', 'kind', 'name', 'nodes', 'edges', 'layout'], {
+    nodes: arrayOf(node),
+    edges: arrayOf(edge),
+    layout,
+  });
+  return `${file(schema, 0)}\n`;
+}
+
+/** Canonical text of project.json, same conventions as `serializeSchema`. */
+export function serializeProject(project: ProjectFile): string {
+  const file = record(['formatVersion', 'id', 'name', 'createdAt', 'updatedAt', 'schemas'], {
+    schemas: arrayOf(record(['id', 'file', 'name'])),
+  });
+  return `${file(project, 0)}\n`;
+}
