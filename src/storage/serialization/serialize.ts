@@ -61,7 +61,12 @@ const record =
       ...known.filter((k) => present.has(k)),
       ...byCodeUnits([...present].filter((k) => !known.includes(k))),
     ];
-    return emitMembers(keys, obj, depth, (key) => children[key] ?? emitAny);
+    return emitMembers(
+      keys,
+      obj,
+      depth,
+      (key) => (Object.hasOwn(children, key) ? children[key] : undefined) ?? emitAny,
+    );
   };
 
 const arrayOf =

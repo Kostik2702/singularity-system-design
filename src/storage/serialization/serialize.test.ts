@@ -532,3 +532,110 @@ describe('stable bytes for equal models', () => {
     expect(JSON.stringify(modelB)).toBe(before);
   });
 });
+
+describe('unknown fields named like Object.prototype members', () => {
+  const NAMES = ['constructor', 'hasOwnProperty', 'toString', 'valueOf'] as const;
+
+  // The same name at schema, node, edge, layout and props level; written by hand per name.
+  const textFor = (name: string): string => String.raw`{
+  "formatVersion": 1,
+  "id": "sch_1",
+  "kind": "architecture",
+  "name": "S",
+  "nodes": [
+    {
+      "id": "n1",
+      "type": "service",
+      "name": "A",
+      "props": {
+        "${name}": "in props"
+      },
+      "${name}": "on node"
+    },
+    {
+      "id": "n2",
+      "type": "service",
+      "name": "B"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "type": "calls",
+      "from": {
+        "node": "n1"
+      },
+      "to": {
+        "node": "n2"
+      },
+      "${name}": "on edge"
+    }
+  ],
+  "layout": {
+    "nodes": {
+      "n1": {
+        "x": 0,
+        "y": 0
+      },
+      "n2": {
+        "x": 10,
+        "y": 20
+      }
+    },
+    "edges": {},
+    "${name}": "in layout"
+  },
+  "${name}": "on schema"
+}
+`;
+
+  it.each(NAMES)('%s survives parse -> serialize -> parse byte-for-byte', (name) => {
+    const text = textFor(name);
+    const first = parseSchemaFile(text);
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    const written = serializeSchema(first.data);
+    expect(written).toBe(text);
+    expect(() => JSON.parse(written)).not.toThrow();
+    const second = parseSchemaFile(written);
+    expect(second.ok && second.data).toEqual(first.data);
+    const parsed = JSON.parse(written) as Record<string, unknown>;
+    expect(Object.hasOwn(parsed, name)).toBe(true);
+    expect(parsed[name]).toBe('on schema');
+  });
+
+  it.each(NAMES)('%s in a model is written as an ordinary unknown key', (name) => {
+    const model = JSON.parse(
+      `{"formatVersion":1,"id":"s","kind":"k","name":"n","nodes":[],"edges":[],"layout":{"nodes":{},"edges":{}},"${name}":1}`,
+    ) as SchemaFile;
+    const written = serializeSchema(model);
+    expect(JSON.parse(written)).toEqual(JSON.parse(JSON.stringify(model)));
+    expect(written.endsWith(`  "${name}": 1\n}\n`)).toBe(true);
+  });
+
+  it.each(NAMES)('%s survives in project.json', (name) => {
+    const text = `{
+  "formatVersion": 1,
+  "id": "p1",
+  "name": "P",
+  "createdAt": "2026-01-01T00:00:00.000Z",
+  "updatedAt": "2026-01-01T00:00:00.000Z",
+  "schemas": [
+    {
+      "id": "s1",
+      "file": "s1.json",
+      "name": "S",
+      "${name}": 7
+    }
+  ],
+  "${name}": "on project"
+}
+`;
+    const first = parseProjectFile(text);
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    const written = serializeProject(first.data);
+    expect(written).toBe(text);
+    expect(() => JSON.parse(written)).not.toThrow();
+  });
+});
