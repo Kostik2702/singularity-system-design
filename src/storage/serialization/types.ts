@@ -8,7 +8,8 @@ export type FormatErrorCode =
   | 'duplicate_id'
   | 'duplicate_file'
   | 'dangling_edge'
-  | 'reserved_id';
+  | 'reserved_id'
+  | 'reserved_key';
 
 export interface FormatError {
   code: FormatErrorCode;

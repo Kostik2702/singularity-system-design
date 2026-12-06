@@ -164,6 +164,24 @@ describe('parse errors, one per code', () => {
     ]);
   });
 
+  it('reserved_key: "__proto__" as an own key in a schema file and in a project file', () => {
+    const schemaText = schemaJson().replace(
+      '{"formatVersion":1,',
+      '{"__proto__":1,"formatVersion":1,',
+    );
+    expect(errorsOf(parseSchemaFile(schemaText))).toEqual([
+      expect.objectContaining({ code: 'reserved_key', path: '__proto__' }),
+    ]);
+    const nested = schemaJson().replace('{"id":"b",', '{"id":"b","props":{"x":{"__proto__":1}},');
+    expect(errorsOf(parseSchemaFile(nested))).toEqual([
+      expect.objectContaining({ code: 'reserved_key', path: 'nodes[1].props.x.__proto__' }),
+    ]);
+    const projectText = projectJson().replace('{"id":"s1",', '{"__proto__":1,"id":"s1",');
+    expect(errorsOf(parseProjectFile(projectText))).toEqual([
+      expect.objectContaining({ code: 'reserved_key', path: 'schemas[0].__proto__' }),
+    ]);
+  });
+
   it('reports every integrity problem at once', () => {
     const nodes = [
       { id: 'a', type: 'client', name: 'A' },

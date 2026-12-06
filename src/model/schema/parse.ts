@@ -13,7 +13,8 @@ export type ModelIssueCode =
   | 'duplicate_file'
   | 'dangling_edge'
   | 'orphan_layout'
-  | 'reserved_id';
+  | 'reserved_id'
+  | 'reserved_key';
 
 /** A problem at a place in the file. `path` is human-readable, e.g. `nodes[1].name`, `edges[0].to.node`. */
 export interface ModelIssue {
@@ -37,6 +38,35 @@ const reservedIdIssue = (path: string): ModelIssue => ({
   message: `Id "${RESERVED_ID}" is reserved`,
 });
 
+// Zod 4 drops a "__proto__" key from z.record and from the unknown fields of a looseObject, so the
+// key would vanish on open -> save. In the raw value after JSON.parse it is an ordinary own
+// property; the whole raw file is walked (own keys only, iteratively: nesting depth is not ours to limit).
+const RESERVED_KEY = '__proto__';
+
+function reservedKeyIssues(input: unknown): ModelIssue[] {
+  const issues: ModelIssue[] = [];
+  const stack: { value: unknown; path: PropertyKey[] }[] = [{ value: input, path: [] }];
+  while (stack.length > 0) {
+    const { value, path } = stack.pop()!;
+    if (typeof value !== 'object' || value === null) continue;
+    const keys = Object.keys(value);
+    // Pushed in reverse so that issues come out in document order.
+    for (let i = keys.length - 1; i >= 0; i--) {
+      const key = keys[i]!;
+      const child = Array.isArray(value) ? Number(key) : key;
+      stack.push({ value: (value as Record<string, unknown>)[key], path: [...path, child] });
+    }
+    if (!Array.isArray(value) && Object.hasOwn(value, RESERVED_KEY)) {
+      issues.push({
+        code: 'reserved_key',
+        path: formatPath([...path, RESERVED_KEY]),
+        message: `Key "${RESERVED_KEY}" is reserved`,
+      });
+    }
+  }
+  return issues;
+}
+
 export function formatPath(path: readonly PropertyKey[]): string {
   let out = '';
   for (const part of path) {
@@ -56,11 +86,14 @@ function structuralErrors(error: z.ZodError): ModelIssue[] {
 
 /** Validates the structure only; integrity checks (unique ids, edge ends, layout) are in parseSchemaFile. */
 export function parseSchemaFile(input: unknown): ParseResult<SchemaFile> {
+  const keyIssues = reservedKeyIssues(input);
   const parsed = SchemaFileSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, errors: structuralErrors(parsed.error) };
+  if (!parsed.success) {
+    return { ok: false, errors: [...keyIssues, ...structuralErrors(parsed.error)] };
+  }
   const file = parsed.data;
 
-  const errors: ModelIssue[] = [];
+  const errors: ModelIssue[] = [...keyIssues];
   const owners = new Map<string, string>();
   const register = (id: string, path: string) => {
     if (id === RESERVED_ID) errors.push(reservedIdIssue(path));
@@ -115,9 +148,12 @@ export function parseSchemaFile(input: unknown): ParseResult<SchemaFile> {
 }
 
 export function parseProjectFile(input: unknown): ParseResult<ProjectFile> {
+  const keyIssues = reservedKeyIssues(input);
   const parsed = ProjectFileSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, errors: structuralErrors(parsed.error) };
-  const errors: ModelIssue[] = [];
+  if (!parsed.success) {
+    return { ok: false, errors: [...keyIssues, ...structuralErrors(parsed.error)] };
+  }
+  const errors: ModelIssue[] = [...keyIssues];
   const seen = { id: new Map<string, number>(), file: new Map<string, number>() };
   parsed.data.schemas.forEach((entry, i) => {
     if (entry.id === RESERVED_ID) errors.push(reservedIdIssue(`schemas[${i}].id`));

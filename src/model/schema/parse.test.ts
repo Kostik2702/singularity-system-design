@@ -151,6 +151,8 @@ describe('parseSchemaFile', () => {
     );
     const errors = errorsOf(f);
     expect(errors.map((e) => [e.code, e.path])).toEqual([
+      ['reserved_key', 'layout.nodes.__proto__'],
+      ['reserved_key', 'layout.edges.__proto__'],
       ['reserved_id', 'nodes[0].id'],
       ['reserved_id', 'edges[0].id'],
       ['duplicate_id', 'edges[0].id'],
@@ -265,5 +267,75 @@ describe('parseProjectFile', () => {
     expect(!r.ok && r.errors.map((e) => [e.code, e.path])).toEqual([
       ['reserved_id', 'schemas[0].id'],
     ]);
+  });
+});
+
+// A "__proto__" key is an own property only after JSON.parse, so the files are built as JSON text.
+describe('reserved key "__proto__"', () => {
+  const P = '"__proto__":{"a":1}';
+  const schemaText = () => JSON.stringify(specExample());
+  const projectText = () => JSON.stringify(projectExample());
+  const inject = (text: string, anchor: string, replacement: string) => {
+    if (!text.includes(anchor)) throw new Error(`anchor not found: ${anchor}`);
+    return text.replace(anchor, replacement);
+  };
+  const schemaIssues = (text: string) => {
+    const r = parseSchemaFile(JSON.parse(text));
+    return !r.ok && r.errors.map((e) => [e.code, e.path]);
+  };
+  const reserved = (path: string) => [['reserved_key', path]];
+
+  it.each([
+    ['schema root', '{"formatVersion":1,', `{${P},"formatVersion":1,`, '__proto__'],
+    ['node', '{"id":"n_ui",', `{${P},"id":"n_ui",`, 'nodes[0].__proto__'],
+    ['edge', '{"id":"e_ws",', `{${P},"id":"e_ws",`, 'edges[0].__proto__'],
+    ['edge end "from"', '"from":{', `"from":{${P},`, 'edges[0].from.__proto__'],
+    ['edge end "to"', '"to":{', `"to":{${P},`, 'edges[0].to.__proto__'],
+    ['layout', '"layout":{', `"layout":{${P},`, 'layout.__proto__'],
+    ['layout node entry', '"n_ui":{', `"n_ui":{${P},`, 'layout.nodes.n_ui.__proto__'],
+    ['layout edge entry', '"e_ws":{"waypoints"', `"e_ws":{${P},"waypoints"`, 'layout.edges.e_ws.__proto__'],
+    ['layout.nodes key', '"nodes":{"n_ui"', `"nodes":{${P},"n_ui"`, 'layout.nodes.__proto__'],
+    ['node props', '"props":{', `"props":{${P},`, 'nodes[1].props.__proto__'],
+    ['nested node props', '"tech":"Go"', '"tech":{"deep":[{"__proto__":1}]}', 'nodes[1].props.tech.deep[0].__proto__'],
+  ])('rejects the key in %s with its path', (_name, anchor, replacement, path) => {
+    expect(schemaIssues(inject(schemaText(), anchor, replacement))).toEqual(reserved(path));
+  });
+
+  it('rejects the key in edge props', () => {
+    const text = inject(schemaText(), '"name":"Обмен', `"props":{"x":{${P}}},"name":"Обмен`);
+    expect(schemaIssues(text)).toEqual(reserved('edges[0].props.x.__proto__'));
+  });
+
+  it('reports the key together with structural errors', () => {
+    const text = inject(schemaText(), '"kind":"architecture",', `"kind":1,${P},`);
+    expect(schemaIssues(text)).toEqual([
+      ['reserved_key', '__proto__'],
+      ['invalid_shape', 'kind'],
+    ]);
+  });
+
+  it('does not reject "proto", "prototype" or "constructor" keys', () => {
+    const keys = '"proto":1,"prototype":2,"constructor":3';
+    let text = inject(schemaText(), '"props":{', `"props":{${keys},`);
+    text = inject(text, '{"formatVersion":1,', `{${keys},"formatVersion":1,`);
+    const r = parseSchemaFile(JSON.parse(text));
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.data.nodes[1]!.props).toMatchObject({ proto: 1, prototype: 2, constructor: 3 });
+    expect(r.data).toMatchObject({ proto: 1, prototype: 2, constructor: 3 });
+  });
+
+  it('rejects the key in the project root and in a schema entry', () => {
+    const root = parseProjectFile(JSON.parse(inject(projectText(), '{"formatVersion":1,', `{${P},"formatVersion":1,`)));
+    expect(!root.ok && root.errors.map((e) => [e.code, e.path])).toEqual(reserved('__proto__'));
+    const entry = parseProjectFile(JSON.parse(inject(projectText(), '{"id":"sch_8fk2m1",', `{${P},"id":"sch_8fk2m1",`)));
+    expect(!entry.ok && entry.errors.map((e) => [e.code, e.path])).toEqual(
+      reserved('schemas[0].__proto__'),
+    );
+  });
+
+  it('does not reject "proto" in a project', () => {
+    const text = inject(projectText(), '{"formatVersion":1,', '{"proto":1,"formatVersion":1,');
+    expect(parseProjectFile(JSON.parse(text)).ok).toBe(true);
   });
 });
