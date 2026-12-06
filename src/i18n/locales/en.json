@@ -110,8 +110,7 @@
         "delete": "Could not delete the diagram.",
         "settings": "Could not save the settings.",
         "rejected": "The change was not applied.",
-        "rejectedEmptyName": "The change was not applied: the name must not be empty.",
-        "rejectedSelfLoop": "The change was not applied: an edge cannot connect a node to itself."
+        "rejectedEmptyName": "The change was not applied: the name must not be empty."
       }
     }
   },

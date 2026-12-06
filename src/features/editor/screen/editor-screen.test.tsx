@@ -697,8 +697,8 @@ describe('EditorScreen: messages', () => {
   it('tells the user when the sheet rejects a command', async () => {
     await open(['Alpha']);
     expect(screen.queryByRole('alert')).toBeNull();
-    act(() => probe.props.onCommandRejected?.(new ModelError('self_loop', 'x')));
-    expect((await screen.findByRole('alert')).textContent).toContain('cannot connect a node');
+    act(() => probe.props.onCommandRejected?.(new ModelError('empty_name', 'x')));
+    expect((await screen.findByRole('alert')).textContent).toContain('the name must not be empty');
     await userEvent.setup().click(screen.getByRole('button', { name: 'Dismiss' }));
     expect(screen.queryByRole('alert')).toBeNull();
   });

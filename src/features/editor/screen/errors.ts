@@ -54,8 +54,6 @@ export function noticeText(t: TFunction, notice: Notice): string {
       switch (notice.error.code) {
         case 'empty_name':
           return t('editor.screen.alerts.rejectedEmptyName');
-        case 'self_loop':
-          return t('editor.screen.alerts.rejectedSelfLoop');
         default:
           return t('editor.screen.alerts.rejected');
       }
