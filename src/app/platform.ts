@@ -38,15 +38,52 @@ export function isTauri(): boolean {
 
 const toSlashes = (path: string): string => path.replaceAll('\\', '/');
 
-async function loadWebPlatform(): Promise<Platform> {
+export const WEB_SNAPSHOT_KEY = 'ssd.web-storage.v1';
+
+/** Handle for end-to-end tests; exists only in the web build and acts on the storage the app uses. */
+export interface SsdTestHandle {
+  failNextWrite(): void;
+  setDelay(ms: number): void;
+}
+
+declare global {
+  interface Window {
+    __SSD_TEST__?: SsdTestHandle;
+  }
+}
+
+async function createWebPlatform(): Promise<Platform> {
   const { MemoryStorage } = await import('../storage/adapters/memory/memory-storage');
+  const persistent = new URLSearchParams(window.location.search).get('storage') === 'session';
+  const storage = new MemoryStorage(
+    persistent ? { snapshot: { store: window.sessionStorage, key: WEB_SNAPSHOT_KEY } } : {},
+  );
+  // One storage per page load (see `loadWebPlatform`), so the handle always acts on the app's storage.
+  window.__SSD_TEST__ = {
+    failNextWrite: () => storage.failNextWrite(),
+    setDelay: (ms) => storage.setDelay(ms),
+  };
   return {
     kind: 'web',
-    storage: new MemoryStorage(),
+    storage,
     settingsPath: WEB_SETTINGS_PATH,
     defaultProjectsRoot: WEB_PROJECTS_ROOT,
     pickDirectory: async () => null,
   };
+}
+
+let webPlatform: Promise<Platform> | undefined;
+
+/**
+ * One page, one web storage: StrictMode boots the app twice and the loads may finish in any order,
+ * so every call shares the first platform instead of creating a storage of its own.
+ */
+function loadWebPlatform(): Promise<Platform> {
+  webPlatform ??= createWebPlatform().catch((error: unknown) => {
+    webPlatform = undefined;
+    throw error;
+  });
+  return webPlatform;
 }
 
 async function loadTauriPlatform(): Promise<Platform> {

@@ -4,6 +4,34 @@ import { StorageError } from '../../errors';
 
 type Node = { kind: 'dir' } | { kind: 'file'; bytes: Uint8Array };
 
+/** The part of `sessionStorage` the snapshot needs; passed in so this layer never touches globals. */
+export interface SnapshotStore {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+export interface MemoryStorageOptions {
+  delayMs?: number;
+  /** Keeps a copy of the content in `store[key]`: restored on creation, rewritten after each change. */
+  snapshot?: { store: SnapshotStore; key: string };
+}
+
+const SNAPSHOT_VERSION = 1;
+
+type SnapshotNode = { path: string; kind: 'dir' } | { path: string; kind: 'file'; data: string };
+
+function toBase64(bytes: Uint8Array): string {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(binary);
+}
+
+function fromBase64(data: string): Uint8Array {
+  return Uint8Array.from(atob(data), (char) => char.charCodeAt(0));
+}
+
 function segmentsOf(path: string): string[] {
   return path.split('/').filter((segment) => segment !== '');
 }
@@ -14,8 +42,12 @@ export class MemoryStorage implements StorageAdapter {
   private failNext = false;
   private delayMs: number;
 
-  constructor(options: { delayMs?: number } = {}) {
+  private readonly snapshot: MemoryStorageOptions['snapshot'];
+
+  constructor(options: MemoryStorageOptions = {}) {
     this.delayMs = options.delayMs ?? 0;
+    this.snapshot = options.snapshot;
+    if (this.snapshot !== undefined) this.restore(this.snapshot);
   }
 
   /** Test helper: the next writeText/writeBytes rejects with `io` and changes nothing. */
@@ -39,11 +71,13 @@ export class MemoryStorage implements StorageAdapter {
   async writeText(path: string, text: string): Promise<void> {
     await this.pause();
     this.write(path, new TextEncoder().encode(text));
+    this.persist();
   }
 
   async writeBytes(path: string, bytes: Uint8Array): Promise<void> {
     await this.pause();
     this.write(path, bytes.slice());
+    this.persist();
   }
 
   async exists(path: string): Promise<boolean> {
@@ -84,6 +118,7 @@ export class MemoryStorage implements StorageAdapter {
         );
       }
     });
+    this.persist();
   }
 
   async remove(path: string): Promise<void> {
@@ -96,10 +131,54 @@ export class MemoryStorage implements StorageAdapter {
     for (const nodeKey of [...this.nodes.keys()]) {
       if (nodeKey === key || nodeKey.startsWith(prefix)) this.nodes.delete(nodeKey);
     }
+    this.persist();
   }
 
   join(...parts: string[]): string {
     return joinPath(...parts);
+  }
+
+  private restore({ store, key }: NonNullable<MemoryStorageOptions['snapshot']>): void {
+    try {
+      const raw = store.getItem(key);
+      if (raw === null) return;
+      const parsed: unknown = JSON.parse(raw);
+      if (typeof parsed !== 'object' || parsed === null) return;
+      const { version, nodes } = parsed as { version?: unknown; nodes?: unknown };
+      if (version !== SNAPSHOT_VERSION || !Array.isArray(nodes)) return;
+      const restored = new Map<string, Node>();
+      for (const item of nodes as SnapshotNode[]) {
+        if (typeof item.path !== 'string') return;
+        if (item.kind === 'dir') restored.set(item.path, { kind: 'dir' });
+        else if (item.kind === 'file' && typeof item.data === 'string')
+          restored.set(item.path, { kind: 'file', bytes: fromBase64(item.data) });
+        else return;
+      }
+      for (const [path, node] of restored) this.nodes.set(path, node);
+    } catch {
+      // A broken snapshot means an empty storage, not a failed start.
+      this.nodes.clear();
+    }
+  }
+
+  private persist(): void {
+    if (this.snapshot === undefined) return;
+    const nodes: SnapshotNode[] = [];
+    for (const [path, node] of this.nodes) {
+      nodes.push(
+        node.kind === 'dir'
+          ? { path, kind: 'dir' }
+          : { path, kind: 'file', data: toBase64(node.bytes) },
+      );
+    }
+    try {
+      this.snapshot.store.setItem(
+        this.snapshot.key,
+        JSON.stringify({ version: SNAPSHOT_VERSION, nodes }),
+      );
+    } catch {
+      // Quota exceeded: the in-memory write already succeeded and stays the source of truth.
+    }
   }
 
   private key(path: string): string {

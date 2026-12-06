@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const probe = vi.hoisted(() => ({
   tauriModuleLoaded: 0,
@@ -32,11 +32,30 @@ vi.mock('@tauri-apps/api/window', () => ({
   }),
 }));
 
-import { MemoryStorage } from '../storage/adapters/memory/memory-storage';
-import { loadPlatform } from './platform';
+// The platform caches its web storage per page load, so every test starts from a fresh module,
+// which is also what a page reload is.
+async function freshModules() {
+  vi.resetModules();
+  const [{ MemoryStorage }, { loadPlatform }] = await Promise.all([
+    import('../storage/adapters/memory/memory-storage'),
+    import('./platform'),
+  ]);
+  return { MemoryStorage, loadPlatform };
+}
+
+let loadPlatform: Awaited<ReturnType<typeof freshModules>>['loadPlatform'];
+let MemoryStorage: Awaited<ReturnType<typeof freshModules>>['MemoryStorage'];
+
+beforeEach(async () => {
+  ({ loadPlatform, MemoryStorage } = await freshModules());
+});
 
 afterEach(() => {
   delete (window as unknown as Record<string, unknown>)['__TAURI_INTERNALS__'];
+  delete window.__SSD_TEST__;
+  window.sessionStorage.clear();
+  window.history.replaceState(null, '', '/');
+  vi.restoreAllMocks();
 });
 
 describe('loadPlatform', () => {
@@ -72,5 +91,66 @@ describe('loadPlatform', () => {
     await probe.windowHandler!(request);
     expect(handler).toHaveBeenCalledWith(request);
     expect(unlisten).toBe(probe.unlisten);
+  });
+
+  it('in the browser without a parameter never touches sessionStorage', async () => {
+    const get = vi.spyOn(Storage.prototype, 'getItem');
+    const set = vi.spyOn(Storage.prototype, 'setItem');
+    const platform = await loadPlatform();
+    await platform.storage.writeText('/a.txt', 'x');
+    expect(get).not.toHaveBeenCalled();
+    expect(set).not.toHaveBeenCalled();
+  });
+
+  it('with ?storage=session the next platform sees the files of the previous one', async () => {
+    window.history.replaceState(null, '', '/?lang=ru&storage=session');
+    const first = await loadPlatform();
+    await first.storage.mkdir('/projects');
+    await first.storage.writeText('/projects/a.txt', 'kept');
+    expect(window.sessionStorage.getItem('ssd.web-storage.v1')).not.toBeNull();
+    const reloaded = await freshModules();
+    const second = await reloaded.loadPlatform();
+    expect(second.storage).not.toBe(first.storage);
+    expect(await second.storage.readText('/projects/a.txt')).toBe('kept');
+  });
+
+  it('every load in one page shares one storage, also when the loads overlap', async () => {
+    const first = await loadPlatform();
+    const second = await loadPlatform();
+    expect(second.storage).toBe(first.storage);
+    const [a, b] = await Promise.all([loadPlatform(), loadPlatform()]);
+    expect(a.storage).toBe(first.storage);
+    expect(b.storage).toBe(first.storage);
+  });
+
+  it('overlapping first loads share one storage', async () => {
+    const [a, b] = await Promise.all([loadPlatform(), loadPlatform()]);
+    expect(b.storage).toBe(a.storage);
+  });
+
+  it('the test handle acts on the storage every platform of the page uses', async () => {
+    const [a, b] = await Promise.all([loadPlatform(), loadPlatform()]);
+    window.__SSD_TEST__!.failNextWrite();
+    await expect(a.storage.writeText('/f.txt', 'x')).rejects.toMatchObject({ code: 'io' });
+    window.__SSD_TEST__!.failNextWrite();
+    await expect(b.storage.writeText('/f.txt', 'x')).rejects.toMatchObject({ code: 'io' });
+    vi.useFakeTimers();
+    window.__SSD_TEST__!.setDelay(300);
+    let done = false;
+    const pending = b.storage.writeText('/g.txt', 'x').then(() => {
+      done = true;
+    });
+    await vi.advanceTimersByTimeAsync(299);
+    expect(done).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    await pending;
+    expect(done).toBe(true);
+    vi.useRealTimers();
+  });
+
+  it('inside a Tauri window there is no test handle', async () => {
+    Object.assign(window, { __TAURI_INTERNALS__: {} });
+    await loadPlatform();
+    expect(window.__SSD_TEST__).toBeUndefined();
   });
 });

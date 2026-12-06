@@ -137,3 +137,109 @@ describe('MemoryStorage delay', () => {
     expect(await storage.readText('/f.txt')).toBe('x');
   });
 });
+
+class FakeStore {
+  readonly items = new Map<string, string>();
+  throwOnSet = false;
+  reads = 0;
+  writes = 0;
+  getItem(key: string): string | null {
+    this.reads += 1;
+    return this.items.get(key) ?? null;
+  }
+  setItem(key: string, value: string): void {
+    if (this.throwOnSet) throw new DOMException('full', 'QuotaExceededError');
+    this.writes += 1;
+    this.items.set(key, value);
+  }
+}
+
+const KEY = 'snap';
+const withSnapshot = (store: FakeStore) => new MemoryStorage({ snapshot: { store, key: KEY } });
+
+describeStorageContract('MemoryStorage with snapshot', async () => {
+  const adapter = withSnapshot(new FakeStore());
+  await adapter.mkdir('/work');
+  return { adapter, root: '/work' };
+});
+
+describe('MemoryStorage snapshot', () => {
+  it('restores text, bytes and folders in a new instance', async () => {
+    const store = new FakeStore();
+    const first = withSnapshot(store);
+    await first.mkdir('/a/b');
+    await first.writeText('/a/t.txt', 'héllo');
+    await first.writeBytes('/a/b/x.bin', new Uint8Array([0, 1, 254, 255]));
+    const second = withSnapshot(store);
+    expect(await second.readText('/a/t.txt')).toBe('héllo');
+    expect(await second.list('/a/b')).toEqual([{ name: 'x.bin', kind: 'file' }]);
+    await second.mkdir('/empty');
+    expect(await withSnapshot(store).exists('/empty')).toBe(true);
+  });
+
+  it('a removal reaches the snapshot', async () => {
+    const store = new FakeStore();
+    const first = withSnapshot(store);
+    await first.mkdir('/a');
+    await first.writeText('/a/t.txt', 'x');
+    await first.remove('/a');
+    const second = withSnapshot(store);
+    expect(await second.exists('/a')).toBe(false);
+    expect(await second.exists('/a/t.txt')).toBe(false);
+  });
+
+  it('a failed write leaves the snapshot unchanged', async () => {
+    const store = new FakeStore();
+    const first = withSnapshot(store);
+    await first.writeText('/f.txt', 'old');
+    const before = store.items.get(KEY);
+    first.failNextWrite();
+    await expect(first.writeText('/f.txt', 'new')).rejects.toBeInstanceOf(StorageError);
+    expect(store.items.get(KEY)).toBe(before);
+  });
+
+  const goodNodes = [
+    { path: '/d', kind: 'dir' },
+    { path: '/d/ok.txt', kind: 'file', data: 'aGk=' },
+  ];
+
+  it.each([
+    ['not JSON', '{oops'],
+    ['another version', JSON.stringify({ version: 2, nodes: goodNodes })],
+    [
+      'a good node followed by a bad one',
+      JSON.stringify({ version: 1, nodes: [...goodNodes, { path: '/f', kind: 'file', data: 5 }] }),
+    ],
+    ['wrong shape', JSON.stringify({ version: 1, nodes: 'x' })],
+    ['a bad node', JSON.stringify({ version: 1, nodes: [{ path: '/f', kind: 'file', data: 5 }] })],
+    [
+      'bad base64',
+      JSON.stringify({ version: 1, nodes: [{ path: '/f', kind: 'file', data: '%%%' }] }),
+    ],
+    ['null', 'null'],
+  ])('%s in the snapshot gives an empty storage', async (_name, raw) => {
+    const store = new FakeStore();
+    store.items.set(KEY, raw);
+    const storage = withSnapshot(store);
+    expect(await storage.list('/')).toEqual([]);
+    await storage.writeText('/ok.txt', 'fine');
+    expect(await storage.readText('/ok.txt')).toBe('fine');
+  });
+
+  it('a full store does not fail the write; memory keeps the data', async () => {
+    const store = new FakeStore();
+    store.throwOnSet = true;
+    const storage = withSnapshot(store);
+    await storage.writeText('/f.txt', 'x');
+    await storage.mkdir('/d');
+    expect(await storage.readText('/f.txt')).toBe('x');
+    await storage.remove('/d');
+  });
+
+  it('without a snapshot option the store is not used', async () => {
+    const store = new FakeStore();
+    const storage = new MemoryStorage();
+    await storage.writeText('/f.txt', 'x');
+    expect(store.reads + store.writes).toBe(0);
+  });
+});
