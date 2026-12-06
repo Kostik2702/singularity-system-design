@@ -21,6 +21,25 @@ const SVG_TEXT =
 
 let element: HTMLElement;
 
+/** The fake library echoes what it was given inside the data URL, so the options show up in the function's result. */
+function echoPng(): void {
+  vi.mocked(toPng).mockImplementation(async (node, options) => {
+    const echo = JSON.stringify({ sameElement: node === element, options });
+    return `data:image/png;base64,${btoa(String.fromCharCode(...new TextEncoder().encode(echo)))}`;
+  });
+}
+
+function echoSvg(): void {
+  vi.mocked(toSvg).mockImplementation(async (node, options) => {
+    const echo = `<svg>${JSON.stringify({ sameElement: node === element, options })}</svg>`;
+    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(echo)}`;
+  });
+}
+
+const decodeEcho = (bytes: Uint8Array): unknown => JSON.parse(new TextDecoder().decode(bytes));
+const decodeSvgEcho = (svg: string): unknown =>
+  JSON.parse(svg.slice('<svg>'.length, -'</svg>'.length));
+
 beforeEach(() => {
   element = document.createElement('div');
   document.body.appendChild(element);
@@ -38,21 +57,42 @@ afterEach(() => {
 });
 
 describe('exportElementToPng', () => {
-  it('calls the library with the element, pixelRatio 2 and the passed color', async () => {
-    await exportElementToPng(element, { backgroundColor: '#ffffff' });
+  it('draws the element at pixelRatio 2 on the passed color, and the result is what the library drew', async () => {
+    echoPng();
+    const bytes = await exportElementToPng(element, { backgroundColor: '#ffffff' });
+    expect(decodeEcho(bytes)).toEqual({
+      sameElement: true,
+      options: { backgroundColor: '#ffffff', pixelRatio: 2 },
+    });
+    expect(toPng).toHaveBeenCalledTimes(1);
     expect(toPng).toHaveBeenCalledWith(element, { backgroundColor: '#ffffff', pixelRatio: 2 });
   });
 
   it('takes the sheet color from --color-canvas when no color is passed', async () => {
-    await exportElementToPng(element);
-    expect(toPng).toHaveBeenCalledWith(element, { backgroundColor: '#1a1d22', pixelRatio: 2 });
+    echoPng();
+    const bytes = await exportElementToPng(element);
+    expect(decodeEcho(bytes)).toEqual({
+      sameElement: true,
+      options: { backgroundColor: '#1a1d22', pixelRatio: 2 },
+    });
+    expect(toPng).toHaveBeenCalledTimes(1);
   });
 
-  it('omits backgroundColor when the variable is empty', async () => {
+  it('draws without backgroundColor when the variable is empty', async () => {
     document.documentElement.style.removeProperty('--color-canvas');
-    await exportElementToPng(element);
-    expect(toPng).toHaveBeenCalledWith(element, { pixelRatio: 2 });
+    echoPng();
+    const bytes = await exportElementToPng(element);
+    // JSON drops undefined values, so a stray `backgroundColor: undefined` would not show here;
+    // the exact call arguments are checked below.
+    expect(decodeEcho(bytes)).toEqual({ sameElement: true, options: { pixelRatio: 2 } });
+    expect(toPng).toHaveBeenCalledTimes(1);
     expect(vi.mocked(toPng).mock.calls[0]?.[1]).not.toHaveProperty('backgroundColor');
+  });
+
+  it('prefers the passed color over --color-canvas', async () => {
+    echoPng();
+    const bytes = await exportElementToPng(element, { backgroundColor: 'rgb(1, 2, 3)' });
+    expect(decodeEcho(bytes)).toMatchObject({ options: { backgroundColor: 'rgb(1, 2, 3)' } });
   });
 
   it('returns the decoded PNG bytes', async () => {
@@ -77,20 +117,33 @@ describe('exportElementToPng', () => {
 });
 
 describe('exportElementToSvg', () => {
-  it('calls the library with the element and the passed color, without pixelRatio', async () => {
-    await exportElementToSvg(element, { backgroundColor: '#ffffff' });
-    expect(toSvg).toHaveBeenCalledWith(element, { backgroundColor: '#ffffff' });
+  it('draws the element on the passed color without pixelRatio, and the result is what the library drew', async () => {
+    echoSvg();
+    const svg = await exportElementToSvg(element, { backgroundColor: '#ffffff' });
+    expect(decodeSvgEcho(svg)).toEqual({
+      sameElement: true,
+      options: { backgroundColor: '#ffffff' },
+    });
+    expect(toSvg).toHaveBeenCalledTimes(1);
   });
 
   it('takes the sheet color from --color-canvas when no color is passed', async () => {
-    await exportElementToSvg(element);
-    expect(toSvg).toHaveBeenCalledWith(element, { backgroundColor: '#1a1d22' });
+    echoSvg();
+    const svg = await exportElementToSvg(element);
+    expect(decodeSvgEcho(svg)).toEqual({
+      sameElement: true,
+      options: { backgroundColor: '#1a1d22' },
+    });
+    expect(toSvg).toHaveBeenCalledTimes(1);
   });
 
-  it('omits backgroundColor when the variable is empty', async () => {
+  it('draws without backgroundColor when the variable is empty', async () => {
     document.documentElement.style.removeProperty('--color-canvas');
-    await exportElementToSvg(element);
-    expect(toSvg).toHaveBeenCalledWith(element, {});
+    echoSvg();
+    const svg = await exportElementToSvg(element);
+    expect(decodeSvgEcho(svg)).toEqual({ sameElement: true, options: {} });
+    expect(toSvg).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(toSvg).mock.calls[0]?.[1]).not.toHaveProperty('backgroundColor');
   });
 
   it('returns the decoded SVG document including non-ASCII text', async () => {

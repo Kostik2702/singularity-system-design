@@ -96,12 +96,23 @@ describe('exportSchemaMarkdown', () => {
     expect(exportSchemaMarkdown(CHAT, LABELS)).toBe(CHAT_EXPECTED);
   });
 
-  it('is deterministic and ends with a single newline without trailing spaces', () => {
-    const a = exportSchemaMarkdown(CHAT, LABELS);
-    expect(exportSchemaMarkdown(structuredClone(CHAT), LABELS)).toBe(a);
-    expect(a.endsWith('\n')).toBe(true);
-    expect(a.endsWith('\n\n')).toBe(false);
-    expect(/[ \t]$/m.test(a)).toBe(false);
+  it('gives the hand-written text on every call and for another key order, and leaves the input untouched', () => {
+    const reversedKeys = <T extends object>(obj: T): T =>
+      Object.fromEntries(Object.entries(obj).reverse()) as T;
+    const shuffled: SchemaFile = {
+      ...reversedKeys(CHAT),
+      nodes: CHAT.nodes.map((n) => reversedKeys({ ...n, props: n.props && reversedKeys(n.props) })),
+      edges: CHAT.edges.map((e) => reversedKeys(e)),
+    };
+    const before = structuredClone(CHAT);
+    const first = exportSchemaMarkdown(CHAT, LABELS);
+    expect(first).toBe(CHAT_EXPECTED);
+    expect(exportSchemaMarkdown(CHAT, LABELS)).toBe(CHAT_EXPECTED);
+    expect(exportSchemaMarkdown(shuffled, LABELS)).toBe(CHAT_EXPECTED);
+    expect(CHAT).toEqual(before);
+    expect(first.endsWith('\n')).toBe(true);
+    expect(first.endsWith('\n\n')).toBe(false);
+    expect(/[ \t]$/m.test(first)).toBe(false);
   });
 
   it('exports an empty schema as the title only', () => {
@@ -220,7 +231,9 @@ describe('exportSchemaMarkdown', () => {
 
   it('falls back to the field key when labels have no caption for it', () => {
     const s = schema('S', [node('a', 'service', 'A', { props: { tech: 'Go' } })]);
-    expect(exportSchemaMarkdown(s, { ...LABELS, fields: {} })).toContain('(service). tech: Go.');
+    expect(exportSchemaMarkdown(s, { ...LABELS, fields: {} })).toBe(
+      '# S\n\n## Узлы\n- **A** (service). tech: Go.\n',
+    );
   });
 
   it('does not fail on an edge to a missing node and prints its id', () => {

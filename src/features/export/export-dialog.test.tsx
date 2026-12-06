@@ -22,6 +22,26 @@ const fakeRenderer: SheetRenderer = {
   svg: async (job) => `<svg>${job.schema.name}</svg>`,
 };
 
+/**
+ * Records every call and answers each one with its own number, so a file can only match the answer
+ * to the schema it was drawn from. The real picture is covered by tests/e2e/export.
+ */
+function recordingRenderer() {
+  const calls: { format: 'png' | 'svg'; job: SheetJob }[] = [];
+  const answers = new Map<string, string>();
+  const answer = (format: 'png' | 'svg', job: SheetJob) => {
+    calls.push({ format, job });
+    const text = `${format.toUpperCase()}-DRAWING-${calls.length}`;
+    answers.set(job.schema.id, text);
+    return text;
+  };
+  const renderer: SheetRenderer = {
+    png: async (job) => new TextEncoder().encode(answer('png', job)),
+    svg: async (job) => answer('svg', job),
+  };
+  return { renderer, calls, answers };
+}
+
 async function makeProject(storage: MemoryStorage, name: string) {
   const created = await createProject(storage, ROOT, name);
   if (!created.ok) throw new Error('createProject');
@@ -167,7 +187,8 @@ describe('ExportDialog', () => {
   ] as const;
 
   it.each(matrix)('%s as %s writes the expected files into the folder', async (scope, format) => {
-    const { storage, project, user, dir } = await setup();
+    const recorder = recordingRenderer();
+    const { storage, project, schema, user, dir } = await setup({ renderer: recorder.renderer });
     const [first, second] = stems(project) as [string, string];
     const ext = { markdown: 'md', png: 'png', svg: 'svg' }[format];
     if (scope === 'wholeProject')
@@ -195,12 +216,27 @@ describe('ExportDialog', () => {
         expect(index).toContain(`${first}.md`);
         expect(index).toContain(`${second}.md`);
       }
+      expect(recorder.calls).toEqual([]);
     } else {
-      const expected = (title: string) =>
-        format === 'png' ? `png:${title}` : `<svg>${title}</svg>`;
-      expect(await read(`${first}.${ext}`)).toBe(expected('Overview'));
-      if (scope === 'wholeProject')
-        expect(await read(`${second}.${ext}`)).toBe(expected('Storage'));
+      const ids = project.manifest.schemas.map((entry) => entry.id);
+      const wantedIds = scope === 'currentDiagram' ? ids.slice(0, 1) : ids;
+      // the selected format's renderer, once per schema, in project order
+      expect(recorder.calls.map((call) => call.format)).toEqual(wantedIds.map(() => format));
+      expect(recorder.calls.map((call) => call.job.schema.id)).toEqual(wantedIds);
+      // the editor's copy with its unsaved node, not the file on disk
+      expect(recorder.calls[0]?.job.schema).toEqual(schema);
+      expect(recorder.calls[0]?.job.schema.nodes.map((n) => n.id)).toContain('n_new');
+      if (scope === 'wholeProject') {
+        expect(recorder.calls[1]?.job.schema.nodes.map((n) => n.name)).toEqual(['Storage on disk']);
+      }
+      // each file holds exactly the answer given for its own schema
+      for (const [position, id] of wantedIds.entries()) {
+        const stem = position === 0 ? first : second;
+        const drawn = recorder.answers.get(id);
+        expect(drawn).toMatch(/^(PNG|SVG)-DRAWING-\d$/);
+        expect(await read(`${stem}.${ext}`)).toBe(drawn);
+      }
+      expect(new Set(recorder.answers.values()).size).toBe(wantedIds.length);
     }
     expect(screen.queryByTestId('export-error')).toBeNull();
   });
@@ -275,14 +311,30 @@ describe('ExportDialog', () => {
   });
 
   it.each(['markdown', 'png', 'svg'] as const)('exports an empty diagram as %s', async (format) => {
-    const { storage, user, dir, project } = await setup({ empty: true });
+    const recorder = recordingRenderer();
+    const { storage, user, dir, project } = await setup({
+      empty: true,
+      renderer: recorder.renderer,
+    });
     await user.click(screen.getByTestId(`export-format-${format}`));
     await user.click(screen.getByTestId('export-run'));
     await screen.findByTestId('export-result');
     expect(screen.queryByTestId('export-error')).toBeNull();
     const ext = { markdown: 'md', png: 'png', svg: 'svg' }[format];
     const text = await storage.readText(`${dir}/${stems(project)[0]}.${ext}`);
-    expect(text).toContain(format === 'markdown' ? '# Overview' : 'Overview');
+    if (format === 'markdown') {
+      expect(text).toBe('# Overview\n');
+      expect(recorder.calls).toEqual([]);
+    } else {
+      // the renderer got a schema that really is empty, and the file is its answer
+      expect(recorder.calls.map((call) => call.format)).toEqual([format]);
+      const sent = recorder.calls[0]?.job.schema;
+      expect(sent?.name).toBe('Overview');
+      expect(sent?.nodes).toEqual([]);
+      expect(sent?.edges).toEqual([]);
+      expect(sent?.layout).toEqual({ nodes: {}, edges: {} });
+      expect(text).toBe(recorder.answers.get(sent?.id ?? ''));
+    }
   });
 
   it('creates the default folder when it does not exist', async () => {
