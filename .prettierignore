@@ -7,3 +7,4 @@ package-lock.json
 src-tauri/target
 schema
 docs
+src-tauri/gen

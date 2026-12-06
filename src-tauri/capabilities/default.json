@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Базовые права окна. Права на fs и dialog не выдаются: их настраивает SSD-32.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}
