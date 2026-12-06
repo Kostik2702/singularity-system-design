@@ -1,0 +1,319 @@
+import { newId } from '../../model';
+import type { ProjectFile, SchemaFile } from '../../model';
+import type { StorageAdapter } from '../adapter';
+import { StorageError } from '../errors';
+import {
+  parseProjectFile,
+  parseSchemaFile,
+  serializeProject,
+  serializeSchema,
+} from '../serialization';
+import type { FormatResult } from '../serialization';
+import { slugify, uniqueName } from './naming';
+import type { ClockOptions, Project, ProjectError, ProjectListing, ProjectResult } from './types';
+
+const MANIFEST_FILE = 'project.json';
+const SCHEMAS_DIR = 'schemas';
+const SCHEMA_EXTENSION = '.json';
+const NEW_SCHEMA_KIND = 'architecture';
+
+const ok = <T>(value: T): ProjectResult<T> => ({ ok: true, value });
+const fail = (error: ProjectError): { ok: false; error: ProjectError } => ({ ok: false, error });
+
+function fromStorage(error: unknown, path: string): ProjectError {
+  if (error instanceof StorageError) {
+    const at = error.path ?? path;
+    return error.code === 'not_found'
+      ? { code: 'not_found', path: at }
+      : { code: 'io', path: at, storageCode: error.code };
+  }
+  return { code: 'io', path };
+}
+
+function fromFormat<T>(
+  result: Extract<FormatResult<T>, { ok: false }>,
+  path: string,
+): ProjectError {
+  const newer = result.errors.some((error) => error.code === 'newer_version');
+  return { code: newer ? 'newer_version' : 'corrupt', path, formatErrors: result.errors };
+}
+
+/** Runs one storage step; a StorageError becomes a `ProjectError`. */
+async function attempt<T>(path: string, step: () => Promise<T>): Promise<ProjectResult<T>> {
+  try {
+    return ok(await step());
+  } catch (error) {
+    return fail(fromStorage(error, path));
+  }
+}
+
+async function readParsed<T>(
+  adapter: StorageAdapter,
+  path: string,
+  parse: (text: string) => FormatResult<T>,
+): Promise<ProjectResult<T>> {
+  const read = await attempt(path, () => adapter.readText(path));
+  if (!read.ok) return read;
+  const parsed = parse(read.value);
+  return parsed.ok ? ok(parsed.data) : fail(fromFormat(parsed, path));
+}
+
+const invalidName = (path: string): ProjectError => ({ code: 'invalid_name', path });
+
+/** The name as stored, or null when nothing is left after trimming. */
+function cleanName(name: string): string | null {
+  const trimmed = name.trim();
+  return trimmed === '' ? null : trimmed;
+}
+
+const timestamp = (options: ClockOptions | undefined): string =>
+  (options?.now?.() ?? new Date()).toISOString();
+
+const lowerNames = (entries: readonly { name: string }[]): Set<string> =>
+  new Set(entries.map((entry) => entry.name.toLowerCase()));
+
+function manifestPath(adapter: StorageAdapter, dir: string): string {
+  return adapter.join(dir, MANIFEST_FILE);
+}
+
+async function writeManifest(
+  adapter: StorageAdapter,
+  dir: string,
+  manifest: ProjectFile,
+): Promise<ProjectResult<Project>> {
+  const path = manifestPath(adapter, dir);
+  const written = await attempt(path, () => adapter.writeText(path, serializeProject(manifest)));
+  return written.ok ? ok({ dir, manifest }) : written;
+}
+
+/** Reads `<dir>/project.json`. */
+export async function openProject(
+  adapter: StorageAdapter,
+  dir: string,
+): Promise<ProjectResult<Project>> {
+  const read = await readParsed(adapter, manifestPath(adapter, dir), parseProjectFile);
+  return read.ok ? ok({ dir, manifest: read.value }) : read;
+}
+
+/**
+ * One entry per folder of `root` that has a `project.json`; files and folders without one are skipped.
+ * A project that cannot be read is an entry with `error`, the rest are unaffected. Fails only when `root`
+ * itself cannot be listed.
+ */
+export async function listProjects(
+  adapter: StorageAdapter,
+  root: string,
+): Promise<ProjectResult<ProjectListing[]>> {
+  const listed = await attempt(root, () => adapter.list(root));
+  if (!listed.ok) return listed;
+  const entries: ProjectListing[] = [];
+  for (const entry of listed.value) {
+    if (entry.kind !== 'dir') continue;
+    const dir = adapter.join(root, entry.name);
+    if (!(await adapter.exists(manifestPath(adapter, dir)))) continue;
+    const opened = await openProject(adapter, dir);
+    entries.push(
+      opened.ok ? { dir, manifest: opened.value.manifest } : { dir, error: opened.error },
+    );
+  }
+  return ok(entries);
+}
+
+/** Creates `root` if missing, then a folder named after `name` (see `slugify`) holding `project.json` and `schemas/`. */
+export async function createProject(
+  adapter: StorageAdapter,
+  root: string,
+  name: string,
+  options?: ClockOptions,
+): Promise<ProjectResult<Project>> {
+  const title = cleanName(name);
+  if (title === null) return fail(invalidName(root));
+
+  const siblings = await attempt(root, async () => {
+    await adapter.mkdir(root);
+    return adapter.list(root);
+  });
+  if (!siblings.ok) return siblings;
+
+  const dir = adapter.join(
+    root,
+    uniqueName(slugify(title, 'project'), '', lowerNames(siblings.value)),
+  );
+  const made = await attempt(dir, async () => {
+    await adapter.mkdir(adapter.join(dir, SCHEMAS_DIR));
+  });
+  if (!made.ok) return made;
+
+  const now = timestamp(options);
+  // project.json goes last: until it exists the folder is not a project and `listProjects` skips it.
+  return writeManifest(adapter, dir, {
+    formatVersion: 1,
+    id: newId('prj'),
+    name: title,
+    createdAt: now,
+    updatedAt: now,
+    schemas: [],
+  });
+}
+
+type Located = { path: string; index: number };
+
+/** Where the schema file lives and where its entry is; the path is refused when it could leave `schemas/`. */
+function locate(
+  adapter: StorageAdapter,
+  project: Project,
+  schemaId: string,
+): ProjectResult<Located> {
+  const index = project.manifest.schemas.findIndex((entry) => entry.id === schemaId);
+  const entry = project.manifest.schemas[index];
+  if (entry === undefined) return fail({ code: 'schema_not_found', path: project.dir, schemaId });
+  const path = adapter.join(project.dir, entry.file);
+  const segments = entry.file.split('/');
+  const safe =
+    segments.length > 1 &&
+    segments[0] === SCHEMAS_DIR &&
+    segments.every((segment) => segment !== '' && segment !== '.' && segment !== '..');
+  return safe ? ok({ path, index }) : fail({ code: 'unsafe_path', path, schemaId });
+}
+
+/** Reads and checks a schema file. */
+export async function loadSchema(
+  adapter: StorageAdapter,
+  project: Project,
+  schemaId: string,
+): Promise<ProjectResult<SchemaFile>> {
+  const located = locate(adapter, project, schemaId);
+  if (!located.ok) return located;
+  return readParsed(adapter, located.value.path, parseSchemaFile);
+}
+
+function touched(project: Project, changes: Partial<ProjectFile>, now: string): ProjectFile {
+  return { ...project.manifest, ...changes, updatedAt: now };
+}
+
+/**
+ * Adds an empty schema (kind `architecture`) at the end of the project's list. The schema file is written
+ * first and `project.json` second, so a failure in between leaves an unreferenced file, never a dangling entry.
+ */
+export async function createSchema(
+  adapter: StorageAdapter,
+  project: Project,
+  name: string,
+  options?: ClockOptions,
+): Promise<ProjectResult<{ project: Project; schema: SchemaFile }>> {
+  const title = cleanName(name);
+  if (title === null) return fail(invalidName(project.dir));
+
+  const schemasDir = adapter.join(project.dir, SCHEMAS_DIR);
+  const onDisk = await attempt(schemasDir, async () => {
+    await adapter.mkdir(schemasDir);
+    return adapter.list(schemasDir);
+  });
+  if (!onDisk.ok) return onDisk;
+
+  const taken = lowerNames(onDisk.value);
+  for (const entry of project.manifest.schemas)
+    taken.add(entry.file.split('/').pop()?.toLowerCase() ?? '');
+  const stem = uniqueName(slugify(title, 'schema'), SCHEMA_EXTENSION, taken);
+  const file = `${SCHEMAS_DIR}/${stem}${SCHEMA_EXTENSION}`;
+
+  const usedIds = new Set(project.manifest.schemas.map((entry) => entry.id));
+  let id = newId('sch');
+  while (usedIds.has(id)) id = newId('sch');
+  const schema: SchemaFile = {
+    formatVersion: 1,
+    id,
+    kind: NEW_SCHEMA_KIND,
+    name: title,
+    nodes: [],
+    edges: [],
+    layout: { nodes: {}, edges: {} },
+  };
+
+  const filePath = adapter.join(project.dir, file);
+  const written = await attempt(filePath, () =>
+    adapter.writeText(filePath, serializeSchema(schema)),
+  );
+  if (!written.ok) return written;
+
+  const next = touched(
+    project,
+    { schemas: [...project.manifest.schemas, { id, file, name: title }] },
+    timestamp(options),
+  );
+  const saved = await writeManifest(adapter, project.dir, next);
+  return saved.ok ? ok({ project: saved.value, schema }) : saved;
+}
+
+/**
+ * Changes the name in the schema file and in `project.json`; the file name stays. Same write order as `createSchema`.
+ */
+export async function renameSchema(
+  adapter: StorageAdapter,
+  project: Project,
+  schemaId: string,
+  name: string,
+  options?: ClockOptions,
+): Promise<ProjectResult<Project>> {
+  const title = cleanName(name);
+  if (title === null) return fail(invalidName(project.dir));
+  const located = locate(adapter, project, schemaId);
+  if (!located.ok) return located;
+  const { path, index } = located.value;
+
+  const loaded = await readParsed(adapter, path, parseSchemaFile);
+  if (!loaded.ok) return loaded;
+  const written = await attempt(path, () =>
+    adapter.writeText(path, serializeSchema({ ...loaded.value, name: title })),
+  );
+  if (!written.ok) return written;
+
+  const schemas = project.manifest.schemas.map((entry, i) =>
+    i === index ? { ...entry, name: title } : entry,
+  );
+  return writeManifest(adapter, project.dir, touched(project, { schemas }, timestamp(options)));
+}
+
+/**
+ * Drops the schema from `project.json`, then deletes its file. `project.json` goes first: a file left behind
+ * (the removal is best effort) is harmless, an entry without a file is not.
+ */
+export async function deleteSchema(
+  adapter: StorageAdapter,
+  project: Project,
+  schemaId: string,
+  options?: ClockOptions,
+): Promise<ProjectResult<Project>> {
+  const located = locate(adapter, project, schemaId);
+  if (!located.ok) return located;
+  const { path, index } = located.value;
+
+  const schemas = project.manifest.schemas.filter((_, i) => i !== index);
+  const saved = await writeManifest(
+    adapter,
+    project.dir,
+    touched(project, { schemas }, timestamp(options)),
+  );
+  if (!saved.ok) return saved;
+  await attempt(path, () => adapter.remove(path));
+  return saved;
+}
+
+/**
+ * Writes the schema into its file and sets `updatedAt` in `project.json`. The schema must already be in the project.
+ * The name inside `schema` is written as given; the name in `project.json` changes only through `renameSchema`.
+ */
+export async function saveSchema(
+  adapter: StorageAdapter,
+  project: Project,
+  schema: SchemaFile,
+  options?: ClockOptions,
+): Promise<ProjectResult<Project>> {
+  const located = locate(adapter, project, schema.id);
+  if (!located.ok) return located;
+  const { path } = located.value;
+
+  const written = await attempt(path, () => adapter.writeText(path, serializeSchema(schema)));
+  if (!written.ok) return written;
+  return writeManifest(adapter, project.dir, touched(project, {}, timestamp(options)));
+}

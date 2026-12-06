@@ -1,0 +1,73 @@
+const MAX_LENGTH = 60;
+
+// Russian and Ukrainian. "г" is "g" and "и" is "i" for both languages: the letter alone does not tell them apart.
+const TRANSLITERATION: Readonly<Record<string, string>> = {
+  а: 'a',
+  б: 'b',
+  в: 'v',
+  г: 'g',
+  ґ: 'g',
+  д: 'd',
+  е: 'e',
+  є: 'ye',
+  ё: 'e',
+  ж: 'zh',
+  з: 'z',
+  и: 'i',
+  і: 'i',
+  ї: 'yi',
+  й: 'y',
+  к: 'k',
+  л: 'l',
+  м: 'm',
+  н: 'n',
+  о: 'o',
+  п: 'p',
+  р: 'r',
+  с: 's',
+  т: 't',
+  у: 'u',
+  ф: 'f',
+  х: 'kh',
+  ц: 'ts',
+  ч: 'ch',
+  ш: 'sh',
+  щ: 'shch',
+  ъ: '',
+  ы: 'y',
+  ь: '',
+  э: 'e',
+  ю: 'yu',
+  я: 'ya',
+  // Apostrophes sit inside words ("м'ясо"); dropping them keeps the word in one piece.
+  "'": '',
+  '’': '',
+  ʼ: '',
+};
+
+function trimHyphens(text: string): string {
+  return text.replace(/^-+|-+$/g, '');
+}
+
+/** Lowercase latin letters, digits and single hyphens, at most 60 characters; `fallback` when nothing is left. */
+export function slugify(name: string, fallback: string): string {
+  let out = '';
+  for (const char of name.normalize('NFC').toLowerCase()) {
+    out += TRANSLITERATION[char] ?? (/[a-z0-9]/.test(char) ? char : '-');
+  }
+  const slug = trimHyphens(trimHyphens(out.replace(/-+/g, '-')).slice(0, MAX_LENGTH));
+  return slug === '' ? fallback : slug;
+}
+
+/**
+ * `base`, or `base-2`, `base-3`, ... — the first one whose `base + extension` is not in `taken`.
+ * `taken` holds lowercase names; the comparison ignores case. The base (with its suffix) stays within 60 characters.
+ */
+export function uniqueName(base: string, extension: string, taken: ReadonlySet<string>): string {
+  for (let n = 1; ; n += 1) {
+    const suffix = n === 1 ? '' : `-${n}`;
+    const stem = trimHyphens(base.slice(0, MAX_LENGTH - suffix.length));
+    const candidate = `${stem}${suffix}`;
+    if (!taken.has(`${candidate}${extension}`.toLowerCase())) return candidate;
+  }
+}
