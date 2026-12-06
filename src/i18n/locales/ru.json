@@ -18,6 +18,7 @@
   "projects": {
     "title": "Проекты",
     "subtitle": "Каждый проект — отдельная папка со схемами на диске.",
+    "appName": "Singularity System Design",
     "createProject": "Создать проект",
     "diagramCount_one": "{{count}} схема",
     "diagramCount_few": "{{count}} схемы",
@@ -28,7 +29,10 @@
     "create": {
       "name": "Название проекта"
     },
-    "empty": "Проектов пока нет. Создайте первый."
+    "empty": "Проектов пока нет. Создайте первый.",
+    "corrupted": "повреждён, открыть нельзя",
+    "newerVersion": "создан более новой версией, открыть нельзя",
+    "changeFolderFailed": "Не удалось сохранить новую папку проектов."
   },
   "editor": {
     "topBar": {

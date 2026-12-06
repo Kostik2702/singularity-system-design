@@ -18,6 +18,7 @@
   "projects": {
     "title": "Проєкти",
     "subtitle": "Кожен проєкт — окрема тека зі схемами на диску.",
+    "appName": "Singularity System Design",
     "createProject": "Створити проєкт",
     "diagramCount_one": "{{count}} схема",
     "diagramCount_few": "{{count}} схеми",
@@ -28,7 +29,10 @@
     "create": {
       "name": "Назва проєкту"
     },
-    "empty": "Проєктів поки немає. Створіть перший."
+    "empty": "Проєктів поки немає. Створіть перший.",
+    "corrupted": "пошкоджений, відкрити не можна",
+    "newerVersion": "створений новішою версією, відкрити не можна",
+    "changeFolderFailed": "Не вдалося зберегти нову теку проєктів."
   },
   "editor": {
     "topBar": {

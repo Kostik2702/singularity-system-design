@@ -16,6 +16,7 @@
   "projects": {
     "title": "Projects",
     "subtitle": "Each project is a folder of diagrams on your disk.",
+    "appName": "Singularity System Design",
     "createProject": "New project",
     "diagramCount_one": "{{count}} diagram",
     "diagramCount_other": "{{count}} diagrams",
@@ -25,7 +26,10 @@
     "create": {
       "name": "Project name"
     },
-    "empty": "No projects yet. Create your first one."
+    "empty": "No projects yet. Create your first one.",
+    "corrupted": "damaged, cannot be opened",
+    "newerVersion": "created by a newer version, cannot be opened",
+    "changeFolderFailed": "Could not save the new projects folder."
   },
   "editor": {
     "topBar": {
