@@ -162,6 +162,12 @@
     "result": {
       "success": "Экспорт готов: {{path}}",
       "failure": "Не удалось выполнить экспорт."
+    },
+    "markdown": {
+      "nodes": "Узлы",
+      "edges": "Связи",
+      "notes": "Заметки",
+      "schemas": "Схемы"
     }
   },
   "errors": {

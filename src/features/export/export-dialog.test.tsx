@@ -1,0 +1,288 @@
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { sampleSchema } from '../../canvas/fixtures';
+import { initI18n } from '../../i18n';
+import type { SchemaFile } from '../../model';
+import { MemoryStorage } from '../../storage/adapters/memory/memory-storage';
+import { createProject, createSchema, saveSchema, type Project } from '../../storage/projects';
+import { AppContextProvider } from '../app-context';
+import type { AppContextValue } from '../app-context';
+import type { SheetJob, SheetRenderer } from './export-files';
+import { ExportDialog } from './index';
+
+const ROOT = '/projects';
+
+beforeEach(() => initI18n('en'));
+afterEach(cleanup);
+
+const fakeRenderer: SheetRenderer = {
+  png: async (job) => new TextEncoder().encode(`png:${job.schema.name}`),
+  svg: async (job) => `<svg>${job.schema.name}</svg>`,
+};
+
+async function makeProject(storage: MemoryStorage, name: string) {
+  const created = await createProject(storage, ROOT, name);
+  if (!created.ok) throw new Error('createProject');
+  let project: Project = created.value;
+  const schemas: SchemaFile[] = [];
+  for (const title of ['Overview', 'Storage']) {
+    const added = await createSchema(storage, project, title);
+    if (!added.ok) throw new Error('createSchema');
+    project = added.value.project;
+    // what is on disk: one node named after the schema
+    const onDisk: SchemaFile = {
+      ...added.value.schema,
+      nodes: [{ id: 'n_disk', type: 'service', name: `${title} on disk` }],
+      layout: { nodes: { n_disk: { x: 0, y: 0 } }, edges: {} },
+    };
+    const saved = await saveSchema(storage, project, onDisk);
+    if (!saved.ok) throw new Error('saveSchema');
+    project = saved.value;
+    schemas.push(onDisk);
+  }
+  // the editor's copy of the first schema has a node that is not saved yet
+  const current: SchemaFile = {
+    ...sampleSchema(),
+    id: schemas[0]?.id ?? '',
+    name: 'Overview',
+    nodes: [...sampleSchema().nodes, { id: 'n_new', type: 'service', name: 'Unsaved node' }],
+  };
+  return { project, current };
+}
+
+interface Options {
+  pick?: string | null;
+  renderer?: SheetRenderer;
+  empty?: boolean;
+  /** The chosen folder is remembered per project folder, so tests that pick one use a project of their own. */
+  name?: string;
+}
+
+async function setup({
+  pick = null,
+  renderer = fakeRenderer,
+  empty = false,
+  name = 'Chat',
+}: Options = {}) {
+  const storage = new MemoryStorage();
+  const { project, current } = await makeProject(storage, name);
+  const schema: SchemaFile = empty
+    ? { ...current, nodes: [], edges: [], layout: { nodes: {}, edges: {} } }
+    : current;
+  const onClose = vi.fn();
+  const value = {
+    storage,
+    platform: { kind: 'web', pickDirectory: async () => pick, defaultProjectsRoot: ROOT },
+  } as unknown as AppContextValue;
+  render(
+    <AppContextProvider value={value}>
+      <ExportDialog open onClose={onClose} project={project} schema={schema} renderer={renderer} />
+    </AppContextProvider>,
+  );
+  return { storage, project, onClose, user: userEvent.setup(), dir: `${project.dir}/export` };
+}
+
+const stems = (project: Project) =>
+  project.manifest.schemas.map((entry) => {
+    const base = entry.file.split('/').pop() ?? '';
+    return base.slice(0, base.lastIndexOf('.'));
+  });
+
+const listed = () => screen.getAllByTestId('export-result-file').map((el) => el.textContent);
+
+describe('ExportDialog', () => {
+  it('starts with the current diagram, Markdown and the export folder of the project', async () => {
+    const { project, dir } = await setup();
+    expect(screen.getByTestId('export-dialog')).toBeTruthy();
+    expect(
+      screen.getByRole('radio', { name: 'Current diagram' }).getAttribute('aria-checked'),
+    ).toBe('true');
+    expect(screen.getByTestId('export-format-markdown').getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByTestId('export-folder').textContent).toBe(dir);
+    expect(dir).toBe(`${project.dir}/export`);
+    expect(screen.queryByTestId('export-result')).toBeNull();
+    expect(screen.queryByTestId('export-error')).toBeNull();
+  });
+
+  const matrix = [
+    ['currentDiagram', 'markdown'],
+    ['currentDiagram', 'png'],
+    ['currentDiagram', 'svg'],
+    ['wholeProject', 'markdown'],
+    ['wholeProject', 'png'],
+    ['wholeProject', 'svg'],
+  ] as const;
+
+  it.each(matrix)('%s as %s writes the expected files into the folder', async (scope, format) => {
+    const { storage, project, user, dir } = await setup();
+    const [first, second] = stems(project) as [string, string];
+    const ext = { markdown: 'md', png: 'png', svg: 'svg' }[format];
+    if (scope === 'wholeProject')
+      await user.click(screen.getByRole('radio', { name: 'Whole project' }));
+    await user.click(screen.getByTestId(`export-format-${format}`));
+    await user.click(screen.getByTestId('export-run'));
+    await screen.findByTestId('export-result');
+
+    const names =
+      scope === 'currentDiagram' ? [`${first}.${ext}`] : [`${first}.${ext}`, `${second}.${ext}`];
+    if (format === 'markdown' && scope === 'wholeProject') names.push('index.md');
+    expect(listed()).toEqual(names.map((name) => `${dir}/${name}`));
+    expect((await storage.list(dir)).map((e) => e.name).sort()).toEqual([...names].sort());
+
+    const read = (name: string) => storage.readText(`${dir}/${name}`);
+    if (format === 'markdown') {
+      const text = await read(`${first}.md`);
+      expect(text).toContain('# Overview');
+      // the editor's copy, not the file on disk
+      expect(text).toContain('Unsaved node');
+      expect(text).not.toContain('Overview on disk');
+      if (scope === 'wholeProject') {
+        expect(await read(`${second}.md`)).toContain('Storage on disk');
+        const index = await read('index.md');
+        expect(index).toContain(`${first}.md`);
+        expect(index).toContain(`${second}.md`);
+      }
+    } else {
+      const expected = (title: string) =>
+        format === 'png' ? `png:${title}` : `<svg>${title}</svg>`;
+      expect(await read(`${first}.${ext}`)).toBe(expected('Overview'));
+      if (scope === 'wholeProject')
+        expect(await read(`${second}.${ext}`)).toBe(expected('Storage'));
+    }
+    expect(screen.queryByTestId('export-error')).toBeNull();
+  });
+
+  it('gives the picture renderer the stamp data of the schema', async () => {
+    const jobs: SheetJob[] = [];
+    const renderer: SheetRenderer = {
+      png: async (job) => (jobs.push(job), new Uint8Array([1])),
+      svg: async (job) => (jobs.push(job), ''),
+    };
+    const { user, project } = await setup({ renderer });
+    await user.click(screen.getByRole('radio', { name: 'Whole project' }));
+    await user.click(screen.getByTestId('export-format-png'));
+    await user.click(screen.getByTestId('export-run'));
+    await screen.findByTestId('export-result');
+    expect(jobs.map((job) => [job.stamp.projectName, job.stamp.index, job.stamp.total])).toEqual([
+      ['Chat', 1, 2],
+      ['Chat', 2, 2],
+    ]);
+    expect(jobs[0]?.stamp.modified).toBe(project.manifest.schemas[0]?.updatedAt);
+  });
+
+  it('shows the error of a failed write, stays open and keeps the choices', async () => {
+    const { storage, user, onClose } = await setup();
+    await user.click(screen.getByRole('radio', { name: 'Whole project' }));
+    await user.click(screen.getByTestId('export-format-svg'));
+    storage.failNextWrite();
+    await user.click(screen.getByTestId('export-run'));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toBe(screen.getByTestId('export-error'));
+    expect(alert.textContent).toContain('Export failed.');
+    expect(alert.textContent).toContain('Could not write the file: /projects/');
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByTestId('export-dialog')).toBeTruthy();
+    expect(screen.queryByTestId('export-result')).toBeNull();
+    expect(screen.getByTestId('export-format-svg').getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByRole('radio', { name: 'Whole project' }).getAttribute('aria-checked')).toBe(
+      'true',
+    );
+    expect((screen.getByTestId('export-run') as HTMLButtonElement).disabled).toBe(false);
+
+    // the retry works and clears the error
+    await user.click(screen.getByTestId('export-run'));
+    await screen.findByTestId('export-result');
+    expect(screen.queryByTestId('export-error')).toBeNull();
+  });
+
+  it('shows a drawing failure as an error and writes nothing', async () => {
+    const renderer: SheetRenderer = {
+      png: async () => {
+        throw new Error('boom');
+      },
+      svg: async () => '',
+    };
+    const { storage, user, dir } = await setup({ renderer });
+    await user.click(screen.getByTestId('export-format-png'));
+    await user.click(screen.getByTestId('export-run'));
+    expect((await screen.findByTestId('export-error')).textContent).toBe('Export failed.');
+    expect(await storage.exists(dir)).toBe(false);
+  });
+
+  it('overwrites the files of an earlier export', async () => {
+    const { storage, user, dir, project } = await setup();
+    const file = `${dir}/${stems(project)[0]}.md`;
+    await user.click(screen.getByTestId('export-run'));
+    await screen.findByTestId('export-result');
+    await storage.writeText(file, 'old text');
+    await user.click(screen.getByTestId('export-run'));
+    await waitFor(async () => expect(await storage.readText(file)).toContain('# Overview'));
+    expect(listed()).toEqual([file]);
+  });
+
+  it.each(['markdown', 'png', 'svg'] as const)('exports an empty diagram as %s', async (format) => {
+    const { storage, user, dir, project } = await setup({ empty: true });
+    await user.click(screen.getByTestId(`export-format-${format}`));
+    await user.click(screen.getByTestId('export-run'));
+    await screen.findByTestId('export-result');
+    expect(screen.queryByTestId('export-error')).toBeNull();
+    const ext = { markdown: 'md', png: 'png', svg: 'svg' }[format];
+    const text = await storage.readText(`${dir}/${stems(project)[0]}.${ext}`);
+    expect(text).toContain(format === 'markdown' ? '# Overview' : 'Overview');
+  });
+
+  it('creates the default folder when it does not exist', async () => {
+    const { storage, user, dir } = await setup();
+    expect(await storage.exists(dir)).toBe(false);
+    await user.click(screen.getByTestId('export-run'));
+    await screen.findByTestId('export-result');
+    expect(await storage.exists(dir)).toBe(true);
+  });
+
+  it('writes into the folder chosen through the platform, and a cancelled choice keeps the folder', async () => {
+    const { storage, user, project } = await setup({ pick: '/elsewhere/out', name: 'Picked' });
+    await user.click(screen.getByTestId('export-choose-folder'));
+    await waitFor(() =>
+      expect(screen.getByTestId('export-folder').textContent).toBe('/elsewhere/out'),
+    );
+    await user.click(screen.getByTestId('export-run'));
+    await screen.findByTestId('export-result');
+    expect(listed()).toEqual([`/elsewhere/out/${stems(project)[0]}.md`]);
+    expect(await storage.exists('/elsewhere/out')).toBe(true);
+  });
+
+  it('keeps the folder when the platform picks nothing', async () => {
+    const { user, dir } = await setup({ pick: null });
+    await user.click(screen.getByTestId('export-choose-folder'));
+    await waitFor(() =>
+      expect((screen.getByTestId('export-choose-folder') as HTMLButtonElement).disabled).toBe(
+        false,
+      ),
+    );
+    expect(screen.getByTestId('export-folder').textContent).toBe(dir);
+  });
+
+  it('blocks the buttons while the export runs and leaves the dialog open', async () => {
+    let finish: (bytes: Uint8Array) => void = () => undefined;
+    const renderer: SheetRenderer = {
+      png: () => new Promise((resolve) => (finish = resolve)),
+      svg: async () => '',
+    };
+    const { user, onClose } = await setup({ renderer });
+    await user.click(screen.getByTestId('export-format-png'));
+    await user.click(screen.getByTestId('export-run'));
+    for (const id of ['export-run', 'export-cancel', 'export-choose-folder']) {
+      expect((screen.getByTestId(id) as HTMLButtonElement).disabled).toBe(true);
+    }
+    await user.keyboard('{Escape}');
+    expect(onClose).not.toHaveBeenCalled();
+    finish(new Uint8Array([1]));
+    await screen.findByTestId('export-result');
+    expect((screen.getByTestId('export-run') as HTMLButtonElement).disabled).toBe(false);
+    expect(within(screen.getByTestId('export-cancel')).queryByText('Cancel')).toBeNull();
+    await user.click(screen.getByTestId('export-cancel'));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});

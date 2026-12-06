@@ -1,0 +1,218 @@
+import { useMemo, useState } from 'react';
+import { useTranslation } from '../../i18n';
+import type { ProjectFile, SchemaFile } from '../../model';
+import { Button } from '../../ui/components/button';
+import { Dialog } from '../../ui/components/dialog';
+import { RadioCard } from '../../ui/components/radio-card';
+import { SegmentedControl } from '../../ui/components/segmented';
+import { useAppContext } from '../app-context';
+import {
+  ExportError,
+  runExport,
+  type ExportFormat,
+  type ExportScope,
+  type SheetRenderer,
+} from './export-files';
+import { domSheetRenderer } from './sheet-image';
+
+export interface ExportDialogProps {
+  open: boolean;
+  onClose(): void;
+  /** Structurally the same as the project type of src/storage/projects. */
+  project: { dir: string; manifest: ProjectFile };
+  /** The sheet as it is in the editor now, saved or not. */
+  schema: SchemaFile;
+  /** Draws a schema as a picture. Default: the real sheet drawn off screen; tests pass their own. */
+  renderer?: SheetRenderer;
+}
+
+const SCOPES: ExportScope[] = ['currentDiagram', 'wholeProject'];
+const FORMATS: ExportFormat[] = ['markdown', 'png', 'svg'];
+
+// The chosen folder lives as long as the app runs, not as long as the dialog: the editor remounts it when
+// another schema is opened. Keyed by the project folder. Remembering it between launches is not done.
+const chosenFolders = new Map<string, string>();
+
+const labelClass = 'text-caption text-muted';
+
+export function ExportDialog({
+  open,
+  onClose,
+  project,
+  schema,
+  renderer = domSheetRenderer,
+}: ExportDialogProps) {
+  const { t } = useTranslation();
+  const { storage, platform } = useAppContext();
+  const [scope, setScope] = useState<ExportScope>('currentDiagram');
+  const [format, setFormat] = useState<ExportFormat>('markdown');
+  const [chosen, setChosen] = useState(() => chosenFolders.get(project.dir));
+  const [busy, setBusy] = useState(false);
+  const [files, setFiles] = useState<string[] | null>(null);
+  const [error, setError] = useState<unknown>(null);
+
+  const folder = chosen ?? storage.join(project.dir, 'export');
+  const labels = useMemo(
+    () => ({
+      nodes: t('export.markdown.nodes'),
+      edges: t('export.markdown.edges'),
+      notes: t('export.markdown.notes'),
+      schemas: t('export.markdown.schemas'),
+      fields: { tech: t('registry.field.tech') },
+    }),
+    [t],
+  );
+
+  const chooseFolder = async () => {
+    setBusy(true);
+    try {
+      const picked = await platform.pickDirectory();
+      if (picked !== null) {
+        chosenFolders.set(project.dir, picked);
+        setChosen(picked);
+        setFiles(null);
+        setError(null);
+      }
+    } catch (cause) {
+      setError(cause);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const run = async () => {
+    setBusy(true);
+    setFiles(null);
+    setError(null);
+    try {
+      setFiles(
+        await runExport({ storage, project, schema, scope, format, folder, labels, renderer }),
+      );
+    } catch (cause) {
+      setError(cause);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const dismiss = () => {
+    setFiles(null);
+    setError(null);
+    onClose();
+  };
+
+  const failure = (cause: unknown): string => {
+    if (cause instanceof ExportError && cause.kind === 'read') {
+      return `${t('export.result.failure')} ${t('errors.readFailed', { path: cause.path })}`;
+    }
+    if (cause instanceof ExportError && cause.kind === 'write') {
+      return `${t('export.result.failure')} ${t('errors.writeFailed', { path: cause.path })}`;
+    }
+    return t('export.result.failure');
+  };
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next && !busy) dismiss();
+      }}
+      title={t('export.title')}
+      actions={
+        <>
+          <Button variant="quiet" disabled={busy} onClick={dismiss} data-testid="export-cancel">
+            {files === null ? t('common.cancel') : t('common.done')}
+          </Button>
+          <Button
+            variant="primary"
+            disabled={busy}
+            onClick={() => void run()}
+            data-testid="export-run"
+          >
+            {t('export.run')}
+          </Button>
+        </>
+      }
+    >
+      <div data-testid="export-dialog" className="flex flex-col gap-5">
+        <div className="flex flex-col gap-1.5">
+          <span id="export-scope-label" className={labelClass}>
+            {t('export.scope.title')}
+          </span>
+          <SegmentedControl
+            data-testid="export-scope"
+            aria-labelledby="export-scope-label"
+            className="self-start"
+            value={scope}
+            disabled={busy}
+            onValueChange={(value) => setScope(value as ExportScope)}
+            options={SCOPES.map((value) => ({ value, label: t(`export.scope.${value}`) }))}
+          />
+        </div>
+        <fieldset className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0">
+          <legend className={`${labelClass} mb-1.5 p-0`}>{t('export.format.title')}</legend>
+          <div
+            ref={(group) => {
+              // The cards come ready-made from the design system and take no test ids of their own.
+              group?.querySelectorAll('[role=radio]').forEach((radio) => {
+                radio.setAttribute('data-testid', `export-format-${radio.getAttribute('value')}`);
+              });
+            }}
+          >
+            <RadioCard
+              aria-label={t('export.format.title')}
+              value={format}
+              disabled={busy}
+              onValueChange={(value) => setFormat(value as ExportFormat)}
+              options={FORMATS.map((value) => ({
+                value,
+                title: t(`export.format.${value}.title`),
+                description: t(`export.format.${value}.hint`),
+              }))}
+            />
+          </div>
+        </fieldset>
+        <div className="flex flex-col gap-1.5">
+          <span className={labelClass}>{t('export.destination')}</span>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span data-testid="export-folder" className="min-w-0 font-mono text-mono break-all">
+              {folder}
+            </span>
+            <Button
+              disabled={busy}
+              onClick={() => void chooseFolder()}
+              data-testid="export-choose-folder"
+            >
+              {t('export.chooseFolder')}
+            </Button>
+          </div>
+        </div>
+        {files !== null ? (
+          <div className="flex flex-col gap-1.5">
+            <span className={labelClass}>{t('export.result.success', { path: folder })}</span>
+            <ul data-testid="export-result" className="m-0 flex list-none flex-col gap-1 p-0">
+              {files.map((path) => (
+                <li
+                  key={path}
+                  data-testid="export-result-file"
+                  className="font-mono text-mono break-all"
+                >
+                  {path}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+        {error !== null ? (
+          <p
+            role="alert"
+            data-testid="export-error"
+            className="m-0 text-body text-danger break-words"
+          >
+            {failure(error)}
+          </p>
+        ) : null}
+      </div>
+    </Dialog>
+  );
+}

@@ -158,6 +158,12 @@
     "result": {
       "success": "Export complete: {{path}}",
       "failure": "Export failed."
+    },
+    "markdown": {
+      "nodes": "Nodes",
+      "edges": "Edges",
+      "notes": "Notes",
+      "schemas": "Diagrams"
     }
   },
   "errors": {
