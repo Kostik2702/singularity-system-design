@@ -284,3 +284,154 @@ describe('saveSettings', () => {
     expect(await storage.exists('/cfg')).toBe(false);
   });
 });
+
+class FlakyReadStorage extends MemoryStorage {
+  failReads = 0;
+  override async readText(path: string): Promise<string> {
+    if (this.failReads > 0) {
+      this.failReads -= 1;
+      throw new StorageError('io', 'read failed once');
+    }
+    return super.readText(path);
+  }
+}
+
+describe('saveSettings keeps what this build could not use', () => {
+  const FOREIGN = JSON.stringify({
+    formatVersion: 1,
+    language: 'de',
+    theme: 'sepia',
+    autosave: true,
+    projectsRoot: '/work',
+    zoom: 3,
+  });
+
+  async function fileOf(storage: MemoryStorage): Promise<Record<string, unknown>> {
+    return JSON.parse(await storage.readText(PATH)) as Record<string, unknown>;
+  }
+
+  it('an unrelated change leaves values it did not understand in the file', async () => {
+    const storage = await storageWith(FOREIGN);
+    const { settings, warnings } = await loadSettings(storage, PATH);
+    expect(settings.language).toBeNull();
+    expect(settings.theme).toBe('dark');
+    expect(warnings.map((w) => w.path)).toEqual(['language', 'theme']);
+    await saveSettings(storage, PATH, { ...settings, autosave: false });
+    expect(await fileOf(storage)).toEqual({
+      formatVersion: 1,
+      language: 'de',
+      theme: 'sepia',
+      autosave: false,
+      projectsRoot: '/work',
+      zoom: 3,
+    });
+  });
+
+  it('a key the user changed is written; the other held key stays as it was', async () => {
+    const storage = await storageWith(FOREIGN);
+    const { settings } = await loadSettings(storage, PATH);
+    await saveSettings(storage, PATH, { ...settings, language: 'uk' });
+    expect(await fileOf(storage)).toMatchObject({ language: 'uk', theme: 'sepia' });
+    // Changing it back to the stand-in value is still the user's choice, not the file's old value.
+    await saveSettings(storage, PATH, { ...settings, language: null });
+    expect(await fileOf(storage)).toMatchObject({ language: null, theme: 'sepia' });
+  });
+
+  it('the notes survive the spread App does and never become a key', async () => {
+    const storage = await storageWith(FOREIGN);
+    const { settings } = await loadSettings(storage, PATH);
+    const patched = { ...settings, ...{ autosave: false } };
+    expect(Object.keys(patched).sort()).toEqual(Object.keys(settings).sort());
+    expect(Object.getOwnPropertySymbols(patched)).toEqual([]);
+    await saveSettings(storage, PATH, patched);
+    expect(Object.keys(await fileOf(storage)).sort()).toEqual(
+      ['formatVersion', 'language', 'theme', 'autosave', 'projectsRoot', 'zoom'].sort(),
+    );
+  });
+
+  it('a healthy file still round-trips byte for byte', async () => {
+    const storage = await storageWith();
+    await saveSettings(storage, PATH, { ...DEFAULT_SETTINGS, theme: 'light' });
+    const before = await storage.readText(PATH);
+    const { settings } = await loadSettings(storage, PATH);
+    await saveSettings(storage, PATH, settings);
+    expect(await storage.readText(PATH)).toBe(before);
+  });
+
+  it('exportFolders is judged per entry: good ones act and stay, the bad one is put back', async () => {
+    const storage = await storageWith(
+      '{ "exportFolders": { "/p/a": "/out/a", "/p/bad": { "x": 1 }, "/p/b": "/out/b" } }',
+    );
+    const { settings, warnings } = await loadSettings(storage, PATH);
+    expect(settings.exportFolders).toEqual({ '/p/a': '/out/a', '/p/b': '/out/b' });
+    expect(warnings.map((w) => w.path)).toEqual(['exportFolders']);
+    await saveSettings(storage, PATH, {
+      ...settings,
+      exportFolders: { ...settings.exportFolders, '/p/c': '/out/c' },
+    });
+    expect((await fileOf(storage)).exportFolders).toEqual({
+      '/p/bad': { x: 1 },
+      '/p/a': '/out/a',
+      '/p/b': '/out/b',
+      '/p/c': '/out/c',
+    });
+  });
+
+  it('exportFolders: the user setting the same folder replaces the bad entry', async () => {
+    const storage = await storageWith('{ "exportFolders": { "/p/bad": 5, "/p/a": "/out/a" } }');
+    const { settings } = await loadSettings(storage, PATH);
+    await saveSettings(storage, PATH, {
+      ...settings,
+      exportFolders: { ...settings.exportFolders, '/p/bad': '/out/new' },
+    });
+    expect((await fileOf(storage)).exportFolders).toEqual({
+      '/p/bad': '/out/new',
+      '/p/a': '/out/a',
+    });
+  });
+
+  it('exportFolders that is not a map at all is put back until the user chooses a folder', async () => {
+    const storage = await storageWith('{ "exportFolders": "oops" }');
+    const { settings } = await loadSettings(storage, PATH);
+    await saveSettings(storage, PATH, { ...settings, autosave: false });
+    expect((await fileOf(storage)).exportFolders).toBe('oops');
+    await saveSettings(storage, PATH, { ...settings, exportFolders: { '/p/a': '/out/a' } });
+    expect((await fileOf(storage)).exportFolders).toEqual({ '/p/a': '/out/a' });
+  });
+
+  it('a read that failed once does not let the next save wipe the healthy file', async () => {
+    const storage = new FlakyReadStorage();
+    await storage.mkdir('/cfg');
+    await storage.writeText(
+      PATH,
+      JSON.stringify({ formatVersion: 1, language: 'ru', projectsRoot: '/work', zoom: 3 }),
+    );
+    storage.failReads = 1;
+    const { settings, warnings } = await loadSettings(storage, PATH);
+    expect(warnings.map((w) => w.code)).toEqual(['unreadable']);
+    expect(settings).toEqual(DEFAULT_SETTINGS);
+    await saveSettings(storage, PATH, { ...settings, theme: 'light' });
+    expect(await fileOf(storage)).toEqual({
+      formatVersion: 1,
+      language: 'ru',
+      theme: 'light',
+      autosave: true,
+      projectsRoot: '/work',
+      zoom: 3,
+    });
+    // The theme is the user's now: going back to the default value is written, not undone.
+    await saveSettings(storage, PATH, { ...settings, theme: 'dark' });
+    expect(await fileOf(storage)).toMatchObject({ theme: 'dark', projectsRoot: '/work' });
+  });
+
+  it('a file that stays unreadable is written as before', async () => {
+    const storage = new FlakyReadStorage();
+    await storage.mkdir('/cfg');
+    await storage.writeText(PATH, JSON.stringify({ projectsRoot: '/work' }));
+    storage.failReads = 1;
+    const { settings } = await loadSettings(storage, PATH);
+    storage.failReads = 1; // the look before the save fails too
+    await saveSettings(storage, PATH, { ...settings, theme: 'light' });
+    expect(await fileOf(storage)).toMatchObject({ theme: 'light', projectsRoot: null });
+  });
+});
