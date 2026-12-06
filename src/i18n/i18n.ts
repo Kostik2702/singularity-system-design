@@ -1,0 +1,82 @@
+import i18next, { type PostProcessorModule } from 'i18next';
+import { initReactI18next } from 'react-i18next';
+import en from './locales/en.json';
+import ru from './locales/ru.json';
+import uk from './locales/uk.json';
+
+export const LANGUAGES = ['en', 'ru', 'uk'] as const;
+export type Language = (typeof LANGUAGES)[number];
+
+const FALLBACK: Language = 'en';
+const PSEUDO = 'qps';
+const PSEUDO_PROCESSOR = 'pseudo';
+
+// Ключи типизируются по en.json: опечатка в t('...') ловится typecheck.
+// Формы числительных ru/uk (_few, _many) в типы не входят, их сверяет тест локалей.
+declare module 'i18next' {
+  interface CustomTypeOptions {
+    defaultNS: 'translation';
+    resources: { translation: typeof en };
+  }
+}
+
+const resources = {
+  en: { translation: en },
+  ru: { translation: ru },
+  uk: { translation: uk },
+};
+
+const isLanguage = (value: string): value is Language =>
+  (LANGUAGES as readonly string[]).includes(value);
+
+/** Язык системы из navigator.languages (по порядку предпочтений), иначе en. */
+export function detectLanguage(): Language {
+  const preferred =
+    typeof navigator === 'undefined'
+      ? []
+      : navigator.languages && navigator.languages.length > 0
+        ? navigator.languages
+        : [navigator.language];
+  for (const tag of preferred) {
+    const base = tag?.toLowerCase().split(/[-_]/)[0] ?? '';
+    if (isLanguage(base)) return base;
+  }
+  return FALLBACK;
+}
+
+/** Тестовый псевдоязык: только параметр адреса ?lang=qps, любое другое значение игнорируется. */
+function isPseudoRequested(): boolean {
+  if (typeof window === 'undefined') return false;
+  return new URLSearchParams(window.location.search).get('lang') === PSEUDO;
+}
+
+const pseudoProcessor: PostProcessorModule = {
+  type: 'postProcessor',
+  name: PSEUDO_PROCESSOR,
+  process: (value: string) => `⟦${value}⟧`,
+};
+
+let pluginsAttached = false;
+
+/** Инициализирует переводы. `null` - определить язык системы. Синхронно: переводы вшиты в сборку. */
+export function initI18n(lang: Language | null): typeof i18next {
+  if (!pluginsAttached) {
+    i18next.use(initReactI18next).use(pseudoProcessor);
+    pluginsAttached = true;
+  }
+  void i18next.init({
+    resources,
+    lng: lang ?? detectLanguage(),
+    fallbackLng: FALLBACK,
+    supportedLngs: [...LANGUAGES],
+    initAsync: false,
+    interpolation: { escapeValue: false },
+    returnNull: false,
+    postProcess: isPseudoRequested() ? [PSEUDO_PROCESSOR] : false,
+  });
+  return i18next;
+}
+
+export function setLanguage(lang: Language): Promise<unknown> {
+  return i18next.changeLanguage(lang);
+}
