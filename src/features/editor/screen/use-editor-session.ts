@@ -189,7 +189,12 @@ export function useEditorSession({
 
   useEffect(
     () => () => {
-      sessionRef.current?.persistence.dispose();
+      const current = sessionRef.current;
+      if (current === null) return;
+      // A cleanup cannot wait: `flush` only starts the write (and only with autosave on), `dispose`
+      // does not cancel a running write. Edits made while an earlier write runs are not written.
+      void current.persistence.flush();
+      current.persistence.dispose();
     },
     [],
   );

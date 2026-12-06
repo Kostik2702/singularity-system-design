@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useEffect, useState, type ReactNode } from 'react';
+import { Component, useEffect, useState, type ReactNode } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CanvasProps } from '../../../canvas';
 import { AUTOSAVE_DELAY_MS, useEditor } from '../../../editor';
@@ -15,7 +15,7 @@ import { EditorScreen } from './editor-screen';
 
 // jsdom has no layout engine for React Flow; the stub draws one button per node and selects on click,
 // which is all the screen needs from the sheet.
-const probe: { props: CanvasProps } = { props: {} };
+const probe: { props: CanvasProps; crashWhenNodes?: boolean } = { props: {} };
 /** What the screen registered through the app context; the calls in order. */
 const registry: { work: UnsavedWork | null; calls: (UnsavedWork | null)[] } = {
   work: null,
@@ -29,6 +29,7 @@ vi.mock('../../../canvas', async (importOriginal) => {
     });
     const schema = useEditor((state) => state.schema);
     const select = useEditor((state) => state.select);
+    if (probe.crashWhenNodes && schema.nodes.length > 0) throw new Error('canvas crashed');
     return (
       <div data-testid="canvas">
         {schema.nodes.map((node) => (
@@ -264,6 +265,81 @@ describe('EditorScreen: leaving (decision 2)', () => {
     const { user, onBack } = await open(['Alpha'], false);
     await user.click(screen.getByRole('button', { name: /Chat/ }));
     await waitFor(() => expect(onBack).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe('EditorScreen: the screen goes away with unsaved changes', () => {
+  /** The node count of the schema file as the storage holds it (not the editor state). */
+  const nodesInFile = async (storage: LoggingStorage, project: Project) => {
+    const path = storage.join(project.dir, project.manifest.schemas[0]!.file);
+    const file = await storage.readText(path);
+    return (JSON.parse(file) as { nodes: unknown[] }).nodes.length;
+  };
+  /** Same contract as `ScreenBoundary` (`features` may not import `app`): an error panel with a way back. */
+  class Boundary extends Component<{ children: ReactNode; onBack(): void }, { failed: boolean }> {
+    override state = { failed: false };
+    static getDerivedStateFromError() {
+      return { failed: true };
+    }
+    override render() {
+      if (!this.state.failed) return this.props.children;
+      return (
+        <main role="alert">
+          <button onClick={this.props.onBack}>to projects</button>
+        </main>
+      );
+    }
+  }
+  const schemaWrites = (storage: LoggingStorage) =>
+    storage.log.filter((l) => l.startsWith('write ') && l.includes('/schemas/'));
+
+  it('writes them with autosave on', async () => {
+    const { storage, project, user } = await open(['Alpha'], true);
+    await addNode(user);
+    cleanup(); // well before the autosave timer
+    await waitFor(() => expect(schemaWrites(storage)).toHaveLength(1));
+    expect(await nodesInFile(storage, project)).toBe(1);
+  });
+
+  it('writes nothing with autosave off', async () => {
+    const { storage, project, user } = await open(['Alpha'], false);
+    await addNode(user);
+    cleanup();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(schemaWrites(storage)).toEqual([]);
+    expect(await nodesInFile(storage, project)).toBe(0);
+  });
+
+  it('writes them when the screen fails and the user goes to the projects (autosave on)', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const storage = new LoggingStorage();
+    const project = await makeProject(storage, ['Alpha']);
+    const onBack = vi.fn();
+    render(
+      <Boundary onBack={onBack}>
+        <Host
+          storage={storage}
+          project={project}
+          autosave={true}
+          onBack={() => {}}
+          onSettings={() => {}}
+        />
+      </Boundary>,
+    );
+    await screen.findByTestId('title-block');
+    storage.log.length = 0;
+    probe.crashWhenNodes = true;
+    try {
+      await addNode(userEvent.setup());
+      await screen.findByRole('alert');
+      await userEvent.setup().click(screen.getByRole('button', { name: 'to projects' }));
+      expect(onBack).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(schemaWrites(storage)).toHaveLength(1));
+      expect(await nodesInFile(storage, project)).toBe(1);
+    } finally {
+      probe.crashWhenNodes = false;
+      errors.mockRestore();
+    }
   });
 });
 
