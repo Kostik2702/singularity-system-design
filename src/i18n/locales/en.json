@@ -125,9 +125,10 @@
     },
     "autosave": {
       "title": "Autosave",
-      "hint": "Changes are saved automatically, no need to press Save."
+      "hint": "Changes are written to disk right after each edit. If turned off, save with the “Save” button or the save keyboard shortcut."
     },
-    "projectsFolder": "Projects folder"
+    "projectsFolder": "Projects folder",
+    "saveFailed": "Could not save the settings."
   },
   "export": {
     "title": "Export",
