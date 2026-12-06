@@ -76,6 +76,10 @@ function Sheet({ onCommandRejected = logRejected }: CanvasProps) {
   const dispatch = useEditor((state) => state.dispatch);
   const select = useEditor((state) => state.select);
   const { screenToFlowPosition } = useReactFlow();
+  // React Flow keeps `fitView` queued until the first node is measured, so on an empty sheet it
+  // would fit the view around the first node dropped and move it away from the pointer. A sheet
+  // is built per opened schema, so the choice is made once, when it opens.
+  const [fitOnOpen] = useState(() => schema.nodes.length > 0);
   const [dragged, setDragged] = useState<ReadonlyMap<string, Point>>(EMPTY_DRAGGED);
 
   const nodes = useMemo(
@@ -186,7 +190,7 @@ function Sheet({ onCommandRejected = logRejected }: CanvasProps) {
       onDrop={onDrop}
       snapToGrid
       snapGrid={SNAP_GRID}
-      fitView
+      fitView={fitOnOpen}
       fitViewOptions={FIT_VIEW_OPTIONS}
     >
       <Background

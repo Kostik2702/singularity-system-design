@@ -686,3 +686,37 @@ describe('useCanvasApi', () => {
     expect(screen.getAllByTestId('canvas-node')).toHaveLength(4);
   });
 });
+
+describe('Canvas view on open', () => {
+  const viewportTransform = () =>
+    (document.querySelector('.react-flow__viewport') as HTMLElement).style.transform;
+  const emptySchema = () => ({
+    ...sampleSchema(),
+    nodes: [],
+    edges: [],
+    layout: { nodes: {}, edges: {} },
+  });
+
+  it('fits a schema that has nodes into the sheet when it opens', async () => {
+    const store = mount();
+    // jsdom has no resize observer, so the queued fit runs on the first update of the nodes
+    act(() => store.getState().select({ nodes: ['n_ui'], edges: [] }));
+    await waitFor(() => expect(viewportTransform()).not.toBe('translate(0px) scale(1)'));
+  });
+
+  it('keeps the view and puts the first node on an empty sheet under the pointer', async () => {
+    const store = mount(createEditorStore(emptySchema()));
+    const before = viewportTransform();
+    drop(screen.getByTestId('canvas'), 'client', 101, 53);
+    const { nodes, layout } = store.getState().schema;
+    expect(nodes).toHaveLength(1);
+    const id = nodes[0]?.id ?? '';
+    await waitFor(() => expect(nodeEl(id)).toBeTruthy());
+    // a later update of the nodes is what lets a queued fit run
+    act(() => store.getState().select({ nodes: [id], edges: [] }));
+    act(() => store.getState().select({ nodes: [], edges: [] }));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(viewportTransform()).toBe(before);
+    expect(layout.nodes[id]).toEqual({ x: 0, y: 12 });
+  });
+});
