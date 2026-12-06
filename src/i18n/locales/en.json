@@ -92,6 +92,27 @@
     },
     "canvas": {
       "label": "Diagram canvas"
+    },
+    "screen": {
+      "loading": "Opening the diagram…",
+      "emptyTitle": "No diagrams in this project yet",
+      "emptyHint": "Create the first diagram to start drawing.",
+      "createFirst": "Create diagram",
+      "firstDiagramName": "Diagram 1",
+      "noneOpen": "Select a diagram in the list on the left.",
+      "dismiss": "Dismiss",
+      "alerts": {
+        "unsaved": "Unsaved changes could not be saved. The current diagram stays open.",
+        "save": "Could not save the diagram.",
+        "load": "Could not open the diagram «{{name}}».",
+        "create": "Could not create the diagram.",
+        "rename": "Could not rename the diagram.",
+        "delete": "Could not delete the diagram.",
+        "settings": "Could not save the settings.",
+        "rejected": "The change was not applied.",
+        "rejectedEmptyName": "The change was not applied: the name must not be empty.",
+        "rejectedSelfLoop": "The change was not applied: an edge cannot connect a node to itself."
+      }
     }
   },
   "settings": {

@@ -1,0 +1,499 @@
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useEffect, useState, type ReactNode } from 'react';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { CanvasProps } from '../../../canvas';
+import { AUTOSAVE_DELAY_MS, useEditor } from '../../../editor';
+import { initI18n } from '../../../i18n';
+import { ModelError } from '../../../model/ops';
+import { MemoryStorage } from '../../../storage/adapters/memory/memory-storage';
+import { createProject, createSchema, type Project } from '../../../storage/projects';
+import type { Settings } from '../../../storage/settings';
+import { DEFAULT_SETTINGS } from '../../../storage/settings';
+import { AppContextProvider, type AppContextValue } from '../../app-context';
+import { EditorScreen } from './editor-screen';
+
+// jsdom has no layout engine for React Flow; the stub draws one button per node and selects on click,
+// which is all the screen needs from the sheet.
+const probe: { props: CanvasProps } = { props: {} };
+vi.mock('../../../canvas', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../../../canvas')>();
+  function Canvas(props: CanvasProps) {
+    useEffect(() => {
+      probe.props = props;
+    });
+    const schema = useEditor((state) => state.schema);
+    const select = useEditor((state) => state.select);
+    return (
+      <div data-testid="canvas">
+        {schema.nodes.map((node) => (
+          <button
+            key={node.id}
+            data-testid="canvas-node"
+            onClick={() => select({ nodes: [node.id], edges: [] })}
+          >
+            {node.name}
+          </button>
+        ))}
+      </div>
+    );
+  }
+  return { ...original, Canvas };
+});
+
+beforeAll(() => initI18n('en'));
+beforeEach(() => {
+  probe.props = {};
+});
+afterEach(cleanup);
+
+/** Remembers the order of reads and writes; can refuse every write of a schema file. */
+class LoggingStorage extends MemoryStorage {
+  readonly log: string[] = [];
+  failSchemaWrites = false;
+
+  override async readText(path: string): Promise<string> {
+    this.log.push(`read ${path}`);
+    return super.readText(path);
+  }
+
+  override async writeText(path: string, text: string): Promise<void> {
+    if (this.failSchemaWrites && path.includes('/schemas/')) {
+      this.log.push(`failed-write ${path}`);
+      throw new Error('disk full');
+    }
+    this.log.push(`write ${path}`);
+    return super.writeText(path, text);
+  }
+}
+
+const OLD_DATE = () => new Date(2020, 0, 2, 12);
+
+async function makeProject(storage: LoggingStorage, names: string[]): Promise<Project> {
+  const created = await createProject(storage, '/p', 'Chat', { now: OLD_DATE });
+  if (!created.ok) throw new Error('setup');
+  let project = created.value;
+  for (const name of names) {
+    const next = await createSchema(storage, project, name, { now: OLD_DATE });
+    if (!next.ok) throw new Error('setup');
+    project = next.value.project;
+  }
+  return project;
+}
+
+function Host({
+  storage,
+  project,
+  autosave,
+  onBack,
+  onSettings,
+}: {
+  storage: LoggingStorage;
+  project: Project;
+  autosave: boolean;
+  onBack(): void;
+  onSettings(settings: Settings): void;
+}): ReactNode {
+  const [settings, setSettings] = useState<Settings>({ ...DEFAULT_SETTINGS, autosave });
+  const value = {
+    storage,
+    settings,
+    updateSettings: async (patch: Partial<Settings>) => {
+      const next = { ...settings, ...patch };
+      setSettings(next);
+      onSettings(next);
+      return { ok: true } as const;
+    },
+    openSettings: () => {},
+  } as unknown as AppContextValue;
+  return (
+    <AppContextProvider value={value}>
+      <EditorScreen project={project} onBack={onBack} />
+    </AppContextProvider>
+  );
+}
+
+async function open(names: string[] = ['Alpha', 'Beta'], autosave = true) {
+  const storage = new LoggingStorage();
+  const project = await makeProject(storage, names);
+  const onBack = vi.fn();
+  const onSettings = vi.fn();
+  render(
+    <Host
+      storage={storage}
+      project={project}
+      autosave={autosave}
+      onBack={onBack}
+      onSettings={onSettings}
+    />,
+  );
+  if (names.length > 0) await screen.findByTestId('title-block');
+  // what the setup and the first load did is not what the tests look at
+  storage.log.length = 0;
+  return { storage, project, onBack, onSettings, user: userEvent.setup() };
+}
+
+const item = (name: string) =>
+  screen.getAllByTestId('schema-item').find((el) => el.textContent?.includes(name)) as HTMLElement;
+const activeName = () =>
+  screen
+    .getAllByTestId('schema-item')
+    .find((el) => el.getAttribute('data-active') === 'true')
+    ?.textContent?.trim();
+const nodeCount = () => screen.getByTestId('node-count').textContent;
+const fileOf = (name: string) => `/schemas/${name}.json`;
+const indexOfLog = (storage: LoggingStorage, prefix: string, name: string) =>
+  storage.log.findIndex((line) => line.startsWith(prefix) && line.endsWith(fileOf(name)));
+
+/** Enter on a palette item adds a node of that type. */
+async function addNode(user: ReturnType<typeof userEvent.setup>, type = 'service') {
+  const palette = screen
+    .getAllByTestId('palette-item')
+    .find((el) => el.getAttribute('data-node-type') === type) as HTMLElement;
+  palette.focus();
+  await user.keyboard('{Enter}');
+}
+
+describe('EditorScreen: assembly', () => {
+  it('puts the panels, the sheet and the title block on the screen', async () => {
+    await open();
+    expect(screen.getByTestId('btn-save')).toBeTruthy();
+    expect(screen.getByTestId('save-status').getAttribute('data-state')).toBe('saved');
+    expect(screen.getAllByTestId('schema-item')).toHaveLength(2);
+    expect(screen.getAllByTestId('palette-item')).toHaveLength(8);
+    expect(screen.getByTestId('canvas')).toBeTruthy();
+    expect(screen.getByTestId('inspector')).toBeTruthy();
+    expect(screen.getByTestId('title-block-sheet').textContent).toBe('1 of 2');
+    expect(activeName()).toBe('Alpha');
+  });
+
+  it('shows an added node in the counter and the dirty state', async () => {
+    const { user } = await open(['Alpha'], false);
+    await addNode(user);
+    expect(nodeCount()).toBe('1 node');
+    expect(screen.getByTestId('save-status').getAttribute('data-state')).toBe('dirty');
+  });
+});
+
+describe('EditorScreen: switching schemas (decision 1)', () => {
+  it('flushes the old schema before it reads the next one', async () => {
+    const { storage, user } = await open(['Alpha', 'Beta'], true);
+    await addNode(user);
+    storage.log.length = 0;
+    await user.click(within(item('Beta')).getByRole('button', { name: 'Beta' }));
+    await waitFor(() => expect(activeName()).toBe('Beta'));
+    const write = indexOfLog(storage, 'write', 'alpha');
+    const read = indexOfLog(storage, 'read', 'beta');
+    expect(write).toBeGreaterThanOrEqual(0);
+    expect(read).toBeGreaterThan(write);
+  });
+
+  it('does not lose unsaved changes with autosave off', async () => {
+    const { storage, user } = await open(['Alpha', 'Beta'], false);
+    await addNode(user);
+    // nothing was written yet: the switch itself has to do it
+    expect(
+      storage.log.some((line) => line.startsWith('write') && line.endsWith(fileOf('alpha'))),
+    ).toBe(false);
+    await user.click(within(item('Beta')).getByRole('button', { name: 'Beta' }));
+    await waitFor(() => expect(activeName()).toBe('Beta'));
+    expect(nodeCount()).toBe('0 nodes');
+    await user.click(within(item('Alpha')).getByRole('button', { name: 'Alpha' }));
+    await waitFor(() => expect(activeName()).toBe('Alpha'));
+    expect(nodeCount()).toBe('1 node');
+  });
+
+  it('stays on the current schema and says so when the write fails', async () => {
+    const { storage, user } = await open(['Alpha', 'Beta'], false);
+    await addNode(user);
+    storage.failSchemaWrites = true;
+    storage.log.length = 0;
+    await user.click(within(item('Beta')).getByRole('button', { name: 'Beta' }));
+    await screen.findByText(/Unsaved changes could not be saved/);
+    expect(screen.getAllByRole('alert').length).toBeGreaterThan(0);
+    expect(activeName()).toBe('Alpha');
+    expect(nodeCount()).toBe('1 node');
+    expect(indexOfLog(storage, 'read', 'beta')).toBe(-1);
+  });
+
+  it('gives every schema its own history', async () => {
+    const { user } = await open(['Alpha', 'Beta'], true);
+    await addNode(user);
+    expect((screen.getByTestId('btn-undo') as HTMLButtonElement).disabled).toBe(false);
+    await user.click(within(item('Beta')).getByRole('button', { name: 'Beta' }));
+    await waitFor(() => expect(activeName()).toBe('Beta'));
+    expect((screen.getByTestId('btn-undo') as HTMLButtonElement).disabled).toBe(true);
+    await user.click(within(item('Alpha')).getByRole('button', { name: 'Alpha' }));
+    await waitFor(() => expect(activeName()).toBe('Alpha'));
+    expect(nodeCount()).toBe('1 node');
+    expect((screen.getByTestId('btn-undo') as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+describe('EditorScreen: leaving (decision 2)', () => {
+  it('saves before it goes back to the projects', async () => {
+    const { storage, user, onBack } = await open(['Alpha'], false);
+    await addNode(user);
+    await user.click(screen.getByRole('button', { name: /Chat/ }));
+    await waitFor(() => expect(onBack).toHaveBeenCalledTimes(1));
+    const write = indexOfLog(storage, 'write', 'alpha');
+    expect(write).toBeGreaterThanOrEqual(0);
+  });
+
+  it('stays and reports when saving fails', async () => {
+    const { storage, user, onBack } = await open(['Alpha'], false);
+    await addNode(user);
+    storage.failSchemaWrites = true;
+    await user.click(screen.getByRole('button', { name: /Chat/ }));
+    await screen.findByText(/Unsaved changes could not be saved/);
+    expect(onBack).not.toHaveBeenCalled();
+  });
+
+  it('goes back at once when nothing is unsaved', async () => {
+    const { user, onBack } = await open(['Alpha'], false);
+    await user.click(screen.getByRole('button', { name: /Chat/ }));
+    await waitFor(() => expect(onBack).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe('EditorScreen: creating, renaming, deleting', () => {
+  async function remove(user: ReturnType<typeof userEvent.setup>, name: string) {
+    await user.click(within(item(name)).getByRole('button', { name: 'Delete diagram' }));
+    await user.click(await screen.findByRole('button', { name: 'Delete' }));
+  }
+
+  it('opens the next schema when the active one is deleted', async () => {
+    const { user } = await open(['Alpha', 'Beta', 'Gamma'], true);
+    await user.click(within(item('Beta')).getByRole('button', { name: 'Beta' }));
+    await waitFor(() => expect(activeName()).toBe('Beta'));
+    await remove(user, 'Beta');
+    await waitFor(() => expect(screen.getAllByTestId('schema-item')).toHaveLength(2));
+    expect(activeName()).toBe('Gamma');
+    expect(screen.getByTestId('title-block-sheet').textContent).toBe('2 of 2');
+  });
+
+  it('opens the previous schema when the last one is deleted', async () => {
+    const { user } = await open(['Alpha', 'Beta'], true);
+    await user.click(within(item('Beta')).getByRole('button', { name: 'Beta' }));
+    await waitFor(() => expect(activeName()).toBe('Beta'));
+    await remove(user, 'Beta');
+    await waitFor(() => expect(screen.getAllByTestId('schema-item')).toHaveLength(1));
+    expect(activeName()).toBe('Alpha');
+  });
+
+  it('keeps the open schema when another one is deleted', async () => {
+    const { user } = await open(['Alpha', 'Beta'], true);
+    await remove(user, 'Beta');
+    await waitFor(() => expect(screen.getAllByTestId('schema-item')).toHaveLength(1));
+    expect(activeName()).toBe('Alpha');
+  });
+
+  it('invites to create a first schema when the last one is deleted, and opens it', async () => {
+    const { user } = await open(['Alpha'], true);
+    await remove(user, 'Alpha');
+    const create = await screen.findByTestId('create-first-schema');
+    expect(screen.queryByTestId('title-block')).toBeNull();
+    await user.click(create);
+    await screen.findByTestId('title-block');
+    expect(activeName()).toBe('Diagram 1');
+  });
+
+  it('shows the invitation for a project that has no schemas', async () => {
+    await open([]);
+    expect(screen.getByText('No diagrams in this project yet')).toBeTruthy();
+    expect(screen.getByTestId('create-first-schema')).toBeTruthy();
+    expect(screen.queryByTestId('canvas')).toBeNull();
+    expect(screen.queryByTestId('title-block')).toBeNull();
+  });
+
+  it('creates a schema from the list and opens it', async () => {
+    const { user } = await open(['Alpha'], true);
+    await user.click(screen.getByTestId('create-schema'));
+    await user.type(screen.getByLabelText('Diagram name'), 'Beta{Enter}');
+    await waitFor(() => expect(activeName()).toBe('Beta'));
+    expect(screen.getByTestId('title-block-sheet').textContent).toBe('2 of 2');
+  });
+
+  it('saves the open schema before it creates a new one (autosave off)', async () => {
+    const { storage, user } = await open(['Alpha'], false);
+    await addNode(user);
+    await user.click(screen.getByTestId('create-schema'));
+    await user.type(screen.getByLabelText('Diagram name'), 'Beta{Enter}');
+    await waitFor(() => expect(activeName()).toBe('Beta'));
+    const saved = JSON.parse(await storage.readText('/p/chat/schemas/alpha.json'));
+    expect(saved.nodes).toHaveLength(1);
+    expect(screen.getByTestId('title-block-sheet').textContent).toBe('2 of 2');
+  });
+
+  it('creates nothing and stays when the open schema cannot be saved first', async () => {
+    const { storage, user } = await open(['Alpha'], false);
+    await addNode(user);
+    storage.failSchemaWrites = true;
+    await user.click(screen.getByTestId('create-schema'));
+    await user.type(screen.getByLabelText('Diagram name'), 'Beta{Enter}');
+    const message = await screen.findByText(/Unsaved changes could not be saved/);
+    expect(message.closest('[role="alert"]')).not.toBeNull();
+    expect(activeName()).toBe('Alpha');
+    expect(nodeCount()).toBe('1 node');
+    const manifest = JSON.parse(await storage.readText('/p/chat/project.json'));
+    expect(manifest.schemas.map((e: { name: string }) => e.name)).toEqual(['Alpha']);
+    expect(screen.getAllByTestId('schema-item')).toHaveLength(1);
+  });
+
+  it('shows the new name and a new date in the stamp after a rename', async () => {
+    const { user } = await open(['Alpha', 'Beta'], true);
+    expect(screen.getByTestId('title-block-schema').textContent).toBe('Alpha');
+    expect(screen.getByTestId('title-block-modified').textContent).toBe('January 2, 2020');
+    await user.click(within(item('Alpha')).getByRole('button', { name: 'Rename' }));
+    const field = screen.getByLabelText('Diagram name');
+    await user.clear(field);
+    await user.type(field, 'Overview{Enter}');
+    await waitFor(() =>
+      expect(screen.getByTestId('title-block-schema').textContent).toBe('Overview'),
+    );
+    expect(screen.getByTestId('title-block-modified').textContent).not.toBe('January 2, 2020');
+    expect(screen.getByText('Overview', { selector: 'header span' })).toBeTruthy();
+  });
+
+  it('does not take the old name back when an unsaved schema is saved after a rename', async () => {
+    const { storage, user } = await open(['Alpha'], false);
+    await addNode(user);
+    await user.click(within(item('Alpha')).getByRole('button', { name: 'Rename' }));
+    const field = screen.getByLabelText('Diagram name');
+    await user.clear(field);
+    await user.type(field, 'Overview{Enter}');
+    await waitFor(() =>
+      expect(screen.getByTestId('title-block-schema').textContent).toBe('Overview'),
+    );
+    await user.click(screen.getByTestId('btn-save'));
+    await waitFor(() =>
+      expect(screen.getByTestId('save-status').getAttribute('data-state')).toBe('saved'),
+    );
+    const files = await storage.list('/p/chat/schemas');
+    const text = await storage.readText(`/p/chat/schemas/${files[0]?.name}`);
+    expect(JSON.parse(text).name).toBe('Overview');
+    expect(JSON.parse(text).nodes).toHaveLength(1);
+    expect(screen.getByTestId('title-block-schema').textContent).toBe('Overview');
+  });
+});
+
+describe('EditorScreen: messages', () => {
+  it('tells the user when the sheet rejects a command', async () => {
+    await open(['Alpha']);
+    expect(screen.queryByRole('alert')).toBeNull();
+    act(() => probe.props.onCommandRejected?.(new ModelError('self_loop', 'x')));
+    expect((await screen.findByRole('alert')).textContent).toContain('cannot connect a node');
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('tells the user when the write of the schema fails', async () => {
+    const { storage, user } = await open(['Alpha'], false);
+    await addNode(user);
+    storage.failSchemaWrites = true;
+    await user.click(screen.getByTestId('btn-save'));
+    await waitFor(() =>
+      expect(screen.getByTestId('save-status').getAttribute('data-state')).toBe('error'),
+    );
+    expect((await screen.findByRole('alert')).textContent).toContain('Could not save the diagram');
+    expect(nodeCount()).toBe('1 node');
+  });
+
+  it('says which schema could not be opened and stays on the current one', async () => {
+    const { storage, user } = await open(['Alpha', 'Beta']);
+    await storage.writeText('/p/chat/schemas/beta.json', '{ not json');
+    await user.click(within(item('Beta')).getByRole('button', { name: 'Beta' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('«Beta»');
+    expect(activeName()).toBe('Alpha');
+  });
+});
+
+describe('EditorScreen: autosave switch', () => {
+  it('writes at once after it is switched on, not when an old timer fires', async () => {
+    const { storage, user, onSettings } = await open(['Alpha'], false);
+    await addNode(user);
+    storage.log.length = 0;
+    // the autosave timer of the edit fires with autosave off and writes nothing
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, AUTOSAVE_DELAY_MS + 200));
+    });
+    expect(storage.log).toEqual([]);
+    expect(screen.getByTestId('save-status').getAttribute('data-state')).toBe('dirty');
+
+    await user.click(screen.getByTestId('autosave-switch'));
+    expect(onSettings).toHaveBeenCalledWith(expect.objectContaining({ autosave: true }));
+    await waitFor(() =>
+      expect(screen.getByTestId('save-status').getAttribute('data-state')).toBe('saved'),
+    );
+    expect(indexOfLog(storage, 'write', 'alpha')).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe('EditorScreen: shortcuts (decision 5)', () => {
+  const key = (init: KeyboardEventInit, target: Element = document.body) =>
+    fireEvent.keyDown(target, init);
+
+  it('undo, redo and save work with the focus outside a field', async () => {
+    const { storage, user } = await open(['Alpha'], false);
+    await addNode(user);
+    (document.activeElement as HTMLElement).blur();
+    expect(nodeCount()).toBe('1 node');
+
+    expect(key({ key: 'z', ctrlKey: true })).toBe(false);
+    expect(nodeCount()).toBe('0 nodes');
+    expect(key({ key: 'z', metaKey: true, shiftKey: true })).toBe(false);
+    expect(nodeCount()).toBe('1 node');
+    expect(key({ key: 'z', ctrlKey: true })).toBe(false);
+    expect(nodeCount()).toBe('0 nodes');
+    expect(key({ key: 'Z', ctrlKey: true, shiftKey: true })).toBe(false);
+    expect(nodeCount()).toBe('1 node');
+
+    storage.log.length = 0;
+    expect(key({ key: 's', ctrlKey: true })).toBe(false);
+    await waitFor(() =>
+      expect(screen.getByTestId('save-status').getAttribute('data-state')).toBe('saved'),
+    );
+    expect(indexOfLog(storage, 'write', 'alpha')).toBeGreaterThanOrEqual(0);
+  });
+
+  it('leaves undo and redo to the field, but still saves, while the focus is in a field', async () => {
+    const { storage, user } = await open(['Alpha'], false);
+    await addNode(user);
+    await user.click(screen.getByTestId('canvas-node'));
+    const field = screen.getByTestId('inspector-name');
+    field.focus();
+
+    expect(key({ key: 'z', ctrlKey: true }, field)).toBe(true);
+    expect(key({ key: 'z', metaKey: true, shiftKey: true }, field)).toBe(true);
+    expect(nodeCount()).toBe('1 node');
+    const description = screen.getByTestId('inspector-description');
+    expect(key({ key: 'z', ctrlKey: true }, description)).toBe(true);
+    expect(nodeCount()).toBe('1 node');
+    expect((screen.getByTestId('btn-undo') as HTMLButtonElement).disabled).toBe(false);
+
+    storage.log.length = 0;
+    expect(key({ key: 's', ctrlKey: true }, field)).toBe(false);
+    await waitFor(() =>
+      expect(screen.getByTestId('save-status').getAttribute('data-state')).toBe('saved'),
+    );
+    expect(indexOfLog(storage, 'write', 'alpha')).toBeGreaterThanOrEqual(0);
+  });
+
+  it('saves the text typed into the properties field right before Ctrl+S', async () => {
+    const { storage, user } = await open(['Alpha'], false);
+    await addNode(user);
+    await user.click(screen.getByTestId('canvas-node'));
+    const field = screen.getByTestId('inspector-name');
+    await user.clear(field);
+    await user.type(field, 'Chat Server');
+    // the field still has the focus: no blur has happened
+    expect(document.activeElement).toBe(field);
+    await user.keyboard('{Control>}s{/Control}');
+    await waitFor(() =>
+      expect(screen.getByTestId('save-status').getAttribute('data-state')).toBe('saved'),
+    );
+    const files = await storage.list('/p/chat/schemas');
+    const saved = JSON.parse(await storage.readText(`/p/chat/schemas/${files[0]?.name}`));
+    expect(saved.nodes.map((n: { name: string }) => n.name)).toEqual(['Chat Server']);
+  });
+});

@@ -1,0 +1,75 @@
+import { useTranslation } from '../../../i18n';
+
+export interface TitleBlockProps {
+  projectName: string;
+  schemaName: string;
+  /** Position of the schema in the project, counted from 1. */
+  index: number;
+  total: number;
+  /** ISO timestamp. */
+  modified: string;
+}
+
+/** The date in the language of the interface; a value that is not a date shows a dash. */
+export function formatModified(iso: string, language: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '—';
+  return new Intl.DateTimeFormat(language, { dateStyle: 'long' }).format(date);
+}
+
+function Cell({
+  label,
+  value,
+  testId,
+  className,
+}: {
+  label: string;
+  value: string;
+  testId: string;
+  className: string;
+}) {
+  return (
+    <div className={`min-w-0 border-border px-2.5 py-1.5 ${className}`}>
+      <dt className="text-caption text-faint">{label}</dt>
+      <dd data-testid={testId} className="truncate text-caption text-text">
+        {value}
+      </dd>
+    </div>
+  );
+}
+
+/** The stamp in the lower right corner of the sheet. */
+export function TitleBlock({ projectName, schemaName, index, total, modified }: TitleBlockProps) {
+  const { t, i18n } = useTranslation();
+  return (
+    <dl
+      data-testid="title-block"
+      className="pointer-events-none absolute right-4 bottom-4 z-10 m-0 grid w-80 grid-cols-2 border border-edge bg-panel"
+    >
+      <Cell
+        label={t('editor.titleBlock.project')}
+        value={projectName}
+        testId="title-block-project"
+        className="border-r"
+      />
+      <Cell
+        label={t('editor.titleBlock.sheet')}
+        value={t('editor.titleBlock.sheetOf', { current: index, total })}
+        testId="title-block-sheet"
+        className=""
+      />
+      <Cell
+        label={t('editor.titleBlock.diagram')}
+        value={schemaName}
+        testId="title-block-schema"
+        className="border-t border-r"
+      />
+      <Cell
+        label={t('editor.titleBlock.modified')}
+        value={formatModified(modified, i18n.language)}
+        testId="title-block-modified"
+        className="border-t"
+      />
+    </dl>
+  );
+}

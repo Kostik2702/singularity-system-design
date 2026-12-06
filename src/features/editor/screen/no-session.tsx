@@ -1,0 +1,45 @@
+import { useTranslation } from '../../../i18n';
+import { Button } from '../../../ui/components/button';
+
+export type NoSessionKind = 'loading' | 'empty' | 'none-open';
+
+/** The centre when there is no sheet: loading, a project without diagrams, or nothing chosen. */
+export function NoSession({
+  kind,
+  onCreateFirst,
+  onBack,
+}: {
+  kind: NoSessionKind;
+  onCreateFirst(): void;
+  onBack(): void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div
+      data-testid="editor-no-sheet"
+      data-kind={kind}
+      className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center"
+    >
+      {kind === 'loading' ? (
+        <p role="status" className="text-body text-muted">
+          {t('editor.screen.loading')}
+        </p>
+      ) : null}
+      {kind === 'empty' ? (
+        <>
+          <h2 className="text-title text-text">{t('editor.screen.emptyTitle')}</h2>
+          <p className="text-body text-muted">{t('editor.screen.emptyHint')}</p>
+          <Button variant="primary" data-testid="create-first-schema" onClick={onCreateFirst}>
+            {t('editor.screen.createFirst')}
+          </Button>
+        </>
+      ) : null}
+      {kind === 'none-open' ? (
+        <p className="text-body text-muted">{t('editor.screen.noneOpen')}</p>
+      ) : null}
+      <Button variant="quiet" onClick={onBack}>
+        {t('editor.topBar.backToProjects')}
+      </Button>
+    </div>
+  );
+}
