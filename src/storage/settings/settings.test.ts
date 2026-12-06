@@ -1,0 +1,234 @@
+import { describe, expect, it } from 'vitest';
+import { MemoryStorage } from '../adapters/memory/memory-storage';
+import { StorageError } from '../errors';
+import { DEFAULT_SETTINGS, loadSettings, saveSettings } from './index';
+import type { Settings } from './index';
+
+const PATH = '/cfg/settings.json';
+
+async function storageWith(text?: string): Promise<MemoryStorage> {
+  const storage = new MemoryStorage();
+  await storage.mkdir('/cfg');
+  if (text !== undefined) await storage.writeText(PATH, text);
+  return storage;
+}
+
+describe('loadSettings', () => {
+  it('returns defaults without warnings when the file is missing', async () => {
+    const storage = await storageWith();
+    const result = await loadSettings(storage, PATH);
+    expect(result.settings).toEqual(DEFAULT_SETTINGS);
+    expect(result.warnings).toEqual([]);
+    expect(await storage.exists(PATH)).toBe(false);
+  });
+
+  it('returns defaults when the parent directory is missing too', async () => {
+    const result = await loadSettings(new MemoryStorage(), PATH);
+    expect(result.settings).toEqual(DEFAULT_SETTINGS);
+    expect(result.warnings).toEqual([]);
+  });
+
+  it('reports unreadable for a read error other than not_found', async () => {
+    const storage = await storageWith();
+    await storage.mkdir(PATH); // reading a directory is an io error
+    const result = await loadSettings(storage, PATH);
+    expect(result.settings).toEqual(DEFAULT_SETTINGS);
+    expect(result.warnings.map((w) => w.code)).toEqual(['unreadable']);
+  });
+
+  it.each([
+    ['broken JSON', '{ "theme": ', 'invalid_json'],
+    ['empty file', '', 'invalid_json'],
+    ['array', '[1, 2]', 'invalid_shape'],
+    ['null', 'null', 'invalid_shape'],
+    ['number', '42', 'invalid_shape'],
+    ['string', '"dark"', 'invalid_shape'],
+  ])('%s: defaults, one warning, file text untouched', async (_name, text, code) => {
+    const storage = await storageWith(text);
+    const result = await loadSettings(storage, PATH);
+    expect(result.settings).toEqual(DEFAULT_SETTINGS);
+    expect(result.warnings).toHaveLength(1);
+    expect(result.warnings[0]?.code).toBe(code);
+    expect(await storage.readText(PATH)).toBe(text);
+  });
+
+  it('newer formatVersion: all defaults, newer_version, file untouched', async () => {
+    const text = JSON.stringify({ formatVersion: 2, theme: 'light', extra: 1 });
+    const storage = await storageWith(text);
+    const result = await loadSettings(storage, PATH);
+    expect(result.settings).toEqual(DEFAULT_SETTINGS);
+    expect(result.warnings.map((w) => w.code)).toEqual(['newer_version']);
+    expect(await storage.readText(PATH)).toBe(text);
+  });
+
+  it('partial file: missing keys default, no warnings', async () => {
+    const storage = await storageWith('{ "theme": "light" }');
+    const result = await loadSettings(storage, PATH);
+    expect(result.settings).toEqual({ ...DEFAULT_SETTINGS, theme: 'light' });
+    expect(result.warnings).toEqual([]);
+  });
+
+  it('empty object gives defaults without warnings', async () => {
+    const result = await loadSettings(await storageWith('{}'), PATH);
+    expect(result.settings).toEqual(DEFAULT_SETTINGS);
+    expect(result.warnings).toEqual([]);
+  });
+
+  it('one invalid value: that key defaults with a warning, others are kept', async () => {
+    const text = JSON.stringify({
+      formatVersion: 1,
+      language: 'ru',
+      theme: 'pink',
+      autosave: false,
+      projectsRoot: '/work',
+    });
+    const storage = await storageWith(text);
+    const result = await loadSettings(storage, PATH);
+    expect(result.settings).toEqual({
+      formatVersion: 1,
+      language: 'ru',
+      theme: 'dark',
+      autosave: false,
+      projectsRoot: '/work',
+    });
+    expect(result.warnings).toHaveLength(1);
+    expect(result.warnings[0]).toMatchObject({ code: 'invalid_value', path: 'theme' });
+    expect(await storage.readText(PATH)).toBe(text);
+  });
+
+  it('several invalid values give one warning each', async () => {
+    const text = JSON.stringify({ language: 'de', autosave: 'yes', projectsRoot: 5 });
+    const result = await loadSettings(await storageWith(text), PATH);
+    expect(result.settings).toEqual(DEFAULT_SETTINGS);
+    expect(result.warnings.map((w) => w.path)).toEqual(['language', 'autosave', 'projectsRoot']);
+  });
+
+  it('accepts explicit null for language and projectsRoot', async () => {
+    const text = JSON.stringify({ language: null, projectsRoot: null, autosave: false });
+    const result = await loadSettings(await storageWith(text), PATH);
+    expect(result.settings).toEqual({ ...DEFAULT_SETTINGS, autosave: false });
+    expect(result.warnings).toEqual([]);
+  });
+
+  it('invalid formatVersion value (not a newer number) warns and uses 1', async () => {
+    const result = await loadSettings(await storageWith('{ "formatVersion": "x" }'), PATH);
+    expect(result.settings.formatVersion).toBe(1);
+    expect(result.warnings[0]).toMatchObject({ code: 'invalid_value', path: 'formatVersion' });
+  });
+
+  it('keeps unknown keys', async () => {
+    const result = await loadSettings(
+      await storageWith('{ "zoom": 3, "nested": { "a": [1] } }'),
+      PATH,
+    );
+    expect(result.settings.zoom).toBe(3);
+    expect(result.settings.nested).toEqual({ a: [1] });
+    expect(result.warnings).toEqual([]);
+  });
+
+  it('does not mutate DEFAULT_SETTINGS through the returned object', async () => {
+    const result = await loadSettings(await storageWith(), PATH);
+    result.settings.theme = 'light';
+    expect(DEFAULT_SETTINGS.theme).toBe('dark');
+  });
+});
+
+describe('saveSettings', () => {
+  const sample: Settings = {
+    formatVersion: 1,
+    language: 'uk',
+    theme: 'system',
+    autosave: false,
+    projectsRoot: '/home/me/projects',
+  };
+
+  it('round-trips with deep equality and no warnings', async () => {
+    const storage = await storageWith();
+    await saveSettings(storage, PATH, sample);
+    const result = await loadSettings(storage, PATH);
+    expect(result.settings).toEqual(sample);
+    expect(result.warnings).toEqual([]);
+  });
+
+  it('round-trips the defaults', async () => {
+    const storage = await storageWith();
+    await saveSettings(storage, PATH, { ...DEFAULT_SETTINGS });
+    expect((await loadSettings(storage, PATH)).settings).toEqual(DEFAULT_SETTINGS);
+  });
+
+  it('writes the exact text: contract key order, 2 spaces, LF, final newline', async () => {
+    const storage = await storageWith();
+    await saveSettings(storage, PATH, sample);
+    const expected =
+      '{\n' +
+      '  "formatVersion": 1,\n' +
+      '  "language": "uk",\n' +
+      '  "theme": "system",\n' +
+      '  "autosave": false,\n' +
+      '  "projectsRoot": "/home/me/projects"\n' +
+      '}\n';
+    expect(await storage.readText(PATH)).toBe(expected);
+  });
+
+  it('writes null values and unknown keys after known ones, sorted by code unit', async () => {
+    const storage = await storageWith();
+    await saveSettings(storage, PATH, {
+      ...DEFAULT_SETTINGS,
+      zeta: [1, 2],
+      Beta: 'b',
+      '10': true,
+      alpha: { k: 'v' },
+    });
+    const expected =
+      '{\n' +
+      '  "formatVersion": 1,\n' +
+      '  "language": null,\n' +
+      '  "theme": "dark",\n' +
+      '  "autosave": true,\n' +
+      '  "projectsRoot": null,\n' +
+      '  "10": true,\n' +
+      '  "Beta": "b",\n' +
+      '  "alpha": {\n' +
+      '    "k": "v"\n' +
+      '  },\n' +
+      '  "zeta": [\n' +
+      '    1,\n' +
+      '    2\n' +
+      '  ]\n' +
+      '}\n';
+    expect(await storage.readText(PATH)).toBe(expected);
+  });
+
+  it('unknown keys survive load -> save -> load', async () => {
+    const storage = await storageWith('{ "theme": "light", "zoom": 3, "flags": { "x": [true] } }');
+    const { settings } = await loadSettings(storage, PATH);
+    await saveSettings(storage, PATH, settings);
+    const again = await loadSettings(storage, PATH);
+    expect(again.settings).toEqual({
+      ...DEFAULT_SETTINGS,
+      theme: 'light',
+      zoom: 3,
+      flags: { x: [true] },
+    });
+    expect(again.warnings).toEqual([]);
+  });
+
+  it('a failed write rejects with StorageError and keeps the old file', async () => {
+    const storage = await storageWith();
+    await saveSettings(storage, PATH, sample);
+    const before = await storage.readText(PATH);
+    storage.failNextWrite();
+    const failed = saveSettings(storage, PATH, { ...sample, theme: 'light' });
+    await expect(failed).rejects.toBeInstanceOf(StorageError);
+    await expect(failed).rejects.toMatchObject({ code: 'io' });
+    expect(await storage.readText(PATH)).toBe(before);
+  });
+
+  it('does not create the missing folder: not_found is propagated', async () => {
+    const storage = new MemoryStorage();
+    await expect(saveSettings(storage, PATH, sample)).rejects.toMatchObject({
+      code: 'not_found',
+    });
+    expect(await storage.exists('/cfg')).toBe(false);
+  });
+});
