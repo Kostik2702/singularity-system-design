@@ -70,6 +70,7 @@ describe('parseSchemaFile', () => {
     delete (f.nodes[1] as { name?: string }).name;
     const errors = errorsOf(f);
     expect(errors.map((e) => e.path)).toEqual(['nodes[1].name']);
+    expect(errors.map((e) => e.code)).toEqual(['invalid_shape']);
   });
 
   it('reports a wrongly typed nested field with its path', () => {
@@ -89,6 +90,7 @@ describe('parseSchemaFile', () => {
     const errors = errorsOf(f);
     expect(errors).toHaveLength(1);
     expect(errors[0]!.path).toBe('edges[0].id');
+    expect(errors[0]!.code).toBe('duplicate_id');
     expect(errors[0]!.message).toContain('nodes[0].id');
   });
 
@@ -96,14 +98,18 @@ describe('parseSchemaFile', () => {
     const f = specExample();
     f.nodes[1]!.id = 'n_ui';
     // n_srv no longer exists, so the edge end is reported too.
-    expect(errorsOf(f).map((e) => e.path)).toEqual(['nodes[1].id', 'edges[0].to.node']);
+    const errors = errorsOf(f);
+    expect(errors.map((e) => e.path)).toEqual(['nodes[1].id', 'edges[0].to.node']);
+    expect(errors.map((e) => e.code)).toEqual(['duplicate_id', 'dangling_edge']);
   });
 
   it('rejects an edge pointing at a missing node, per end', () => {
     const f = specExample();
     f.edges[0]!.to = { node: 'n_gone' };
     f.edges[0]!.from = { node: 'n_gone2' };
-    expect(errorsOf(f).map((e) => e.path)).toEqual(['edges[0].from.node', 'edges[0].to.node']);
+    const errors = errorsOf(f);
+    expect(errors.map((e) => e.path)).toEqual(['edges[0].from.node', 'edges[0].to.node']);
+    expect(errors.map((e) => e.code)).toEqual(['dangling_edge', 'dangling_edge']);
   });
 
   it('drops layout entries of unknown elements with a warning, not an error', () => {
@@ -115,6 +121,55 @@ describe('parseSchemaFile', () => {
     if (!r.ok) return;
     expect(r.data).toEqual(specExample());
     expect(r.warnings.map((w) => w.path)).toEqual(['layout.nodes.n_ghost', 'layout.edges.e_ghost']);
+    expect(r.warnings.map((w) => w.code)).toEqual(['orphan_layout', 'orphan_layout']);
+  });
+
+  // Parsed from text so that "__proto__" is an own key, as when reading a real file.
+  const trapFile = (id: string) =>
+    JSON.parse(
+      JSON.stringify(specExample()).replaceAll('n_ui', id),
+    ) as ReturnType<typeof specExample>;
+
+  it.each(['constructor', 'toString', 'hasOwnProperty'])(
+    'keeps the layout entry of a node whose id is "%s"',
+    (id) => {
+      const r = parseSchemaFile(trapFile(id));
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      expect(r.warnings).toEqual([]);
+      expect(Object.keys(r.data.layout.nodes)).toEqual([id, 'n_srv']);
+      expect(Object.getOwnPropertyDescriptor(r.data.layout.nodes, id)?.value).toEqual({
+        x: 72,
+        y: 268,
+      });
+    },
+  );
+
+  it('rejects the reserved id "__proto__" for a node and an edge, with all errors at once', () => {
+    const f = JSON.parse(
+      JSON.stringify(specExample()).replaceAll('n_ui', '__proto__').replaceAll('e_ws', '__proto__'),
+    );
+    const errors = errorsOf(f);
+    expect(errors.map((e) => [e.code, e.path])).toEqual([
+      ['reserved_id', 'nodes[0].id'],
+      ['reserved_id', 'edges[0].id'],
+      ['duplicate_id', 'edges[0].id'],
+    ]);
+  });
+
+  it('drops a "constructor" layout entry when no such node exists, with a warning', () => {
+    const f = JSON.parse(
+      JSON.stringify(specExample()).replace('"nodes":{', '"nodes":{"constructor":{"x":1,"y":2},'),
+    );
+    const r = parseSchemaFile(f);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(Object.keys(r.data.layout.nodes)).toEqual(['n_ui', 'n_srv']);
+    expect(r.warnings).toHaveLength(1);
+    expect(r.warnings[0]).toMatchObject({
+      code: 'orphan_layout',
+      path: 'layout.nodes.constructor',
+    });
   });
 
   it('does not accept a node id used in layout.edges (kinds are not mixed)', () => {
@@ -122,6 +177,7 @@ describe('parseSchemaFile', () => {
     Object.assign(f.layout.edges, { n_ui: { waypoints: [] } });
     const r = parseSchemaFile(f);
     expect(r.ok && r.warnings.map((w) => w.path)).toEqual(['layout.edges.n_ui']);
+    expect(r.ok && r.warnings.map((w) => w.code)).toEqual(['orphan_layout']);
   });
 
   it.each([null, 'text', 42, [], {}])('rejects non-file input %j', (input) => {
@@ -159,6 +215,7 @@ describe('parseProjectFile', () => {
     delete (p.schemas[0] as { file?: string }).file;
     const r = parseProjectFile(p);
     expect(!r.ok && r.errors.map((e) => e.path)).toEqual(['schemas[0].file']);
+    expect(!r.ok && r.errors.map((e) => e.code)).toEqual(['invalid_shape']);
   });
 
   it('reports a missing top-level field', () => {
@@ -166,5 +223,47 @@ describe('parseProjectFile', () => {
     delete (p as { name?: string }).name;
     const r = parseProjectFile(p);
     expect(!r.ok && r.errors.map((e) => e.path)).toEqual(['name']);
+  });
+
+  it('accepts schemas with distinct id and file', () => {
+    const p = projectExample();
+    p.schemas.push({ id: 'sch_b', file: 'schemas/b.json', name: 'B' });
+    expect(parseProjectFile(p).ok).toBe(true);
+  });
+
+  it('rejects a repeated schema id, pointing at the second entry', () => {
+    const p = projectExample();
+    p.schemas.push({ id: 'sch_8fk2m1', file: 'schemas/b.json', name: 'B' });
+    const r = parseProjectFile(p);
+    expect(!r.ok && r.errors.map((e) => [e.code, e.path])).toEqual([
+      ['duplicate_id', 'schemas[1].id'],
+    ]);
+  });
+
+  it('rejects a repeated schema file, pointing at the second entry', () => {
+    const p = projectExample();
+    p.schemas.push({ id: 'sch_b', file: 'schemas/system-overview.json', name: 'B' });
+    const r = parseProjectFile(p);
+    expect(!r.ok && r.errors.map((e) => [e.code, e.path])).toEqual([
+      ['duplicate_file', 'schemas[1].file'],
+    ]);
+  });
+
+  it('reports both a repeated id and a repeated file at once', () => {
+    const p = projectExample();
+    p.schemas.push({ id: 'sch_8fk2m1', file: 'schemas/system-overview.json', name: 'B' });
+    const r = parseProjectFile(p);
+    expect(!r.ok && r.errors.map((e) => [e.code, e.path])).toEqual([
+      ['duplicate_id', 'schemas[1].id'],
+      ['duplicate_file', 'schemas[1].file'],
+    ]);
+  });
+
+  it('rejects the reserved schema id "__proto__"', () => {
+    const p = JSON.parse(JSON.stringify(projectExample()).replace('sch_8fk2m1', '__proto__'));
+    const r = parseProjectFile(p);
+    expect(!r.ok && r.errors.map((e) => [e.code, e.path])).toEqual([
+      ['reserved_id', 'schemas[0].id'],
+    ]);
   });
 });

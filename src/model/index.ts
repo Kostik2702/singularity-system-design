@@ -5,6 +5,7 @@ export {
   parseProjectFile,
   parseSchemaFile,
   type ModelIssue,
+  type ModelIssueCode,
   type ParseResult,
 } from './schema/parse';
 export { renderJsonSchemas } from './schema/json-schema';

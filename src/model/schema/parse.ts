@@ -6,8 +6,18 @@ import {
   type SchemaFile,
 } from './format';
 
+/** Machine-readable kind of a problem, so callers need not parse `message`. */
+export type ModelIssueCode =
+  | 'invalid_shape'
+  | 'duplicate_id'
+  | 'duplicate_file'
+  | 'dangling_edge'
+  | 'orphan_layout'
+  | 'reserved_id';
+
 /** A problem at a place in the file. `path` is human-readable, e.g. `nodes[1].name`, `edges[0].to.node`. */
 export interface ModelIssue {
+  code: ModelIssueCode;
   path: string;
   message: string;
 }
@@ -15,6 +25,17 @@ export interface ModelIssue {
 export type ParseResult<T> =
   | { ok: true; data: T; warnings: ModelIssue[] }
   | { ok: false; errors: ModelIssue[] };
+
+// z.record silently drops a "__proto__" key, so a layout entry under that id would be lost
+// without a warning (a "__proto__" layout key with no element is dropped the same way, unreported).
+// The id is therefore reserved for the whole format.
+const RESERVED_ID = '__proto__';
+
+const reservedIdIssue = (path: string): ModelIssue => ({
+  code: 'reserved_id',
+  path,
+  message: `Id "${RESERVED_ID}" is reserved`,
+});
 
 export function formatPath(path: readonly PropertyKey[]): string {
   let out = '';
@@ -26,7 +47,11 @@ export function formatPath(path: readonly PropertyKey[]): string {
 }
 
 function structuralErrors(error: z.ZodError): ModelIssue[] {
-  return error.issues.map((i) => ({ path: formatPath(i.path), message: i.message }));
+  return error.issues.map((i) => ({
+    code: 'invalid_shape',
+    path: formatPath(i.path),
+    message: i.message,
+  }));
 }
 
 /** Validates the structure only; integrity checks (unique ids, edge ends, layout) are in parseSchemaFile. */
@@ -38,9 +63,14 @@ export function parseSchemaFile(input: unknown): ParseResult<SchemaFile> {
   const errors: ModelIssue[] = [];
   const owners = new Map<string, string>();
   const register = (id: string, path: string) => {
+    if (id === RESERVED_ID) errors.push(reservedIdIssue(path));
     const first = owners.get(id);
     if (first === undefined) owners.set(id, path);
-    else errors.push({ path, message: `Duplicate id "${id}" (first used at ${first})` });
+    else errors.push({
+        code: 'duplicate_id',
+        path,
+        message: `Duplicate id "${id}" (first used at ${first})`,
+      });
   };
   file.nodes.forEach((n, i) => register(n.id, `nodes[${i}].id`));
   file.edges.forEach((e, i) => register(e.id, `edges[${i}].id`));
@@ -50,6 +80,7 @@ export function parseSchemaFile(input: unknown): ParseResult<SchemaFile> {
     for (const end of ['from', 'to'] as const) {
       if (!nodeIds.has(e[end].node)) {
         errors.push({
+          code: 'dangling_edge',
           path: `edges[${i}].${end}.node`,
           message: `Edge end points to unknown node "${e[end].node}"`,
         });
@@ -66,6 +97,7 @@ export function parseSchemaFile(input: unknown): ParseResult<SchemaFile> {
       if (known.has(id)) kept[id] = value;
       else {
         warnings.push({
+          code: 'orphan_layout',
           path: `layout.${section}.${id}`,
           message: `Layout entry for unknown ${section === 'nodes' ? 'node' : 'edge'} "${id}" was dropped`,
         });
@@ -85,5 +117,22 @@ export function parseSchemaFile(input: unknown): ParseResult<SchemaFile> {
 export function parseProjectFile(input: unknown): ParseResult<ProjectFile> {
   const parsed = ProjectFileSchema.safeParse(input);
   if (!parsed.success) return { ok: false, errors: structuralErrors(parsed.error) };
+  const errors: ModelIssue[] = [];
+  const seen = { id: new Map<string, number>(), file: new Map<string, number>() };
+  parsed.data.schemas.forEach((entry, i) => {
+    if (entry.id === RESERVED_ID) errors.push(reservedIdIssue(`schemas[${i}].id`));
+    for (const key of ['id', 'file'] as const) {
+      const first = seen[key].get(entry[key]);
+      if (first === undefined) seen[key].set(entry[key], i);
+      else {
+        errors.push({
+          code: key === 'id' ? 'duplicate_id' : 'duplicate_file',
+          path: `schemas[${i}].${key}`,
+          message: `Duplicate ${key} "${entry[key]}" (first used at schemas[${first}].${key})`,
+        });
+      }
+    }
+  });
+  if (errors.length > 0) return { ok: false, errors };
   return { ok: true, data: parsed.data, warnings: [] };
 }
