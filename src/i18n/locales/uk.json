@@ -3,7 +3,9 @@
     "save": "Зберегти",
     "cancel": "Скасувати",
     "delete": "Видалити",
-    "done": "Готово"
+    "done": "Готово",
+    "back": "Назад",
+    "create": "Створити"
   },
   "count": {
     "nodes_one": "{{count}} вузол",
@@ -32,14 +34,19 @@
     "topBar": {
       "undo": "Скасувати",
       "redo": "Повторити",
-      "export": "Експорт"
+      "export": "Експорт",
+      "backToProjects": "До проєктів"
     },
     "left": {
       "diagrams": "Схеми",
       "createDiagram": "Створити схему",
       "nodes": "Вузли",
       "dragHint": "Перетягніть вузол на аркуш",
-      "rename": "Перейменувати"
+      "rename": "Перейменувати",
+      "diagramName": "Назва схеми",
+      "nameRequired": "Введіть назву",
+      "deleteDiagram": "Видалити схему",
+      "deleteDiagramConfirm": "Видалити схему «{{name}}»? Цю дію не можна скасувати."
     },
     "inspector": {
       "name": "Назва",
@@ -55,7 +62,14 @@
         "outgoing": "вихідний",
         "incoming": "вхідний",
         "both": "в обидва боки"
-      }
+      },
+      "id": "ID",
+      "selectHint": "Виберіть вузол або зв’язок, щоб побачити властивості",
+      "selectedCount_one": "Вибрано {{count}} елемент",
+      "selectedCount_few": "Вибрано {{count}} елементи",
+      "selectedCount_many": "Вибрано {{count}} елементів",
+      "deleteSelected": "Видалити вибране",
+      "edgeUnnamed": "Зв’язок без назви"
     },
     "status": {
       "saved": "Збережено",
@@ -63,7 +77,9 @@
       "saving": "Зберігається",
       "saveError": "Помилка збереження",
       "autosave": "Автозбереження",
-      "fitView": "Показати все"
+      "fitView": "Показати все",
+      "zoomIn": "Збільшити",
+      "zoomOut": "Зменшити"
     },
     "titleBlock": {
       "project": "Проєкт",
@@ -71,6 +87,9 @@
       "sheet": "Аркуш",
       "sheetOf": "{{current}} з {{total}}",
       "modified": "Змінено"
+    },
+    "canvas": {
+      "label": "Полотно схеми"
     }
   },
   "settings": {
@@ -128,6 +147,14 @@
   "registry": {
     "field": {
       "tech": "Технологія"
+    }
+  },
+  "app": {
+    "loading": "Завантаження…",
+    "error": {
+      "title": "Щось пішло не так",
+      "hint": "Цей екран не вдалося відкрити. Спробуйте ще раз або поверніться до списку проєктів.",
+      "retry": "Повторити"
     }
   }
 }

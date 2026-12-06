@@ -3,7 +3,9 @@
     "save": "Сохранить",
     "cancel": "Отмена",
     "delete": "Удалить",
-    "done": "Готово"
+    "done": "Готово",
+    "back": "Назад",
+    "create": "Создать"
   },
   "count": {
     "nodes_one": "{{count}} узел",
@@ -32,14 +34,19 @@
     "topBar": {
       "undo": "Отменить",
       "redo": "Повторить",
-      "export": "Экспорт"
+      "export": "Экспорт",
+      "backToProjects": "К проектам"
     },
     "left": {
       "diagrams": "Схемы",
       "createDiagram": "Создать схему",
       "nodes": "Узлы",
       "dragHint": "Перетащите узел на лист",
-      "rename": "Переименовать"
+      "rename": "Переименовать",
+      "diagramName": "Название схемы",
+      "nameRequired": "Введите название",
+      "deleteDiagram": "Удалить схему",
+      "deleteDiagramConfirm": "Удалить схему «{{name}}»? Это действие нельзя отменить."
     },
     "inspector": {
       "name": "Название",
@@ -55,7 +62,14 @@
         "outgoing": "исходящая",
         "incoming": "входящая",
         "both": "в обе стороны"
-      }
+      },
+      "id": "ID",
+      "selectHint": "Выберите узел или связь, чтобы увидеть свойства",
+      "selectedCount_one": "Выбран {{count}} элемент",
+      "selectedCount_few": "Выбрано {{count}} элемента",
+      "selectedCount_many": "Выбрано {{count}} элементов",
+      "deleteSelected": "Удалить выбранное",
+      "edgeUnnamed": "Связь без названия"
     },
     "status": {
       "saved": "Сохранено",
@@ -63,7 +77,9 @@
       "saving": "Сохраняется",
       "saveError": "Ошибка сохранения",
       "autosave": "Автосохранение",
-      "fitView": "Показать всё"
+      "fitView": "Показать всё",
+      "zoomIn": "Увеличить",
+      "zoomOut": "Уменьшить"
     },
     "titleBlock": {
       "project": "Проект",
@@ -71,6 +87,9 @@
       "sheet": "Лист",
       "sheetOf": "{{current}} из {{total}}",
       "modified": "Изменено"
+    },
+    "canvas": {
+      "label": "Холст схемы"
     }
   },
   "settings": {
@@ -128,6 +147,14 @@
   "registry": {
     "field": {
       "tech": "Технология"
+    }
+  },
+  "app": {
+    "loading": "Загрузка…",
+    "error": {
+      "title": "Что-то пошло не так",
+      "hint": "Этот экран не удалось открыть. Попробуйте ещё раз или вернитесь к списку проектов.",
+      "retry": "Повторить"
     }
   }
 }

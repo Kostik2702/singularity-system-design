@@ -1,3 +1,4 @@
+import { createInstance } from 'i18next';
 import { describe, expect, it } from 'vitest';
 import en from './locales/en.json';
 import ru from './locales/ru.json';
@@ -84,4 +85,40 @@ describe('locales', () => {
     expect(flat.uk['common.save']).not.toBe(flat.en['common.save']);
     expect(flat.uk['common.save']).not.toBe(flat.ru['common.save']);
   });
+});
+
+describe('editor.inspector.selectedCount', () => {
+  const cases: Record<'en' | 'ru' | 'uk', [number, string][]> = {
+    en: [
+      [1, '1 item selected'],
+      [2, '2 items selected'],
+      [5, '5 items selected'],
+      [21, '21 items selected'],
+    ],
+    ru: [
+      [1, 'Выбран 1 элемент'],
+      [2, 'Выбрано 2 элемента'],
+      [5, 'Выбрано 5 элементов'],
+      [21, 'Выбран 21 элемент'],
+    ],
+    uk: [
+      [1, 'Вибрано 1 елемент'],
+      [2, 'Вибрано 2 елементи'],
+      [5, 'Вибрано 5 елементів'],
+      [21, 'Вибрано 21 елемент'],
+    ],
+  };
+  const resources = {
+    en: { translation: en },
+    ru: { translation: ru },
+    uk: { translation: uk },
+  };
+
+  for (const lang of ['en', 'ru', 'uk'] as const) {
+    it.each(cases[lang])(`${lang}: %i -> %s`, async (count, expected) => {
+      const instance = createInstance();
+      await instance.init({ lng: lang, resources, interpolation: { escapeValue: false } });
+      expect(instance.t('editor.inspector.selectedCount', { count })).toBe(expected);
+    });
+  }
 });

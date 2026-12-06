@@ -3,7 +3,9 @@
     "save": "Save",
     "cancel": "Cancel",
     "delete": "Delete",
-    "done": "Done"
+    "done": "Done",
+    "back": "Back",
+    "create": "Create"
   },
   "count": {
     "nodes_one": "{{count}} node",
@@ -29,14 +31,19 @@
     "topBar": {
       "undo": "Undo",
       "redo": "Redo",
-      "export": "Export"
+      "export": "Export",
+      "backToProjects": "Back to projects"
     },
     "left": {
       "diagrams": "Diagrams",
       "createDiagram": "New diagram",
       "nodes": "Nodes",
       "dragHint": "Drag a node onto the sheet",
-      "rename": "Rename"
+      "rename": "Rename",
+      "diagramName": "Diagram name",
+      "nameRequired": "Enter a name",
+      "deleteDiagram": "Delete diagram",
+      "deleteDiagramConfirm": "Delete diagram «{{name}}»? This cannot be undone."
     },
     "inspector": {
       "name": "Name",
@@ -52,7 +59,13 @@
         "outgoing": "outgoing",
         "incoming": "incoming",
         "both": "both ways"
-      }
+      },
+      "id": "ID",
+      "selectHint": "Select a node or an edge to see its properties",
+      "selectedCount_one": "{{count}} item selected",
+      "selectedCount_other": "{{count}} items selected",
+      "deleteSelected": "Delete selected",
+      "edgeUnnamed": "Unnamed edge"
     },
     "status": {
       "saved": "Saved",
@@ -60,7 +73,9 @@
       "saving": "Saving",
       "saveError": "Save failed",
       "autosave": "Autosave",
-      "fitView": "Fit to view"
+      "fitView": "Fit to view",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out"
     },
     "titleBlock": {
       "project": "Project",
@@ -68,6 +83,9 @@
       "sheet": "Sheet",
       "sheetOf": "{{current}} of {{total}}",
       "modified": "Modified"
+    },
+    "canvas": {
+      "label": "Diagram canvas"
     }
   },
   "settings": {
@@ -125,6 +143,14 @@
   "registry": {
     "field": {
       "tech": "Technology"
+    }
+  },
+  "app": {
+    "loading": "Loading…",
+    "error": {
+      "title": "Something went wrong",
+      "hint": "This screen failed to open. Try again or go back to the project list.",
+      "retry": "Try again"
     }
   }
 }
