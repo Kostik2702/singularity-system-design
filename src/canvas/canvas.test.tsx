@@ -621,7 +621,7 @@ describe('Canvas palette drop', () => {
     const { nodes, layout } = store.getState().schema;
     const added = nodes.find((n) => n.type === 'queue');
     expect(added?.name).toBe('Queue');
-    expect(layout.nodes[added?.id ?? '']).toEqual({ x: 96, y: 48 });
+    expect(layout.nodes[added?.id ?? '']).toEqual({ x: 0, y: 12 });
     expect(nodeEl(added?.id ?? '')).toBeTruthy();
   });
 

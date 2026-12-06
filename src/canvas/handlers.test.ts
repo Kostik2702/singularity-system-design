@@ -236,7 +236,7 @@ describe('handleDrop', () => {
     expect(ctx.commands).toEqual([
       {
         type: 'addNode',
-        args: { id: 'n_new', type: 'service', name: 'Service', position: { x: 600, y: 756 } },
+        args: { id: 'n_new', type: 'service', name: 'Service', position: { x: 504, y: 720 } },
       },
     ]);
   });
@@ -247,11 +247,26 @@ describe('handleDrop', () => {
     expect(ctx.toFlowPosition).toHaveBeenCalledExactlyOnceWith({ x: 123, y: 45 });
   });
 
-  it('snaps the canvas coordinates to the grid of 12', () => {
-    const ctx = dropDeps({ toFlowPosition: () => ({ x: 101.4, y: -5.9 }) });
-    handleDrop(dragEvent('queue').event, ctx.deps);
+  it.each([
+    ['on the grid', { x: 200, y: 100 }, { x: 108, y: 72 }],
+    ['off the grid', { x: 101.4, y: -5.9 }, { x: 12, y: -36 }],
+    ['negative', { x: -300, y: -200 }, { x: -396, y: -228 }],
+    ['origin', { x: 0, y: 0 }, { x: -96, y: -36 }],
+  ])(
+    'puts the centre of the node under the drop point, corner snapped to 12: %s',
+    (_l, at, corner) => {
+      const ctx = dropDeps({ toFlowPosition: () => at });
+      handleDrop(dragEvent('queue').event, ctx.deps);
+      const command = ctx.commands[0];
+      expect(command?.type === 'addNode' && command.args.position).toEqual(corner);
+    },
+  );
+
+  it('centres a note by its own height (88), not by the height of the other nodes', () => {
+    const ctx = dropDeps({ toFlowPosition: () => ({ x: 200, y: 100 }) });
+    handleDrop(dragEvent('note').event, ctx.deps);
     const command = ctx.commands[0];
-    expect(command?.type === 'addNode' && command.args.position).toEqual({ x: 96, y: 0 });
+    expect(command?.type === 'addNode' && command.args.position).toEqual({ x: 108, y: 60 });
   });
 
   it('names the node after the label of the type', () => {

@@ -41,6 +41,11 @@ export function takesEdges(typeKey: string): boolean {
   return lookOf(typeKey) !== 'note';
 }
 
+/** Height of the node of this type; a note is taller than the rest. */
+export function nodeHeight(typeKey: string): number {
+  return lookOf(typeKey) === 'note' ? NOTE_HEIGHT : NODE_HEIGHT;
+}
+
 const HALF = HANDLE_SIZE / 2;
 
 /**
@@ -82,7 +87,7 @@ export function toFlowNodes(
   dragged: ReadonlyMap<string, Point> = new Map(),
 ): SchemaFlowNode[] {
   return schema.nodes.map((node) => {
-    const height = lookOf(node.type) === 'note' ? NOTE_HEIGHT : NODE_HEIGHT;
+    const height = nodeHeight(node.type);
     const position = dragged.get(node.id) ?? layoutPosition(schema, node.id);
     return {
       id: node.id,

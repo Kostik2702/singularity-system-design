@@ -3,8 +3,8 @@ import type { DispatchResult, EditorCommand, EditorSelection } from '../editor';
 import type { SchemaFile } from '../model';
 import type { ModelError } from '../model/ops';
 import { getNodeType, isNodeTypeKey } from '../model/registry';
-import { layoutPosition, takesEdges, type Point } from './flow-nodes';
-import { snapToGrid } from './metrics';
+import { layoutPosition, nodeHeight, takesEdges, type Point } from './flow-nodes';
+import { NODE_WIDTH, snapToGrid } from './metrics';
 
 /** Drag-and-drop data type of the palette; the value is a node type key. */
 export const NODE_TYPE_MIME = 'application/x-ssd-node-type';
@@ -123,7 +123,7 @@ export interface DropDeps extends CommandDeps {
   newId: () => string;
 }
 
-/** A palette drop creates one node at the drop point (canvas coordinates, snapped to the grid). */
+/** A palette drop creates one node centred on the drop point (canvas coordinates); its corner is snapped to the grid. */
 export function handleDrop(event: DragEventLike, deps: DropDeps): void {
   event.preventDefault();
   const key = event.dataTransfer?.getData(NODE_TYPE_MIME) ?? '';
@@ -135,7 +135,10 @@ export function handleDrop(event: DragEventLike, deps: DropDeps): void {
       id: deps.newId(),
       type: key,
       name: getNodeType(key).label,
-      position: { x: snapToGrid(point.x), y: snapToGrid(point.y) },
+      position: {
+        x: snapToGrid(point.x - NODE_WIDTH / 2),
+        y: snapToGrid(point.y - nodeHeight(key) / 2),
+      },
     },
   });
 }
