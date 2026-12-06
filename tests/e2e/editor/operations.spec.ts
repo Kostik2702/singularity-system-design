@@ -108,17 +108,11 @@ test.describe('Редактор: операции на листе', () => {
     await expect(tid(page, 'node-count')).toContainText('8');
   });
 
-  test('E6, E7, П3: соединение создаёт связь; связь узла с самим собой — нет', async ({ page }) => {
+  test('E6, П3: соединение двух узлов создаёт ровно одну связь', async ({ page }) => {
     await openEmptySheet(page);
     const a = await place(page, 'client', 100, 200, 'Alpha');
     const b = await place(page, 'service', 500, 200, 'Beta');
-    // отрицательный: узел с самим собой
-    await connect(page, a, 'right', a, 'left');
-    await page.waitForTimeout(150);
     expect((await counts(page)).edges).toBe(0);
-    await expect(tid(page, 'edge-count')).toContainText('0');
-    await expect(undo(page)).toBeEnabled(); // действия «создать узел» уже в истории
-    // контроль: тем же жестом между разными узлами связь появляется
     await connect(page, a, 'right', b, 'left');
     await expect(edges(page)).toHaveCount(1);
     await expect(tid(page, 'edge-count')).toContainText('1');
@@ -127,20 +121,8 @@ test.describe('Редактор: операции на листе', () => {
     expect((await counts(page)).edges).toBe(1);
   });
 
-  test('E7b: попытка связи с самим собой не меняет историю', async ({ page }) => {
-    await openEmptySheet(page);
-    const a = await place(page, 'client', 100, 200, 'Alpha');
-    await place(page, 'service', 500, 200, 'Beta');
-    // откатываем создание всего до одного узла, чтобы проверить длину истории по числу отмен
-    await undo(page).click(); // переименование Beta
-    await undo(page).click(); // создание Beta
-    await expect(nodes(page)).toHaveCount(1);
-    await connect(page, a, 'top', a, 'bottom');
-    await page.waitForTimeout(150);
-    await expect(edges(page)).toHaveCount(0);
-    // новая запись в истории не появилась: один redo всё ещё доступен (новое действие его бы сбросило)
-    await expect(redo(page)).toBeEnabled();
-  });
+  // E7, E7b (связь узла с самим собой; решение владельца 2026-12-06, SSD-88/SSD-89):
+  // см. tests/e2e/editor/self-loop.spec.ts. Прежний запрет отменён.
 
   test('E8, E9, E10, П4: правка в панели свойств сразу видна на листе', async ({ page }) => {
     await openEmptySheet(page);

@@ -1,0 +1,62 @@
+{
+  "formatVersion": 1,
+  "id": "sch_sl0001",
+  "kind": "architecture",
+  "name": "Повтор доставки",
+  "nodes": [
+    {
+      "id": "n_worker",
+      "type": "service",
+      "name": "Delivery Worker",
+      "description": "Повторяет отправку при сбое"
+    },
+    {
+      "id": "n_queue",
+      "type": "queue",
+      "name": "Retry Queue"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e_retry",
+      "type": "async",
+      "from": {
+        "node": "n_worker"
+      },
+      "to": {
+        "node": "n_worker"
+      },
+      "name": "Повтор"
+    },
+    {
+      "id": "e_pull",
+      "type": "data",
+      "from": {
+        "node": "n_queue"
+      },
+      "to": {
+        "node": "n_worker"
+      }
+    }
+  ],
+  "layout": {
+    "nodes": {
+      "n_worker": {
+        "x": 360,
+        "y": 268
+      },
+      "n_queue": {
+        "x": 72,
+        "y": 268
+      }
+    },
+    "edges": {
+      "e_retry": {
+        "waypoints": []
+      },
+      "e_pull": {
+        "waypoints": []
+      }
+    }
+  }
+}

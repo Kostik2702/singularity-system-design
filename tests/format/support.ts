@@ -23,6 +23,7 @@ export const GOOD_SCHEMAS = [
   'chat-overview.schema.json',
   'minimal.schema.json',
   'numeric-ids.schema.json',
+  'self-loop.schema.json',
   'unicode-and-values.schema.json',
   'unknown-fields.schema.json',
   'unknown-types.schema.json',
@@ -164,6 +165,16 @@ export function at(value: unknown, dotted: string): unknown {
     cur = (cur as Record<string, unknown>)[step];
   }
   return cur;
+}
+
+/** Ids of the edges whose two ends are the same node, read from the raw JSON (not through the app parser). */
+export function selfLoopEdgeIds(text: string): string[] {
+  const doc = JSON.parse(text) as {
+    edges?: { id: string; from?: { node?: unknown }; to?: { node?: unknown } }[];
+  };
+  return (doc.edges ?? [])
+    .filter((e) => e.from?.node !== undefined && e.from.node === e.to?.node)
+    .map((e) => e.id);
 }
 
 /** Plain JSON object. */

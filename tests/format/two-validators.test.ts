@@ -18,6 +18,7 @@ import {
   mustParseProject,
   mustParseSchema,
   readFixture,
+  selfLoopEdgeIds,
 } from './support';
 
 const RESERVED_KEY_FILES = ['reserved-key-proto.schema.json', 'reserved-key-proto.project.json'];
@@ -146,5 +147,60 @@ describe('П5: проверка самой проверки (контрольн�
     const text = readFixture('good', 'chat-overview.schema.json');
     expect(ajvText('project', text).valid).toBe(false);
     expect(appParse('project', text).ok).toBe(false);
+  });
+});
+
+describe('SSD-89, §6 п.9: связь узла с самим собой допустима', () => {
+  const NAME = 'self-loop.schema.json';
+
+  it('эталон лежит среди допустимых и содержит петлю (контроль сканера: он её находит)', () => {
+    expect(listDir('good')).toContain(NAME);
+    expect(selfLoopEdgeIds(readFixture('good', NAME))).toEqual(['e_retry']);
+  });
+
+  it('Zod-разбор и Ajv принимают; петля читается с одним узлом на обоих концах', () => {
+    const text = readFixture('good', NAME);
+    const verdict = ajvText('schema', text);
+    expect(verdict.messages).toEqual([]);
+    expect(verdict.valid).toBe(true);
+    const schema = mustParseSchema(text);
+    const loop = schema.edges.find((e) => e.id === 'e_retry')!;
+    expect(loop.from.node).toBe('n_worker');
+    expect(loop.to.node).toBe('n_worker');
+    expect(loop.type).toBe('async');
+    expect(loop.name).toBe('Повтор');
+  });
+
+  it('чтение → запись без потерь: байты те же, петля на месте, и запись снова проходит Ajv', () => {
+    const text = readFixture('good', NAME);
+    const written = serializeSchema(mustParseSchema(text));
+    expect(written).toBe(text);
+    expect(selfLoopEdgeIds(written)).toEqual(['e_retry']);
+    expect(ajvText('schema', written).valid).toBe(true);
+  });
+
+  it('оба конца по-прежнему должны указывать на узлы схемы: петля на несуществующий узел отвергается', () => {
+    const doc = JSON.parse(readFixture('good', NAME)) as {
+      edges: { from: { node: string }; to: { node: string } }[];
+    };
+    doc.edges[0]!.from.node = 'n_ghost';
+    doc.edges[0]!.to.node = 'n_ghost';
+    const text = JSON.stringify(doc);
+    expect(appParse('schema', text).ok).toBe(false);
+    expect(ajvText('schema', text).valid).toBe(true); // ссылки между полями JSON Schema не выражает
+  });
+
+  it('среди заведомо плохих файлов нет файла со связью узла с самим собой', () => {
+    const offenders = listDir('bad')
+      .filter((n) => n.endsWith('.json'))
+      .filter((n) => {
+        try {
+          return selfLoopEdgeIds(readFixture('bad', n)).length > 0;
+        } catch {
+          return false; // эти файлы — не схемы или не тот разбор: их петли не касаются
+        }
+      });
+    expect(offenders).toEqual([]);
+    expect(listDir('bad').filter((n) => /self|loop|петл/i.test(n))).toEqual([]);
   });
 });

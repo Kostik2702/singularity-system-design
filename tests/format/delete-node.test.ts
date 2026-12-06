@@ -14,7 +14,7 @@ import {
   type ModelErrorCode,
 } from '../../src/model/ops';
 import { parseSchemaFile, serializeSchema } from '../../src/storage/serialization';
-import { ajvText, mustParseSchema, readFixture, sub, type Doc } from './support';
+import { ajvText, mustParseSchema, readFixture, selfLoopEdgeIds, sub, type Doc } from './support';
 
 const fullText = () => readFixture('good', 'chat-full.schema.json');
 const full = () => mustParseSchema(fullText());
@@ -311,14 +311,59 @@ describe('Операции: коды ошибок публичного конт�
     expect(before.edges).toHaveLength(1);
   });
 
-  it('addEdge: связь узла с самим собой — self_loop', () => {
-    expect(
-      codeOf(() =>
-        produce(schema(), (d) =>
-          addEdge(d, { id: 'e_new', type: 'http', from: 'n_ui', to: 'n_ui' }),
-        ),
-      ),
-    ).toBe('self_loop');
+  it('addEdge: связь узла с самим собой принимается (SSD-89, §6 п.9): оба конца — один узел, раскладка и Ajv в порядке', () => {
+    const after = produce(schema(), (d) =>
+      addEdge(d, { id: 'e_new', type: 'async', from: 'n_ui', to: 'n_ui' }),
+    );
+    const added = after.edges.find((e) => e.id === 'e_new');
+    expect(added).toBeDefined();
+    expect(added!.from.node).toBe('n_ui');
+    expect(added!.to.node).toBe('n_ui');
+    expect(added!.type).toBe('async');
+    expect(after.edges).toHaveLength(2);
+    expect(after.layout.edges.e_new).toEqual({ waypoints: [] });
+    expectConsistent(after);
+    const text = serializeSchema(after);
+    expect(ajvText('schema', text).valid).toBe(true);
+    expect(serializeSchema(mustParseSchema(text))).toBe(text); // круг записи без потерь
+    expect(selfLoopEdgeIds(text)).toEqual(['e_new']);
+  });
+
+  it('addEdge при from === to: прежние отказы остаются (занятый id, пустой id, неизвестный узел)', () => {
+    const loop = (id: string, node: string) =>
+      produce(schema(), (d) => addEdge(d, { id, type: 'http', from: node, to: node }));
+    expect(codeOf(() => loop('e_ws', 'n_ui'))).toBe('duplicate_id');
+    expect(codeOf(() => loop('', 'n_ui'))).toBe('invalid_id');
+    expect(codeOf(() => loop('__proto__', 'n_ui'))).toBe('invalid_id');
+    expect(codeOf(() => loop('n_ui', 'n_ui'))).toBe('duplicate_id'); // id связи не может совпасть с id узла
+    expect(codeOf(() => loop('e_new', 'n_ghost'))).toBe('unknown_node');
+    const before = schema();
+    const draft = createDraft(before);
+    expect(() =>
+      addEdge(draft, { id: 'e_new', type: 'http', from: 'n_ghost', to: 'n_ghost' }),
+    ).toThrow(ModelError);
+    expect(serializeSchema(finishDraft(draft))).toBe(
+      readFixture('good', 'chat-overview.schema.json'),
+    ); // «сироты» не появилось
+  });
+
+  it('T9.3: удаление узла убирает его связь с самим собой вместе с раскладкой; чужие остаются', () => {
+    const loopSchema = () => mustParseSchema(readFixture('good', 'self-loop.schema.json'));
+    expect(ids(loopSchema().edges)).toEqual(['e_retry', 'e_pull']);
+    // n_queue: уходит e_pull, петля n_worker остаётся
+    const keepLoop = produce(loopSchema(), (d) => removeNodes(d, ['n_queue']));
+    expect(ids(keepLoop.edges)).toEqual(['e_retry']);
+    expectConsistent(keepLoop);
+    // n_worker: уходят обе (петля и e_pull), раскладка обеих тоже
+    const noEdges = produce(loopSchema(), (d) => removeNodes(d, ['n_worker']));
+    expect(noEdges.edges).toEqual([]);
+    expect(ids(noEdges.nodes)).toEqual(['n_queue']);
+    expectConsistent(noEdges);
+    expect(Object.keys(noEdges.layout.edges)).toEqual([]);
+    // removeEdges убирает только петлю
+    const noLoop = produce(loopSchema(), (d) => removeEdges(d, ['e_retry']));
+    expect(ids(noLoop.edges)).toEqual(['e_pull']);
+    expectConsistent(noLoop);
   });
 
   it('addEdge: повтор id связи — duplicate_id; пустой id — invalid_id', () => {
