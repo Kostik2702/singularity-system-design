@@ -1,0 +1,120 @@
+/// <reference lib="dom" />
+import { expect, type Locator, type Page } from '@playwright/test';
+import {
+  nodeByName,
+  openEmptySheet,
+  place,
+  setName,
+  selectNode,
+  dropNode,
+  tid,
+} from '../editor/support';
+
+export { nodeByName, openEmptySheet, place, setName, selectNode, dropNode, tid };
+
+export type SaveState = 'saved' | 'dirty' | 'saving' | 'error';
+
+/** Адрес веб-сборки, где хранилище переживает `page.reload()` (контракт SSD-81). */
+export const PERSIST_URL = '/?storage=session';
+
+export const PROJECT = 'Chat';
+/** Имя первой схемы проекта: интерфейс создаёт её сам (en). */
+export const FIRST_SCHEMA = 'Diagram 1';
+
+type TestHandle = { failNextWrite(): void; setDelay(ms: number): void };
+
+export const status = (page: Page): Locator => tid(page, 'save-status');
+export const autosaveSwitch = (page: Page): Locator => tid(page, 'autosave-switch');
+export const saveButton = (page: Page): Locator => tid(page, 'btn-save');
+export const alerts = (page: Page): Locator => page.getByRole('alert');
+export const schemaItem = (page: Page, name: string): Locator =>
+  tid(page, 'schema-item').filter({ hasText: name });
+
+/** `timeout` — для медленной записи: одна запись — несколько операций хранилища, каждая с задержкой. */
+export async function expectState(page: Page, state: SaveState, timeout = 5000): Promise<void> {
+  await expect(status(page)).toHaveAttribute('data-state', state, { timeout });
+}
+
+export async function failNextWrite(page: Page): Promise<void> {
+  await page.evaluate(() =>
+    (window as unknown as { __SSD_TEST__: TestHandle }).__SSD_TEST__.failNextWrite(),
+  );
+}
+
+export async function setDelay(page: Page, ms: number): Promise<void> {
+  await page.evaluate(
+    (v) => (window as unknown as { __SSD_TEST__: TestHandle }).__SSD_TEST__.setDelay(v),
+    ms,
+  );
+}
+
+/** Переключатель автосохранения в нужное положение; ждёт, пока запись настройки пройдёт. */
+export async function setAutosave(page: Page, on: boolean): Promise<void> {
+  const sw = autosaveSwitch(page);
+  if ((await sw.getAttribute('aria-checked')) !== String(on)) await sw.click();
+  await expect(sw).toHaveAttribute('aria-checked', String(on));
+}
+
+/** Проект → схема → пустой лист на адресе с переживающим перезагрузку хранилищем. */
+export async function startPersistent(page: Page, autosave: boolean): Promise<void> {
+  await openEmptySheet(page, PROJECT, PERSIST_URL);
+  await setAutosave(page, autosave);
+  await expectState(page, 'saved');
+}
+
+/**
+ * Записывает типы диалогов страницы и принимает их. Принимать обязательно: без обработчика
+ * Playwright отклоняет `beforeunload`, и `reload` зависает.
+ */
+export function recordDialogs(page: Page): string[] {
+  const seen: string[] = [];
+  page.on('dialog', (d) => {
+    seen.push(d.type());
+    void d.accept();
+  });
+  return seen;
+}
+
+/** Перезагрузка страницы; хранилище остаётся (адрес с `?storage=session`), открывается список проектов. */
+export async function reloadToProjects(page: Page): Promise<void> {
+  await page.reload();
+  await expect(tid(page, 'project-row').filter({ hasText: PROJECT })).toHaveCount(1);
+}
+
+/** После перезагрузки: открыть проект и (по имени) схему, дождаться листа. */
+export async function reopen(page: Page, schema = FIRST_SCHEMA): Promise<void> {
+  await tid(page, 'project-row').filter({ hasText: PROJECT }).click();
+  await expect(tid(page, 'title-block')).toBeVisible();
+  const item = schemaItem(page, schema);
+  await expect(item).toHaveCount(1);
+  if ((await item.getAttribute('data-active')) !== 'true') await item.click();
+  await expect(item).toHaveAttribute('data-active', 'true');
+}
+
+export const reloadAndReopen = async (page: Page, schema = FIRST_SCHEMA): Promise<void> => {
+  await reloadToProjects(page);
+  await reopen(page, schema);
+};
+
+/** Узел с именем: бросок, имя. Выделение остаётся, чтобы следующую правку можно было сделать сразу. */
+export async function addSelectedNode(
+  page: Page,
+  name: string,
+  x = 160,
+  y = 160,
+): Promise<Locator> {
+  const node = await dropNode(page, 'service', x, y);
+  await selectNode(page, node);
+  await setName(page, name);
+  const named = nodeByName(page, name);
+  await expect(named).toHaveCount(1);
+  return named;
+}
+
+/** Новая схема через левую панель. */
+export async function createSchema(page: Page, name: string): Promise<void> {
+  await tid(page, 'create-schema').click();
+  await page.getByRole('textbox', { name: 'Diagram name' }).fill(name);
+  await page.keyboard.press('Enter');
+  await expect(schemaItem(page, name)).toHaveAttribute('data-active', 'true');
+}
