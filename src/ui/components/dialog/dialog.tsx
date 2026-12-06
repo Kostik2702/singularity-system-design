@@ -1,5 +1,5 @@
 import * as RadixDialog from '@radix-ui/react-dialog';
-import { useId } from 'react';
+import { useId, useRef } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 
 export type DialogProps = {
@@ -46,6 +46,7 @@ export function Dialog({
   const panel = `${sizeClass[size]} ${panelClass}`;
   const titleId = useId();
   const descriptionId = useId();
+  const openerRef = useRef<Element | null>(null);
   // Без описания Radix предупреждает об отсутствии Description; явный undefined это снимает.
   const noDescription = description ? {} : { 'aria-describedby': undefined };
   const content = (
@@ -90,6 +91,17 @@ export function Dialog({
           <RadixDialog.Overlay className="fixed inset-0 z-40 bg-canvas/70" />
           <RadixDialog.Content
             {...noDescription}
+            // Без Trigger Radix возвращать фокус некуда (его triggerRef пуст) и фокус уходит на body.
+            onOpenAutoFocus={() => {
+              openerRef.current = document.activeElement;
+            }}
+            onCloseAutoFocus={(event) => {
+              if (trigger) return;
+              event.preventDefault();
+              const opener = openerRef.current;
+              openerRef.current = null;
+              if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+            }}
             className={`fixed top-1/2 left-1/2 z-50 -translate-x-1/2 -translate-y-1/2 ${panel}`}
           >
             {content}

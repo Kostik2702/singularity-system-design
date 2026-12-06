@@ -2,6 +2,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Button } from '../button';
+import { useState } from 'react';
 import { Dialog, DialogClose } from './dialog';
 
 afterEach(cleanup);
@@ -159,6 +160,68 @@ describe('Dialog', () => {
     render(<Dialog inline open title="Static" />);
     await userEvent.keyboard('{Escape}');
     expect(screen.getByRole('dialog', { name: 'Static' })).toBeTruthy();
+  });
+});
+
+function Controlled({ onOpened }: { onOpened?: () => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button
+        onClick={() => {
+          setOpen(true);
+          onOpened?.();
+        }}
+      >
+        Settings
+      </Button>
+      <Dialog
+        open={open}
+        onOpenChange={setOpen}
+        title="Settings"
+        actions={
+          <DialogClose asChild>
+            <Button variant="primary">Done</Button>
+          </DialogClose>
+        }
+      />
+    </>
+  );
+}
+
+describe('Dialog без trigger: возврат фокуса', () => {
+  it('Esc возвращает фокус на кнопку, открывшую окно', async () => {
+    render(<Controlled />);
+    const opener = screen.getByRole('button', { name: 'Settings' });
+    await userEvent.click(opener);
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+  });
+
+  it('кнопка действия возвращает фокус на кнопку, открывшую окно', async () => {
+    render(<Controlled />);
+    const opener = screen.getByRole('button', { name: 'Settings' });
+    await userEvent.click(opener);
+    await userEvent.click(screen.getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+  });
+
+  it('если элемент удалён из документа к закрытию — без ошибок', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const opener = document.createElement('button');
+    document.body.append(opener);
+    opener.focus();
+    const { rerender } = render(<Dialog open title="Settings" />);
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    opener.remove();
+    rerender(<Dialog open={false} title="Settings" />);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(document.contains(opener)).toBe(false);
+    expect(error).not.toHaveBeenCalled();
+    error.mockRestore();
   });
 });
 
