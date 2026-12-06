@@ -13,16 +13,11 @@ import {
 import { joinPath } from '../../adapter';
 import type { StorageAdapter, StorageEntry } from '../../adapter';
 import { StorageError } from '../../errors';
+import { tempFileName } from '../temp-file-name';
 
 // Nothing in this module touches a Tauri API at load time: every plugin call is inside a function.
 
-/**
- * Name of the temporary file a write goes through: a hidden sibling of the target, so the final
- * rename stays on one filesystem. `nonce` keeps concurrent writes to the same target apart.
- */
-export function tempFileName(targetName: string, nonce: string): string {
-  return `.${targetName}.${nonce}.tmp`;
-}
+export { tempFileName };
 
 let tempCounter = 0;
 

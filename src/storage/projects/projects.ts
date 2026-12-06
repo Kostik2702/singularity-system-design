@@ -1,6 +1,7 @@
 import { newId } from '../../model';
 import type { ProjectFile, SchemaFile } from '../../model';
 import type { StorageAdapter } from '../adapter';
+import { isTempFileName } from '../adapters/temp-file-name';
 import { StorageError } from '../errors';
 import {
   parseProjectFile,
@@ -104,13 +105,42 @@ async function writeManifest(
   return written.ok ? ok({ dir, manifest: merged }) : written;
 }
 
-/** Reads `<dir>/project.json`. */
+async function readProject(adapter: StorageAdapter, dir: string): Promise<ProjectResult<Project>> {
+  const read = await readParsed(adapter, manifestPath(adapter, dir), parseProjectFile);
+  return read.ok ? ok({ dir, manifest: read.value }) : read;
+}
+
+/**
+ * Deletes the temporary files an interrupted write left in `dir` (only names of our own template, only files).
+ * Best effort: nothing here can fail the caller. A write of another process in progress right now loses its
+ * temporary file and fails with an error (no silent loss); accepted for now.
+ */
+async function removeLeftoverTempFiles(adapter: StorageAdapter, dir: string): Promise<void> {
+  try {
+    for (const entry of await adapter.list(dir)) {
+      if (entry.kind !== 'file' || !isTempFileName(entry.name)) continue;
+      try {
+        await adapter.remove(adapter.join(dir, entry.name));
+      } catch {
+        // Left for the next open.
+      }
+    }
+  } catch {
+    // No such folder (`schemas/` may be missing) or it cannot be listed.
+  }
+}
+
+/** Reads `<dir>/project.json`, then clears leftover temporary files from `<dir>` and `<dir>/schemas`. */
 export async function openProject(
   adapter: StorageAdapter,
   dir: string,
 ): Promise<ProjectResult<Project>> {
-  const read = await readParsed(adapter, manifestPath(adapter, dir), parseProjectFile);
-  return read.ok ? ok({ dir, manifest: read.value }) : read;
+  const opened = await readProject(adapter, dir);
+  if (opened.ok) {
+    await removeLeftoverTempFiles(adapter, dir);
+    await removeLeftoverTempFiles(adapter, adapter.join(dir, SCHEMAS_DIR));
+  }
+  return opened;
 }
 
 /**
@@ -135,7 +165,7 @@ export async function listProjects(
       continue;
     }
     if (!found.value) continue;
-    const opened = await openProject(adapter, dir);
+    const opened = await readProject(adapter, dir);
     entries.push(
       opened.ok ? { dir, manifest: opened.value.manifest } : { dir, error: opened.error },
     );
@@ -231,6 +261,12 @@ export async function createSchema(
 ): Promise<ProjectResult<{ project: Project; schema: SchemaFile }>> {
   const title = cleanName(name);
   if (title === null) return fail(invalidName(project.dir));
+
+  // Without project.json the folder was deleted or renamed; the mkdir below would bring a ghost project back.
+  const manifest = manifestPath(adapter, project.dir);
+  const present = await attempt(manifest, () => adapter.exists(manifest));
+  if (!present.ok) return present;
+  if (!present.value) return fail({ code: 'not_found', path: manifest });
 
   const schemasDir = adapter.join(project.dir, SCHEMAS_DIR);
   const onDisk = await attempt(schemasDir, async () => {
