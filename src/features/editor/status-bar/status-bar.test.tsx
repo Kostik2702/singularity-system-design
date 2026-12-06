@@ -1,0 +1,165 @@
+import { cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { initI18n } from '../../../i18n';
+import { StatusBar, type StatusBarProps } from './status-bar';
+
+beforeEach(() => {
+  window.history.replaceState({}, '', '/');
+  initI18n('ru');
+});
+afterEach(cleanup);
+
+function setup(
+  over: Partial<
+    Pick<StatusBarProps, 'saveState' | 'autosave' | 'nodeCount' | 'edgeCount' | 'zoomPercent'>
+  > = {},
+) {
+  const fns = {
+    onToggleAutosave: vi.fn(),
+    onZoomIn: vi.fn(),
+    onZoomOut: vi.fn(),
+    onFit: vi.fn(),
+  };
+  const props: StatusBarProps = {
+    saveState: 'saved',
+    autosave: true,
+    nodeCount: 8,
+    edgeCount: 6,
+    zoomPercent: 100,
+    ...fns,
+    ...over,
+  };
+  const view = render(<StatusBar {...props} />);
+  return { ...props, ...fns, ...view };
+}
+
+const text = (id: string) => screen.getByTestId(id).textContent;
+
+describe('StatusBar: состояние сохранения', () => {
+  it.each([
+    ['saved', 'Сохранено'],
+    ['dirty', 'Не сохранено'],
+    ['saving', 'Сохраняется'],
+    ['error', 'Ошибка сохранения'],
+  ] as const)('%s -> data-state и текст «%s»', (state, expected) => {
+    setup({ saveState: state });
+    const el = screen.getByTestId('save-status');
+    expect(el.getAttribute('data-state')).toBe(state);
+    expect(el.textContent).toBe(expected);
+    expect(el.getAttribute('role')).toBe('status');
+  });
+
+  it('галочка только у saved', () => {
+    const { rerender, ...p } = setup({ saveState: 'saved' });
+    const hasCheck = () => screen.getByTestId('save-status').querySelector('[data-icon="check"]');
+    expect(hasCheck()).not.toBeNull();
+    for (const s of ['dirty', 'saving', 'error'] as const) {
+      rerender(<StatusBar {...p} saveState={s} />);
+      expect(hasCheck(), s).toBeNull();
+    }
+  });
+
+  it('у error цвет ошибки, у остальных нет', () => {
+    const { rerender, ...p } = setup({ saveState: 'error' });
+    expect(screen.getByTestId('save-status').className).toContain('text-danger');
+    rerender(<StatusBar {...p} saveState="saved" />);
+    expect(screen.getByTestId('save-status').className).not.toContain('text-danger');
+  });
+
+  it('смена состояния меняет текст в той же области role=status', () => {
+    const { rerender, ...p } = setup({ saveState: 'dirty' });
+    const el = screen.getByTestId('save-status');
+    rerender(<StatusBar {...p} saveState="saving" />);
+    expect(screen.getByTestId('save-status')).toBe(el);
+    expect(el.textContent).toBe('Сохраняется');
+  });
+});
+
+describe('StatusBar: счётчики', () => {
+  it.each([
+    [1, 2, '1 узел', '2 связи'],
+    [2, 5, '2 узла', '5 связей'],
+    [5, 21, '5 узлов', '21 связь'],
+    [21, 1, '21 узел', '1 связь'],
+  ] as const)('русский: узлов %i, связей %i', (nodeCount, edgeCount, nodes, edges) => {
+    setup({ nodeCount, edgeCount });
+    expect(text('node-count')).toBe(nodes);
+    expect(text('edge-count')).toBe(edges);
+  });
+
+  it.each([
+    [1, 2, '1 node', '2 edges'],
+    [2, 1, '2 nodes', '1 edge'],
+  ] as const)('английский: узлов %i, связей %i', (nodeCount, edgeCount, nodes, edges) => {
+    initI18n('en');
+    setup({ nodeCount, edgeCount });
+    expect(text('node-count')).toBe(nodes);
+    expect(text('edge-count')).toBe(edges);
+  });
+});
+
+describe('StatusBar: автосохранение и масштаб', () => {
+  it('переключатель отражает autosave и вызывает onToggleAutosave', async () => {
+    const p = setup({ autosave: true });
+    const sw = screen.getByTestId('autosave-switch');
+    expect(sw.getAttribute('role')).toBe('switch');
+    expect(sw.getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByRole('switch', { name: 'Автосохранение' })).toBe(sw);
+    await userEvent.click(sw);
+    expect(p.onToggleAutosave).toHaveBeenCalledTimes(1);
+  });
+
+  it('выключенное автосохранение: aria-checked=false, щелчок тоже вызывает обработчик', async () => {
+    const p = setup({ autosave: false });
+    const sw = screen.getByTestId('autosave-switch');
+    expect(sw.getAttribute('aria-checked')).toBe('false');
+    await userEvent.click(sw);
+    expect(p.onToggleAutosave).toHaveBeenCalledTimes(1);
+  });
+
+  it('каждая кнопка масштаба вызывает свой обработчик', async () => {
+    const p = setup();
+    const buttons = {
+      onZoomOut: 'Уменьшить',
+      onZoomIn: 'Увеличить',
+      onFit: 'Показать всё',
+    } as const;
+    for (const [handler, name] of Object.entries(buttons) as [keyof typeof buttons, string][]) {
+      await userEvent.click(screen.getByRole('button', { name }));
+      for (const other of Object.keys(buttons) as (keyof typeof buttons)[]) {
+        expect(p[other], `${handler} -> ${other}`).toHaveBeenCalledTimes(other === handler ? 1 : 0);
+        p[other].mockClear();
+      }
+    }
+  });
+
+  it('масштаб показывается целым процентом', () => {
+    const { rerender, ...p } = setup({ zoomPercent: 100 });
+    expect(text('zoom-level')).toBe('100%');
+    rerender(<StatusBar {...p} zoomPercent={133.4} />);
+    expect(text('zoom-level')).toBe('133%');
+    rerender(<StatusBar {...p} zoomPercent={49.5} />);
+    expect(text('zoom-level')).toBe('50%');
+  });
+
+  it('в псевдоязыке весь текст и все подписи идут через t (кроме процента)', () => {
+    cleanup();
+    window.history.replaceState({}, '', '/?lang=qps');
+    initI18n('en');
+    const { container } = setup();
+    const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+    const raw: string[] = [];
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const s = (n.textContent ?? '').trim();
+      if (s && s !== '100' && s !== '%') raw.push(s);
+    }
+    expect(raw.length).toBe(5);
+    expect(raw.filter((s) => !/^⟦.*⟧$/.test(s))).toEqual([]);
+    const labels = [...container.querySelectorAll('[aria-label]')].map((e) =>
+      e.getAttribute('aria-label'),
+    );
+    expect(labels.length).toBe(2);
+    expect(labels.filter((s) => !/^⟦.*⟧$/.test(s ?? ''))).toEqual([]);
+  });
+});
