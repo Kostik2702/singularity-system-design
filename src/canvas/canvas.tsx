@@ -32,7 +32,7 @@ import {
   handleNodeChanges,
   type CommandDeps,
 } from './handlers';
-import { DOT_GAP, EDGE_STROKE_SELECTED, FIT_VIEW_MAX_ZOOM, SNAP_STEP } from './metrics';
+import { DOT_GAP, DOT_RADIUS, EDGE_STROKE_SELECTED, FIT_VIEW_MAX_ZOOM, SNAP_STEP } from './metrics';
 import { SchemaNode } from './schema-node';
 import { SelfLoopEdge } from './self-loop-edge';
 
@@ -192,6 +192,7 @@ function Sheet({ onCommandRejected = logRejected }: CanvasProps) {
       <Background
         variant={BackgroundVariant.Dots}
         gap={DOT_GAP}
+        size={DOT_RADIUS * 2}
         color="var(--color-grid)"
         bgColor="var(--color-canvas)"
       />

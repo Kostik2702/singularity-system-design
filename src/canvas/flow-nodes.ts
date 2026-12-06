@@ -1,7 +1,7 @@
 import { Position, type Node, type NodeHandle } from '@xyflow/react';
 import type { SchemaFile, SchemaNode } from '../model';
 import { getNodeType, isNodeTypeKey, type ColorTokenName, type IconName } from '../model/registry';
-import { HANDLE_SIZE, NODE_HEIGHT, NODE_WIDTH } from './metrics';
+import { HANDLE_SIZE, NODE_HEIGHT, NODE_WIDTH, NOTE_HEIGHT } from './metrics';
 
 export const FLOW_NODE_TYPE = 'schema';
 
@@ -82,6 +82,7 @@ export function toFlowNodes(
   dragged: ReadonlyMap<string, Point> = new Map(),
 ): SchemaFlowNode[] {
   return schema.nodes.map((node) => {
+    const height = lookOf(node.type) === 'note' ? NOTE_HEIGHT : NODE_HEIGHT;
     const position = dragged.get(node.id) ?? layoutPosition(schema, node.id);
     return {
       id: node.id,
@@ -90,9 +91,9 @@ export function toFlowNodes(
       data: nodeData(node),
       selected: selectedIds.has(node.id),
       width: NODE_WIDTH,
-      height: NODE_HEIGHT,
+      height,
       // the size is fixed, so there is nothing to measure; without it React Flow refuses to drag the node
-      measured: { width: NODE_WIDTH, height: NODE_HEIGHT },
+      measured: { width: NODE_WIDTH, height },
       connectable: takesEdges(node.type),
       handles: takesEdges(node.type) ? NODE_HANDLES : [],
     };

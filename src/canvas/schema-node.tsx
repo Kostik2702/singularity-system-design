@@ -2,8 +2,9 @@ import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { Icon } from '../ui/components/icon';
 import type { SchemaFlowNode } from './flow-nodes';
 
-const BOX = 'group flex size-full items-center rounded-md border px-3 text-text';
-const SELECTED = 'outline-2 outline-offset-2 outline-accent';
+const BOX = 'group flex size-full items-center border px-3 text-text';
+// a selected node: accent border plus a 1px accent ring, as on the mockup
+const SELECTED = 'border-accent shadow-[0_0_0_1px_var(--color-accent)]';
 // `!`: the stylesheet of React Flow is not in a layer, so without it its 6px dot wins over these utilities
 const HANDLE =
   'size-3! border-2! border-solid! border-node! bg-accent! opacity-0 transition-opacity ' +
@@ -32,30 +33,40 @@ export function SchemaNode({ id, data, selected }: NodeProps<SchemaFlowNode>) {
         {...attributes}
         className={join(
           BOX,
-          selected && SELECTED,
-          'border-note-border bg-note-bg py-2 text-note-text',
+          selected ? SELECTED : 'border-note-border',
+          'rounded-sm bg-note-bg py-2.5 text-note-text',
         )}
       >
-        <span className="line-clamp-3 text-body wrap-anywhere">{data.name}</span>
+        <span className="line-clamp-4 text-caption wrap-anywhere">{data.name}</span>
       </div>
     );
   }
 
-  const border = data.look === 'external' ? 'border-dashed' : 'border-solid';
+  // the gaps of a dashed border show what is under it: without `bg-clip-padding` that is the node's own
+  // fill, almost the colour of the line, and the dashes cannot be told from a solid border
+  const border = data.look === 'external' ? 'border-dashed bg-clip-padding' : 'border-solid';
   return (
     <div
       {...attributes}
-      className={join(BOX, selected && SELECTED, border, 'gap-3 border-border bg-node')}
+      className={join(
+        BOX,
+        selected ? SELECTED : 'border-border',
+        border,
+        'gap-2.5 rounded-lg bg-node',
+      )}
     >
       <span
-        className="grid size-10 shrink-0 place-items-center rounded-sm text-on-accent"
-        style={{ backgroundColor: `var(--color-${data.colorToken})` }}
+        className="grid size-node-icon shrink-0 place-items-center rounded-md"
+        style={{
+          backgroundColor: `color-mix(in srgb, var(--color-${data.colorToken}) 15%, transparent)`,
+          color: `var(--color-${data.colorToken})`,
+        }}
       >
-        <Icon name={data.icon} size="md" />
+        <Icon name={data.icon} size="sm" />
       </span>
       <span className="flex min-w-0 flex-col">
         <span className="truncate text-title">{data.name}</span>
-        <span className="truncate font-mono text-mono text-muted">{data.typeKey}</span>
+        <span className="truncate font-mono text-key text-faint">{data.typeKey}</span>
       </span>
       {SIDES.map((side) => (
         <Handle key={side} id={side} type="source" position={side} className={HANDLE} />

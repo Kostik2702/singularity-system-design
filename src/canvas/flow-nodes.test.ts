@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { sampleSchema } from './fixtures';
 import { FLOW_NODE_TYPE, layoutPosition, nodeData, takesEdges, toFlowNodes } from './flow-nodes';
-import { NODE_HEIGHT, NODE_WIDTH } from './metrics';
 
 const none = new Set<string>();
 
@@ -17,10 +16,12 @@ describe('toFlowNodes', () => {
     ]);
     for (const node of nodes) {
       expect(node.type).toBe(FLOW_NODE_TYPE);
-      expect(node.width).toBe(NODE_WIDTH);
-      expect(node.height).toBe(NODE_HEIGHT);
+      // numbers of the mockup, written out: a note is 184x88, every other node 184x64
+      const height = node.id === 'n_note' ? 88 : 64;
+      expect(node.width).toBe(184);
+      expect(node.height).toBe(height);
       // React Flow refuses to drag a node it has no measured size for
-      expect(node.measured).toEqual({ width: NODE_WIDTH, height: NODE_HEIGHT });
+      expect(node.measured).toEqual({ width: 184, height });
     }
   });
 

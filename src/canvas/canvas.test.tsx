@@ -6,12 +6,14 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ComponentProps } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createEditorStore, EditorProvider, type EditorStore } from '../editor';
 import { initI18n } from '../i18n';
+import { darkTokens } from '../ui/tokens/read-tokens';
 import { Canvas } from './canvas';
 import { CanvasProvider, useCanvasApi } from './canvas-api';
 import { sampleSchema } from './fixtures';
@@ -116,6 +118,63 @@ describe('Canvas test contract', () => {
   it('labels the sheet for screen readers with the translated name', () => {
     mount();
     expect(screen.getByTestId('canvas').getAttribute('aria-label')).toBe('Diagram canvas');
+  });
+
+  describe('look of a node (mockup, section 5)', () => {
+    const classes = (id: string) => nodeEl(id).className.split(/\s+/);
+
+    it('draws a node with radius 8 and its type key in 11px mono, in the colour of hints', () => {
+      mount();
+      expect(classes('n_ui')).toContain('rounded-lg');
+      expect(darkTokens['--radius-lg']).toBe('8px');
+      const key = within(nodeEl('n_ui')).getByText('client');
+      expect(key.className.split(/\s+/)).toEqual(
+        expect.arrayContaining(['font-mono', 'text-key', 'text-faint']),
+      );
+      expect(darkTokens['--text-key']).toBe('11px');
+    });
+
+    it('puts the icon on a 28px tile, radius 6, 15% of the type colour behind it, icon in the type colour', () => {
+      mount();
+      const tile = nodeEl('n_ui').querySelector('span.grid') as HTMLElement;
+      expect(tile.className.split(/\s+/)).toEqual(
+        expect.arrayContaining(['size-node-icon', 'rounded-md']),
+      );
+      expect(darkTokens['--spacing-node-icon']).toBe('28px');
+      expect(darkTokens['--radius-md']).toBe('6px');
+      expect(tile.getAttribute('style')).toContain(
+        'color-mix(in srgb, var(--color-node-client) 15%, transparent)',
+      );
+      expect(tile.style.color).toBe('var(--color-node-client)');
+    });
+
+    it('draws the note with radius 4 and 12px text', () => {
+      mount();
+      expect(classes('n_note')).toContain('rounded-sm');
+      expect(classes('n_note')).not.toContain('rounded-lg');
+      expect(darkTokens['--radius-sm']).toBe('4px');
+      const text = within(nodeEl('n_note')).getByText('Remember the retries');
+      expect(text.className.split(/\s+/)).toContain('text-caption');
+      expect(darkTokens['--text-caption']).toBe('12px');
+    });
+
+    it('selected node: accent border and a 1px accent ring, no outline', () => {
+      const store = mount();
+      act(() => store.getState().select({ nodes: ['n_ui', 'n_note'], edges: [] }));
+      for (const id of ['n_ui', 'n_note']) {
+        expect(classes(id)).toContain('border-accent');
+        expect(classes(id)).toContain('shadow-[0_0_0_1px_var(--color-accent)]');
+        expect(classes(id).some((c) => c.startsWith('outline'))).toBe(false);
+      }
+      expect(classes('n_ext')).not.toContain('border-accent');
+    });
+
+    it('external keeps its dashed border and shows the sheet through the gaps', () => {
+      mount();
+      expect(classes('n_ext')).toEqual(
+        expect.arrayContaining(['border-dashed', 'bg-clip-padding']),
+      );
+    });
   });
 
   it('draws the note without an icon and only external with a dashed border', () => {

@@ -7,9 +7,11 @@ import {
   EDGE_LABEL_RADIUS,
   EDGE_STROKE,
   EDGE_STROKE_SELECTED,
+  DOT_RADIUS,
   HANDLE_SIZE,
   NODE_HEIGHT,
   NODE_WIDTH,
+  NOTE_HEIGHT,
   SELF_LOOP_RADIUS,
   SELF_LOOP_REACH,
   SNAP_STEP,
@@ -36,11 +38,23 @@ describe('canvas metrics vs design tokens', () => {
   it.each([
     ['NODE_WIDTH', NODE_WIDTH, 184],
     ['NODE_HEIGHT', NODE_HEIGHT, 64],
+    ['NOTE_HEIGHT', NOTE_HEIGHT, 88],
     ['SNAP_STEP', SNAP_STEP, 12],
     ['DOT_GAP', DOT_GAP, 24],
   ])('%s is %i, a whole number of steps', (_name, value, expected) => {
     expect(value).toBe(expected);
     expect(value % px(darkTokens['--spacing'])).toBe(0);
+  });
+});
+
+describe('node look tokens', () => {
+  it('the icon tile is 28 and the type key is 11, as on the mockup', () => {
+    expect(darkTokens['--spacing-node-icon']).toBe('28px');
+    expect(darkTokens['--text-key']).toBe('11px');
+  });
+
+  it('background dots are 1px in radius', () => {
+    expect(DOT_RADIUS).toBe(1);
   });
 });
 

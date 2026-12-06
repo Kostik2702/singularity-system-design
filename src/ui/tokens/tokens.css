@@ -52,6 +52,7 @@
   --spacing-control-sm: 30px;
   --spacing-control-md: 32px;
   --spacing-node: 64px;
+  --spacing-node-icon: 28px;
 
   --radius-sm: 4px;
   --radius-md: 6px;
@@ -67,6 +68,9 @@
   --text-caption: 12px;
   --text-caption--line-height: 1.4;
   --text-caption--font-weight: 400;
+  --text-key: 11px;
+  --text-key--line-height: 1.4;
+  --text-key--font-weight: 400;
   --text-mono: 12px;
   --text-mono--line-height: 1.4;
   --text-mono--font-weight: 400;
