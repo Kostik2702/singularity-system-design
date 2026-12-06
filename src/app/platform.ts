@@ -4,6 +4,14 @@ import type { StorageAdapter } from '../storage/adapter';
  * Everything that depends on where the app runs. This is the one replaceable point: startup takes a
  * `PlatformLoader`, so tests run the whole startup without a real Tauri.
  */
+/** The part of a window close request the app answers: `preventDefault()` keeps the window open. */
+export interface CloseRequest {
+  preventDefault(): void;
+}
+
+/** Called for every request to close the window; the window closes unless it prevents it by the time it settles. */
+export type CloseRequestHandler = (request: CloseRequest) => Promise<void>;
+
 export interface Platform {
   kind: 'tauri' | 'web';
   storage: StorageAdapter;
@@ -11,6 +19,11 @@ export interface Platform {
   settingsPath: string;
   defaultProjectsRoot: string;
   pickDirectory(): Promise<string | null>;
+  /**
+   * Subscribes to the requests to close the window; resolves to the unsubscribe function. Absent in the
+   * browser: the page warns through `beforeunload` instead.
+   */
+  onCloseRequested?(handler: CloseRequestHandler): Promise<() => void>;
 }
 
 export type PlatformLoader = () => Promise<Platform>;
@@ -50,6 +63,10 @@ async function loadTauriPlatform(): Promise<Platform> {
     settingsPath: storage.join(toSlashes(configDir), 'settings.json'),
     defaultProjectsRoot: storage.join(toSlashes(documents), DEFAULT_FOLDER_NAME),
     pickDirectory: () => pickDirectory(),
+    onCloseRequested: async (handler) => {
+      const { getCurrentWindow } = await import('@tauri-apps/api/window');
+      return getCurrentWindow().onCloseRequested(handler);
+    },
   };
 }
 

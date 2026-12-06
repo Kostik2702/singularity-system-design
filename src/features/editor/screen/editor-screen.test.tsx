@@ -10,12 +10,17 @@ import { MemoryStorage } from '../../../storage/adapters/memory/memory-storage';
 import { createProject, createSchema, openProject, type Project } from '../../../storage/projects';
 import type { Settings } from '../../../storage/settings';
 import { DEFAULT_SETTINGS } from '../../../storage/settings';
-import { AppContextProvider, type AppContextValue } from '../../app-context';
+import { AppContextProvider, type AppContextValue, type UnsavedWork } from '../../app-context';
 import { EditorScreen } from './editor-screen';
 
 // jsdom has no layout engine for React Flow; the stub draws one button per node and selects on click,
 // which is all the screen needs from the sheet.
 const probe: { props: CanvasProps } = { props: {} };
+/** What the screen registered through the app context; the calls in order. */
+const registry: { work: UnsavedWork | null; calls: (UnsavedWork | null)[] } = {
+  work: null,
+  calls: [],
+};
 vi.mock('../../../canvas', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../../canvas')>();
   function Canvas(props: CanvasProps) {
@@ -44,6 +49,8 @@ vi.mock('../../../canvas', async (importOriginal) => {
 beforeAll(() => initI18n('en'));
 beforeEach(() => {
   probe.props = {};
+  registry.work = null;
+  registry.calls = [];
 });
 afterEach(cleanup);
 
@@ -105,6 +112,10 @@ function Host({
       return { ok: true } as const;
     },
     openSettings: () => {},
+    setUnsavedWork: (work: UnsavedWork | null) => {
+      registry.work = work;
+      registry.calls.push(work);
+    },
   } as unknown as AppContextValue;
   return (
     <AppContextProvider value={value}>
@@ -253,6 +264,64 @@ describe('EditorScreen: leaving (decision 2)', () => {
     const { user, onBack } = await open(['Alpha'], false);
     await user.click(screen.getByRole('button', { name: /Chat/ }));
     await waitFor(() => expect(onBack).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe('EditorScreen: unsaved work for the close guard of the window', () => {
+  it('registers one stable object that sees the unsaved changes and writes them', async () => {
+    const { storage, user } = await open(['Alpha'], false);
+    const work = registry.work!;
+    expect(work).not.toBeNull();
+    expect(work.hasUnsavedChanges()).toBe(false);
+    await addNode(user);
+    expect(work.hasUnsavedChanges()).toBe(true);
+    storage.log.length = 0;
+    await work.flush(); // autosave off: flush alone does not write
+    expect(work.hasUnsavedChanges()).toBe(true);
+    await work.save();
+    expect(work.hasUnsavedChanges()).toBe(false);
+    expect(indexOfLog(storage, 'write', 'alpha')).toBeGreaterThanOrEqual(0);
+    expect(registry.calls.filter((c) => c !== null)).toEqual([work]);
+  });
+
+  it('reports the error of a failed write', async () => {
+    const { storage, user } = await open(['Alpha'], false);
+    await addNode(user);
+    storage.failSchemaWrites = true;
+    await registry.work!.save();
+    expect(registry.work!.hasUnsavedChanges()).toBe(true);
+    expect(registry.work!.lastError()).toBeInstanceOf(Error);
+  });
+
+  it('after a switch of the schema the same object answers for the new schema', async () => {
+    const { storage, user } = await open(['Alpha', 'Beta'], false);
+    const work = registry.work!;
+    await user.click(within(item('Beta')).getByRole('button', { name: 'Beta' }));
+    await waitFor(() => expect(activeName()).toBe('Beta'));
+    expect(registry.work).toBe(work);
+    expect(work.hasUnsavedChanges()).toBe(false);
+    await addNode(user);
+    expect(work.hasUnsavedChanges()).toBe(true);
+    storage.log.length = 0;
+    await work.save();
+    expect(indexOfLog(storage, 'write', 'beta')).toBeGreaterThanOrEqual(0);
+    expect(indexOfLog(storage, 'write', 'alpha')).toBe(-1);
+  });
+
+  it('with autosave on, flush waits for the write', async () => {
+    const { storage, user } = await open(['Alpha'], true);
+    await addNode(user);
+    storage.log.length = 0;
+    await registry.work!.flush();
+    expect(registry.work!.hasUnsavedChanges()).toBe(false);
+    expect(indexOfLog(storage, 'write', 'alpha')).toBeGreaterThanOrEqual(0);
+  });
+
+  it('takes the registration back when the screen goes away', async () => {
+    await open(['Alpha'], true);
+    expect(registry.work).not.toBeNull();
+    cleanup();
+    expect(registry.work).toBeNull();
   });
 });
 

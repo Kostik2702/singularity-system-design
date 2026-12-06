@@ -17,7 +17,7 @@ export interface EditorScreenProps {
 /** Assembles the panels, the sheet, the editor core and the saving around one project. */
 export function EditorScreen({ project: initial, onBack }: EditorScreenProps) {
   const { t } = useTranslation();
-  const { storage, settings, updateSettings } = useAppContext();
+  const { storage, settings, updateSettings, setUnsavedWork } = useAppContext();
 
   // Read by the persistence when it decides; set at once on a toggle, before the settings re-render.
   const autosave = useRef(settings.autosave);
@@ -27,7 +27,13 @@ export function EditorScreen({ project: initial, onBack }: EditorScreenProps) {
   const getAutosave = useCallback(() => autosave.current, []);
 
   const model = useEditorSession({ storage, initial, getAutosave, onLeave: onBack });
-  const { session, report } = model;
+  const { session, report, unsavedWork } = model;
+
+  // The guard of the window flushes by itself: unmounting the screen only disposes the persistence.
+  useEffect(() => {
+    setUnsavedWork(unsavedWork);
+    return () => setUnsavedWork(null);
+  }, [setUnsavedWork, unsavedWork]);
   const persistence = session?.persistence;
 
   const toggleAutosave = useCallback(async () => {

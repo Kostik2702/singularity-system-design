@@ -12,6 +12,17 @@ export interface AppPlatform {
   defaultProjectsRoot: string;
 }
 
+/** Несохранённая работа экрана: то, что нужно защите закрытия окна. */
+export interface UnsavedWork {
+  hasUnsavedChanges(): boolean;
+  /** Error of the last failed write; null when the last write passed or nothing was written. */
+  lastError(): Error | null;
+  /** Ждёт идущие и отложенные записи; сам пишет только при включённом автосохранении. Не отклоняется. */
+  flush(): Promise<void>;
+  /** Пишет сейчас. Не отклоняется: результат — в hasUnsavedChanges(). */
+  save(): Promise<void>;
+}
+
 /** Built by src/app; screens only read it. */
 export interface AppContextValue {
   storage: StorageAdapter;
@@ -28,6 +39,8 @@ export interface AppContextValue {
   openSettings(): void;
   /** Problems found while loading the settings file (defaults were used for them). */
   settingsWarnings: SettingsWarning[];
+  /** Экран с несохранённой работой регистрирует её; null — когда экран ушёл. */
+  setUnsavedWork(work: UnsavedWork | null): void;
 }
 
 export const AppContext = createContext<AppContextValue | null>(null);

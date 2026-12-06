@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   createEditorStore,
   createPersistence,
@@ -16,6 +16,7 @@ import {
   type Project,
   type ProjectResult,
 } from '../../../storage/projects';
+import type { UnsavedWork } from '../../app-context';
 import { ProjectOpError, type Notice } from './errors';
 
 /** One open schema: its own editor state (and so its own history) and its own saving. */
@@ -42,6 +43,8 @@ export interface EditorSession {
   remove(id: string): void;
   /** Saves what is unsaved, then calls `onLeave`; stays and reports when saving fails. */
   leave(): void;
+  /** One stable object that always reads the CURRENT session; for the close guard of the window. */
+  unsavedWork: UnsavedWork;
 }
 
 interface Options {
@@ -262,6 +265,20 @@ export function useEditorSession({
     [exclusive, ensureSaved, onLeave],
   );
 
+  const unsavedWork = useMemo<UnsavedWork>(
+    () => ({
+      hasUnsavedChanges: () => sessionRef.current?.persistence.hasUnsavedChanges() ?? false,
+      lastError: () => sessionRef.current?.persistence.lastError ?? null,
+      flush: async () => {
+        await sessionRef.current?.persistence.flush();
+      },
+      save: async () => {
+        await sessionRef.current?.persistence.save();
+      },
+    }),
+    [],
+  );
+
   return {
     project,
     session,
@@ -274,5 +291,6 @@ export function useEditorSession({
     rename,
     remove,
     leave,
+    unsavedWork,
   };
 }

@@ -6,11 +6,11 @@ import { useAppContext } from '../features/app-context';
 import type { AppContextValue } from '../features/app-context';
 import { i18n } from '../i18n';
 import { MemoryStorage } from '../storage/adapters/memory/memory-storage';
-import { createProject } from '../storage/projects';
+import { createProject, createSchema, loadSchema, openProject } from '../storage/projects';
 import { DEFAULT_SETTINGS, loadSettings, saveSettings } from '../storage/settings';
 import type { Settings } from '../storage/settings';
 import { App } from './App';
-import type { Platform, PlatformLoader } from './platform';
+import type { CloseRequestHandler, Platform, PlatformLoader } from './platform';
 
 const SETTINGS_PATH = '/config/app/settings.json';
 
@@ -245,5 +245,144 @@ describe('context', () => {
     const second = captured!.updateSettings({ autosave: false });
     await Promise.all([first, second]);
     expect(await reread(storage)).toMatchObject({ theme: 'light', autosave: false });
+  });
+});
+
+describe('closing the window with unsaved work', () => {
+  const ROOT = '/docs/singularity-system-design';
+
+  beforeAll(() => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+  });
+  afterAll(() => {
+    vi.unstubAllGlobals();
+  });
+
+  /** Opens the editor of a project with one schema and adds a node, so there is something unsaved. */
+  async function openDirty(autosave: boolean) {
+    const storage = await seed({ autosave });
+    const created = await createProject(storage, ROOT, 'Alpha');
+    if (!created.ok) throw new Error('setup');
+    const made = await createSchema(storage, created.value, 'Main');
+    if (!made.ok) throw new Error('setup');
+    let handler: CloseRequestHandler | null = null;
+    const unlisten = vi.fn();
+    const platform: Platform = {
+      ...makePlatform(storage),
+      onCloseRequested: async (h) => {
+        handler = h;
+        return unlisten;
+      },
+    };
+    render(<App platform={loader(platform)} />);
+    await userEvent.click(await screen.findByTestId('project-row'));
+    await screen.findByTestId('title-block');
+    const palette = screen
+      .getAllByTestId('palette-item')
+      .find((el) => el.getAttribute('data-node-type') === 'service') as HTMLElement;
+    palette.focus();
+    await userEvent.keyboard('{Enter}');
+    const close = async () => {
+      const request = { preventDefault: vi.fn() };
+      const done = handler!(request);
+      return { request, done };
+    };
+    const savedNodes = async () => {
+      const opened = await openProject(storage, created.value.dir);
+      if (!opened.ok) throw new Error('reopen');
+      const loaded = await loadSchema(storage, opened.value, made.value.schema.id);
+      if (!loaded.ok) throw new Error('reload');
+      return loaded.value.nodes.length;
+    };
+    return { close, savedNodes, unlisten };
+  }
+
+  it('autosave off: asks, "Save" writes the schema and lets the window close', async () => {
+    const { close, savedNodes } = await openDirty(false);
+    expect(await savedNodes()).toBe(0);
+    const { request, done } = await close();
+    expect(await screen.findByTestId('close-guard-dialog')).toBeTruthy();
+    await userEvent.click(screen.getByTestId('close-guard-save'));
+    await done;
+    expect(request.preventDefault).not.toHaveBeenCalled();
+    expect(await savedNodes()).toBe(1);
+    await waitFor(() => expect(screen.queryByTestId('close-guard-dialog')).toBeNull());
+  });
+
+  it('autosave off: "Cancel" keeps the window and writes nothing', async () => {
+    const { close, savedNodes } = await openDirty(false);
+    const { request, done } = await close();
+    await screen.findByTestId('close-guard-dialog');
+    await userEvent.click(screen.getByTestId('close-guard-cancel'));
+    await done;
+    expect(request.preventDefault).toHaveBeenCalled();
+    expect(await savedNodes()).toBe(0);
+    await waitFor(() => expect(screen.queryByTestId('close-guard-dialog')).toBeNull());
+  });
+
+  it('autosave off: "Don\'t save" lets the window close and leaves the stored schema as it was', async () => {
+    const { close, savedNodes } = await openDirty(false);
+    const { request, done } = await close();
+    await screen.findByTestId('close-guard-dialog');
+    await userEvent.click(screen.getByTestId('close-guard-discard'));
+    await done;
+    expect(request.preventDefault).not.toHaveBeenCalled();
+    expect(await savedNodes()).toBe(0);
+    await waitFor(() => expect(screen.queryByTestId('close-guard-dialog')).toBeNull());
+  });
+
+  it('autosave on: writes without a question and lets the window close', async () => {
+    const { close, savedNodes } = await openDirty(true);
+    const { request, done } = await close();
+    await done;
+    expect(request.preventDefault).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('close-guard-dialog')).toBeNull();
+    expect(await savedNodes()).toBe(1);
+  });
+
+  it('after going back to the project list nothing is asked', async () => {
+    const { close } = await openDirty(true);
+    await userEvent.click(screen.getByRole('button', { name: /Alpha\s+Back to projects/ }));
+    await screen.findByRole('heading', { name: 'Projects' });
+    const { request, done } = await close();
+    await done;
+    expect(request.preventDefault).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('close-guard-dialog')).toBeNull();
+  });
+
+  describe('in the browser (no window events)', () => {
+    const unload = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+
+    it('warns on beforeunload only while changes are unsaved, and stops after unmount', async () => {
+      const storage = await seed({ autosave: false });
+      const created = await createProject(storage, ROOT, 'Alpha');
+      if (!created.ok) throw new Error('setup');
+      const made = await createSchema(storage, created.value, 'Main');
+      if (!made.ok) throw new Error('setup');
+      const { unmount } = render(<App platform={loader(makePlatform(storage))} />);
+      // the browser platform has no onCloseRequested
+      await userEvent.click(await screen.findByTestId('project-row'));
+      await screen.findByTestId('title-block');
+      expect(unload()).toBe(false);
+      const palette = screen
+        .getAllByTestId('palette-item')
+        .find((el) => el.getAttribute('data-node-type') === 'service') as HTMLElement;
+      palette.focus();
+      await userEvent.keyboard('{Enter}');
+      expect(unload()).toBe(true);
+      unmount();
+      expect(unload()).toBe(false);
+    });
   });
 });

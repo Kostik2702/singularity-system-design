@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-const probe = vi.hoisted(() => ({ tauriModuleLoaded: 0, pathModuleLoaded: 0 }));
+const probe = vi.hoisted(() => ({
+  tauriModuleLoaded: 0,
+  pathModuleLoaded: 0,
+  windowHandler: null as null | ((request: unknown) => Promise<void>),
+  unlisten: vi.fn(),
+}));
 
 vi.mock('../storage/adapters/tauri', async () => {
   probe.tauriModuleLoaded += 1;
@@ -18,6 +23,15 @@ vi.mock('@tauri-apps/api/path', () => {
   };
 });
 
+vi.mock('@tauri-apps/api/window', () => ({
+  getCurrentWindow: () => ({
+    onCloseRequested: async (handler: (request: unknown) => Promise<void>) => {
+      probe.windowHandler = handler;
+      return probe.unlisten;
+    },
+  }),
+}));
+
 import { MemoryStorage } from '../storage/adapters/memory/memory-storage';
 import { loadPlatform } from './platform';
 
@@ -34,6 +48,7 @@ describe('loadPlatform', () => {
     expect(platform.settingsPath).toBe('/settings.json');
     expect(platform.defaultProjectsRoot).toBe('/projects');
     expect(await platform.pickDirectory()).toBeNull();
+    expect(platform.onCloseRequested).toBeUndefined();
     expect(probe.tauriModuleLoaded).toBe(0);
     expect(probe.pathModuleLoaded).toBe(0);
   });
@@ -46,5 +61,16 @@ describe('loadPlatform', () => {
     expect(platform.settingsPath).toBe('C:/Users/me/AppData/app/settings.json');
     expect(platform.defaultProjectsRoot).toBe('/home/me/Documents/singularity-system-design');
     expect(await platform.pickDirectory()).toBe('/picked');
+  });
+
+  it('inside a Tauri window hands the close requests of the window to the handler', async () => {
+    Object.assign(window, { __TAURI_INTERNALS__: {} });
+    const platform = await loadPlatform();
+    const handler = vi.fn(async () => {});
+    const unlisten = await platform.onCloseRequested!(handler);
+    const request = { preventDefault: () => {} };
+    await probe.windowHandler!(request);
+    expect(handler).toHaveBeenCalledWith(request);
+    expect(unlisten).toBe(probe.unlisten);
   });
 });

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppContextProvider } from '../features/app-context';
-import type { AppContextValue, SaveSettingsResult } from '../features/app-context';
+import type { AppContextValue, SaveSettingsResult, UnsavedWork } from '../features/app-context';
 import { EditorScreen } from '../features/editor';
 import type { EditorProject } from '../features/editor';
 import { ProjectsScreen } from '../features/projects';
@@ -10,6 +10,9 @@ import { saveSettings } from '../storage/settings';
 import type { Settings } from '../storage/settings';
 import { applyTheme } from '../ui/theme';
 import { boot } from './boot';
+import { createCloseGuard } from './close-guard';
+import type { CloseGuard } from './close-guard';
+import { CloseGuardDialog } from './close-guard-dialog';
 import type { BootResult } from './boot';
 import { loadPlatform } from './platform';
 import type { PlatformLoader } from './platform';
@@ -98,6 +101,33 @@ function AppShell({ result }: { result: BootResult }) {
 
   const openSettings = useCallback(() => setSettingsOpen(true), []);
 
+  const unsavedWork = useRef<UnsavedWork | null>(null);
+  const setUnsavedWork = useCallback((work: UnsavedWork | null) => {
+    unsavedWork.current = work;
+  }, []);
+
+  const [closeGuard, setCloseGuard] = useState<CloseGuard | null>(null);
+  useEffect(() => {
+    // The getters read the refs at the moment of the request, not at the last render.
+    const guard = createCloseGuard({
+      getWork: () => unsavedWork.current,
+      getAutosave: () => latest.current.autosave,
+    });
+    setCloseGuard(guard);
+    if (platform.onCloseRequested === undefined) {
+      window.addEventListener('beforeunload', guard.onBeforeUnload);
+      return () => window.removeEventListener('beforeunload', guard.onBeforeUnload);
+    }
+    const unlisten = platform.onCloseRequested(guard.onCloseRequest);
+    unlisten.catch((error: unknown) => console.error('Close guard is not registered', error));
+    return () => {
+      void unlisten.then(
+        (off) => off(),
+        () => {},
+      );
+    };
+  }, [platform]);
+
   const value = useMemo<AppContextValue>(
     () => ({
       storage: platform.storage,
@@ -111,8 +141,9 @@ function AppShell({ result }: { result: BootResult }) {
       },
       openSettings,
       settingsWarnings: result.warnings,
+      setUnsavedWork,
     }),
-    [platform, settings, updateSettings, openSettings, result.warnings],
+    [platform, settings, updateSettings, openSettings, result.warnings, setUnsavedWork],
   );
 
   const toProjects = useCallback(() => setScreen({ name: 'projects' }), []);
@@ -126,6 +157,7 @@ function AppShell({ result }: { result: BootResult }) {
           <EditorScreen project={screen.project} onBack={toProjects} />
         )}
       </ScreenBoundary>
+      {closeGuard ? <CloseGuardDialog guard={closeGuard} /> : null}
       <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </AppContextProvider>
   );

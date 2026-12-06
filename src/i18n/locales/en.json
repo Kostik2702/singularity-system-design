@@ -172,6 +172,15 @@
       "tech": "Technology"
     }
   },
+  "closing": {
+    "title": "Close the window?",
+    "description": "You have unsaved changes in the open diagram.",
+    "save": "Save",
+    "discard": "Don't save",
+    "cancel": "Cancel",
+    "failed": "Could not save the diagram. The changes are still unsaved.",
+    "saving": "Saving…"
+  },
   "app": {
     "loading": "Loading…",
     "error": {
