@@ -17,8 +17,21 @@ describe('tokens: the same keys in both themes', () => {
     expect(Object.keys(lightTokens).every((k) => k.startsWith('--color-'))).toBe(true);
   });
 
-  it('the token set is the one from the ticket (guards against silent loss)', () => {
-    expect(colorKeys(darkTokens)).toHaveLength(17 + 7);
+  // Явный перечень вместо числа: потеря или добавление токена видно по имени.
+  // Поверхности и линии 7, текст 3, акцент и опасность 4, заметка 3, цвета типов узлов 7 = 24.
+  const expectedColorKeys = [
+    ...['canvas', 'panel', 'field', 'node', 'border', 'grid', 'edge'],
+    ...['text', 'muted', 'faint'],
+    ...['accent', 'accent-hover', 'on-accent', 'danger'],
+    ...['note-bg', 'note-border', 'note-text'],
+    ...['client', 'service', 'database', 'cache', 'queue', 'gateway', 'external'].map(
+      (type) => `node-${type}`,
+    ),
+  ].map((name) => `--color-${name}`);
+
+  it('the colour set is exactly the listed 24 tokens (guards against silent loss)', () => {
+    expect(expectedColorKeys).toHaveLength(24);
+    expect(colorKeys(darkTokens).sort()).toEqual([...expectedColorKeys].sort());
   });
 
   it.each(Object.entries(themes))('%s: every colour is #rrggbb', (_name, tokens) => {
@@ -40,6 +53,35 @@ describe('tokens: contrast of text on surfaces is at least 4.5:1', () => {
         });
       }
     }
+  }
+});
+
+describe('tokens: contrast of the remaining pairs used by components', () => {
+  const surfaces = ['canvas', 'panel', 'field', 'node'];
+  for (const [name, tokens] of Object.entries(themes)) {
+    const ratio = (fg: string, bg: string) => {
+      const a = tokens[`--color-${fg}`];
+      const b = tokens[`--color-${bg}`];
+      if (!a || !b) throw new Error(`missing token for ${fg} or ${bg}`);
+      return contrastRatio(a, b);
+    };
+    for (const bg of ['accent', 'accent-hover']) {
+      it(`${name}: on-accent text on ${bg} is at least 4.5:1`, () => {
+        expect(ratio('on-accent', bg)).toBeGreaterThanOrEqual(4.5);
+      });
+    }
+    for (const s of surfaces) {
+      it(`${name}: danger text on ${s} is at least 4.5:1`, () => {
+        expect(ratio('danger', s)).toBeGreaterThanOrEqual(4.5);
+      });
+      // Кольцо фокуса и выбранный элемент - не текст, порог 3:1 (WCAG 1.4.11).
+      it(`${name}: accent focus ring on ${s} is at least 3:1`, () => {
+        expect(ratio('accent', s)).toBeGreaterThanOrEqual(3);
+      });
+    }
+    it(`${name}: note text on note background is at least 4.5:1`, () => {
+      expect(ratio('note-text', 'note-bg')).toBeGreaterThanOrEqual(4.5);
+    });
   }
 });
 

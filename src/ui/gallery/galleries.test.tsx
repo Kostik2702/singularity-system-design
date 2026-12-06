@@ -89,12 +89,29 @@ describe('галереи компонентов', () => {
       }
       expect(error).not.toHaveBeenCalled();
     });
+  });
 
-    it('показывает обычное состояние, наведение, фокус и выключено', () => {
-      if (!stateful.includes(gallery.title)) return;
-      const names = gallery.examples.map((e) => e.name).join('|');
-      for (const state of ['hover', 'focus', 'disabled']) expect(names).toContain(state);
-    });
+  describe.each(entries.filter(([, mod]) => stateful.includes(mod.default.title)))(
+    '%s: состояния',
+    (_path, mod) => {
+      it('показывает наведение, фокус и выключено отдельными примерами', () => {
+        const names = mod.default.examples.map((e) => e.name);
+        for (const state of ['hover', 'focus', 'disabled']) {
+          // состояние - отдельное слово в имени примера, а не кусок другого слова
+          const word = new RegExp(`(^|[^a-zA-Z])${state}([^a-zA-Z]|$)`);
+          expect(
+            names.some((n) => word.test(n)),
+            `${mod.default.title}: нет примера «${state}» среди ${names.join(' | ')}`,
+          ).toBe(true);
+        }
+      });
+    },
+  );
+
+  it('без состояний только Icon: список stateful не сужается молча', () => {
+    const titles = entries.map(([, mod]) => mod.default.title);
+    expect(titles.filter((t) => !stateful.includes(t))).toEqual(['Icon']);
+    expect(titles.filter((t) => stateful.includes(t))).toHaveLength(stateful.length);
   });
 });
 

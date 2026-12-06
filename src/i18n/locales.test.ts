@@ -80,10 +80,45 @@ describe('locales', () => {
     }
   });
 
-  it('файлы разных языков действительно переведены (тест ловит копирование en)', () => {
-    expect(flat.ru['common.save']).not.toBe(flat.en['common.save']);
-    expect(flat.uk['common.save']).not.toBe(flat.en['common.save']);
-    expect(flat.uk['common.save']).not.toBe(flat.ru['common.save']);
+  // Строки, которые одинаковы во всех языках по смыслу: имя продукта и сокращение «ID».
+  // Список короткий и явный: каждая новая запись - решение, что слово не переводится.
+  const SAME_IN_ALL_LANGUAGES = ['projects.appName', 'editor.inspector.id'];
+
+  it('исключения из перевода существуют (список не устаревает)', () => {
+    for (const key of SAME_IN_ALL_LANGUAGES) expect(Object.keys(flat.en), key).toContain(key);
+  });
+
+  // Сравнение по ключам, есть и в en, и в языке: формы числительных ru/uk (_few, _many) в en нет,
+  // их полнота проверена выше.
+  for (const lang of ['ru', 'uk'] as const) {
+    it(`${lang}: ни одно значение не скопировано из en, кроме явных исключений`, () => {
+      const copied = Object.keys(flat.en).filter(
+        (key) =>
+          key in flat[lang] &&
+          flat[lang][key] === flat.en[key] &&
+          !SAME_IN_ALL_LANGUAGES.includes(key),
+      );
+      expect(copied).toEqual([]);
+    });
+
+    it(`${lang}: каждое переводимое значение содержит кириллицу`, () => {
+      const latinOnly = Object.entries(flat[lang]).filter(
+        ([key, value]) =>
+          !SAME_IN_ALL_LANGUAGES.includes(key) && !/\p{Script=Cyrillic}/u.test(String(value)),
+      );
+      expect(latinOnly).toEqual([]);
+    });
+  }
+
+  it('uk не копия ru: совпадает с ru меньшая часть значений (общие слова вроде «Назад» бывают)', () => {
+    const keys = Object.keys(flat.uk).filter((key) => key in flat.ru);
+    const same = keys.filter((key) => flat.uk[key] === flat.ru[key]);
+    expect(keys.length).toBeGreaterThan(0);
+    expect(same.length / keys.length, `совпали: ${same.join(', ')}`).toBeLessThan(0.5);
+    // Контрольные ключи, где слова в языках различаются.
+    for (const key of ['common.save', 'common.cancel', 'common.delete']) {
+      expect(flat.uk[key], key).not.toBe(flat.ru[key]);
+    }
   });
 });
 

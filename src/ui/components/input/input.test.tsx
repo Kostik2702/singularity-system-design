@@ -2,6 +2,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { focusRing } from '../button/button';
 import { Input } from './input';
 
 afterEach(cleanup);
@@ -65,11 +66,18 @@ describe('Input', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it('высота поля 32 (control-md) и видимый фокус на accent', () => {
+  it('высота поля 32 (control-md): jsdom не считает вёрстку, размер закреплён именем токена', () => {
     render(<Input label="Name" />);
-    const cls = screen.getByLabelText('Name').className;
-    expect(cls).toContain('control-md');
-    expect(cls).toContain('focus-visible:outline-2');
-    expect(cls).toContain('outline-accent');
+    expect(screen.getByLabelText('Name').className).toContain('control-md');
+  });
+
+  it('сфокусированное клавишей поле в :focus-visible и несёт общее кольцо focusRing', async () => {
+    render(<Input label="Name" />);
+    await userEvent.tab();
+    const el = screen.getByLabelText('Name');
+    expect(document.activeElement).toBe(el);
+    expect(el.matches(':focus-visible')).toBe(true);
+    for (const token of focusRing.split(' '))
+      expect(el.classList.contains(token), token).toBe(true);
   });
 });

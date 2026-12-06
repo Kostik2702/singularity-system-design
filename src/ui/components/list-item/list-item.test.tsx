@@ -1,6 +1,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { focusRing } from '../button/button';
 import { ListItem } from './list-item';
 
 afterEach(cleanup);
@@ -19,11 +20,35 @@ describe('ListItem', () => {
     expect(screen.getByRole('button', { name: 'Plain' }).hasAttribute('aria-current')).toBe(false);
   });
 
-  it('выбранный выделен фоном accent с прозрачностью и весом 600', () => {
-    render(<ListItem selected>Chosen</ListItem>);
-    const cls = screen.getByRole('button').className;
-    expect(cls).toContain('bg-accent/15');
-    expect(cls).toContain('font-semibold');
+  // Фон и вес - чистый стиль, jsdom их не вычисляет; закреплено именем токена и отличие от обычного.
+  it('выбранный выделен фоном accent с прозрачностью и весом 600, обычный - нет', () => {
+    render(
+      <>
+        <ListItem selected>Chosen</ListItem>
+        <ListItem>Plain</ListItem>
+      </>,
+    );
+    const chosen = screen.getByRole('button', { name: 'Chosen' });
+    const plain = screen.getByRole('button', { name: 'Plain' });
+    expect(chosen.classList.contains('bg-accent/15')).toBe(true);
+    expect(chosen.classList.contains('font-semibold')).toBe(true);
+    expect(plain.classList.contains('bg-accent/15')).toBe(false);
+    expect(plain.classList.contains('font-semibold')).toBe(false);
+  });
+
+  it('сфокусированный клавишей элемент в :focus-visible и несёт общее кольцо focusRing; выключенный пропускается', async () => {
+    render(
+      <>
+        <ListItem disabled>Off</ListItem>
+        <ListItem>On</ListItem>
+      </>,
+    );
+    await userEvent.tab();
+    const el = screen.getByRole('button', { name: 'On' });
+    expect(document.activeElement).toBe(el);
+    expect(el.matches(':focus-visible')).toBe(true);
+    for (const token of focusRing.split(' '))
+      expect(el.classList.contains(token), token).toBe(true);
   });
 
   it('вызывает обработчик по клику и по Enter', async () => {

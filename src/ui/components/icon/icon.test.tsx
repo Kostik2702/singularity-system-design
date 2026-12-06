@@ -57,7 +57,7 @@ describe('Icon', () => {
     expect(svg.getAttribute('aria-hidden')).toBeNull();
   });
 
-  it('размеры sm и md - классы на токенах', () => {
+  it('размеры sm (16) и md (20): jsdom не считает вёрстку, закреплено классами и их различием', () => {
     const { container } = render(
       <>
         <Icon name="plus" />
@@ -65,7 +65,9 @@ describe('Icon', () => {
       </>,
     );
     const [a, b] = container.querySelectorAll('svg');
-    expect(a?.getAttribute('class')).toContain('size-4');
-    expect(b?.getAttribute('class')).toContain('size-5');
+    expect(a?.classList.contains('size-4')).toBe(true);
+    expect(b?.classList.contains('size-5')).toBe(true);
+    expect(a?.classList.contains('size-5')).toBe(false);
+    expect(b?.classList.contains('size-4')).toBe(false);
   });
 });

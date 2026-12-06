@@ -2,7 +2,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Button } from './button';
+import { Button, buttonVariantClass, focusRing } from './button';
 
 afterEach(cleanup);
 
@@ -45,12 +45,25 @@ describe('Button', () => {
     expect(screen.getByTestId('d').getAttribute('type')).toBe('button');
   });
 
-  it('высота 30 (h-control-sm) и видимый фокус на токене accent', () => {
+  it('высота 30 (h-control-sm); jsdom не считает вёрстку, размер закреплён именем токена', () => {
     render(<Button>Go</Button>);
-    const cls = screen.getByRole('button').className;
-    expect(cls).toContain('h-control-sm');
-    expect(cls).toContain('focus-visible:outline-2');
-    expect(cls).toContain('outline-accent');
+    expect(screen.getByRole('button').classList.contains('h-control-sm')).toBe(true);
+  });
+
+  // Единственное место, где закреплён сам состав кольца фокуса: остальные компоненты сверяются
+  // с экспортом focusRing (classList.contains для каждого слова focusRing), а не с копией строки в каждом тесте.
+  // Нарисованное кольцо jsdom не показывает; его ловят tests/e2e/design-system/keyboard.spec.ts.
+  it('кольцо фокуса: контур 2px на токене accent при focus-visible и в галерее (data-preview-focus)', () => {
+    const tokens = focusRing.split(' ');
+    expect(tokens).toContain('focus-visible:outline-2');
+    expect(tokens).toContain('data-preview-focus:outline-2');
+    expect(tokens).toContain('outline-accent');
+  });
+
+  it('кнопка получает кольцо фокуса из общего focusRing', () => {
+    render(<Button>Go</Button>);
+    const { classList } = screen.getByRole('button');
+    for (const token of focusRing.split(' ')) expect(classList.contains(token), token).toBe(true);
   });
 
   it('фокус переходит на кнопку клавишей Tab, на выключенную - нет', async () => {
@@ -64,11 +77,35 @@ describe('Button', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'On' }));
   });
 
-  it.each(['primary', 'default', 'quiet', 'danger'] as const)(
-    'вариант %s рендерится',
-    (variant) => {
-      render(<Button variant={variant}>V</Button>);
-      expect(screen.getByRole('button').className).not.toBe('');
+  const variants = ['primary', 'default', 'quiet', 'danger'] as const;
+
+  it.each(variants)(
+    'вариант %s: свои классы из buttonVariantClass, кнопка остаётся рабочей',
+    async (variant) => {
+      const onClick = vi.fn();
+      render(
+        <Button variant={variant} onClick={onClick}>
+          V
+        </Button>,
+      );
+      const button = screen.getByRole('button', { name: 'V' });
+      for (const token of buttonVariantClass[variant].split(' ')) {
+        expect(button.classList.contains(token), token).toBe(true);
+      }
+      await userEvent.click(button);
+      expect(onClick).toHaveBeenCalledTimes(1);
     },
   );
+
+  it('варианты различаются между собой и отсутствие variant равно default', () => {
+    const classes = variants.map((variant) => {
+      const { unmount } = render(<Button variant={variant}>V</Button>);
+      const cls = screen.getByRole('button').className;
+      unmount();
+      return cls;
+    });
+    expect(new Set(classes).size).toBe(variants.length);
+    render(<Button>V</Button>);
+    expect(screen.getByRole('button').className).toBe(classes[variants.indexOf('default')]);
+  });
 });

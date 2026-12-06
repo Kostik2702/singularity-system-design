@@ -2,6 +2,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { focusRing } from '../button/button';
 import { Switch } from './switch';
 
 afterEach(cleanup);
@@ -52,10 +53,13 @@ describe('Switch', () => {
     expect((el as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it('видимый фокус на токене accent', () => {
+  it('сфокусированный клавишей переключатель в :focus-visible и несёт общее кольцо focusRing', async () => {
     render(<Switch aria-label="Snap" />);
-    const cls = screen.getByRole('switch').className;
-    expect(cls).toContain('focus-visible:outline-2');
-    expect(cls).toContain('outline-accent');
+    await userEvent.tab();
+    const el = screen.getByRole('switch');
+    expect(document.activeElement).toBe(el);
+    expect(el.matches(':focus-visible')).toBe(true);
+    for (const token of focusRing.split(' '))
+      expect(el.classList.contains(token), token).toBe(true);
   });
 });

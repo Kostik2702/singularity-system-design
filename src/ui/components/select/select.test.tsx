@@ -2,6 +2,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createRef, useState } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { focusRing } from '../button/button';
 import { Select, type SelectOption } from './select';
 
 // jsdom не знает этих API, а Radix Select их вызывает.
@@ -108,12 +109,19 @@ describe('Select', () => {
     expect(trigger.textContent).toContain('Choose');
   });
 
-  it('высота поля 32 и видимый фокус на accent', () => {
+  it('высота поля 32 (h-control-md): jsdom не считает вёрстку, размер закреплён именем токена', () => {
     render(<Select label="Type" options={options} />);
-    const cls = screen.getByLabelText('Type').className;
-    expect(cls).toContain('h-control-md');
-    expect(cls).toContain('focus-visible:outline-2');
-    expect(cls).toContain('outline-accent');
+    expect(screen.getByLabelText('Type').className).toContain('h-control-md');
+  });
+
+  it('триггер, сфокусированный клавишей, в :focus-visible и несёт общее кольцо focusRing', async () => {
+    render(<Select label="Type" options={options} />);
+    await userEvent.tab();
+    const el = screen.getByLabelText('Type');
+    expect(document.activeElement).toBe(el);
+    expect(el.matches(':focus-visible')).toBe(true);
+    for (const token of focusRing.split(' '))
+      expect(el.classList.contains(token), token).toBe(true);
   });
 });
 

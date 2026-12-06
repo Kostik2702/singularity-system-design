@@ -2,6 +2,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { focusRing } from '../button/button';
 import { IconButton } from './icon-button';
 
 afterEach(cleanup);
@@ -22,7 +23,7 @@ describe('IconButton', () => {
     expect(el.getAttribute('type')).toBe('button');
   });
 
-  it('размеры 30 и 24', () => {
+  it('размеры 30 и 24 (jsdom не считает вёрстку: размер закреплён именем токена)', () => {
     render(
       <>
         <IconButton icon="plus" aria-label="a" />
@@ -47,12 +48,18 @@ describe('IconButton', () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
-  it('фокус клавишей Tab и видимый фокус на accent', async () => {
-    render(<IconButton icon="plus" aria-label="a" />);
+  it('фокус клавишей Tab: элемент в :focus-visible и несёт общее кольцо focusRing; выключенная пропускается', async () => {
+    render(
+      <>
+        <IconButton icon="plus" aria-label="off" disabled />
+        <IconButton icon="plus" aria-label="on" />
+      </>,
+    );
     await userEvent.tab();
-    const el = screen.getByRole('button');
+    const el = screen.getByRole('button', { name: 'on' });
     expect(document.activeElement).toBe(el);
-    expect(el.className).toContain('focus-visible:outline-2');
-    expect(el.className).toContain('outline-accent');
+    expect(el.matches(':focus-visible')).toBe(true);
+    for (const token of focusRing.split(' '))
+      expect(el.classList.contains(token), token).toBe(true);
   });
 });
