@@ -1,0 +1,92 @@
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { RadioCard, type RadioCardOption } from './radio-card';
+
+afterEach(cleanup);
+
+const options: RadioCardOption[] = [
+  { value: 'png', title: 'PNG', description: 'Raster picture' },
+  { value: 'svg', title: 'SVG', description: 'Vector picture' },
+  { value: 'md', title: 'Markdown' },
+];
+
+function Controlled({ onChange }: { onChange?: (value: string) => void }) {
+  const [value, setValue] = useState('png');
+  return (
+    <RadioCard
+      aria-label="Format"
+      options={options}
+      value={value}
+      onValueChange={(next) => {
+        setValue(next);
+        onChange?.(next);
+      }}
+    />
+  );
+}
+
+describe('RadioCard', () => {
+  it('роли radiogroup и radio, имя из заголовка, описание из пояснения', () => {
+    render(<Controlled />);
+    expect(screen.getByRole('radiogroup', { name: 'Format' })).toBeTruthy();
+    const png = screen.getByRole('radio', { name: 'PNG' });
+    expect(png.getAttribute('aria-checked')).toBe('true');
+    expect(png.getAttribute('aria-describedby')).toBeTruthy();
+    expect(
+      screen.getByRole('radio', { name: 'Markdown' }).getAttribute('aria-describedby'),
+    ).toBeNull();
+    expect(screen.getAllByRole('radio')).toHaveLength(3);
+  });
+
+  it('стрелки меняют значение', async () => {
+    const onChange = vi.fn();
+    render(<Controlled onChange={onChange} />);
+    await userEvent.tab();
+    expect(document.activeElement).toBe(screen.getByRole('radio', { name: 'PNG' }));
+    await userEvent.keyboard('{ArrowDown>}');
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith('svg'));
+    await userEvent.keyboard('{/ArrowDown}');
+    expect(screen.getByRole('radio', { name: 'SVG' }).getAttribute('aria-checked')).toBe('true');
+    await userEvent.keyboard('{ArrowUp>}');
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith('png'));
+    await userEvent.keyboard('{/ArrowUp}');
+  });
+
+  it('выключенная группа не меняет значение и не зовёт обработчик', async () => {
+    const onValueChange = vi.fn();
+    render(
+      <RadioCard
+        aria-label="Format"
+        options={options}
+        value="png"
+        disabled
+        onValueChange={onValueChange}
+      />,
+    );
+    const svg = screen.getByRole('radio', { name: 'SVG' });
+    await userEvent.click(svg);
+    svg.focus();
+    await userEvent.keyboard('{ArrowDown} ');
+    expect(onValueChange).not.toHaveBeenCalled();
+    expect(screen.getByRole('radio', { name: 'PNG' }).getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('выключенная карточка не выбирается', async () => {
+    const onValueChange = vi.fn();
+    render(
+      <RadioCard
+        aria-label="Format"
+        options={[
+          { value: 'png', title: 'PNG' },
+          { value: 'svg', title: 'SVG', disabled: true },
+        ]}
+        value="png"
+        onValueChange={onValueChange}
+      />,
+    );
+    await userEvent.click(screen.getByRole('radio', { name: 'SVG' }));
+    expect(onValueChange).not.toHaveBeenCalled();
+  });
+});

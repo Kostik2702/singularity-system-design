@@ -1,10 +1,7 @@
-import type { ReactNode } from 'react';
+import type { GalleryDefinition } from '../../gallery/types';
 import { Input } from './input';
 
-const gallery: {
-  title: string;
-  examples: { name: string; render: () => ReactNode }[];
-} = {
+const gallery: GalleryDefinition = {
   title: 'Input',
   examples: [
     { name: 'normal', render: () => <Input label="Name" defaultValue="Chat Server" /> },

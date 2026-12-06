@@ -1,12 +1,9 @@
-import type { ReactNode } from 'react';
+import type { GalleryDefinition } from '../../gallery/types';
 import { IconButton } from './icon-button';
 
 const sizes = [30, 24] as const;
 
-const gallery: {
-  title: string;
-  examples: { name: string; render: () => ReactNode }[];
-} = {
+const gallery: GalleryDefinition = {
   title: 'IconButton',
   examples: [
     ...sizes.flatMap((size) => [

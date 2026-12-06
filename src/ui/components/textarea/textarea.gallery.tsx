@@ -1,12 +1,9 @@
-import type { ReactNode } from 'react';
+import type { GalleryDefinition } from '../../gallery/types';
 import { Textarea } from './textarea';
 
 const text = 'Holds client connections.';
 
-const gallery: {
-  title: string;
-  examples: { name: string; render: () => ReactNode }[];
-} = {
+const gallery: GalleryDefinition = {
   title: 'Textarea',
   examples: [
     { name: 'normal', render: () => <Textarea label="Description" defaultValue={text} /> },

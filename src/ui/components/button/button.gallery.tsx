@@ -1,12 +1,9 @@
-import type { ReactNode } from 'react';
+import type { GalleryDefinition } from '../../gallery/types';
 import { Button, type ButtonVariant } from './button';
 
 const variants: ButtonVariant[] = ['primary', 'default', 'quiet', 'danger'];
 
-const gallery: {
-  title: string;
-  examples: { name: string; render: () => ReactNode }[];
-} = {
+const gallery: GalleryDefinition = {
   title: 'Button',
   examples: variants.flatMap((variant) => [
     { name: `${variant} / normal`, render: () => <Button variant={variant}>Label</Button> },

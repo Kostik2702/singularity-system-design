@@ -1,10 +1,7 @@
-import type { ReactNode } from 'react';
+import type { GalleryDefinition } from '../../gallery/types';
 import { Icon, iconNames } from './icon';
 
-const gallery: {
-  title: string;
-  examples: { name: string; render: () => ReactNode }[];
-} = {
+const gallery: GalleryDefinition = {
   title: 'Icon',
   examples: [
     ...iconNames.map((name) => ({

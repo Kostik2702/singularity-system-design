@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { GalleryDefinition } from '../../gallery/types';
 import { Select, type SelectOption } from './select';
 
 const options: SelectOption[] = [
@@ -8,10 +8,7 @@ const options: SelectOption[] = [
   { value: 'cache', label: 'Cache', disabled: true },
 ];
 
-const gallery: {
-  title: string;
-  examples: { name: string; render: () => ReactNode }[];
-} = {
+const gallery: GalleryDefinition = {
   title: 'Select',
   examples: [
     {
@@ -40,6 +37,7 @@ const gallery: {
     },
     {
       name: 'open (list)',
+      overlay: true,
       render: () => <Select label="Type" options={options} defaultValue="service" defaultOpen />,
     },
   ],

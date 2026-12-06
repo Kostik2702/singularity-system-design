@@ -1,0 +1,161 @@
+import { cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { THEME_ATTRIBUTE } from '../theme';
+import Gallery from './index';
+import type { GalleryDefinition } from './types';
+
+// Radix Select (пример с открытым списком) и Tooltip требуют этих API в jsdom.
+beforeAll(() => {
+  Element.prototype.scrollIntoView = vi.fn();
+  Element.prototype.hasPointerCapture = vi.fn(() => false);
+  Element.prototype.setPointerCapture = vi.fn();
+  Element.prototype.releasePointerCapture = vi.fn();
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+const modules = import.meta.glob<{ default: GalleryDefinition }>('../components/*/*.gallery.tsx', {
+  eager: true,
+});
+const entries = Object.entries(modules);
+
+const stateful = [
+  'Button',
+  'IconButton',
+  'Input',
+  'Textarea',
+  'Select',
+  'Switch',
+  'SegmentedControl',
+  'RadioCard',
+  'ListItem',
+  'Dialog',
+  'Tooltip',
+];
+
+describe('галереи компонентов', () => {
+  it('найдены все двенадцать файлов галереи', () => {
+    expect(
+      entries.map(([path]) => path.split('/').pop()?.replace('.gallery.tsx', '')).sort(),
+    ).toEqual([
+      'button',
+      'dialog',
+      'icon',
+      'icon-button',
+      'input',
+      'list-item',
+      'radio-card',
+      'segmented',
+      'select',
+      'switch',
+      'textarea',
+      'tooltip',
+    ]);
+  });
+
+  it('названия галерей не повторяются', () => {
+    const titles = entries.map(([, mod]) => mod.default.title);
+    expect(new Set(titles).size).toBe(titles.length);
+  });
+
+  describe.each(entries)('%s', (_path, mod) => {
+    const gallery = mod.default;
+
+    it('есть примеры с уникальными именами', () => {
+      expect(gallery.title).not.toBe('');
+      expect(gallery.examples.length).toBeGreaterThan(0);
+      const names = gallery.examples.map((e) => e.name);
+      expect(new Set(names).size).toBe(names.length);
+    });
+
+    it('каждый пример рендерится без ошибок и предупреждений', () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      for (const example of gallery.examples) {
+        const { container, unmount } = render(<>{example.render()}</>);
+        expect(container.innerHTML, example.name).not.toBe('');
+        unmount();
+      }
+      expect(error).not.toHaveBeenCalled();
+    });
+
+    it('показывает обычное состояние, наведение, фокус и выключено', () => {
+      if (!stateful.includes(gallery.title)) return;
+      const names = gallery.examples.map((e) => e.name).join('|');
+      for (const state of ['hover', 'focus', 'disabled']) expect(names).toContain(state);
+    });
+  });
+});
+
+describe('страница галереи', () => {
+  const overlayLabels = entries.flatMap(([, mod]) =>
+    mod.default.examples.filter((e) => e.overlay).map((e) => `${mod.default.title} / ${e.name}`),
+  );
+
+  it('показывает data-gallery-item для каждого примера каждого компонента', () => {
+    const { container } = render(<Gallery />);
+    const expected = entries.flatMap(([, mod]) =>
+      mod.default.examples.map((e) => `${mod.default.title} / ${e.name}`),
+    );
+    const shown = [...container.querySelectorAll('[data-gallery-item]')].map((el) =>
+      el.getAttribute('data-gallery-item'),
+    );
+    expect(shown.sort()).toEqual(expected.sort());
+    expect(new Set(shown).size).toBe(shown.length);
+  });
+
+  it('примеры с overlay не смонтированы до нажатия кнопки и смонтированы после', async () => {
+    expect(overlayLabels).toContain('Select / open (list)');
+    const { container } = render(<Gallery />);
+    const item = container.querySelector('[data-gallery-item="Select / open (list)"]');
+    if (!item) throw new Error('обёртка примера не найдена');
+    expect(item.querySelector('button[role="combobox"]')).toBeNull();
+    expect(screen.queryByRole('listbox')).toBeNull();
+    // остальные примеры отрисованы сразу: страница не скрыта и не заблокирована
+    expect(container.closest('[aria-hidden="true"]')).toBeNull();
+    expect(screen.getAllByRole('combobox').length).toBe(5);
+
+    const show = item.querySelector<HTMLElement>('[data-gallery-show="Select / open (list)"]');
+    if (!show) throw new Error('кнопка показа не найдена');
+    await userEvent.click(show);
+    expect(item.querySelector('button[role="combobox"]')).not.toBeNull();
+    expect(await screen.findByRole('listbox')).toBeTruthy();
+  });
+
+  it('кнопка показа есть только у примеров с overlay', () => {
+    const { container } = render(<Gallery />);
+    const labels = [...container.querySelectorAll('[data-gallery-show]')].map((el) =>
+      el.getAttribute('data-gallery-show'),
+    );
+    expect(labels).toEqual(overlayLabels);
+  });
+
+  it('разделы идут по алфавиту title', () => {
+    const { container } = render(<Gallery />);
+    const titles = [...container.querySelectorAll('section > h2')].map((h) => h.textContent ?? '');
+    expect(titles).toEqual([...titles].sort((a, b) => a.localeCompare(b)));
+    expect(titles).toHaveLength(entries.length);
+  });
+
+  it('переключатель темы меняет data-theme на всей странице', async () => {
+    document.documentElement.removeAttribute(THEME_ATTRIBUTE);
+    render(<Gallery />);
+    expect(screen.getByTestId('gallery-theme').getAttribute('role')).toBe('radiogroup');
+    const root = document.documentElement;
+    await userEvent.click(screen.getByRole('radio', { name: 'light' }));
+    expect(root.getAttribute(THEME_ATTRIBUTE)).toBe('light');
+    await userEvent.click(screen.getByRole('radio', { name: 'dark' }));
+    expect(root.getAttribute(THEME_ATTRIBUTE)).toBe('dark');
+  });
+});
