@@ -110,6 +110,51 @@ describe('Dialog', () => {
     error.mockRestore();
   });
 
+  it('inline-окно не держит фокус: Tab с последней кнопки уходит наружу, Shift+Tab с первой тоже', async () => {
+    render(
+      <>
+        <Button>Before</Button>
+        <Dialog
+          inline
+          open
+          title="Static"
+          description="Shown in place."
+          actions={
+            <>
+              <Button variant="quiet">Cancel</Button>
+              <Button variant="primary">Delete</Button>
+            </>
+          }
+        />
+        <Button>After</Button>
+      </>,
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Static' });
+    expect(dialog.hasAttribute('aria-describedby')).toBe(true);
+    expect(document.querySelector('[data-radix-focus-guard]')).toBeNull();
+
+    await userEvent.tab();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Before' }));
+    await userEvent.tab();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' }));
+    await userEvent.tab();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Delete' }));
+    await userEvent.tab();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'After' }));
+    expect(dialog.contains(document.activeElement)).toBe(false);
+
+    await userEvent.tab({ shift: true });
+    await userEvent.tab({ shift: true });
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' }));
+    await userEvent.tab({ shift: true });
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Before' }));
+  });
+
+  it('inline-окно скрыто при open=false', () => {
+    render(<Dialog inline open={false} title="Hidden" />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('inline-окно не закрывается по Esc, если значение управляется снаружи', async () => {
     render(<Dialog inline open title="Static" />);
     await userEvent.keyboard('{Escape}');

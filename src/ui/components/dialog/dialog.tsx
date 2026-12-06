@@ -1,4 +1,5 @@
 import * as RadixDialog from '@radix-ui/react-dialog';
+import { useId } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 
 export type DialogProps = {
@@ -13,7 +14,10 @@ export type DialogProps = {
   children?: ReactNode;
   /** Кнопки внизу справа; закрывающая кнопка оборачивается в DialogClose. */
   actions?: ReactNode;
-  /** Только для галереи: окно рисуется на месте, без портала, затемнения и ловушки фокуса. */
+  /**
+   * Только для галереи: окно рисуется на месте, без портала, затемнения и ловушки фокуса.
+   * Показано, пока open (или defaultOpen) истинно; Esc и фокус Radix не обрабатывает.
+   */
   inline?: boolean;
 };
 
@@ -34,13 +38,17 @@ export function Dialog({
   actions,
   inline = false,
 }: DialogProps) {
+  const titleId = useId();
+  const descriptionId = useId();
   // Без описания Radix предупреждает об отсутствии Description; явный undefined это снимает.
   const noDescription = description ? {} : { 'aria-describedby': undefined };
   const content = (
     <>
-      <RadixDialog.Title className="text-title text-text">{title}</RadixDialog.Title>
+      <RadixDialog.Title id={titleId} className="text-title text-text">
+        {title}
+      </RadixDialog.Title>
       {description ? (
-        <RadixDialog.Description className="text-body text-muted">
+        <RadixDialog.Description id={descriptionId} className="text-body text-muted">
           {description}
         </RadixDialog.Description>
       ) : null}
@@ -58,13 +66,19 @@ export function Dialog({
     >
       {trigger ? <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger> : null}
       {inline ? (
-        <RadixDialog.Content
-          {...noDescription}
-          onOpenAutoFocus={(event) => event.preventDefault()}
-          className={`relative ${panelClass}`}
-        >
-          {content}
-        </RadixDialog.Content>
+        // Radix.Content всегда оборачивает содержимое в FocusScope с loop (Tab по кругу) и ставит
+        // защитные элементы фокуса по краям body, даже при modal=false. Поэтому inline рисуется
+        // обычным div с теми же ролью и подписями.
+        (open ?? defaultOpen) ? (
+          <div
+            role="dialog"
+            aria-labelledby={titleId}
+            aria-describedby={description ? descriptionId : undefined}
+            className={`relative ${panelClass}`}
+          >
+            {content}
+          </div>
+        ) : null
       ) : (
         <RadixDialog.Portal>
           <RadixDialog.Overlay className="fixed inset-0 z-40 bg-canvas/70" />
