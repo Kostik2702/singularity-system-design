@@ -563,6 +563,48 @@ describe('renameSchema', () => {
       created.schema.id,
     );
   });
+
+  it('when project.json fails, the schema file goes back byte for byte, so both names stay the old one', async () => {
+    const { storage, project } = await setup(new FlakyStorage());
+    const created = unwrap(await createSchema(storage, project, 'Overview', at(T1)));
+    const file = '/projects/chat-app/schemas/overview.json';
+    // Unknown field and odd formatting: only the raw text restores these.
+    const raw = `{ "extra": [1,  2],\n${(await storage.readText(file)).trimStart().slice(1)}`;
+    await storage.writeText(file, raw);
+    const manifestBefore = await storage.readText('/projects/chat-app/project.json');
+    storage.failWrite = isProject;
+
+    const result = await renameSchema(storage, created.project, created.schema.id, 'New', at(T2));
+
+    expect(result).toMatchObject({ ok: false, error: { code: 'io' } });
+    storage.failWrite = null;
+    expect(await storage.readText(file)).toBe(raw);
+    expect(await storage.readText('/projects/chat-app/project.json')).toBe(manifestBefore);
+    const reopened = unwrap(await openProject(storage, project.dir));
+    expect(reopened.manifest.schemas[0]?.name).toBe('Overview');
+    expect(unwrap(await loadSchema(storage, reopened, created.schema.id)).name).toBe('Overview');
+  });
+
+  it('when the rollback fails too, the original project.json error comes back and nothing throws', async () => {
+    const { storage, project } = await setup(new FlakyStorage());
+    const created = unwrap(await createSchema(storage, project, 'Overview', at(T1)));
+    storage.failWrite = isProject;
+    const manifestWrite = storage.writeText.bind(storage);
+    let schemaWrites = 0;
+    storage.writeText = async (path, text) => {
+      if (isSchemaFile(path) && ++schemaWrites === 2)
+        throw new StorageError('io', 'injected rollback failure', { path });
+      return manifestWrite(path, text);
+    };
+
+    const result = await renameSchema(storage, created.project, created.schema.id, 'New', at(T2));
+
+    expect(schemaWrites).toBe(2);
+    expect(result).toEqual({
+      ok: false,
+      error: { code: 'io', path: '/projects/chat-app/project.json', storageCode: 'io' },
+    });
+  });
 });
 
 describe('deleteSchema', () => {
@@ -730,6 +772,30 @@ describe('loadSchema and saveSchema', () => {
     expect(unwrap(await loadSchema(storage, created.project, created.schema.id))).toEqual(
       created.schema,
     );
+  });
+
+  it('when project.json fails, the schema file keeps the new data and the next save aligns the name', async () => {
+    const { storage, project } = await setup(new FlakyStorage());
+    const created = unwrap(await createSchema(storage, project, 'Overview', at(T1)));
+    const edited: SchemaFile = {
+      ...created.schema,
+      name: 'Big picture',
+      nodes: [{ id: 'n_ui', type: 'client', name: 'Chat UI' }],
+      layout: { nodes: { n_ui: { x: 72, y: 268 } }, edges: {} },
+    };
+    storage.failWrite = isProject;
+
+    const result = await saveSchema(storage, created.project, edited, at(T2));
+
+    expect(result).toMatchObject({ ok: false, error: { code: 'io' } });
+    storage.failWrite = null;
+    const reopened = unwrap(await openProject(storage, project.dir));
+    expect(reopened).toEqual(created.project);
+    expect(unwrap(await loadSchema(storage, reopened, edited.id))).toEqual(edited);
+
+    const healed = unwrap(await saveSchema(storage, reopened, edited, at(T3)));
+    expect(healed.manifest.schemas[0]?.name).toBe('Big picture');
+    expect(unwrap(await openProject(storage, project.dir))).toEqual(healed);
   });
 
   it('loadSchema: unknown id, missing file, broken file, newer file', async () => {

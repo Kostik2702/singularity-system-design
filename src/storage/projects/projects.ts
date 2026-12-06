@@ -253,6 +253,9 @@ export async function createSchema(
 
 /**
  * Changes the name in the schema file and in `project.json`; the file name stays. Same write order as `createSchema`.
+ * When the `project.json` write fails, the schema file is put back to the exact text it had before (best effort)
+ * and the original `project.json` error is returned, so the two names still agree; if the rollback fails too,
+ * the original error is still the one returned.
  */
 export async function renameSchema(
   adapter: StorageAdapter,
@@ -267,17 +270,27 @@ export async function renameSchema(
   if (!located.ok) return located;
   const { path, index } = located.value;
 
-  const loaded = await readParsed(adapter, path, parseSchemaFile);
-  if (!loaded.ok) return loaded;
+  // The raw text, not a re-serialisation: the rollback must restore the file byte for byte.
+  const read = await attempt(path, () => adapter.readText(path));
+  if (!read.ok) return read;
+  const before = read.value;
+  const parsed = parseSchemaFile(before);
+  if (!parsed.ok) return fail(fromFormat(parsed, path));
   const written = await attempt(path, () =>
-    adapter.writeText(path, serializeSchema({ ...loaded.value, name: title })),
+    adapter.writeText(path, serializeSchema({ ...parsed.data, name: title })),
   );
   if (!written.ok) return written;
 
   const schemas = project.manifest.schemas.map((entry, i) =>
     i === index ? { ...entry, name: title } : entry,
   );
-  return writeManifest(adapter, project.dir, touched(project, { schemas }, timestamp(options)));
+  const saved = await writeManifest(
+    adapter,
+    project.dir,
+    touched(project, { schemas }, timestamp(options)),
+  );
+  if (!saved.ok) await attempt(path, () => adapter.writeText(path, before));
+  return saved;
 }
 
 /**
@@ -307,7 +320,10 @@ export async function deleteSchema(
 
 /**
  * Writes the schema into its file, then sets `updatedAt` and the schema's name (taken from `schema.name`) in
- * `project.json`, so the two always agree. The schema must already be in the project.
+ * `project.json`. The schema must already be in the project. If the `project.json` write fails, the error is
+ * returned and nothing is rolled back: the schema file already holds the new data (the user's data wins), while
+ * `project.json` keeps the previous name and `updatedAt`. The schema file is the source of truth for the name;
+ * the next successful save brings `project.json` back in line.
  */
 export async function saveSchema(
   adapter: StorageAdapter,
