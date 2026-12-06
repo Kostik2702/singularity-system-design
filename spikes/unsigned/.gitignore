@@ -1,0 +1,6 @@
+*
+!.gitignore
+!README.md
+!windows.swift
+!observe.sh
+!start.command
