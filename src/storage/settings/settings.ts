@@ -13,6 +13,8 @@ export interface Settings {
   autosave: boolean;
   /** null = the platform default path (resolved by the caller). */
   projectsRoot: string | null;
+  /** Project folder -> absolute path of the export folder chosen for it. Absent until a folder is chosen. */
+  exportFolders?: Record<string, string>;
   [unknownKey: string]: unknown;
 }
 
@@ -38,14 +40,31 @@ const LANGUAGES: readonly unknown[] = ['en', 'ru', 'uk', null];
 const THEMES: readonly unknown[] = ['dark', 'light', 'system'];
 
 // Contract order of the known keys; also the order they are written in.
-const KNOWN_KEYS = ['formatVersion', 'language', 'theme', 'autosave', 'projectsRoot'] as const;
+const KNOWN_KEYS = [
+  'formatVersion',
+  'language',
+  'theme',
+  'autosave',
+  'projectsRoot',
+  'exportFolders',
+] as const;
 type KnownKey = (typeof KNOWN_KEYS)[number];
+
+function isStringMap(value: unknown): boolean {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    Object.values(value).every((entry) => typeof entry === 'string')
+  );
+}
 
 const validators: Record<Exclude<KnownKey, 'formatVersion'>, (value: unknown) => boolean> = {
   language: (value) => LANGUAGES.includes(value),
   theme: (value) => THEMES.includes(value),
   autosave: (value) => typeof value === 'boolean',
   projectsRoot: (value) => value === null || typeof value === 'string',
+  exportFolders: isStringMap,
 };
 
 function isKnownKey(key: string): key is KnownKey {
@@ -118,6 +137,15 @@ export async function loadSettings(
     } else {
       known[key] = DEFAULT_SETTINGS[key];
       invalid(key);
+    }
+  }
+
+  // Optional: an absent or invalid value leaves the key out (the default is "no folder chosen").
+  if ('exportFolders' in record) {
+    if (validators.exportFolders(record['exportFolders'])) {
+      known['exportFolders'] = record['exportFolders'];
+    } else {
+      invalid('exportFolders');
     }
   }
 

@@ -5,6 +5,7 @@ import { sampleSchema } from '../../canvas/fixtures';
 import { initI18n } from '../../i18n';
 import type { SchemaFile } from '../../model';
 import { MemoryStorage } from '../../storage/adapters/memory/memory-storage';
+import { loadSettings, saveSettings, type Settings } from '../../storage/settings';
 import { createProject, createSchema, saveSchema, type Project } from '../../storage/projects';
 import { AppContextProvider } from '../app-context';
 import type { AppContextValue } from '../app-context';
@@ -51,11 +52,34 @@ async function makeProject(storage: MemoryStorage, name: string) {
   return { project, current };
 }
 
+const SETTINGS_PATH = '/cfg/settings.json';
+
+/** What src/app builds: settings read from the file, updateSettings writes the file (a failure is a result). */
+async function appContext(storage: MemoryStorage, pick: string | null): Promise<AppContextValue> {
+  let current: Settings = (await loadSettings(storage, SETTINGS_PATH)).settings;
+  return {
+    storage,
+    get settings() {
+      return current;
+    },
+    updateSettings: async (patch: Partial<Settings>) => {
+      current = { ...current, ...patch };
+      try {
+        await saveSettings(storage, SETTINGS_PATH, current);
+        return { ok: true };
+      } catch (error) {
+        return { ok: false, error };
+      }
+    },
+    platform: { kind: 'web', pickDirectory: async () => pick, defaultProjectsRoot: ROOT },
+  } as unknown as AppContextValue;
+}
+
 interface Options {
   pick?: string | null;
   renderer?: SheetRenderer;
   empty?: boolean;
-  /** The chosen folder is remembered per project folder, so tests that pick one use a project of their own. */
+  /** Which project of a shared storage; the default makes a new storage and a new project. */
   name?: string;
 }
 
@@ -66,21 +90,26 @@ async function setup({
   name = 'Chat',
 }: Options = {}) {
   const storage = new MemoryStorage();
+  await storage.mkdir('/cfg');
   const { project, current } = await makeProject(storage, name);
   const schema: SchemaFile = empty
     ? { ...current, nodes: [], edges: [], layout: { nodes: {}, edges: {} } }
     : current;
   const onClose = vi.fn();
-  const value = {
-    storage,
-    platform: { kind: 'web', pickDirectory: async () => pick, defaultProjectsRoot: ROOT },
-  } as unknown as AppContextValue;
+  const value = await appContext(storage, pick);
   render(
     <AppContextProvider value={value}>
       <ExportDialog open onClose={onClose} project={project} schema={schema} renderer={renderer} />
     </AppContextProvider>,
   );
-  return { storage, project, onClose, user: userEvent.setup(), dir: `${project.dir}/export` };
+  return {
+    storage,
+    project,
+    schema,
+    onClose,
+    user: userEvent.setup(),
+    dir: `${project.dir}/export`,
+  };
 }
 
 const stems = (project: Project) =>
@@ -90,6 +119,29 @@ const stems = (project: Project) =>
   });
 
 const listed = () => screen.getAllByTestId('export-result-file').map((el) => el.textContent);
+
+const PICKED = '/elsewhere/out';
+
+async function openAgain(
+  storage: MemoryStorage,
+  project: Project,
+  current: SchemaFile,
+  pick: string | null = null,
+) {
+  // A new run of the app: the settings are read from the file again, the dialog is mounted anew.
+  cleanup();
+  render(
+    <AppContextProvider value={await appContext(storage, pick)}>
+      <ExportDialog
+        open
+        onClose={() => undefined}
+        project={project}
+        schema={current}
+        renderer={fakeRenderer}
+      />
+    </AppContextProvider>,
+  );
+}
 
 describe('ExportDialog', () => {
   it('starts with the current diagram, Markdown and the export folder of the project', async () => {
@@ -284,5 +336,67 @@ describe('ExportDialog', () => {
     expect(within(screen.getByTestId('export-cancel')).queryByText('Cancel')).toBeNull();
     await user.click(screen.getByTestId('export-cancel'));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  describe('remembering the folder between launches', () => {
+    it('writes the chosen folder to the settings file; a new run shows it and exports into it', async () => {
+      const { storage, user, project, schema: current } = await setup({ pick: PICKED });
+      await user.click(screen.getByTestId('export-choose-folder'));
+      await waitFor(() => expect(screen.getByTestId('export-folder').textContent).toBe(PICKED));
+      await waitFor(async () =>
+        expect(JSON.parse(await storage.readText(SETTINGS_PATH)).exportFolders).toEqual({
+          [project.dir]: PICKED,
+        }),
+      );
+
+      await openAgain(storage, project, current);
+      expect(screen.getByTestId('export-folder').textContent).toBe(PICKED);
+      await userEvent.click(screen.getByTestId('export-run'));
+      await screen.findByTestId('export-result');
+      expect(listed()).toEqual([`${PICKED}/${stems(project)[0]}.md`]);
+      expect(await storage.exists(`${project.dir}/export`)).toBe(false);
+    });
+
+    it('keeps a folder per project; a project without a choice exports into its own export folder', async () => {
+      const { storage, user, project, schema: current } = await setup({ pick: PICKED });
+      await user.click(screen.getByTestId('export-choose-folder'));
+      await waitFor(() => expect(screen.getByTestId('export-folder').textContent).toBe(PICKED));
+      await waitFor(async () => expect(await storage.readText(SETTINGS_PATH)).toContain(PICKED));
+
+      const other = await makeProject(storage, 'Other');
+      await openAgain(storage, other.project, other.current);
+      expect(screen.getByTestId('export-folder').textContent).toBe(`${other.project.dir}/export`);
+
+      await openAgain(storage, project, current);
+      expect(screen.getByTestId('export-folder').textContent).toBe(PICKED);
+
+      await openAgain(storage, other.project, other.current, '/second/out');
+      await userEvent.click(screen.getByTestId('export-choose-folder'));
+      await waitFor(() =>
+        expect(screen.getByTestId('export-folder').textContent).toBe('/second/out'),
+      );
+      await waitFor(async () =>
+        expect(JSON.parse(await storage.readText(SETTINGS_PATH)).exportFolders).toEqual({
+          [project.dir]: PICKED,
+          [other.project.dir]: '/second/out',
+        }),
+      );
+    });
+
+    it('a failed settings write shows a warning and the export still goes into the chosen folder', async () => {
+      const { storage, user, project } = await setup({ pick: PICKED });
+      expect(screen.queryByTestId('export-folder-warning')).toBeNull();
+      storage.failNextWrite();
+      await user.click(screen.getByTestId('export-choose-folder'));
+      const warning = await screen.findByTestId('export-folder-warning');
+      expect(warning.textContent).toContain('could not be saved');
+      expect(screen.getByTestId('export-folder').textContent).toBe(PICKED);
+      expect(await storage.exists(SETTINGS_PATH)).toBe(false);
+
+      await user.click(screen.getByTestId('export-run'));
+      await screen.findByTestId('export-result');
+      expect(listed()).toEqual([`${PICKED}/${stems(project)[0]}.md`]);
+      expect(screen.queryByTestId('export-error')).toBeNull();
+    });
   });
 });

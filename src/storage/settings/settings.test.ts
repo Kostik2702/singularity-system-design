@@ -126,6 +126,36 @@ describe('loadSettings', () => {
     expect(result.warnings).toEqual([]);
   });
 
+  it('an old file without exportFolders reads without warnings and without the key', async () => {
+    const result = await loadSettings(
+      await storageWith('{ "formatVersion": 1, "theme": "light" }'),
+      PATH,
+    );
+    expect(result.warnings).toEqual([]);
+    expect('exportFolders' in result.settings).toBe(false);
+  });
+
+  it('reads exportFolders', async () => {
+    const text = JSON.stringify({ exportFolders: { '/p/a': '/out/a', '/p/b': '/out/b' } });
+    const result = await loadSettings(await storageWith(text), PATH);
+    expect(result.settings.exportFolders).toEqual({ '/p/a': '/out/a', '/p/b': '/out/b' });
+    expect(result.warnings).toEqual([]);
+  });
+
+  it.each([['"x"'], ['[]'], ['null'], ['{ "/p/a": 5 }']])(
+    'invalid exportFolders %s: warning and no folders',
+    async (value) => {
+      const result = await loadSettings(
+        await storageWith(`{ "theme": "light", "exportFolders": ${value} }`),
+        PATH,
+      );
+      expect(result.warnings).toHaveLength(1);
+      expect(result.warnings[0]).toMatchObject({ code: 'invalid_value', path: 'exportFolders' });
+      expect(result.settings.exportFolders).toBeUndefined();
+      expect(result.settings.theme).toBe('light');
+    },
+  );
+
   it('does not mutate DEFAULT_SETTINGS through the returned object', async () => {
     const result = await loadSettings(await storageWith(), PATH);
     result.settings.theme = 'light';
@@ -197,6 +227,28 @@ describe('saveSettings', () => {
       '  ]\n' +
       '}\n';
     expect(await storage.readText(PATH)).toBe(expected);
+  });
+
+  it('exportFolders and unknown keys survive load -> save -> load', async () => {
+    const storage = await storageWith(
+      '{ "zoom": 3, "exportFolders": { "/p/a": "/out/a" }, "flags": { "x": [true] } }',
+    );
+    const { settings } = await loadSettings(storage, PATH);
+    await saveSettings(storage, PATH, {
+      ...settings,
+      exportFolders: { ...settings.exportFolders, '/p/b': '/out/b' },
+    });
+    const again = await loadSettings(storage, PATH);
+    expect(again.settings).toEqual({
+      ...DEFAULT_SETTINGS,
+      zoom: 3,
+      flags: { x: [true] },
+      exportFolders: { '/p/a': '/out/a', '/p/b': '/out/b' },
+    });
+    expect(again.warnings).toEqual([]);
+    const text = await storage.readText(PATH);
+    expect(text.indexOf('"exportFolders"')).toBeGreaterThan(text.indexOf('"projectsRoot"'));
+    expect(text.indexOf('"exportFolders"')).toBeLessThan(text.indexOf('"flags"'));
   });
 
   it('unknown keys survive load -> save -> load', async () => {

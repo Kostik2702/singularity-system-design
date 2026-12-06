@@ -29,10 +29,6 @@ export interface ExportDialogProps {
 const SCOPES: ExportScope[] = ['currentDiagram', 'wholeProject'];
 const FORMATS: ExportFormat[] = ['markdown', 'png', 'svg'];
 
-// The chosen folder lives as long as the app runs, not as long as the dialog: the editor remounts it when
-// another schema is opened. Keyed by the project folder. Remembering it between launches is not done.
-const chosenFolders = new Map<string, string>();
-
 const labelClass = 'text-caption text-muted';
 
 export function ExportDialog({
@@ -43,10 +39,11 @@ export function ExportDialog({
   renderer = domSheetRenderer,
 }: ExportDialogProps) {
   const { t } = useTranslation();
-  const { storage, platform } = useAppContext();
+  const { storage, platform, settings, updateSettings } = useAppContext();
   const [scope, setScope] = useState<ExportScope>('currentDiagram');
   const [format, setFormat] = useState<ExportFormat>('markdown');
-  const [chosen, setChosen] = useState(() => chosenFolders.get(project.dir));
+  const [chosen, setChosen] = useState(() => settings.exportFolders?.[project.dir]);
+  const [unsaved, setUnsaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [files, setFiles] = useState<string[] | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -68,10 +65,14 @@ export function ExportDialog({
     try {
       const picked = await platform.pickDirectory();
       if (picked !== null) {
-        chosenFolders.set(project.dir, picked);
         setChosen(picked);
         setFiles(null);
         setError(null);
+        // A failed write does not stop the export: the folder applies to this one, the user is told.
+        const saved = await updateSettings({
+          exportFolders: { ...settings.exportFolders, [project.dir]: picked },
+        });
+        setUnsaved(!saved.ok);
       }
     } catch (cause) {
       setError(cause);
@@ -98,6 +99,7 @@ export function ExportDialog({
   const dismiss = () => {
     setFiles(null);
     setError(null);
+    setUnsaved(false);
     onClose();
   };
 
@@ -187,6 +189,14 @@ export function ExportDialog({
             </Button>
           </div>
         </div>
+        {unsaved ? (
+          <p
+            data-testid="export-folder-warning"
+            className="m-0 text-caption text-muted break-words"
+          >
+            {t('export.folderNotSaved')}
+          </p>
+        ) : null}
         {files !== null ? (
           <div className="flex flex-col gap-1.5">
             <span className={labelClass}>{t('export.result.success', { path: folder })}</span>
