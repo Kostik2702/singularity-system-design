@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { sampleSchema } from './fixtures';
-import { FLOW_NODE_TYPE, layoutPosition, nodeData, takesEdges, toFlowNodes } from './flow-nodes';
+import { NODE_TYPE_KEYS } from '../model/registry';
+import {
+  FLOW_NODE_TYPE,
+  layoutPosition,
+  nodeData,
+  nodeHeight,
+  takesEdges,
+  toFlowNodes,
+} from './flow-nodes';
 
 const none = new Set<string>();
 
@@ -127,4 +135,34 @@ describe('takesEdges', () => {
     );
     expect(takesEdges('note')).toBe(false);
   });
+});
+
+describe('nodeHeight', () => {
+  // numbers of the mockup, written out: a note is 88 px tall, every other node 64 px
+  const expected: Record<string, number> = {
+    client: 64,
+    service: 64,
+    database: 64,
+    cache: 64,
+    queue: 64,
+    gateway: 64,
+    external: 64,
+    note: 88,
+  };
+
+  it('lists every type of the registry, so a new type has to be given a height here', () => {
+    expect(Object.keys(expected).sort()).toEqual([...NODE_TYPE_KEYS].sort());
+  });
+
+  it.each(Object.entries(expected))('is %s -> %i px', (typeKey, height) => {
+    expect(nodeHeight(typeKey)).toBe(height);
+  });
+
+  // a type the registry does not know is drawn as an ordinary node, never as a note
+  it.each(['teleporter', '', 'Note', 'constructor', '__proto__', 'toString'])(
+    'is 64 px for the unknown type %j',
+    (typeKey) => {
+      expect(nodeHeight(typeKey)).toBe(64);
+    },
+  );
 });

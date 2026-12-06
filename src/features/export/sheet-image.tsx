@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import { Canvas } from '../../canvas';
+import { Canvas, nodeHeight } from '../../canvas';
 import { layoutPosition } from '../../canvas/flow-nodes';
-import { NODE_HEIGHT, NODE_WIDTH, NOTE_HEIGHT } from '../../canvas/metrics';
-import { getNodeType, isNodeTypeKey } from '../../model/registry';
+import { NODE_WIDTH } from '../../canvas/metrics';
 import { createEditorStore, EditorProvider } from '../../editor';
 import { exportElementToPng, exportElementToSvg } from '../../export/image';
 import { TitleBlock } from '../editor/title-block';
@@ -38,8 +37,7 @@ export function paneSize({ schema }: SheetJob): PaneSize {
     minX = Math.min(minX, x);
     minY = Math.min(minY, y);
     maxX = Math.max(maxX, x + NODE_WIDTH);
-    const isNote = isNodeTypeKey(node.type) && !getNodeType(node.type).semantic;
-    maxY = Math.max(maxY, y + (isNote ? NOTE_HEIGHT : NODE_HEIGHT));
+    maxY = Math.max(maxY, y + nodeHeight(node.type));
   }
   const hasNodes = schema.nodes.length > 0;
   const width = hasNodes ? (maxX - minX) * FIT_ROOM + 2 * MARGIN : 0;
