@@ -11,6 +11,7 @@ import {
   type NodeTypes,
   type OnBeforeDelete,
   type OnConnect,
+  type OnConnectEnd,
   type OnEdgesChange,
   type OnNodesChange,
 } from '@xyflow/react';
@@ -26,6 +27,7 @@ import {
   acceptsNodeDrag,
   canConnect,
   handleConnect,
+  handleConnectionEnd,
   handleDelete,
   handleDrop,
   handleEdgeChanges,
@@ -50,6 +52,12 @@ export interface CanvasProps {
    * this is the hook to tell the user. Defaults to `console.error`.
    */
   onCommandRejected?: (error: ModelError) => void;
+}
+
+/** Id of the node whose body holds the element (`SchemaNode` marks its box), or null. */
+function nodeIdUnder(target: EventTarget | null): string | null {
+  if (!(target instanceof Element)) return null;
+  return target.closest<HTMLElement>('[data-node-id]')?.dataset.nodeId ?? null;
 }
 
 function logRejected(error: ModelError): void {
@@ -140,6 +148,20 @@ function Sheet({ onCommandRejected = logRejected }: CanvasProps) {
     [deps, schema],
   );
 
+  // a drop on a point arrives in `onConnect`; only a drop on the body of a node is handled here
+  const onConnectEnd = useCallback<OnConnectEnd>(
+    (event, state) =>
+      handleConnectionEnd(
+        {
+          from: state.fromNode?.id ?? null,
+          onHandle: state.toHandle !== null,
+          over: nodeIdUnder(event.target),
+        },
+        { ...deps, getSchema: () => schema, newId: () => newId('e') },
+      ),
+    [deps, schema],
+  );
+
   // React Flow would remove the nodes itself; the editor owns the schema, so it is told instead.
   const onBeforeDelete = useCallback<OnBeforeDelete<SchemaFlowNode>>(
     async ({ nodes: doomed, edges: removed }) => {
@@ -179,6 +201,7 @@ function Sheet({ onCommandRejected = logRejected }: CanvasProps) {
       onNodesChange={onNodesChange}
       onEdgesChange={onEdgesChange}
       onConnect={onConnect}
+      onConnectEnd={onConnectEnd}
       isValidConnection={isValidConnection}
       connectionMode={ConnectionMode.Loose}
       connectionLineType={ConnectionLineType.SmoothStep}

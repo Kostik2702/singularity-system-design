@@ -11,6 +11,7 @@ import {
   applySelectionChanges,
   canConnect,
   handleConnect,
+  handleConnectionEnd,
   handleDelete,
   handleDrop,
   handleEdgeChanges,
@@ -527,6 +528,46 @@ describe('handleConnect', () => {
     const ctx = connectDeps({ dispatch: () => ({ ok: false, error }) });
     handleConnect({ source: 'n_ui', target: 'n_ext' }, ctx.deps);
     expect(ctx.onRejected).toHaveBeenCalledExactlyOnceWith(error);
+  });
+});
+
+describe('handleConnectionEnd', () => {
+  const end = (
+    over: string | null,
+    extra: Partial<Parameters<typeof handleConnectionEnd>[0]> = {},
+  ) => ({
+    from: 'n_ui',
+    onHandle: false,
+    over,
+    ...extra,
+  });
+
+  it('sends exactly one generic addEdge for a drop on the body of another node', () => {
+    const ctx = connectDeps();
+    handleConnectionEnd(end('n_ext'), ctx.deps);
+    expect(ctx.commands).toEqual([
+      { type: 'addEdge', args: { id: 'e_new', type: 'generic', from: 'n_ui', to: 'n_ext' } },
+    ]);
+  });
+
+  it.each([
+    ['a note', end('n_note')],
+    ['the body of the source node itself', end('n_ui')],
+    ['the empty sheet', end(null)],
+    ['a node the schema does not have', end('ghost')],
+    ['a note as the start', end('n_ext', { from: 'n_note' })],
+    ['no connection at all', end('n_ext', { from: null })],
+  ])('sends nothing for a drop on %s', (_what, drop) => {
+    const ctx = connectDeps();
+    handleConnectionEnd(drop, ctx.deps);
+    expect(ctx.commands).toEqual([]);
+    expect(ctx.onRejected).not.toHaveBeenCalled();
+  });
+
+  it('leaves a drop on a point to onConnect, so one drag is not two edges', () => {
+    const ctx = connectDeps();
+    handleConnectionEnd(end('n_ext', { onHandle: true }), ctx.deps);
+    expect(ctx.commands).toEqual([]);
   });
 });
 

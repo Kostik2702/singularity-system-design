@@ -179,6 +179,26 @@ export function handleConnect(connection: ConnectionLike, deps: ConnectDeps): vo
   });
 }
 
+/** Where a connection drag ended, as far as the sheet needs it. */
+export interface ConnectionEnd {
+  /** The node the drag started at; null when React Flow reports no connection. */
+  from: string | null;
+  /** The drag ended on a connection point or inside its pull radius: `onConnect` has handled it (or refused it). */
+  onHandle: boolean;
+  /** The node under the pointer, null over the empty sheet. */
+  over: string | null;
+}
+
+/**
+ * A drag released over the body of a node, away from every connection point, joins the two nodes
+ * like a drop on a point does. A drop on a point is left to `onConnect`, so one drag is never two
+ * edges; the node itself does not take its own body, and what `canConnect` refuses stays refused.
+ */
+export function handleConnectionEnd(end: ConnectionEnd, deps: ConnectDeps): void {
+  if (end.onHandle || end.from === null || end.over === null || end.over === end.from) return;
+  handleConnect({ source: end.from, target: end.over }, deps);
+}
+
 export interface DeleteTarget {
   nodes: readonly string[];
   edges: readonly string[];
