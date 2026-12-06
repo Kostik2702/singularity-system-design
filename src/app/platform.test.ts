@@ -7,22 +7,6 @@ const probe = vi.hoisted(() => ({
   unlisten: vi.fn(),
 }));
 
-vi.mock('../storage/adapters/tauri', async () => {
-  probe.tauriModuleLoaded += 1;
-  const { MemoryStorage } = await import('../storage/adapters/memory/memory-storage');
-  return {
-    createTauriStorage: () => new MemoryStorage(),
-    pickDirectory: async () => '/picked',
-  };
-});
-vi.mock('@tauri-apps/api/path', () => {
-  probe.pathModuleLoaded += 1;
-  return {
-    appConfigDir: async () => 'C:\\Users\\me\\AppData\\app\\',
-    documentDir: async () => '/home/me/Documents',
-  };
-});
-
 vi.mock('@tauri-apps/api/window', () => ({
   getCurrentWindow: () => ({
     onCloseRequested: async (handler: (request: unknown) => Promise<void>) => {
@@ -36,6 +20,23 @@ vi.mock('@tauri-apps/api/window', () => ({
 // which is also what a page reload is.
 async function freshModules() {
   vi.resetModules();
+  // registered again for every fresh page: a factory that already ran is not run a second time
+  // otherwise, and the load counters would depend on which test came before
+  vi.doMock('../storage/adapters/tauri', async () => {
+    probe.tauriModuleLoaded += 1;
+    const { MemoryStorage } = await import('../storage/adapters/memory/memory-storage');
+    return {
+      createTauriStorage: () => new MemoryStorage(),
+      pickDirectory: async () => '/picked',
+    };
+  });
+  vi.doMock('@tauri-apps/api/path', () => {
+    probe.pathModuleLoaded += 1;
+    return {
+      appConfigDir: async () => 'C:\\Users\\me\\AppData\\app\\',
+      documentDir: async () => '/home/me/Documents',
+    };
+  });
   const [{ MemoryStorage }, { loadPlatform }] = await Promise.all([
     import('../storage/adapters/memory/memory-storage'),
     import('./platform'),
@@ -47,19 +48,22 @@ let loadPlatform: Awaited<ReturnType<typeof freshModules>>['loadPlatform'];
 let MemoryStorage: Awaited<ReturnType<typeof freshModules>>['MemoryStorage'];
 
 beforeEach(async () => {
+  probe.tauriModuleLoaded = 0;
+  probe.pathModuleLoaded = 0;
+  probe.windowHandler = null;
   ({ loadPlatform, MemoryStorage } = await freshModules());
 });
 
 afterEach(() => {
   delete (window as unknown as Record<string, unknown>)['__TAURI_INTERNALS__'];
   delete window.__SSD_TEST__;
+  vi.useRealTimers();
   window.sessionStorage.clear();
   window.history.replaceState(null, '', '/');
   vi.restoreAllMocks();
 });
 
 describe('loadPlatform', () => {
-  // Must stay the first test: it asserts that nothing Tauri has been imported yet.
   it('in the browser picks the memory storage and never loads a Tauri module', async () => {
     const platform = await loadPlatform();
     expect(platform.kind).toBe('web');
@@ -158,17 +162,20 @@ describe('loadPlatform', () => {
     window.__SSD_TEST__!.failNextWrite();
     await expect(b.storage.writeText('/f.txt', 'x')).rejects.toMatchObject({ code: 'io' });
     vi.useFakeTimers();
-    window.__SSD_TEST__!.setDelay(300);
-    let done = false;
-    const pending = b.storage.writeText('/g.txt', 'x').then(() => {
-      done = true;
-    });
-    await vi.advanceTimersByTimeAsync(299);
-    expect(done).toBe(false);
-    await vi.advanceTimersByTimeAsync(1);
-    await pending;
-    expect(done).toBe(true);
-    vi.useRealTimers();
+    try {
+      window.__SSD_TEST__!.setDelay(300);
+      let done = false;
+      const pending = b.storage.writeText('/g.txt', 'x').then(() => {
+        done = true;
+      });
+      await vi.advanceTimersByTimeAsync(299);
+      expect(done).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      await pending;
+      expect(done).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('inside a Tauri window there is no test handle', async () => {

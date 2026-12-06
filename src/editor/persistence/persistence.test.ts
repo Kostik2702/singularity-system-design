@@ -253,7 +253,7 @@ describe('an edit during a write', () => {
     expect(p.status).toBe('saved');
   });
 
-  it('with autosave off: no repeat by itself; the edit stays unsaved until save()', async () => {
+  it('with autosave off, a failed write is not retried by itself; the edit stays unsaved', async () => {
     const { store, p, stub } = setup(false);
     edit(store, 'v1');
     void p.save();
@@ -266,6 +266,45 @@ describe('an edit during a write', () => {
     expect(stub.save).toHaveBeenCalledTimes(1);
     expect(p.status).toBe('error');
     expect(p.hasUnsavedChanges()).toBe(true);
+  });
+
+  // Pins the CURRENT behaviour with autosave off (what it should be is an open question to the owner).
+  it('with autosave off, a successful save() catches up an edit made during the write, and only save() does', async () => {
+    const { store, p, stub } = setup(false);
+    edit(store, 'v1');
+    const done = track(p.save());
+    await tick(0);
+    edit(store, 'v2');
+    await tick(10_000); // the timer does not write with autosave off
+    expect(stub.save).toHaveBeenCalledTimes(1);
+    stub.calls[0]!.resolve();
+    await tick(0);
+    expect(stub.names()).toEqual(['v1', 'v2']);
+    expect(done.done).toBe(false);
+    stub.calls[1]!.resolve();
+    await tick(0);
+    expect(done.done).toBe(true);
+    expect(stub.calls[1]!.schema.name).toBe('v2');
+    expect(p.status).toBe('saved');
+    expect(p.hasUnsavedChanges()).toBe(false);
+    await tick(60_000);
+    expect(stub.save).toHaveBeenCalledTimes(2);
+  });
+
+  it('the setting is switched off after the timer fired during the write: no repeat, the edit stays unsaved', async () => {
+    const { store, flag, p, stub } = setup();
+    edit(store, 'v1');
+    await tick(1000);
+    await tick(100);
+    edit(store, 'v2');
+    await tick(1000); // the timer fires while the write runs, with autosave still on: a repeat is armed
+    expect(stub.save).toHaveBeenCalledTimes(1);
+    flag.autosave = false;
+    stub.calls[0]!.resolve();
+    await tick(60_000);
+    expect(stub.save).toHaveBeenCalledTimes(1);
+    expect(p.hasUnsavedChanges()).toBe(true);
+    expect(p.status).toBe('dirty');
   });
 });
 
@@ -637,14 +676,18 @@ describe('undo to the saved state', () => {
     expect(store.getState().schema.name).toBe('v1');
     stub.calls[0]!.resolve();
     await tick(0);
-    // the store cannot tell the two equal states apart: one harmless extra write
-    expect(stub.names()).toEqual(['v1']);
     expect(p.hasUnsavedChanges()).toBe(true);
     await tick(1000);
-    expect(stub.names()).toEqual(['v1', 'v1']);
-    stub.calls[1]!.resolve();
-    await tick(0);
+    // let any further write finish
+    for (const call of stub.calls.slice(1)) call.resolve();
+    await tick(10_000);
+    // the requirement: the disk holds the document and the state is "saved"
+    expect(stub.calls.at(-1)!.schema).toBe(store.getState().schema);
+    expect(stub.calls.at(-1)!.schema.name).toBe('v1');
     expect(p.status).toBe('saved');
+    expect(p.hasUnsavedChanges()).toBe(false);
+    // current behaviour, not a requirement: the store cannot tell the two equal states apart, so one extra write
+    expect(stub.names()).toEqual(['v1', 'v1']);
   });
 
   it('undo during a write to the state BEFORE the one being written: the disk is not left behind', async () => {

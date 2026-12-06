@@ -87,4 +87,41 @@ describe('CloseGuardDialog', () => {
     expect({ saved: saves, prevented: request.preventDefault.mock.calls.length }).toEqual(expected);
     expect(screen.queryByTestId('close-guard-dialog')).toBeNull();
   });
+
+  it('while the write runs: the buttons are disabled, the save button says "Saving…", stray answers change nothing', async () => {
+    let dirty = true;
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const work: UnsavedWork = {
+      hasUnsavedChanges: () => dirty,
+      lastError: () => null,
+      flush: async () => {},
+      save: async () => {
+        await gate;
+        dirty = false;
+      },
+    };
+    const guard = createCloseGuard({ getWork: () => work, getAutosave: () => false });
+    render(<CloseGuardDialog guard={guard} />);
+    const request = { preventDefault: vi.fn() };
+    const settled = guard.onCloseRequest(request);
+    await screen.findByTestId('close-guard-dialog');
+    expect(screen.getByTestId('close-guard-save').textContent).toBe('Save');
+    await userEvent.click(screen.getByTestId('close-guard-save'));
+    await vi.waitFor(() =>
+      expect(screen.getByTestId('close-guard-save').textContent).toBe('Saving…'),
+    );
+    for (const id of ['close-guard-save', 'close-guard-discard', 'close-guard-cancel']) {
+      expect((screen.getByTestId(id) as HTMLButtonElement).disabled).toBe(true);
+    }
+    await userEvent.keyboard('{Escape}');
+    expect(guard.getState()).toMatchObject({ open: true, busy: true });
+    expect(request.preventDefault).not.toHaveBeenCalled();
+    release();
+    await settled;
+    expect(request.preventDefault).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('close-guard-dialog')).toBeNull();
+  });
 });

@@ -171,6 +171,12 @@ const fileOf = (name: string) => `/schemas/${name}.json`;
 const indexOfLog = (storage: LoggingStorage, prefix: string, name: string) =>
   storage.log.findIndex((line) => line.startsWith(prefix) && line.endsWith(fileOf(name)));
 
+/** The node count of a schema file as the storage holds it (not the editor state). */
+const nodesInSchemaFile = async (storage: LoggingStorage, project: Project, name: string) => {
+  const file = await storage.readText(storage.join(project.dir, `schemas/${name}.json`));
+  return (JSON.parse(file) as { nodes: unknown[] }).nodes.length;
+};
+
 /** Enter on a palette item adds a node of that type. */
 async function addNode(user: ReturnType<typeof userEvent.setup>, type = 'service') {
   const palette = screen
@@ -307,7 +313,7 @@ describe('EditorScreen: assembly', () => {
 
 describe('EditorScreen: switching schemas (decision 1)', () => {
   it('flushes the old schema before it reads the next one', async () => {
-    const { storage, user } = await open(['Alpha', 'Beta'], true);
+    const { storage, project, user } = await open(['Alpha', 'Beta'], true);
     await addNode(user);
     storage.log.length = 0;
     await user.click(within(item('Beta')).getByRole('button', { name: 'Beta' }));
@@ -316,6 +322,7 @@ describe('EditorScreen: switching schemas (decision 1)', () => {
     const read = indexOfLog(storage, 'read', 'beta');
     expect(write).toBeGreaterThanOrEqual(0);
     expect(read).toBeGreaterThan(write);
+    expect(await nodesInSchemaFile(storage, project, 'alpha')).toBe(1);
   });
 
   it('does not lose unsaved changes with autosave off', async () => {
@@ -362,12 +369,11 @@ describe('EditorScreen: switching schemas (decision 1)', () => {
 
 describe('EditorScreen: leaving (decision 2)', () => {
   it('saves before it goes back to the projects', async () => {
-    const { storage, user, onBack } = await open(['Alpha'], false);
+    const { storage, project, user, onBack } = await open(['Alpha'], false);
     await addNode(user);
     await user.click(screen.getByRole('button', { name: /Chat/ }));
     await waitFor(() => expect(onBack).toHaveBeenCalledTimes(1));
-    const write = indexOfLog(storage, 'write', 'alpha');
-    expect(write).toBeGreaterThanOrEqual(0);
+    expect(await nodesInSchemaFile(storage, project, 'alpha')).toBe(1);
   });
 
   it('stays and reports when saving fails', async () => {
@@ -420,10 +426,23 @@ describe('EditorScreen: the screen goes away with unsaved changes', () => {
   });
 
   it('writes nothing with autosave off', async () => {
-    const { storage, project, user } = await open(['Alpha'], false);
-    await addNode(user);
-    cleanup();
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    const { storage, project } = await open(['Alpha'], false);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      // not userEvent: its waits run on the timers that are faked here
+      fireEvent.keyDown(
+        screen
+          .getAllByTestId('palette-item')
+          .find((el) => el.getAttribute('data-node-type') === 'service')!,
+        { key: 'Enter' },
+      );
+      expect(nodeCount()).toBe('1 node');
+      cleanup();
+      // well past the autosave delay: a timer that outlived the screen would have written by now
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS * 5);
+    } finally {
+      vi.useRealTimers();
+    }
     expect(schemaWrites(storage)).toEqual([]);
     expect(await nodesInFile(storage, project)).toBe(0);
   });
@@ -526,7 +545,7 @@ describe('EditorScreen: the screen goes away while a write is running', () => {
 
 describe('EditorScreen: unsaved work for the close guard of the window', () => {
   it('registers one stable object that sees the unsaved changes and writes them', async () => {
-    const { storage, user } = await open(['Alpha'], false);
+    const { storage, project, user } = await open(['Alpha'], false);
     const work = registry.work!;
     expect(work).not.toBeNull();
     expect(work.hasUnsavedChanges()).toBe(false);
@@ -535,9 +554,10 @@ describe('EditorScreen: unsaved work for the close guard of the window', () => {
     storage.log.length = 0;
     await work.flush(); // autosave off: flush alone does not write
     expect(work.hasUnsavedChanges()).toBe(true);
+    expect(await nodesInSchemaFile(storage, project, 'alpha')).toBe(0); // flush wrote nothing
     await work.save();
     expect(work.hasUnsavedChanges()).toBe(false);
-    expect(indexOfLog(storage, 'write', 'alpha')).toBeGreaterThanOrEqual(0);
+    expect(await nodesInSchemaFile(storage, project, 'alpha')).toBe(1);
     expect(registry.calls.filter((c) => c !== null)).toEqual([work]);
   });
 
@@ -551,7 +571,7 @@ describe('EditorScreen: unsaved work for the close guard of the window', () => {
   });
 
   it('after a switch of the schema the same object answers for the new schema', async () => {
-    const { storage, user } = await open(['Alpha', 'Beta'], false);
+    const { storage, project, user } = await open(['Alpha', 'Beta'], false);
     const work = registry.work!;
     await user.click(within(item('Beta')).getByRole('button', { name: 'Beta' }));
     await waitFor(() => expect(activeName()).toBe('Beta'));
@@ -561,17 +581,18 @@ describe('EditorScreen: unsaved work for the close guard of the window', () => {
     expect(work.hasUnsavedChanges()).toBe(true);
     storage.log.length = 0;
     await work.save();
-    expect(indexOfLog(storage, 'write', 'beta')).toBeGreaterThanOrEqual(0);
+    expect(await nodesInSchemaFile(storage, project, 'beta')).toBe(1);
+    expect(await nodesInSchemaFile(storage, project, 'alpha')).toBe(0);
     expect(indexOfLog(storage, 'write', 'alpha')).toBe(-1);
   });
 
   it('with autosave on, flush waits for the write', async () => {
-    const { storage, user } = await open(['Alpha'], true);
+    const { storage, project, user } = await open(['Alpha'], true);
     await addNode(user);
     storage.log.length = 0;
     await registry.work!.flush();
     expect(registry.work!.hasUnsavedChanges()).toBe(false);
-    expect(indexOfLog(storage, 'write', 'alpha')).toBeGreaterThanOrEqual(0);
+    expect(await nodesInSchemaFile(storage, project, 'alpha')).toBe(1);
   });
 
   it('takes the registration back when the screen goes away', async () => {
@@ -796,7 +817,7 @@ describe('EditorScreen: messages', () => {
 
 describe('EditorScreen: autosave switch', () => {
   it('writes at once after it is switched on, not when an old timer fires', async () => {
-    const { storage, user, onSettings } = await open(['Alpha'], false);
+    const { storage, project, user, onSettings } = await open(['Alpha'], false);
     await addNode(user);
     storage.log.length = 0;
     // the autosave timer of the edit fires with autosave off and writes nothing
@@ -811,7 +832,7 @@ describe('EditorScreen: autosave switch', () => {
     await waitFor(() =>
       expect(screen.getByTestId('save-status').getAttribute('data-state')).toBe('saved'),
     );
-    expect(indexOfLog(storage, 'write', 'alpha')).toBeGreaterThanOrEqual(0);
+    expect(await nodesInSchemaFile(storage, project, 'alpha')).toBe(1);
   });
 });
 
@@ -820,7 +841,7 @@ describe('EditorScreen: shortcuts (decision 5)', () => {
     fireEvent.keyDown(target, init);
 
   it('undo, redo and save work with the focus outside a field', async () => {
-    const { storage, user } = await open(['Alpha'], false);
+    const { storage, project, user } = await open(['Alpha'], false);
     await addNode(user);
     (document.activeElement as HTMLElement).blur();
     expect(nodeCount()).toBe('1 node');
@@ -839,11 +860,11 @@ describe('EditorScreen: shortcuts (decision 5)', () => {
     await waitFor(() =>
       expect(screen.getByTestId('save-status').getAttribute('data-state')).toBe('saved'),
     );
-    expect(indexOfLog(storage, 'write', 'alpha')).toBeGreaterThanOrEqual(0);
+    expect(await nodesInSchemaFile(storage, project, 'alpha')).toBe(1);
   });
 
   it('leaves undo and redo to the field, but still saves, while the focus is in a field', async () => {
-    const { storage, user } = await open(['Alpha'], false);
+    const { storage, project, user } = await open(['Alpha'], false);
     await addNode(user);
     await user.click(screen.getByTestId('canvas-node'));
     const field = screen.getByTestId('inspector-name');
@@ -862,7 +883,7 @@ describe('EditorScreen: shortcuts (decision 5)', () => {
     await waitFor(() =>
       expect(screen.getByTestId('save-status').getAttribute('data-state')).toBe('saved'),
     );
-    expect(indexOfLog(storage, 'write', 'alpha')).toBeGreaterThanOrEqual(0);
+    expect(await nodesInSchemaFile(storage, project, 'alpha')).toBe(1);
   });
 
   it('saves the text typed into the properties field right before Ctrl+S', async () => {
