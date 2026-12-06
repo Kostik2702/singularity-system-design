@@ -116,6 +116,8 @@ export function ExportDialog({
   return (
     <Dialog
       open={open}
+      size="lg"
+      data-testid="export-panel"
       onOpenChange={(next) => {
         if (!next && !busy) dismiss();
       }}
@@ -176,11 +178,15 @@ export function ExportDialog({
         </fieldset>
         <div className="flex flex-col gap-1.5">
           <span className={labelClass}>{t('export.destination')}</span>
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div
+            data-testid="export-destination-row"
+            className="flex items-center justify-between gap-2"
+          >
             <span data-testid="export-folder" className="min-w-0 font-mono text-mono break-all">
               {folder}
             </span>
             <Button
+              className="shrink-0"
               disabled={busy}
               onClick={() => void chooseFolder()}
               data-testid="export-choose-folder"

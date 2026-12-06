@@ -21,6 +21,8 @@ export type DialogProps = {
   inline?: boolean;
   /** Ширина окна: md — 384px (по умолчанию), lg — 600px; на узком экране окно сужается до экрана. */
   size?: 'md' | 'lg';
+  /** Маркер для тестов: попадает на саму панель окна. */
+  'data-testid'?: string;
 };
 
 /** Кнопку внутри окна, которая его закрывает, оборачивают так: <DialogClose asChild>. */
@@ -42,6 +44,7 @@ export function Dialog({
   actions,
   inline = false,
   size = 'md',
+  'data-testid': testId,
 }: DialogProps) {
   const panel = `${sizeClass[size]} ${panelClass}`;
   const titleId = useId();
@@ -79,6 +82,7 @@ export function Dialog({
         (open ?? defaultOpen) ? (
           <div
             role="dialog"
+            data-testid={testId}
             aria-labelledby={titleId}
             aria-describedby={description ? descriptionId : undefined}
             className={`relative ${panel}`}
@@ -91,6 +95,7 @@ export function Dialog({
           <RadixDialog.Overlay className="fixed inset-0 z-40 bg-canvas/70" />
           <RadixDialog.Content
             {...noDescription}
+            data-testid={testId}
             // Без Trigger Radix возвращать фокус некуда (его triggerRef пуст) и фокус уходит на body.
             onOpenAutoFocus={() => {
               openerRef.current = document.activeElement;

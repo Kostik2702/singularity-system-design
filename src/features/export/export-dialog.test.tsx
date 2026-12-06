@@ -400,3 +400,20 @@ describe('ExportDialog', () => {
     });
   });
 });
+
+describe('ExportDialog layout', () => {
+  it('is a wide window (600px)', async () => {
+    await setup();
+    expect(screen.getByTestId('export-panel').className).toContain('w-150');
+  });
+
+  it('keeps the folder path and the choose button in one row, the button after the path', async () => {
+    await setup();
+    const path = screen.getByTestId('export-folder');
+    const button = screen.getByTestId('export-choose-folder');
+    const row = screen.getByTestId('export-destination-row');
+    expect(path.parentElement).toBe(row);
+    expect(button.parentElement).toBe(row);
+    expect(path.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});

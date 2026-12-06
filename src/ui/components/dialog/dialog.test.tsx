@@ -248,3 +248,20 @@ describe('Dialog size', () => {
     expect(screen.getByRole('dialog').className).toContain('w-150');
   });
 });
+
+describe('Dialog data-testid', () => {
+  it('в портале маркер стоит на самой панели (role=dialog)', () => {
+    render(<Dialog defaultOpen title="T" data-testid="panel" />);
+    expect(screen.getByTestId('panel')).toBe(screen.getByRole('dialog'));
+  });
+
+  it('у inline-окна маркер тоже на панели', () => {
+    render(<Dialog inline open title="T" data-testid="panel" />);
+    expect(screen.getByTestId('panel')).toBe(screen.getByRole('dialog'));
+  });
+
+  it('без пропа на панели нет data-testid', () => {
+    render(<Dialog defaultOpen title="T" />);
+    expect(screen.getByRole('dialog').hasAttribute('data-testid')).toBe(false);
+  });
+});
