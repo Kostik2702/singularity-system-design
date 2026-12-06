@@ -182,6 +182,150 @@ describe('round trip: parse -> serialize is byte-for-byte', () => {
   });
 });
 
+describe('leading BOM (U+FEFF)', () => {
+  const BOM = '\uFEFF';
+
+  it('a schema text with a BOM reads the same as without it and is written without it', () => {
+    const plain = dataOf(parseSchemaFile(CANONICAL_SCHEMA));
+    const withBom = dataOf(parseSchemaFile(BOM + CANONICAL_SCHEMA));
+    expect(withBom).toEqual(plain);
+    const text = serializeSchema(withBom);
+    expect(text.startsWith(BOM)).toBe(false);
+    expect(text).toBe(CANONICAL_SCHEMA);
+  });
+
+  it('a project text with a BOM reads the same as without it and is written without it', () => {
+    const plain = dataOf(parseProjectFile(CANONICAL_PROJECT));
+    const withBom = dataOf(parseProjectFile(BOM + CANONICAL_PROJECT));
+    expect(withBom).toEqual(plain);
+    const text = serializeProject(withBom);
+    expect(text.startsWith(BOM)).toBe(false);
+    expect(text).toBe(CANONICAL_PROJECT);
+  });
+
+  it('a BOM anywhere but the very start, a second BOM, or a BOM alone is invalid_json', () => {
+    const inside = CANONICAL_SCHEMA.replace('{\n', `{\n${BOM}`);
+    const trailing = CANONICAL_SCHEMA + BOM;
+    const texts = [inside, trailing, BOM + BOM + CANONICAL_SCHEMA, BOM];
+    for (const text of texts) {
+      for (const result of [parseSchemaFile(text), parseProjectFile(text)]) {
+        expect(result.ok).toBe(false);
+        expect(!result.ok && result.errors.map((e) => e.code)).toEqual(['invalid_json']);
+      }
+    }
+    const projectInside = CANONICAL_PROJECT.replace('{\n', `{\n${BOM}`);
+    const projectResult = parseProjectFile(projectInside);
+    expect(!projectResult.ok && projectResult.errors.map((e) => e.code)).toEqual(['invalid_json']);
+  });
+});
+
+describe('layout entries without an element', () => {
+  // Hand-built model, not a parsed one: the model drops such entries on read. Ordered entries
+  // ("n2", "n1" / "e1") follow the arrays; the rest ("10", "a", "zz" / "e0", "e9") come after,
+  // by code units, so "10" < "a" < "zz".
+  const model = {
+    formatVersion: 1,
+    id: 's',
+    kind: 'architecture',
+    name: 'N',
+    nodes: [
+      { id: 'n2', type: 'note', name: 'two' },
+      { id: 'n1', type: 'note', name: 'one' },
+    ],
+    edges: [{ id: 'e1', type: 'generic', from: { node: 'n2' }, to: { node: 'n1' } }],
+    layout: {
+      nodes: {
+        zz: { x: 5, y: 6 },
+        n1: { x: 1, y: 2 },
+        '10': { x: 7, y: 8 },
+        a: { x: 9, y: 10 },
+        n2: { x: 3, y: 4 },
+      },
+      edges: {
+        e9: { waypoints: [{ x: 1, y: 1 }] },
+        e1: { waypoints: [] },
+        e0: { waypoints: [] },
+      },
+    },
+  } satisfies SchemaFile;
+
+  const EXPECTED = `{
+  "formatVersion": 1,
+  "id": "s",
+  "kind": "architecture",
+  "name": "N",
+  "nodes": [
+    {
+      "id": "n2",
+      "type": "note",
+      "name": "two"
+    },
+    {
+      "id": "n1",
+      "type": "note",
+      "name": "one"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "type": "generic",
+      "from": {
+        "node": "n2"
+      },
+      "to": {
+        "node": "n1"
+      }
+    }
+  ],
+  "layout": {
+    "nodes": {
+      "n2": {
+        "x": 3,
+        "y": 4
+      },
+      "n1": {
+        "x": 1,
+        "y": 2
+      },
+      "10": {
+        "x": 7,
+        "y": 8
+      },
+      "a": {
+        "x": 9,
+        "y": 10
+      },
+      "zz": {
+        "x": 5,
+        "y": 6
+      }
+    },
+    "edges": {
+      "e1": {
+        "waypoints": []
+      },
+      "e0": {
+        "waypoints": []
+      },
+      "e9": {
+        "waypoints": [
+          {
+            "x": 1,
+            "y": 1
+          }
+        ]
+      }
+    }
+  }
+}
+`;
+
+  it('are written after the ordered ones, by code units, and none is lost', () => {
+    expect(serializeSchema(model)).toBe(EXPECTED);
+  });
+});
+
 describe('stable bytes for equal models', () => {
   // Hand-written output for the two models below. Layout entries follow the `nodes` / `edges`
   // arrays ("10", "9", "n_b", "n_a"), not the order a JS object would list them in; unknown

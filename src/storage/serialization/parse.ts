@@ -38,7 +38,8 @@ function readRaw(
 ): { ok: true; raw: RawFile } | { ok: false; errors: FormatError[] } {
   let json: unknown;
   try {
-    json = JSON.parse(text);
+    // Windows Notepad saves UTF-8 with a BOM; exactly one leading mark is dropped, anything else is invalid JSON.
+    json = JSON.parse(text.startsWith('\uFEFF') ? text.slice(1) : text);
   } catch (error) {
     return fail({
       code: 'invalid_json',
