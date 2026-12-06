@@ -1,0 +1,74 @@
+import { z } from 'zod';
+
+// Every object is "loose": unknown keys survive parsing at every level (forward compatibility).
+
+const Id = z.string().min(1);
+
+export const PositionSchema = z.looseObject({ x: z.number(), y: z.number() });
+
+export const EdgeLayoutSchema = z.looseObject({ waypoints: z.array(PositionSchema) });
+
+export const LayoutSchema = z.looseObject({
+  nodes: z.record(z.string(), PositionSchema),
+  edges: z.record(z.string(), EdgeLayoutSchema),
+});
+
+const Props = z.record(z.string(), z.unknown());
+
+export const NodeSchema = z.looseObject({
+  id: Id,
+  type: z.string(),
+  name: z.string(),
+  description: z.string().optional(),
+  props: Props.optional(),
+});
+
+export const EdgeEndSchema = z.looseObject({
+  node: Id,
+  port: z.string().optional(),
+});
+
+export const EdgeSchema = z.looseObject({
+  id: Id,
+  type: z.string(),
+  from: EdgeEndSchema,
+  to: EdgeEndSchema,
+  name: z.string().optional(),
+  description: z.string().optional(),
+  props: Props.optional(),
+});
+
+export const SchemaFileSchema = z.looseObject({
+  formatVersion: z.literal(1),
+  id: Id,
+  kind: z.string(),
+  name: z.string(),
+  nodes: z.array(NodeSchema),
+  edges: z.array(EdgeSchema),
+  layout: LayoutSchema,
+});
+
+export const ProjectSchemaEntrySchema = z.looseObject({
+  id: Id,
+  file: z.string().min(1),
+  name: z.string(),
+});
+
+export const ProjectFileSchema = z.looseObject({
+  formatVersion: z.literal(1),
+  id: Id,
+  name: z.string(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  schemas: z.array(ProjectSchemaEntrySchema),
+});
+
+export type Position = z.output<typeof PositionSchema>;
+export type EdgeLayout = z.output<typeof EdgeLayoutSchema>;
+export type Layout = z.output<typeof LayoutSchema>;
+export type SchemaNode = z.output<typeof NodeSchema>;
+export type EdgeEnd = z.output<typeof EdgeEndSchema>;
+export type SchemaEdge = z.output<typeof EdgeSchema>;
+export type SchemaFile = z.output<typeof SchemaFileSchema>;
+export type ProjectSchemaEntry = z.output<typeof ProjectSchemaEntrySchema>;
+export type ProjectFile = z.output<typeof ProjectFileSchema>;
