@@ -1,0 +1,169 @@
+import type { SchemaEdge, SchemaFile, SchemaNode } from '../schema/format';
+import { ModelError } from './errors';
+
+// Every operation is an Immer recipe body: `produce(schema, (d) => addNode(d, args))`.
+// Contract: all checks run before the first write, so a thrown ModelError leaves the draft untouched.
+
+export interface AddNodeArgs {
+  id: string;
+  type: string;
+  name: string;
+  position: { x: number; y: number };
+}
+
+/** Absent key = leave as is. `description: ''` (after trim) removes the description. `props` replaces the whole object. */
+export interface NodePatch {
+  name?: string;
+  description?: string;
+  type?: string;
+  props?: Record<string, unknown>;
+}
+
+export interface NodeMove {
+  id: string;
+  x: number;
+  y: number;
+}
+
+export interface AddEdgeArgs {
+  id: string;
+  type: string;
+  from: string;
+  to: string;
+}
+
+/** `name` / `description` empty after trim remove the key. `props` replaces the whole object. */
+export interface EdgePatch {
+  type?: string;
+  name?: string;
+  description?: string;
+  props?: Record<string, unknown>;
+}
+
+function assertIdFree(draft: SchemaFile, id: string): void {
+  if (draft.nodes.some((n) => n.id === id) || draft.edges.some((e) => e.id === id)) {
+    throw new ModelError('duplicate_id', `Id "${id}" is already taken`);
+  }
+}
+
+function trimmedName(name: string, what: string): string {
+  const trimmed = name.trim();
+  if (trimmed === '') throw new ModelError('empty_name', `The ${what} name must not be empty`);
+  return trimmed;
+}
+
+function findNode(draft: SchemaFile, id: string): SchemaNode {
+  const node = draft.nodes.find((n) => n.id === id);
+  if (node === undefined) throw new ModelError('not_found', `Node "${id}" not found`);
+  return node;
+}
+
+function findEdge(draft: SchemaFile, id: string): SchemaEdge {
+  const edge = draft.edges.find((e) => e.id === id);
+  if (edge === undefined) throw new ModelError('not_found', `Edge "${id}" not found`);
+  return edge;
+}
+
+/** Sets an optional text field; empty after trim means "no value", so the key is removed. */
+function setOptionalText(
+  target: { description?: string; name?: string },
+  key: 'description' | 'name',
+  value: string,
+) {
+  const trimmed = value.trim();
+  if (trimmed === '') delete target[key];
+  else target[key] = trimmed;
+}
+
+/** Checks: duplicate_id, then empty_name. */
+export function addNode(draft: SchemaFile, args: AddNodeArgs): void {
+  assertIdFree(draft, args.id);
+  const name = trimmedName(args.name, 'node');
+  draft.nodes.push({ id: args.id, type: args.type, name });
+  draft.layout.nodes[args.id] = { x: args.position.x, y: args.position.y };
+}
+
+/** Checks: not_found, then empty_name. Unknown keys of the node are kept. */
+export function updateNode(draft: SchemaFile, id: string, patch: NodePatch): void {
+  const node = findNode(draft, id);
+  const name = patch.name === undefined ? undefined : trimmedName(patch.name, 'node');
+
+  if (name !== undefined) node.name = name;
+  if (patch.type !== undefined) node.type = patch.type;
+  if (patch.description !== undefined) setOptionalText(node, 'description', patch.description);
+  if (patch.props !== undefined) node.props = patch.props;
+}
+
+/** All-or-nothing. Checks: not_found for any id. A repeated id is allowed, the last position wins. */
+export function moveNodes(draft: SchemaFile, moves: readonly NodeMove[]): void {
+  for (const m of moves) findNode(draft, m.id);
+  for (const m of moves) {
+    const position = draft.layout.nodes[m.id];
+    if (position === undefined) draft.layout.nodes[m.id] = { x: m.x, y: m.y };
+    else {
+      position.x = m.x;
+      position.y = m.y;
+    }
+  }
+}
+
+/**
+ * All-or-nothing. Checks: not_found for any id. A repeated id is allowed and counts once.
+ * Also removes the edges attached to the nodes and the layout entries of nodes and those edges.
+ */
+export function removeNodes(draft: SchemaFile, ids: readonly string[]): void {
+  for (const id of ids) findNode(draft, id);
+  const doomed = new Set(ids);
+  const doomedEdges = new Set(
+    draft.edges.filter((e) => doomed.has(e.from.node) || doomed.has(e.to.node)).map((e) => e.id),
+  );
+
+  draft.nodes = draft.nodes.filter((n) => !doomed.has(n.id));
+  draft.edges = draft.edges.filter((e) => !doomedEdges.has(e.id));
+  for (const id of doomed) delete draft.layout.nodes[id];
+  for (const id of doomedEdges) delete draft.layout.edges[id];
+}
+
+/** Checks in order: duplicate_id, self_loop, unknown_node (from, then to). Parallel edges are allowed. */
+export function addEdge(draft: SchemaFile, args: AddEdgeArgs): void {
+  assertIdFree(draft, args.id);
+  if (args.from === args.to) {
+    throw new ModelError('self_loop', `Edge "${args.id}" connects node "${args.from}" to itself`);
+  }
+  for (const end of [args.from, args.to]) {
+    if (!draft.nodes.some((n) => n.id === end)) {
+      throw new ModelError('unknown_node', `Edge "${args.id}" points to unknown node "${end}"`);
+    }
+  }
+  draft.edges.push({
+    id: args.id,
+    type: args.type,
+    from: { node: args.from },
+    to: { node: args.to },
+  });
+  draft.layout.edges[args.id] = { waypoints: [] };
+}
+
+/** Checks: not_found. Unknown keys of the edge are kept; the ends cannot be changed. */
+export function updateEdge(draft: SchemaFile, id: string, patch: EdgePatch): void {
+  const edge = findEdge(draft, id);
+
+  if (patch.type !== undefined) edge.type = patch.type;
+  if (patch.name !== undefined) setOptionalText(edge, 'name', patch.name);
+  if (patch.description !== undefined) setOptionalText(edge, 'description', patch.description);
+  if (patch.props !== undefined) edge.props = patch.props;
+}
+
+/** All-or-nothing. Checks: not_found for any id. A repeated id is allowed and counts once. */
+export function removeEdges(draft: SchemaFile, ids: readonly string[]): void {
+  for (const id of ids) findEdge(draft, id);
+  const doomed = new Set(ids);
+
+  draft.edges = draft.edges.filter((e) => !doomed.has(e.id));
+  for (const id of doomed) delete draft.layout.edges[id];
+}
+
+/** Checks: empty_name. */
+export function renameSchema(draft: SchemaFile, name: string): void {
+  draft.name = trimmedName(name, 'schema');
+}

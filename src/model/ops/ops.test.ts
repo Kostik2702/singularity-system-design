@@ -1,0 +1,407 @@
+import { produce } from 'immer';
+import { describe, expect, it } from 'vitest';
+import { parseSchemaFile } from '../schema/parse';
+import type { SchemaFile } from '../schema/format';
+import {
+  ModelError,
+  addEdge,
+  addNode,
+  moveNodes,
+  removeEdges,
+  removeNodes,
+  renameSchema,
+  updateEdge,
+  updateNode,
+  type ModelErrorCode,
+} from './index';
+
+const base = (): SchemaFile => ({
+  formatVersion: 1,
+  id: 'sch_1',
+  kind: 'architecture',
+  name: 'Overview',
+  extra: 'schema-extra',
+  nodes: [
+    { id: 'a', type: 'client', name: 'A', futureNode: 1 },
+    { id: 'b', type: 'service', name: 'B', description: 'desc', props: { tech: 'Go' } },
+    { id: 'c', type: 'db', name: 'C' },
+  ],
+  edges: [
+    { id: 'e1', type: 'http', from: { node: 'a' }, to: { node: 'b' }, futureEdge: true },
+    { id: 'e2', type: 'http', from: { node: 'b' }, to: { node: 'c' }, name: 'Q', description: 'd' },
+    { id: 'e3', type: 'http', from: { node: 'a' }, to: { node: 'c' } },
+  ],
+  layout: {
+    nodes: { a: { x: 1, y: 2 }, b: { x: 3, y: 4 }, c: { x: 5, y: 6 } },
+    edges: { e1: { waypoints: [] }, e2: { waypoints: [{ x: 9, y: 9 }] }, e3: { waypoints: [] } },
+  },
+});
+
+type Op = (d: SchemaFile) => void;
+
+/** Runs the op on a plain object: it must throw ModelError with `code` and leave the object deep-equal to its copy. */
+function expectRejected(code: ModelErrorCode, op: Op, source: SchemaFile = base()) {
+  const before = structuredClone(source);
+  let caught: unknown;
+  try {
+    op(source);
+  } catch (e) {
+    caught = e;
+  }
+  expect(caught).toBeInstanceOf(ModelError);
+  expect((caught as ModelError).code).toBe(code);
+  expect(source).toEqual(before);
+  // the same through Immer: the base is not touched either
+  const snapshot = structuredClone(source);
+  expect(() => produce(source, op)).toThrow(ModelError);
+  expect(source).toEqual(snapshot);
+}
+
+const run = (op: Op): SchemaFile => produce(base(), op);
+
+describe('addNode', () => {
+  it('adds the node with a trimmed name and a layout position', () => {
+    const next = run((d) =>
+      addNode(d, { id: 'n', type: 'cache', name: '  Redis  ', position: { x: 10, y: 20 } }),
+    );
+    expect(next.nodes).toHaveLength(4);
+    expect(next.nodes[3]).toEqual({ id: 'n', type: 'cache', name: 'Redis' });
+    expect(next.layout.nodes['n']).toEqual({ x: 10, y: 20 });
+  });
+
+  it('rejects an empty name', () => {
+    for (const name of ['', '   ', '\t\n']) {
+      expectRejected('empty_name', (d) =>
+        addNode(d, { id: 'n', type: 't', name, position: { x: 0, y: 0 } }),
+      );
+    }
+  });
+
+  it('rejects an id taken by a node or by an edge', () => {
+    expectRejected('duplicate_id', (d) =>
+      addNode(d, { id: 'a', type: 't', name: 'X', position: { x: 0, y: 0 } }),
+    );
+    expectRejected('duplicate_id', (d) =>
+      addNode(d, { id: 'e1', type: 't', name: 'X', position: { x: 0, y: 0 } }),
+    );
+  });
+});
+
+describe('updateNode', () => {
+  it('changes name (trimmed), type, description and props', () => {
+    const next = run((d) =>
+      updateNode(d, 'a', { name: ' New ', type: 'mobile', description: ' text ', props: { k: 1 } }),
+    );
+    expect(next.nodes[0]).toEqual({
+      id: 'a',
+      type: 'mobile',
+      name: 'New',
+      futureNode: 1,
+      description: 'text',
+      props: { k: 1 },
+    });
+  });
+
+  it('leaves absent keys alone and an empty patch is a no-op', () => {
+    const next = run((d) => updateNode(d, 'b', { name: 'B2' }));
+    expect(next.nodes[1]).toEqual({
+      id: 'b',
+      type: 'service',
+      name: 'B2',
+      description: 'desc',
+      props: { tech: 'Go' },
+    });
+    expect(run((d) => updateNode(d, 'b', {}))).toEqual(base());
+  });
+
+  it('removes the description key when it is empty after trim', () => {
+    const next = run((d) => updateNode(d, 'b', { description: '  ' }));
+    expect(next.nodes[1]).toEqual({ id: 'b', type: 'service', name: 'B', props: { tech: 'Go' } });
+    expect('description' in (next.nodes[1] ?? {})).toBe(false);
+  });
+
+  it('keeps the order of existing keys', () => {
+    const next = run((d) => updateNode(d, 'b', { props: { z: 1 }, description: 'x', name: 'Q' }));
+    expect(Object.keys(next.nodes[1] ?? {})).toEqual([
+      'id',
+      'type',
+      'name',
+      'description',
+      'props',
+    ]);
+  });
+
+  it('keeps unknown keys of the node', () => {
+    const next = run((d) => updateNode(d, 'a', { name: 'Renamed', type: 'x', description: 'd' }));
+    expect(next.nodes[0]?.['futureNode']).toBe(1);
+  });
+
+  it('rejects an empty name', () => {
+    expectRejected('empty_name', (d) => updateNode(d, 'a', { name: ' ' }));
+    // an invalid name blocks the valid fields of the same patch
+    expectRejected('empty_name', (d) =>
+      updateNode(d, 'a', { type: 'z', name: '', description: 'q' }),
+    );
+  });
+
+  it('rejects an unknown node', () => {
+    expectRejected('not_found', (d) => updateNode(d, 'nope', { name: 'X' }));
+    expectRejected('not_found', (d) => updateNode(d, 'e1', { name: 'X' }));
+  });
+});
+
+describe('moveNodes', () => {
+  it('moves several nodes and touches nothing else', () => {
+    const next = run((d) =>
+      moveNodes(d, [
+        { id: 'a', x: 100, y: 200 },
+        { id: 'c', x: -5, y: 0.5 },
+      ]),
+    );
+    expect(next.layout.nodes).toEqual({
+      a: { x: 100, y: 200 },
+      b: { x: 3, y: 4 },
+      c: { x: -5, y: 0.5 },
+    });
+    expect(next.nodes).toEqual(base().nodes);
+  });
+
+  it('creates a layout entry for a node that had none', () => {
+    const source = base();
+    delete source.layout.nodes['a'];
+    const next = produce(source, (d) => moveNodes(d, [{ id: 'a', x: 7, y: 8 }]));
+    expect(next.layout.nodes['a']).toEqual({ x: 7, y: 8 });
+  });
+
+  it('keeps unknown keys of a layout position', () => {
+    const source = base();
+    source.layout.nodes['a'] = { x: 1, y: 2, pinned: true };
+    const next = produce(source, (d) => moveNodes(d, [{ id: 'a', x: 7, y: 8 }]));
+    expect(next.layout.nodes['a']).toEqual({ x: 7, y: 8, pinned: true });
+  });
+
+  it('is all-or-nothing: the third id is unknown, the first two are not moved', () => {
+    expectRejected('not_found', (d) =>
+      moveNodes(d, [
+        { id: 'a', x: 100, y: 100 },
+        { id: 'b', x: 200, y: 200 },
+        { id: 'nope', x: 300, y: 300 },
+      ]),
+    );
+  });
+
+  it('an empty list is a no-op; a repeated id is allowed and the last position wins', () => {
+    expect(run((d) => moveNodes(d, []))).toEqual(base());
+    const next = run((d) =>
+      moveNodes(d, [
+        { id: 'a', x: 1, y: 1 },
+        { id: 'a', x: 2, y: 2 },
+      ]),
+    );
+    expect(next.layout.nodes['a']).toEqual({ x: 2, y: 2 });
+  });
+});
+
+describe('removeNodes', () => {
+  it('removes the nodes, their edges and their layout, and leaves the rest alone', () => {
+    const next = run((d) => removeNodes(d, ['b']));
+    expect(next.nodes).toEqual([
+      { id: 'a', type: 'client', name: 'A', futureNode: 1 },
+      { id: 'c', type: 'db', name: 'C' },
+    ]);
+    // e1 (a-b) and e2 (b-c) are gone, e3 (a-c) stays
+    expect(next.edges).toEqual([
+      { id: 'e3', type: 'http', from: { node: 'a' }, to: { node: 'c' } },
+    ]);
+    expect(next.layout).toEqual({
+      nodes: { a: { x: 1, y: 2 }, c: { x: 5, y: 6 } },
+      edges: { e3: { waypoints: [] } },
+    });
+  });
+
+  it('removes several nodes at once', () => {
+    const next = run((d) => removeNodes(d, ['a', 'c']));
+    expect(next.nodes).toEqual([
+      { id: 'b', type: 'service', name: 'B', description: 'desc', props: { tech: 'Go' } },
+    ]);
+    expect(next.edges).toEqual([]);
+    expect(next.layout).toEqual({ nodes: { b: { x: 3, y: 4 } }, edges: {} });
+  });
+
+  it('is all-or-nothing: the third id is unknown, the first two stay', () => {
+    expectRejected('not_found', (d) => removeNodes(d, ['a', 'b', 'nope']));
+    expectRejected('not_found', (d) => removeNodes(d, ['a', 'e1']));
+  });
+
+  it('an empty list is a no-op; a repeated id counts once', () => {
+    expect(run((d) => removeNodes(d, []))).toEqual(base());
+    expect(run((d) => removeNodes(d, ['b', 'b']))).toEqual(run((d) => removeNodes(d, ['b'])));
+  });
+});
+
+describe('addEdge', () => {
+  it('adds the edge and an empty layout entry', () => {
+    const next = run((d) => addEdge(d, { id: 'e9', type: 'grpc', from: 'c', to: 'a' }));
+    expect(next.edges[3]).toEqual({
+      id: 'e9',
+      type: 'grpc',
+      from: { node: 'c' },
+      to: { node: 'a' },
+    });
+    expect(next.layout.edges['e9']).toEqual({ waypoints: [] });
+  });
+
+  it('allows several edges between the same pair, in both directions', () => {
+    const next = run((d) => {
+      addEdge(d, { id: 'p1', type: 'http', from: 'a', to: 'b' });
+      addEdge(d, { id: 'p2', type: 'http', from: 'a', to: 'b' });
+      addEdge(d, { id: 'p3', type: 'http', from: 'b', to: 'a' });
+    });
+    expect(next.edges.map((e) => e.id)).toEqual(['e1', 'e2', 'e3', 'p1', 'p2', 'p3']);
+  });
+
+  it('rejects a self loop', () => {
+    expectRejected('self_loop', (d) => addEdge(d, { id: 'e9', type: 't', from: 'a', to: 'a' }));
+  });
+
+  it('rejects an end that is not a node', () => {
+    expectRejected('unknown_node', (d) =>
+      addEdge(d, { id: 'e9', type: 't', from: 'nope', to: 'a' }),
+    );
+    expectRejected('unknown_node', (d) =>
+      addEdge(d, { id: 'e9', type: 't', from: 'a', to: 'nope' }),
+    );
+    expectRejected('unknown_node', (d) => addEdge(d, { id: 'e9', type: 't', from: 'a', to: 'e1' }));
+  });
+
+  it('rejects an id taken by an edge or by a node', () => {
+    expectRejected('duplicate_id', (d) => addEdge(d, { id: 'e1', type: 't', from: 'a', to: 'b' }));
+    expectRejected('duplicate_id', (d) => addEdge(d, { id: 'c', type: 't', from: 'a', to: 'b' }));
+  });
+});
+
+describe('updateEdge', () => {
+  it('changes type, name, description and props', () => {
+    const next = run((d) =>
+      updateEdge(d, 'e1', { type: 'grpc', name: ' Calls ', description: ' d ', props: { qos: 1 } }),
+    );
+    expect(next.edges[0]).toEqual({
+      id: 'e1',
+      type: 'grpc',
+      from: { node: 'a' },
+      to: { node: 'b' },
+      futureEdge: true,
+      name: 'Calls',
+      description: 'd',
+      props: { qos: 1 },
+    });
+  });
+
+  it('removes name and description keys when they are empty after trim', () => {
+    const next = run((d) => updateEdge(d, 'e2', { name: '', description: '   ' }));
+    expect(next.edges[1]).toEqual({
+      id: 'e2',
+      type: 'http',
+      from: { node: 'b' },
+      to: { node: 'c' },
+    });
+    expect('name' in (next.edges[1] ?? {})).toBe(false);
+    expect('description' in (next.edges[1] ?? {})).toBe(false);
+  });
+
+  it('keeps unknown keys of the edge and the order of existing keys', () => {
+    const next = run((d) => updateEdge(d, 'e1', { type: 'x', name: 'n' }));
+    expect(next.edges[0]?.['futureEdge']).toBe(true);
+    expect(Object.keys(next.edges[0] ?? {})).toEqual([
+      'id',
+      'type',
+      'from',
+      'to',
+      'futureEdge',
+      'name',
+    ]);
+  });
+
+  it('rejects an unknown edge', () => {
+    expectRejected('not_found', (d) => updateEdge(d, 'nope', { name: 'X' }));
+    expectRejected('not_found', (d) => updateEdge(d, 'a', { name: 'X' }));
+  });
+});
+
+describe('removeEdges', () => {
+  it('removes the edges and their layout, nodes stay', () => {
+    const next = run((d) => removeEdges(d, ['e1', 'e3']));
+    expect(next.edges.map((e) => e.id)).toEqual(['e2']);
+    expect(next.layout.edges).toEqual({ e2: { waypoints: [{ x: 9, y: 9 }] } });
+    expect(next.nodes).toEqual(base().nodes);
+    expect(next.layout.nodes).toEqual(base().layout.nodes);
+  });
+
+  it('is all-or-nothing: the third id is unknown, the first two stay', () => {
+    expectRejected('not_found', (d) => removeEdges(d, ['e1', 'e2', 'nope']));
+    expectRejected('not_found', (d) => removeEdges(d, ['e1', 'a']));
+  });
+
+  it('an empty list is a no-op; a repeated id counts once', () => {
+    expect(run((d) => removeEdges(d, []))).toEqual(base());
+    expect(run((d) => removeEdges(d, ['e1', 'e1'])).edges.map((e) => e.id)).toEqual(['e2', 'e3']);
+  });
+});
+
+describe('renameSchema', () => {
+  it('stores the trimmed name and keeps the other keys', () => {
+    const next = run((d) => renameSchema(d, '  Renamed  '));
+    expect(next.name).toBe('Renamed');
+    expect(next['extra']).toBe('schema-extra');
+  });
+
+  it('rejects an empty name', () => {
+    expectRejected('empty_name', (d) => renameSchema(d, ''));
+    expectRejected('empty_name', (d) => renameSchema(d, '  \t '));
+  });
+});
+
+describe('through Immer', () => {
+  it('does not mutate the base and shares untouched parts', () => {
+    const source = base();
+    const frozen = structuredClone(source);
+    const next = produce(source, (d) => updateNode(d, 'a', { name: 'Z' }));
+    expect(source).toEqual(frozen);
+    expect(next).not.toBe(source);
+    expect(next.nodes[1]).toBe(source.nodes[1]);
+    expect(next.layout).toBe(source.layout);
+  });
+
+  it('a chain of operations gives a file that parses without errors and warnings', () => {
+    const next = produce(base(), (d) => {
+      addNode(d, { id: 'n1', type: 'cache', name: ' Redis ', position: { x: 10, y: 10 } });
+      addEdge(d, { id: 'e9', type: 'http', from: 'a', to: 'n1' });
+      addEdge(d, { id: 'e10', type: 'http', from: 'a', to: 'n1' });
+      updateNode(d, 'n1', { description: 'cache', props: { ttl: 5 } });
+      updateEdge(d, 'e9', { name: 'reads' });
+      moveNodes(d, [{ id: 'n1', x: 50, y: 60 }]);
+      removeEdges(d, ['e10']);
+      removeNodes(d, ['b']);
+      renameSchema(d, 'Final');
+    });
+    const result = parseSchemaFile(next);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.warnings).toEqual([]);
+    expect(result.data.nodes.map((n) => n.id)).toEqual(['a', 'c', 'n1']);
+    expect(result.data.edges.map((e) => e.id)).toEqual(['e3', 'e9']);
+    expect(result.data.layout.nodes['n1']).toEqual({ x: 50, y: 60 });
+    expect(result.data.layout.edges).toEqual({ e3: { waypoints: [] }, e9: { waypoints: [] } });
+  });
+
+  it('a failure in the middle of a recipe rejects the whole produce', () => {
+    const source = base();
+    expect(() =>
+      produce(source, (d) => {
+        renameSchema(d, 'Ok');
+        renameSchema(d, ' ');
+      }),
+    ).toThrow(ModelError);
+    expect(source.name).toBe('Overview');
+  });
+});
