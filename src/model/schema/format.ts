@@ -52,6 +52,8 @@ export const ProjectSchemaEntrySchema = z.looseObject({
   id: Id,
   file: z.string().min(1),
   name: z.string(),
+  /** ISO timestamp of the last save or rename of this schema; absent in projects written before it existed. */
+  updatedAt: z.string().optional(),
 });
 
 export const ProjectFileSchema = z.looseObject({

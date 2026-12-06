@@ -153,7 +153,7 @@ function SessionContent({ model, session, autosave, onToggleAutosave }: SessionV
               schemaName={schemaName}
               index={entryIndex + 1}
               total={schemas.length}
-              modified={project.manifest.updatedAt}
+              modified={schemas[entryIndex]?.updatedAt ?? project.manifest.updatedAt}
             />
           </div>
         </main>

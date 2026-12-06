@@ -355,8 +355,18 @@ describe('createSchema', () => {
       ...project.manifest,
       updatedAt: T2,
       schemas: [
-        { id: first.schema.id, file: 'schemas/system-overview.json', name: 'System Overview' },
-        { id: second.schema.id, file: 'schemas/message-exchange.json', name: 'Message exchange' },
+        {
+          id: first.schema.id,
+          file: 'schemas/system-overview.json',
+          name: 'System Overview',
+          updatedAt: T1,
+        },
+        {
+          id: second.schema.id,
+          file: 'schemas/message-exchange.json',
+          name: 'Message exchange',
+          updatedAt: T2,
+        },
       ],
     });
     expect(first.schema.id).toMatch(/^sch_[a-z0-9]{8}$/);
@@ -484,7 +494,7 @@ describe('renameSchema', () => {
     );
 
     expect(renamed.manifest.schemas).toEqual([
-      { id: first.schema.id, file: 'schemas/overview.json', name: 'Обзор системы' },
+      { id: first.schema.id, file: 'schemas/overview.json', name: 'Обзор системы', updatedAt: T2 },
     ]);
     expect(renamed.manifest.updatedAt).toBe(T2);
     expect(first.project.manifest.schemas[0]?.name).toBe('Overview');
@@ -622,7 +632,7 @@ describe('deleteSchema', () => {
     const next = unwrap(await deleteSchema(storage, project, first.id, at(T2)));
 
     expect(next.manifest.schemas).toEqual([
-      { id: second.id, file: 'schemas/messages.json', name: 'Messages' },
+      { id: second.id, file: 'schemas/messages.json', name: 'Messages', updatedAt: T1 },
     ]);
     expect(next.manifest.updatedAt).toBe(T2);
     expect(project.manifest.schemas).toHaveLength(2);
@@ -673,7 +683,7 @@ describe('deleteSchema', () => {
     const next = unwrap(await deleteSchema(storage, project, first.id, at(T2)));
 
     expect(next.manifest.schemas).toEqual([
-      { id: second.id, file: 'schemas/messages.json', name: 'Messages' },
+      { id: second.id, file: 'schemas/messages.json', name: 'Messages', updatedAt: T1 },
     ]);
     expect(unwrap(await openProject(storage, project.dir))).toEqual(next);
     expect(await names(storage, '/projects/chat-app/schemas')).toEqual([
@@ -706,7 +716,11 @@ describe('loadSchema and saveSchema', () => {
 
     const saved = unwrap(await saveSchema(storage, created.project, edited, at(T2)));
 
-    expect(saved.manifest).toEqual({ ...created.project.manifest, updatedAt: T2 });
+    expect(saved.manifest).toEqual({
+      ...created.project.manifest,
+      updatedAt: T2,
+      schemas: [{ id: edited.id, file: 'schemas/overview.json', name: 'Overview', updatedAt: T2 }],
+    });
     expect(created.project.manifest.updatedAt).toBe(T1);
     const reopened = unwrap(await openProject(storage, project.dir));
     expect(reopened.manifest.updatedAt).toBe(T2);
@@ -722,8 +736,13 @@ describe('loadSchema and saveSchema', () => {
     const saved = unwrap(await saveSchema(storage, second.project, edited, at(T2)));
 
     expect(saved.manifest.schemas).toEqual([
-      { id: created.schema.id, file: 'schemas/overview.json', name: 'Big picture' },
-      { id: second.schema.id, file: 'schemas/other.json', name: 'Other' },
+      {
+        id: created.schema.id,
+        file: 'schemas/overview.json',
+        name: 'Big picture',
+        updatedAt: T2,
+      },
+      { id: second.schema.id, file: 'schemas/other.json', name: 'Other', updatedAt: T1 },
     ]);
     const reopened = unwrap(await openProject(storage, project.dir));
     expect(reopened.manifest).toEqual(saved.manifest);
@@ -902,12 +921,136 @@ describe('the whole round trip', () => {
     expect(final.manifest.updatedAt).toBe(T3);
     expect(final.manifest.createdAt).toBe(T0);
     expect(final.manifest.schemas).toEqual([
-      { id: messages.schema.id, file: 'schemas/message-exchange.json', name: 'Messages' },
+      {
+        id: messages.schema.id,
+        file: 'schemas/message-exchange.json',
+        name: 'Messages',
+        updatedAt: T2,
+      },
     ]);
     expect(await names(storage, '/projects/chat-app/schemas')).toEqual(['message-exchange.json']);
     expect(unwrap(await loadSchema(storage, final, messages.schema.id))).toEqual({
       ...messages.schema,
       name: 'Messages',
     });
+  });
+});
+
+describe('the date of a schema entry', () => {
+  const MANIFEST = '/projects/chat-app/project.json';
+
+  async function twoSchemas<S extends MemoryStorage>(storage: S) {
+    const { project } = await setup(storage);
+    const first = unwrap(await createSchema(storage, project, 'Overview', at(T1)));
+    const second = unwrap(await createSchema(storage, first.project, 'Messages', at(T2)));
+    return { storage, project: second.project, first: first.schema, second: second.schema };
+  }
+
+  it('createSchema writes updatedAt of the new entry, and the project date equals it', async () => {
+    const { storage, project } = await setup(new MemoryStorage());
+    const created = unwrap(await createSchema(storage, project, 'Overview', at(T1)));
+    expect(created.project.manifest.schemas[0]?.updatedAt).toBe('2026-01-02T03:04:05.000Z');
+    expect(created.project.manifest.updatedAt).toBe('2026-01-02T03:04:05.000Z');
+    expect(await storage.readText(MANIFEST)).toContain('"updatedAt": "2026-01-02T03:04:05.000Z"\n');
+  });
+
+  it('saveSchema changes the date of its own schema only', async () => {
+    const { storage, project, first } = await twoSchemas(new MemoryStorage());
+
+    const saved = unwrap(await saveSchema(storage, project, first, at(T3)));
+
+    expect(saved.manifest.schemas.map((entry) => entry.updatedAt)).toEqual([
+      '2026-01-04T09:10:11.000Z',
+      '2026-01-03T06:07:08.000Z',
+    ]);
+    expect(unwrap(await openProject(storage, project.dir))).toEqual(saved);
+  });
+
+  it('renameSchema changes the date of its own schema only', async () => {
+    const { storage, project, first } = await twoSchemas(new MemoryStorage());
+
+    const renamed = unwrap(await renameSchema(storage, project, first.id, 'Big', at(T3)));
+
+    expect(renamed.manifest.schemas.map((entry) => entry.updatedAt)).toEqual([
+      '2026-01-04T09:10:11.000Z',
+      '2026-01-03T06:07:08.000Z',
+    ]);
+  });
+
+  it('deleteSchema leaves the dates of the other schemas alone', async () => {
+    const { storage, project, first } = await twoSchemas(new MemoryStorage());
+
+    const next = unwrap(await deleteSchema(storage, project, first.id, at(T3)));
+
+    expect(next.manifest.schemas.map((entry) => entry.updatedAt)).toEqual([
+      '2026-01-03T06:07:08.000Z',
+    ]);
+  });
+
+  it('a project without the field opens as it is; a save gives the field to that schema only', async () => {
+    const { storage, project, first } = await twoSchemas(new MemoryStorage());
+    const old = JSON.parse(await storage.readText(MANIFEST)) as {
+      schemas: Record<string, unknown>[];
+    };
+    old.schemas.forEach((entry) => delete entry['updatedAt']);
+    await storage.writeText(MANIFEST, JSON.stringify(old));
+
+    const opened = unwrap(await openProject(storage, project.dir));
+    expect(opened.manifest.schemas.map((entry) => 'updatedAt' in entry)).toEqual([false, false]);
+
+    const saved = unwrap(await saveSchema(storage, opened, first, at(T3)));
+
+    expect(saved.manifest.schemas.map((entry) => entry.updatedAt)).toEqual([
+      '2026-01-04T09:10:11.000Z',
+      undefined,
+    ]);
+    expect(saved.manifest.schemas[1] && 'updatedAt' in saved.manifest.schemas[1]).toBe(false);
+  });
+
+  it('keeps unknown fields of an entry when its date changes', async () => {
+    const { storage, project, first } = await twoSchemas(new MemoryStorage());
+    const raw = JSON.parse(await storage.readText(MANIFEST)) as {
+      schemas: Record<string, unknown>[];
+    };
+    raw.schemas[0]!['icon'] = 'x';
+    await storage.writeText(MANIFEST, JSON.stringify(raw));
+    const opened = unwrap(await openProject(storage, project.dir));
+
+    const saved = unwrap(await saveSchema(storage, opened, first, at(T3)));
+
+    expect(saved.manifest.schemas[0]).toMatchObject({
+      icon: 'x',
+      updatedAt: '2026-01-04T09:10:11.000Z',
+    });
+  });
+
+  it('when project.json cannot be written, renameSchema leaves the old dates on disk', async () => {
+    const { storage, project, first } = await twoSchemas(new FlakyStorage());
+    const before = await storage.readText(MANIFEST);
+    storage.failWrite = isProject;
+
+    const result = await renameSchema(storage, project, first.id, 'Big', at(T3));
+
+    expect(result.ok).toBe(false);
+    storage.failWrite = null;
+    expect(await storage.readText(MANIFEST)).toBe(before);
+    const reopened = unwrap(await openProject(storage, project.dir));
+    expect(reopened.manifest.schemas.map((entry) => entry.updatedAt)).toEqual([
+      '2026-01-02T03:04:05.000Z',
+      '2026-01-03T06:07:08.000Z',
+    ]);
+  });
+
+  it('when project.json cannot be written, saveSchema returns the error and the file holds the data', async () => {
+    const { storage, project, first } = await twoSchemas(new FlakyStorage());
+    const before = await storage.readText(MANIFEST);
+    storage.failWrite = isProject;
+
+    const result = await saveSchema(storage, project, { ...first, kind: 'changed' }, at(T3));
+
+    expect(result.ok).toBe(false);
+    storage.failWrite = null;
+    expect(await storage.readText(MANIFEST)).toBe(before);
+    expect(unwrap(await loadSchema(storage, project, first.id)).kind).toBe('changed');
   });
 });

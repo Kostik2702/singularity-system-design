@@ -205,6 +205,25 @@ describe('parseProjectFile', () => {
     expect(r).toEqual({ ok: true, data: p, warnings: [] });
   });
 
+  it('accepts a schemas entry with updatedAt and without it, and keeps the value', () => {
+    const p = projectExample();
+    p.schemas.push({ id: 'sch_b', file: 'schemas/b.json', name: 'B' });
+    Object.assign(p.schemas[1]!, { updatedAt: '2026-12-07T08:00:00Z' });
+    const r = parseProjectFile(p);
+    expect(r.ok && r.data.schemas.map((s) => s.updatedAt)).toEqual([
+      undefined,
+      '2026-12-07T08:00:00Z',
+    ]);
+    expect(r.ok && r.warnings).toEqual([]);
+  });
+
+  it('rejects an updatedAt of a schemas entry that is not a string', () => {
+    const p = projectExample();
+    Object.assign(p.schemas[0]!, { updatedAt: 5 });
+    const r = parseProjectFile(p);
+    expect(!r.ok && r.errors.map((e) => e.path)).toEqual(['schemas[0].updatedAt']);
+  });
+
   it('keeps the order of schemas', () => {
     const p = projectExample();
     p.schemas.unshift({ id: 'sch_b', file: 'schemas/b.json', name: 'B' });

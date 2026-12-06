@@ -7,7 +7,7 @@ import { AUTOSAVE_DELAY_MS, useEditor } from '../../../editor';
 import { initI18n } from '../../../i18n';
 import { ModelError } from '../../../model/ops';
 import { MemoryStorage } from '../../../storage/adapters/memory/memory-storage';
-import { createProject, createSchema, type Project } from '../../../storage/projects';
+import { createProject, createSchema, openProject, type Project } from '../../../storage/projects';
 import type { Settings } from '../../../storage/settings';
 import { DEFAULT_SETTINGS } from '../../../storage/settings';
 import { AppContextProvider, type AppContextValue } from '../../app-context';
@@ -374,6 +374,66 @@ describe('EditorScreen: creating, renaming, deleting', () => {
     expect(JSON.parse(text).name).toBe('Overview');
     expect(JSON.parse(text).nodes).toHaveLength(1);
     expect(screen.getByTestId('title-block-schema').textContent).toBe('Overview');
+  });
+});
+
+describe('EditorScreen: the date in the stamp', () => {
+  const renderProject = (storage: LoggingStorage, project: Project) =>
+    render(
+      <Host
+        storage={storage}
+        project={project}
+        autosave={false}
+        onBack={vi.fn()}
+        onSettings={vi.fn()}
+      />,
+    );
+
+  it('saving schema A leaves the date of schema B alone', async () => {
+    const storage = new LoggingStorage();
+    const created = await createProject(storage, '/p', 'Chat', { now: OLD_DATE });
+    if (!created.ok) throw new Error('setup');
+    const a = await createSchema(storage, created.value, 'Alpha', { now: OLD_DATE });
+    if (!a.ok) throw new Error('setup');
+    const b = await createSchema(storage, a.value.project, 'Beta', {
+      now: () => new Date(2021, 2, 5, 12),
+    });
+    if (!b.ok) throw new Error('setup');
+    renderProject(storage, b.value.project);
+    await screen.findByTestId('title-block');
+    const user = userEvent.setup();
+
+    expect(screen.getByTestId('title-block-schema').textContent).toBe('Alpha');
+    expect(screen.getByTestId('title-block-modified').textContent).toBe('January 2, 2020');
+    await addNode(user);
+    await user.click(screen.getByTestId('btn-save'));
+    await waitFor(() =>
+      expect(screen.getByTestId('save-status').getAttribute('data-state')).toBe('saved'),
+    );
+    expect(screen.getByTestId('title-block-modified').textContent).not.toBe('January 2, 2020');
+
+    await user.click(within(item('Beta')).getByRole('button', { name: 'Beta' }));
+    await waitFor(() => expect(screen.getByTestId('title-block-schema').textContent).toBe('Beta'));
+    expect(screen.getByTestId('title-block-modified').textContent).toBe('March 5, 2021');
+  });
+
+  it('a project written before the field existed shows the date of the project', async () => {
+    const storage = new LoggingStorage();
+    const created = await createProject(storage, '/p', 'Chat', { now: OLD_DATE });
+    if (!created.ok) throw new Error('setup');
+    const a = await createSchema(storage, created.value, 'Alpha', { now: OLD_DATE });
+    if (!a.ok) throw new Error('setup');
+    const manifest = JSON.parse(await storage.readText('/p/chat/project.json'));
+    manifest.updatedAt = '2019-07-04T12:00:00.000Z';
+    for (const entry of manifest.schemas) delete entry.updatedAt;
+    await storage.writeText('/p/chat/project.json', JSON.stringify(manifest));
+    const opened = await openProject(storage, '/p/chat');
+    if (!opened.ok) throw new Error('setup');
+
+    renderProject(storage, opened.value);
+
+    await screen.findByTestId('title-block');
+    expect(screen.getByTestId('title-block-modified').textContent).toBe('July 4, 2019');
   });
 });
 
