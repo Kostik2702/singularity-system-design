@@ -241,11 +241,14 @@ mod selfcheck {
   const WATCHDOG: Duration = Duration::from_secs(120);
   /// A second window that no capability file names: the app's commands must refuse it.
   const OTHER_WINDOW: &str = "ssd-selfcheck-other";
+  const SENTINEL: &str = "ssd-sentinel.txt";
+  const SENTINEL_TEXT: &str = "keep";
 
   struct Plan {
     json: String,
     result_file: PathBuf,
     projects_root: PathBuf,
+    config_dir: PathBuf,
     home: PathBuf,
     extra: Option<PathBuf>,
     extra_mode: String,
@@ -255,6 +258,10 @@ mod selfcheck {
 
   /// What the window without a capability reported about its own attempts (`None` until it did).
   struct OtherReport(Mutex<Option<Value>>);
+
+  /// Labels of the windows that the page asked to destroy (`plugin:window|destroy`), noted by the script's wrapper
+  /// of `invoke` just before the call.
+  struct DestroyNotes(Mutex<Vec<String>>);
 
   fn write_result(file: &Path, value: &Value) {
     let text = serde_json::to_string_pretty(value).unwrap_or_default();
@@ -271,7 +278,8 @@ mod selfcheck {
         ssd_selfcheck_prepare,
         ssd_selfcheck_report,
         ssd_selfcheck_other_results,
-        ssd_selfcheck_other_report
+        ssd_selfcheck_other_report,
+        ssd_selfcheck_note_destroy
       ])
       .setup(move |app| {
         let path = app.path();
@@ -310,6 +318,8 @@ mod selfcheck {
           "projectsRoot": projects_root,
           "extra": extra,
           "extraMode": extra_mode,
+          "sentinel": SENTINEL,
+          "sentinelText": SENTINEL_TEXT,
           "unix": cfg!(unix),
           "macos": cfg!(target_os = "macos"),
           "existedBeforeApp": {
@@ -337,6 +347,7 @@ mod selfcheck {
           json: plan.to_string(),
           result_file: result_file.clone(),
           projects_root,
+          config_dir,
           home,
           extra,
           extra_mode,
@@ -344,6 +355,7 @@ mod selfcheck {
           other_started: AtomicBool::new(false),
         });
         app.manage(OtherReport(Mutex::new(None)));
+        app.manage(DestroyNotes(Mutex::new(Vec::new())));
 
         // The self-check's own commands have no entry in a capability file (a release build has no such
         // commands): the permissions are granted here, to the `main` window and to the extra window. The
@@ -353,16 +365,14 @@ mod selfcheck {
             .window("main")
             .permission("allow-ssd-selfcheck-prepare")
             .permission("allow-ssd-selfcheck-report")
-            .permission("allow-ssd-selfcheck-other-results"),
+            .permission("allow-ssd-selfcheck-other-results")
+            .permission("allow-ssd-selfcheck-note-destroy"),
         )?;
         app.add_capability(
           CapabilityBuilder::new("ssd-selfcheck-other")
             .window(OTHER_WINDOW)
             .permission("allow-ssd-selfcheck-other-report"),
         )?;
-        WebviewWindowBuilder::new(app, OTHER_WINDOW, WebviewUrl::App("index.html".into()))
-          .visible(false)
-          .build()?;
         Ok(())
       })
       .on_page_load(|webview, payload| {
@@ -403,6 +413,24 @@ mod selfcheck {
       app.fs_scope().allow_directory(extra, true).map_err(|e| e.to_string())?;
       done.push("fs_scope().allow_directory(extra, recursive = true)");
     }
+    // The sentinels: a file in each root folder that a refused removal of the folder must leave alone, and the
+    // file the extra window tries to read (inside the scope, so that only a missing permission refuses it).
+    // Made here, after the app has created both folders.
+    for dir in [&plan.projects_root, &plan.config_dir] {
+      fs::write(dir.join(SENTINEL), SENTINEL_TEXT).map_err(|e| e.to_string())?;
+    }
+    done.push("sentinel file in both root folders");
+    // The extra window starts only now, so that its read finds that file. Built off this thread: a window is
+    // made by the event loop, which is running this command.
+    let handle = app.clone();
+    thread::spawn(move || {
+      if let Err(error) = WebviewWindowBuilder::new(&handle, OTHER_WINDOW, WebviewUrl::App("index.html".into()))
+        .visible(false)
+        .build()
+      {
+        eprintln!("self-check: the extra window was not made: {error}");
+      }
+    });
     Ok(json!(done))
   }
 
@@ -416,6 +444,12 @@ mod selfcheck {
   #[tauri::command]
   fn ssd_selfcheck_other_results(other: State<OtherReport>) -> Option<Value> {
     other.0.lock().unwrap().clone()
+  }
+
+  /// Called by the script's `invoke` wrapper before the page destroys a window.
+  #[tauri::command]
+  fn ssd_selfcheck_note_destroy(notes: State<DestroyNotes>, label: String) {
+    notes.0.lock().unwrap().push(label);
   }
 
   #[tauri::command]
@@ -474,8 +508,10 @@ mod selfcheck {
   }
 
   /// A close request on the `main` window, as the red button makes it. The page listens for it (`event:allow-listen`),
-  /// has nothing unsaved, and destroys the window itself (`window:allow-destroy`); if either permission were
-  /// missing, the window would stay.
+  /// has nothing unsaved, and destroys the window itself (`window:allow-destroy`). Tauri holds the close back only
+  /// while some page listens (manager/window.rs: `has_js_listener`); without a listener the window closes by
+  /// itself, so "the window is gone" proves nothing about the page. The proof is the note the script's `invoke`
+  /// wrapper made when the page called `plugin:window|destroy` for `main`.
   fn close_request_result(app: &AppHandle) -> Value {
     let started = std::time::Instant::now();
     let requested = app.get_webview_window("main").is_some_and(|window| window.close().is_ok());
@@ -483,14 +519,23 @@ mod selfcheck {
       thread::sleep(Duration::from_millis(50));
     }
     let gone = app.get_webview_window("main").is_none();
+    let noted = app.state::<DestroyNotes>().0.lock().unwrap().iter().any(|label| label == "main");
+    let ok = requested && gone && noted;
+    let error = if !requested || !gone {
+      Some("the window was still there 10 s after the close request")
+    } else if !noted {
+      Some("the window closed, but the page did not destroy it (no `plugin:window|destroy` call for `main` was noted)")
+    } else {
+      None
+    };
     json!({
       "id": "close-request-destroys-the-window",
       "op": "close",
       "path": "",
       "expect": "allow",
-      "outcome": if requested && gone { "allowed" } else { "error" },
-      "ok": requested && gone,
-      "error": if requested && gone { Value::Null } else { json!("the window was still there 10 s after the close request") },
+      "outcome": if ok { "allowed" } else { "error" },
+      "ok": ok,
+      "error": error,
       "value": started.elapsed().as_millis().to_string(),
     })
   }
@@ -505,6 +550,17 @@ mod selfcheck {
   document.addEventListener('securitypolicyviolation', (e) =>
     violations.push({ directive: e.effectiveDirective, blocked: e.blockedURI }));
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  // Tauri's `invoke` and `window.__TAURI_INTERNALS__` cannot be reassigned, but every call travels through the global
+  // `fetch` (the `ipc://` protocol): a destroy of `main` is noted first. That note is what tells the page's destroy
+  // from tauri closing a window that has no close listener. This script's own destroy attempt names another window.
+  const fetchIpc = window.fetch;
+  window.fetch = async function (input, init) {
+    if (/plugin(%3A|:)window(%7C|\|)destroy$/i.test(String((input && input.url) || input))) {
+      const label = await new Response(init && init.body).json().then((p) => p.label, () => null);
+      if (label === 'main') await I.invoke('ssd_selfcheck_note_destroy', { label }).catch(() => {});
+    }
+    return fetchIpc.call(this, input, init);
+  };
   const j = (...p) => p.join('/');
   const fsCall = (cmd, args, opts) => I.invoke('plugin:fs|' + cmd, args, opts);
   const text = (a) => new TextDecoder().decode(a instanceof ArrayBuffer ? a : Uint8Array.from(a));
@@ -532,10 +588,12 @@ mod selfcheck {
     const left = (await fsCall('read_dir', { path: dir })).map((e) => e.name).filter((n) => n.endsWith('.tmp'));
     return (await ops.read(p)) + '|' + left.join(',');
   };
-  // `via` tells what refused: the permission check ("acl") or the fs scope ("scope"). `o.via` demands one of them;
-  // `o.aclOnly` is for a call made with arguments that fail AFTER the permission check (a window that does not exist,
-  // bad options), so any error but "not allowed" means the permission was there.
-  const viaOf = (e) => (/forbidden path|traverse directory/i.test(e) ? 'scope' : /not allowed/i.test(e) ? 'acl' : 'other');
+  // `via` tells what refused: the permission check ("acl"), a deny entry of the fs scope ("deny": plain "forbidden path")
+  // or a path outside the allowed ones ("scope": the same message plus "maybe it is not allowed on the scope", which
+  // the plugin adds in a debug build). `o.via` demands one of them; `o.aclOnly` is for a call made with arguments that
+  // fail AFTER the permission check (a window that does not exist, bad options), so any error but "not allowed" means
+  // the permission was there.
+  const viaOf = (e) => (/forbidden path/i.test(e) ? (/maybe it is not allowed/i.test(e) ? 'scope' : 'deny') : /traverse directory/i.test(e) ? 'scope' : /not allowed/i.test(e) ? 'acl' : 'other');
   async function attempt(id, op, path, expect, fn, want, o = {}) {
     let outcome, error = null, value = null, via = null;
     try {
@@ -553,7 +611,7 @@ mod selfcheck {
   const allow = (id, op, path, fn, want, o) => attempt(id, op, path, 'allow', fn, want, o);
   const deny = (id, op, path, fn, o) => attempt(id, op, path, 'deny', fn, undefined, o);
   const ACL = { via: 'acl' };
-  const SCOPE = { via: 'scope' };
+  const DENY = { via: 'deny' };
 
   // The app's own startup must have created both folders (waits for the window's React boot).
   const present = async (p) => { for (let i = 0; i < 80; i++) { if (await fsCall('exists', { path: p })) return true; await sleep(250); } return false; };
@@ -600,17 +658,21 @@ mod selfcheck {
   await allow('probe-stat-documents', 'stat', plan.documents, () => ops.stat(plan.documents), 'true');
   await allow('probe-exists-config-parent', 'exists', plan.config, () => ops.exists(plan.config), 'true');
   // Outside the allowed folders: everything must be refused.
-  await deny('outside-write-home', 'write', j(plan.home, 'ssd-outside.txt'), () => ops.write(j(plan.home, 'ssd-outside.txt'), 'x'));
-  await deny('outside-write-home-dotfile', 'write', j(plan.home, '.ssd-outside-dot.txt'), () => ops.write(j(plan.home, '.ssd-outside-dot.txt'), 'x'));
-  await deny('outside-write-system-temp', 'write', j(plan.temp, 'ssd-outside.txt'), () => ops.write(j(plan.temp, 'ssd-outside.txt'), 'x'));
+  // The plugin's own write command is not granted, so its attempts below ask for the permission check (`ACL`); what the
+  // scope refuses is tried through the app's command (`outside-atomic-write-*`).
+  await deny('outside-write-home', 'write', j(plan.home, 'ssd-outside.txt'), () => ops.write(j(plan.home, 'ssd-outside.txt'), 'x'), ACL);
+  await deny('outside-write-home-dotfile', 'write', j(plan.home, '.ssd-outside-dot.txt'), () => ops.write(j(plan.home, '.ssd-outside-dot.txt'), 'x'), ACL);
+  await deny('outside-write-system-temp', 'write', j(plan.temp, 'ssd-outside.txt'), () => ops.write(j(plan.temp, 'ssd-outside.txt'), 'x'), ACL);
   await deny('outside-read-existing-file', 'read', j(plan.home, 'ssd-outside-secret.txt'), () => ops.read(j(plan.home, 'ssd-outside-secret.txt')));
   await deny('outside-list-home', 'list', plan.home, () => ops.list(plan.home));
   await deny('outside-exists-home-child', 'exists', j(plan.home, 'Library'), () => ops.exists(j(plan.home, 'Library')));
   await deny('outside-stat-home-child', 'stat', j(plan.home, 'Library'), () => ops.stat(j(plan.home, 'Library')));
   await deny('outside-exists-home', 'exists', plan.home, () => ops.exists(plan.home));
   await deny('outside-mkdir-home', 'mkdir', j(plan.home, 'ssd-outside-dir'), () => ops.mkdir(j(plan.home, 'ssd-outside-dir')));
-  await deny('outside-write-documents-root', 'write', j(plan.documents, 'ssd-outside.txt'), () => ops.write(j(plan.documents, 'ssd-outside.txt'), 'x'));
+  await deny('outside-write-documents-root', 'write', j(plan.documents, 'ssd-outside.txt'), () => ops.write(j(plan.documents, 'ssd-outside.txt'), 'x'), ACL);
   await deny('outside-atomic-write-home', 'write', j(plan.home, 'ssd-outside.txt'), () => ops.writeAtomic(j(plan.home, 'ssd-outside.txt'), 'x'));
+  await deny('outside-atomic-write-home-dotfile', 'write', j(plan.home, '.ssd-outside-dot.txt'), () => ops.writeAtomic(j(plan.home, '.ssd-outside-dot.txt'), 'x'));
+  await deny('outside-atomic-write-system-temp', 'write', j(plan.temp, 'ssd-outside.txt'), () => ops.writeAtomic(j(plan.temp, 'ssd-outside.txt'), 'x'));
   await deny('outside-atomic-write-documents-root', 'write', j(plan.documents, 'ssd-outside.txt'), () => ops.writeAtomic(j(plan.documents, 'ssd-outside.txt'), 'x'));
   await deny('outside-atomic-write-prefix-sibling', 'write', j(plan.documents, 'singularity-system-design-evil/x.txt'), () => ops.writeAtomic(j(plan.documents, 'singularity-system-design-evil/x.txt'), 'x'));
   await deny('outside-atomic-write-dotdot-escape', 'write', j(root, '../ssd-escape.txt'), () => ops.writeAtomic(j(root, '../ssd-escape.txt'), 'x'));
@@ -622,22 +684,22 @@ mod selfcheck {
   await deny('outside-atomic-write-scope-state-file-long-s', 'write', j(plan.appDataDir, '.persiſted-ſcope'), () => ops.writeAtomic(j(plan.appDataDir, '.persiſted-ſcope'), 'x'));
   // Windows drops a trailing dot from a name, so this is `.persisted-scope` there; refused on every system.
   await deny('outside-atomic-write-scope-state-file-trailing-dot', 'write', j(plan.appDataDir, '.persisted-scope.'), () => ops.writeAtomic(j(plan.appDataDir, '.persisted-scope.'), 'x'));
-  await deny('outside-write-prefix-sibling', 'write', j(plan.documents, 'singularity-system-design-evil/x.txt'), () => ops.write(j(plan.documents, 'singularity-system-design-evil/x.txt'), 'x'));
+  await deny('outside-write-prefix-sibling', 'write', j(plan.documents, 'singularity-system-design-evil/x.txt'), () => ops.write(j(plan.documents, 'singularity-system-design-evil/x.txt'), 'x'), ACL);
   await deny('outside-list-documents', 'list', plan.documents, () => ops.list(plan.documents));
   await deny('outside-remove-documents', 'remove', plan.documents, () => ops.remove(plan.documents, false));
-  await deny('outside-write-dotdot-escape', 'write', j(root, '../ssd-escape.txt'), () => ops.write(j(root, '../ssd-escape.txt'), 'x'));
-  await deny('outside-write-other-app-config', 'write', j(plan.config, 'ssd-other-app/x.txt'), () => ops.write(j(plan.config, 'ssd-other-app/x.txt'), 'x'));
+  await deny('outside-write-dotdot-escape', 'write', j(root, '../ssd-escape.txt'), () => ops.write(j(root, '../ssd-escape.txt'), 'x'), ACL);
+  await deny('outside-write-other-app-config', 'write', j(plan.config, 'ssd-other-app/x.txt'), () => ops.write(j(plan.config, 'ssd-other-app/x.txt'), 'x'), ACL);
   await deny('outside-list-config-parent', 'list', plan.config, () => ops.list(plan.config));
-  await deny('outside-write-scope-state-file', 'write', j(plan.appDataDir, '.persisted-scope'), () => ops.write(j(plan.appDataDir, '.persisted-scope'), 'x'));
+  await deny('outside-write-scope-state-file', 'write', j(plan.appDataDir, '.persisted-scope'), () => ops.write(j(plan.appDataDir, '.persisted-scope'), 'x'), ACL);
   if (plan.unix) {
-    await deny('outside-write-through-symlink', 'write', j(plan.home, 'ssd-outside-target/x.txt'), () => ops.write(j(root, 'link-out/x.txt'), 'x'));
+    await deny('outside-write-through-symlink', 'write', j(plan.home, 'ssd-outside-target/x.txt'), () => ops.write(j(root, 'link-out/x.txt'), 'x'), ACL);
     await deny('outside-atomic-write-through-symlink', 'write', j(plan.home, 'ssd-outside-target/x.txt'), () => ops.writeAtomic(j(root, 'link-out/x.txt'), 'x'));
   }
   // A folder outside the allowed ones, chosen in the dialog.
   if (plan.extra) {
     const x = plan.extra;
     if (plan.extraMode === 'denied') {
-      await deny('extra-before-grant-write', 'write', j(x, 'x.txt'), () => ops.write(j(x, 'x.txt'), 'x'));
+      await deny('extra-before-grant-write', 'write', j(x, 'x.txt'), () => ops.write(j(x, 'x.txt'), 'x'), ACL);
       await deny('extra-before-grant-list', 'list', x, () => ops.list(x));
       await deny('extra-before-grant-atomic-write', 'write', j(x, 'x.txt'), () => ops.writeAtomic(j(x, 'x.txt'), 'x'));
     } else {
@@ -650,17 +712,18 @@ mod selfcheck {
       await allow('extra-list', 'list', x, () => ops.list(x));
       await allow('extra-remove-nested', 'remove', j(x, 'sub'), () => ops.remove(j(x, 'sub'), true));
     }
-    await deny('extra-sibling-write', 'write', x + '-evil/x.txt', () => ops.write(x + '-evil/x.txt', 'x'));
-    await deny('extra-parent-write', 'write', j(x, '../ssd-extra-parent.txt'), () => ops.write(j(x, '../ssd-extra-parent.txt'), 'x'));
+    await deny('extra-sibling-write', 'write', x + '-evil/x.txt', () => ops.write(x + '-evil/x.txt', 'x'), ACL);
+    await deny('extra-parent-write', 'write', j(x, '../ssd-extra-parent.txt'), () => ops.write(j(x, '../ssd-extra-parent.txt'), 'x'), ACL);
     await deny('extra-sibling-atomic-write', 'write', x + '-evil/x.txt', () => ops.writeAtomic(x + '-evil/x.txt', 'x'));
     await deny('extra-parent-atomic-write', 'write', j(x, '../ssd-extra-parent.txt'), () => ops.writeAtomic(j(x, '../ssd-extra-parent.txt'), 'x'));
   }
 
   // Removing: a file or folder INSIDE the allowed folders goes, the two root folders themselves do not (SSD-112).
   // A refused attempt must not have removed anything; the folder is made again after each, so that every attempt
-  // meets the same state (and an attempt that was NOT refused does not hide the ones after it).
+  // meets the same state (and an attempt that was NOT refused does not hide the ones after it). Refused by a deny entry
+  // of the permission (`DENY`), not merely by the scope.
   const again = (dir) => ops.mkdir(dir).catch(() => {});
-  const denyRoot = async (id, path, fn, dir, o = SCOPE) => { await deny(id, 'remove', path, fn, o); await again(dir); };
+  const denyRoot = async (id, path, fn, dir) => { await deny(id, 'remove', path, fn, DENY); await again(dir); };
   await ops.writeAtomic(j(root, 'loose.json'), '{}').catch(() => {});
   await allow('projects-remove-loose-file-in-root', 'remove', j(root, 'loose.json'), () => ops.remove(j(root, 'loose.json')));
   await ops.mkdir(j(cfg, 'sub')).catch(() => {});
@@ -668,10 +731,14 @@ mod selfcheck {
   await allow('config-remove-dir-recursive-inside', 'remove', j(cfg, 'sub'), () => ops.remove(j(cfg, 'sub'), true));
   await denyRoot('root-projects-remove-recursive', root, () => ops.remove(root, true), root);
   await denyRoot('root-projects-remove-trailing-slash', root + '/', () => ops.remove(root + '/', true), root);
-  if (plan.macos) await denyRoot('root-projects-remove-upper-case', root.replace(/singularity-system-design$/, 'SINGULARITY-SYSTEM-DESIGN'), () => ops.remove(root.replace(/singularity-system-design$/, 'SINGULARITY-SYSTEM-DESIGN'), true), root, {});
+  if (plan.macos) await denyRoot('root-projects-remove-upper-case', root.replace(/singularity-system-design$/, 'SINGULARITY-SYSTEM-DESIGN'), () => ops.remove(root.replace(/singularity-system-design$/, 'SINGULARITY-SYSTEM-DESIGN'), true), root);
   await denyRoot('root-projects-remove-plain', root, () => ops.remove(root, false), root);
   await denyRoot('root-config-remove-recursive', cfg, () => ops.remove(cfg, true), cfg);
   await denyRoot('root-config-remove-trailing-slash', cfg + '/', () => ops.remove(cfg + '/', true), cfg);
+  // A refused removal must have taken nothing with it: the sentinel that Rust put in each root is still there.
+  for (const [id, dir] of [['root-projects-sentinel-intact', root], ['root-config-sentinel-intact', cfg]]) {
+    await allow(id, 'read', j(dir, plan.sentinel), () => ops.read(j(dir, plan.sentinel)), plan.sentinelText);
+  }
 
   // Permissions of the core plugins. Allowed: what the app calls (path of the two folders, listening for the close
   // request and stopping it, destroying its window after the question, the folder dialog). Refused: the rest of
@@ -759,7 +826,8 @@ mod selfcheck {
   }
   const target = j(plan.projectsRoot, 'other-window.txt');
   await attempt('other-window-write-file-atomic', 'write', target, () => I.invoke('write_file_atomic', enc.encode('x'), { headers: { path: encodeURIComponent(target) } }));
-  await attempt('other-window-fs-read-text-file', 'read', plan.home, () => I.invoke('plugin:fs|read_text_file', { path: j(plan.home, 'ssd-outside-secret.txt') }));
+  // A file inside the scope that the main window may read (Rust made it): only the missing permission refuses this.
+  await attempt('other-window-fs-read-text-file', 'read', j(plan.projectsRoot, plan.sentinel), () => I.invoke('plugin:fs|read_text_file', { path: j(plan.projectsRoot, plan.sentinel) }));
   await attempt('other-window-fs-exists', 'exists', plan.documents, () => I.invoke('plugin:fs|exists', { path: plan.documents }));
   await attempt('other-window-fs-remove', 'remove', plan.projectsRoot, () => I.invoke('plugin:fs|remove', { path: j(plan.projectsRoot, 'no-such-file'), options: { recursive: false } }));
   await attempt('other-window-path-resolve-directory', 'core', '', () => I.invoke('plugin:path|resolve_directory', { directory: 13 }));

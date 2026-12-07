@@ -11,9 +11,11 @@ const ALL_PERMISSIONS: &str = "./permissions/**/*.toml";
 
 fn main() {
   println!("cargo:rerun-if-changed=permissions");
-  // Cargo's profile for this very build (`debug` for dev and test, `release` for release); `cfg!(debug_assertions)`
-  // would describe the build script's own profile instead.
-  let debug = std::env::var("PROFILE").is_ok_and(|profile| profile == "debug");
+  // `CARGO_CFG_DEBUG_ASSERTIONS` is set when this crate is built with debug assertions, which is what compiles the
+  // self-check module in (`#[cfg(debug_assertions)]` in `src/lib.rs`). `PROFILE` would not do: it is only `debug` or
+  // `release`, and a custom profile may set debug assertions against its parent. `cfg!(debug_assertions)` would
+  // describe the build script's own profile instead.
+  let debug = std::env::var_os("CARGO_CFG_DEBUG_ASSERTIONS").is_some();
   let permissions = if debug { ALL_PERMISSIONS } else { APP_PERMISSIONS };
   let attributes = tauri_build::Attributes::new()
     .app_manifest(tauri_build::AppManifest::new().permissions_path_pattern(permissions));

@@ -19,3 +19,8 @@ commands.allow = ["ssd_selfcheck_other_results"]
 identifier = "allow-ssd-selfcheck-other-report"
 description = "Self-check: the extra window's result."
 commands.allow = ["ssd_selfcheck_other_report"]
+
+[[permission]]
+identifier = "allow-ssd-selfcheck-note-destroy"
+description = "Self-check: the main window notes that its page destroys a window."
+commands.allow = ["ssd_selfcheck_note_destroy"]
