@@ -1,11 +1,15 @@
 mod atomic_write;
+mod remove_entry;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
   let builder = tauri::Builder::default()
     // The debug self-check below sets its own handler list (the last `invoke_handler` call wins) and repeats
-    // this command in it.
-    .invoke_handler(tauri::generate_handler![atomic_write::write_file_atomic])
+    // these commands in it.
+    .invoke_handler(tauri::generate_handler![
+      atomic_write::write_file_atomic,
+      remove_entry::remove_entry
+    ])
     .plugin(tauri_plugin_fs::init())
     .plugin(tauri_plugin_dialog::init())
     // Must come after the fs plugin: it restores and saves the fs scope that the folder dialog extends.
@@ -293,6 +297,7 @@ mod selfcheck {
     builder
       .invoke_handler(tauri::generate_handler![
         crate::atomic_write::write_file_atomic,
+        crate::remove_entry::remove_entry,
         ssd_selfcheck_prepare,
         ssd_selfcheck_report,
         ssd_selfcheck_other_results,
@@ -413,8 +418,9 @@ mod selfcheck {
       })
   }
 
-  /// Fixtures the script cannot make itself: a symlink out of the projects folder, and the scope
-  /// extension the folder dialog makes (`allow_directory(path, recursive)`).
+  /// Fixtures the script cannot make itself: symlinks (out of the projects folder, up to `Documents`, to the projects
+  /// folder itself, and one from outside to `Documents`), and the scope extensions the folder dialog makes
+  /// (`allow_directory(path, recursive)`): the chosen folder and a folder chosen again inside it.
   #[tauri::command]
   fn ssd_selfcheck_prepare(app: AppHandle, plan: State<Plan>) -> Result<Value, String> {
     let mut done = Vec::new();
@@ -426,11 +432,34 @@ mod selfcheck {
       let _ = fs::remove_file(&link);
       std::os::unix::fs::symlink(&target, &link).map_err(|e| e.to_string())?;
       done.push("symlink projectsRoot/link-out -> $HOME/ssd-outside-target");
+      let documents = plan.projects_root.parent().ok_or("the projects folder has no parent")?;
+      for (link, target) in [
+        (plan.projects_root.join("link-up"), documents.to_path_buf()),
+        (plan.projects_root.join("link-self"), plan.projects_root.clone()),
+        (plan.home.join("ssd-link-documents"), documents.to_path_buf()),
+      ] {
+        let _ = fs::remove_file(&link);
+        std::os::unix::fs::symlink(&target, &link).map_err(|e| e.to_string())?;
+      }
+      done.push("symlinks projectsRoot/link-up -> Documents, projectsRoot/link-self -> projectsRoot, $HOME/ssd-link-documents -> Documents");
+    }
+    if let Some(extra) = &plan.extra {
+      let nested = extra.join("deep").join("inner");
+      fs::create_dir_all(&nested).map_err(|e| e.to_string())?;
+      for dir in [extra, &nested] {
+        fs::write(dir.join(SENTINEL), SENTINEL_TEXT).map_err(|e| e.to_string())?;
+      }
+      done.push("sentinel files in EXTRA and EXTRA/deep/inner");
     }
     if plan.extra_mode == "grant" {
       let extra = plan.extra.as_ref().ok_or("EXTRA is not set")?;
       app.fs_scope().allow_directory(extra, true).map_err(|e| e.to_string())?;
       done.push("fs_scope().allow_directory(extra, recursive = true)");
+      app
+        .fs_scope()
+        .allow_directory(extra.join("deep").join("inner"), true)
+        .map_err(|e| e.to_string())?;
+      done.push("fs_scope().allow_directory(extra/deep/inner, recursive = true)");
     }
     // The sentinels: a file in each root folder that a refused removal of the folder must leave alone, and the
     // file the extra window tries to read (inside the scope, so that only a missing permission refuses it).
@@ -591,7 +620,9 @@ mod selfcheck {
     list: async (p) => (await fsCall('read_dir', { path: p })).map((e) => e.name).join(','),
     stat: async (p) => String((await fsCall('stat', { path: p })).isDirectory),
     exists: async (p) => String(await fsCall('exists', { path: p })),
-    remove: (p, recursive) => fsCall('remove', { path: p, options: { recursive: !!recursive } }),
+    // The app's own command (SSD-153): a file, or a folder with everything in it. The plugin's `remove` is not granted.
+    remove: (p) => I.invoke('remove_entry', { path: p }),
+    pluginRemove: (p, recursive) => fsCall('remove', { path: p, options: { recursive: !!recursive } }),
     rename: (a, b) => fsCall('rename', { oldPath: a, newPath: b }),
     // The app's own command (SSD-109): not a plugin command, so it checks the scope itself.
     writeAtomic: (p, t) => I.invoke('write_file_atomic', enc.encode(t), { headers: { path: encodeURIComponent(p) } }),
@@ -607,12 +638,13 @@ mod selfcheck {
     const left = (await fsCall('read_dir', { path: dir })).map((e) => e.name).filter((n) => n.endsWith('.tmp'));
     return (await ops.read(p)) + '|' + left.join(',');
   };
-  // `via` tells what refused: the permission check ("acl"), a deny entry of the fs scope ("deny": plain "forbidden path")
-  // or a path outside the allowed ones ("scope": the same message plus "maybe it is not allowed on the scope", which
-  // the plugin adds in a debug build). `o.via` demands one of them; `o.aclOnly` is for a call made with arguments that
+  // `via` tells what refused: the permission check ("acl"), a deny entry of the fs scope ("deny": plain "forbidden path",
+  // which is also how the app's own commands refuse a path outside the allowed ones), a path outside the allowed ones
+  // ("scope": the same message plus "maybe it is not allowed on the scope", which the plugin adds in a debug build) or
+  // `remove_entry` refusing a root of the scope or what holds one ("protected"). `o.via` demands one of them; `o.aclOnly` is for a call made with arguments that
   // fail AFTER the permission check (a window that does not exist, bad options), so any error but "not allowed" means
   // the permission was there.
-  const viaOf = (e) => (/forbidden path/i.test(e) ? (/maybe it is not allowed/i.test(e) ? 'scope' : 'deny') : /traverse directory/i.test(e) ? 'scope' : /not allowed/i.test(e) ? 'acl' : 'other');
+  const viaOf = (e) => (/protected path/i.test(e) ? 'protected' : /forbidden path/i.test(e) ? (/maybe it is not allowed/i.test(e) ? 'scope' : 'deny') : /traverse directory/i.test(e) ? 'scope' : /not allowed/i.test(e) ? 'acl' : 'other');
   async function attempt(id, op, path, expect, fn, want, o = {}) {
     let outcome, error = null, value = null, via = null;
     try {
@@ -631,6 +663,7 @@ mod selfcheck {
   const deny = (id, op, path, fn, o) => attempt(id, op, path, 'deny', fn, undefined, o);
   const ACL = { via: 'acl' };
   const DENY = { via: 'deny' };
+  const PROTECTED = { via: 'protected' };
 
   // The app's own startup must have created both folders (waits for the window's React boot).
   const present = async (p) => { for (let i = 0; i < 80; i++) { if (await fsCall('exists', { path: p })) return true; await sleep(250); } return false; };
@@ -663,7 +696,8 @@ mod selfcheck {
   await allow('projects-stat', 'stat', j(root, 'p1'), () => ops.stat(j(root, 'p1')), 'true');
   await allow('projects-exists', 'exists', j(root, 'p1'), () => ops.exists(j(root, 'p1')), 'true');
   await allow('projects-remove-file', 'remove', j(root, 'p1/image.png'), () => ops.remove(j(root, 'p1/image.png')));
-  await allow('projects-remove-dir', 'remove', j(root, 'p1'), () => ops.remove(j(root, 'p1'), true));
+  await allow('projects-remove-dir', 'remove', j(root, 'p1'), () => ops.remove(j(root, 'p1')));
+  await allow('projects-remove-dir-gone', 'exists', j(root, 'p1'), () => ops.exists(j(root, 'p1')), 'false');
   // Settings folder.
   await allow('config-mkdir', 'mkdir', cfg, () => ops.mkdir(cfg));
   await deny('config-write-dot-temp', 'write', j(cfg, '.settings.json.k1.part'), () => ops.write(j(cfg, '.settings.json.k1.part'), 'x'), ACL);
@@ -705,7 +739,7 @@ mod selfcheck {
   await deny('outside-atomic-write-scope-state-file-trailing-dot', 'write', j(plan.appDataDir, '.persisted-scope.'), () => ops.writeAtomic(j(plan.appDataDir, '.persisted-scope.'), 'x'));
   await deny('outside-write-prefix-sibling', 'write', j(plan.documents, 'singularity-system-design-evil/x.txt'), () => ops.write(j(plan.documents, 'singularity-system-design-evil/x.txt'), 'x'), ACL);
   await deny('outside-list-documents', 'list', plan.documents, () => ops.list(plan.documents));
-  await deny('outside-remove-documents', 'remove', plan.documents, () => ops.remove(plan.documents, false));
+  await deny('outside-remove-documents', 'remove', plan.documents, () => ops.remove(plan.documents), DENY);
   await deny('outside-write-dotdot-escape', 'write', j(root, '../ssd-escape.txt'), () => ops.write(j(root, '../ssd-escape.txt'), 'x'), ACL);
   await deny('outside-write-other-app-config', 'write', j(plan.config, 'ssd-other-app/x.txt'), () => ops.write(j(plan.config, 'ssd-other-app/x.txt'), 'x'), ACL);
   await deny('outside-list-config-parent', 'list', plan.config, () => ops.list(plan.config));
@@ -721,6 +755,7 @@ mod selfcheck {
       await deny('extra-before-grant-write', 'write', j(x, 'x.txt'), () => ops.write(j(x, 'x.txt'), 'x'), ACL);
       await deny('extra-before-grant-list', 'list', x, () => ops.list(x));
       await deny('extra-before-grant-atomic-write', 'write', j(x, 'x.txt'), () => ops.writeAtomic(j(x, 'x.txt'), 'x'));
+      await deny('extra-before-grant-remove', 'remove', x, () => ops.remove(x), DENY);
     } else {
       await allow('extra-mkdir-nested', 'mkdir', j(x, 'sub'), () => ops.mkdir(j(x, 'sub')));
       await deny('extra-write-dot-temp', 'write', j(x, 'sub/.f.txt.k1.part'), () => ops.write(j(x, 'sub/.f.txt.k1.part'), 'x'), ACL);
@@ -729,7 +764,7 @@ mod selfcheck {
       await allow('extra-read-nested', 'read', j(x, 'sub/f.txt'), () => ops.read(j(x, 'sub/f.txt')), 'f');
       await allow('extra-write-atomic', 'write', j(x, 'sub/atomic.json'), () => atomicRoundTrip(j(x, 'sub/atomic.json'), j(x, 'sub')), 'second|');
       await allow('extra-list', 'list', x, () => ops.list(x));
-      await allow('extra-remove-nested', 'remove', j(x, 'sub'), () => ops.remove(j(x, 'sub'), true));
+      await allow('extra-remove-nested', 'remove', j(x, 'sub'), () => ops.remove(j(x, 'sub')));
     }
     await deny('extra-sibling-write', 'write', x + '-evil/x.txt', () => ops.write(x + '-evil/x.txt', 'x'), ACL);
     await deny('extra-parent-write', 'write', j(x, '../ssd-extra-parent.txt'), () => ops.write(j(x, '../ssd-extra-parent.txt'), 'x'), ACL);
@@ -737,23 +772,81 @@ mod selfcheck {
     await deny('extra-parent-atomic-write', 'write', j(x, '../ssd-extra-parent.txt'), () => ops.writeAtomic(j(x, '../ssd-extra-parent.txt'), 'x'));
   }
 
-  // Removing: a file or folder INSIDE the allowed folders goes, the two root folders themselves do not (SSD-112).
-  // A refused attempt must not have removed anything; the folder is made again after each, so that every attempt
-  // meets the same state (and an attempt that was NOT refused does not hide the ones after it). Refused by a deny entry
-  // of the permission (`DENY`), not merely by the scope.
+  // Removing (SSD-153). The plugin's `remove` is not granted to the window: a deny entry names one path, but the folder
+  // dialog puts any folder and everything below it into the scope. The app's command `remove_entry` removes a file, a
+  // folder with everything in it, a link as a link; it refuses a root of the scope (the projects folder, the settings
+  // folder, a folder chosen in the dialog) and whatever holds a root (`PROTECTED`: the command's own refusal), and a path
+  // the scope does not allow (`DENY`). A refused attempt must not have removed anything; the folder is made again after
+  // each, so that every attempt meets the same state (and an attempt that was NOT refused does not hide the ones after
+  // it). The sentinel files that Rust put in the roots tell afterwards that nothing went with a refused attempt.
   const again = (dir) => ops.mkdir(dir).catch(() => {});
-  const denyRoot = async (id, path, fn, dir) => { await deny(id, 'remove', path, fn, DENY); await again(dir); };
+  const refuse = async (id, path, dir, o = PROTECTED) => { await deny(id, 'remove', path, () => ops.remove(path), o); await again(dir); };
+  const refusePlugin = async (id, path, recursive, dir) => { await deny(id, 'remove', path, () => ops.pluginRemove(path, recursive), ACL); await again(dir); };
+  // Another spelling of the last name of a path: a doubled slash before it, a `.` segment before it, upper case.
+  const doubled = (p) => p.replace(/\/([^/]+)$/, '//$1');
+  const dotted = (p) => p.replace(/\/([^/]+)$/, '/./$1');
+  const upper = (p) => p.replace(/[^/]+$/, (n) => n.toUpperCase());
   await ops.writeAtomic(j(root, 'loose.json'), '{}').catch(() => {});
   await allow('projects-remove-loose-file-in-root', 'remove', j(root, 'loose.json'), () => ops.remove(j(root, 'loose.json')));
+  await allow('projects-remove-loose-file-gone', 'exists', j(root, 'loose.json'), () => ops.exists(j(root, 'loose.json')), 'false');
   await ops.mkdir(j(cfg, 'sub')).catch(() => {});
   await ops.writeAtomic(j(cfg, 'sub/a.json'), '{}').catch(() => {});
-  await allow('config-remove-dir-recursive-inside', 'remove', j(cfg, 'sub'), () => ops.remove(j(cfg, 'sub'), true));
-  await denyRoot('root-projects-remove-recursive', root, () => ops.remove(root, true), root);
-  await denyRoot('root-projects-remove-trailing-slash', root + '/', () => ops.remove(root + '/', true), root);
-  if (plan.macos) await denyRoot('root-projects-remove-upper-case', root.replace(/singularity-system-design$/, 'SINGULARITY-SYSTEM-DESIGN'), () => ops.remove(root.replace(/singularity-system-design$/, 'SINGULARITY-SYSTEM-DESIGN'), true), root);
-  await denyRoot('root-projects-remove-plain', root, () => ops.remove(root, false), root);
-  await denyRoot('root-config-remove-recursive', cfg, () => ops.remove(cfg, true), cfg);
-  await denyRoot('root-config-remove-trailing-slash', cfg + '/', () => ops.remove(cfg + '/', true), cfg);
+  await allow('config-remove-dir-recursive-inside', 'remove', j(cfg, 'sub'), () => ops.remove(j(cfg, 'sub')));
+  await allow('config-remove-dir-gone', 'exists', j(cfg, 'sub'), () => ops.exists(j(cfg, 'sub')), 'false');
+  // The plugin's own `remove` has no permission, whatever the path (a file inside a root stays where it is).
+  await ops.writeAtomic(j(root, 'keep.json'), '{}').catch(() => {});
+  await refusePlugin('plugin-remove-file-inside', j(root, 'keep.json'), false, root);
+  await allow('plugin-remove-file-inside-intact', 'read', j(root, 'keep.json'), () => ops.read(j(root, 'keep.json')), '{}');
+  await refusePlugin('plugin-remove-projects-root-recursive', root, true, root);
+  await refusePlugin('plugin-remove-projects-root-plain', root, false, root);
+  await refusePlugin('plugin-remove-config-recursive', cfg, true, cfg);
+  await refusePlugin('plugin-remove-documents-recursive', plan.documents, true, root);
+  if (plan.extra) await refusePlugin('plugin-remove-chosen-recursive', plan.extra, true, plan.extra);
+  // The two roots, in every spelling.
+  for (const [id, p] of [['plain', root], ['trailing-slash', root + '/'], ['dot', root + '/.'], ['double-slash', doubled(root)], ['dot-segment', dotted(root)], ['slash-dot-slash', root + '/./']]) await refuse('root-projects-remove-' + id, p, root);
+  for (const [id, p] of [['plain', cfg], ['trailing-slash', cfg + '/'], ['dot', cfg + '/.'], ['double-slash', doubled(cfg)], ['dot-segment', dotted(cfg)]]) await refuse('root-config-remove-' + id, p, cfg);
+  if (plan.macos) {
+    await refuse('root-projects-remove-upper-case', upper(root), root);
+    await refuse('root-config-remove-upper-case', upper(cfg), cfg);
+  }
+  // A path through a link that leads to a root is the root: from inside the projects folder (a link up to Documents) and
+  // from outside every scope (a link in the home folder).
+  if (plan.unix) {
+    await refuse('root-projects-remove-through-link-up', j(root, 'link-up/singularity-system-design'), root);
+    await refuse('root-projects-remove-through-link-up-slash', j(root, 'link-up/singularity-system-design/'), root);
+    await refuse('root-projects-remove-through-home-link', j(plan.home, 'ssd-link-documents/singularity-system-design'), root);
+  }
+  // What holds a root, that the scope does not allow: refused by the scope check.
+  for (const [id, p] of [['documents', plan.documents], ['documents-trailing-slash', plan.documents + '/'], ['home', plan.home], ['config-parent', plan.config]]) await refuse('ancestor-remove-' + id, p, root, DENY);
+  // A folder chosen in the dialog, and a folder chosen again inside it. Before the choice the scope does not allow it.
+  if (plan.extra && plan.extraMode !== 'denied') {
+    const x = plan.extra, inner = j(x, 'deep/inner');
+    for (const [id, p] of [['plain', x], ['trailing-slash', x + '/'], ['dot', x + '/.'], ['double-slash', doubled(x)]]) await refuse('chosen-remove-' + id, p, x);
+    if (plan.macos) await refuse('chosen-remove-upper-case', upper(x), x);
+    await refuse('chosen-remove-nested-root', inner, inner);
+    // Inside the chosen folder, and in the scope, but it holds a root: refused. Its neighbour holds none: removed.
+    await refuse('chosen-remove-folder-above-a-root', j(x, 'deep'), inner);
+    await refuse('chosen-remove-folder-above-a-root-trailing-slash', j(x, 'deep/'), inner);
+    await refuse('chosen-remove-folder-above-a-root-dot', j(x, 'deep') + '/.', inner);
+    await ops.mkdir(j(x, 'deep/other')).catch(() => {});
+    await ops.writeAtomic(j(x, 'deep/other/a.json'), '{}').catch(() => {});
+    await ops.writeAtomic(j(x, 'deep/f.json'), '{}').catch(() => {});
+    await allow('chosen-remove-folder-inside', 'remove', j(x, 'deep/other'), () => ops.remove(j(x, 'deep/other')));
+    await allow('chosen-remove-folder-inside-gone', 'exists', j(x, 'deep/other'), () => ops.exists(j(x, 'deep/other')), 'false');
+    await allow('chosen-remove-file-inside', 'remove', j(x, 'deep/f.json'), () => ops.remove(j(x, 'deep/f.json')));
+    await allow('chosen-remove-file-inside-gone', 'exists', j(x, 'deep/f.json'), () => ops.exists(j(x, 'deep/f.json')), 'false');
+    for (const [id, dir] of [['chosen-sentinel-intact', x], ['chosen-nested-sentinel-intact', inner]]) {
+      await allow(id, 'read', j(dir, plan.sentinel), () => ops.read(j(dir, plan.sentinel)), plan.sentinelText);
+    }
+  }
+  // A link is removed as a link, never by what it points to: a link to the projects folder and one to Documents.
+  if (plan.unix) {
+    await allow('projects-remove-link-to-root-as-link', 'remove', j(root, 'link-self'), () => ops.remove(j(root, 'link-self')));
+    await allow('projects-remove-link-to-root-gone', 'exists', j(root, 'link-self'), () => ops.exists(j(root, 'link-self')), 'false');
+    await allow('projects-remove-link-to-documents-as-link', 'remove', j(root, 'link-up'), () => ops.remove(j(root, 'link-up')));
+    await allow('projects-remove-link-to-documents-gone', 'exists', j(root, 'link-up'), () => ops.exists(j(root, 'link-up')), 'false');
+    await allow('documents-intact-after-link-removal', 'exists', plan.documents, () => ops.exists(plan.documents), 'true');
+  }
   // A refused removal must have taken nothing with it: the sentinel that Rust put in each root is still there.
   for (const [id, dir] of [['root-projects-sentinel-intact', root], ['root-config-sentinel-intact', cfg]]) {
     await allow(id, 'read', j(dir, plan.sentinel), () => ops.read(j(dir, plan.sentinel)), plan.sentinelText);
@@ -852,6 +945,7 @@ mod selfcheck {
   await attempt('other-window-fs-read-text-file', 'read', j(plan.projectsRoot, plan.sentinel), () => I.invoke('plugin:fs|read_text_file', { path: j(plan.projectsRoot, plan.sentinel) }));
   await attempt('other-window-fs-exists', 'exists', plan.documents, () => I.invoke('plugin:fs|exists', { path: plan.documents }));
   await attempt('other-window-fs-remove', 'remove', plan.projectsRoot, () => I.invoke('plugin:fs|remove', { path: j(plan.projectsRoot, 'no-such-file'), options: { recursive: false } }));
+  await attempt('other-window-remove-entry', 'remove', plan.projectsRoot, () => I.invoke('remove_entry', { path: j(plan.projectsRoot, 'no-such-file') }));
   await attempt('other-window-path-resolve-directory', 'core', '', () => I.invoke('plugin:path|resolve_directory', { directory: 13 }));
   await attempt('other-window-event-listen', 'core', '', () => I.invoke('plugin:event|listen', { event: 'tauri://close-requested', target: { kind: 'Any' }, handler: I.transformCallback(() => {}) }));
   await attempt('other-window-destroy', 'core', '', () => I.invoke('plugin:window|destroy', { label: 'ssd-selfcheck-no-such-window' }));

@@ -118,14 +118,25 @@ describe('tauri storage: plugin calls', () => {
     expect(fsModule.mkdir).not.toHaveBeenCalled();
   });
 
-  it('remove is recursive for a directory and not for a file', async () => {
+  it('remove goes through the remove_entry command with the path, a folder and a file alike, never the plugin', async () => {
     await storage.mkdir('/work/d');
+    await storage.writeText('/work/d/inner.txt', 'x');
     await storage.writeText('/work/f', 'x');
-    fsModule.remove.mockClear();
+    ipc.invoke.mockClear();
     await storage.remove('/work/d');
-    expect(fsModule.remove).toHaveBeenLastCalledWith('/work/d', { recursive: true });
+    expect(ipc.invoke).toHaveBeenLastCalledWith('remove_entry', { path: '/work/d' }, undefined);
+    expect(fake.names('/work')).toEqual(['f']);
     await storage.remove('/work/f');
-    expect(fsModule.remove).toHaveBeenLastCalledWith('/work/f', { recursive: false });
+    expect(ipc.invoke).toHaveBeenLastCalledWith('remove_entry', { path: '/work/f' }, undefined);
+    expect(ipc.invoke).toHaveBeenCalledTimes(2);
+    expect(fake.names('/work')).toEqual([]);
+    expect(fsModule.remove).not.toHaveBeenCalled();
+  });
+
+  it('remove of a missing path is not_found and calls no command', async () => {
+    expect(await codeOf(storage.remove('/work/none'))).toBe('not_found');
+    expect(ipc.invoke).not.toHaveBeenCalled();
+    expect(fsModule.remove).not.toHaveBeenCalled();
   });
 
   it('join is synchronous and equals joinPath', () => {
@@ -166,6 +177,46 @@ describe('tauri storage: plugin errors become StorageError', () => {
     expect(await codeOf(storage.list('/work/d'))).toBe('io');
     expect(await codeOf(storage.mkdir('/work/new'))).toBe('io');
     expect(await codeOf(storage.remove('/work/d'))).toBe('io');
+  });
+});
+
+// SSD-153: the window has no `fs:allow-remove`; the removal is the app's command `remove_entry`, which refuses
+// the roots of the scope and what holds one. The Rust tests and the window's self-check prove the refusals; here
+// is what the adapter makes of them.
+describe('tauri storage: remove through remove_entry (SSD-153)', () => {
+  const storage = createTauriStorage();
+
+  beforeEach(() => fake.reset());
+
+  it('a path the command refuses to remove (a root of the scope, what holds one) is io with the message as cause', async () => {
+    await storage.mkdir('/work/root');
+    await storage.writeText('/work/root/keep.txt', 'x');
+    const message =
+      'protected path: /work/root is a root of the fs scope or holds one, it cannot be removed';
+    ipc.invoke.mockRejectedValueOnce(message);
+    const error = await errorOf(storage.remove('/work/root'));
+    expect(error.code).toBe('io');
+    expect(error.cause).toBe(message);
+    expect(error.path).toBe('/work/root');
+    expect(fake.names('/work/root')).toEqual(['keep.txt']);
+  });
+
+  it('a path outside the scope is io too: the command, not the plugin, says so', async () => {
+    await storage.writeText('/work/a.txt', 'x');
+    const message = 'forbidden path: /work/a.txt, it is not allowed by the fs scope';
+    ipc.invoke.mockRejectedValueOnce(message);
+    const error = await errorOf(storage.remove('/work/a.txt'));
+    expect(error.code).toBe('io');
+    expect(error.cause).toBe(message);
+    expect(fake.names('/work')).toEqual(['a.txt']);
+  });
+
+  it('a command that fails because the path vanished meanwhile is io, not not_found', async () => {
+    await storage.writeText('/work/a.txt', 'x');
+    ipc.invoke.mockRejectedValueOnce(
+      'failed to remove /work/a.txt: No such file or directory (os error 2)',
+    );
+    expect(await codeOf(storage.remove('/work/a.txt'))).toBe('io');
   });
 });
 

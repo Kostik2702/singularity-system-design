@@ -83,7 +83,7 @@ impl<'a, R: Runtime> CommandArg<'a, R> for FsGrant {
   }
 }
 
-fn forbidden(path: &Path) -> String {
+pub(crate) fn forbidden(path: &Path) -> String {
   format!(
     "forbidden path: {}, it is not allowed by the fs scope",
     path.display()
@@ -92,15 +92,15 @@ fn forbidden(path: &Path) -> String {
 
 /// What the fs plugin's `resolve_path` (tauri-plugin-fs 2.8.0 commands.rs:1552-1620) decides, built from
 /// the same two scopes: the one the folder dialog extends at run time and the one of the capability.
-struct Policy {
-  runtime: tauri::fs::Scope,
-  granted: tauri::fs::Scope,
+pub(crate) struct Policy {
+  pub(crate) runtime: tauri::fs::Scope,
+  pub(crate) granted: tauri::fs::Scope,
   /// What the plugin matches the deny patterns with, see `matches_forbidden_pattern`.
   literal_dot: bool,
 }
 
 impl Policy {
-  fn new<R: Runtime>(webview: &Webview<R>, grant: &FsGrant) -> Result<Self, String> {
+  pub(crate) fn new<R: Runtime>(webview: &Webview<R>, grant: &FsGrant) -> Result<Self, String> {
     let paths = |entries: &Vec<std::sync::Arc<ScopeEntry>>| -> Vec<PathBuf> {
       entries.iter().filter_map(|e| e.path.clone()).collect()
     };
@@ -113,7 +113,7 @@ impl Policy {
   }
 
   /// `new` without the webview: the entries of the capability scope are given as paths.
-  fn from_entries<R: Runtime, M: Manager<R>>(
+  pub(crate) fn from_entries<R: Runtime, M: Manager<R>>(
     manager: &M,
     runtime: tauri::fs::Scope,
     allow: Vec<PathBuf>,
@@ -167,7 +167,7 @@ impl Policy {
 
   /// The decision of `authorize` for a path and its real location, which a test can give apart from each
   /// other without a link in the file system.
-  fn decide(&self, path: &Path, real: &Path) -> Result<(), String> {
+  pub(crate) fn decide(&self, path: &Path, real: &Path) -> Result<(), String> {
     let is_forbidden = |scope: &tauri::fs::Scope| {
       matches_forbidden_pattern(scope, path, self.literal_dot)
         || matches_forbidden_pattern(scope, real, self.literal_dot)
@@ -179,6 +179,39 @@ impl Policy {
       return Err(forbidden(path));
     }
     Ok(())
+  }
+
+  /// `decide` for an entry that is acted on itself (`remove_entry`): `entry` is the real folder it lies in and its
+  /// own name, and it is matched with the allowed patterns as it is. `decide` asks `Scope::is_allowed`, which
+  /// resolves a link at the end first, so a link would be judged by what it points to; here it is judged by where
+  /// the link itself is, which is what is removed.
+  pub(crate) fn decide_entry(&self, path: &Path, entry: &Path) -> Result<(), String> {
+    let options = glob::MatchOptions {
+      require_literal_separator: true,
+      require_literal_leading_dot: self.literal_dot,
+      ..Default::default()
+    };
+    let entry: PathBuf = entry.components().collect();
+    let is_allowed = |scope: &tauri::fs::Scope| {
+      scope
+        .allowed_patterns()
+        .iter()
+        .any(|pattern| pattern.matches_path_with(&entry, options))
+    };
+    if self.denies(path)
+      || self.denies(&entry)
+      || !(is_allowed(&self.runtime) || is_allowed(&self.granted))
+    {
+      return Err(forbidden(path));
+    }
+    Ok(())
+  }
+
+  /// Whether `path`, as it is, matches a forbidden pattern of either scope (see `matches_forbidden_pattern`).
+  pub(crate) fn denies(&self, path: &Path) -> bool {
+    [&self.runtime, &self.granted]
+      .into_iter()
+      .any(|scope| matches_forbidden_pattern(scope, path, self.literal_dot))
   }
 }
 
@@ -253,7 +286,7 @@ fn sfm_stand_in(c: char) -> Option<char> {
 /// With `pattern` the text is a glob pattern: an ASCII `*`, `?`, `[` or `]` that a full-width or SFM character
 /// became is written as a class of one (`[*]`), so that it stays the character and does not turn into a
 /// wildcard (or into a pattern that does not compile) that the pattern never had.
-fn fold(text: &str, collapse: bool) -> String {
+pub(crate) fn fold(text: &str, collapse: bool) -> String {
   fold_text(text, collapse, false)
 }
 
@@ -315,7 +348,7 @@ fn matches_folded<'a>(
 /// Whether Windows would take the name for another one: a trailing dot or space is dropped (`a.json.` is
 /// `a.json`), a colon starts an alternate data stream (`a.json:stream`, `a.json::$DATA`). Refused on every
 /// system, so that the answer does not depend on the machine the file is moved to.
-fn is_windows_alias(name: &std::ffi::OsStr) -> bool {
+pub(crate) fn is_windows_alias(name: &std::ffi::OsStr) -> bool {
   let bytes = name.as_encoded_bytes();
   matches!(bytes.last(), Some(b'.' | b' ')) || bytes.contains(&b':')
 }
@@ -328,7 +361,7 @@ const MAX_SYMLINK_FOLLOWS: usize = 40;
 /// plugin (commands.rs:1657-1708), which keeps it private, but as a loop: the plugin recurses once per
 /// component of a path that does not exist, and a path of a few thousand components overflows the stack
 /// (and takes the process down with it).
-fn resolve_real_path(path: &Path) -> io::Result<PathBuf> {
+pub(crate) fn resolve_real_path(path: &Path) -> io::Result<PathBuf> {
   use std::path::Component;
 
   /// What is left to do to the real location of the folder once that is known.
@@ -567,7 +600,7 @@ fn sync_dir(_dir: &Path) -> io::Result<()> {
   Ok(())
 }
 
-fn io_error(what: &str, path: &Path, error: io::Error) -> String {
+pub(crate) fn io_error(what: &str, path: &Path, error: io::Error) -> String {
   format!("failed to {what} {}: {error}", path.display())
 }
 
@@ -691,7 +724,7 @@ pub async fn write_file_atomic<R: Runtime>(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
   use super::*;
   use std::sync::atomic::AtomicU64;
 
@@ -705,10 +738,10 @@ mod tests {
     pub(super) static FSYNC_CALLS: std::cell::RefCell<Vec<&'static str>> = const { std::cell::RefCell::new(Vec::new()) };
   }
 
-  struct TestDir(PathBuf);
+  pub(crate) struct TestDir(PathBuf);
 
   impl TestDir {
-    fn new(label: &str) -> Self {
+    pub(crate) fn new(label: &str) -> Self {
       static COUNTER: AtomicU64 = AtomicU64::new(0);
       let unique = format!(
         "ssd109-{label}-{}-{}",
@@ -722,11 +755,11 @@ mod tests {
       Self(dir)
     }
 
-    fn path(&self) -> &Path {
+    pub(crate) fn path(&self) -> &Path {
       &self.0
     }
 
-    fn names(&self, dir: &Path) -> Vec<String> {
+    pub(crate) fn names(&self, dir: &Path) -> Vec<String> {
       let mut names: Vec<String> = fs::read_dir(dir)
         .expect("read dir")
         .map(|e| e.expect("entry").file_name().to_string_lossy().into_owned())
@@ -1314,17 +1347,17 @@ mod tests {
   /// scope, as the persisted-scope plugin does (`forbid_file`). The app has the `plugins` section of
   /// tauri.conf.json, so `Policy::from_entries` reads the leading-dot rule from it. On macOS `$APPCONFIG` is
   /// the app data folder.
-  struct Home {
-    dir: TestDir,
-    documents: PathBuf,
-    appconfig: PathBuf,
-    policy: Policy,
+  pub(crate) struct Home {
+    pub(crate) dir: TestDir,
+    pub(crate) documents: PathBuf,
+    pub(crate) appconfig: PathBuf,
+    pub(crate) policy: Policy,
     // The mock app has to outlive the scopes made from it.
     _app: tauri::App<tauri::test::MockRuntime>,
   }
 
   impl Home {
-    fn new(label: &str) -> Self {
+    pub(crate) fn new(label: &str) -> Self {
       Self::with_deny(label, &[])
     }
 
@@ -1385,7 +1418,7 @@ mod tests {
       }
     }
 
-    fn projects(&self) -> PathBuf {
+    pub(crate) fn projects(&self) -> PathBuf {
       self.documents.join("singularity-system-design")
     }
 

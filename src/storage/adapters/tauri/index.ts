@@ -5,7 +5,6 @@ import {
   mkdir as fsMkdir,
   readDir,
   readTextFile,
-  remove as fsRemove,
   stat,
 } from '@tauri-apps/plugin-fs';
 import { joinPath } from '../../adapter';
@@ -115,6 +114,17 @@ async function atomicWrite(path: string, bytes: Uint8Array): Promise<void> {
   }
 }
 
+/**
+ * The removal is done by our own Rust command too: the window has no `fs:allow-remove`, because a deny entry of
+ * that permission can only name a path, and the folder dialog puts any folder (and everything below it) into the
+ * scope, `~/Documents` after an export included. The command refuses a root of the scope and whatever holds one
+ * (the projects folder, the settings folder, a folder chosen in the dialog and their ancestors, in every spelling
+ * and through links), and removes the rest: a file, a folder with everything in it, a link as a link.
+ */
+async function removeEntry(path: string): Promise<void> {
+  await invoke('remove_entry', { path });
+}
+
 export function createTauriStorage(): StorageAdapter {
   return {
     async readText(path) {
@@ -171,7 +181,7 @@ export function createTauriStorage(): StorageAdapter {
     async remove(path) {
       const kind = await kindOf(path);
       if (kind === null) throw new StorageError('not_found', `No such path: ${path}`, { path });
-      await wrapIo(path, 'Remove', () => fsRemove(path, { recursive: kind === 'dir' }));
+      await wrapIo(path, 'Remove', () => removeEntry(path));
     },
 
     join(...parts) {

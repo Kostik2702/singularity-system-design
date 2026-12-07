@@ -9,13 +9,17 @@ import { vi } from 'vitest';
 //   when the parent is missing or not a directory, or when the target is a directory.
 // - rename replaces an existing non-directory target and rejects when the source is missing.
 // - mkdir with recursive creates ancestors and accepts an existing directory; it rejects through a file.
-// - remove rejects for a missing path and for a non-empty directory unless recursive is set.
-// The adapter writes files through our own Rust command `write_file_atomic`, not through the plugin. The real
+// - remove rejects for a missing path and for a non-empty directory unless recursive is set. The adapter does not
+//   call it any more (the window has no `fs:allow-remove`), it stays here for the tests that prove that.
+// The adapter writes files through our own Rust command `write_file_atomic` and removes through `remove_entry`, not
+// through the plugin. The real
 // `invoke` of @tauri-apps/api/core runs on top of `window.__TAURI_INTERNALS__.invoke`; importing this module
 // installs `ipc.invoke` there, so the fake sits at the native boundary and every test that uses the fake
 // disk gets the fake command. It stands in for what the Rust tests of the command prove: the bytes land in
 // the target as a whole or not at all, it never creates the parent, it rejects when the target is a
-// directory, and it leaves no temporary file behind on an error.
+// directory, and it leaves no temporary file behind on an error. `remove_entry` removes a file, or a directory
+// with everything in it, and rejects for a missing path; that it refuses the roots of the scope and what holds
+// them is proven by the Rust tests and by the window's self-check, there is no scope here.
 
 type Node = { kind: 'dir' } | { kind: 'file'; bytes: Uint8Array };
 
@@ -161,9 +165,26 @@ export const fsModule = {
   }),
 };
 
+function removeTree(path: string): void {
+  const node = lookup(path);
+  if (node === undefined) throw enoent(path);
+  const prefix = `${key(path)}/`;
+  for (const k of [...nodes.keys()]) {
+    if (k === key(path) || k.startsWith(prefix)) nodes.delete(k);
+  }
+}
+
 export const ipc = {
   invoke: vi.fn(
     async (command: string, args?: unknown, options?: { headers?: Record<string, string> }) => {
+      if (command === 'remove_entry') {
+        const path = (args as { path?: unknown } | undefined)?.path;
+        if (typeof path !== 'string') throw new Error('remove_entry: a path is required');
+        // The adapter's removal used to be the plugin's `remove`; a failure injected for `remove` still means that.
+        checkInjected('remove', path);
+        removeTree(path);
+        return;
+      }
       if (command !== 'write_file_atomic') throw new Error(`Command ${command} not found`);
       const encodedPath = options?.headers?.['path'];
       if (encodedPath === undefined || !ArrayBuffer.isView(args)) {

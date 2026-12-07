@@ -1,0 +1,6 @@
+# The app's own command `remove_entry` (src/remove_entry.rs). Granted to the `main` window in
+# capabilities/default.json; no other window may call it. The fs plugin's `remove` is not granted to anyone.
+[[permission]]
+identifier = "allow-remove-entry"
+description = "Enables the remove_entry command (removes a file or folder inside the fs scope, never a root of the scope or what holds one)."
+commands.allow = ["remove_entry"]
