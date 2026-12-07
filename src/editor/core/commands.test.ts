@@ -79,10 +79,16 @@ describe('deleteSelection', () => {
     return commands;
   }
 
-  it('sends the edges that stay with their own removeEdges first, then the nodes', () => {
+  it('sends one removeSelection for nodes plus the edges that stay', () => {
     expect(sent({ nodes: ['a'], edges: ['e1', 'e2'] })).toEqual([
-      { type: 'removeEdges', ids: ['e2'] },
-      { type: 'removeNodes', ids: ['a'] },
+      { type: 'removeSelection', nodes: ['a'], edges: ['e2'] },
+    ]);
+  });
+
+  it('keeps removeNodes for nodes only and removeEdges for edges only', () => {
+    expect(sent({ nodes: ['a'], edges: [] })).toEqual([{ type: 'removeNodes', ids: ['a'] }]);
+    expect(sent({ nodes: [], edges: ['e1', 'e2'] })).toEqual([
+      { type: 'removeEdges', ids: ['e1', 'e2'] },
     ]);
   });
 
@@ -100,9 +106,9 @@ describe('deleteSelection', () => {
     expect(sent({ nodes: [], edges: [] })).toEqual([]);
   });
 
-  it('stops at the first rejected command', () => {
+  it('sends a single command even when it is rejected', () => {
     expect(sent({ nodes: ['a'], edges: ['e2'] }, () => false)).toEqual([
-      { type: 'removeEdges', ids: ['e2'] },
+      { type: 'removeSelection', nodes: ['a'], edges: ['e2'] },
     ]);
   });
 });

@@ -24,6 +24,7 @@ export type EditorCommand =
   | { type: 'addEdge'; args: AddEdgeArgs }
   | { type: 'updateEdge'; id: string; patch: EdgePatch }
   | { type: 'removeEdges'; ids: readonly string[] }
+  | { type: 'removeSelection'; nodes: readonly string[]; edges: readonly string[] }
   | { type: 'renameSchema'; name: string };
 
 /** How a command was issued; it is not part of the command and never reaches the saved schema. */
@@ -52,6 +53,12 @@ export function applyCommand(draft: SchemaFile, command: EditorCommand): void {
       return updateEdge(draft, command.id, command.patch);
     case 'removeEdges':
       return removeEdges(draft, command.ids);
+    case 'removeSelection':
+      // Edges first: they are all checked while still in the schema, including the ones that go
+      // with a removed node anyway. Any failure throws out of the one recipe, so nothing is applied.
+      if (command.nodes.length === 0 && command.edges.length === 0) return;
+      removeEdges(draft, command.edges);
+      return removeNodes(draft, command.nodes);
     case 'renameSchema':
       return renameSchema(draft, command.name);
   }
@@ -103,11 +110,11 @@ export interface DeleteTarget {
 
 /**
  * Delete / Backspace and the inspector's delete button. Edges of the removed nodes go with the nodes
- * in the model, so only the other selected edges get their own `removeEdges` (ids the schema does
- * not have are skipped), and it is sent first. The editor has no command that removes nodes and
- * edges together, so a mix of both takes two undo steps: the first brings back the nodes (with
- * their edges), the second the edges that were selected on their own. `send` returns false when
- * the editor rejected the command; the first rejected command stops the rest.
+ * in the model, so only the other selected edges are sent on their own (ids the schema does not
+ * have are skipped). Nodes only and edges only keep their own `removeNodes` / `removeEdges`; a mix
+ * of both is one `removeSelection`, so it is one history entry and one undo brings back the nodes
+ * (with their edges) and the edges that were selected on their own. `send` returns false when the
+ * editor rejected the command.
  */
 export function deleteSelection(
   schema: SchemaFile,
@@ -121,6 +128,8 @@ export function deleteSelection(
       .map((edge) => edge.id),
   );
   const edges = target.edges.filter((id) => own.has(id));
-  if (edges.length > 0 && !send({ type: 'removeEdges', ids: edges })) return;
-  if (target.nodes.length > 0) send({ type: 'removeNodes', ids: [...target.nodes] });
+  const nodes = [...target.nodes];
+  if (nodes.length > 0 && edges.length > 0) send({ type: 'removeSelection', nodes, edges });
+  else if (edges.length > 0) send({ type: 'removeEdges', ids: edges });
+  else if (nodes.length > 0) send({ type: 'removeNodes', ids: nodes });
 }

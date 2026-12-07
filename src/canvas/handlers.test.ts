@@ -800,14 +800,11 @@ describe('handleDelete: edges', () => {
     expect(ctx.commands).toEqual([{ type: 'removeEdges', ids: ['e_1', 'e_2'] }]);
   });
 
-  it('leaves the edges of a removed node to removeNodes, which takes them in the model', () => {
+  it('sends one removeSelection: the node and only the edge selected on its own', () => {
     const ctx = deleteDeps();
     // React Flow lists e_1 and e_2 because n_ext goes; only e_3 was selected on its own
     handleDelete({ nodes: ['n_ext'], edges: ['e_1', 'e_2', 'e_3'] }, ctx.deps);
-    expect(ctx.commands).toEqual([
-      { type: 'removeEdges', ids: ['e_3'] },
-      { type: 'removeNodes', ids: ['n_ext'] },
-    ]);
+    expect(ctx.commands).toEqual([{ type: 'removeSelection', nodes: ['n_ext'], edges: ['e_3'] }]);
   });
 
   it('sends no removeEdges when every listed edge belongs to a removed node', () => {
@@ -825,12 +822,35 @@ describe('handleDelete: edges', () => {
     expect(none.commands).toEqual([]);
   });
 
-  it('reports a rejected removeEdges and does not go on to the nodes', () => {
+  it('reports a rejected removeSelection once; it is the only command sent', () => {
     const error = new ModelError('not_found', 'gone');
     const ctx = deleteDeps({ dispatch: () => ({ ok: false, error }) });
     const dispatch = vi.spyOn(ctx.deps, 'dispatch');
     handleDelete({ nodes: ['n_ui'], edges: ['e_2'] }, ctx.deps);
     expect(ctx.onRejected).toHaveBeenCalledExactlyOnceWith(error);
     expect(dispatch).toHaveBeenCalledOnce();
+  });
+
+  it('Delete on a node plus an edge selected on its own is one undo step in a real store', () => {
+    const schema = sampleSchema();
+    schema.edges.push({ id: 'e_3', type: 'data', from: { node: 'n_odd' }, to: { node: 'n_note' } });
+    const store = createEditorStore(schema);
+    const before = structuredClone(store.getState().schema);
+    const onRejected = vi.fn();
+    handleDelete(
+      { nodes: ['n_ext'], edges: ['e_3'] },
+      {
+        dispatch: (command) => store.getState().dispatch(command),
+        onRejected,
+        getSchema: () => store.getState().schema,
+      },
+    );
+    const after = store.getState().schema;
+    expect(after.nodes.some((n) => n.id === 'n_ext')).toBe(false);
+    expect(after.edges.some((e) => e.id === 'e_3')).toBe(false);
+    store.getState().undo();
+    expect(store.getState().schema).toEqual(before);
+    expect(store.getState().canUndo).toBe(false);
+    expect(onRejected).not.toHaveBeenCalled();
   });
 });
