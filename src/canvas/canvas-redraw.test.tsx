@@ -1,0 +1,149 @@
+import { act, cleanup, render, screen } from '@testing-library/react';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { createEditorStore, EditorProvider, type EditorStore } from '../editor';
+import { initI18n } from '../i18n';
+import { Canvas } from './canvas';
+import { bigSchema } from './fixtures';
+
+// How often the body of a node and the name of an edge are drawn: one `Icon` per node (the nodes of
+// this sheet are not notes), one `EdgeLabel` per edge.
+const drawn = { nodes: 0, edges: 0 };
+
+vi.mock('../ui/components/icon/icon', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../ui/components/icon/icon')>();
+  return {
+    ...original,
+    Icon: (props: Parameters<typeof original.Icon>[0]) => {
+      drawn.nodes++;
+      return original.Icon(props);
+    },
+  };
+});
+vi.mock('./edge-label', async (importOriginal) => {
+  const original = await importOriginal<typeof import('./edge-label')>();
+  return {
+    ...original,
+    EdgeLabel: (props: Parameters<typeof original.EdgeLabel>[0]) => {
+      drawn.edges++;
+      return original.EdgeLabel(props);
+    },
+  };
+});
+
+const NODES = 500;
+const EDGES = 700;
+/** The most nodes one edit of one node may draw again: the node itself, with room for its neighbours. */
+const MOST_NODES = 5;
+
+beforeAll(() => {
+  initI18n('en');
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
+    new DOMRect(0, 0, 1000, 800),
+  );
+  Object.defineProperties(HTMLElement.prototype, {
+    offsetWidth: { configurable: true, get: () => 1000 },
+    offsetHeight: { configurable: true, get: () => 800 },
+  });
+  Object.defineProperty(SVGElement.prototype, 'getBBox', {
+    configurable: true,
+    value: () => ({ x: 0, y: 0, width: 40, height: 12 }),
+  });
+  vi.stubGlobal(
+    'DOMMatrixReadOnly',
+    class {
+      m22 = 1;
+      constructor(public transform?: string) {}
+    },
+  );
+});
+
+afterEach(cleanup);
+
+async function mountBig(): Promise<EditorStore> {
+  const store = createEditorStore(bigSchema(NODES, EDGES));
+  render(
+    <EditorProvider store={store}>
+      <Canvas />
+    </EditorProvider>,
+  );
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  });
+  expect(screen.getAllByTestId('canvas-node')).toHaveLength(NODES);
+  expect(screen.getAllByTestId('canvas-edge')).toHaveLength(EDGES);
+  return store;
+}
+
+/** What one edit draws again: the bodies of nodes, and the names of edges. */
+async function drawnBy(edit: () => void): Promise<{ nodes: number; edges: number }> {
+  drawn.nodes = 0;
+  drawn.edges = 0;
+  await act(async () => edit());
+  return { ...drawn };
+}
+
+describe('the sheet draws again only what an edit changed (500 nodes, 700 edges)', () => {
+  it('a move of one node draws that node and its edges', async () => {
+    const store = await mountBig();
+    const result = await drawnBy(() =>
+      store.getState().dispatch({ type: 'moveNodes', moves: [{ id: 'n3', x: 7, y: 7 }] }),
+    );
+    expect(result.nodes).toBeGreaterThan(0);
+    expect(result.nodes).toBeLessThanOrEqual(MOST_NODES);
+    expect(result.edges).toBeLessThanOrEqual(10);
+  });
+
+  it('the selection of one node draws the nodes that change, not the sheet', async () => {
+    const store = await mountBig();
+    const result = await drawnBy(() => store.getState().select({ nodes: ['n4'], edges: [] }));
+    expect(result.nodes).toBeGreaterThan(0);
+    expect(result.nodes).toBeLessThanOrEqual(MOST_NODES);
+  });
+
+  it('a new name of a node and its undo draw that node only, and no edge', async () => {
+    const store = await mountBig();
+    const renamed = await drawnBy(() =>
+      store.getState().dispatch({ type: 'updateNode', id: 'n5', patch: { name: 'Abc' } }),
+    );
+    expect(renamed.nodes).toBeGreaterThan(0);
+    expect(renamed.nodes).toBeLessThanOrEqual(MOST_NODES);
+    expect(renamed.edges).toBe(0);
+
+    const undone = await drawnBy(() => store.getState().undo());
+    expect(undone.nodes).toBeGreaterThan(0);
+    expect(undone.nodes).toBeLessThanOrEqual(MOST_NODES);
+    expect(undone.edges).toBe(0);
+  });
+
+  it('a new name of an edge draws that edge only, and no node', async () => {
+    const store = await mountBig();
+    const result = await drawnBy(() =>
+      store.getState().dispatch({ type: 'updateEdge', id: 'e5', patch: { name: 'Orders' } }),
+    );
+    expect(result.nodes).toBe(0);
+    expect(result.edges).toBeGreaterThan(0);
+    expect(result.edges).toBeLessThanOrEqual(3);
+  });
+
+  it('the removal of a node and its undo draw the node and its edges, not the others', async () => {
+    const store = await mountBig();
+    const removed = await drawnBy(() =>
+      store.getState().dispatch({ type: 'removeNodes', ids: ['n3'] }),
+    );
+    expect(removed.nodes).toBe(0);
+    expect(screen.getAllByTestId('canvas-node')).toHaveLength(NODES - 1);
+
+    const undone = await drawnBy(() => store.getState().undo());
+    expect(undone.nodes).toBeGreaterThan(0);
+    expect(undone.nodes).toBeLessThanOrEqual(MOST_NODES);
+    expect(screen.getAllByTestId('canvas-node')).toHaveLength(NODES);
+  });
+});

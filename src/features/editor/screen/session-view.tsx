@@ -1,10 +1,18 @@
-import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ComponentProps,
+} from 'react';
 import { Canvas, CanvasProvider, useCanvasApi } from '../../../canvas';
 import {
   EditorProvider,
   useEditor,
   type EditorCommand,
   type EditorSelection,
+  type EditorStore,
 } from '../../../editor';
 import { useTranslation } from '../../../i18n';
 import { newId } from '../../../model';
@@ -21,6 +29,8 @@ import { noticeText, saveErrorText } from './errors';
 import { LeftColumn } from './left-column';
 import { useEditorShortcuts } from './shortcuts';
 import type { EditorSession, Session } from './use-editor-session';
+
+const NEVER_CHANGES = () => () => {};
 
 export interface SessionViewProps {
   model: EditorSession;
@@ -40,12 +50,42 @@ export function SessionView(props: SessionViewProps) {
   );
 }
 
+/** The inspector reads the whole schema, so it is the one part of the screen that follows every edit of it. */
+function InspectorPane(props: Omit<ComponentProps<typeof Inspector>, 'schema' | 'selection'>) {
+  const schema = useEditor((state) => state.schema);
+  const selection = useEditor((state) => state.selection);
+  return <Inspector schema={schema} selection={selection} {...props} />;
+}
+
+/**
+ * The export dialog takes the schema to write out. It is subscribed to the schema only while it is
+ * open: a closed dialog is not drawn again for every edit of the sheet.
+ */
+function ExportHost({
+  open,
+  store,
+  schemaName,
+  ...props
+}: Omit<ComponentProps<typeof ExportDialog>, 'schema'> & {
+  store: EditorStore;
+  schemaName: string;
+}) {
+  const schema = useSyncExternalStore(
+    open ? store.subscribe : NEVER_CHANGES,
+    () => store.getState().schema,
+  );
+  const exportSchema = useMemo(() => ({ ...schema, name: schemaName }), [schema, schemaName]);
+  return <ExportDialog open={open} schema={exportSchema} {...props} />;
+}
+
 function SessionContent({ model, session, autosave, onToggleAutosave }: SessionViewProps) {
   const { t } = useTranslation();
   const { project, busy, notice, report } = model;
   const { store, persistence } = session;
-  const schema = useEditor((state) => state.schema);
-  const selection = useEditor((state) => state.selection);
+  // Only what the screen itself shows: the schema and the selection are read where they are used.
+  const sheetName = useEditor((state) => state.schema.name);
+  const nodeCount = useEditor((state) => state.schema.nodes.length);
+  const edgeCount = useEditor((state) => state.schema.edges.length);
   const canUndo = useEditor((state) => state.canUndo);
   const canRedo = useEditor((state) => state.canRedo);
   const dispatch = useEditor((state) => state.dispatch);
@@ -61,8 +101,7 @@ function SessionContent({ model, session, autosave, onToggleAutosave }: SessionV
   const schemas = project.manifest.schemas;
   const entryIndex = schemas.findIndex((entry) => entry.id === session.schemaId);
   // The name in the project list is the current one: a rename does not touch the editor's copy.
-  const schemaName = schemas[entryIndex]?.name ?? schema.name;
-  const exportSchema = useMemo(() => ({ ...schema, name: schemaName }), [schema, schemaName]);
+  const schemaName = schemas[entryIndex]?.name ?? sheetName;
 
   const run = (command: EditorCommand): boolean => {
     const result = dispatch(command);
@@ -98,13 +137,14 @@ function SessionContent({ model, session, autosave, onToggleAutosave }: SessionV
         id: newId('n'),
         type,
         name: getNodeType(type).label,
-        position: newNodePosition(schema, center, type),
+        position: newNodePosition(store.getState().schema, center, type),
       },
     });
   };
 
   // Edges of the removed nodes go with the nodes; only the other selected edges need their own command.
   const deleteSelection = (target: EditorSelection) => {
+    const { schema } = store.getState();
     const doomed = new Set(target.nodes);
     const own = target.edges.filter((id) => {
       const edge = schema.edges.find((e) => e.id === id);
@@ -156,9 +196,7 @@ function SessionContent({ model, session, autosave, onToggleAutosave }: SessionV
           </div>
         </main>
         <div inert={busy} className="flex min-w-75 flex-1 overflow-y-auto">
-          <Inspector
-            schema={schema}
-            selection={selection}
+          <InspectorPane
             onUpdateNode={(id, patch) => void run({ type: 'updateNode', id, patch })}
             onUpdateEdge={(id, patch) => void run({ type: 'updateEdge', id, patch })}
             onDelete={deleteSelection}
@@ -170,18 +208,19 @@ function SessionContent({ model, session, autosave, onToggleAutosave }: SessionV
         saveState={saveState}
         autosave={autosave}
         onToggleAutosave={onToggleAutosave}
-        nodeCount={schema.nodes.length}
-        edgeCount={schema.edges.length}
+        nodeCount={nodeCount}
+        edgeCount={edgeCount}
         zoomPercent={canvas.zoomPercent}
         onZoomIn={canvas.zoomIn}
         onZoomOut={canvas.zoomOut}
         onFit={canvas.fitView}
       />
-      <ExportDialog
+      <ExportHost
         open={exportOpen}
         onClose={() => setExportOpen(false)}
         project={project}
-        schema={exportSchema}
+        store={store}
+        schemaName={schemaName}
       />
     </div>
   );

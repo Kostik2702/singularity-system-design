@@ -99,62 +99,149 @@ export function nearestSides(from: Point, to: Point): { source: Position; target
 /** Attributes the tests and the e2e suite find an edge by. `data-*` is not in React's SVG attribute types. */
 type EdgeAttributes = NonNullable<Edge['domAttributes']> & Record<`data-${string}`, string>;
 
+/** What the object of an edge depends on: when none of it changed, the object is reused. */
+interface EdgeEntry {
+  type: string;
+  name: string | undefined;
+  from: string;
+  to: string;
+  selected: boolean;
+  labelLayer: number;
+  /** Where the two ends are: the sides of the line follow them. */
+  ends: readonly [number, number, number, number];
+  flow: SchemaFlowEdge;
+}
+
+export type FlowEdges = (
+  schema: SchemaFile,
+  selectedIds: ReadonlySet<string>,
+  dragged?: ReadonlyMap<string, Point>,
+  selectedNodeIds?: ReadonlySet<string>,
+) => SchemaFlowEdge[];
+
+const NOT_DRAGGED: ReadonlyMap<string, Point> = new Map();
+const NO_NODES: ReadonlySet<string> = new Set();
+
 /**
- * Editor state -> React Flow edges. `dragged` holds positions of nodes that are being dragged right
- * now, so the line follows the node. `selectedNodeIds` only decides how high the layer of names
- * goes: it must lie over the edges that React Flow raised for the selected nodes. The `waypoints` of the layout are not read: the line is
+ * A converter of editor state to React Flow edges that remembers what it returned: an edge whose
+ * inputs (type, name, ends, positions of the ends, selection, layer of names) are the same as last
+ * time comes back as the very same object, so React Flow redraws only the edges that changed. The
+ * inputs are compared by value, not by the reference of the schema edge: an undo hands out copies
+ * of untouched edges. Only the latest call is remembered, so removed edges are not kept. When the
+ * layer of names moves, it is part of every edge and all of them are made anew.
+ * `dragged` holds positions of nodes that are being dragged right now, so the line follows the node.
+ * `selectedNodeIds` only decides how high the layer of names goes: it must lie over the edges that
+ * React Flow raised for the selected nodes. The `waypoints` of the layout are not read: the line is
  * always drawn by React Flow, and the file keeps them as they are.
  */
+export function createFlowEdges(): FlowEdges {
+  let entries = new Map<string, EdgeEntry>();
+  let previous: SchemaFlowEdge[] = [];
+  return (schema, selectedIds, dragged = NOT_DRAGGED, selectedNodeIds = NO_NODES) => {
+    const position = (id: string) => dragged.get(id) ?? layoutPosition(schema, id);
+    const labelLayer = Math.max(
+      0,
+      ...schema.edges.map(
+        (edge) =>
+          (selectedIds.has(edge.id) ? EDGE_RAISE : 0) +
+          (selectedNodeIds.has(edge.from.node) || selectedNodeIds.has(edge.to.node)
+            ? EDGE_RAISE
+            : 0),
+      ),
+    );
+    const next = new Map<string, EdgeEntry>();
+    const flows = schema.edges.map((edge) => {
+      const source = position(edge.from.node);
+      const target = position(edge.to.node);
+      const selected = selectedIds.has(edge.id);
+      const entry = entries.get(edge.id);
+      if (
+        entry !== undefined &&
+        entry.type === edge.type &&
+        entry.name === edge.name &&
+        entry.from === edge.from.node &&
+        entry.to === edge.to.node &&
+        entry.selected === selected &&
+        entry.labelLayer === labelLayer &&
+        entry.ends[0] === source.x &&
+        entry.ends[1] === source.y &&
+        entry.ends[2] === target.x &&
+        entry.ends[3] === target.y
+      ) {
+        next.set(edge.id, entry);
+        return entry.flow;
+      }
+      const flow = buildFlowEdge(edge, source, target, selected, labelLayer);
+      next.set(edge.id, {
+        type: edge.type,
+        name: edge.name,
+        from: edge.from.node,
+        to: edge.to.node,
+        selected,
+        labelLayer,
+        ends: [source.x, source.y, target.x, target.y],
+        flow,
+      });
+      return flow;
+    });
+    entries = next;
+    if (flows.length === previous.length && flows.every((flow, i) => flow === previous[i])) {
+      return previous;
+    }
+    previous = flows;
+    return flows;
+  };
+}
+
+function buildFlowEdge(
+  edge: SchemaEdge,
+  source: Point,
+  target: Point,
+  selected: boolean,
+  labelLayer: number,
+): SchemaFlowEdge {
+  const { line, arrows } = getEdgeType(edge.type);
+  const label = edgeLabel(edge);
+  const color = edgeColor(selected);
+  const marker: EdgeMarker = { type: MarkerType.ArrowClosed, color };
+  const isLoop = edge.from.node === edge.to.node;
+  const sides = isLoop
+    ? { source: Position.Right, target: Position.Top }
+    : nearestSides(source, target);
+  const attributes: EdgeAttributes = {
+    'data-testid': 'canvas-edge',
+    'data-edge-id': edge.id,
+    'data-edge-type': edge.type,
+    'data-selected': selected ? 'true' : 'false',
+  };
+  return {
+    id: edge.id,
+    type: isLoop ? LOOP_EDGE_TYPE : FLOW_EDGE_TYPE,
+    source: edge.from.node,
+    target: edge.to.node,
+    sourceHandle: sides.source,
+    targetHandle: sides.target,
+    selected,
+    data: { typeKey: edge.type, label, labelLayer },
+    style: {
+      stroke: color,
+      strokeWidth: selected ? EDGE_STROKE_SELECTED : EDGE_STROKE,
+      strokeDasharray: line === 'dashed' ? EDGE_DASH : undefined,
+    },
+    markerEnd: marker,
+    markerStart: arrows === 'both' ? marker : undefined,
+    // the name is drawn by `EdgeLabel`, not inside the edge; the library's own text is English and spells out ids
+    ariaLabel: label,
+    domAttributes: attributes,
+  };
+}
+
+/** Editor state -> React Flow edges, all of them made anew; the canvas uses `createFlowEdges`. */
 export function toFlowEdges(
   schema: SchemaFile,
   selectedIds: ReadonlySet<string>,
-  dragged: ReadonlyMap<string, Point> = new Map(),
-  selectedNodeIds: ReadonlySet<string> = new Set(),
+  dragged: ReadonlyMap<string, Point> = NOT_DRAGGED,
+  selectedNodeIds: ReadonlySet<string> = NO_NODES,
 ): SchemaFlowEdge[] {
-  const position = (id: string) => dragged.get(id) ?? layoutPosition(schema, id);
-  const labelLayer = Math.max(
-    0,
-    ...schema.edges.map(
-      (edge) =>
-        (selectedIds.has(edge.id) ? EDGE_RAISE : 0) +
-        (selectedNodeIds.has(edge.from.node) || selectedNodeIds.has(edge.to.node) ? EDGE_RAISE : 0),
-    ),
-  );
-  return schema.edges.map((edge) => {
-    const { line, arrows } = getEdgeType(edge.type);
-    const selected = selectedIds.has(edge.id);
-    const label = edgeLabel(edge);
-    const color = edgeColor(selected);
-    const marker: EdgeMarker = { type: MarkerType.ArrowClosed, color };
-    const isLoop = edge.from.node === edge.to.node;
-    const sides = isLoop
-      ? { source: Position.Right, target: Position.Top }
-      : nearestSides(position(edge.from.node), position(edge.to.node));
-    const attributes: EdgeAttributes = {
-      'data-testid': 'canvas-edge',
-      'data-edge-id': edge.id,
-      'data-edge-type': edge.type,
-      'data-selected': selected ? 'true' : 'false',
-    };
-    return {
-      id: edge.id,
-      type: isLoop ? LOOP_EDGE_TYPE : FLOW_EDGE_TYPE,
-      source: edge.from.node,
-      target: edge.to.node,
-      sourceHandle: sides.source,
-      targetHandle: sides.target,
-      selected,
-      data: { typeKey: edge.type, label, labelLayer },
-      style: {
-        stroke: color,
-        strokeWidth: selected ? EDGE_STROKE_SELECTED : EDGE_STROKE,
-        strokeDasharray: line === 'dashed' ? EDGE_DASH : undefined,
-      },
-      markerEnd: marker,
-      markerStart: arrows === 'both' ? marker : undefined,
-      // the name is drawn by `EdgeLabel`, not inside the edge; the library's own text is English and spells out ids
-      ariaLabel: label,
-      domAttributes: attributes,
-    };
-  });
+  return createFlowEdges()(schema, selectedIds, dragged, selectedNodeIds);
 }

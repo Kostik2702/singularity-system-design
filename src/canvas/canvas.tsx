@@ -23,8 +23,8 @@ import { newId } from '../model';
 import type { ModelError } from '../model/ops';
 import { CanvasProvider, useHasCanvasProvider } from './canvas-api';
 import { FlowEdge } from './flow-edge';
-import { FLOW_EDGE_TYPE, LOOP_EDGE_TYPE, toFlowEdges } from './flow-edges';
-import { FLOW_NODE_TYPE, toFlowNodes, type Point, type SchemaFlowNode } from './flow-nodes';
+import { FLOW_EDGE_TYPE, LOOP_EDGE_TYPE, createFlowEdges } from './flow-edges';
+import { FLOW_NODE_TYPE, createFlowNodes, type Point, type SchemaFlowNode } from './flow-nodes';
 import {
   acceptsNodeDrag,
   canConnect,
@@ -116,13 +116,17 @@ function Sheet({ onCommandRejected = logRejected, handles = true }: CanvasProps)
     [],
   );
 
+  // The converters remember the objects they made for this sheet, and hand the same ones out while
+  // their inputs stay the same: React Flow redraws what it is given a new object for.
+  const [flowNodes] = useState(createFlowNodes);
+  const [flowEdges] = useState(createFlowEdges);
   const nodes = useMemo(
-    () => toFlowNodes(schema, new Set(selection.nodes), dragged),
-    [schema, selection, dragged],
+    () => flowNodes(schema, new Set(selection.nodes), dragged),
+    [flowNodes, schema, selection, dragged],
   );
   const edges = useMemo(
-    () => toFlowEdges(schema, new Set(selection.edges), dragged, new Set(selection.nodes)),
-    [schema, selection, dragged],
+    () => flowEdges(schema, new Set(selection.edges), dragged, new Set(selection.nodes)),
+    [flowEdges, schema, selection, dragged],
   );
 
   // A click reports its node and edge changes in the same tick, before this component renders
@@ -142,6 +146,14 @@ function Sheet({ onCommandRejected = logRejected, handles = true }: CanvasProps)
     [select],
   );
 
+  // The handlers below read the schema as of the last render through this, so that they keep their
+  // identity while the schema changes: a new handler makes React Flow take the whole sheet in again.
+  const currentSchema = useRef(schema);
+  useEffect(() => {
+    currentSchema.current = schema;
+  }, [schema]);
+  const getSchema = useCallback(() => currentSchema.current, []);
+
   const deps = useMemo<CommandDeps>(
     () => ({ dispatch, onRejected: onCommandRejected }),
     [dispatch, onCommandRejected],
@@ -152,11 +164,11 @@ function Sheet({ onCommandRejected = logRejected, handles = true }: CanvasProps)
       handleNodeChanges(changes.toArray(), {
         ...deps,
         ...selectionDeps,
-        getSchema: () => schema,
+        getSchema,
         getDragged: () => draggedRef.current,
         setDragged: updateDragged,
       }),
-    [deps, selectionDeps, schema, updateDragged],
+    [deps, selectionDeps, getSchema, updateDragged],
   );
 
   const onEdgesChange = useCallback<OnEdgesChange>(
@@ -165,14 +177,13 @@ function Sheet({ onCommandRejected = logRejected, handles = true }: CanvasProps)
   );
 
   const isValidConnection = useCallback<IsValidConnection>(
-    (connection) => 'source' in connection && canConnect(schema, connection),
-    [schema],
+    (connection) => 'source' in connection && canConnect(currentSchema.current, connection),
+    [],
   );
 
   const onConnect = useCallback<OnConnect>(
-    (connection) =>
-      handleConnect(connection, { ...deps, getSchema: () => schema, newId: () => newId('e') }),
-    [deps, schema],
+    (connection) => handleConnect(connection, { ...deps, getSchema, newId: () => newId('e') }),
+    [deps, getSchema],
   );
 
   // a drop on a point arrives in `onConnect`; only a drop on the body of a node is handled here
@@ -184,9 +195,9 @@ function Sheet({ onCommandRejected = logRejected, handles = true }: CanvasProps)
           onHandle: state.toHandle !== null,
           over: nodeIdUnder(event.target),
         },
-        { ...deps, getSchema: () => schema, newId: () => newId('e') },
+        { ...deps, getSchema, newId: () => newId('e') },
       ),
-    [deps, schema],
+    [deps, getSchema],
   );
 
   // React Flow would remove the nodes itself; the editor owns the schema, so it is told instead.
@@ -194,11 +205,11 @@ function Sheet({ onCommandRejected = logRejected, handles = true }: CanvasProps)
     async ({ nodes: doomed, edges: removed }) => {
       handleDelete(
         { nodes: doomed.map((node) => node.id), edges: removed.map((edge) => edge.id) },
-        { ...deps, getSchema: () => schema },
+        { ...deps, getSchema },
       );
       return false;
     },
-    [deps, schema],
+    [deps, getSchema],
   );
 
   const onDragOver = useCallback((event: DragEvent) => {
