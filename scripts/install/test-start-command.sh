@@ -152,6 +152,27 @@ cp -R "$WORK/rel-v2" "$WORK/rel-v2bad"
 printf 'x' >>"$WORK/rel-v2bad/$PREFIX-macos-aarch64.app.tar.gz"
 printf 'x' >>"$WORK/rel-v2bad/$PREFIX-macos-x86_64.app.tar.gz"
 
+# damaged_release <from release> <to release> <break signature|noplist>: archives that unpack to a broken app,
+# with a CORRECT SHA256SUMS (the checksum passes, only the app inside is bad).
+damaged_release() {
+  local from=$1 to=$2 how=$3 arch x
+  mkdir -p "$WORK/$to"
+  for arch in aarch64 x86_64; do
+    x="$WORK/build/$to-$arch"
+    mkdir -p "$x"
+    tar -xzf "$WORK/$from/$PREFIX-macos-$arch.app.tar.gz" -C "$x"
+    case "$how" in
+      signature) echo tampered >>"$x/$APP_NAME.app/Contents/Resources/arch.txt" ;;
+      noplist) rm -f "$x/$APP_NAME.app/Contents/Info.plist" ;;
+    esac
+    COPYFILE_DISABLE=1 tar -czf "$WORK/$to/$PREFIX-macos-$arch.app.tar.gz" -C "$x" "$APP_NAME.app"
+  done
+  (cd "$WORK/$to" && shasum -a 256 "$PREFIX-macos-aarch64.app.tar.gz" "$PREFIX-macos-x86_64.app.tar.gz" >SHA256SUMS)
+}
+damaged_release rel-v1 rel-sigbad signature
+damaged_release rel-v2 rel-v2sigbad signature
+damaged_release rel-v1 rel-noplist noplist
+
 use_release() { ln -sfn "$WORK/$1" "$WORK/web/rel"; }
 
 # ---------------------------------------------------------------- servers
@@ -382,6 +403,40 @@ chmod +x "$WORK/shims-openfail/open"
 run_launcher "$BASE" 'y
 ' "$WORK/shims-openfail"
 check 'mismatch (update), old app cannot be started: exit code 1 and the "could not be started" message' bash -c "[ $RUN_RC = 1 ] && grep -q 'could not be started' \"$LAST_OUT\" && [ \"$(version_of)\" = 0.1.0 ]"
+
+echo '--- damaged app inside an archive with a correct checksum'
+new_home
+use_release rel-sigbad
+before=$(hits "GET /rel/$ARCHIVE")
+run_launcher "$BASE" ''
+check 'bad signature (first run): the archive was downloaded and its checksum is correct' bash -c "[ \"$(hits "GET /rel/$ARCHIVE")\" -gt \"$before\" ] && [ \"$(listed "$WORK/rel-sigbad" "$ARCHIVE")\" = \"$(shasum -a 256 "$WORK/rel-sigbad/$ARCHIVE" | cut -d' ' -f1)\" ]"
+check 'bad signature (first run): exit code 5' eq "$RUN_RC" 5
+check 'bad signature (first run): app not installed, no checksum record' neither_exists "$APP" "$RECEIPT"
+check 'bad signature (first run): app not started' not_opened
+check 'bad signature (first run): message says the app could not be installed, damaged' bash -c "grep -q 'could not be installed' \"$LAST_OUT\" && grep -q 'is damaged' \"$LAST_OUT\""
+check 'bad signature (first run): no staging folders or temporary files left' no_leftovers
+install_v1
+use_release rel-v2sigbad
+fp_before=$(app_fingerprint)
+run_launcher "$BASE" 'y
+'
+check 'bad signature (update): exit code 5' eq "$RUN_RC" 5
+check 'bad signature (update): installed app still 0.1.0, identical by content' bash -c "[ \"$(version_of)\" = 0.1.0 ] && [ \"$(app_fingerprint)\" = \"$fp_before\" ]"
+check 'bad signature (update): installed app signature is still valid' codesign --verify --deep --strict "$APP"
+check 'bad signature (update): checksum record untouched' eq "$(cat "$RECEIPT")" "$(listed "$WORK/rel-v1" "$ARCHIVE")"
+check 'bad signature (update): message says the app could not be installed, damaged, version left untouched' bash -c "grep -q 'is damaged' \"$LAST_OUT\" && grep -q 'left untouched' \"$LAST_OUT\""
+check 'bad signature (update): no staging folders or temporary files left' no_leftovers
+check 'bad signature (update): only one app in the folder' eq "$(visible_entries "$INSTALL")" 1
+# Current behaviour, pinned: the old version is NOT started after a failed install (unlike a checksum mismatch).
+check 'bad signature (update): the old app is not started (current behaviour)' not_opened
+new_home
+use_release rel-noplist
+run_launcher "$BASE" ''
+check 'no Info.plist (first run): exit code 5' eq "$RUN_RC" 5
+check 'no Info.plist (first run): app not installed, no checksum record' neither_exists "$APP" "$RECEIPT"
+check 'no Info.plist (first run): app not started' not_opened
+check 'no Info.plist (first run): message says the app could not be installed, damaged' bash -c "grep -q 'could not be installed' \"$LAST_OUT\" && grep -q 'is damaged' \"$LAST_OUT\""
+check 'no Info.plist (first run): no staging folders or temporary files left' no_leftovers
 
 echo '--- no network'
 new_home
