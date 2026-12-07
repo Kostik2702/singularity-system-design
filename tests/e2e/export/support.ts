@@ -221,3 +221,24 @@ export async function inspectPng(
 
 export const stampText = async (stamp: Locator): Promise<string> =>
   ((await stamp.textContent()) ?? '').replace(/\s+/g, ' ').trim();
+
+/** Открывает окно экспорта на открытой схеме и ждёт, пока оно дочитает папку. */
+export async function openExportDialog(page: Page): Promise<void> {
+  await tid(page, 'btn-export').click();
+  await expect(tid(page, 'export-dialog')).toBeVisible();
+  await expect(tid(page, 'export-folder')).not.toBeEmpty();
+}
+
+export interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** Рамка элемента на странице; падает, если элемента нет или он не нарисован. */
+export async function boxOf(locator: Locator): Promise<Box> {
+  const box = await locator.boundingBox();
+  if (!box) throw new Error('у элемента нет рамки: он не нарисован');
+  return box;
+}
