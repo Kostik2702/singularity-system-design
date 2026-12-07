@@ -46,9 +46,13 @@ export interface StorageAdapter {
 
 /**
  * Pure path join shared by implementations: empty parts are skipped, runs of
- * '/' collapse to one, a trailing '/' is dropped, and only a leading '/' of the
- * FIRST non-empty part is kept (it makes the result absolute). '.' and '..'
- * are not interpreted. No parts, or only empty ones, give ''.
+ * '/' collapse to one, a trailing '/' is dropped, and only the leading slashes
+ * of the FIRST non-empty part are kept: one '/' makes the result absolute,
+ * exactly two ('//server/share', a Windows network path with its backslashes
+ * already turned into '/') are kept as two. Three or more are a plain POSIX
+ * absolute path and give one; a bare '//' is the root '/'. Leading slashes of
+ * later parts mean nothing. '.' and '..' are not interpreted. No parts, or only
+ * empty ones, give ''.
  */
 export function joinPath(...parts: string[]): string {
   const nonEmpty = parts.filter((part) => part !== '');
@@ -59,5 +63,7 @@ export function joinPath(...parts: string[]): string {
     .split('/')
     .filter((segment) => segment !== '')
     .join('/');
-  return first.startsWith('/') ? `/${body}` : body;
+  if (!first.startsWith('/')) return body;
+  const network = first.startsWith('//') && !first.startsWith('///');
+  return `${network && body !== '' ? '//' : '/'}${body}`;
 }
