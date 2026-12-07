@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type CDPSession, type Page } from '@playwright/test';
 import { dropNode, edges, nodes, numberIn, openEmptySheet, tid } from './support';
 
 test.use({ locale: 'en-US' });
@@ -247,17 +247,138 @@ async function centre(page: Page, index: number) {
 }
 
 let MIDDLE: number[] = [];
+let CDP: CDPSession;
+let MACHINE: Machine;
 
 const sum = (xs: number[]): number => xs.reduce((a, b) => a + b, 0);
 
+// ---------------------------------------------------------------------------------------------
+// Калибровка скорости машины
+// ---------------------------------------------------------------------------------------------
+
+/** Замедление CPU, при котором сняты пороги (машина разработчика). */
+const TARGET_RATE = 4;
+/** Время эталона на машине разработчика без замедления, мс (медиана пяти замеров). */
+const REFERENCE_MS = 87;
+/** Выше этого замедления CPU не поднимаем: на очень быстрой машине замер просто получится легче. */
+const MAX_RATE = 12;
+
+// Главная мера всех трёх проверок: суммарное время задач главного потока страницы за серию
+// (CDP Performance, TaskDuration). Она растёт линейно со скоростью CPU, поэтому после калибровки
+// не зависит от машины, и у неё нет обрыва: длинная задача считается только от 50 мс, а сумма
+// таких задач на медленной машине росла скачком (CI: 681-889 мс при вводе против 0-84 локально).
+// Шаг до отрисовки и длинные задачи только печатаются: шаг кратен кадру 16,7 мс (у ввода 4 кадра
+// против 11, у перетаскивания 3 против 3-12), и порог с запасом в 1,5 раза по обе стороны не
+// проходит; наибольший шаг при поломке (433-631 мс) вообще ниже прежнего порога 1000.
+//
+// Замер (CPU x4 после калибровки, медиана пяти выборок по трём прогонам, по три прогона с имитацией
+// медленной машины x2 и x3 дали те же числа в пределах 6%), мс:
+//   серия               здоровый код    поломка (кэш узлов / кэш связей)   порог   запас вниз / вверх
+//   перетаскивание      563-664         3753-4140 / 3288-3676              1500    2,3 / 2,2
+//   выделение           169-205         602-640 / 595-616                  350     1,7 / 1,7
+//   ввод девяти знаков  326-365         1914-2141 / 1755-1867              800     2,2 / 2,2
+const BUSY_LIMIT = { drag: 1500, select: 350, type: 800 } as const;
+
+/** Имитация более медленной машины: замедление CPU, включённое ещё до калибровки. */
+const SIM = Number(process.env.PERF_SIM_SLOWDOWN ?? 1);
+if (!Number.isFinite(SIM) || SIM < 1) throw new Error('PERF_SIM_SLOWDOWN: число не меньше 1');
+
+type Machine = {
+  /** время эталона на этой машине (с имитацией, если она включена), мс */
+  referenceMs: number;
+  /** выбранное по эталону замедление CPU */
+  chosen: number;
+  /** замедление CPU, выставленное в браузере: имитация x выбранное */
+  applied: number;
+  /** во сколько раз пороги по времени растянуты: машина медленнее, чем можно скомпенсировать */
+  stretch: number;
+};
+
+/**
+ * Эталон скорости: синхронная работа страницы (чистый JS и DOM с раскладкой), около 85 мс на
+ * машине разработчика. Выполняется в странице, функция самодостаточна.
+ */
+function speedProbe(): number {
+  const t0 = performance.now();
+  let acc = 0;
+  for (let round = 0; round < 5; round++) {
+    const items: { id: number; name: string; x: number; y: number; tags: string[] }[] = [];
+    for (let i = 0; i < 12000; i++)
+      items.push({
+        id: i,
+        name: `node-${(i * 7919) % 10007}`,
+        x: (i * 31) % 997,
+        y: (i * 17) % 991,
+        tags: ['a', 'b', String(i % 13)],
+      });
+    items.sort((a, b) => a.x - b.x || a.name.localeCompare(b.name));
+    const copy = JSON.parse(JSON.stringify(items.slice(0, 4000))) as typeof items;
+    for (const it of copy) acc += it.tags.join('|').length + it.name.length;
+    const box = document.createElement('div');
+    box.style.cssText = 'position:fixed;left:-5000px;top:0;width:900px;contain:layout;';
+    document.body.appendChild(box);
+    const els: HTMLElement[] = [];
+    for (let i = 0; i < 400; i++) {
+      const el = document.createElement('div');
+      el.style.cssText = `position:absolute;left:${(i % 20) * 40}px;top:${Math.floor(i / 20) * 24}px;padding:2px;border:1px solid #888;`;
+      el.textContent = `Service ${i} ${acc % 7}`;
+      box.appendChild(el);
+      els.push(el);
+    }
+    for (let r = 0; r < 120; r++) {
+      const el = els[(r * 37) % els.length]!;
+      el.style.width = `${30 + (r % 9)}px`;
+      acc += el.getBoundingClientRect().width;
+    }
+    box.remove();
+  }
+  return performance.now() - t0 + (acc < 0 ? 1 : 0);
+}
+
+/**
+ * Измеряет скорость машины и выбирает замедление CPU так, чтобы эффективная скорость была как у
+ * машины разработчика при замедлении x4: на медленной машине замедление меньше, на быстрой больше.
+ */
+async function calibrate(page: Page, cdp: CDPSession): Promise<Machine> {
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: SIM });
+  await page.evaluate(speedProbe);
+  const runs: number[] = [];
+  for (let i = 0; i < 5; i++) runs.push(await page.evaluate(speedProbe));
+  const referenceMs = median(runs);
+  const chosen = Math.min(Math.max((TARGET_RATE * REFERENCE_MS) / referenceMs, 1), MAX_RATE);
+  const applied = SIM * chosen;
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: applied });
+  // эталон медленнее цели даже без замедления (chosen = 1): растягиваем пороги на этот остаток
+  const stretch = Math.max((chosen * referenceMs) / (TARGET_RATE * REFERENCE_MS), 1);
+  console.log(
+    `PERF500 calibration runs=${JSON.stringify(runs.map((r) => Math.round(r)))} min=${Math.round(Math.min(...runs))}`,
+  );
+  return { referenceMs, chosen, applied, stretch };
+}
+
+/** Суммарное время задач главного потока страницы, мс (CDP Performance). */
+async function busyMs(cdp: CDPSession): Promise<number> {
+  const { metrics } = await cdp.send('Performance.getMetrics');
+  const task = metrics.find((m) => m.name === 'TaskDuration');
+  return (task?.value ?? 0) * 1000;
+}
+
 /** Печатает все числа замера; возвращает сводку для проверок. */
-function report(name: string, medians: number[], maxima: number[], longs: number[][]) {
+function report(
+  name: string,
+  medians: number[],
+  maxima: number[],
+  longs: number[][],
+  busy: number[],
+) {
   const longSum = longs.map(sum).map(Math.round);
   const longCount = longs.map((l) => l.length);
+  const busyRounded = busy.map(Math.round);
+  const m = MACHINE;
   console.log(
-    `PERF500 ${name} medians=${JSON.stringify(medians)} maxima=${JSON.stringify(maxima)} longSum=${JSON.stringify(longSum)} longCount=${JSON.stringify(longCount)}`,
+    `PERF500 ${name} ref=${Math.round(m.referenceMs)}ms chosen=${m.chosen.toFixed(2)} applied=${m.applied.toFixed(2)} stretch=${m.stretch.toFixed(2)} medians=${JSON.stringify(medians)} maxima=${JSON.stringify(maxima)} longSum=${JSON.stringify(longSum)} longCount=${JSON.stringify(longCount)} busy=${JSON.stringify(busyRounded)}`,
   );
-  return { medians, maxima, longSum, longCount };
+  return { medians, maxima, longSum, longCount, busy: busyRounded };
 }
 
 test.describe('Редактор: 500 узлов и 700 связей', () => {
@@ -266,15 +387,15 @@ test.describe('Редактор: 500 узлов и 700 связей', () => {
     await openBigSheet(page);
     await page.waitForTimeout(500);
     MIDDLE = await visibleNodes(page, SAMPLES);
-    // CPU в 4 раза медленнее: работа скриптов страницы растёт, а пол кадра (16,7 мс) остаётся, поэтому
-    // лишняя перерисовка отличается от нормы в разы, а не на долю кадра
-    const cdp = await page.context().newCDPSession(page);
-    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+    CDP = await page.context().newCDPSession(page);
+    await CDP.send('Performance.enable');
+    MACHINE = await calibrate(page, CDP);
   });
 
   test('перетаскивание одного узла', async ({ page }) => {
     const perMove: number[][] = [];
     const longs: number[][] = [];
+    const busy: number[] = [];
     for (let k = 0; k < SAMPLES; k++) {
       const idx = MIDDLE[k]!;
       const target = nodes(page).nth(idx);
@@ -284,9 +405,11 @@ test.describe('Редактор: 500 узлов и 700 связей', () => {
       await page.mouse.down();
       await settle(page);
       await startLongTasks(page);
+      const b0 = await busyMs(CDP);
       const lat: number[] = [];
       for (let m = 1; m <= 30; m++)
         lat.push(await timed(page, () => page.mouse.move(x - m * 2, y - m)));
+      busy.push((await busyMs(CDP)) - b0);
       longs.push(await stopLongTasks(page));
       await page.mouse.up();
       const after = (await target.boundingBox())!;
@@ -301,13 +424,11 @@ test.describe('Редактор: 500 узлов и 700 связей', () => {
       perMove.map(median),
       perMove.map((l) => Math.max(...l)),
       longs,
+      busy,
     );
-    // Замер (5 прогонов x 5 перетаскиваний, CPU x4): шаг мыши до отрисовки 50-66 мс (3-4 кадра),
-    // длинные задачи за перетаскивание 180-270 мс, наибольший шаг 144-316 мс. Без защиты SSD-115:
-    // шаг 160-250 мс, длинные задачи 2000-2800 мс. Пороги около x3 от медианы замера.
-    expect(median(r.medians), 'шаг перетаскивания до отрисовки, медиана, мс').toBeLessThan(150);
-    expect(median(r.longSum), 'длинные задачи за перетаскивание, медиана, мс').toBeLessThan(800);
-    expect(Math.max(...r.maxima), 'наибольший шаг, мс').toBeLessThan(1000);
+    expect(median(r.busy), 'главный поток за перетаскивание, медиана, мс').toBeLessThan(
+      BUSY_LIMIT.drag * MACHINE.stretch,
+    );
     await expect(nodes(page)).toHaveCount(BIG_NODES);
     await expect(edges(page)).toHaveCount(BIG_EDGES);
   });
@@ -316,11 +437,13 @@ test.describe('Редактор: 500 узлов и 700 связей', () => {
     const nodeMs: number[] = [];
     const edgeMs: number[] = [];
     const longs: number[][] = [];
+    const busy: number[] = [];
     for (let k = 0; k < SAMPLES; k++) {
       const idx = MIDDLE[k]!;
       const target = nodes(page).nth(idx);
       const { x, y } = await centre(page, idx);
       await startLongTasks(page);
+      const b0 = await busyMs(CDP);
       nodeMs.push(
         await timed(page, async () => {
           await page.mouse.click(x, y);
@@ -335,6 +458,7 @@ test.describe('Редактор: 500 узлов и 700 связей', () => {
           await expect(tid(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
         }),
       );
+      busy.push((await busyMs(CDP)) - b0);
       longs.push(await stopLongTasks(page));
     }
     const r = report(
@@ -342,17 +466,17 @@ test.describe('Редактор: 500 узлов и 700 связей', () => {
       nodeMs.map((n, i) => n + edgeMs[i]!),
       nodeMs.concat(edgeMs),
       longs,
+      busy,
     );
-    // Замер: узел плюс связь вместе 239-545 мс (медиана 300), длинные задачи 110-340 мс (медиана 130).
-    // Без защиты SSD-115: длинные задачи 310-650 мс на узел и связь.
-    expect(median(r.medians), 'выделение узла и связи, медиана, мс').toBeLessThan(900);
-    expect(median(r.longSum), 'длинные задачи при выделении, медиана, мс').toBeLessThan(450);
-    expect(Math.max(...r.maxima), 'самое долгое выделение, мс').toBeLessThan(1000);
+    expect(median(r.busy), 'главный поток при выделении узла и связи, медиана, мс').toBeLessThan(
+      BUSY_LIMIT.select * MACHINE.stretch,
+    );
   });
 
   test('переименование выделенного узла в инспекторе посимвольно', async ({ page }) => {
     const runs: number[][] = [];
     const longs: number[][] = [];
+    const busy: number[] = [];
     for (let k = 0; k < SAMPLES; k++) {
       const idx = MIDDLE[k]!;
       const target = nodes(page).nth(idx);
@@ -365,8 +489,10 @@ test.describe('Редактор: 500 узлов и 700 связей', () => {
       await page.keyboard.press('Delete');
       await settle(page);
       await startLongTasks(page);
+      const b0 = await busyMs(CDP);
       const lat: number[] = [];
       for (const ch of `Renamed${k}x`) lat.push(await timed(page, () => page.keyboard.type(ch)));
+      busy.push((await busyMs(CDP)) - b0);
       longs.push(await stopLongTasks(page));
       await expect(field).toHaveValue(`Renamed${k}x`);
       await expect(target).toContainText(`Renamed${k}x`);
@@ -377,11 +503,10 @@ test.describe('Редактор: 500 узлов и 700 связей', () => {
       runs.map(median),
       runs.map((l) => Math.max(...l)),
       longs,
+      busy,
     );
-    // Замер: символ до отрисовки 66-83 мс (4-5 кадров при CPU x4), длинных задач почти нет (0-98 мс).
-    // Без защиты SSD-115: 165-280 мс на символ и длинная задача почти на каждый из девяти символов.
-    expect(median(r.medians), 'символ в инспекторе до отрисовки, медиана, мс').toBeLessThan(150);
-    expect(median(r.longSum), 'длинные задачи при вводе, медиана, мс').toBeLessThan(300);
-    expect(Math.max(...r.maxima), 'самый долгий символ, мс').toBeLessThan(500);
+    expect(median(r.busy), 'главный поток за ввод девяти знаков, медиана, мс').toBeLessThan(
+      BUSY_LIMIT.type * MACHINE.stretch,
+    );
   });
 });
