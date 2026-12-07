@@ -10,8 +10,8 @@
     "lint": "eslint .",
     "format:check": "prettier --check .",
     "test": "vitest run --dir src",
-    "test:integration": "vitest run --dir tests --passWithNoTests",
-    "test:e2e": "playwright test --pass-with-no-tests",
+    "test:integration": "vitest run --dir tests",
+    "test:e2e": "playwright test",
     "lint:deps": "depcruise src --config .dependency-cruiser.cjs",
     "gen:schema": "tsx scripts/gen-json-schema.ts",
     "tauri": "tauri"
