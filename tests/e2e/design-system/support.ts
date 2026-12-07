@@ -20,6 +20,7 @@ export const COMPONENTS = [
   'ListItem',
   'Dialog',
   'Tooltip',
+  'Typography',
 ] as const;
 
 /** data-gallery-item имеет вид «Компонент / пример»; « / » отличает Icon от IconButton. */
