@@ -1,0 +1,6 @@
+# Line endings that must not depend on the developer's git settings:
+# cmd.exe breaks labels and rem lines in a .bat file with LF endings,
+# and bash breaks on CRLF in shell scripts.
+start.bat text eol=crlf
+*.command text eol=lf
+*.sh text eol=lf
