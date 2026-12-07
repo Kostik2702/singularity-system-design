@@ -160,13 +160,19 @@ impl Policy {
   /// that points elsewhere.
   fn authorize(&self, path: &Path) -> Result<(), String> {
     let real = resolve_real_path(path).map_err(|_| forbidden(path))?;
+    self.decide(path, &real)
+  }
+
+  /// The decision of `authorize` for a path and its real location, which a test can give apart from each
+  /// other without a link in the file system.
+  fn decide(&self, path: &Path, real: &Path) -> Result<(), String> {
     let is_forbidden = |scope: &tauri::fs::Scope| {
       matches_forbidden_pattern(scope, path, self.literal_dot)
-        || matches_forbidden_pattern(scope, &real, self.literal_dot)
+        || matches_forbidden_pattern(scope, real, self.literal_dot)
     };
     if is_forbidden(&self.runtime)
       || is_forbidden(&self.granted)
-      || !(self.runtime.is_allowed(&real) || self.granted.is_allowed(&real))
+      || !(self.runtime.is_allowed(real) || self.granted.is_allowed(real))
     {
       return Err(forbidden(path));
     }
@@ -212,11 +218,26 @@ fn is_ignorable(c: char) -> bool {
     | '\u{FE20}'..='\u{FE2F}' | '\u{FEFF}')
 }
 
+/// ASCII characters that the file system of a share stands in for with a private-use code point (the table
+/// of "Services for Macintosh", SFM; Linux `cifs` `SFM_*` in fs/smb/client/cifs_unicode.h, Samba
+/// `vfs_catia`, and what macOS does on exFAT and SMB): U+F001..U+F01F are the control characters
+/// U+0001..U+001F, U+F020..U+F029 are `"` `*` `:` `<` `>` `?` `\` `|`, a trailing space and a trailing dot.
+/// A name written with them is the same file as the name with the plain characters.
+fn sfm_stand_in(c: char) -> Option<char> {
+  const NAMED: [char; 10] = ['"', '*', ':', '<', '>', '?', '\\', '|', ' ', '.'];
+  match c {
+    '\u{F001}'..='\u{F01F}' => char::from_u32(c as u32 - 0xF000),
+    '\u{F020}'..='\u{F029}' => Some(NAMED[c as usize - 0xF020]),
+    _ => None,
+  }
+}
+
 /// The name as the file systems compare it, or more coarsely: what two spellings that a case-insensitive or
 /// normalization-insensitive file system may take for one file have in common. Per character:
 /// - ASCII letters lower case;
 /// - the full-width forms U+FF01..U+FF5E become their ASCII counterparts (no file system known to me
 ///   equates them, a refusal for a false match is accepted);
+/// - the private-use stand-ins of the SFM table become the ASCII character they stand for, see `sfm_stand_in`;
 /// - U+037E and U+1FEF, whose canonical decomposition (what APFS compares after) is `;` and `` ` ``;
 /// - anything else upper case, then lower case, twice: `str::to_uppercase` / `to_lowercase` are the full
 ///   Unicode mappings with the special casing, so `ſ` → `s`, `K` (Kelvin) → `k`, `ı` → `i`, `ß` and `ẞ` →
@@ -226,28 +247,42 @@ fn is_ignorable(c: char) -> bool {
 /// With `collapse` every run of what is still not ASCII becomes one `NON_ASCII`: names that differ only in
 /// the form of a non-ASCII letter (`й` against `и` + U+0306) are then equal, which full normalization would
 /// decide without a table. The price is that all-non-ASCII names look alike to a pattern that has one.
+///
+/// With `pattern` the text is a glob pattern: an ASCII `*`, `?`, `[` or `]` that a full-width or SFM character
+/// became is written as a class of one (`[*]`), so that it stays the character and does not turn into a
+/// wildcard (or into a pattern that does not compile) that the pattern never had.
 fn fold(text: &str, collapse: bool) -> String {
+  fold_text(text, collapse, false)
+}
+
+fn fold_text(text: &str, collapse: bool, pattern: bool) -> String {
   let mut out = String::with_capacity(text.len());
-  let mut push = |c: char| {
-    if c.is_ascii() || !collapse {
+  // `stand_in`: the character is the ASCII one a non-ASCII character stands for.
+  let mut push = |c: char, stand_in: bool| {
+    if !c.is_ascii() && collapse {
+      if !out.ends_with(NON_ASCII) {
+        out.push(NON_ASCII);
+      }
+    } else if stand_in && pattern && matches!(c, '*' | '?' | '[' | ']') {
+      out.extend(['[', c, ']']);
+    } else {
       out.push(c);
-    } else if !out.ends_with(NON_ASCII) {
-      out.push(NON_ASCII);
     }
   };
   for c in text.chars() {
     match c {
-      _ if c.is_ascii() => push(c.to_ascii_lowercase()),
+      _ if c.is_ascii() => push(c.to_ascii_lowercase(), false),
       '\u{FF01}'..='\u{FF5E}' => {
-        push(char::from_u32(c as u32 - 0xFEE0).map_or(c, |a| a.to_ascii_lowercase()))
+        push(char::from_u32(c as u32 - 0xFEE0).map_or(c, |a| a.to_ascii_lowercase()), true)
       }
-      '\u{037E}' => push(';'),
-      '\u{1FEF}' => push('`'),
+      '\u{F001}'..='\u{F029}' => push(sfm_stand_in(c).map_or(c, |a| a.to_ascii_lowercase()), true),
+      '\u{037E}' => push(';', false),
+      '\u{1FEF}' => push('`', false),
       _ => {
         let once = c.to_uppercase().flat_map(char::to_lowercase);
         for folded in once.flat_map(|c| c.to_uppercase().flat_map(char::to_lowercase)) {
           if !is_ignorable(folded) {
-            push(folded);
+            push(folded, false);
           }
         }
       }
@@ -269,7 +304,7 @@ fn matches_folded<'a>(
   [false, true].into_iter().any(|collapse| {
     let path = fold(&path, collapse);
     patterns.iter().any(|pattern| {
-      glob::Pattern::new(&fold(pattern.as_str(), collapse))
+      glob::Pattern::new(&fold_text(pattern.as_str(), collapse, true))
         .map_or(true, |folded| folded.matches_with(&path, options))
     })
   })
@@ -288,48 +323,63 @@ const MAX_SYMLINK_FOLLOWS: usize = 40;
 
 /// The path the OS operates on: the canonical path if it exists, otherwise the canonical path of its
 /// nearest existing ancestor with the rest appended. Dangling symlinks are followed. Copied from the fs
-/// plugin (commands.rs:1657-1708), which keeps it private.
+/// plugin (commands.rs:1657-1708), which keeps it private, but as a loop: the plugin recurses once per
+/// component of a path that does not exist, and a path of a few thousand components overflows the stack
+/// (and takes the process down with it).
 fn resolve_real_path(path: &Path) -> io::Result<PathBuf> {
-  resolve_real_path_inner(path, 0)
-}
-
-fn resolve_real_path_inner(path: &Path, symlinks_followed: usize) -> io::Result<PathBuf> {
   use std::path::Component;
 
-  if let Ok(canonical) = fs::canonicalize(path) {
-    return Ok(canonical);
+  /// What is left to do to the real location of the folder once that is known.
+  enum Then {
+    Join(OsString),
+    Pop,
   }
 
-  if fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink()) {
-    if symlinks_followed >= MAX_SYMLINK_FOLLOWS {
-      return Err(io::Error::other("too many levels of symbolic links"));
+  let mut path = path.to_path_buf();
+  let mut symlinks_followed = 0;
+  let mut then = Vec::new();
+  let mut resolved = loop {
+    if let Ok(canonical) = fs::canonicalize(&path) {
+      break canonical;
     }
-    let target = fs::read_link(path)?;
-    let target = match path.parent() {
-      Some(parent) if target.is_relative() => parent.join(target),
-      _ => target,
+
+    if fs::symlink_metadata(&path).is_ok_and(|m| m.file_type().is_symlink()) {
+      if symlinks_followed >= MAX_SYMLINK_FOLLOWS {
+        return Err(io::Error::other("too many levels of symbolic links"));
+      }
+      let target = fs::read_link(&path)?;
+      path = match path.parent() {
+        Some(parent) if target.is_relative() => parent.join(target),
+        _ => target,
+      };
+      symlinks_followed += 1;
+      continue;
+    }
+
+    let mut components = path.components();
+    let last = components.next_back();
+    let parent = components.as_path();
+    if parent.as_os_str().is_empty() {
+      break path;
+    }
+    let (step, parent) = match last {
+      Some(Component::Normal(name)) => (Some(Then::Join(name.to_os_string())), parent.to_path_buf()),
+      Some(Component::ParentDir) => (Some(Then::Pop), parent.to_path_buf()),
+      Some(Component::CurDir) => (None, parent.to_path_buf()),
+      _ => break path,
     };
-    return resolve_real_path_inner(&target, symlinks_followed + 1);
-  }
-
-  let mut components = path.components();
-  let last = components.next_back();
-  let parent = components.as_path();
-  if parent.as_os_str().is_empty() {
-    return Ok(path.to_path_buf());
-  }
-  match last {
-    Some(Component::Normal(name)) => {
-      Ok(resolve_real_path_inner(parent, symlinks_followed)?.join(name))
+    then.extend(step);
+    path = parent;
+  };
+  for step in then.into_iter().rev() {
+    match step {
+      Then::Join(name) => resolved.push(name),
+      Then::Pop => {
+        resolved.pop();
+      }
     }
-    Some(Component::ParentDir) => {
-      let mut resolved = resolve_real_path_inner(parent, symlinks_followed)?;
-      resolved.pop();
-      Ok(resolved)
-    }
-    Some(Component::CurDir) => resolve_real_path_inner(parent, symlinks_followed),
-    _ => Ok(path.to_path_buf()),
   }
+  Ok(resolved)
 }
 
 /// `.<name>.<nonce>.tmp`, the nonce being `<pid>g<start>g<counter>` in hex (`g` cannot be a digit, so the
@@ -1768,5 +1818,351 @@ mod tests {
     for name in ["a.json", "Схема 1.json", "a.b.c", ".hidden", "a b"] {
       write_atomic(&dir.path().join(name), b"x", &allow_all).expect(name);
     }
+  }
+
+  // SSD-146: what the review of SSD-144 found.
+
+  #[test]
+  fn folding_maps_the_sfm_stand_ins_to_the_characters_they_stand_for() {
+    // The "Services for Macintosh" table: U+F001..U+F01F are U+0001..U+001F, then `" * : < > ? \ |`, a
+    // space and a dot. exFAT under macOS gave U+F028 and U+F029 as the space and the dot (measured).
+    let named = ['"', '*', ':', '<', '>', '?', '\\', '|', ' ', '.'];
+    for (offset, expected) in named.into_iter().enumerate() {
+      let stand_in = char::from_u32(0xF020 + offset as u32).expect("char").to_string();
+      assert_eq!(fold(&stand_in, false), expected.to_string(), "{stand_in:?}");
+      assert_eq!(fold(&stand_in, true), expected.to_string(), "{stand_in:?} collapsed");
+    }
+    for code in 0x01..=0x1F_u32 {
+      let stand_in = char::from_u32(0xF000 + code).expect("char").to_string();
+      let control = char::from_u32(code).expect("char").to_string();
+      assert_eq!(fold(&stand_in, false), control, "U+{:04X}", 0xF000 + code);
+    }
+    assert_eq!(fold("\u{F029}persisted-scope", false), ".persisted-scope");
+    // The neighbours of the table are not in it.
+    for other in ["\u{F000}", "\u{F02A}"] {
+      assert_eq!(fold(other, false), other);
+      assert_eq!(fold(other, true), NON_ASCII.to_string());
+    }
+  }
+
+  #[test]
+  fn the_real_scope_refuses_the_state_file_under_its_sfm_spelling() {
+    // On exFAT (and probably SMB) under macOS `U+F029` is a dot: this name is `.persisted-scope`.
+    let home = Home::new("real-sfm");
+    for name in [
+      "\u{F029}persisted-scope",
+      "\u{F029}PERSISTED-SCOPE",
+      "\u{F029}persi\u{017F}ted-scope",
+    ] {
+      let error = home
+        .write(&home.appconfig.join(name), b"attacker")
+        .expect_err(name);
+      assert!(error.contains("forbidden path"), "{name}: {error}");
+    }
+    assert!(home.dir.names(&home.appconfig).is_empty());
+    // Not a stand-in of the dot: another name.
+    for name in ["\u{F02A}persisted-scope", "\u{F029}persisted-scopes"] {
+      home.write(&home.appconfig.join(name), b"x").expect(name);
+    }
+  }
+
+  /// The ranges `is_ignorable` has to cover: marks and format characters that a file system drops or that
+  /// do not show, as `[first, last]`.
+  const IGNORABLE: [(u32, u32); 12] = [
+    (0x00AD, 0x00AD),
+    (0x0300, 0x036F),
+    (0x180B, 0x180E),
+    (0x1AB0, 0x1AFF),
+    (0x1DC0, 0x1DFF),
+    (0x200B, 0x200F),
+    (0x202A, 0x202E),
+    (0x2060, 0x206F),
+    (0x20D0, 0x20FF),
+    (0xFE00, 0xFE0F),
+    (0xFE20, 0xFE2F),
+    (0xFEFF, 0xFEFF),
+  ];
+
+  #[test]
+  fn the_ignorable_characters_are_exactly_these_ranges() {
+    for code in 0..=0xFFFF_u32 {
+      let Some(c) = char::from_u32(code) else { continue };
+      let expected = IGNORABLE.iter().any(|&(first, last)| (first..=last).contains(&code));
+      assert_eq!(is_ignorable(c), expected, "U+{code:04X}");
+    }
+    // Dropped by `fold`, in the middle of a name and at its ends, whatever the form of the second folding.
+    for &(first, last) in &IGNORABLE {
+      for code in [first, last] {
+        let mark = char::from_u32(code).expect("char");
+        let spelled = format!("{mark}s{mark}c{mark}");
+        assert_eq!(fold(&spelled, false), "sc", "U+{code:04X}");
+        assert_eq!(fold(&spelled, true), "sc", "U+{code:04X} collapsed");
+      }
+    }
+  }
+
+  #[test]
+  fn the_real_scope_refuses_the_state_file_with_a_character_a_file_system_skips() {
+    // What HFS+ does not tell from nothing, found by trying every code point on a volume of each kind (U+037E
+    // and U+1FEF are spelled `;` and a grave accent there, see `folding_maps_what_file_systems...`).
+    let hfs_plus = [
+      0x200C, 0x200D, 0x200E, 0x200F, 0x202A, 0x202B, 0x202C, 0x202D, 0x202E, 0x206A, 0x206B, 0x206C,
+      0x206D, 0x206E, 0x206F, 0xFEFF,
+    ];
+    let home = Home::new("real-skipped");
+    for code in hfs_plus {
+      let mark = char::from_u32(code).expect("char");
+      for name in [
+        format!(".persi{mark}sted-scope"),
+        format!("{mark}.persisted-scope"),
+        format!(".persisted-scope{mark}"),
+      ] {
+        let error = home
+          .write(&home.appconfig.join(&name), b"attacker")
+          .expect_err(&name);
+        assert!(error.contains("forbidden path"), "U+{code:04X} {name:?}: {error}");
+      }
+    }
+    assert!(home.dir.names(&home.appconfig).is_empty());
+  }
+
+  #[test]
+  fn a_variation_selector_does_not_make_a_name_another_one() {
+    assert_eq!(fold("s\u{FE0F}c", false), "sc");
+    assert_eq!(fold("s\u{FE00}c", false), "sc");
+    assert!(forbidden_by("/c/.persisted-scope", "/c/.persi\u{FE0F}sted-scope"));
+  }
+
+  #[test]
+  fn both_foldings_are_asked() {
+    // `?` is one character in a pattern: the folding that keeps non-ASCII letters tells `яж` from `ж`, the
+    // one that makes a run of them one stand-in tells it from nothing at all.
+    assert!(forbidden_by("/c/\u{044F}?", "/c/\u{042F}\u{0416}"));
+    assert!(forbidden_by("/c/?.json", "/c/\u{044F}\u{0436}.json"));
+    assert!(!forbidden_by("/c/\u{044F}?", "/c/\u{044F}\u{0436}\u{0436}"));
+  }
+
+  #[test]
+  fn a_full_width_or_sfm_metacharacter_in_a_pattern_is_that_character_not_a_wildcard() {
+    // Unfolded these patterns are plain names; folded to ASCII they would be a class that does not close and
+    // a wildcard, and the pattern that does not compile forbids everything.
+    for (pattern, forbidden, other) in [
+      ("/c/a\u{FF3B}b/x", "/c/a[b/x", "/c/axb/x"),
+      ("/c/a\u{FF3B}b/x", "/c/a\u{FF3B}b/x", "/c/unrelated"),
+      ("/c/a\u{FF3D}b/x", "/c/a]b/x", "/c/ab/x"),
+      ("/c/a\u{FF0A}\u{FF0A}b", "/c/a**b", "/c/aXXb"),
+      ("/c/a\u{FF1F}b", "/c/a?b", "/c/axb"),
+      ("/c/a\u{F021}b", "/c/a*b", "/c/axb"),
+      ("/c/a\u{F025}b", "/c/a?b", "/c/axb"),
+      ("/c/\u{FF3B}*", "/c/[x", "/c/x"),
+    ] {
+      assert!(forbidden_by(pattern, forbidden), "{pattern:?} against {forbidden:?}");
+      assert!(!forbidden_by(pattern, other), "{pattern:?} against {other:?}");
+    }
+    // The metacharacters that the pattern itself has stay what they are.
+    assert!(forbidden_by("/c/a*b", "/c/aXXb"));
+    assert!(forbidden_by("/c/a[xy]b", "/c/ayb"));
+    assert!(!forbidden_by("/c/a[xy]b", "/c/a[xy]b"));
+  }
+
+  #[test]
+  fn a_forbidden_name_with_a_full_width_metacharacter_does_not_forbid_every_write() {
+    let home = Home::with_deny("real-fw-deny", &["a\u{FF3B}b.txt", "x\u{FF0A}\u{FF0A}y.txt", "q\u{FF1F}.txt"]);
+    for name in ["a\u{FF3B}b.txt", "a[b.txt", "A\u{FF3B}B.txt", "x\u{FF0A}\u{FF0A}y.txt", "x**y.txt", "q\u{FF1F}.txt", "q?.txt"] {
+      let error = home
+        .write(&home.appconfig.join(name), b"x")
+        .expect_err(name);
+      assert!(error.contains("forbidden path"), "{name}: {error}");
+    }
+    assert!(home.dir.names(&home.appconfig).is_empty());
+    for name in ["public.txt", "ab.txt", "xy.txt", "xaay.txt", "qa.txt", "\u{0421}\u{0445}\u{0435}\u{043C}\u{0430}.json"] {
+      home.write(&home.appconfig.join(name), b"x").expect(name);
+    }
+    home.write(&home.projects().join("a.json"), b"x").expect("projects");
+  }
+
+  #[test]
+  fn the_decision_looks_at_the_path_as_given_and_at_its_real_location() {
+    // Without a link in the file system (so also where links cannot be made): `real` is what a link, a
+    // junction or an 8.3 name would resolve the path to.
+    let home = Home::new("real-decide");
+    let state = home.appconfig.join(".persisted-scope");
+    let innocent = home.projects().join("a.json");
+    home.policy.decide(&innocent, &innocent).expect("an allowed file");
+    home.policy.decide(&home.appconfig.join("b.json"), &home.appconfig.join("b.json")).expect("an allowed file");
+    // The path as given is the state file, what it leads to is allowed: the rename replaces the name.
+    let error = home.policy.decide(&state, &innocent).expect_err("as given");
+    assert!(error.contains("forbidden path"), "{error}");
+    // The path as given is innocent, what it leads to is the state file.
+    let error = home.policy.decide(&innocent, &state).expect_err("real location");
+    assert!(error.contains("forbidden path"), "{error}");
+    // Outside of the scope is refused by the real location alone.
+    let error = home
+      .policy
+      .decide(&innocent, &home.dir.path().join("x.txt"))
+      .expect_err("outside");
+    assert!(error.contains("forbidden path"), "{error}");
+  }
+
+  /// The command itself, called the way the webview calls it, over the global scope of the `fs` plugin of
+  /// a (resolved) capability: its `allow` and `deny` entries. `Policy::new` reads them from the request.
+  fn call_write_file_atomic(
+    allow: &[PathBuf],
+    deny: &[PathBuf],
+    targets: &[&Path],
+  ) -> Vec<Result<(), String>> {
+    use tauri::test::{get_ipc_response, mock_builder, mock_context, noop_assets, INVOKE_KEY};
+    use tauri::utils::acl::resolved::{Resolved, ResolvedScope};
+    let entries = |paths: &[PathBuf]| paths.iter().map(|p| Value::String(p.display().to_string())).collect();
+    let resolved = Resolved {
+      global_scope: std::collections::BTreeMap::from([(
+        "fs".to_string(),
+        ResolvedScope {
+          allow: entries(allow),
+          deny: entries(deny),
+        },
+      )]),
+      ..Default::default()
+    };
+    let mut context = mock_context(noop_assets());
+    // The `plugins` section of tauri.conf.json: it says how dot files are matched.
+    let conf: serde_json::Value = serde_json::from_str(TAURI_CONF).expect("tauri.conf.json");
+    context.config_mut().plugins =
+      tauri::utils::config::PluginConfig(serde_json::from_value(conf["plugins"].clone()).expect("plugins"));
+    *context.runtime_authority_mut() = tauri::runtime_authority!(Default::default(), resolved);
+    let app = mock_builder()
+      .plugin(tauri_plugin_fs::init())
+      .invoke_handler(tauri::generate_handler![write_file_atomic])
+      .build(context)
+      .expect("mock app");
+    let webview = tauri::WebviewWindowBuilder::new(&app, "main", tauri::WebviewUrl::default())
+      .build()
+      .expect("webview");
+    targets
+      .iter()
+      .map(|target| {
+        let mut headers = tauri::http::HeaderMap::new();
+        // What `encodeURIComponent` makes of it, as far as the header needs.
+        let encoded: String = target
+          .to_str()
+          .expect("utf-8")
+          .bytes()
+          .map(|b| match b {
+            b'0'..=b'9' | b'a'..=b'z' | b'A'..=b'Z' | b'-' | b'_' | b'.' | b'/' => (b as char).to_string(),
+            _ => format!("%{b:02X}"),
+          })
+          .collect();
+        headers.insert("path", encoded.parse().expect("header"));
+        let request = tauri::webview::InvokeRequest {
+          cmd: "write_file_atomic".into(),
+          callback: tauri::ipc::CallbackFn(0),
+          error: tauri::ipc::CallbackFn(1),
+          // The address of the app's own pages, where the page of the window comes from.
+          url: (if cfg!(windows) { "http://tauri.localhost" } else { "tauri://localhost" })
+            .parse()
+            .expect("url"),
+          body: InvokeBody::Raw(b"data".to_vec()),
+          headers,
+          invoke_key: INVOKE_KEY.to_string(),
+        };
+        get_ipc_response(&webview, request)
+          .map(|_| ())
+          .map_err(|error| error.as_str().unwrap_or("not a string").to_string())
+      })
+      .collect()
+  }
+
+  #[test]
+  fn the_command_applies_the_allow_and_the_deny_entries_of_the_capability_scope() {
+    let dir = TestDir::new("ipc");
+    let allowed = dir.path().join("allowed");
+    let elsewhere = dir.path().join("elsewhere");
+    fs::create_dir_all(&allowed).expect("allowed");
+    fs::create_dir_all(&elsewhere).expect("elsewhere");
+    let allow = [allowed.join("**")];
+    let deny = [allowed.join("secret.txt"), allowed.join("\u{FF3B}.txt")];
+    let results = call_write_file_atomic(
+      &allow,
+      &deny,
+      &[
+        &allowed.join("ok.json"),
+        &allowed.join("secret.txt"),
+        &allowed.join("SECRET.TXT"),
+        &allowed.join("\u{017F}ecret.txt"),
+        &allowed.join("\u{FF3B}.txt"),
+        &elsewhere.join("x.json"),
+      ],
+    );
+    assert_eq!(results[0], Ok(()), "an allowed file");
+    for (index, what) in [(1, "the denied name"), (2, "its upper case"), (3, "its long s"), (4, "a full-width one"), (5, "outside")] {
+      let error = results[index].as_ref().expect_err(what);
+      assert!(error.contains("forbidden path"), "{what}: {error}");
+    }
+    assert_eq!(dir.names(&allowed), ["ok.json"]);
+    assert!(dir.names(&elsewhere).is_empty());
+  }
+
+  #[test]
+  fn a_path_of_thousands_of_components_is_resolved_without_a_stack_overflow() {
+    let dir = TestDir::new("deep");
+    let root = fs::canonicalize(dir.path()).expect("root");
+    let mut deep = root.clone();
+    let mut expected = root.clone();
+    for _ in 0..5000 {
+      deep.push("a");
+      expected.push("a");
+    }
+    deep.push("file.json");
+    expected.push("file.json");
+    assert_eq!(resolve_real_path(&deep).expect("resolved"), expected);
+    // With `.` and `..` between them, still one answer: the folder that exists, then what is left.
+    let mut winding = root.clone();
+    for _ in 0..3000 {
+      winding.push("x");
+      winding.push("..");
+      winding.push(".");
+    }
+    winding.push("y.json");
+    assert_eq!(resolve_real_path(&winding).expect("resolved"), root.join("y.json"));
+    // Allowed or not is still decided: a deep path inside is allowed, one that climbs out is not.
+    let inside = below(&root);
+    inside(&deep).expect("inside");
+    let mut climbing = deep.clone();
+    for _ in 0..5002 {
+      climbing.push("..");
+    }
+    climbing.push("..");
+    climbing.push("outside.json");
+    assert!(inside(&climbing).is_err());
+  }
+
+  #[test]
+  fn a_missing_folder_is_resolved_through_the_nearest_existing_one() {
+    let dir = TestDir::new("resolve-shapes");
+    let root = fs::canonicalize(dir.path()).expect("root");
+    fs::create_dir(root.join("real")).expect("real");
+    let resolve = |path: PathBuf| resolve_real_path(&path).expect("resolved");
+    assert_eq!(resolve(root.join("real").join("a").join("b")), root.join("real").join("a").join("b"));
+    assert_eq!(resolve(root.join("real").join("a").join("..").join("b")), root.join("real").join("b"));
+    assert_eq!(resolve(root.join("missing").join("..").join("..").join("b")), root.parent().expect("parent").join("b"));
+    assert_eq!(resolve(root.join("real").join(".").join("a")), root.join("real").join("a"));
+    assert_eq!(resolve(root.join("real")), root.join("real"));
+  }
+
+  #[cfg(unix)]
+  #[test]
+  fn a_link_in_a_missing_path_is_followed_and_a_loop_of_links_is_refused() {
+    let dir = TestDir::new("resolve-links");
+    let root = fs::canonicalize(dir.path()).expect("root");
+    fs::create_dir(root.join("real")).expect("real");
+    // A dangling link, then a name below it that does not exist either.
+    std::os::unix::fs::symlink(root.join("real").join("later"), root.join("dangling")).expect("symlink");
+    assert_eq!(
+      resolve_real_path(&root.join("dangling").join("x.json")).expect("resolved"),
+      root.join("real").join("later").join("x.json")
+    );
+    std::os::unix::fs::symlink(root.join("loop-b"), root.join("loop-a")).expect("symlink");
+    std::os::unix::fs::symlink(root.join("loop-a"), root.join("loop-b")).expect("symlink");
+    assert!(resolve_real_path(&root.join("loop-a").join("x.json")).is_err());
   }
 }
