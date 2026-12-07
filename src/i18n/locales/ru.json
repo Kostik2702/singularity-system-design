@@ -75,7 +75,9 @@
       "deleteSelected": "Удалить выбранное",
       "edgeUnnamed": "Связь без названия",
       "selectedNode": "Выбранный узел",
-      "selectedEdge": "Выбранная связь"
+      "selectedEdge": "Выбранная связь",
+      "otherProps": "Прочие свойства",
+      "otherPropsReadOnly": "только чтение"
     },
     "status": {
       "saved": "Сохранено",

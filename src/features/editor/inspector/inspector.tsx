@@ -11,6 +11,7 @@ import { ListItem } from '../../../ui/components/list-item';
 import { Select, type SelectOption } from '../../../ui/components/select';
 import { Textarea } from '../../../ui/components/textarea';
 import type { InspectorSchema } from './inspector-view';
+import { otherEdgeProperties, otherNodeProperties, type OtherProperty } from './other-properties';
 
 export interface InspectorProps {
   /** Только узлы и связи: панель не читает раскладку, и ей достаточно среза схемы. */
@@ -131,6 +132,37 @@ function TypeFields({
         />
       ))}
     </>
+  );
+}
+
+function OtherProperties({ items }: { items: readonly OtherProperty[] }) {
+  const { t } = useTranslation();
+  if (items.length === 0) return null;
+  return (
+    <section
+      aria-labelledby="inspector-other-title"
+      data-testid="inspector-other"
+      className="flex flex-col gap-1 border-t border-border pt-3"
+    >
+      <h3 id="inspector-other-title" className="text-caption font-semibold text-muted">
+        {t('editor.inspector.otherProps')}
+      </h3>
+      <span className="text-caption text-faint">{t('editor.inspector.otherPropsReadOnly')}</span>
+      {/* tabIndex: a scrolling region must be reachable by keyboard */}
+      <dl
+        tabIndex={0}
+        className="m-0 flex max-h-56 flex-col gap-1.5 overflow-auto rounded-md focus-visible:outline-2 focus-visible:outline-accent"
+      >
+        {items.map((item) => (
+          <div key={`${item.origin}:${item.key}`} className="flex min-w-0 flex-col">
+            <dt className="font-mono text-mono break-words text-muted">{item.key}</dt>
+            <dd className="m-0 font-mono text-mono break-words whitespace-pre-wrap text-text">
+              {item.text}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }
 
@@ -284,6 +316,12 @@ function NodePanel({
         props={node.props}
         onChange={(props) => onUpdateNode(node.id, { props })}
       />
+      <OtherProperties
+        items={otherNodeProperties(
+          node,
+          def.fields.map((f) => f.key),
+        )}
+      />
       <NodeEdges schema={schema} node={node} onSelect={onSelect} />
       <Footer
         id={node.id}
@@ -369,6 +407,12 @@ function EdgePanel({
         fields={def.fields}
         props={edge.props}
         onChange={(props) => onUpdateEdge(edge.id, { props })}
+      />
+      <OtherProperties
+        items={otherEdgeProperties(
+          edge,
+          def.fields.map((f) => f.key),
+        )}
       />
       <EndButton
         label={t('editor.inspector.from')}

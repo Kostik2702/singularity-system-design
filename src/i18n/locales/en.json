@@ -71,7 +71,9 @@
       "deleteSelected": "Delete selected",
       "edgeUnnamed": "Unnamed edge",
       "selectedNode": "Selected node",
-      "selectedEdge": "Selected edge"
+      "selectedEdge": "Selected edge",
+      "otherProps": "Other properties",
+      "otherPropsReadOnly": "read only"
     },
     "status": {
       "saved": "Saved",

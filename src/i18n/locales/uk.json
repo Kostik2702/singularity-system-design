@@ -75,7 +75,9 @@
       "deleteSelected": "Видалити вибране",
       "edgeUnnamed": "Зв’язок без назви",
       "selectedNode": "Вибраний вузол",
-      "selectedEdge": "Вибраний зв’язок"
+      "selectedEdge": "Вибраний зв’язок",
+      "otherProps": "Інші властивості",
+      "otherPropsReadOnly": "лише читання"
     },
     "status": {
       "saved": "Збережено",
