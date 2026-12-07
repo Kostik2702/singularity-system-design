@@ -60,6 +60,13 @@ describe('StatusBar: состояние сохранения', () => {
     }
   });
 
+  it('галочка цвета успеха, а не цвета типа узла', () => {
+    setup({ saveState: 'saved' });
+    const icon = screen.getByTestId('save-status').querySelector('[data-icon="check"]');
+    expect(icon?.classList.contains('text-success')).toBe(true);
+    expect(icon?.classList.contains('text-node-service')).toBe(false);
+  });
+
   it('у error цвет ошибки, у остальных нет', () => {
     const { rerender, ...p } = setup({ saveState: 'error' });
     expect(screen.getByTestId('save-status').className).toContain('text-danger');
@@ -108,6 +115,13 @@ describe('StatusBar: автосохранение и масштаб', () => {
     expect(screen.getByRole('switch', { name: 'Автосохранение' })).toBe(sw);
     await userEvent.click(sw);
     expect(p.onToggleAutosave).toHaveBeenCalledTimes(1);
+  });
+
+  it('переключатель автосохранения малый: дорожка h-4 w-7.5, не 36x20', () => {
+    setup();
+    const sw = screen.getByTestId('autosave-switch');
+    for (const c of ['h-4', 'w-7.5']) expect(sw.classList.contains(c), c).toBe(true);
+    for (const c of ['h-5', 'w-9']) expect(sw.classList.contains(c), c).toBe(false);
   });
 
   it('выключенное автосохранение: aria-checked=false, щелчок тоже вызывает обработчик', async () => {

@@ -29,6 +29,22 @@ const gallery: GalleryDefinition = {
       name: `${name} / disabled`,
       render: () => <Switch aria-label="Snap to grid" defaultChecked={checked} disabled />,
     },
+    {
+      name: `${name} / small / normal`,
+      render: () => <Switch aria-label="Snap to grid" size="sm" defaultChecked={checked} />,
+    },
+    {
+      name: `${name} / small / focus`,
+      render: () => (
+        <Switch aria-label="Snap to grid" size="sm" defaultChecked={checked} data-preview-focus />
+      ),
+    },
+    {
+      name: `${name} / small / disabled`,
+      render: () => (
+        <Switch aria-label="Snap to grid" size="sm" defaultChecked={checked} disabled />
+      ),
+    },
   ]),
 };
 

@@ -62,4 +62,39 @@ describe('Switch', () => {
     for (const token of focusRing.split(' '))
       expect(el.classList.contains(token), token).toBe(true);
   });
+
+  it('обычный размер 36x20 с ползунком 16 и сдвигом 18', () => {
+    render(<Switch aria-label="Snap" />);
+    const el = screen.getByRole('switch');
+    for (const c of ['h-5', 'w-9']) expect(el.classList.contains(c), c).toBe(true);
+    const thumb = el.firstElementChild as HTMLElement;
+    for (const c of ['size-4', 'data-[state=checked]:translate-x-4.5'])
+      expect(thumb.classList.contains(c), c).toBe(true);
+    expect(el.classList.contains('h-4')).toBe(false);
+  });
+
+  it('малый размер 30x16 с ползунком 12 и сдвигом 16, остальное как у обычного', () => {
+    render(<Switch aria-label="Snap" size="sm" />);
+    const el = screen.getByRole('switch');
+    for (const c of ['h-4', 'w-7.5']) expect(el.classList.contains(c), c).toBe(true);
+    for (const c of ['h-5', 'w-9']) expect(el.classList.contains(c), c).toBe(false);
+    const thumb = el.firstElementChild as HTMLElement;
+    for (const c of ['size-3', 'data-[state=checked]:translate-x-4'])
+      expect(thumb.classList.contains(c), c).toBe(true);
+    for (const c of ['size-4', 'data-[state=checked]:translate-x-4.5'])
+      expect(thumb.classList.contains(c), c).toBe(false);
+    for (const token of focusRing.split(' '))
+      expect(el.classList.contains(token), token).toBe(true);
+  });
+
+  it('малый переключатель так же меняет значение и принимает className', async () => {
+    const onCheckedChange = vi.fn();
+    render(
+      <Switch aria-label="Snap" size="sm" className="extra" onCheckedChange={onCheckedChange} />,
+    );
+    const el = screen.getByRole('switch');
+    expect(el.classList.contains('extra')).toBe(true);
+    await userEvent.click(el);
+    expect(onCheckedChange).toHaveBeenCalledWith(true);
+  });
 });

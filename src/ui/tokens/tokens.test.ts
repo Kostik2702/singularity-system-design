@@ -18,19 +18,20 @@ describe('tokens: the same keys in both themes', () => {
   });
 
   // Явный перечень вместо числа: потеря или добавление токена видно по имени.
-  // Поверхности и линии 7, текст 3, акцент и опасность 4, заметка 3, цвета типов узлов 7 = 24.
+  // Поверхности и линии 7, текст 3, акцент и опасность 4, успех 1, заметка 3, цвета типов узлов 7 = 25.
   const expectedColorKeys = [
     ...['canvas', 'panel', 'field', 'node', 'border', 'grid', 'edge'],
     ...['text', 'muted', 'faint'],
     ...['accent', 'accent-hover', 'on-accent', 'danger'],
+    ['success'],
     ...['note-bg', 'note-border', 'note-text'],
     ...['client', 'service', 'database', 'cache', 'queue', 'gateway', 'external'].map(
       (type) => `node-${type}`,
     ),
   ].map((name) => `--color-${name}`);
 
-  it('the colour set is exactly the listed 24 tokens (guards against silent loss)', () => {
-    expect(expectedColorKeys).toHaveLength(24);
+  it('the colour set is exactly the listed 25 tokens (guards against silent loss)', () => {
+    expect(expectedColorKeys).toHaveLength(25);
     expect(colorKeys(darkTokens).sort()).toEqual([...expectedColorKeys].sort());
   });
 
@@ -77,6 +78,12 @@ describe('tokens: contrast of the remaining pairs used by components', () => {
       // Кольцо фокуса и выбранный элемент - не текст, порог 3:1 (WCAG 1.4.11).
       it(`${name}: accent focus ring on ${s} is at least 3:1`, () => {
         expect(ratio('accent', s)).toBeGreaterThanOrEqual(3);
+      });
+    }
+    for (const s of surfaces) {
+      // Галочка «Сохранено» - значок, не текст: порог 3:1 (WCAG 1.4.11); строка состояния лежит на panel.
+      it(`${name}: success icon on ${s} is at least 3:1`, () => {
+        expect(ratio('success', s)).toBeGreaterThanOrEqual(3);
       });
     }
     it(`${name}: note text on note background is at least 4.5:1`, () => {

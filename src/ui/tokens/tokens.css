@@ -26,11 +26,12 @@
   --color-muted: #a3abb8;
   --color-faint: #949dac;
 
-  /* Акцент и опасность */
+  /* Акцент, опасность и успех */
   --color-accent: #5b9dff;
   --color-accent-hover: #8dbbff;
   --color-on-accent: #0e1622;
   --color-danger: #ff8f8f;
+  --color-success: #45c8b8;
 
   /* Заметка */
   --color-note-bg: #3a3626;
@@ -96,6 +97,7 @@
   --color-accent-hover: #1558c0;
   --color-on-accent: #ffffff;
   --color-danger: #c62828;
+  --color-success: #0c7f72;
 
   --color-note-bg: #fff6c7;
   --color-note-border: #d9c76a;

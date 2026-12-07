@@ -50,13 +50,14 @@ export function StatusBar({
         data-state={saveState}
         className={`inline-flex items-center gap-2${saveState === 'error' ? ' text-danger' : ''}`}
       >
-        {saveState === 'saved' && <Icon name="check" className="size-3! text-node-service" />}
+        {saveState === 'saved' && <Icon name="check" className="size-3! text-success" />}
         {t(saveTextKey[saveState])}
       </span>
       <span className="inline-flex items-center gap-2">
         <label htmlFor={autosaveId}>{t('editor.status.autosave')}</label>
         <Switch
           id={autosaveId}
+          size="sm"
           data-testid="autosave-switch"
           checked={autosave}
           onCheckedChange={() => onToggleAutosave()}
