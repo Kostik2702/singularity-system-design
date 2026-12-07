@@ -13,6 +13,7 @@ export interface TopBarProps {
   onRedo(): void;
   onSave(): void;
   onExport(): void;
+  onOpenSettings(): void;
   /** Название проекта ведёт к списку проектов. */
   onBack(): void;
 }
@@ -26,6 +27,7 @@ export function TopBar({
   onRedo,
   onSave,
   onExport,
+  onOpenSettings,
   onBack,
 }: TopBarProps) {
   const { t } = useTranslation();
@@ -75,6 +77,14 @@ export function TopBar({
         <Icon name="export" />
         {t('editor.topBar.export')}
       </Button>
+      <Tooltip content={t('settings.title')}>
+        <IconButton
+          icon="settings"
+          aria-label={t('settings.title')}
+          data-testid="btn-settings"
+          onClick={onOpenSettings}
+        />
+      </Tooltip>
     </header>
   );
 }

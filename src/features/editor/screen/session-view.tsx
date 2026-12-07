@@ -18,6 +18,7 @@ import { useTranslation } from '../../../i18n';
 import { newId } from '../../../model';
 import type { ModelError } from '../../../model/ops';
 import { getNodeType, isNodeTypeKey } from '../../../model/registry';
+import { useAppContext } from '../../app-context';
 import { ExportDialog } from '../../export';
 import { Inspector } from '../inspector';
 import { StatusBar, type SaveState } from '../status-bar';
@@ -80,6 +81,7 @@ function ExportHost({
 
 function SessionContent({ model, session, autosave, onToggleAutosave }: SessionViewProps) {
   const { t } = useTranslation();
+  const { openSettings } = useAppContext();
   const { project, busy, notice, report } = model;
   const { store, persistence } = session;
   // Only what the screen itself shows: the schema and the selection are read where they are used.
@@ -165,6 +167,7 @@ function SessionContent({ model, session, autosave, onToggleAutosave }: SessionV
         onRedo={redo}
         onSave={save}
         onExport={() => setExportOpen(true)}
+        onOpenSettings={openSettings}
         onBack={model.leave}
       />
       <div className="flex min-h-0 flex-1">

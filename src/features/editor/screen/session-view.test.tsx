@@ -1,6 +1,7 @@
 import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createEditorStore } from '../../../editor';
+import { AppContextProvider, type AppContextValue } from '../../app-context';
 import { initI18n } from '../../../i18n';
 import type { SchemaFile } from '../../../model';
 import { MemoryStorage } from '../../../storage/adapters/memory/memory-storage';
@@ -83,6 +84,9 @@ vi.mock('../../export', () => ({
 }));
 
 beforeAll(() => initI18n('en'));
+
+const openSettings = vi.fn();
+const appContext = { openSettings } as unknown as AppContextValue;
 afterEach(cleanup);
 
 async function setup() {
@@ -134,11 +138,26 @@ async function setup() {
     remove: () => {},
     leave: () => {},
   } as unknown as EditorSession;
-  render(<SessionView model={model} session={session} autosave onToggleAutosave={() => {}} />);
+  render(
+    <AppContextProvider value={appContext}>
+      <SessionView model={model} session={session} autosave onToggleAutosave={() => {}} />
+    </AppContextProvider>,
+  );
   return store;
 }
 
 const counts = () => ({ ...seen });
+
+describe('SessionView: entry to the settings', () => {
+  it('the top bar gets onOpenSettings, and calling it opens the settings of the app context', async () => {
+    openSettings.mockClear();
+    await setup();
+    const onOpenSettings = seen.props.topBar?.onOpenSettings;
+    expect(onOpenSettings).toBeTypeOf('function');
+    onOpenSettings?.();
+    expect(openSettings).toHaveBeenCalledTimes(1);
+  });
+});
 
 describe('SessionView: what follows an edit of the schema', () => {
   it('a move of a node draws the inspector only; the bars, the palette and the dialog stay', async () => {

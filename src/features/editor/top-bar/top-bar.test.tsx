@@ -28,6 +28,7 @@ function setup(over: Partial<Pick<TopBarProps, 'canUndo' | 'canRedo'>> = {}) {
     onRedo: vi.fn(),
     onSave: vi.fn(),
     onExport: vi.fn(),
+    onOpenSettings: vi.fn(),
     onBack: vi.fn(),
   };
   const props: TopBarProps = {
@@ -51,12 +52,20 @@ describe('TopBar', () => {
 
   it('каждая кнопка вызывает свой обработчик ровно один раз', async () => {
     const p = setup();
-    const handlers = ['onUndo', 'onRedo', 'onSave', 'onExport', 'onBack'] as const;
+    const handlers = [
+      'onUndo',
+      'onRedo',
+      'onSave',
+      'onExport',
+      'onOpenSettings',
+      'onBack',
+    ] as const;
     const click = {
       onUndo: () => screen.getByTestId('btn-undo'),
       onRedo: () => screen.getByTestId('btn-redo'),
       onSave: () => screen.getByTestId('btn-save'),
       onExport: () => screen.getByTestId('btn-export'),
+      onOpenSettings: () => screen.getByTestId('btn-settings'),
       onBack: () => screen.getByRole('button', { name: /Чат-приложение/ }),
     };
     for (const name of handlers) {
@@ -77,6 +86,15 @@ describe('TopBar', () => {
     setup();
     expect(screen.getByRole('button', { name: 'Отменить' })).toBe(screen.getByTestId('btn-undo'));
     expect(screen.getByRole('button', { name: 'Повторить' })).toBe(screen.getByTestId('btn-redo'));
+  });
+
+  it('кнопка настроек стоит последней, после «Экспорт», и имеет подпись из переводов', () => {
+    setup();
+    const settings = screen.getByRole('button', { name: 'Настройки' });
+    expect(settings).toBe(screen.getByTestId('btn-settings'));
+    const buttons = screen.getAllByRole('button');
+    expect(buttons[buttons.length - 1]).toBe(settings);
+    expect(buttons[buttons.length - 2]).toBe(screen.getByTestId('btn-export'));
   });
 
   it('при canUndo и canRedo false отмена и повтор выключены и не вызывают обработчик', async () => {
@@ -120,6 +138,7 @@ describe('TopBar', () => {
         onRedo={vi.fn()}
         onSave={vi.fn()}
         onExport={vi.fn()}
+        onOpenSettings={vi.fn()}
         onBack={vi.fn()}
       />,
     );
@@ -135,7 +154,7 @@ describe('TopBar', () => {
     const labels = [...container.querySelectorAll('[aria-label]')].map((e) =>
       e.getAttribute('aria-label'),
     );
-    expect(labels.length).toBe(2);
+    expect(labels.length).toBe(3);
     expect(labels.filter((s) => !/^⟦.*⟧$/.test(s ?? ''))).toEqual([]);
   });
 });
