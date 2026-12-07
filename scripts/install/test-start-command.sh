@@ -173,6 +173,13 @@ damaged_release rel-v1 rel-sigbad signature
 damaged_release rel-v2 rel-v2sigbad signature
 damaged_release rel-v1 rel-noplist noplist
 
+# garbled_release: the archive is not a valid tar.gz, SHA256SUMS lists its real hash (the checksum passes).
+mkdir -p "$WORK/rel-garbled"
+for arch in aarch64 x86_64; do
+  printf 'this is not a tar archive\n' >"$WORK/rel-garbled/$PREFIX-macos-$arch.app.tar.gz"
+done
+(cd "$WORK/rel-garbled" && shasum -a 256 "$PREFIX-macos-aarch64.app.tar.gz" "$PREFIX-macos-x86_64.app.tar.gz" >SHA256SUMS)
+
 use_release() { ln -sfn "$WORK/$1" "$WORK/web/rel"; }
 
 # ---------------------------------------------------------------- servers
@@ -237,6 +244,23 @@ SHIM
   chmod +x "$WORK/$d/uname" "$WORK/$d/sysctl"
 done
 cp "$WORK/shims/open" "$WORK/shims-running/open"
+# mv shims: the swap fails at the step "new app into place". restoreok: putting the old app back works;
+# restorebad: it fails too (the old app is then stuck in the staging folder).
+mkdir -p "$WORK/shims-mv-restoreok" "$WORK/shims-mv-restorebad"
+for d in shims-mv-restoreok shims-mv-restorebad; do
+  cp "$WORK/shims/open" "$WORK/$d/open"
+done
+cat >"$WORK/shims-mv-restoreok/mv" <<'SHIM'
+#!/bin/bash
+case "$1" in */.ssd-stage.*/"Singularity System Design.app") exit 1 ;; esac
+exec /bin/mv "$@"
+SHIM
+cat >"$WORK/shims-mv-restorebad/mv" <<'SHIM'
+#!/bin/bash
+case "$1" in */.ssd-stage.*/"Singularity System Design.app" | */previous.app) exit 1 ;; esac
+exec /bin/mv "$@"
+SHIM
+chmod +x "$WORK/shims-mv-restoreok/mv" "$WORK/shims-mv-restorebad/mv"
 printf '#!/bin/bash\nexit 0\n' >"$WORK/shims-running/pgrep"
 chmod +x "$WORK/shims-running/pgrep"
 
@@ -420,15 +444,17 @@ use_release rel-v2sigbad
 fp_before=$(app_fingerprint)
 run_launcher "$BASE" 'y
 '
-check 'bad signature (update): exit code 5' eq "$RUN_RC" 5
+check 'bad signature (update): exit code 5 (the reason stays visible)' eq "$RUN_RC" 5
+check 'bad signature (update): the archive was downloaded and its checksum is correct' bash -c "[ \"$(listed "$WORK/rel-v2sigbad" "$ARCHIVE")\" = \"$(shasum -a 256 "$WORK/rel-v2sigbad/$ARCHIVE" | cut -d' ' -f1)\" ]"
 check 'bad signature (update): installed app still 0.1.0, identical by content' bash -c "[ \"$(version_of)\" = 0.1.0 ] && [ \"$(app_fingerprint)\" = \"$fp_before\" ]"
 check 'bad signature (update): installed app signature is still valid' codesign --verify --deep --strict "$APP"
 check 'bad signature (update): checksum record untouched' eq "$(cat "$RECEIPT")" "$(listed "$WORK/rel-v1" "$ARCHIVE")"
-check 'bad signature (update): message says the app could not be installed, damaged, version left untouched' bash -c "grep -q 'is damaged' \"$LAST_OUT\" && grep -q 'left untouched' \"$LAST_OUT\""
+check 'bad signature (update): message says the update was not installed (damaged) and your version is unchanged' bash -c "grep -q 'update could not be installed' \"$LAST_OUT\" && grep -q 'is damaged' \"$LAST_OUT\" && grep -q 'Your version was not changed' \"$LAST_OUT\""
+check 'bad signature (update): message says the old version is being started, not "NOT started"' bash -c "grep -q 'Starting the version you have' \"$LAST_OUT\" && ! grep -q 'NOT started' \"$LAST_OUT\""
 check 'bad signature (update): no staging folders or temporary files left' no_leftovers
 check 'bad signature (update): only one app in the folder' eq "$(visible_entries "$INSTALL")" 1
-# Current behaviour, pinned: the old version is NOT started after a failed install (unlike a checksum mismatch).
-check 'bad signature (update): the old app is not started (current behaviour)' not_opened
+# Owner decision (SSD-142): a failed install of an UPDATE starts the version you have, like a checksum mismatch does.
+check 'bad signature (update): the OLD app was started, once' opened_once
 new_home
 use_release rel-noplist
 run_launcher "$BASE" ''
@@ -437,6 +463,67 @@ check 'no Info.plist (first run): app not installed, no checksum record' neither
 check 'no Info.plist (first run): app not started' not_opened
 check 'no Info.plist (first run): message says the app could not be installed, damaged' bash -c "grep -q 'could not be installed' \"$LAST_OUT\" && grep -q 'is damaged' \"$LAST_OUT\""
 check 'no Info.plist (first run): no staging folders or temporary files left' no_leftovers
+install_v1
+use_release rel-noplist
+fp_before=$(app_fingerprint)
+run_launcher "$BASE" 'y
+'
+check 'no Info.plist (update): exit code 5, installed app untouched, record untouched, no leftovers' \
+  bash -c "[ $RUN_RC = 5 ] && [ \"$(version_of)\" = 0.1.0 ] && [ \"$(app_fingerprint)\" = \"$fp_before\" ] && [ \"\$(cat \"$RECEIPT\")\" = \"$(listed "$WORK/rel-v1" "$ARCHIVE")\" ]"
+check 'no Info.plist (update): the OLD app was started, once' opened_once
+check 'no Info.plist (update): message says the update was not installed, version unchanged' bash -c "grep -q 'update could not be installed' \"$LAST_OUT\" && grep -q 'Your version was not changed' \"$LAST_OUT\""
+check 'no Info.plist (update): no staging folders or temporary files left' no_leftovers
+# The archive cannot be unpacked at all (checksum fine).
+new_home
+use_release rel-garbled
+run_launcher "$BASE" ''
+check 'unpack failure (first run): exit code 5, nothing installed or started, no leftovers' \
+  bash -c "[ $RUN_RC = 5 ] && [ ! -e \"$APP\" ] && [ ! -e \"$RECEIPT\" ] && [ ! -s \"$OPEN_LOG\" ]"
+check 'unpack failure (first run): message says the archive could not be unpacked' out_has 'could not be unpacked'
+check 'unpack failure (first run): no staging folders or temporary files left' no_leftovers
+install_v1
+use_release rel-garbled
+fp_before=$(app_fingerprint)
+run_launcher "$BASE" 'y
+'
+check 'unpack failure (update): exit code 5, installed app untouched, record untouched' \
+  bash -c "[ $RUN_RC = 5 ] && [ \"$(version_of)\" = 0.1.0 ] && [ \"$(app_fingerprint)\" = \"$fp_before\" ] && [ \"\$(cat \"$RECEIPT\")\" = \"$(listed "$WORK/rel-v1" "$ARCHIVE")\" ]"
+check 'unpack failure (update): the OLD app was started, once, message says so' bash -c "grep -q 'could not be unpacked' \"$LAST_OUT\" && grep -q 'Starting the version you have' \"$LAST_OUT\""
+check 'unpack failure (update): old app started once' opened_once
+check 'unpack failure (update): no staging folders or temporary files left' no_leftovers
+# Update whose install fails and the old app cannot be started either: the "could not be started" code 1 wins.
+install_v1
+use_release rel-v2sigbad
+run_launcher "$BASE" 'y
+' "$WORK/shims-openfail"
+check 'bad signature (update), old app cannot be started: exit code 1 and the "could not be started" message' bash -c "[ $RUN_RC = 1 ] && grep -q 'could not be started' \"$LAST_OUT\" && [ \"$(version_of)\" = 0.1.0 ]"
+# Update with the app running: refused (code 7) before anything is downloaded, so a damaged update is never reached.
+install_v1
+use_release rel-v2sigbad
+before=$(hits "GET /rel/$ARCHIVE")
+fp_before=$(app_fingerprint)
+run_launcher "$BASE" 'y
+' "$WORK/shims-running"
+check 'damaged update while the app is running: exit code 7, not downloaded, nothing started, app untouched' \
+  bash -c "[ $RUN_RC = 7 ] && [ \"$(hits "GET /rel/$ARCHIVE")\" = \"$before\" ] && [ ! -s \"$OPEN_LOG\" ] && [ \"$(app_fingerprint)\" = \"$fp_before\" ]"
+# The swap itself fails after the old app was moved aside.
+install_v1
+use_release rel-v2
+fp_before=$(app_fingerprint)
+run_launcher "$BASE" 'y
+' "$WORK/shims-mv-restoreok"
+check 'swap fails, old app put back (update): exit code 5, old app back byte for byte, record untouched' \
+  bash -c "[ $RUN_RC = 5 ] && [ \"$(version_of)\" = 0.1.0 ] && [ \"$(app_fingerprint)\" = \"$fp_before\" ] && [ \"\$(cat \"$RECEIPT\")\" = \"$(listed "$WORK/rel-v1" "$ARCHIVE")\" ]"
+check 'swap fails, old app put back (update): the OLD app was started, once, message says so' bash -c "grep -q 'could not be put in place' \"$LAST_OUT\" && grep -q 'Starting the version you have' \"$LAST_OUT\""
+check 'swap fails, old app put back (update): old app started once' opened_once
+check 'swap fails, old app put back (update): no staging folders or temporary files left' no_leftovers
+install_v1
+use_release rel-v2
+run_launcher "$BASE" 'y
+' "$WORK/shims-mv-restorebad"
+check 'swap fails, old app NOT put back (update): exit code 5, nothing started' bash -c "[ $RUN_RC = 5 ] && [ ! -s \"$OPEN_LOG\" ]"
+check 'swap fails, old app NOT put back (update): message says where the old version is kept' bash -c "grep -q 'could not be put back' \"$LAST_OUT\" && grep -q 'previous.app' \"$LAST_OUT\" && ! grep -q 'Starting' \"$LAST_OUT\""
+check 'swap fails, old app NOT put back (update): the old version is still on disk (not deleted)' bash -c "[ -f \"$INSTALL\"/.ssd-stage.*/previous.app/Contents/Info.plist ]"
 
 echo '--- no network'
 new_home
@@ -528,6 +615,17 @@ run_launcher "$BASE" ''
 chmod 755 "$INSTALL"
 check 'install folder not writable: exit code 5, nothing started' bash -c "[ $RUN_RC = 5 ] && [ ! -s \"$OPEN_LOG\" ]"
 check 'install folder not writable: message names the folder' out_has 'not writable'
+# The same on an update: the folder cannot get a staging folder; the installed app is still there.
+install_v1
+use_release rel-v2
+fp_before=$(app_fingerprint)
+chmod 555 "$INSTALL"
+run_launcher "$BASE" 'y
+'
+chmod 755 "$INSTALL"
+check 'install folder not writable (update): exit code 5, old app untouched and started once' \
+  bash -c "[ $RUN_RC = 5 ] && [ \"$(version_of)\" = 0.1.0 ] && [ \"$(app_fingerprint)\" = \"$fp_before\" ] && [ \"\$(wc -l <\"$OPEN_LOG\" | tr -d ' ')\" = 1 ]"
+check 'install folder not writable (update): message names the folder and says the old version is started' bash -c "grep -q 'not writable' \"$LAST_OUT\" && grep -q 'Starting the version you have' \"$LAST_OUT\""
 
 # ---------------------------------------------------------------- optional: real release files
 if [ -n "$REAL_RELEASE" ]; then

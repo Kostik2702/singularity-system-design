@@ -26,6 +26,10 @@ rem             7 app is running so it cannot be updated.
 rem Checksum mismatch (or the installer missing from SHA256SUMS): on the first install
 rem nothing is installed or started. On an update the download is deleted, the installed
 rem version is left untouched and STARTED with a warning; the exit code is still 4.
+rem Install failure (the installer ran and failed): on the first install nothing is started,
+rem exit code 5. On an update the installed version is STARTED with a warning if its program
+rem file is still there (the installer works in place, so it may be only partly updated);
+rem the exit code is still 5.
 rem
 rem How "is there a newer version" is decided: the SHA256 of the installer that was
 rem installed is saved in the state folder; a newer release has a different installer
@@ -75,6 +79,8 @@ set "MSG_UPD_NOT_LISTED_2=Your version was not changed. Starting the version you
 set "MSG_UPD_NOT_LISTED_3=What to do: if it keeps happening, tell the project owner that the release is incomplete."
 set "MSG_INSTALL_FAILED_1=The installer did not finish successfully, so the app may not be installed."
 set "MSG_INSTALL_FAILED_2=What to do: run start.bat again. If it keeps failing, run the installer from the release page by hand."
+set "MSG_UPD_INSTALL_FAILED_1=The update could not be installed, so the app may not have been updated. Starting the version you have."
+set "MSG_UPD_INSTALL_FAILED_2=What to do: run start.bat again. If it keeps failing, tell the project owner or run the installer from the release page by hand."
 set "MSG_APP_RUNNING_1=Singularity System Design is running right now, so it cannot be updated."
 set "MSG_APP_RUNNING_2=What to do: close the app window, then run start.bat again."
 set "MSG_LAUNCH_FAILED=The app is installed but could not be started. Open the Start menu and look for Singularity System Design."
@@ -97,6 +103,7 @@ set "MAIN_EXE=singularity-system-design.exe"
 set "WORK="
 set "RC=0"
 set "UPDATING=0"
+set "OLD_KEPT=0"
 
 rem Double-clicked from Explorer: keep the window open after a failure.
 set "PAUSE_AT_END="
@@ -208,6 +215,7 @@ call :download_and_install
 set "RC=%errorlevel%"
 if "%RC%"=="1" goto :update_download_failed
 if "%RC%"=="4" goto :update_checksum_failed
+if "%RC%"=="5" if "%OLD_KEPT%"=="1" goto :update_install_failed
 if not "%RC%"=="0" goto :done
 call :read_reg DisplayVersion NEW_VERSION
 if not defined NEW_VERSION set "NEW_VERSION=unknown"
@@ -222,6 +230,10 @@ set "RC=2"
 goto :done
 
 :update_checksum_failed
+call :launch
+goto :done
+
+:update_install_failed
 call :launch
 goto :done
 
@@ -311,8 +323,9 @@ exit /b 0
 
 rem call :download_and_install
 rem Needs SUMS (already downloaded), SETUP_NAME, SETUP. Returns 0 done, 1 download failed
-rem (FETCH_RESULT says why), 4 checksum problem, 5 install failed. Prints its own messages
-rem except for return code 1.
+rem (FETCH_RESULT says why), 4 checksum problem, 5 install failed (OLD_KEPT=1 when, on an
+rem update, the installed program file is still there). Prints its own messages except for
+rem return code 1.
 :download_and_install
 echo.%MSG_DOWNLOADING%
 call :fetch "%BASE_URL%/%SETUP_NAME%" "%SETUP%" 900
@@ -363,6 +376,13 @@ exit /b 4
 
 :di_failed
 echo.
+if "%UPDATING%"=="1" if exist "%INSTALL_DIR%\%MAIN_EXE%" goto :di_failed_update
 echo.%MSG_INSTALL_FAILED_1%
 echo.%MSG_INSTALL_FAILED_2%
+exit /b 5
+
+:di_failed_update
+set "OLD_KEPT=1"
+echo.%MSG_UPD_INSTALL_FAILED_1%
+echo.%MSG_UPD_INSTALL_FAILED_2%
 exit /b 5

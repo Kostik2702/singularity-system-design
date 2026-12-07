@@ -21,6 +21,11 @@
 # Checksum mismatch (or the archive missing from SHA256SUMS): on the first install nothing is
 # installed or started. On an update the download is deleted, the installed version is left
 # untouched and STARTED with a warning; the exit code is still 4.
+# Install failure (the archive is intact but the app could not be put in place): on the first
+# install nothing is installed or started, exit code 5. On an update the installed version is left
+# in place and STARTED with a warning, the exit code is still 5 (the reason stays visible to a caller).
+# The one exception: the installed version could not be put back after a failed swap; then it is
+# NOT started, it is kept in a hidden folder inside the install folder, and the text says where.
 #
 # How "is there a newer version" is decided: the SHA256 of the release archive that was
 # installed is saved next to the app; a newer release has a different archive hash in
@@ -74,6 +79,12 @@ MSG_INSTALL_FAILED_REASON_UNPACK='the archive could not be unpacked'
 MSG_INSTALL_FAILED_REASON_BROKEN='the app inside the archive is damaged'
 MSG_INSTALL_FAILED_REASON_FOLDER='the folder %s is not writable'
 MSG_INSTALL_FAILED_REASON_MOVE='the new version could not be put in place'
+MSG_UPDATE_INSTALL_FAILED='The update could not be installed (%s).
+Your version was not changed. Starting the version you have.
+What to do: run start.command again. If it keeps failing, tell the project owner.'
+MSG_UPDATE_RESTORE_FAILED='The update could not be installed, and your previous version could not be put back in its place.
+Your previous version was kept as %s
+What to do: in Finder move it to %s and rename it to "%s.app", or install the app manually from the release page.'
 MSG_APP_RUNNING='Singularity System Design is running right now, so it cannot be updated.
 What to do: quit the app (menu "Singularity System Design" > Quit), then run start.command again.'
 MSG_LAUNCH_FAILED='The app is installed but could not be started.
@@ -206,19 +217,31 @@ launch_app() {
   fi
 }
 
-# update_checksum_problem <message>: an update that failed the checksum check is dropped, the
-# installed version is started anyway; the exit code stays "checksum".
-update_checksum_problem() {
+# update_dropped <exit code> <message format> [args...]: an update that failed (checksum check or
+# install) is dropped, the installed version is started anyway; the exit code names the reason.
+update_dropped() {
+  local code=$1
+  shift
   printf '\n'
-  say "$1"
+  say "$@"
   launch_app
-  exit "$EXIT_CHECKSUM"
+  exit "$code"
 }
 
-# download_and_install: needs $SUMS_FILE, $ARCHIVE_NAME, $WORK_DIR. Exits on checksum or install failure.
+# install_failed <reason>: the new version could not be put in place. On an update the installed
+# version is still there (checked, not assumed): it is started; otherwise (first install) refuse.
+install_failed() {
+  if [ "$UPDATING" -eq 1 ] && [ -f "$APP_PATH/Contents/Info.plist" ]; then
+    update_dropped "$EXIT_INSTALL" "$MSG_UPDATE_INSTALL_FAILED" "$1"
+  fi
+  die "$EXIT_INSTALL" "$MSG_INSTALL_FAILED" "$1"
+}
+
+# download_and_install: needs $SUMS_FILE, $ARCHIVE_NAME, $WORK_DIR. Exits on checksum or install failure
+# (on an update the installed version is started first, see install_failed).
 # Returns 1 (nothing changed) when the archive cannot be downloaded; FETCH_RESULT says why.
 download_and_install() {
-  local archive_path expected actual reason new_app
+  local archive_path expected actual reason new_app kept
 
   say "$MSG_DOWNLOADING"
   archive_path="$WORK_DIR/$ARCHIVE_NAME"
@@ -228,46 +251,51 @@ download_and_install() {
   expected=$(listed_sum "$SUMS_FILE" "$ARCHIVE_NAME")
   if [ -z "$expected" ]; then
     rm -f "$archive_path"
-    [ "$UPDATING" -eq 1 ] && update_checksum_problem "$MSG_UPDATE_NOT_LISTED"
+    [ "$UPDATING" -eq 1 ] && update_dropped "$EXIT_CHECKSUM" "$MSG_UPDATE_NOT_LISTED"
     die "$EXIT_CHECKSUM" "$MSG_CHECKSUM_NOT_LISTED"
   fi
   actual=$(file_sum "$archive_path")
   if [ "$actual" != "$expected" ]; then
     rm -f "$archive_path"
-    [ "$UPDATING" -eq 1 ] && update_checksum_problem "$MSG_UPDATE_CHECKSUM_FAILED"
+    [ "$UPDATING" -eq 1 ] && update_dropped "$EXIT_CHECKSUM" "$MSG_UPDATE_CHECKSUM_FAILED"
     die "$EXIT_CHECKSUM" "$MSG_CHECKSUM_FAILED"
   fi
 
   say "$MSG_INSTALLING" "$INSTALL_DIR"
   if ! mkdir -p "$INSTALL_DIR" 2>/dev/null; then
     reason=$(say "$MSG_INSTALL_FAILED_REASON_FOLDER" "$INSTALL_DIR")
-    die "$EXIT_INSTALL" "$MSG_INSTALL_FAILED" "$reason"
+    install_failed "$reason"
   fi
   # Staging inside the install folder: the final move stays on one disk and is instant.
   if ! STAGE_DIR=$(mktemp -d "$INSTALL_DIR/.ssd-stage.XXXXXX" 2>/dev/null); then
     STAGE_DIR=''
     reason=$(say "$MSG_INSTALL_FAILED_REASON_FOLDER" "$INSTALL_DIR")
-    die "$EXIT_INSTALL" "$MSG_INSTALL_FAILED" "$reason"
+    install_failed "$reason"
   fi
   if ! tar -xzf "$archive_path" -C "$STAGE_DIR" 2>/dev/null; then
-    die "$EXIT_INSTALL" "$MSG_INSTALL_FAILED" "$MSG_INSTALL_FAILED_REASON_UNPACK"
+    install_failed "$MSG_INSTALL_FAILED_REASON_UNPACK"
   fi
   new_app="$STAGE_DIR/$APP_NAME.app"
   if [ ! -f "$new_app/Contents/Info.plist" ] || ! codesign --verify --deep --strict "$new_app" 2>/dev/null; then
-    die "$EXIT_INSTALL" "$MSG_INSTALL_FAILED" "$MSG_INSTALL_FAILED_REASON_BROKEN"
+    install_failed "$MSG_INSTALL_FAILED_REASON_BROKEN"
   fi
 
   # The previous version is replaced only now, after the new one is verified and unpacked.
   if [ -d "$APP_PATH" ]; then
     if ! mv "$APP_PATH" "$STAGE_DIR/previous.app"; then
-      die "$EXIT_INSTALL" "$MSG_INSTALL_FAILED" "$MSG_INSTALL_FAILED_REASON_MOVE"
+      install_failed "$MSG_INSTALL_FAILED_REASON_MOVE"
     fi
     if ! mv "$new_app" "$APP_PATH"; then
-      mv "$STAGE_DIR/previous.app" "$APP_PATH"
-      die "$EXIT_INSTALL" "$MSG_INSTALL_FAILED" "$MSG_INSTALL_FAILED_REASON_MOVE"
+      if ! mv "$STAGE_DIR/previous.app" "$APP_PATH"; then
+        # Never start or delete what is not back in place: keep the staging folder, say where it is.
+        kept="$STAGE_DIR/previous.app"
+        STAGE_DIR=''
+        die "$EXIT_INSTALL" "$MSG_UPDATE_RESTORE_FAILED" "$kept" "$INSTALL_DIR" "$APP_NAME"
+      fi
+      install_failed "$MSG_INSTALL_FAILED_REASON_MOVE"
     fi
   elif ! mv "$new_app" "$APP_PATH"; then
-    die "$EXIT_INSTALL" "$MSG_INSTALL_FAILED" "$MSG_INSTALL_FAILED_REASON_MOVE"
+    install_failed "$MSG_INSTALL_FAILED_REASON_MOVE"
   fi
   printf '%s\n' "$expected" >"$RECEIPT" 2>/dev/null
   rm -rf "$STAGE_DIR"
@@ -342,7 +370,7 @@ main() {
   fi
   if [ -z "$new_sum" ]; then
     # The release has no file for this computer: nothing to update to.
-    update_checksum_problem "$MSG_UPDATE_NOT_LISTED"
+    update_dropped "$EXIT_CHECKSUM" "$MSG_UPDATE_NOT_LISTED"
   fi
 
   if [ -z "$current_sum" ]; then
