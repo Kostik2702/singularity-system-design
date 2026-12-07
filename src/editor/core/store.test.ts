@@ -985,3 +985,53 @@ describe('removeSelection', () => {
     expect(store.getState().canUndo).toBe(false);
   });
 });
+
+describe('removeNodes / removeEdges with nothing to remove', () => {
+  it.each([
+    ['removeNodes', { type: 'removeNodes', ids: [] }],
+    ['removeEdges', { type: 'removeEdges', ids: [] }],
+  ] as [string, EditorCommand][])(
+    '%s([]) changes nothing and adds no history entry',
+    (_n, command) => {
+      const { store } = setup();
+      const before = store.getState().schema;
+      run(store, command);
+      expect(store.getState().schema).toBe(before);
+      expect(store.getState().canUndo).toBe(false);
+      expect(store.getState().isDirty).toBe(false);
+    },
+  );
+
+  it('does not take the place of the real previous step', () => {
+    const { store } = setup();
+    run(store, rename('R'));
+    run(store, { type: 'removeNodes', ids: [] });
+    run(store, { type: 'removeEdges', ids: [] });
+    undo(store);
+    expect(store.getState().schema.name).toBe('Overview');
+    expect(store.getState().canUndo).toBe(false);
+  });
+
+  it('does not cut off the redo branch', () => {
+    const { store } = setup();
+    run(store, rename('R'));
+    undo(store);
+    run(store, { type: 'removeNodes', ids: [] });
+    expect(store.getState().canRedo).toBe(true);
+  });
+
+  it('unknown ids are rejected as before: not_found, schema and history untouched', () => {
+    const { store } = setup();
+    const before = store.getState().schema;
+    for (const command of [
+      { type: 'removeNodes', ids: ['nope'] },
+      { type: 'removeEdges', ids: ['nope'] },
+    ] as EditorCommand[]) {
+      const result = store.getState().dispatch(command);
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.error.code).toBe('not_found');
+    }
+    expect(store.getState().schema).toBe(before);
+    expect(store.getState().canUndo).toBe(false);
+  });
+});

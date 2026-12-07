@@ -46,12 +46,15 @@ export function applyCommand(draft: SchemaFile, command: EditorCommand): void {
     case 'moveNodes':
       return moveNodes(draft, command.moves);
     case 'removeNodes':
+      // `removeNodes` assigns a fresh (equal) array even for no ids, which Immer records as a patch
+      if (command.ids.length === 0) return;
       return removeNodes(draft, command.ids);
     case 'addEdge':
       return addEdge(draft, command.args);
     case 'updateEdge':
       return updateEdge(draft, command.id, command.patch);
     case 'removeEdges':
+      if (command.ids.length === 0) return;
       return removeEdges(draft, command.ids);
     case 'removeSelection':
       // Edges first: they are all checked while still in the schema, including the ones that go
