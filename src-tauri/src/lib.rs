@@ -9,9 +9,14 @@ pub fn run() {
   let builder = app_menu::install(builder);
   #[cfg(debug_assertions)]
   let builder = selfcheck::install(builder);
-  builder
-    .run(tauri::generate_context!())
+  // `Builder::run` is `build` followed by `App::run`; the split is only to reach the app between them:
+  // the event loop (and with it tao's application delegate) exists after `build`.
+  let app = builder
+    .build(tauri::generate_context!())
     .expect("error while building tauri application");
+  #[cfg(target_os = "macos")]
+  terminate_guard::install(app.handle());
+  app.run(|_, _| {});
 }
 
 /// macOS application menu whose Quit goes through the window's close request (SSD-106).
@@ -21,7 +26,8 @@ pub fn run() {
 /// cannot be prevented). Here Quit is an ordinary item that closes the `main` window, exactly like the red
 /// button: the page asks, then destroys the window, and the app exits when its last window is gone.
 /// Everything else repeats `tauri::menu::Menu::default` (tauri 2.13), plus Show All. Dock "Quit", logout
-/// and `kill` do not use this menu and still end the app without the question.
+/// and restart do not use this menu: they are handled by `terminate_guard`; only `kill` still ends the app
+/// without the question.
 #[cfg(target_os = "macos")]
 mod app_menu {
   use tauri::menu::{
@@ -31,7 +37,7 @@ mod app_menu {
 
   const QUIT_ID: &str = "ssd-quit";
   /// The label tauri gives the only window of `tauri.conf.json` (it has no explicit label).
-  const MAIN_WINDOW: &str = "main";
+  pub(super) const MAIN_WINDOW: &str = "main";
 
   pub fn install(builder: tauri::Builder<Wry>) -> tauri::Builder<Wry> {
     builder.menu(build).on_menu_event(|app, event| {
@@ -41,7 +47,7 @@ mod app_menu {
     })
   }
 
-  fn request_quit(app: &AppHandle) {
+  pub(super) fn request_quit(app: &AppHandle) {
     let Some(window) = app.get_webview_window(MAIN_WINDOW) else {
       // No window means nothing to ask about (and the app is normally already gone).
       app.exit(0);
@@ -133,6 +139,71 @@ mod app_menu {
         &Submenu::with_id_and_items(app, HELP_SUBMENU_ID, "Help", true, &[])?,
       ],
     )
+  }
+}
+
+/// macOS Dock "Quit", logout and restart go through the close request too (SSD-120).
+///
+/// They send the app `terminate:` without touching the menu. tao 0.38 implements only
+/// `applicationWillTerminate:` on its application delegate (tao app_delegate.rs:76-80), which cannot refuse,
+/// so the close guard was skipped. Here `applicationShouldTerminate:` is added to the delegate class at run
+/// time: with the `main` window present it cancels the termination and closes the window exactly like the
+/// Quit menu item (`app_menu::request_quit`); the page asks, then destroys the window, and the app exits by
+/// itself when its last window is gone. That exit is tao stopping its run loop (`NSApp.stop`, tao
+/// app_state.rs:411-417), not `terminate:`, so it does not come back here. Without the window it allows
+/// the termination. A logout or restart that was cancelled stays cancelled: the answer is `Cancel`, not `Later`.
+#[cfg(target_os = "macos")]
+mod terminate_guard {
+  use super::app_menu::{MAIN_WINDOW, request_quit};
+  use objc2::ffi::class_addMethod;
+  use objc2::rc::Retained;
+  use objc2::runtime::{AnyClass, AnyObject, Imp, Sel};
+  use objc2::{msg_send, sel};
+  use std::sync::OnceLock;
+  use tauri::{AppHandle, Manager, Wry};
+
+  // NSApplicationTerminateReply (an NSUInteger): NSTerminateCancel = 0, NSTerminateNow = 1.
+  const TERMINATE_CANCEL: usize = 0;
+  const TERMINATE_NOW: usize = 1;
+
+  static APP: OnceLock<AppHandle<Wry>> = OnceLock::new();
+
+  type ShouldTerminate = extern "C-unwind" fn(&AnyObject, Sel, *mut AnyObject) -> usize;
+
+  /// Must run on the main thread after the event loop was created (`Builder::build`) and before it runs.
+  pub fn install(app: &AppHandle<Wry>) {
+    let _ = APP.set(app.clone());
+    // SAFETY: `NSApplication` and `delegate` are plain messages with the signatures used here; the method is
+    // added with the encoding `NSUInteger (id, SEL, id)` that `applicationShouldTerminate:` has.
+    unsafe {
+      let ns_app: Retained<AnyObject> =
+        msg_send![AnyClass::get(c"NSApplication").expect("AppKit is linked"), sharedApplication];
+      let delegate: Option<Retained<AnyObject>> = msg_send![&*ns_app, delegate];
+      let Some(delegate) = delegate else {
+        eprintln!("terminate guard: the application has no delegate, Dock Quit is not guarded");
+        return;
+      };
+      let imp = std::mem::transmute::<ShouldTerminate, Imp>(should_terminate);
+      let class = delegate.class() as *const AnyClass as *mut AnyClass;
+      let added = class_addMethod(class, sel!(applicationShouldTerminate:), imp, c"Q@:@".as_ptr());
+      if !added.as_bool() {
+        eprintln!("terminate guard: the delegate class already has applicationShouldTerminate:");
+      }
+    }
+  }
+
+  /// Called by AppKit on the main thread. `request_quit` only queues the close: `close()` sends the event
+  /// loop a message instead of handling it in place (tauri-runtime-wry lib.rs:2174-2180), so nothing here
+  /// waits for the event loop that is running this very call.
+  extern "C-unwind" fn should_terminate(_this: &AnyObject, _cmd: Sel, _sender: *mut AnyObject) -> usize {
+    let Some(app) = APP.get() else {
+      return TERMINATE_NOW;
+    };
+    if app.get_webview_window(MAIN_WINDOW).is_none() {
+      return TERMINATE_NOW;
+    }
+    request_quit(app);
+    TERMINATE_CANCEL
   }
 }
 
