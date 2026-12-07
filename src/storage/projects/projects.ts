@@ -67,6 +67,83 @@ function cleanName(name: string): string | null {
   return trimmed === '' ? null : trimmed;
 }
 
+/**
+ * One chain of writes per project folder, per adapter. Every write of a project goes through it, in the order the
+ * calls were made, so two writers of the same project (the session of the editor that is closing and the one that
+ * is opening) can never interleave. Reads of the project wait for the tail of the chain. Writes of other
+ * projects, and other adapters, have chains of their own and never wait for this one.
+ */
+const chains = new WeakMap<StorageAdapter, Map<string, Promise<void>>>();
+
+/** Writes that are running outside this module and will call the functions below (see `trackProjectWrite`). */
+const tracked = new WeakMap<StorageAdapter, Map<string, Set<Promise<void>>>>();
+
+const dirKey = (adapter: StorageAdapter, dir: string): string => adapter.join(dir);
+
+function entriesOf<V>(table: WeakMap<StorageAdapter, Map<string, V>>, adapter: StorageAdapter) {
+  let byDir = table.get(adapter);
+  if (byDir === undefined) {
+    byDir = new Map();
+    table.set(adapter, byDir);
+  }
+  return byDir;
+}
+
+const settledQuietly = (promise: Promise<unknown>): Promise<void> =>
+  promise.then(
+    () => undefined,
+    () => undefined,
+  );
+
+/** Runs `task` after every write already queued for the project; a failed write does not stop the chain. */
+function enqueueWrite<T>(adapter: StorageAdapter, dir: string, task: () => Promise<T>): Promise<T> {
+  const byDir = entriesOf(chains, adapter);
+  const key = dirKey(adapter, dir);
+  const run = (byDir.get(key) ?? Promise.resolve()).then(task);
+  const tail = settledQuietly(run);
+  byDir.set(key, tail);
+  void tail.then(() => {
+    // A finished chain is dropped; a newer write has put its own tail in the map.
+    if (byDir.get(key) === tail) byDir.delete(key);
+  });
+  return run;
+}
+
+/**
+ * Tells the storage that `write` is a write of the project that is about to go through `saveSchema` and the like,
+ * and that reads of the project (`openProject`, `loadSchema`) called from now on must wait for it. For a caller
+ * that queues its writes itself and so reaches the functions below a moment after it decided to write: without
+ * this, a read called in that moment would not see the write at all. `write` must settle only after the calls it
+ * makes have; a rejection is not reported here.
+ */
+export function trackProjectWrite(
+  adapter: StorageAdapter,
+  dir: string,
+  write: Promise<unknown>,
+): void {
+  const byDir = entriesOf(tracked, adapter);
+  const key = dirKey(adapter, dir);
+  const writes = byDir.get(key) ?? new Set<Promise<void>>();
+  byDir.set(key, writes);
+  const done = settledQuietly(write);
+  writes.add(done);
+  void done.then(() => {
+    writes.delete(done);
+    if (writes.size === 0 && byDir.get(key) === writes) byDir.delete(key);
+  });
+}
+
+/**
+ * Settles when every write of the project that is queued or tracked at the moment of the call is done. Writes
+ * that come later are not waited for, so a reader is never starved by a steady stream of saves. Never rejects.
+ */
+async function writesInProgress(adapter: StorageAdapter, dir: string): Promise<void> {
+  const key = dirKey(adapter, dir);
+  const queued = chains.get(adapter)?.get(key);
+  const outside = tracked.get(adapter)?.get(key);
+  await Promise.all([...(queued === undefined ? [] : [queued]), ...(outside ?? [])]);
+}
+
 const timestamp = (options: ClockOptions | undefined): string =>
   (options?.now?.() ?? new Date()).toISOString();
 
@@ -130,11 +207,19 @@ async function removeLeftoverTempFiles(adapter: StorageAdapter, dir: string): Pr
   }
 }
 
-/** Reads `<dir>/project.json`, then clears leftover temporary files from `<dir>` and `<dir>/schemas`. */
+/**
+ * Reads `<dir>/project.json`, then clears leftover temporary files from `<dir>` and `<dir>/schemas`.
+ *
+ * Storage contract: the read waits for every write of this project (`saveSchema`, `createSchema`, `renameSchema`,
+ * `deleteSchema`) that was started before this call, so it never returns what a write still running is about to
+ * replace, and the cleanup never removes the temporary file of such a write. A write started after the call is
+ * not waited for. Other projects are not waited for.
+ */
 export async function openProject(
   adapter: StorageAdapter,
   dir: string,
 ): Promise<ProjectResult<Project>> {
+  await writesInProgress(adapter, dir);
   const opened = await readProject(adapter, dir);
   if (opened.ok) {
     await removeLeftoverTempFiles(adapter, dir);
@@ -230,14 +315,23 @@ function locate(
   return safe ? ok({ path, index }) : fail({ code: 'unsafe_path', path, schemaId });
 }
 
-/** Reads and checks a schema file. */
+/**
+ * Reads and checks a schema file.
+ *
+ * Storage contract: the read waits for every write of this project that was started before this call (see
+ * `openProject`), so a session that opens right after another one closed sees what the closing one wrote.
+ * A write started later is not waited for. Other projects are not waited for.
+ */
 export async function loadSchema(
   adapter: StorageAdapter,
   project: Project,
   schemaId: string,
 ): Promise<ProjectResult<SchemaFile>> {
+  // taken before the first await: a write queued after this call is not this read's business
+  const pending = writesInProgress(adapter, project.dir);
   const located = locate(adapter, project, schemaId);
   if (!located.ok) return located;
+  await pending;
   const read = await readParsed(adapter, located.value.path, parseSchemaFile);
   // A save finds the entry by the id inside the file; a mismatch would make it overwrite another schema's file.
   if (read.ok && read.value.id !== schemaId)
@@ -253,7 +347,16 @@ function touched(project: Project, changes: Partial<ProjectFile>, now: string): 
  * Adds an empty schema (kind `architecture`) at the end of the project's list. The schema file is written
  * first and `project.json` second, so a failure in between leaves an unreferenced file, never a dangling entry.
  */
-export async function createSchema(
+export function createSchema(
+  adapter: StorageAdapter,
+  project: Project,
+  name: string,
+  options?: ClockOptions,
+): Promise<ProjectResult<{ project: Project; schema: SchemaFile }>> {
+  return enqueueWrite(adapter, project.dir, () => createSchemaNow(adapter, project, name, options));
+}
+
+async function createSchemaNow(
   adapter: StorageAdapter,
   project: Project,
   name: string,
@@ -316,7 +419,19 @@ export async function createSchema(
  * and the original `project.json` error is returned, so the two names still agree; if the rollback fails too,
  * the original error is still the one returned.
  */
-export async function renameSchema(
+export function renameSchema(
+  adapter: StorageAdapter,
+  project: Project,
+  schemaId: string,
+  name: string,
+  options?: ClockOptions,
+): Promise<ProjectResult<Project>> {
+  return enqueueWrite(adapter, project.dir, () =>
+    renameSchemaNow(adapter, project, schemaId, name, options),
+  );
+}
+
+async function renameSchemaNow(
   adapter: StorageAdapter,
   project: Project,
   schemaId: string,
@@ -353,7 +468,18 @@ export async function renameSchema(
  * Drops the schema from `project.json`, then deletes its file. `project.json` goes first: a file left behind
  * (the removal is best effort) is harmless, an entry without a file is not.
  */
-export async function deleteSchema(
+export function deleteSchema(
+  adapter: StorageAdapter,
+  project: Project,
+  schemaId: string,
+  options?: ClockOptions,
+): Promise<ProjectResult<Project>> {
+  return enqueueWrite(adapter, project.dir, () =>
+    deleteSchemaNow(adapter, project, schemaId, options),
+  );
+}
+
+async function deleteSchemaNow(
   adapter: StorageAdapter,
   project: Project,
   schemaId: string,
@@ -382,7 +508,16 @@ export async function deleteSchema(
  * `project.json` keeps the previous name and `updatedAt`. The schema file is the source of truth for the name;
  * the next successful save brings `project.json` back in line.
  */
-export async function saveSchema(
+export function saveSchema(
+  adapter: StorageAdapter,
+  project: Project,
+  schema: SchemaFile,
+  options?: ClockOptions,
+): Promise<ProjectResult<Project>> {
+  return enqueueWrite(adapter, project.dir, () => saveSchemaNow(adapter, project, schema, options));
+}
+
+async function saveSchemaNow(
   adapter: StorageAdapter,
   project: Project,
   schema: SchemaFile,

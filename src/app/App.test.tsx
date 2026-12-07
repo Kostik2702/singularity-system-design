@@ -793,11 +793,10 @@ describe('closing the window around the end of an editor screen', () => {
         for (let i = 0; i < 50; i += 1) await Promise.resolve();
       });
     const savedNodes = async () => {
-      const opened = await openProject(storage, created.value.dir);
-      if (!opened.ok) throw new Error('reopen');
-      const loaded = await loadSchema(storage, opened.value, made.value.schema.id);
-      if (!loaded.ok) throw new Error('reload');
-      return loaded.value.nodes.length;
+      const manifest = JSON.parse(await storage.readText(`${created.value.dir}/project.json`));
+      const entry = manifest.schemas.find((e: { id: string }) => e.id === made.value.schema.id);
+      const file = JSON.parse(await storage.readText(`${created.value.dir}/${entry.file}`));
+      return file.nodes.length as number;
     };
     return { storage, close, drain, savedNodes };
   }

@@ -7,6 +7,7 @@ export {
   openProject,
   renameSchema,
   saveSchema,
+  trackProjectWrite,
 } from './projects';
 export type {
   ClockOptions,

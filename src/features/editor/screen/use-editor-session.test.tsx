@@ -28,20 +28,33 @@ async function drain() {
   });
 }
 
-/** The write of `project.json` can be held: a rename or a creation is "schema file, then manifest". */
+/** A write can be held: a rename or a creation is "schema file, then manifest"; a save is the same two writes. */
 class GatedStorage extends MemoryStorage {
-  private gate: { reached: () => void; open: Promise<void> } | null = null;
+  private gate: {
+    match: (path: string) => boolean;
+    reached: () => void;
+    open: Promise<void>;
+  } | null = null;
 
   /** From now on the next write of `project.json` starts, reports it, and ends when `release()` is called. */
   holdManifest() {
+    return this.hold((path) => path.endsWith('/project.json'));
+  }
+
+  /** The same for the next write of a schema file. */
+  holdSchemaFile() {
+    return this.hold((path) => path.includes('/schemas/'));
+  }
+
+  private hold(match: (path: string) => boolean) {
     const reached = deferred();
     const open = deferred();
-    this.gate = { reached: reached.release, open: open.promise };
+    this.gate = { match, reached: reached.release, open: open.promise };
     return { reached: reached.promise, release: open.release };
   }
 
   override async writeText(path: string, text: string): Promise<void> {
-    if (this.gate !== null && path.endsWith('/project.json')) {
+    if (this.gate !== null && this.gate.match(path)) {
       const { reached, open } = this.gate;
       this.gate = null;
       reached();
@@ -240,5 +253,62 @@ describe('closing the window after the screen has gone', () => {
     });
     expect(persistence.hasUnsavedChanges()).toBe(false);
     expect(hook.result.current.unsavedWork.hasUnsavedChanges()).toBe(false);
+  });
+});
+
+describe('a new session of the same project while the closed one is still writing', () => {
+  /** The screen closing with unsaved work: autosave on, one edit, the schema file write held on the disk. */
+  async function closeWithHeldWrite() {
+    const made = await setup(true);
+    const { store } = made.hook.result.current.session!;
+    // not a rename: the name written is the one of `project.json`, so a node is the mark of the final write
+    store.getState().dispatch({
+      type: 'addNode',
+      args: { id: 'n1', type: 'cache', name: 'Final', position: { x: 0, y: 0 } },
+    });
+    const file = made.storage.holdSchemaFile();
+    return { ...made, file };
+  }
+
+  it('openProject started in the same tick as the unmount waits and returns the final manifest', async () => {
+    const { storage, hook, ids, file } = await closeWithHeldWrite();
+    const dir = hook.result.current.project.dir;
+
+    hook.unmount(); // the final write is requested here
+    const reopened = openProject(storage, dir); // what the new screen does in the same commit
+    await file.reached;
+    await drain();
+    await act(async () => {
+      file.release();
+    });
+
+    const project = await reopened;
+    if (!project.ok) throw new Error('open');
+    // the final write moved `updatedAt` of the entry off the value `setup` gave it
+    expect(project.value.manifest.schemas.find((e) => e.id === ids[0])?.updatedAt).not.toBe(
+      NOW().toISOString(),
+    );
+  });
+
+  it('loadSchema of the new session waits for the final write and reads it, not the older text', async () => {
+    const { storage, hook, ids, file } = await closeWithHeldWrite();
+    const project = hook.result.current.project;
+
+    hook.unmount();
+    await file.reached; // the final write is on its way, the file still holds the older text
+    let settled = false;
+    const loading = loadSchema(storage, project, ids[0]!).then((result) => {
+      settled = true;
+      return result;
+    });
+    await drain();
+    expect(settled).toBe(false);
+
+    await act(async () => {
+      file.release();
+    });
+    const loaded = await loading;
+    if (!loaded.ok) throw new Error('load');
+    expect(loaded.value.nodes.map((node) => node.name)).toEqual(['Final']);
   });
 });

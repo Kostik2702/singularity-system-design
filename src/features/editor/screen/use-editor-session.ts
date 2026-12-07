@@ -13,6 +13,7 @@ import {
   loadSchema,
   renameSchema,
   saveSchema,
+  trackProjectWrite,
   type Project,
   type ProjectError,
   type ProjectResult,
@@ -91,11 +92,17 @@ export function useEditorSession({
     setProjectState(next);
   }, []);
 
-  const enqueue = useCallback(<T>(task: () => Promise<T>): Promise<T> => {
-    const run = queue.current.then(task);
-    queue.current = run.catch(() => undefined);
-    return run;
-  }, []);
+  const enqueue = useCallback(
+    <T>(task: () => Promise<T>): Promise<T> => {
+      const run = queue.current.then(task);
+      queue.current = run.catch(() => undefined);
+      // The task reaches the storage a moment later, and a screen that opens the same project in that
+      // moment (the retry after a crash of the sheet) has to wait for it: the storage queue cannot know yet.
+      trackProjectWrite(storage, projectRef.current.dir, run);
+      return run;
+    },
+    [storage],
+  );
 
   /** Runs a repository call that returns the changed project; the project is replaced on success. */
   const change = useCallback(
