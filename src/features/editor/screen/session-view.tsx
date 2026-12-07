@@ -9,6 +9,7 @@ import {
 import { Canvas, CanvasProvider, useCanvasApi } from '../../../canvas';
 import {
   EditorProvider,
+  deleteSelection,
   useEditor,
   type EditorCommand,
   type EditorSelection,
@@ -144,17 +145,8 @@ function SessionContent({ model, session, autosave, onToggleAutosave }: SessionV
     });
   };
 
-  // Edges of the removed nodes go with the nodes; only the other selected edges need their own command.
-  const deleteSelection = (target: EditorSelection) => {
-    const { schema } = store.getState();
-    const doomed = new Set(target.nodes);
-    const own = target.edges.filter((id) => {
-      const edge = schema.edges.find((e) => e.id === id);
-      return edge === undefined || !(doomed.has(edge.from.node) || doomed.has(edge.to.node));
-    });
-    if (own.length > 0 && !run({ type: 'removeEdges', ids: own })) return;
-    if (target.nodes.length > 0) run({ type: 'removeNodes', ids: [...target.nodes] });
-  };
+  const deleteTarget = (target: EditorSelection) =>
+    deleteSelection(store.getState().schema, target, run);
 
   return (
     <div className="flex h-screen flex-col bg-canvas text-body text-text">
@@ -202,7 +194,7 @@ function SessionContent({ model, session, autosave, onToggleAutosave }: SessionV
           <InspectorPane
             onUpdateNode={(id, patch) => void run({ type: 'updateNode', id, patch })}
             onUpdateEdge={(id, patch) => void run({ type: 'updateEdge', id, patch })}
-            onDelete={deleteSelection}
+            onDelete={deleteTarget}
             onSelect={(next) => store.getState().select(next)}
           />
         </div>

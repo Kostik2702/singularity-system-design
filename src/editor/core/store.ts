@@ -3,6 +3,7 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { SchemaFile } from '../../model';
 import { ModelError } from '../../model/ops';
 import { applyCommand, mergeKey, type DispatchOptions, type EditorCommand } from './commands';
+import { packPatches, unpackPatches, type HistoryPatch } from './history-patches';
 
 enablePatches();
 
@@ -47,8 +48,8 @@ export interface EditorStoreOptions {
  * stamp (a counter, never reused), so "is the current state the saved one" is a stamp comparison.
  */
 interface HistoryEntry {
-  undo: Patch[];
-  redo: Patch[];
+  undo: HistoryPatch[];
+  redo: HistoryPatch[];
   before: number;
   after: number;
   mergeKey: string | null;
@@ -109,15 +110,19 @@ export function createEditorStore(
       dispatch: (command, options) => {
         const base = get().schema;
         let next: SchemaFile;
-        let redo: Patch[];
-        let undo: Patch[];
+        let redoPatches: Patch[];
+        let undoPatches: Patch[];
         try {
-          [next, redo, undo] = produceWithPatches(base, (draft) => applyCommand(draft, command));
+          [next, redoPatches, undoPatches] = produceWithPatches(base, (draft) =>
+            applyCommand(draft, command),
+          );
         } catch (error) {
           if (error instanceof ModelError) return { ok: false, error };
           throw error;
         }
-        if (redo.length === 0) return { ok: true };
+        if (redoPatches.length === 0) return { ok: true };
+        const redo = packPatches(redoPatches);
+        const undo = packPatches(undoPatches);
 
         const time = now();
         const key = mergeKey(command, options);
@@ -156,7 +161,7 @@ export function createEditorStore(
         redoStack.push(entry);
         current = entry.before;
         mergeTarget = null;
-        publish(applyPatches(get().schema, entry.undo));
+        publish(applyPatches(get().schema, unpackPatches(entry.undo)));
       },
 
       redo: () => {
@@ -164,7 +169,7 @@ export function createEditorStore(
         if (entry === undefined) return;
         undoStack.push(entry);
         current = entry.after;
-        publish(applyPatches(get().schema, entry.redo));
+        publish(applyPatches(get().schema, unpackPatches(entry.redo)));
       },
 
       select: (selection) => {

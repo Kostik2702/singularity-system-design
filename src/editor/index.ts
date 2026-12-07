@@ -1,4 +1,4 @@
-export type { EditorCommand } from './core/commands';
+export { deleteSelection, type DeleteTarget, type EditorCommand } from './core/commands';
 export {
   HISTORY_LIMIT,
   MERGE_WINDOW_MS,

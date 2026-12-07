@@ -1,5 +1,11 @@
 import type { EdgeChange, NodeChange } from '@xyflow/react';
-import type { EditorCommand, EditorSelection, EditorState } from '../editor';
+import {
+  deleteSelection,
+  type DeleteTarget,
+  type EditorCommand,
+  type EditorSelection,
+  type EditorState,
+} from '../editor';
 import type { SchemaFile } from '../model';
 import type { ModelError } from '../model/ops';
 import { getNodeType, isNodeTypeKey } from '../model/registry';
@@ -210,32 +216,16 @@ export function handleConnectionEnd(end: ConnectionEnd, deps: ConnectDeps): void
   handleConnect({ source: end.from, target: end.over }, deps);
 }
 
-export interface DeleteTarget {
-  nodes: readonly string[];
-  edges: readonly string[];
-}
+export type { DeleteTarget };
 
 export interface DeleteDeps extends CommandDeps {
   getSchema: () => SchemaFile;
 }
 
 /**
- * Delete / Backspace. React Flow also lists the edges of the nodes it is about to remove; those
- * go with the nodes in the model, so only the other selected edges get their own `removeEdges`
- * (ids the schema does not have are skipped), and it runs first. The editor has no command that
- * removes nodes and edges together, so a mix of both takes two undo steps: the first brings back
- * the nodes (with their edges), the second the edges that were selected on their own.
- * The first rejected command stops the rest.
+ * Delete / Backspace. React Flow also lists the edges of the nodes it is about to remove; which
+ * commands that makes is decided by `deleteSelection`, the one place that builds a delete.
  */
 export function handleDelete(target: DeleteTarget, deps: DeleteDeps): void {
-  const doomed = new Set(target.nodes);
-  const schema = deps.getSchema();
-  const own = new Set(
-    schema.edges
-      .filter((edge) => !doomed.has(edge.from.node) && !doomed.has(edge.to.node))
-      .map((edge) => edge.id),
-  );
-  const edges = target.edges.filter((id) => own.has(id));
-  if (edges.length > 0 && !run(deps, { type: 'removeEdges', ids: edges })) return;
-  if (target.nodes.length > 0) run(deps, { type: 'removeNodes', ids: [...target.nodes] });
+  deleteSelection(deps.getSchema(), target, (command) => run(deps, command));
 }

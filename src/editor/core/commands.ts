@@ -94,3 +94,33 @@ export function mergeKey(command: EditorCommand, options: DispatchOptions = {}):
       return null;
   }
 }
+
+/** What a delete acts on: the ids that are selected. */
+export interface DeleteTarget {
+  nodes: readonly string[];
+  edges: readonly string[];
+}
+
+/**
+ * Delete / Backspace and the inspector's delete button. Edges of the removed nodes go with the nodes
+ * in the model, so only the other selected edges get their own `removeEdges` (ids the schema does
+ * not have are skipped), and it is sent first. The editor has no command that removes nodes and
+ * edges together, so a mix of both takes two undo steps: the first brings back the nodes (with
+ * their edges), the second the edges that were selected on their own. `send` returns false when
+ * the editor rejected the command; the first rejected command stops the rest.
+ */
+export function deleteSelection(
+  schema: SchemaFile,
+  target: DeleteTarget,
+  send: (command: EditorCommand) => boolean,
+): void {
+  const doomed = new Set(target.nodes);
+  const own = new Set(
+    schema.edges
+      .filter((edge) => !doomed.has(edge.from.node) && !doomed.has(edge.to.node))
+      .map((edge) => edge.id),
+  );
+  const edges = target.edges.filter((id) => own.has(id));
+  if (edges.length > 0 && !send({ type: 'removeEdges', ids: edges })) return;
+  if (target.nodes.length > 0) send({ type: 'removeNodes', ids: [...target.nodes] });
+}

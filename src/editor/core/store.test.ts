@@ -813,3 +813,93 @@ describe('store contract', () => {
     expect(Object.isFrozen(store.getState().schema)).toBe(true);
   });
 });
+
+describe('history of moves', () => {
+  const MANY = 500;
+  function manyNodes(): SchemaFile {
+    const schema = base();
+    for (let i = 0; i < MANY; i++) {
+      schema.nodes.push({ id: `m${i}`, type: 'service', name: `M${i}` });
+      schema.layout.nodes[`m${i}`] = { x: i, y: -i };
+    }
+    return schema;
+  }
+  const moveAll = (x: number): EditorCommand => ({
+    type: 'moveNodes',
+    moves: Array.from({ length: MANY }, (_, i) => ({ id: `m${i}`, x: x + i, y: x - i })),
+  });
+
+  it('undo and redo of a move of 500 nodes restore the schema as it was and keep the untouched parts', () => {
+    const store = createEditorStore(manyNodes());
+    const start = store.getState().schema;
+    run(store, moveAll(1000));
+    const moved = store.getState().schema;
+    expect(moved.layout.nodes['m7']).toEqual({ x: 1007, y: 993 });
+    expect(moved.layout.nodes['a']).toBe(start.layout.nodes['a']);
+
+    undo(store);
+    const back = store.getState().schema;
+    expect(back).toEqual(start);
+    expect(back.nodes).toBe(start.nodes);
+    expect(back.edges).toBe(start.edges);
+    expect(back.layout.edges).toBe(start.layout.edges);
+    expect(back.layout.nodes['a']).toBe(start.layout.nodes['a']);
+
+    redo(store);
+    const again = store.getState().schema;
+    expect(again).toEqual(moved);
+    expect(again.nodes).toBe(start.nodes);
+    expect(again.layout.nodes['c']).toBe(start.layout.nodes['c']);
+  });
+
+  it('a move of two of the nodes keeps the layout entries of the others through undo and redo', () => {
+    const { store } = setup();
+    const start = store.getState().schema;
+    run(store, { type: 'moveNodes', moves: [{ id: 'a', x: 50, y: 60 }] });
+    run(store, { type: 'moveNodes', moves: [{ id: 'b', x: 70, y: 4 }] }); // y unchanged: one coordinate only
+    undo(store);
+    undo(store);
+    expect(store.getState().schema).toEqual(start);
+    expect(store.getState().schema.layout.nodes['c']).toBe(start.layout.nodes['c']);
+    redo(store);
+    redo(store);
+    expect(store.getState().schema.layout.nodes['a']).toEqual({ x: 50, y: 60 });
+    expect(store.getState().schema.layout.nodes['b']).toEqual({ x: 70, y: 4 });
+    expect(store.getState().schema.layout.nodes['c']).toBe(start.layout.nodes['c']);
+  });
+
+  it('presses of the keyboard on 500 nodes in a row share one entry and undo goes back to the start', () => {
+    const c = clock();
+    const store = createEditorStore(manyNodes(), { now: c.now });
+    const start = store.getState().schema;
+    for (let i = 1; i <= 3; i++) {
+      expect(store.getState().dispatch(moveAll(10 * i), { keyboard: true })).toEqual({ ok: true });
+      c.advance(30);
+    }
+    undo(store);
+    expect(store.getState().schema).toEqual(start);
+    expect(store.getState().canUndo).toBe(false);
+    redo(store);
+    expect(store.getState().schema.layout.nodes['m3']).toEqual({ x: 33, y: 27 });
+  });
+
+  it('a move that adds the layout entry of a node undoes and redoes with the other patches in order', () => {
+    const schema = base();
+    delete schema.layout.nodes['c'];
+    const store = createEditorStore(schema);
+    const start = store.getState().schema;
+    run(store, {
+      type: 'moveNodes',
+      moves: [
+        { id: 'a', x: 9, y: 9 },
+        { id: 'c', x: 8, y: 8 },
+      ],
+    });
+    expect(store.getState().schema.layout.nodes['c']).toEqual({ x: 8, y: 8 });
+    undo(store);
+    expect(store.getState().schema).toEqual(start);
+    redo(store);
+    expect(store.getState().schema.layout.nodes['c']).toEqual({ x: 8, y: 8 });
+    expect(store.getState().schema.layout.nodes['a']).toEqual({ x: 9, y: 9 });
+  });
+});

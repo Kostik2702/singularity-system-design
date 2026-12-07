@@ -272,6 +272,53 @@ describe('moveNodes: invalid position', () => {
   });
 });
 
+describe('moveNodes: not found', () => {
+  it('names the first unknown id, whatever follows it', () => {
+    const error = (() => {
+      try {
+        produce(base(), (d) =>
+          moveNodes(d, [
+            { id: 'a', x: 1, y: 1 },
+            { id: 'nope1', x: 0, y: 0 },
+            { id: 'nope2', x: NaN, y: 0 },
+          ]),
+        );
+      } catch (e) {
+        return e;
+      }
+    })();
+    expect(error).toBeInstanceOf(ModelError);
+    expect((error as ModelError).code).toBe('not_found');
+    expect((error as ModelError).message).toContain('nope1');
+  });
+
+  it('a layout entry without a node is not a node', () => {
+    const source = base();
+    source.layout.nodes['ghost'] = { x: 0, y: 0 };
+    expect(() => produce(source, (d) => moveNodes(d, [{ id: 'ghost', x: 1, y: 1 }]))).toThrow(
+      ModelError,
+    );
+  });
+
+  it('a repeated id: the last position wins, and the bad one in the middle still decides', () => {
+    const next = produce(base(), (d) =>
+      moveNodes(d, [
+        { id: 'a', x: 1, y: 1 },
+        { id: 'b', x: 2, y: 2 },
+        { id: 'a', x: 3, y: 3 },
+      ]),
+    );
+    expect(next.layout.nodes['a']).toEqual({ x: 3, y: 3 });
+    expectRejected('invalid_position', (d) =>
+      moveNodes(d, [
+        { id: 'a', x: 1, y: 1 },
+        { id: 'a', x: Infinity, y: 1 },
+        { id: 'nope', x: 0, y: 0 },
+      ]),
+    );
+  });
+});
+
 describe('removeNodes', () => {
   it('removes the nodes, their edges and their layout, and leaves the rest alone', () => {
     const next = run((d) => removeNodes(d, ['b']));

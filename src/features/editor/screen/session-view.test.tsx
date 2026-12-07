@@ -1,4 +1,4 @@
-import { act, cleanup, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createEditorStore } from '../../../editor';
 import { AppContextProvider, type AppContextValue } from '../../app-context';
@@ -249,5 +249,32 @@ describe('SessionView: what follows an edit of the schema', () => {
     const positions = nodes.slice(2).map((node) => layout.nodes[node.id]);
     expect(positions[0]).toBeDefined();
     expect(positions[1]).not.toEqual(positions[0]);
+  });
+});
+
+describe('SessionView: delete from the inspector', () => {
+  it('a node and its edge go with one removeNodes: one undo brings both back', async () => {
+    const store = await setup();
+    act(() => store.getState().select({ nodes: ['a'], edges: ['e'] }));
+
+    fireEvent.click(screen.getByTestId('inspector-delete'));
+
+    const { schema } = store.getState();
+    expect(schema.nodes.map((n) => n.id)).toEqual(['b']);
+    expect(schema.edges).toEqual([]);
+    act(() => store.getState().undo());
+    expect(store.getState().schema.nodes.map((n) => n.id)).toEqual(['a', 'b']);
+    expect(store.getState().schema.edges.map((e) => e.id)).toEqual(['e']);
+    expect(store.getState().canUndo).toBe(false);
+  });
+
+  it('a lone edge goes with removeEdges and leaves the nodes', async () => {
+    const store = await setup();
+    act(() => store.getState().select({ nodes: [], edges: ['e'] }));
+
+    fireEvent.click(screen.getByTestId('inspector-delete'));
+
+    expect(store.getState().schema.nodes).toHaveLength(2);
+    expect(store.getState().schema.edges).toEqual([]);
   });
 });

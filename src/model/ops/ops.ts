@@ -116,8 +116,10 @@ export function updateNode(draft: SchemaFile, id: string, patch: NodePatch): voi
  * decides the error. A repeated id is allowed, the last position wins.
  */
 export function moveNodes(draft: SchemaFile, moves: readonly NodeMove[]): void {
+  // one pass over the nodes instead of a search per move
+  const known = new Set(draft.nodes.map((n) => n.id));
   for (const m of moves) {
-    findNode(draft, m.id);
+    if (!known.has(m.id)) throw new ModelError('not_found', `Node "${m.id}" not found`);
     assertFinitePosition(m.x, m.y);
   }
   for (const m of moves) {

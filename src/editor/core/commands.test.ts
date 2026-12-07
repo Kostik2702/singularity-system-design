@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { mergeKey, type EditorCommand } from './commands';
+import type { SchemaFile } from '../../model';
+import { deleteSelection, mergeKey, type EditorCommand } from './commands';
 
 const move = (...ids: string[]): EditorCommand => ({
   type: 'moveNodes',
@@ -48,5 +49,60 @@ describe('mergeKey: moveNodes', () => {
     };
     expect(mergeKey(rename, { keyboard: true })).toBe(mergeKey(rename));
     expect(mergeKey(add, { keyboard: true })).toBeNull();
+  });
+});
+
+describe('deleteSelection', () => {
+  const schema: SchemaFile = {
+    formatVersion: 1,
+    id: 'sch_1',
+    kind: 'architecture',
+    name: 'S',
+    nodes: [
+      { id: 'a', type: 'client', name: 'A' },
+      { id: 'b', type: 'service', name: 'B' },
+      { id: 'c', type: 'db', name: 'C' },
+    ],
+    edges: [
+      { id: 'e1', type: 'http', from: { node: 'a' }, to: { node: 'b' } },
+      { id: 'e2', type: 'http', from: { node: 'b' }, to: { node: 'c' } },
+    ],
+    layout: { nodes: {}, edges: {} },
+  };
+
+  function sent(target: { nodes: string[]; edges: string[] }, accept = () => true) {
+    const commands: EditorCommand[] = [];
+    deleteSelection(schema, target, (command) => {
+      commands.push(command);
+      return accept();
+    });
+    return commands;
+  }
+
+  it('sends the edges that stay with their own removeEdges first, then the nodes', () => {
+    expect(sent({ nodes: ['a'], edges: ['e1', 'e2'] })).toEqual([
+      { type: 'removeEdges', ids: ['e2'] },
+      { type: 'removeNodes', ids: ['a'] },
+    ]);
+  });
+
+  it('leaves the edges of a removed node (either end) to removeNodes', () => {
+    expect(sent({ nodes: ['b'], edges: ['e1', 'e2'] })).toEqual([
+      { type: 'removeNodes', ids: ['b'] },
+    ]);
+  });
+
+  it('skips an edge id the schema does not have, and sends nothing for an empty target', () => {
+    expect(sent({ nodes: [], edges: ['ghost', 'e2'] })).toEqual([
+      { type: 'removeEdges', ids: ['e2'] },
+    ]);
+    expect(sent({ nodes: [], edges: ['ghost'] })).toEqual([]);
+    expect(sent({ nodes: [], edges: [] })).toEqual([]);
+  });
+
+  it('stops at the first rejected command', () => {
+    expect(sent({ nodes: ['a'], edges: ['e2'] }, () => false)).toEqual([
+      { type: 'removeEdges', ids: ['e2'] },
+    ]);
   });
 });
