@@ -8,11 +8,13 @@ import { SettingsDialog } from '../features/settings';
 import { detectLanguage, i18n, initI18n, setLanguage, useTranslation } from '../i18n';
 import { saveSettings } from '../storage/settings';
 import type { Settings } from '../storage/settings';
+import { Button } from '../ui/components/button';
+import { Dialog } from '../ui/components/dialog';
 import { applyTheme } from '../ui/theme';
 import { boot } from './boot';
 import { createCloseGuard } from './close-guard';
 import type { CloseGuard } from './close-guard';
-import { CloseGuardDialog } from './close-guard-dialog';
+import { CloseGuardDialog, failureReason } from './close-guard-dialog';
 import type { BootResult } from './boot';
 import { loadPlatform } from './platform';
 import type { PlatformLoader } from './platform';
@@ -101,9 +103,28 @@ function AppShell({ result }: { result: BootResult }) {
 
   const openSettings = useCallback(() => setSettingsOpen(true), []);
 
+  const { t } = useTranslation();
   const unsavedWork = useRef<UnsavedWork | null>(null);
+  /** The final writes of the screens that have gone: the window waits for them. They never reject. */
+  const departing = useRef(new Set<Promise<void>>());
+  /** A screen went away with its last changes unwritten; it outlives the screen that could show it. */
+  const [leftover, setLeftover] = useState<{ error: Error } | null>(null);
+  const leftReason = leftover === null ? '' : failureReason(t, leftover.error);
   const setUnsavedWork = useCallback((work: UnsavedWork | null) => {
+    const gone = unsavedWork.current;
     unsavedWork.current = work;
+    if (work !== null || gone === null) return;
+    // The screen is unmounting and its final write is already under way: wait for it here, and
+    // report a failure afterwards (the screen that could show it no longer exists). Unsaved changes
+    // without a failed write (autosave off, a crashed screen) are not this dialog's business.
+    const final = (async () => {
+      await gone.flush();
+      const error = gone.lastError();
+      if (unsavedWork.current === gone || error === null || !gone.hasUnsavedChanges()) return;
+      setLeftover({ error });
+    })();
+    departing.current.add(final);
+    void final.finally(() => departing.current.delete(final));
   }, []);
 
   const [closeGuard, setCloseGuard] = useState<CloseGuard | null>(null);
@@ -114,10 +135,10 @@ function AppShell({ result }: { result: BootResult }) {
       getAutosave: () => latest.current.autosave,
       whenIdle: async () => {
         // A write queued while this one runs is waited for too. `saved` never rejects (see `updateSettings`).
-        let last: Promise<unknown> | null = null;
-        while (last !== saveQueue.current) {
-          last = saveQueue.current;
-          await last;
+        for (;;) {
+          const last = saveQueue.current;
+          await Promise.all([last, ...departing.current]);
+          if (last === saveQueue.current && departing.current.size === 0) return;
         }
       },
     });
@@ -166,6 +187,25 @@ function AppShell({ result }: { result: BootResult }) {
         )}
       </ScreenBoundary>
       {closeGuard ? <CloseGuardDialog guard={closeGuard} /> : null}
+      <Dialog
+        open={leftover !== null}
+        onOpenChange={(next) => {
+          if (!next) setLeftover(null);
+        }}
+        title={t('closing.leftTitle')}
+        description={<span data-testid="left-unsaved-dialog">{t('closing.leftDescription')}</span>}
+        actions={
+          <Button variant="primary" onClick={() => setLeftover(null)}>
+            {t('common.done')}
+          </Button>
+        }
+      >
+        {leftReason ? (
+          <p role="alert" className="text-body text-danger">
+            {leftReason}
+          </p>
+        ) : null}
+      </Dialog>
       <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </AppContextProvider>
   );

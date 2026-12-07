@@ -191,7 +191,13 @@
     "discard": "Don't save",
     "cancel": "Cancel",
     "failed": "Could not save the diagram. The changes are still unsaved.",
-    "saving": "Saving…"
+    "saving": "Saving…",
+    "slowDescription": "Saving is taking longer than usual. Close the window without waiting? What is not written yet may be lost.",
+    "closeAnyway": "Close anyway",
+    "keepWaiting": "Keep waiting",
+    "operationDescription": "The last action in the project did not finish, so the project may not be as you left it.",
+    "leftTitle": "The diagram was not saved",
+    "leftDescription": "The last changes to the diagram could not be saved when you left the editor."
   },
   "app": {
     "loading": "Loading…",

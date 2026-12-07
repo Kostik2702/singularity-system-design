@@ -14,6 +14,7 @@ import {
   renameSchema,
   saveSchema,
   type Project,
+  type ProjectError,
   type ProjectResult,
 } from '../../../storage/projects';
 import type { UnsavedWork } from '../../app-context';
@@ -43,8 +44,14 @@ export interface EditorSession {
   remove(id: string): void;
   /** Saves what is unsaved, then calls `onLeave`; stays and reports when saving fails. */
   leave(): void;
-  /** One stable object that always reads the CURRENT session; for the close guard of the window. */
-  unsavedWork: UnsavedWork;
+  /**
+   * One stable object that always reads the CURRENT session; for the close guard of the window. It
+   * outlives the screen: after the unmount it still waits for the final write and reports its result.
+   */
+  unsavedWork: UnsavedWork & {
+    /** The latest failure of create / rename / delete: a new object each time, null before the first. */
+    operationError(): Error | null;
+  };
 }
 
 interface Options {
@@ -76,6 +83,7 @@ export function useEditorSession({
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   /** The running select / create / rename / remove / leave; settles also when it failed. */
   const operation = useRef<Promise<unknown>>(Promise.resolve());
+  const operationFailure = useRef<Error | null>(null);
   const keyCounter = useRef(0);
 
   const setProject = useCallback((next: Project) => {
@@ -149,6 +157,12 @@ export function useEditorSession({
     },
     [storage, install, makeSession],
   );
+
+  /** A failed create / rename / delete: the notice for the screen, and the record for the close guard. */
+  const failOperation = useCallback((kind: 'create' | 'rename' | 'delete', error: ProjectError) => {
+    operationFailure.current = new ProjectOpError(error);
+    setNotice({ kind, error });
+  }, []);
 
   /** Writes the unsaved changes of the session; false (and a notice) when some are left. */
   const ensureSaved = useCallback(async (current: Session | null): Promise<boolean> => {
@@ -228,12 +242,12 @@ export function useEditorSession({
           (value) => value.project,
         );
         if (!result.ok) {
-          setNotice({ kind: 'create', error: result.error });
+          failOperation('create', result.error);
           return;
         }
         install(makeSession(result.value.schema));
       }),
-    [exclusive, ensureSaved, change, storage, install, makeSession],
+    [exclusive, ensureSaved, change, storage, install, makeSession, failOperation],
   );
 
   const rename = useCallback(
@@ -243,9 +257,9 @@ export function useEditorSession({
           (current) => renameSchema(storage, current, id, name),
           (value) => value,
         );
-        if (!result.ok) setNotice({ kind: 'rename', error: result.error });
+        if (!result.ok) failOperation('rename', result.error);
       }),
-    [exclusive, change, storage],
+    [exclusive, change, storage, failOperation],
   );
 
   const remove = useCallback(
@@ -258,7 +272,7 @@ export function useEditorSession({
           (value) => value,
         );
         if (!result.ok) {
-          setNotice({ kind: 'delete', error: result.error });
+          failOperation('delete', result.error);
           return;
         }
         if (sessionRef.current?.schemaId !== id) return;
@@ -266,7 +280,7 @@ export function useEditorSession({
         const neighbour = before[index + 1] ?? before[index - 1];
         if (neighbour === undefined || !(await open(neighbour.id))) install(null);
       }),
-    [exclusive, change, storage, open, install],
+    [exclusive, change, storage, open, install, failOperation],
   );
 
   const leave = useCallback(
@@ -278,7 +292,7 @@ export function useEditorSession({
     [exclusive, ensureSaved, onLeave],
   );
 
-  const unsavedWork = useMemo<UnsavedWork>(
+  const unsavedWork = useMemo<EditorSession['unsavedWork']>(
     () => ({
       hasUnsavedChanges: () => sessionRef.current?.persistence.hasUnsavedChanges() ?? false,
       lastError: () => sessionRef.current?.persistence.lastError ?? null,
@@ -293,6 +307,7 @@ export function useEditorSession({
       save: async () => {
         await sessionRef.current?.persistence.save();
       },
+      operationError: () => operationFailure.current,
     }),
     [],
   );

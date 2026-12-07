@@ -593,6 +593,44 @@ describe('closing the window waits for the settings write', () => {
     expect(await reread(storage)).toMatchObject({ theme: 'light', autosave: false });
   });
 
+  it('a write queued while the close is already waiting is waited for too', async () => {
+    const { storage, close, drain } = await openList();
+    // every write of the settings file stops at a gate of its own
+    const gates: Array<() => void> = [];
+    const original = storage.writeText.bind(storage);
+    vi.spyOn(storage, 'writeText').mockImplementation(async (path, text) => {
+      if (path === SETTINGS_PATH) await new Promise<void>((resolve) => gates.push(resolve));
+      return original(path, text);
+    });
+    act(() => {
+      void captured!.updateSettings({ theme: 'light' });
+    });
+    await waitFor(() => expect(gates).toHaveLength(1));
+    const request = close();
+    await drain();
+    expect(request.settled()).toBe(false);
+
+    // the window is already waiting when the next write is queued
+    act(() => {
+      void captured!.updateSettings({ autosave: false });
+    });
+    await act(async () => {
+      gates[0]!();
+    });
+    await waitFor(() => expect(gates).toHaveLength(2));
+    await drain();
+    expect(request.settled()).toBe(false);
+    expect((await reread(storage)).autosave).toBe(true);
+
+    await act(async () => {
+      gates[1]!();
+      await request.done;
+    });
+    expect(request.request.preventDefault).not.toHaveBeenCalled();
+    expect(await reread(storage)).toMatchObject({ theme: 'light', autosave: false });
+    vi.restoreAllMocks();
+  });
+
   it('a failed settings write does not hold the window back', async () => {
     const { storage, close, drain } = await openList();
     storage.failNextWrite();
@@ -701,6 +739,228 @@ describe('closing the window during a rename of a schema', () => {
     const loaded = await loadSchema(storage, opened.value, made.value.schema.id);
     if (!loaded.ok) throw new Error('reload');
     expect(loaded.value.name).toBe('Overview');
+  });
+});
+
+describe('closing the window around the end of an editor screen', () => {
+  const ROOT = '/docs/singularity-system-design';
+
+  beforeAll(() => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+  });
+  afterAll(() => {
+    vi.unstubAllGlobals();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  async function openEditor(settings: Partial<Settings>) {
+    const storage = await seed(settings);
+    const created = await createProject(storage, ROOT, 'Alpha');
+    if (!created.ok) throw new Error('setup');
+    const made = await createSchema(storage, created.value, 'Main');
+    if (!made.ok) throw new Error('setup');
+    let handler: CloseRequestHandler | null = null;
+    const platform: Platform = {
+      ...makePlatform(storage),
+      onCloseRequested: async (h) => {
+        handler = h;
+        return () => {};
+      },
+    };
+    render(<App platform={loader(platform)} />);
+    await userEvent.click(await screen.findByTestId('project-row'));
+    await screen.findByTestId('title-block');
+    await waitFor(() => expect(handler).not.toBeNull());
+    const close = () => {
+      const request = { preventDefault: vi.fn() };
+      let settled = false;
+      const done = handler!(request).then(() => {
+        settled = true;
+      });
+      return { request, done, settled: () => settled };
+    };
+    const drain = () =>
+      act(async () => {
+        for (let i = 0; i < 50; i += 1) await Promise.resolve();
+      });
+    const savedNodes = async () => {
+      const opened = await openProject(storage, created.value.dir);
+      if (!opened.ok) throw new Error('reopen');
+      const loaded = await loadSchema(storage, opened.value, made.value.schema.id);
+      if (!loaded.ok) throw new Error('reload');
+      return loaded.value.nodes.length;
+    };
+    return { storage, close, drain, savedNodes };
+  }
+
+  /** The sheet fails with a node added: the editor screen unmounts with that node unsaved. */
+  async function crashWithNode() {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    sheet.crash = true;
+    const palette = screen
+      .getAllByTestId('palette-item')
+      .find((el) => el.getAttribute('data-node-type') === 'service') as HTMLElement;
+    palette.focus();
+    await userEvent.keyboard('{Enter}');
+    await screen.findByRole('alert');
+  }
+
+  it('the window waits for the final write of the screen that has gone', async () => {
+    const { storage, close, drain, savedNodes } = await openEditor({ autosave: true });
+    let release = () => {};
+    let reached = () => {};
+    const open = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const started = new Promise<void>((resolve) => {
+      reached = resolve;
+    });
+    const original = storage.writeText.bind(storage);
+    const spy = vi.spyOn(storage, 'writeText').mockImplementation(async (path, text) => {
+      if (path !== SETTINGS_PATH) {
+        spy.mockImplementation(original);
+        reached();
+        await open;
+      }
+      return original(path, text);
+    });
+    await crashWithNode();
+    await started;
+
+    const request = close();
+    await drain();
+    expect(request.settled()).toBe(false);
+    expect(await savedNodes()).toBe(0);
+
+    await act(async () => {
+      release();
+      await request.done;
+    });
+    expect(request.request.preventDefault).not.toHaveBeenCalled();
+    expect(await savedNodes()).toBe(1);
+  });
+
+  describe.each(['en', 'ru'] as const)('a failed final write, language %s', (language) => {
+    it('is shown after the screen has gone, and "Done" dismisses it', async () => {
+      const { storage } = await openEditor({ autosave: true, language });
+      storage.failNextWrite();
+      await crashWithNode();
+      const description = await screen.findByTestId('left-unsaved-dialog');
+      expect(description.textContent).toBe(i18n.t('closing.leftDescription'));
+      expect(screen.getByRole('dialog').textContent).toContain(i18n.t('closing.leftTitle'));
+      expect(screen.getByRole('dialog').textContent).toContain(
+        i18n.t('errors.writeFailed', { path: '' }),
+      );
+      await userEvent.click(screen.getByRole('button', { name: i18n.t('common.done') }));
+      await waitFor(() => expect(screen.queryByTestId('left-unsaved-dialog')).toBeNull());
+    });
+  });
+
+  describe('a registered work with a failed write, handed over through the app context', () => {
+    async function withFailedWork() {
+      const storage = await seed({ autosave: true });
+      render(<App platform={loader(makePlatform(storage))} />);
+      await screen.findByRole('heading', { name: 'Projects' });
+      let release = () => {};
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const work = {
+        hasUnsavedChanges: () => true,
+        lastError: () => new Error('write failed'),
+        flush: vi.fn(() => gate),
+        save: vi.fn(async () => {}),
+      };
+      const finish = async () => {
+        await act(async () => {
+          release();
+          for (let i = 0; i < 50; i += 1) await Promise.resolve();
+        });
+      };
+      return { work, finish };
+    }
+
+    it('the screen is gone and the work is not registered again: the dialog is shown', async () => {
+      const { work, finish } = await withFailedWork();
+      act(() => captured!.setUnsavedWork(work));
+      act(() => captured!.setUnsavedWork(null));
+      await finish();
+      expect(screen.getByTestId('left-unsaved-dialog')).toBeTruthy();
+    });
+
+    it('the same work is registered again at once (StrictMode): no dialog', async () => {
+      const { work, finish } = await withFailedWork();
+      act(() => captured!.setUnsavedWork(work));
+      act(() => {
+        captured!.setUnsavedWork(null);
+        captured!.setUnsavedWork(work);
+      });
+      expect(work.flush).toHaveBeenCalledTimes(1);
+      await finish();
+      expect(screen.queryByTestId('left-unsaved-dialog')).toBeNull();
+    });
+  });
+
+  it('nothing is shown when the screen went away without a failed write', async () => {
+    const { drain } = await openEditor({ autosave: false });
+    await crashWithNode();
+    await drain();
+    expect(screen.queryByTestId('left-unsaved-dialog')).toBeNull();
+  });
+
+  it('a rename that fails after the close request: the window is not closed silently', async () => {
+    const { storage, close, drain } = await openEditor({ autosave: false });
+    // the rename writes the schema file first, then project.json: hold the second write
+    let release = () => {};
+    let reached = () => {};
+    const open = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const started = new Promise<void>((resolve) => {
+      reached = resolve;
+    });
+    const original = storage.writeText.bind(storage);
+    const spy = vi.spyOn(storage, 'writeText').mockImplementation(async (path, text) => {
+      if (path.endsWith('/project.json')) {
+        spy.mockImplementation(original);
+        reached();
+        await open;
+        storage.failNextWrite(); // the write the rename is waiting for fails
+      }
+      return original(path, text);
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Rename' }));
+    const field = screen.getByLabelText('Diagram name');
+    await userEvent.clear(field);
+    await userEvent.type(field, 'Overview{Enter}');
+    await started;
+
+    const request = close();
+    await drain();
+    expect(request.settled()).toBe(false);
+
+    await act(async () => {
+      release();
+    });
+    await screen.findByTestId('close-guard-dialog');
+    expect(screen.getByTestId('close-guard-dialog').textContent).toBe(
+      i18n.t('closing.operationDescription'),
+    );
+    expect(request.settled()).toBe(false);
+    await userEvent.click(screen.getByTestId('close-guard-cancel'));
+    await act(async () => {
+      await request.done;
+    });
+    expect(request.request.preventDefault).toHaveBeenCalledTimes(1);
   });
 });
 

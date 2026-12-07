@@ -53,7 +53,7 @@ class GatedStorage extends MemoryStorage {
 
 const NOW = () => new Date(2020, 0, 2, 12);
 
-async function setup() {
+async function setup(autosave = false) {
   const storage = new GatedStorage();
   const created = await createProject(storage, '/p', 'Chat', { now: NOW });
   if (!created.ok) throw new Error('setup');
@@ -67,7 +67,7 @@ async function setup() {
   }
   // stable, like the screen's: a new function every render would reopen the schema every render
   const onLeave = vi.fn();
-  const getAutosave = () => false;
+  const getAutosave = () => autosave;
   const hook = renderHook(() =>
     useEditorSession({ storage, initial: project, getAutosave, onLeave }),
   );
@@ -192,6 +192,53 @@ describe('closing the window during an operation of the project', () => {
     const close = requestClose();
     await drain();
     expect(close.settled()).toBe(true);
+    expect(hook.result.current.unsavedWork.hasUnsavedChanges()).toBe(false);
+  });
+});
+
+describe('a failed operation, as the close guard of the window sees it', () => {
+  it('no failure before the first one; every failure is a new error with the project error inside', async () => {
+    const { storage, hook, ids } = await setup();
+    expect(hook.result.current.unsavedWork.operationError()).toBeNull();
+    vi.spyOn(storage, 'readText').mockRejectedValue(new Error('disk gone'));
+
+    act(() => hook.result.current.rename(ids[0]!, 'Gamma'));
+    await waitFor(() => expect(hook.result.current.notice?.kind).toBe('rename'));
+    const first = hook.result.current.unsavedWork.operationError();
+    expect(first).toBeInstanceOf(Error);
+    expect((first as { projectError?: { code: string } }).projectError?.code).toBeTypeOf('string');
+
+    vi.restoreAllMocks();
+    storage.failNextWrite();
+    act(() => hook.result.current.remove(ids[1]!));
+    await waitFor(() => expect(hook.result.current.notice?.kind).toBe('delete'));
+    const second = hook.result.current.unsavedWork.operationError();
+    expect(second).not.toBeNull();
+    expect(second).not.toBe(first);
+  });
+});
+
+describe('closing the window after the screen has gone', () => {
+  it('the close waits for the final write of the session, including what was edited during a write', async () => {
+    const { storage, hook, requestClose } = await setup(true);
+    const { store, persistence } = hook.result.current.session!;
+    const edit = (name: string) => store.getState().dispatch({ type: 'renameSchema', name });
+    edit('One');
+    const manifest = storage.holdManifest();
+    void persistence.save(); // the first write: the schema file is written, the manifest is held
+    await manifest.reached;
+    edit('Two'); // edited while that write runs
+
+    hook.unmount(); // the final flush of the screen starts: it has to write 'Two' after the first write
+    const close = requestClose();
+    await drain();
+    expect(close.settled()).toBe(false);
+
+    await act(async () => {
+      manifest.release();
+      await close.result;
+    });
+    expect(persistence.hasUnsavedChanges()).toBe(false);
     expect(hook.result.current.unsavedWork.hasUnsavedChanges()).toBe(false);
   });
 });

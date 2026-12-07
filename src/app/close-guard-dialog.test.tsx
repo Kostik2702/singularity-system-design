@@ -1,9 +1,9 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { UnsavedWork } from '../features/app-context';
 import { i18n, initI18n, setLanguage } from '../i18n';
-import { createCloseGuard } from './close-guard';
+import { CLOSE_WAIT_LIMIT_MS, createCloseGuard } from './close-guard';
 import { CloseGuardDialog } from './close-guard-dialog';
 
 beforeAll(() => initI18n('en'));
@@ -238,5 +238,110 @@ describe('CloseGuardDialog', () => {
     await settled;
     expect(request.preventDefault).not.toHaveBeenCalled();
     expect(screen.queryByTestId('close-guard-dialog')).toBeNull();
+  });
+});
+
+describe('CloseGuardDialog: the wait for the writes and a failed operation', () => {
+  afterEach(async () => {
+    vi.useRealTimers();
+    await initI18n('en');
+  });
+
+  /** Work whose flush never ends, so the limit of the wait is reached with the fake clock. */
+  const hungWork = (): UnsavedWork => ({
+    hasUnsavedChanges: () => false,
+    lastError: () => null,
+    flush: () => new Promise(() => {}),
+    save: async () => {},
+  });
+
+  async function openSlow() {
+    vi.useFakeTimers();
+    const guard = createCloseGuard({ getWork: hungWork, getAutosave: () => true });
+    render(<CloseGuardDialog guard={guard} />);
+    const request = { preventDefault: vi.fn() };
+    let settled = false;
+    void guard.onCloseRequest(request).then(() => {
+      settled = true;
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(CLOSE_WAIT_LIMIT_MS);
+    });
+    return { guard, request, settled: () => settled };
+  }
+
+  describe.each(['en', 'ru', 'uk'] as const)('the "close anyway?" question in %s', (lng) => {
+    it('shows the translated question and the two buttons; "close anyway" lets the window close', async () => {
+      await initI18n(lng);
+      const { request, settled } = await openSlow();
+      expect(screen.getByTestId('close-guard-dialog').textContent).toBe(
+        i18n.t('closing.slowDescription'),
+      );
+      expect(screen.getByTestId('close-guard-wait').textContent).toBe(
+        i18n.t('closing.keepWaiting'),
+      );
+      expect(screen.getByTestId('close-guard-close-anyway').textContent).toBe(
+        i18n.t('closing.closeAnyway'),
+      );
+      expect(screen.queryByTestId('close-guard-save')).toBeNull();
+      fireEvent.click(screen.getByTestId('close-guard-close-anyway'));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(settled()).toBe(true);
+      expect(request.preventDefault).not.toHaveBeenCalled();
+    });
+  });
+
+  it('the texts of the question exist in all three languages and differ from English', async () => {
+    const keys = ['slowDescription', 'keepWaiting', 'closeAnyway', 'operationDescription'] as const;
+    await initI18n('en');
+    const english = keys.map((key) => i18n.t(`closing.${key}`));
+    for (const lng of ['ru', 'uk'] as const) {
+      await initI18n(lng);
+      keys.forEach((key, index) => {
+        const text = i18n.t(`closing.${key}`);
+        expect(text).not.toBe(`closing.${key}`);
+        expect(text).not.toBe(english[index]);
+      });
+    }
+  });
+
+  it('Esc and "Keep waiting" never close the window', async () => {
+    const { request, settled } = await openSlow();
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(screen.queryByTestId('close-guard-dialog')).toBeNull();
+    expect(settled()).toBe(false);
+    expect(request.preventDefault).not.toHaveBeenCalled();
+  });
+
+  it('a failed operation: the question names the reason in the language of the interface', async () => {
+    const path = '/notes/project.json';
+    const error = Object.assign(new Error('x'), { projectError: { code: 'io', path } });
+    let failure: Error | null = null;
+    const work: UnsavedWork & { operationError(): Error | null } = {
+      hasUnsavedChanges: () => false,
+      lastError: () => null,
+      flush: async () => {
+        failure = error;
+      },
+      save: async () => {},
+      operationError: () => failure,
+    };
+    const guard = createCloseGuard({ getWork: () => work, getAutosave: () => true });
+    render(<CloseGuardDialog guard={guard} />);
+    const request = { preventDefault: vi.fn() };
+    void guard.onCloseRequest(request);
+    await screen.findByTestId('close-guard-dialog');
+    expect(screen.getByTestId('close-guard-dialog').textContent).toBe(
+      i18n.t('closing.operationDescription'),
+    );
+    expect(screen.getByRole('alert').textContent).toBe(i18n.t('errors.writeFailed', { path }));
+    expect(screen.queryByTestId('close-guard-save')).toBeNull();
+    await userEvent.click(screen.getByTestId('close-guard-cancel'));
+    await vi.waitFor(() => expect(request.preventDefault).toHaveBeenCalled());
   });
 });

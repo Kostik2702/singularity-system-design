@@ -1,18 +1,41 @@
 import type { UnsavedWork } from '../features/app-context';
 import type { CloseRequest } from './platform';
 
-export type CloseAnswer = 'save' | 'discard' | 'cancel';
+/** `wait` answers the question "the wait is long, close anyway?"; there `discard` means "close anyway". */
+export type CloseAnswer = 'save' | 'discard' | 'cancel' | 'wait';
+
+/** Which question is open: `slow` — the wait for the writes is long; `operation` — an operation failed. */
+export type CloseQuestion = 'slow' | 'operation';
+
+/** How long the window waits for the writes before it asks whether to close anyway, ms. */
+export const CLOSE_WAIT_LIMIT_MS = 5000;
 
 export interface CloseGuardState {
   open: boolean;
   /** A write is under way: the answers wait. */
   busy: boolean;
-  /** The last write failed and the changes are still unsaved. */
+  /** The last write failed and the changes are still unsaved; for `operation`, the failed operation. */
   error: Error | null;
+  /** Absent: the usual question about unsaved changes. */
+  kind?: CloseQuestion;
 }
 
+/**
+ * The unsaved work of the screen. It may also report the failure of a project operation (rename, create,
+ * delete): a new error object each time. An error that appears while the window waits is asked about,
+ * because the screen that would show it is about to go away.
+ */
+export type CloseWork = UnsavedWork & { operationError?(): Error | null };
+
+/** The answers each question accepts; others are ignored, so that a stray click cannot close the window. */
+const ACCEPTED: Record<CloseQuestion | 'unsaved', readonly CloseAnswer[]> = {
+  unsaved: ['save', 'discard', 'cancel'],
+  slow: ['discard', 'wait'],
+  operation: ['discard', 'cancel'],
+};
+
 export interface CloseGuardOptions {
-  getWork(): UnsavedWork | null;
+  getWork(): CloseWork | null;
   /** Read at the moment of the request, not once. */
   getAutosave(): boolean;
   /**
@@ -51,22 +74,76 @@ export function createCloseGuard({
     for (const listener of [...listeners]) listener();
   };
 
-  const ask = (error: Error | null): Promise<CloseAnswer> => {
-    set({ open: true, busy: false, error });
+  const ask = (error: Error | null, kind?: CloseQuestion): Promise<CloseAnswer> => {
+    set(
+      kind === undefined
+        ? { open: true, busy: false, error }
+        : { open: true, busy: false, error, kind },
+    );
     return new Promise((resolve) => {
       waiting = resolve;
     });
   };
 
+  /**
+   * Waits for `pending`; when that takes longer than the limit, asks whether to close anyway. `idle` is
+   * the state to go back to after the question. `done: false` — the person chose to close without waiting.
+   */
+  const patiently = async <T>(
+    pending: Promise<T>,
+    idle: CloseGuardState,
+  ): Promise<{ done: true; value: T } | { done: false }> => {
+    const outcome = pending.then((value) => ({ done: true as const, value }));
+    for (;;) {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const limit = new Promise<'slow'>((resolve) => {
+        timer = setTimeout(() => resolve('slow'), CLOSE_WAIT_LIMIT_MS);
+      });
+      let first;
+      try {
+        first = await Promise.race([outcome, limit]);
+      } finally {
+        clearTimeout(timer);
+      }
+      if (first !== 'slow') return first;
+      // The wait may end while the question is open: then the question is moot.
+      const answer = await Promise.race([ask(null, 'slow'), outcome]);
+      waiting = null;
+      set(idle);
+      if (typeof answer === 'object') return answer;
+      if (answer === 'discard') return { done: false };
+    }
+  };
+
   const decide = async (request: CloseRequest): Promise<void> => {
+    const asked = getWork();
+    const failedBefore = asked?.operationError?.() ?? null;
     // Queued writes first: closing between the two writes of a rename, or before the last settings
     // write, loses work even when nothing is unsaved. Asked after the wait: the screen may have changed.
-    await whenIdle?.();
-    const work = getWork();
+    // Also with autosave off `flush` is called: it waits for the operations of the screen and the writes
+    // in flight, and writes by itself only when autosave is on.
+    const waited = await patiently(
+      (async () => {
+        await whenIdle?.();
+        const current = getWork();
+        await current?.flush();
+        return current;
+      })(),
+      CLOSED,
+    );
+    if (!waited.done) return;
+    const work = waited.value;
     if (work === null) return;
-    // Also with autosave off: `flush` waits for the operations of the screen and the writes in flight,
-    // and writes by itself only when autosave is on.
-    await work.flush();
+
+    // An operation that failed after the request: its notice is on a screen that is about to go away.
+    const failed = work === asked ? (work.operationError?.() ?? null) : null;
+    if (failed !== null && failed !== failedBefore) {
+      const answer = await ask(failed, 'operation');
+      if (answer === 'cancel') {
+        request.preventDefault();
+        return;
+      }
+    }
     if (!work.hasUnsavedChanges()) return;
 
     let error = getAutosave() ? work.lastError() : null;
@@ -77,8 +154,9 @@ export function createCloseGuard({
         request.preventDefault();
         return;
       }
-      set({ open: true, busy: true, error: null });
-      await work.save();
+      const busy: CloseGuardState = { open: true, busy: true, error: null };
+      set(busy);
+      if (!(await patiently(work.save(), busy)).done) return;
       if (!work.hasUnsavedChanges()) return;
       error = work.lastError();
     }
@@ -92,6 +170,7 @@ export function createCloseGuard({
     },
     answer(answer) {
       if (!state.open || state.busy || waiting === null) return;
+      if (!ACCEPTED[state.kind ?? 'unsaved'].includes(answer)) return;
       const resolve = waiting;
       waiting = null;
       resolve(answer);
