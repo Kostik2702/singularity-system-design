@@ -97,6 +97,16 @@ describe('Button', () => {
     },
   );
 
+  it('полужирное начертание (font-semibold, вес 600) только у primary', () => {
+    for (const variant of variants) {
+      const { unmount } = render(<Button variant={variant}>V</Button>);
+      expect(screen.getByRole('button').classList.contains('font-semibold'), variant).toBe(
+        variant === 'primary',
+      );
+      unmount();
+    }
+  });
+
   it('варианты различаются между собой и отсутствие variant равно default', () => {
     const classes = variants.map((variant) => {
       const { unmount } = render(<Button variant={variant}>V</Button>);

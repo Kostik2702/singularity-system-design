@@ -11,7 +11,7 @@ export const focusRing =
 
 export const buttonVariantClass: Record<ButtonVariant, string> = {
   primary:
-    'bg-accent text-on-accent border border-transparent enabled:hover:bg-accent-hover data-preview-hover:bg-accent-hover',
+    'bg-accent font-semibold text-on-accent border border-transparent enabled:hover:bg-accent-hover data-preview-hover:bg-accent-hover',
   default:
     'bg-field text-text border border-border enabled:hover:bg-node enabled:hover:border-edge data-preview-hover:bg-node data-preview-hover:border-edge',
   quiet:
