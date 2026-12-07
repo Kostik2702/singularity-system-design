@@ -26,6 +26,15 @@ export type EditorCommand =
   | { type: 'removeEdges'; ids: readonly string[] }
   | { type: 'renameSchema'; name: string };
 
+/** How a command was issued; it is not part of the command and never reaches the saved schema. */
+export interface DispatchOptions {
+  /**
+   * A `moveNodes` that came from arrow keys: presses in a row on the same nodes share one history
+   * entry. A mouse drag leaves it out and stays one entry per gesture. Ignored by other commands.
+   */
+  keyboard?: boolean;
+}
+
 /** Immer recipe body: runs the model operation on the draft. A ModelError leaves the draft untouched. */
 export function applyCommand(draft: SchemaFile, command: EditorCommand): void {
   switch (command.type) {
@@ -58,9 +67,10 @@ function singleField(patch: object): string | null {
 
 /**
  * Two consecutive commands may share one history entry only if their keys are equal:
- * same field of the same element. null = never merges (moveNodes, add/remove, multi-field patches).
+ * same field of the same element, or the same set of nodes moved from the keyboard. null = never
+ * merges (a mouse move, add/remove, multi-field patches).
  */
-export function mergeKey(command: EditorCommand): string | null {
+export function mergeKey(command: EditorCommand, options: DispatchOptions = {}): string | null {
   switch (command.type) {
     case 'updateNode': {
       const field = singleField(command.patch);
@@ -72,6 +82,14 @@ export function mergeKey(command: EditorCommand): string | null {
     }
     case 'renameSchema':
       return JSON.stringify(['schema', 'name']);
+    case 'moveNodes':
+      return options.keyboard === true
+        ? JSON.stringify([
+            'nodes',
+            'keyboard-move',
+            [...new Set(command.moves.map((m) => m.id))].sort(),
+          ])
+        : null;
     default:
       return null;
   }

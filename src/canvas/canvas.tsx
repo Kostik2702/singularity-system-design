@@ -105,6 +105,16 @@ function Sheet({ onCommandRejected = logRejected, handles = true }: CanvasProps)
   // is built per opened schema, so the choice is made once, when it opens.
   const [fitOnOpen] = useState(() => schema.nodes.length > 0);
   const [dragged, setDragged] = useState<ReadonlyMap<string, Point>>(EMPTY_DRAGGED);
+  // The handler tells a key press from the end of a drag by whether a stream came before, so it
+  // must read the held positions as of the last change, not as of the last render.
+  const draggedRef = useRef(dragged);
+  const updateDragged = useCallback(
+    (update: (previous: ReadonlyMap<string, Point>) => ReadonlyMap<string, Point>) => {
+      draggedRef.current = update(draggedRef.current);
+      setDragged(draggedRef.current);
+    },
+    [],
+  );
 
   const nodes = useMemo(
     () => toFlowNodes(schema, new Set(selection.nodes), dragged),
@@ -143,9 +153,10 @@ function Sheet({ onCommandRejected = logRejected, handles = true }: CanvasProps)
         ...deps,
         ...selectionDeps,
         getSchema: () => schema,
-        setDragged,
+        getDragged: () => draggedRef.current,
+        setDragged: updateDragged,
       }),
-    [deps, selectionDeps, schema],
+    [deps, selectionDeps, schema, updateDragged],
   );
 
   const onEdgesChange = useCallback<OnEdgesChange>(

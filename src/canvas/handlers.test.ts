@@ -1,6 +1,12 @@
 import type { EdgeChange, NodeChange } from '@xyflow/react';
 import { describe, expect, it, vi } from 'vitest';
-import type { EditorCommand, EditorSelection } from '../editor';
+import {
+  MERGE_WINDOW_MS,
+  createEditorStore,
+  type EditorCommand,
+  type EditorSelection,
+  type EditorStore,
+} from '../editor';
 import type { SchemaFile } from '../model';
 import { ModelError } from '../model/ops';
 import { sampleSchema } from './fixtures';
@@ -60,6 +66,7 @@ function nodeChangeDeps(overrides: Partial<NodeChangeDeps> = {}) {
     select: (next) => {
       selection = next;
     },
+    getDragged: () => dragged,
     setDragged: (update) => {
       dragged = update(dragged);
     },
@@ -196,6 +203,174 @@ describe('handleNodeChanges: drag', () => {
     const ctx = nodeChangeDeps();
     handleNodeChanges([position('n_ui', { x: 24, y: 24 }, false)], ctx.deps);
     expect(ctx.onRejected).not.toHaveBeenCalled();
+  });
+});
+
+describe('handleNodeChanges: arrow keys', () => {
+  /** The real editor store behind the handler, with a clock the test drives. */
+  function setup() {
+    let time = 1_000_000;
+    const store: EditorStore = createEditorStore(sampleSchema(), { now: () => time });
+    let dragged: ReadonlyMap<string, Point> = new Map();
+    const dispatch = vi.fn<NodeChangeDeps['dispatch']>((command, options) =>
+      store.getState().dispatch(command, options),
+    );
+    const deps: NodeChangeDeps = {
+      getSchema: () => store.getState().schema,
+      getSelection: () => store.getState().selection,
+      select: (next) => store.getState().select(next),
+      getDragged: () => dragged,
+      setDragged: (update) => {
+        dragged = update(dragged);
+      },
+      dispatch,
+      onRejected: vi.fn(),
+    };
+    const at = (id: string) => store.getState().schema.layout.nodes[id];
+    /** What React Flow sends for one press: a settled batch at once, no stream before it. */
+    const press = (id: string, x: number, y = 0) =>
+      handleNodeChanges([position(id, { x, y }, false)], deps);
+    /** What React Flow sends for a mouse drag: the stream, then the settled batch. */
+    const drag = (id: string, x: number, y = 0) => {
+      handleNodeChanges([position(id, { x: x / 2, y }, true)], deps);
+      handleNodeChanges([position(id, { x, y }, true)], deps);
+      handleNodeChanges([position(id, { x, y }, false)], deps);
+    };
+    /** Undoes to the bottom of the history; the position of `id` after each step. */
+    const undoAll = (id: string) => {
+      const steps: (Point | undefined)[] = [];
+      while (store.getState().canUndo) {
+        store.getState().undo();
+        steps.push(at(id));
+      }
+      return steps;
+    };
+    return { store, deps, dispatch, at, press, drag, undoAll, wait: (ms: number) => (time += ms) };
+  }
+
+  it('puts five presses in a row into one history entry: one undo back to the start, one redo to the end', () => {
+    const t = setup();
+    for (let i = 1; i <= 5; i++) {
+      t.press('n_ui', 12 * i);
+      t.wait(30);
+    }
+    expect(t.at('n_ui')).toEqual({ x: 60, y: 0 });
+    t.store.getState().undo();
+    expect(t.at('n_ui')).toEqual({ x: 0, y: 0 });
+    expect(t.store.getState().canUndo).toBe(false);
+    t.store.getState().redo();
+    expect(t.at('n_ui')).toEqual({ x: 60, y: 0 });
+    expect(t.store.getState().canRedo).toBe(false);
+  });
+
+  it('marks a settled batch that had no stream as keyboard, and a drag end as not', () => {
+    const t = setup();
+    t.press('n_ui', 12);
+    expect(t.dispatch).toHaveBeenLastCalledWith(
+      { type: 'moveNodes', moves: [{ id: 'n_ui', x: 12, y: 0 }] },
+      { keyboard: true },
+    );
+    t.drag('n_ext', 252);
+    expect(t.dispatch).toHaveBeenLastCalledWith({
+      type: 'moveNodes',
+      moves: [{ id: 'n_ext', x: 252, y: 0 }],
+    });
+  });
+
+  it('does not take a batch for a key press when only some of its nodes were being dragged', () => {
+    const t = setup();
+    t.deps.setDragged(() => new Map([['n_ui', { x: 6, y: 0 }]]));
+    handleNodeChanges(
+      [position('n_ui', { x: 12, y: 0 }, false), position('n_ext', { x: 252, y: 0 }, false)],
+      t.deps,
+    );
+    expect(t.dispatch).toHaveBeenCalledOnce();
+    expect(t.dispatch.mock.calls[0]).toHaveLength(1);
+  });
+
+  it('takes a press right after a drag for a key press: the held positions are dropped when the drag ends', () => {
+    const t = setup();
+    t.drag('n_ui', 24);
+    t.press('n_ui', 36);
+    expect(t.dispatch).toHaveBeenLastCalledWith(expect.anything(), { keyboard: true });
+  });
+
+  it('keeps two mouse drags in a row as two entries, however fast', () => {
+    const t = setup();
+    t.drag('n_ui', 24);
+    t.wait(10);
+    t.drag('n_ui', 48);
+    expect(t.undoAll('n_ui')).toEqual([
+      { x: 24, y: 0 },
+      { x: 0, y: 0 },
+    ]);
+  });
+
+  it('starts a new entry for another set of nodes', () => {
+    const t = setup();
+    t.press('n_ui', 12);
+    t.wait(30);
+    t.press('n_ui', 24);
+    t.wait(30);
+    t.press('n_ext', 252);
+    t.wait(30);
+    handleNodeChanges(
+      [position('n_ui', { x: 36, y: 0 }, false), position('n_ext', { x: 264, y: 0 }, false)],
+      t.deps,
+    );
+    expect(t.undoAll('n_ui')).toEqual([
+      { x: 24, y: 0 }, // the two nodes together
+      { x: 24, y: 0 }, // n_ext alone
+      { x: 0, y: 0 }, // n_ui alone
+    ]);
+  });
+
+  it('starts a new entry after a pause longer than the merge window', () => {
+    const t = setup();
+    t.press('n_ui', 12);
+    t.wait(MERGE_WINDOW_MS + 1);
+    t.press('n_ui', 24);
+    expect(t.undoAll('n_ui')).toEqual([
+      { x: 12, y: 0 },
+      { x: 0, y: 0 },
+    ]);
+  });
+
+  it('presses, a drag, presses: three entries, the drag merges with neither side', () => {
+    const t = setup();
+    t.press('n_ui', 12);
+    t.wait(30);
+    t.press('n_ui', 24);
+    t.wait(30);
+    t.drag('n_ui', 60);
+    t.wait(30);
+    t.press('n_ui', 72);
+    t.wait(30);
+    t.press('n_ui', 84);
+    expect(t.undoAll('n_ui')).toEqual([
+      { x: 60, y: 0 },
+      { x: 24, y: 0 },
+      { x: 0, y: 0 },
+    ]);
+  });
+
+  it('presses, another command, presses: the other command is not merged through', () => {
+    const t = setup();
+    t.press('n_ui', 12);
+    t.wait(30);
+    t.press('n_ui', 24);
+    t.wait(30);
+    t.store.getState().dispatch({ type: 'updateNode', id: 'n_ui', patch: { name: 'Renamed' } });
+    t.wait(30);
+    t.press('n_ui', 36);
+    t.wait(30);
+    t.press('n_ui', 48);
+    expect(t.undoAll('n_ui')).toEqual([
+      { x: 24, y: 0 },
+      { x: 24, y: 0 },
+      { x: 0, y: 0 },
+    ]);
+    expect(t.store.getState().schema.nodes[0]?.name).toBe('Chat UI');
   });
 });
 

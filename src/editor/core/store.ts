@@ -2,7 +2,7 @@ import { applyPatches, enablePatches, produceWithPatches, type Patch } from 'imm
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { SchemaFile } from '../../model';
 import { ModelError } from '../../model/ops';
-import { applyCommand, mergeKey, type EditorCommand } from './commands';
+import { applyCommand, mergeKey, type DispatchOptions, type EditorCommand } from './commands';
 
 enablePatches();
 
@@ -25,7 +25,7 @@ export interface EditorState {
   canUndo: boolean;
   canRedo: boolean;
   isDirty: boolean;
-  dispatch: (command: EditorCommand) => DispatchResult;
+  dispatch: (command: EditorCommand, options?: DispatchOptions) => DispatchResult;
   undo: () => void;
   redo: () => void;
   /** Ids absent from the schema are dropped. */
@@ -106,7 +106,7 @@ export function createEditorStore(
       canRedo: false,
       isDirty: false,
 
-      dispatch: (command) => {
+      dispatch: (command, options) => {
         const base = get().schema;
         let next: SchemaFile;
         let redo: Patch[];
@@ -120,7 +120,7 @@ export function createEditorStore(
         if (redo.length === 0) return { ok: true };
 
         const time = now();
-        const key = mergeKey(command);
+        const key = mergeKey(command, options);
         const target = mergeTarget;
         const after = nextStamp();
 

@@ -1,5 +1,5 @@
 import type { EdgeChange, NodeChange } from '@xyflow/react';
-import type { DispatchResult, EditorCommand, EditorSelection } from '../editor';
+import type { EditorCommand, EditorSelection, EditorState } from '../editor';
 import type { SchemaFile } from '../model';
 import type { ModelError } from '../model/ops';
 import { getNodeType, isNodeTypeKey } from '../model/registry';
@@ -14,14 +14,14 @@ export const NODE_TYPE_MIME = 'application/x-ssd-node-type';
  * engine (jsdom has none) and without React Flow.
  */
 export interface CommandDeps {
-  dispatch: (command: EditorCommand) => DispatchResult;
+  dispatch: EditorState['dispatch'];
   /** The canvas shows the editor state, so a rejected command needs no rollback: it only has to be reported. */
   onRejected: (error: ModelError) => void;
 }
 
 /** Sends the command; false when the editor rejected it (and `onRejected` has been told). */
-function run(deps: CommandDeps, command: EditorCommand): boolean {
-  const result = deps.dispatch(command);
+function run(deps: CommandDeps, command: EditorCommand, options?: { keyboard?: boolean }): boolean {
+  const result = options === undefined ? deps.dispatch(command) : deps.dispatch(command, options);
   if (!result.ok) deps.onRejected(result.error);
   return result.ok;
 }
@@ -50,6 +50,7 @@ export interface SelectionDeps {
 export interface NodeChangeDeps extends CommandDeps, SelectionDeps {
   getSchema: () => SchemaFile;
   /** Positions of the nodes being dragged; they live in the canvas until the drag ends. */
+  getDragged: () => ReadonlyMap<string, Point>;
   setDragged: (
     update: (previous: ReadonlyMap<string, Point>) => ReadonlyMap<string, Point>,
   ) => void;
@@ -59,12 +60,19 @@ export interface NodeChangeDeps extends CommandDeps, SelectionDeps {
  * React Flow reports a drag as a stream of position changes with `dragging: true`, then one batch
  * with `dragging: false` that holds the final position of every dragged node. The stream stays in
  * the canvas; the final batch becomes exactly one `moveNodes` (none when nothing moved).
+ *
+ * An arrow key sends no stream: React Flow reports the new position at once as a batch with
+ * `dragging: false` (`updateNodePositions(nodeUpdates)` in `useMoveSelectedNodes`). The end of a
+ * mouse drag is the same kind of batch, so the two differ only in whether the stream came before:
+ * a settled batch whose nodes were not being dragged is a key press, and its `moveNodes` is marked
+ * `keyboard` so that a held key makes one history entry.
  */
 export function handleNodeChanges(changes: readonly NodeChange[], deps: NodeChangeDeps): void {
   const selection = deps.getSelection();
   const nodes = applySelectionChanges(selection.nodes, changes);
   if (nodes !== selection.nodes) deps.select({ nodes: [...nodes], edges: [...selection.edges] });
 
+  const wasDragged = deps.getDragged();
   const streaming = new Map<string, Point>();
   const settled = new Map<string, Point>();
   for (const change of changes) {
@@ -85,7 +93,10 @@ export function handleNodeChanges(changes: readonly NodeChange[], deps: NodeChan
       return from.x !== x || from.y !== y;
     })
     .map(([id, { x, y }]) => ({ id, x, y }));
-  if (moves.length > 0) run(deps, { type: 'moveNodes', moves });
+  if (moves.length > 0) {
+    const keyboard = [...settled.keys()].every((id) => !wasDragged.has(id));
+    run(deps, { type: 'moveNodes', moves }, keyboard ? { keyboard } : undefined);
+  }
   deps.setDragged((previous) => {
     const next = new Map(previous);
     for (const id of settled.keys()) next.delete(id);

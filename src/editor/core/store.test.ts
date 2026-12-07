@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SchemaFile } from '../../model';
 import { ModelError } from '../../model/ops';
-import { HISTORY_LIMIT, createEditorStore, type EditorStore } from './store';
+import { HISTORY_LIMIT, MERGE_WINDOW_MS, createEditorStore, type EditorStore } from './store';
 import type { EditorCommand } from './commands';
 
 const base = (): SchemaFile => ({
@@ -358,6 +358,186 @@ describe('merging', () => {
     run(store, { type: 'moveNodes', moves: [{ id: 'a', x: 8, y: 8 }] });
     undo(store);
     expect(store.getState().schema.layout.nodes.a).toEqual({ x: 7, y: 7 });
+  });
+
+  describe('moves from the keyboard', () => {
+    const key = { keyboard: true };
+    const at = (id: string, x: number, y = 0): EditorCommand => ({
+      type: 'moveNodes',
+      moves: [{ id, x, y }],
+    });
+    const press = (store: EditorStore, command: EditorCommand) =>
+      expect(store.getState().dispatch(command, key)).toEqual({ ok: true });
+    const place = (store: EditorStore, id: string) => store.getState().schema.layout.nodes[id];
+
+    it('puts presses in a row on the same node into one entry: one undo goes back to the start, one redo to the end', () => {
+      const { store, c } = setup();
+      for (let i = 1; i <= 5; i++) {
+        press(store, at('a', 1 + 12 * i));
+        c.advance(30);
+      }
+      expect(place(store, 'a')).toEqual({ x: 61, y: 0 });
+      undo(store);
+      expect(place(store, 'a')).toEqual({ x: 1, y: 2 });
+      expect(store.getState().canUndo).toBe(false);
+      redo(store);
+      expect(place(store, 'a')).toEqual({ x: 61, y: 0 });
+      expect(store.getState().canRedo).toBe(false);
+      undo(store);
+      expect(store.getState().canUndo).toBe(false);
+    });
+
+    it('keeps a held key in one entry however long it is held, as long as no pause exceeds the window', () => {
+      const { store, c } = setup();
+      for (let i = 1; i <= 100; i++) {
+        press(store, at('a', 1 + 12 * i));
+        c.advance(MERGE_WINDOW_MS - 100);
+      }
+      undo(store);
+      expect(place(store, 'a')).toEqual({ x: 1, y: 2 });
+      expect(store.getState().canUndo).toBe(false);
+    });
+
+    it('does not use up the history: 300 presses leave the entries that were there', () => {
+      const { store, c } = setup();
+      run(store, rename('R1'));
+      c.advance(5000);
+      for (let i = 1; i <= 300; i++) {
+        press(store, at('a', 1 + 12 * i));
+        c.advance(30);
+      }
+      undo(store);
+      expect(place(store, 'a')).toEqual({ x: 1, y: 2 });
+      undo(store);
+      expect(store.getState().schema.name).toBe('Overview');
+    });
+
+    it('starts a new entry for another set of nodes, also for a subset and a superset', () => {
+      const { store, c } = setup();
+      const both = (x: number): EditorCommand => ({
+        type: 'moveNodes',
+        moves: [
+          { id: 'a', x, y: 0 },
+          { id: 'b', x, y: 0 },
+        ],
+      });
+      press(store, at('a', 10));
+      c.advance(10);
+      press(store, at('b', 20));
+      c.advance(10);
+      press(store, both(30));
+      c.advance(10);
+      press(store, at('a', 40));
+      undo(store);
+      expect(place(store, 'a')).toEqual({ x: 30, y: 0 });
+      undo(store);
+      expect(place(store, 'a')).toEqual({ x: 10, y: 0 });
+      expect(place(store, 'b')).toEqual({ x: 20, y: 0 });
+      undo(store);
+      expect(place(store, 'b')).toEqual({ x: 3, y: 4 });
+      expect(place(store, 'a')).toEqual({ x: 10, y: 0 });
+      undo(store);
+      expect(place(store, 'a')).toEqual({ x: 1, y: 2 });
+      expect(store.getState().canUndo).toBe(false);
+    });
+
+    it('merges a set of nodes given in another order', () => {
+      const { store, c } = setup();
+      const pair = (first: string, second: string, x: number): EditorCommand => ({
+        type: 'moveNodes',
+        moves: [
+          { id: first, x, y: 0 },
+          { id: second, x, y: 0 },
+        ],
+      });
+      press(store, pair('a', 'b', 10));
+      c.advance(10);
+      press(store, pair('b', 'a', 20));
+      undo(store);
+      expect(store.getState().canUndo).toBe(false);
+      expect(place(store, 'a')).toEqual({ x: 1, y: 2 });
+      expect(place(store, 'b')).toEqual({ x: 3, y: 4 });
+    });
+
+    it('starts a new entry after a pause longer than the window, and merges at exactly the window', () => {
+      const { store, c } = setup();
+      press(store, at('a', 10));
+      c.advance(MERGE_WINDOW_MS);
+      press(store, at('a', 20));
+      c.advance(MERGE_WINDOW_MS + 1);
+      press(store, at('a', 30));
+      undo(store);
+      expect(place(store, 'a')).toEqual({ x: 20, y: 0 });
+      undo(store);
+      expect(place(store, 'a')).toEqual({ x: 1, y: 2 });
+      expect(store.getState().canUndo).toBe(false);
+    });
+
+    it('does not merge across another command, within the window', () => {
+      const { store, c } = setup();
+      press(store, at('a', 10));
+      c.advance(10);
+      run(store, rename('R1'));
+      c.advance(10);
+      press(store, at('a', 20));
+      undo(store);
+      expect(place(store, 'a')).toEqual({ x: 10, y: 0 });
+      undo(store);
+      expect(store.getState().schema.name).toBe('Overview');
+      undo(store);
+      expect(place(store, 'a')).toEqual({ x: 1, y: 2 });
+      expect(store.getState().canUndo).toBe(false);
+    });
+
+    it('does not merge with a mouse move before or after it, and mouse moves do not merge with each other', () => {
+      const { store, c } = setup();
+      press(store, at('a', 10));
+      c.advance(10);
+      run(store, at('a', 20)); // the mouse: no mark
+      c.advance(10);
+      press(store, at('a', 30));
+      c.advance(10);
+      press(store, at('a', 40));
+      c.advance(10);
+      run(store, at('a', 50));
+      c.advance(10);
+      run(store, at('a', 60));
+      const seen: (number | undefined)[] = [];
+      while (store.getState().canUndo) {
+        undo(store);
+        seen.push(place(store, 'a')?.x);
+      }
+      expect(seen).toEqual([50, 40, 20, 10, 1]);
+    });
+
+    it('does not merge across undo or markSaved', () => {
+      const { store, c } = setup();
+      press(store, at('a', 10));
+      c.advance(10);
+      undo(store);
+      press(store, at('a', 20));
+      c.advance(10);
+      press(store, at('a', 30));
+      store.getState().markSaved();
+      c.advance(10);
+      press(store, at('a', 40));
+      undo(store);
+      expect(place(store, 'a')).toEqual({ x: 30, y: 0 });
+      expect(store.getState().isDirty).toBe(false);
+      undo(store);
+      expect(place(store, 'a')).toEqual({ x: 1, y: 2 });
+      expect(store.getState().canUndo).toBe(false);
+    });
+
+    it('marks the document unsaved and clean again after the one undo', () => {
+      const { store, c } = setup();
+      press(store, at('a', 10));
+      c.advance(10);
+      press(store, at('a', 20));
+      expect(store.getState().isDirty).toBe(true);
+      undo(store);
+      expect(store.getState().isDirty).toBe(false);
+    });
   });
 
   it('does not merge across undo or redo', () => {
