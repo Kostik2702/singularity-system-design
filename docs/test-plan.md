@@ -4,12 +4,12 @@
 
 ## 1. Уровни
 
-| Уровень | Кто пишет | Где лежит | Команда |
-|---|---|---|---|
-| Юнит | кодер | `src/**/*.test.ts(x)` | `npm test` |
-| Интеграционные и контрактные | тестер | `tests/format`, `tests/storage`, `tests/export` | `npm run test:integration` |
-| Сквозные в браузере | тестер | `tests/e2e` | `npm run test:e2e` |
-| Ручные чек-листы | тестер пишет, лид или владелец проходит | `tests/manual/*.md` | — |
+| Уровень                      | Кто пишет                               | Где лежит                                       | Команда                    |
+| ---------------------------- | --------------------------------------- | ----------------------------------------------- | -------------------------- |
+| Юнит                         | кодер                                   | `src/**/*.test.ts(x)`                           | `npm test`                 |
+| Интеграционные и контрактные | тестер                                  | `tests/format`, `tests/storage`, `tests/export` | `npm run test:integration` |
+| Сквозные в браузере          | тестер                                  | `tests/e2e`                                     | `npm run test:e2e`         |
+| Ручные чек-листы             | тестер пишет, лид или владелец проходит | `tests/manual/*.md`                             | —                          |
 
 ## 2. Окружение и его пределы
 
@@ -31,19 +31,19 @@
 
 Элементы находятся по роли и видимому тексту. Там, где этого мало, код обязан ставить атрибуты:
 
-| Атрибут `data-testid` | Где |
-|---|---|
-| `projects-list`, `project-row`, `create-project` | экран проектов |
-| `schema-list`, `schema-item`, `create-schema` | левая панель |
-| `palette-item` + `data-node-type` | палитра узлов |
-| `canvas` | лист |
-| `canvas-node` + `data-node-id`, `data-node-type`, `data-selected` | узел на листе |
-| `canvas-edge` + `data-edge-id`, `data-edge-type` | связь на листе |
-| `title-block` | штамп |
-| `inspector`, `inspector-name`, `inspector-type`, `inspector-description`, `inspector-delete` | панель свойств |
-| `btn-undo`, `btn-redo`, `btn-save`, `btn-export` | верхняя панель |
-| `save-status` + `data-state` (`saved`, `dirty`, `saving`, `error`) | строка состояния |
-| `autosave-switch`, `node-count`, `edge-count`, `zoom-level` | строка состояния |
+| Атрибут `data-testid`                                                                        | Где              |
+| -------------------------------------------------------------------------------------------- | ---------------- |
+| `projects-list`, `project-row`, `create-project`                                             | экран проектов   |
+| `schema-list`, `schema-item`, `create-schema`                                                | левая панель     |
+| `palette-item` + `data-node-type`                                                            | палитра узлов    |
+| `canvas`                                                                                     | лист             |
+| `canvas-node` + `data-node-id`, `data-node-type`, `data-selected`                            | узел на листе    |
+| `canvas-edge` + `data-edge-id`, `data-edge-type`                                             | связь на листе   |
+| `title-block`                                                                                | штамп            |
+| `inspector`, `inspector-name`, `inspector-type`, `inspector-description`, `inspector-delete` | панель свойств   |
+| `btn-undo`, `btn-redo`, `btn-save`, `btn-export`                                             | верхняя панель   |
+| `save-status` + `data-state` (`saved`, `dirty`, `saving`, `error`)                           | строка состояния |
+| `autosave-switch`, `node-count`, `edge-count`, `zoom-level`                                  | строка состояния |
 
 ## 5. Планы по этапам
 
