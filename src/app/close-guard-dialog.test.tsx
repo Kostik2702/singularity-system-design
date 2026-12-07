@@ -2,17 +2,17 @@ import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { UnsavedWork } from '../features/app-context';
-import { initI18n } from '../i18n';
+import { i18n, initI18n, setLanguage } from '../i18n';
 import { createCloseGuard } from './close-guard';
 import { CloseGuardDialog } from './close-guard-dialog';
 
 beforeAll(() => initI18n('en'));
 afterEach(cleanup);
 
-function failingWork(): UnsavedWork {
+function failingWork(error: Error = new Error('disk full')): UnsavedWork {
   return {
     hasUnsavedChanges: () => true,
-    lastError: () => new Error('disk full'),
+    lastError: () => error,
     flush: async () => {},
     save: async () => {},
   };
@@ -34,10 +34,125 @@ describe('CloseGuardDialog', () => {
     expect(screen.queryByRole('alert')).toBeNull();
     await userEvent.click(screen.getByTestId('close-guard-save'));
     const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toContain('disk full');
+    expect(alert.textContent).toBe('Could not save the diagram. The changes are still unsaved.');
     expect(screen.getByRole('dialog').contains(alert)).toBe(true);
     await userEvent.click(screen.getByTestId('close-guard-cancel'));
     await vi.waitFor(() => expect(request.preventDefault).toHaveBeenCalled());
+  });
+
+  describe.each([
+    ['en', 'Could not write the file: /notes/a.json'],
+    ['ru', 'Не удалось записать файл: /notes/a.json'],
+  ])('a failed write in %s', (lng, expectedReason) => {
+    afterEach(async () => {
+      await initI18n('en');
+    });
+
+    async function failedText(error: Error): Promise<string> {
+      await initI18n(lng as 'en' | 'ru');
+      const guard = createCloseGuard({
+        getWork: () => failingWork(error),
+        getAutosave: () => true,
+      });
+      render(<CloseGuardDialog guard={guard} />);
+      void guard.onCloseRequest({ preventDefault: vi.fn() });
+      return (await screen.findByRole('alert')).textContent ?? '';
+    }
+
+    it('names the file in the language of the interface, without the technical string', async () => {
+      const error = Object.assign(new Error('Project operation failed: io (/notes/a.json)'), {
+        projectError: { code: 'io', path: '/notes/a.json' },
+      });
+      const text = await failedText(error);
+      expect(text).toContain(expectedReason);
+      expect(text).not.toContain('Project operation failed');
+    });
+
+    it('an error of unknown shape gets the general text only', async () => {
+      const text = await failedText(new Error('Project operation failed: boom'));
+      expect(text).not.toContain('Project operation failed');
+      expect(text).not.toContain('boom');
+      expect(text.length).toBeGreaterThan(10);
+    });
+  });
+
+  describe.each(['en', 'ru', 'uk'] as const)('the reason by error code in %s', (lng) => {
+    afterEach(async () => {
+      await initI18n('en');
+    });
+
+    const path = '/notes/a.json';
+    const keys = {
+      corrupt: 'errors.fileCorrupted',
+      newer_version: 'errors.fileTooNew',
+      io: 'errors.writeFailed',
+    } as const;
+
+    it('the three texts differ from each other, so swapped keys are visible', async () => {
+      await initI18n(lng);
+      const texts = Object.values(keys).map((key) => i18n.t(key, { path }));
+      expect(new Set(texts).size).toBe(3);
+    });
+
+    it.each(Object.entries(keys))(
+      'the code %s shows the text of %s with the path, without the technical string',
+      async (code, key) => {
+        await initI18n(lng);
+        const error = Object.assign(new Error(`Project operation failed: ${code} (${path})`), {
+          projectError: { code, path },
+        });
+        const guard = createCloseGuard({
+          getWork: () => failingWork(error),
+          getAutosave: () => true,
+        });
+        render(<CloseGuardDialog guard={guard} />);
+        void guard.onCloseRequest({ preventDefault: vi.fn() });
+        const text = (await screen.findByRole('alert')).textContent ?? '';
+        expect(text).toBe(`${i18n.t('closing.failed')} ${i18n.t(key, { path })}`);
+        expect(text).toContain(path);
+        expect(text).not.toContain('Project operation failed');
+      },
+    );
+  });
+
+  describe.each(['ru', 'uk'] as const)('the general text of an unknown error in %s', (lng) => {
+    afterEach(async () => {
+      await initI18n('en');
+    });
+
+    it('is the translated text, not the English one', async () => {
+      await initI18n('en');
+      const english = i18n.t('closing.failed');
+      await initI18n(lng);
+      const translated = i18n.t('closing.failed');
+      expect(translated).not.toBe(english);
+      const guard = createCloseGuard({
+        getWork: () => failingWork(new Error('boom')),
+        getAutosave: () => true,
+      });
+      render(<CloseGuardDialog guard={guard} />);
+      void guard.onCloseRequest({ preventDefault: vi.fn() });
+      expect((await screen.findByRole('alert')).textContent).toBe(translated);
+    });
+  });
+
+  it('the text of an open window changes with the language', async () => {
+    const guard = createCloseGuard({
+      getWork: () => failingWork(new Error('boom')),
+      getAutosave: () => true,
+    });
+    render(<CloseGuardDialog guard={guard} />);
+    void guard.onCloseRequest({ preventDefault: vi.fn() });
+    const english = (await screen.findByRole('alert')).textContent;
+    expect(english).toBe(i18n.t('closing.failed'));
+    await setLanguage('ru');
+    const russian = i18n.t('closing.failed');
+    expect(russian).not.toBe(english);
+    try {
+      await vi.waitFor(() => expect(screen.getByRole('alert').textContent).toBe(russian));
+    } finally {
+      await initI18n('en');
+    }
   });
 
   it('Esc is the same as "Cancel"', async () => {

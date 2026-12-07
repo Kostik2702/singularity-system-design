@@ -4,10 +4,30 @@ import { Button } from '../ui/components/button';
 import { Dialog } from '../ui/components/dialog';
 import type { CloseGuard } from './close-guard';
 
+/** The failed project operation an error carries, found by shape (the editor screen's class is off limits to this layer). */
+function projectErrorOf(error: Error): { code: string; path: string } | null {
+  const inner = (error as { projectError?: unknown }).projectError;
+  if (typeof inner !== 'object' || inner === null) return null;
+  const { code, path } = inner as { code?: unknown; path?: unknown };
+  return typeof code === 'string' && typeof path === 'string' ? { code, path } : null;
+}
+
 /** The question when the window is asked to close with unsaved changes. */
 export function CloseGuardDialog({ guard }: { guard: CloseGuard }) {
   const { t } = useTranslation();
   const state = useSyncExternalStore(guard.subscribe, guard.getState);
+  // Made at render time so a language switch applies; the technical `message` is never shown
+  const failure = state.error ? projectErrorOf(state.error) : null;
+  const reason = failure
+    ? t(
+        failure.code === 'corrupt'
+          ? 'errors.fileCorrupted'
+          : failure.code === 'newer_version'
+            ? 'errors.fileTooNew'
+            : 'errors.writeFailed',
+        { path: failure.path },
+      )
+    : '';
   return (
     <Dialog
       open={state.open}
@@ -49,7 +69,7 @@ export function CloseGuardDialog({ guard }: { guard: CloseGuard }) {
     >
       {state.error ? (
         <p role="alert" className="text-body text-danger">
-          {t('closing.failed')} {state.error.message}
+          {reason ? `${t('closing.failed')} ${reason}` : t('closing.failed')}
         </p>
       ) : null}
     </Dialog>
