@@ -1,5 +1,9 @@
-/** The only format version the model accepts (`formatVersion: z.literal(1)` in src/model/schema/format.ts). */
-export const CURRENT_FORMAT_VERSION = 1;
+/** Target format version of schema files. The model accepts version 1 only (`z.literal(1)` in src/model/schema/format.ts). */
+export const SCHEMA_FORMAT_VERSION = 1;
+/** Target format version of project.json. Moves independently of the schema file version. */
+export const PROJECT_FORMAT_VERSION = 1;
+/** Kept for existing consumers (tests/format/reject.test.ts); same as the schema target and the default `migrateToCurrent` target. */
+export const CURRENT_FORMAT_VERSION = SCHEMA_FORMAT_VERSION;
 
 export type RawFile = Record<string, unknown>;
 
@@ -10,7 +14,8 @@ export type Migration = (raw: RawFile) => RawFile;
 export type MigrationTable = Readonly<Record<number, Migration>>;
 
 // Real tables: empty until format version 2 exists. Schema files and project files
-// are versioned independently, so each has its own table.
+// are versioned independently: each has its own table and its own target version
+// (SCHEMA_FORMAT_VERSION, PROJECT_FORMAT_VERSION), which the reader passes explicitly.
 export const SCHEMA_MIGRATIONS: MigrationTable = {};
 export const PROJECT_MIGRATIONS: MigrationTable = {};
 
@@ -19,8 +24,8 @@ export type MigrateResult =
   | { ok: false; code: 'newer_version' | 'missing_step'; message: string };
 
 /**
- * Applies the steps `version -> version + 1 -> ... -> CURRENT_FORMAT_VERSION`.
- * Pure for the caller: a step receives a shallow copy, so the input object is never changed.
+ * Applies the steps `version -> version + 1 -> ... -> target`.
+ * Pure for the caller: a step receives a deep copy, so nothing reachable from the input is changed.
  * `formatVersion` is stamped by the runner after each step, not trusted to the step.
  */
 export function migrateToCurrent(
@@ -46,7 +51,7 @@ export function migrateToCurrent(
         message: `No migration from format version ${v} to ${v + 1}`,
       };
     }
-    data = { ...step({ ...data }), formatVersion: v + 1 };
+    data = { ...step(structuredClone(data)), formatVersion: v + 1 };
   }
   return { ok: true, data };
 }

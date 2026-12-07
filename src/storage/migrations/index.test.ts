@@ -74,3 +74,27 @@ describe('migrateToCurrent', () => {
     expect(called).toBe(false);
   });
 });
+
+describe('migrateToCurrent step isolation', () => {
+  it('a step that mutates a nested object does not change the caller input', () => {
+    const raw = { formatVersion: 0, nested: { list: [1], deep: { a: 1 } }, unknown: 'kept' };
+    const table: MigrationTable = {
+      0: (r) => {
+        const nested = r.nested as { list: number[]; deep: { a: number } };
+        nested.list.push(2);
+        nested.deep.a = 2;
+        return r;
+      },
+    };
+    const result = migrateToCurrent(raw, 0, table);
+    expect(raw).toEqual({
+      formatVersion: 0,
+      nested: { list: [1], deep: { a: 1 } },
+      unknown: 'kept',
+    });
+    expect(result).toEqual({
+      ok: true,
+      data: { formatVersion: 1, nested: { list: [1, 2], deep: { a: 2 } }, unknown: 'kept' },
+    });
+  });
+});

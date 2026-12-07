@@ -7,7 +7,9 @@ import {
   type SchemaFile,
 } from '../../model';
 import {
+  PROJECT_FORMAT_VERSION,
   PROJECT_MIGRATIONS,
+  SCHEMA_FORMAT_VERSION,
   SCHEMA_MIGRATIONS,
   migrateToCurrent,
   type MigrationTable,
@@ -35,6 +37,7 @@ const fromModelIssue = (issue: ModelIssue): FormatError => ({
 function readRaw(
   text: string,
   migrations: MigrationTable,
+  target: number,
 ): { ok: true; raw: RawFile } | { ok: false; errors: FormatError[] } {
   let json: unknown;
   try {
@@ -67,7 +70,7 @@ function readRaw(
     });
   }
 
-  const migrated = migrateToCurrent(root, version, migrations);
+  const migrated = migrateToCurrent(root, version, migrations, target);
   if (!migrated.ok) {
     return fail({
       code: migrated.code === 'newer_version' ? 'newer_version' : 'invalid_shape',
@@ -81,9 +84,10 @@ function readRaw(
 function readFile<T>(
   text: string,
   migrations: MigrationTable,
+  target: number,
   model: (input: unknown) => ParseResult<T>,
 ): FormatResult<T> {
-  const read = readRaw(text, migrations);
+  const read = readRaw(text, migrations, target);
   if (!read.ok) return read;
   const parsed = model(read.raw);
   if (!parsed.ok) return { ok: false, errors: parsed.errors.map(fromModelIssue) };
@@ -95,7 +99,7 @@ export function parseSchemaFile(
   text: string,
   migrations: MigrationTable = SCHEMA_MIGRATIONS,
 ): FormatResult<SchemaFile> {
-  return readFile(text, migrations, parseSchemaModel);
+  return readFile(text, migrations, SCHEMA_FORMAT_VERSION, parseSchemaModel);
 }
 
 /** Text of project.json -> model. */
@@ -103,5 +107,5 @@ export function parseProjectFile(
   text: string,
   migrations: MigrationTable = PROJECT_MIGRATIONS,
 ): FormatResult<ProjectFile> {
-  return readFile(text, migrations, parseProjectModel);
+  return readFile(text, migrations, PROJECT_FORMAT_VERSION, parseProjectModel);
 }
