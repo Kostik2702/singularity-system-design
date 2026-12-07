@@ -1,6 +1,5 @@
 import type { SchemaFile } from '../../../model';
-import { nodeHeight } from '../../../canvas';
-import { NODE_WIDTH, SNAP_STEP, snapToGrid } from '../../../canvas/metrics';
+import { NODE_WIDTH, nodeHeight, SNAP_STEP, snapToGrid } from '../../../canvas';
 
 export interface Point {
   x: number;

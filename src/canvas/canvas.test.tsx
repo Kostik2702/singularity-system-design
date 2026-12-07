@@ -9,13 +9,13 @@ import {
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ComponentProps } from 'react';
+import { useEffect, type ComponentProps } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createEditorStore, EditorProvider, type EditorStore } from '../editor';
 import { initI18n } from '../i18n';
 import { darkTokens } from '../ui/tokens/read-tokens';
 import { Canvas } from './canvas';
-import { CanvasProvider, useCanvasApi } from './canvas-api';
+import { CanvasProvider, useCanvasApi, type CanvasApi } from './canvas-api';
 import { sampleSchema } from './fixtures';
 import { NODE_TYPE_MIME } from './handlers';
 import { NODE_HEIGHT, NODE_WIDTH, NOTE_HEIGHT, SNAP_STEP } from './metrics';
@@ -900,7 +900,103 @@ describe('useCanvasApi', () => {
     await userEvent.click(screen.getByText('fit'));
     expect(screen.getAllByTestId('canvas-node')).toHaveLength(4);
   });
+
+  describe('screenToSheet', () => {
+    const seen: { api?: CanvasApi } = {};
+    const sheetApi = () => seen.api;
+    function Probe() {
+      const current = useCanvasApi();
+      useEffect(() => {
+        seen.api = current;
+      }, [current]);
+      return <button onClick={current.zoomIn}>in</button>;
+    }
+    const emptySheet = () =>
+      createEditorStore({
+        ...sampleSchema(),
+        nodes: [],
+        edges: [],
+        layout: { nodes: {}, edges: {} },
+      });
+    const mountWithProbe = () =>
+      render(
+        <EditorProvider store={emptySheet()}>
+          <CanvasProvider>
+            <Canvas />
+            <Probe />
+          </CanvasProvider>
+        </EditorProvider>,
+      );
+
+    it('turns a point of the screen into a point of the sheet, snapped to the grid', () => {
+      mountWithProbe();
+      expect(sheetApi()?.screenToSheet({ x: 101, y: 53 })).toEqual({ x: 96, y: 48 });
+      expect(sheetApi()?.screenToSheet({ x: 96, y: 48 })).toEqual({ x: 96, y: 48 });
+    });
+
+    it('follows the zoom of the sheet', async () => {
+      mountWithProbe();
+      const before = sheetApi()?.screenToSheet({ x: 600, y: 480 });
+      await userEvent.click(screen.getByText('in'));
+      await waitFor(() => expect(sheetApi()?.zoomPercent).toBeGreaterThan(100));
+      const after = sheetApi()?.screenToSheet({ x: 600, y: 480 });
+      expect(after?.x).toBeLessThan(before?.x ?? 0);
+      expect(after?.y).toBeLessThan(before?.y ?? 0);
+    });
+  });
 });
+
+describe('Canvas without connection points', () => {
+  const handleEls = () => [...document.querySelectorAll<HTMLElement>('.react-flow__handle')];
+
+  it('shows the connection points by default', () => {
+    mount();
+    expect(handleEls().length).toBeGreaterThan(0);
+    expect(handleEls().filter((h) => h.style.visibility === 'hidden')).toEqual([]);
+  });
+
+  it('keeps every connection point out of sight with handles={false}', () => {
+    mount(createEditorStore(sampleSchema()), { handles: false });
+    expect(handleEls().length).toBeGreaterThan(0);
+    expect(handleEls().filter((h) => h.style.visibility !== 'hidden')).toEqual([]);
+  });
+
+  it('keeps the nodes and the lines of the edges, which end at the points that are out of sight', () => {
+    mount(createEditorStore(sampleSchema()), { handles: false });
+    expect(screen.getAllByTestId('canvas-node')).toHaveLength(4);
+    expect(screen.getAllByTestId('canvas-edge')).toHaveLength(1);
+  });
+});
+
+describe('Canvas view mark', () => {
+  const mark = () =>
+    document.querySelector('[data-canvas-viewport]')?.getAttribute('data-canvas-viewport');
+
+  it('writes the view of the sheet as x,y,zoom on an element of its own', () => {
+    mount();
+    expect(mark()).toMatch(/^-?[\d.]+,-?[\d.]+,[\d.]+$/);
+  });
+
+  it('changes with the zoom, so that a drawn sheet can be told from one that still moves', async () => {
+    render(
+      <EditorProvider store={createEditorStore(sampleSchema())}>
+        <CanvasProvider>
+          <Canvas />
+          <ZoomButton />
+        </CanvasProvider>
+      </EditorProvider>,
+    );
+    const before = mark();
+    await userEvent.click(screen.getByText('zoom in'));
+    await waitFor(() => expect(mark()).not.toBe(before));
+    expect(Number(mark()?.split(',')[2])).toBeGreaterThan(Number(before?.split(',')[2]));
+  });
+});
+
+function ZoomButton() {
+  const api = useCanvasApi();
+  return <button onClick={api.zoomIn}>zoom in</button>;
+}
 
 describe('Canvas view on open', () => {
   const viewportTransform = () =>

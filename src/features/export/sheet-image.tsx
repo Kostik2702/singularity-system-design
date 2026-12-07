@@ -1,9 +1,7 @@
 import { useState } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import { Canvas, nodeHeight } from '../../canvas';
-import { layoutPosition } from '../../canvas/flow-nodes';
-import { NODE_WIDTH } from '../../canvas/metrics';
+import { Canvas, layoutPosition, NODE_WIDTH, nodeHeight } from '../../canvas';
 import { createEditorStore, EditorProvider } from '../../editor';
 import { exportElementToPng, exportElementToSvg } from '../../export/image';
 import { TitleBlock } from '../editor/title-block';
@@ -56,12 +54,12 @@ function ExportSheet({ job }: { job: SheetJob }) {
     <EditorProvider store={store}>
       <div
         data-testid="export-sheet"
-        className="relative bg-canvas text-body text-text [&_.react-flow__handle]:hidden"
+        className="relative bg-canvas text-body text-text"
         style={{ width: size.width }}
       >
         <div className="relative" style={{ width: size.width, height: size.height }}>
           <div className="absolute inset-0">
-            <Canvas />
+            <Canvas handles={false} />
           </div>
         </div>
         {/* The stamp lies below the nodes, so it never covers one; the row is as high as the stamp needs. */}
@@ -92,7 +90,9 @@ async function settle(sheet: HTMLElement, job: SheetJob): Promise<void> {
     const drawn =
       sheet.querySelectorAll('[data-testid=canvas-node]').length +
       sheet.querySelectorAll('[data-testid=canvas-edge]').length;
-    const viewport = sheet.querySelector<HTMLElement>('.react-flow__viewport')?.style.transform;
+    const viewport = sheet
+      .querySelector('[data-canvas-viewport]')
+      ?.getAttribute('data-canvas-viewport');
     const state = `${drawn}|${viewport ?? ''}`;
     stable = state === previous ? stable + 1 : 0;
     previous = state;

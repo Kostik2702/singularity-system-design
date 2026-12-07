@@ -52,6 +52,33 @@ module.exports = {
       },
       to: { dependencyTypes: ['core'] },
     },
+    {
+      name: 'xyflow-only-in-canvas',
+      severity: 'error',
+      comment:
+        '@xyflow/* знает только лист: импортируется из src/canvas/**, нигде больше в src/**. React Flow - сменный адаптер (решение владельца).',
+      from: { path: '^src/', pathNot: '^src/canvas/' },
+      to: { path: '(^|/)node_modules/@xyflow/' },
+    },
+    {
+      name: 'canvas-only-through-index',
+      severity: 'error',
+      comment:
+        'Из src/** вне src/canvas лист берётся только через src/canvas/index.ts, не по глубоким путям. Тестовые данные листа (src/canvas/fixtures*) - исключение, и только для *.test.ts(x).',
+      from: { path: '^src/', pathNot: '^src/canvas/' },
+      to: {
+        path: '^src/canvas/',
+        pathNot: ['^src/canvas/index\\.ts$', '^src/canvas/fixtures[^/]*$'],
+      },
+    },
+    {
+      name: 'canvas-fixtures-only-for-tests',
+      severity: 'error',
+      comment:
+        'src/canvas/fixtures* - тестовые данные: из src/** вне src/canvas их берут только *.test.ts(x).',
+      from: { path: '^src/', pathNot: ['^src/canvas/', '\\.test\\.tsx?$'] },
+      to: { path: '^src/canvas/fixtures[^/]*$' },
+    },
     onlyLayers('storage', ['model']),
     onlyLayers('export', ['model']),
     onlyLayers('editor', ['model', 'storage']),

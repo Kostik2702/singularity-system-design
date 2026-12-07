@@ -1,4 +1,3 @@
-import { useReactFlow } from '@xyflow/react';
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Canvas, CanvasProvider, useCanvasApi } from '../../../canvas';
 import {
@@ -51,7 +50,6 @@ function SessionContent({ model, session, autosave, onToggleAutosave }: SessionV
   const canRedo = useEditor((state) => state.canRedo);
   const dispatch = useEditor((state) => state.dispatch);
   const canvas = useCanvasApi();
-  const flow = useReactFlow();
   const saveState: SaveState = useSyncExternalStore(
     persistence.subscribe,
     () => persistence.status,
@@ -90,7 +88,7 @@ function SessionContent({ model, session, autosave, onToggleAutosave }: SessionV
   const addNode = (type: string) => {
     if (!isNodeTypeKey(type)) return;
     const rect = sheetRef.current?.getBoundingClientRect();
-    const center = flow.screenToFlowPosition({
+    const center = canvas.screenToSheet({
       x: (rect?.left ?? 0) + (rect?.width ?? 0) / 2,
       y: (rect?.top ?? 0) + (rect?.height ?? 0) / 2,
     });

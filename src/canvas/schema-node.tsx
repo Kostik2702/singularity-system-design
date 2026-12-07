@@ -1,4 +1,5 @@
 import { Handle, Position, type NodeProps } from '@xyflow/react';
+import { createContext, useContext, type CSSProperties } from 'react';
 import { Icon } from '../ui/components/icon';
 import type { SchemaFlowNode } from './flow-nodes';
 
@@ -16,10 +17,19 @@ const HANDLE =
  */
 const SIDES = [Position.Top, Position.Right, Position.Bottom, Position.Left];
 
+/**
+ * False draws the connection points out of sight (the picture of the sheet). They keep their place
+ * and size, not `display: none`: the lines end at the points, and a point without a box would
+ * pull them to the corner of the page.
+ */
+export const HandlesContext = createContext(true);
+const HIDDEN: CSSProperties = { visibility: 'hidden' };
+
 const join = (...classes: (string | false)[]) => classes.filter(Boolean).join(' ');
 
 /** One node of the sheet: type icon on a tile in the type colour, name, type key in mono. */
 export function SchemaNode({ id, data, selected }: NodeProps<SchemaFlowNode>) {
+  const showHandles = useContext(HandlesContext);
   const attributes = {
     'data-testid': 'canvas-node',
     'data-node-id': id,
@@ -69,7 +79,14 @@ export function SchemaNode({ id, data, selected }: NodeProps<SchemaFlowNode>) {
         <span className="truncate font-mono text-key text-faint">{data.typeKey}</span>
       </span>
       {SIDES.map((side) => (
-        <Handle key={side} id={side} type="source" position={side} className={HANDLE} />
+        <Handle
+          key={side}
+          id={side}
+          type="source"
+          position={side}
+          className={HANDLE}
+          style={showHandles ? undefined : HIDDEN}
+        />
       ))}
     </div>
   );

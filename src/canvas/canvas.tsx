@@ -6,6 +6,7 @@ import {
   ConnectionMode,
   ReactFlow,
   useReactFlow,
+  useViewportStore,
   type EdgeTypes,
   type IsValidConnection,
   type NodeTypes,
@@ -36,7 +37,7 @@ import {
   type CommandDeps,
 } from './handlers';
 import { DOT_GAP, DOT_RADIUS, EDGE_STROKE_SELECTED, FIT_VIEW_MAX_ZOOM, SNAP_STEP } from './metrics';
-import { SchemaNode } from './schema-node';
+import { HandlesContext, SchemaNode } from './schema-node';
 import { SelfLoopEdge } from './self-loop-edge';
 
 const NODE_TYPES: NodeTypes = { [FLOW_NODE_TYPE]: SchemaNode };
@@ -53,6 +54,20 @@ export interface CanvasProps {
    * this is the hook to tell the user. Defaults to `console.error`.
    */
   onCommandRejected?: (error: ModelError) => void;
+  /**
+   * Whether the connection points can show. False is for a picture of the sheet: they are out of
+   * sight even under the pointer. Defaults to true.
+   */
+  handles?: boolean;
+}
+
+/**
+ * The view of the sheet as `data-canvas-viewport="x,y,zoom"` on an element of its own, so that
+ * whoever draws the sheet off screen can tell when it has been placed and stopped moving.
+ */
+function ViewportMark() {
+  const [x, y, zoom] = useViewportStore((state) => state.transform);
+  return <span hidden data-canvas-viewport={`${x},${y},${zoom}`} />;
 }
 
 /** Id of the node whose body holds the element (`SchemaNode` marks its box), or null. */
@@ -78,7 +93,7 @@ export function Canvas(props: CanvasProps) {
 
 const EMPTY_DRAGGED: ReadonlyMap<string, Point> = new Map();
 
-function Sheet({ onCommandRejected = logRejected }: CanvasProps) {
+function Sheet({ onCommandRejected = logRejected, handles = true }: CanvasProps) {
   const { t } = useTranslation();
   const schema = useEditor((state) => state.schema);
   const selection = useEditor((state) => state.selection);
@@ -193,38 +208,41 @@ function Sheet({ onCommandRejected = logRejected }: CanvasProps) {
   );
 
   return (
-    <ReactFlow
-      data-testid="canvas"
-      aria-label={t('editor.canvas.label')}
-      nodes={nodes}
-      edges={edges}
-      nodeTypes={NODE_TYPES}
-      edgeTypes={EDGE_TYPES}
-      onNodesChange={onNodesChange}
-      onEdgesChange={onEdgesChange}
-      onConnect={onConnect}
-      onConnectEnd={onConnectEnd}
-      isValidConnection={isValidConnection}
-      connectionMode={ConnectionMode.Loose}
-      connectionLineType={ConnectionLineType.SmoothStep}
-      connectionLineStyle={CONNECTION_LINE_STYLE}
-      proOptions={PRO_OPTIONS}
-      onBeforeDelete={onBeforeDelete}
-      deleteKeyCode={DELETE_KEYS}
-      onDragOver={onDragOver}
-      onDrop={onDrop}
-      snapToGrid
-      snapGrid={SNAP_GRID}
-      fitView={fitOnOpen}
-      fitViewOptions={FIT_VIEW_OPTIONS}
-    >
-      <Background
-        variant={BackgroundVariant.Dots}
-        gap={DOT_GAP}
-        size={DOT_RADIUS * 2}
-        color="var(--color-grid)"
-        bgColor="var(--color-canvas)"
-      />
-    </ReactFlow>
+    <HandlesContext value={handles}>
+      <ReactFlow
+        data-testid="canvas"
+        aria-label={t('editor.canvas.label')}
+        nodes={nodes}
+        edges={edges}
+        nodeTypes={NODE_TYPES}
+        edgeTypes={EDGE_TYPES}
+        onNodesChange={onNodesChange}
+        onEdgesChange={onEdgesChange}
+        onConnect={onConnect}
+        onConnectEnd={onConnectEnd}
+        isValidConnection={isValidConnection}
+        connectionMode={ConnectionMode.Loose}
+        connectionLineType={ConnectionLineType.SmoothStep}
+        connectionLineStyle={CONNECTION_LINE_STYLE}
+        proOptions={PRO_OPTIONS}
+        onBeforeDelete={onBeforeDelete}
+        deleteKeyCode={DELETE_KEYS}
+        onDragOver={onDragOver}
+        onDrop={onDrop}
+        snapToGrid
+        snapGrid={SNAP_GRID}
+        fitView={fitOnOpen}
+        fitViewOptions={FIT_VIEW_OPTIONS}
+      >
+        <Background
+          variant={BackgroundVariant.Dots}
+          gap={DOT_GAP}
+          size={DOT_RADIUS * 2}
+          color="var(--color-grid)"
+          bgColor="var(--color-canvas)"
+        />
+        <ViewportMark />
+      </ReactFlow>
+    </HandlesContext>
   );
 }

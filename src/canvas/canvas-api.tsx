@@ -1,5 +1,6 @@
 import { ReactFlowProvider, useReactFlow, useViewportStore } from '@xyflow/react';
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
+import type { Point } from './flow-nodes';
 import { FIT_VIEW_MAX_ZOOM } from './metrics';
 
 export interface CanvasApi {
@@ -8,6 +9,11 @@ export interface CanvasApi {
   zoomIn: () => void;
   zoomOut: () => void;
   fitView: () => void;
+  /**
+   * A point of the screen (client coordinates) as a point of the sheet. The result is snapped to
+   * the grid, like a node the sheet moves itself.
+   */
+  screenToSheet: (point: Point) => Point;
 }
 
 const CanvasContext = createContext(false);
@@ -36,6 +42,7 @@ export function useCanvasApi(): CanvasApi {
       zoomIn: () => void flow.zoomIn(),
       zoomOut: () => void flow.zoomOut(),
       fitView: () => void flow.fitView({ maxZoom: FIT_VIEW_MAX_ZOOM }),
+      screenToSheet: (point) => flow.screenToFlowPosition(point),
     }),
     [zoom, flow],
   );
