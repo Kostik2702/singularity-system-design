@@ -9,7 +9,7 @@ import {
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useEffect, type ComponentProps } from 'react';
+import { useEffect, type ComponentProps, type ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createEditorStore, EditorProvider, type EditorStore } from '../editor';
 import { initI18n } from '../i18n';
@@ -954,6 +954,92 @@ describe('Canvas delete', () => {
     await userEvent.keyboard('{Delete}{Backspace}');
     expect(store.getState().schema.nodes).toHaveLength(4);
     expect(store.getState().canUndo).toBe(false);
+  });
+
+  describe('under an overlay', () => {
+    const covers: [string, Record<string, string>][] = [
+      ['a dialog', { role: 'dialog' }],
+      ['aria-modal', { 'aria-modal': 'true' }],
+      ['a hidden page root', { 'aria-hidden': 'true' }],
+      ['an inert page root', { inert: '' }],
+    ];
+    const added: Element[] = [];
+    afterEach(() => {
+      added.splice(0).forEach((element) => element.remove());
+    });
+    function openOverlay(attrs: Record<string, string>) {
+      const element = document.createElement('div');
+      for (const [name, value] of Object.entries(attrs)) element.setAttribute(name, value);
+      element.innerHTML = '<button>inside</button>';
+      document.body.append(element);
+      added.push(element);
+      return element;
+    }
+    function mountWithSelection(extra?: ReactNode) {
+      const store = createEditorStore(sampleSchema());
+      render(
+        <EditorProvider store={store}>
+          <button>aside</button>
+          {extra}
+          <Canvas />
+        </EditorProvider>,
+      );
+      act(() => store.getState().select({ nodes: ['n_ui'], edges: [] }));
+      return store;
+    }
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+    describe.each(['{Delete}', '{Backspace}'])('%s', (key) => {
+      it.each(covers)(
+        'with %s open and the focus inside it, leaves the sheet alone',
+        async (_, attrs) => {
+          const store = mountWithSelection();
+          openOverlay(attrs).querySelector('button')?.focus();
+          await userEvent.keyboard(key);
+          await settle();
+          expect(store.getState().schema.nodes).toHaveLength(4);
+          expect(store.getState().canUndo).toBe(false);
+        },
+      );
+
+      it.each(covers)(
+        'with %s open and the focus on the page, leaves the sheet alone',
+        async (_, attrs) => {
+          const store = mountWithSelection();
+          openOverlay(attrs);
+          await userEvent.click(screen.getByText('aside'));
+          await userEvent.keyboard(key);
+          await settle();
+          expect(store.getState().schema.nodes).toHaveLength(4);
+        },
+      );
+
+      it('with the focus on body, leaves the sheet alone', async () => {
+        const store = mountWithSelection();
+        openOverlay({ role: 'dialog' });
+        (document.activeElement as HTMLElement).blur();
+        await userEvent.keyboard(key);
+        await settle();
+        expect(store.getState().schema.nodes).toHaveLength(4);
+      });
+
+      it('deletes again once the overlay is closed', async () => {
+        const store = mountWithSelection();
+        const overlay = openOverlay({ role: 'dialog' });
+        await userEvent.keyboard(key);
+        await settle();
+        expect(store.getState().schema.nodes).toHaveLength(4);
+        overlay.remove();
+        await userEvent.keyboard(key);
+        await waitFor(() => expect(store.getState().schema.nodes).toHaveLength(3));
+      });
+    });
+
+    it('does not take a decorative aria-hidden inside the page for an overlay', async () => {
+      const store = mountWithSelection(<svg aria-hidden="true" />);
+      await userEvent.keyboard('{Delete}');
+      await waitFor(() => expect(store.getState().schema.nodes).toHaveLength(3));
+    });
   });
 });
 

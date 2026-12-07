@@ -23,6 +23,7 @@ import { newId } from '../model';
 import type { ModelError } from '../model/ops';
 import { CanvasProvider, useHasCanvasProvider } from './canvas-api';
 import { nodeIdAtRelease } from './connection-end';
+import { isOverlayOpen } from './delete-keys';
 import { LabelLayerContext } from './edge-label';
 import { FlowEdge } from './flow-edge';
 import {
@@ -209,8 +210,10 @@ function Sheet({ onCommandRejected = logRejected, handles = true }: CanvasProps)
   );
 
   // React Flow would remove the nodes itself; the editor owns the schema, so it is told instead.
+  // It listens for the key on the document, so a window above the sheet must be checked here.
   const onBeforeDelete = useCallback<OnBeforeDelete<SchemaFlowNode>>(
     async ({ nodes: doomed, edges: removed }) => {
+      if (isOverlayOpen()) return false;
       handleDelete(
         { nodes: doomed.map((node) => node.id), edges: removed.map((edge) => edge.id) },
         { ...deps, getSchema },

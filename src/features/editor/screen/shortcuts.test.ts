@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { shortcutFor } from './shortcuts';
 
 function press(init: KeyboardEventInit, target: Element = document.body): KeyboardEvent {
@@ -54,5 +54,58 @@ describe('shortcutFor', () => {
   it('does not take contenteditable="false" for a field', () => {
     const target = field('<div contenteditable="false"></div>');
     expect(shortcutFor(press({ key: 'z', ctrlKey: true }, target))).toBe('undo');
+  });
+
+  describe('under an overlay', () => {
+    const covers = [
+      '<div role="dialog"><button></button></div>',
+      '<div aria-modal="true"><button></button></div>',
+      '<div aria-hidden="true"></div>',
+      '<div inert></div>',
+    ];
+    const added: Element[] = [];
+    afterEach(() => {
+      added.splice(0).forEach((element) => element.remove());
+    });
+    const open = (html: string) => {
+      const host = document.createElement('div');
+      host.innerHTML = html;
+      const element = host.firstElementChild as Element;
+      document.body.append(element);
+      added.push(element);
+      return element;
+    };
+    const outside = () => {
+      const button = document.createElement('button');
+      document.body.append(button);
+      added.push(button);
+      return button;
+    };
+
+    it.each(covers)(
+      'leaves undo and redo alone wherever the focus is (%s), save stays the editor’s',
+      (html) => {
+        const cover = open(html);
+        const targets = [cover.querySelector('button') ?? cover, document.body, outside()];
+        for (const target of targets) {
+          expect(shortcutFor(press({ key: 'z', ctrlKey: true }, target))).toBeNull();
+          expect(shortcutFor(press({ key: 'z', metaKey: true }, target))).toBeNull();
+          expect(
+            shortcutFor(press({ key: 'z', ctrlKey: true, shiftKey: true }, target)),
+          ).toBeNull();
+          expect(shortcutFor(press({ key: 's', ctrlKey: true }, target))).toBe('save');
+          expect(shortcutFor(press({ key: 's', metaKey: true }, target))).toBe('save');
+        }
+      },
+    );
+
+    it('keeps undo and redo when the overlay is gone, and for a decorative aria-hidden inside the page', () => {
+      const root = open('<div><svg aria-hidden="true"></svg><span role="dialog"></span></div>');
+      root.querySelector('[role="dialog"]')?.remove();
+      expect(shortcutFor(press({ key: 'z', ctrlKey: true }, outside()))).toBe('undo');
+      expect(shortcutFor(press({ key: 'z', ctrlKey: true, shiftKey: true }, outside()))).toBe(
+        'redo',
+      );
+    });
   });
 });

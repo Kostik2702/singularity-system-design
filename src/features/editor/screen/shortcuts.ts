@@ -10,6 +10,18 @@ function isEditable(target: EventTarget | null): boolean {
   return editable !== null && editable.getAttribute('contenteditable') !== 'false';
 }
 
+/**
+ * A modal window or another overlay covers the sheet (the same test as the delete keys of the
+ * canvas, which this layer may not import): its keys are not the editor's, wherever the focus is.
+ */
+function isOverlayOpen(): boolean {
+  return (
+    document.querySelector(
+      '[role="dialog"], [aria-modal="true"], body > [aria-hidden="true"], body > [inert]',
+    ) !== null
+  );
+}
+
 /** The Latin letter of the key; a layout with other letters (ru, uk) is read by the physical key. */
 function letterOf(event: KeyboardEvent): string | null {
   if (/^[a-z]$/i.test(event.key)) return event.key.toLowerCase();
@@ -21,13 +33,13 @@ function letterOf(event: KeyboardEvent): string | null {
 
 /**
  * Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z redo, Ctrl/Cmd+S save. Save is always the editor's, in a field
- * too; undo and redo are left to the system while the focus is in a field.
+ * too; undo and redo are left to the system while the focus is in a field, and do not touch the sheet under a modal window.
  */
 export function shortcutFor(event: KeyboardEvent): ShortcutAction | null {
   if (!(event.ctrlKey || event.metaKey) || event.altKey) return null;
   const letter = letterOf(event);
   if (letter === 's') return event.shiftKey ? null : 'save';
-  if (letter !== 'z' || isEditable(event.target)) return null;
+  if (letter !== 'z' || isEditable(event.target) || isOverlayOpen()) return null;
   return event.shiftKey ? 'redo' : 'undo';
 }
 
