@@ -15,7 +15,7 @@ const FIT_ROOM = 1.25;
 const STAMP_WIDTH = 320;
 const STAMP_INSET = 16;
 const MIN_PANE_HEIGHT = 192;
-const SETTLE_TIMEOUT_MS = 3000;
+export const SETTLE_TIMEOUT_MS = 3000;
 const POLL_MS = 16;
 const STABLE_POLLS = 4;
 
@@ -78,7 +78,7 @@ function ExportSheet({ job }: { job: SheetJob }) {
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /** Waits until the nodes and edges are in the DOM and the fit to the sheet has stopped moving. */
-async function settle(sheet: HTMLElement, job: SheetJob): Promise<void> {
+export async function settle(sheet: HTMLElement, job: SheetJob): Promise<void> {
   const expected = job.schema.nodes.length + job.schema.edges.length;
   const deadline = Date.now() + SETTLE_TIMEOUT_MS;
   // An empty sheet has no fit to wait for.
