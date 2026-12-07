@@ -11,9 +11,9 @@
     "nodes_one": "{{count}} вузол",
     "nodes_few": "{{count}} вузли",
     "nodes_many": "{{count}} вузлів",
-    "edges_one": "{{count}} зв'язок",
-    "edges_few": "{{count}} зв'язки",
-    "edges_many": "{{count}} зв'язків"
+    "edges_one": "{{count}} зв’язок",
+    "edges_few": "{{count}} зв’язки",
+    "edges_many": "{{count}} зв’язків"
   },
   "projects": {
     "title": "Проєкти",
@@ -171,7 +171,7 @@
     },
     "markdown": {
       "nodes": "Вузли",
-      "edges": "Зв'язки",
+      "edges": "Зв’язки",
       "notes": "Нотатки",
       "schemas": "Схеми"
     }
