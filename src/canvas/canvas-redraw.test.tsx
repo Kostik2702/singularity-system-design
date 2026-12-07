@@ -161,19 +161,39 @@ describe('the sheet draws again only what an edit changed (500 nodes, 700 edges)
     ).toEqual(new Set(['1000']));
   });
 
-  it('a new name of a node and its undo draw that node only, and no edge', async () => {
+  it('a new name of a node and its undo draw that node and the edges at it, no other edge', async () => {
     const store = await mountBig();
+    // the spoken name of an edge has the names of its ends in it, so those edges are made anew
+    const atNode = store
+      .getState()
+      .schema.edges.filter((edge) => edge.from.node === 'n5' || edge.to.node === 'n5').length;
+    expect(atNode).toBeGreaterThan(0);
     const renamed = await drawnBy(() =>
       store.getState().dispatch({ type: 'updateNode', id: 'n5', patch: { name: 'Abc' } }),
     );
     expect(renamed.nodes).toBeGreaterThan(0);
     expect(renamed.nodes).toBeLessThanOrEqual(MOST_NODES);
-    expect(renamed.edges).toBe(0);
+    expect(renamed.edges).toBeGreaterThan(0);
+    expect(renamed.edges).toBeLessThanOrEqual(atNode);
 
     const undone = await drawnBy(() => store.getState().undo());
     expect(undone.nodes).toBeGreaterThan(0);
     expect(undone.nodes).toBeLessThanOrEqual(MOST_NODES);
-    expect(undone.edges).toBe(0);
+    expect(undone.edges).toBeGreaterThan(0);
+    expect(undone.edges).toBeLessThanOrEqual(atNode);
+  });
+
+  it('a new name of a node without edges draws no edge', async () => {
+    const store = await mountBig();
+    const { schema } = store.getState();
+    const id = `n${NODES - 1}`;
+    expect(schema.edges.some((edge) => edge.from.node === id || edge.to.node === id)).toBe(false);
+    const renamed = await drawnBy(() =>
+      store.getState().dispatch({ type: 'updateNode', id, patch: { name: 'Abc' } }),
+    );
+    expect(renamed.nodes).toBeGreaterThan(0);
+    expect(renamed.edges).toBe(0);
+    expect(renamed.lines).toBe(0);
   });
 
   it('a new name of an edge draws that edge only, and no node', async () => {

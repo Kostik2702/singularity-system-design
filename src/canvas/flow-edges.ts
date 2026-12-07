@@ -1,7 +1,7 @@
 import { MarkerType, Position, type Edge, type EdgeMarker } from '@xyflow/react';
 import type { SchemaEdge, SchemaFile } from '../model';
 import { getEdgeType } from '../model/registry';
-import { layoutPosition, type Point } from './flow-nodes';
+import { currentLanguage, layoutPosition, type Point, type SpokenNames } from './flow-nodes';
 import {
   EDGE_DASH,
   EDGE_STROKE,
@@ -122,6 +122,8 @@ interface EdgeEntry {
   name: string | undefined;
   from: string;
   to: string;
+  /** The names of the two nodes: the spoken name of the edge has them in it. */
+  endNames: readonly [string, string];
   selected: boolean;
   /** Where the two ends are: the sides of the line follow them. */
   ends: readonly [number, number, number, number];
@@ -147,13 +149,19 @@ const NOT_DRAGGED: ReadonlyMap<string, Point> = new Map();
  * The `waypoints` of the layout are not read: the line is
  * always drawn by React Flow, and the file keeps them as they are.
  */
-export function createFlowEdges(): FlowEdges {
+export function createFlowEdges(spoken: SpokenNames = currentLanguage): FlowEdges {
   let entries = new Map<string, EdgeEntry>();
   let previous: SchemaFlowEdge[] = [];
   return (schema, selectedIds, dragged = NOT_DRAGGED) => {
     const position = (id: string) => dragged.get(id) ?? layoutPosition(schema, id);
     const next = new Map<string, EdgeEntry>();
+    const names = new Map(schema.nodes.map((node) => [node.id, node.name]));
     const flows = schema.edges.map((edge) => {
+      // an end the file has no node for is spoken by its id
+      const endNames: readonly [string, string] = [
+        names.get(edge.from.node) ?? edge.from.node,
+        names.get(edge.to.node) ?? edge.to.node,
+      ];
       const source = position(edge.from.node);
       const target = position(edge.to.node);
       const selected = selectedIds.has(edge.id);
@@ -164,6 +172,8 @@ export function createFlowEdges(): FlowEdges {
         entry.name === edge.name &&
         entry.from === edge.from.node &&
         entry.to === edge.to.node &&
+        entry.endNames[0] === endNames[0] &&
+        entry.endNames[1] === endNames[1] &&
         entry.selected === selected &&
         entry.ends[0] === source.x &&
         entry.ends[1] === source.y &&
@@ -173,12 +183,13 @@ export function createFlowEdges(): FlowEdges {
         next.set(edge.id, entry);
         return entry.flow;
       }
-      const flow = buildFlowEdge(edge, source, target, selected);
+      const flow = buildFlowEdge(edge, source, target, selected, endNames, spoken);
       next.set(edge.id, {
         type: edge.type,
         name: edge.name,
         from: edge.from.node,
         to: edge.to.node,
+        endNames,
         selected,
         ends: [source.x, source.y, target.x, target.y],
         flow,
@@ -194,11 +205,18 @@ export function createFlowEdges(): FlowEdges {
   };
 }
 
+function spokenName(edge: SchemaEdge, source: string, target: string, spoken: SpokenNames): string {
+  const name = edge.name?.trim();
+  return spoken.edge(name === '' ? undefined : name, source, target);
+}
+
 function buildFlowEdge(
   edge: SchemaEdge,
   source: Point,
   target: Point,
   selected: boolean,
+  [sourceName, targetName]: readonly [string, string],
+  spoken: SpokenNames,
 ): SchemaFlowEdge {
   const { line, arrows } = getEdgeType(edge.type);
   const label = edgeLabel(edge);
@@ -230,8 +248,9 @@ function buildFlowEdge(
     },
     markerEnd: marker,
     markerStart: arrows === 'both' ? marker : undefined,
-    // the name is drawn by `EdgeLabel`, not inside the edge; the library's own text is English and spells out ids
-    ariaLabel: label,
+    // the name is drawn by `EdgeLabel`, not inside the edge; the library's own text is English and spells out ids.
+    // Spoken: the kind of object, its own name (not the type's, which is no name), and the two ends.
+    ariaLabel: spokenName(edge, sourceName, targetName, spoken),
     domAttributes: attributes,
   };
 }
@@ -241,6 +260,7 @@ export function toFlowEdges(
   schema: SchemaFile,
   selectedIds: ReadonlySet<string>,
   dragged: ReadonlyMap<string, Point> = NOT_DRAGGED,
+  spoken: SpokenNames = currentLanguage,
 ): SchemaFlowEdge[] {
-  return createFlowEdges()(schema, selectedIds, dragged);
+  return createFlowEdges(spoken)(schema, selectedIds, dragged);
 }

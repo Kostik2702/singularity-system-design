@@ -91,7 +91,10 @@
       "modified": "Modified"
     },
     "canvas": {
-      "label": "Diagram canvas"
+      "label": "Diagram sheet",
+      "edge": "Edge {{name}} from {{source}} to {{target}}",
+      "edgeUnnamed": "Edge from {{source}} to {{target}}",
+      "node": "Node {{name}}"
     },
     "screen": {
       "loading": "Opening the diagram…",
@@ -193,6 +196,7 @@
     "error": {
       "title": "Something went wrong",
       "hint": "This screen failed to open. Try again or go back to the project list.",
+      "bootHint": "The app failed to start. Try again; if it keeps failing, close the app and open it again.",
       "retry": "Try again"
     }
   }

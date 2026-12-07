@@ -1,8 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { i18n, initI18n } from '../i18n';
 import { sampleSchema } from './fixtures';
 import { NODE_TYPE_KEYS } from '../model/registry';
 import {
   FLOW_NODE_TYPE,
+  createFlowNodes,
   layoutPosition,
   nodeData,
   nodeHeight,
@@ -11,6 +13,10 @@ import {
 } from './flow-nodes';
 
 const none = new Set<string>();
+
+beforeAll(() => {
+  initI18n('en');
+});
 
 describe('toFlowNodes', () => {
   it('maps every schema node, in order, to a node of the sheet with its layout position', () => {
@@ -165,4 +171,31 @@ describe('nodeHeight', () => {
       expect(nodeHeight(typeKey)).toBe(64);
     },
   );
+});
+
+describe('the spoken name of a node', () => {
+  it('names the kind of object and the node', () => {
+    expect(toFlowNodes(sampleSchema(), none).map((n) => n.ariaLabel)).toEqual([
+      'Node Chat UI',
+      'Node Payments',
+      'Node Remember the retries',
+      'Node Mystery',
+    ]);
+  });
+
+  it('is in the language it is made in', () => {
+    const t = i18n.getFixedT('ru');
+    const nodes = createFlowNodes({
+      node: (name) => t('editor.canvas.node', { name }),
+      edge: () => '',
+    })(sampleSchema(), none);
+    expect(nodes[0]?.ariaLabel).toBe('Узел Chat UI');
+    const uk = i18n.getFixedT('uk');
+    expect(
+      createFlowNodes({ node: (name) => uk('editor.canvas.node', { name }), edge: () => '' })(
+        sampleSchema(),
+        none,
+      )[0]?.ariaLabel,
+    ).toBe('Вузол Chat UI');
+  });
 });

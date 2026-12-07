@@ -1,8 +1,8 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { initI18n } from '../i18n';
-import { ScreenBoundary } from './screen-boundary';
+import { initI18n, setLanguage } from '../i18n';
+import { ErrorPanel, ScreenBoundary } from './screen-boundary';
 
 let broken = true;
 
@@ -37,6 +37,17 @@ describe('ScreenBoundary', () => {
     expect(screen.queryByText('screen ok')).toBeNull();
   });
 
+  it('says the screen failed to open, and where to go back to', () => {
+    render(
+      <ScreenBoundary onBack={() => {}}>
+        <Screen />
+      </ScreenBoundary>,
+    );
+    expect(screen.getByRole('alert').textContent).toContain(
+      'This screen failed to open. Try again or go back to the project list.',
+    );
+  });
+
   it('Try again renders the screen again', async () => {
     render(
       <ScreenBoundary onBack={() => {}}>
@@ -67,5 +78,28 @@ describe('ScreenBoundary', () => {
     );
     await userEvent.click(screen.getByText('Back to projects'));
     expect(onBack).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('ErrorPanel for a failed start', () => {
+  it('says the app did not start, and not that a screen did not open', () => {
+    render(<ErrorPanel onRetry={() => {}} />);
+    const text = screen.getByRole('alert').textContent ?? '';
+    expect(text).toContain('The app failed to start.');
+    expect(text).not.toMatch(/screen|project list/i);
+    expect(screen.queryByText('Back to projects')).toBeNull();
+  });
+
+  it.each([
+    ['ru', 'Не удалось запустить приложение'],
+    ['uk', 'Не вдалося запустити застосунок'],
+  ] as const)('is told in %s', async (lang, text) => {
+    await setLanguage(lang);
+    try {
+      render(<ErrorPanel onRetry={() => {}} />);
+      expect(screen.getByRole('alert').textContent).toContain(text);
+    } finally {
+      await setLanguage('en');
+    }
   });
 });

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Button } from '../ui/components/button';
 import { useTranslation } from '../i18n';
 
+/** With `onBack` a screen failed (the app runs, go back); without it the app itself did not start. */
 export function ErrorPanel({ onRetry, onBack }: { onRetry(): void; onBack?: () => void }) {
   const { t } = useTranslation();
   return (
@@ -11,7 +12,7 @@ export function ErrorPanel({ onRetry, onBack }: { onRetry(): void; onBack?: () =
       className="flex min-h-screen flex-col items-center justify-center gap-3 bg-canvas p-6 text-text"
     >
       <h1 className="text-title">{t('app.error.title')}</h1>
-      <p className="text-body text-muted">{t('app.error.hint')}</p>
+      <p className="text-body text-muted">{t(onBack ? 'app.error.hint' : 'app.error.bootHint')}</p>
       <div className="flex gap-2">
         <Button variant="primary" onClick={onRetry}>
           {t('app.error.retry')}

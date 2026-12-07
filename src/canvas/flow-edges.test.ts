@@ -1,9 +1,11 @@
 import { Position } from '@xyflow/react';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { i18n, initI18n } from '../i18n';
 import type { SchemaFile } from '../model';
 import { sampleSchema } from './fixtures';
 import {
   EDGE_RAISE,
+  createFlowEdges,
   FLOW_EDGE_TYPE,
   LOOP_EDGE_TYPE,
   edgeColor,
@@ -13,6 +15,7 @@ import {
   selfLoopGeometry,
   toFlowEdges,
 } from './flow-edges';
+import { currentLanguage, type SpokenNames } from './flow-nodes';
 import {
   EDGE_DASH,
   EDGE_STROKE,
@@ -23,6 +26,10 @@ import {
 } from './metrics';
 
 const none = new Set<string>();
+
+beforeAll(() => {
+  initI18n('en');
+});
 
 function schemaWithEdge(edge: Record<string, unknown>): SchemaFile {
   const schema = sampleSchema();
@@ -105,7 +112,7 @@ describe('edgeLabel', () => {
   it('is put on the flow edge as the text of the line and for assistive technology', () => {
     const flow = only({ type: 'async', name: 'Events' });
     expect(flow.data?.label).toBe('Events');
-    expect(flow.ariaLabel).toBe('Events');
+    expect(flow.ariaLabel).toBe('Edge Events from Chat UI to Payments');
     expect(flow.data).toEqual({ typeKey: 'async', label: 'Events' });
   });
 
@@ -292,7 +299,7 @@ describe('an edge from a node to itself', () => {
       'data-selected': 'false',
     });
     expect(flow.data?.label).toBe('Retry');
-    expect(flow.ariaLabel).toBe('Retry');
+    expect(flow.ariaLabel).toBe('Edge Retry from Chat UI to Chat UI');
     expect(flow.style?.strokeDasharray).toBe(EDGE_DASH);
     expect(flow.markerEnd).toMatchObject({ type: 'arrowclosed' });
     expect(loop({}, true).style?.stroke).toBe('var(--color-accent)');
@@ -336,5 +343,68 @@ describe('selfLoopGeometry', () => {
     expect(labelY).toBe(-SELF_LOOP_REACH);
     expect(labelX).toBeGreaterThan(end.x);
     expect(labelX).toBeLessThan(NODE_WIDTH + SELF_LOOP_REACH);
+  });
+});
+
+/** The spoken names in one language, as the sheet makes them. */
+function spokenIn(lng: 'en' | 'ru' | 'uk'): SpokenNames {
+  const t = i18n.getFixedT(lng);
+  return {
+    node: (name) => t('editor.canvas.node', { name }),
+    edge: (name, source, target) =>
+      name === undefined
+        ? t('editor.canvas.edgeUnnamed', { source, target })
+        : t('editor.canvas.edge', { name, source, target }),
+  };
+}
+
+describe('the spoken name of an edge', () => {
+  it('names the kind of object, the edge and its two ends', () => {
+    expect(only({ name: 'Orders' }).ariaLabel).toBe('Edge Orders from Chat UI to Payments');
+  });
+
+  it.each([undefined, '', '   '])('without a name (%j) names the kind and the ends', (name) => {
+    // the label of the type is no name: the edge is not called "HTTP"
+    expect(only({ name }).ariaLabel).toBe('Edge from Chat UI to Payments');
+  });
+
+  it('speaks the id of an end that has no node', () => {
+    const schema = schemaWithEdge({ type: 'http', to: { node: 'n_gone' } });
+    expect(toFlowEdges(schema, none)[0]?.ariaLabel).toBe('Edge from Chat UI to n_gone');
+  });
+
+  it('is in the language it is made in', () => {
+    const schema = schemaWithEdge({ type: 'http', name: 'Orders' });
+    const named = (lng: 'ru' | 'uk', edgeName?: string) => {
+      const s = schemaWithEdge({ type: 'http', name: edgeName });
+      return createFlowEdges(spokenIn(lng))(s, none)[0]?.ariaLabel;
+    };
+    expect(createFlowEdges(spokenIn('ru'))(schema, none)[0]?.ariaLabel).toBe(
+      'Связь Orders от Chat UI к Payments',
+    );
+    expect(named('ru')).toBe('Связь от Chat UI к Payments');
+    expect(named('uk', 'Orders')).toBe('Зв’язок Orders від Chat UI до Payments');
+    expect(named('uk')).toBe('Зв’язок від Chat UI до Payments');
+  });
+
+  it('follows the name of an end: renaming a node makes its edges anew, and only those', () => {
+    const edges = createFlowEdges(currentLanguage);
+    const schema = sampleSchema();
+    schema.edges.push({ id: 'e_2', type: 'http', from: { node: 'n_note' }, to: { node: 'n_odd' } });
+    const before = edges(schema, none);
+    const renamed = {
+      ...schema,
+      nodes: schema.nodes.map((n) => (n.id === 'n_ui' ? { ...n, name: 'Web' } : n)),
+    };
+    const after = edges(renamed, none);
+    expect(after[0]?.ariaLabel).toBe('Edge from Web to Payments');
+    expect(after[0]).not.toBe(before[0]);
+    expect(after[1]).toBe(before[1]);
+  });
+
+  it('is not made anew while the language stays the same', () => {
+    const edges = createFlowEdges(spokenIn('ru'));
+    const schema = sampleSchema();
+    expect(edges(schema, none)).toBe(edges(schema, none));
   });
 });

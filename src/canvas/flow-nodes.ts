@@ -1,4 +1,5 @@
 import { Position, type Node, type NodeHandle } from '@xyflow/react';
+import { i18n } from '../i18n';
 import type { SchemaFile, SchemaNode } from '../model';
 import { getNodeType, isNodeTypeKey, type ColorTokenName, type IconName } from '../model/registry';
 import { HANDLE_SIZE, NODE_HEIGHT, NODE_WIDTH, NOTE_HEIGHT } from './metrics';
@@ -19,6 +20,26 @@ export interface SchemaNodeData extends Record<string, unknown> {
   icon: IconName;
   colorToken: ColorTokenName;
 }
+
+/**
+ * What a screen reader is told of the objects of the sheet. The converters keep what they made, so
+ * this must keep its identity while the language stays: the sheet makes one per language and makes
+ * the converters anew when it changes (`spokenNames` in canvas.tsx).
+ */
+export interface SpokenNames {
+  node(name: string): string;
+  /** `name` is the edge's own name; an edge without one is told by its ends alone. */
+  edge(name: string | undefined, source: string, target: string): string;
+}
+
+/** For callers that do not choose a language: the app's current one. */
+export const currentLanguage: SpokenNames = {
+  node: (name) => i18n.t('editor.canvas.node', { name }),
+  edge: (name, source, target) =>
+    name === undefined
+      ? i18n.t('editor.canvas.edgeUnnamed', { source, target })
+      : i18n.t('editor.canvas.edge', { name, source, target }),
+};
 
 export type SchemaFlowNode = Node<SchemaNodeData, typeof FLOW_NODE_TYPE>;
 
@@ -104,7 +125,7 @@ const NOT_DRAGGED: ReadonlyMap<string, Point> = new Map();
  * `dragged` holds positions of nodes that are being dragged right now; they live only in the canvas
  * until the drag ends. When no node changed, the previous array itself is returned.
  */
-export function createFlowNodes(): FlowNodes {
+export function createFlowNodes(spoken: SpokenNames = currentLanguage): FlowNodes {
   let entries = new Map<string, NodeEntry>();
   let previous: SchemaFlowNode[] = [];
   return (schema, selectedIds, dragged = NOT_DRAGGED) => {
@@ -124,7 +145,7 @@ export function createFlowNodes(): FlowNodes {
         next.set(node.id, entry);
         return entry.flow;
       }
-      const flow = buildFlowNode(node, { x, y }, selected);
+      const flow = buildFlowNode(node, { x, y }, selected, spoken);
       next.set(node.id, { name: node.name, type: node.type, x, y, selected, flow });
       return flow;
     });
@@ -137,13 +158,20 @@ export function createFlowNodes(): FlowNodes {
   };
 }
 
-function buildFlowNode(node: SchemaNode, position: Point, selected: boolean): SchemaFlowNode {
+function buildFlowNode(
+  node: SchemaNode,
+  position: Point,
+  selected: boolean,
+  spoken: SpokenNames,
+): SchemaFlowNode {
   const height = nodeHeight(node.type);
   return {
     id: node.id,
     type: FLOW_NODE_TYPE,
     position: { x: position.x, y: position.y },
     data: nodeData(node),
+    // the name is drawn inside the node, but a node that is labelled is read as that label alone
+    ariaLabel: spoken.node(node.name),
     selected,
     width: NODE_WIDTH,
     height,
@@ -159,6 +187,7 @@ export function toFlowNodes(
   schema: SchemaFile,
   selectedIds: ReadonlySet<string>,
   dragged: ReadonlyMap<string, Point> = NOT_DRAGGED,
+  spoken: SpokenNames = currentLanguage,
 ): SchemaFlowNode[] {
-  return createFlowNodes()(schema, selectedIds, dragged);
+  return createFlowNodes(spoken)(schema, selectedIds, dragged);
 }

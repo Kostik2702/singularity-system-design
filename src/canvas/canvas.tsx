@@ -32,7 +32,13 @@ import {
   createFlowEdges,
   labelLayer as labelLayerOf,
 } from './flow-edges';
-import { FLOW_NODE_TYPE, createFlowNodes, type Point, type SchemaFlowNode } from './flow-nodes';
+import {
+  FLOW_NODE_TYPE,
+  createFlowNodes,
+  type Point,
+  type SchemaFlowNode,
+  type SpokenNames,
+} from './flow-nodes';
 import {
   acceptsNodeDrag,
   canConnect,
@@ -120,8 +126,19 @@ function Sheet({ onCommandRejected = logRejected, handles = true }: CanvasProps)
 
   // The converters remember the objects they made for this sheet, and hand the same ones out while
   // their inputs stay the same: React Flow redraws what it is given a new object for.
-  const [flowNodes] = useState(createFlowNodes);
-  const [flowEdges] = useState(createFlowEdges);
+  // `t` keeps its identity until the language changes, which is when the spoken names must be made anew
+  const spoken = useMemo<SpokenNames>(
+    () => ({
+      node: (name) => t('editor.canvas.node', { name }),
+      edge: (name, source, target) =>
+        name === undefined
+          ? t('editor.canvas.edgeUnnamed', { source, target })
+          : t('editor.canvas.edge', { name, source, target }),
+    }),
+    [t],
+  );
+  const flowNodes = useMemo(() => createFlowNodes(spoken), [spoken]);
+  const flowEdges = useMemo(() => createFlowEdges(spoken), [spoken]);
   const nodes = useMemo(
     () => flowNodes(schema, new Set(selection.nodes), dragged),
     [flowNodes, schema, selection, dragged],

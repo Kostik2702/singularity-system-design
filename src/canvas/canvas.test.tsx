@@ -12,7 +12,7 @@ import userEvent from '@testing-library/user-event';
 import { useEffect, type ComponentProps, type ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createEditorStore, EditorProvider, type EditorStore } from '../editor';
-import { initI18n } from '../i18n';
+import { initI18n, setLanguage } from '../i18n';
 import { darkTokens } from '../ui/tokens/read-tokens';
 import { Canvas } from './canvas';
 import { CanvasProvider, useCanvasApi, type CanvasApi } from './canvas-api';
@@ -124,7 +124,7 @@ describe('Canvas test contract', () => {
 
   it('labels the sheet for screen readers with the translated name', () => {
     mount();
-    expect(screen.getByTestId('canvas').getAttribute('aria-label')).toBe('Diagram canvas');
+    expect(screen.getByTestId('canvas').getAttribute('aria-label')).toBe('Diagram sheet');
   });
 
   describe('look of a node (mockup, section 5)', () => {
@@ -214,6 +214,34 @@ describe('Canvas test contract', () => {
     mount();
     expect(screen.getByTestId('canvas').querySelector('.react-flow__attribution')).toBeNull();
     expect(document.body.textContent).not.toContain('React Flow');
+  });
+});
+
+describe('Canvas spoken names', () => {
+  const spokenNode = (id: string) =>
+    nodeEl(id).closest('.react-flow__node')?.getAttribute('aria-label');
+
+  it('names the nodes and the edge for a screen reader', () => {
+    mount();
+    expect(spokenNode('n_ui')).toBe('Node Chat UI');
+    expect(edgeEl('e_1').getAttribute('aria-label')).toBe('Edge from Chat UI to Payments');
+  });
+
+  it('follows the language of the app', async () => {
+    const view = render(
+      <EditorProvider store={createEditorStore(sampleSchema())}>
+        <Canvas />
+      </EditorProvider>,
+    );
+    try {
+      await act(() => setLanguage('ru'));
+      expect(screen.getByTestId('canvas').getAttribute('aria-label')).toBe('Лист схемы');
+      expect(spokenNode('n_ui')).toBe('Узел Chat UI');
+      expect(edgeEl('e_1').getAttribute('aria-label')).toBe('Связь от Chat UI к Payments');
+    } finally {
+      await act(() => setLanguage('en'));
+      view.unmount();
+    }
   });
 });
 
@@ -419,16 +447,18 @@ describe('Canvas names of edges', () => {
     expect(
       screen.getAllByTestId('canvas-edge').map((el) => [el.getAttribute('aria-label'), el.role]),
     ).toEqual([
-      ['HTTP', 'group'],
-      ['Orders', 'group'],
-      ['gRPC', 'group'],
+      ['Edge from Chat UI to Payments', 'group'],
+      ['Edge Orders from Chat UI to Mystery', 'group'],
+      ['Edge from Payments to Payments', 'group'],
     ]);
     for (const el of screen.getAllByTestId('canvas-edge-label')) {
       expect(el.getAttribute('aria-hidden')).toBe('true');
       expect(el.closest('[data-testid=canvas-edge]')).toBeNull();
     }
     // `getByRole` skips what is hidden: the name is read once, from the edge
-    expect(screen.getAllByRole('group', { name: 'Orders' })).toHaveLength(1);
+    expect(
+      screen.getAllByRole('group', { name: 'Edge Orders from Chat UI to Mystery' }),
+    ).toHaveLength(1);
   });
 
   it('draws the names after all the lines, so that no line crosses a name', () => {
@@ -585,7 +615,7 @@ describe('Canvas names of edges', () => {
       store.getState().dispatch({ type: 'updateEdge', id: 'e_2', patch: { name: 'Billing' } }),
     );
     expect(labelEl('e_2').textContent).toBe('Billing');
-    expect(edgeEl('e_2').getAttribute('aria-label')).toBe('Billing');
+    expect(edgeEl('e_2').getAttribute('aria-label')).toBe('Edge Billing from Chat UI to Mystery');
     expect(screen.queryByText('Orders')).toBeNull();
   });
 });
