@@ -97,4 +97,16 @@ describe('Switch', () => {
     await userEvent.click(el);
     expect(onCheckedChange).toHaveBeenCalledWith(true);
   });
+
+  it('у малого есть невидимая область нажатия 24 px по высоте, у обычного нет', () => {
+    const { unmount } = render(<Switch aria-label="Snap" size="sm" />);
+    const sm = screen.getByRole('switch');
+    for (const c of ['relative', 'after:absolute', 'after:inset-x-0', 'after:-inset-y-1'])
+      expect(sm.classList.contains(c), c).toBe(true);
+    unmount();
+    render(<Switch aria-label="Snap" />);
+    const md = screen.getByRole('switch');
+    for (const c of ['relative', 'after:absolute', 'after:inset-x-0', 'after:-inset-y-1'])
+      expect(md.classList.contains(c), c).toBe(false);
+  });
 });
