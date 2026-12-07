@@ -74,15 +74,23 @@ describe('Canvas handlers see the schema of the event, not of the opening', () =
     const store = openThenChange((s) => addNode(s, 'n_new'));
     const body = document.createElement('div');
     body.dataset.nodeId = 'n_new';
-    // the node under the pointer is read from the target of the event
-    const event = new MouseEvent('mouseup');
-    Object.defineProperty(event, 'target', { value: body });
-    act(() =>
-      handlers().onConnectEnd?.(event, {
-        fromNode: { id: 'n_ui' },
-        toHandle: null,
-      } as unknown as Parameters<NonNullable<ReactFlowProps['onConnectEnd']>>[1]),
-    );
+    // the node under the pointer is the one the browser lists at the point of the release; jsdom
+    // has no `elementsFromPoint`
+    Object.defineProperty(document, 'elementsFromPoint', {
+      configurable: true,
+      value: () => [body],
+    });
+    const event = new MouseEvent('mouseup', { clientX: 10, clientY: 10 });
+    try {
+      act(() =>
+        handlers().onConnectEnd?.(event, {
+          fromNode: { id: 'n_ui' },
+          toHandle: null,
+        } as unknown as Parameters<NonNullable<ReactFlowProps['onConnectEnd']>>[1]),
+      );
+    } finally {
+      Reflect.deleteProperty(document, 'elementsFromPoint');
+    }
     const edges = store.getState().schema.edges;
     expect(edges).toHaveLength(2);
     expect(edges[1]).toMatchObject({ from: { node: 'n_ui' }, to: { node: 'n_new' } });

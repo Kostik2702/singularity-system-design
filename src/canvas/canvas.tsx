@@ -22,6 +22,7 @@ import { useEditor, type EditorSelection } from '../editor';
 import { newId } from '../model';
 import type { ModelError } from '../model/ops';
 import { CanvasProvider, useHasCanvasProvider } from './canvas-api';
+import { nodeIdAtRelease } from './connection-end';
 import { FlowEdge } from './flow-edge';
 import { FLOW_EDGE_TYPE, LOOP_EDGE_TYPE, createFlowEdges } from './flow-edges';
 import { FLOW_NODE_TYPE, createFlowNodes, type Point, type SchemaFlowNode } from './flow-nodes';
@@ -68,12 +69,6 @@ export interface CanvasProps {
 function ViewportMark() {
   const [x, y, zoom] = useViewportStore((state) => state.transform);
   return <span hidden data-canvas-viewport={`${x},${y},${zoom}`} />;
-}
-
-/** Id of the node whose body holds the element (`SchemaNode` marks its box), or null. */
-function nodeIdUnder(target: EventTarget | null): string | null {
-  if (!(target instanceof Element)) return null;
-  return target.closest<HTMLElement>('[data-node-id]')?.dataset.nodeId ?? null;
 }
 
 function logRejected(error: ModelError): void {
@@ -186,14 +181,16 @@ function Sheet({ onCommandRejected = logRejected, handles = true }: CanvasProps)
     [deps, getSchema],
   );
 
-  // a drop on a point arrives in `onConnect`; only a drop on the body of a node is handled here
+  // a drop on a point arrives in `onConnect`; only a drop on the body of a node is handled here, and
+  // the node is the one under the point where the drag ended, not `event.target` (a touch's target is
+  // where it began; a name of an edge may lie on the node)
   const onConnectEnd = useCallback<OnConnectEnd>(
     (event, state) =>
       handleConnectionEnd(
         {
           from: state.fromNode?.id ?? null,
           onHandle: state.toHandle !== null,
-          over: nodeIdUnder(event.target),
+          over: nodeIdAtRelease(event),
         },
         { ...deps, getSchema, newId: () => newId('e') },
       ),
