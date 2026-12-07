@@ -18,7 +18,7 @@ import { Canvas } from './canvas';
 import { CanvasProvider, useCanvasApi } from './canvas-api';
 import { sampleSchema } from './fixtures';
 import { NODE_TYPE_MIME } from './handlers';
-import { NODE_HEIGHT, NODE_WIDTH, SNAP_STEP } from './metrics';
+import { NODE_HEIGHT, NODE_WIDTH, NOTE_HEIGHT, SNAP_STEP } from './metrics';
 
 const SHEET_WIDTH = 1000;
 const SHEET_HEIGHT = 800;
@@ -807,9 +807,38 @@ describe('Canvas palette drop', () => {
     const { nodes, layout } = store.getState().schema;
     const added = nodes.find((n) => n.type === 'queue');
     expect(added?.name).toBe('Queue');
-    expect(layout.nodes[added?.id ?? '']).toEqual({ x: 0, y: 12 });
+    expect(layout.nodes[added?.id ?? '']).toEqual({ x: 12, y: 24 });
     expect(nodeEl(added?.id ?? '')).toBeTruthy();
   });
+
+  it.each([
+    ['queue', 720, 640],
+    ['queue', 613, 508],
+    ['queue', 101, 53],
+    ['note', 613, 508],
+    ['note', 17, 29],
+  ])(
+    'keeps the centre of a dropped %s within half a grid step of the pointer at (%i, %i)',
+    (type, x, y) => {
+      const store = mount(
+        createEditorStore({
+          ...sampleSchema(),
+          nodes: [],
+          edges: [],
+          layout: { nodes: {}, edges: {} },
+        }),
+      );
+      drop(screen.getByTestId('canvas'), type, x, y);
+      const { nodes, layout } = store.getState().schema;
+      const corner = layout.nodes[nodes[0]?.id ?? ''];
+      const height = type === 'note' ? NOTE_HEIGHT : NODE_HEIGHT;
+      expect(corner).toBeDefined();
+      expect(Math.abs((corner?.x ?? 0) + NODE_WIDTH / 2 - x)).toBeLessThanOrEqual(SNAP_STEP / 2);
+      expect(Math.abs((corner?.y ?? 0) + height / 2 - y)).toBeLessThanOrEqual(SNAP_STEP / 2);
+      expect(Math.abs((corner?.x ?? 1) % SNAP_STEP)).toBe(0);
+      expect(Math.abs((corner?.y ?? 1) % SNAP_STEP)).toBe(0);
+    },
+  );
 
   it.each(['', 'teleporter', 'constructor'])('creates nothing for the value "%s"', (value) => {
     const store = mount();
@@ -903,6 +932,6 @@ describe('Canvas view on open', () => {
     act(() => store.getState().select({ nodes: [], edges: [] }));
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(viewportTransform()).toBe(before);
-    expect(layout.nodes[id]).toEqual({ x: 0, y: 12 });
+    expect(layout.nodes[id]).toEqual({ x: 12, y: 24 });
   });
 });

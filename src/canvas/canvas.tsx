@@ -185,7 +185,8 @@ function Sheet({ onCommandRejected = logRejected }: CanvasProps) {
     (event: DragEvent) =>
       handleDrop(event, {
         ...deps,
-        toFlowPosition: screenToFlowPosition,
+        // the corner is snapped once, in handleDrop; snapping the pointer here too would add the errors up
+        toFlowPosition: (screenPoint) => screenToFlowPosition(screenPoint, { snapToGrid: false }),
         newId: () => newId('n'),
       }),
     [deps, screenToFlowPosition],

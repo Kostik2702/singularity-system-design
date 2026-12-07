@@ -19,6 +19,7 @@ import {
   type DragEventLike,
   type NodeChangeDeps,
 } from './handlers';
+import { NODE_HEIGHT, NODE_WIDTH, NOTE_HEIGHT } from './metrics';
 
 const select = (id: string, selected: boolean): NodeChange => ({ id, type: 'select', selected });
 const position = (id: string, at: Point, dragging: boolean): NodeChange => ({
@@ -260,6 +261,32 @@ describe('handleDrop', () => {
       handleDrop(dragEvent('queue').event, ctx.deps);
       const command = ctx.commands[0];
       expect(command?.type === 'addNode' && command.args.position).toEqual(corner);
+    },
+  );
+
+  it.each([
+    ['queue', { x: 720, y: 640 }],
+    ['queue', { x: 613, y: 508 }],
+    ['queue', { x: 101, y: 53 }],
+    ['queue', { x: -37, y: -81 }],
+    ['queue', { x: 5, y: 7 }],
+    ['note', { x: 720, y: 640 }],
+    ['note', { x: 613, y: 508 }],
+    ['note', { x: 17, y: 29 }],
+    ['note', { x: -37, y: -81 }],
+  ])(
+    'puts the centre of a dropped %s within 6 of the unsnapped point %o and the corner on the grid',
+    (key, at) => {
+      const ctx = dropDeps({ toFlowPosition: () => at });
+      handleDrop(dragEvent(key).event, ctx.deps);
+      const command = ctx.commands[0];
+      const position = command?.type === 'addNode' ? command.args.position : undefined;
+      expect(position).toBeDefined();
+      const height = key === 'note' ? NOTE_HEIGHT : NODE_HEIGHT;
+      expect(Math.abs((position?.x ?? 1e9) + NODE_WIDTH / 2 - at.x)).toBeLessThanOrEqual(6);
+      expect(Math.abs((position?.y ?? 1e9) + height / 2 - at.y)).toBeLessThanOrEqual(6);
+      expect(Math.abs((position?.x ?? 1) % 12)).toBe(0);
+      expect(Math.abs((position?.y ?? 1) % 12)).toBe(0);
     },
   );
 
