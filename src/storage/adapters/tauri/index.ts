@@ -1,3 +1,4 @@
+import { invoke } from '@tauri-apps/api/core';
 import { open } from '@tauri-apps/plugin-dialog';
 import {
   exists as fsExists,
@@ -5,26 +6,15 @@ import {
   readDir,
   readTextFile,
   remove as fsRemove,
-  rename,
   stat,
-  writeFile,
-  writeTextFile,
 } from '@tauri-apps/plugin-fs';
 import { joinPath } from '../../adapter';
 import type { StorageAdapter, StorageEntry } from '../../adapter';
 import { StorageError } from '../../errors';
-import { tempFileName } from '../temp-file-name';
 
 // Nothing in this module touches a Tauri API at load time: every plugin call is inside a function.
 
-export { tempFileName };
-
-let tempCounter = 0;
-
-function nextNonce(): string {
-  tempCounter += 1;
-  return `${Date.now().toString(36)}${tempCounter.toString(36)}`;
-}
+const encoder = new TextEncoder();
 
 const DRIVE_ROOT = /^[A-Za-z]:$/;
 
@@ -35,10 +25,6 @@ function parentOf(path: string): string {
   const parent = path.slice(0, index);
   // "C:" alone means "the current directory of drive C" on Windows; the root needs the slash.
   return DRIVE_ROOT.test(parent) ? `${parent}/` : parent;
-}
-
-function baseOf(path: string): string {
-  return path.slice(path.lastIndexOf('/') + 1);
 }
 
 type Kind = 'file' | 'dir';
@@ -102,21 +88,18 @@ async function checkWriteTarget(path: string): Promise<void> {
   }
 }
 
-async function atomicWrite(
-  path: string,
-  write: (tempPath: string) => Promise<void>,
-): Promise<void> {
+/**
+ * The write is done by our own Rust command, not by the fs plugin: it writes a hidden temporary file next
+ * to the target, flushes it to the disk, renames it over the target and flushes the folder, so a power
+ * loss leaves the old file or the new one (the plugin's write never flushes). It checks the path against
+ * the fs scope itself and removes its temporary file on any error. The bytes travel as the raw request
+ * body and the path as a header, like the plugin's own `write_file`.
+ */
+async function atomicWrite(path: string, bytes: Uint8Array): Promise<void> {
   await checkWriteTarget(path);
-  const tempPath = joinPath(parentOf(path), tempFileName(baseOf(path), nextNonce()));
   try {
-    await write(tempPath);
-    await rename(tempPath, path);
+    await invoke('write_file_atomic', bytes, { headers: { path: encodeURIComponent(path) } });
   } catch (cause) {
-    try {
-      await fsRemove(tempPath);
-    } catch {
-      // Best effort: the temporary file may not exist yet, and the original error matters more.
-    }
     throw new StorageError('io', `Write failed: ${path}`, { path, cause });
   }
 }
@@ -131,12 +114,12 @@ export function createTauriStorage(): StorageAdapter {
     },
 
     writeText(path, text) {
-      return atomicWrite(path, (tempPath) => writeTextFile(tempPath, text));
+      return atomicWrite(path, encoder.encode(text));
     },
 
     writeBytes(path, bytes) {
-      const copy = bytes.slice();
-      return atomicWrite(path, (tempPath) => writeFile(tempPath, copy));
+      // Copied now: the caller may reuse its buffer while the checks before the write are awaited.
+      return atomicWrite(path, bytes.slice());
     },
 
     async exists(path) {

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { isTempFileName } from '../adapters/temp-file-name';
-import { fake, fsModule } from '../adapters/tauri/fake-plugin-fs';
+import { fake, fsModule, ipc } from '../adapters/tauri/fake-plugin-fs';
 import { createTauriStorage } from '../adapters/tauri';
 import type { StorageAdapter } from '../adapter';
 import { createProject, createSchema, listProjects, openProject } from './index';
@@ -58,9 +58,11 @@ const FOREIGN_ROOT = [
 const FOREIGN_SCHEMAS = ['.DS_Store', '.dirnamed.k4.tmp', '.gitignore', '.hidden.tmp', 'notes.tmp'];
 
 describe('isTempFileName', () => {
-  it('accepts the names tempFileName makes and nothing else', () => {
+  it('accepts the names the write command makes and nothing else', () => {
     expect(isTempFileName('.project.json.k1a.tmp')).toBe(true);
     expect(isTempFileName('.a.txt.x1.tmp')).toBe(true);
+    // As the Rust command names it: pid, nanoseconds and counter in hex, apart by `g`.
+    expect(isTempFileName('.a.txt.14ebbg18eef51dbdacf8c8g4.tmp')).toBe(true);
     for (const name of [
       'notes.tmp',
       '.hidden.tmp',
@@ -155,7 +157,7 @@ describe('createSchema with the Tauri adapter: the project folder is gone', () =
     const project = unwrap(await createProject(storage, ROOT, 'Chat App'));
     await storage.remove(project.dir);
     fsModule.mkdir.mockClear();
-    fsModule.writeTextFile.mockClear();
+    ipc.invoke.mockClear();
 
     const result = await createSchema(storage, project, 'Second');
 
@@ -166,7 +168,8 @@ describe('createSchema with the Tauri adapter: the project folder is gone', () =
     expect(await storage.exists(project.dir)).toBe(false);
     expect(fake.names(ROOT)).toEqual([]);
     expect(fsModule.mkdir).not.toHaveBeenCalled();
-    expect(fsModule.writeTextFile).not.toHaveBeenCalled();
+    // Every write goes through the write command; none was attempted.
+    expect(ipc.invoke).not.toHaveBeenCalled();
   });
 
   it('returns not_found after the folder was renamed, and leaves the renamed folder as it was', async () => {

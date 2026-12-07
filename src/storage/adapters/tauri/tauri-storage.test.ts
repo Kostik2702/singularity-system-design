@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { StorageError } from '../../errors';
 import type { StorageErrorCode } from '../../errors';
 import { describeStorageContract } from '../contract';
-import { fake, fsModule } from './fake-plugin-fs';
-import { createTauriStorage, pickDirectory, tempFileName } from './index';
+import { fake, fsModule, ipc } from './fake-plugin-fs';
+import { createTauriStorage, pickDirectory } from './index';
 
 vi.mock('@tauri-apps/plugin-fs', async () => (await import('./fake-plugin-fs')).fsModule);
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn() }));
@@ -48,25 +48,55 @@ describe('tauri storage: plugin calls', () => {
     expect(fsModule.readTextFile).toHaveBeenCalledExactlyOnceWith('/work/a.txt');
   });
 
-  it('writeText writes a temporary sibling, renames it over the target, writes nothing else', async () => {
-    await storage.writeText('/work/a.txt', 'hi');
-    expect(fsModule.writeTextFile).toHaveBeenCalledTimes(1);
-    const [tempPath, data] = fsModule.writeTextFile.mock.calls[0] ?? [];
-    expect(data).toBe('hi');
-    expect(tempPath).not.toBe('/work/a.txt');
-    expect(tempPath).toMatch(/^\/work\/\.a\.txt\..+\.tmp$/);
-    expect(fsModule.rename).toHaveBeenCalledExactlyOnceWith(tempPath, '/work/a.txt');
+  it('writeText sends the UTF-8 bytes and the encoded path to write_file_atomic, nothing else writes', async () => {
+    await storage.writeText('/work/ü.txt', 'hi ü');
+    expect(ipc.invoke).toHaveBeenCalledTimes(1);
+    const [command, body, options] = ipc.invoke.mock.calls[0] ?? [];
+    expect(command).toBe('write_file_atomic');
+    expect(new TextDecoder().decode(body as Uint8Array)).toBe('hi ü');
+    expect(options).toEqual({ headers: { path: encodeURIComponent('/work/ü.txt') } });
+    expect(fsModule.writeTextFile).not.toHaveBeenCalled();
     expect(fsModule.writeFile).not.toHaveBeenCalled();
+    expect(fsModule.rename).not.toHaveBeenCalled();
     expect(fsModule.mkdir).not.toHaveBeenCalled();
   });
 
-  it('writeBytes goes through writeFile with the bytes, then rename', async () => {
+  it('a path with spaces and non-ASCII letters reaches the command intact', async () => {
+    await storage.mkdir('/work/мой проект');
+    await storage.writeText('/work/мой проект/a#b?.json', 'x');
+    expect(await storage.readText('/work/мой проект/a#b?.json')).toBe('x');
+    expect(ipc.invoke.mock.calls[0]?.[2]).toEqual({
+      headers: { path: encodeURIComponent('/work/мой проект/a#b?.json') },
+    });
+  });
+
+  it('writeBytes sends the bytes themselves through the same command', async () => {
     await storage.writeBytes('/work/b.bin', new Uint8Array([1, 2, 3]));
-    expect(fsModule.writeFile).toHaveBeenCalledTimes(1);
-    const [tempPath, data] = fsModule.writeFile.mock.calls[0] ?? [];
-    expect(data).toEqual(new Uint8Array([1, 2, 3]));
-    expect(fsModule.rename).toHaveBeenCalledExactlyOnceWith(tempPath, '/work/b.bin');
+    expect(ipc.invoke).toHaveBeenCalledTimes(1);
+    const [command, body, options] = ipc.invoke.mock.calls[0] ?? [];
+    expect(command).toBe('write_file_atomic');
+    expect(Array.from(body as Uint8Array)).toEqual([1, 2, 3]);
+    expect(options).toEqual({ headers: { path: encodeURIComponent('/work/b.bin') } });
+    expect(fsModule.writeFile).not.toHaveBeenCalled();
     expect(fsModule.writeTextFile).not.toHaveBeenCalled();
+  });
+
+  it('writeBytes keeps the bytes it was given even if the caller reuses the buffer at once', async () => {
+    const buffer = new Uint8Array([7, 8, 9]);
+    const pending = storage.writeBytes('/work/c.bin', buffer);
+    buffer.fill(0);
+    await pending;
+    expect(Array.from(ipc.invoke.mock.calls[0]?.[1] as Uint8Array)).toEqual([7, 8, 9]);
+  });
+
+  it('a write to a missing folder or below a file is refused before the command is called', async () => {
+    expect(await codeOf(storage.writeText('/work/missing/a.txt', 'x'))).toBe('not_found');
+    await storage.writeText('/work/file', 'x');
+    ipc.invoke.mockClear();
+    expect(await codeOf(storage.writeText('/work/file/a.txt', 'x'))).toBe('not_a_directory');
+    await storage.mkdir('/work/dir');
+    expect(await codeOf(storage.writeBytes('/work/dir', new Uint8Array([1])))).toBe('io');
+    expect(ipc.invoke).not.toHaveBeenCalled();
   });
 
   it('exists calls the plugin exists only', async () => {
@@ -100,10 +130,6 @@ describe('tauri storage: plugin calls', () => {
 
   it('join is synchronous and equals joinPath', () => {
     expect(storage.join('/work', 'a/', '/b')).toBe('/work/a/b');
-  });
-
-  it('tempFileName is a hidden sibling name built from the target name and a nonce', () => {
-    expect(tempFileName('a.txt', 'x1')).toBe('.a.txt.x1.tmp');
   });
 });
 
@@ -148,52 +174,52 @@ describe('tauri storage: atomic write', () => {
 
   beforeEach(() => fake.reset());
 
-  it('a failing rename: io, temporary file removed, the old content still readable', async () => {
+  it('a failing command: io with its error as cause, the old content still readable, nothing left', async () => {
     await storage.writeText('/work/a.txt', 'old');
-    const cause = fake.failOn('rename');
+    const cause = fake.failOn('write_file_atomic');
     const error = await errorOf(storage.writeText('/work/a.txt', 'new'));
     expect(error.code).toBe('io');
     expect(error.cause).toBe(cause);
-    expect(fake.names('/work')).toEqual(['a.txt']);
-    expect(await storage.readText('/work/a.txt')).toBe('old');
-    const tempPath = fsModule.writeTextFile.mock.calls.at(-1)?.[0];
-    expect(fsModule.remove).toHaveBeenCalledWith(tempPath);
-  });
-
-  it('a failing writeTextFile to the temporary file: io, nothing left, the old content intact', async () => {
-    await storage.writeText('/work/a.txt', 'old');
-    fake.failOn('writeTextFile', (path) => path.endsWith('.tmp'));
-    expect(await codeOf(storage.writeText('/work/a.txt', 'new'))).toBe('io');
+    expect(error.path).toBe('/work/a.txt');
     expect(fake.names('/work')).toEqual(['a.txt']);
     expect(await storage.readText('/work/a.txt')).toBe('old');
   });
 
-  it('a failing writeFile (bytes): io, nothing left, the old content intact', async () => {
+  it('a failing command for bytes: io, the old bytes intact', async () => {
     await storage.writeBytes('/work/b.bin', new Uint8Array([0x6f]));
-    fake.failOn('writeFile');
+    fake.failOn('write_file_atomic');
     expect(await codeOf(storage.writeBytes('/work/b.bin', new Uint8Array([0x6e])))).toBe('io');
     expect(fake.names('/work')).toEqual(['b.bin']);
     expect(await storage.readText('/work/b.bin')).toBe('o');
   });
 
-  it('a failing cleanup does not hide the original io error', async () => {
-    await storage.writeText('/work/a.txt', 'old');
-    const cause = fake.failOn('rename');
-    fake.failOn('remove');
-    const error = await errorOf(storage.writeText('/work/a.txt', 'new'));
-    expect(error.code).toBe('io');
-    expect(error.cause).toBe(cause);
-  });
-
-  it('a failed write of a new file leaves no file and no temporary file', async () => {
-    fake.failOn('rename');
+  it('a failed write of a new file leaves no file', async () => {
+    fake.failOn('write_file_atomic');
     expect(await codeOf(storage.writeText('/work/new.txt', 'x'))).toBe('io');
     expect(fake.names('/work')).toEqual([]);
   });
 
-  it('a successful write does not call remove', async () => {
+  it('a path the scope refuses is io (the command rejects with a message, not a code)', async () => {
+    ipc.invoke.mockRejectedValueOnce('forbidden path: /etc/x, it is not allowed by the fs scope');
+    const error = await errorOf(storage.writeText('/work/a.txt', 'x'));
+    expect(error.code).toBe('io');
+    expect(error.cause).toBe('forbidden path: /etc/x, it is not allowed by the fs scope');
+    expect(fake.names('/work')).toEqual([]);
+  });
+
+  it("writes no temporary file itself and does not clean up: that is the command's job", async () => {
     await storage.writeText('/work/a.txt', 'x');
+    fake.failOn('write_file_atomic');
+    await codeOf(storage.writeText('/work/a.txt', 'y'));
     expect(fsModule.remove).not.toHaveBeenCalled();
+    expect(fsModule.rename).not.toHaveBeenCalled();
+  });
+
+  it('a successful write replaces the whole content', async () => {
+    await storage.writeText('/work/a.txt', 'a longer old content');
+    await storage.writeText('/work/a.txt', 'new');
+    expect(await storage.readText('/work/a.txt')).toBe('new');
+    expect(fake.names('/work')).toEqual(['a.txt']);
   });
 });
 

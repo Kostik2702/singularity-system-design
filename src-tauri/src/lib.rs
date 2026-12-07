@@ -1,6 +1,11 @@
+mod atomic_write;
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
   let builder = tauri::Builder::default()
+    // The debug self-check below sets its own handler list (the last `invoke_handler` call wins) and repeats
+    // this command in it.
+    .invoke_handler(tauri::generate_handler![atomic_write::write_file_atomic])
     .plugin(tauri_plugin_fs::init())
     .plugin(tauri_plugin_dialog::init())
     // Must come after the fs plugin: it restores and saves the fs scope that the folder dialog extends.
@@ -254,6 +259,7 @@ mod selfcheck {
     };
     builder
       .invoke_handler(tauri::generate_handler![
+        crate::atomic_write::write_file_atomic,
         ssd_selfcheck_prepare,
         ssd_selfcheck_report
       ])
@@ -434,6 +440,15 @@ mod selfcheck {
     exists: async (p) => String(await fsCall('exists', { path: p })),
     remove: (p, recursive) => fsCall('remove', { path: p, options: { recursive: !!recursive } }),
     rename: (a, b) => fsCall('rename', { oldPath: a, newPath: b }),
+    // The app's own command (SSD-109): not a plugin command, so it checks the scope itself.
+    writeAtomic: (p, t) => I.invoke('write_file_atomic', enc.encode(t), { headers: { path: encodeURIComponent(p) } }),
+  };
+  // Write twice (create, then replace) through the atomic command, read it back, and report leftover temporary files.
+  const atomicRoundTrip = async (p, dir) => {
+    await ops.writeAtomic(p, 'first');
+    await ops.writeAtomic(p, 'second');
+    const left = (await fsCall('read_dir', { path: dir })).map((e) => e.name).filter((n) => n.endsWith('.tmp'));
+    return (await ops.read(p)) + '|' + left.join(',');
   };
   async function attempt(id, op, path, expect, fn, want) {
     let outcome, error = null, value = null;
@@ -470,6 +485,7 @@ mod selfcheck {
   await allow('projects-rename-dot-temp', 'rename', j(root, 'p1/project.json'), () => ops.rename(j(root, 'p1/.project.json.k1.tmp'), j(root, 'p1/project.json')));
   await allow('projects-read', 'read', j(root, 'p1/project.json'), () => ops.read(j(root, 'p1/project.json')), '{"v":2}');
   await allow('projects-write-bytes', 'write', j(root, 'p1/image.png'), () => ops.writeBytes(j(root, 'p1/image.png')));
+  await allow('projects-write-atomic', 'write', j(root, 'p1/atomic.json'), () => atomicRoundTrip(j(root, 'p1/atomic.json'), j(root, 'p1')), 'second|');
   await allow('projects-list', 'list', root, () => ops.list(root));
   await allow('projects-stat', 'stat', j(root, 'p1'), () => ops.stat(j(root, 'p1')), 'true');
   await allow('projects-exists', 'exists', j(root, 'p1'), () => ops.exists(j(root, 'p1')), 'true');
@@ -481,6 +497,7 @@ mod selfcheck {
   await allow('config-rename-dot-temp', 'rename', j(cfg, 'settings.json'), () => ops.rename(j(cfg, '.settings.json.k1.tmp'), j(cfg, 'settings.json')));
   await allow('config-read', 'read', j(cfg, 'settings.json'), () => ops.read(j(cfg, 'settings.json')), '{"theme":"dark"}');
   await allow('config-remove-file', 'remove', j(cfg, 'settings.json'), () => ops.remove(j(cfg, 'settings.json')));
+  await allow('config-write-atomic', 'write', j(cfg, 'atomic.json'), () => atomicRoundTrip(j(cfg, 'atomic.json'), cfg), 'second|');
   // The two parents the adapter probes when a folder is missing (exists + stat only).
   await allow('probe-exists-documents', 'exists', plan.documents, () => ops.exists(plan.documents), 'true');
   await allow('probe-stat-documents', 'stat', plan.documents, () => ops.stat(plan.documents), 'true');
@@ -496,6 +513,14 @@ mod selfcheck {
   await deny('outside-exists-home', 'exists', plan.home, () => ops.exists(plan.home));
   await deny('outside-mkdir-home', 'mkdir', j(plan.home, 'ssd-outside-dir'), () => ops.mkdir(j(plan.home, 'ssd-outside-dir')));
   await deny('outside-write-documents-root', 'write', j(plan.documents, 'ssd-outside.txt'), () => ops.write(j(plan.documents, 'ssd-outside.txt'), 'x'));
+  await deny('outside-atomic-write-home', 'write', j(plan.home, 'ssd-outside.txt'), () => ops.writeAtomic(j(plan.home, 'ssd-outside.txt'), 'x'));
+  await deny('outside-atomic-write-documents-root', 'write', j(plan.documents, 'ssd-outside.txt'), () => ops.writeAtomic(j(plan.documents, 'ssd-outside.txt'), 'x'));
+  await deny('outside-atomic-write-prefix-sibling', 'write', j(plan.documents, 'singularity-system-design-evil/x.txt'), () => ops.writeAtomic(j(plan.documents, 'singularity-system-design-evil/x.txt'), 'x'));
+  await deny('outside-atomic-write-dotdot-escape', 'write', j(root, '../ssd-escape.txt'), () => ops.writeAtomic(j(root, '../ssd-escape.txt'), 'x'));
+  await deny('outside-atomic-write-other-app-config', 'write', j(plan.config, 'ssd-other-app/x.txt'), () => ops.writeAtomic(j(plan.config, 'ssd-other-app/x.txt'), 'x'));
+  await deny('outside-atomic-write-scope-state-file', 'write', j(plan.appDataDir, '.persisted-scope'), () => ops.writeAtomic(j(plan.appDataDir, '.persisted-scope'), 'x'));
+  // The plugin matches deny patterns case-insensitively; on a file system that does not tell the case apart this is the same file.
+  await deny('outside-atomic-write-scope-state-file-upper-case', 'write', j(plan.appDataDir, '.PERSISTED-SCOPE'), () => ops.writeAtomic(j(plan.appDataDir, '.PERSISTED-SCOPE'), 'x'));
   await deny('outside-write-prefix-sibling', 'write', j(plan.documents, 'singularity-system-design-evil/x.txt'), () => ops.write(j(plan.documents, 'singularity-system-design-evil/x.txt'), 'x'));
   await deny('outside-list-documents', 'list', plan.documents, () => ops.list(plan.documents));
   await deny('outside-remove-documents', 'remove', plan.documents, () => ops.remove(plan.documents, false));
@@ -505,6 +530,7 @@ mod selfcheck {
   await deny('outside-write-scope-state-file', 'write', j(plan.appDataDir, '.persisted-scope'), () => ops.write(j(plan.appDataDir, '.persisted-scope'), 'x'));
   if (plan.unix) {
     await deny('outside-write-through-symlink', 'write', j(plan.home, 'ssd-outside-target/x.txt'), () => ops.write(j(root, 'link-out/x.txt'), 'x'));
+    await deny('outside-atomic-write-through-symlink', 'write', j(plan.home, 'ssd-outside-target/x.txt'), () => ops.writeAtomic(j(root, 'link-out/x.txt'), 'x'));
   }
   // A folder outside the allowed ones, chosen in the dialog.
   if (plan.extra) {
@@ -512,16 +538,20 @@ mod selfcheck {
     if (plan.extraMode === 'denied') {
       await deny('extra-before-grant-write', 'write', j(x, 'x.txt'), () => ops.write(j(x, 'x.txt'), 'x'));
       await deny('extra-before-grant-list', 'list', x, () => ops.list(x));
+      await deny('extra-before-grant-atomic-write', 'write', j(x, 'x.txt'), () => ops.writeAtomic(j(x, 'x.txt'), 'x'));
     } else {
       await allow('extra-mkdir-nested', 'mkdir', j(x, 'sub'), () => ops.mkdir(j(x, 'sub')));
       await allow('extra-write-dot-temp', 'write', j(x, 'sub/.f.txt.k1.tmp'), () => ops.write(j(x, 'sub/.f.txt.k1.tmp'), 'f'));
       await allow('extra-rename-dot-temp', 'rename', j(x, 'sub/f.txt'), () => ops.rename(j(x, 'sub/.f.txt.k1.tmp'), j(x, 'sub/f.txt')));
       await allow('extra-read-nested', 'read', j(x, 'sub/f.txt'), () => ops.read(j(x, 'sub/f.txt')), 'f');
+      await allow('extra-write-atomic', 'write', j(x, 'sub/atomic.json'), () => atomicRoundTrip(j(x, 'sub/atomic.json'), j(x, 'sub')), 'second|');
       await allow('extra-list', 'list', x, () => ops.list(x));
       await allow('extra-remove-nested', 'remove', j(x, 'sub'), () => ops.remove(j(x, 'sub'), true));
     }
     await deny('extra-sibling-write', 'write', x + '-evil/x.txt', () => ops.write(x + '-evil/x.txt', 'x'));
     await deny('extra-parent-write', 'write', j(x, '../ssd-extra-parent.txt'), () => ops.write(j(x, '../ssd-extra-parent.txt'), 'x'));
+    await deny('extra-sibling-atomic-write', 'write', x + '-evil/x.txt', () => ops.writeAtomic(x + '-evil/x.txt', 'x'));
+    await deny('extra-parent-atomic-write', 'write', j(x, '../ssd-extra-parent.txt'), () => ops.writeAtomic(j(x, '../ssd-extra-parent.txt'), 'x'));
   }
 
   // CSP: what the page may and may not do (a block is confirmed by the browser's own violation event).

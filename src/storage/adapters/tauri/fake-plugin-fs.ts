@@ -10,6 +10,12 @@ import { vi } from 'vitest';
 // - rename replaces an existing non-directory target and rejects when the source is missing.
 // - mkdir with recursive creates ancestors and accepts an existing directory; it rejects through a file.
 // - remove rejects for a missing path and for a non-empty directory unless recursive is set.
+// The adapter writes files through our own Rust command `write_file_atomic`, not through the plugin. The real
+// `invoke` of @tauri-apps/api/core runs on top of `window.__TAURI_INTERNALS__.invoke`; importing this module
+// installs `ipc.invoke` there, so the fake sits at the native boundary and every test that uses the fake
+// disk gets the fake command. It stands in for what the Rust tests of the command prove: the bytes land in
+// the target as a whole or not at all, it never creates the parent, it rejects when the target is a
+// directory, and it leaves no temporary file behind on an error.
 
 type Node = { kind: 'dir' } | { kind: 'file'; bytes: Uint8Array };
 
@@ -155,6 +161,27 @@ export const fsModule = {
   }),
 };
 
+export const ipc = {
+  invoke: vi.fn(
+    async (command: string, args?: unknown, options?: { headers?: Record<string, string> }) => {
+      if (command !== 'write_file_atomic') throw new Error(`Command ${command} not found`);
+      const encodedPath = options?.headers?.['path'];
+      if (encodedPath === undefined || !ArrayBuffer.isView(args)) {
+        throw new Error('write_file_atomic: a raw body and a path header are required');
+      }
+      put(
+        decodeURIComponent(encodedPath),
+        new Uint8Array(args.buffer, args.byteOffset, args.byteLength),
+        'write_file_atomic',
+      );
+    },
+  ),
+};
+
+(window as unknown as { __TAURI_INTERNALS__: unknown }).__TAURI_INTERNALS__ = {
+  invoke: ipc.invoke,
+};
+
 export const fake = {
   /** Empties the file system (leaving the directory /work) and clears call records and injected failures. */
   reset(): void {
@@ -162,9 +189,13 @@ export const fake = {
     failures.length = 0;
     nodes.set('/work', { kind: 'dir' });
     for (const mock of Object.values(fsModule)) mock.mockClear();
+    ipc.invoke.mockClear();
   },
   /** Makes plugin function `fn` reject for paths accepted by `match`; returns the error it will throw. */
-  failOn(fn: keyof typeof fsModule, match: (path: string) => boolean = () => true): Error {
+  failOn(
+    fn: keyof typeof fsModule | 'write_file_atomic',
+    match: (path: string) => boolean = () => true,
+  ): Error {
     const error = new Error(`injected ${fn} failure`);
     failures.push({ fn, match, error });
     return error;
