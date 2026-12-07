@@ -32,6 +32,24 @@ for (const theme of THEMES) {
     await openGallery(page, theme);
     await expect(page).toHaveScreenshot(`gallery-${theme}.png`, SCREENSHOT_OPTIONS);
   });
+
+  // Общий снимок идёт с допуском по умолчанию (threshold 0.2): смена оттенка при близкой
+  // яркости его не краснит. Раздел Color снимается отдельно, без допуска, чтобы любой токен был виден.
+  test(`снимок раздела Color, тема ${theme}: совпадает с эталоном без допуска`, async ({
+    page,
+  }) => {
+    test.skip(process.platform !== 'darwin', PIXEL_SKIP_REASON);
+    await openGallery(page, theme);
+    const section = page.locator('main > section', {
+      has: page.getByRole('heading', { name: 'Color', exact: true }),
+    });
+    await expect(section).toHaveScreenshot(`color-${theme}.png`, {
+      animations: 'disabled',
+      caret: 'hide',
+      threshold: 0,
+      maxDiffPixels: 0,
+    });
+  });
 }
 
 test('снимки тёмной и светлой тем различаются', async ({ page }) => {
