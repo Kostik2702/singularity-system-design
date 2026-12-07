@@ -19,8 +19,10 @@
 //! there the rename relies on the NTFS metadata journal. A failed folder flush after the rename is logged,
 //! not returned: the file is already replaced and its content flushed.
 //!
-//! The command is not covered by a capability permission, so it checks the path itself, against the same
-//! scope the fs plugin's commands use (see `Policy`): both the target and the temporary file.
+//! The command is granted by the app permission `allow-write-file-atomic` (permissions/app/write-file-atomic.toml),
+//! which capabilities/default.json gives to the `main` window only. The path is checked again inside the command,
+//! as a second defence, against the same scope the fs plugin's commands use (see `Policy`): both the target and
+//! the temporary file.
 
 use std::ffi::OsString;
 use std::fs::{self, OpenOptions};
