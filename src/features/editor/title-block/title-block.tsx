@@ -30,7 +30,7 @@ function Cell({
 }) {
   return (
     <div className={`min-w-0 border-border px-2.5 py-1.5 ${className}`}>
-      <dt className="text-caption text-faint">{label}</dt>
+      <dt className="text-key text-faint">{label}</dt>
       <dd data-testid={testId} className="truncate text-caption text-text">
         {value}
       </dd>

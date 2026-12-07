@@ -104,8 +104,8 @@ export function ProjectsScreen({ onOpen }: ProjectsScreenProps) {
       <main className="mx-auto flex w-full max-w-[880px] flex-col gap-6 px-6 py-12">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="flex flex-col gap-1.5">
-            <h1 className="text-title">{t('projects.title')}</h1>
-            <p className="text-body text-muted">{t('projects.subtitle')}</p>
+            <h1 className="text-display">{t('projects.title')}</h1>
+            <p className="text-lead text-muted">{t('projects.subtitle')}</p>
           </div>
           <Dialog
             open={dialogOpen}
@@ -168,7 +168,7 @@ export function ProjectsScreen({ onOpen }: ProjectsScreenProps) {
                 {'error' in listing ? (
                   <button type="button" disabled data-testid="project-row" className={rowClass}>
                     <Icon name="folder" className="text-accent" />
-                    <span className="min-w-48 flex-1 basis-48 truncate font-semibold">
+                    <span className="min-w-48 flex-1 basis-48 truncate text-lead font-semibold">
                       {listing.dir}
                     </span>
                     <span className="text-danger">
@@ -185,7 +185,7 @@ export function ProjectsScreen({ onOpen }: ProjectsScreenProps) {
                     onClick={() => onOpen({ dir: listing.dir, manifest: listing.manifest })}
                   >
                     <Icon name="folder" className="text-accent" />
-                    <span className="min-w-48 flex-1 basis-48 truncate font-semibold">
+                    <span className="min-w-48 flex-1 basis-48 truncate text-lead font-semibold">
                       {listing.manifest.name}
                     </span>
                     <span className="w-20 text-muted">

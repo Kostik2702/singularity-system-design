@@ -100,6 +100,22 @@ describe('ProjectsScreen: список', () => {
     expect(screen.getByTestId('projects-list')).toBeTruthy();
   });
 
+  it('размеры текста из токенов: h1 display, подзаголовок и название проекта lead', async () => {
+    const storage = new MemoryStorage();
+    await seedCounts(storage);
+    setup({ storage });
+    await waitFor(() => expect(rows()).toHaveLength(3));
+    const classes = (el: Element | null | undefined) => (el?.className ?? '').split(' ');
+    const heading = screen.getByRole('heading', { level: 1 });
+    expect(classes(heading)).toContain('text-display');
+    expect(classes(heading)).not.toContain('text-title');
+    const subtitle = screen.getByText('Each project is a folder of diagrams on your disk.');
+    expect(classes(subtitle)).toContain('text-lead');
+    expect(classes(subtitle)).not.toContain('text-body');
+    const name = within(rowOf('One')).getByText('One');
+    expect(classes(name)).toContain('text-lead');
+  });
+
   it('русский язык: форма числительного и дата на русском', async () => {
     const storage = new MemoryStorage();
     await seedCounts(storage);

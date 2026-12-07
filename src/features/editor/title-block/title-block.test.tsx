@@ -27,6 +27,16 @@ describe('TitleBlock', () => {
     expect(screen.getByTestId('title-block-modified').textContent).toBe('December 6, 2026');
   });
 
+  it('sets the labels in the 11px key size and the values in the caption size', () => {
+    render(<TitleBlock {...props} />);
+    const labels = screen.getByTestId('title-block').querySelectorAll('dt');
+    expect(labels).toHaveLength(4);
+    for (const dt of labels) expect(dt.className.split(' ')).toContain('text-key');
+    expect(screen.getByTestId('title-block-project').className.split(' ')).toContain(
+      'text-caption',
+    );
+  });
+
   it('formats the date for the current interface language', async () => {
     await setLanguage('ru');
     render(<TitleBlock {...props} />);

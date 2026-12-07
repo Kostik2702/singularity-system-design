@@ -103,10 +103,14 @@ describe('tokens: sizes and text', () => {
       '--radius-sm': '4px',
       '--radius-md': '6px',
       '--radius-lg': '8px',
+      '--text-display': '28px',
+      '--text-display--font-weight': '600',
+      '--text-lead': '14px',
       '--text-title': '15px',
       '--text-title--font-weight': '600',
       '--text-body': '13px',
       '--text-caption': '12px',
+      '--text-key': '11px',
       '--text-mono': '12px',
     });
   });

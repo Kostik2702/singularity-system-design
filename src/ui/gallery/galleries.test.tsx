@@ -46,7 +46,7 @@ const stateful = [
 ];
 
 describe('галереи компонентов', () => {
-  it('найдены все двенадцать файлов галереи', () => {
+  it('найдены все тринадцать файлов галереи', () => {
     expect(
       entries.map(([path]) => path.split('/').pop()?.replace('.gallery.tsx', '')).sort(),
     ).toEqual([
@@ -62,6 +62,7 @@ describe('галереи компонентов', () => {
       'switch',
       'textarea',
       'tooltip',
+      'typography',
     ]);
   });
 
@@ -108,9 +109,9 @@ describe('галереи компонентов', () => {
     },
   );
 
-  it('без состояний только Icon: список stateful не сужается молча', () => {
+  it('без состояний только Icon и Typography: список stateful не сужается молча', () => {
     const titles = entries.map(([, mod]) => mod.default.title);
-    expect(titles.filter((t) => !stateful.includes(t))).toEqual(['Icon']);
+    expect(titles.filter((t) => !stateful.includes(t))).toEqual(['Icon', 'Typography']);
     expect(titles.filter((t) => stateful.includes(t))).toHaveLength(stateful.length);
   });
 });
