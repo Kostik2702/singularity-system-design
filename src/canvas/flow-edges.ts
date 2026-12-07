@@ -20,11 +20,6 @@ export interface SchemaEdgeData extends Record<string, unknown> {
   typeKey: string;
   /** What is written on the line: the edge's name, else the label of its type. */
   label: string;
-  /**
-   * The z-index of the layer of names: above the line that React Flow raised highest, so that no
-   * line crosses a name. The names are drawn by `EdgeLabel`, outside of the edges.
-   */
-  labelLayer: number;
 }
 
 /** The edge of a node to itself: it has no other node to run to, so it is its own component (self-loop-edge.tsx). */
@@ -72,6 +67,28 @@ export function edgeColor(selected: boolean): string {
  */
 export const EDGE_RAISE = 1000;
 
+/**
+ * The z-index of the layer of names: above the line that React Flow raised highest, so that no line
+ * crosses a name. The names are drawn by `EdgeLabel`, outside of the edges, and read this from the
+ * sheet (`LabelLayerContext`), not from the edge: it moves with every selection, and an edge that
+ * held it would be made anew for each of them. React Flow raises an edge by `EDGE_RAISE` for being
+ * selected and again for each of its nodes that is selected, so the highest line is the sum over one edge.
+ */
+export function labelLayer(
+  schema: SchemaFile,
+  selectedIds: ReadonlySet<string>,
+  selectedNodeIds: ReadonlySet<string>,
+): number {
+  let layer = 0;
+  for (const edge of schema.edges) {
+    const raised =
+      (selectedIds.has(edge.id) ? EDGE_RAISE : 0) +
+      (selectedNodeIds.has(edge.from.node) || selectedNodeIds.has(edge.to.node) ? EDGE_RAISE : 0);
+    if (raised > layer) layer = raised;
+  }
+  return layer;
+}
+
 /** The name of the edge; without one (or with a blank one) the label of the type, for an unknown type its key. */
 export function edgeLabel(edge: SchemaEdge): string {
   const name = edge.name?.trim();
@@ -106,7 +123,6 @@ interface EdgeEntry {
   from: string;
   to: string;
   selected: boolean;
-  labelLayer: number;
   /** Where the two ends are: the sides of the line follow them. */
   ends: readonly [number, number, number, number];
   flow: SchemaFlowEdge;
@@ -116,39 +132,26 @@ export type FlowEdges = (
   schema: SchemaFile,
   selectedIds: ReadonlySet<string>,
   dragged?: ReadonlyMap<string, Point>,
-  selectedNodeIds?: ReadonlySet<string>,
 ) => SchemaFlowEdge[];
 
 const NOT_DRAGGED: ReadonlyMap<string, Point> = new Map();
-const NO_NODES: ReadonlySet<string> = new Set();
 
 /**
  * A converter of editor state to React Flow edges that remembers what it returned: an edge whose
- * inputs (type, name, ends, positions of the ends, selection, layer of names) are the same as last
+ * inputs (type, name, ends, positions of the ends, selection) are the same as last
  * time comes back as the very same object, so React Flow redraws only the edges that changed. The
  * inputs are compared by value, not by the reference of the schema edge: an undo hands out copies
- * of untouched edges. Only the latest call is remembered, so removed edges are not kept. When the
- * layer of names moves, it is part of every edge and all of them are made anew.
+ * of untouched edges. Only the latest call is remembered, so removed edges are not kept. The layer of
+ * names is not an input: it is not in the edge (`labelLayer`).
  * `dragged` holds positions of nodes that are being dragged right now, so the line follows the node.
- * `selectedNodeIds` only decides how high the layer of names goes: it must lie over the edges that
- * React Flow raised for the selected nodes. The `waypoints` of the layout are not read: the line is
+ * The `waypoints` of the layout are not read: the line is
  * always drawn by React Flow, and the file keeps them as they are.
  */
 export function createFlowEdges(): FlowEdges {
   let entries = new Map<string, EdgeEntry>();
   let previous: SchemaFlowEdge[] = [];
-  return (schema, selectedIds, dragged = NOT_DRAGGED, selectedNodeIds = NO_NODES) => {
+  return (schema, selectedIds, dragged = NOT_DRAGGED) => {
     const position = (id: string) => dragged.get(id) ?? layoutPosition(schema, id);
-    const labelLayer = Math.max(
-      0,
-      ...schema.edges.map(
-        (edge) =>
-          (selectedIds.has(edge.id) ? EDGE_RAISE : 0) +
-          (selectedNodeIds.has(edge.from.node) || selectedNodeIds.has(edge.to.node)
-            ? EDGE_RAISE
-            : 0),
-      ),
-    );
     const next = new Map<string, EdgeEntry>();
     const flows = schema.edges.map((edge) => {
       const source = position(edge.from.node);
@@ -162,7 +165,6 @@ export function createFlowEdges(): FlowEdges {
         entry.from === edge.from.node &&
         entry.to === edge.to.node &&
         entry.selected === selected &&
-        entry.labelLayer === labelLayer &&
         entry.ends[0] === source.x &&
         entry.ends[1] === source.y &&
         entry.ends[2] === target.x &&
@@ -171,14 +173,13 @@ export function createFlowEdges(): FlowEdges {
         next.set(edge.id, entry);
         return entry.flow;
       }
-      const flow = buildFlowEdge(edge, source, target, selected, labelLayer);
+      const flow = buildFlowEdge(edge, source, target, selected);
       next.set(edge.id, {
         type: edge.type,
         name: edge.name,
         from: edge.from.node,
         to: edge.to.node,
         selected,
-        labelLayer,
         ends: [source.x, source.y, target.x, target.y],
         flow,
       });
@@ -198,7 +199,6 @@ function buildFlowEdge(
   source: Point,
   target: Point,
   selected: boolean,
-  labelLayer: number,
 ): SchemaFlowEdge {
   const { line, arrows } = getEdgeType(edge.type);
   const label = edgeLabel(edge);
@@ -222,7 +222,7 @@ function buildFlowEdge(
     sourceHandle: sides.source,
     targetHandle: sides.target,
     selected,
-    data: { typeKey: edge.type, label, labelLayer },
+    data: { typeKey: edge.type, label },
     style: {
       stroke: color,
       strokeWidth: selected ? EDGE_STROKE_SELECTED : EDGE_STROKE,
@@ -241,7 +241,6 @@ export function toFlowEdges(
   schema: SchemaFile,
   selectedIds: ReadonlySet<string>,
   dragged: ReadonlyMap<string, Point> = NOT_DRAGGED,
-  selectedNodeIds: ReadonlySet<string> = NO_NODES,
 ): SchemaFlowEdge[] {
-  return createFlowEdges()(schema, selectedIds, dragged, selectedNodeIds);
+  return createFlowEdges()(schema, selectedIds, dragged);
 }

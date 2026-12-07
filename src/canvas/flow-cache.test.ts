@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createEditorStore, type EditorStore } from '../editor';
 import { bigSchema } from './fixtures';
-import { createFlowEdges, type SchemaFlowEdge } from './flow-edges';
+import { EDGE_RAISE, createFlowEdges, labelLayer, type SchemaFlowEdge } from './flow-edges';
 import { createFlowNodes, type Point, type SchemaFlowNode } from './flow-nodes';
 
 const NODES = 500;
@@ -20,9 +20,15 @@ function sheet(store: EditorStore) {
     },
     edges: (dragged: ReadonlyMap<string, Point> = NOT_DRAGGED) => {
       const { schema, selection } = store.getState();
-      return flowEdges(schema, new Set(selection.edges), dragged, new Set(selection.nodes));
+      return flowEdges(schema, new Set(selection.edges), dragged);
     },
   };
+}
+
+/** The layer of names for what the editor holds now: it is not in the edges, the sheet works it out. */
+function layerNow(store: EditorStore): number {
+  const { schema, selection } = store.getState();
+  return labelLayer(schema, new Set(selection.edges), new Set(selection.nodes));
 }
 
 function bigStore() {
@@ -97,13 +103,13 @@ describe('the converters reuse what did not change (500 nodes, 700 edges)', () =
     expect(changed(before, view.nodes())).toEqual(['n3']);
   });
 
-  it('selecting one node changes that node only; the edges stay when the layer of names stays', () => {
+  it('selecting one node changes that node only, and no edge', () => {
     const store = bigStore();
     const view = sheet(store);
     store.getState().select({ nodes: ['n5'], edges: [] });
     const nodesBefore = view.nodes();
     const edgesBefore = view.edges();
-    expect(edgesBefore[0]?.data?.labelLayer).toBe(1000);
+    expect(layerNow(store)).toBe(EDGE_RAISE);
 
     store.getState().select({ nodes: ['n6'], edges: [] });
 
@@ -121,17 +127,40 @@ describe('the converters reuse what did not change (500 nodes, 700 edges)', () =
     expect(changed(edgesBefore, view.edges())).toEqual([]);
   });
 
-  it('selecting a node with edges raises the layer of names, and so every edge is made anew', () => {
+  it('selecting a node with edges raises the layer of names, and no edge is made anew for it', () => {
     const store = bigStore();
     const view = sheet(store);
     const edgesBefore = view.edges();
-    expect(edgesBefore.every((edge) => edge.data?.labelLayer === 0)).toBe(true);
+    expect(layerNow(store)).toBe(0);
 
     store.getState().select({ nodes: ['n3'], edges: [] });
     const edgesAfter = view.edges();
 
-    expect(changed(edgesBefore, edgesAfter)).toHaveLength(EDGES);
-    expect(edgesAfter.every((edge) => edge.data?.labelLayer === 1000)).toBe(true);
+    expect(layerNow(store)).toBe(EDGE_RAISE);
+    expect(changed(edgesBefore, edgesAfter)).toEqual([]);
+    expect(edgesAfter).toBe(edgesBefore);
+
+    store.getState().select({ nodes: [], edges: [] });
+
+    expect(layerNow(store)).toBe(0);
+    expect(view.edges()).toBe(edgesBefore);
+  });
+
+  it('selecting one edge, and then no edge, changes that edge only, though the layer of names moves', () => {
+    const store = bigStore();
+    const view = sheet(store);
+    const edgesBefore = view.edges();
+
+    store.getState().select({ nodes: [], edges: ['e10'] });
+    const edgesSelected = view.edges();
+
+    expect(layerNow(store)).toBe(EDGE_RAISE);
+    expect(changed(edgesBefore, edgesSelected)).toEqual(['e10']);
+
+    store.getState().select({ nodes: [], edges: [] });
+
+    expect(layerNow(store)).toBe(0);
+    expect(changed(edgesSelected, view.edges())).toEqual(['e10']);
   });
 
   it('selecting one edge while another is selected changes those two edges only', () => {

@@ -1,4 +1,5 @@
 import { EdgeLabelRenderer } from '@xyflow/react';
+import { createContext, useContext } from 'react';
 import { EDGE_LABEL_PADDING, EDGE_LABEL_RADIUS } from './metrics';
 
 export interface EdgeLabelProps {
@@ -10,9 +11,14 @@ export interface EdgeLabelProps {
   y: number;
   /** The colour of the frame. */
   color: string;
-  /** The z-index of the name: the layer of names lies over every line (`SchemaEdgeData.labelLayer`). */
-  layer: number;
 }
+
+/**
+ * The z-index of the layer of names (`labelLayer`), which the sheet works out from the selection. It
+ * goes to the names through the context, past the edges: a name is the only one to read it, so when
+ * the layer moves only the names are drawn again, not the edges that carry them.
+ */
+export const LabelLayerContext = createContext(0);
 
 /**
  * The name of an edge. React Flow draws every edge in an SVG of its own, so a name inside the edge
@@ -22,7 +28,8 @@ export interface EdgeLabelProps {
  * line does. Assistive technology reads the name from the `aria-label` of the edge, so the name here
  * is hidden from it, not read twice.
  */
-export function EdgeLabel({ edgeId, text, x, y, color, layer }: EdgeLabelProps) {
+export function EdgeLabel({ edgeId, text, x, y, color }: EdgeLabelProps) {
+  const layer = useContext(LabelLayerContext);
   if (text === '') return null;
   return (
     <EdgeLabelRenderer>

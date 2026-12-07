@@ -17,6 +17,7 @@ import { darkTokens } from '../ui/tokens/read-tokens';
 import { Canvas } from './canvas';
 import { CanvasProvider, useCanvasApi, type CanvasApi } from './canvas-api';
 import { sampleSchema } from './fixtures';
+import { EDGE_RAISE } from './flow-edges';
 import { NODE_TYPE_MIME } from './handlers';
 import { NODE_HEIGHT, NODE_WIDTH, NOTE_HEIGHT, SNAP_STEP } from './metrics';
 
@@ -461,6 +462,35 @@ describe('Canvas names of edges', () => {
       }
     },
   );
+
+  it.each([
+    ['nothing is selected', { nodes: [], edges: [] }, 0],
+    ['an edge is selected', { nodes: [], edges: ['e_2'] }, EDGE_RAISE],
+    ['a node with edges is selected', { nodes: ['n_ui'], edges: [] }, EDGE_RAISE],
+    ['a node with no edge is selected', { nodes: ['n_note'], edges: [] }, 0],
+    [
+      'a node and one of its edges are selected',
+      { nodes: ['n_ui'], edges: ['e_2'] },
+      2 * EDGE_RAISE,
+    ],
+    [
+      'the loop is selected, with its node',
+      { nodes: ['n_ext'], edges: ['e_loop'] },
+      2 * EDGE_RAISE,
+    ],
+  ])('puts every name on the layer of the highest line when %s', (_what, selection, layer) => {
+    const store = mount(createEditorStore(schemaWithNames()));
+    act(() => store.getState().select(selection));
+    expect(['e_1', 'e_2', 'e_loop'].map(nameZ)).toEqual([layer, layer, layer]);
+  });
+
+  it('lowers the names again when the selection goes', () => {
+    const store = mount(createEditorStore(schemaWithNames()));
+    act(() => store.getState().select({ nodes: ['n_ui'], edges: [] }));
+    expect(nameZ('e_1')).toBe(EDGE_RAISE);
+    act(() => store.getState().select({ nodes: [], edges: [] }));
+    expect(['e_1', 'e_2', 'e_loop'].map(nameZ)).toEqual([0, 0, 0]);
+  });
 
   it('does not lift the names over the nodes while no line is raised', () => {
     mount(createEditorStore(schemaWithNames()));

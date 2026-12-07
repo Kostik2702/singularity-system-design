@@ -5,9 +5,10 @@ import { initI18n } from '../i18n';
 import { Canvas } from './canvas';
 import { bigSchema } from './fixtures';
 
-// How often the body of a node and the name of an edge are drawn: one `Icon` per node (the nodes of
-// this sheet are not notes), one `EdgeLabel` per edge.
-const drawn = { nodes: 0, edges: 0 };
+// How often the body of a node, the line of an edge and the name of an edge are drawn: one `Icon`
+// per node (the nodes of this sheet are not notes), one `FlowEdge` or `SelfLoopEdge` per edge, one
+// `EdgeLabel` per edge.
+const drawn = { nodes: 0, lines: 0, edges: 0 };
 
 vi.mock('../ui/components/icon/icon', async (importOriginal) => {
   const original = await importOriginal<typeof import('../ui/components/icon/icon')>();
@@ -16,6 +17,26 @@ vi.mock('../ui/components/icon/icon', async (importOriginal) => {
     Icon: (props: Parameters<typeof original.Icon>[0]) => {
       drawn.nodes++;
       return original.Icon(props);
+    },
+  };
+});
+vi.mock('./flow-edge', async (importOriginal) => {
+  const original = await importOriginal<typeof import('./flow-edge')>();
+  return {
+    ...original,
+    FlowEdge: (props: Parameters<typeof original.FlowEdge>[0]) => {
+      drawn.lines++;
+      return original.FlowEdge(props);
+    },
+  };
+});
+vi.mock('./self-loop-edge', async (importOriginal) => {
+  const original = await importOriginal<typeof import('./self-loop-edge')>();
+  return {
+    ...original,
+    SelfLoopEdge: (props: Parameters<typeof original.SelfLoopEdge>[0]) => {
+      drawn.lines++;
+      return original.SelfLoopEdge(props);
     },
   };
 });
@@ -82,9 +103,10 @@ async function mountBig(): Promise<EditorStore> {
   return store;
 }
 
-/** What one edit draws again: the bodies of nodes, and the names of edges. */
-async function drawnBy(edit: () => void): Promise<{ nodes: number; edges: number }> {
+/** What one edit draws again: the bodies of nodes, the lines of edges, and the names of edges. */
+async function drawnBy(edit: () => void): Promise<{ nodes: number; lines: number; edges: number }> {
   drawn.nodes = 0;
+  drawn.lines = 0;
   drawn.edges = 0;
   await act(async () => edit());
   return { ...drawn };
@@ -106,6 +128,37 @@ describe('the sheet draws again only what an edit changed (500 nodes, 700 edges)
     const result = await drawnBy(() => store.getState().select({ nodes: ['n4'], edges: [] }));
     expect(result.nodes).toBeGreaterThan(0);
     expect(result.nodes).toBeLessThanOrEqual(MOST_NODES);
+  });
+
+  it('the selection of a node with edges, and its release, draw no line: the layer of names does not reach them', async () => {
+    const store = await mountBig();
+    const nameZ = () => screen.getAllByTestId('canvas-edge-label').map((el) => el.style.zIndex);
+    expect(new Set(nameZ())).toEqual(new Set(['0']));
+
+    const selected = await drawnBy(() => store.getState().select({ nodes: ['n3'], edges: [] }));
+    expect(selected.nodes).toBeGreaterThan(0);
+    expect(selected.nodes).toBeLessThanOrEqual(MOST_NODES);
+    expect(selected.lines).toBe(0);
+    // the names are the ones that follow the layer: they are all drawn again, and all lie higher
+    expect(nameZ()).toHaveLength(EDGES);
+    expect(new Set(nameZ())).toEqual(new Set(['1000']));
+
+    const released = await drawnBy(() => store.getState().select({ nodes: [], edges: [] }));
+    expect(released.nodes).toBeGreaterThan(0);
+    expect(released.nodes).toBeLessThanOrEqual(MOST_NODES);
+    expect(released.lines).toBe(0);
+    expect(new Set(nameZ())).toEqual(new Set(['0']));
+  });
+
+  it('the selection of one edge draws that line only', async () => {
+    const store = await mountBig();
+    const result = await drawnBy(() => store.getState().select({ nodes: [], edges: ['e5'] }));
+    expect(result.nodes).toBe(0);
+    expect(result.lines).toBeGreaterThan(0);
+    expect(result.lines).toBeLessThanOrEqual(3);
+    expect(
+      new Set(screen.getAllByTestId('canvas-edge-label').map((el) => el.style.zIndex)),
+    ).toEqual(new Set(['1000']));
   });
 
   it('a new name of a node and its undo draw that node only, and no edge', async () => {

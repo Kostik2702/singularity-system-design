@@ -23,8 +23,14 @@ import { newId } from '../model';
 import type { ModelError } from '../model/ops';
 import { CanvasProvider, useHasCanvasProvider } from './canvas-api';
 import { nodeIdAtRelease } from './connection-end';
+import { LabelLayerContext } from './edge-label';
 import { FlowEdge } from './flow-edge';
-import { FLOW_EDGE_TYPE, LOOP_EDGE_TYPE, createFlowEdges } from './flow-edges';
+import {
+  FLOW_EDGE_TYPE,
+  LOOP_EDGE_TYPE,
+  createFlowEdges,
+  labelLayer as labelLayerOf,
+} from './flow-edges';
 import { FLOW_NODE_TYPE, createFlowNodes, type Point, type SchemaFlowNode } from './flow-nodes';
 import {
   acceptsNodeDrag,
@@ -120,8 +126,13 @@ function Sheet({ onCommandRejected = logRejected, handles = true }: CanvasProps)
     [flowNodes, schema, selection, dragged],
   );
   const edges = useMemo(
-    () => flowEdges(schema, new Set(selection.edges), dragged, new Set(selection.nodes)),
+    () => flowEdges(schema, new Set(selection.edges), dragged),
     [flowEdges, schema, selection, dragged],
+  );
+  // not in the edges: a layer that moved would make every edge new (see `LabelLayerContext`)
+  const labelLayer = useMemo(
+    () => labelLayerOf(schema, new Set(selection.edges), new Set(selection.nodes)),
+    [schema, selection],
   );
 
   // A click reports its node and edge changes in the same tick, before this component renders
@@ -228,40 +239,42 @@ function Sheet({ onCommandRejected = logRejected, handles = true }: CanvasProps)
 
   return (
     <HandlesContext value={handles}>
-      <ReactFlow
-        data-testid="canvas"
-        aria-label={t('editor.canvas.label')}
-        nodes={nodes}
-        edges={edges}
-        nodeTypes={NODE_TYPES}
-        edgeTypes={EDGE_TYPES}
-        onNodesChange={onNodesChange}
-        onEdgesChange={onEdgesChange}
-        onConnect={onConnect}
-        onConnectEnd={onConnectEnd}
-        isValidConnection={isValidConnection}
-        connectionMode={ConnectionMode.Loose}
-        connectionLineType={ConnectionLineType.SmoothStep}
-        connectionLineStyle={CONNECTION_LINE_STYLE}
-        proOptions={PRO_OPTIONS}
-        onBeforeDelete={onBeforeDelete}
-        deleteKeyCode={DELETE_KEYS}
-        onDragOver={onDragOver}
-        onDrop={onDrop}
-        snapToGrid
-        snapGrid={SNAP_GRID}
-        fitView={fitOnOpen}
-        fitViewOptions={FIT_VIEW_OPTIONS}
-      >
-        <Background
-          variant={BackgroundVariant.Dots}
-          gap={DOT_GAP}
-          size={DOT_RADIUS * 2}
-          color="var(--color-grid)"
-          bgColor="var(--color-canvas)"
-        />
-        <ViewportMark />
-      </ReactFlow>
+      <LabelLayerContext value={labelLayer}>
+        <ReactFlow
+          data-testid="canvas"
+          aria-label={t('editor.canvas.label')}
+          nodes={nodes}
+          edges={edges}
+          nodeTypes={NODE_TYPES}
+          edgeTypes={EDGE_TYPES}
+          onNodesChange={onNodesChange}
+          onEdgesChange={onEdgesChange}
+          onConnect={onConnect}
+          onConnectEnd={onConnectEnd}
+          isValidConnection={isValidConnection}
+          connectionMode={ConnectionMode.Loose}
+          connectionLineType={ConnectionLineType.SmoothStep}
+          connectionLineStyle={CONNECTION_LINE_STYLE}
+          proOptions={PRO_OPTIONS}
+          onBeforeDelete={onBeforeDelete}
+          deleteKeyCode={DELETE_KEYS}
+          onDragOver={onDragOver}
+          onDrop={onDrop}
+          snapToGrid
+          snapGrid={SNAP_GRID}
+          fitView={fitOnOpen}
+          fitViewOptions={FIT_VIEW_OPTIONS}
+        >
+          <Background
+            variant={BackgroundVariant.Dots}
+            gap={DOT_GAP}
+            size={DOT_RADIUS * 2}
+            color="var(--color-grid)"
+            bgColor="var(--color-canvas)"
+          />
+          <ViewportMark />
+        </ReactFlow>
+      </LabelLayerContext>
     </HandlesContext>
   );
 }

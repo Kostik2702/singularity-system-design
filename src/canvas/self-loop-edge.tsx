@@ -40,7 +40,6 @@ export function SelfLoopEdge({
         x={labelX}
         y={labelY}
         color={edgeColor(selected)}
-        layer={data?.labelLayer ?? 0}
       />
     </>
   );

@@ -44,7 +44,6 @@ export function FlowEdge({
         x={labelX}
         y={labelY}
         color={edgeColor(selected)}
-        layer={data?.labelLayer ?? 0}
       />
     </>
   );

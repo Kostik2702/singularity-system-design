@@ -8,6 +8,7 @@ import {
   LOOP_EDGE_TYPE,
   edgeColor,
   edgeLabel,
+  labelLayer,
   nearestSides,
   selfLoopGeometry,
   toFlowEdges,
@@ -105,7 +106,7 @@ describe('edgeLabel', () => {
     const flow = only({ type: 'async', name: 'Events' });
     expect(flow.data?.label).toBe('Events');
     expect(flow.ariaLabel).toBe('Events');
-    expect(flow.data).toEqual({ typeKey: 'async', label: 'Events', labelLayer: 0 });
+    expect(flow.data).toEqual({ typeKey: 'async', label: 'Events' });
   });
 
   it('is not drawn by React Flow inside the edge: the layer of names draws it over all the lines', () => {
@@ -173,30 +174,29 @@ describe('toFlowEdges: test contract and selection', () => {
       });
       return schema;
     };
-    const layers = (edges: ReturnType<typeof toFlowEdges>) => edges.map((e) => e.data?.labelLayer);
+    const layer = (selectedIds: string[], selectedNodeIds: string[] = []) =>
+      labelLayer(twoEdges(), new Set(selectedIds), new Set(selectedNodeIds));
 
     it('is not raised while nothing is selected', () => {
-      expect(layers(toFlowEdges(twoEdges(), none))).toEqual([0, 0]);
+      expect(layer([])).toBe(0);
     });
 
-    it('lies over the selected edge, and the same for every edge, not only for the selected one', () => {
-      expect(layers(toFlowEdges(twoEdges(), new Set(['e_2'])))).toEqual([EDGE_RAISE, EDGE_RAISE]);
+    it('lies over the selected edge', () => {
+      expect(layer(['e_2'])).toBe(EDGE_RAISE);
     });
 
     it('lies over the edges that run to a selected node, and not for a node without an edge', () => {
-      expect(layers(toFlowEdges(twoEdges(), none, new Map(), new Set(['n_odd'])))).toEqual([
-        EDGE_RAISE,
-        EDGE_RAISE,
-      ]);
-      expect(
-        layers(toFlowEdges(twoEdges(), none, new Map(), new Set(['n_note', 'ghost']))),
-      ).toEqual([0, 0]);
+      expect(layer([], ['n_odd'])).toBe(EDGE_RAISE);
+      expect(layer([], ['n_note', 'ghost'])).toBe(0);
     });
 
     it('lies over a selected edge that runs to a selected node, which React Flow raises twice', () => {
-      expect(
-        layers(toFlowEdges(twoEdges(), new Set(['e_1']), new Map(), new Set(['n_ui']))),
-      ).toEqual([2 * EDGE_RAISE, 2 * EDGE_RAISE]);
+      expect(layer(['e_1'], ['n_ui'])).toBe(2 * EDGE_RAISE);
+    });
+
+    it('is the height of the highest line, not the sum over the edges', () => {
+      expect(layer(['e_1', 'e_2'], ['n_ext'])).toBe(2 * EDGE_RAISE);
+      expect(layer(['e_1', 'e_2'])).toBe(EDGE_RAISE);
     });
 
     it('has the colour of the line for the frame of the name: accent only for a selected edge', () => {
