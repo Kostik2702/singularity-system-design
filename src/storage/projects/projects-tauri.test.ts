@@ -46,6 +46,14 @@ async function setup(): Promise<{ storage: StorageAdapter; project: Project; sch
   return { storage, project, schemaFile: entry?.file ?? '' };
 }
 
+/** The paths the adapter asked the `remove_entry` command to remove, sorted. */
+function removedPaths(): string[] {
+  return ipc.invoke.mock.calls
+    .filter(([command]) => command === 'remove_entry')
+    .map(([, args]) => (args as { path: string }).path)
+    .sort();
+}
+
 const FOREIGN_ROOT = [
   '.DS_Store',
   '.gitignore',
@@ -84,10 +92,19 @@ describe('openProject with the Tauri adapter: leftover temporary files', () => {
   it('removes our leftovers from the project folder and schemas/, keeps everything else, returns the same project', async () => {
     const { storage, project, schemaFile } = await setup();
     expect(fake.names(project.dir)).toEqual([...FOREIGN_ROOT, ...LEFTOVERS].sort());
+    ipc.invoke.mockClear();
 
     const opened = unwrap(await openProject(storage, project.dir));
 
     expect(opened).toEqual(project);
+    // Exactly our leftovers go through the command; the plugin's remove is not used.
+    expect(removedPaths()).toEqual(
+      [
+        ...LEFTOVERS.map((n) => `${project.dir}/${n}`),
+        ...SCHEMA_LEFTOVERS.map((n) => `${project.dir}/schemas/${n}`),
+      ].sort(),
+    );
+    expect(fsModule.remove).not.toHaveBeenCalled();
     expect(fake.names(project.dir)).toEqual(FOREIGN_ROOT);
     const schemaName = schemaFile.split('/').pop() ?? '';
     expect(fake.names(storage.join(project.dir, 'schemas'))).toEqual(
@@ -108,8 +125,12 @@ describe('openProject with the Tauri adapter: leftover temporary files', () => {
   it('a failed removal does not fail openProject or change its result; the other leftovers still go', async () => {
     const { storage, project } = await setup();
     fake.failOn('remove', (path) => path.endsWith('/.project.json.k1a.tmp'));
+    ipc.invoke.mockClear();
 
     expect(unwrap(await openProject(storage, project.dir))).toEqual(project);
+    // The refused removal was attempted through the command, and the others were still asked for.
+    expect(removedPaths()).toContain(`${project.dir}/.project.json.k1a.tmp`);
+    expect(removedPaths()).toHaveLength(LEFTOVERS.length + SCHEMA_LEFTOVERS.length);
     expect(fake.names(project.dir)).toContain('.project.json.k1a.tmp');
     expect(fake.names(project.dir)).not.toContain('.extra.json.zz9.tmp');
     expect(fake.names(storage.join(project.dir, 'schemas'))).not.toContain('.a.json.k1b.tmp');
@@ -137,11 +158,12 @@ describe('openProject with the Tauri adapter: leftover temporary files', () => {
   it('listProjects removes nothing', async () => {
     const { storage, project } = await setup();
     const before = [fake.names(project.dir), fake.names(storage.join(project.dir, 'schemas'))];
-    fsModule.remove.mockClear();
+    ipc.invoke.mockClear();
 
     const listed = unwrap(await listProjects(storage, ROOT));
 
     expect(listed).toHaveLength(1);
+    expect(removedPaths()).toEqual([]);
     expect(fsModule.remove).not.toHaveBeenCalled();
     expect([fake.names(project.dir), fake.names(storage.join(project.dir, 'schemas'))]).toEqual(
       before,
@@ -156,6 +178,7 @@ describe('createSchema with the Tauri adapter: the project folder is gone', () =
     const storage = createTauriStorage();
     const project = unwrap(await createProject(storage, ROOT, 'Chat App'));
     await storage.remove(project.dir);
+    expect(removedPaths()).toContain(project.dir);
     fsModule.mkdir.mockClear();
     ipc.invoke.mockClear();
 
@@ -168,7 +191,7 @@ describe('createSchema with the Tauri adapter: the project folder is gone', () =
     expect(await storage.exists(project.dir)).toBe(false);
     expect(fake.names(ROOT)).toEqual([]);
     expect(fsModule.mkdir).not.toHaveBeenCalled();
-    // Every write goes through the write command; none was attempted.
+    // Every write goes through the write command and every removal through remove_entry; none was attempted.
     expect(ipc.invoke).not.toHaveBeenCalled();
   });
 
