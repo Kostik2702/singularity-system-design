@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useEffect } from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -499,6 +499,208 @@ describe('closing the window with unsaved work', () => {
       unmount();
       expect(unload()).toBe(false);
     });
+  });
+});
+
+describe('closing the window waits for the settings write', () => {
+  /** The project list with a window that reports its close requests; the settings write can be held. */
+  async function openList(storage = new MemoryStorage()) {
+    let handler: CloseRequestHandler | null = null;
+    const platform: Platform = {
+      ...makePlatform(storage),
+      onCloseRequested: async (h) => {
+        handler = h;
+        return () => {};
+      },
+    };
+    render(<App platform={loader(platform)} />);
+    await screen.findByRole('heading', { name: 'Projects' });
+    await waitFor(() => expect(handler).not.toBeNull());
+    const close = () => {
+      const request = { preventDefault: vi.fn() };
+      let settled = false;
+      const done = handler!(request).then(() => {
+        settled = true;
+      });
+      return { request, done, settled: () => settled };
+    };
+    /** The next write of the settings file starts, reports it, and ends when `release()` is called. */
+    const holdSettingsWrite = () => {
+      let release = () => {};
+      let reached = () => {};
+      const open = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const started = new Promise<void>((resolve) => {
+        reached = resolve;
+      });
+      const original = storage.writeText.bind(storage);
+      const spy = vi.spyOn(storage, 'writeText').mockImplementation(async (path, text) => {
+        if (path === SETTINGS_PATH) {
+          spy.mockImplementation(original);
+          reached();
+          await open;
+        }
+        return original(path, text);
+      });
+      return { started, release };
+    };
+    const drain = () =>
+      act(async () => {
+        for (let i = 0; i < 50; i += 1) await Promise.resolve();
+      });
+    return { storage, close, holdSettingsWrite, drain };
+  }
+
+  it('right after a setting changed: the close waits for its write, and the file holds the new value', async () => {
+    const { storage, close, holdSettingsWrite, drain } = await openList();
+    const write = holdSettingsWrite();
+    let saved!: Promise<unknown>;
+    act(() => {
+      saved = captured!.updateSettings({ theme: 'light' });
+    });
+    await write.started;
+    const request = close();
+    await drain();
+    expect(request.settled()).toBe(false);
+    expect(request.request.preventDefault).not.toHaveBeenCalled();
+    expect((await reread(storage)).theme).toBe('dark');
+
+    await act(async () => {
+      write.release();
+      await request.done;
+    });
+    await saved;
+    expect(request.request.preventDefault).not.toHaveBeenCalled();
+    expect((await reread(storage)).theme).toBe('light');
+  });
+
+  it('several quick changes: the close waits for the last one', async () => {
+    const { storage, close, holdSettingsWrite, drain } = await openList();
+    const write = holdSettingsWrite();
+    act(() => {
+      void captured!.updateSettings({ theme: 'light' });
+      void captured!.updateSettings({ autosave: false });
+    });
+    await write.started;
+    const request = close();
+    await drain();
+    expect(request.settled()).toBe(false);
+    await act(async () => {
+      write.release();
+      await request.done;
+    });
+    expect(await reread(storage)).toMatchObject({ theme: 'light', autosave: false });
+  });
+
+  it('a failed settings write does not hold the window back', async () => {
+    const { storage, close, drain } = await openList();
+    storage.failNextWrite();
+    let result: { ok: boolean } | undefined;
+    await act(async () => {
+      result = await captured!.updateSettings({ theme: 'light' });
+    });
+    expect(result?.ok).toBe(false);
+    const request = close();
+    await drain();
+    expect(request.settled()).toBe(true);
+    expect(request.request.preventDefault).not.toHaveBeenCalled();
+  });
+
+  it('nothing queued and nothing unsaved: the window closes at once, with no question and no write', async () => {
+    const { storage, close, drain } = await openList();
+    const write = vi.spyOn(storage, 'writeText');
+    const request = close();
+    await drain();
+    expect(request.settled()).toBe(true);
+    expect(request.request.preventDefault).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('close-guard-dialog')).toBeNull();
+    expect(write).not.toHaveBeenCalled();
+  });
+});
+
+describe('closing the window during a rename of a schema', () => {
+  const ROOT = '/docs/singularity-system-design';
+
+  beforeAll(() => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+  });
+  afterAll(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('waits for the write of project.json, and the rename on disk is whole', async () => {
+    const storage = await seed({ autosave: false });
+    const created = await createProject(storage, ROOT, 'Alpha');
+    if (!created.ok) throw new Error('setup');
+    const made = await createSchema(storage, created.value, 'Main');
+    if (!made.ok) throw new Error('setup');
+    let handler: CloseRequestHandler | null = null;
+    const platform: Platform = {
+      ...makePlatform(storage),
+      onCloseRequested: async (h) => {
+        handler = h;
+        return () => {};
+      },
+    };
+    render(<App platform={loader(platform)} />);
+    await userEvent.click(await screen.findByTestId('project-row'));
+    await screen.findByTestId('title-block');
+
+    // the rename writes the schema file first, then project.json: hold the second write
+    let release = () => {};
+    let reached = () => {};
+    const open = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const started = new Promise<void>((resolve) => {
+      reached = resolve;
+    });
+    const original = storage.writeText.bind(storage);
+    const spy = vi.spyOn(storage, 'writeText').mockImplementation(async (path, text) => {
+      if (path.endsWith('/project.json')) {
+        spy.mockImplementation(original);
+        reached();
+        await open;
+      }
+      return original(path, text);
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Rename' }));
+    const field = screen.getByLabelText('Diagram name');
+    await userEvent.clear(field);
+    await userEvent.type(field, 'Overview{Enter}');
+    await started;
+
+    const request = { preventDefault: vi.fn() };
+    let settled = false;
+    const done = handler!(request).then(() => {
+      settled = true;
+    });
+    await act(async () => {
+      for (let i = 0; i < 50; i += 1) await Promise.resolve();
+    });
+    expect(settled).toBe(false);
+    expect(request.preventDefault).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('close-guard-dialog')).toBeNull();
+
+    await act(async () => {
+      release();
+      await done;
+    });
+    expect(request.preventDefault).not.toHaveBeenCalled();
+    const opened = await openProject(storage, created.value.dir);
+    if (!opened.ok) throw new Error('reopen');
+    expect(opened.value.manifest.schemas.map((e) => e.name)).toEqual(['Overview']);
+    const loaded = await loadSchema(storage, opened.value, made.value.schema.id);
+    if (!loaded.ok) throw new Error('reload');
+    expect(loaded.value.name).toBe('Overview');
   });
 });
 

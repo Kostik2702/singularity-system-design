@@ -2,14 +2,19 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { UnsavedWork } from '../features/app-context';
 import { createCloseGuard } from './close-guard';
 
-/** Unsaved work whose writes can be made to fail; counts the calls. */
+/**
+ * Unsaved work whose writes can be made to fail; counts the calls. Like the real one, `flush` writes
+ * only while autosave is on (`setup` connects `autosaveOn`).
+ */
 function makeWork(opts: { dirty?: boolean; failWrites?: boolean } = {}) {
   let dirty = opts.dirty ?? true;
   let error: Error | null = null;
   const work = {
     fail: opts.failWrites ?? false,
+    autosaveOn: () => false,
+    written: 0,
     flush: vi.fn(async () => {
-      await write();
+      if (work.autosaveOn()) await write();
     }),
     save: vi.fn(async () => {
       await write();
@@ -25,13 +30,23 @@ function makeWork(opts: { dirty?: boolean; failWrites?: boolean } = {}) {
     }
     error = null;
     dirty = false;
+    work.written += 1;
   };
   return work satisfies UnsavedWork;
 }
 
-function setup(work: UnsavedWork | null, autosaveOn: boolean) {
+function setup(
+  work: ReturnType<typeof makeWork> | null,
+  autosaveOn: boolean,
+  whenIdle?: () => Promise<void>,
+) {
   const autosave = { on: autosaveOn };
-  const guard = createCloseGuard({ getWork: () => work, getAutosave: () => autosave.on });
+  if (work !== null) work.autosaveOn = () => autosave.on;
+  const guard = createCloseGuard({
+    getWork: () => work,
+    getAutosave: () => autosave.on,
+    whenIdle,
+  });
   const request = () => {
     const event = { preventDefault: vi.fn() };
     const done = guard.onCloseRequest(event);
@@ -41,6 +56,20 @@ function setup(work: UnsavedWork | null, autosaveOn: boolean) {
 }
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+/** A promise settled by the test, so that the order of events is decided by it and not by a timer. */
+function deferred() {
+  let release = () => {};
+  const promise = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { promise, release };
+}
+
+/** Lets everything that is ready to run in microtasks run; nothing else (no timers). */
+async function drain() {
+  for (let i = 0; i < 50; i += 1) await Promise.resolve();
+}
 
 describe('close guard: window close requests', () => {
   it('closes at once without a question when there is no work or nothing is unsaved', async () => {
@@ -112,7 +141,7 @@ describe('close guard: window close requests', () => {
     const { event, done } = request();
     await tick();
     expect(guard.getState()).toMatchObject({ open: true, error: null });
-    expect(work.flush).not.toHaveBeenCalled();
+    expect(work.written).toBe(0);
     guard.answer('save');
     await done;
     expect(work.save).toHaveBeenCalledTimes(1);
@@ -128,7 +157,7 @@ describe('close guard: window close requests', () => {
     guard.answer('discard');
     await done;
     expect(work.save).not.toHaveBeenCalled();
-    expect(work.flush).not.toHaveBeenCalled();
+    expect(work.written).toBe(0);
     expect(event.preventDefault).not.toHaveBeenCalled();
     expect(guard.getState().open).toBe(false);
   });
@@ -266,6 +295,100 @@ describe('close guard: window close requests', () => {
       guard.answer('discard');
       await next.done;
     });
+  });
+});
+
+describe('close guard: waits for the queued writes', () => {
+  it('nothing queued and nothing unsaved: closes at once, no question, no write', async () => {
+    const work = makeWork({ dirty: false });
+    const whenIdle = vi.fn(async () => {});
+    const { guard, request } = setup(work, true, whenIdle);
+    const { event, done } = request();
+    await done;
+    expect(whenIdle).toHaveBeenCalledTimes(1);
+    expect(work.written).toBe(0);
+    expect(work.save).not.toHaveBeenCalled();
+    expect(event.preventDefault).not.toHaveBeenCalled();
+    expect(guard.getState()).toEqual({ open: false, busy: false, error: null });
+  });
+
+  it('a write of the app is queued (no screen with work): the window stays until it is done', async () => {
+    const gate = deferred();
+    const { guard, request } = setup(null, false, () => gate.promise);
+    const { event, done } = request();
+    let settled = false;
+    void done.then(() => {
+      settled = true;
+    });
+    await drain();
+    expect(settled).toBe(false);
+    expect(event.preventDefault).not.toHaveBeenCalled();
+    expect(guard.getState().open).toBe(false);
+    gate.release();
+    await done;
+    expect(settled).toBe(true);
+    expect(event.preventDefault).not.toHaveBeenCalled();
+  });
+
+  it('an operation of the screen is running, nothing unsaved, autosave off: the window waits for it', async () => {
+    const operation = deferred();
+    const work = makeWork({ dirty: false });
+    work.flush.mockImplementation(() => operation.promise);
+    const { guard, request } = setup(work, false);
+    const { event, done } = request();
+    let settled = false;
+    void done.then(() => {
+      settled = true;
+    });
+    await drain();
+    expect(work.flush).toHaveBeenCalledTimes(1);
+    expect(settled).toBe(false);
+    operation.release();
+    await done;
+    expect(event.preventDefault).not.toHaveBeenCalled();
+    expect(guard.getState().open).toBe(false);
+  });
+
+  it('the screen is asked only after the queued writes of the app are done', async () => {
+    const gate = deferred();
+    const work = makeWork({ dirty: false });
+    const { guard, request } = setup(work, false, () => gate.promise);
+    const { event, done } = request();
+    await drain();
+    expect(work.flush).not.toHaveBeenCalled(); // the settings write comes first
+    gate.release();
+    await drain();
+    expect(work.flush).toHaveBeenCalledTimes(1);
+    expect(guard.getState().open).toBe(false);
+    expect(event.preventDefault).not.toHaveBeenCalled();
+    await done;
+  });
+
+  it('the question appears only after the wait, and "Cancel" still keeps the window', async () => {
+    const gate = deferred();
+    const { guard, request } = setup(makeWork(), false, () => gate.promise);
+    const { event, done } = request();
+    await drain();
+    expect(guard.getState().open).toBe(false);
+    gate.release();
+    await drain();
+    expect(guard.getState().open).toBe(true);
+    guard.answer('cancel');
+    await done;
+    expect(event.preventDefault).toHaveBeenCalledTimes(1);
+  });
+
+  it('a failed wait keeps the window, is logged, and does not wedge the guard', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { guard, request } = setup(makeWork({ dirty: false }), false, async () => {
+      throw new Error('queue broke');
+    });
+    const { event, done } = request();
+    await done;
+    expect(event.preventDefault).toHaveBeenCalledTimes(1);
+    expect(logged).toHaveBeenCalledTimes(1);
+    expect(guard.getState()).toEqual({ open: false, busy: false, error: null });
+    logged.mockRestore();
   });
 });
 

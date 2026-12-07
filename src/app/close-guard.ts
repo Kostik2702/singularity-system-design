@@ -15,6 +15,11 @@ export interface CloseGuardOptions {
   getWork(): UnsavedWork | null;
   /** Read at the moment of the request, not once. */
   getAutosave(): boolean;
+  /**
+   * Resolves when the writes queued by the app itself (the settings file) are done. Optional: without
+   * it only the unsaved work is waited for. Must not hang on a failed write: report it and resolve.
+   */
+  whenIdle?(): Promise<void>;
 }
 
 export interface CloseGuard {
@@ -31,7 +36,11 @@ export interface CloseGuard {
 const CLOSED: CloseGuardState = { open: false, busy: false, error: null };
 
 /** The decision logic of closing the window; no React, no Tauri. */
-export function createCloseGuard({ getWork, getAutosave }: CloseGuardOptions): CloseGuard {
+export function createCloseGuard({
+  getWork,
+  getAutosave,
+  whenIdle,
+}: CloseGuardOptions): CloseGuard {
   let state = CLOSED;
   let deciding = false;
   let waiting: ((answer: CloseAnswer) => void) | null = null;
@@ -50,16 +59,17 @@ export function createCloseGuard({ getWork, getAutosave }: CloseGuardOptions): C
   };
 
   const decide = async (request: CloseRequest): Promise<void> => {
+    // Queued writes first: closing between the two writes of a rename, or before the last settings
+    // write, loses work even when nothing is unsaved. Asked after the wait: the screen may have changed.
+    await whenIdle?.();
     const work = getWork();
-    if (work === null || !work.hasUnsavedChanges()) return;
+    if (work === null) return;
+    // Also with autosave off: `flush` waits for the operations of the screen and the writes in flight,
+    // and writes by itself only when autosave is on.
+    await work.flush();
+    if (!work.hasUnsavedChanges()) return;
 
-    let error: Error | null = null;
-    if (getAutosave()) {
-      await work.flush();
-      if (!work.hasUnsavedChanges()) return;
-      error = work.lastError();
-    }
-
+    let error = getAutosave() ? work.lastError() : null;
     for (;;) {
       const answer = await ask(error);
       if (answer === 'discard') return;

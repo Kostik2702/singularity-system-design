@@ -112,6 +112,14 @@ function AppShell({ result }: { result: BootResult }) {
     const guard = createCloseGuard({
       getWork: () => unsavedWork.current,
       getAutosave: () => latest.current.autosave,
+      whenIdle: async () => {
+        // A write queued while this one runs is waited for too. `saved` never rejects (see `updateSettings`).
+        let last: Promise<unknown> | null = null;
+        while (last !== saveQueue.current) {
+          last = saveQueue.current;
+          await last;
+        }
+      },
     });
     setCloseGuard(guard);
     if (platform.onCloseRequested === undefined) {

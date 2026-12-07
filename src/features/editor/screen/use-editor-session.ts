@@ -74,6 +74,8 @@ export function useEditorSession({
   const busyRef = useRef(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
+  /** The running select / create / rename / remove / leave; settles also when it failed. */
+  const operation = useRef<Promise<unknown>>(Promise.resolve());
   const keyCounter = useRef(0);
 
   const setProject = useCallback((next: Project) => {
@@ -167,8 +169,11 @@ export function useEditorSession({
     busyRef.current = true;
     setBusy(true);
     setNotice(null);
+    const running = task();
+    // The failure is reported by the task itself (a notice); the close of the window only waits.
+    operation.current = running.catch(() => undefined);
     try {
-      await task();
+      await running;
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -278,6 +283,11 @@ export function useEditorSession({
       hasUnsavedChanges: () => sessionRef.current?.persistence.hasUnsavedChanges() ?? false,
       lastError: () => sessionRef.current?.persistence.lastError ?? null,
       flush: async () => {
+        // The window must not close in the middle of an operation: a rename is two writes, and the
+        // schema file alone would bring the old name back. The operation first (it may still have to
+        // queue its writes), then the queue, then the writes of the session that is current by now.
+        await operation.current;
+        await queue.current;
         await sessionRef.current?.persistence.flush();
       },
       save: async () => {
