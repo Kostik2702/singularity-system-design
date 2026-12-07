@@ -1,0 +1,6 @@
+# The app's own command `write_file_atomic` (src/atomic_write.rs). Granted to the `main` window in
+# capabilities/default.json; no other window may call it.
+[[permission]]
+identifier = "allow-write-file-atomic"
+description = "Enables the write_file_atomic command (crash-safe write inside the fs scope)."
+commands.allow = ["write_file_atomic"]

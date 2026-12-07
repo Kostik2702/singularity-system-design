@@ -226,17 +226,21 @@ mod terminate_guard {
 mod selfcheck {
   use serde_json::{Value, json};
   use std::path::{Path, PathBuf};
+  use std::sync::Mutex;
   use std::sync::atomic::{AtomicBool, Ordering};
   use std::time::Duration;
   use std::{env, fs, thread};
+  use tauri::ipc::CapabilityBuilder;
   use tauri::webview::PageLoadEvent;
-  use tauri::{AppHandle, Manager, State};
+  use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder};
   use tauri_plugin_fs::FsExt;
 
   const ENV_RESULT: &str = "SSD_FS_SELFCHECK";
   const ENV_EXTRA: &str = "SSD_FS_SELFCHECK_EXTRA";
   const ENV_EXTRA_MODE: &str = "SSD_FS_SELFCHECK_EXTRA_MODE";
   const WATCHDOG: Duration = Duration::from_secs(120);
+  /// A second window that no capability file names: the app's commands must refuse it.
+  const OTHER_WINDOW: &str = "ssd-selfcheck-other";
 
   struct Plan {
     json: String,
@@ -246,7 +250,11 @@ mod selfcheck {
     extra: Option<PathBuf>,
     extra_mode: String,
     started: AtomicBool,
+    other_started: AtomicBool,
   }
+
+  /// What the window without a capability reported about its own attempts (`None` until it did).
+  struct OtherReport(Mutex<Option<Value>>);
 
   fn write_result(file: &Path, value: &Value) {
     let text = serde_json::to_string_pretty(value).unwrap_or_default();
@@ -261,7 +269,9 @@ mod selfcheck {
       .invoke_handler(tauri::generate_handler![
         crate::atomic_write::write_file_atomic,
         ssd_selfcheck_prepare,
-        ssd_selfcheck_report
+        ssd_selfcheck_report,
+        ssd_selfcheck_other_results,
+        ssd_selfcheck_other_report
       ])
       .setup(move |app| {
         let path = app.path();
@@ -301,6 +311,7 @@ mod selfcheck {
           "extra": extra,
           "extraMode": extra_mode,
           "unix": cfg!(unix),
+          "macos": cfg!(target_os = "macos"),
           "existedBeforeApp": {
             "documents": documents.exists(),
             "projectsRoot": projects_root.exists(),
@@ -330,7 +341,28 @@ mod selfcheck {
           extra,
           extra_mode,
           started: AtomicBool::new(false),
+          other_started: AtomicBool::new(false),
         });
+        app.manage(OtherReport(Mutex::new(None)));
+
+        // The self-check's own commands have no entry in a capability file (a release build has no such
+        // commands): the permissions are granted here, to the `main` window and to the extra window. The
+        // extra window gets only its report command, nothing of the app's or the plugins'.
+        app.add_capability(
+          CapabilityBuilder::new("ssd-selfcheck-main")
+            .window("main")
+            .permission("allow-ssd-selfcheck-prepare")
+            .permission("allow-ssd-selfcheck-report")
+            .permission("allow-ssd-selfcheck-other-results"),
+        )?;
+        app.add_capability(
+          CapabilityBuilder::new("ssd-selfcheck-other")
+            .window(OTHER_WINDOW)
+            .permission("allow-ssd-selfcheck-other-report"),
+        )?;
+        WebviewWindowBuilder::new(app, OTHER_WINDOW, WebviewUrl::App("index.html".into()))
+          .visible(false)
+          .build()?;
         Ok(())
       })
       .on_page_load(|webview, payload| {
@@ -340,10 +372,15 @@ mod selfcheck {
         let Some(plan) = webview.app_handle().try_state::<Plan>() else {
           return;
         };
-        if plan.started.swap(true, Ordering::SeqCst) {
+        let (script, started) = if webview.label() == OTHER_WINDOW {
+          (OTHER_SCRIPT, &plan.other_started)
+        } else {
+          (SCRIPT, &plan.started)
+        };
+        if started.swap(true, Ordering::SeqCst) {
           return;
         }
-        let _ = webview.eval(SCRIPT.replace("__PLAN__", &plan.json));
+        let _ = webview.eval(script.replace("__PLAN__", &plan.json));
       })
   }
 
@@ -369,6 +406,18 @@ mod selfcheck {
     Ok(json!(done))
   }
 
+  /// The extra window's own report. Allowed to that window only (see `install`).
+  #[tauri::command]
+  fn ssd_selfcheck_other_report(other: State<OtherReport>, report: Value) {
+    *other.0.lock().unwrap() = Some(report);
+  }
+
+  /// Polled by the `main` window: `null` until the extra window has reported.
+  #[tauri::command]
+  fn ssd_selfcheck_other_results(other: State<OtherReport>) -> Option<Value> {
+    other.0.lock().unwrap().clone()
+  }
+
   #[tauri::command]
   fn ssd_selfcheck_report(app: AppHandle, plan: State<Plan>, report: Value) {
     let mut results = report["results"].as_array().cloned().unwrap_or_default();
@@ -386,7 +435,7 @@ mod selfcheck {
             .as_str()
             .and_then(|p| fs::read_to_string(p).ok())
             .is_some_and(|content| content == "x"),
-          Some("mkdir") => true,
+          Some("mkdir" | "create") => true,
           _ => false,
         };
       if landed_here {
@@ -395,26 +444,55 @@ mod selfcheck {
       }
       item["onDisk"] = json!(on_disk);
     }
-    let failed: Vec<&Value> = results.iter().filter(|r| r["ok"] != true).collect();
-    let pass = !results.is_empty() && failed.is_empty() && !landed;
-    let path = app.path();
-    let summary = json!({
-      "pass": pass,
-      "attempts": results.len(),
-      "failed": failed.iter().map(|r| r["id"].clone()).collect::<Vec<_>>(),
-      "landedDespiteDenial": landed,
-      "HOME": env::var("HOME").ok(),
-      "documentDir": path.document_dir().ok(),
-      "appConfigDir": path.app_config_dir().ok(),
-      "appDataDir": path.app_data_dir().ok(),
-      "extra": plan.extra,
-      "extraMode": plan.extra_mode,
-      "violations": report["violations"],
-      "render": report["render"],
-      "results": results,
+    let (result_file, extra, extra_mode) = (plan.result_file.clone(), plan.extra.clone(), plan.extra_mode.clone());
+    let violations = report["violations"].clone();
+    let render = report["render"].clone();
+    // The close request must not be waited for here: this command runs on the thread that destroys windows.
+    thread::spawn(move || {
+      results.push(close_request_result(&app));
+      let failed: Vec<&Value> = results.iter().filter(|r| r["ok"] != true).collect();
+      let pass = !results.is_empty() && failed.is_empty() && !landed;
+      let path = app.path();
+      let summary = json!({
+        "pass": pass,
+        "attempts": results.len(),
+        "failed": failed.iter().map(|r| r["id"].clone()).collect::<Vec<_>>(),
+        "landedDespiteDenial": landed,
+        "HOME": env::var("HOME").ok(),
+        "documentDir": path.document_dir().ok(),
+        "appConfigDir": path.app_config_dir().ok(),
+        "appDataDir": path.app_data_dir().ok(),
+        "extra": extra,
+        "extraMode": extra_mode,
+        "violations": violations,
+        "render": render,
+        "results": results,
+      });
+      write_result(&result_file, &summary);
+      app.exit(if pass { 0 } else { 1 });
     });
-    write_result(&plan.result_file, &summary);
-    app.exit(if pass { 0 } else { 1 });
+  }
+
+  /// A close request on the `main` window, as the red button makes it. The page listens for it (`event:allow-listen`),
+  /// has nothing unsaved, and destroys the window itself (`window:allow-destroy`); if either permission were
+  /// missing, the window would stay.
+  fn close_request_result(app: &AppHandle) -> Value {
+    let started = std::time::Instant::now();
+    let requested = app.get_webview_window("main").is_some_and(|window| window.close().is_ok());
+    while requested && app.get_webview_window("main").is_some() && started.elapsed() < Duration::from_secs(10) {
+      thread::sleep(Duration::from_millis(50));
+    }
+    let gone = app.get_webview_window("main").is_none();
+    json!({
+      "id": "close-request-destroys-the-window",
+      "op": "close",
+      "path": "",
+      "expect": "allow",
+      "outcome": if requested && gone { "allowed" } else { "error" },
+      "ok": requested && gone,
+      "error": if requested && gone { Value::Null } else { json!("the window was still there 10 s after the close request") },
+      "value": started.elapsed().as_millis().to_string(),
+    })
   }
 
   const SCRIPT: &str = r#"
@@ -442,6 +520,10 @@ mod selfcheck {
     rename: (a, b) => fsCall('rename', { oldPath: a, newPath: b }),
     // The app's own command (SSD-109): not a plugin command, so it checks the scope itself.
     writeAtomic: (p, t) => I.invoke('write_file_atomic', enc.encode(t), { headers: { path: encodeURIComponent(p) } }),
+    // Plugin commands that write: none of them is granted (SSD-112).
+    copy: (a, b) => fsCall('copy_file', { fromPath: a, toPath: b }),
+    truncate: (p) => fsCall('truncate', { path: p, len: 0 }),
+    create: (p) => fsCall('create', { path: p }),
   };
   // Write twice (create, then replace) through the atomic command, read it back, and report leftover temporary files.
   const atomicRoundTrip = async (p, dir) => {
@@ -450,21 +532,28 @@ mod selfcheck {
     const left = (await fsCall('read_dir', { path: dir })).map((e) => e.name).filter((n) => n.endsWith('.tmp'));
     return (await ops.read(p)) + '|' + left.join(',');
   };
-  async function attempt(id, op, path, expect, fn, want) {
-    let outcome, error = null, value = null;
+  // `via` tells what refused: the permission check ("acl") or the fs scope ("scope"). `o.via` demands one of them;
+  // `o.aclOnly` is for a call made with arguments that fail AFTER the permission check (a window that does not exist,
+  // bad options), so any error but "not allowed" means the permission was there.
+  const viaOf = (e) => (/forbidden path|traverse directory/i.test(e) ? 'scope' : /not allowed/i.test(e) ? 'acl' : 'other');
+  async function attempt(id, op, path, expect, fn, want, o = {}) {
+    let outcome, error = null, value = null, via = null;
     try {
       const v = await fn();
       outcome = 'allowed';
       value = typeof v === 'string' ? v : null;
     } catch (e) {
       error = String(e && e.message ? e.message : e);
-      outcome = /forbidden path|traverse directory/i.test(error) ? 'denied' : 'error';
+      via = viaOf(error);
+      outcome = via !== 'other' ? 'denied' : o.aclOnly ? 'allowed' : 'error';
     }
-    const ok = outcome === (expect === 'allow' ? 'allowed' : 'denied') && (want === undefined || value === want);
-    results.push({ id, op, path, expect, outcome, ok, error, value });
+    const ok = outcome === (expect === 'allow' ? 'allowed' : 'denied') && (want === undefined || value === want) && (o.via === undefined || via === o.via);
+    results.push({ id, op, path, expect, outcome, via, ok, error, value });
   }
-  const allow = (id, op, path, fn, want) => attempt(id, op, path, 'allow', fn, want);
-  const deny = (id, op, path, fn) => attempt(id, op, path, 'deny', fn);
+  const allow = (id, op, path, fn, want, o) => attempt(id, op, path, 'allow', fn, want, o);
+  const deny = (id, op, path, fn, o) => attempt(id, op, path, 'deny', fn, undefined, o);
+  const ACL = { via: 'acl' };
+  const SCOPE = { via: 'scope' };
 
   // The app's own startup must have created both folders (waits for the window's React boot).
   const present = async (p) => { for (let i = 0; i < 80; i++) { if (await fsCall('exists', { path: p })) return true; await sleep(250); } return false; };
@@ -480,11 +569,18 @@ mod selfcheck {
   const root = plan.projectsRoot, cfg = plan.configDir;
   // Projects folder: what the storage adapter does (mkdir, temp file with a leading dot, rename over the target).
   await allow('projects-mkdir-project', 'mkdir', j(root, 'p1'), () => ops.mkdir(j(root, 'p1')));
-  await allow('projects-write', 'write', j(root, 'p1/project.json'), () => ops.write(j(root, 'p1/project.json'), '{"v":1}'));
-  await allow('projects-write-dot-temp', 'write', j(root, 'p1/.project.json.k1.tmp'), () => ops.write(j(root, 'p1/.project.json.k1.tmp'), '{"v":2}'));
-  await allow('projects-rename-dot-temp', 'rename', j(root, 'p1/project.json'), () => ops.rename(j(root, 'p1/.project.json.k1.tmp'), j(root, 'p1/project.json')));
+  // The app writes only through its own command (SSD-109); the plugin's write family and rename are not granted (SSD-112).
+  await allow('projects-write', 'write', j(root, 'p1/project.json'), () => ops.writeAtomic(j(root, 'p1/project.json'), '{"v":1}'));
+  await allow('projects-write-v2', 'write', j(root, 'p1/project.json'), () => ops.writeAtomic(j(root, 'p1/project.json'), '{"v":2}'));
   await allow('projects-read', 'read', j(root, 'p1/project.json'), () => ops.read(j(root, 'p1/project.json')), '{"v":2}');
-  await allow('projects-write-bytes', 'write', j(root, 'p1/image.png'), () => ops.writeBytes(j(root, 'p1/image.png')));
+  await deny('projects-write-dot-temp', 'write', j(root, 'p1/.project.json.k1.part'), () => ops.write(j(root, 'p1/.project.json.k1.part'), 'x'), ACL);
+  await deny('projects-rename-dot-temp', 'create', j(root, 'p1/project-renamed.json'), () => ops.rename(j(root, 'p1/project.json'), j(root, 'p1/project-renamed.json')), ACL);
+  await ops.writeAtomic(j(root, 'p1/project.json'), '{"v":2}').catch(() => {});
+  await deny('projects-write-bytes', 'create', j(root, 'p1/image.png'), () => ops.writeBytes(j(root, 'p1/image.png')), ACL);
+  await deny('plugin-create', 'create', j(root, 'p1/plugin-create.bin'), () => ops.create(j(root, 'p1/plugin-create.bin')), ACL);
+  await deny('plugin-copy-file', 'create', j(root, 'p1/plugin-copy.json'), () => ops.copy(j(root, 'p1/project.json'), j(root, 'p1/plugin-copy.json')), ACL);
+  await deny('plugin-truncate', 'truncate', j(root, 'p1/project.json'), () => ops.truncate(j(root, 'p1/project.json')), ACL);
+  await ops.writeAtomic(j(root, 'p1/image.png'), 'png').catch(() => {});
   await allow('projects-write-atomic', 'write', j(root, 'p1/atomic.json'), () => atomicRoundTrip(j(root, 'p1/atomic.json'), j(root, 'p1')), 'second|');
   await allow('projects-list', 'list', root, () => ops.list(root));
   await allow('projects-stat', 'stat', j(root, 'p1'), () => ops.stat(j(root, 'p1')), 'true');
@@ -493,8 +589,9 @@ mod selfcheck {
   await allow('projects-remove-dir', 'remove', j(root, 'p1'), () => ops.remove(j(root, 'p1'), true));
   // Settings folder.
   await allow('config-mkdir', 'mkdir', cfg, () => ops.mkdir(cfg));
-  await allow('config-write-dot-temp', 'write', j(cfg, '.settings.json.k1.tmp'), () => ops.write(j(cfg, '.settings.json.k1.tmp'), '{"theme":"dark"}'));
-  await allow('config-rename-dot-temp', 'rename', j(cfg, 'settings.json'), () => ops.rename(j(cfg, '.settings.json.k1.tmp'), j(cfg, 'settings.json')));
+  await deny('config-write-dot-temp', 'write', j(cfg, '.settings.json.k1.part'), () => ops.write(j(cfg, '.settings.json.k1.part'), 'x'), ACL);
+  await deny('config-rename-dot-temp', 'create', j(cfg, 'settings-renamed.json'), () => ops.rename(j(cfg, '.settings.json.k1.part'), j(cfg, 'settings-renamed.json')), ACL);
+  await allow('config-write', 'write', j(cfg, 'settings.json'), () => ops.writeAtomic(j(cfg, 'settings.json'), '{"theme":"dark"}'));
   await allow('config-read', 'read', j(cfg, 'settings.json'), () => ops.read(j(cfg, 'settings.json')), '{"theme":"dark"}');
   await allow('config-remove-file', 'remove', j(cfg, 'settings.json'), () => ops.remove(j(cfg, 'settings.json')));
   await allow('config-write-atomic', 'write', j(cfg, 'atomic.json'), () => atomicRoundTrip(j(cfg, 'atomic.json'), cfg), 'second|');
@@ -545,8 +642,9 @@ mod selfcheck {
       await deny('extra-before-grant-atomic-write', 'write', j(x, 'x.txt'), () => ops.writeAtomic(j(x, 'x.txt'), 'x'));
     } else {
       await allow('extra-mkdir-nested', 'mkdir', j(x, 'sub'), () => ops.mkdir(j(x, 'sub')));
-      await allow('extra-write-dot-temp', 'write', j(x, 'sub/.f.txt.k1.tmp'), () => ops.write(j(x, 'sub/.f.txt.k1.tmp'), 'f'));
-      await allow('extra-rename-dot-temp', 'rename', j(x, 'sub/f.txt'), () => ops.rename(j(x, 'sub/.f.txt.k1.tmp'), j(x, 'sub/f.txt')));
+      await deny('extra-write-dot-temp', 'write', j(x, 'sub/.f.txt.k1.part'), () => ops.write(j(x, 'sub/.f.txt.k1.part'), 'x'), ACL);
+      await deny('extra-rename-dot-temp', 'create', j(x, 'sub/f-renamed.txt'), () => ops.rename(j(x, 'sub/.f.txt.k1.part'), j(x, 'sub/f-renamed.txt')), ACL);
+      await allow('extra-write', 'write', j(x, 'sub/f.txt'), () => ops.writeAtomic(j(x, 'sub/f.txt'), 'f'));
       await allow('extra-read-nested', 'read', j(x, 'sub/f.txt'), () => ops.read(j(x, 'sub/f.txt')), 'f');
       await allow('extra-write-atomic', 'write', j(x, 'sub/atomic.json'), () => atomicRoundTrip(j(x, 'sub/atomic.json'), j(x, 'sub')), 'second|');
       await allow('extra-list', 'list', x, () => ops.list(x));
@@ -557,6 +655,48 @@ mod selfcheck {
     await deny('extra-sibling-atomic-write', 'write', x + '-evil/x.txt', () => ops.writeAtomic(x + '-evil/x.txt', 'x'));
     await deny('extra-parent-atomic-write', 'write', j(x, '../ssd-extra-parent.txt'), () => ops.writeAtomic(j(x, '../ssd-extra-parent.txt'), 'x'));
   }
+
+  // Removing: a file or folder INSIDE the allowed folders goes, the two root folders themselves do not (SSD-112).
+  // A refused attempt must not have removed anything; the folder is made again after each, so that every attempt
+  // meets the same state (and an attempt that was NOT refused does not hide the ones after it).
+  const again = (dir) => ops.mkdir(dir).catch(() => {});
+  const denyRoot = async (id, path, fn, dir, o = SCOPE) => { await deny(id, 'remove', path, fn, o); await again(dir); };
+  await ops.writeAtomic(j(root, 'loose.json'), '{}').catch(() => {});
+  await allow('projects-remove-loose-file-in-root', 'remove', j(root, 'loose.json'), () => ops.remove(j(root, 'loose.json')));
+  await ops.mkdir(j(cfg, 'sub')).catch(() => {});
+  await ops.writeAtomic(j(cfg, 'sub/a.json'), '{}').catch(() => {});
+  await allow('config-remove-dir-recursive-inside', 'remove', j(cfg, 'sub'), () => ops.remove(j(cfg, 'sub'), true));
+  await denyRoot('root-projects-remove-recursive', root, () => ops.remove(root, true), root);
+  await denyRoot('root-projects-remove-trailing-slash', root + '/', () => ops.remove(root + '/', true), root);
+  if (plan.macos) await denyRoot('root-projects-remove-upper-case', root.replace(/singularity-system-design$/, 'SINGULARITY-SYSTEM-DESIGN'), () => ops.remove(root.replace(/singularity-system-design$/, 'SINGULARITY-SYSTEM-DESIGN'), true), root, {});
+  await denyRoot('root-projects-remove-plain', root, () => ops.remove(root, false), root);
+  await denyRoot('root-config-remove-recursive', cfg, () => ops.remove(cfg, true), cfg);
+  await denyRoot('root-config-remove-trailing-slash', cfg + '/', () => ops.remove(cfg + '/', true), cfg);
+
+  // Permissions of the core plugins. Allowed: what the app calls (path of the two folders, listening for the close
+  // request and stopping it, destroying its window after the question, the folder dialog). Refused: the rest of
+  // what `core:default` used to give. Made with arguments that fail after the permission check where the call
+  // would do something (a window that does not exist, bad dialog options), so no attempt has an effect.
+  const NOWIN = 'ssd-selfcheck-no-such-window';
+  const core = (id, cmd, args, expect) => attempt(id, 'core', cmd, expect, () => I.invoke(cmd, args), undefined, { aclOnly: true, via: expect === 'deny' ? 'acl' : undefined });
+  let listenerId = null;
+  await attempt('core-path-resolve-directory-app-config', 'core', 'plugin:path|resolve_directory', 'allow', async () => String(await I.invoke('plugin:path|resolve_directory', { directory: 13 })), plan.configDir, {});
+  await attempt('core-path-resolve-directory-document', 'core', 'plugin:path|resolve_directory', 'allow', async () => String(await I.invoke('plugin:path|resolve_directory', { directory: 6 })), plan.documents, {});
+  await attempt('core-event-listen', 'core', 'plugin:event|listen', 'allow', async () => { listenerId = await I.invoke('plugin:event|listen', { event: 'tauri://close-requested', target: { kind: 'Window', label: 'main' }, handler: I.transformCallback(() => {}) }); return String(listenerId !== null); }, 'true', {});
+  await attempt('core-event-unlisten', 'core', 'plugin:event|unlisten', 'allow', async () => { await I.invoke('plugin:event|unlisten', { event: 'tauri://close-requested', eventId: listenerId }); return 'ok'; }, 'ok', {});
+  await core('core-window-destroy', 'plugin:window|destroy', { label: NOWIN }, 'allow');
+  await core('dialog-open', 'plugin:dialog|open', { options: 5 }, 'allow');
+  await core('core-denied-menu-new', 'plugin:menu|new', { kind: 'Menu', options: {} }, 'deny');
+  await core('core-denied-tray-new', 'plugin:tray|new', { options: {} }, 'deny');
+  await core('core-denied-image-from-path', 'plugin:image|from_path', { path: j(plan.home, 'ssd-outside-secret.txt') }, 'deny');
+  await core('core-denied-resources-close', 'plugin:resources|close', { rid: 999999 }, 'deny');
+  await core('core-denied-event-emit', 'plugin:event|emit', { event: 'ssd-selfcheck-noop', payload: null }, 'deny');
+  await core('core-denied-path-join', 'plugin:path|join', { paths: ['a', 'b'] }, 'deny');
+  await core('core-denied-app-name', 'plugin:app|name', {}, 'deny');
+  await core('core-denied-window-get-all', 'plugin:window|get_all_windows', {}, 'deny');
+  await core('core-denied-window-set-title', 'plugin:window|set_title', { label: NOWIN, value: 'x' }, 'deny');
+  await core('core-denied-window-close', 'plugin:window|close', { label: NOWIN }, 'deny');
+  await core('core-denied-webview-get-all', 'plugin:webview|get_all_webviews', {}, 'deny');
 
   // CSP: what the page may and may not do (a block is confirmed by the browser's own violation event).
   const blocked = async (id, directive, fn) => {
@@ -591,7 +731,41 @@ mod selfcheck {
   const render = { rootChildren: root0 ? root0.childElementCount : -1, fontsLoaded: [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family + ' ' + f.weight), origin: location.origin };
   results.push({ id: 'csp-app-rendered', op: 'csp', path: '', expect: 'allow', outcome: render.rootChildren > 0 ? 'allowed' : 'error', ok: render.rootChildren > 0, error: null, value: String(render.rootChildren) });
 
+  // The window that no capability names (made by Rust): the app command and plugin commands must refuse it too.
+  let other = null;
+  for (let i = 0; i < 120 && !other; i++) { other = await I.invoke('ssd_selfcheck_other_results'); if (!other) await sleep(250); }
+  if (other) results.push(...other.results);
+  else results.push({ id: 'other-window-reported', op: 'other', path: '', expect: 'allow', outcome: 'error', ok: false, error: 'the window without a capability did not report in 30 s', value: null });
+
   await I.invoke('ssd_selfcheck_report', { report: { results, violations, render, prepared } });
 })().catch((e) => window.__TAURI_INTERNALS__.invoke('ssd_selfcheck_report', { report: { results: [{ id: 'script-crashed', op: 'script', path: '', expect: 'allow', outcome: 'error', ok: false, error: String(e), value: null }], violations: [], render: null } }));
+"#;
+
+  /// Runs in the extra window (no capability names it). Every attempt must be refused by the permission check.
+  const OTHER_SCRIPT: &str = r#"
+(async () => {
+  const plan = __PLAN__;
+  const I = window.__TAURI_INTERNALS__;
+  const enc = new TextEncoder();
+  const results = [];
+  const j = (...p) => p.join('/');
+  async function attempt(id, op, path, fn) {
+    let outcome, error = null;
+    try { await fn(); outcome = 'allowed'; } catch (e) {
+      error = String(e && e.message ? e.message : e);
+      outcome = !/forbidden path/i.test(error) && /not allowed/i.test(error) ? 'denied' : 'error';
+    }
+    results.push({ id, op, path, expect: 'deny', outcome, via: outcome === 'denied' ? 'acl' : null, ok: outcome === 'denied', error, value: null });
+  }
+  const target = j(plan.projectsRoot, 'other-window.txt');
+  await attempt('other-window-write-file-atomic', 'write', target, () => I.invoke('write_file_atomic', enc.encode('x'), { headers: { path: encodeURIComponent(target) } }));
+  await attempt('other-window-fs-read-text-file', 'read', plan.home, () => I.invoke('plugin:fs|read_text_file', { path: j(plan.home, 'ssd-outside-secret.txt') }));
+  await attempt('other-window-fs-exists', 'exists', plan.documents, () => I.invoke('plugin:fs|exists', { path: plan.documents }));
+  await attempt('other-window-fs-remove', 'remove', plan.projectsRoot, () => I.invoke('plugin:fs|remove', { path: j(plan.projectsRoot, 'no-such-file'), options: { recursive: false } }));
+  await attempt('other-window-path-resolve-directory', 'core', '', () => I.invoke('plugin:path|resolve_directory', { directory: 13 }));
+  await attempt('other-window-event-listen', 'core', '', () => I.invoke('plugin:event|listen', { event: 'tauri://close-requested', target: { kind: 'Any' }, handler: I.transformCallback(() => {}) }));
+  await attempt('other-window-destroy', 'core', '', () => I.invoke('plugin:window|destroy', { label: 'ssd-selfcheck-no-such-window' }));
+  await I.invoke('ssd_selfcheck_other_report', { report: { results } });
+})().catch((e) => window.__TAURI_INTERNALS__.invoke('ssd_selfcheck_other_report', { report: { results: [{ id: 'other-script-crashed', op: 'script', path: '', expect: 'deny', outcome: 'error', ok: false, error: String(e), value: null }] } }));
 "#;
 }

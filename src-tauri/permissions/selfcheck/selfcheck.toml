@@ -1,0 +1,21 @@
+# Commands of the debug self-check (src/lib.rs, module `selfcheck`). build.rs reads this folder in a debug
+# build only; the permissions are granted at run time by that module, not by a capability file.
+[[permission]]
+identifier = "allow-ssd-selfcheck-prepare"
+description = "Self-check: fixtures the page cannot make itself."
+commands.allow = ["ssd_selfcheck_prepare"]
+
+[[permission]]
+identifier = "allow-ssd-selfcheck-report"
+description = "Self-check: the main window's result."
+commands.allow = ["ssd_selfcheck_report"]
+
+[[permission]]
+identifier = "allow-ssd-selfcheck-other-results"
+description = "Self-check: the main window reads what the extra window reported."
+commands.allow = ["ssd_selfcheck_other_results"]
+
+[[permission]]
+identifier = "allow-ssd-selfcheck-other-report"
+description = "Self-check: the extra window's result."
+commands.allow = ["ssd_selfcheck_other_report"]
