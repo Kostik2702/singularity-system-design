@@ -1,4 +1,5 @@
 import {
+  memo,
   useCallback,
   useMemo,
   useRef,
@@ -17,11 +18,11 @@ import {
 } from '../../../editor';
 import { useTranslation } from '../../../i18n';
 import { newId } from '../../../model';
-import type { ModelError } from '../../../model/ops';
+import type { EdgePatch, ModelError, NodePatch } from '../../../model/ops';
 import { getNodeType, isNodeTypeKey } from '../../../model/registry';
 import { useAppContext } from '../../app-context';
 import { ExportDialog } from '../../export';
-import { Inspector } from '../inspector';
+import { Inspector, useInspectorView } from '../inspector';
 import { StatusBar, type SaveState } from '../status-bar';
 import { TitleBlock } from '../title-block';
 import { TopBar } from '../top-bar';
@@ -52,12 +53,18 @@ export function SessionView(props: SessionViewProps) {
   );
 }
 
-/** The inspector reads the whole schema, so it is the one part of the screen that follows every edit of it. */
-function InspectorPane(props: Omit<ComponentProps<typeof Inspector>, 'schema' | 'selection'>) {
-  const schema = useEditor((state) => state.schema);
-  const selection = useEditor((state) => state.selection);
+type InspectorPaneProps = Omit<ComponentProps<typeof Inspector>, 'schema' | 'selection'> & {
+  store: EditorStore;
+};
+
+/**
+ * The inspector follows the selection and what it shows about it, not every edit of the sheet. The
+ * handlers it gets must stay the same between draws of the screen, or the memo here would be for nothing.
+ */
+const InspectorPane = memo(function InspectorPane({ store, ...props }: InspectorPaneProps) {
+  const { schema, selection } = useInspectorView(store);
   return <Inspector schema={schema} selection={selection} {...props} />;
-}
+});
 
 /**
  * The export dialog takes the schema to write out. It is subscribed to the schema only while it is
@@ -106,11 +113,14 @@ function SessionContent({ model, session, autosave, onToggleAutosave }: SessionV
   // The name in the project list is the current one: a rename does not touch the editor's copy.
   const schemaName = schemas[entryIndex]?.name ?? sheetName;
 
-  const run = (command: EditorCommand): boolean => {
-    const result = dispatch(command);
-    if (!result.ok) report({ kind: 'rejected', error: result.error });
-    return result.ok;
-  };
+  const run = useCallback(
+    (command: EditorCommand): boolean => {
+      const result = dispatch(command);
+      if (!result.ok) report({ kind: 'rejected', error: result.error });
+      return result.ok;
+    },
+    [dispatch, report],
+  );
 
   const onCommandRejected = useCallback(
     (error: ModelError) => report({ kind: 'rejected', error }),
@@ -145,8 +155,22 @@ function SessionContent({ model, session, autosave, onToggleAutosave }: SessionV
     });
   };
 
-  const deleteTarget = (target: EditorSelection) =>
-    deleteSelection(store.getState().schema, target, run);
+  const updateNode = useCallback(
+    (id: string, patch: NodePatch) => void run({ type: 'updateNode', id, patch }),
+    [run],
+  );
+  const updateEdge = useCallback(
+    (id: string, patch: EdgePatch) => void run({ type: 'updateEdge', id, patch }),
+    [run],
+  );
+  const deleteTarget = useCallback(
+    (target: EditorSelection) => deleteSelection(store.getState().schema, target, run),
+    [store, run],
+  );
+  const selectTarget = useCallback(
+    (next: EditorSelection) => store.getState().select(next),
+    [store],
+  );
 
   return (
     <div className="flex h-screen flex-col bg-canvas text-body text-text">
@@ -192,10 +216,11 @@ function SessionContent({ model, session, autosave, onToggleAutosave }: SessionV
         </main>
         <div inert={busy} className="flex min-w-75 flex-1 overflow-y-auto">
           <InspectorPane
-            onUpdateNode={(id, patch) => void run({ type: 'updateNode', id, patch })}
-            onUpdateEdge={(id, patch) => void run({ type: 'updateEdge', id, patch })}
+            store={store}
+            onUpdateNode={updateNode}
+            onUpdateEdge={updateEdge}
             onDelete={deleteTarget}
-            onSelect={(next) => store.getState().select(next)}
+            onSelect={selectTarget}
           />
         </div>
       </div>

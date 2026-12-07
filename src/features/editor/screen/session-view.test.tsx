@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { createEditorStore } from '../../../editor';
+import { createEditorStore, type EditorCommand, type EditorSelection } from '../../../editor';
 import { AppContextProvider, type AppContextValue } from '../../app-context';
 import { initI18n } from '../../../i18n';
 import type { SchemaFile } from '../../../model';
@@ -160,7 +160,7 @@ describe('SessionView: entry to the settings', () => {
 });
 
 describe('SessionView: what follows an edit of the schema', () => {
-  it('a move of a node draws the inspector only; the bars, the palette and the dialog stay', async () => {
+  it('a move of a node draws none of the inspector, the bars, the palette and the dialog', async () => {
     const store = await setup();
     // the first edit of all turns undo on, which the top bar shows
     act(() => {
@@ -174,7 +174,7 @@ describe('SessionView: what follows an edit of the schema', () => {
     });
 
     const after = counts();
-    expect(after.inspector).toBeGreaterThan(before.inspector);
+    expect(after.inspector).toBe(before.inspector);
     expect(after.topBar).toBe(before.topBar);
     expect(after.leftColumn).toBe(before.leftColumn);
     expect(after.statusBar).toBe(before.statusBar);
@@ -276,5 +276,156 @@ describe('SessionView: delete from the inspector', () => {
 
     expect(store.getState().schema.nodes).toHaveLength(2);
     expect(store.getState().schema.edges).toEqual([]);
+  });
+});
+
+describe('SessionView: what draws the inspector', () => {
+  /** Opens the editor with a, b, e (a to b) and, apart from them, c, d and f (c to d), a selection on top. */
+  async function open(selection: EditorSelection) {
+    const store = await setup();
+    const send = (command: EditorCommand) => act(() => void store.getState().dispatch(command));
+    const addNode = (id: string, name: string, y: number) =>
+      send({ type: 'addNode', args: { id, type: 'cache', name, position: { x: 0, y } } });
+    addNode('c', 'C', 200);
+    addNode('d', 'D', 400);
+    send({ type: 'addEdge', args: { id: 'f', type: 'http', from: 'c', to: 'd' } });
+    act(() => store.getState().select(selection));
+    return { store, send, addNode };
+  }
+  const node = (id: string): EditorSelection => ({ nodes: [id], edges: [] });
+  const edge = (id: string): EditorSelection => ({ nodes: [], edges: [id] });
+  const panel = () => screen.getByTestId('inspector');
+
+  /** Runs the edit and tells whether the inspector was drawn by it. */
+  const draws = (edit: () => void) => {
+    const before = seen.inspector;
+    edit();
+    return seen.inspector > before;
+  };
+
+  describe('is not drawn again by an edit that is not about the selection', () => {
+    it('a move of a node that is not selected', async () => {
+      const { send } = await open(node('a'));
+      expect(draws(() => send({ type: 'moveNodes', moves: [{ id: 'c', x: 30, y: 30 }] }))).toBe(
+        false,
+      );
+    });
+
+    it('a move of the selected node: the inspector shows no position', async () => {
+      const { send } = await open(node('a'));
+      expect(draws(() => send({ type: 'moveNodes', moves: [{ id: 'a', x: 30, y: 30 }] }))).toBe(
+        false,
+      );
+    });
+
+    it('a rename of a node that is not selected and not linked to the selected one', async () => {
+      const { send } = await open(node('a'));
+      expect(draws(() => send({ type: 'updateNode', id: 'c', patch: { name: 'C2' } }))).toBe(false);
+    });
+
+    it('a new node and a new edge that do not touch the selected node', async () => {
+      const { send, addNode } = await open(node('a'));
+      expect(draws(() => addNode('g', 'G', 600))).toBe(false);
+      expect(
+        draws(() => send({ type: 'addEdge', args: { id: 'h', type: 'http', from: 'g', to: 'c' } })),
+      ).toBe(false);
+    });
+
+    it('a removal of a node and of an edge that do not touch the selected node', async () => {
+      const { send } = await open(node('a'));
+      expect(draws(() => send({ type: 'removeEdges', ids: ['f'] }))).toBe(false);
+      expect(draws(() => send({ type: 'removeNodes', ids: ['d'] }))).toBe(false);
+    });
+
+    it('a change of the neighbour that the inspector does not show: its description', async () => {
+      const { send } = await open(node('a'));
+      expect(draws(() => send({ type: 'updateNode', id: 'b', patch: { description: 'x' } }))).toBe(
+        false,
+      );
+    });
+
+    it('a move of a node and a rename of a stranger while a link is selected', async () => {
+      const { send } = await open(edge('e'));
+      expect(draws(() => send({ type: 'moveNodes', moves: [{ id: 'a', x: 30, y: 30 }] }))).toBe(
+        false,
+      );
+      expect(draws(() => send({ type: 'updateNode', id: 'c', patch: { name: 'C2' } }))).toBe(false);
+      expect(draws(() => send({ type: 'updateEdge', id: 'f', patch: { name: 'F' } }))).toBe(false);
+    });
+
+    it('any edit of the sheet while nothing is selected', async () => {
+      const { send } = await open({ nodes: [], edges: [] });
+      expect(draws(() => send({ type: 'updateNode', id: 'a', patch: { name: 'A2' } }))).toBe(false);
+      expect(draws(() => send({ type: 'removeEdges', ids: ['e'] }))).toBe(false);
+    });
+
+    it('a rename of a selected node while several are selected: the summary shows the count only', async () => {
+      const { send } = await open({ nodes: ['a', 'b'], edges: [] });
+      expect(draws(() => send({ type: 'updateNode', id: 'a', patch: { name: 'A2' } }))).toBe(false);
+      expect(panel().getAttribute('data-mode')).toBe('multiple');
+    });
+  });
+
+  describe('is drawn again by an edit of what it shows', () => {
+    it.each([
+      ['name', { name: 'A2' }],
+      ['type', { type: 'database' }],
+      ['description', { description: 'text' }],
+    ])('the %s of the selected node', async (_, patch) => {
+      const { send } = await open(node('a'));
+      expect(draws(() => send({ type: 'updateNode', id: 'a', patch }))).toBe(true);
+    });
+
+    it.each([
+      ['name', { name: 'E2' }],
+      ['type', { type: 'grpc' }],
+      ['description', { description: 'text' }],
+    ])('the %s of the selected edge', async (_, patch) => {
+      const { send } = await open(edge('e'));
+      expect(draws(() => send({ type: 'updateEdge', id: 'e', patch }))).toBe(true);
+    });
+
+    it('a rename of a node at the other end of a link of the selected node', async () => {
+      const { send } = await open(node('a'));
+      expect(draws(() => send({ type: 'updateNode', id: 'b', patch: { name: 'B2' } }))).toBe(true);
+      expect(screen.getByTestId('inspector-edge-row').textContent).toContain('B2');
+    });
+
+    it('a rename of a node at the end of the selected edge', async () => {
+      const { send } = await open(edge('e'));
+      expect(draws(() => send({ type: 'updateNode', id: 'a', patch: { name: 'A2' } }))).toBe(true);
+      expect(screen.getByTestId('inspector-from').textContent).toContain('A2');
+    });
+
+    it('a new link and a removed link of the selected node', async () => {
+      const { send } = await open(node('a'));
+      expect(
+        draws(() => send({ type: 'addEdge', args: { id: 'g', type: 'http', from: 'a', to: 'c' } })),
+      ).toBe(true);
+      expect(screen.getAllByTestId('inspector-edge-row')).toHaveLength(2);
+      expect(draws(() => send({ type: 'removeEdges', ids: ['e'] }))).toBe(true);
+      expect(screen.getAllByTestId('inspector-edge-row')).toHaveLength(1);
+    });
+
+    it('a change of the selection', async () => {
+      const { store } = await open(node('a'));
+      expect(draws(() => act(() => store.getState().select(node('c'))))).toBe(true);
+      expect(screen.getByTestId('inspector-id').textContent).toContain('c');
+      expect(draws(() => act(() => store.getState().select(edge('f'))))).toBe(true);
+      expect(panel().getAttribute('data-mode')).toBe('edge');
+    });
+
+    it('a delete of the selected node', async () => {
+      const { send } = await open(node('a'));
+      expect(draws(() => send({ type: 'removeNodes', ids: ['a'] }))).toBe(true);
+      expect(panel().getAttribute('data-mode')).toBe('empty');
+    });
+
+    it('an undo that brings back the earlier name of the selected node', async () => {
+      const { store, send } = await open(node('a'));
+      send({ type: 'updateNode', id: 'a', patch: { name: 'A2' } });
+      expect(draws(() => act(() => store.getState().undo()))).toBe(true);
+      expect((screen.getByTestId('inspector-name') as HTMLInputElement).value).toBe('A');
+    });
   });
 });

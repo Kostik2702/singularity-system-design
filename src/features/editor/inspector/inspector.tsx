@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from '../../../i18n';
 import type { EditorSelection } from '../../../editor';
-import type { SchemaEdge, SchemaFile, SchemaNode } from '../../../model';
+import type { SchemaEdge, SchemaNode } from '../../../model';
 import type { EdgePatch, NodePatch } from '../../../model/ops';
 import { EDGE_TYPES, NODE_TYPES, getEdgeType, getNodeType } from '../../../model/registry';
 import { Button } from '../../../ui/components/button';
@@ -10,9 +10,11 @@ import { Input } from '../../../ui/components/input';
 import { ListItem } from '../../../ui/components/list-item';
 import { Select, type SelectOption } from '../../../ui/components/select';
 import { Textarea } from '../../../ui/components/textarea';
+import type { InspectorSchema } from './inspector-view';
 
 export interface InspectorProps {
-  schema: SchemaFile;
+  /** Только узлы и связи: панель не читает раскладку, и ей достаточно среза схемы. */
+  schema: InspectorSchema;
   selection: EditorSelection;
   /** Патч содержит только изменённые поля; `props` приходит целиком (старые значения плюс правка). */
   onUpdateNode(id: string, patch: NodePatch): void;
@@ -204,7 +206,7 @@ function NodeEdges({
   node,
   onSelect,
 }: {
-  schema: SchemaFile;
+  schema: InspectorSchema;
   node: SchemaNode;
   onSelect(selection: EditorSelection): void;
 }) {
@@ -301,7 +303,7 @@ function EndButton({
 }: {
   label: string;
   testId: string;
-  schema: SchemaFile;
+  schema: InspectorSchema;
   nodeId: string;
   onSelect(selection: EditorSelection): void;
 }) {

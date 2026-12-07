@@ -1,0 +1,139 @@
+import { describe, expect, it } from 'vitest';
+import { createEditorStore, type EditorSelection } from '../../../editor';
+import type { SchemaFile } from '../../../model';
+import { createInspectorSnapshot, inspectorView } from './inspector-view';
+
+const schema: SchemaFile = {
+  formatVersion: 1,
+  id: 's',
+  kind: 'system',
+  name: 'S',
+  nodes: [
+    { id: 'a', type: 'service', name: 'A' },
+    { id: 'b', type: 'client', name: 'B' },
+    { id: 'c', type: 'cache', name: 'C' },
+    { id: 'd', type: 'cache', name: 'D' },
+  ],
+  edges: [
+    { id: 'ab', type: 'http', from: { node: 'a' }, to: { node: 'b' } },
+    { id: 'cd', type: 'http', from: { node: 'c' }, to: { node: 'd' } },
+    { id: 'aa', type: 'http', from: { node: 'a' }, to: { node: 'a' } },
+    { id: 'ax', type: 'http', from: { node: 'a' }, to: { node: 'gone' } },
+  ],
+  layout: { nodes: {}, edges: {} },
+};
+
+const node = (id: string): EditorSelection => ({ nodes: [id], edges: [] });
+const edge = (id: string): EditorSelection => ({ nodes: [], edges: [id] });
+const nodeIds = (view: ReturnType<typeof inspectorView>) => view.schema.nodes.map((n) => n.id);
+const edgeIds = (view: ReturnType<typeof inspectorView>) => view.schema.edges.map((e) => e.id);
+
+describe('inspectorView: what is in the view', () => {
+  it('a node: itself first, its links, and the nodes at the other ends of them', () => {
+    const view = inspectorView(schema, node('a'));
+    expect(nodeIds(view)).toEqual(['a', 'b']);
+    expect(edgeIds(view)).toEqual(['ab', 'aa', 'ax']);
+    expect(view.schema.nodes[0]).toBe(schema.nodes[0]);
+  });
+
+  it('a link: itself and its two ends', () => {
+    const view = inspectorView(schema, edge('ab'));
+    expect(nodeIds(view)).toEqual(['a', 'b']);
+    expect(edgeIds(view)).toEqual(['ab']);
+  });
+
+  it('a link to a node the schema does not have: the end is left out, the panel falls back to the id', () => {
+    expect(nodeIds(inspectorView(schema, edge('ax')))).toEqual(['a']);
+  });
+
+  it('nothing, several elements and an id the schema does not have: no nodes and no links', () => {
+    for (const selection of [
+      { nodes: [], edges: [] },
+      { nodes: ['a', 'b'], edges: [] },
+      { nodes: ['a'], edges: ['cd'] },
+      node('zzz'),
+      edge('zzz'),
+    ]) {
+      const view = inspectorView(schema, selection);
+      expect(view.schema).toEqual({ nodes: [], edges: [] });
+      expect(view.selection).toBe(selection);
+    }
+  });
+});
+
+describe('inspectorView: the same object while nothing shown has changed', () => {
+  const before = inspectorView(schema, node('a'));
+
+  it('a layout edit, an edit of a stranger, a new stranger', () => {
+    const edits: SchemaFile[] = [
+      { ...schema, layout: { nodes: { a: { x: 1, y: 1 } }, edges: {} } },
+      { ...schema, nodes: schema.nodes.map((n) => (n.id === 'c' ? { ...n, name: 'C2' } : n)) },
+      { ...schema, nodes: [...schema.nodes, { id: 'e', type: 'cache', name: 'E' }] },
+      { ...schema, edges: schema.edges.filter((e) => e.id !== 'cd') },
+    ];
+    for (const next of edits) expect(inspectorView(next, node('a'), before)).toBe(before);
+  });
+
+  it('a neighbour that changed in a field the panel does not show', () => {
+    const next = {
+      ...schema,
+      nodes: schema.nodes.map((n) => (n.id === 'b' ? { ...n, description: 'text' } : n)),
+    };
+    expect(inspectorView(next, node('a'), before)).toBe(before);
+  });
+
+  it('a selection of the same ids in a new object', () => {
+    expect(inspectorView(schema, node('a'), before)).toBe(before);
+  });
+});
+
+describe('inspectorView: a new object when something shown has changed', () => {
+  const before = inspectorView(schema, node('a'));
+
+  it('the selected node, its link, the name or the type of its neighbour, a new or a lost link', () => {
+    const edits: SchemaFile[] = [
+      { ...schema, nodes: schema.nodes.map((n) => (n.id === 'a' ? { ...n, name: 'A2' } : n)) },
+      { ...schema, nodes: schema.nodes.map((n) => (n.id === 'b' ? { ...n, name: 'B2' } : n)) },
+      { ...schema, nodes: schema.nodes.map((n) => (n.id === 'b' ? { ...n, type: 'cache' } : n)) },
+      { ...schema, edges: schema.edges.map((e) => (e.id === 'ab' ? { ...e, name: 'x' } : e)) },
+      {
+        ...schema,
+        edges: [
+          ...schema.edges,
+          { id: 'ac', type: 'http', from: { node: 'a' }, to: { node: 'c' } },
+        ],
+      },
+      { ...schema, edges: schema.edges.filter((e) => e.id !== 'ab') },
+    ];
+    for (const next of edits) expect(inspectorView(next, node('a'), before)).not.toBe(before);
+  });
+
+  it('another selection', () => {
+    const next = inspectorView(schema, node('b'), before);
+    expect(next).not.toBe(before);
+    expect(next.selection).toEqual(node('b'));
+  });
+});
+
+describe('createInspectorSnapshot: over a real store', () => {
+  it('the same snapshot after a move; a new one after a rename of the selected node and after an undo of it', () => {
+    const store = createEditorStore(schema);
+    store.getState().select(node('a'));
+    const snapshot = createInspectorSnapshot(store);
+    const first = snapshot();
+    expect(snapshot()).toBe(first);
+
+    store.getState().dispatch({ type: 'moveNodes', moves: [{ id: 'a', x: 5, y: 5 }] });
+    expect(snapshot()).toBe(first);
+    store.getState().dispatch({ type: 'updateNode', id: 'c', patch: { name: 'C2' } });
+    expect(snapshot()).toBe(first);
+
+    store.getState().dispatch({ type: 'updateNode', id: 'a', patch: { name: 'A2' } });
+    const renamed = snapshot();
+    expect(renamed).not.toBe(first);
+    expect(renamed.schema.nodes[0]?.name).toBe('A2');
+
+    store.getState().undo();
+    expect(snapshot().schema.nodes[0]?.name).toBe('A');
+  });
+});
