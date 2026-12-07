@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { dropNode, nodes, numberIn, openEmptySheet, tid } from './support';
+import { dropNode, edges, nodes, numberIn, openEmptySheet, tid } from './support';
 
 test.use({ locale: 'en-US' });
 
@@ -113,5 +114,274 @@ test.describe('Редактор: 100 узлов', () => {
       expect(s.p95, `${name}: 95-й процентиль, мс`).toBeLessThan(50);
       expect(s.max, `${name}: наибольший кадр, мс`).toBeLessThan(300);
     }
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// 500 узлов и 700 связей: лист открывается из готового файла-эталона
+// ---------------------------------------------------------------------------------------------
+
+const BIG_FILE = new URL('../../fixtures/performance/big-500-700.schema.json', import.meta.url);
+const BIG_NODES = 500;
+const BIG_EDGES = 700;
+const SAMPLES = 5;
+
+/** Хранилище веб-сборки при `?storage=session` лежит в sessionStorage: снимок файлов в base64. */
+const SNAPSHOT_KEY = 'ssd.web-storage.v1';
+
+const median = (xs: number[]): number => {
+  const s = [...xs].sort((a, b) => a - b);
+  return s[Math.floor(s.length / 2)] ?? 0;
+};
+
+/**
+ * Эталон подкладывается как файл схемы в снимок хранилища (так же устроено сохранение проекта):
+ * проект и первая схема создаются интерфейсом, затем файл схемы заменяется эталоном, страница
+ * перезагружается, и схема открывается как обычная, с диска. Код продукта эталон не строит.
+ */
+async function openBigSheet(page: Page): Promise<void> {
+  const reference = readFileSync(BIG_FILE, 'utf8');
+  await openEmptySheet(page, 'Big', '/?storage=session');
+  const replaced = await page.evaluate(
+    ([key, text]) => {
+      const snap = JSON.parse(window.sessionStorage.getItem(key)!) as {
+        nodes: { path: string; kind: string; data?: string }[];
+      };
+      const toBase64 = (t: string): string => {
+        let bin = '';
+        for (const b of new TextEncoder().encode(t)) bin += String.fromCharCode(b);
+        return btoa(bin);
+      };
+      let hit = 0;
+      for (const item of snap.nodes) {
+        if (item.kind !== 'file' || !item.path.endsWith('.json')) continue;
+        const parsed = JSON.parse(atob(item.data!)) as { id: string; nodes?: unknown[] };
+        if (Array.isArray(parsed.nodes) && parsed.nodes.length === 0) {
+          // id схемы остаётся прежним: на него ссылается файл проекта
+          const sheet = JSON.parse(text) as { id: string };
+          sheet.id = parsed.id;
+          item.data = toBase64(JSON.stringify(sheet));
+          hit++;
+        }
+      }
+      window.sessionStorage.setItem(key, JSON.stringify(snap));
+      return hit;
+    },
+    [SNAPSHOT_KEY, reference] as const,
+  );
+  expect(replaced, 'в снимке одна пустая схема: её файл заменён эталоном').toBe(1);
+  await page.reload();
+  await tid(page, 'project-row').filter({ hasText: 'Big' }).click();
+  await expect(tid(page, 'title-block')).toBeVisible();
+  await expect(nodes(page)).toHaveCount(BIG_NODES, { timeout: 30_000 });
+  await expect(edges(page)).toHaveCount(BIG_EDGES, { timeout: 30_000 });
+}
+
+/** Ждёт, пока браузер отрисует результат предыдущего действия: два кадра подряд. */
+const settle = (page: Page): Promise<void> =>
+  page.evaluate(
+    () =>
+      new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+  );
+
+/** Длинные задачи главного потока (дольше 50 мс) копятся в странице, пока идёт замер. */
+async function startLongTasks(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const w = window as unknown as { __long: number[]; __obs?: PerformanceObserver };
+    w.__long = [];
+    w.__obs?.disconnect();
+    w.__obs = new PerformanceObserver((list) => {
+      for (const e of list.getEntries()) w.__long.push(e.duration);
+    });
+    w.__obs.observe({ type: 'longtask', buffered: false });
+  });
+}
+
+async function stopLongTasks(page: Page): Promise<number[]> {
+  return page.evaluate(() => {
+    const w = window as unknown as { __long: number[]; __obs?: PerformanceObserver };
+    w.__obs?.takeRecords();
+    w.__obs?.disconnect();
+    return w.__long;
+  });
+}
+
+const timed = async (page: Page, act: () => Promise<void>): Promise<number> => {
+  const t0 = Date.now();
+  await act();
+  await settle(page);
+  return Date.now() - t0;
+};
+
+/**
+ * Индексы узлов, которые целиком видны на листе (масштаб 50% показывает только часть схемы),
+ * по одному на каждый шаг из видимых: середина листа и вокруг неё.
+ */
+async function visibleNodes(page: Page, count: number): Promise<number[]> {
+  const found = await page.evaluate(() => {
+    const sheet = document.querySelector('[data-testid=canvas]')!.getBoundingClientRect();
+    const list = [...document.querySelectorAll('[data-testid=canvas-node]')];
+    const cx = sheet.x + sheet.width / 2;
+    const cy = sheet.y + sheet.height / 2;
+    return list
+      .map((el, i) => ({ i, r: el.getBoundingClientRect() }))
+      .filter(
+        ({ r }) =>
+          r.x > sheet.x + 40 &&
+          r.right < sheet.right - 40 &&
+          r.y > sheet.y + 40 &&
+          r.bottom < sheet.bottom - 40,
+      )
+      .sort((a, b) => Math.hypot(a.r.x - cx, a.r.y - cy) - Math.hypot(b.r.x - cx, b.r.y - cy))
+      .map(({ i }) => i);
+  });
+  // не соседние: берём каждый третий ближайший к середине
+  const picked = found.filter((_, k) => k % 3 === 0).slice(0, count);
+  expect(picked.length, 'на листе видно достаточно узлов для замера').toBe(count);
+  return picked;
+}
+
+async function centre(page: Page, index: number) {
+  const box = (await nodes(page).nth(index).boundingBox())!;
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+let MIDDLE: number[] = [];
+
+const sum = (xs: number[]): number => xs.reduce((a, b) => a + b, 0);
+
+/** Печатает все числа замера; возвращает сводку для проверок. */
+function report(name: string, medians: number[], maxima: number[], longs: number[][]) {
+  const longSum = longs.map(sum).map(Math.round);
+  const longCount = longs.map((l) => l.length);
+  console.log(
+    `PERF500 ${name} medians=${JSON.stringify(medians)} maxima=${JSON.stringify(maxima)} longSum=${JSON.stringify(longSum)} longCount=${JSON.stringify(longCount)}`,
+  );
+  return { medians, maxima, longSum, longCount };
+}
+
+test.describe('Редактор: 500 узлов и 700 связей', () => {
+  test.beforeEach(async ({ page }) => {
+    test.setTimeout(120_000);
+    await openBigSheet(page);
+    await page.waitForTimeout(500);
+    MIDDLE = await visibleNodes(page, SAMPLES);
+    // CPU в 4 раза медленнее: работа скриптов страницы растёт, а пол кадра (16,7 мс) остаётся, поэтому
+    // лишняя перерисовка отличается от нормы в разы, а не на долю кадра
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  });
+
+  test('перетаскивание одного узла', async ({ page }) => {
+    const perMove: number[][] = [];
+    const longs: number[][] = [];
+    for (let k = 0; k < SAMPLES; k++) {
+      const idx = MIDDLE[k]!;
+      const target = nodes(page).nth(idx);
+      const { x, y } = await centre(page, idx);
+      const before = (await target.boundingBox())!;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await settle(page);
+      await startLongTasks(page);
+      const lat: number[] = [];
+      for (let m = 1; m <= 30; m++)
+        lat.push(await timed(page, () => page.mouse.move(x - m * 2, y - m)));
+      longs.push(await stopLongTasks(page));
+      await page.mouse.up();
+      const after = (await target.boundingBox())!;
+      expect(
+        Math.abs(after.x - before.x) + Math.abs(after.y - before.y),
+        'узел сдвинулся',
+      ).toBeGreaterThan(20);
+      perMove.push(lat);
+    }
+    const r = report(
+      'drag',
+      perMove.map(median),
+      perMove.map((l) => Math.max(...l)),
+      longs,
+    );
+    // Замер (5 прогонов x 5 перетаскиваний, CPU x4): шаг мыши до отрисовки 50-66 мс (3-4 кадра),
+    // длинные задачи за перетаскивание 180-270 мс, наибольший шаг 144-316 мс. Без защиты SSD-115:
+    // шаг 160-250 мс, длинные задачи 2000-2800 мс. Пороги около x3 от медианы замера.
+    expect(median(r.medians), 'шаг перетаскивания до отрисовки, медиана, мс').toBeLessThan(150);
+    expect(median(r.longSum), 'длинные задачи за перетаскивание, медиана, мс').toBeLessThan(800);
+    expect(Math.max(...r.maxima), 'наибольший шаг, мс').toBeLessThan(1000);
+    await expect(nodes(page)).toHaveCount(BIG_NODES);
+    await expect(edges(page)).toHaveCount(BIG_EDGES);
+  });
+
+  test('выделение узла и связи', async ({ page }) => {
+    const nodeMs: number[] = [];
+    const edgeMs: number[] = [];
+    const longs: number[][] = [];
+    for (let k = 0; k < SAMPLES; k++) {
+      const idx = MIDDLE[k]!;
+      const target = nodes(page).nth(idx);
+      const { x, y } = await centre(page, idx);
+      await startLongTasks(page);
+      nodeMs.push(
+        await timed(page, async () => {
+          await page.mouse.click(x, y);
+          await expect(target).toHaveAttribute('data-selected', 'true');
+        }),
+      );
+      await expect(tid(page, 'inspector')).toHaveAttribute('data-mode', 'node');
+      const row = tid(page, 'inspector-edge-row').first();
+      edgeMs.push(
+        await timed(page, async () => {
+          await row.click();
+          await expect(tid(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
+        }),
+      );
+      longs.push(await stopLongTasks(page));
+    }
+    const r = report(
+      'select',
+      nodeMs.map((n, i) => n + edgeMs[i]!),
+      nodeMs.concat(edgeMs),
+      longs,
+    );
+    // Замер: узел плюс связь вместе 239-545 мс (медиана 300), длинные задачи 110-340 мс (медиана 130).
+    // Без защиты SSD-115: длинные задачи 310-650 мс на узел и связь.
+    expect(median(r.medians), 'выделение узла и связи, медиана, мс').toBeLessThan(900);
+    expect(median(r.longSum), 'длинные задачи при выделении, медиана, мс').toBeLessThan(450);
+    expect(Math.max(...r.maxima), 'самое долгое выделение, мс').toBeLessThan(1000);
+  });
+
+  test('переименование выделенного узла в инспекторе посимвольно', async ({ page }) => {
+    const runs: number[][] = [];
+    const longs: number[][] = [];
+    for (let k = 0; k < SAMPLES; k++) {
+      const idx = MIDDLE[k]!;
+      const target = nodes(page).nth(idx);
+      const { x, y } = await centre(page, idx);
+      await page.mouse.click(x, y);
+      await expect(target).toHaveAttribute('data-selected', 'true');
+      const field = tid(page, 'inspector-name');
+      await field.click();
+      await page.keyboard.press('ControlOrMeta+a');
+      await page.keyboard.press('Delete');
+      await settle(page);
+      await startLongTasks(page);
+      const lat: number[] = [];
+      for (const ch of `Renamed${k}x`) lat.push(await timed(page, () => page.keyboard.type(ch)));
+      longs.push(await stopLongTasks(page));
+      await expect(field).toHaveValue(`Renamed${k}x`);
+      await expect(target).toContainText(`Renamed${k}x`);
+      runs.push(lat);
+    }
+    const r = report(
+      'type',
+      runs.map(median),
+      runs.map((l) => Math.max(...l)),
+      longs,
+    );
+    // Замер: символ до отрисовки 66-83 мс (4-5 кадров при CPU x4), длинных задач почти нет (0-98 мс).
+    // Без защиты SSD-115: 165-280 мс на символ и длинная задача почти на каждый из девяти символов.
+    expect(median(r.medians), 'символ в инспекторе до отрисовки, медиана, мс').toBeLessThan(150);
+    expect(median(r.longSum), 'длинные задачи при вводе, медиана, мс').toBeLessThan(300);
+    expect(Math.max(...r.maxima), 'самый долгий символ, мс').toBeLessThan(500);
   });
 });
