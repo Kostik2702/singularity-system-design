@@ -278,7 +278,7 @@ mod selfcheck {
   struct OtherReport(Mutex<Option<Value>>);
 
   /// Labels of the windows that the page asked to destroy (`plugin:window|destroy`), noted by the script's wrapper
-  /// of `invoke` just before the call.
+  /// of `window.fetch` (the IPC transport) just before the call.
   struct DestroyNotes(Mutex<Vec<String>>);
 
   fn write_result(file: &Path, value: &Value) {
@@ -465,7 +465,7 @@ mod selfcheck {
     other.0.lock().unwrap().clone()
   }
 
-  /// Called by the script's `invoke` wrapper before the page destroys a window.
+  /// Called by the script's `window.fetch` wrapper (the IPC transport) before the page destroys a window.
   #[tauri::command]
   fn ssd_selfcheck_note_destroy(notes: State<DestroyNotes>, label: String) {
     notes.0.lock().unwrap().push(label);
@@ -529,8 +529,8 @@ mod selfcheck {
   /// A close request on the `main` window, as the red button makes it. The page listens for it (`event:allow-listen`),
   /// has nothing unsaved, and destroys the window itself (`window:allow-destroy`). Tauri holds the close back only
   /// while some page listens (manager/window.rs: `has_js_listener`); without a listener the window closes by
-  /// itself, so "the window is gone" proves nothing about the page. The proof is the note the script's `invoke`
-  /// wrapper made when the page called `plugin:window|destroy` for `main`.
+  /// itself, so "the window is gone" proves nothing about the page. The proof is the note the script's `window.fetch`
+  /// wrapper (the IPC transport) made when the page called `plugin:window|destroy` for `main`.
   fn close_request_result(app: &AppHandle) -> Value {
     let started = std::time::Instant::now();
     let requested = app.get_webview_window("main").is_some_and(|window| window.close().is_ok());
