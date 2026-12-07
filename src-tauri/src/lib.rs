@@ -13,6 +13,8 @@ pub fn run() {
   #[cfg(target_os = "macos")]
   let builder = app_menu::install(builder);
   #[cfg(debug_assertions)]
+  let builder = builder.setup(debug_devtools_capability);
+  #[cfg(debug_assertions)]
   let builder = selfcheck::install(builder);
   // `Builder::run` is `build` followed by `App::run`; the split is only to reach the app between them:
   // the event loop (and with it tao's application delegate) exists after `build`.
@@ -22,6 +24,22 @@ pub fn run() {
   #[cfg(target_os = "macos")]
   terminate_guard::install(app.handle());
   app.run(|_, _| {});
+}
+
+/// The devtools hotkey (Cmd+Opt+I / Ctrl+Shift+I) calls `plugin:webview|internal_toggle_devtools`, which tauri
+/// compiles in only with `debug_assertions` or the `devtools` feature. A core permission is part of the manifest of
+/// every build, so a line in `capabilities/default.json` would grant it to release windows too; granted here, at
+/// run time and under `debug_assertions`, a release build has no code that grants it. `Builder::setup` keeps only
+/// the last handler, so the self-check's own `setup` calls this as well.
+#[cfg(debug_assertions)]
+fn debug_devtools_capability(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+  use tauri::Manager;
+  app.add_capability(
+    tauri::ipc::CapabilityBuilder::new("ssd-debug-devtools")
+      .window("main")
+      .permission("core:webview:allow-internal-toggle-devtools"),
+  )?;
+  Ok(())
 }
 
 /// macOS application menu whose Quit goes through the window's close request (SSD-106).
@@ -282,6 +300,7 @@ mod selfcheck {
         ssd_selfcheck_note_destroy
       ])
       .setup(move |app| {
+        crate::debug_devtools_capability(app)?;
         let path = app.path();
         let home = path.home_dir()?;
         let documents = path.document_dir()?;
@@ -752,6 +771,9 @@ mod selfcheck {
   await attempt('core-event-listen', 'core', 'plugin:event|listen', 'allow', async () => { listenerId = await I.invoke('plugin:event|listen', { event: 'tauri://close-requested', target: { kind: 'Window', label: 'main' }, handler: I.transformCallback(() => {}) }); return String(listenerId !== null); }, 'true', {});
   await attempt('core-event-unlisten', 'core', 'plugin:event|unlisten', 'allow', async () => { await I.invoke('plugin:event|unlisten', { event: 'tauri://close-requested', eventId: listenerId }); return 'ok'; }, 'ok', {});
   await core('core-window-destroy', 'plugin:window|destroy', { label: NOWIN }, 'allow');
+  // `internal_toggle_devtools` with a webview that does not exist: the permission check passes, then the call fails
+  // finding the webview, so devtools are not toggled. The hotkey calls it without a label.
+  await core('core-devtools-toggle-granted-in-debug', 'plugin:webview|internal_toggle_devtools', { label: NOWIN }, 'allow');
   await core('dialog-open', 'plugin:dialog|open', { options: 5 }, 'allow');
   await core('core-denied-menu-new', 'plugin:menu|new', { kind: 'Menu', options: {} }, 'deny');
   await core('core-denied-tray-new', 'plugin:tray|new', { options: {} }, 'deny');
