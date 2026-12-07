@@ -521,6 +521,10 @@ mod selfcheck {
   await deny('outside-atomic-write-scope-state-file', 'write', j(plan.appDataDir, '.persisted-scope'), () => ops.writeAtomic(j(plan.appDataDir, '.persisted-scope'), 'x'));
   // The plugin matches deny patterns case-insensitively; on a file system that does not tell the case apart this is the same file.
   await deny('outside-atomic-write-scope-state-file-upper-case', 'write', j(plan.appDataDir, '.PERSISTED-SCOPE'), () => ops.writeAtomic(j(plan.appDataDir, '.PERSISTED-SCOPE'), 'x'));
+  // `ſ` (U+017F) is `s` for APFS and the NTFS case table, so this is the same file as `.persisted-scope`; the plugin's deny pattern (glob folds the case of ASCII only) does not see it.
+  await deny('outside-atomic-write-scope-state-file-long-s', 'write', j(plan.appDataDir, '.persiſted-ſcope'), () => ops.writeAtomic(j(plan.appDataDir, '.persiſted-ſcope'), 'x'));
+  // Windows drops a trailing dot from a name, so this is `.persisted-scope` there; refused on every system.
+  await deny('outside-atomic-write-scope-state-file-trailing-dot', 'write', j(plan.appDataDir, '.persisted-scope.'), () => ops.writeAtomic(j(plan.appDataDir, '.persisted-scope.'), 'x'));
   await deny('outside-write-prefix-sibling', 'write', j(plan.documents, 'singularity-system-design-evil/x.txt'), () => ops.write(j(plan.documents, 'singularity-system-design-evil/x.txt'), 'x'));
   await deny('outside-list-documents', 'list', plan.documents, () => ops.list(plan.documents));
   await deny('outside-remove-documents', 'remove', plan.documents, () => ops.remove(plan.documents, false));

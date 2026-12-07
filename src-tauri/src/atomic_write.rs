@@ -3,11 +3,17 @@
 //! The fs plugin writes with `write_all` and never `sync_all` (tauri-plugin-fs 2.8.0 commands.rs:1202), so
 //! "write a temporary file, then rename it over the target" can still leave an empty or old file after a
 //! power loss: the rename may reach the disk before the data does. Here the order is: create a hidden
-//! temporary file next to the target, write, `sync_all` it, rename it over the target, flush the folder.
+//! temporary file next to the target, write, flush it (`sync_file`), rename it over the target, flush the
+//! folder.
 //!
 //! `File::sync_all` is `fcntl(F_FULLFSYNC)` on Apple platforms (std sys/fs/unix.rs `fsync`, `target_vendor =
 //! "apple"`) with no fallback when a volume refuses it, so on macOS `sync_file` falls back to a plain `fsync`
-//! (an error only when that fails too); on other Unix `sync_all` is `fsync`, on Windows `FlushFileBuffers`.
+//! when the full flush is refused as "not supported"; on other Unix `sync_all` is `fsync`, on Windows
+//! `FlushFileBuffers`. A flush refused as "not supported" (an error number of the host's `*_UNSUPPORTED`
+//! table: a volume or device that cannot flush) does not fail the write: the file is written without the
+//! flush and a line goes to stderr. Any other error (EIO, ENOSPC, EDQUOT, EROFS, a number not in the table)
+//! is a failed write, with no second try: after an I/O error a repeated `fsync` often returns 0, and the
+//! rename would replace a good old file with data that may never have reached the disk.
 //! A Unix folder is flushed by opening it and flushing that. Windows has no such call for a folder (std's
 //! `rename` is `MoveFileExW(MOVEFILE_REPLACE_EXISTING)` without write-through, sys/fs/windows.rs `rename`);
 //! there the rename relies on the NTFS metadata journal. A failed folder flush after the rename is logged,
@@ -20,7 +26,8 @@ use std::ffi::OsString;
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::OnceLock;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use tauri::ipc::{
@@ -325,28 +332,123 @@ fn resolve_real_path_inner(path: &Path, symlinks_followed: usize) -> io::Result<
   }
 }
 
-/// `.<name>.<nonce>.tmp`, the nonce being `<pid>g<nanoseconds>g<counter>` in hex (`g` cannot be a digit, so
-/// the parts never run together): the shape `isTempFileName` (src/storage/adapters/temp-file-name.ts,
-/// `[0-9a-z]+`) recognizes, so leftovers of a crash are cleaned up by the app.
+/// `.<name>.<nonce>.tmp`, the nonce being `<pid>g<start>g<counter>` in hex (`g` cannot be a digit, so the
+/// parts never run together): the shape `isTempFileName` (src/storage/adapters/temp-file-name.ts,
+/// `[0-9a-z]+`) recognizes, so leftovers of a crash are cleaned up by the app. Two writes of one process
+/// differ by the counter; two processes alive together differ by the pid; a process that reuses the pid of
+/// a crashed one differs by `start`, a per-process value taken from the clock at the first write. Each part
+/// is at most 8 hex digits (`u32`), so the nonce is at most 26 characters.
 fn temp_name(name: &std::ffi::OsStr) -> OsString {
-  static COUNTER: AtomicU64 = AtomicU64::new(0);
-  let nanos = SystemTime::now()
-    .duration_since(UNIX_EPOCH)
-    .map_or(0, |d| d.as_nanos());
-  let count = COUNTER.fetch_add(1, Ordering::Relaxed);
+  static COUNTER: AtomicU32 = AtomicU32::new(0);
+  static START: OnceLock<u32> = OnceLock::new();
+  let start = *START.get_or_init(|| {
+    // The low 32 bits of the nanosecond clock: only a tie-breaker between processes of one pid.
+    SystemTime::now()
+      .duration_since(UNIX_EPOCH)
+      .map_or(0, |d| d.as_nanos() as u32)
+  });
+  temp_name_of(
+    name,
+    std::process::id(),
+    start,
+    COUNTER.fetch_add(1, Ordering::Relaxed),
+  )
+}
+
+fn temp_name_of(name: &std::ffi::OsStr, pid: u32, start: u32, count: u32) -> OsString {
   let mut temp = OsString::from(".");
   temp.push(name);
-  temp.push(format!(".{:x}g{:x}g{:x}.tmp", std::process::id(), nanos, count));
+  temp.push(format!(".{pid:x}g{start:x}g{count:x}.tmp"));
   temp
+}
+
+// Error numbers a flush answers with when the volume or device cannot flush ("not supported"), per system.
+// An allow-list: whatever is not here is a real failure (EIO, ENOSPC, EDQUOT, EROFS, an unknown number),
+// and the write fails. The numbers differ between systems (EDQUOT is 69 on macOS and 122 on Linux), so
+// there is a table per system, each checkable on any host; `HOST_UNSUPPORTED` picks the one of the
+// system the app is built for. What is in a table: the numbers a flush answers with when the volume has no
+// support for it (each with its source), and the numbers that mean "not supported / not implemented" by
+// definition (ENOTSUP / EOPNOTSUPP, ENOSYS, ERROR_NOT_SUPPORTED, ERROR_CALL_NOT_IMPLEMENTED): a real I/O
+// failure is never reported with them, and a volume that answers a flush so is a volume without flush support.
+
+/// macOS (`F_FULLFSYNC` and `fsync`). XNU treats `ENOTTY`, `ENOTSUP` and `EINVAL` from the filesystem's
+/// ioctl as "does not support it" (bsd/kern/kern_descrip.c, the `F_BARRIERFSYNC` promotion to
+/// `F_FULLFSYNC`); Go falls back on `ENOTSUP` (SMB shares, internal/poll/fd_fsync_darwin.go); fsync(2)
+/// documents `EINVAL` for "a file type that does not support this operation"; a device without an ioctl
+/// answers `ENODEV` (bsd/dev/mem.c `mmioctl`, what `/dev/null` does). By definition (sys/errno.h of the
+/// macOS SDK): `EOPNOTSUPP` 102 and `ENOSYS` 78.
+#[cfg(any(target_os = "macos", test))]
+const MACOS_UNSUPPORTED: &[i32] = &[
+  19, // ENODEV
+  22, // EINVAL
+  25, // ENOTTY
+  45, // ENOTSUP
+  78, // ENOSYS
+  102, // EOPNOTSUPP
+];
+
+/// Linux and other Unix (`fsync`). The kernel returns `EINVAL` when the file has no `fsync` operation
+/// (fs/sync.c `vfs_fsync_range`), and fsync(2) lists `EINVAL` for a special file that does not support
+/// synchronization. By definition (asm-generic/errno.h): `ENOSYS` 38, `EOPNOTSUPP` = `ENOTSUP` 95.
+#[cfg(any(not(any(target_os = "macos", windows)), test))]
+const LINUX_UNSUPPORTED: &[i32] = &[
+  22, // EINVAL
+  38, // ENOSYS
+  95, // ENOTSUP / EOPNOTSUPP
+];
+
+/// Windows (`FlushFileBuffers`, whose `GetLastError` std returns as the raw OS error). A driver without a
+/// flush handler completes the request with `STATUS_INVALID_DEVICE_REQUEST`, which `RtlNtStatusToDosError`
+/// turns into `ERROR_INVALID_FUNCTION` (1). By definition (Win32 system error codes): `ERROR_NOT_SUPPORTED` 50
+/// ("The request is not supported") and `ERROR_CALL_NOT_IMPLEMENTED` 120 ("This function is not supported").
+#[cfg(any(windows, test))]
+const WINDOWS_UNSUPPORTED: &[i32] = &[
+  1,   // ERROR_INVALID_FUNCTION
+  50,  // ERROR_NOT_SUPPORTED
+  120, // ERROR_CALL_NOT_IMPLEMENTED
+];
+
+#[cfg(target_os = "macos")]
+const HOST_UNSUPPORTED: &[i32] = MACOS_UNSUPPORTED;
+#[cfg(windows)]
+const HOST_UNSUPPORTED: &[i32] = WINDOWS_UNSUPPORTED;
+#[cfg(not(any(target_os = "macos", windows)))]
+const HOST_UNSUPPORTED: &[i32] = LINUX_UNSUPPORTED;
+
+/// Whether `error` says "this flush is not supported" in the table of a system.
+fn is_unsupported(unsupported: &[i32], error: &io::Error) -> bool {
+  error
+    .raw_os_error()
+    .is_some_and(|code| unsupported.contains(&code))
+}
+
+/// What the write does with the answer of the file flush: `Ok(None)` flushed; `Ok(Some(error))` the flush
+/// is not supported here, the write goes on without it; `Err` a real failure, the write fails.
+fn tolerate_unsupported(
+  unsupported: &[i32],
+  flushed: io::Result<()>,
+) -> io::Result<Option<io::Error>> {
+  match flushed {
+    Ok(()) => Ok(None),
+    Err(error) if is_unsupported(unsupported, &error) => Ok(Some(error)),
+    Err(error) => Err(error),
+  }
 }
 
 /// Flushes `file` to the disk. `File::sync_all` is `fcntl(F_FULLFSYNC)` on Apple platforms, and std does
 /// not fall back to `fsync` when a volume refuses it (some network shares, some external drives), so on
-/// macOS the fallback is made here. Elsewhere `sync_all` is `fsync` / `FlushFileBuffers`.
+/// macOS the fallback is made here. Elsewhere `sync_all` is `fsync` / `FlushFileBuffers`. The error is
+/// the raw one: `write_atomic_with` decides whether it is "not supported".
 fn sync_file(file: &fs::File) -> io::Result<()> {
+  #[cfg(test)]
+  tests::FLUSHED_FILES.with(|files| {
+    files
+      .borrow_mut()
+      .push(file.metadata().map(|m| (m.is_file(), m.len())).expect("metadata"))
+  });
   #[cfg(target_os = "macos")]
   {
-    flush_with_fallback(|| full_fsync(file), || plain_fsync(file))
+    flush_with_fallback(MACOS_UNSUPPORTED, || full_fsync(file), || plain_fsync(file))
   }
   #[cfg(not(target_os = "macos"))]
   {
@@ -354,17 +456,20 @@ fn sync_file(file: &fs::File) -> io::Result<()> {
   }
 }
 
-/// The full flush is tried first; when it fails, whatever the reason, the plain flush is tried, and only
-/// when that fails too is it an error (the error of the plain one). SQLite, libuv and LevelDB fall back on
-/// any error of `F_FULLFSYNC` the same way (Go on `ENOTSUP` only): a volume that cannot do it answers with
-/// different codes (`ENOTSUP`, `ENOTTY`, `EINVAL`, `EOPNOTSUPP`), and a real I/O failure shows up in the
-/// plain flush as well, so nothing is hidden by trying it.
+/// The full flush is tried first. When it is refused as "not supported" (`unsupported`), the plain flush is
+/// tried and its answer is the result; any other failure of the full flush is the result at once, with no
+/// plain flush after it: SQLite, libuv and LevelDB fall back on any error, but after an I/O error (EIO) a
+/// repeated `fsync` often returns 0, which would report a lost write as saved. Go falls back on `ENOTSUP` only.
 #[cfg(any(target_os = "macos", test))]
 fn flush_with_fallback(
+  unsupported: &[i32],
   full: impl FnOnce() -> io::Result<()>,
   plain: impl FnOnce() -> io::Result<()>,
 ) -> io::Result<()> {
-  full().or_else(|_| plain())
+  match full() {
+    Err(error) if is_unsupported(unsupported, &error) => plain(),
+    other => other,
+  }
 }
 
 #[cfg(target_os = "macos")]
@@ -384,6 +489,8 @@ fn retry_on_interrupt(mut call: impl FnMut() -> libc::c_int) -> io::Result<()> {
 #[cfg(target_os = "macos")]
 fn full_fsync(file: &fs::File) -> io::Result<()> {
   use std::os::fd::AsRawFd;
+  #[cfg(test)]
+  tests::FSYNC_CALLS.with(|calls| calls.borrow_mut().push("full"));
   // SAFETY: the descriptor is open for as long as `file` is borrowed.
   retry_on_interrupt(|| unsafe { libc::fcntl(file.as_raw_fd(), libc::F_FULLFSYNC) })
 }
@@ -391,6 +498,8 @@ fn full_fsync(file: &fs::File) -> io::Result<()> {
 #[cfg(target_os = "macos")]
 fn plain_fsync(file: &fs::File) -> io::Result<()> {
   use std::os::fd::AsRawFd;
+  #[cfg(test)]
+  tests::FSYNC_CALLS.with(|calls| calls.borrow_mut().push("plain"));
   // SAFETY: as above.
   retry_on_interrupt(|| unsafe { libc::fsync(file.as_raw_fd()) })
 }
@@ -412,14 +521,14 @@ fn io_error(what: &str, path: &Path, error: io::Error) -> String {
 
 /// Writes `data` to `target` so that a crash leaves either the old file or the new one. A name that
 /// Windows turns into another one (`is_windows_alias`) is refused first, then `authorize` is asked about the
-/// target and about the temporary file, all before anything is created. On an error before the rename the
-/// target is untouched and the temporary file is removed.
+/// target and about the temporary file, all before anything is created. On an error before the rename (a
+/// real failure of the file flush included) the target is untouched and the temporary file is removed.
 fn write_atomic(
   target: &Path,
   data: &[u8],
   authorize: &dyn Fn(&Path) -> Result<(), String>,
 ) -> Result<(), String> {
-  write_atomic_with(target, data, authorize, &flush_folder)
+  write_atomic_with(target, data, authorize, &sync_file, &flush_folder)
 }
 
 /// The folder flush `write_atomic` is wired to.
@@ -429,11 +538,14 @@ fn flush_folder(dir: &Path) -> io::Result<()> {
   sync_dir(dir)
 }
 
-/// `write_atomic` with the folder flush given, so that a test can make it fail.
+/// `write_atomic` with the file flush and the folder flush given, so that a test can see when the file is
+/// flushed and make either fail. `flush_file` answers with the raw error of the system; "not supported"
+/// is told from a real failure here, by the table of the host.
 fn write_atomic_with(
   target: &Path,
   data: &[u8],
   authorize: &dyn Fn(&Path) -> Result<(), String>,
+  flush_file: &dyn Fn(&fs::File) -> io::Result<()>,
   flush_dir: &dyn Fn(&Path) -> io::Result<()>,
 ) -> Result<(), String> {
   if target.file_name().is_some_and(is_windows_alias) {
@@ -454,7 +566,15 @@ fn write_atomic_with(
     .map_err(|e| io_error("create the temporary file", &temp, e))?;
   let written = file
     .write_all(data)
-    .and_then(|()| sync_file(&file))
+    .and_then(|()| tolerate_unsupported(HOST_UNSUPPORTED, flush_file(&file)))
+    .map(|not_supported| {
+      if let Some(error) = not_supported {
+        eprintln!(
+          "write_file_atomic: {}",
+          io_error("flush (not supported here, written without it)", &temp, error)
+        );
+      }
+    })
     .map_err(|e| io_error("write", &temp, e));
   // The handle is closed before the rename (Windows cannot rename an open file).
   drop(file);
@@ -521,10 +641,16 @@ pub async fn write_file_atomic<R: Runtime>(
 #[cfg(test)]
 mod tests {
   use super::*;
+  use std::sync::atomic::AtomicU64;
 
   thread_local! {
     /// The folders `flush_folder` was asked to flush on this thread.
     pub(super) static FLUSHED_FOLDERS: std::cell::RefCell<Vec<PathBuf>> = const { std::cell::RefCell::new(Vec::new()) };
+    /// What `sync_file` was given on this thread: (is a regular file, its length).
+    pub(super) static FLUSHED_FILES: std::cell::RefCell<Vec<(bool, u64)>> = const { std::cell::RefCell::new(Vec::new()) };
+    /// Which of the two macOS flushes were called on this thread, in order.
+    #[cfg(target_os = "macos")]
+    pub(super) static FSYNC_CALLS: std::cell::RefCell<Vec<&'static str>> = const { std::cell::RefCell::new(Vec::new()) };
   }
 
   struct TestDir(PathBuf);
@@ -675,16 +801,45 @@ mod tests {
       .strip_prefix(".project.json.")
       .and_then(|rest| rest.strip_suffix(".tmp"))
       .expect("shape");
-    // pid, nanoseconds and counter, each in hex, apart by `g`: [0-9a-z]+ as a whole.
+    // pid, start and counter, each in hex, apart by `g`: [0-9a-z]+ as a whole.
     let parts: Vec<&str> = inner.split('g').collect();
     assert_eq!(parts.len(), 3, "{inner}");
     for part in parts {
       assert!(!part.is_empty() && part.chars().all(|c| c.is_ascii_hexdigit()), "{inner}");
+      assert!(!part.chars().any(|c| c.is_ascii_uppercase()), "{inner}");
     }
+    // Two writes in a row in this process.
     assert_ne!(
       OsString::from(name),
       temp_name(std::ffi::OsStr::new("project.json"))
     );
+  }
+
+  #[test]
+  fn the_temporary_name_tail_is_at_most_26_characters_and_differs_by_process_and_by_write() {
+    let name = std::ffi::OsStr::new("a.json");
+    let tail = |name: OsString| {
+      let name = name.into_string().expect("utf-8");
+      name
+        .strip_prefix(".a.json.")
+        .and_then(|rest| rest.strip_suffix(".tmp"))
+        .expect("shape")
+        .to_string()
+    };
+    // The longest a nonce can be: every part is a `u32` at its largest.
+    let longest = tail(temp_name_of(name, u32::MAX, u32::MAX, u32::MAX));
+    assert_eq!(longest, "ffffffffgffffffffgffffffff");
+    assert_eq!(longest.len(), 26);
+    // The real one, with a real counter and pid, is shorter still.
+    assert!(tail(temp_name(name)).len() <= 26);
+    // Same everything but one part: all different.
+    let base = temp_name_of(name, 100, 7, 1);
+    assert_ne!(base, temp_name_of(name, 101, 7, 1), "another process");
+    assert_ne!(base, temp_name_of(name, 100, 8, 1), "same pid, another start");
+    assert_ne!(base, temp_name_of(name, 100, 7, 2), "next write");
+    // The separator keeps `1`+`23` apart from `12`+`3`.
+    assert_ne!(temp_name_of(name, 1, 23, 4), temp_name_of(name, 12, 3, 4));
+    assert_ne!(temp_name_of(name, 1, 2, 34), temp_name_of(name, 1, 23, 4));
   }
 
   #[test]
@@ -784,7 +939,7 @@ mod tests {
       flushed.set(true);
       Err(io::Error::other("folder flush refused"))
     };
-    write_atomic_with(&target, b"new", &below(dir.path()), &refuse).expect("saved");
+    write_atomic_with(&target, b"new", &below(dir.path()), &sync_file, &refuse).expect("saved");
     assert!(flushed.get(), "the folder flush must have been tried");
     assert_eq!(fs::read(&target).expect("read"), b"new");
     assert_eq!(dir.names(dir.path()), ["a.json"]);
@@ -795,40 +950,254 @@ mod tests {
     let dir = TestDir::new("flushok");
     let target = dir.path().join("taken");
     fs::create_dir(&target).expect("dir");
-    let error = write_atomic_with(&target, b"new", &below(dir.path()), &|_| Ok(()))
+    let error = write_atomic_with(&target, b"new", &below(dir.path()), &sync_file, &|_| Ok(()))
       .expect_err("rename must fail");
     assert!(error.contains("failed to replace"), "{error}");
   }
 
+  #[cfg(target_os = "macos")]
+  const HOST_REAL: &[i32] = MACOS_REAL;
+  #[cfg(windows)]
+  const HOST_REAL: &[i32] = WINDOWS_REAL;
+  #[cfg(not(any(target_os = "macos", windows)))]
+  const HOST_REAL: &[i32] = LINUX_REAL;
+
   #[test]
-  fn the_full_flush_falls_back_to_the_plain_one_and_only_both_failing_is_an_error() {
+  fn the_file_is_flushed_after_it_is_written_and_before_the_rename() {
+    for old in [Some(&b"old"[..]), None] {
+      let dir = TestDir::new("order");
+      let target = dir.path().join("a.json");
+      if let Some(old) = old {
+        fs::write(&target, old).expect("seed");
+      }
+      let calls = std::cell::Cell::new(0);
+      let flush = |_: &fs::File| {
+        calls.set(calls.get() + 1);
+        // The target is still what it was (or not there), the temporary file already has the content.
+        match old {
+          Some(old) => assert_eq!(fs::read(&target).expect("target"), old),
+          None => assert!(!target.exists(), "the target must not exist yet"),
+        }
+        let temps: Vec<String> = dir
+          .names(dir.path())
+          .into_iter()
+          .filter(|n| n.starts_with(".a.json.") && n.ends_with(".tmp"))
+          .collect();
+        assert_eq!(temps.len(), 1, "{temps:?}");
+        assert_eq!(fs::read(dir.path().join(&temps[0])).expect("temp"), b"new content");
+        Ok(())
+      };
+      write_atomic_with(&target, b"new content", &below(dir.path()), &flush, &|_| Ok(()))
+        .expect("write");
+      assert_eq!(calls.get(), 1, "the file must be flushed once");
+      assert_eq!(fs::read(&target).expect("read"), b"new content");
+      assert_eq!(dir.names(dir.path()), ["a.json"]);
+    }
+  }
+
+  #[test]
+  fn a_real_failure_of_the_file_flush_fails_the_write_and_keeps_the_old_file() {
+    for &code in HOST_REAL {
+      for old in [Some(&b"old"[..]), None] {
+        let dir = TestDir::new("realfail");
+        let target = dir.path().join("a.json");
+        if let Some(old) = old {
+          fs::write(&target, old).expect("seed");
+        }
+        let folder_flushed = std::cell::Cell::new(false);
+        let error = write_atomic_with(
+          &target,
+          b"new",
+          &below(dir.path()),
+          &|_| Err(os(code)),
+          &|_| {
+            folder_flushed.set(true);
+            Ok(())
+          },
+        )
+        .expect_err("a real failure must fail the write");
+        assert!(error.contains("failed to write"), "{code}: {error}");
+        assert!(!folder_flushed.get(), "{code}: nothing was replaced, nothing to flush");
+        match old {
+          Some(old) => {
+            assert_eq!(fs::read(&target).expect("read"), old, "{code}");
+            assert_eq!(dir.names(dir.path()), ["a.json"], "{code}");
+          }
+          None => assert!(dir.names(dir.path()).is_empty(), "{code}"),
+        }
+      }
+    }
+  }
+
+  #[test]
+  fn a_flush_that_is_not_supported_does_not_fail_the_write() {
+    assert!(!HOST_UNSUPPORTED.is_empty(), "an empty table would make this test a loop over nothing");
+    for &code in HOST_UNSUPPORTED {
+      let dir = TestDir::new("unsupported");
+      let target = dir.path().join("a.json");
+      fs::write(&target, b"old").expect("seed");
+      let folder_flushed = std::cell::Cell::new(false);
+      write_atomic_with(
+        &target,
+        b"new",
+        &below(dir.path()),
+        &|_| Err(os(code)),
+        &|_| {
+          folder_flushed.set(true);
+          Ok(())
+        },
+      )
+      .unwrap_or_else(|error| panic!("{code}: {error}"));
+      assert_eq!(fs::read(&target).expect("read"), b"new", "{code}");
+      assert_eq!(dir.names(dir.path()), ["a.json"], "{code}");
+      assert!(folder_flushed.get(), "{code}: the rename happened, the folder is flushed as always");
+    }
+  }
+
+  // Error numbers of the three systems, as the tables are checked on any host.
+  const MACOS_REAL: &[i32] = &[
+    5,   // EIO
+    28,  // ENOSPC
+    69,  // EDQUOT
+    30,  // EROFS
+    9999,
+  ];
+  const LINUX_REAL: &[i32] = &[
+    5,   // EIO
+    28,  // ENOSPC
+    122, // EDQUOT
+    30,  // EROFS
+    9999,
+  ];
+  const WINDOWS_REAL: &[i32] = &[
+    5,    // ERROR_ACCESS_DENIED
+    6,    // ERROR_INVALID_HANDLE
+    19,   // ERROR_WRITE_PROTECT
+    29,   // ERROR_WRITE_FAULT
+    112,  // ERROR_DISK_FULL
+    1117, // ERROR_IO_DEVICE
+    1295, // ERROR_DISK_QUOTA_EXCEEDED
+  ];
+
+  fn os(code: i32) -> io::Error {
+    io::Error::from_raw_os_error(code)
+  }
+
+  #[test]
+  fn the_tables_tell_not_supported_from_a_real_failure_on_every_system() {
+    for (table, real) in [
+      (MACOS_UNSUPPORTED, MACOS_REAL),
+      (LINUX_UNSUPPORTED, LINUX_REAL),
+      (WINDOWS_UNSUPPORTED, WINDOWS_REAL),
+    ] {
+      assert!(!table.is_empty());
+      for &code in table {
+        assert!(is_unsupported(table, &os(code)), "{code} must be not supported");
+        assert!(matches!(tolerate_unsupported(table, Err(os(code))), Ok(Some(_))), "{code}");
+      }
+      for &code in real {
+        assert!(!is_unsupported(table, &os(code)), "{code} must be a real failure");
+        let error = tolerate_unsupported(table, Err(os(code))).expect_err("a real failure");
+        assert_eq!(error.raw_os_error(), Some(code));
+      }
+      // A flush that worked, and an error that has no OS number at all.
+      assert!(matches!(tolerate_unsupported(table, Ok(())), Ok(None)));
+      assert!(tolerate_unsupported(table, Err(io::Error::other("no number"))).is_err());
+    }
+    // The numbers are the ones of each system: 22 is EINVAL on the two Unix systems, but not a "not
+    // supported" answer of Windows; 1 is not one of Unix; 69 is EDQUOT on macOS and nothing on Linux.
+    assert_eq!(MACOS_UNSUPPORTED, [19, 22, 25, 45, 78, 102]);
+    assert_eq!(LINUX_UNSUPPORTED, [22, 38, 95]);
+    assert_eq!(WINDOWS_UNSUPPORTED, [1, 50, 120]);
+    // 19 is ENODEV (not supported) on macOS and ERROR_WRITE_PROTECT (a real failure) on Windows; 5 is EIO on
+    // Unix and ERROR_ACCESS_DENIED on Windows; 95 and 38 are nothing on Windows, 50 and 120 are other errors on Unix.
+    assert!(is_unsupported(MACOS_UNSUPPORTED, &os(19)) && !is_unsupported(WINDOWS_UNSUPPORTED, &os(19)));
+    assert!(!is_unsupported(LINUX_UNSUPPORTED, &os(19)));
+    assert!(!is_unsupported(LINUX_UNSUPPORTED, &os(50)) && !is_unsupported(MACOS_UNSUPPORTED, &os(120)));
+    assert!(!is_unsupported(WINDOWS_UNSUPPORTED, &os(95)) && !is_unsupported(WINDOWS_UNSUPPORTED, &os(38)));
+    assert!(!is_unsupported(WINDOWS_UNSUPPORTED, &os(102)) && !is_unsupported(WINDOWS_UNSUPPORTED, &os(78)));
+    assert!(!is_unsupported(LINUX_UNSUPPORTED, &os(102)) && !is_unsupported(LINUX_UNSUPPORTED, &os(78)));
+    assert!(!is_unsupported(MACOS_UNSUPPORTED, &os(95)) && !is_unsupported(MACOS_UNSUPPORTED, &os(38)));
+    assert!(!is_unsupported(WINDOWS_UNSUPPORTED, &os(22)));
+    assert!(!is_unsupported(LINUX_UNSUPPORTED, &os(1)));
+    assert!(!is_unsupported(MACOS_UNSUPPORTED, &os(1)));
+  }
+
+  #[test]
+  fn the_table_of_the_host_is_the_table_of_this_system() {
+    #[cfg(target_os = "macos")]
+    assert_eq!(HOST_UNSUPPORTED, MACOS_UNSUPPORTED);
+    #[cfg(windows)]
+    assert_eq!(HOST_UNSUPPORTED, WINDOWS_UNSUPPORTED);
+    #[cfg(not(any(target_os = "macos", windows)))]
+    assert_eq!(HOST_UNSUPPORTED, LINUX_UNSUPPORTED);
+    assert!(!HOST_UNSUPPORTED.is_empty());
+  }
+
+  #[test]
+  fn the_temporary_name_starts_with_the_pid_of_the_process() {
+    let name = temp_name(std::ffi::OsStr::new("a.json")).into_string().expect("utf-8");
+    let tail = name
+      .strip_prefix(".a.json.")
+      .and_then(|rest| rest.strip_suffix(".tmp"))
+      .expect("shape");
+    assert_eq!(tail.split('g').next(), Some(format!("{:x}", std::process::id()).as_str()));
+  }
+
+  #[test]
+  fn write_atomic_flushes_the_file_it_wrote() {
+    let dir = TestDir::new("file-flush-wired");
+    let target = dir.path().join("a.json");
+    FLUSHED_FILES.with(|files| files.borrow_mut().clear());
+    write_atomic(&target, b"12345", &below(dir.path())).expect("write");
+    // The file (a regular file with the content already in it), then the folder.
+    let flushed = FLUSHED_FILES.with(|files| files.borrow().clone());
+    assert_eq!(flushed.iter().filter(|(is_file, _)| *is_file).collect::<Vec<_>>(), [&(true, 5)]);
+    // A refused write flushes nothing.
+    FLUSHED_FILES.with(|files| files.borrow_mut().clear());
+    assert!(write_atomic(&target, b"x", &|p| Err(forbidden(p))).is_err());
+    assert!(FLUSHED_FILES.with(|files| files.borrow().is_empty()));
+  }
+
+  #[test]
+  fn the_full_flush_falls_back_to_the_plain_one_only_when_it_is_not_supported() {
     use std::cell::Cell;
-    let refused = || Err(io::Error::from_raw_os_error(45)); // ENOTSUP on macOS
-
     let plain_calls = Cell::new(0);
     let plain = || {
       plain_calls.set(plain_calls.get() + 1);
       Ok(())
     };
-    assert!(flush_with_fallback(refused, plain).is_ok());
+
+    // ENOTSUP (what SMB shares answer) -> the plain flush, whose answer is the result.
+    assert!(flush_with_fallback(MACOS_UNSUPPORTED, || Err(os(45)), plain).is_ok());
     assert_eq!(plain_calls.get(), 1);
+    // EOPNOTSUPP and ENOSYS are "not supported" by definition.
+    for code in [102, 78] {
+      plain_calls.set(0);
+      assert!(flush_with_fallback(MACOS_UNSUPPORTED, || Err(os(code)), plain).is_ok());
+      assert_eq!(plain_calls.get(), 1, "{code}");
+    }
+    let error = flush_with_fallback(MACOS_UNSUPPORTED, || Err(os(45)), || Err(os(5)))
+      .expect_err("the plain flush failed");
+    assert_eq!(error.raw_os_error(), Some(5));
+    let error = flush_with_fallback(MACOS_UNSUPPORTED, || Err(os(45)), || Err(os(22)))
+      .expect_err("the plain flush is not supported either");
+    assert_eq!(error.raw_os_error(), Some(22));
 
-    // No fallback when the full flush works.
-    let plain_calls = Cell::new(0);
-    let plain = || {
-      plain_calls.set(plain_calls.get() + 1);
-      Ok(())
-    };
-    assert!(flush_with_fallback(|| Ok(()), plain).is_ok());
+    // No plain flush when the full flush works.
+    plain_calls.set(0);
+    assert!(flush_with_fallback(MACOS_UNSUPPORTED, || Ok(()), plain).is_ok());
     assert_eq!(plain_calls.get(), 0);
 
-    // Another kind of failure of the full flush is tried with the plain one too.
-    assert!(flush_with_fallback(|| Err(io::Error::from_raw_os_error(5)), || Ok(())).is_ok());
-
-    // Both fail: the error is the one of the plain flush.
-    let error = flush_with_fallback(refused, || Err(io::Error::from_raw_os_error(5)))
-      .expect_err("both failed");
-    assert_eq!(error.raw_os_error(), Some(5));
+    // No plain flush after a real failure, however the plain one would answer: EIO, ENOSPC, EDQUOT, EROFS
+    // and a number nobody knows are the result as they are.
+    for &code in MACOS_REAL {
+      plain_calls.set(0);
+      let error = flush_with_fallback(MACOS_UNSUPPORTED, || Err(os(code)), plain)
+        .expect_err("a real failure");
+      assert_eq!(error.raw_os_error(), Some(code));
+      assert_eq!(plain_calls.get(), 0, "{code}: the plain flush must not be tried");
+    }
   }
 
   #[cfg(target_os = "macos")]
@@ -840,6 +1209,20 @@ mod tests {
     assert!(full_fsync(&file).is_err());
     assert!(file.sync_all().is_err());
     sync_file(&file).expect("falls back to fsync");
+  }
+
+  #[cfg(target_os = "macos")]
+  #[test]
+  fn sync_file_tries_the_full_flush_first_and_the_plain_one_only_after_a_refusal() {
+    let dir = TestDir::new("fsync-order");
+    let file = fs::File::create(dir.path().join("a.txt")).expect("file");
+    FSYNC_CALLS.with(|calls| calls.borrow_mut().clear());
+    sync_file(&file).expect("sync_file");
+    assert_eq!(FSYNC_CALLS.with(|calls| calls.borrow().clone()), ["full"]);
+    let null = fs::File::open("/dev/null").expect("open");
+    FSYNC_CALLS.with(|calls| calls.borrow_mut().clear());
+    sync_file(&null).expect("falls back");
+    assert_eq!(FSYNC_CALLS.with(|calls| calls.borrow().clone()), ["full", "plain"]);
   }
 
   #[cfg(target_os = "macos")]
