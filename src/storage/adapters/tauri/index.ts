@@ -46,11 +46,22 @@ async function kindOf(path: string): Promise<Kind | null> {
   }
 }
 
-/** Kind of the nearest existing ancestor of `path` (not `path` itself); null when none exists. */
+/**
+ * Kind of the nearest existing ancestor of `path` (not `path` itself); null when none exists. The window may
+ * probe only the default projects folder and the settings folder with their parents ($DOCUMENT, $CONFIG); the
+ * fs plugin rejects exists/stat for anything above them, the home folder included. On an account without
+ * ~/Documents or ~/.config the climb reaches that edge, and the climb only diagnoses (a file in the way), so
+ * it stops there instead of failing: the folder creation that follows is the real test.
+ */
 async function nearestAncestorKind(path: string): Promise<Kind | null> {
   let current = parentOf(path);
   while (current !== '') {
-    const kind = await kindOf(current);
+    let kind: Kind | null;
+    try {
+      kind = await kindOf(current);
+    } catch {
+      return null;
+    }
     if (kind !== null) return kind;
     const next = parentOf(current);
     if (next === current) return null;

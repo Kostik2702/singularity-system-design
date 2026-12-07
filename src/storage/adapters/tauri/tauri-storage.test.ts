@@ -169,6 +169,53 @@ describe('tauri storage: plugin errors become StorageError', () => {
   });
 });
 
+// SSD-86: the window may probe only $DOCUMENT and $CONFIG (capabilities/default.json); the plugin rejects
+// exists/stat for anything else, the home folder included. On an account without ~/Documents or ~/.config the
+// climb to the nearest existing ancestor reaches $HOME, and that rejection must not become a failure.
+describe('tauri storage: first run without ~/Documents and ~/.config (SSD-86)', () => {
+  const storage = createTauriStorage();
+  const GRANTED = ['/home/u/Documents', '/home/u/.config'];
+  const outsideGrant = (path: string): boolean =>
+    !GRANTED.some((root) => path === root || path.startsWith(`${root}/`));
+
+  beforeEach(() => {
+    fake.reset();
+    fake.failOn('exists', outsideGrant);
+    fake.failOn('stat', outsideGrant);
+  });
+
+  it('mkdir creates the projects folder and the folders above it', async () => {
+    await storage.mkdir('/home/u/Documents/singularity-system-design');
+    expect(await storage.exists('/home/u/Documents/singularity-system-design')).toBe(true);
+  });
+
+  it('mkdir creates the config folder and the folders above it', async () => {
+    await storage.mkdir('/home/u/.config/com.example.app');
+    expect(await storage.exists('/home/u/.config/com.example.app')).toBe(true);
+  });
+
+  it('the climb stops at the first folder the window may not probe', async () => {
+    await storage.mkdir('/home/u/Documents/singularity-system-design');
+    const probed = [...fsModule.exists.mock.calls, ...fsModule.stat.mock.calls].map(([p]) => p);
+    expect(probed.filter(outsideGrant)).toEqual(['/home/u']);
+  });
+
+  it('a file in the granted part of the way is still found: not_a_directory', async () => {
+    await storage.mkdir('/home/u/.config');
+    await storage.writeText('/home/u/.config/blocker', 'x');
+    expect(await codeOf(storage.mkdir('/home/u/.config/blocker/app'))).toBe('not_a_directory');
+  });
+
+  it('a write into a missing folder is not_found, not io', async () => {
+    expect(await codeOf(storage.writeText('/home/u/Documents/none/a.txt', 'x'))).toBe('not_found');
+  });
+
+  it('a failure of the folder creation itself stays io', async () => {
+    fake.failOn('mkdir');
+    expect(await codeOf(storage.mkdir('/home/u/Documents/singularity-system-design'))).toBe('io');
+  });
+});
+
 describe('tauri storage: atomic write', () => {
   const storage = createTauriStorage();
 
