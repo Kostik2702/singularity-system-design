@@ -104,4 +104,34 @@ test.describe('Экспорт: связь узла с самим собой', ()
     ).exec(text);
     expect(ordinary![1]).not.toBe(loop![1]);
   });
+
+  test('E27: SVG несёт подпись каждой связи текстом, а не только в aria-label', async ({
+    page,
+  }) => {
+    await openEmptySheet(page, 'Chat', '/?storage=session');
+    const a = await place(page, 'service', 200, 300, 'Retrier');
+    const b = await place(page, 'database', 700, 300, 'Store');
+    await connect(page, a, 'right', b, 'left');
+    await expect(edges(page)).toHaveCount(1);
+    await connect(page, a, 'right', a, 'top');
+    await expect(edges(page)).toHaveCount(2);
+    const ids = (await snapshot(page)).edges.map((e) => e.id);
+    expect(ids).toHaveLength(2);
+
+    await exportAs(page, 'svg');
+    const svg = await writtenFiles(page, '.svg');
+    expect(svg).toHaveLength(1);
+    // подпись читается как текстовое содержимое элемента подписи: атрибуты (aria-label) не в счёт
+    const labels = await page.evaluate((src) => {
+      const doc = new DOMParser().parseFromString(src, 'image/svg+xml');
+      return [...doc.querySelectorAll('[data-testid=canvas-edge-label]')].map((el) => ({
+        id: el.getAttribute('data-edge-id'),
+        text: (el.textContent ?? '').trim(),
+      }));
+    }, svg[0]!.text);
+    expect(labels, 'в картинке по одной подписи на связь').toHaveLength(2);
+    for (const id of ids) {
+      expect(labels.filter((l) => l.id === id).map((l) => l.text)).toEqual(['Generic']);
+    }
+  });
 });

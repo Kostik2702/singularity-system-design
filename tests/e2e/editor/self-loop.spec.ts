@@ -7,6 +7,7 @@ import {
   connect,
   counts,
   dropNode,
+  edgeLabel,
   edges,
   expectNodesApart,
   nodes,
@@ -104,12 +105,12 @@ test.describe('Редактор: связь узла с самим собой', 
     expect(created.edges[0]!.path).not.toBe('');
     // новая связь — типа generic, её подпись — название типа
     expect(created.edges[0]!.type).toBe('generic');
-    await expect(edges(page).first()).toContainText(EDGE_LABEL.generic);
+    await expect(edgeLabel(page, created.edges[0]!.id)).toHaveText(EDGE_LABEL.generic);
 
     // видна на листе петлёй снаружи узла
     await expectLoopOutside(page, a);
     // подпись видна и лежит выше узла (на верхнем участке)
-    const label = edges(page).first().getByText(EDGE_LABEL.generic, { exact: true });
+    const label = edgeLabel(page, created.edges[0]!.id);
     await expect(label).toBeVisible();
     expect((await box(label)).y + (await box(label)).height).toBeLessThan((await box(a)).y + 4);
 
@@ -181,7 +182,8 @@ test.describe('Редактор: связь узла с самим собой', 
     // смена типа: async — пунктир, и подпись следует за типом
     await setType(page, EDGE_LABEL.async);
     await expect(edges(page).first()).toHaveAttribute('data-edge-type', 'async');
-    await expect(edges(page).first()).toContainText(EDGE_LABEL.async);
+    const loopId = (await edges(page).first().getAttribute('data-edge-id'))!;
+    await expect(edgeLabel(page, loopId)).toHaveText(EDGE_LABEL.async);
     const dash = await loopLine(page).evaluate((el) => getComputedStyle(el).strokeDasharray);
     expect(dash).not.toBe('none');
     await setType(page, EDGE_LABEL.http);

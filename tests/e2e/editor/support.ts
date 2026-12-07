@@ -41,6 +41,9 @@ export const tid = (page: Page, id: string): Locator => page.getByTestId(id);
 export const canvasOf = (page: Page): Locator => tid(page, 'canvas');
 export const nodes = (page: Page): Locator => tid(page, 'canvas-node');
 export const edges = (page: Page): Locator => tid(page, 'canvas-edge');
+/** Подпись связи: она лежит в слое подписей над всеми линиями, а не внутри элемента связи (SSD-99). */
+export const edgeLabel = (page: Page, edgeId: string): Locator =>
+  page.locator(`[data-testid=canvas-edge-label][data-edge-id="${edgeId}"]`);
 export const nodeByName = (page: Page, name: string): Locator =>
   nodes(page).filter({ hasText: name });
 
@@ -203,12 +206,22 @@ export async function snapshot(page: Page): Promise<Snapshot> {
         y: Math.round(r.y),
       };
     });
-    const es = [...document.querySelectorAll('[data-testid=canvas-edge]')].map((el) => ({
-      id: (el as HTMLElement).dataset.edgeId ?? '',
-      type: (el as HTMLElement).dataset.edgeType ?? '',
-      text: (el.textContent ?? '').trim(),
-      path: el.querySelector('.react-flow__edge-path')?.getAttribute('d') ?? '',
-    }));
+    // подпись связи лежит в слое подписей (SSD-99), её находят по id связи
+    const labels = new Map(
+      [...document.querySelectorAll('[data-testid=canvas-edge-label]')].map((el) => [
+        (el as HTMLElement).dataset.edgeId ?? '',
+        (el.textContent ?? '').trim(),
+      ]),
+    );
+    const es = [...document.querySelectorAll('[data-testid=canvas-edge]')].map((el) => {
+      const id = (el as HTMLElement).dataset.edgeId ?? '';
+      return {
+        id,
+        type: (el as HTMLElement).dataset.edgeType ?? '',
+        text: labels.get(id) ?? '',
+        path: el.querySelector('.react-flow__edge-path')?.getAttribute('d') ?? '',
+      };
+    });
     ns.sort((a, b) => a.id.localeCompare(b.id));
     es.sort((a, b) => a.id.localeCompare(b.id));
     return { nodes: ns, edges: es };
