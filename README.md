@@ -42,6 +42,8 @@ Open the [latest release](https://github.com/Kostik2702/singularity-system-desig
 | Linux 64-bit, any distro      | `Singularity-System-Design-linux-x86_64.AppImage`    |
 | Linux 64-bit, Debian / Ubuntu | `Singularity-System-Design-linux-x86_64.deb`         |
 
+On Linux the app needs `xdg-user-dirs` to find your Documents folder; on a minimal system install it and run `xdg-user-dirs-update` once. See [Linux in the install guide](docs/install.md#linux).
+
 The macOS `.app.tar.gz` files (`-macos-aarch64.app.tar.gz`, `-macos-x86_64.app.tar.gz`) hold the same app as an archive; the launcher uses these. `SHA256SUMS` lists the checksum of every file. Step-by-step instructions, including how to check a checksum: [docs/install.md](docs/install.md).
 
 ### 3. Build from source

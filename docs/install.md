@@ -159,6 +159,8 @@ sudo apt install ./Singularity-System-Design-linux-x86_64.deb
 
 Then start "Singularity System Design" from the application menu. These two commands are the usual way to run an AppImage and a deb file; they have not been tried on a real Linux machine for this release.
 
+**Documents folder (required):** the app keeps projects in your Documents folder, and Linux tells it where that is through `xdg-user-dirs`. On a desktop environment (GNOME, KDE and others) this is already set up. On a minimal system, install the `xdg-user-dirs` package (on Debian and Ubuntu: `sudo apt install xdg-user-dirs`) and run `xdg-user-dirs-update` once. Without this setup the app does not start and shows "Something went wrong".
+
 ## Check a downloaded file
 
 The release has a `SHA256SUMS` file: one line per file, `checksum`, two spaces, `file name`. Download it next to the file you want to check and compare.
