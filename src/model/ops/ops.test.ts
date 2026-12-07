@@ -292,6 +292,11 @@ describe('moveNodes: not found', () => {
     expect((error as ModelError).message).toContain('nope1');
   });
 
+  it('within one move an unknown id wins over a bad position: not_found, not invalid_position', () => {
+    expectRejected('not_found', (d) => moveNodes(d, [{ id: 'nope', x: NaN, y: 0 }]));
+    expectRejected('not_found', (d) => moveNodes(d, [{ id: 'nope', x: 0, y: Infinity }]));
+  });
+
   it('a layout entry without a node is not a node', () => {
     const source = base();
     source.layout.nodes['ghost'] = { x: 0, y: 0 };
