@@ -1,0 +1,273 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+# Releases are never cancelled halfway: a newer run for the same ref waits.
+concurrency:
+  group: release-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  # Stable asset names without a version: releases/latest/download/<name> never changes.
+  ASSET_PREFIX: Singularity-System-Design
+
+jobs:
+  # Decides the release tag and kind, and rejects a tag that does not match the app version.
+  meta:
+    name: Plan release
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.plan.outputs.tag }}
+      prerelease: ${{ steps.plan.outputs.prerelease }}
+      publish: ${{ steps.plan.outputs.publish }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Plan
+        id: plan
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == "push" ]]; then
+            tag="$REF_NAME"
+            if [[ ! "$tag" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-[0-9A-Za-z.-]+)?$ ]]; then
+              echo "::error::Tag '$tag' is not vMAJOR.MINOR.PATCH[-prerelease]"
+              exit 1
+            fi
+            tag_version="${BASH_REMATCH[1]}"
+            app_version="$(node -p "require('./src-tauri/tauri.conf.json').version")"
+            if [[ "${app_version%%-*}" != "$tag_version" ]]; then
+              echo "::error::Tag $tag does not match version $app_version in src-tauri/tauri.conf.json"
+              exit 1
+            fi
+            if [[ "$tag" == *-* ]]; then
+              prerelease=true
+              publish=false
+            else
+              prerelease=false
+              publish=true
+            fi
+          else
+            # Manual run: always a draft prerelease, never published by the workflow.
+            tag="manual-${RUN_ID}"
+            prerelease=true
+            publish=false
+          fi
+          {
+            echo "tag=$tag"
+            echo "prerelease=$prerelease"
+            echo "publish=$publish"
+          } >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build (${{ matrix.name }})
+    needs: meta
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - name: macos-aarch64
+            os: macos-latest
+            rust_target: aarch64-apple-darwin
+            args: --target aarch64-apple-darwin --bundles app,dmg
+          - name: macos-x86_64
+            os: macos-latest
+            rust_target: x86_64-apple-darwin
+            args: --target x86_64-apple-darwin --bundles app,dmg
+          - name: windows-x86_64
+            os: windows-latest
+            rust_target: ''
+            args: --bundles nsis
+          # Oldest glibc among available runners (2.35 on 22.04, 2.39 on 24.04):
+          # AppImage and deb built here run on more distributions.
+          - name: linux-x86_64
+            os: ubuntu-22.04
+            rust_target: ''
+            args: --bundles appimage,deb
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_target }}
+
+      # Tauri 2 prerequisites for Debian/Ubuntu; patchelf and xdg-utils are used by the AppImage bundler.
+      - name: Install Linux system packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential curl wget file libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf xdg-utils
+
+      - name: Install dependencies
+        run: npm ci
+
+      # No tagName/releaseId: the action only builds; publishing is done by the release job.
+      - name: Build
+        uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          args: ${{ matrix.args }}
+
+      - name: Stage release files (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        env:
+          RUST_TARGET: ${{ matrix.rust_target }}
+          NAME: ${{ matrix.name }}
+        run: |
+          set -euo pipefail
+          bundle="src-tauri/target/${RUST_TARGET}/release/bundle"
+          apps=("$bundle"/macos/*.app)
+          dmgs=("$bundle"/dmg/*.dmg)
+          [[ ${#apps[@]} -eq 1 && -d "${apps[0]}" ]] || { echo "::error::expected one .app in $bundle/macos"; exit 1; }
+          [[ ${#dmgs[@]} -eq 1 && -f "${dmgs[0]}" ]] || { echo "::error::expected one .dmg in $bundle/dmg"; exit 1; }
+          mkdir release-files
+          cp "${dmgs[0]}" "release-files/${ASSET_PREFIX}-${NAME}.dmg"
+          # COPYFILE_DISABLE keeps AppleDouble (._*) files out of the archive; the ad-hoc signature stays intact.
+          COPYFILE_DISABLE=1 tar -czf "release-files/${ASSET_PREFIX}-${NAME}.app.tar.gz" -C "$(dirname "${apps[0]}")" "$(basename "${apps[0]}")"
+          ls -l release-files
+
+      - name: Stage release files (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        env:
+          NAME: ${{ matrix.name }}
+        run: |
+          set -euo pipefail
+          bundle="src-tauri/target/release/bundle"
+          setups=("$bundle"/nsis/*-setup.exe)
+          [[ ${#setups[@]} -eq 1 && -f "${setups[0]}" ]] || { echo "::error::expected one setup .exe in $bundle/nsis"; exit 1; }
+          mkdir release-files
+          cp "${setups[0]}" "release-files/${ASSET_PREFIX}-${NAME}-setup.exe"
+          ls -l release-files
+
+      - name: Stage release files (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          NAME: ${{ matrix.name }}
+        run: |
+          set -euo pipefail
+          bundle="src-tauri/target/release/bundle"
+          images=("$bundle"/appimage/*.AppImage)
+          debs=("$bundle"/deb/*.deb)
+          [[ ${#images[@]} -eq 1 && -f "${images[0]}" ]] || { echo "::error::expected one .AppImage in $bundle/appimage"; exit 1; }
+          [[ ${#debs[@]} -eq 1 && -f "${debs[0]}" ]] || { echo "::error::expected one .deb in $bundle/deb"; exit 1; }
+          mkdir release-files
+          cp "${images[0]}" "release-files/${ASSET_PREFIX}-${NAME}.AppImage"
+          cp "${debs[0]}" "release-files/${ASSET_PREFIX}-${NAME}.deb"
+          ls -l release-files
+
+      - name: Upload build files
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ matrix.name }}
+          path: release-files/*
+          if-no-files-found: error
+          retention-days: 7
+
+  # Runs only when every build succeeded, so a failed platform leaves no release at all.
+  # The release is created as a draft with all files, checked, and only then published
+  # (stable tags only; a tag with a hyphen and a manual run stay drafts).
+  release:
+    name: Publish release
+    needs: [meta, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ needs.meta.outputs.tag }}
+      PRERELEASE: ${{ needs.meta.outputs.prerelease }}
+      PUBLISH: ${{ needs.meta.outputs.publish }}
+      EVENT_NAME: ${{ github.event_name }}
+      SHA: ${{ github.sha }}
+    steps:
+      - name: Download build files
+        uses: actions/download-artifact@v8
+        with:
+          pattern: release-*
+          path: release-files
+          merge-multiple: true
+
+      - name: Check file set and write SHA256SUMS
+        run: |
+          set -euo pipefail
+          expected=(
+            "${ASSET_PREFIX}-macos-aarch64.dmg"
+            "${ASSET_PREFIX}-macos-aarch64.app.tar.gz"
+            "${ASSET_PREFIX}-macos-x86_64.dmg"
+            "${ASSET_PREFIX}-macos-x86_64.app.tar.gz"
+            "${ASSET_PREFIX}-windows-x86_64-setup.exe"
+            "${ASSET_PREFIX}-linux-x86_64.AppImage"
+            "${ASSET_PREFIX}-linux-x86_64.deb"
+          )
+          cd release-files
+          for f in "${expected[@]}"; do
+            [[ -f "$f" ]] || { echo "::error::missing release file: $f"; exit 1; }
+          done
+          present=(*)
+          [[ ${#present[@]} -eq ${#expected[@]} ]] || { echo "::error::unexpected files: ${present[*]}"; exit 1; }
+          sha256sum -- "${expected[@]}" > ../SHA256SUMS
+          mv ../SHA256SUMS SHA256SUMS
+          cat SHA256SUMS
+          sha256sum -c SHA256SUMS
+
+      - name: Create draft release with all files
+        run: |
+          set -euo pipefail
+          # A rerun replaces a leftover draft; a published release is never touched.
+          while IFS=$'\t' read -r id draft; do
+            [[ -n "$id" ]] || continue
+            if [[ "$draft" != "true" ]]; then
+              echo "::error::Release $TAG is already published"
+              exit 1
+            fi
+            gh api -X DELETE "repos/${GH_REPO}/releases/${id}"
+          done < <(gh api --paginate "repos/${GH_REPO}/releases" --jq '.[] | select(.tag_name == env.TAG) | [.id, .draft] | @tsv')
+
+          args=(--draft --title "$TAG" --generate-notes)
+          if [[ "$PRERELEASE" == "true" ]]; then
+            args+=(--prerelease)
+          fi
+          if [[ "$EVENT_NAME" == "push" ]]; then
+            args+=(--verify-tag)
+          else
+            args+=(--target "$SHA")
+          fi
+          gh release create "$TAG" release-files/* "${args[@]}"
+
+      - name: Publish release (stable tags only)
+        if: needs.meta.outputs.publish == 'true'
+        run: |
+          set -euo pipefail
+          row="$(gh api --paginate "repos/${GH_REPO}/releases" --jq '.[] | select(.tag_name == env.TAG and .draft) | [.id, (.assets | length)] | @tsv')"
+          [[ "$(printf '%s\n' "$row" | wc -l)" -eq 1 ]] || { echo "::error::expected exactly one draft for $TAG"; exit 1; }
+          id="${row%%$'\t'*}"
+          assets="${row##*$'\t'}"
+          # 7 installers plus SHA256SUMS.
+          [[ "$assets" -eq 8 ]] || { echo "::error::draft has $assets assets, expected 8"; exit 1; }
+          gh api -X PATCH "repos/${GH_REPO}/releases/${id}" -F draft=false -f make_latest=true
