@@ -11,6 +11,7 @@ import { createProject, listProjects } from '../../storage/projects';
 import type { ProjectError, ProjectListing } from '../../storage/projects';
 import { useAppContext } from '../app-context';
 import type { ProjectFile } from '../../model';
+import { folderName, nameKey, repeatedNameKeys, splitFolderName } from './same-names';
 
 /** Structurally the same as the project type of src/storage/projects. */
 export type OpenedProject = { dir: string; manifest: ProjectFile };
@@ -25,6 +26,24 @@ type ListState =
   | { status: 'failed'; error: ProjectError };
 
 const alertClass = 'text-body text-danger';
+
+/**
+ * Folder name next to a repeated project name. Two-part layout: the head shrinks with an ellipsis,
+ * the tail (where same-named folders differ: `-2`, `-3`) never shrinks. The text stays unaltered.
+ */
+function FolderName({ name }: { name: string }) {
+  const { head, tail } = splitFolderName(name);
+  return (
+    <span
+      className="flex max-w-[50%] shrink-0 font-mono text-mono text-muted"
+      data-testid="project-folder"
+      title={name}
+    >
+      {head ? <span className="min-w-0 truncate">{head}</span> : null}
+      <span className="shrink-0">{tail}</span>
+    </span>
+  );
+}
 
 export function ProjectsScreen({ onOpen }: ProjectsScreenProps) {
   const { t, i18n } = useTranslation();
@@ -92,6 +111,12 @@ export function ProjectsScreen({ onOpen }: ProjectsScreenProps) {
     const saved = await updateSettings({ projectsRoot: picked });
     if (!saved.ok) setFolderFailed(true);
   };
+
+  const repeated = repeatedNameKeys(
+    list.status === 'ready'
+      ? list.listings.flatMap((listing) => ('error' in listing ? [] : [listing.manifest.name]))
+      : [],
+  );
 
   const rowClass = `flex w-full flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3.5 text-left text-body disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`;
 
@@ -185,9 +210,18 @@ export function ProjectsScreen({ onOpen }: ProjectsScreenProps) {
                     onClick={() => onOpen({ dir: listing.dir, manifest: listing.manifest })}
                   >
                     <Icon name="folder" className="text-accent" />
-                    <span className="min-w-48 flex-1 basis-48 truncate text-lead font-semibold">
-                      {listing.manifest.name}
-                    </span>
+                    {repeated.has(nameKey(listing.manifest.name)) ? (
+                      <span className="flex min-w-48 flex-1 basis-48 items-baseline gap-2">
+                        <span className="min-w-0 truncate text-lead font-semibold">
+                          {listing.manifest.name}
+                        </span>
+                        <FolderName name={folderName(listing.dir)} />
+                      </span>
+                    ) : (
+                      <span className="min-w-48 flex-1 basis-48 truncate text-lead font-semibold">
+                        {listing.manifest.name}
+                      </span>
+                    )}
                     <span className="w-20 text-muted">
                       {t('projects.diagramCount', { count: listing.manifest.schemas.length })}
                     </span>

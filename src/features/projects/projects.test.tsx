@@ -329,3 +329,85 @@ describe('ProjectsScreen: папка проектов', () => {
     expect(openSettings).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('ProjectsScreen: одноимённые проекты', () => {
+  const folders = (row: HTMLElement) =>
+    within(row)
+      .queryAllByTestId('project-folder')
+      .map((el) => el.textContent);
+
+  it('два проекта с одним названием показывают разные имена папок, уникальный — нет', async () => {
+    const storage = new MemoryStorage();
+    for (const name of ['Shop', 'Shop', 'Blog']) await createProject(storage, ROOT, name);
+    setup({ storage });
+    await waitFor(() => expect(rows()).toHaveLength(3));
+    const shopRows = rows().filter((r) => r.textContent?.includes('Shop'));
+    expect(shopRows).toHaveLength(2);
+    const [a, b] = shopRows.map((r) => folders(r));
+    expect(a).toHaveLength(1);
+    expect(b).toHaveLength(1);
+    expect(a![0]).not.toBe(b![0]);
+    expect(a![0]).not.toContain('/');
+    expect(folders(rows().find((r) => r.textContent?.includes('Blog'))!)).toEqual([]);
+    expect(shopRows[0]!.textContent).not.toBe(shopRows[1]!.textContent);
+  });
+
+  it('три одноимённых, различие по регистру и крайним пробелам: у всех своя папка', async () => {
+    const storage = new MemoryStorage();
+    for (const name of ['Shop', 'shop', ' SHOP ']) await createProject(storage, ROOT, name);
+    setup({ storage });
+    await waitFor(() => expect(rows()).toHaveLength(3));
+    const names = rows().flatMap((r) => folders(r));
+    expect(names).toHaveLength(3);
+    expect(new Set(names).size).toBe(3);
+  });
+
+  it('после появления одноимённого проекта папка появляется у обоих; название по-прежнему обрезается', async () => {
+    const storage = new MemoryStorage();
+    await createProject(storage, ROOT, 'Solo');
+    setup({ storage });
+    await waitFor(() => expect(rows()).toHaveLength(1));
+    expect(folders(rows()[0]!)).toEqual([]);
+    await createViaDialog('Solo');
+    await waitFor(() => expect(rows()).toHaveLength(2));
+    for (const row of rows()) expect(folders(row)).toHaveLength(1);
+    const name = within(rows()[0]!).getByText('Solo');
+    expect(name.className.split(' ')).toEqual(expect.arrayContaining(['truncate', 'text-lead']));
+    const folder = within(rows()[0]!).getByTestId('project-folder');
+    expect(folder.getAttribute('aria-hidden')).toBeNull();
+    expect(folder.className.split(' ')).toEqual(
+      expect.arrayContaining(['font-mono', 'text-muted']),
+    );
+  });
+
+  it('длинное имя папки: textContent и title — полное имя, хвост из 8 знаков не сжимается', async () => {
+    const storage = new MemoryStorage();
+    const long = 'x'.repeat(70);
+    for (const name of [long, long]) await createProject(storage, ROOT, name);
+    setup({ storage });
+    await waitFor(() => expect(rows()).toHaveLength(2));
+    const folderEls = rows().map((r) => within(r).getByTestId('project-folder'));
+    const texts = folderEls.map((el) => el.textContent ?? '');
+    expect(new Set(texts).size).toBe(2);
+    for (const el of folderEls) {
+      expect(el.getAttribute('title')).toBe(el.textContent);
+      const [head, tail] = Array.from(el.children);
+      expect(head!.className.split(' ')).toEqual(expect.arrayContaining(['min-w-0', 'truncate']));
+      expect(tail!.className.split(' ')).toContain('shrink-0');
+      expect(tail!.textContent).toBe(el.textContent!.slice(-8));
+      expect(head!.textContent! + tail!.textContent!).toBe(el.textContent);
+    }
+  });
+
+  it('короткое имя папки: одна часть, без головы, title — имя', async () => {
+    const storage = new MemoryStorage();
+    for (const name of ['Shop', 'Shop']) await createProject(storage, ROOT, name);
+    setup({ storage });
+    await waitFor(() => expect(rows()).toHaveLength(2));
+    for (const row of rows()) {
+      const el = within(row).getByTestId('project-folder');
+      expect(el.children).toHaveLength(1);
+      expect(el.getAttribute('title')).toBe(el.textContent);
+    }
+  });
+});
