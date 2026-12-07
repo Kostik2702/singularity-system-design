@@ -1,5 +1,9 @@
 import { z } from 'zod';
 
+// The window's CSP forbids eval; zod's JIT object parser probes `new Function` on first use, and a strict CSP
+// reports that caught probe as a violation. Must run before the first schema below is built.
+z.config({ jitless: true });
+
 // Every object is "loose": unknown keys survive parsing at every level (forward compatibility).
 
 const Id = z.string().min(1);
