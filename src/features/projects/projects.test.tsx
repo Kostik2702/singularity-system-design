@@ -256,6 +256,16 @@ describe('ProjectsScreen: повреждённый проект', () => {
     expect((onOpen.mock.calls[0]![0] as { manifest: { name: string } }).manifest.name).toBe('Good');
   });
 
+  it('показывает имя папки, а полный путь — только в title', async () => {
+    const storage = await withBroken();
+    setup({ storage });
+    await waitFor(() => expect(rows()).toHaveLength(2));
+    const broken = rows().find((r) => r.textContent?.includes('broken'))!;
+    const fullPath = storage.join(ROOT, 'broken');
+    expect(broken.textContent).not.toContain(ROOT);
+    expect(within(broken).getByTitle(fullPath).textContent).toBe('broken');
+  });
+
   it('проект новее версии формата: своя пометка, не «повреждён», не открывается; целый сосед открывается', async () => {
     const storage = new MemoryStorage();
     await createProject(storage, ROOT, 'Good');
@@ -392,7 +402,9 @@ describe('ProjectsScreen: одноимённые проекты', () => {
     for (const el of folderEls) {
       expect(el.getAttribute('title')).toBe(el.textContent);
       const [head, tail] = Array.from(el.children);
-      expect(head!.className.split(' ')).toEqual(expect.arrayContaining(['min-w-0', 'truncate']));
+      expect(head!.className.split(' ')).toEqual(
+        expect.arrayContaining(['min-w-0', 'overflow-hidden', 'text-ellipsis']),
+      );
       expect(tail!.className.split(' ')).toContain('shrink-0');
       expect(tail!.textContent).toBe(el.textContent!.slice(-8));
       expect(head!.textContent! + tail!.textContent!).toBe(el.textContent);
@@ -408,6 +420,24 @@ describe('ProjectsScreen: одноимённые проекты', () => {
       const el = within(row).getByTestId('project-folder');
       expect(el.children).toHaveLength(1);
       expect(el.getAttribute('title')).toBe(el.textContent);
+    }
+  });
+
+  it('пробел на стыке частей имени папки сохраняется (white-space: pre у обеих частей)', async () => {
+    const storage = new MemoryStorage();
+    await createProject(storage, ROOT, 'Shop');
+    const manifest = await storage.readText(storage.join(ROOT, 'shop', 'project.json'));
+    const seam = storage.join(ROOT, 'project backup01');
+    await storage.mkdir(seam);
+    await storage.writeText(storage.join(seam, 'project.json'), manifest);
+    setup({ storage });
+    await waitFor(() => expect(rows()).toHaveLength(2));
+    const el = rows()
+      .map((r) => within(r).getByTestId('project-folder'))
+      .find((f) => f.textContent === 'project backup01')!;
+    expect(el.children).toHaveLength(2);
+    for (const part of Array.from(el.children)) {
+      expect(part.className.split(' ')).toContain('whitespace-pre');
     }
   });
 });
