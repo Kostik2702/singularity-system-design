@@ -20,13 +20,6 @@ export interface CloseGuardState {
   kind?: CloseQuestion;
 }
 
-/**
- * The unsaved work of the screen. It may also report the failure of a project operation (rename, create,
- * delete): a new error object each time. An error that appears while the window waits is asked about,
- * because the screen that would show it is about to go away.
- */
-export type CloseWork = UnsavedWork & { operationError?(): Error | null };
-
 /** The answers each question accepts; others are ignored, so that a stray click cannot close the window. */
 const ACCEPTED: Record<CloseQuestion | 'unsaved', readonly CloseAnswer[]> = {
   unsaved: ['save', 'discard', 'cancel'],
@@ -35,7 +28,11 @@ const ACCEPTED: Record<CloseQuestion | 'unsaved', readonly CloseAnswer[]> = {
 };
 
 export interface CloseGuardOptions {
-  getWork(): CloseWork | null;
+  /**
+   * The unsaved work of the screen. An operation error that appears while the window waits is asked
+   * about, because the screen that would show it is about to go away.
+   */
+  getWork(): UnsavedWork | null;
   /** Read at the moment of the request, not once. */
   getAutosave(): boolean;
   /**

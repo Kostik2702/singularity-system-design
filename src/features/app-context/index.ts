@@ -21,6 +21,12 @@ export interface UnsavedWork {
   flush(): Promise<void>;
   /** Пишет сейчас. Не отклоняется: результат — в hasUnsavedChanges(). */
   save(): Promise<void>;
+  /**
+   * Error of the last failed screen operation (create / rename / delete a schema). A new object for each
+   * error (the close guard compares by identity); null before the first. Optional: work without such
+   * operations does not declare it.
+   */
+  operationError?(): Error | null;
 }
 
 /** Built by src/app; screens only read it. */
