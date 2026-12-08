@@ -726,3 +726,98 @@ describe('setEdgeWaypoints', () => {
     expectRejected('not_found', (d) => setEdgeWaypoints(d, 'nope', [{ x: NaN, y: 0 }]));
   });
 });
+
+describe('layout.edges stays consistent (SSD-173)', () => {
+  const withBends = (): SchemaFile => {
+    const source = base();
+    source.layout.edges['e1'] = {
+      waypoints: [
+        { x: 10, y: 20, pinned: true },
+        { x: 30, y: 40 },
+      ],
+      style: 'dashed',
+    };
+    source.layout.edges['e2'] = { waypoints: [{ x: 9, y: 9 }], futureKey: { a: 1 } };
+    return source;
+  };
+
+  it('removeEdges drops the entry with bends and unknown keys, neighbours are untouched', () => {
+    const source = withBends();
+    const next = produce(source, (d) => removeEdges(d, ['e1']));
+    expect(next.layout.edges).toEqual({
+      e2: { waypoints: [{ x: 9, y: 9 }], futureKey: { a: 1 } },
+      e3: { waypoints: [] },
+    });
+    expect('e1' in next.layout.edges).toBe(false);
+    expect(next.layout.edges['e2']).toBe(source.layout.edges['e2']);
+  });
+
+  it('removeNodes drops the entries of every edge of the node, neighbours are untouched', () => {
+    const source = withBends();
+    const next = produce(source, (d) => removeNodes(d, ['a']));
+    // e1 (a-b) and e3 (a-c) go, e2 (b-c) stays
+    expect(next.layout.edges).toEqual({ e2: { waypoints: [{ x: 9, y: 9 }], futureKey: { a: 1 } } });
+    expect(next.layout.edges['e2']).toBe(source.layout.edges['e2']);
+    expect(Object.keys(next.layout.edges).every((k) => next.edges.some((e) => e.id === k))).toBe(
+      true,
+    );
+  });
+
+  it('removing a node with no edges leaves layout.edges as it was', () => {
+    const source = withBends();
+    source.nodes.push({ id: 'lonely', type: 'db', name: 'L' });
+    const next = produce(source, (d) => removeNodes(d, ['lonely']));
+    expect(next.layout.edges).toEqual(source.layout.edges);
+  });
+
+  it('a rejected removal leaves the bends in place', () => {
+    expectRejected('not_found', (d) => removeEdges(d, ['e1', 'nope']), withBends());
+    expectRejected('not_found', (d) => removeNodes(d, ['a', 'nope']), withBends());
+  });
+
+  it('moveNodes does not touch layout.edges: both ends moved, and one end moved', () => {
+    const source = withBends();
+    const before = structuredClone(source.layout.edges);
+    const edgesRef = source.layout.edges;
+    const waypointsRef = source.layout.edges['e1']?.waypoints;
+    // e1 is a-b (both moved), e2 is b-c (only b moved)
+    const next = produce(source, (d) =>
+      moveNodes(d, [
+        { id: 'a', x: 100, y: 100 },
+        { id: 'b', x: 200, y: 200 },
+      ]),
+    );
+    expect(next.layout.nodes['a']).toEqual({ x: 100, y: 100 });
+    expect(next.layout.edges).toEqual(before);
+    expect(next.layout.edges).toBe(edgesRef);
+    expect(next.layout.edges['e1']?.waypoints).toBe(waypointsRef);
+  });
+
+  it('negative: moving a node that does not exist changes nothing, bends included', () => {
+    expectRejected('not_found', (d) => moveNodes(d, [{ id: 'nope', x: 1, y: 1 }]), withBends());
+  });
+
+  it('a file with orphan layout.edges entries opens: the orphans are dropped with orphan_layout', () => {
+    const source = withBends();
+    source.layout.edges['ghost'] = { waypoints: [{ x: 1, y: 1 }] };
+    const result = parseSchemaFile(structuredClone(source));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(Object.keys(result.data.layout.edges).sort()).toEqual(['e1', 'e2', 'e3']);
+    expect(result.data.layout.edges['e1']).toEqual(source.layout.edges['e1']);
+    expect(result.warnings.map((w) => [w.code, w.path])).toEqual([
+      ['orphan_layout', 'layout.edges.ghost'],
+    ]);
+  });
+
+  it('negative: a file without orphans loads with no warnings', () => {
+    const result = parseSchemaFile(structuredClone(withBends()));
+    expect(result.ok && result.warnings).toEqual([]);
+  });
+
+  it('negative: an edge that points to a missing node is an error, not an orphan', () => {
+    const source = base();
+    source.edges[0]!.to = { node: 'nope' };
+    expect(parseSchemaFile(structuredClone(source)).ok).toBe(false);
+  });
+});
