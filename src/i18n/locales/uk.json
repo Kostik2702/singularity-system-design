@@ -101,7 +101,8 @@
       "label": "Аркуш схеми",
       "edge": "Зв’язок {{name}} від {{source}} до {{target}}",
       "edgeUnnamed": "Зв’язок від {{source}} до {{target}}",
-      "node": "Вузол {{name}}"
+      "node": "Вузол {{name}}",
+      "waypoint": "Злам {{index}} з {{count}}"
     },
     "screen": {
       "loading": "Відкриваємо схему…",

@@ -97,7 +97,8 @@
       "label": "Diagram sheet",
       "edge": "Edge {{name}} from {{source}} to {{target}}",
       "edgeUnnamed": "Edge from {{source}} to {{target}}",
-      "node": "Node {{name}}"
+      "node": "Node {{name}}",
+      "waypoint": "Bend {{index}} of {{count}}"
     },
     "screen": {
       "loading": "Opening the diagram…",

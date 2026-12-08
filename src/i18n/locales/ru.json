@@ -101,7 +101,8 @@
       "label": "Лист схемы",
       "edge": "Связь {{name}} от {{source}} к {{target}}",
       "edgeUnnamed": "Связь от {{source}} к {{target}}",
-      "node": "Узел {{name}}"
+      "node": "Узел {{name}}",
+      "waypoint": "Излом {{index}} из {{count}}"
     },
     "screen": {
       "loading": "Открываем схему…",

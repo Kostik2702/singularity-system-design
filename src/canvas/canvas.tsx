@@ -53,6 +53,7 @@ import {
 import { DOT_GAP, DOT_RADIUS, EDGE_STROKE_SELECTED, FIT_VIEW_MAX_ZOOM, SNAP_STEP } from './metrics';
 import { HandlesContext, SchemaNode } from './schema-node';
 import { SelfLoopEdge } from './self-loop-edge';
+import { WaypointCommandContext, type WaypointCommandSender } from './waypoint-handles';
 
 const NODE_TYPES: NodeTypes = { [FLOW_NODE_TYPE]: SchemaNode };
 const EDGE_TYPES: EdgeTypes = { [FLOW_EDGE_TYPE]: FlowEdge, [LOOP_EDGE_TYPE]: SelfLoopEdge };
@@ -183,6 +184,14 @@ function Sheet({ onCommandRejected = logRejected, handles = true }: CanvasProps)
     [dispatch, onCommandRejected],
   );
 
+  const sendWaypoints = useCallback<WaypointCommandSender>(
+    (command, options) => {
+      const result = dispatch(command, options);
+      if (!result.ok) onCommandRejected(result.error);
+    },
+    [dispatch, onCommandRejected],
+  );
+
   const onNodesChange = useCallback<OnNodesChange<SchemaFlowNode>>(
     (changes) =>
       handleNodeChanges(changes.toArray(), {
@@ -259,42 +268,44 @@ function Sheet({ onCommandRejected = logRejected, handles = true }: CanvasProps)
 
   return (
     <HandlesContext value={handles}>
-      <LabelLayerContext value={labelLayer}>
-        <ReactFlow
-          data-testid="canvas"
-          aria-label={t('editor.canvas.label')}
-          nodes={nodes}
-          edges={edges}
-          nodeTypes={NODE_TYPES}
-          edgeTypes={EDGE_TYPES}
-          onNodesChange={onNodesChange}
-          onEdgesChange={onEdgesChange}
-          onConnect={onConnect}
-          onConnectEnd={onConnectEnd}
-          isValidConnection={isValidConnection}
-          connectionMode={ConnectionMode.Loose}
-          connectionLineType={ConnectionLineType.SmoothStep}
-          connectionLineStyle={CONNECTION_LINE_STYLE}
-          proOptions={PRO_OPTIONS}
-          onBeforeDelete={onBeforeDelete}
-          deleteKeyCode={DELETE_KEYS}
-          onDragOver={onDragOver}
-          onDrop={onDrop}
-          snapToGrid
-          snapGrid={SNAP_GRID}
-          fitView={fitOnOpen}
-          fitViewOptions={FIT_VIEW_OPTIONS}
-        >
-          <Background
-            variant={BackgroundVariant.Dots}
-            gap={DOT_GAP}
-            size={DOT_RADIUS * 2}
-            color="var(--color-grid)"
-            bgColor="var(--color-canvas)"
-          />
-          <ViewportMark />
-        </ReactFlow>
-      </LabelLayerContext>
+      <WaypointCommandContext value={sendWaypoints}>
+        <LabelLayerContext value={labelLayer}>
+          <ReactFlow
+            data-testid="canvas"
+            aria-label={t('editor.canvas.label')}
+            nodes={nodes}
+            edges={edges}
+            nodeTypes={NODE_TYPES}
+            edgeTypes={EDGE_TYPES}
+            onNodesChange={onNodesChange}
+            onEdgesChange={onEdgesChange}
+            onConnect={onConnect}
+            onConnectEnd={onConnectEnd}
+            isValidConnection={isValidConnection}
+            connectionMode={ConnectionMode.Loose}
+            connectionLineType={ConnectionLineType.SmoothStep}
+            connectionLineStyle={CONNECTION_LINE_STYLE}
+            proOptions={PRO_OPTIONS}
+            onBeforeDelete={onBeforeDelete}
+            deleteKeyCode={DELETE_KEYS}
+            onDragOver={onDragOver}
+            onDrop={onDrop}
+            snapToGrid
+            snapGrid={SNAP_GRID}
+            fitView={fitOnOpen}
+            fitViewOptions={FIT_VIEW_OPTIONS}
+          >
+            <Background
+              variant={BackgroundVariant.Dots}
+              gap={DOT_GAP}
+              size={DOT_RADIUS * 2}
+              color="var(--color-grid)"
+              bgColor="var(--color-canvas)"
+            />
+            <ViewportMark />
+          </ReactFlow>
+        </LabelLayerContext>
+      </WaypointCommandContext>
     </HandlesContext>
   );
 }

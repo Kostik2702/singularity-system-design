@@ -34,6 +34,8 @@ export const SELF_LOOP_RADIUS = 2 * SPACING_STEP;
  * as before.
  */
 export const EDGE_CORNER_RADIUS = 5;
+/** Shift+arrow moves a bend handle this far: 4 grid steps. */
+export const WAYPOINT_LARGE_STEP = 4 * SNAP_STEP;
 /** Space between an edge's name and the box behind it (horizontal, vertical): 2 and 1 steps. */
 export const EDGE_LABEL_PADDING: [number, number] = [8, 4];
 /** Same value as `--radius-sm`. */

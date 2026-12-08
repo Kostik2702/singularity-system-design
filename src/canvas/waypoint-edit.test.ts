@@ -1,0 +1,217 @@
+import { getSmoothStepPath, type Position } from '@xyflow/react';
+import { describe, expect, it } from 'vitest';
+import { orthogonalPath, type PathAnchor } from './edge-path';
+import { SNAP_STEP, WAYPOINT_LARGE_STEP } from './metrics';
+import {
+  insertedWaypoints,
+  movedWaypoint,
+  nudgedWaypoint,
+  snapPoint,
+  withoutWaypoint,
+} from './waypoint-edit';
+
+const at = (x: number, y: number, side: string): PathAnchor => ({ x, y, side });
+const SOURCE = at(184, 32, 'right');
+const TARGET = at(240, 32, 'left');
+
+describe('movedWaypoint / withoutWaypoint', () => {
+  const bends = [
+    { x: 1, y: 2 },
+    { x: 3, y: 4 },
+  ];
+
+  it('changes only the bend at the index, and does not touch the list it was given', () => {
+    expect(movedWaypoint(bends, 1, { x: 9, y: 9 })).toEqual([bends[0], { x: 9, y: 9 }]);
+    expect(bends[1]).toEqual({ x: 3, y: 4 });
+  });
+
+  it('leaves the list as it is for an index that is not in it', () => {
+    expect(movedWaypoint(bends, 5, { x: 9, y: 9 })).toEqual(bends);
+    expect(withoutWaypoint(bends, 5)).toEqual(bends);
+  });
+
+  it('drops the bend at the index and keeps the order of the rest', () => {
+    expect(withoutWaypoint(bends, 0)).toEqual([{ x: 3, y: 4 }]);
+    expect(withoutWaypoint([{ x: 1, y: 1 }], 0)).toEqual([]);
+  });
+});
+
+describe('snapPoint', () => {
+  it('snaps both axes to the grid, and never gives -0', () => {
+    expect(snapPoint({ x: 100, y: 100 })).toEqual({ x: 96, y: 96 });
+    expect(Object.is(snapPoint({ x: -1, y: 0 }).x, 0)).toBe(true);
+  });
+});
+
+describe('nudgedWaypoint', () => {
+  it.each([
+    ['ArrowRight', false, { x: 12, y: 0 }],
+    ['ArrowLeft', false, { x: -12, y: 0 }],
+    ['ArrowDown', false, { x: 0, y: 12 }],
+    ['ArrowUp', false, { x: 0, y: -12 }],
+    ['ArrowRight', true, { x: WAYPOINT_LARGE_STEP, y: 0 }],
+    ['ArrowUp', true, { x: 0, y: -WAYPOINT_LARGE_STEP }],
+  ])('%s (large: %s) moves a bend on the grid by one step', (key, large, expected) => {
+    expect(nudgedWaypoint({ x: 0, y: 0 }, key, large)).toEqual(expected);
+  });
+
+  it('is a multiple of the grid step, and four of them', () => {
+    expect(WAYPOINT_LARGE_STEP).toBe(4 * SNAP_STEP);
+  });
+
+  it('moves a bend that is off the grid forward by something, and leaves the other axis alone', () => {
+    for (const x of [97, 101, 105, 107, 110]) {
+      const moved = nudgedWaypoint({ x, y: 75 }, 'ArrowRight', false);
+      expect(moved?.y).toBe(75);
+      expect(moved?.x).toBeGreaterThan(x);
+      expect((moved?.x ?? 1) % SNAP_STEP).toBe(0);
+      const back = nudgedWaypoint({ x, y: 75 }, 'ArrowLeft', false);
+      expect(back?.x).toBeLessThan(x);
+    }
+  });
+
+  it('is null for a key that is not an arrow', () => {
+    expect(nudgedWaypoint({ x: 0, y: 0 }, 'a', false)).toBeNull();
+    expect(nudgedWaypoint({ x: 0, y: 0 }, 'Delete', true)).toBeNull();
+  });
+});
+
+describe('insertedWaypoints', () => {
+  it('puts the first bend on the line, snapped along it', () => {
+    expect(insertedWaypoints(SOURCE, TARGET, [], { x: 205, y: 40 })).toEqual([{ x: 204, y: 32 }]);
+  });
+
+  it('keeps the new bend inside the leg it was put on', () => {
+    expect(insertedWaypoints(SOURCE, TARGET, [], { x: 900, y: 32 })).toEqual([{ x: 240, y: 32 }]);
+    expect(insertedWaypoints(SOURCE, TARGET, [], { x: -900, y: 32 })).toEqual([{ x: 184, y: 32 }]);
+  });
+
+  it('goes to the leg that is nearest to the point, on a bent line', () => {
+    const bends = [
+      { x: 192, y: 72 },
+      { x: 216, y: 72 },
+    ];
+    // the vertical leg at x 192 from y 32 to y 72
+    expect(insertedWaypoints(SOURCE, TARGET, bends, { x: 195, y: 49 })).toEqual([
+      { x: 192, y: 48 },
+      bends[0],
+      bends[1],
+    ]);
+  });
+
+  it('puts the bend into the list where it lies, and leaves the line as it was', () => {
+    const bends = [
+      { x: 192, y: 72 },
+      { x: 216, y: 72 },
+    ];
+    const before = orthogonalPath(SOURCE, TARGET, bends).points;
+    const next = insertedWaypoints(SOURCE, TARGET, bends, { x: 205, y: 70 });
+    expect(next).toEqual([bends[0], { x: 204, y: 72 }, bends[1]]);
+    expect(orthogonalPath(SOURCE, TARGET, next ?? []).points).toEqual(before);
+  });
+
+  it('adds one bend, and does not change the list it was given', () => {
+    const bends = [{ x: 192, y: 72 }];
+    const copy = structuredClone(bends);
+    expect(insertedWaypoints(SOURCE, TARGET, bends, { x: 200, y: 50 })).toHaveLength(2);
+    expect(bends).toEqual(copy);
+  });
+
+  it('is null when the line has no leg to put a bend on', () => {
+    expect(
+      insertedWaypoints(at(0, 0, 'right'), at(0, 0, 'left'), [{ x: 0, y: 0 }], { x: 5, y: 5 }),
+    ).toBeNull();
+  });
+});
+
+/** The corners of the line the sheet draws for an edge without bends, read from React Flow's own path. */
+function drawnCorners(source: PathAnchor, target: PathAnchor) {
+  const [path] = getSmoothStepPath({
+    sourceX: source.x,
+    sourceY: source.y,
+    sourcePosition: source.side as Position,
+    targetX: target.x,
+    targetY: target.y,
+    targetPosition: target.side as Position,
+    borderRadius: 0,
+  });
+  const n = (path.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
+  const all: { x: number; y: number }[] = [];
+  for (let i = 0; i < n.length; i += 2) {
+    const p = { x: n[i]!, y: n[i + 1]! };
+    const last = all[all.length - 1];
+    if (!last || last.x !== p.x || last.y !== p.y) all.push(p);
+  }
+  return all.filter((p, i) => {
+    const a = all[i - 1];
+    const b = all[i + 1];
+    return !a || !b || !((a.x === p.x && p.x === b.x) || (a.y === p.y && p.y === b.y));
+  });
+}
+
+describe('insertedWaypoints on an edge without bends', () => {
+  const forms: [string, PathAnchor, PathAnchor][] = [
+    ['straight', at(184, 32, 'right'), at(240, 32, 'left')],
+    ['straight vertical', at(100, 100, 'bottom'), at(100, 300, 'top')],
+    ['Z, horizontal', at(358, 200, 'right'), at(606, 524, 'left')],
+    ['Z, horizontal, up and back', at(606, 524, 'left'), at(358, 200, 'right')],
+    ['Z, vertical', at(100, 100, 'bottom'), at(300, 400, 'top')],
+    ['Z, vertical, up', at(300, 400, 'top'), at(100, 100, 'bottom')],
+    ['L, down then right', at(358, 200, 'bottom'), at(606, 524, 'left')],
+    ['L, right then down', at(358, 200, 'right'), at(606, 524, 'top')],
+  ];
+
+  it.each(forms)(
+    '%s: a double click on any leg keeps the line and puts the bend on it',
+    (_n, source, target) => {
+      const drawn = drawnCorners(source, target);
+      expect(drawn.length).toBeGreaterThan(1);
+      for (let i = 1; i < drawn.length; i++) {
+        const a = drawn[i - 1]!;
+        const b = drawn[i]!;
+        for (const t of [0.15, 0.5, 0.85]) {
+          // a click a few pixels beside the leg, as a real one is
+          const click = { x: a.x + (b.x - a.x) * t + 3, y: a.y + (b.y - a.y) * t + 3 };
+          const next = insertedWaypoints(source, target, [], click);
+          expect(next, `leg ${i} t ${t}`).not.toBeNull();
+          expect(orthogonalPath(source, target, next ?? []).points, `leg ${i} t ${t}`).toEqual(
+            drawn,
+          );
+          // every new point is on a leg of the drawn line
+          for (const p of next ?? []) {
+            expect(
+              drawn.some((c, j) => {
+                const d = drawn[j - 1];
+                return (
+                  d !== undefined &&
+                  ((c.x === d.x &&
+                    p.x === c.x &&
+                    p.y >= Math.min(c.y, d.y) &&
+                    p.y <= Math.max(c.y, d.y)) ||
+                    (c.y === d.y &&
+                      p.y === c.y &&
+                      p.x >= Math.min(c.x, d.x) &&
+                      p.x <= Math.max(c.x, d.x)))
+                );
+              }),
+            ).toBe(true);
+          }
+        }
+      }
+    },
+  );
+
+  it('puts one bend, where the click is projected, on the middle leg of a Z (the reported case)', () => {
+    const source = at(358, 200, 'right');
+    const target = at(606, 524, 'left');
+    expect(insertedWaypoints(source, target, [], { x: 482, y: 276.8 })).toEqual([
+      { x: 482, y: 276 },
+    ]);
+  });
+
+  it('puts one bend on an L when it can, and keeps the line', () => {
+    const source = at(358, 200, 'bottom');
+    const target = at(606, 524, 'left');
+    expect(insertedWaypoints(source, target, [], { x: 358, y: 300 })).toEqual([{ x: 358, y: 300 }]);
+  });
+});
