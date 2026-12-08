@@ -88,9 +88,15 @@ function client(p: { x: number; y: number }) {
 }
 
 function dragTo(el: Element, ...points: { x: number; y: number }[]) {
-  fireEvent.pointerDown(el, { pointerId: 1, button: 0, ...client(BENDS[0]!) });
-  for (const p of points) fireEvent.pointerMove(el, { pointerId: 1, ...client(p) });
+  fireEvent.pointerDown(el, { pointerId: 1, button: 0, buttons: 1, ...client(BENDS[0]!) });
+  for (const p of points) fireEvent.pointerMove(el, { pointerId: 1, buttons: 1, ...client(p) });
   fireEvent.pointerUp(el, { pointerId: 1 });
+}
+
+/** A drag that is not finished: the button goes down and the pointer moves, but no pointerup comes. */
+function dragWithoutEnd(el: Element, ...points: { x: number; y: number }[]) {
+  fireEvent.pointerDown(el, { pointerId: 1, button: 0, buttons: 1, ...client(BENDS[0]!) });
+  for (const p of points) fireEvent.pointerMove(el, { pointerId: 1, buttons: 1, ...client(p) });
 }
 
 /** Every straight run of the drawn path, and both halves of each rounded corner, is horizontal or vertical. */
@@ -226,6 +232,106 @@ describe('Canvas bend handles: a drag', () => {
     dragTo(handleAt(0), { x: 100, y: 100 });
     expect(store.getState().schema.edges).toHaveLength(1);
     expect(store.getState().selection.edges).toEqual(['e_1']);
+  });
+});
+
+describe('Canvas bend handles: a drag that is cut off', () => {
+  const entries = (store: EditorStore) => {
+    let n = 0;
+    while (store.getState().canUndo) {
+      act(() => store.getState().undo());
+      n += 1;
+    }
+    return n;
+  };
+
+  it('keeps the moves it has: the store holds where the pointer was, so nothing has to be finished', () => {
+    const store = mount();
+    select(store, ['e_1']);
+    dragWithoutEnd(handleAt(0), { x: 100, y: 100 }, { x: 200, y: 40 });
+    expect(bends(store)).toEqual([{ x: 204, y: 36 }, BENDS[1]]);
+    expect(store.getState().isDirty).toBe(true);
+  });
+
+  it('is over when a move comes with no button pressed: the lost pointerup does not leave the bend following the pointer', () => {
+    const store = mount();
+    select(store, ['e_1']);
+    dragWithoutEnd(handleAt(0), { x: 100, y: 100 });
+    fireEvent.pointerMove(handleAt(0), { pointerId: 1, buttons: 0, ...client({ x: 300, y: 300 }) });
+    fireEvent.pointerMove(handleAt(0), { pointerId: 1, buttons: 1, ...client({ x: 400, y: 400 }) });
+    expect(bends(store)).toEqual([{ x: 96, y: 96 }, BENDS[1]]);
+  });
+
+  it('is over when the handle loses the pointer capture', () => {
+    const store = mount();
+    select(store, ['e_1']);
+    dragWithoutEnd(handleAt(0), { x: 100, y: 100 });
+    fireEvent.lostPointerCapture(handleAt(0), { pointerId: 1 });
+    fireEvent.pointerMove(handleAt(0), { pointerId: 1, buttons: 1, ...client({ x: 400, y: 400 }) });
+    expect(bends(store)).toEqual([{ x: 96, y: 96 }, BENDS[1]]);
+  });
+
+  it('does not stick to what follows: a key press or the next drag is an entry of its own', () => {
+    const store = mount();
+    select(store, ['e_1']);
+    dragWithoutEnd(handleAt(0), { x: 100, y: 100 }, { x: 120, y: 120 });
+    // the next drag starts without the end of the first
+    dragWithoutEnd(handleAt(0), { x: 240, y: 240 });
+    handleAt(0).focus();
+    fireEvent.keyDown(handleAt(0), { key: 'ArrowRight' });
+    expect(bends(store)?.[0]).toEqual({ x: 252, y: 240 });
+    act(() => store.getState().undo());
+    expect(bends(store)?.[0]).toEqual({ x: 240, y: 240 });
+    act(() => store.getState().undo());
+    expect(bends(store)?.[0]).toEqual({ x: 120, y: 120 });
+    act(() => store.getState().undo());
+    expect(bends(store)).toEqual(BENDS);
+    expect(store.getState().canUndo).toBe(false);
+  });
+
+  it('is no entry and no change when the handle is pressed and released where it was', () => {
+    const store = mount();
+    select(store, ['e_1']);
+    dragTo(handleAt(0));
+    dragTo(handleAt(0), BENDS[0]!);
+    expect(bends(store)).toEqual(BENDS);
+    expect(store.getState().canUndo).toBe(false);
+    expect(store.getState().isDirty).toBe(false);
+    expect(entries(store)).toBe(0);
+  });
+
+  it('puts no listener on the window or the document', () => {
+    const store = mount();
+    select(store, ['e_1']);
+    const added: string[] = [];
+    const spies = [window, document].map((target) =>
+      vi.spyOn(target, 'addEventListener').mockImplementation((type) => {
+        added.push(type);
+      }),
+    );
+    dragWithoutEnd(handleAt(0), { x: 100, y: 100 });
+    fireEvent.pointerUp(handleAt(0), { pointerId: 1 });
+    for (const spy of spies) spy.mockRestore();
+    expect(added).toEqual([]);
+    expect(bends(store)?.[0]).toEqual({ x: 96, y: 96 });
+  });
+
+  it('leaves nothing behind when the sheet goes away in the middle of it: the dead handle writes nowhere', () => {
+    const store = mount();
+    select(store, ['e_1']);
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const dead = handleAt(0);
+    dragWithoutEnd(dead, { x: 100, y: 100 });
+    const seen = vi.fn();
+    const unsubscribe = store.subscribe(seen);
+    cleanup();
+    fireEvent.pointerMove(dead, { pointerId: 1, buttons: 1, ...client({ x: 400, y: 400 }) });
+    fireEvent.pointerUp(dead, { pointerId: 1 });
+    unsubscribe();
+    expect(seen).not.toHaveBeenCalled();
+    expect(bends(store)).toEqual([{ x: 96, y: 96 }, BENDS[1]]);
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
   });
 });
 

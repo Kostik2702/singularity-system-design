@@ -44,6 +44,11 @@ export interface WaypointHandlesProps {
  * it. The line is made again from the new points by `orthogonalPath` (flow-edge.tsx), so it stays
  * right-angled. The `nokey` class keeps React Flow from reading Delete on a handle as "delete the
  * selected edge".
+ *
+ * Every move of a drag goes to the store at once and nothing waits for the pointerup, so a drag that is
+ * cut off (the window is closed, the screen is left) has already left its last position in the document,
+ * where the final save finds it. The drag listens on the handle only (the pointer is captured there) and
+ * ends at pointerup, pointercancel, a lost capture or a move with no button down.
  */
 export function WaypointHandles({ edgeId, waypoints, send }: WaypointHandlesProps) {
   const { t } = useTranslation();
@@ -83,6 +88,12 @@ export function WaypointHandles({ edgeId, waypoints, send }: WaypointHandlesProp
   const onPointerMove = (event: PointerEvent<SVGGElement>) => {
     const current = drag.current;
     if (current === null || current.pointerId !== event.pointerId) return;
+    // A move with no button down means the pointerup was lost (released outside the window, over a
+    // dialog that came up in the middle of the drag): the drag is over, not continued by hovering.
+    if (event.buttons === 0) {
+      drag.current = null;
+      return;
+    }
     set(movedWaypoint(current.start, current.index, at(event)), current.gesture);
   };
 
@@ -131,6 +142,7 @@ export function WaypointHandles({ edgeId, waypoints, send }: WaypointHandlesProp
           onPointerMove={onPointerMove}
           onPointerUp={onPointerEnd}
           onPointerCancel={onPointerEnd}
+          onLostPointerCapture={onPointerEnd}
           onKeyDown={(event) => onKeyDown(event, index)}
           onDoubleClick={(event) => onDoubleClick(event, index)}
           // a click on the handle is not a click on the edge: with the multi-select key it would take the edge off the selection

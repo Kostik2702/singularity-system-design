@@ -1,10 +1,22 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { UnsavedWork } from '../features/app-context';
+import { useState } from 'react';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { sampleSchema } from '../canvas/fixtures';
+import { AUTOSAVE_DELAY_MS } from '../editor';
+import {
+  AppContextProvider,
+  type AppContextValue,
+  type UnsavedWork,
+} from '../features/app-context';
+import { EditorScreen } from '../features/editor/screen';
 import { i18n, initI18n, setLanguage } from '../i18n';
+import { MemoryStorage } from '../storage/adapters/memory/memory-storage';
+import { createProject, createSchema, saveSchema, type Project } from '../storage/projects';
+import { DEFAULT_SETTINGS } from '../storage/settings';
 import { CLOSE_WAIT_LIMIT_MS, createCloseGuard } from './close-guard';
 import { CloseGuardDialog } from './close-guard-dialog';
+import { ScreenBoundary } from './screen-boundary';
 
 beforeAll(() => initI18n('en'));
 afterEach(cleanup);
@@ -343,5 +355,378 @@ describe('CloseGuardDialog: the wait for the writes and a failed operation', () 
     expect(screen.queryByTestId('close-guard-save')).toBeNull();
     await userEvent.click(screen.getByTestId('close-guard-cancel'));
     await vi.waitFor(() => expect(request.preventDefault).toHaveBeenCalled());
+  });
+});
+
+// SSD-178: the window is closed, or the screen is left, while a bend handle is being dragged. The real
+// screen (sheet, store, history, persistence, close guard, dialog) on a project in memory; the
+// "pointer" is the events of the handle. An unfinished drag is committed, not cancelled: every move is
+// already in the store, so what the guard flushes or saves is where the pointer was.
+describe('a bend drag that is not finished', () => {
+  const BENDS = [
+    { x: 192, y: 72 },
+    { x: 216, y: 72 },
+  ];
+  /** Where the first bend ends up after `DRAG`: 200,40 snapped to the 12 grid. */
+  const DRAGGED = { x: 204, y: 36 };
+  const DRAG = [
+    { x: 100, y: 100 },
+    { x: 130, y: 70 },
+    { x: 200, y: 40 },
+  ];
+  const SHEET_WIDTH = 1000;
+  const SHEET_HEIGHT = 800;
+
+  const restores: (() => void)[] = [];
+  beforeAll(() => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    vi.stubGlobal(
+      'DOMMatrixReadOnly',
+      class {
+        m22 = 1;
+        constructor(public transform?: string) {}
+      },
+    );
+    const rect = vi
+      .spyOn(Element.prototype, 'getBoundingClientRect')
+      .mockReturnValue(new DOMRect(0, 0, SHEET_WIDTH, SHEET_HEIGHT));
+    restores.push(() => rect.mockRestore());
+    for (const [proto, name, value] of [
+      [HTMLElement.prototype, 'offsetWidth', SHEET_WIDTH],
+      [HTMLElement.prototype, 'offsetHeight', SHEET_HEIGHT],
+      [SVGElement.prototype, 'getBBox', () => ({ x: 0, y: 0, width: 40, height: 12 })],
+    ] as const) {
+      const before = Object.getOwnPropertyDescriptor(proto, name);
+      Object.defineProperty(proto, name, {
+        configurable: true,
+        ...(typeof value === 'function' ? { value } : { get: () => value }),
+      });
+      restores.push(() =>
+        before === undefined
+          ? Reflect.deleteProperty(proto, name)
+          : Object.defineProperty(proto, name, before),
+      );
+    }
+  });
+  afterAll(() => {
+    vi.unstubAllGlobals();
+    for (const restore of restores.splice(0)) restore();
+  });
+  // the spies of one test; the ones of `beforeAll` stay for the whole describe
+  const spies: { mockRestore(): void }[] = [];
+  afterEach(() => {
+    for (const spy of spies.splice(0)) spy.mockRestore();
+  });
+
+  /** Keeps the schema files written: one text per write; a write can be held until the test lets it go. */
+  class DiskStorage extends MemoryStorage {
+    schemaWrites: string[] = [];
+    holdWrites = false;
+    readonly held: (() => void)[] = [];
+    override async writeText(path: string, text: string): Promise<void> {
+      if (path.includes('/schemas/')) {
+        this.schemaWrites.push(text);
+        if (this.holdWrites) await new Promise<void>((resolve) => this.held.push(resolve));
+      }
+      return super.writeText(path, text);
+    }
+  }
+
+  type Point = { x: number; y: number };
+
+  interface Rig {
+    storage: DiskStorage;
+    project: Project;
+    guard: ReturnType<typeof createCloseGuard>;
+    onBack: ReturnType<typeof vi.fn>;
+    /** The screen is shown again, as after a visit to the project list. */
+    reopen(): void;
+    /** A component of the screen's neighbourhood throws while rendering. */
+    crash(): void;
+    bendsOnDisk(): Promise<Point[] | undefined>;
+  }
+
+  async function setup(autosave: boolean): Promise<Rig> {
+    const storage = new DiskStorage();
+    const created = await createProject(storage, '/p', 'Chat');
+    if (!created.ok) throw new Error('setup');
+    const made = await createSchema(storage, created.value, 'Alpha');
+    if (!made.ok) throw new Error('setup');
+    const schema = { ...sampleSchema(), id: made.value.schema.id, name: 'Alpha' };
+    schema.layout.edges['e_1'] = { waypoints: BENDS.map((p) => ({ ...p })) };
+    const saved = await saveSchema(storage, made.value.project, schema);
+    if (!saved.ok) throw new Error('setup');
+    const project = saved.value;
+    storage.schemaWrites = [];
+
+    const work: { current: UnsavedWork | null } = { current: null };
+    const guard = createCloseGuard({ getWork: () => work.current, getAutosave: () => autosave });
+    const onBack = vi.fn();
+    const control = { reopen: () => {}, crash: () => {} };
+    const value = {
+      storage,
+      settings: { ...DEFAULT_SETTINGS, autosave },
+      updateSettings: async () => ({ ok: true }) as const,
+      openSettings: () => {},
+      setUnsavedWork: (next: UnsavedWork | null) => {
+        work.current = next;
+      },
+    } as unknown as AppContextValue;
+
+    function Bomb() {
+      const [exploded, setExploded] = useState(false);
+      control.crash = () => setExploded(true);
+      if (exploded) throw new Error('the screen crashed');
+      return null;
+    }
+    function Root() {
+      const [shown, setShown] = useState(true);
+      control.reopen = () => setShown(true);
+      return shown ? (
+        <ScreenBoundary onBack={() => {}}>
+          <AppContextProvider value={value}>
+            <EditorScreen
+              project={project}
+              onBack={() => {
+                onBack();
+                setShown(false);
+              }}
+            />
+          </AppContextProvider>
+          <Bomb />
+        </ScreenBoundary>
+      ) : null;
+    }
+    render(
+      <>
+        <Root />
+        <CloseGuardDialog guard={guard} />
+      </>,
+    );
+    await screen.findByTestId('canvas-edge');
+    const file = storage.join(project.dir, 'schemas/alpha.json');
+    return {
+      storage,
+      project,
+      guard,
+      onBack,
+      reopen: () => act(() => control.reopen()),
+      crash: () => act(() => control.crash()),
+      bendsOnDisk: async () =>
+        (JSON.parse(await storage.readText(file)) as typeof schema).layout.edges['e_1']?.waypoints,
+    };
+  }
+
+  const handle = (index = 0) =>
+    screen.getAllByTestId('canvas-waypoint')[index] as unknown as SVGGElement;
+  const client = (p: Point) => {
+    const [x = 0, y = 0, zoom = 1] = (
+      document.querySelector('[data-canvas-viewport]')?.getAttribute('data-canvas-viewport') ?? ''
+    )
+      .split(',')
+      .map(Number);
+    return { clientX: p.x * zoom + x, clientY: p.y * zoom + y };
+  };
+  const press = () =>
+    fireEvent.pointerDown(handle(), { pointerId: 1, button: 0, buttons: 1, ...client(BENDS[0]!) });
+  const move = (...points: Point[]) => {
+    for (const p of points)
+      fireEvent.pointerMove(handle(), { pointerId: 1, buttons: 1, ...client(p) });
+  };
+  const release = () => fireEvent.pointerUp(handle(), { pointerId: 1 });
+  const selectEdge = () => fireEvent.click(screen.getByTestId('canvas-edge'));
+  const closeRequest = (rig: Rig) => {
+    const event = { preventDefault: vi.fn() };
+    return { event, done: rig.guard.onCloseRequest(event) };
+  };
+  const quiet = () => new Promise((resolve) => setTimeout(resolve, AUTOSAVE_DELAY_MS + 300));
+  const undoDisabled = () => (screen.getByTestId('btn-undo') as HTMLButtonElement).disabled;
+
+  async function drag(autosave: boolean) {
+    const rig = await setup(autosave);
+    selectEdge();
+    press();
+    move(...DRAG);
+    return rig;
+  }
+
+  describe('the window is closed in the middle of it', () => {
+    it('Save: the file gets the bends where the pointer was, in one write, and the window closes', async () => {
+      const rig = await drag(false);
+      const { event, done } = closeRequest(rig);
+      await screen.findByTestId('close-guard-dialog');
+      expect(rig.storage.schemaWrites).toHaveLength(0);
+      await userEvent.click(screen.getByTestId('close-guard-save'));
+      await done;
+      expect(event.preventDefault).not.toHaveBeenCalled();
+      expect(await rig.bendsOnDisk()).toEqual([DRAGGED, BENDS[1]]);
+      expect(rig.storage.schemaWrites).toHaveLength(1);
+      // the pointer coming up after that changes nothing
+      release();
+      expect(await rig.bendsOnDisk()).toEqual([DRAGGED, BENDS[1]]);
+      expect(rig.storage.schemaWrites).toHaveLength(1);
+    });
+
+    it('autosave on: no question; the flush writes where the pointer was before the window closes', async () => {
+      const rig = await drag(true);
+      const { event, done } = closeRequest(rig);
+      await done;
+      expect(screen.queryByTestId('close-guard-dialog')).toBeNull();
+      expect(event.preventDefault).not.toHaveBeenCalled();
+      expect(await rig.bendsOnDisk()).toEqual([DRAGGED, BENDS[1]]);
+    });
+
+    it('"Don\'t save": nothing is written and the file keeps the bends from before the drag', async () => {
+      const rig = await drag(false);
+      const { event, done } = closeRequest(rig);
+      await screen.findByTestId('close-guard-dialog');
+      await userEvent.click(screen.getByTestId('close-guard-discard'));
+      await done;
+      expect(event.preventDefault).not.toHaveBeenCalled();
+      expect(rig.storage.schemaWrites).toHaveLength(0);
+      expect(await rig.bendsOnDisk()).toEqual(BENDS);
+    });
+
+    it('Cancel: the drag goes on, and it is still one history entry that one undo takes back', async () => {
+      const rig = await drag(false);
+      const { event, done } = closeRequest(rig);
+      await screen.findByTestId('close-guard-dialog');
+      await userEvent.click(screen.getByTestId('close-guard-cancel'));
+      await done;
+      expect(event.preventDefault).toHaveBeenCalled();
+      move({ x: 300, y: 40 });
+      release();
+      expect(rig.storage.schemaWrites).toHaveLength(0);
+      await userEvent.click(screen.getByTestId('btn-undo'));
+      expect(handle(0).getAttribute('transform')).toBe(`translate(${BENDS[0]!.x} ${BENDS[0]!.y})`);
+      expect(undoDisabled()).toBe(true);
+    });
+
+    it('a drag that did not move anything is neither a change nor a history entry: the window closes without a question', async () => {
+      const rig = await setup(false);
+      selectEdge();
+      press();
+      move(BENDS[0]!);
+      release();
+      expect(undoDisabled()).toBe(true);
+      const { event, done } = closeRequest(rig);
+      await done;
+      expect(screen.queryByTestId('close-guard-dialog')).toBeNull();
+      expect(event.preventDefault).not.toHaveBeenCalled();
+      expect(rig.storage.schemaWrites).toHaveLength(0);
+    });
+
+    it('without any drag the guard asks about other unsaved changes as before', async () => {
+      const rig = await setup(false);
+      selectEdge();
+      handle().focus();
+      await userEvent.keyboard('{ArrowRight}');
+      const { done } = closeRequest(rig);
+      await screen.findByTestId('close-guard-dialog');
+      await userEvent.click(screen.getByTestId('close-guard-save'));
+      await done;
+      expect(await rig.bendsOnDisk()).toEqual([{ x: BENDS[0]!.x + 12, y: BENDS[0]!.y }, BENDS[1]]);
+    });
+  });
+
+  describe('the screen is left in the middle of it', () => {
+    it('writes where the pointer was once, then nothing: no listener of the window left, no write or error after', async () => {
+      const rig = await setup(false);
+      const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+      spies.push(errors);
+      const added: string[] = [];
+      for (const target of [window, document]) {
+        const add = target.addEventListener.bind(target);
+        spies.push(
+          vi.spyOn(target, 'addEventListener').mockImplementation((type, ...rest) => {
+            added.push(type);
+            add(type, ...(rest as [EventListenerOrEventListenerObject]));
+          }),
+        );
+      }
+      selectEdge();
+      const stale = handle();
+      const before = added.length;
+      press();
+      move(...DRAG);
+      // a drag listens on the handle itself (the pointer is captured there): nothing is put on the window
+      // or the document, so there is nothing that could outlive the screen and has to be removed
+      expect(added.slice(before)).toEqual([]);
+
+      await userEvent.click(screen.getByRole('button', { name: /Back to projects/ }));
+      await waitFor(() => expect(rig.onBack).toHaveBeenCalledTimes(1));
+      expect(screen.queryByTestId('canvas-edge')).toBeNull();
+      expect(await rig.bendsOnDisk()).toEqual([DRAGGED, BENDS[1]]);
+      expect(rig.storage.schemaWrites).toHaveLength(1);
+
+      // what the dead handle gets now goes nowhere
+      fireEvent.pointerMove(stale, { pointerId: 1, buttons: 1, ...client({ x: 400, y: 400 }) });
+      fireEvent.pointerUp(stale, { pointerId: 1 });
+      await quiet();
+      expect(rig.storage.schemaWrites).toHaveLength(1);
+      expect(await rig.bendsOnDisk()).toEqual([DRAGGED, BENDS[1]]);
+      expect(errors).not.toHaveBeenCalled();
+      // and the events a drag follows are not heard anywhere else
+      for (const type of ['pointermove', 'mousemove', 'touchmove'])
+        expect(added).not.toContain(type);
+    });
+
+    it('a move that comes while the write runs is written too; the screen is left only when the file is current', async () => {
+      const rig = await setup(false);
+      selectEdge();
+      press();
+      move(DRAG[0]!);
+      rig.storage.holdWrites = true;
+      void userEvent.click(screen.getByRole('button', { name: /Back to projects/ }));
+      await waitFor(() => expect(rig.storage.held).toHaveLength(1));
+      move(...DRAG.slice(1));
+      expect(rig.onBack).not.toHaveBeenCalled();
+      rig.storage.holdWrites = false;
+      rig.storage.held.shift()?.();
+      await waitFor(() => expect(rig.onBack).toHaveBeenCalledTimes(1));
+      expect(await rig.bendsOnDisk()).toEqual([DRAGGED, BENDS[1]]);
+    });
+
+    it('opened again: the next command is its own history entry, and one undo goes back to what was written', async () => {
+      const rig = await setup(false);
+      selectEdge();
+      press();
+      move(...DRAG);
+      await userEvent.click(screen.getByRole('button', { name: /Back to projects/ }));
+      await waitFor(() => expect(rig.onBack).toHaveBeenCalledTimes(1));
+
+      rig.reopen();
+      await screen.findByTestId('canvas-edge');
+      expect(undoDisabled()).toBe(true);
+      selectEdge();
+      expect(handle(0).getAttribute('transform')).toBe(`translate(${DRAGGED.x} ${DRAGGED.y})`);
+      handle().focus();
+      await userEvent.keyboard('{ArrowRight}');
+      expect(handle(0).getAttribute('transform')).toBe(`translate(${DRAGGED.x + 12} ${DRAGGED.y})`);
+      await userEvent.click(screen.getByTestId('btn-undo'));
+      expect(handle(0).getAttribute('transform')).toBe(`translate(${DRAGGED.x} ${DRAGGED.y})`);
+      expect(undoDisabled()).toBe(true);
+    });
+
+    it('the screen crashes in the middle of it (autosave on): the final save writes where the pointer was', async () => {
+      const rig = await setup(true);
+      spies.push(vi.spyOn(console, 'error').mockImplementation(() => {}));
+      selectEdge();
+      press();
+      move(...DRAG);
+      rig.crash();
+      expect(screen.getByRole('alert')).toBeTruthy();
+      await waitFor(async () => expect(await rig.bendsOnDisk()).toEqual([DRAGGED, BENDS[1]]));
+      const writes = rig.storage.schemaWrites.length;
+      await quiet();
+      expect(rig.storage.schemaWrites).toHaveLength(writes);
+    });
   });
 });
