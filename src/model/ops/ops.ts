@@ -43,6 +43,11 @@ export interface EdgePatch {
 // Same id the file parser reserves: a layout key under it is silently dropped on load.
 const RESERVED_ID = '__proto__';
 
+/** Layout maps are plain objects: an id like "constructor" must not resolve to an inherited member. */
+function ownEntry<T>(map: Record<string, T>, id: string): T | undefined {
+  return Object.hasOwn(map, id) ? map[id] : undefined;
+}
+
 function assertIdValid(id: string): void {
   if (id === '' || id === RESERVED_ID) {
     throw new ModelError('invalid_id', `Id "${id}" is not allowed`);
@@ -123,7 +128,7 @@ export function moveNodes(draft: SchemaFile, moves: readonly NodeMove[]): void {
     assertFinitePosition(m.x, m.y);
   }
   for (const m of moves) {
-    const position = draft.layout.nodes[m.id];
+    const position = ownEntry(draft.layout.nodes, m.id);
     if (position === undefined) draft.layout.nodes[m.id] = { x: m.x, y: m.y };
     else {
       position.x = m.x;
@@ -155,7 +160,7 @@ export function setEdgeWaypoints(
     assertFinitePosition(p.x, p.y);
   }
 
-  const entry = draft.layout.edges[edgeId];
+  const entry = ownEntry(draft.layout.edges, edgeId);
   if (waypoints.length === 0) {
     if (entry === undefined) return;
     entry.waypoints = [];
@@ -179,8 +184,10 @@ export function removeNodes(draft: SchemaFile, ids: readonly string[]): void {
 
   draft.nodes = draft.nodes.filter((n) => !doomed.has(n.id));
   draft.edges = draft.edges.filter((e) => !doomedEdges.has(e.id));
-  for (const id of doomed) delete draft.layout.nodes[id];
-  for (const id of doomedEdges) delete draft.layout.edges[id];
+  for (const id of doomed) if (Object.hasOwn(draft.layout.nodes, id)) delete draft.layout.nodes[id];
+  for (const id of doomedEdges) {
+    if (Object.hasOwn(draft.layout.edges, id)) delete draft.layout.edges[id];
+  }
 }
 
 /**
@@ -220,7 +227,7 @@ export function removeEdges(draft: SchemaFile, ids: readonly string[]): void {
   const doomed = new Set(ids);
 
   draft.edges = draft.edges.filter((e) => !doomed.has(e.id));
-  for (const id of doomed) delete draft.layout.edges[id];
+  for (const id of doomed) if (Object.hasOwn(draft.layout.edges, id)) delete draft.layout.edges[id];
 }
 
 /** Checks: empty_name. */

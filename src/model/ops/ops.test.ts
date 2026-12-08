@@ -1,5 +1,5 @@
 import { produce } from 'immer';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { parseSchemaFile } from '../schema/parse';
 import type { SchemaFile } from '../schema/format';
 import {
@@ -819,5 +819,163 @@ describe('layout.edges stays consistent (SSD-173)', () => {
     const source = base();
     source.edges[0]!.to = { node: 'nope' };
     expect(parseSchemaFile(structuredClone(source)).ok).toBe(false);
+  });
+});
+
+describe('ids that are Object.prototype keys (SSD-187)', () => {
+  const polluters = ['waypoints', 'x', 'y'] as const;
+  const clean = () => {
+    for (const target of [Object, Object.prototype] as object[]) {
+      for (const key of polluters) delete (target as Record<string, unknown>)[key];
+    }
+  };
+  // a red run must not infect the other tests
+  afterEach(clean);
+
+  function expectNoPollution() {
+    for (const target of [Object, Object.prototype]) {
+      for (const key of polluters) expect(Object.hasOwn(target, key)).toBe(false);
+    }
+    expect(({} as Record<string, unknown>)['waypoints']).toBeUndefined();
+  }
+
+  const withNode = (id: string): SchemaFile => {
+    const s = base();
+    s.nodes.push({ id, type: 'db', name: 'Proto' });
+    return s;
+  };
+  const withEdge = (id: string): SchemaFile => {
+    const s = base();
+    s.edges.push({ id, type: 'http', from: { node: 'a' }, to: { node: 'b' } });
+    return s;
+  };
+  const pts = [{ x: 7, y: 8 }];
+
+  for (const id of ['constructor', 'toString']) {
+    describe(`id "${id}"`, () => {
+      it('addNode writes an own layout entry', () => {
+        const next = run((d) =>
+          addNode(d, { id, type: 'db', name: 'P', position: { x: 1, y: 2 } }),
+        );
+        expect(Object.hasOwn(next.layout.nodes, id)).toBe(true);
+        expect(next.layout.nodes[id]).toEqual({ x: 1, y: 2 });
+        expectNoPollution();
+      });
+
+      it('addEdge writes an own layout entry', () => {
+        const next = run((d) => addEdge(d, { id, type: 'http', from: 'a', to: 'b' }));
+        expect(Object.hasOwn(next.layout.edges, id)).toBe(true);
+        expect(next.layout.edges[id]).toEqual({ waypoints: [] });
+        expectNoPollution();
+      });
+
+      it('moveNodes creates the own entry when the node has none', () => {
+        const next = produce(withNode(id), (d) => moveNodes(d, [{ id, x: 11, y: 12 }]));
+        expect(Object.hasOwn(next.layout.nodes, id)).toBe(true);
+        expect(next.layout.nodes[id]).toEqual({ x: 11, y: 12 });
+        expectNoPollution();
+      });
+
+      it('moveNodes updates an existing own entry', () => {
+        const src = withNode(id);
+        src.layout.nodes[id] = { x: 1, y: 1 };
+        const next = produce(src, (d) => moveNodes(d, [{ id, x: 11, y: 12 }]));
+        expect(next.layout.nodes[id]).toEqual({ x: 11, y: 12 });
+        expectNoPollution();
+      });
+
+      it('moveNodes: an ordinary id still moves and the other entries stay', () => {
+        const next = produce(withNode(id), (d) => moveNodes(d, [{ id: 'a', x: 50, y: 60 }]));
+        expect(next.layout.nodes['a']).toEqual({ x: 50, y: 60 });
+        expect(Object.hasOwn(next.layout.nodes, id)).toBe(false);
+        expectNoPollution();
+      });
+
+      it('setEdgeWaypoints with no entry creates an own entry', () => {
+        const next = produce(withEdge(id), (d) => setEdgeWaypoints(d, id, pts));
+        expect(Object.hasOwn(next.layout.edges, id)).toBe(true);
+        expect(next.layout.edges[id]).toEqual({ waypoints: pts });
+        expectNoPollution();
+      });
+
+      it('setEdgeWaypoints replaces waypoints of an existing own entry and keeps its extra keys', () => {
+        const src = withEdge(id);
+        src.layout.edges[id] = { waypoints: [{ x: 1, y: 1 }], extra: 1 } as never;
+        const next = produce(src, (d) => setEdgeWaypoints(d, id, pts));
+        expect(next.layout.edges[id]).toEqual({ waypoints: pts, extra: 1 });
+        expectNoPollution();
+      });
+
+      it('setEdgeWaypoints with an empty list and no entry creates nothing', () => {
+        const next = produce(withEdge(id), (d) => setEdgeWaypoints(d, id, []));
+        expect(Object.hasOwn(next.layout.edges, id)).toBe(false);
+        expectNoPollution();
+      });
+
+      it('setEdgeWaypoints on an ordinary edge does not touch the id entry', () => {
+        const next = produce(withEdge(id), (d) => setEdgeWaypoints(d, 'e1', pts));
+        expect(next.layout.edges['e1']).toEqual({ waypoints: pts });
+        expect(Object.hasOwn(next.layout.edges, id)).toBe(false);
+        expectNoPollution();
+      });
+
+      it('removeNodes drops the own entry and the attached edge entry', () => {
+        const src = withNode(id);
+        src.layout.nodes[id] = { x: 1, y: 1 };
+        src.edges.push({ id: 'ep', type: 'http', from: { node: id }, to: { node: 'a' } });
+        src.layout.edges['ep'] = { waypoints: [] };
+        const next = produce(src, (d) => removeNodes(d, [id]));
+        expect(Object.hasOwn(next.layout.nodes, id)).toBe(false);
+        expect(Object.hasOwn(next.layout.edges, 'ep')).toBe(false);
+        expect(next.nodes.map((n) => n.id)).toEqual(['a', 'b', 'c']);
+        expectNoPollution();
+      });
+
+      it('removeNodes of an ordinary node leaves no trace of the id and does not touch Object', () => {
+        const next = run((d) => removeNodes(d, ['a']));
+        expect(Object.hasOwn(next.layout.nodes, 'a')).toBe(false);
+        expect(Object.hasOwn(next.layout.nodes, id)).toBe(false);
+        expect(typeof Object.prototype[id as 'toString']).toBe('function');
+        expectNoPollution();
+      });
+
+      it('removeNodes of a node with no layout entry does not delete the inherited member', () => {
+        const next = produce(withNode(id), (d) => removeNodes(d, [id]));
+        expect(Object.hasOwn(next.layout.nodes, id)).toBe(false);
+        expect(typeof ({} as Record<string, unknown>)[id]).toBe('function');
+        expectNoPollution();
+      });
+
+      it('removeEdges drops the own entry', () => {
+        const src = withEdge(id);
+        src.layout.edges[id] = { waypoints: pts };
+        const next = produce(src, (d) => removeEdges(d, [id]));
+        expect(Object.hasOwn(next.layout.edges, id)).toBe(false);
+        expect(next.edges.map((e) => e.id)).toEqual(['e1', 'e2', 'e3']);
+        expectNoPollution();
+      });
+
+      it('removeEdges of an edge with no layout entry does not delete the inherited member', () => {
+        const next = produce(withEdge(id), (d) => removeEdges(d, [id]));
+        expect(next.edges.map((e) => e.id)).toEqual(['e1', 'e2', 'e3']);
+        expect(typeof ({} as Record<string, unknown>)[id]).toBe('function');
+        expectNoPollution();
+      });
+    });
+  }
+
+  it('node id "__proto__" given straight to moveNodes: Immer refuses, nothing reaches Object.prototype', () => {
+    expect(() =>
+      produce(withNode('__proto__'), (d) => moveNodes(d, [{ id: '__proto__', x: 1, y: 2 }])),
+    ).toThrow(/setPrototypeOf/);
+    expectNoPollution();
+  });
+
+  it('node id "__proto__" on a plain object: only the layout map prototype changes, not Object.prototype', () => {
+    const src = withNode('__proto__');
+    moveNodes(src, [{ id: '__proto__', x: 1, y: 2 }]);
+    expect(Object.getPrototypeOf(src.layout.nodes)).not.toBe(Object.prototype);
+    expect(Object.getPrototypeOf({})).toBe(Object.prototype);
+    expectNoPollution();
   });
 });
