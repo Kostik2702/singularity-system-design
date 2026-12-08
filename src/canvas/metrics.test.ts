@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { darkTokens, lightTokens } from '../ui/tokens/read-tokens';
 import {
   DOT_GAP,
+  EDGE_CORNER_RADIUS,
   EDGE_DASH,
   EDGE_LABEL_PADDING,
   EDGE_LABEL_RADIUS,
@@ -77,6 +78,11 @@ describe('edge metrics', () => {
     expect(SELF_LOOP_REACH % step).toBe(0);
     expect(SELF_LOOP_RADIUS % step).toBe(0);
     expect(SELF_LOOP_REACH).toBeGreaterThan(2 * SELF_LOOP_RADIUS);
+  });
+
+  it('the corner radius is React Flow smoothstep default, so a bend-free edge is unchanged', () => {
+    expect(EDGE_CORNER_RADIUS).toBe(5);
+    expect(EDGE_CORNER_RADIUS).toBeLessThan(SELF_LOOP_RADIUS);
   });
 
   it('a selected line is heavier than a plain one', () => {

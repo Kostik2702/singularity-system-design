@@ -28,6 +28,12 @@ export const EDGE_STROKE_SELECTED = 3;
 export const SELF_LOOP_REACH = 10 * SPACING_STEP;
 /** Rounding of the corners of that loop: 2 steps. */
 export const SELF_LOOP_RADIUS = 2 * SPACING_STEP;
+/**
+ * Rounding of the corners of an edge: the automatic one (`getSmoothStepPath`'s `borderRadius`) and the
+ * one with bends (`orthogonalPath`). 5 is React Flow's own default, so an edge without bends is drawn
+ * as before.
+ */
+export const EDGE_CORNER_RADIUS = 5;
 /** Space between an edge's name and the box behind it (horizontal, vertical): 2 and 1 steps. */
 export const EDGE_LABEL_PADDING: [number, number] = [8, 4];
 /** Same value as `--radius-sm`. */

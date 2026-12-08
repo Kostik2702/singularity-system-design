@@ -10,7 +10,7 @@ export interface PathAnchor extends PathPoint {
 }
 
 export interface OrthogonalPath {
-  /** The SVG path: a straight-cornered polyline, `M x y L x y ...`. */
+  /** The SVG path: `M x y L x y ...`, with a `Q` curve at each right-angled corner when a radius is given. */
   path: string;
   /** The corner points of the polyline, the two ends included, without repeated or collinear points. */
   points: PathPoint[];
@@ -39,11 +39,18 @@ const isHorizontalSide = (side: string) => side === 'left' || side === 'right';
  * Points that repeat, and points that lie on a straight run between their neighbours (the line goes on the same way), are dropped, so
  * no zero-length leg is left in the path. Without waypoints it is the plain two-leg or one-leg
  * connection between the handles by the same rule.
+ *
+ * With a `cornerRadius` above 0 every right-angled corner is rounded the way React Flow's smoothstep
+ * rounds it: the leg before the corner stops `r` short of it, a quadratic curve runs through the corner
+ * point, and the next leg starts `r` past it, where `r` is at most half of each of the two legs. A
+ * point where the line turns back on itself stays a sharp corner. The label stays on the straight
+ * polyline's middle (`points`), not on the rounded path.
  */
 export function orthogonalPath(
   source: PathAnchor,
   target: PathAnchor,
   waypoints: readonly PathPoint[],
+  cornerRadius = 0,
 ): OrthogonalPath {
   const stops: PathPoint[] = [source, ...waypoints, target];
   const raw: PathPoint[] = [{ x: source.x, y: source.y }];
@@ -69,7 +76,7 @@ export function orthogonalPath(
     first = false;
   }
   const points = simplify(raw);
-  return { path: toPath(points), points, ...middle(points) };
+  return { path: toPath(points, cornerRadius), points, ...middle(points) };
 }
 
 /** Drops repeated points, then the points that sit on a straight run (same x or same y on both sides). */
@@ -97,8 +104,32 @@ function simplify(raw: readonly PathPoint[]): PathPoint[] {
   return out;
 }
 
-function toPath(points: readonly PathPoint[]): string {
-  return points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
+function toPath(points: readonly PathPoint[], radius: number): string {
+  const first = points[0];
+  if (first === undefined) return '';
+  let path = `M ${first.x} ${first.y}`;
+  for (let i = 1; i < points.length; i++) {
+    const p = points[i];
+    if (p === undefined) continue;
+    const prev = points[i - 1];
+    const next = points[i + 1];
+    if (prev === undefined || next === undefined || !(radius > 0)) {
+      path += ` L ${p.x} ${p.y}`;
+      continue;
+    }
+    const turnsRight = (prev.x === p.x) !== (p.x === next.x);
+    if (!turnsRight) {
+      path += ` L ${p.x} ${p.y}`;
+      continue;
+    }
+    const size = Math.min(legLength(prev, p) / 2, legLength(p, next) / 2, radius);
+    const inX = Math.sign(p.x - prev.x);
+    const inY = Math.sign(p.y - prev.y);
+    const outX = Math.sign(next.x - p.x);
+    const outY = Math.sign(next.y - p.y);
+    path += ` L ${p.x - inX * size} ${p.y - inY * size} Q ${p.x} ${p.y} ${p.x + outX * size} ${p.y + outY * size}`;
+  }
+  return path;
 }
 
 /** The point halfway along the polyline by length. */

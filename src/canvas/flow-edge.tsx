@@ -2,6 +2,7 @@ import { BaseEdge, getSmoothStepPath, type EdgeProps } from '@xyflow/react';
 import { EdgeLabel } from './edge-label';
 import { orthogonalPath } from './edge-path';
 import { edgeColor, type SchemaFlowEdge } from './flow-edges';
+import { EDGE_CORNER_RADIUS } from './metrics';
 
 /**
  * An edge between two nodes: the path React Flow's `smoothstep` draws, or, when the layout has bends
@@ -34,6 +35,7 @@ export function FlowEdge({
           targetX,
           targetY,
           targetPosition,
+          borderRadius: EDGE_CORNER_RADIUS,
         });
   return (
     <>
@@ -68,6 +70,7 @@ function bent(
     { x: sourceX, y: sourceY, side: sourcePosition },
     { x: targetX, y: targetY, side: targetPosition },
     bends,
+    EDGE_CORNER_RADIUS,
   );
   return [path, labelX, labelY];
 }

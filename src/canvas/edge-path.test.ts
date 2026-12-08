@@ -1,4 +1,6 @@
+import { getSmoothStepPath, Position } from '@xyflow/react';
 import { describe, expect, it } from 'vitest';
+import { EDGE_CORNER_RADIUS } from './metrics';
 import { orthogonalPath, type PathAnchor, type PathPoint } from './edge-path';
 
 const at = (x: number, y: number, side: string): PathAnchor => ({ x, y, side });
@@ -128,5 +130,112 @@ describe('orthogonalPath', () => {
       { x: 0, y: 50 },
       { x: 100, y: 50 },
     ]);
+  });
+});
+
+describe('orthogonalPath corner rounding', () => {
+  const r = 10;
+  const noNaN = (path: string) => expect(path).not.toMatch(/NaN|Infinity/);
+
+  it('rounds a corner with a Q curve through the corner point, r short on both legs', () => {
+    const { path } = orthogonalPath(at(0, 0, 'right'), at(100, 100, 'left'), [{ x: 50, y: 50 }], r);
+    // (0,0) -> (50,0) -> (50,100) -> (100,100)
+    expect(path).toBe('M 0 0 L 40 0 Q 50 0 50 10 L 50 90 Q 50 100 60 100 L 100 100');
+  });
+
+  it('keeps the sharp corners without a radius', () => {
+    const { path } = orthogonalPath(at(0, 0, 'right'), at(100, 100, 'left'), [{ x: 50, y: 50 }]);
+    expect(path).toBe('M 0 0 L 50 0 L 50 100 L 100 100');
+  });
+
+  it('rounds in every direction and keeps the straight legs horizontal or vertical', () => {
+    const { path } = orthogonalPath(at(100, 100, 'left'), at(0, 0, 'right'), [{ x: 50, y: 50 }], r);
+    expect(path).toBe('M 100 100 L 60 100 Q 50 100 50 90 L 50 10 Q 50 0 40 0 L 0 0');
+  });
+
+  it('limits the radius to half of a short leg', () => {
+    // the middle leg is 8 long: r becomes 4 on both of its corners
+    const { path } = orthogonalPath(at(0, 0, 'right'), at(100, 8, 'left'), [{ x: 50, y: 4 }], r);
+    expect(path).toBe('M 0 0 L 46 0 Q 50 0 50 4 L 50 4 Q 50 8 54 8 L 100 8');
+    noNaN(path);
+  });
+
+  it('uses the shorter of two neighbours, not the longer one', () => {
+    const { path } = orthogonalPath(at(0, 0, 'right'), at(100, 100, 'left'), [{ x: 6, y: 50 }], r);
+    // first leg is 6 long: r is 3 at the first corner
+    expect(path.startsWith('M 0 0 L 3 0 Q 6 0 6 3')).toBe(true);
+  });
+
+  it('draws a turn back over the same leg as a sharp corner, without NaN', () => {
+    const { path, points } = orthogonalPath(
+      at(0, 0, 'right'),
+      at(100, 0, 'left'),
+      [{ x: 150, y: 0 }],
+      r,
+    );
+    expect(points).toEqual([
+      { x: 0, y: 0 },
+      { x: 150, y: 0 },
+      { x: 100, y: 0 },
+    ]);
+    expect(path).toBe('M 0 0 L 150 0 L 100 0');
+    noNaN(path);
+  });
+
+  it('gives no NaN for coinciding points and a bend on a handle', () => {
+    const { path } = orthogonalPath(
+      at(0, 0, 'right'),
+      at(100, 100, 'left'),
+      [
+        { x: 0, y: 0 },
+        { x: 50, y: 0 },
+        { x: 50, y: 0 },
+        { x: 50, y: 100 },
+        { x: 100, y: 100 },
+      ],
+      r,
+    );
+    expect(path).toBe('M 0 0 L 40 0 Q 50 0 50 10 L 50 90 Q 50 100 60 100 L 100 100');
+  });
+
+  it('puts the name at the middle of the straight polyline, as with sharp corners', () => {
+    const bends = [{ x: 50, y: 50 }];
+    const sharp = orthogonalPath(at(0, 0, 'right'), at(100, 100, 'left'), bends);
+    const round = orthogonalPath(at(0, 0, 'right'), at(100, 100, 'left'), bends, r);
+    expect([round.labelX, round.labelY]).toEqual([sharp.labelX, sharp.labelY]);
+  });
+
+  it('is byte for byte the path of getSmoothStepPath without bends: the explicit radius is its default', () => {
+    const base = {
+      sourceX: 10,
+      sourceY: 20,
+      sourcePosition: Position.Right,
+      targetX: 210,
+      targetY: 120,
+      targetPosition: Position.Left,
+    };
+    expect(getSmoothStepPath({ ...base, borderRadius: EDGE_CORNER_RADIUS })).toEqual(
+      getSmoothStepPath(base),
+    );
+  });
+
+  it('the rounded path of an edge with bends is the smoothstep corner form', () => {
+    // a smoothstep with a step in the middle: the corner at (110,20) is L before, Q through the corner
+    const [smooth] = getSmoothStepPath({
+      sourceX: 0,
+      sourceY: 0,
+      sourcePosition: Position.Right,
+      targetX: 100,
+      targetY: 100,
+      targetPosition: Position.Left,
+      borderRadius: EDGE_CORNER_RADIUS,
+    });
+    const { path } = orthogonalPath(
+      at(0, 0, 'right'),
+      at(100, 100, 'left'),
+      [{ x: 50, y: 50 }],
+      EDGE_CORNER_RADIUS,
+    );
+    expect(path.replace(/\s+/g, '')).toBe(smooth.replace(/\s+/g, '').replace(/,/g, ''));
   });
 });
