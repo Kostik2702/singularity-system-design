@@ -40,8 +40,9 @@ export interface EdgePatch {
   props?: Record<string, unknown>;
 }
 
-// Same id the file parser reserves: a layout key under it is silently dropped on load.
-const RESERVED_ID = '__proto__';
+// Same ids the file parser reserves ("__proto__": a layout key under it is silently dropped on load;
+// "constructor"/"prototype": Immer's applyPatches refuses patch paths through them, so undo would fail).
+const RESERVED_IDS: ReadonlySet<string> = new Set(['__proto__', 'constructor', 'prototype']);
 
 /** Layout maps are plain objects: an id like "constructor" must not resolve to an inherited member. */
 function ownEntry<T>(map: Record<string, T>, id: string): T | undefined {
@@ -49,7 +50,7 @@ function ownEntry<T>(map: Record<string, T>, id: string): T | undefined {
 }
 
 function assertIdValid(id: string): void {
-  if (id === '' || id === RESERVED_ID) {
+  if (id === '' || RESERVED_IDS.has(id)) {
     throw new ModelError('invalid_id', `Id "${id}" is not allowed`);
   }
 }

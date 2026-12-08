@@ -73,6 +73,9 @@ export const BAD_APP_ONLY = [
   // JSON Schema запрета на имя ключа не выражает: additionalProperties разрешает любое имя.
   'reserved-key-proto.project.json',
   'reserved-key-proto.schema.json',
+  // SSD-190: id `constructor`/`prototype` зарезервированы наравне с `__proto__` (reserved_id); для JSON Schema это обычная строка.
+  'reserved-id-constructor.schema.json',
+  'reserved-id-prototype.schema.json',
 ] as const;
 
 /** Not JSON at all: nothing to validate, the text itself is broken. */

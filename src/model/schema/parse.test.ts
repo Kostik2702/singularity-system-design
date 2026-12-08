@@ -136,7 +136,7 @@ describe('parseSchemaFile', () => {
       JSON.stringify(specExample()).replaceAll('n_ui', id),
     ) as ReturnType<typeof specExample>;
 
-  it.each(['constructor', 'toString', 'hasOwnProperty'])(
+  it.each(['toString', 'hasOwnProperty'])(
     'keeps the layout entry of a node whose id is "%s"',
     (id) => {
       const r = parseSchemaFile(trapFile(id));
@@ -164,6 +164,38 @@ describe('parseSchemaFile', () => {
       ['duplicate_id', 'edges[0].id'],
     ]);
   });
+
+  // Immer applyPatches refuses a patch path through these keys, so undo of a layout edit would fail.
+  it.each(['constructor', 'prototype'])(
+    'rejects the reserved id "%s" for a node and an edge, naming the id',
+    (id) => {
+      const nodeFile = JSON.parse(JSON.stringify(specExample()).replaceAll('n_ui', id));
+      const nodeErrors = errorsOf(nodeFile);
+      expect(nodeErrors.map((e) => [e.code, e.path])).toEqual([['reserved_id', 'nodes[0].id']]);
+      expect(nodeErrors[0]!.message).toBe(`Id "${id}" is reserved`);
+
+      const edgeFile = JSON.parse(JSON.stringify(specExample()).replaceAll('e_ws', id));
+      const edgeErrors = errorsOf(edgeFile);
+      expect(edgeErrors.map((e) => [e.code, e.path])).toEqual([['reserved_id', 'edges[0].id']]);
+      expect(edgeErrors[0]!.message).toBe(`Id "${id}" is reserved`);
+    },
+  );
+
+  it.each(['constructor', 'prototype'])(
+    'drops a "%s" layout entry of an edge when no such edge exists, with a warning',
+    (id) => {
+      const f = JSON.parse(
+        JSON.stringify(specExample()).replace('"edges":{"e_ws"', `"edges":{"${id}":{"waypoints":[]},"e_ws"`),
+      );
+      const r = parseSchemaFile(f);
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      expect(Object.hasOwn(r.data.layout.edges, id)).toBe(false);
+      expect(r.warnings.map((w) => [w.code, w.path])).toEqual([
+        ['orphan_layout', `layout.edges.${id}`],
+      ]);
+    },
+  );
 
   it('drops a "constructor" layout entry when no such node exists, with a warning', () => {
     const f = JSON.parse(
@@ -286,12 +318,24 @@ describe('parseProjectFile', () => {
     ]);
   });
 
+  it.each(['constructor', 'prototype'])('rejects the reserved schema id "%s"', (id) => {
+    const p = JSON.parse(JSON.stringify(projectExample()).replace('sch_8fk2m1', id));
+    const r = parseProjectFile(p);
+    expect(!r.ok && r.errors.map((e) => [e.code, e.path, e.message])).toEqual([
+      ['reserved_id', 'schemas[0].id', `Id "${id}" is reserved`],
+    ]);
+  });
+
   it('rejects the reserved schema id "__proto__"', () => {
     const p = JSON.parse(JSON.stringify(projectExample()).replace('sch_8fk2m1', '__proto__'));
     const r = parseProjectFile(p);
     expect(!r.ok && r.errors.map((e) => [e.code, e.path])).toEqual([
       ['reserved_id', 'schemas[0].id'],
     ]);
+  });
+
+  it('accepts an ordinary schema id (negative control for the reserved ids)', () => {
+    expect(parseProjectFile(projectExample()).ok).toBe(true);
   });
 });
 

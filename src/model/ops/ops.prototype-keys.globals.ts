@@ -1,0 +1,36 @@
+// Helper of ops.prototype-keys.test.ts. Oracle for "no prototype pollution": the own keys of every builtin an
+// inherited lookup by id can reach. The key list comes from the runtime, not from the code under test.
+
+/** Ids the model rejects (parser: reserved_id, addNode/addEdge: invalid_id). */
+export const RESERVED_IDS: readonly string[] = ['__proto__', 'constructor', 'prototype'];
+
+/** Every key of Object.prototype that is a legal id: all but the reserved ones. */
+export const PROTO_KEYS: readonly string[] = Object.getOwnPropertyNames(Object.prototype).filter(
+  (k) => !RESERVED_IDS.includes(k),
+);
+
+function targets(): object[] {
+  const list: object[] = [Object, Object.prototype, Function.prototype, Array.prototype];
+  for (const k of PROTO_KEYS) {
+    const v = Object.getOwnPropertyDescriptor(Object.prototype, k)?.value;
+    if (typeof v === 'function') list.push(v as object);
+  }
+  return list;
+}
+
+const TARGETS = targets();
+const INITIAL = TARGETS.map((t) => new Set(Reflect.ownKeys(t)));
+
+/** One string per target: its own keys, sorted. */
+export function globalsSnapshot(): string[] {
+  return TARGETS.map((t) => Reflect.ownKeys(t).map(String).sort().join(','));
+}
+
+/** Removes every key a red run added, so one failure does not infect the next test. */
+export function cleanGlobals(): void {
+  TARGETS.forEach((t, i) => {
+    for (const k of Reflect.ownKeys(t)) {
+      if (!INITIAL[i]!.has(k)) delete (t as Record<PropertyKey, unknown>)[k];
+    }
+  });
+}

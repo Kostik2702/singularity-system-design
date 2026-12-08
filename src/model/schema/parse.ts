@@ -29,13 +29,14 @@ export type ParseResult<T> =
 
 // z.record silently drops a "__proto__" key, so a layout entry under that id would be lost
 // without a warning (a "__proto__" layout key with no element is dropped the same way, unreported).
-// The id is therefore reserved for the whole format.
-const RESERVED_ID = '__proto__';
+// "constructor" and "prototype" are reserved too: Immer's applyPatches refuses a patch whose path passes
+// through them, so undo/redo of a layout edit under such an id would fail. The ids are reserved for the whole format.
+const RESERVED_IDS: ReadonlySet<string> = new Set(['__proto__', 'constructor', 'prototype']);
 
-const reservedIdIssue = (path: string): ModelIssue => ({
+const reservedIdIssue = (path: string, id: string): ModelIssue => ({
   code: 'reserved_id',
   path,
-  message: `Id "${RESERVED_ID}" is reserved`,
+  message: `Id "${id}" is reserved`,
 });
 
 // Zod 4 drops a "__proto__" key from z.record and from the unknown fields of a looseObject, so the
@@ -96,7 +97,7 @@ export function parseSchemaFile(input: unknown): ParseResult<SchemaFile> {
   const errors: ModelIssue[] = [...keyIssues];
   const owners = new Map<string, string>();
   const register = (id: string, path: string) => {
-    if (id === RESERVED_ID) errors.push(reservedIdIssue(path));
+    if (RESERVED_IDS.has(id)) errors.push(reservedIdIssue(path, id));
     const first = owners.get(id);
     if (first === undefined) owners.set(id, path);
     else errors.push({
@@ -156,7 +157,7 @@ export function parseProjectFile(input: unknown): ParseResult<ProjectFile> {
   const errors: ModelIssue[] = [...keyIssues];
   const seen = { id: new Map<string, number>(), file: new Map<string, number>() };
   parsed.data.schemas.forEach((entry, i) => {
-    if (entry.id === RESERVED_ID) errors.push(reservedIdIssue(`schemas[${i}].id`));
+    if (RESERVED_IDS.has(entry.id)) errors.push(reservedIdIssue(`schemas[${i}].id`, entry.id));
     for (const key of ['id', 'file'] as const) {
       const first = seen[key].get(entry[key]);
       if (first === undefined) seen[key].set(entry[key], i);

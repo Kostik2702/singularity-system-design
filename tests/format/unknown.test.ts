@@ -209,14 +209,14 @@ describe('П2: поле с именем из Object.prototype не теряет�
   it('имена узлов и связей из Object.prototype годятся как id', () => {
     const doc = JSON.parse(readFixture('good', 'chat-overview.schema.json')) as Doc;
     const text = JSON.stringify(doc)
-      .replaceAll('n_ui', 'constructor')
+      .replaceAll('n_ui', 'hasOwnProperty')
       .replaceAll('n_srv', 'toString')
       .replaceAll('e_ws', 'valueOf');
     const written = serializeSchema(mustParseSchema(text));
     const out = JSON.parse(written) as unknown;
-    expect(Object.keys(sub(out, 'layout.nodes'))).toEqual(['constructor', 'toString']);
+    expect(Object.keys(sub(out, 'layout.nodes'))).toEqual(['hasOwnProperty', 'toString']);
     expect(Object.keys(sub(out, 'layout.edges'))).toEqual(['valueOf']);
-    expect(at(out, 'layout.nodes.constructor.x')).toBe(72);
+    expect(at(out, 'layout.nodes.hasOwnProperty.x')).toBe(72);
   });
 });
 

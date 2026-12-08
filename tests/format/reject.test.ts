@@ -128,6 +128,19 @@ const BAD: Expectation[] = [
     path: 'schemas[0].__proto__',
     mentions: ['__proto__'],
   },
+  // решение владельца (SSD-190): id `constructor` и `prototype` зарезервированы наравне с `__proto__`
+  {
+    file: 'reserved-id-constructor.schema.json',
+    codes: ['reserved_id'],
+    path: 'nodes[0].id',
+    mentions: ['constructor'],
+  },
+  {
+    file: 'reserved-id-prototype.schema.json',
+    codes: ['reserved_id'],
+    path: 'edges[0].id',
+    mentions: ['prototype'],
+  },
   // версия новее: отдельный код и обе версии в сообщении
   {
     file: 'format-version-newer.schema.json',

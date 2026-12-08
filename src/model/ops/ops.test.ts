@@ -103,7 +103,10 @@ describe('addNode: invalid input', () => {
 
   it('rejects an empty id and the reserved id', () => {
     expectRejected('invalid_id', add('', 0, 0));
-    expectRejected('invalid_id', add('__proto__', 0, 0));
+    for (const id of ['__proto__', 'constructor', 'prototype']) {
+      expectRejected('invalid_id', add(id, 0, 0));
+    }
+    expect(() => run(add('toString', 0, 0))).not.toThrow();
   });
 
   it('checks the id first, then the position, then duplicate_id and the name', () => {
@@ -436,9 +439,12 @@ describe('addEdge', () => {
 describe('addEdge: invalid id', () => {
   it('rejects an empty id and the reserved id', () => {
     expectRejected('invalid_id', (d) => addEdge(d, { id: '', type: 't', from: 'a', to: 'b' }));
-    expectRejected('invalid_id', (d) =>
-      addEdge(d, { id: '__proto__', type: 't', from: 'a', to: 'b' }),
-    );
+    for (const id of ['__proto__', 'constructor', 'prototype']) {
+      expectRejected('invalid_id', (d) => addEdge(d, { id, type: 't', from: 'a', to: 'b' }));
+    }
+    expect(() =>
+      run((d) => addEdge(d, { id: 'toString', type: 't', from: 'a', to: 'b' })),
+    ).not.toThrow();
   });
 
   it('is checked before unknown_node, for a loop as well', () => {
@@ -851,7 +857,8 @@ describe('ids that are Object.prototype keys (SSD-187)', () => {
   };
   const pts = [{ x: 7, y: 8 }];
 
-  for (const id of ['constructor', 'toString']) {
+  // "constructor" and "prototype" are reserved ids (SSD-190): see ops.prototype-keys.test.ts.
+  for (const id of ['toString']) {
     describe(`id "${id}"`, () => {
       it('addNode writes an own layout entry', () => {
         const next = run((d) =>

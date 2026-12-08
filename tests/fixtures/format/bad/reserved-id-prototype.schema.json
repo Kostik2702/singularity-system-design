@@ -1,0 +1,17 @@
+{
+  "formatVersion": 1,
+  "id": "sch_rsv002",
+  "kind": "architecture",
+  "name": "Reserved id prototype у связи",
+  "nodes": [
+    { "id": "n_a", "type": "service", "name": "A" },
+    { "id": "n_b", "type": "service", "name": "B" }
+  ],
+  "edges": [
+    { "id": "prototype", "type": "http", "from": { "node": "n_a" }, "to": { "node": "n_b" } }
+  ],
+  "layout": {
+    "nodes": {},
+    "edges": {}
+  }
+}

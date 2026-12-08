@@ -65,7 +65,7 @@
 - T2.2 Незнакомые поля переживают операции модели над другими частями (переименование другого узла, добавление узла, удаление другого узла).
 - T2.3 Незнакомые поля в `project.json`: верхний уровень и запись схемы в списке.
 - T2.4 Незнакомое поле с вложенным объектом и массивом сохраняется глубоко, без перестановки внутри массива.
-- T2.5 Поля с именами из `Object.prototype` (`constructor`, `toString`, `hasOwnProperty`, `valueOf`) сохраняются на всех уровнях схемы.
+- T2.5 Поля с именами из `Object.prototype` (`constructor`, `toString`, `hasOwnProperty`, `valueOf`) сохраняются на всех уровнях схемы. Как id узла и связи годятся `toString`, `valueOf`, `hasOwnProperty` и прочие имена из `Object.prototype`, кроме `constructor` и `prototype`: те зарезервированы (T4.11, SSD-190).
 - T2.6 Решение лида от 2026-12-06 по ключу `__proto__`: он НЕ сохраняется, файл отклоняется (`ok: false`, код `reserved_key`, путь до ключа) на каждом уровне: `__proto__`, `nodes[0].__proto__`, `nodes[1].props.__proto__`, `edges[0].__proto__`, `edges[0].from.__proto__`, `layout.__proto__`, `layout.nodes.n_ui.__proto__`, для проекта `__proto__` и `schemas[0].__proto__`. Соседние имена (`proto`, `prototype`) не отклоняются. Значение `__proto__` в поле `type` узла и связи — не ключ, решение его не касается.
 
 ### П3 — незнакомый тип
@@ -87,6 +87,7 @@
 - T4.8 Пустой файл и файл из одних пробелов: `ok: false`.
 - T4.9 Отклонение не мутирует и не бросает: набор плохих входов подряд, ни одного исключения.
 - T4.10 Решение лида от 2026-12-06 по ключу `__proto__`: два плохих эталона `reserved-key-proto.schema.json` (`nodes[0].props.__proto__`) и `reserved-key-proto.project.json` (`schemas[0].__proto__`) отклоняются с кодом `reserved_key` и этим путём. JSON Schema запрет имени ключа не выражает: для Ajv — явное утверждение «пропускает», в число «обоими способами» они не входят (список `BAD_APP_ONLY`).
+- T4.11 Решение владельца (SSD-190): id `constructor` и `prototype` зарезервированы так же, как `__proto__`. Два плохих эталона `reserved-id-constructor.schema.json` (id узла, `nodes[0].id`) и `reserved-id-prototype.schema.json` (id связи, `edges[0].id`) отклоняются с кодом `reserved_id`, сообщение называет id. Для Ajv это обычная строка: список `BAD_APP_ONLY`.
 
 ### П5 — два независимых способа
 

@@ -1,0 +1,17 @@
+{
+  "formatVersion": 1,
+  "id": "sch_rsv002",
+  "kind": "architecture",
+  "name": "Reserved id constructor у узла",
+  "nodes": [
+    { "id": "constructor", "type": "service", "name": "A" },
+    { "id": "n_b", "type": "service", "name": "B" }
+  ],
+  "edges": [
+    { "id": "e_a", "type": "http", "from": { "node": "constructor" }, "to": { "node": "n_b" } }
+  ],
+  "layout": {
+    "nodes": {},
+    "edges": {}
+  }
+}
