@@ -68,6 +68,10 @@ The builds are not signed with a paid developer certificate, so the system may a
 
 Details and screenshots: [docs/install.md](docs/install.md).
 
+## Connection bends
+
+A connection can be given manual bends. Select it, then double-click the line to add a bend; drag a handle to move it, double-click it or press Delete / Backspace to remove it. With the keyboard: Tab moves between handles, the arrow keys move a bend by one grid step, Shift makes the step four times larger. "Reset bends" in the properties panel returns the automatic route. Bends are stored in the diagram file in sheet coordinates and do not move with the nodes; PNG and SVG exports draw them, the Markdown spec does not depend on them. The ids `__proto__`, `constructor` and `prototype` are reserved: a file that uses one as an id is not opened and is left unchanged.
+
 ## Where your data is
 
 By default the app keeps projects in the `singularity-system-design` folder inside your Documents folder. You can change the folder in the app settings. Each project is a subfolder with JSON files. The app settings are in a separate `settings.json` in the app's per-user config folder. Uninstalling the app does not delete your projects folder; on Windows the uninstaller may offer to delete the app settings.
