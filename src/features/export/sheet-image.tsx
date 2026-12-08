@@ -24,7 +24,13 @@ interface PaneSize {
   height: number;
 }
 
-/** The part of the sheet above the stamp: big enough for every node at 100% with the margin around. */
+/**
+ * The part of the sheet above the stamp: big enough for every node at 100% with the margin around.
+ *
+ * The canvas fits the view to the nodes only and centres them, so a bend of an edge outside the nodes
+ * is kept in the picture by growing the area evenly around the nodes' centre, up to the farthest bend on
+ * each axis. A sheet whose bends all lie within the nodes' box gets the size the nodes alone give.
+ */
 export function paneSize({ schema }: SheetJob): PaneSize {
   let minX = Infinity;
   let minY = Infinity;
@@ -38,8 +44,27 @@ export function paneSize({ schema }: SheetJob): PaneSize {
     maxY = Math.max(maxY, y + nodeHeight(node.type));
   }
   const hasNodes = schema.nodes.length > 0;
-  const width = hasNodes ? (maxX - minX) * FIT_ROOM + 2 * MARGIN : 0;
-  const height = hasNodes ? (maxY - minY) * FIT_ROOM + 2 * MARGIN : 0;
+  let spanX = maxX - minX;
+  let spanY = maxY - minY;
+  if (hasNodes) {
+    const centreX = (minX + maxX) / 2;
+    const centreY = (minY + maxY) / 2;
+    let reachX = 0;
+    let reachY = 0;
+    for (const edge of schema.edges) {
+      // a loop has no bends on the sheet, and a layout entry without an edge is not drawn
+      if (edge.from.node === edge.to.node) continue;
+      if (!Object.hasOwn(schema.layout.edges, edge.id)) continue;
+      for (const { x, y } of schema.layout.edges[edge.id]?.waypoints ?? []) {
+        reachX = Math.max(reachX, Math.abs(x - centreX));
+        reachY = Math.max(reachY, Math.abs(y - centreY));
+      }
+    }
+    spanX = Math.max(spanX, 2 * reachX);
+    spanY = Math.max(spanY, 2 * reachY);
+  }
+  const width = hasNodes ? spanX * FIT_ROOM + 2 * MARGIN : 0;
+  const height = hasNodes ? spanY * FIT_ROOM + 2 * MARGIN : 0;
   return {
     width: Math.ceil(Math.max(width, STAMP_WIDTH + 2 * STAMP_INSET)),
     height: Math.ceil(Math.max(height, MIN_PANE_HEIGHT)),

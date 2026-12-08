@@ -164,3 +164,72 @@ describe('settle', () => {
     expect(done).toBe(true);
   });
 });
+
+describe('paneSize with bends of edges', () => {
+  // two nodes 184 wide: x 0..184 and 400..584, both at y 0, 64 high; the nodes' box is 584 x 64
+  function twoNodes(layoutEdges: SchemaFile['layout']['edges'], edgeId = 'e_1'): SchemaFile {
+    return {
+      formatVersion: 1,
+      id: 'sch_2',
+      kind: 'architecture',
+      name: 'Bends',
+      nodes: [
+        { id: 'n_a', type: 'service', name: 'A' },
+        { id: 'n_b', type: 'service', name: 'B' },
+      ],
+      edges: [{ id: edgeId, type: 'http', from: { node: 'n_a' }, to: { node: 'n_b' } }],
+      layout: { nodes: { n_a: { x: 0, y: 0 }, n_b: { x: 400, y: 0 } }, edges: layoutEdges },
+    };
+  }
+  const size = (schema: SchemaFile) => paneSize({ schema, stamp });
+
+  it('bends inside the nodes box leave the size as it was without them', () => {
+    const plain = size(twoNodes({}));
+    expect(size(twoNodes({ e_1: { waypoints: [{ x: 300, y: 32 }] } }))).toEqual(plain);
+    expect(size(twoNodes({ e_1: { waypoints: [] } }))).toEqual(plain);
+  });
+
+  it('a bend to the left grows the area on both sides of the centre (292): 2 * 392 = 784', () => {
+    const { width } = size(twoNodes({ e_1: { waypoints: [{ x: -100, y: 32 }] } }));
+    expect(width).toBe(Math.ceil(784 * 1.25 + 96));
+  });
+
+  it('a bend to the right grows it the same: 2 * (900 - 292) = 1216', () => {
+    const { width } = size(twoNodes({ e_1: { waypoints: [{ x: 900, y: 32 }] } }));
+    expect(width).toBe(Math.ceil(1216 * 1.25 + 96));
+  });
+
+  it('a bend above and below grow the height around the centre (32)', () => {
+    expect(size(twoNodes({ e_1: { waypoints: [{ x: 300, y: -300 }] } })).height).toBe(
+      Math.ceil(664 * 1.25 + 96),
+    );
+    expect(size(twoNodes({ e_1: { waypoints: [{ x: 300, y: 500 }] } })).height).toBe(
+      Math.ceil(936 * 1.25 + 96),
+    );
+  });
+
+  it('an edge called constructor with bends is read; one without an entry is not', () => {
+    const far = { waypoints: [{ x: 900, y: 32 }] };
+    expect(size(twoNodes({ constructor: far }, 'constructor')).width).toBe(
+      Math.ceil(1216 * 1.25 + 96),
+    );
+    expect(size(twoNodes({}, 'constructor'))).toEqual(size(twoNodes({})));
+    expect(size(twoNodes({}, 'toString'))).toEqual(size(twoNodes({})));
+  });
+
+  it('bends of a layout entry without an edge, and of a loop, change nothing', () => {
+    const far = { waypoints: [{ x: 900, y: -300 }] };
+    const plain = size(twoNodes({}));
+    expect(size(twoNodes({ e_ghost: far }))).toEqual(plain);
+    const loop = twoNodes({ e_1: far });
+    loop.edges[0]!.to = { node: 'n_a' };
+    expect(size(loop)).toEqual(plain);
+  });
+
+  it('an empty sheet is its minimum, with or without layout entries', () => {
+    const empty = twoNodes({ e_1: { waypoints: [{ x: 900, y: 900 }] } });
+    empty.nodes = [];
+    empty.edges = [];
+    expect(size(empty)).toEqual({ width: 352, height: 192 });
+  });
+});
