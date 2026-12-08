@@ -49,9 +49,67 @@ describe('packPatches / unpackPatches', () => {
     expect(packPatches(patches)).toEqual(patches);
   });
 
+  it('keeps the patches of edge waypoints as they are, between runs of positions', () => {
+    const wp: Patch = {
+      op: 'replace',
+      path: ['layout', 'edges', 'e1', 'waypoints'],
+      value: [{ x: 1, y: 2 }],
+    };
+    const added: Patch = { op: 'add', path: ['layout', 'edges', 'e2'], value: { waypoints: [] } };
+    const patches = [set('a', 'x', 1), wp, set('a', 'y', 2), added];
+    const packed = packPatches(patches);
+    expect(packed).toHaveLength(4);
+    expect(packed[1]).toBe(wp);
+    expect(packed[3]).toBe(added);
+    expect(unpackPatches(packed)).toEqual(patches);
+  });
+
   it('an empty list stays empty', () => {
     expect(packPatches([])).toEqual([]);
     expect(unpackPatches([])).toEqual([]);
+  });
+});
+
+describe('the history entry of setEdgeWaypoints', () => {
+  const small = (): SchemaFile => ({
+    formatVersion: 1,
+    id: 'sch_s',
+    kind: 'architecture',
+    name: 'S',
+    nodes: [
+      { id: 'a', type: 'client', name: 'A' },
+      { id: 'b', type: 'service', name: 'B' },
+    ],
+    edges: [
+      { id: 'e1', type: 'http', from: { node: 'a' }, to: { node: 'b' } },
+      { id: 'e2', type: 'http', from: { node: 'b' }, to: { node: 'a' } },
+    ],
+    layout: { nodes: { a: { x: 1, y: 2 } }, edges: { e2: { waypoints: [{ x: 5, y: 5 }] } } },
+  });
+  const pts = (...xs: number[]) => xs.map((x) => ({ x, y: x }));
+
+  it.each([
+    ['a new layout entry', 'e1', pts(1, 2)],
+    ['replacing the waypoints', 'e2', pts(7)],
+    ['clearing the waypoints', 'e2', []],
+  ])('replays %s forwards and backwards through pack and unpack', (_name, id, waypoints) => {
+    const base = small();
+    const [next, redo, undo] = produceWithPatches(base, (d) =>
+      applyCommand(d, { type: 'setEdgeWaypoints', id, waypoints }),
+    );
+    expect(redo.length).toBeGreaterThan(0);
+    expect(packPatches(redo)).toEqual(redo);
+    expect(applyPatches(base, unpackPatches(packPatches(redo)))).toEqual(next);
+    expect(applyPatches(next, unpackPatches(packPatches(undo)))).toEqual(base);
+  });
+
+  it('undoes back to a missing layout entry, not to an empty one', () => {
+    const base = small();
+    const [next, , undo] = produceWithPatches(base, (d) =>
+      applyCommand(d, { type: 'setEdgeWaypoints', id: 'e1', waypoints: pts(1) }),
+    );
+    const back = applyPatches(next, unpackPatches(packPatches(undo)));
+    expect('e1' in back.layout.edges).toBe(false);
   });
 });
 

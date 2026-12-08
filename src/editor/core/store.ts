@@ -2,14 +2,23 @@ import { applyPatches, enablePatches, produceWithPatches, type Patch } from 'imm
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { SchemaFile } from '../../model';
 import { ModelError } from '../../model/ops';
-import { applyCommand, mergeKey, type DispatchOptions, type EditorCommand } from './commands';
+import {
+  applyCommand,
+  isGestureCommand,
+  mergeKey,
+  type DispatchOptions,
+  type EditorCommand,
+} from './commands';
 import { packPatches, unpackPatches, type HistoryPatch } from './history-patches';
 
 enablePatches();
 
 /** Maximum number of undoable history entries; the oldest is dropped first. */
 export const HISTORY_LIMIT = 200;
-/** Edits of the same field closer than this (ms) share one history entry. */
+/**
+ * Edits of the same field closer than this (ms) share one history entry. Does not apply to the
+ * events of one drag gesture (`DispatchOptions.gesture`), which merge whatever the pause.
+ */
 export const MERGE_WINDOW_MS = 1000;
 
 export interface EditorSelection {
@@ -53,6 +62,8 @@ interface HistoryEntry {
   before: number;
   after: number;
   mergeKey: string | null;
+  /** A drag gesture's entry: it stays open across `markSaved` and ignores the merge window. */
+  gesture: boolean;
   time: number;
 }
 
@@ -85,6 +96,7 @@ export function createEditorStore(
   // command can never equal `current` again: isDirty stays true until the next markSaved.
   let saved = 0;
   // the entry the next command may merge into; cleared by undo (and so redo needs no reset) and markSaved
+  // (markSaved keeps a drag gesture's entry: an autosave in the middle of a drag must not split it)
   let mergeTarget: HistoryEntry | null = null;
 
   const nextStamp = () => ++stampCounter;
@@ -126,6 +138,7 @@ export function createEditorStore(
 
         const time = now();
         const key = mergeKey(command, options);
+        const gesture = isGestureCommand(command, options);
         const target = mergeTarget;
         const after = nextStamp();
 
@@ -133,7 +146,7 @@ export function createEditorStore(
           target !== null &&
           key !== null &&
           target.mergeKey === key &&
-          time - target.time <= MERGE_WINDOW_MS
+          (gesture || time - target.time <= MERGE_WINDOW_MS)
         ) {
           // the inverse of the later change runs first
           target.undo = [...undo, ...target.undo];
@@ -143,7 +156,15 @@ export function createEditorStore(
         } else {
           // a new command cuts off the redo branch
           redoStack = [];
-          const entry: HistoryEntry = { undo, redo, before: current, after, mergeKey: key, time };
+          const entry: HistoryEntry = {
+            undo,
+            redo,
+            before: current,
+            after,
+            mergeKey: key,
+            gesture,
+            time,
+          };
           undoStack.push(entry);
           if (undoStack.length > HISTORY_LIMIT) {
             undoStack.shift();
@@ -188,7 +209,7 @@ export function createEditorStore(
 
       markSaved: () => {
         saved = current;
-        mergeTarget = null;
+        if (mergeTarget !== null && !mergeTarget.gesture) mergeTarget = null;
         set({ isDirty: false });
       },
 
