@@ -21,6 +21,7 @@ export type FileKind = 'schema' | 'project';
 export const GOOD_SCHEMAS = [
   'chat-full.schema.json',
   'chat-overview.schema.json',
+  'edge-waypoints.schema.json',
   'minimal.schema.json',
   'numeric-ids.schema.json',
   'self-loop.schema.json',

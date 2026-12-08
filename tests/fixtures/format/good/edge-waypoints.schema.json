@@ -1,0 +1,137 @@
+{
+  "formatVersion": 1,
+  "id": "sch_wp0001",
+  "kind": "architecture",
+  "name": "Edge waypoints and layout.edges extras",
+  "nodes": [
+    {
+      "id": "n_a",
+      "type": "client",
+      "name": "A"
+    },
+    {
+      "id": "n_b",
+      "type": "service",
+      "name": "B"
+    },
+    {
+      "id": "n_c",
+      "type": "database",
+      "name": "C"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e_1",
+      "type": "http",
+      "from": {
+        "node": "n_a"
+      },
+      "to": {
+        "node": "n_b"
+      }
+    },
+    {
+      "id": "e_2",
+      "type": "data",
+      "from": {
+        "node": "n_b"
+      },
+      "to": {
+        "node": "n_c"
+      }
+    },
+    {
+      "id": "e_3",
+      "type": "async",
+      "from": {
+        "node": "n_c"
+      },
+      "to": {
+        "node": "n_a"
+      }
+    },
+    {
+      "id": "e_4",
+      "type": "grpc",
+      "from": {
+        "node": "n_a"
+      },
+      "to": {
+        "node": "n_c"
+      }
+    }
+  ],
+  "layout": {
+    "nodes": {
+      "n_a": {
+        "x": 0,
+        "y": 0
+      },
+      "n_b": {
+        "x": 400,
+        "y": 0
+      },
+      "n_c": {
+        "x": 400,
+        "y": 300
+      }
+    },
+    "edges": {
+      "e_1": {
+        "waypoints": [
+          {
+            "x": 200,
+            "y": 0
+          },
+          {
+            "x": 200,
+            "y": -150.5
+          },
+          {
+            "x": 0.30000000000000004,
+            "y": 1e-7
+          }
+        ],
+        "Z-top": "upper-case sorts before lower-case",
+        "_private": {
+          "a": null,
+          "z": [
+            {
+              "a": 1,
+              "b": 2
+            }
+          ]
+        },
+        "x-meta": {
+          "color": "#336699",
+          "dash": true
+        },
+        "x-style": "dashed",
+        "я": "cyrillic",
+        "😀": "surrogate pair: D83D sorts before FF5E by code units",
+        "～": "fullwidth tilde FF5E"
+      },
+      "e_2": {
+        "waypoints": [],
+        "x-style": "kept although there are no bends"
+      },
+      "e_3": {
+        "waypoints": []
+      },
+      "e_4": {
+        "waypoints": [
+          {
+            "x": 10,
+            "y": 20,
+            "x-kind": "bend",
+            "x-locked": false
+          }
+        ],
+        "x-routing": {
+          "mode": "orthogonal"
+        }
+      }
+    }
+  }
+}
