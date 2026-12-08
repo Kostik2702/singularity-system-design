@@ -17,6 +17,7 @@ import {
   SELF_LOOP_REACH,
   SNAP_STEP,
   SPACING_STEP,
+  WAYPOINT_LARGE_STEP,
   snapToGrid,
 } from './metrics';
 
@@ -83,6 +84,13 @@ describe('edge metrics', () => {
   it('the corner radius is React Flow smoothstep default, so a bend-free edge is unchanged', () => {
     expect(EDGE_CORNER_RADIUS).toBe(5);
     expect(EDGE_CORNER_RADIUS).toBeLessThan(SELF_LOOP_RADIUS);
+  });
+
+  it('the Shift+arrow step of a bend handle is 4 grid steps, so the handle stays on the grid', () => {
+    expect(WAYPOINT_LARGE_STEP).toBe(48);
+    expect(WAYPOINT_LARGE_STEP).toBe(4 * SNAP_STEP);
+    expect(WAYPOINT_LARGE_STEP % SNAP_STEP).toBe(0);
+    expect(WAYPOINT_LARGE_STEP).toBeGreaterThan(SNAP_STEP);
   });
 
   it('a selected line is heavier than a plain one', () => {

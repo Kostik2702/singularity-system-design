@@ -234,3 +234,48 @@ export async function numberIn(locator: Locator): Promise<number> {
   if (!m) throw new Error(`no number in "${text}"`);
   return Number(m[0]);
 }
+
+/** Ключ снимка хранилища веб-сборки при `?storage=session`: файлы проекта в base64 в sessionStorage. */
+export const SNAPSHOT_KEY = 'ssd.web-storage.v1';
+
+/**
+ * Подменяет файл единственной пустой схемы в снимке хранилища текстом `text` (id схемы остаётся
+ * прежним: на него ссылается файл проекта; имя берётся прежнее, если в тексте его нет). Вызывать на
+ * странице, открытой с `?storage=session` после `openEmptySheet`, затем перезагрузить страницу.
+ * Возвращает записанные данные (base64), чтобы сверить с ними файл после операции.
+ */
+export async function replaceEmptySheet(page: Page, text: string): Promise<string> {
+  const written = await page.evaluate(
+    ([key, body]) => {
+      const snap = JSON.parse(window.sessionStorage.getItem(key!)!) as {
+        nodes: { path: string; kind: string; data?: string }[];
+      };
+      const toBase64 = (t: string): string => {
+        let bin = '';
+        for (const b of new TextEncoder().encode(t)) bin += String.fromCharCode(b);
+        return btoa(bin);
+      };
+      const done: string[] = [];
+      for (const item of snap.nodes) {
+        if (item.kind !== 'file' || !item.path.endsWith('.json')) continue;
+        const parsed = JSON.parse(atob(item.data!)) as {
+          id: string;
+          name: string;
+          nodes?: unknown[];
+        };
+        if (Array.isArray(parsed.nodes) && parsed.nodes.length === 0) {
+          const sheet = JSON.parse(body!) as { id: string; name?: string };
+          sheet.id = parsed.id;
+          sheet.name ??= parsed.name;
+          item.data = toBase64(JSON.stringify(sheet));
+          done.push(item.data);
+        }
+      }
+      window.sessionStorage.setItem(key!, JSON.stringify(snap));
+      return done;
+    },
+    [SNAPSHOT_KEY, text] as const,
+  );
+  expect(written.length, 'в снимке одна пустая схема: её файл заменён').toBe(1);
+  return written[0]!;
+}

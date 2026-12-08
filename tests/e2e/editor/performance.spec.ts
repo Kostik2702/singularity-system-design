@@ -1,6 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
-import { dropNode, edges, nodes, numberIn, openEmptySheet, tid } from './support';
+import {
+  dropNode,
+  edges,
+  nodes,
+  numberIn,
+  openEmptySheet,
+  replaceEmptySheet,
+  tid,
+} from './support';
 
 test.use({ locale: 'en-US' });
 
@@ -122,12 +130,14 @@ test.describe('Редактор: 100 узлов', () => {
 // ---------------------------------------------------------------------------------------------
 
 const BIG_FILE = new URL('../../fixtures/performance/big-500-700.schema.json', import.meta.url);
+/** Тот же лист, но у каждой второй связи (350 из 700) по 2-4 ручных излома; см. generate-big-sheet-bends.ts. */
+const BIG_BENDS_FILE = new URL(
+  '../../fixtures/performance/big-500-700-bends.schema.json',
+  import.meta.url,
+);
 const BIG_NODES = 500;
 const BIG_EDGES = 700;
 const SAMPLES = 5;
-
-/** Хранилище веб-сборки при `?storage=session` лежит в sessionStorage: снимок файлов в base64. */
-const SNAPSHOT_KEY = 'ssd.web-storage.v1';
 
 const median = (xs: number[]): number => {
   const s = [...xs].sort((a, b) => a - b);
@@ -139,37 +149,10 @@ const median = (xs: number[]): number => {
  * проект и первая схема создаются интерфейсом, затем файл схемы заменяется эталоном, страница
  * перезагружается, и схема открывается как обычная, с диска. Код продукта эталон не строит.
  */
-async function openBigSheet(page: Page): Promise<void> {
-  const reference = readFileSync(BIG_FILE, 'utf8');
+async function openBigSheet(page: Page, file: URL = BIG_FILE): Promise<void> {
+  const reference = readFileSync(file, 'utf8');
   await openEmptySheet(page, 'Big', '/?storage=session');
-  const replaced = await page.evaluate(
-    ([key, text]) => {
-      const snap = JSON.parse(window.sessionStorage.getItem(key)!) as {
-        nodes: { path: string; kind: string; data?: string }[];
-      };
-      const toBase64 = (t: string): string => {
-        let bin = '';
-        for (const b of new TextEncoder().encode(t)) bin += String.fromCharCode(b);
-        return btoa(bin);
-      };
-      let hit = 0;
-      for (const item of snap.nodes) {
-        if (item.kind !== 'file' || !item.path.endsWith('.json')) continue;
-        const parsed = JSON.parse(atob(item.data!)) as { id: string; nodes?: unknown[] };
-        if (Array.isArray(parsed.nodes) && parsed.nodes.length === 0) {
-          // id схемы остаётся прежним: на него ссылается файл проекта
-          const sheet = JSON.parse(text) as { id: string };
-          sheet.id = parsed.id;
-          item.data = toBase64(JSON.stringify(sheet));
-          hit++;
-        }
-      }
-      window.sessionStorage.setItem(key, JSON.stringify(snap));
-      return hit;
-    },
-    [SNAPSHOT_KEY, reference] as const,
-  );
-  expect(replaced, 'в снимке одна пустая схема: её файл заменён эталоном').toBe(1);
+  await replaceEmptySheet(page, reference);
   await page.reload();
   await tid(page, 'project-row').filter({ hasText: 'Big' }).click();
   await expect(tid(page, 'title-block')).toBeVisible();
@@ -381,132 +364,230 @@ function report(
   return { medians, maxima, longSum, longCount, busy: busyRounded };
 }
 
-test.describe('Редактор: 500 узлов и 700 связей', () => {
-  test.beforeEach(async ({ page }) => {
-    test.setTimeout(120_000);
-    await openBigSheet(page);
-    await page.waitForTimeout(500);
-    MIDDLE = await visibleNodes(page, SAMPLES);
-    CDP = await page.context().newCDPSession(page);
-    await CDP.send('Performance.enable');
-    MACHINE = await calibrate(page, CDP);
-  });
+const VARIANTS = [
+  { title: 'Редактор: 500 узлов и 700 связей', file: BIG_FILE, bends: false },
+  {
+    title: 'Редактор: 500 узлов и 700 связей, половина с изломами',
+    file: BIG_BENDS_FILE,
+    bends: true,
+  },
+] as const;
 
-  test('перетаскивание одного узла', async ({ page }) => {
-    const perMove: number[][] = [];
-    const longs: number[][] = [];
-    const busy: number[] = [];
-    for (let k = 0; k < SAMPLES; k++) {
-      const idx = MIDDLE[k]!;
-      const target = nodes(page).nth(idx);
-      const { x, y } = await centre(page, idx);
-      const before = (await target.boundingBox())!;
-      await page.mouse.move(x, y);
-      await page.mouse.down();
-      await settle(page);
-      await startLongTasks(page);
-      const b0 = await busyMs(CDP);
-      const lat: number[] = [];
-      for (let m = 1; m <= 30; m++)
-        lat.push(await timed(page, () => page.mouse.move(x - m * 2, y - m)));
-      busy.push((await busyMs(CDP)) - b0);
-      longs.push(await stopLongTasks(page));
-      await page.mouse.up();
-      const after = (await target.boundingBox())!;
-      expect(
-        Math.abs(after.x - before.x) + Math.abs(after.y - before.y),
-        'узел сдвинулся',
-      ).toBeGreaterThan(20);
-      perMove.push(lat);
-    }
-    const r = report(
-      'drag',
-      perMove.map(median),
-      perMove.map((l) => Math.max(...l)),
-      longs,
-      busy,
-    );
-    expect(median(r.busy), 'главный поток за перетаскивание, медиана, мс').toBeLessThan(
-      BUSY_LIMIT.drag * MACHINE.stretch,
-    );
-    await expect(nodes(page)).toHaveCount(BIG_NODES);
-    await expect(edges(page)).toHaveCount(BIG_EDGES);
-  });
+for (const variant of VARIANTS) {
+  test.describe(variant.title, () => {
+    test.beforeEach(async ({ page }) => {
+      test.setTimeout(120_000);
+      await openBigSheet(page, variant.file);
+      await page.waitForTimeout(500);
+      MIDDLE = await visibleNodes(page, SAMPLES);
+      CDP = await page.context().newCDPSession(page);
+      await CDP.send('Performance.enable');
+      MACHINE = await calibrate(page, CDP);
+    });
 
-  test('выделение узла и связи', async ({ page }) => {
-    const nodeMs: number[] = [];
-    const edgeMs: number[] = [];
-    const longs: number[][] = [];
-    const busy: number[] = [];
-    for (let k = 0; k < SAMPLES; k++) {
-      const idx = MIDDLE[k]!;
-      const target = nodes(page).nth(idx);
-      const { x, y } = await centre(page, idx);
-      await startLongTasks(page);
-      const b0 = await busyMs(CDP);
-      nodeMs.push(
-        await timed(page, async () => {
-          await page.mouse.click(x, y);
-          await expect(target).toHaveAttribute('data-selected', 'true');
-        }),
+    test('перетаскивание одного узла', async ({ page }) => {
+      const perMove: number[][] = [];
+      const longs: number[][] = [];
+      const busy: number[] = [];
+      for (let k = 0; k < SAMPLES; k++) {
+        const idx = MIDDLE[k]!;
+        const target = nodes(page).nth(idx);
+        const { x, y } = await centre(page, idx);
+        const before = (await target.boundingBox())!;
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        await settle(page);
+        await startLongTasks(page);
+        const b0 = await busyMs(CDP);
+        const lat: number[] = [];
+        for (let m = 1; m <= 30; m++)
+          lat.push(await timed(page, () => page.mouse.move(x - m * 2, y - m)));
+        busy.push((await busyMs(CDP)) - b0);
+        longs.push(await stopLongTasks(page));
+        await page.mouse.up();
+        const after = (await target.boundingBox())!;
+        expect(
+          Math.abs(after.x - before.x) + Math.abs(after.y - before.y),
+          'узел сдвинулся',
+        ).toBeGreaterThan(20);
+        perMove.push(lat);
+      }
+      const r = report(
+        'drag',
+        perMove.map(median),
+        perMove.map((l) => Math.max(...l)),
+        longs,
+        busy,
       );
-      await expect(tid(page, 'inspector')).toHaveAttribute('data-mode', 'node');
-      const row = tid(page, 'inspector-edge-row').first();
-      edgeMs.push(
-        await timed(page, async () => {
-          await row.click();
-          await expect(tid(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
-        }),
+      expect(median(r.busy), 'главный поток за перетаскивание, медиана, мс').toBeLessThan(
+        BUSY_LIMIT.drag * MACHINE.stretch,
       );
-      busy.push((await busyMs(CDP)) - b0);
-      longs.push(await stopLongTasks(page));
-    }
-    const r = report(
-      'select',
-      nodeMs.map((n, i) => n + edgeMs[i]!),
-      nodeMs.concat(edgeMs),
-      longs,
-      busy,
-    );
-    expect(median(r.busy), 'главный поток при выделении узла и связи, медиана, мс').toBeLessThan(
-      BUSY_LIMIT.select * MACHINE.stretch,
-    );
-  });
+      await expect(nodes(page)).toHaveCount(BIG_NODES);
+      await expect(edges(page)).toHaveCount(BIG_EDGES);
+    });
 
-  test('переименование выделенного узла в инспекторе посимвольно', async ({ page }) => {
-    const runs: number[][] = [];
-    const longs: number[][] = [];
-    const busy: number[] = [];
-    for (let k = 0; k < SAMPLES; k++) {
-      const idx = MIDDLE[k]!;
-      const target = nodes(page).nth(idx);
-      const { x, y } = await centre(page, idx);
-      await page.mouse.click(x, y);
-      await expect(target).toHaveAttribute('data-selected', 'true');
-      const field = tid(page, 'inspector-name');
-      await field.click();
-      await page.keyboard.press('ControlOrMeta+a');
-      await page.keyboard.press('Delete');
-      await settle(page);
-      await startLongTasks(page);
-      const b0 = await busyMs(CDP);
-      const lat: number[] = [];
-      for (const ch of `Renamed${k}x`) lat.push(await timed(page, () => page.keyboard.type(ch)));
-      busy.push((await busyMs(CDP)) - b0);
-      longs.push(await stopLongTasks(page));
-      await expect(field).toHaveValue(`Renamed${k}x`);
-      await expect(target).toContainText(`Renamed${k}x`);
-      runs.push(lat);
+    test('выделение узла и связи', async ({ page }) => {
+      const nodeMs: number[] = [];
+      const edgeMs: number[] = [];
+      const longs: number[][] = [];
+      const busy: number[] = [];
+      for (let k = 0; k < SAMPLES; k++) {
+        const idx = MIDDLE[k]!;
+        const target = nodes(page).nth(idx);
+        const { x, y } = await centre(page, idx);
+        await startLongTasks(page);
+        const b0 = await busyMs(CDP);
+        nodeMs.push(
+          await timed(page, async () => {
+            await page.mouse.click(x, y);
+            await expect(target).toHaveAttribute('data-selected', 'true');
+          }),
+        );
+        await expect(tid(page, 'inspector')).toHaveAttribute('data-mode', 'node');
+        const row = tid(page, 'inspector-edge-row').first();
+        edgeMs.push(
+          await timed(page, async () => {
+            await row.click();
+            await expect(tid(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
+          }),
+        );
+        busy.push((await busyMs(CDP)) - b0);
+        longs.push(await stopLongTasks(page));
+      }
+      const r = report(
+        'select',
+        nodeMs.map((n, i) => n + edgeMs[i]!),
+        nodeMs.concat(edgeMs),
+        longs,
+        busy,
+      );
+      expect(median(r.busy), 'главный поток при выделении узла и связи, медиана, мс').toBeLessThan(
+        BUSY_LIMIT.select * MACHINE.stretch,
+      );
+    });
+
+    if (variant.bends) {
+      test('перетаскивание ручки излома выделенной связи', async ({ page }) => {
+        // чётные связи эталона с изломами (generate-big-sheet-bends.ts): берём целиком видимые
+        // рядом с серединой листа, по точке на линии, куда попадает именно эта связь
+        const found = await page.evaluate((want) => {
+          const sheet = document.querySelector('[data-testid=canvas]')!.getBoundingClientRect();
+          const cx = sheet.x + sheet.width / 2;
+          const cy = sheet.y + sheet.height / 2;
+          const out: { id: string; x: number; y: number; d: number }[] = [];
+          for (const el of document.querySelectorAll<HTMLElement>('[data-testid=canvas-edge]')) {
+            const id = el.dataset.edgeId ?? '';
+            if (Number(id.slice(2)) % 2 !== 0) continue;
+            const path = el.querySelector<SVGPathElement>('.react-flow__edge-path');
+            if (!path) continue;
+            const m = path.getScreenCTM()!;
+            const len = path.getTotalLength();
+            for (const f of [0.5, 0.4, 0.6, 0.3, 0.7]) {
+              const q = path.getPointAtLength(len * f);
+              const x = q.x * m.a + q.y * m.c + m.e;
+              const y = q.x * m.b + q.y * m.d + m.f;
+              if (
+                x < sheet.x + 60 ||
+                x > sheet.right - 60 ||
+                y < sheet.y + 60 ||
+                y > sheet.bottom - 60
+              )
+                continue;
+              const top = document
+                .elementFromPoint(x, y)
+                ?.closest<HTMLElement>('[data-testid=canvas-edge]');
+              if (top?.dataset.edgeId === id) {
+                out.push({ id, x, y, d: Math.hypot(x - cx, y - cy) });
+                break;
+              }
+            }
+          }
+          out.sort((a, b) => a.d - b.d);
+          return out.filter((_, k) => k % 3 === 0).slice(0, want);
+        }, SAMPLES);
+        expect(found.length, 'на листе видно достаточно связей с изломами').toBe(SAMPLES);
+
+        const handles = tid(page, 'canvas-waypoint');
+        const busy: number[] = [];
+        const longs: number[][] = [];
+        const perMove: number[][] = [];
+        for (const edge of found) {
+          await page.mouse.click(edge.x, edge.y);
+          await expect(
+            page.locator(`[data-testid=canvas-edge][data-edge-id="${edge.id}"]`),
+          ).toHaveAttribute('data-selected', 'true');
+          const count = await handles.count();
+          expect(count, `у связи ${edge.id} от двух до четырёх ручек`).toBeGreaterThanOrEqual(2);
+          expect(count).toBeLessThanOrEqual(4);
+          const handle = handles.first();
+          const before = await handle.getAttribute('transform');
+          const hb = (await handle.boundingBox())!;
+          const x = hb.x + hb.width / 2;
+          const y = hb.y + hb.height / 2;
+          await page.mouse.move(x, y);
+          await page.mouse.down();
+          await settle(page);
+          await startLongTasks(page);
+          const b0 = await busyMs(CDP);
+          const lat: number[] = [];
+          for (let m = 1; m <= 30; m++)
+            lat.push(await timed(page, () => page.mouse.move(x - m * 2, y - m)));
+          busy.push((await busyMs(CDP)) - b0);
+          longs.push(await stopLongTasks(page));
+          await page.mouse.up();
+          expect(await handle.getAttribute('transform'), 'ручка сдвинулась').not.toBe(before);
+          perMove.push(lat);
+        }
+        const r = report(
+          'handle-drag',
+          perMove.map(median),
+          perMove.map((l) => Math.max(...l)),
+          longs,
+          busy,
+        );
+        expect(median(r.busy), 'главный поток за перетаскивание ручки, медиана, мс').toBeLessThan(
+          BUSY_LIMIT.drag * MACHINE.stretch,
+        );
+        await expect(nodes(page)).toHaveCount(BIG_NODES);
+        await expect(edges(page)).toHaveCount(BIG_EDGES);
+      });
     }
-    const r = report(
-      'type',
-      runs.map(median),
-      runs.map((l) => Math.max(...l)),
-      longs,
-      busy,
-    );
-    expect(median(r.busy), 'главный поток за ввод девяти знаков, медиана, мс').toBeLessThan(
-      BUSY_LIMIT.type * MACHINE.stretch,
-    );
+
+    test('переименование выделенного узла в инспекторе посимвольно', async ({ page }) => {
+      const runs: number[][] = [];
+      const longs: number[][] = [];
+      const busy: number[] = [];
+      for (let k = 0; k < SAMPLES; k++) {
+        const idx = MIDDLE[k]!;
+        const target = nodes(page).nth(idx);
+        const { x, y } = await centre(page, idx);
+        await page.mouse.click(x, y);
+        await expect(target).toHaveAttribute('data-selected', 'true');
+        const field = tid(page, 'inspector-name');
+        await field.click();
+        await page.keyboard.press('ControlOrMeta+a');
+        await page.keyboard.press('Delete');
+        await settle(page);
+        await startLongTasks(page);
+        const b0 = await busyMs(CDP);
+        const lat: number[] = [];
+        for (const ch of `Renamed${k}x`) lat.push(await timed(page, () => page.keyboard.type(ch)));
+        busy.push((await busyMs(CDP)) - b0);
+        longs.push(await stopLongTasks(page));
+        await expect(field).toHaveValue(`Renamed${k}x`);
+        await expect(target).toContainText(`Renamed${k}x`);
+        runs.push(lat);
+      }
+      const r = report(
+        'type',
+        runs.map(median),
+        runs.map((l) => Math.max(...l)),
+        longs,
+        busy,
+      );
+      expect(median(r.busy), 'главный поток за ввод девяти знаков, медиана, мс').toBeLessThan(
+        BUSY_LIMIT.type * MACHINE.stretch,
+      );
+    });
   });
-});
+}

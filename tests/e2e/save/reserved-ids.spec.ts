@@ -1,0 +1,168 @@
+import { expect, test, type Page } from '@playwright/test';
+import {
+  edges,
+  nodes,
+  openEmptySheet,
+  replaceEmptySheet,
+  SNAPSHOT_KEY,
+  tid,
+} from '../editor/support';
+import { expectState, PERSIST_URL, recordDialogs } from './support';
+
+test.use({ locale: 'en-US' });
+test.beforeEach(({ page }) => {
+  recordDialogs(page);
+});
+
+type Spec = { nodes: string[]; edges: string[]; layoutNodes?: string[]; layoutEdges?: string[] };
+
+/** Replaces the only schema file in the page's session snapshot; returns the data (base64) written. */
+async function seed(page: Page, s: Spec): Promise<string> {
+  const nodeList = s.nodes.map((id, i) => ({
+    id,
+    type: 'service',
+    name: `N${i}`,
+    props: { constructor: 1 },
+  }));
+  const first = s.nodes[0] ?? 'x';
+  const last = s.nodes[s.nodes.length - 1] ?? 'x';
+  const doc = {
+    formatVersion: 1,
+    kind: 'architecture',
+    nodes: nodeList,
+    edges: s.edges.map((id) => ({ id, type: 'http', from: { node: first }, to: { node: last } })),
+    layout: {
+      nodes: Object.fromEntries(
+        (s.layoutNodes ?? s.nodes).map((id, i) => [
+          id,
+          { x: 40 + i * 260, y: 120 + (i % 2) * 150 },
+        ]),
+      ),
+      edges: Object.fromEntries((s.layoutEdges ?? s.edges).map((id) => [id, { waypoints: [] }])),
+    },
+  };
+  return replaceEmptySheet(page, JSON.stringify(doc, null, 2) + '\n');
+}
+const storedData = (page: Page): Promise<string> =>
+  page.evaluate((key) => {
+    const snap = JSON.parse(sessionStorage.getItem(key)!) as {
+      nodes: { path: string; kind: string; data?: string }[];
+    };
+    return snap.nodes.find((n) => n.kind === 'file' && /\/schemas\/[^/]+\.json$/.test(n.path))!
+      .data!;
+  }, SNAPSHOT_KEY);
+
+async function prepare(page: Page, spec: Spec): Promise<string> {
+  await openEmptySheet(page, 'Chat', PERSIST_URL);
+  await expectState(page, 'saved');
+  const written = await seed(page, spec);
+  await page.reload();
+  await expect(tid(page, 'project-row').filter({ hasText: 'Chat' })).toHaveCount(1);
+  await tid(page, 'project-row').filter({ hasText: 'Chat' }).click();
+  return written;
+}
+
+for (const id of ['constructor', 'prototype']) {
+  for (const role of ['node', 'edge'] as const) {
+    test(`reserved ${role} id "${id}": the diagram is not opened, the user is told the file is damaged, the file is not changed`, async ({
+      page,
+    }) => {
+      const errors: string[] = [];
+      page.on('pageerror', (e) => errors.push(String(e)));
+      const spec: Spec =
+        role === 'node'
+          ? { nodes: ['n_a', id], edges: ['e_1'] }
+          : { nodes: ['n_a', 'n_b'], edges: [id] };
+      const written = await prepare(page, spec);
+      const alert = page.getByRole('alert').filter({ hasText: 'The file is damaged' });
+      await expect(alert).toHaveCount(1);
+      await expect(alert).toContainText('Could not open the diagram');
+      await expect(nodes(page)).toHaveCount(0);
+      expect(await storedData(page)).toBe(written);
+      expect(errors).toEqual([]);
+    });
+  }
+}
+
+test('control: the same seeding with ordinary ids opens (so the alert above is caused by the id)', async ({
+  page,
+}) => {
+  await prepare(page, { nodes: ['n_a', 'n_b'], edges: ['e_1'] });
+  await expect(nodes(page)).toHaveCount(2);
+  await expect(edges(page)).toHaveCount(1);
+  await expect(page.getByRole('alert').filter({ hasText: 'The file is damaged' })).toHaveCount(0);
+});
+
+test('lookalikes ("Constructor", " constructor", zero-width) are ordinary ids: open and edit', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await prepare(page, {
+    nodes: ['Constructor', ' constructor', 'constructor​', 'Prototype'],
+    edges: ['prototype '],
+  });
+  await expect(nodes(page)).toHaveCount(4);
+  await expect(edges(page)).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+test('Object.prototype keys as ids: open, drag, delete + undo + redo, reload keeps the file valid', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(`console: ${m.text()}`);
+  });
+  const ids = ['toString', 'hasOwnProperty', '__defineGetter__', 'valueOf'];
+  await prepare(page, { nodes: ids, edges: ['isPrototypeOf', 'propertyIsEnumerable'] });
+  await expect(nodes(page)).toHaveCount(4);
+  await expect(edges(page)).toHaveCount(2);
+  const byId = (id: string) => page.locator(`[data-testid=canvas-node][data-node-id="${id}"]`);
+  for (const id of ids) await expect(byId(id)).toHaveCount(1);
+
+  // drag one of them
+  const target = byId('hasOwnProperty');
+  const b0 = (await target.boundingBox())!;
+  await page.mouse.move(b0.x + b0.width / 2, b0.y + b0.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b0.x + b0.width / 2 + 60, b0.y + b0.height / 2 + 40, { steps: 20 });
+  await page.mouse.up();
+  const b1 = (await target.boundingBox())!;
+  expect(Math.round(b1.x - b0.x)).toBe(60);
+  expect(Math.round(b1.y - b0.y)).toBeGreaterThan(0);
+
+  // undo the drag, redo it
+  await tid(page, 'btn-undo').click();
+  const b2 = (await target.boundingBox())!;
+  expect(Math.round(b2.x - b0.x)).toBe(0);
+  expect(Math.round(b2.y - b0.y)).toBe(0);
+  await tid(page, 'btn-redo').click();
+  const b3 = (await target.boundingBox())!;
+  expect(Math.round(b3.x - b0.x)).toBe(60);
+  expect(Math.round(b3.y - b0.y)).toBe(Math.round(b1.y - b0.y));
+
+  // delete a node with an attached edge, then undo
+  await target.click();
+  await page.keyboard.press('Delete');
+  await expect(nodes(page)).toHaveCount(3);
+  await tid(page, 'btn-undo').click();
+  await expect(nodes(page)).toHaveCount(4);
+  await expect(edges(page)).toHaveCount(2);
+  const b4 = (await byId('hasOwnProperty').boundingBox())!;
+  expect(Math.round(b4.x - b0.x)).toBe(60);
+  await tid(page, 'btn-redo').click();
+  await expect(nodes(page)).toHaveCount(3);
+  await tid(page, 'btn-undo').click();
+  await expect(nodes(page)).toHaveCount(4);
+  await expectState(page, 'saved', 8000);
+  expect(errors).toEqual([]);
+
+  // the file written by the app is valid and reopens with the same ids
+  await page.reload();
+  await tid(page, 'project-row').filter({ hasText: 'Chat' }).click();
+  await expect(nodes(page)).toHaveCount(4);
+  for (const id of ids) await expect(byId(id)).toHaveCount(1);
+  await expect(page.getByRole('alert').filter({ hasText: 'The file is damaged' })).toHaveCount(0);
+});
