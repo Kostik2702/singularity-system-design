@@ -1,0 +1,126 @@
+export interface PathPoint {
+  x: number;
+  y: number;
+}
+
+/** A handle of a node: where the line starts or ends, and the side of the node it sits on. */
+export interface PathAnchor extends PathPoint {
+  /** `'left' | 'right' | 'top' | 'bottom'` (the values of React Flow's `Position`). */
+  side: string;
+}
+
+export interface OrthogonalPath {
+  /** The SVG path: a straight-cornered polyline, `M x y L x y ...`. */
+  path: string;
+  /** The corner points of the polyline, the two ends included, without repeated or collinear points. */
+  points: PathPoint[];
+  /** The middle of the polyline by length: where the name goes. */
+  labelX: number;
+  labelY: number;
+}
+
+const isHorizontalSide = (side: string) => side === 'left' || side === 'right';
+
+/**
+ * The line of an edge with manual bends: from the handle `source` through every point of `waypoints`
+ * (absolute coordinates of the sheet, left where they are when a node moves) to the handle `target`,
+ * all of its segments horizontal or vertical.
+ *
+ * Two neighbouring points that share neither x nor y get a right angle between them. Which way it
+ * turns is the rule:
+ * - the first stretch (handle -> first bend) leaves the handle along its side: horizontal from a left
+ *   or right handle, vertical from a top or bottom one;
+ * - the last stretch (last bend -> handle) arrives along the side of the target handle: its last leg is
+ *   horizontal into a left or right handle, vertical into a top or bottom one;
+ * - a stretch between two bends turns first: its first leg is perpendicular to the leg before it, so
+ *   the line never doubles back over itself;
+ * - a stretch whose points already share an axis is a single straight leg.
+ *
+ * Points that repeat, and points that lie on a straight run between their neighbours (the line goes on the same way), are dropped, so
+ * no zero-length leg is left in the path. Without waypoints it is the plain two-leg or one-leg
+ * connection between the handles by the same rule.
+ */
+export function orthogonalPath(
+  source: PathAnchor,
+  target: PathAnchor,
+  waypoints: readonly PathPoint[],
+): OrthogonalPath {
+  const stops: PathPoint[] = [source, ...waypoints, target];
+  const raw: PathPoint[] = [{ x: source.x, y: source.y }];
+  // whether the leg that has just been drawn was horizontal; the source side stands in for the first
+  let horizontal = isHorizontalSide(source.side);
+  let first = true;
+  for (let i = 1; i < stops.length; i++) {
+    const a = stops[i - 1];
+    const b = stops[i];
+    if (a === undefined || b === undefined) continue;
+    const last = i === stops.length - 1;
+    if (a.x !== b.x && a.y !== b.y) {
+      // true: the first leg is horizontal, to (b.x, a.y)
+      let horizontalFirst: boolean;
+      if (last) horizontalFirst = !isHorizontalSide(target.side);
+      else if (first) horizontalFirst = isHorizontalSide(source.side);
+      else horizontalFirst = !horizontal;
+      raw.push(horizontalFirst ? { x: b.x, y: a.y } : { x: a.x, y: b.y });
+      horizontal = !horizontalFirst;
+    } else if (a.y === b.y && a.x !== b.x) horizontal = true;
+    else if (a.x === b.x && a.y !== b.y) horizontal = false;
+    raw.push({ x: b.x, y: b.y });
+    first = false;
+  }
+  const points = simplify(raw);
+  return { path: toPath(points), points, ...middle(points) };
+}
+
+/** Drops repeated points, then the points that sit on a straight run (same x or same y on both sides). */
+function simplify(raw: readonly PathPoint[]): PathPoint[] {
+  const distinct: PathPoint[] = [];
+  for (const p of raw) {
+    const prev = distinct[distinct.length - 1];
+    if (prev === undefined || prev.x !== p.x || prev.y !== p.y) distinct.push(p);
+  }
+  const out: PathPoint[] = [];
+  for (let i = 0; i < distinct.length; i++) {
+    const p = distinct[i];
+    if (p === undefined) continue;
+    const prev = out[out.length - 1];
+    const next = distinct[i + 1];
+    // on a straight run in the same direction; a point where the line turns back on itself stays,
+    // so that the line still passes through a bend the user put there
+    const straight =
+      prev !== undefined &&
+      next !== undefined &&
+      ((prev.x === p.x && p.x === next.x && (p.y - prev.y) * (next.y - p.y) > 0) ||
+        (prev.y === p.y && p.y === next.y && (p.x - prev.x) * (next.x - p.x) > 0));
+    if (!straight) out.push(p);
+  }
+  return out;
+}
+
+function toPath(points: readonly PathPoint[]): string {
+  return points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
+}
+
+/** The point halfway along the polyline by length. */
+function middle(points: readonly PathPoint[]): { labelX: number; labelY: number } {
+  let total = 0;
+  for (let i = 1; i < points.length; i++) total += legLength(points[i - 1], points[i]);
+  let rest = total / 2;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1];
+    const b = points[i];
+    if (a === undefined || b === undefined) continue;
+    const length = legLength(a, b);
+    if (rest <= length && length > 0) {
+      const t = rest / length;
+      return { labelX: a.x + (b.x - a.x) * t, labelY: a.y + (b.y - a.y) * t };
+    }
+    rest -= length;
+  }
+  return { labelX: points[0]?.x ?? 0, labelY: points[0]?.y ?? 0 };
+}
+
+/** The length of a horizontal or vertical leg. */
+function legLength(a: PathPoint | undefined, b: PathPoint | undefined): number {
+  return a === undefined || b === undefined ? 0 : Math.abs(b.x - a.x) + Math.abs(b.y - a.y);
+}

@@ -1,10 +1,12 @@
 import { BaseEdge, getSmoothStepPath, type EdgeProps } from '@xyflow/react';
 import { EdgeLabel } from './edge-label';
+import { orthogonalPath } from './edge-path';
 import { edgeColor, type SchemaFlowEdge } from './flow-edges';
 
 /**
- * An edge between two nodes: the path React Flow's `smoothstep` draws, with its name drawn apart
- * from the line by `EdgeLabel`.
+ * An edge between two nodes: the path React Flow's `smoothstep` draws, or, when the layout has bends
+ * for it, the right-angled line through them (`orthogonalPath`); its name is drawn apart from the line
+ * by `EdgeLabel`.
  */
 export function FlowEdge({
   id,
@@ -21,14 +23,18 @@ export function FlowEdge({
   style,
   interactionWidth,
 }: EdgeProps<SchemaFlowEdge>) {
-  const [path, labelX, labelY] = getSmoothStepPath({
-    sourceX,
-    sourceY,
-    sourcePosition,
-    targetX,
-    targetY,
-    targetPosition,
-  });
+  const bends = data?.waypoints;
+  const [path, labelX, labelY] =
+    bends !== undefined && bends.length > 0
+      ? bent(sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition, bends)
+      : getSmoothStepPath({
+          sourceX,
+          sourceY,
+          sourcePosition,
+          targetX,
+          targetY,
+          targetPosition,
+        });
   return (
     <>
       <BaseEdge
@@ -47,4 +53,21 @@ export function FlowEdge({
       />
     </>
   );
+}
+
+function bent(
+  sourceX: number,
+  sourceY: number,
+  sourcePosition: string,
+  targetX: number,
+  targetY: number,
+  targetPosition: string,
+  bends: readonly { x: number; y: number }[],
+): [string, number, number] {
+  const { path, labelX, labelY } = orthogonalPath(
+    { x: sourceX, y: sourceY, side: sourcePosition },
+    { x: targetX, y: targetY, side: targetPosition },
+    bends,
+  );
+  return [path, labelX, labelY];
 }

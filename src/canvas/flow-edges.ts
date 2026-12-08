@@ -20,6 +20,8 @@ export interface SchemaEdgeData extends Record<string, unknown> {
   typeKey: string;
   /** What is written on the line: the edge's name, else the label of its type. */
   label: string;
+  /** The bends of the line in the coordinates of the sheet; absent for an edge without any. */
+  waypoints?: readonly Point[];
 }
 
 /** The edge of a node to itself: it has no other node to run to, so it is its own component (self-loop-edge.tsx). */
@@ -127,6 +129,8 @@ interface EdgeEntry {
   selected: boolean;
   /** Where the two ends are: the sides of the line follow them. */
   ends: readonly [number, number, number, number];
+  /** The bends the line was made with; `undefined` for none. */
+  waypoints: readonly Point[] | undefined;
   flow: SchemaFlowEdge;
 }
 
@@ -146,8 +150,8 @@ const NOT_DRAGGED: ReadonlyMap<string, Point> = new Map();
  * of untouched edges. Only the latest call is remembered, so removed edges are not kept. The layer of
  * names is not an input: it is not in the edge (`labelLayer`).
  * `dragged` holds positions of nodes that are being dragged right now, so the line follows the node.
- * The `waypoints` of the layout are not read: the line is
- * always drawn by React Flow, and the file keeps them as they are.
+ * The `waypoints` of the layout are read (copied, compared by value) and never changed: an edge that
+ * has some is drawn through them (flow-edge.tsx), one that has none is as before.
  */
 export function createFlowEdges(spoken: SpokenNames = currentLanguage): FlowEdges {
   let entries = new Map<string, EdgeEntry>();
@@ -165,6 +169,7 @@ export function createFlowEdges(spoken: SpokenNames = currentLanguage): FlowEdge
       const source = position(edge.from.node);
       const target = position(edge.to.node);
       const selected = selectedIds.has(edge.id);
+      const waypoints = edgeWaypoints(schema, edge);
       const entry = entries.get(edge.id);
       if (
         entry !== undefined &&
@@ -178,12 +183,13 @@ export function createFlowEdges(spoken: SpokenNames = currentLanguage): FlowEdge
         entry.ends[0] === source.x &&
         entry.ends[1] === source.y &&
         entry.ends[2] === target.x &&
-        entry.ends[3] === target.y
+        entry.ends[3] === target.y &&
+        sameWaypoints(entry.waypoints, waypoints)
       ) {
         next.set(edge.id, entry);
         return entry.flow;
       }
-      const flow = buildFlowEdge(edge, source, target, selected, endNames, spoken);
+      const flow = buildFlowEdge(edge, source, target, selected, endNames, spoken, waypoints);
       next.set(edge.id, {
         type: edge.type,
         name: edge.name,
@@ -192,6 +198,7 @@ export function createFlowEdges(spoken: SpokenNames = currentLanguage): FlowEdge
         endNames,
         selected,
         ends: [source.x, source.y, target.x, target.y],
+        waypoints,
         flow,
       });
       return flow;
@@ -203,6 +210,19 @@ export function createFlowEdges(spoken: SpokenNames = currentLanguage): FlowEdge
     previous = flows;
     return flows;
   };
+}
+
+/** The bends of the edge's line, copied; `undefined` for none. A loop has no bends: its line is its own. */
+function edgeWaypoints(schema: SchemaFile, edge: SchemaEdge): readonly Point[] | undefined {
+  if (edge.from.node === edge.to.node) return undefined;
+  const points = schema.layout.edges[edge.id]?.waypoints;
+  if (points === undefined || points.length === 0) return undefined;
+  return points.map(({ x, y }) => ({ x, y }));
+}
+
+function sameWaypoints(a: readonly Point[] | undefined, b: readonly Point[] | undefined): boolean {
+  if (a === undefined || b === undefined) return a === b;
+  return a.length === b.length && a.every((p, i) => p.x === b[i]?.x && p.y === b[i]?.y);
 }
 
 function spokenName(edge: SchemaEdge, source: string, target: string, spoken: SpokenNames): string {
@@ -217,6 +237,7 @@ function buildFlowEdge(
   selected: boolean,
   [sourceName, targetName]: readonly [string, string],
   spoken: SpokenNames,
+  waypoints: readonly Point[] | undefined,
 ): SchemaFlowEdge {
   const { line, arrows } = getEdgeType(edge.type);
   const label = edgeLabel(edge);
@@ -240,7 +261,10 @@ function buildFlowEdge(
     sourceHandle: sides.source,
     targetHandle: sides.target,
     selected,
-    data: { typeKey: edge.type, label },
+    data:
+      waypoints === undefined
+        ? { typeKey: edge.type, label }
+        : { typeKey: edge.type, label, waypoints },
     style: {
       stroke: color,
       strokeWidth: selected ? EDGE_STROKE_SELECTED : EDGE_STROKE,

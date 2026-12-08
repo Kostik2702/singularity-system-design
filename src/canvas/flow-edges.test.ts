@@ -218,13 +218,60 @@ describe('toFlowEdges: test contract and selection', () => {
     expect(toFlowEdges(schema, none)).toEqual([]);
   });
 
-  it('does not read or change the waypoints of the layout', () => {
+  // Changed on purpose (SSD-171): the list used to ignore the waypoints of the layout; now it reads
+  // them into the data of the edge, but it still never changes the schema.
+  it('reads the waypoints of the layout into the edge, and does not change the schema', () => {
     const schema = sampleSchema();
     schema.layout.edges['e_1'] = { waypoints: [{ x: 5, y: 5 }] };
     const before = structuredClone(schema);
     const [withPoints] = toFlowEdges(schema, none);
     expect(schema).toEqual(before);
-    expect(toFlowEdges(sampleSchema(), none)[0]).toEqual(withPoints);
+    expect(withPoints?.data?.waypoints).toEqual([{ x: 5, y: 5 }]);
+    expect(withPoints?.type).toBe(FLOW_EDGE_TYPE);
+  });
+
+  it('leaves an edge without waypoints as it was: no key in its data', () => {
+    const schema = sampleSchema();
+    schema.layout.edges['e_1'] = { waypoints: [] };
+    const [empty] = toFlowEdges(schema, none);
+    expect(Object.keys(empty?.data ?? {})).toEqual(['typeKey', 'label']);
+    expect(empty).toEqual(toFlowEdges(sampleSchema(), none)[0]);
+  });
+
+  it('does not give a self-loop any waypoints', () => {
+    const schema = schemaWithEdge({ to: { node: 'n_ui' } });
+    schema.layout.edges['e_x'] = { waypoints: [{ x: 5, y: 5 }] };
+    const [loop] = toFlowEdges(schema, none);
+    expect(loop?.type).toBe(LOOP_EDGE_TYPE);
+    expect(loop?.data?.waypoints).toBeUndefined();
+  });
+
+  describe('the cache with waypoints', () => {
+    it('reuses an edge whose waypoints are equal by value, and remakes one whose waypoints moved', () => {
+      const flow = createFlowEdges();
+      const schema = sampleSchema();
+      schema.layout.edges['e_1'] = { waypoints: [{ x: 5, y: 5 }] };
+      const first = flow(schema, none);
+      const copy = sampleSchema();
+      copy.layout.edges['e_1'] = { waypoints: [{ x: 5, y: 5 }] };
+      expect(flow(copy, none)).toBe(first);
+      copy.layout.edges['e_1'] = { waypoints: [{ x: 5, y: 6 }] };
+      const moved = flow(copy, none);
+      expect(moved).not.toBe(first);
+      expect(moved[0]?.data?.waypoints).toEqual([{ x: 5, y: 6 }]);
+      expect(moved.slice(1)).toEqual(first.slice(1));
+      expect(moved[1]).toBe(first[1]);
+    });
+
+    it('does not remake an edge without waypoints when another edge gets some', () => {
+      const flow = createFlowEdges();
+      const first = flow(sampleSchema(), none);
+      const schema = sampleSchema();
+      schema.layout.edges['e_1'] = { waypoints: [{ x: 5, y: 5 }] };
+      const next = flow(schema, none);
+      expect(next[0]).not.toBe(first[0]);
+      expect(next[1]).toBe(first[1]);
+    });
   });
 });
 
