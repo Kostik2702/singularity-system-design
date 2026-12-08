@@ -133,6 +133,40 @@ export function moveNodes(draft: SchemaFile, moves: readonly NodeMove[]): void {
 }
 
 /**
+ * All-or-nothing. Checks in order: not_found (edge), then invalid_position for the first bad point in list order
+ * (x or y missing, not a number, NaN or infinite). Points are absolute canvas coordinates and are copied.
+ * A non-empty list replaces `waypoints` and keeps unknown keys of the layout entry. An empty list means
+ * automatic routing: an existing entry is kept (addEdge writes `{ waypoints: [] }`) with its unknown keys
+ * and gets `waypoints: []`; with no entry and an empty list nothing is created.
+ */
+export function setEdgeWaypoints(
+  draft: SchemaFile,
+  edgeId: string,
+  waypoints: readonly { x: number; y: number }[],
+): void {
+  findEdge(draft, edgeId);
+  for (const p of waypoints) {
+    if (typeof p?.x !== 'number' || typeof p.y !== 'number') {
+      throw new ModelError(
+        'invalid_position',
+        `Waypoint (${p?.x}, ${p?.y}) must be finite numbers`,
+      );
+    }
+    assertFinitePosition(p.x, p.y);
+  }
+
+  const entry = draft.layout.edges[edgeId];
+  if (waypoints.length === 0) {
+    if (entry === undefined) return;
+    entry.waypoints = [];
+    return;
+  }
+  const copy = waypoints.map((p) => ({ x: p.x, y: p.y }));
+  if (entry === undefined) draft.layout.edges[edgeId] = { waypoints: copy };
+  else entry.waypoints = copy;
+}
+
+/**
  * All-or-nothing. Checks: not_found for any id. A repeated id is allowed and counts once.
  * Also removes the edges attached to the nodes and the layout entries of nodes and those edges.
  */

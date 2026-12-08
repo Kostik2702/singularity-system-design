@@ -10,6 +10,7 @@ import {
   removeEdges,
   removeNodes,
   renameSchema,
+  setEdgeWaypoints,
   updateEdge,
   updateNode,
   type ModelErrorCode,
@@ -597,5 +598,131 @@ describe('through Immer', () => {
       }),
     ).toThrow(ModelError);
     expect(source.name).toBe('Overview');
+  });
+});
+
+describe('setEdgeWaypoints', () => {
+  const pts = [
+    { x: 10, y: 20 },
+    { x: -5, y: 0.5 },
+  ];
+
+  it('sets waypoints on an edge without any and touches nothing else', () => {
+    const next = run((d) => setEdgeWaypoints(d, 'e1', pts));
+    expect(next.layout.edges['e1']).toEqual({ waypoints: pts });
+    const expected = base();
+    expected.layout.edges['e1'] = { waypoints: pts };
+    expect(next).toEqual(expected);
+    expect(next.nodes).toEqual(base().nodes);
+    expect(next.edges).toEqual(base().edges);
+  });
+
+  it('replaces existing waypoints', () => {
+    const next = run((d) => setEdgeWaypoints(d, 'e2', pts));
+    expect(next.layout.edges['e2']).toEqual({ waypoints: pts });
+  });
+
+  it('creates the entry when the edge has none', () => {
+    const source = base();
+    delete source.layout.edges['e1'];
+    const next = produce(source, (d) => setEdgeWaypoints(d, 'e1', pts));
+    expect(next.layout.edges['e1']).toEqual({ waypoints: pts });
+  });
+
+  it('keeps unknown keys of the entry when setting', () => {
+    const source = base();
+    source.layout.edges['e2'] = { waypoints: [{ x: 1, y: 1 }], style: 'dashed' };
+    const next = produce(source, (d) => setEdgeWaypoints(d, 'e2', pts));
+    expect(next.layout.edges['e2']).toEqual({ waypoints: pts, style: 'dashed' });
+  });
+
+  it('an empty list keeps an entry that has only waypoints, as { waypoints: [] }', () => {
+    const next = run((d) => setEdgeWaypoints(d, 'e2', []));
+    expect(next.layout.edges['e2']).toEqual({ waypoints: [] });
+    expect(Object.keys(next.layout.edges).sort()).toEqual(['e1', 'e2', 'e3']);
+  });
+
+  it('an empty list keeps unknown keys and writes waypoints: []', () => {
+    const source = base();
+    source.layout.edges['e2'] = { waypoints: [{ x: 1, y: 1 }], style: 'dashed' };
+    const next = produce(source, (d) => setEdgeWaypoints(d, 'e2', []));
+    expect(next.layout.edges['e2']).toEqual({ waypoints: [], style: 'dashed' });
+  });
+
+  it('an empty list with no entry creates nothing', () => {
+    const source = base();
+    delete source.layout.edges['e1'];
+    const next = produce(source, (d) => setEdgeWaypoints(d, 'e1', []));
+    expect(next).toEqual(source);
+    expect('e1' in next.layout.edges).toBe(false);
+  });
+
+  it('set then clear on an edge made by addEdge returns a draft equal to the original', () => {
+    const source = produce(base(), (d) =>
+      addEdge(d, { id: 'e4', type: 'http', from: 'a', to: 'b' }),
+    );
+    expect(source.layout.edges['e4']).toEqual({ waypoints: [] });
+    const set = produce(source, (d) => setEdgeWaypoints(d, 'e4', pts));
+    const cleared = produce(set, (d) => setEdgeWaypoints(d, 'e4', []));
+    expect(cleared).toEqual(source);
+  });
+
+  it('copies the points: no aliasing of the caller objects, no extra keys', () => {
+    const input = [{ x: 1, y: 2, extra: 'no' }];
+    const next = run((d) => setEdgeWaypoints(d, 'e1', input));
+    const stored = next.layout.edges['e1']?.waypoints ?? [];
+    expect(stored).toEqual([{ x: 1, y: 2 }]);
+    expect(stored[0]).not.toBe(input[0]);
+    expect(Object.keys(stored[0] ?? {})).toEqual(['x', 'y']);
+    input[0]!.x = 99;
+    expect(stored[0]).toEqual({ x: 1, y: 2 });
+  });
+
+  it('rejects an unknown edge, including a node id', () => {
+    expectRejected('not_found', (d) => setEdgeWaypoints(d, 'nope', pts));
+    expectRejected('not_found', (d) => setEdgeWaypoints(d, 'a', pts));
+    expectRejected('not_found', (d) => setEdgeWaypoints(d, 'nope', []));
+  });
+
+  it('rejects NaN and infinite coordinates', () => {
+    for (const bad of [NaN, Infinity, -Infinity]) {
+      expectRejected('invalid_position', (d) => setEdgeWaypoints(d, 'e1', [{ x: bad, y: 0 }]));
+      expectRejected('invalid_position', (d) => setEdgeWaypoints(d, 'e1', [{ x: 0, y: bad }]));
+    }
+  });
+
+  it('rejects a string instead of a number', () => {
+    const bad = [{ x: '1', y: 2 }] as unknown as { x: number; y: number }[];
+    const bad2 = [{ x: 1, y: '2' }] as unknown as { x: number; y: number }[];
+    expectRejected('invalid_position', (d) => setEdgeWaypoints(d, 'e1', bad));
+    expectRejected('invalid_position', (d) => setEdgeWaypoints(d, 'e2', bad2));
+  });
+
+  it('rejects a missing coordinate and a null point', () => {
+    const noY = [{ x: 1 }] as unknown as { x: number; y: number }[];
+    const noX = [{ y: 1 }] as unknown as { x: number; y: number }[];
+    const nul = [null] as unknown as { x: number; y: number }[];
+    expectRejected('invalid_position', (d) => setEdgeWaypoints(d, 'e1', noY));
+    expectRejected('invalid_position', (d) => setEdgeWaypoints(d, 'e1', noX));
+    expectRejected('invalid_position', (d) => setEdgeWaypoints(d, 'e1', nul));
+  });
+
+  it('is all-or-nothing: a bad second point leaves existing waypoints and the entry intact', () => {
+    expectRejected('invalid_position', (d) =>
+      setEdgeWaypoints(d, 'e2', [
+        { x: 1, y: 1 },
+        { x: NaN, y: 2 },
+      ]),
+    );
+    expectRejected('invalid_position', (d) =>
+      setEdgeWaypoints(d, 'e1', [
+        { x: 1, y: 1 },
+        { x: 2, y: Infinity },
+      ]),
+    );
+  });
+
+  it('an unknown edge wins over a bad point', () => {
+    expectRejected('not_found', (d) => setEdgeWaypoints(d, 'nope', [{ x: NaN, y: 0 }]));
   });
 });
