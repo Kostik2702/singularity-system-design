@@ -2,8 +2,11 @@ import { useMemo, useSyncExternalStore } from 'react';
 import type { EditorSelection, EditorStore } from '../../../editor';
 import type { SchemaFile, SchemaNode } from '../../../model';
 
-/** The part of the schema the inspector reads: nodes and edges, nothing of the layout. */
-export type InspectorSchema = Pick<SchemaFile, 'nodes' | 'edges'>;
+/**
+ * The part of the schema the inspector reads: nodes and edges, and of the layout only whether the
+ * selected link has hand-set bends (`bends`: its `waypoints` is not empty).
+ */
+export type InspectorSchema = Pick<SchemaFile, 'nodes' | 'edges'> & { bends?: boolean };
 
 export interface InspectorView {
   schema: InspectorSchema;
@@ -11,6 +14,14 @@ export interface InspectorView {
 }
 
 const NOTHING: InspectorSchema = { nodes: [], edges: [] };
+
+/** Own property only: an id like `constructor` must not read what the prototype has. */
+function hasBends(schema: SchemaFile, edgeId: string): boolean {
+  const { edges } = schema.layout;
+  if (!Object.hasOwn(edges, edgeId)) return false;
+  const waypoints = edges[edgeId]?.waypoints;
+  return waypoints !== undefined && waypoints.length > 0;
+}
 
 function sameIds(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((id, i) => id === b[i]);
@@ -57,7 +68,11 @@ function sliceOf(
   }
   const edge = schema.edges.find((e) => e.id === selection.edges[0]);
   if (edge === undefined) return NOTHING;
-  return { nodes: ends([edge.from.node, edge.to.node], undefined), edges: [edge] };
+  return {
+    nodes: ends([edge.from.node, edge.to.node], undefined),
+    edges: [edge],
+    bends: hasBends(schema, edge.id),
+  };
 }
 
 /**
@@ -79,7 +94,8 @@ export function inspectorView(
   const sameSlice =
     previous !== undefined &&
     sameItems(previous.schema.nodes, slice.nodes) &&
-    sameItems(previous.schema.edges, slice.edges);
+    sameItems(previous.schema.edges, slice.edges) &&
+    previous.schema.bends === slice.bends;
   if (previous !== undefined && sameSlice && nextSelection === previous.selection) return previous;
   return { schema: sameSlice ? previous.schema : slice, selection: nextSelection };
 }
@@ -95,7 +111,8 @@ export function createInspectorSnapshot(store: EditorStore): () => InspectorView
       last !== null &&
       last.selection === selection &&
       last.schema.nodes === schema.nodes &&
-      last.schema.edges === schema.edges
+      last.schema.edges === schema.edges &&
+      last.schema.layout.edges === schema.layout.edges
     ) {
       last = { schema, selection, view: last.view };
       return last.view;

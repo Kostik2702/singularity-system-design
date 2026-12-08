@@ -308,3 +308,38 @@ describe('schemaMarkdownFileName', () => {
     expect(schemaMarkdownFileName({ file })).toBe(expected);
   });
 });
+
+describe('exportSchemaMarkdown: layout is not meaning', () => {
+  const bent: SchemaFile = {
+    ...CHAT,
+    layout: {
+      nodes: { n_ui: { x: 10, y: 20 } },
+      edges: Object.fromEntries(
+        CHAT.edges.map((e) => [
+          e.id,
+          {
+            waypoints: [
+              { x: 5, y: 7 },
+              { x: 50, y: 70 },
+            ],
+          },
+        ]),
+      ),
+    },
+  };
+  const unbent: SchemaFile = { ...CHAT, layout: { nodes: { n_ui: { x: 10, y: 20 } }, edges: {} } };
+
+  it('the same schema with and without bends gives the same bytes', () => {
+    expect(CHAT.edges.length).toBeGreaterThan(0);
+    expect(exportSchemaMarkdown(bent, LABELS)).toBe(exportSchemaMarkdown(unbent, LABELS));
+    expect(exportSchemaMarkdown(bent, LABELS)).toBe(exportSchemaMarkdown(CHAT, LABELS));
+  });
+
+  it('control: a change of meaning does change the text', () => {
+    const renamed = {
+      ...bent,
+      edges: bent.edges.map((e, i) => (i === 0 ? { ...e, name: 'other' } : e)),
+    };
+    expect(exportSchemaMarkdown(renamed, LABELS)).not.toBe(exportSchemaMarkdown(bent, LABELS));
+  });
+});

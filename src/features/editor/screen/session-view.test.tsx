@@ -279,6 +279,35 @@ describe('SessionView: delete from the inspector', () => {
   });
 });
 
+describe('SessionView: reset of the bends from the inspector', () => {
+  const bends = () => store0().getState().schema.layout.edges.e?.waypoints;
+  let current: Awaited<ReturnType<typeof setup>>;
+  const store0 = () => current;
+
+  it('the button of the screen resets in one step, undo brings the bends back', async () => {
+    current = await setup();
+    const store = current;
+    act(() => {
+      store.getState().dispatch({ type: 'setEdgeWaypoints', id: 'e', waypoints: [{ x: 5, y: 5 }] });
+      store.getState().select({ nodes: [], edges: ['e'] });
+    });
+
+    fireEvent.click(screen.getByTestId('inspector-reset-bends'));
+    expect(bends()).toEqual([]);
+    expect(screen.queryByTestId('inspector-reset-bends')).toBeNull();
+
+    act(() => store.getState().undo());
+    expect(bends()).toEqual([{ x: 5, y: 5 }]);
+    expect(screen.getByTestId('inspector-reset-bends')).toBeTruthy();
+  });
+
+  it('a link without bends has no button', async () => {
+    current = await setup();
+    act(() => current.getState().select({ nodes: [], edges: ['e'] }));
+    expect(screen.queryByTestId('inspector-reset-bends')).toBeNull();
+  });
+});
+
 describe('SessionView: what draws the inspector', () => {
   /** Opens the editor with a, b, e (a to b) and, apart from them, c, d and f (c to d), a selection on top. */
   async function open(selection: EditorSelection) {

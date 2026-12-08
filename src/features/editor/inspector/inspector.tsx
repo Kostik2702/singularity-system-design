@@ -23,6 +23,8 @@ export interface InspectorProps {
   /** Удаляет всё выделение: один узел, одну связь или несколько элементов. */
   onDelete(selection: EditorSelection): void;
   onSelect(selection: EditorSelection): void;
+  /** Возвращает связь к автомаршруту (один шаг истории); кнопка есть только у связи с изломами. */
+  onResetBends?(id: string): void;
 }
 
 const panelClass = 'flex min-w-75 flex-1 flex-col gap-3.5 border-l border-border bg-panel p-3';
@@ -368,7 +370,8 @@ function EdgePanel({
   onUpdateEdge,
   onDelete,
   onSelect,
-}: Pick<InspectorProps, 'schema' | 'onUpdateEdge' | 'onDelete' | 'onSelect'> & {
+  onResetBends,
+}: Pick<InspectorProps, 'schema' | 'onUpdateEdge' | 'onDelete' | 'onSelect' | 'onResetBends'> & {
   edge: SchemaEdge;
 }) {
   const { t } = useTranslation();
@@ -428,6 +431,11 @@ function EdgePanel({
         nodeId={edge.to.node}
         onSelect={onSelect}
       />
+      {schema.bends === true && onResetBends ? (
+        <Button data-testid="inspector-reset-bends" onClick={() => onResetBends(edge.id)}>
+          {t('editor.inspector.resetBends')}
+        </Button>
+      ) : null}
       <Footer
         id={edge.id}
         deleteLabel={t('editor.inspector.deleteEdge')}
@@ -444,6 +452,7 @@ export function Inspector({
   onUpdateEdge,
   onDelete,
   onSelect,
+  onResetBends,
 }: InspectorProps) {
   const { t } = useTranslation();
   const count = selection.nodes.length + selection.edges.length;
@@ -475,6 +484,7 @@ export function Inspector({
           onUpdateEdge={onUpdateEdge}
           onDelete={onDelete}
           onSelect={onSelect}
+          onResetBends={onResetBends}
         />
       </aside>
     );

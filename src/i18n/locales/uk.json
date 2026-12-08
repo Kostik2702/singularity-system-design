@@ -61,6 +61,7 @@
       "to": "Куди",
       "deleteNode": "Видалити вузол",
       "deleteEdge": "Видалити зв’язок",
+      "resetBends": "Скинути злами",
       "nothingSelected": "Нічого не вибрано",
       "direction": {
         "outgoing": "вихідний",

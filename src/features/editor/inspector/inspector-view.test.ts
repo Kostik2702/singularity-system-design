@@ -137,3 +137,70 @@ describe('createInspectorSnapshot: over a real store', () => {
     expect(snapshot().schema.nodes[0]?.name).toBe('A');
   });
 });
+
+describe('inspectorView: bends of the selected link', () => {
+  const withBends = (id: string, waypoints: { x: number; y: number }[]): SchemaFile => ({
+    ...schema,
+    layout: { nodes: {}, edges: { [id]: { waypoints } } },
+  });
+
+  it('true only for a selected link with a non-empty waypoints', () => {
+    expect(inspectorView(withBends('ab', [{ x: 1, y: 2 }]), edge('ab')).schema.bends).toBe(true);
+    expect(inspectorView(withBends('ab', []), edge('ab')).schema.bends).toBe(false);
+    expect(inspectorView(schema, edge('ab')).schema.bends).toBe(false);
+    expect(inspectorView(withBends('cd', [{ x: 1, y: 2 }]), edge('ab')).schema.bends).toBe(false);
+    expect(
+      inspectorView(withBends('ab', [{ x: 1, y: 2 }]), node('a')).schema.bends,
+    ).toBeUndefined();
+  });
+
+  it('a self-link with bends and without', () => {
+    expect(inspectorView(withBends('aa', [{ x: 1, y: 2 }]), edge('aa')).schema.bends).toBe(true);
+    expect(inspectorView(schema, edge('aa')).schema.bends).toBe(false);
+  });
+
+  it('an id the prototype has is not read as an entry of the layout', () => {
+    const odd: SchemaFile = {
+      ...schema,
+      edges: [{ id: 'constructor', type: 'http', from: { node: 'a' }, to: { node: 'b' } }],
+    };
+    expect(inspectorView(odd, edge('constructor')).schema.bends).toBe(false);
+    const own = {
+      ...odd,
+      layout: { nodes: {}, edges: { constructor: { waypoints: [{ x: 1, y: 1 }] } } },
+    };
+    expect(inspectorView(own, edge('constructor')).schema.bends).toBe(true);
+  });
+
+  it('a new view when the bends appear, the same one when they stay', () => {
+    const before = inspectorView(schema, edge('ab'));
+    const bent = withBends('ab', [{ x: 1, y: 2 }]);
+    const after = inspectorView(bent, edge('ab'), before);
+    expect(after).not.toBe(before);
+    expect(inspectorView(withBends('ab', [{ x: 9, y: 9 }]), edge('ab'), after)).toBe(after);
+  });
+
+  it('over a real store: reset is one step, undo brings the bends back, redo resets again', () => {
+    const store = createEditorStore(withBends('ab', [{ x: 1, y: 2 }]));
+    store.getState().select(edge('ab'));
+    const snapshot = createInspectorSnapshot(store);
+    expect(snapshot().schema.bends).toBe(true);
+
+    store.getState().dispatch({ type: 'setEdgeWaypoints', id: 'ab', waypoints: [] });
+    expect(snapshot().schema.bends).toBe(false);
+    expect(store.getState().schema.layout.edges.ab).toEqual({ waypoints: [] });
+
+    store.getState().undo();
+    expect(snapshot().schema.bends).toBe(true);
+    expect(store.getState().canUndo).toBe(false);
+    store.getState().redo();
+    expect(snapshot().schema.bends).toBe(false);
+  });
+
+  it('a link without bends: a reset makes no step', () => {
+    const store = createEditorStore(schema);
+    store.getState().select(edge('ab'));
+    store.getState().dispatch({ type: 'setEdgeWaypoints', id: 'ab', waypoints: [] });
+    expect(store.getState().canUndo).toBe(false);
+  });
+});

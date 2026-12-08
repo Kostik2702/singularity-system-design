@@ -61,6 +61,7 @@
       "to": "Куда",
       "deleteNode": "Удалить узел",
       "deleteEdge": "Удалить связь",
+      "resetBends": "Сбросить изломы",
       "nothingSelected": "Ничего не выбрано",
       "direction": {
         "outgoing": "исходящая",

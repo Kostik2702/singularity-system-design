@@ -390,3 +390,40 @@ describe('Inspector: управление свойствами', () => {
     expect((screen.getByTestId('inspector-name') as HTMLInputElement).value).toBe('Chat UI v2');
   });
 });
+
+describe('Inspector: «Сбросить изломы»', () => {
+  const resetButton = () => screen.queryByRole('button', { name: 'Сбросить изломы' });
+
+  it('у связи с изломами кнопка есть и отдаёт id связи', async () => {
+    const onResetBends = vi.fn();
+    setup(edge('e_in'), { schema: { ...schema, bends: true }, onResetBends });
+    await userEvent.click(resetButton()!);
+    expect(onResetBends).toHaveBeenCalledTimes(1);
+    expect(onResetBends).toHaveBeenCalledWith('e_in');
+  });
+
+  it('без изломов, у узла и без обработчика кнопки нет', () => {
+    const onResetBends = vi.fn();
+    const { unmount } = setup(edge('e_in'), { onResetBends });
+    expect(screen.queryByTestId('inspector-reset-bends')).toBeNull();
+    unmount();
+    const bent = { ...schema, bends: true };
+    const second = setup(node('n_ui'), { schema: bent, onResetBends });
+    expect(screen.queryByTestId('inspector-reset-bends')).toBeNull();
+    second.unmount();
+    setup(edge('e_in'), { schema: bent });
+    expect(screen.queryByTestId('inspector-reset-bends')).toBeNull();
+  });
+
+  it('доступное имя на en и uk', () => {
+    const onResetBends = vi.fn();
+    const bent = { ...schema, bends: true };
+    initI18n('en');
+    const first = setup(edge('e_in'), { schema: bent, onResetBends });
+    expect(screen.getByRole('button', { name: 'Reset bends' })).toBeTruthy();
+    first.unmount();
+    initI18n('uk');
+    setup(edge('e_in'), { schema: bent, onResetBends });
+    expect(screen.getByRole('button', { name: 'Скинути злами' })).toBeTruthy();
+  });
+});

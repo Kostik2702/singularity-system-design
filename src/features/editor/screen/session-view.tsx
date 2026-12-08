@@ -163,6 +163,10 @@ function SessionContent({ model, session, autosave, onToggleAutosave }: SessionV
     (id: string, patch: EdgePatch) => void run({ type: 'updateEdge', id, patch }),
     [run],
   );
+  const resetBends = useCallback(
+    (id: string) => void run({ type: 'setEdgeWaypoints', id, waypoints: [] }),
+    [run],
+  );
   const deleteTarget = useCallback(
     (target: EditorSelection) => deleteSelection(store.getState().schema, target, run),
     [store, run],
@@ -219,6 +223,7 @@ function SessionContent({ model, session, autosave, onToggleAutosave }: SessionV
             store={store}
             onUpdateNode={updateNode}
             onUpdateEdge={updateEdge}
+            onResetBends={resetBends}
             onDelete={deleteTarget}
             onSelect={selectTarget}
           />

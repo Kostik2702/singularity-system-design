@@ -58,6 +58,7 @@
       "to": "To",
       "deleteNode": "Delete node",
       "deleteEdge": "Delete edge",
+      "resetBends": "Reset bends",
       "nothingSelected": "Nothing selected",
       "direction": {
         "outgoing": "outgoing",
