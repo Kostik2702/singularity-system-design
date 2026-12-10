@@ -131,6 +131,18 @@ describe('scheduler timer', () => {
     expect(clean.starts()).toBe(1);
   });
 
+  it('no repeat after a timer fired during the write when autosave was switched off meanwhile', () => {
+    const { scheduler, flags, finish, starts } = setup();
+    scheduler.schemaChanged();
+    vi.advanceTimersByTime(DELAY);
+    scheduler.schemaChanged();
+    vi.advanceTimersByTime(DELAY);
+    expect(starts()).toBe(1);
+    flags.autosave = false;
+    finish(true);
+    expect(starts()).toBe(1);
+  });
+
   it('a write running when the schema changes keeps the timer armed even if the store looks clean', () => {
     const { scheduler, flags, finish, starts } = setup();
     scheduler.schemaChanged();
@@ -192,6 +204,14 @@ describe('scheduler settle and detach', () => {
     expect(starts()).toBe(1);
     finish(false);
     await done;
+  });
+
+  it('schemaChanged after detach arms no timer and starts no write', () => {
+    const { scheduler, starts } = setup();
+    scheduler.detach();
+    scheduler.schemaChanged();
+    vi.advanceTimersByTime(DELAY * 2);
+    expect(starts()).toBe(0);
   });
 
   it('detach drops a pending repeat', () => {

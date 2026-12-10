@@ -41,7 +41,12 @@ export interface EditorState {
   /** Ids absent from the schema are dropped. */
   select: (selection: EditorSelection) => void;
   markSaved: () => void;
-  /** Replaces the schema and resets history, selection and the dirty flag. */
+  /**
+   * Replaces the schema and resets history, selection and the dirty flag.
+   * Contract: the schema was JUST READ FROM DISK, so the disk is considered equal to it. Persistence
+   * relies on that: when `schemaEpoch` grows it forgets "the disk is stale" and does not write the
+   * loaded schema back over the disk, even when the very same object is passed again.
+   */
   replaceSchema: (schema: SchemaFile) => void;
 }
 
