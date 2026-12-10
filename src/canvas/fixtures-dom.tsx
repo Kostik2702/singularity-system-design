@@ -76,4 +76,4 @@ export function withCapturedReactFlow<M extends object>(original: M, sink: { pro
 }
 
 /** A point on the border of a node, the end of a line of an edge. */
-export const at = (x: number, y: number, side: string): PathAnchor => ({ x, y, side });
+export const at = (x: number, y: number, side: PathAnchor['side']): PathAnchor => ({ x, y, side });

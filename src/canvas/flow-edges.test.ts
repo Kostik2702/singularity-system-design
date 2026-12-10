@@ -236,6 +236,10 @@ describe('toFlowEdges: test contract and selection', () => {
       schema.edges.push({ id, type: 'http', from: { node: 'n_ui' }, to: { node: 'n_ext' } });
       const drawn = () => toFlowEdges(schema, none).find((edge) => edge.id === id);
       expect(drawn()?.data?.waypoints).toBeUndefined();
+      // a raw `edges[id]` finds nothing on a built-in key (a function has no `waypoints`), so only an
+      // inherited entry that carries bends tells a raw read from an own-key one
+      Object.setPrototypeOf(schema.layout.edges, { [id]: { waypoints: [{ x: 9, y: 9 }] } });
+      expect(drawn()?.data?.waypoints).toBeUndefined();
       schema.layout.edges[id] = { waypoints: [{ x: 5, y: 5 }] };
       expect(drawn()?.data?.waypoints).toEqual([{ x: 5, y: 5 }]);
     },

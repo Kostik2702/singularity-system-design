@@ -17,6 +17,7 @@ export {
   SCHEMA_FILE_KEYS,
   SCHEMA_FORMAT_VERSION,
   type ProjectFile,
+  type Position,
   type ProjectSchemaEntry,
   type SchemaEdge,
   type SchemaFile,

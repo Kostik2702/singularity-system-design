@@ -1,3 +1,4 @@
+import type { Position } from '@xyflow/react';
 import type { Point } from './geometry';
 
 /** Kept for `waypoint-handles.tsx`, which RF-13 owns; the one point type is `Point`. */
@@ -5,8 +6,8 @@ export type PathPoint = Point;
 
 /** A handle of a node: where the line starts or ends, and the side of the node it sits on. */
 export interface PathAnchor extends Point {
-  /** `'left' | 'right' | 'top' | 'bottom'` (the values of React Flow's `Position`). */
-  side: string;
+  /** The values of React Flow's `Position`, as strings, so that `Position.Left` and `'left'` both fit. */
+  side: `${Position}`;
 }
 
 export interface OrthogonalPath {
@@ -19,7 +20,7 @@ export interface OrthogonalPath {
   labelY: number;
 }
 
-const isHorizontalSide = (side: string) => side === 'left' || side === 'right';
+const isHorizontalSide = (side: PathAnchor['side']) => side === 'left' || side === 'right';
 
 /**
  * The line of an edge with manual bends: from the handle `source` through every point of `waypoints`

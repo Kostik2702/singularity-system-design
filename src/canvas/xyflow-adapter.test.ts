@@ -103,12 +103,12 @@ describe('smoothStepCorners: the corners of the line React Flow draws without be
   });
 
   it('refuses a side that is no side of a node', () => {
-    expect(() => smoothStepCorners(at(0, 0, 'middle'), at(100, 100, 'left'))).toThrow(
-      'Unknown side of a handle: middle',
-    );
-    expect(() => smoothStepCorners(at(0, 0, 'right'), at(100, 100, ''))).toThrow(
-      'Unknown side of a handle: ',
-    );
+    expect(() =>
+      smoothStepCorners(at(0, 0, 'middle' as PathAnchor['side']), at(100, 100, 'left')),
+    ).toThrow('Unknown side of a handle: middle');
+    expect(() =>
+      smoothStepCorners(at(0, 0, 'right'), at(100, 100, '' as PathAnchor['side'])),
+    ).toThrow('Unknown side of a handle: ');
   });
 });
 

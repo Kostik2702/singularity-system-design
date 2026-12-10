@@ -1,5 +1,10 @@
 import { Position, type NodeHandle } from '@xyflow/react';
-import { edgeWaypoints, nodePosition, type SchemaFile } from '../model';
+import {
+  edgeWaypoints,
+  nodePosition,
+  type Position as ModelPosition,
+  type SchemaFile,
+} from '../model';
 import {
   HANDLE_SIZE,
   NODE_HEIGHT,
@@ -10,11 +15,8 @@ import {
 } from './metrics';
 import { nodeHeight } from './node-look';
 
-/**
- * A point of the sheet: the model's `Position`. The model's index does not export that type, so it is
- * taken from the layout it describes.
- */
-export type Point = SchemaFile['layout']['nodes'][string];
+/** A point of the sheet: the model's `Position` (React Flow's `Position`, the side of a node, is another type). */
+export type Point = ModelPosition;
 
 const ORIGIN: Point = { x: 0, y: 0 };
 
