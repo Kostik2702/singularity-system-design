@@ -1,12 +1,18 @@
 import { act, renderHook } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makePlatform, SETTINGS_DIR, SETTINGS_PATH } from '../features/app-context/test-support';
+import { i18n, initI18n } from '../i18n';
 import { MemoryStorage } from '../storage/adapters/memory/memory-storage';
 import { DEFAULT_SETTINGS, loadSettings } from '../storage/settings';
 import { ScriptedStorage } from '../storage/testing/scripted-storage';
 import { useSettingsStore } from './use-settings-store';
 
+beforeEach(() => {
+  initI18n('en');
+});
+
 afterEach(() => {
+  vi.restoreAllMocks();
   document.documentElement.removeAttribute('data-theme');
 });
 
@@ -114,5 +120,31 @@ describe('useSettingsStore', () => {
     rerender();
     expect(result.current.getLatest).toBe(getLatest);
     expect(result.current.getSaveTail).toBe(getSaveTail);
+  });
+
+  it('applies the language of a patch at once', async () => {
+    const { result } = await setup();
+    await act(async () => {
+      await result.current.updateSettings({ language: 'ru' });
+    });
+    expect(i18n.language).toBe('ru');
+    expect(i18n.t('common.save')).toBe('Сохранить');
+  });
+
+  it('takes the system language when the patch resets the language to null', async () => {
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['uk-UA']);
+    const { result } = await setup();
+    await act(async () => {
+      await result.current.updateSettings({ language: null });
+    });
+    expect(i18n.language).toBe('uk');
+  });
+
+  it('leaves the language alone when the patch has no language', async () => {
+    const { result } = await setup();
+    await act(async () => {
+      await result.current.updateSettings({ theme: 'light' });
+    });
+    expect(i18n.language).toBe('en');
   });
 });

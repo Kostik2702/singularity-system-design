@@ -51,6 +51,16 @@ describe('detectLanguage', () => {
   });
 });
 
+describe('импорт модуля', () => {
+  it('сразу инициализирует переводы, без вызова initI18n снаружи', async () => {
+    vi.resetModules();
+    mockNavigator(['ru-RU']);
+    const fresh = await import('./index');
+    expect(fresh.i18n.isInitialized).toBe(true);
+    expect(fresh.i18n.t('common.save')).toBe('Сохранить');
+  });
+});
+
 describe('initI18n / setLanguage', () => {
   it('null определяет язык системы', () => {
     mockNavigator(['uk-UA']);
