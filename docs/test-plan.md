@@ -188,7 +188,7 @@
 
 Отладочная сборка Tauri с функцией самопроверки прав `plugin:fs` (`src-tauri/src/selfcheck/`: Rust в `mod.rs` и `commands.rs`, JS окон в `main.js` и `other.js`; только при `debug_assertions`). Скрипт внутри окна пробует настоящие команды `plugin:fs|...` и записывает результат в файл.
 
-- Включается переменной `SSD_FS_SELFCHECK=<файл результата>`; `SSD_FS_SELFCHECK_EXTRA=<папка вне разрешённых>` и `SSD_FS_SELFCHECK_EXTRA_MODE` = `denied` (по умолчанию), `grant` (расширить область так же, как диалог выбора папки, `recursive: true`) или `persisted` (ничего не делать: папка должна быть разрешена сохранённым прошлым запуском).
+- Включается переменной `SSD_FS_SELFCHECK=<файл результата>`; `SSD_FS_SELFCHECK_EXTRA=<папка вне разрешённых>` и `SSD_FS_SELFCHECK_EXTRA_MODE` = `denied` (по умолчанию), `grant` (расширить область так же, как диалог выбора папки, `recursive: true`) или `persisted` (ничего не делать: папка должна быть разрешена сохранённым прошлым запуском). Неизвестное или пустое значение — отказ прогона: самопроверка пишет в файл результата `{"pass": false, "abort": "unknown SSD_FS_SELFCHECK_EXTRA_MODE value '<значение>', expected denied, grant or persisted"}` и завершает процесс с кодом 3 (SSD-269).
 - Проверяет: запись и удаление только своими командами (`write_file_atomic`, `remove_entry`), отказ вне области, файл `.persisted-scope` в любом написании, запрещённые команды ядра (`plugin:menu`, `plugin:tray` и др.).
 - Запуск: отладочное окно, то есть `npm run tauri -- dev` (скрипт `tauri` есть в `package.json`; `beforeDevCommand` из `src-tauri/tauri.conf.json` поднимает `npm run dev:web` на порту 1420). Отдельной инструкции запуска в `docs/` и `tests/manual/` нет (поиск `SELFCHECK` там пуст).
 - **Не гонял при составлении раздела:** запуск занимает порт 1420 и открывает окно, на что у исполнителя не было права; поэтому команда и формат файла результата здесь не подтверждены прогоном.
@@ -198,6 +198,7 @@
 
 - Запуск: `. $HOME/.cargo/env; cd src-tauri && cargo test`. Для изолированной сборки тестера — свой `CARGO_TARGET_DIR` вне репозитория (`src-tauri/target` общий для соседей).
 - Прогон 2026-12-07, macOS: `CARGO_TARGET_DIR=<scratch>/target cargo test`, EXIT=0, 29 с с холодной сборкой, `89 passed; 0 failed`.
+- Прогон 2026-12-10, macOS: `cargo test`, EXIT=0, `115 passed; 0 failed` (после SSD-269: +11 тестов самопроверки и terminate_guard).
 - Что покрыто: `src-tauri/src/atomic_write.rs` (64 теста: запись файла атомарно, список запрещённых имён и их написания, 8.3, `fold`, временные имена, `fsync`) и `src-tauri/src/remove_entry.rs` (26 тестов: удаление командой, корни проектов и настроек и их предки не удаляются). `lib.rs` и `main.rs` тестов не содержат — окно и самопроверка проверяются руками (7.3, `tests/manual/desktop.md`).
 - Тестов в коде 90, на macOS бежит 89: один, `a_windows_pattern_in_the_escaped_canonical_form_has_the_root_it_stands_for` (`remove_entry.rs:732`), помечен `#[cfg(windows)]`; ветки `cfg(windows)` вообще не собираются на macOS. **НЕ ПРОВЕРЕНО до SSD-163** для Windows и Linux.
 - В CI `cargo test` не запускается (`.github/workflows/ci.yml`): красный Rust CI не поймает, прогон остаётся за исполнителем.
