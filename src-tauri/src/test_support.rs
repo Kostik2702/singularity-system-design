@@ -397,6 +397,71 @@ mod error_texts {
     assert_eq!(error, format!("no file name in path: {}", std::path::MAIN_SEPARATOR));
   }
 
+  /// `CommandError::Replace` (error.rs:32) from `write_atomic_with` (atomic_write.rs:127), a rename that fails
+  /// because the target is a folder: the target comes first, then the temporary file, which is in the folder of
+  /// the target and has the nonce of the process in its name, so only its place and its shape are fixed.
+  #[test]
+  fn failed_to_replace_the_target_with_the_temporary_file() {
+    let f = fixture("text-replace");
+    let target = f.root.join("taken");
+    fs::create_dir(&target).expect("taken");
+    fs::write(target.join("inner.txt"), b"keep").expect("inner");
+    let error = write_error(&f, Some(&percent(&target)), raw());
+    let head = format!(
+      "failed to replace {} with {}{}.taken.",
+      target.display(),
+      f.root.display(),
+      std::path::MAIN_SEPARATOR
+    );
+    let rest = error.strip_prefix(&head).unwrap_or_else(|| panic!("{error}"));
+    let (nonce, words) = rest.split_once(".tmp: ").unwrap_or_else(|| panic!("{error}"));
+    assert!(
+      !nonce.is_empty() && nonce.chars().all(|c| c.is_ascii_hexdigit() || c == 'g'),
+      "{error}"
+    );
+    // What the system says about a file over a folder differs by system: the words are only there.
+    assert!(!words.is_empty(), "{error}");
+    if cfg!(unix) {
+      assert_eq!(words, "Is a directory (os error 21)");
+    }
+    // The failed write leaves the folder as it was: no temporary file, the target untouched.
+    assert_eq!(f.dir.names(&f.root), ["taken"]);
+    assert_eq!(fs::read(target.join("inner.txt")).expect("inner"), b"keep");
+  }
+
+  /// `CommandError::Scope` (error.rs:34) from `Policy::from_entries` (fs_scope/policy.rs:51), reached through
+  /// `Policy::new` in both commands: an entry of the capability that is no glob. The words are tauri's, passed on
+  /// as they are.
+  #[test]
+  fn invalid_glob_pattern_when_the_scope_cannot_be_built() {
+    let f = fixture("text-scope");
+    let app = ipc_app(
+      &[PathBuf::from("/x/[")],
+      &[],
+      tauri::generate_handler![atomic_write::write_file_atomic, remove_entry::remove_entry],
+    );
+    let target = f.root.join("a.json");
+    let written = app
+      .invoke("write_file_atomic", raw(), header_for(&percent(&target)))
+      .expect_err("the request must be refused");
+    let removed = app
+      .invoke(
+        "remove_entry",
+        InvokeBody::Json(serde_json::json!({ "path": target })),
+        tauri::http::HeaderMap::new(),
+      )
+      .expect_err("the request must be refused");
+    assert_eq!(written, removed);
+    assert!(written.starts_with("invalid glob pattern: "), "{written}");
+    if cfg!(unix) {
+      assert_eq!(
+        written,
+        "invalid glob pattern: Pattern syntax error near position 3: invalid range pattern"
+      );
+    }
+    assert!(!target.exists());
+  }
+
   /// `CommandError::BadRequest` from `write_file_atomic` (atomic_write.rs:173): the header is absent.
   #[test]
   fn missing_file_path_when_the_header_is_absent() {

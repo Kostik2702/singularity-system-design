@@ -212,6 +212,67 @@ mod tests {
   }
 
   #[test]
+  fn the_refusal_names_the_path_of_the_request_and_not_its_real_location() {
+    let home = Home::new("real-decide-text");
+    let state = home.appconfig.join(".persisted-scope");
+    let innocent = home.projects().join("a.json");
+    let outside = home.dir.path().join("x.txt");
+    let text = |path: &Path| {
+      format!("forbidden path: {}, it is not allowed by the fs scope", path.display())
+    };
+    // The path is the state file, what it leads to is allowed; the other way round; and outside the scope.
+    let error = home.policy.decide(&state, &innocent).expect_err("as given").to_string();
+    assert_eq!(error, text(&state));
+    let error = home.policy.decide(&innocent, &state).expect_err("real location").to_string();
+    assert_eq!(error, text(&innocent));
+    let error = home.policy.decide(&innocent, &outside).expect_err("outside").to_string();
+    assert_eq!(error, text(&innocent));
+  }
+
+  #[cfg(unix)]
+  #[test]
+  fn a_path_through_a_link_is_refused_in_the_words_of_the_path_not_of_where_it_leads() {
+    use std::os::unix::fs::symlink;
+    let home = Home::new("real-link-text");
+    let outside = crate::test_support::TestDir::new("real-link-text-target");
+    let state = home.appconfig.join(".persisted-scope");
+    fs::write(&state, b"{}").expect("state");
+    symlink(outside.path(), home.projects().join("out")).expect("link");
+    symlink(&state, home.projects().join("state")).expect("link");
+    let text = |path: &Path| {
+      format!("forbidden path: {}, it is not allowed by the fs scope", path.display())
+    };
+    for path in [home.projects().join("out").join("a.json"), home.projects().join("state")] {
+      let error = home.policy.authorize(&path).expect_err("refused").to_string();
+      assert_eq!(error, text(&path));
+    }
+  }
+
+  #[test]
+  fn a_scope_that_cannot_be_built_is_the_scope_error_with_the_words_of_tauri() {
+    let conf: serde_json::Value =
+      serde_json::from_str(crate::test_support::TAURI_CONF).expect("conf");
+    let app = mock_app_with_plugins(conf["plugins"].clone());
+    for bad in ["/x/[", "/x/**/[a"] {
+      let runtime = tauri::fs::Scope::new(
+        &app,
+        &FsScope::Scope { allow: Vec::new(), deny: Vec::new(), require_literal_leading_dot: None },
+      )
+      .expect("runtime");
+      let Err(error) = Policy::from_entries(&app, runtime, vec![PathBuf::from(bad)], Vec::new())
+      else {
+        panic!("{bad} must not make a scope");
+      };
+      let CommandError::Scope(source) = &error else {
+        panic!("{bad}: not the scope error: {error}");
+      };
+      // What the page reads is what tauri says, character for character, and it is no word of ours.
+      assert_eq!(error.to_string(), source.to_string(), "{bad}");
+      assert!(error.to_string().starts_with("invalid glob pattern: "), "{bad}: {error}");
+    }
+  }
+
+  #[test]
   fn an_entry_is_refused_when_the_entry_itself_is_forbidden_though_the_path_is_not() {
     // `decide_entry` asks the deny patterns about the entry as well as about the path of the request.
     let home = Home::new("entry-deny-entry");

@@ -737,6 +737,133 @@ mod tests {
   }
 
   #[test]
+  fn of_two_reasons_to_refuse_the_forbidden_system_name_is_told_and_not_the_root() {
+    // `SUB~1` is, for the system, the folder the dialog chose, and that folder may be forbidden by name too: then it
+    // is a root and it is forbidden, and the page gets the second reason, because the system name is asked first.
+    let refusal = |home: &Home| -> (PathBuf, String) {
+      let chosen = home.appconfig.join("sub");
+      fs::create_dir_all(&chosen).expect("sub");
+      home.policy.dialog_scope().allow_directory(&chosen, true).expect("dialog");
+      let short = home.projects().join("SUB~1");
+      fs::create_dir_all(&short).expect("short");
+      let long = chosen.clone();
+      let resolver = move |entry: &Path| -> io::Result<PathBuf> {
+        if entry.ends_with("SUB~1") { Ok(long.clone()) } else { fs::canonicalize(entry) }
+      };
+      let error =
+        remove_checked_with(&home.policy, &short, &resolver).expect_err("refused").to_string();
+      assert!(short.exists() && chosen.exists());
+      (short, error)
+    };
+    let home = Home::with_deny("rm-order", &["sub"]);
+    let (short, error) = refusal(&home);
+    assert_eq!(error, CommandError::forbidden(&short).to_string());
+
+    // The control: with nothing forbidden the same names are a root and nothing else.
+    let home = Home::new("rm-order-control");
+    let (short, error) = refusal(&home);
+    assert_eq!(error, CommandError::protected(&short).to_string());
+  }
+
+  #[test]
+  fn an_entry_that_is_a_root_itself_is_refused_as_forbidden_when_its_system_name_is() {
+    // The other way round: the entry is the folder the dialog chose, whatever the system calls it, and the system
+    // calls it by a forbidden name. Its own name already makes it a root, so only the order of the two checks
+    // tells the page which reason it gets: the forbidden name, asked first.
+    let refusal = |home: &Home| -> (PathBuf, String) {
+      let root = home.projects().join("ROOT~1");
+      fs::create_dir_all(&root).expect("root");
+      home.policy.dialog_scope().allow_directory(&root, true).expect("dialog");
+      let long = home.appconfig.join("sub");
+      let resolver = move |entry: &Path| -> io::Result<PathBuf> {
+        if entry.ends_with("ROOT~1") { Ok(long.clone()) } else { fs::canonicalize(entry) }
+      };
+      let error =
+        remove_checked_with(&home.policy, &root, &resolver).expect_err("refused").to_string();
+      assert!(root.exists());
+      (root, error)
+    };
+    let home = Home::with_deny("rm-order-root", &["sub"]);
+    let (root, error) = refusal(&home);
+    assert_eq!(error, CommandError::forbidden(&root).to_string());
+
+    // The control: with nothing forbidden the same entry is a root and nothing else.
+    let home = Home::new("rm-order-root-control");
+    let (root, error) = refusal(&home);
+    assert_eq!(error, CommandError::protected(&root).to_string());
+  }
+
+  #[cfg(unix)]
+  #[test]
+  fn a_refusal_by_the_scope_names_the_path_of_the_request_and_not_the_entry() {
+    use std::os::unix::fs::symlink;
+    let home = Home::new("rm-text-forbidden");
+    let outside = TestDir::new("rm-text-forbidden-target");
+    write(&outside.path().join("a.txt"));
+    symlink(outside.path(), home.projects().join("out")).expect("link");
+    // The folder of the path is a link, so the entry (the real folder and the name) is another path than the
+    // request: the one that reaches the page is the one it asked for.
+    let path = home.projects().join("out").join("a.txt");
+    let entry = outside.path().join("a.txt");
+    let error = remove_checked(&home.policy, &path).expect_err("outside the scope").to_string();
+    assert_eq!(
+      error,
+      format!("forbidden path: {}, it is not allowed by the fs scope", path.display())
+    );
+    assert!(!error.contains(entry.to_str().expect("utf-8")), "{error}");
+    assert!(entry.exists());
+  }
+
+  #[cfg(unix)]
+  #[test]
+  fn a_refusal_of_a_root_names_the_path_of_the_request_and_not_the_entry() {
+    use std::os::unix::fs::symlink;
+    let home = Home::new("rm-text-protected");
+    symlink(&home.documents, home.projects().join("up")).expect("link");
+    let path = home.projects().join("up").join("singularity-system-design");
+    let error = remove_checked(&home.policy, &path).expect_err("a root").to_string();
+    assert_eq!(
+      error,
+      format!(
+        "protected path: {} is a root of the fs scope or holds one, it cannot be removed",
+        path.display()
+      )
+    );
+    assert!(home.projects().exists());
+  }
+
+  #[test]
+  fn the_path_the_page_gets_back_is_the_normalized_one() {
+    // `.`, a slash at the end and a doubled slash are no part of the path: the text of the refusal has the
+    // components only, whatever way the request spelled them.
+    let home = Home::new("rm-text-normalized");
+    let kept = sentinels(&home);
+    let protected = format!(
+      "protected path: {} is a root of the fs scope or holds one, it cannot be removed",
+      home.projects().display()
+    );
+    for path in spellings(&home.projects()) {
+      let error = remove_checked(&home.policy, &path).expect_err("a root").to_string();
+      assert_eq!(error, protected, "{}", path.display());
+    }
+    let outside = TestDir::new("rm-text-normalized-outside");
+    let normalized = outside.path().join("sub").join("a.txt");
+    let forbidden =
+      format!("forbidden path: {}, it is not allowed by the fs scope", normalized.display());
+    let text = outside.path().to_str().expect("utf-8");
+    for spelled in [
+      format!("{text}/sub/./a.txt"),
+      format!("{text}//sub//a.txt"),
+      format!("{text}/./sub/a.txt/"),
+      format!("{text}/sub/a.txt/."),
+    ] {
+      let error = remove_checked(&home.policy, Path::new(&spelled)).expect_err("outside");
+      assert_eq!(error.to_string(), forbidden, "{spelled}");
+    }
+    assert_intact(&kept);
+  }
+
+  #[test]
   fn the_command_applies_the_scope_of_the_capability_and_protects_its_roots() {
     let dir = TestDir::new("rm-ipc");
     let root = dir.path().join("projects");

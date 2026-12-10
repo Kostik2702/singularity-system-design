@@ -1026,6 +1026,56 @@ mod tests {
   }
 
   #[test]
+  fn a_failed_rename_names_the_target_and_then_the_temporary_file() {
+    let dir = TestDir::new("replace-fields");
+    // A directory cannot be replaced by a file: the rename fails, and only the rename.
+    let target = dir.path().join("taken");
+    fs::create_dir(&target).expect("dir");
+    let error = write_atomic(&target, b"new", &below(dir.path())).expect_err("rename must fail");
+    let CommandError::Replace { target: replaced, temp, .. } = &error else {
+      panic!("not the error of the rename: {error}");
+    };
+    assert_eq!(replaced, &target);
+    assert_eq!(temp.parent(), Some(dir.path()));
+    let name = temp.file_name().and_then(|name| name.to_str()).expect("utf-8");
+    assert!(name.starts_with(".taken.") && name.ends_with(".tmp"), "{name}");
+    let text = error.to_string();
+    let head = format!("failed to replace {} with {}: ", target.display(), temp.display());
+    assert!(text.starts_with(&head), "{text}");
+    assert!(text.len() > head.len(), "the words of the system are missing: {text}");
+  }
+
+  #[test]
+  fn a_bad_header_is_told_before_a_bad_body() {
+    let dir = TestDir::new("header-first");
+    let allowed = dir.path().join("allowed");
+    fs::create_dir_all(&allowed).expect("allowed");
+    let app = ipc_app(
+      &[allowed.clone(), allowed.join("**")],
+      &[],
+      tauri::generate_handler![write_file_atomic],
+    );
+    // The body is no raw bytes in each request, so the body would be refused if it were asked first.
+    let error = |header: Option<&str>| {
+      app
+        .invoke(
+          "write_file_atomic",
+          InvokeBody::Json(serde_json::json!({})),
+          header.map(header_for).unwrap_or_default(),
+        )
+        .expect_err("refused")
+    };
+    assert_eq!(error(None), "missing file path");
+    assert_eq!(error(Some("%zz")), "bad percent escape in the path");
+    assert_eq!(error(Some("%FF%FE")), "path is not a valid UTF-8");
+    assert!(error(Some("..")).starts_with("forbidden path: cannot traverse"));
+    assert!(error(Some("/a/../b")).starts_with("forbidden path: cannot traverse"));
+    // The control: with a good header it is the body that is refused.
+    assert_eq!(error(Some(&percent(&allowed.join("a.json")))), "unexpected invoke body");
+    assert!(dir.names(&allowed).is_empty());
+  }
+
+  #[test]
   fn a_path_of_thousands_of_components_is_resolved_without_a_stack_overflow() {
     let dir = TestDir::new("deep");
     let root = fs::canonicalize(dir.path()).expect("root");
