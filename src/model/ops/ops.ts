@@ -1,4 +1,5 @@
 import type { SchemaEdge, SchemaFile, SchemaNode } from '../schema/format';
+import { isReservedId } from '../ids';
 import { ModelError } from './errors';
 
 // Every operation is an Immer recipe body: `produce(schema, (d) => addNode(d, args))`.
@@ -40,17 +41,13 @@ export interface EdgePatch {
   props?: Record<string, unknown>;
 }
 
-// Same ids the file parser reserves ("__proto__": a layout key under it is silently dropped on load;
-// "constructor"/"prototype": Immer's applyPatches refuses patch paths through them, so undo would fail).
-const RESERVED_IDS: ReadonlySet<string> = new Set(['__proto__', 'constructor', 'prototype']);
-
 /** Layout maps are plain objects: an id like "constructor" must not resolve to an inherited member. */
 function ownEntry<T>(map: Record<string, T>, id: string): T | undefined {
   return Object.hasOwn(map, id) ? map[id] : undefined;
 }
 
 function assertIdValid(id: string): void {
-  if (id === '' || RESERVED_IDS.has(id)) {
+  if (id === '' || isReservedId(id)) {
     throw new ModelError('invalid_id', `Id "${id}" is not allowed`);
   }
 }

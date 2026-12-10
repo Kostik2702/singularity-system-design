@@ -1,15 +1,6 @@
-import type { ModelIssue } from '../../model';
+import type { ModelErrorCode, ModelIssue } from '../../model';
 
-export type FormatErrorCode =
-  | 'invalid_json'
-  | 'invalid_shape'
-  | 'newer_version'
-  | 'missing_version'
-  | 'duplicate_id'
-  | 'duplicate_file'
-  | 'dangling_edge'
-  | 'reserved_id'
-  | 'reserved_key';
+export type FormatErrorCode = ModelErrorCode | 'invalid_json' | 'newer_version' | 'missing_version';
 
 export interface FormatError {
   code: FormatErrorCode;

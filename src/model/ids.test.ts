@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { newId } from './ids';
+import { ID_PREFIX, RESERVED_IDS, isReservedId, newId } from './ids';
 
 const ALPHABET = '0123456789abcdefghijklmnopqrstuvwxyz';
 const LENGTH = 8;
@@ -41,5 +41,40 @@ describe('newId', () => {
       expect(id.slice(prefix.length + 1)).toHaveLength(LENGTH);
     }
     expect(ids.every((id) => id.startsWith('n_'))).toBe(true);
+  });
+});
+
+describe('ID_PREFIX', () => {
+  it('keeps the prefixes that existing files and the format docs rely on', () => {
+    expect(ID_PREFIX).toEqual({
+      project: 'prj',
+      schema: 'sch',
+      node: 'n',
+      edge: 'e',
+      gesture: 'g',
+    });
+  });
+
+  it('every prefix gives an id that newId builds in the documented shape', () => {
+    for (const prefix of Object.values(ID_PREFIX)) {
+      expect(newId(prefix)).toMatch(new RegExp(`^${prefix}_[a-z0-9]{8}$`));
+    }
+  });
+
+  it('a generated id is never a reserved id', () => {
+    for (const prefix of Object.values(ID_PREFIX)) expect(isReservedId(newId(prefix))).toBe(false);
+  });
+});
+
+describe('RESERVED_IDS', () => {
+  it('holds exactly the three names that break layout maps and Immer patches', () => {
+    expect([...RESERVED_IDS].sort()).toEqual(['__proto__', 'constructor', 'prototype']);
+  });
+
+  it('isReservedId matches the set and nothing near it', () => {
+    for (const id of RESERVED_IDS) expect(isReservedId(id)).toBe(true);
+    for (const id of ['', 'Constructor', 'proto', '__proto__ ', 'toString', 'n_abc12345']) {
+      expect(isReservedId(id), JSON.stringify(id)).toBe(false);
+    }
   });
 });

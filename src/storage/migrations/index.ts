@@ -1,8 +1,8 @@
-/** Target format version of schema files. The model accepts version 1 only (`z.literal(1)` in src/model/schema/format.ts). */
-export const SCHEMA_FORMAT_VERSION = 1;
-/** Target format version of project.json. Moves independently of the schema file version. */
-export const PROJECT_FORMAT_VERSION = 1;
-/** Kept for existing consumers (tests/format/reject.test.ts); same as the schema target and the default `migrateToCurrent` target. */
+import { PROJECT_FORMAT_VERSION, SCHEMA_FORMAT_VERSION } from '../../model';
+
+// The versions are declared in the model (it accepts exactly these); the readers take their targets from here.
+export { PROJECT_FORMAT_VERSION, SCHEMA_FORMAT_VERSION };
+/** Реэкспорт до SSD-228: tests/format/reject.test.ts still imports this name; same as the schema target. */
 export const CURRENT_FORMAT_VERSION = SCHEMA_FORMAT_VERSION;
 
 export type RawFile = Record<string, unknown>;
@@ -32,7 +32,7 @@ export function migrateToCurrent(
   raw: RawFile,
   version: number,
   table: MigrationTable,
-  target: number = CURRENT_FORMAT_VERSION,
+  target: number,
 ): MigrateResult {
   if (version > target) {
     return {

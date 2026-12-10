@@ -1,4 +1,5 @@
 import type { z } from 'zod';
+import { isReservedId } from '../ids';
 import {
   ProjectFileSchema,
   SchemaFileSchema,
@@ -7,33 +8,33 @@ import {
 } from './format';
 
 /** Machine-readable kind of a problem, so callers need not parse `message`. */
-export type ModelIssueCode =
+export type ModelErrorCode =
   | 'invalid_shape'
   | 'duplicate_id'
   | 'duplicate_file'
   | 'dangling_edge'
-  | 'orphan_layout'
   | 'reserved_id'
   | 'reserved_key';
 
+/** Codes of the problems that do not reject the file. */
+export type ModelWarningCode = 'orphan_layout';
+
+export type ModelIssueCode = ModelErrorCode | ModelWarningCode;
+
 /** A problem at a place in the file. `path` is human-readable, e.g. `nodes[1].name`, `edges[0].to.node`. */
-export interface ModelIssue {
-  code: ModelIssueCode;
+export interface ModelIssue<C extends ModelIssueCode = ModelIssueCode> {
+  code: C;
   path: string;
   message: string;
 }
 
 export type ParseResult<T> =
-  | { ok: true; data: T; warnings: ModelIssue[] }
-  | { ok: false; errors: ModelIssue[] };
+  | { ok: true; data: T; warnings: ModelIssue<ModelWarningCode>[] }
+  | { ok: false; errors: ModelIssue<ModelErrorCode>[] };
 
-// z.record silently drops a "__proto__" key, so a layout entry under that id would be lost
-// without a warning (a "__proto__" layout key with no element is dropped the same way, unreported).
-// "constructor" and "prototype" are reserved too: Immer's applyPatches refuses a patch whose path passes
-// through them, so undo/redo of a layout edit under such an id would fail. The ids are reserved for the whole format.
-const RESERVED_IDS: ReadonlySet<string> = new Set(['__proto__', 'constructor', 'prototype']);
+// A "__proto__" layout key with no element is dropped by z.record unreported; see RESERVED_IDS.
 
-const reservedIdIssue = (path: string, id: string): ModelIssue => ({
+const reservedIdIssue = (path: string, id: string): ModelIssue<ModelErrorCode> => ({
   code: 'reserved_id',
   path,
   message: `Id "${id}" is reserved`,
@@ -44,8 +45,8 @@ const reservedIdIssue = (path: string, id: string): ModelIssue => ({
 // property; the whole raw file is walked (own keys only, iteratively: nesting depth is not ours to limit).
 const RESERVED_KEY = '__proto__';
 
-function reservedKeyIssues(input: unknown): ModelIssue[] {
-  const issues: ModelIssue[] = [];
+function reservedKeyIssues(input: unknown): ModelIssue<ModelErrorCode>[] {
+  const issues: ModelIssue<ModelErrorCode>[] = [];
   const stack: { value: unknown; path: PropertyKey[] }[] = [{ value: input, path: [] }];
   while (stack.length > 0) {
     const { value, path } = stack.pop()!;
@@ -77,7 +78,7 @@ export function formatPath(path: readonly PropertyKey[]): string {
   return out;
 }
 
-function structuralErrors(error: z.ZodError): ModelIssue[] {
+function structuralErrors(error: z.ZodError): ModelIssue<ModelErrorCode>[] {
   return error.issues.map((i) => ({
     code: 'invalid_shape',
     path: formatPath(i.path),
@@ -94,10 +95,10 @@ export function parseSchemaFile(input: unknown): ParseResult<SchemaFile> {
   }
   const file = parsed.data;
 
-  const errors: ModelIssue[] = [...keyIssues];
+  const errors: ModelIssue<ModelErrorCode>[] = [...keyIssues];
   const owners = new Map<string, string>();
   const register = (id: string, path: string) => {
-    if (RESERVED_IDS.has(id)) errors.push(reservedIdIssue(path, id));
+    if (isReservedId(id)) errors.push(reservedIdIssue(path, id));
     const first = owners.get(id);
     if (first === undefined) owners.set(id, path);
     else errors.push({
@@ -124,7 +125,7 @@ export function parseSchemaFile(input: unknown): ParseResult<SchemaFile> {
   if (errors.length > 0) return { ok: false, errors };
 
   const edgeIds = new Set(file.edges.map((e) => e.id));
-  const warnings: ModelIssue[] = [];
+  const warnings: ModelIssue<ModelWarningCode>[] = [];
   const prune = <V>(entries: Record<string, V>, known: Set<string>, section: string) => {
     const kept: Record<string, V> = {};
     for (const [id, value] of Object.entries(entries)) {
@@ -154,10 +155,10 @@ export function parseProjectFile(input: unknown): ParseResult<ProjectFile> {
   if (!parsed.success) {
     return { ok: false, errors: [...keyIssues, ...structuralErrors(parsed.error)] };
   }
-  const errors: ModelIssue[] = [...keyIssues];
+  const errors: ModelIssue<ModelErrorCode>[] = [...keyIssues];
   const seen = { id: new Map<string, number>(), file: new Map<string, number>() };
   parsed.data.schemas.forEach((entry, i) => {
-    if (RESERVED_IDS.has(entry.id)) errors.push(reservedIdIssue(`schemas[${i}].id`, entry.id));
+    if (isReservedId(entry.id)) errors.push(reservedIdIssue(`schemas[${i}].id`, entry.id));
     for (const key of ['id', 'file'] as const) {
       const first = seen[key].get(entry[key]);
       if (first === undefined) seen[key].set(entry[key], i);

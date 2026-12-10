@@ -69,14 +69,12 @@ export const EDGE_TYPES: readonly EdgeTypeDef[] = Object.freeze(
 );
 
 // Собственные ключи, а не `key in obj`: constructor, toString, __proto__ - незнакомые.
-const isOwn = (obj: object, key: string): boolean => Object.prototype.hasOwnProperty.call(obj, key);
-
 export function isNodeTypeKey(key: string): key is NodeTypeKey {
-  return isOwn(NODE_DEFS, key);
+  return Object.hasOwn(NODE_DEFS, key);
 }
 
 export function isEdgeTypeKey(key: string): key is EdgeTypeKey {
-  return isOwn(EDGE_DEFS, key);
+  return Object.hasOwn(EDGE_DEFS, key);
 }
 
 /** Описание типа узла; незнакомый ключ даёт обобщённое описание, не ошибку. */

@@ -1,6 +1,7 @@
 import {
   parseProjectFile as parseProjectModel,
   parseSchemaFile as parseSchemaModel,
+  type ModelErrorCode,
   type ModelIssue,
   type ParseResult,
   type ProjectFile,
@@ -22,10 +23,8 @@ const fail = (error: FormatError): { ok: false; errors: FormatError[] } => ({
   errors: [error],
 });
 
-// The model never reports `orphan_layout` as an error (it is a warning); the fallback only
-// satisfies the type.
-const fromModelIssue = (issue: ModelIssue): FormatError => ({
-  code: issue.code === 'orphan_layout' ? 'invalid_shape' : issue.code,
+const fromModelIssue = (issue: ModelIssue<ModelErrorCode>): FormatError => ({
+  code: issue.code,
   path: issue.path,
   message: issue.message,
 });

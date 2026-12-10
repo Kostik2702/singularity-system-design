@@ -4,6 +4,11 @@ import { z } from 'zod';
 // reports that caught probe as a violation. Must run before the first schema below is built.
 z.config({ jitless: true });
 
+/** Format version of schema files. Moves independently of the project file version. */
+export const SCHEMA_FORMAT_VERSION = 1;
+/** Format version of project.json. */
+export const PROJECT_FORMAT_VERSION = 1;
+
 // Every object is "loose": unknown keys survive parsing at every level (forward compatibility).
 
 const Id = z.string().min(1);
@@ -43,7 +48,7 @@ export const EdgeSchema = z.looseObject({
 });
 
 export const SchemaFileSchema = z.looseObject({
-  formatVersion: z.literal(1),
+  formatVersion: z.literal(SCHEMA_FORMAT_VERSION),
   id: Id,
   kind: z.string(),
   name: z.string(),
@@ -61,7 +66,7 @@ export const ProjectSchemaEntrySchema = z.looseObject({
 });
 
 export const ProjectFileSchema = z.looseObject({
-  formatVersion: z.literal(1),
+  formatVersion: z.literal(PROJECT_FORMAT_VERSION),
   id: Id,
   name: z.string(),
   createdAt: z.string(),

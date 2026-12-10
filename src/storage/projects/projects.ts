@@ -1,4 +1,4 @@
-import { newId } from '../../model';
+import { ID_PREFIX, PROJECT_FORMAT_VERSION, emptySchema, newId } from '../../model';
 import type { ProjectFile, SchemaFile } from '../../model';
 import type { StorageAdapter } from '../adapter';
 import { isTempFileName } from '../adapters/temp-file-name';
@@ -286,8 +286,8 @@ export async function createProject(
   const now = timestamp(options);
   // project.json goes last: until it exists the folder is not a project and `listProjects` skips it.
   return writeManifest(adapter, dir, {
-    formatVersion: 1,
-    id: newId('prj'),
+    formatVersion: PROJECT_FORMAT_VERSION,
+    id: newId(ID_PREFIX.project),
     name: title,
     createdAt: now,
     updatedAt: now,
@@ -385,17 +385,9 @@ async function createSchemaNow(
   const file = `${SCHEMAS_DIR}/${stem}${SCHEMA_EXTENSION}`;
 
   const usedIds = new Set(project.manifest.schemas.map((entry) => entry.id));
-  let id = newId('sch');
-  while (usedIds.has(id)) id = newId('sch');
-  const schema: SchemaFile = {
-    formatVersion: 1,
-    id,
-    kind: NEW_SCHEMA_KIND,
-    name: title,
-    nodes: [],
-    edges: [],
-    layout: { nodes: {}, edges: {} },
-  };
+  let id = newId(ID_PREFIX.schema);
+  while (usedIds.has(id)) id = newId(ID_PREFIX.schema);
+  const schema = emptySchema({ id, name: title, kind: NEW_SCHEMA_KIND });
 
   const filePath = adapter.join(project.dir, file);
   const written = await attempt(filePath, () =>
