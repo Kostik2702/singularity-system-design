@@ -104,7 +104,7 @@ describe('history: saved state and stamps', () => {
     expect(h.isDirty).toBe(true);
   });
 
-  it('a merged entry gets a fresh stamp: undo from it goes to the state before the whole entry', () => {
+  it('markSaved closes the merge: the next change is a second entry, and undo from it is clean', () => {
     const h = setup();
     h.record(change(1), field('name'), 0);
     h.markSaved();
