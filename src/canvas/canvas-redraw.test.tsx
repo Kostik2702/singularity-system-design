@@ -83,6 +83,12 @@ async function drawnBy(edit: () => void): Promise<{ nodes: number; lines: number
 }
 
 describe('the sheet draws again only what an edit changed (500 nodes, 700 edges)', () => {
+  it('the first drawing of the sheet draws one Icon per node, none twice', async () => {
+    drawn.nodes = 0;
+    await mountBig();
+    expect(drawn.nodes).toBe(NODES);
+  });
+
   it('a move of one node draws that node and its edges', async () => {
     const store = await mountBig();
     const result = await drawnBy(() =>
