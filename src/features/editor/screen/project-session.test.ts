@@ -1,0 +1,614 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { MemoryStorage } from '../../../storage/adapters/memory/memory-storage';
+import {
+  createProject,
+  createSchema,
+  loadSchema,
+  openProject,
+  type Project,
+} from '../../../storage/projects';
+import { ScriptedStorage } from '../../../storage/testing/scripted-storage';
+import { ProjectOpError } from './errors';
+import { createProjectSession, type ProjectSession } from './project-session';
+
+afterEach(() => vi.restoreAllMocks());
+
+const NOW = () => new Date(2020, 0, 2, 12);
+
+/** Lets every promise that can settle without outside help settle. */
+const settleAll = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+/** A write can be held: a rename or a creation is "schema file, then manifest"; a save is the same two writes. */
+const holdManifest = (storage: ScriptedStorage) =>
+  storage.hold('writeText', (path) => path.endsWith('/project.json'));
+const holdSchemaFile = (storage: ScriptedStorage) =>
+  storage.hold('writeText', (path) => path.includes('/schemas/'));
+
+async function setup({ autosave = false, schemas = ['Alpha', 'Beta'], started = true } = {}) {
+  const storage = new ScriptedStorage(new MemoryStorage());
+  const created = await createProject(storage, '/p', 'Chat', { now: NOW });
+  if (!created.ok) throw new Error('setup');
+  let project: Project = created.value;
+  const ids: string[] = [];
+  for (const name of schemas) {
+    const next = await createSchema(storage, project, name, { now: NOW });
+    if (!next.ok) throw new Error('setup');
+    project = next.value.project;
+    ids.push(next.value.schema.id);
+  }
+  const onLeave = vi.fn();
+  const session = createProjectSession({
+    storage,
+    initial: project,
+    getAutosave: () => autosave,
+    onLeave,
+  });
+  if (started) {
+    session.start();
+    await settleAll();
+  }
+  /** The project as the disk holds it: the manifest and the schema files it lists. */
+  const onDisk = async () => {
+    const opened = await openProject(storage, project.dir);
+    if (!opened.ok) throw new Error('reopen');
+    const files: { id: string; entry: string; inFile: string }[] = [];
+    for (const entry of opened.value.manifest.schemas) {
+      const loaded = await loadSchema(storage, opened.value, entry.id);
+      if (!loaded.ok) throw new Error('reload');
+      files.push({ id: entry.id, entry: entry.name, inFile: loaded.value.name });
+    }
+    return files;
+  };
+  /** What the close guard of the window does first: waits for `flush` of the registered work. */
+  const requestClose = (target: ProjectSession = session) => {
+    let done = false;
+    const result = target.unsavedWork.flush().then(() => {
+      done = true;
+    });
+    return { result, settled: () => done };
+  };
+  return { storage, session, ids, onLeave, onDisk, requestClose };
+}
+
+const state = (session: ProjectSession) => session.getSnapshot();
+const opened = (session: ProjectSession) => {
+  const current = state(session).session;
+  if (current === null) throw new Error('no open schema');
+  return current;
+};
+const edit = (session: ProjectSession, name: string) =>
+  opened(session).store.getState().dispatch({ type: 'renameSchema', name });
+
+describe('state and subscription', () => {
+  it('before start: loading while the project has schemas, nothing open', async () => {
+    const { session } = await setup({ started: false });
+    expect(state(session)).toMatchObject({
+      loading: true,
+      session: null,
+      busy: false,
+      notice: null,
+    });
+  });
+
+  it('start opens the first schema and ends loading', async () => {
+    const { session, ids } = await setup();
+    expect(state(session).loading).toBe(false);
+    expect(opened(session).schemaId).toBe(ids[0]);
+  });
+
+  it('a project without schemas: not loading, start opens nothing and tells nobody', async () => {
+    const { session } = await setup({ schemas: [], started: false });
+    const listener = vi.fn();
+    session.subscribe(listener);
+    expect(state(session).loading).toBe(false);
+
+    session.start();
+    await settleAll();
+
+    expect(state(session).session).toBeNull();
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it('the snapshot keeps its identity until something changes, then it is a new object', async () => {
+    const { session } = await setup();
+    const before = state(session);
+    expect(session.getSnapshot()).toBe(before);
+
+    session.report({ kind: 'settings' });
+
+    const after = state(session);
+    expect(after).not.toBe(before);
+    expect(after.notice).toEqual({ kind: 'settings' });
+    expect(after.session).toBe(before.session);
+  });
+
+  it('a listener hears every change, and not after it unsubscribed', async () => {
+    const { session } = await setup();
+    const listener = vi.fn();
+    const unsubscribe = session.subscribe(listener);
+
+    session.report({ kind: 'settings' });
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    unsubscribe();
+    session.report(null);
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it('report with the notice already shown is no change', async () => {
+    const { session } = await setup();
+    const listener = vi.fn();
+    session.subscribe(listener);
+    session.report(null);
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it('a schema that cannot be read: a load notice, not loading, nothing open', async () => {
+    const { storage, session } = await setup({ started: false });
+    storage.failOn('readText', (path) => path.includes('/schemas/'));
+
+    session.start();
+    await settleAll();
+
+    expect(state(session)).toMatchObject({ loading: false, session: null });
+    expect(state(session).notice).toMatchObject({ kind: 'load', name: 'Alpha' });
+  });
+});
+
+describe('select', () => {
+  it('saves the open schema, opens the other one under a new key and disposes the old persistence', async () => {
+    const { session, ids, onDisk } = await setup();
+    const first = opened(session);
+    const dispose = vi.spyOn(first.persistence, 'dispose');
+    edit(session, 'Edited');
+    expect(first.persistence.hasUnsavedChanges()).toBe(true);
+
+    session.select(ids[1]!);
+    await settleAll();
+
+    const second = opened(session);
+    expect(second.schemaId).toBe(ids[1]);
+    expect(second.key).not.toBe(first.key);
+    expect(dispose).toHaveBeenCalledTimes(1);
+    expect(state(session).busy).toBe(false);
+    // the rename went around the manifest: the entry keeps the name of `project.json`
+    expect((await onDisk())[0]).toMatchObject({ id: ids[0], inFile: 'Alpha' });
+  });
+
+  it('the open schema again: nothing happens', async () => {
+    const { session, ids } = await setup();
+    const before = state(session);
+    session.select(ids[0]!);
+    await settleAll();
+    expect(opened(session)).toBe(before.session);
+    expect(state(session)).toMatchObject({ busy: false, notice: null, project: before.project });
+  });
+
+  it('a save that fails keeps the schema open, with the unsaved notice', async () => {
+    const { storage, session, ids } = await setup();
+    const first = opened(session);
+    edit(session, 'Edited');
+    storage.failOn('writeText', () => true, Infinity);
+
+    session.select(ids[1]!);
+    await settleAll();
+
+    expect(opened(session)).toBe(first);
+    expect(state(session).notice).toEqual({ kind: 'unsaved' });
+    expect(state(session).busy).toBe(false);
+  });
+
+  it('a switch that cannot read the other schema keeps the open one and reports the load', async () => {
+    const { storage, session, ids } = await setup();
+    const first = opened(session);
+    storage.failOn('readText', (path) => path.includes('/schemas/'));
+
+    session.select(ids[1]!);
+    await settleAll();
+
+    expect(opened(session)).toBe(first);
+    expect(state(session).notice).toMatchObject({ kind: 'load', name: 'Beta' });
+  });
+});
+
+describe('the exclusive operation', () => {
+  it('while one runs the state is busy, its notice is cleared, and another command is ignored', async () => {
+    const { storage, session, ids, onLeave } = await setup();
+    session.report({ kind: 'settings' });
+    edit(session, 'Edited');
+    const file = holdSchemaFile(storage);
+
+    session.select(ids[1]!); // saves the open schema first: held on the disk
+    await file.reached;
+    expect(state(session)).toMatchObject({ busy: true, notice: null });
+
+    session.leave();
+    session.create('Gamma');
+    session.rename(ids[1]!, 'Renamed');
+    file.release();
+    await settleAll();
+
+    expect(state(session).busy).toBe(false);
+    expect(onLeave).not.toHaveBeenCalled();
+    expect(state(session).project.manifest.schemas.map((e) => e.name)).toEqual(['Alpha', 'Beta']);
+    expect(opened(session).schemaId).toBe(ids[1]);
+  });
+
+  it('a new command is taken again after the operation has ended, also after a failed one', async () => {
+    const { storage, session, ids } = await setup();
+    vi.spyOn(storage, 'readText').mockRejectedValueOnce(new Error('disk gone'));
+    session.rename(ids[0]!, 'Gamma');
+    await settleAll();
+    expect(state(session).notice?.kind).toBe('rename');
+
+    session.rename(ids[0]!, 'Delta');
+    await settleAll();
+
+    expect(state(session).project.manifest.schemas[0]?.name).toBe('Delta');
+  });
+});
+
+describe('create, rename, remove', () => {
+  it('create: saves the open schema, lists the new one and opens it', async () => {
+    const { session, onDisk } = await setup();
+    session.create('Gamma');
+    await settleAll();
+
+    expect(state(session).project.manifest.schemas.map((e) => e.name)).toEqual([
+      'Alpha',
+      'Beta',
+      'Gamma',
+    ]);
+    expect(opened(session).store.getState().schema.name).toBe('Gamma');
+    expect((await onDisk()).map((e) => e.entry)).toEqual(['Alpha', 'Beta', 'Gamma']);
+  });
+
+  it('create that fails: a create notice, the old schema stays open, the close guard can read the error', async () => {
+    const { storage, session } = await setup();
+    const first = opened(session);
+    expect(session.unsavedWork.operationError()).toBeNull();
+    storage.failOn('writeText', () => true, Infinity);
+
+    session.create('Gamma');
+    await settleAll();
+
+    expect(opened(session)).toBe(first);
+    expect(state(session).notice?.kind).toBe('create');
+    expect(session.unsavedWork.operationError()).toBeInstanceOf(ProjectOpError);
+  });
+
+  it('rename: the manifest and the schema file hold the new name; the open schema stays', async () => {
+    const { session, ids, onDisk } = await setup();
+    const first = opened(session);
+    session.rename(ids[0]!, 'Gamma');
+    await settleAll();
+
+    expect(opened(session)).toBe(first);
+    expect(await onDisk()).toEqual([
+      { id: ids[0], entry: 'Gamma', inFile: 'Gamma' },
+      { id: ids[1], entry: 'Beta', inFile: 'Beta' },
+    ]);
+  });
+
+  it('rename that fails: a rename notice and a new error for every failure', async () => {
+    const { storage, session, ids } = await setup();
+    vi.spyOn(storage, 'readText').mockRejectedValue(new Error('disk gone'));
+    session.rename(ids[0]!, 'Gamma');
+    await settleAll();
+    const first = session.unsavedWork.operationError();
+    expect(state(session).notice?.kind).toBe('rename');
+    expect(first).toBeInstanceOf(ProjectOpError);
+
+    session.rename(ids[0]!, 'Delta');
+    await settleAll();
+    const second = session.unsavedWork.operationError();
+    expect(second).toBeInstanceOf(ProjectOpError);
+    expect(second).not.toBe(first);
+  });
+
+  it('remove of the open schema opens the next one', async () => {
+    const { session, ids } = await setup();
+    session.remove(ids[0]!);
+    await settleAll();
+
+    expect(opened(session).schemaId).toBe(ids[1]);
+    expect(state(session).project.manifest.schemas.map((e) => e.id)).toEqual([ids[1]]);
+  });
+
+  it('remove of the last open schema opens the previous one', async () => {
+    const { session, ids } = await setup();
+    session.select(ids[1]!);
+    await settleAll();
+    session.remove(ids[1]!);
+    await settleAll();
+
+    expect(opened(session).schemaId).toBe(ids[0]);
+  });
+
+  it('remove of the only schema leaves nothing open', async () => {
+    const { session, ids } = await setup({ schemas: ['Alpha'] });
+    const dispose = vi.spyOn(opened(session).persistence, 'dispose');
+    session.remove(ids[0]!);
+    await settleAll();
+
+    expect(state(session).session).toBeNull();
+    expect(state(session).project.manifest.schemas).toEqual([]);
+    expect(dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('remove of another schema keeps the open one', async () => {
+    const { session, ids } = await setup();
+    const first = opened(session);
+    session.remove(ids[1]!);
+    await settleAll();
+
+    expect(opened(session)).toBe(first);
+    expect(state(session).project.manifest.schemas.map((e) => e.id)).toEqual([ids[0]]);
+  });
+
+  it('remove that fails: a delete notice, the schema is still listed and open', async () => {
+    const { storage, session, ids } = await setup();
+    const first = opened(session);
+    storage.failOn('writeText', () => true, Infinity);
+    session.remove(ids[0]!);
+    await settleAll();
+
+    expect(opened(session)).toBe(first);
+    expect(state(session).notice?.kind).toBe('delete');
+    expect(state(session).project.manifest.schemas).toHaveLength(2);
+  });
+});
+
+describe('leave', () => {
+  it('saves the unsaved schema, then calls onLeave once', async () => {
+    const { session, onLeave, onDisk } = await setup();
+    opened(session)
+      .store.getState()
+      .dispatch({
+        type: 'addNode',
+        args: { id: 'n1', type: 'cache', name: 'Final', position: { x: 0, y: 0 } },
+      });
+
+    session.leave();
+    await settleAll();
+
+    expect(onLeave).toHaveBeenCalledTimes(1);
+    expect(opened(session).persistence.hasUnsavedChanges()).toBe(false);
+    expect((await onDisk()).length).toBe(2);
+    expect(state(session).busy).toBe(false);
+  });
+
+  it('nothing unsaved: leaves without a write', async () => {
+    const { storage, session, onLeave } = await setup();
+    const writes = () => storage.log.filter((call) => call.op === 'writeText').length;
+    const before = writes();
+    session.leave();
+    await settleAll();
+    expect(onLeave).toHaveBeenCalledTimes(1);
+    expect(writes()).toBe(before);
+  });
+
+  it('a save that fails: stays, no onLeave, the unsaved notice', async () => {
+    const { storage, session, onLeave } = await setup();
+    edit(session, 'Edited');
+    storage.failOn('writeText', () => true, Infinity);
+
+    session.leave();
+    await settleAll();
+
+    expect(onLeave).not.toHaveBeenCalled();
+    expect(state(session).notice).toEqual({ kind: 'unsaved' });
+    expect(state(session).busy).toBe(false);
+  });
+
+  it('calls the onLeave given last by setCallbacks', async () => {
+    const { session, onLeave } = await setup();
+    const later = vi.fn();
+    session.setCallbacks({ getAutosave: () => false, onLeave: later });
+    session.leave();
+    await settleAll();
+    expect(later).toHaveBeenCalledTimes(1);
+    expect(onLeave).not.toHaveBeenCalled();
+  });
+});
+
+describe('getAutosave', () => {
+  it('is read at the moment of the decision, also what setCallbacks gave after the session was opened', async () => {
+    const { session } = await setup();
+    const { persistence } = opened(session);
+    edit(session, 'Edited');
+    await persistence.flush();
+    expect(persistence.hasUnsavedChanges()).toBe(true); // autosave is off
+
+    session.setCallbacks({ getAutosave: () => true, onLeave: vi.fn() });
+    await persistence.flush();
+
+    expect(persistence.hasUnsavedChanges()).toBe(false);
+  });
+});
+
+describe('dispose', () => {
+  it('writes what is unsaved, without waiting for it, and the close guard waits for that write', async () => {
+    const { storage, session, requestClose } = await setup({ autosave: true });
+    const { persistence } = opened(session);
+    edit(session, 'Edited');
+    const file = holdSchemaFile(storage);
+
+    session.dispose();
+    await file.reached;
+    const close = requestClose();
+    await settleAll();
+    expect(close.settled()).toBe(false);
+
+    file.release();
+    await close.result;
+    expect(persistence.hasUnsavedChanges()).toBe(false);
+    expect(session.unsavedWork.hasUnsavedChanges()).toBe(false);
+  });
+
+  it('an edit made while the final write runs is written too', async () => {
+    const { storage, session, requestClose } = await setup({ autosave: true });
+    const { persistence } = opened(session);
+    edit(session, 'One');
+    const manifest = holdManifest(storage);
+    void persistence.save(); // the schema file is written, the manifest is held
+    await manifest.reached;
+    edit(session, 'Two');
+
+    session.dispose();
+    const close = requestClose();
+    await settleAll();
+    expect(close.settled()).toBe(false);
+
+    manifest.release();
+    await close.result;
+    expect(persistence.hasUnsavedChanges()).toBe(false);
+  });
+
+  it('a failed final write is logged and never rejects', async () => {
+    const { storage, session, requestClose } = await setup({ autosave: true });
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    edit(session, 'Edited');
+    storage.failOn('writeText', () => true, Infinity);
+
+    session.dispose();
+    await requestClose().result;
+    await settleAll();
+
+    expect(error).toHaveBeenCalledWith('The final save of the schema failed', expect.any(Error));
+    expect(session.unsavedWork.lastError()).not.toBeNull();
+    expect(session.unsavedWork.hasUnsavedChanges()).toBe(true);
+  });
+
+  it('nothing open: nothing to close', async () => {
+    const { session } = await setup({ schemas: [], started: false });
+    expect(() => session.dispose()).not.toThrow();
+  });
+});
+
+describe('unsavedWork', () => {
+  it('rename: the close waits for the manifest write, and the rename on disk is whole', async () => {
+    const { storage, session, ids, requestClose, onDisk } = await setup();
+    const manifest = holdManifest(storage);
+
+    session.rename(ids[0]!, 'Gamma');
+    await manifest.reached; // the schema file is written, the manifest is not
+    const close = requestClose();
+    await settleAll();
+    expect(close.settled()).toBe(false);
+
+    manifest.release();
+    await close.result;
+
+    expect(await onDisk()).toEqual([
+      { id: ids[0], entry: 'Gamma', inFile: 'Gamma' },
+      { id: ids[1], entry: 'Beta', inFile: 'Beta' },
+    ]);
+  });
+
+  it('create: a close that comes before the first write of the operation is queued still waits', async () => {
+    const { storage, session, requestClose, onDisk } = await setup();
+    // `create` first makes sure the open schema is saved: that wait is not a write in the queue yet
+    const manifest = holdManifest(storage);
+    session.create('Gamma');
+    const close = requestClose();
+    await manifest.reached;
+    await settleAll();
+    expect(close.settled()).toBe(false);
+
+    manifest.release();
+    await close.result;
+    expect((await onDisk()).map((e) => e.entry)).toEqual(['Alpha', 'Beta', 'Gamma']);
+  });
+
+  it('a close waits for the write of the replaced session that was queued while the operation ran', async () => {
+    const { storage, session, requestClose } = await setup();
+    const replaced = opened(session);
+    const manifest = holdManifest(storage);
+    session.create('Gamma'); // the new schema file is written, the manifest is held
+    await manifest.reached;
+    const close = requestClose(); // the queue holds the creation only
+
+    edit(session, 'Late');
+    void replaced.persistence.save(); // queued behind the creation, after the close was asked
+    const file = holdSchemaFile(storage);
+    manifest.release();
+    await file.reached; // the creation is done, the session is replaced, its write is on the disk
+    await settleAll();
+    expect(opened(session)).not.toBe(replaced);
+    expect(close.settled()).toBe(false);
+
+    file.release();
+    await close.result;
+    expect(close.settled()).toBe(true);
+    expect(replaced.persistence.hasUnsavedChanges()).toBe(false);
+  });
+
+  it('a close during a switch waits for the schema that is open by the end of it', async () => {
+    const { storage, session, ids, requestClose } = await setup();
+    edit(session, 'Edited');
+    const file = holdSchemaFile(storage);
+    session.select(ids[1]!); // the save of the open schema is held
+    await file.reached;
+    const close = requestClose();
+    await settleAll();
+    expect(close.settled()).toBe(false);
+
+    file.release();
+    await close.result;
+    expect(close.settled()).toBe(true);
+    expect(opened(session).schemaId).toBe(ids[1]);
+  });
+
+  it('a failed operation does not hold the close back; its notice stays', async () => {
+    const { storage, session, ids, requestClose } = await setup();
+    vi.spyOn(storage, 'readText').mockRejectedValue(new Error('disk gone'));
+    session.rename(ids[0]!, 'Gamma');
+    const close = requestClose();
+    await close.result;
+
+    expect(close.settled()).toBe(true);
+    expect(state(session).notice?.kind).toBe('rename');
+  });
+
+  it('nothing is running and nothing is unsaved: the wait is over at once', async () => {
+    const { session, requestClose } = await setup();
+    const close = requestClose();
+    await settleAll();
+    expect(close.settled()).toBe(true);
+    expect(session.unsavedWork.hasUnsavedChanges()).toBe(false);
+    expect(session.unsavedWork.lastError()).toBeNull();
+  });
+
+  it('reads the current session: unsaved changes, a failed write, and the save that writes with autosave off', async () => {
+    const { storage, session } = await setup();
+    edit(session, 'Edited');
+    expect(session.unsavedWork.hasUnsavedChanges()).toBe(true);
+
+    storage.failOn('writeText', () => true, Infinity);
+    await session.unsavedWork.save();
+    expect(session.unsavedWork.lastError()).not.toBeNull();
+    expect(session.unsavedWork.hasUnsavedChanges()).toBe(true);
+
+    storage.clearFailures();
+    await session.unsavedWork.save();
+    expect(session.unsavedWork.lastError()).toBeNull();
+    expect(session.unsavedWork.hasUnsavedChanges()).toBe(false);
+  });
+
+  it('with no schema open: nothing unsaved, no error, flush and save settle', async () => {
+    const { session } = await setup({ schemas: [], started: false });
+    expect(session.unsavedWork.hasUnsavedChanges()).toBe(false);
+    expect(session.unsavedWork.lastError()).toBeNull();
+    await session.unsavedWork.flush();
+    await session.unsavedWork.save();
+  });
+
+  it('is one object for the whole life of the session', async () => {
+    const { session, ids } = await setup();
+    const work = session.unsavedWork;
+    session.select(ids[1]!);
+    await settleAll();
+    expect(session.unsavedWork).toBe(work);
+  });
+});

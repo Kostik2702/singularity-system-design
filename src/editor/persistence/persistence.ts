@@ -35,6 +35,11 @@ export interface Persistence {
    * `hasUnsavedChanges()`. Never rejects.
    */
   flush(): Promise<void>;
+  /**
+   * What a caller does before it drops the schema: `flush()`, then `save()` when something is still unsaved
+   * (autosave off, or the write failed). Resolves to true when nothing is left unsaved. Never rejects.
+   */
+  saveAll(): Promise<boolean>;
   hasUnsavedChanges(): boolean;
   /** Calls `listener` after every change of `status` or `lastError`. Returns the unsubscribe function. */
   subscribe(listener: () => void): () => void;
@@ -99,6 +104,9 @@ export function createPersistence(options: PersistenceOptions): Persistence {
   scheduler.begin();
   refresh();
 
+  const saveNow = () => scheduler.settle(() => true);
+  const flush = () => scheduler.settle(getAutosave);
+
   return {
     get status() {
       return status;
@@ -106,8 +114,13 @@ export function createPersistence(options: PersistenceOptions): Persistence {
     get lastError() {
       return writer.lastError;
     },
-    save: () => scheduler.settle(() => true),
-    flush: () => scheduler.settle(getAutosave),
+    save: saveNow,
+    flush,
+    saveAll: async () => {
+      await flush();
+      if (isDirty()) await saveNow();
+      return !isDirty();
+    },
     hasUnsavedChanges: isDirty,
     subscribe: (listener) => {
       listeners.add(listener);
