@@ -1,5 +1,6 @@
 mod atomic_write;
 mod durable;
+mod error;
 mod fs_scope;
 mod remove_entry;
 #[cfg(test)]

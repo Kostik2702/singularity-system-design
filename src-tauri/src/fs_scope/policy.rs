@@ -5,13 +5,11 @@ use tauri::utils::config::FsScope;
 use tauri::{Manager, Runtime, Webview};
 use tauri_plugin_fs::FsExt;
 
+use crate::error::CommandError;
+
 use super::fold::matches_folded;
 use super::grant::FsGrant;
 use super::real_path::resolve_real_path;
-
-pub(crate) fn forbidden(path: &Path) -> String {
-  format!("forbidden path: {}, it is not allowed by the fs scope", path.display())
-}
 
 /// What the fs plugin's `resolve_path` (tauri-plugin-fs 2.8.0 commands.rs:1552-1620) decides, built from
 /// the same two scopes: the one the folder dialog extends at run time and the one of the capability.
@@ -23,7 +21,10 @@ pub(crate) struct Policy {
 }
 
 impl Policy {
-  pub(crate) fn new<R: Runtime>(webview: &Webview<R>, grant: &FsGrant) -> Result<Self, String> {
+  pub(crate) fn new<R: Runtime>(
+    webview: &Webview<R>,
+    grant: &FsGrant,
+  ) -> Result<Self, CommandError> {
     Self::from_entries(webview, webview.fs_scope(), grant.allow(), grant.deny())
   }
 
@@ -33,7 +34,7 @@ impl Policy {
     runtime: tauri::fs::Scope,
     allow: Vec<PathBuf>,
     deny: Vec<PathBuf>,
-  ) -> Result<Self, String> {
+  ) -> Result<Self, CommandError> {
     // `plugins.fs.requireLiteralLeadingDot` of tauri.conf.json, the default of the plugin otherwise.
     let literal_dot = manager
       .config()
@@ -47,7 +48,7 @@ impl Policy {
       manager,
       &FsScope::Scope { allow, deny, require_literal_leading_dot: Some(literal_dot) },
     )
-    .map_err(|error| error.to_string())?;
+    .map_err(CommandError::Scope)?;
     Ok(Self { runtime, granted, literal_dot })
   }
 
@@ -69,14 +70,14 @@ impl Policy {
   /// folded (see `matches_forbidden_pattern`). `write_atomic` asks about the target and the
   /// temporary file, so the folder whose entry gets replaced is checked even when the target is a link
   /// that points elsewhere.
-  pub(crate) fn authorize(&self, path: &Path) -> Result<(), String> {
-    let real = resolve_real_path(path).map_err(|_| forbidden(path))?;
+  pub(crate) fn authorize(&self, path: &Path) -> Result<(), CommandError> {
+    let real = resolve_real_path(path).map_err(|_| CommandError::forbidden(path))?;
     self.decide(path, &real)
   }
 
   /// The decision of `authorize` for a path and its real location, which a test can give apart from each
   /// other without a link in the file system.
-  pub(crate) fn decide(&self, path: &Path, real: &Path) -> Result<(), String> {
+  pub(crate) fn decide(&self, path: &Path, real: &Path) -> Result<(), CommandError> {
     let is_forbidden = |scope: &tauri::fs::Scope| {
       matches_forbidden_pattern(scope, path, self.literal_dot)
         || matches_forbidden_pattern(scope, real, self.literal_dot)
@@ -85,7 +86,7 @@ impl Policy {
       || is_forbidden(&self.granted)
       || !(self.runtime.is_allowed(real) || self.granted.is_allowed(real))
     {
-      return Err(forbidden(path));
+      return Err(CommandError::forbidden(path));
     }
     Ok(())
   }
@@ -94,7 +95,7 @@ impl Policy {
   /// own name, and it is matched with the allowed patterns as it is. `decide` asks `Scope::is_allowed`, which
   /// resolves a link at the end first, so a link would be judged by what it points to; here it is judged by where
   /// the link itself is, which is what is removed.
-  pub(crate) fn decide_entry(&self, path: &Path, entry: &Path) -> Result<(), String> {
+  pub(crate) fn decide_entry(&self, path: &Path, entry: &Path) -> Result<(), CommandError> {
     let options = match_options(self.literal_dot);
     let entry: PathBuf = entry.components().collect();
     let is_allowed = |scope: &tauri::fs::Scope| {
@@ -104,7 +105,7 @@ impl Policy {
       || self.denies(&entry)
       || !(is_allowed(&self.runtime) || is_allowed(&self.granted))
     {
-      return Err(forbidden(path));
+      return Err(CommandError::forbidden(path));
     }
     Ok(())
   }
@@ -195,13 +196,17 @@ mod tests {
       .decide(&home.appconfig.join("b.json"), &home.appconfig.join("b.json"))
       .expect("an allowed file");
     // The path as given is the state file, what it leads to is allowed: the rename replaces the name.
-    let error = home.policy.decide(&state, &innocent).expect_err("as given");
+    let error = home.policy.decide(&state, &innocent).expect_err("as given").to_string();
     assert!(error.contains("forbidden path"), "{error}");
     // The path as given is innocent, what it leads to is the state file.
-    let error = home.policy.decide(&innocent, &state).expect_err("real location");
+    let error = home.policy.decide(&innocent, &state).expect_err("real location").to_string();
     assert!(error.contains("forbidden path"), "{error}");
     // Outside of the scope is refused by the real location alone.
-    let error = home.policy.decide(&innocent, &home.dir.path().join("x.txt")).expect_err("outside");
+    let error = home
+      .policy
+      .decide(&innocent, &home.dir.path().join("x.txt"))
+      .expect_err("outside")
+      .to_string();
     assert!(error.contains("forbidden path"), "{error}");
   }
 }

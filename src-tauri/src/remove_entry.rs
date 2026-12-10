@@ -28,20 +28,13 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use tauri::path::SafePathBuf;
 use tauri::{Runtime, Webview};
 
+use crate::error::CommandError;
 use crate::fs_scope::{
-  FOLDINGS, Folding, FsGrant, Policy, fold, forbidden, io_error, is_windows_alias, pattern_root,
-  resolve_real_path,
+  FOLDINGS, Folding, FsGrant, Policy, fold, is_windows_alias, pattern_root, resolve_real_path,
+  safe_path,
 };
-
-fn protected(path: &Path) -> String {
-  format!(
-    "protected path: {} is a root of the fs scope or holds one, it cannot be removed",
-    path.display()
-  )
-}
 
 /// The roots of both scopes (the one the dialog extends at run time, with what persisted-scope restored, and the
 /// one of the capability), each as written and as it really is on the disk.
@@ -102,13 +95,6 @@ fn holds_by_identity(_entry: &Path, _roots: &[PathBuf]) -> bool {
   false
 }
 
-/// The path of the request. Same refusal of `..` as the plugin's `SafeFilePath`.
-fn path_from_arg(raw: &str) -> Result<PathBuf, String> {
-  let path =
-    SafePathBuf::new(PathBuf::from(raw)).map_err(|reason| format!("forbidden path: {reason}"))?;
-  Ok(path.as_ref().to_path_buf())
-}
-
 /// A link is removed as a link (never `remove_dir_all`, which would have to be trusted not to follow it); on
 /// Windows a link to a folder is removed like a folder.
 fn remove_link(path: &Path) -> io::Result<()> {
@@ -120,66 +106,100 @@ fn remove_link(path: &Path) -> io::Result<()> {
 }
 
 /// What the command does after it has the request, the way the command does it: names are resolved on the disk.
-fn remove_checked(policy: &Policy, path: &Path) -> Result<(), String> {
+fn remove_checked(policy: &Policy, path: &Path) -> Result<(), CommandError> {
   remove_checked_with(policy, path, &|entry| fs::canonicalize(entry))
 }
 
-/// The scope check, the refusal of roots and of what holds them, the removal. `canonical` is what the system calls
-/// the entry (`fs::canonicalize`: on Windows the long name of `SINGUL~1`, on macOS the name as it is stored); a
-/// parameter, so that a test can stand in for a system that has two names for a file.
+/// The scope check, the refusal of roots and of what holds them, the removal, one stage after the other (the
+/// order is the order of the refusals: of two reasons to refuse, the earlier one is the text the page gets).
+/// `canonical` is what the system calls the entry (`fs::canonicalize`: on Windows the long name of `SINGUL~1`, on
+/// macOS the name as it is stored); a parameter, so that a test can stand in for a system that has two names for a
+/// file.
 fn remove_checked_with(
   policy: &Policy,
   path: &Path,
   canonical: &dyn Fn(&Path) -> io::Result<PathBuf>,
-) -> Result<(), String> {
+) -> Result<(), CommandError> {
   // `.` and a slash at the end or doubled are no part of the entry: the same path with the components as they are.
   let path: PathBuf = path.components().collect();
+  let entry = locate_entry(policy, &path)?;
+  let real = system_name(policy, &path, &entry, canonical)?;
+  ensure_holds_no_root(policy, &path, &entry, real.as_deref())?;
+  remove_on_disk(&entry)
+}
+
+/// The entry the normalized `path` stands for: the real folder it is in, then its own name, after the names Windows
+/// turns into others are refused and the scope has been asked. A link at the end stays a link, so what is checked
+/// and what is removed is the link, never what it points to.
+fn locate_entry(policy: &Policy, path: &Path) -> Result<PathBuf, CommandError> {
   let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else {
-    return Err(format!("no file name in path: {}", path.display()));
+    return Err(CommandError::no_file_name(path));
   };
   if is_windows_alias(name) {
-    return Err(forbidden(&path));
+    return Err(CommandError::forbidden(path));
   }
-  // The entry: the real folder it is in, then its own name. A link at the end stays a link, so what is checked and
-  // what is removed is the link, never what it points to.
-  let entry = resolve_real_path(parent).map_err(|_| forbidden(&path))?.join(name);
-  policy.decide_entry(&path, &entry)?;
+  let entry = resolve_real_path(parent).map_err(|_| CommandError::forbidden(path))?.join(name);
+  policy.decide_entry(path, &entry)?;
+  Ok(entry)
+}
 
-  // The last name is the one of the request, and the system may spell it another way (`SINGUL~1`), so what is not a
-  // link is also asked for the name the system gives it, and that name is held to the same rules: the forbidden
-  // patterns (`PERSIS~1` is `.persisted-scope`) and the roots. A link has no other name that matters: it is itself
-  // what goes, not what it leads to. An entry that is there but cannot be asked is refused, not taken for no root.
-  let on_disk = fs::symlink_metadata(&entry);
+/// The last name is the one of the request, and the system may spell it another way (`SINGUL~1`), so what is not a
+/// link is also asked for the name the system gives it, and that name is held to the forbidden patterns
+/// (`PERSIS~1` is `.persisted-scope`). A link has no other name that matters: it is itself what goes, not what it
+/// leads to, so it answers `None`, and so does an entry that is not there. An entry that is there but cannot be
+/// asked is refused, not taken for no root.
+fn system_name(
+  policy: &Policy,
+  path: &Path,
+  entry: &Path,
+  canonical: &dyn Fn(&Path) -> io::Result<PathBuf>,
+) -> Result<Option<PathBuf>, CommandError> {
+  let on_disk = fs::symlink_metadata(entry);
   let real = if on_disk.as_ref().is_ok_and(|m| m.file_type().is_symlink()) {
     None
   } else {
-    match canonical(&entry) {
+    match canonical(entry) {
       Ok(real) => Some(real),
-      Err(_) if on_disk.is_ok() => return Err(forbidden(&path)),
+      Err(_) if on_disk.is_ok() => return Err(CommandError::forbidden(path)),
       Err(_) => None,
     }
   };
   if real.as_ref().is_some_and(|real| policy.denies(real)) {
-    return Err(forbidden(&path));
+    return Err(CommandError::forbidden(path));
   }
-  let roots = scope_roots(policy);
-  let by_name = roots.iter().any(|root| holds_by_name(&entry, root));
-  let by_canonical_name =
-    real.as_ref().is_some_and(|real| roots.iter().any(|root| holds_by_name(real, root)));
-  let by_identity = holds_by_identity(&entry, &roots);
-  if by_name || by_canonical_name || by_identity {
-    return Err(protected(&path));
-  }
+  Ok(real)
+}
 
-  let meta = fs::symlink_metadata(&entry).map_err(|e| io_error("remove", &entry, e))?;
+/// The entry, and the name the system gives it, are held to the roots of the scope: neither is one, nor holds one,
+/// by name or by what it is on the disk.
+fn ensure_holds_no_root(
+  policy: &Policy,
+  path: &Path,
+  entry: &Path,
+  system_name: Option<&Path>,
+) -> Result<(), CommandError> {
+  let roots = scope_roots(policy);
+  let by_name = roots.iter().any(|root| holds_by_name(entry, root));
+  let by_system_name =
+    system_name.is_some_and(|real| roots.iter().any(|root| holds_by_name(real, root)));
+  let by_identity = holds_by_identity(entry, &roots);
+  if by_name || by_system_name || by_identity {
+    return Err(CommandError::protected(path));
+  }
+  Ok(())
+}
+
+/// What the entry is is asked again, as late as possible: it is what decides how it goes.
+fn remove_on_disk(entry: &Path) -> Result<(), CommandError> {
+  let meta = fs::symlink_metadata(entry).map_err(|e| CommandError::io("remove", entry, e))?;
   let removed = if meta.file_type().is_symlink() {
-    remove_link(&entry)
+    remove_link(entry)
   } else if meta.is_dir() {
-    fs::remove_dir_all(&entry)
+    fs::remove_dir_all(entry)
   } else {
-    fs::remove_file(&entry)
+    fs::remove_file(entry)
   };
-  removed.map_err(|e| io_error("remove", &entry, e))
+  removed.map_err(|e| CommandError::io("remove", entry, e))
 }
 
 /// Argument `path`: the file or folder to remove (a folder with everything in it).
@@ -188,8 +208,8 @@ pub(crate) async fn remove_entry<R: Runtime>(
   webview: Webview<R>,
   grant: FsGrant,
   path: String,
-) -> Result<(), String> {
-  let path = path_from_arg(&path)?;
+) -> Result<(), CommandError> {
+  let path = safe_path(path)?;
   let policy = Policy::new(&webview, &grant)?;
   remove_checked(&policy, &path)
 }
@@ -204,14 +224,16 @@ mod tests {
   }
 
   fn assert_protected(home: &Home, path: &Path) {
-    let error =
-      remove_checked(&home.policy, path).expect_err(&format!("{} must be refused", path.display()));
+    let error = remove_checked(&home.policy, path)
+      .expect_err(&format!("{} must be refused", path.display()))
+      .to_string();
     assert!(error.starts_with("protected path"), "{}: {error}", path.display());
   }
 
   fn assert_forbidden(home: &Home, path: &Path) {
-    let error =
-      remove_checked(&home.policy, path).expect_err(&format!("{} must be refused", path.display()));
+    let error = remove_checked(&home.policy, path)
+      .expect_err(&format!("{} must be refused", path.display()))
+      .to_string();
     assert!(error.contains("forbidden path"), "{}: {error}", path.display());
   }
 
@@ -269,8 +291,9 @@ mod tests {
   #[test]
   fn a_missing_path_is_an_error_and_nothing_is_created() {
     let home = Home::new("rm-missing");
-    let error =
-      remove_checked(&home.policy, &home.projects().join("nothing")).expect_err("missing");
+    let error = remove_checked(&home.policy, &home.projects().join("nothing"))
+      .expect_err("missing")
+      .to_string();
     assert!(error.contains("No such file"), "{error}");
     assert!(home.dir.names(&home.projects()).is_empty());
   }
@@ -294,7 +317,7 @@ mod tests {
     let upper = home.documents.join("SINGULARITY-SYSTEM-DESIGN");
     // The same folder on a file system that does not tell the case apart (macOS, Windows), a name that does not
     // exist on one that does: refused in both, the scope itself answers differently there.
-    let error = remove_checked(&home.policy, &upper).expect_err("upper case");
+    let error = remove_checked(&home.policy, &upper).expect_err("upper case").to_string();
     assert!(error.contains("protected path") || error.contains("forbidden path"), "{error}");
     if cfg!(any(target_os = "macos", windows)) {
       assert!(error.starts_with("protected path"), "{error}");
@@ -415,9 +438,9 @@ mod tests {
   #[test]
   fn refuses_a_parent_component_and_the_names_windows_changes() {
     let home = Home::new("rm-names");
-    assert!(path_from_arg("/a/../b").is_err());
-    assert!(path_from_arg("..").is_err());
-    assert!(path_from_arg("/a/b").is_ok());
+    assert!(safe_path("/a/../b".to_string()).is_err());
+    assert!(safe_path("..".to_string()).is_err());
+    assert!(safe_path("/a/b".to_string()).is_ok());
     write(&home.projects().join("a.json"));
     assert_forbidden(&home, &home.projects().join("a.json."));
     assert_forbidden(&home, &home.projects().join("a.json:stream"));
@@ -573,12 +596,14 @@ mod tests {
       config.join("COMSIN~1"),
     ] {
       let error = remove_checked_with(&home.policy, &path, &short_names)
-        .expect_err(&format!("{} must be refused", path.display()));
+        .expect_err(&format!("{} must be refused", path.display()))
+        .to_string();
       assert!(error.starts_with("protected path"), "{}: {error}", path.display());
     }
     // A short name of what holds no root is no root: the removal goes on (and finds nothing under that name here).
     let error = remove_checked_with(&home.policy, &home.documents.join("OTHER~1"), &short_names)
-      .expect_err("nothing of that name");
+      .expect_err("nothing of that name")
+      .to_string();
     assert!(error.contains("No such file"), "{error}");
     assert_intact(&kept);
     assert!(home.projects().exists() && home.appconfig.exists());
@@ -667,8 +692,9 @@ mod tests {
       }
     };
     let short = home.appconfig.join("PERSIS~1");
-    let error =
-      remove_checked_with(&home.policy, &short, &resolver).expect_err("forbidden by its long name");
+    let error = remove_checked_with(&home.policy, &short, &resolver)
+      .expect_err("forbidden by its long name")
+      .to_string();
     assert!(error.contains("forbidden path"), "{error}");
     assert!(state.exists());
     // The same file under its own name is refused too.
@@ -685,13 +711,15 @@ mod tests {
     write(&home.projects().join("f.json"));
     let fails = |_: &Path| -> io::Result<PathBuf> { Err(io::Error::other("no name")) };
     for path in [&folder, &home.projects().join("f.json")] {
-      let error = remove_checked_with(&home.policy, path, &fails).expect_err("fail closed");
+      let error =
+        remove_checked_with(&home.policy, path, &fails).expect_err("fail closed").to_string();
       assert!(error.contains("forbidden path"), "{}: {error}", path.display());
     }
     assert!(folder.join("a.json").exists() && home.projects().join("f.json").exists());
     // What is not there is not asked about: the removal says so.
     let error = remove_checked_with(&home.policy, &home.projects().join("none"), &fails)
-      .expect_err("missing");
+      .expect_err("missing")
+      .to_string();
     assert!(error.contains("No such file"), "{error}");
     assert_intact(&kept);
   }

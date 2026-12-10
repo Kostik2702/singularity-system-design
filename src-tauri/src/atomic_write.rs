@@ -33,11 +33,11 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use tauri::ipc::{InvokeBody, Request};
-use tauri::path::SafePathBuf;
 use tauri::{Runtime, Webview};
 
 use crate::durable::{HOST_UNSUPPORTED, flush_folder, sync_file, tolerate_unsupported};
-use crate::fs_scope::{FsGrant, Policy, forbidden, io_error, is_windows_alias};
+use crate::error::CommandError;
+use crate::fs_scope::{FsGrant, Policy, is_windows_alias, safe_path};
 
 /// `.<name>.<nonce>.tmp`, the nonce being `<pid>g<start>g<counter>` in hex (`g` cannot be a digit, so the
 /// parts never run together): the shape `isTempFileName` (src/storage/adapters/temp-file-name.ts,
@@ -69,8 +69,8 @@ fn temp_name_of(name: &std::ffi::OsStr, pid: u32, start: u32, count: u32) -> OsS
 fn write_atomic(
   target: &Path,
   data: &[u8],
-  authorize: &dyn Fn(&Path) -> Result<(), String>,
-) -> Result<(), String> {
+  authorize: &dyn Fn(&Path) -> Result<(), CommandError>,
+) -> Result<(), CommandError> {
   write_atomic_with(target, data, authorize, &sync_file, &flush_folder)
 }
 
@@ -80,16 +80,16 @@ fn write_atomic(
 fn write_atomic_with(
   target: &Path,
   data: &[u8],
-  authorize: &dyn Fn(&Path) -> Result<(), String>,
+  authorize: &dyn Fn(&Path) -> Result<(), CommandError>,
   flush_file: &dyn Fn(&fs::File) -> io::Result<()>,
   flush_dir: &dyn Fn(&Path) -> io::Result<()>,
-) -> Result<(), String> {
+) -> Result<(), CommandError> {
   if target.file_name().is_some_and(is_windows_alias) {
-    return Err(forbidden(target));
+    return Err(CommandError::forbidden(target));
   }
   authorize(target)?;
   let (Some(dir), Some(name)) = (target.parent(), target.file_name()) else {
-    return Err(format!("no file name in path: {}", target.display()));
+    return Err(CommandError::no_file_name(target));
   };
   let temp = dir.join(temp_name(name));
   authorize(&temp)?;
@@ -99,17 +99,17 @@ fn write_atomic_with(
     .write(true)
     .create_new(true)
     .open(&temp)
-    .map_err(|e| io_error("create the temporary file", &temp, e))?;
+    .map_err(|e| CommandError::io("create the temporary file", &temp, e))?;
   let flushed = file
     .write_all(data)
     .and_then(|()| tolerate_unsupported(HOST_UNSUPPORTED, flush_file(&file)))
-    .map_err(|e| io_error("write", &temp, e));
+    .map_err(|e| CommandError::io("write", &temp, e));
   let written = match flushed {
     Ok(None) => Ok(()),
     Ok(Some(error)) => {
       eprintln!(
         "write_file_atomic: {}",
-        io_error("flush (not supported here, written without it)", &temp, error)
+        CommandError::io("flush (not supported here, written without it)", &temp, error)
       );
       Ok(())
     }
@@ -118,8 +118,11 @@ fn write_atomic_with(
   // The handle is closed before the rename (Windows cannot rename an open file).
   drop(file);
   let swapped = written.and_then(|()| {
-    fs::rename(&temp, target)
-      .map_err(|e| format!("failed to replace {} with {}: {e}", target.display(), temp.display()))
+    fs::rename(&temp, target).map_err(|source| CommandError::Replace {
+      target: target.to_path_buf(),
+      temp: temp.clone(),
+      source,
+    })
   });
   if let Err(error) = swapped {
     let _ = fs::remove_file(&temp);
@@ -129,13 +132,13 @@ fn write_atomic_with(
   // is not a failed write: the data is in place, only the durability of the rename itself through a power
   // loss is not guaranteed. Reporting it would show "not saved" for a file that is saved.
   if let Err(error) = flush_dir(dir) {
-    eprintln!("write_file_atomic: {}", io_error("flush the folder", dir, error));
+    eprintln!("write_file_atomic: {}", CommandError::io("flush the folder", dir, error));
   }
   Ok(())
 }
 
 /// `%XX` escapes of a header value (what JS `encodeURIComponent` made) back to the path.
-fn decode_path(raw: &[u8]) -> Result<String, String> {
+fn decode_path(raw: &[u8]) -> Result<String, CommandError> {
   let mut bytes = Vec::with_capacity(raw.len());
   let mut rest = raw.iter();
   while let Some(&byte) = rest.next() {
@@ -144,21 +147,20 @@ fn decode_path(raw: &[u8]) -> Result<String, String> {
       continue;
     }
     let hex = |b: Option<&u8>| {
-      b.and_then(|b| (*b as char).to_digit(16)).ok_or("bad percent escape in the path")
+      b.and_then(|b| (*b as char).to_digit(16))
+        .ok_or(CommandError::BadRequest("bad percent escape in the path"))
     };
     let high = hex(rest.next())?;
     let low = hex(rest.next())?;
     // Two hex digits: at most 0xFF.
     bytes.push((high * 16 + low) as u8);
   }
-  String::from_utf8(bytes).map_err(|_| "path is not a valid UTF-8".to_string())
+  String::from_utf8(bytes).map_err(|_| CommandError::BadRequest("path is not a valid UTF-8"))
 }
 
-/// The path of the request header. Same refusal of `..` as the plugin's `SafeFilePath`.
-fn path_from_header(raw: &[u8]) -> Result<PathBuf, String> {
-  let path = SafePathBuf::new(PathBuf::from(decode_path(raw)?))
-    .map_err(|reason| format!("forbidden path: {reason}"))?;
-  Ok(path.as_ref().to_path_buf())
+/// The path of the request header.
+fn path_from_header(raw: &[u8]) -> Result<PathBuf, CommandError> {
+  safe_path(decode_path(raw)?)
 }
 
 /// Request: raw body = the bytes, header `path` = the percent-encoded path (like the plugin's `write_file`).
@@ -167,11 +169,11 @@ pub(crate) async fn write_file_atomic<R: Runtime>(
   webview: Webview<R>,
   grant: FsGrant,
   request: Request<'_>,
-) -> Result<(), String> {
-  let raw = request.headers().get("path").ok_or("missing file path")?;
+) -> Result<(), CommandError> {
+  let raw = request.headers().get("path").ok_or(CommandError::BadRequest("missing file path"))?;
   let path = path_from_header(raw.as_bytes())?;
   let InvokeBody::Raw(data) = request.body() else {
-    return Err("unexpected invoke body".into());
+    return Err(CommandError::BadRequest("unexpected invoke body"));
   };
   let policy = Policy::new(&webview, &grant)?;
   write_atomic(&path, data, &|p| policy.authorize(p))
@@ -184,13 +186,14 @@ mod tests {
   use crate::durable::spy::{FLUSHED_FILES, FLUSHED_FOLDERS};
   use crate::fs_scope::resolve_real_path;
   use crate::test_support::{Home, TestDir, header_for, ipc_app, percent};
+  use tauri::path::SafePathBuf;
 
   /// Allows everything that really lies below `root`, resolving links like `Policy::authorize` does.
-  fn below(root: &Path) -> impl Fn(&Path) -> Result<(), String> {
+  fn below(root: &Path) -> impl Fn(&Path) -> Result<(), CommandError> {
     let root = fs::canonicalize(root).expect("root");
     move |path| {
-      let real = resolve_real_path(path).map_err(|_| forbidden(path))?;
-      if real.starts_with(&root) { Ok(()) } else { Err(forbidden(path)) }
+      let real = resolve_real_path(path).map_err(|_| CommandError::forbidden(path))?;
+      if real.starts_with(&root) { Ok(()) } else { Err(CommandError::forbidden(path)) }
     }
   }
 
@@ -228,7 +231,8 @@ mod tests {
     let root = TestDir::new("allowed");
     let outside = TestDir::new("outside");
     let target = outside.path().join("a.json");
-    let error = write_atomic(&target, b"x", &below(root.path())).expect_err("must refuse");
+    let error =
+      write_atomic(&target, b"x", &below(root.path())).expect_err("must refuse").to_string();
     assert!(error.contains("forbidden path"), "{error}");
     assert!(outside.names(outside.path()).is_empty());
     assert!(root.names(root.path()).is_empty());
@@ -242,9 +246,9 @@ mod tests {
     // A scope that, like a literal-leading-dot scope, lets the target through but not a hidden sibling.
     let no_hidden = |path: &Path| {
       let hidden = path.file_name().is_some_and(|n| n.to_string_lossy().starts_with('.'));
-      if hidden { Err(forbidden(path)) } else { Ok(()) }
+      if hidden { Err(CommandError::forbidden(path)) } else { Ok(()) }
     };
-    let error = write_atomic(&target, b"new", &no_hidden).expect_err("must refuse");
+    let error = write_atomic(&target, b"new", &no_hidden).expect_err("must refuse").to_string();
     assert!(error.contains("forbidden path"), "{error}");
     assert_eq!(fs::read(&target).expect("read"), b"old");
     assert_eq!(dir.names(dir.path()), ["a.json"]);
@@ -257,7 +261,8 @@ mod tests {
     let target = dir.path().join("taken");
     fs::create_dir(&target).expect("dir");
     fs::write(target.join("inner.txt"), b"keep").expect("seed");
-    let error = write_atomic(&target, b"new", &below(dir.path())).expect_err("rename must fail");
+    let error =
+      write_atomic(&target, b"new", &below(dir.path())).expect_err("rename must fail").to_string();
     assert!(error.contains("failed to replace"), "{error}");
     assert_eq!(dir.names(dir.path()), ["taken"]);
     assert_eq!(fs::read(target.join("inner.txt")).expect("read"), b"keep");
@@ -267,7 +272,7 @@ mod tests {
   fn a_missing_folder_is_an_error_and_creates_nothing() {
     let dir = TestDir::new("nofolder");
     let target = dir.path().join("missing").join("a.json");
-    let error = write_atomic(&target, b"x", &below(dir.path())).expect_err("must fail");
+    let error = write_atomic(&target, b"x", &below(dir.path())).expect_err("must fail").to_string();
     assert!(error.contains("failed to create the temporary file"), "{error}");
     assert!(dir.names(dir.path()).is_empty());
   }
@@ -275,7 +280,7 @@ mod tests {
   #[test]
   fn a_path_without_a_file_name_is_refused() {
     let dir = TestDir::new("noname");
-    let error = write_atomic(Path::new("/"), b"x", &|_| Ok(())).expect_err("must fail");
+    let error = write_atomic(Path::new("/"), b"x", &|_| Ok(())).expect_err("must fail").to_string();
     assert!(error.contains("no file name"), "{error}");
     assert!(dir.names(dir.path()).is_empty());
   }
@@ -328,8 +333,8 @@ mod tests {
 
   #[test]
   fn decodes_what_encode_uri_component_makes() {
-    assert_eq!(decode_path(b"/a%20b/%D0%BF%D1%80.json").as_deref(), Ok("/a b/пр.json"));
-    assert_eq!(decode_path(b"C%3A%5Cx").as_deref(), Ok("C:\\x"));
+    assert_eq!(decode_path(b"/a%20b/%D0%BF%D1%80.json").ok().as_deref(), Some("/a b/пр.json"));
+    assert_eq!(decode_path(b"C%3A%5Cx").ok().as_deref(), Some("C:\\x"));
     assert!(decode_path(b"/a%2").is_err());
     assert!(decode_path(b"/a%zz").is_err());
     assert!(decode_path(b"%ff").is_err());
@@ -347,7 +352,8 @@ mod tests {
     let outside = TestDir::new("link-outside");
     std::os::unix::fs::symlink(outside.path(), root.path().join("link")).expect("symlink");
     let target = root.path().join("link").join("a.json");
-    let error = write_atomic(&target, b"x", &below(root.path())).expect_err("must refuse");
+    let error =
+      write_atomic(&target, b"x", &below(root.path())).expect_err("must refuse").to_string();
     assert!(error.contains("forbidden path"), "{error}");
     assert!(outside.names(outside.path()).is_empty());
   }
@@ -360,7 +366,8 @@ mod tests {
     let victim = outside.path().join("victim.txt");
     std::os::unix::fs::symlink(&victim, root.path().join("a.json")).expect("symlink");
     let error = write_atomic(&root.path().join("a.json"), b"x", &below(root.path()))
-      .expect_err("must refuse");
+      .expect_err("must refuse")
+      .to_string();
     assert!(error.contains("forbidden path"), "{error}");
     assert!(!victim.exists());
     assert!(outside.names(outside.path()).is_empty());
@@ -376,7 +383,8 @@ mod tests {
     fs::write(&inside, b"old").expect("seed");
     let link = outside.path().join("link.txt");
     std::os::unix::fs::symlink(&inside, &link).expect("symlink");
-    let error = write_atomic(&link, b"new", &below(root.path())).expect_err("must refuse");
+    let error =
+      write_atomic(&link, b"new", &below(root.path())).expect_err("must refuse").to_string();
     assert!(error.contains("forbidden path"), "{error}");
     assert_eq!(fs::read(&inside).expect("read"), b"old");
     assert!(fs::symlink_metadata(&link).expect("meta").file_type().is_symlink());
@@ -418,7 +426,8 @@ mod tests {
     let target = dir.path().join("taken");
     fs::create_dir(&target).expect("dir");
     let error = write_atomic_with(&target, b"new", &below(dir.path()), &sync_file, &|_| Ok(()))
-      .expect_err("rename must fail");
+      .expect_err("rename must fail")
+      .to_string();
     assert!(error.contains("failed to replace"), "{error}");
   }
 
@@ -470,7 +479,8 @@ mod tests {
             folder_flushed.set(true);
             Ok(())
           })
-          .expect_err("a real failure must fail the write");
+          .expect_err("a real failure must fail the write")
+          .to_string();
         assert!(error.contains("failed to write"), "{code}: {error}");
         assert!(!folder_flushed.get(), "{code}: nothing was replaced, nothing to flush");
         match old {
@@ -525,7 +535,7 @@ mod tests {
     assert_eq!(flushed.iter().filter(|(is_file, _)| *is_file).collect::<Vec<_>>(), [&(true, 5)]);
     // A refused write flushes nothing.
     FLUSHED_FILES.with(|files| files.borrow_mut().clear());
-    assert!(write_atomic(&target, b"x", &|p| Err(forbidden(p))).is_err());
+    assert!(write_atomic(&target, b"x", &|p| Err(CommandError::forbidden(p))).is_err());
     assert!(FLUSHED_FILES.with(|files| files.borrow().is_empty()));
   }
 
@@ -539,8 +549,9 @@ mod tests {
 
   impl HomeWrite for Home {
     fn write(&self, path: &Path, data: &[u8]) -> Result<(), String> {
-      let path = path_from_header(path.to_str().expect("utf-8").as_bytes())?;
-      write_atomic(&path, data, &|p| self.policy.authorize(p))
+      let path =
+        path_from_header(path.to_str().expect("utf-8").as_bytes()).map_err(|e| e.to_string())?;
+      write_atomic(&path, data, &|p| self.policy.authorize(p)).map_err(|e| e.to_string())
     }
   }
 
@@ -572,7 +583,7 @@ mod tests {
       home.appconfig.with_file_name("other-app").join("x.txt"),
     ];
     for target in outside {
-      let error = home.write(&target, b"x").expect_err("must refuse");
+      let error = home.write(&target, b"x").expect_err("must refuse").to_string();
       assert!(error.contains("forbidden path"), "{target:?}: {error}");
       assert!(!target.exists(), "{target:?}");
     }
@@ -584,7 +595,7 @@ mod tests {
   fn the_real_scope_refuses_the_state_file_of_the_scope_under_any_case() {
     let home = Home::new("real-state");
     for name in [".persisted-scope", ".PERSISTED-SCOPE", ".Persisted-Scope", ".persisted-SCOPE"] {
-      let error = home.write(&home.appconfig.join(name), b"attacker").expect_err(name);
+      let error = home.write(&home.appconfig.join(name), b"attacker").expect_err(name).to_string();
       assert!(error.contains("forbidden path"), "{name}: {error}");
     }
     assert!(home.dir.names(&home.appconfig).is_empty());
@@ -606,7 +617,7 @@ mod tests {
   fn the_real_scope_refuses_a_parent_component() {
     let home = Home::new("real-dotdot");
     let escape = home.projects().join("..").join("x.txt");
-    let error = home.write(&escape, b"x").expect_err("must refuse");
+    let error = home.write(&escape, b"x").expect_err("must refuse").to_string();
     assert!(error.contains("forbidden path"), "{error}");
     // Without the header check the resolution of the path alone still puts it outside.
     assert!(home.policy.authorize(&escape).is_err());
@@ -619,8 +630,10 @@ mod tests {
     let home = Home::new("real-links");
     let outside = TestDir::new("real-links-outside");
     std::os::unix::fs::symlink(outside.path(), home.projects().join("out")).expect("symlink");
-    let error =
-      home.write(&home.projects().join("out").join("a.json"), b"x").expect_err("must refuse");
+    let error = home
+      .write(&home.projects().join("out").join("a.json"), b"x")
+      .expect_err("must refuse")
+      .to_string();
     assert!(error.contains("forbidden path"), "{error}");
     assert!(outside.names(outside.path()).is_empty());
 
@@ -630,7 +643,8 @@ mod tests {
       home.appconfig.join("innocent.json"),
     )
     .expect("symlink");
-    let error = home.write(&home.appconfig.join("innocent.json"), b"x").expect_err("must refuse");
+    let error =
+      home.write(&home.appconfig.join("innocent.json"), b"x").expect_err("must refuse").to_string();
     assert!(error.contains("forbidden path"), "{error}");
     assert!(!home.appconfig.join(".persisted-scope").exists());
   }
@@ -645,7 +659,7 @@ mod tests {
     assert_eq!(flushed, [dir.path().to_path_buf()]);
     // A refused write flushes nothing.
     FLUSHED_FOLDERS.with(|folders| folders.borrow_mut().clear());
-    assert!(write_atomic(&target, b"x", &|p| Err(forbidden(p))).is_err());
+    assert!(write_atomic(&target, b"x", &|p| Err(CommandError::forbidden(p))).is_err());
     assert!(FLUSHED_FOLDERS.with(|folders| folders.borrow().is_empty()));
   }
 
@@ -666,7 +680,7 @@ mod tests {
       ".persisted\u{200D}-scope", // a zero width joiner
       ".persisted-scope\u{00AD}", // a soft hyphen
     ] {
-      let error = home.write(&home.appconfig.join(name), b"attacker").expect_err(name);
+      let error = home.write(&home.appconfig.join(name), b"attacker").expect_err(name).to_string();
       assert!(error.contains("forbidden path"), "{name}: {error}");
     }
     assert!(home.dir.names(&home.appconfig).is_empty());
@@ -678,7 +692,7 @@ mod tests {
     let on_disk = home.appconfig.join(".persi\u{017F}ted-\u{017F}cope");
     fs::write(&on_disk, b"saved").expect("seed");
     for name in [".PERSISTED-SCOPE", ".persisted-scope", ".persi\u{017F}ted-\u{017F}cope"] {
-      let error = home.write(&home.appconfig.join(name), b"attacker").expect_err(name);
+      let error = home.write(&home.appconfig.join(name), b"attacker").expect_err(name).to_string();
       assert!(error.contains("forbidden path"), "{name}: {error}");
     }
     assert_eq!(fs::read(&on_disk).expect("read"), b"saved");
@@ -696,7 +710,7 @@ mod tests {
     for name in [".persisted-scope", ".persi\u{017F}ted-\u{017F}cope"] {
       let link = home.appconfig.join(name);
       std::os::unix::fs::symlink(&inside, &link).expect("symlink");
-      let error = home.write(&link, b"attacker").expect_err(name);
+      let error = home.write(&link, b"attacker").expect_err(name).to_string();
       assert!(error.contains("forbidden path"), "{name}: {error}");
       assert!(fs::symlink_metadata(&link).expect("meta").file_type().is_symlink(), "{name}");
       fs::remove_file(&link).expect("remove link");
@@ -709,7 +723,7 @@ mod tests {
     // The capability forbids nothing today; the check of its forbidden paths is tested with one that does.
     let home = Home::with_deny("real-deny", &["secret.txt"]);
     for name in ["secret.txt", "SECRET.TXT", "\u{017F}ecret.txt", "secret.txt\u{200D}"] {
-      let error = home.write(&home.appconfig.join(name), b"x").expect_err(name);
+      let error = home.write(&home.appconfig.join(name), b"x").expect_err(name).to_string();
       assert!(error.contains("forbidden path"), "{name}: {error}");
     }
     assert!(home.dir.names(&home.appconfig).is_empty());
@@ -735,7 +749,7 @@ mod tests {
         "settings.json::$DATA",
         "a:b.json",
       ] {
-        let error = home.write(&folder.join(name), b"x").expect_err(name);
+        let error = home.write(&folder.join(name), b"x").expect_err(name).to_string();
         assert!(error.contains("forbidden path"), "{name}: {error}");
       }
       assert!(
@@ -779,7 +793,8 @@ mod tests {
       Ok(())
     };
     for name in ["a.json.", "a.json ", "a.json:stream", "a.json::$DATA", "a:b", "x.", "x "] {
-      let error = write_atomic(&dir.path().join(name), b"x", &allow_all).expect_err(name);
+      let error =
+        write_atomic(&dir.path().join(name), b"x", &allow_all).expect_err(name).to_string();
       assert!(error.contains("forbidden path"), "{name}: {error}");
     }
     assert!(dir.names(dir.path()).is_empty());
@@ -800,7 +815,7 @@ mod tests {
     for name in
       ["\u{F029}persisted-scope", "\u{F029}PERSISTED-SCOPE", "\u{F029}persi\u{017F}ted-scope"]
     {
-      let error = home.write(&home.appconfig.join(name), b"attacker").expect_err(name);
+      let error = home.write(&home.appconfig.join(name), b"attacker").expect_err(name).to_string();
       assert!(error.contains("forbidden path"), "{name}: {error}");
     }
     assert!(home.dir.names(&home.appconfig).is_empty());
@@ -826,7 +841,8 @@ mod tests {
         format!("{mark}.persisted-scope"),
         format!(".persisted-scope{mark}"),
       ] {
-        let error = home.write(&home.appconfig.join(&name), b"attacker").expect_err(&name);
+        let error =
+          home.write(&home.appconfig.join(&name), b"attacker").expect_err(&name).to_string();
         assert!(error.contains("forbidden path"), "U+{code:04X} {name:?}: {error}");
       }
     }
@@ -848,7 +864,7 @@ mod tests {
       "q\u{FF1F}.txt",
       "q?.txt",
     ] {
-      let error = home.write(&home.appconfig.join(name), b"x").expect_err(name);
+      let error = home.write(&home.appconfig.join(name), b"x").expect_err(name).to_string();
       assert!(error.contains("forbidden path"), "{name}: {error}");
     }
     assert!(home.dir.names(&home.appconfig).is_empty());
@@ -914,7 +930,7 @@ mod tests {
       (4, "a full-width one"),
       (5, "outside"),
     ] {
-      let error = results[index].as_ref().expect_err(what);
+      let error = results[index].as_ref().expect_err(what).to_string();
       assert!(error.contains("forbidden path"), "{what}: {error}");
     }
     assert_eq!(dir.names(&allowed), ["ok.json"]);
