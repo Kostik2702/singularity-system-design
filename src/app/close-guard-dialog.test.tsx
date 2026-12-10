@@ -5,12 +5,18 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { sampleSchema } from '../canvas/fixtures';
 import { stubSheetDom } from '../canvas/fixtures-dom';
 import { AUTOSAVE_DELAY_MS } from '../editor';
-import { AppContextProvider, type UnsavedWork } from '../features/app-context';
+import { AppContextProvider, ProjectOpError, type UnsavedWork } from '../features/app-context';
 import { fakeAppContext } from '../features/app-context/test-support';
 import { EditorScreen } from '../features/editor/screen';
 import { i18n, initI18n, setLanguage } from '../i18n';
 import { MemoryStorage } from '../storage/adapters/memory/memory-storage';
-import { createProject, createSchema, saveSchema, type Project } from '../storage/projects';
+import {
+  createProject,
+  createSchema,
+  saveSchema,
+  type Project,
+  type ProjectErrorCode,
+} from '../storage/projects';
 import { DEFAULT_SETTINGS } from '../storage/settings';
 import { ScriptedStorage } from '../storage/testing/scripted-storage';
 import { CLOSE_WAIT_LIMIT_MS, createCloseGuard } from './close-guard';
@@ -71,12 +77,18 @@ describe('CloseGuardDialog', () => {
     }
 
     it('names the file in the language of the interface, without the technical string', async () => {
-      const error = Object.assign(new Error('Project operation failed: io (/notes/a.json)'), {
-        projectError: { code: 'io', path: '/notes/a.json' },
-      });
+      const error = new ProjectOpError({ code: 'io', path: '/notes/a.json' });
       const text = await failedText(error);
       expect(text).toContain(expectedReason);
       expect(text).not.toContain('Project operation failed');
+    });
+
+    it('an error that only looks like a project failure gets the general text only', async () => {
+      const lookalike = Object.assign(new Error('x'), {
+        projectError: { code: 'io', path: '/notes/a.json' },
+      });
+      const text = await failedText(lookalike);
+      expect(text).not.toContain('/notes/a.json');
     });
 
     it('an error of unknown shape gets the general text only', async () => {
@@ -109,9 +121,7 @@ describe('CloseGuardDialog', () => {
       'the code %s shows the text of %s with the path, without the technical string',
       async (code, key) => {
         await initI18n(lng);
-        const error = Object.assign(new Error(`Project operation failed: ${code} (${path})`), {
-          projectError: { code, path },
-        });
+        const error = new ProjectOpError({ code: code as ProjectErrorCode, path });
         const guard = createCloseGuard({
           getWork: () => failingWork(error),
           getAutosave: () => true,
@@ -331,7 +341,7 @@ describe('CloseGuardDialog: the wait for the writes and a failed operation', () 
 
   it('a failed operation: the question names the reason in the language of the interface', async () => {
     const path = '/notes/project.json';
-    const error = Object.assign(new Error('x'), { projectError: { code: 'io', path } });
+    const error = new ProjectOpError({ code: 'io', path });
     let failure: Error | null = null;
     const work: UnsavedWork & { operationError(): Error | null } = {
       hasUnsavedChanges: () => false,
@@ -439,7 +449,7 @@ describe('a bend drag that is not finished', () => {
         <ScreenBoundary onBack={() => {}}>
           <AppContextProvider value={value}>
             <EditorScreen
-              project={project}
+              dir={project.dir}
               onBack={() => {
                 onBack();
                 setShown(false);

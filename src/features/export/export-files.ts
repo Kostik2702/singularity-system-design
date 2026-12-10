@@ -4,9 +4,9 @@ import {
   schemaMarkdownFileName,
   type MarkdownLabels,
 } from '../../export/markdown';
-import type { ProjectFile, ProjectSchemaEntry, SchemaFile } from '../../model';
+import type { ProjectSchemaEntry, SchemaFile } from '../../model';
 import type { StorageAdapter } from '../../storage/adapter';
-import { loadSchema } from '../../storage/projects';
+import { loadSchema, type Project } from '../../storage/projects';
 
 export type ExportScope = 'currentDiagram' | 'wholeProject';
 export type ExportFormat = 'markdown' | 'png' | 'svg';
@@ -47,7 +47,7 @@ export class ExportError extends Error {
 
 interface ExportRequest {
   storage: StorageAdapter;
-  project: { dir: string; manifest: ProjectFile };
+  project: Project;
   /** The sheet as it is in the editor now, saved or not. */
   schema: SchemaFile;
   scope: ExportScope;

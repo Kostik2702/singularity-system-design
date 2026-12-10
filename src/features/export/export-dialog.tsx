@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from '../../i18n';
-import type { ProjectFile, SchemaFile } from '../../model';
+import type { SchemaFile } from '../../model';
+import type { Project } from '../../storage/projects';
 import { Button } from '../../ui/components/button';
 import { Dialog } from '../../ui/components/dialog';
 import { RadioCard } from '../../ui/components/radio-card';
 import { SegmentedControl } from '../../ui/components/segmented';
-import { useAppContext } from '../app-context';
+import { failedPathText, useAppContext } from '../app-context';
 import {
   ExportError,
   runExport,
@@ -18,8 +19,7 @@ import { domSheetRenderer } from './sheet-image';
 export interface ExportDialogProps {
   open: boolean;
   onClose(): void;
-  /** Structurally the same as the project type of src/storage/projects. */
-  project: { dir: string; manifest: ProjectFile };
+  project: Project;
   /** The sheet as it is in the editor now, saved or not. */
   schema: SchemaFile;
   /** Draws a schema as a picture. Default: the real sheet drawn off screen; tests pass their own. */
@@ -104,11 +104,8 @@ export function ExportDialog({
   };
 
   const failure = (cause: unknown): string => {
-    if (cause instanceof ExportError && cause.kind === 'read') {
-      return `${t('export.result.failure')} ${t('errors.readFailed', { path: cause.path })}`;
-    }
-    if (cause instanceof ExportError && cause.kind === 'write') {
-      return `${t('export.result.failure')} ${t('errors.writeFailed', { path: cause.path })}`;
+    if (cause instanceof ExportError && cause.kind !== 'render') {
+      return `${t('export.result.failure')} ${failedPathText(t, cause.kind, cause.path)}`;
     }
     return t('export.result.failure');
   };

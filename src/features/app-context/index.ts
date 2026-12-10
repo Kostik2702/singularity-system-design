@@ -58,3 +58,10 @@ export function useAppContext(): AppContextValue {
   if (value === null) throw new Error('useAppContext must be used inside AppContextProvider');
   return value;
 }
+export {
+  ProjectOpError,
+  errorReason,
+  failedPathText,
+  projectErrorText,
+} from './project-error-text';
+export type { ProjectErrorPhase } from './project-error-text';

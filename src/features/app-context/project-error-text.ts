@@ -1,0 +1,49 @@
+import type { TFunction } from 'i18next';
+import type { ProjectError } from '../../storage/projects';
+
+/** A failed project operation inside the persistence `save`; `lastError` of the persistence carries it. */
+export class ProjectOpError extends Error {
+  readonly projectError: ProjectError;
+
+  constructor(projectError: ProjectError) {
+    super(`Project operation failed: ${projectError.code} (${projectError.path})`);
+    this.name = 'ProjectOpError';
+    this.projectError = projectError;
+  }
+}
+
+/**
+ * Where the failure happened; it picks the wording of the generic failure.
+ * `read` and `write` name the file with its path; `list` is a row of the projects list (no path).
+ */
+export type ProjectErrorPhase = 'read' | 'write' | 'list';
+
+/** What the user is told is wrong with the file. */
+export function projectErrorText(
+  t: TFunction,
+  error: ProjectError,
+  phase: ProjectErrorPhase,
+): string {
+  const path = error.path;
+  if (phase === 'list') {
+    return error.code === 'newer_version' ? t('projects.newerVersion') : t('projects.corrupted');
+  }
+  switch (error.code) {
+    case 'corrupt':
+      return t('errors.fileCorrupted', { path });
+    case 'newer_version':
+      return t('errors.fileTooNew', { path });
+    default:
+      return failedPathText(t, phase, path);
+  }
+}
+
+/** The generic "could not read / write <path>" text. */
+export function failedPathText(t: TFunction, phase: 'read' | 'write', path: string): string {
+  return t(phase === 'read' ? 'errors.readFailed' : 'errors.writeFailed', { path });
+}
+
+/** Why the operation failed, in words; empty when the error carries no project failure. */
+export function errorReason(t: TFunction, error: unknown): string {
+  return error instanceof ProjectOpError ? projectErrorText(t, error.projectError, 'write') : '';
+}

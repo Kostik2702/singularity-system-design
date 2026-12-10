@@ -143,6 +143,22 @@ module.exports = {
       to: { path: '^src/app/' },
     },
     {
+      name: 'feature-only-through-index',
+      severity: 'error',
+      comment:
+        'Фича берёт другую фичу (src/features/<другая>/) только через её src/features/<другая>/index.ts, не по глубоким путям. Исключения: тестовая поддержка */test-support.ts и use-change-projects-folder.ts (он сам импортирует useAppContext из index.ts app-context, так что экспорт через index дал бы цикл; уйдёт вместе с разделением контекста приложения).',
+      from: { path: '^src/features/([^/]+)/' },
+      to: {
+        path: '^src/features/[^/]+/',
+        pathNot: [
+          '^src/features/$1/',
+          '^src/features/[^/]+/index\\.ts$',
+          '(^|/)test-support\\.ts$',
+          '^src/features/app-context/use-change-projects-folder\\.ts$',
+        ],
+      },
+    },
+    {
       name: 'src-not-import-tests',
       severity: 'error',
       comment: 'src/** не импортирует tests/** (docs/process.md §2)',

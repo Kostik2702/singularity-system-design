@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppContextProvider } from '../features/app-context';
+import { AppContextProvider, errorReason } from '../features/app-context';
 import type { AppContextValue, SaveSettingsResult, UnsavedWork } from '../features/app-context';
 import { EditorScreen } from '../features/editor';
-import type { EditorProject } from '../features/editor';
 import { ProjectsScreen } from '../features/projects';
 import { SettingsDialog } from '../features/settings';
 import { detectLanguage, i18n, initI18n, setLanguage, useTranslation } from '../i18n';
@@ -14,7 +13,7 @@ import { applyTheme } from '../ui/theme';
 import { boot } from './boot';
 import { createCloseGuard } from './close-guard';
 import type { CloseGuard } from './close-guard';
-import { CloseGuardDialog, failureReason } from './close-guard-dialog';
+import { CloseGuardDialog } from './close-guard-dialog';
 import type { BootResult } from './boot';
 import { loadPlatform } from './platform';
 import type { PlatformLoader } from './platform';
@@ -23,7 +22,7 @@ import { ErrorPanel, ScreenBoundary } from './screen-boundary';
 type BootState =
   { status: 'loading' } | { status: 'failed' } | { status: 'ready'; result: BootResult };
 
-type Screen = { name: 'projects' } | { name: 'editor'; project: EditorProject };
+type Screen = { name: 'projects' } | { name: 'editor'; dir: string };
 
 export function App({ platform = loadPlatform }: { platform?: PlatformLoader }) {
   // The loading and failure screens need texts before the settings are known.
@@ -109,7 +108,7 @@ function AppShell({ result }: { result: BootResult }) {
   const departing = useRef(new Set<Promise<void>>());
   /** A screen went away with its last changes unwritten; it outlives the screen that could show it. */
   const [leftover, setLeftover] = useState<{ error: Error } | null>(null);
-  const leftReason = leftover === null ? '' : failureReason(t, leftover.error);
+  const leftReason = leftover === null ? '' : errorReason(t, leftover.error);
   const setUnsavedWork = useCallback((work: UnsavedWork | null) => {
     const gone = unsavedWork.current;
     unsavedWork.current = work;
@@ -181,9 +180,9 @@ function AppShell({ result }: { result: BootResult }) {
     <AppContextProvider value={value}>
       <ScreenBoundary key={screen.name} onBack={toProjects}>
         {screen.name === 'projects' ? (
-          <ProjectsScreen onOpen={(project) => setScreen({ name: 'editor', project })} />
+          <ProjectsScreen onOpen={(project) => setScreen({ name: 'editor', dir: project.dir })} />
         ) : (
-          <EditorScreen project={screen.project} onBack={toProjects} />
+          <EditorScreen dir={screen.dir} onBack={toProjects} />
         )}
       </ScreenBoundary>
       {closeGuard ? <CloseGuardDialog guard={closeGuard} /> : null}

@@ -7,7 +7,7 @@ import { Input } from '../../ui/components/input';
 import { useTranslation } from '../../i18n';
 import { createProject } from '../../storage/projects';
 import type { ProjectError } from '../../storage/projects';
-import { useAppContext } from '../app-context';
+import { projectErrorText, useAppContext } from '../app-context';
 import { alertClass } from './styles';
 
 export function CreateProjectDialog({ onCreated }: { onCreated(): void }) {
@@ -82,7 +82,7 @@ export function CreateProjectDialog({ onCreated }: { onCreated(): void }) {
       />
       {createError ? (
         <p role="alert" className={alertClass}>
-          {t('errors.writeFailed', { path: createError.path })}
+          {projectErrorText(t, createError, 'write')}
         </p>
       ) : null}
     </Dialog>

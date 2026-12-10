@@ -4,16 +4,13 @@ import { createRoot } from 'react-dom/client';
 import { Canvas, layoutPosition, NODE_WIDTH, nodeHeight } from '../../canvas';
 import { createEditorStore, EditorProvider } from '../../editor';
 import { exportElementToPng, exportElementToSvg } from '../../export/image';
-import { TitleBlock } from '../editor/title-block';
+import { STAMP_INSET, STAMP_WIDTH, TitleBlock } from '../sheet-stamp';
 import type { SheetJob, SheetRenderer } from './export-files';
 
 // Space around the nodes, in px of the picture (multiples of the 4 px design step).
 const MARGIN = 48;
 // The sheet is fitted to the nodes with this much room around them, so the fit never zooms out.
 const FIT_ROOM = 1.25;
-// The stamp is 320 px wide (`w-80`) and sits 16 px from the sheet's edges.
-const STAMP_WIDTH = 320;
-const STAMP_INSET = 16;
 const MIN_PANE_HEIGHT = 192;
 export const SETTLE_TIMEOUT_MS = 3000;
 const POLL_MS = 16;

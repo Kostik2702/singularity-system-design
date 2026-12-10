@@ -1,4 +1,9 @@
-import { formatDate, useTranslation } from '../../../i18n';
+import { formatDate, useTranslation } from '../../i18n';
+
+/** Width of the stamp in px: the `w-80` of `TitleBlock`. */
+export const STAMP_WIDTH = 320;
+/** Distance from the stamp to the right and bottom edge of the sheet in px: the `right-4 bottom-4` of `TitleBlock`. */
+export const STAMP_INSET = 16;
 
 export interface TitleBlockProps {
   projectName: string;

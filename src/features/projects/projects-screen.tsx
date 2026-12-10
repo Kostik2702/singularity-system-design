@@ -1,3 +1,4 @@
+import type { Project } from '../../storage/projects';
 import { Button } from '../../ui/components/button';
 import { IconButton } from '../../ui/components/icon-button';
 import { useTranslation } from '../../i18n';
@@ -7,11 +8,10 @@ import { CreateProjectDialog } from './create-project-dialog';
 import { ProjectRow } from './project-row';
 import { repeatedNameKeys } from './same-names';
 import { alertClass } from './styles';
-import type { OpenedProject } from './types';
 import { useProjectList } from './use-project-list';
 
 export interface ProjectsScreenProps {
-  onOpen(project: OpenedProject): void;
+  onOpen(project: Project): void;
 }
 
 export function ProjectsScreen({ onOpen }: ProjectsScreenProps) {

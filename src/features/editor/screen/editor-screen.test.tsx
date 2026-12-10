@@ -124,7 +124,7 @@ function Host({
   });
   return (
     <AppContextProvider value={value}>
-      <EditorScreen project={project} onBack={onBack} />
+      <EditorScreen dir={project.dir} onBack={onBack} />
     </AppContextProvider>
   );
 }

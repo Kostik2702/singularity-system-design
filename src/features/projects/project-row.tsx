@@ -1,8 +1,8 @@
 import { focusRing } from '../../ui/components/button/button';
 import { Icon } from '../../ui/components/icon';
 import { formatDate, useTranslation } from '../../i18n';
-import type { ProjectListing } from '../../storage/projects';
-import type { OpenedProject } from './types';
+import type { Project, ProjectListing } from '../../storage/projects';
+import { projectErrorText } from '../app-context';
 import { folderName, nameKey, splitFolderName } from './same-names';
 
 const rowClass = `flex w-full flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3.5 text-left text-body disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`;
@@ -32,7 +32,7 @@ export interface ProjectRowProps {
   listing: ProjectListing;
   /** `nameKey`s of the project names that occur more than once in the list. */
   repeated: ReadonlySet<string>;
-  onOpen(project: OpenedProject): void;
+  onOpen(project: Project): void;
 }
 
 export function ProjectRow({ listing, repeated, onOpen }: ProjectRowProps) {
@@ -48,11 +48,7 @@ export function ProjectRow({ listing, repeated, onOpen }: ProjectRowProps) {
         >
           {folderName(listing.dir)}
         </span>
-        <span className="text-danger">
-          {listing.error.code === 'newer_version'
-            ? t('projects.newerVersion')
-            : t('projects.corrupted')}
-        </span>
+        <span className="text-danger">{projectErrorText(t, listing.error, 'list')}</span>
       </button>
     );
   }
