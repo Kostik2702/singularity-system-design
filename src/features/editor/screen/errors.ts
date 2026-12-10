@@ -12,6 +12,7 @@ export type Notice =
   | { kind: 'load'; name: string; error: ProjectError }
   | { kind: 'create' | 'rename' | 'delete'; error: ProjectError }
   | { kind: 'rejected'; error: ModelError }
+  | { kind: 'noteEdgesDropped'; count: number }
   | { kind: 'settings' };
 
 export function noticeText(t: TFunction, notice: Notice): string {
@@ -26,10 +27,14 @@ export function noticeText(t: TFunction, notice: Notice): string {
     case 'rename':
     case 'delete':
       return `${t(`editor.screen.alerts.${notice.kind}`)} ${projectErrorText(t, notice.error, 'write')}`;
+    case 'noteEdgesDropped':
+      return t('editor.screen.alerts.noteEdgesDropped', { count: notice.count });
     case 'rejected':
       switch (notice.error.code) {
         case 'empty_name':
           return t('editor.screen.alerts.rejectedEmptyName');
+        case 'note_edge':
+          return t('editor.screen.alerts.rejectedNoteEdge');
         default:
           return t('editor.screen.alerts.rejected');
       }

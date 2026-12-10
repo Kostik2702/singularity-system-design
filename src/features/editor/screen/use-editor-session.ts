@@ -5,7 +5,7 @@ import {
   type EditorStore,
   type Persistence,
 } from '../../../editor';
-import type { SchemaFile } from '../../../model';
+import { dropNoteEdges, type SchemaFile } from '../../../model';
 import type { StorageAdapter } from '../../../storage/adapter';
 import {
   createSchema,
@@ -159,7 +159,11 @@ export function useEditorSession({
         setNotice({ kind: 'load', name, error: result.error });
         return false;
       }
-      install(makeSession(result.value));
+      // An old file edited by hand may hold an edge at a note. The cleaned schema is the opened state, not
+      // an edit: no history entry, no dirty flag; the file is rewritten by the next ordinary save.
+      const { schema, removed } = dropNoteEdges(result.value);
+      install(makeSession(schema));
+      if (removed > 0) setNotice({ kind: 'noteEdgesDropped', count: removed });
       return true;
     },
     [storage, install, makeSession],

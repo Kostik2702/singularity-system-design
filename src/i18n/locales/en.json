@@ -116,7 +116,10 @@
         "delete": "Could not delete the diagram.",
         "settings": "Could not save the settings.",
         "rejected": "The change was not applied.",
-        "rejectedEmptyName": "The change was not applied: the name must not be empty."
+        "rejectedEmptyName": "The change was not applied: the name must not be empty.",
+        "rejectedNoteEdge": "The change was not applied: a note cannot have edges.",
+        "noteEdgesDropped_one": "Opening the diagram removed {{count}} edge attached to a note: notes cannot have edges.",
+        "noteEdgesDropped_other": "Opening the diagram removed {{count}} edges attached to notes: notes cannot have edges."
       }
     }
   },

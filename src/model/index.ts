@@ -1,5 +1,6 @@
 export { ID_PREFIX, newId } from './ids';
 export { edgeWaypoints, nodePosition, samePoints } from './layout';
+export { dropNoteEdges } from './schema/drop-note-edges';
 export { emptySchema } from './schema/empty-schema';
 export {
   EDGE_END_KEYS,
