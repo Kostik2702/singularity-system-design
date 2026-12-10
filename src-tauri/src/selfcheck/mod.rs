@@ -96,6 +96,33 @@ fn write_result(file: &Path, value: &Value) {
   let _ = fs::write(file, text);
 }
 
+/// The process exit code of a run that refuses to start (`pass: false` is already in the result file).
+const REFUSAL_EXIT_CODE: i32 = 3;
+
+/// The result file of a run whose `SSD_FS_SELFCHECK_EXTRA_MODE` names no mode.
+fn mode_refusal(message: &str) -> Value {
+  json!({ "pass": false, "abort": message })
+}
+
+/// The result file of a run outside a substituted `$HOME`; `None` when the run may go on.
+fn home_refusal(home_env: &str, documents: &Path) -> Option<Value> {
+  if !home_env.is_empty() && documents.starts_with(home_env) {
+    return None;
+  }
+  Some(json!({
+    "pass": false,
+    "abort": "documentDir is outside $HOME, nothing was run",
+    "HOME": home_env,
+    "documentDir": documents,
+  }))
+}
+
+/// Writes the refusal into the result file and ends the process: the script never gets to run.
+fn refuse(result_file: &Path, result: &Value) -> ! {
+  write_result(result_file, result);
+  std::process::exit(REFUSAL_EXIT_CODE);
+}
+
 /// The self-check's part of `Builder::setup`: does nothing unless `SSD_FS_SELFCHECK` is set.
 pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
   let Some(result_file) = env::var_os(ENV_RESULT).map(PathBuf::from) else {
@@ -125,24 +152,13 @@ fn plan_from_env(
   let projects_root = documents.join("singularity-system-design");
   let config_parent = config_dir.parent().map(Path::to_path_buf).unwrap_or_default();
   let extra = env::var_os(ENV_EXTRA).map(PathBuf::from);
-  let extra_mode = ExtraMode::from_env().unwrap_or_else(|message| {
-    write_result(&result_file, &json!({ "pass": false, "abort": message }));
-    std::process::exit(3);
-  });
+  let extra_mode =
+    ExtraMode::from_env().unwrap_or_else(|message| refuse(&result_file, &mode_refusal(&message)));
   let home_env = env::var("HOME").unwrap_or_default();
 
   // Never touch a real home: the runs must use a substituted HOME.
-  if home_env.is_empty() || !documents.starts_with(&home_env) {
-    write_result(
-      &result_file,
-      &json!({
-        "pass": false,
-        "abort": "documentDir is outside $HOME, nothing was run",
-        "HOME": home_env,
-        "documentDir": documents,
-      }),
-    );
-    std::process::exit(3);
+  if let Some(result) = home_refusal(&home_env, &documents) {
+    refuse(&result_file, &result);
   }
 
   let plan = json!({
@@ -236,6 +252,8 @@ pub(crate) fn on_page_load(webview: &Webview, payload: &PageLoadPayload<'_>) {
 #[cfg(test)]
 mod tests {
   use super::*;
+  use std::ffi::OsString;
+  use std::sync::{MutexGuard, PoisonError};
 
   /// Plain SHA-256 (FIPS 180-4), so the pins below need no crate that Cargo.toml does not list.
   fn sha256_hex(data: &[u8]) -> String {
@@ -345,6 +363,147 @@ mod tests {
     }
   }
 
+  /// The process environment is shared by the tests that run in parallel: a test that changes it holds this lock
+  /// for as long as its `EnvScope` lives.
+  static ENV_LOCK: Mutex<()> = Mutex::new(());
+
+  /// Sets (`Some`) or removes (`None`) the variables under `ENV_LOCK` and puts the old values back on drop,
+  /// also when the test panics.
+  struct EnvScope {
+    saved: Vec<(&'static str, Option<OsString>)>,
+    _lock: MutexGuard<'static, ()>,
+  }
+
+  impl EnvScope {
+    fn new(vars: &[(&'static str, Option<&str>)]) -> Self {
+      let lock = ENV_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
+      let saved = vars.iter().map(|(name, _)| (*name, env::var_os(name))).collect();
+      for (name, value) in vars {
+        // SAFETY: every test that touches the environment holds ENV_LOCK.
+        unsafe {
+          match value {
+            Some(value) => env::set_var(name, value),
+            None => env::remove_var(name),
+          }
+        }
+      }
+      Self { saved, _lock: lock }
+    }
+  }
+
+  impl Drop for EnvScope {
+    fn drop(&mut self) {
+      for (name, value) in &self.saved {
+        // SAFETY: ENV_LOCK is still held, fields drop after this.
+        unsafe {
+          match value {
+            Some(value) => env::set_var(name, value),
+            None => env::remove_var(name),
+          }
+        }
+      }
+    }
+  }
+
+  #[test]
+  fn from_env_reads_only_the_extra_mode_variable() {
+    let table = [
+      (Some("grant"), ExtraMode::Grant),
+      (Some("persisted"), ExtraMode::Persisted),
+      (Some("denied"), ExtraMode::Denied),
+      (None, ExtraMode::Denied),
+    ];
+    for (value, expected) in table {
+      // The two neighbouring variables carry a valid mode that differs from every expectation but one: a read
+      // of the wrong variable does not go unnoticed.
+      let neighbour = Some(if expected == ExtraMode::Grant { "persisted" } else { "grant" });
+      let _env =
+        EnvScope::new(&[(ENV_EXTRA_MODE, value), (ENV_EXTRA, neighbour), (ENV_RESULT, neighbour)]);
+      assert_eq!(ExtraMode::from_env(), Ok(expected), "{value:?}");
+    }
+  }
+
+  #[test]
+  fn from_env_unknown_value_is_an_error_with_the_raw_value() {
+    let _env = EnvScope::new(&[
+      (ENV_EXTRA_MODE, Some("grnat")),
+      (ENV_EXTRA, Some("grant")),
+      (ENV_RESULT, Some("grant")),
+    ]);
+    let message = ExtraMode::from_env().expect_err("grnat");
+    assert!(message.contains("'grnat'"), "{message}");
+  }
+
+  #[test]
+  fn mode_refusal_is_a_failed_result_with_the_message_and_no_other_key() {
+    let result = mode_refusal("unknown mode 'x'");
+    assert_eq!(result["pass"], json!(false));
+    assert_eq!(result["abort"], json!("unknown mode 'x'"));
+    assert_eq!(result.as_object().expect("object").len(), 2);
+    // The bytes the result file has always had.
+    assert_eq!(
+      serde_json::to_string_pretty(&result).unwrap(),
+      "{\n  \"abort\": \"unknown mode 'x'\",\n  \"pass\": false\n}"
+    );
+  }
+
+  #[test]
+  fn home_refusal_is_a_failed_result_that_names_home_and_documents() {
+    let documents = Path::new("/real/Documents");
+    for home in ["", "/other", "/real/Docs"] {
+      let result = home_refusal(home, documents).unwrap_or_else(|| panic!("{home:?} must refuse"));
+      assert_eq!(result["pass"], json!(false), "{home:?}");
+      assert_eq!(result["HOME"], json!(home), "{home:?}");
+      assert_eq!(result["documentDir"], json!("/real/Documents"), "{home:?}");
+      assert_eq!(result["abort"], json!("documentDir is outside $HOME, nothing was run"));
+      assert_eq!(result.as_object().expect("object").len(), 4, "{home:?}");
+    }
+    assert_eq!(
+      serde_json::to_string_pretty(&home_refusal("/other", documents).unwrap()).unwrap(),
+      "{\n  \"HOME\": \"/other\",\n  \"abort\": \"documentDir is outside $HOME, nothing was run\",\n  \
+       \"documentDir\": \"/real/Documents\",\n  \"pass\": false\n}"
+    );
+  }
+
+  #[test]
+  fn home_refusal_lets_a_run_inside_a_substituted_home_go_on() {
+    let documents = Path::new("/sandbox/home/Documents");
+    assert_eq!(home_refusal("/sandbox/home", documents), None);
+    assert_eq!(home_refusal("/sandbox/home/", documents), None);
+  }
+
+  const REFUSE_CHILD_FILE: &str = "SSD_SELFCHECK_TEST_REFUSE_FILE";
+
+  /// Does something only as the child process of `refuse_writes_the_result_and_exits_with_code_3`; on its own
+  /// it passes without doing anything.
+  #[test]
+  fn refuse_child_process() {
+    if let Some(file) = env::var_os(REFUSE_CHILD_FILE) {
+      refuse(Path::new(&file), &mode_refusal("refused in the child"));
+    }
+  }
+
+  /// `refuse` ends the process, so it runs in a child: this very test binary, filtered to the test above.
+  #[test]
+  fn refuse_writes_the_result_and_exits_with_code_3() {
+    let dir = env::temp_dir().join(format!("ssd-selfcheck-refuse-{}", std::process::id()));
+    fs::create_dir_all(&dir).expect("temp dir");
+    let file = dir.join("result.json");
+    let status = std::process::Command::new(env::current_exe().expect("test binary"))
+      .args(["--exact", "selfcheck::tests::refuse_child_process", "--test-threads=1"])
+      .env(REFUSE_CHILD_FILE, &file)
+      .output()
+      .expect("child process");
+    let written = fs::read_to_string(&file);
+    let _ = fs::remove_dir_all(&dir);
+    assert_eq!(status.status.code(), Some(REFUSAL_EXIT_CODE), "{status:?}");
+    assert_eq!(REFUSAL_EXIT_CODE, 3);
+    assert_eq!(
+      written.expect("the child wrote the result file"),
+      "{\n  \"abort\": \"refused in the child\",\n  \"pass\": false\n}"
+    );
+  }
+
   #[test]
   fn main_window_is_the_label_of_the_window_in_tauri_conf() {
     let conf: Value =
@@ -402,16 +561,51 @@ mod tests {
     }
   }
 
+  /// Names of the `ssd_selfcheck_*` functions that `source` declares `pub(crate)`, sync or `async`, at any indent.
+  fn selfcheck_commands(source: &str) -> Vec<&str> {
+    source
+      .lines()
+      .map(str::trim_start)
+      .filter_map(|line| {
+        line.strip_prefix("pub(crate) fn ").or_else(|| line.strip_prefix("pub(crate) async fn "))
+      })
+      .filter_map(|rest| rest.split(['(', '<']).next())
+      .filter(|name| name.starts_with("ssd_selfcheck_"))
+      .collect()
+  }
+
+  #[test]
+  fn command_scanner_sees_async_and_indented_commands() {
+    let sample = "\
+pub(crate) fn ssd_selfcheck_plain(a: u8) {}
+pub(crate) async fn ssd_selfcheck_async(a: u8) {}
+    pub(crate) fn ssd_selfcheck_indented() {}
+\tpub(crate) async fn ssd_selfcheck_async_indented<R: Runtime>() {}
+pub(crate) fn helper() {}
+fn ssd_selfcheck_private() {}
+// pub(crate) fn ssd_selfcheck_commented() {}
+";
+    assert_eq!(
+      selfcheck_commands(sample),
+      [
+        "ssd_selfcheck_plain",
+        "ssd_selfcheck_async",
+        "ssd_selfcheck_indented",
+        "ssd_selfcheck_async_indented"
+      ]
+    );
+    // None of them is in selfcheck.toml, so the permission check of the real test would name each one.
+    let defined = toml_permissions();
+    for command in selfcheck_commands(sample) {
+      assert!(!defined.iter().any(|(_, allowed)| allowed == command), "{command}");
+    }
+  }
+
   #[test]
   fn every_selfcheck_command_has_a_permission_and_a_grant() {
     let definitions = toml_permissions();
     let granted = granted_permissions();
-    let commands: Vec<&str> = COMMANDS_SOURCE
-      .lines()
-      .filter_map(|line| line.strip_prefix("pub(crate) fn "))
-      .filter_map(|rest| rest.split('(').next())
-      .filter(|name| name.starts_with("ssd_selfcheck_"))
-      .collect();
+    let commands = selfcheck_commands(COMMANDS_SOURCE);
     assert_eq!(commands.len(), 5, "{commands:?}");
     for command in commands {
       let (identifier, _) = definitions
