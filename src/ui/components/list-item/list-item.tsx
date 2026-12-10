@@ -1,5 +1,5 @@
 import type { ComponentProps } from 'react';
-import { focusRing } from '../button/button';
+import { cx, focusRing } from '../styles';
 
 export type ListItemProps = ComponentProps<'button'> & {
   selected?: boolean;
@@ -20,7 +20,10 @@ export function ListItem({ selected = false, type = 'button', className, ...rest
       type={type}
       aria-current={selected ? 'true' : undefined}
       {...rest}
-      className={`flex h-control-md w-full cursor-pointer items-center gap-2 rounded-md px-2 text-left text-body disabled:cursor-not-allowed disabled:opacity-50 ${selected ? selectedClass : normalClass} ${focusRing}${className ? ` ${className}` : ''}`}
+      className={cx(
+        `flex h-control-md w-full cursor-pointer items-center gap-2 rounded-md px-2 text-left text-body disabled:cursor-not-allowed disabled:opacity-50 ${selected ? selectedClass : normalClass} ${focusRing}`,
+        className,
+      )}
     />
   );
 }

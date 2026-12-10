@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { focusRing } from '../button/button';
+import { focusRing } from '../styles';
 import { ListItem } from './list-item';
 
 afterEach(cleanup);

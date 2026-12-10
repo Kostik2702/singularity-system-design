@@ -4,6 +4,7 @@ import { getNodeType } from '../../../model/registry';
 import { Button } from '../../../ui/components/button';
 import { Icon } from '../../../ui/components/icon';
 import { ListItem } from '../../../ui/components/list-item';
+import { TypeTile } from '../../../ui/components/type-tile';
 import type { InspectorSchema } from './inspector-view';
 import type { OtherProperty } from './other-properties';
 
@@ -65,17 +66,7 @@ export function Footer({
 
 export function NodeIcon({ typeKey }: { typeKey: string }) {
   const { icon, colorToken } = getNodeType(typeKey);
-  return (
-    <span
-      className="grid size-control-md shrink-0 place-items-center rounded-md"
-      style={{
-        color: `var(--color-${colorToken})`,
-        backgroundColor: `color-mix(in srgb, var(--color-${colorToken}) 15%, transparent)`,
-      }}
-    >
-      <Icon name={icon} />
-    </span>
-  );
+  return <TypeTile colorToken={colorToken} icon={icon} size="md" />;
 }
 
 export function Header({

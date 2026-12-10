@@ -89,4 +89,35 @@ describe('RadioCard', () => {
     await userEvent.click(screen.getByRole('radio', { name: 'SVG' }));
     expect(onValueChange).not.toHaveBeenCalled();
   });
+
+  it('data-testid опции попадает на radio, у остальных атрибута нет', () => {
+    render(
+      <RadioCard
+        aria-label="Format"
+        options={[
+          { value: 'png', title: 'PNG', 'data-testid': 'fmt-png' },
+          { value: 'svg', title: 'SVG' },
+        ]}
+      />,
+    );
+    expect(screen.getByTestId('fmt-png').getAttribute('role')).toBe('radio');
+    expect(screen.getByRole('radio', { name: 'SVG' }).hasAttribute('data-testid')).toBe(false);
+  });
+
+  it('onValueChange получает значение опции типом опции', async () => {
+    type Format = 'png' | 'svg';
+    const picked: Format[] = [];
+    render(
+      <RadioCard<Format>
+        aria-label="Format"
+        options={[
+          { value: 'png', title: 'PNG' },
+          { value: 'svg', title: 'SVG' },
+        ]}
+        onValueChange={(value) => picked.push(value)}
+      />,
+    );
+    await userEvent.click(screen.getByRole('radio', { name: 'SVG' }));
+    expect(picked).toEqual(['svg']);
+  });
 });

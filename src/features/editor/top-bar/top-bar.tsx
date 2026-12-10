@@ -37,7 +37,7 @@ export function TopBar({
         <Button onClick={onBack} className="font-medium">
           <Icon name="folder" />
           <span>{projectName}</span> <span className="sr-only">{t('common.backToProjects')}</span>
-          <Icon name="chevron-down" className="size-3!" />
+          <Icon name="chevron-down" size="xs" />
         </Button>
       </Tooltip>
       <span aria-hidden="true" className="text-faint">

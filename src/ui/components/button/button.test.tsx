@@ -2,7 +2,8 @@ import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Button, buttonVariantClass, focusRing } from './button';
+import { Button, buttonVariantClass } from './button';
+import { focusRing } from '../styles';
 
 afterEach(cleanup);
 
@@ -117,5 +118,21 @@ describe('Button', () => {
     expect(new Set(classes).size).toBe(variants.length);
     render(<Button>V</Button>);
     expect(screen.getByRole('button').className).toBe(classes[variants.indexOf('default')]);
+  });
+
+  it('size xs и radius sm: свои классы вместо переопределений, классов размера по умолчанию нет', () => {
+    render(
+      <Button size="xs" radius="sm">
+        Fit
+      </Button>,
+    );
+    const cls = screen.getByRole('button').classList;
+    for (const token of ['h-control-xs', 'px-2', 'text-caption', 'rounded-sm']) {
+      expect(cls.contains(token), token).toBe(true);
+    }
+    for (const token of ['h-control-sm', 'px-3', 'text-body', 'rounded-md']) {
+      expect(cls.contains(token), token).toBe(false);
+    }
+    expect(screen.getByRole('button').className).not.toContain('!');
   });
 });

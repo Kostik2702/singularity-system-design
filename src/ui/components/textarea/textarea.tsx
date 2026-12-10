@@ -1,4 +1,5 @@
 import { useId, type ComponentProps, type ReactNode } from 'react';
+import { cx, fieldClass } from '../styles';
 
 export type TextareaProps = Omit<ComponentProps<'textarea'>, 'children'> & {
   /** Подпись поля: рендерится настоящим <label for>. */
@@ -18,7 +19,7 @@ export function Textarea({ label, id, className, ...rest }: TextareaProps) {
         rows={3}
         {...rest}
         id={textareaId}
-        className={`min-h-control-md resize-y rounded-md border border-border bg-field px-2 py-1 text-body text-text outline-accent outline-offset-1 placeholder:text-faint enabled:hover:border-edge focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-50 data-preview-hover:border-edge data-preview-focus:outline-2${className ? ` ${className}` : ''}`}
+        className={cx('min-h-control-md resize-y', fieldClass, 'py-1', className)}
       />
     </div>
   );

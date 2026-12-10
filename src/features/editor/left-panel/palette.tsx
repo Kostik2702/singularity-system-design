@@ -2,18 +2,12 @@ import type { DragEvent, KeyboardEvent } from 'react';
 import { NODE_TYPE_MIME } from '../../../canvas';
 import { useTranslation } from '../../../i18n';
 import { NODE_TYPES } from '../../../model/registry';
-import { Icon } from '../../../ui/components/icon';
+import { TypeTile } from '../../../ui/components/type-tile';
 
 export interface PaletteProps {
   /** Enter на пункте: добавить узел этого типа в центр листа. */
   onAdd(type: string): void;
 }
-
-/** Подложка значка: цвет типа с альфой 15 % (0x26), как на макете. */
-const tileStyle = (colorToken: string) => ({
-  color: `var(--color-${colorToken})`,
-  backgroundColor: `color-mix(in srgb, var(--color-${colorToken}) 15%, transparent)`,
-});
 
 export function Palette({ onAdd }: PaletteProps) {
   const { t } = useTranslation();
@@ -45,12 +39,7 @@ export function Palette({ onAdd }: PaletteProps) {
             onKeyDown={(event) => onKeyDown(event, def.key)}
             className="flex h-9.5 cursor-grab items-center gap-2 rounded-md border border-border bg-field px-1.5 text-left text-body text-text outline-accent outline-offset-1 hover:border-edge focus-visible:outline-2 active:cursor-grabbing"
           >
-            <span
-              className="grid size-control-xs shrink-0 place-items-center rounded-sm"
-              style={tileStyle(def.colorToken)}
-            >
-              <Icon name={def.icon} />
-            </span>
+            <TypeTile colorToken={def.colorToken} icon={def.icon} size="xs" />
             <span className="truncate">{def.label}</span>
           </button>
         ))}

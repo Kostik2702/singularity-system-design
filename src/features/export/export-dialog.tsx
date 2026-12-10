@@ -146,32 +146,24 @@ export function ExportDialog({
             className="self-start"
             value={scope}
             disabled={busy}
-            onValueChange={(value) => setScope(value as ExportScope)}
+            onValueChange={setScope}
             options={SCOPES.map((value) => ({ value, label: t(`export.scope.${value}`) }))}
           />
         </div>
         <fieldset className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0">
           <legend className={`${labelClass} mb-1.5 p-0`}>{t('export.format.title')}</legend>
-          <div
-            ref={(group) => {
-              // The cards come ready-made from the design system and take no test ids of their own.
-              group?.querySelectorAll('[role=radio]').forEach((radio) => {
-                radio.setAttribute('data-testid', `export-format-${radio.getAttribute('value')}`);
-              });
-            }}
-          >
-            <RadioCard
-              aria-label={t('export.format.title')}
-              value={format}
-              disabled={busy}
-              onValueChange={(value) => setFormat(value as ExportFormat)}
-              options={FORMATS.map((value) => ({
-                value,
-                title: t(`export.format.${value}.title`),
-                description: t(`export.format.${value}.hint`),
-              }))}
-            />
-          </div>
+          <RadioCard
+            aria-label={t('export.format.title')}
+            value={format}
+            disabled={busy}
+            onValueChange={setFormat}
+            options={FORMATS.map((value) => ({
+              value,
+              title: t(`export.format.${value}.title`),
+              description: t(`export.format.${value}.hint`),
+              'data-testid': `export-format-${value}`,
+            }))}
+          />
         </fieldset>
         <div className="flex flex-col gap-1.5">
           <span className={labelClass}>{t('export.destination')}</span>

@@ -89,4 +89,35 @@ describe('SegmentedControl', () => {
     await userEvent.click(screen.getByRole('radio', { name: 'Gamma' }));
     expect(onValueChange).not.toHaveBeenCalled();
   });
+
+  it('data-testid опции попадает на radio, у остальных атрибута нет', () => {
+    render(
+      <SegmentedControl
+        aria-label="Mode"
+        options={[
+          { value: 'a', label: 'Alpha', 'data-testid': 'seg-a' },
+          { value: 'b', label: 'Beta' },
+        ]}
+      />,
+    );
+    expect(screen.getByTestId('seg-a').getAttribute('role')).toBe('radio');
+    expect(screen.getByRole('radio', { name: 'Beta' }).hasAttribute('data-testid')).toBe(false);
+  });
+
+  it('onValueChange получает значение опции типом опции', async () => {
+    type Mode = 'a' | 'b';
+    const picked: Mode[] = [];
+    render(
+      <SegmentedControl<Mode>
+        aria-label="Mode"
+        options={[
+          { value: 'a', label: 'Alpha' },
+          { value: 'b', label: 'Beta' },
+        ]}
+        onValueChange={(value) => picked.push(value)}
+      />,
+    );
+    await userEvent.click(screen.getByRole('radio', { name: 'Beta' }));
+    expect(picked).toEqual(['b']);
+  });
 });

@@ -1,4 +1,5 @@
 import type { ComponentProps } from 'react';
+import { cx } from '../styles';
 
 /** Сетка 16x16, линия 1.5, round-концы; каждый значок - список контуров. */
 const paths = {
@@ -62,11 +63,11 @@ export const iconNames = Object.keys(paths) as IconName[];
 
 export type IconProps = Omit<ComponentProps<'svg'>, 'name' | 'children'> & {
   name: IconName;
-  /** sm = 16, md = 20. */
-  size?: 'sm' | 'md';
+  /** xs = 12, sm = 16, md = 20. */
+  size?: 'xs' | 'sm' | 'md';
 };
 
-const sizeClass = { sm: 'size-4', md: 'size-5' } as const;
+const sizeClass = { xs: 'size-3', sm: 'size-4', md: 'size-5' } as const;
 
 /** Декоративный по умолчанию (aria-hidden); с aria-label становится role="img". */
 export function Icon({ name, size = 'sm', className, ...rest }: IconProps) {
@@ -83,7 +84,7 @@ export function Icon({ name, size = 'sm', className, ...rest }: IconProps) {
       role={labelled ? 'img' : undefined}
       data-icon={name}
       {...rest}
-      className={`${sizeClass[size]} shrink-0${className ? ` ${className}` : ''}`}
+      className={cx(sizeClass[size], 'shrink-0', className)}
     >
       {paths[name].map((d) => (
         <path key={d} d={d} />

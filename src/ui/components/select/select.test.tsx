@@ -2,7 +2,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createRef, useState } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { focusRing } from '../button/button';
+import { focusRing } from '../styles';
 import { Select, type SelectOption } from './select';
 
 // jsdom не знает этих API, а Radix Select их вызывает.

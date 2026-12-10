@@ -1,4 +1,4 @@
-import { focusRing } from '../../ui/components/button/button';
+import { focusRing } from '../../ui/components/styles';
 import { Icon } from '../../ui/components/icon';
 import { formatDate, useTranslation } from '../../i18n';
 import type { Project, ProjectListing } from '../../storage/projects';

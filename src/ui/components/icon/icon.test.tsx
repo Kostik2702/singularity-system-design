@@ -70,4 +70,10 @@ describe('Icon', () => {
     expect(a?.classList.contains('size-5')).toBe(false);
     expect(b?.classList.contains('size-4')).toBe(false);
   });
+
+  it('размер xs (12) вместо переопределения с !: один класс размера', () => {
+    const { container } = render(<Icon name="check" size="xs" className="text-success" />);
+    const svg = container.querySelector('svg');
+    expect(svg?.getAttribute('class')).toBe('size-3 shrink-0 text-success');
+  });
 });

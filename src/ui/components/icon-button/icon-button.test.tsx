@@ -2,7 +2,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { focusRing } from '../button/button';
+import { focusRing } from '../styles';
 import { IconButton } from './icon-button';
 
 afterEach(cleanup);
@@ -61,5 +61,18 @@ describe('IconButton', () => {
     expect(el.matches(':focus-visible')).toBe(true);
     for (const token of focusRing.split(' '))
       expect(el.classList.contains(token), token).toBe(true);
+  });
+
+  it('radius sm заменяет rounded-md на rounded-sm', () => {
+    render(
+      <>
+        <IconButton icon="plus" aria-label="a" />
+        <IconButton icon="plus" aria-label="b" radius="sm" />
+      </>,
+    );
+    const a = screen.getByRole('button', { name: 'a' }).classList;
+    const b = screen.getByRole('button', { name: 'b' }).classList;
+    expect([a.contains('rounded-md'), a.contains('rounded-sm')]).toEqual([true, false]);
+    expect([b.contains('rounded-md'), b.contains('rounded-sm')]).toEqual([false, true]);
   });
 });

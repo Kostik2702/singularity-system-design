@@ -2,7 +2,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { focusRing } from '../button/button';
+import { focusRing } from '../styles';
 import { Textarea } from './textarea';
 
 afterEach(cleanup);

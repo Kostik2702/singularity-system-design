@@ -1,6 +1,6 @@
 import * as RadixSwitch from '@radix-ui/react-switch';
 import type { ComponentProps } from 'react';
-import { focusRing } from '../button/button';
+import { cx, focusRing } from '../styles';
 
 export type SwitchSize = 'md' | 'sm';
 
@@ -28,7 +28,10 @@ export function Switch({ size = 'md', className, ...rest }: SwitchProps) {
   return (
     <RadixSwitch.Root
       {...rest}
-      className={`inline-flex ${trackSize[size]}${hitArea[size]} shrink-0 cursor-pointer items-center rounded-full bg-border enabled:hover:bg-edge data-[state=checked]:bg-accent data-[state=checked]:enabled:hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50 data-preview-hover:bg-edge data-[state=checked]:data-preview-hover:bg-accent-hover ${focusRing}${className ? ` ${className}` : ''}`}
+      className={cx(
+        `inline-flex ${trackSize[size]}${hitArea[size]} shrink-0 cursor-pointer items-center rounded-full bg-border enabled:hover:bg-edge data-[state=checked]:bg-accent data-[state=checked]:enabled:hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50 data-preview-hover:bg-edge data-[state=checked]:data-preview-hover:bg-accent-hover ${focusRing}`,
+        className,
+      )}
     >
       <RadixSwitch.Thumb
         className={`block ${thumbSize[size]} translate-x-0.5 rounded-full bg-muted transition-transform data-[state=checked]:bg-on-accent`}

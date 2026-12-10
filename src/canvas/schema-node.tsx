@@ -1,6 +1,6 @@
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { useContext, type CSSProperties } from 'react';
-import { Icon } from '../ui/components/icon';
+import { TypeTile } from '../ui/components/type-tile';
 import type { SchemaFlowNode } from './flow-nodes';
 import { HandlesContext } from './sheet-context';
 
@@ -60,15 +60,7 @@ export function SchemaNode({ id, data, selected }: NodeProps<SchemaFlowNode>) {
         'gap-2.5 rounded-lg bg-node',
       )}
     >
-      <span
-        className="grid size-node-icon shrink-0 place-items-center rounded-md"
-        style={{
-          backgroundColor: `color-mix(in srgb, var(--color-${data.colorToken}) 15%, transparent)`,
-          color: `var(--color-${data.colorToken})`,
-        }}
-      >
-        <Icon name={data.icon} size="sm" />
-      </span>
+      <TypeTile colorToken={data.colorToken} icon={data.icon} size="sm" />
       <span className="flex min-w-0 flex-col">
         <span className="truncate text-title">{data.name}</span>
         <span className="truncate font-mono text-key text-faint">{data.typeKey}</span>

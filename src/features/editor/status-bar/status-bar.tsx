@@ -26,9 +26,6 @@ const saveTextKey = {
   error: 'editor.status.saveError',
 } as const;
 
-// Кнопки масштаба компактнее обычных (24 вместо 30) и с малым радиусом, как на макете.
-const zoomButtonClass = 'rounded-sm!';
-
 export function StatusBar({
   saveState,
   autosave,
@@ -50,7 +47,7 @@ export function StatusBar({
         data-state={saveState}
         className={`inline-flex items-center gap-2${saveState === 'error' ? ' text-danger' : ''}`}
       >
-        {saveState === 'saved' && <Icon name="check" className="size-3! text-success" />}
+        {saveState === 'saved' && <Icon name="check" size="xs" className="text-success" />}
         {t(saveTextKey[saveState])}
       </span>
       <span className="inline-flex items-center gap-2">
@@ -71,7 +68,7 @@ export function StatusBar({
           icon="minus"
           size={24}
           aria-label={t('editor.status.zoomOut')}
-          className={zoomButtonClass}
+          radius="sm"
           onClick={onZoomOut}
         />
         <span data-testid="zoom-level" className="min-w-10 text-center text-text">
@@ -81,14 +78,10 @@ export function StatusBar({
           icon="plus"
           size={24}
           aria-label={t('editor.status.zoomIn')}
-          className={zoomButtonClass}
+          radius="sm"
           onClick={onZoomIn}
         />
-        <Button
-          variant="quiet"
-          className={`h-control-xs! px-2! text-caption! ${zoomButtonClass}`}
-          onClick={onFit}
-        >
+        <Button variant="quiet" size="xs" radius="sm" onClick={onFit}>
           {t('editor.status.fitView')}
         </Button>
       </div>

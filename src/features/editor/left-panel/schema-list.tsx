@@ -7,6 +7,7 @@ import { Icon } from '../../../ui/components/icon';
 import { IconButton } from '../../../ui/components/icon-button';
 import { Input } from '../../../ui/components/input';
 import { ListItem } from '../../../ui/components/list-item';
+import { cx } from '../../../ui/components/styles';
 
 export interface SchemaListProps {
   schemas: readonly ProjectSchemaEntry[];
@@ -76,8 +77,9 @@ function NameEditor({
   );
 }
 
-const actionsClass =
-  'absolute top-1 right-1 flex gap-1 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100';
+const actionsClass = 'absolute top-1 right-1 flex gap-1';
+// the row of actions shows on hover and focus, and stays shown on the active row
+const actionsHidden = 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100';
 
 export function SchemaList({
   schemas,
@@ -134,12 +136,12 @@ export function SchemaList({
               <ListItem
                 selected={active}
                 onClick={() => onSelect(schema.id)}
-                className={`${active ? 'pr-14!' : 'group-focus-within:pr-14! group-hover:pr-14!'}`}
+                className={active ? 'pr-14' : 'group-focus-within:pr-14 group-hover:pr-14'}
               >
                 <Icon name="sheet" className={active ? 'text-accent' : undefined} />
                 <span className="truncate">{schema.name}</span>
               </ListItem>
-              <div className={`${actionsClass}${active ? ' opacity-100!' : ''}`}>
+              <div className={cx(actionsClass, active ? 'opacity-100' : actionsHidden)}>
                 <IconButton
                   icon="edit"
                   size={24}
