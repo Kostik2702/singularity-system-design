@@ -289,7 +289,7 @@
 
 #### RF-21. Оболочка приложения — разнести `AppShell` · M · T-full · W6 · RF-06, RF-07, RF-09, RF-11
 
-- **Цель.** Выделить `useSettingsStore`, `useUnsavedWorkRegistry`, `useCloseGuard` и `LeftoverDialog`. i18n инициализируется в `main.tsx` до рендера. Находки: R3-02, R3-23, R3-24 (комментарий `Platform`).
+- **Цель.** Выделить `useSettingsStore`, `useUnsavedWorkRegistry`, `useCloseGuard` и `LeftoverDialog`. i18n инициализируется при импорте `src/i18n/i18n.ts` (`initI18n(null)` в конце модуля) до первого рендера; `boot` только переключает язык (решение лида в SSD-239: `App.test` и `boot.test` работают без `main.tsx`). Находки: R3-02, R3-23, R3-24 (комментарий `Platform`).
 - **owns.** `src/app/{App.tsx,main.tsx,boot.ts,platform.ts}`; новые `src/app/{use-settings-store,use-unsaved-work-registry,use-close-guard}.ts` и `leftover-dialog.tsx` с тестами; `src/i18n/i18n.ts`.
 - **contracts.** `createCloseGuard` не меняется. Геттеры читают ref в момент запроса. `__SSD_TEST__` и `?storage=session` прежние.
 - **Приёмка.** B×3; `App.test.tsx`, `close-guard*`, `boot.test.ts` без правок; новые тесты: порядок записей настроек и `whenIdle` ждёт записи, поставленные во время ожидания; E(`tests/e2e/save`, `tests/e2e/projects`); M.
