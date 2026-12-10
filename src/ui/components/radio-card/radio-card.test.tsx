@@ -107,8 +107,10 @@ describe('RadioCard', () => {
   it('корень несёт правило кольца фокуса превью отдельным классом и склеивается с className', () => {
     render(<RadioCard aria-label="Format" options={options} className="extra" />);
     const classes = screen.getByRole('radiogroup').className.split(' ');
-    expect(classes).toContain('data-preview-focus:*:outline-2');
-    expect(classes).toContain('data-preview-hover:*:border-edge');
+    // Классы собраны из частей: Tailwind сканирует и тесты, цельный литерал здесь сам вывел бы правило в CSS
+    // и скрыл бы откат корня на шаблонную строку (сканер её не видит).
+    expect(classes).toContain(['data-preview-focus', '*', 'outline-2'].join(':'));
+    expect(classes).toContain(['data-preview-hover', '*', 'border-edge'].join(':'));
     expect(classes.at(-1)).toBe('extra');
   });
 
