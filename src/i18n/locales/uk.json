@@ -4,8 +4,10 @@
     "cancel": "Скасувати",
     "delete": "Видалити",
     "done": "Готово",
-    "back": "Назад",
-    "create": "Створити"
+    "create": "Створити",
+    "backToProjects": "До проєктів",
+    "changeFolder": "Змінити теку",
+    "changeFolderFailed": "Не вдалося зберегти нову теку проєктів."
   },
   "count": {
     "nodes_one": "{{count}} вузол",
@@ -25,21 +27,18 @@
     "diagramCount_many": "{{count}} схем",
     "modified": "змінено {{date}}",
     "folder": "Тека проєктів",
-    "changeFolder": "Змінити теку",
     "create": {
       "name": "Назва проєкту"
     },
     "empty": "Проєктів поки немає. Створіть перший.",
     "corrupted": "пошкоджений, відкрити не можна",
-    "newerVersion": "створений новішою версією, відкрити не можна",
-    "changeFolderFailed": "Не вдалося зберегти нову теку проєктів."
+    "newerVersion": "створений новішою версією, відкрити не можна"
   },
   "editor": {
     "topBar": {
       "undo": "Скасувати",
       "redo": "Повторити",
-      "export": "Експорт",
-      "backToProjects": "До проєктів"
+      "export": "Експорт"
     },
     "left": {
       "diagrams": "Схеми",

@@ -3,9 +3,8 @@ import { initReactI18next } from 'react-i18next';
 import en from './locales/en.json';
 import ru from './locales/ru.json';
 import uk from './locales/uk.json';
-
-export const LANGUAGES = ['en', 'ru', 'uk'] as const;
-export type Language = (typeof LANGUAGES)[number];
+import { LANGUAGES, isLanguage } from './languages';
+import type { Language } from './languages';
 
 const FALLBACK: Language = 'en';
 const PSEUDO = 'qps';
@@ -25,9 +24,6 @@ const resources = {
   ru: { translation: ru },
   uk: { translation: uk },
 };
-
-const isLanguage = (value: string): value is Language =>
-  (LANGUAGES as readonly string[]).includes(value);
 
 /** Язык системы из navigator.languages (по порядку предпочтений), иначе en. */
 export function detectLanguage(): Language {

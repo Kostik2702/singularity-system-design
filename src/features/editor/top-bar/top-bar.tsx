@@ -33,11 +33,10 @@ export function TopBar({
   const { t } = useTranslation();
   return (
     <header className="flex min-h-11 flex-wrap items-center gap-3 border-b border-border bg-panel px-3 py-1 text-body text-text">
-      <Tooltip content={t('editor.topBar.backToProjects')}>
+      <Tooltip content={t('common.backToProjects')}>
         <Button onClick={onBack} className="font-medium">
           <Icon name="folder" />
-          <span>{projectName}</span>{' '}
-          <span className="sr-only">{t('editor.topBar.backToProjects')}</span>
+          <span>{projectName}</span> <span className="sr-only">{t('common.backToProjects')}</span>
           <Icon name="chevron-down" className="size-3!" />
         </Button>
       </Tooltip>

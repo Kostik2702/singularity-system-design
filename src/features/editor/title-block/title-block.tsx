@@ -1,4 +1,4 @@
-import { useTranslation } from '../../../i18n';
+import { formatDate, useTranslation } from '../../../i18n';
 
 export interface TitleBlockProps {
   projectName: string;
@@ -12,9 +12,7 @@ export interface TitleBlockProps {
 
 /** The date in the language of the interface; a value that is not a date shows a dash. */
 export function formatModified(iso: string, language: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return '—';
-  return new Intl.DateTimeFormat(language, { dateStyle: 'long' }).format(date);
+  return formatDate(iso, language, 'long', '—');
 }
 
 function Cell({

@@ -4,8 +4,10 @@
     "cancel": "Cancel",
     "delete": "Delete",
     "done": "Done",
-    "back": "Back",
-    "create": "Create"
+    "create": "Create",
+    "backToProjects": "Back to projects",
+    "changeFolder": "Change folder",
+    "changeFolderFailed": "Could not save the new projects folder."
   },
   "count": {
     "nodes_one": "{{count}} node",
@@ -22,21 +24,18 @@
     "diagramCount_other": "{{count}} diagrams",
     "modified": "modified {{date}}",
     "folder": "Projects folder",
-    "changeFolder": "Change folder",
     "create": {
       "name": "Project name"
     },
     "empty": "No projects yet. Create your first one.",
     "corrupted": "damaged, cannot be opened",
-    "newerVersion": "created by a newer version, cannot be opened",
-    "changeFolderFailed": "Could not save the new projects folder."
+    "newerVersion": "created by a newer version, cannot be opened"
   },
   "editor": {
     "topBar": {
       "undo": "Undo",
       "redo": "Redo",
-      "export": "Export",
-      "backToProjects": "Back to projects"
+      "export": "Export"
     },
     "left": {
       "diagrams": "Diagrams",

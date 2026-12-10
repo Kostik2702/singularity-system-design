@@ -4,8 +4,10 @@
     "cancel": "Отмена",
     "delete": "Удалить",
     "done": "Готово",
-    "back": "Назад",
-    "create": "Создать"
+    "create": "Создать",
+    "backToProjects": "К проектам",
+    "changeFolder": "Изменить папку",
+    "changeFolderFailed": "Не удалось сохранить новую папку проектов."
   },
   "count": {
     "nodes_one": "{{count}} узел",
@@ -25,21 +27,18 @@
     "diagramCount_many": "{{count}} схем",
     "modified": "изменён {{date}}",
     "folder": "Папка проектов",
-    "changeFolder": "Изменить папку",
     "create": {
       "name": "Название проекта"
     },
     "empty": "Проектов пока нет. Создайте первый.",
     "corrupted": "повреждён, открыть нельзя",
-    "newerVersion": "создан более новой версией, открыть нельзя",
-    "changeFolderFailed": "Не удалось сохранить новую папку проектов."
+    "newerVersion": "создан более новой версией, открыть нельзя"
   },
   "editor": {
     "topBar": {
       "undo": "Отменить",
       "redo": "Повторить",
-      "export": "Экспорт",
-      "backToProjects": "К проектам"
+      "export": "Экспорт"
     },
     "left": {
       "diagrams": "Схемы",

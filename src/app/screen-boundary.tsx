@@ -17,7 +17,7 @@ export function ErrorPanel({ onRetry, onBack }: { onRetry(): void; onBack?: () =
         <Button variant="primary" onClick={onRetry}>
           {t('app.error.retry')}
         </Button>
-        {onBack ? <Button onClick={onBack}>{t('editor.topBar.backToProjects')}</Button> : null}
+        {onBack ? <Button onClick={onBack}>{t('common.backToProjects')}</Button> : null}
       </div>
     </main>
   );

@@ -4,35 +4,26 @@ import { Button } from '../../ui/components/button';
 import { Select } from '../../ui/components/select';
 import { SegmentedControl } from '../../ui/components/segmented';
 import { Switch } from '../../ui/components/switch';
-import { LANGUAGES, detectLanguage, useTranslation } from '../../i18n';
-import type { Language } from '../../i18n';
+import { LANGUAGES, LANGUAGE_NAMES, detectLanguage, isLanguage, useTranslation } from '../../i18n';
 import type { Settings, Theme } from '../../storage/settings';
 import { useAppContext } from '../app-context';
+import { useChangeProjectsFolder } from '../app-context/use-change-projects-folder';
 
 export interface SettingsDialogProps {
   open: boolean;
   onClose(): void;
 }
 
-// Названия языков не переводятся: каждый показан на своём языке.
-const LANGUAGE_NAMES: Record<Language, string> = {
-  en: 'English',
-  ru: 'Русский',
-  uk: 'Українська',
-};
-
 const THEMES: Theme[] = ['dark', 'light', 'system'];
 
-const isLanguage = (value: string | undefined): value is Language =>
-  (LANGUAGES as readonly string[]).includes(value ?? '');
-
-type SettingsError = 'settings.saveFailed' | 'projects.changeFolderFailed';
+type SettingsError = 'settings.saveFailed' | 'common.changeFolderFailed';
 
 const rowClass = 'grid grid-cols-[--spacing(40)_minmax(0,1fr)] gap-x-4';
 
 export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
   const { t, i18n } = useTranslation();
-  const { settings, updateSettings, projectsRoot, platform } = useAppContext();
+  const { settings, updateSettings, projectsRoot } = useAppContext();
+  const { change: pickFolder } = useChangeProjectsFolder();
   const [error, setError] = useState<SettingsError | null>(null);
 
   // null = язык системы: показываем тот, что действует сейчас.
@@ -50,9 +41,7 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
 
   const changeFolder = async () => {
     setError(null);
-    const picked = await platform.pickDirectory();
-    if (picked === null || picked === projectsRoot) return;
-    await apply({ projectsRoot: picked }, 'projects.changeFolderFailed');
+    if (await pickFolder()) setError('common.changeFolderFailed');
   };
 
   return (
@@ -122,7 +111,7 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
               {projectsRoot}
             </code>
             <Button data-testid="settings-change-folder" onClick={() => void changeFolder()}>
-              {t('projects.changeFolder')}
+              {t('common.changeFolder')}
             </Button>
           </div>
         </div>

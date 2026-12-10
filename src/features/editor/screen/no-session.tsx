@@ -38,7 +38,7 @@ export function NoSession({
         <p className="text-body text-muted">{t('editor.screen.noneOpen')}</p>
       ) : null}
       <Button variant="quiet" onClick={onBack}>
-        {t('editor.topBar.backToProjects')}
+        {t('common.backToProjects')}
       </Button>
     </div>
   );
