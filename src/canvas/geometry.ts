@@ -1,6 +1,14 @@
 import { Position, type NodeHandle } from '@xyflow/react';
 import { nodePosition, type SchemaFile } from '../model';
-import { HANDLE_SIZE, NODE_HEIGHT, NODE_WIDTH, SELF_LOOP_RADIUS, SELF_LOOP_REACH } from './metrics';
+import {
+  HANDLE_SIZE,
+  NODE_HEIGHT,
+  NODE_WIDTH,
+  SELF_LOOP_RADIUS,
+  SELF_LOOP_REACH,
+  snapToGrid,
+} from './metrics';
+import { nodeHeight } from './node-look';
 
 /**
  * A point of the sheet: the model's `Position`. The model's index does not export that type, so it is
@@ -13,6 +21,18 @@ const ORIGIN: Point = { x: 0, y: 0 };
 /** Where the editor says the node is; a node without a layout entry sits at the origin. */
 export function layoutPosition(schema: SchemaFile, id: string): Point {
   return nodePosition(schema, id) ?? ORIGIN;
+}
+
+/**
+ * The top-left corner a node of this type gets when it is centred on `center` (a note is taller than
+ * the other nodes), snapped to the grid. The corner is snapped, not the centre, so that the errors
+ * of the two do not add up.
+ */
+export function nodeCornerAt(center: Point, typeKey: string): Point {
+  return {
+    x: snapToGrid(center.x - NODE_WIDTH / 2),
+    y: snapToGrid(center.y - nodeHeight(typeKey) / 2),
+  };
 }
 
 /** Positions of nodes that are being dragged right now: none. The one empty map every converter and the sheet start from. */

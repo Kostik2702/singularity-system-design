@@ -6,9 +6,6 @@ import { NO_DRAG, layoutPosition, nearestSides, type Point } from './geometry';
 import { EDGE_DASH, EDGE_STROKE, EDGE_STROKE_SELECTED } from './metrics';
 import { currentLanguage, spokenEdge, type SpokenNames } from './spoken-names';
 
-/** Kept for the tests that still import them from here: they are `edge-style.ts`'s. */
-export { EDGE_RAISE, labelLayer } from './edge-style';
-
 /** The orthogonal edge, right angles with rounded corners, drawn as React Flow's `smoothstep` is (flow-edge.tsx). */
 export const FLOW_EDGE_TYPE = 'smoothstep';
 

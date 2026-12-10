@@ -5,13 +5,6 @@ import { NODE_WIDTH } from './metrics';
 import { nodeData, nodeHeight, takesEdges, type SchemaNodeData } from './node-look';
 import { currentLanguage, type SpokenNames } from './spoken-names';
 
-/**
- * Kept for the modules and tests that still import them from here: `Point` is `geometry.ts`'s,
- * `nodeHeight` and `takesEdges` are `node-look.ts`'s.
- */
-export type { Point } from './geometry';
-export { nodeHeight, takesEdges } from './node-look';
-
 export const FLOW_NODE_TYPE = 'schema';
 
 export type SchemaFlowNode = Node<SchemaNodeData, typeof FLOW_NODE_TYPE>;

@@ -1,4 +1,10 @@
-export { deleteSelection, type DeleteTarget, type EditorCommand } from './core/commands';
+export {
+  deleteSelection,
+  type DeleteTarget,
+  type DispatchOptions,
+  type EditorCommand,
+} from './core/commands';
+export { createCommandRunner } from './core/command-runner';
 export {
   MERGE_WINDOW_MS,
   createEditorStore,

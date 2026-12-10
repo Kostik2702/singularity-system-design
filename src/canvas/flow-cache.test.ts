@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createEditorStore, type EditorStore } from '../editor';
 import { bigSchema } from './fixtures';
-import { EDGE_RAISE, createFlowEdges, labelLayer, type SchemaFlowEdge } from './flow-edges';
+import { EDGE_RAISE, labelLayer } from './edge-style';
+import { createFlowEdges, type SchemaFlowEdge } from './flow-edges';
 import { createFlowNodes, type SchemaFlowNode } from './flow-nodes';
 import type { Point } from './geometry';
 

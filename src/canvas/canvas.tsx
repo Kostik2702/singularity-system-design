@@ -18,30 +18,25 @@ import {
 } from '@xyflow/react';
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { useTranslation } from '../i18n';
-import { useEditor, type EditorSelection } from '../editor';
+import { createCommandRunner, useEditor, type EditorSelection } from '../editor';
 import { newId } from '../model';
 import type { ModelError } from '../model/ops';
 import { CanvasProvider, useHasCanvasProvider } from './canvas-api';
+import { canConnect, handleConnect, handleConnectionEnd } from './connect';
 import { nodeIdAtRelease } from './connection-end';
+import type { CommandDeps } from './command-deps';
+import { handleDelete } from './delete';
 import { isOverlayOpen } from './delete-keys';
 import { labelLayer as labelLayerOf } from './edge-style';
 import { FlowEdge } from './flow-edge';
 import { FLOW_EDGE_TYPE, LOOP_EDGE_TYPE, createFlowEdges } from './flow-edges';
 import { FLOW_NODE_TYPE, createFlowNodes, type SchemaFlowNode } from './flow-nodes';
 import { NO_DRAG, type Point } from './geometry';
-import {
-  acceptsNodeDrag,
-  canConnect,
-  handleConnect,
-  handleConnectionEnd,
-  handleDelete,
-  handleDrop,
-  handleEdgeChanges,
-  handleNodeChanges,
-  type CommandDeps,
-} from './handlers';
+import { handleNodeChanges } from './node-moves';
+import { acceptsNodeDrag, handleDrop } from './palette-drop';
 import { DOT_GAP, DOT_RADIUS, EDGE_STROKE_SELECTED, FIT_VIEW_MAX_ZOOM, SNAP_STEP } from './metrics';
 import { SchemaNode } from './schema-node';
+import { handleEdgeChanges } from './selection-changes';
 import { SelfLoopEdge } from './self-loop-edge';
 import { SheetContextProvider, type WaypointCommandSender } from './sheet-context';
 import { spokenNames } from './spoken-names';
@@ -164,11 +159,8 @@ function Sheet({ onCommandRejected = logRejected, handles = true }: CanvasProps)
     [dispatch, onCommandRejected],
   );
 
-  const sendWaypoints = useCallback<WaypointCommandSender>(
-    (command, options) => {
-      const result = dispatch(command, options);
-      if (!result.ok) onCommandRejected(result.error);
-    },
+  const sendWaypoints = useMemo<WaypointCommandSender>(
+    () => createCommandRunner(dispatch, onCommandRejected),
     [dispatch, onCommandRejected],
   );
 
