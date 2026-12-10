@@ -23,10 +23,6 @@ function hasBends(schema: SchemaFile, edgeId: string): boolean {
   return waypoints !== undefined && waypoints.length > 0;
 }
 
-function sameIds(a: readonly string[], b: readonly string[]): boolean {
-  return a.length === b.length && a.every((id, i) => id === b[i]);
-}
-
 function sameItems<T>(a: readonly T[], b: readonly T[]): boolean {
   return a.length === b.length && a.every((item, i) => item === b[i]);
 }
@@ -86,8 +82,8 @@ export function inspectorView(
 ): InspectorView {
   const nextSelection =
     previous !== undefined &&
-    sameIds(previous.selection.nodes, selection.nodes) &&
-    sameIds(previous.selection.edges, selection.edges)
+    sameItems(previous.selection.nodes, selection.nodes) &&
+    sameItems(previous.selection.edges, selection.edges)
       ? previous.selection
       : selection;
   const slice = sliceOf(schema, selection, previous?.schema);

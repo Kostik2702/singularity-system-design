@@ -12,7 +12,7 @@ export type ExportScope = 'currentDiagram' | 'wholeProject';
 export type ExportFormat = 'markdown' | 'png' | 'svg';
 
 /** What the stamp of an exported sheet says. */
-export interface SheetStamp {
+interface SheetStamp {
   projectName: string;
   /** Position of the schema in the project, counted from 1. */
   index: number;
@@ -45,7 +45,7 @@ export class ExportError extends Error {
   }
 }
 
-export interface ExportRequest {
+interface ExportRequest {
   storage: StorageAdapter;
   project: { dir: string; manifest: ProjectFile };
   /** The sheet as it is in the editor now, saved or not. */
@@ -60,7 +60,7 @@ export interface ExportRequest {
 const EXTENSION: Record<ExportFormat, string> = { markdown: 'md', png: 'png', svg: 'svg' };
 
 /** The schema file name with the extension of the format: `schemas/overview.json` -> `overview.png`. */
-export function exportFileName(entry: Pick<ProjectSchemaEntry, 'file'>, format: ExportFormat) {
+function exportFileName(entry: Pick<ProjectSchemaEntry, 'file'>, format: ExportFormat) {
   return `${schemaMarkdownFileName(entry).slice(0, -'.md'.length)}.${EXTENSION[format]}`;
 }
 

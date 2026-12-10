@@ -1,4 +1,4 @@
-export type StorageEntryKind = 'file' | 'dir';
+type StorageEntryKind = 'file' | 'dir';
 
 export interface StorageEntry {
   name: string;

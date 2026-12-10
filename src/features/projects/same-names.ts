@@ -25,7 +25,7 @@ export function folderName(dir: string): string {
 }
 
 /** How many last characters of a folder name always stay visible (covers the `-2`..`-99` suffix). */
-export const FOLDER_TAIL_LENGTH = 8;
+const FOLDER_TAIL_LENGTH = 8;
 
 /**
  * Splits a folder name into a shrinkable `head` and a `tail` of the last `tailLength` characters

@@ -17,6 +17,34 @@ const onlyLayers = (layer, allowed) => ({
   },
 });
 
+/**
+ * Правило: из src/** вне слоя `layer` в него входят только через `entryPoints` (регулярные выражения
+ * путей). Тестовые каталоги слоя (`testOnly`) здесь не проверяются: за них отвечают правила
+ * "только для тестов" ниже.
+ */
+const onlyEntryPoints = (layer, entryPoints, testOnly = []) => ({
+  name: `${layer}-only-through-entry-points`,
+  severity: 'error',
+  comment: `Из src/** вне src/${layer} слой берётся только через разрешённые точки входа, не по глубоким путям (docs/refactoring, R1-08, R1-09, R2-19).`,
+  from: { path: '^src/', pathNot: `^src/${layer}/` },
+  to: {
+    path: `^src/${layer}/`,
+    pathNot: [...entryPoints, ...testOnly],
+  },
+});
+
+/** Правило: тестовые данные `testPath` импортируют только тесты, поддержка тестов и фикстуры листа. */
+const onlyForTests = (name, testPath) => ({
+  name,
+  severity: 'error',
+  comment: `${testPath} - тестовые данные: импорт разрешён только из *.test.ts(x), src/canvas/fixtures* и */test-support.ts (и из самого каталога).`,
+  from: {
+    path: '^src/',
+    pathNot: [testPath, '\\.test\\.tsx?$', '^src/canvas/fixtures[^/]*$', '(^|/)test-support\\.ts$'],
+  },
+  to: { path: testPath },
+});
+
 /** @type {import('dependency-cruiser').IConfiguration} */
 module.exports = {
   forbidden: [
@@ -79,6 +107,28 @@ module.exports = {
       from: { path: '^src/', pathNot: ['^src/canvas/', '\\.test\\.tsx?$'] },
       to: { path: '^src/canvas/fixtures[^/]*$' },
     },
+    onlyEntryPoints(
+      'model',
+      ['^src/model/index\\.ts$', '^src/model/ops/index\\.ts$', '^src/model/registry/index\\.ts$'],
+      ['^src/model/fixtures'],
+    ),
+    onlyEntryPoints(
+      'storage',
+      [
+        '^src/storage/adapter\\.ts$',
+        '^src/storage/errors\\.ts$',
+        '^src/storage/[^/]+/index\\.ts$',
+        '^src/storage/adapters/memory/memory-storage\\.ts$',
+        '^src/storage/adapters/tauri/index\\.ts$',
+      ],
+      ['^src/storage/testing/'],
+    ),
+    onlyEntryPoints('export', [
+      '^src/export/image/index\\.ts$',
+      '^src/export/markdown/index\\.ts$',
+    ]),
+    onlyForTests('model-fixtures-only-for-tests', '^src/model/fixtures'),
+    onlyForTests('storage-testing-only-for-tests', '^src/storage/testing/'),
     onlyLayers('storage', ['model']),
     onlyLayers('export', ['model']),
     onlyLayers('editor', ['model', 'storage']),

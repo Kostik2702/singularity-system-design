@@ -161,7 +161,7 @@ export function handleDrop(event: DragEventLike, deps: DropDeps): void {
 }
 
 /** Type of an edge the sheet creates; the type is changed later, in the properties panel. */
-export const NEW_EDGE_TYPE = 'generic';
+const NEW_EDGE_TYPE = 'generic';
 
 /** What React Flow gives of a finished connection; the sides it was dragged between are not stored. */
 export interface ConnectionLike {
@@ -215,8 +215,6 @@ export function handleConnectionEnd(end: ConnectionEnd, deps: ConnectDeps): void
   if (end.onHandle || end.from === null || end.over === null || end.over === end.from) return;
   handleConnect({ source: end.from, target: end.over }, deps);
 }
-
-export type { DeleteTarget };
 
 export interface DeleteDeps extends CommandDeps {
   getSchema: () => SchemaFile;

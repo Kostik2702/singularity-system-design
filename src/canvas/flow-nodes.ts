@@ -74,7 +74,7 @@ const HALF = HANDLE_SIZE / 2;
  * middle of each side. The node has a fixed size, so React Flow is told instead of measuring, and
  * an edge is drawn from the first frame (and in jsdom, which cannot measure).
  */
-export const NODE_HANDLES: NodeHandle[] = [
+const NODE_HANDLES: NodeHandle[] = [
   { id: Position.Top, position: Position.Top, x: NODE_WIDTH / 2 - HALF, y: -HALF },
   { id: Position.Right, position: Position.Right, x: NODE_WIDTH - HALF, y: NODE_HEIGHT / 2 - HALF },
   {
@@ -182,7 +182,7 @@ function buildFlowNode(
   };
 }
 
-/** Editor state -> React Flow nodes, all of them made anew; the canvas uses `createFlowNodes`. */
+/** Editor state -> React Flow nodes, all of them made anew; the canvas uses `createFlowNodes`. Exported for tests. */
 export function toFlowNodes(
   schema: SchemaFile,
   selectedIds: ReadonlySet<string>,
