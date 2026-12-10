@@ -2,7 +2,7 @@
 // SSD-175: автосохранение во время перетаскивания излома связи идёт через очередь записи проекта (SSD-147)
 // и ничего не теряет. Холста с ручками ещё нет (SSD-174): «перетаскивание» — серия команд
 // setEdgeWaypoints с одним gesture. Настоящие createEditorStore + createPersistence + saveSchema/loadSchema
-// на хранилище в памяти и на диске; запись схемы удерживает и роняет по команде теста (GateAdapter), таймеры
+// на хранилище в памяти и на диске; запись схемы удерживает и роняет по команде теста (SchemaWriteGate), таймеры
 // автосохранения фальшивые. Ожидания написаны руками: какие состояния ушли на диск и в каком порядке.
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createEditorStore, MERGE_WINDOW_MS, type EditorStore } from '../../src/editor/core/store';
@@ -13,8 +13,6 @@ import {
 } from '../../src/editor/persistence';
 import { ProjectOpError } from '../../src/features/editor/screen/errors';
 import type { SchemaFile } from '../../src/model';
-import type { StorageAdapter, StorageEntry } from '../../src/storage/adapter';
-import { StorageError } from '../../src/storage/errors';
 import { serializeSchema } from '../../src/storage/serialization';
 import {
   createProject,
@@ -23,9 +21,10 @@ import {
   openProject,
   saveSchema,
 } from '../../src/storage/projects';
-import type { Project, ProjectResult } from '../../src/storage/projects';
+import type { Project } from '../../src/storage/projects';
+import { unwrap } from '../../src/storage/testing/results';
 import { mustParseSchema, readFixture } from '../format/support';
-import { CLOCK_1, createBackend, leftoverTempDirs, type Backend } from './support';
+import { CLOCK_1, createBackend, leftoverTempDirs, SchemaWriteGate, type Backend } from './support';
 
 type Point = { x: number; y: number };
 type Doc = Record<string, unknown>;
@@ -36,113 +35,6 @@ const W0: Point = { x: 200, y: 0 };
 const W2: Point = { x: 0.1 + 0.2, y: 1e-7 };
 /** Состояние излома после i-го шага перетаскивания средней ручки; P(0) — как в файле. */
 const P = (i: number): Point[] => [W0, { x: 200 + 10 * i, y: -150.5 + i }, W2];
-
-function must<T>(result: ProjectResult<T>): T {
-  if (!result.ok) throw new Error(`expected ok, got ${JSON.stringify(result.error)}`);
-  return result.value;
-}
-
-/** Обёртка над хранилищем: считает попытки записи схемы, удерживает их, роняет, следит за параллельностью. */
-class GateAdapter implements StorageAdapter {
-  /** Попытки записи одного файла (в том числе неудачные), с текстом на входе. */
-  attempts: string[] = [];
-  /** Записи любых файлов, дошедшие до конца успешно: путь и текст. */
-  done: { path: string; text: string }[] = [];
-  maxActive = 0;
-  private active = 0;
-  private watched = '';
-  private holding = false;
-  private failures = 0;
-  private waiting: { release: () => void; fail: () => void }[] = [];
-
-  constructor(private readonly inner: StorageAdapter) {}
-
-  watch(path: string): void {
-    this.watched = path;
-  }
-
-  /** Каждая следующая запись файла ждёт `releaseNext`. */
-  hold(): void {
-    this.holding = true;
-  }
-
-  /** Ближайшая запись файла падает сразу, без обращения к внутреннему хранилищу (прежнее содержимое цело). */
-  failNext(): void {
-    this.failures += 1;
-  }
-
-  /** Отпускает самую раннюю удержанную запись; `fail` — она падает, а не пишется. */
-  releaseNext(fail = false): void {
-    const next = this.waiting.shift();
-    if (next === undefined) throw new Error('no held write to release');
-    if (fail) next.fail();
-    else next.release();
-  }
-
-  held(): number {
-    return this.waiting.length;
-  }
-
-  readText(p: string): Promise<string> {
-    return this.inner.readText(p);
-  }
-
-  async writeText(p: string, text: string): Promise<void> {
-    this.active += 1;
-    this.maxActive = Math.max(this.maxActive, this.active);
-    try {
-      if (p === this.watched) {
-        this.attempts.push(text);
-        if (this.failures > 0) {
-          this.failures -= 1;
-          throw new StorageError('io', `Injected write failure: ${p}`, { path: p });
-        }
-        if (this.holding) {
-          await new Promise<void>((resolve, reject) => {
-            this.waiting.push({
-              release: resolve,
-              fail: () =>
-                reject(new StorageError('io', `Injected write failure: ${p}`, { path: p })),
-            });
-          });
-        }
-      }
-      await this.inner.writeText(p, text);
-      this.done.push({ path: p, text });
-    } finally {
-      this.active -= 1;
-    }
-  }
-
-  writeBytes(p: string, bytes: Uint8Array): Promise<void> {
-    return this.inner.writeBytes(p, bytes);
-  }
-
-  exists(p: string): Promise<boolean> {
-    return this.inner.exists(p);
-  }
-
-  list(dir: string): Promise<StorageEntry[]> {
-    return this.inner.list(dir);
-  }
-
-  mkdir(dir: string): Promise<void> {
-    return this.inner.mkdir(dir);
-  }
-
-  remove(p: string): Promise<void> {
-    return this.inner.remove(p);
-  }
-
-  join(...parts: string[]): string {
-    return this.inner.join(...parts);
-  }
-
-  /** Сколько записей файла схемы дошло до конца. */
-  schemaWrites(): string[] {
-    return this.done.filter((w) => w.path === this.watched).map((w) => w.text);
-  }
-}
 
 const opened: Backend[] = [];
 afterEach(async () => {
@@ -171,7 +63,7 @@ const tick = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 
 interface World {
   b: Backend;
-  gate: GateAdapter;
+  gate: SchemaWriteGate;
   project: Project;
   schemaId: string;
   schemaPath: string;
@@ -185,17 +77,17 @@ interface World {
 }
 
 async function setup(name: 'memory' | 'disk'): Promise<World> {
-  let gate!: GateAdapter;
-  const b = await createBackend(name, (inner) => (gate = new GateAdapter(inner)));
+  let gate!: SchemaWriteGate;
+  const b = await createBackend(name, (inner) => (gate = new SchemaWriteGate(inner)));
   opened.push(b);
   const root = gate.join(b.root, 'projects');
-  let project = must(await createProject(gate, root, 'Chat', CLOCK_1));
-  const created = must(await createSchema(gate, project, 'Sheet', CLOCK_1));
+  let project = unwrap(await createProject(gate, root, 'Chat', CLOCK_1));
+  const created = unwrap(await createSchema(gate, project, 'Sheet', CLOCK_1));
   // файл с изломами и незнакомыми полями записи layout.edges кладём на место схемы проекта
   const seeded: SchemaFile = { ...mustParseSchema(FIXTURE), id: created.schema.id };
-  project = must(await saveSchema(gate, created.project, seeded, CLOCK_1));
+  project = unwrap(await saveSchema(gate, created.project, seeded, CLOCK_1));
   const schemaPath = gate.join(project.dir, project.manifest.schemas[0]!.file);
-  const loaded = must(await loadSchema(gate, project, seeded.id));
+  const loaded = unwrap(await loadSchema(gate, project, seeded.id));
 
   const clock = { t: 1_000_000 };
   const store = createEditorStore(loaded, { now: () => clock.t });
@@ -262,7 +154,7 @@ describe.each(['memory', 'disk'] as const)(
     it('автосохранение срабатывает посреди жеста дважды: записи идут по одной, в порядке, последняя = итог жеста', async () => {
       const w = await setup(backend);
       const original = await w.raw();
-      w.gate.hold();
+      w.gate.holding = true;
 
       w.drag(P(1));
       await tick(AUTOSAVE_DELAY_MS);
@@ -328,8 +220,8 @@ describe.each(['memory', 'disk'] as const)(
       await until(() => w.persistence.status === 'saved', 'second autosave');
       w.persistence.dispose();
 
-      const reopened = must(await openProject(w.gate, w.project.dir));
-      const schema = must(await loadSchema(w.gate, reopened, w.schemaId));
+      const reopened = unwrap(await openProject(w.gate, w.project.dir));
+      const schema = unwrap(await loadSchema(w.gate, reopened, w.schemaId));
       expect(schema.layout.edges[EDGE]?.waypoints).toEqual(P(3));
       expect(schema).toEqual(w.store.getState().schema);
       expect(serializeSchema(schema)).toBe(await w.raw());
@@ -367,7 +259,7 @@ describe.each(['memory', 'disk'] as const)(
 
     it('жест окончен, пока пишется первая запись: на диск уходит итог, а не «сохранено» для старого', async () => {
       const w = await setup(backend);
-      w.gate.hold();
+      w.gate.holding = true;
       w.drag(P(1));
       await tick(AUTOSAVE_DELAY_MS);
       await until(() => w.gate.attempts.length === 1, 'write 1 reached the storage');
@@ -396,7 +288,7 @@ describe.each(['memory', 'disk'] as const)(
 
     it('save() посреди жеста при идущей записи не открывает вторую: ждёт и пишет итог один раз', async () => {
       const w = await setup(backend);
-      w.gate.hold();
+      w.gate.holding = true;
       w.drag(P(1));
       await tick(AUTOSAVE_DELAY_MS);
       await until(() => w.gate.attempts.length === 1, 'write 1 reached the storage');
@@ -426,7 +318,7 @@ describe.each(['memory', 'disk'] as const)(
 
     it('окно закрывают посреди перетаскивания: close() доводит запись до итога жеста', async () => {
       const w = await setup(backend);
-      w.gate.hold();
+      w.gate.holding = true;
       w.drag(P(1));
       await tick(AUTOSAVE_DELAY_MS);
       await until(() => w.gate.attempts.length === 1, 'write 1 reached the storage');
@@ -456,7 +348,7 @@ describe.each(['memory', 'disk'] as const)(
           },
         },
       });
-      w.gate.hold();
+      w.gate.holding = true;
       const first = saveSchema(w.gate, w.project, at(P(1)), CLOCK_1);
       const second = saveSchema(w.gate, w.project, at(P(2)), CLOCK_1);
       await until(() => w.gate.attempts.length === 1, 'first write reached the storage');
@@ -466,8 +358,8 @@ describe.each(['memory', 'disk'] as const)(
       w.gate.releaseNext();
       await until(() => w.gate.attempts.length === 2, 'second write reached the storage');
       w.gate.releaseNext();
-      must(await first);
-      must(await second);
+      unwrap(await first);
+      unwrap(await second);
       expect(w.gate.schemaWrites().map((t) => bendsIn(t))).toEqual([P(1), P(2)]);
       expect(w.gate.maxActive).toBe(1);
       expect(bendsIn(await w.raw())).toEqual(P(2));
@@ -535,7 +427,7 @@ describe.each(['memory', 'disk'] as const)(
     it('первая запись падает, пока таймер правок жеста уже сработал: повтора после ошибки нет, следующий шаг жеста пишет итог', async () => {
       const w = await setup(backend);
       const original = await w.raw();
-      w.gate.hold();
+      w.gate.holding = true;
       w.drag(P(1));
       await tick(AUTOSAVE_DELAY_MS);
       await until(() => w.gate.attempts.length === 1, 'write 1 reached the storage');

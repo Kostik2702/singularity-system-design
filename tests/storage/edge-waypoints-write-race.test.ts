@@ -4,13 +4,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createEditorStore, MERGE_WINDOW_MS } from '../../src/editor/core/store';
 import { AUTOSAVE_DELAY_MS, createPersistence } from '../../src/editor/persistence';
-import type { StorageAdapter, StorageEntry } from '../../src/storage/adapter';
-import { StorageError } from '../../src/storage/errors';
 import { serializeSchema } from '../../src/storage/serialization';
 import { createProject, createSchema, loadSchema, saveSchema } from '../../src/storage/projects';
-import type { ProjectResult } from '../../src/storage/projects';
+import { unwrap } from '../../src/storage/testing/results';
 import { mustParseSchema, readFixture } from '../format/support';
-import { CLOCK_1, createBackend, type Backend } from './support';
+import { CLOCK_1, createBackend, SchemaWriteGate, type Backend } from './support';
 
 type Pt = { x: number; y: number };
 const FIXTURE = readFixture('good', 'edge-waypoints.schema.json');
@@ -20,80 +18,6 @@ const P = (i: number): Pt[] => [
   { x: 200 + 10 * i, y: -150.5 + i },
   { x: 0.1 + 0.2, y: 1e-7 },
 ];
-const must = <T>(r: ProjectResult<T>): T => {
-  if (!r.ok) throw new Error(JSON.stringify(r.error));
-  return r.value;
-};
-
-class Gate implements StorageAdapter {
-  schemaAttempts: string[] = [];
-  manifestAttempts = 0;
-  active = 0;
-  maxActive = 0;
-  holding = false;
-  failSchema = 0;
-  failManifest = 0;
-  waiting: { go: () => void; no: () => void }[] = [];
-  schemaPath = '';
-  constructor(private inner: StorageAdapter) {}
-  readText(p: string) {
-    return this.inner.readText(p);
-  }
-  async writeText(p: string, t: string) {
-    this.active += 1;
-    this.maxActive = Math.max(this.maxActive, this.active);
-    try {
-      if (p === this.schemaPath) {
-        this.schemaAttempts.push(t);
-        if (this.failSchema > 0) {
-          this.failSchema -= 1;
-          throw new StorageError('io', 'inj schema', { path: p });
-        }
-        if (this.holding)
-          await new Promise<void>((go, no) =>
-            this.waiting.push({
-              go,
-              no: () => no(new StorageError('io', 'inj held', { path: p })),
-            }),
-          );
-      } else if (p.endsWith('project.json')) {
-        this.manifestAttempts += 1;
-        if (this.failManifest > 0) {
-          this.failManifest -= 1;
-          throw new StorageError('io', 'inj manifest', { path: p });
-        }
-      }
-      await this.inner.writeText(p, t);
-    } finally {
-      this.active -= 1;
-    }
-  }
-  writeBytes(p: string, b: Uint8Array) {
-    return this.inner.writeBytes(p, b);
-  }
-  exists(p: string) {
-    return this.inner.exists(p);
-  }
-  list(d: string): Promise<StorageEntry[]> {
-    return this.inner.list(d);
-  }
-  mkdir(d: string) {
-    return this.inner.mkdir(d);
-  }
-  remove(p: string) {
-    return this.inner.remove(p);
-  }
-  join(...parts: string[]) {
-    return this.inner.join(...parts);
-  }
-  release(fail = false) {
-    const w = this.waiting.shift();
-    if (!w) throw new Error('nothing held');
-    if (fail) w.no();
-    else w.go();
-  }
-}
-
 const opened: Backend[] = [];
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
@@ -115,16 +39,16 @@ const bends = (t: string, id = EDGE) =>
     .waypoints;
 
 async function setup(name: 'memory' | 'disk') {
-  let gate!: Gate;
-  const b = await createBackend(name, (inner) => (gate = new Gate(inner)));
+  let gate!: SchemaWriteGate;
+  const b = await createBackend(name, (inner) => (gate = new SchemaWriteGate(inner)));
   opened.push(b);
   const root = gate.join(b.root, 'projects');
-  let project = must(await createProject(gate, root, 'P', CLOCK_1));
-  const created = must(await createSchema(gate, project, 'S', CLOCK_1));
+  let project = unwrap(await createProject(gate, root, 'P', CLOCK_1));
+  const created = unwrap(await createSchema(gate, project, 'S', CLOCK_1));
   const seeded = { ...mustParseSchema(FIXTURE), id: created.schema.id };
-  project = must(await saveSchema(gate, created.project, seeded, CLOCK_1));
+  project = unwrap(await saveSchema(gate, created.project, seeded, CLOCK_1));
   const schemaPath = gate.join(project.dir, project.manifest.schemas[0]!.file);
-  const loaded = must(await loadSchema(gate, project, seeded.id));
+  const loaded = unwrap(await loadSchema(gate, project, seeded.id));
   const clock = { t: 1_000_000 };
   const store = createEditorStore(loaded, { now: () => clock.t });
   const persistence = createPersistence({
@@ -136,9 +60,8 @@ async function setup(name: 'memory' | 'disk') {
     },
     getAutosave: () => true,
   });
-  gate.schemaPath = schemaPath;
-  gate.schemaAttempts = [];
-  gate.manifestAttempts = 0;
+  gate.watch(schemaPath);
+  gate.attempts = [];
   gate.maxActive = 0;
   const drag = (points: Pt[], gesture = 'g1') => {
     clock.t += MERGE_WINDOW_MS * 3;
@@ -170,14 +93,14 @@ describe.each(['memory', 'disk'] as const)(
       w.gate.holding = true;
       w.drag(P(1), 'g1');
       await tick(AUTOSAVE_DELAY_MS);
-      await until(() => w.gate.schemaAttempts.length === 1, 'w1');
+      await until(() => w.gate.attempts.length === 1, 'w1');
       w.drag(P(2), 'g1');
       w.drag(P(3), 'g2'); // новый жест = новый шаг
       await tick(AUTOSAVE_DELAY_MS);
-      w.gate.release();
-      await until(() => w.gate.schemaAttempts.length === 2, 'w2');
-      expect(bends(w.gate.schemaAttempts[1]!)).toEqual(P(3));
-      w.gate.release();
+      w.gate.releaseNext();
+      await until(() => w.gate.attempts.length === 2, 'w2');
+      expect(bends(w.gate.attempts[1]!)).toEqual(P(3));
+      w.gate.releaseNext();
       await until(() => w.persistence.status === 'saved', 'saved');
       expect(bends(await w.raw())).toEqual(P(3));
       expect(w.gate.maxActive).toBe(1);
@@ -199,14 +122,14 @@ describe.each(['memory', 'disk'] as const)(
       w.gate.holding = true;
       w.drag(P(1));
       await tick(AUTOSAVE_DELAY_MS);
-      await until(() => w.gate.schemaAttempts.length === 1, 'w1');
+      await until(() => w.gate.attempts.length === 1, 'w1');
       w.store.getState().undo();
       expect(w.store.getState().schema.layout.edges[EDGE]?.waypoints).toEqual(P(0));
-      w.gate.release();
+      w.gate.releaseNext();
       await tick(AUTOSAVE_DELAY_MS);
-      await until(() => w.gate.schemaAttempts.length === 2, 'w2 (stale disk fix)');
-      expect(bends(w.gate.schemaAttempts[1]!)).toEqual(P(0));
-      w.gate.release();
+      await until(() => w.gate.attempts.length === 2, 'w2 (stale disk fix)');
+      expect(bends(w.gate.attempts[1]!)).toEqual(P(0));
+      w.gate.releaseNext();
       await until(() => w.persistence.status === 'saved', 'saved');
       expect(await w.raw()).toBe(original);
       expect(w.persistence.hasUnsavedChanges()).toBe(false);
@@ -214,7 +137,7 @@ describe.each(['memory', 'disk'] as const)(
 
     it('отказ записи project.json посреди жеста: изломы в памяти целы, статус error, схема на диске новая, следующий шаг восстанавливает', async () => {
       const w = await setup(backend);
-      w.gate.failManifest = 1;
+      w.gate.failOn('writeText', (p) => p.endsWith('project.json'));
       w.drag(P(1));
       await tick(AUTOSAVE_DELAY_MS);
       await until(() => w.persistence.status === 'error', 'error');
@@ -235,7 +158,7 @@ describe.each(['memory', 'disk'] as const)(
       await tick(AUTOSAVE_DELAY_MS);
       await until(() => w.persistence.status === 'saved', 'saved');
       const before = w.store.getState().schema;
-      const attempts = w.gate.schemaAttempts.length;
+      const attempts = w.gate.attempts.length;
       const bad = [
         w.drag([{ x: Number.NaN, y: 0 }]),
         w.drag([{ x: 1, y: Number.POSITIVE_INFINITY }]),
@@ -247,7 +170,7 @@ describe.each(['memory', 'disk'] as const)(
       expect(w.store.getState().schema).toBe(before);
       expect(w.store.getState().isDirty).toBe(false);
       await tick(AUTOSAVE_DELAY_MS * 5);
-      expect(w.gate.schemaAttempts).toHaveLength(attempts);
+      expect(w.gate.attempts).toHaveLength(attempts);
       expect(w.persistence.status).toBe('saved');
     });
 
@@ -256,22 +179,22 @@ describe.each(['memory', 'disk'] as const)(
       w.gate.holding = true;
       w.drag(P(1));
       await tick(AUTOSAVE_DELAY_MS);
-      await until(() => w.gate.schemaAttempts.length === 1, 'w1');
+      await until(() => w.gate.attempts.length === 1, 'w1');
       w.drag(P(2));
       await tick(AUTOSAVE_DELAY_MS);
-      w.gate.release();
-      await until(() => w.gate.schemaAttempts.length === 2, 'w2');
+      w.gate.releaseNext();
+      await until(() => w.gate.attempts.length === 2, 'w2');
       w.drag(P(3));
-      w.gate.release(true); // вторая запись падает
+      w.gate.releaseNext(true); // вторая запись падает
       await until(() => w.persistence.status === 'error', 'error');
       expect(bends(await w.raw())).toEqual(P(1));
       expect(w.store.getState().schema.layout.edges[EDGE]?.waypoints).toEqual(P(3));
       expect(w.persistence.hasUnsavedChanges()).toBe(true);
       w.drag(P(4));
       await tick(AUTOSAVE_DELAY_MS);
-      await until(() => w.gate.schemaAttempts.length === 3, 'w3');
-      expect(bends(w.gate.schemaAttempts[2]!)).toEqual(P(4));
-      w.gate.release();
+      await until(() => w.gate.attempts.length === 3, 'w3');
+      expect(bends(w.gate.attempts[2]!)).toEqual(P(4));
+      w.gate.releaseNext();
       await until(() => w.persistence.status === 'saved', 'saved');
       expect(bends(await w.raw())).toEqual(P(4));
       expect(w.gate.maxActive).toBe(1);
@@ -282,15 +205,15 @@ describe.each(['memory', 'disk'] as const)(
       w.gate.holding = true;
       w.drag(P(1));
       await tick(AUTOSAVE_DELAY_MS);
-      await until(() => w.gate.schemaAttempts.length === 1, 'w1');
+      await until(() => w.gate.attempts.length === 1, 'w1');
       let read: Pt[] | null = null;
       const reading = loadSchema(w.gate, w.project, w.seeded.id).then((r) => {
-        read = must(r).layout.edges[EDGE]!.waypoints;
+        read = unwrap(r).layout.edges[EDGE]!.waypoints;
       });
       await tick(0);
       await new Promise<void>((r) => setImmediate(r));
       expect(read).toBeNull();
-      w.gate.release();
+      w.gate.releaseNext();
       await reading;
       expect(read).toEqual(P(1));
     });

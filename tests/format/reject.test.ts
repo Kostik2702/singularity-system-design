@@ -2,7 +2,7 @@
 // П4 «отклоняются с понятной ошибкой: битый JSON, нет обязательного поля, повтор id, связь на
 // несуществующий узел, версия новее поддерживаемой» (docs/test-plan.md §5).
 import { describe, expect, it } from 'vitest';
-import { CURRENT_FORMAT_VERSION } from '../../src/storage/migrations';
+import { SCHEMA_FORMAT_VERSION } from '../../src/model';
 import { parseProjectFile, parseSchemaFile } from '../../src/storage/serialization';
 import type { FormatErrorCode } from '../../src/storage/serialization';
 import { appErrors, kindOf, listDir, readFixture } from './support';
@@ -145,7 +145,7 @@ const BAD: Expectation[] = [
   {
     file: 'format-version-newer.schema.json',
     codes: ['newer_version'],
-    mentions: [String(CURRENT_FORMAT_VERSION + 1), String(CURRENT_FORMAT_VERSION)],
+    mentions: [String(SCHEMA_FORMAT_VERSION + 1), String(SCHEMA_FORMAT_VERSION)],
   },
   // битый JSON
   { file: 'truncated.schema.txt', codes: ['invalid_json'], mentions: [] },
@@ -179,7 +179,7 @@ const BAD: Expectation[] = [
   {
     file: 'format-version-newer.project.json',
     codes: ['newer_version'],
-    mentions: [String(CURRENT_FORMAT_VERSION + 1), String(CURRENT_FORMAT_VERSION)],
+    mentions: [String(SCHEMA_FORMAT_VERSION + 1), String(SCHEMA_FORMAT_VERSION)],
   },
 ];
 
@@ -216,10 +216,10 @@ describe('П4: граница версии формата', () => {
   const withVersion = (v: unknown) => JSON.stringify({ ...doc(), formatVersion: v });
 
   it('текущая версия принимается', () => {
-    expect(parseSchemaFile(withVersion(CURRENT_FORMAT_VERSION)).ok).toBe(true);
+    expect(parseSchemaFile(withVersion(SCHEMA_FORMAT_VERSION)).ok).toBe(true);
   });
 
-  it.each([CURRENT_FORMAT_VERSION + 1, CURRENT_FORMAT_VERSION + 2, 99, 1000000])(
+  it.each([SCHEMA_FORMAT_VERSION + 1, SCHEMA_FORMAT_VERSION + 2, 99, 1000000])(
     'версия %s новее поддерживаемой: код newer_version',
     (v) => {
       const errors = appErrors('schema', withVersion(v));

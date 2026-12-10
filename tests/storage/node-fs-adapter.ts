@@ -3,6 +3,7 @@
 import { randomBytes } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import { StorageError } from '../../src/storage/errors';
+import { joinPath } from '../../src/storage/adapter';
 import type { StorageAdapter, StorageEntry } from '../../src/storage/adapter';
 import type { StorageErrorCode } from '../../src/storage/errors';
 
@@ -24,18 +25,6 @@ function fail(code: StorageErrorCode, path: string, cause: unknown): StorageErro
   return new StorageError(code, `${code}: ${path}`, { path, cause });
 }
 
-function joinParts(...parts: string[]): string {
-  const nonEmpty = parts.filter((part) => part.length > 0);
-  if (nonEmpty.length === 0) return '';
-  const absolute = (nonEmpty[0] as string).startsWith('/');
-  const body = nonEmpty
-    .join('/')
-    .split('/')
-    .filter((segment) => segment.length > 0)
-    .join('/');
-  return absolute ? `/${body}` : body;
-}
-
 function parentOf(path: string): string {
   const cut = path.lastIndexOf('/');
   return cut <= 0 ? '/' : path.slice(0, cut);
@@ -45,7 +34,7 @@ export class NodeFsAdapter implements StorageAdapter {
   constructor(private readonly options: NodeFsAdapterOptions = {}) {}
 
   join(...parts: string[]): string {
-    return joinParts(...parts);
+    return joinPath(...parts);
   }
 
   async readText(path: string): Promise<string> {

@@ -6,10 +6,11 @@ import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import { loadSettings, saveSettings } from '../../src/storage/settings';
 import type { Settings } from '../../src/storage/settings';
 import { StorageError } from '../../src/storage/errors';
+import { ScriptedStorage } from '../../src/storage/testing/scripted-storage';
 import {
   BACKENDS,
   createBackend,
-  FaultyAdapter,
+  failWriteAt,
   json,
   leftoverTempDirs,
   type Backend,
@@ -40,9 +41,9 @@ const CUSTOM: Settings = {
 };
 
 describe.each(BACKENDS)('настройки, $name', ({ name }) => {
-  async function open(): Promise<{ b: Backend; file: string; faulty: FaultyAdapter }> {
-    let faulty: FaultyAdapter | undefined;
-    const b = await createBackend(name, (inner) => (faulty = new FaultyAdapter(inner)));
+  async function open(): Promise<{ b: Backend; file: string; faulty: ScriptedStorage }> {
+    let faulty: ScriptedStorage | undefined;
+    const b = await createBackend(name, (inner) => (faulty = new ScriptedStorage(inner)));
     opened.push(b);
     if (faulty === undefined) throw new Error('wrapper was not installed');
     return { b, file: b.adapter.join(b.root, 'settings.json'), faulty };
@@ -211,7 +212,7 @@ describe.each(BACKENDS)('настройки, $name', ({ name }) => {
       const { b, file, faulty } = await open();
       await saveSettings(faulty, file, CUSTOM);
       const before = await b.readRaw(file);
-      faulty.failWriteAt(1);
+      failWriteAt(faulty, 1);
       let caught: unknown;
       try {
         await saveSettings(faulty, file, { ...CUSTOM, theme: 'dark', autosave: true });
@@ -229,7 +230,7 @@ describe.each(BACKENDS)('настройки, $name', ({ name }) => {
 
     it('отказ первой записи: файла нет, загрузка даёт умолчания', async () => {
       const { b, file, faulty } = await open();
-      faulty.failWriteAt(1);
+      failWriteAt(faulty, 1);
       await expect(saveSettings(faulty, file, CUSTOM)).rejects.toBeInstanceOf(StorageError);
       expect(await b.adapter.exists(file)).toBe(false);
       expect((await loadSettings(b.adapter, file)).settings).toEqual(DEFAULTS);

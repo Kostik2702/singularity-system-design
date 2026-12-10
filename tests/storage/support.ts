@@ -2,8 +2,8 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { MemoryStorage } from '../../src/storage/adapters/memory/memory-storage';
-import { StorageError } from '../../src/storage/errors';
-import type { StorageAdapter, StorageEntry } from '../../src/storage/adapter';
+import type { StorageAdapter } from '../../src/storage/adapter';
+import { ScriptedStorage, type HeldCall } from '../../src/storage/testing/scripted-storage';
 import { NodeFsAdapter } from './node-fs-adapter';
 
 /** Хранилище для сценария: адаптер, корень и средства прочитать результат независимо от продукта. */
@@ -95,74 +95,77 @@ export async function createBackend(
 }
 
 /**
- * Обёртка с отказами. Отказ наступает ДО обращения к внутреннему адаптеру: это то, что обещает атомарный
- * адаптер при ошибке записи — прежнее содержимое остаётся.
+ * Отказать k-й записи (с 1, writeText и writeBytes считаются вместе), считая с этого вызова. Отказ наступает ДО
+ * обращения к внутреннему хранилищу: это то, что обещает атомарный адаптер при ошибке записи — прежнее
+ * содержимое остаётся.
  */
-export class FaultyAdapter implements StorageAdapter {
-  writes: string[] = [];
-  private failWriteNumber: number | null = null;
-  private failRemoves = false;
-  private writeCount = 0;
+export function failWriteAt(storage: ScriptedStorage, k: number): void {
+  let seen = 0;
+  const kth = () => (seen += 1) === k;
+  storage.failOn('writeText', kth);
+  storage.failOn('writeBytes', kth);
+}
 
-  constructor(private readonly inner: StorageAdapter) {}
+/**
+ * ScriptedStorage со счётом записей файла схемы для тестов автосохранения: попытки (в том числе неудачные)
+ * с текстом на входе, дошедшие до конца записи, наибольшее число записей одновременно. Запись `watch`-файла
+ * можно удерживать (`holding`, `releaseNext`) и ронять (`failNext`); остальные файлы идут как есть.
+ */
+export class SchemaWriteGate extends ScriptedStorage {
+  /** Попытки записи наблюдаемого файла, с текстом на входе. */
+  attempts: string[] = [];
+  /** Записи любых файлов, дошедшие до конца успешно: путь и текст. */
+  done: { path: string; text: string }[] = [];
+  maxActive = 0;
+  /** Пока истинно, каждая следующая запись наблюдаемого файла ждёт `releaseNext`. */
+  holding = false;
+  private active = 0;
+  private watched = '';
+  private failing = 0;
+  private waiting: HeldCall[] = [];
 
-  /** Отказать k-й (с 1) записи, считая с этого вызова. */
-  failWriteAt(k: number): void {
-    this.failWriteNumber = this.writeCount + k;
+  watch(path: string): void {
+    this.watched = path;
   }
 
-  failRemove(): void {
-    this.failRemoves = true;
+  /** Ближайшая запись наблюдаемого файла падает сразу, без обращения к внутреннему хранилищу. */
+  failNext(): void {
+    this.failing += 1;
+    this.failOn('writeText', (path) => path === this.watched);
   }
 
-  /** Обнулить список успешных записей перед следующей операцией. */
-  resetWrites(): void {
-    this.writes = [];
+  /** Отпускает самую раннюю удержанную запись; `fail` — она падает, а не пишется. */
+  releaseNext(fail = false): void {
+    const next = this.waiting.shift();
+    if (next === undefined) throw new Error('no held write to release');
+    if (fail) next.fail();
+    else next.release();
   }
 
-  readText(p: string): Promise<string> {
-    return this.inner.readText(p);
+  held(): number {
+    return this.waiting.length;
   }
 
-  async writeText(p: string, text: string): Promise<void> {
-    this.gate(p);
-    await this.inner.writeText(p, text);
+  /** Сколько записей файла схемы дошло до конца. */
+  schemaWrites(): string[] {
+    return this.done.filter((w) => w.path === this.watched).map((w) => w.text);
   }
 
-  async writeBytes(p: string, bytes: Uint8Array): Promise<void> {
-    this.gate(p);
-    await this.inner.writeBytes(p, bytes);
-  }
-
-  exists(p: string): Promise<boolean> {
-    return this.inner.exists(p);
-  }
-
-  list(dir: string): Promise<StorageEntry[]> {
-    return this.inner.list(dir);
-  }
-
-  mkdir(dir: string): Promise<void> {
-    return this.inner.mkdir(dir);
-  }
-
-  async remove(p: string): Promise<void> {
-    if (this.failRemoves)
-      throw new StorageError('io', `Injected remove failure: ${p}`, { path: p });
-    await this.inner.remove(p);
-  }
-
-  join(...parts: string[]): string {
-    return this.inner.join(...parts);
-  }
-
-  private gate(p: string): void {
-    this.writeCount += 1;
-    if (this.failWriteNumber === this.writeCount) {
-      this.failWriteNumber = null;
-      throw new StorageError('io', `Injected write failure: ${p}`, { path: p });
+  override async writeText(path: string, text: string): Promise<void> {
+    this.active += 1;
+    this.maxActive = Math.max(this.maxActive, this.active);
+    try {
+      if (path === this.watched) {
+        this.attempts.push(text);
+        // отказ, назначенный failNext, срабатывает раньше удержания: удержание ему не готовим
+        if (this.failing > 0) this.failing -= 1;
+        else if (this.holding) this.waiting.push(this.hold('writeText', (p) => p === this.watched));
+      }
+      await super.writeText(path, text);
+      this.done.push({ path, text });
+    } finally {
+      this.active -= 1;
     }
-    this.writes.push(p);
   }
 }
 

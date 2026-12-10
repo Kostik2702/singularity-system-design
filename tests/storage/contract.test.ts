@@ -4,8 +4,8 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { describeStorageContract } from '../../src/storage/adapters/contract';
 import { MemoryStorage } from '../../src/storage/adapters/memory/memory-storage';
-import { StorageError } from '../../src/storage/errors';
 import { joinPath } from '../../src/storage/adapter';
+import { codeOf } from '../../src/storage/testing/results';
 import { NodeFsAdapter, SimulatedCrash } from './node-fs-adapter';
 import type { StorageAdapter } from '../../src/storage/adapter';
 import {
@@ -177,16 +177,9 @@ describe('стенд', () => {
   });
 });
 
-async function expectIo(promise: Promise<unknown>): Promise<void> {
-  let caught: unknown;
-  try {
-    await promise;
-  } catch (error) {
-    caught = error;
-  }
-  expect(caught).toBeInstanceOf(StorageError);
-  expect((caught as StorageError).code).toBe('io');
-}
+const expectIo = async (promise: Promise<unknown>): Promise<void> => {
+  expect(await codeOf(promise)).toBe('io');
+};
 
 /**
  * Адаптер, у которого ближайшая запись упадёт. Память: штатный failNextWrite хранилища. Диск: свой адаптер

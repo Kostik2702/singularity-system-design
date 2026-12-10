@@ -11,13 +11,9 @@ import {
   renameSchema,
   saveSchema,
 } from '../../src/storage/projects';
-import type { ProjectResult } from '../../src/storage/projects';
+import { unwrap } from '../../src/storage/testing/results';
 
 const ROOT = '/projects';
-const unwrap = <T>(r: ProjectResult<T>): T => {
-  if (!r.ok) throw new Error(JSON.stringify(r.error));
-  return r.value;
-};
 const RESERVED = ['constructor', 'prototype', '__proto__'];
 
 async function setup() {

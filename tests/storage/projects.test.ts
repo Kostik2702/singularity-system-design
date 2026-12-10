@@ -14,6 +14,7 @@ import {
   saveSchema,
 } from '../../src/storage/projects';
 import type { Project, ProjectListing } from '../../src/storage/projects';
+import { unwrap } from '../../src/storage/testing/results';
 import {
   BACKENDS,
   CLOCK_1,
@@ -41,11 +42,6 @@ afterAll(() => {
   expect(leftoverTempDirs()).toEqual([]);
 });
 
-function must<T>(result: { ok: true; value: T } | { ok: false; error: unknown }): T {
-  if (!result.ok) throw new Error(`expected ok, got ${JSON.stringify(result.error)}`);
-  return result.value;
-}
-
 function errorOf(result: { ok: boolean; error?: unknown }): {
   code: string;
   path: string;
@@ -66,7 +62,7 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
     it('createProject в отсутствующем корне создаёт корень, папку проекта, project.json и schemas/', async () => {
       const { b, root } = await fresh(create);
       expect(await b.adapter.exists(root)).toBe(false);
-      const project = must(await createProject(b.adapter, root, 'Chat App', CLOCK_1));
+      const project = unwrap(await createProject(b.adapter, root, 'Chat App', CLOCK_1));
 
       expect(project.dir).toBe(b.adapter.join(root, 'chat-app'));
       const onDisk = json(await b.readRaw(b.adapter.join(project.dir, 'project.json')));
@@ -86,12 +82,12 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
 
     it('проект появляется в списке и открывается с тем же манифестом', async () => {
       const { b, root } = await fresh(create);
-      const created = must(await createProject(b.adapter, root, 'Chat App', CLOCK_1));
-      const listing = must(await listProjects(b.adapter, root));
+      const created = unwrap(await createProject(b.adapter, root, 'Chat App', CLOCK_1));
+      const listing = unwrap(await listProjects(b.adapter, root));
       expect(listing).toHaveLength(1);
       expect(manifestEntries(listing)).toEqual([{ dir: created.dir, name: 'Chat App' }]);
 
-      const reopened = must(await openProject(b.adapter, created.dir));
+      const reopened = unwrap(await openProject(b.adapter, created.dir));
       expect(reopened.dir).toBe(created.dir);
       expect(reopened.manifest.name).toBe('Chat App');
       expect(reopened.manifest.id).toBe(created.manifest.id);
@@ -101,7 +97,7 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
 
     it('название обрезается по краям; в манифесте хранится как введено внутри', async () => {
       const { b, root } = await fresh(create);
-      const project = must(await createProject(b.adapter, root, '   Мой чат  ', CLOCK_1));
+      const project = unwrap(await createProject(b.adapter, root, '   Мой чат  ', CLOCK_1));
       expect(project.manifest.name).toBe('Мой чат');
       const onDisk = json(await b.readRaw(b.adapter.join(project.dir, 'project.json')));
       expect(onDisk['name']).toBe('Мой чат');
@@ -111,18 +107,18 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
 
     it('два проекта с одним именем получают разные папки, разные id, оба открываются', async () => {
       const { b, root } = await fresh(create);
-      const first = must(await createProject(b.adapter, root, 'Chat App', CLOCK_1));
-      const second = must(await createProject(b.adapter, root, 'Chat App', CLOCK_1));
-      const third = must(await createProject(b.adapter, root, 'chat app', CLOCK_1));
+      const first = unwrap(await createProject(b.adapter, root, 'Chat App', CLOCK_1));
+      const second = unwrap(await createProject(b.adapter, root, 'Chat App', CLOCK_1));
+      const third = unwrap(await createProject(b.adapter, root, 'chat app', CLOCK_1));
       const dirs = [first.dir, second.dir, third.dir];
       expect(new Set(dirs).size).toBe(3);
       expect(new Set([first.manifest.id, second.manifest.id, third.manifest.id]).size).toBe(3);
       expect(first.dir).toBe(b.adapter.join(root, 'chat-app'));
 
-      const listing = must(await listProjects(b.adapter, root));
+      const listing = unwrap(await listProjects(b.adapter, root));
       expect(listing.map((l) => l.dir).sort()).toEqual([...dirs].sort());
       for (const dir of dirs) {
-        expect(must(await openProject(b.adapter, dir)).manifest.schemas).toEqual([]);
+        expect(unwrap(await openProject(b.adapter, dir)).manifest.schemas).toEqual([]);
       }
       // Первый проект не затёрт повторным созданием.
       expect(json(await b.readRaw(b.adapter.join(first.dir, 'project.json')))['id']).toBe(
@@ -133,7 +129,7 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
     it('названия на кириллице и с опасными символами не выходят за корень', async () => {
       const { b, root } = await fresh(create);
       for (const name of ['../escape', 'a/b\\c', '???', 'Чат-приложение']) {
-        const project = must(await createProject(b.adapter, root, name, CLOCK_1));
+        const project = unwrap(await createProject(b.adapter, root, name, CLOCK_1));
         expect(project.dir.startsWith(`${root}/`)).toBe(true);
         expect(project.dir.slice(root.length + 1)).not.toMatch(/[/\\.]/);
         expect(project.manifest.name).toBe(name);
@@ -164,7 +160,7 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
 
     it('listProjects: отсутствующий корень (первый запуск) — пустой список, корень не создан', async () => {
       const { b, root } = await fresh(create);
-      expect(must(await listProjects(b.adapter, root))).toEqual([]);
+      expect(unwrap(await listProjects(b.adapter, root))).toEqual([]);
       expect(await b.adapter.exists(root)).toBe(false);
     });
 
@@ -190,7 +186,7 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
   describe('посторонние файлы и папки в корне проектов', () => {
     it('не ломают список: в нём ровно настоящие проекты, без ошибок для чужого', async () => {
       const { b, root } = await fresh(create);
-      const real = must(await createProject(b.adapter, root, 'Real', CLOCK_1));
+      const real = unwrap(await createProject(b.adapter, root, 'Real', CLOCK_1));
       await b.adapter.writeText(b.adapter.join(root, 'README.txt'), 'hello');
       await b.adapter.writeText(b.adapter.join(root, '.DS_Store'), '\u0000\u0001');
       await b.adapter.writeText(b.adapter.join(root, 'project.json'), '{"not":"a project"}');
@@ -199,27 +195,27 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
       await b.adapter.writeText(b.adapter.join(root, 'notes', 'a.md'), '# note');
       await b.adapter.mkdir(b.adapter.join(root, 'only-schemas', 'schemas'));
 
-      const listing = must(await listProjects(b.adapter, root));
+      const listing = unwrap(await listProjects(b.adapter, root));
       expect(listing).toEqual([{ dir: real.dir, manifest: real.manifest }]);
     });
 
     it('чужие файлы не затёрты операциями над проектом', async () => {
       const { b, root } = await fresh(create);
-      const project = must(await createProject(b.adapter, root, 'Real', CLOCK_1));
+      const project = unwrap(await createProject(b.adapter, root, 'Real', CLOCK_1));
       await b.adapter.writeText(b.adapter.join(root, 'README.txt'), 'keep me');
       await b.adapter.writeText(b.adapter.join(project.dir, 'notes.txt'), 'mine');
-      const made = must(await createSchema(b.adapter, project, 'S', CLOCK_2));
-      must(await deleteSchema(b.adapter, made.project, made.schema.id, CLOCK_2));
+      const made = unwrap(await createSchema(b.adapter, project, 'S', CLOCK_2));
+      unwrap(await deleteSchema(b.adapter, made.project, made.schema.id, CLOCK_2));
       expect(await b.readRaw(b.adapter.join(root, 'README.txt'))).toBe('keep me');
       expect(await b.readRaw(b.adapter.join(project.dir, 'notes.txt'))).toBe('mine');
     });
 
     it('мусор внутри schemas/ (чужой файл, оборванный временный) не мешает создать схему с тем же именем', async () => {
       const { b, root } = await fresh(create);
-      const project = must(await createProject(b.adapter, root, 'P', CLOCK_1));
+      const project = unwrap(await createProject(b.adapter, root, 'P', CLOCK_1));
       const stray = b.adapter.join(project.dir, 'schemas', 'overview.json');
       await b.adapter.writeText(stray, 'not mine');
-      const made = must(await createSchema(b.adapter, project, 'Overview', CLOCK_2));
+      const made = unwrap(await createSchema(b.adapter, project, 'Overview', CLOCK_2));
       const file = made.project.manifest.schemas[0]?.file ?? '';
       expect(file).not.toBe('schemas/overview.json');
       expect(await b.readRaw(stray)).toBe('not mine');
@@ -230,15 +226,15 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
   describe('повреждённые файлы', () => {
     it('битый project.json одного проекта: он помечен corrupt, остальные открываются', async () => {
       const { b, root } = await fresh(create);
-      const good1 = must(await createProject(b.adapter, root, 'Alpha', CLOCK_1));
-      const bad = must(await createProject(b.adapter, root, 'Bravo', CLOCK_1));
-      const good2 = must(await createProject(b.adapter, root, 'Charlie', CLOCK_1));
+      const good1 = unwrap(await createProject(b.adapter, root, 'Alpha', CLOCK_1));
+      const bad = unwrap(await createProject(b.adapter, root, 'Bravo', CLOCK_1));
+      const good2 = unwrap(await createProject(b.adapter, root, 'Charlie', CLOCK_1));
       await b.adapter.writeText(
         b.adapter.join(bad.dir, 'project.json'),
         '{"formatVersion": 1, "na',
       );
 
-      const listing = must(await listProjects(b.adapter, root));
+      const listing = unwrap(await listProjects(b.adapter, root));
       expect(listing).toHaveLength(3);
       expect(manifestEntries(listing)).toEqual([
         { dir: good1.dir, name: 'Alpha' },
@@ -251,8 +247,8 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
         b.adapter.join(bad.dir, 'project.json'),
       );
 
-      expect(must(await openProject(b.adapter, good1.dir)).manifest.name).toBe('Alpha');
-      expect(must(await openProject(b.adapter, good2.dir)).manifest.name).toBe('Charlie');
+      expect(unwrap(await openProject(b.adapter, good1.dir)).manifest.name).toBe('Alpha');
+      expect(unwrap(await openProject(b.adapter, good2.dir)).manifest.name).toBe('Charlie');
       expect(errorOf(await openProject(b.adapter, bad.dir)).code).toBe('corrupt');
     });
 
@@ -267,7 +263,7 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
       ['не JSON', 'hello'],
     ])('project.json «%s» — corrupt с описанием ошибок формата', async (_label, text) => {
       const { b, root } = await fresh(create);
-      const project = must(await createProject(b.adapter, root, 'P', CLOCK_1));
+      const project = unwrap(await createProject(b.adapter, root, 'P', CLOCK_1));
       await b.adapter.writeText(b.adapter.join(project.dir, 'project.json'), text);
       const error = errorOf(await openProject(b.adapter, project.dir));
       expect(error.code).toBe('corrupt');
@@ -276,8 +272,8 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
 
     it('project.json с более новой версией формата: newer_version, соседи открываются', async () => {
       const { b, root } = await fresh(create);
-      const ok1 = must(await createProject(b.adapter, root, 'Old', CLOCK_1));
-      const future = must(await createProject(b.adapter, root, 'Future', CLOCK_1));
+      const ok1 = unwrap(await createProject(b.adapter, root, 'Old', CLOCK_1));
+      const future = unwrap(await createProject(b.adapter, root, 'Future', CLOCK_1));
       await b.adapter.writeText(
         b.adapter.join(future.dir, 'project.json'),
         JSON.stringify({
@@ -289,7 +285,7 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
           schemas: [],
         }),
       );
-      const listing = must(await listProjects(b.adapter, root));
+      const listing = unwrap(await listProjects(b.adapter, root));
       const entry = listing.find((l) => l.dir === future.dir);
       expect(entry && 'error' in entry ? entry.error.code : 'ok').toBe('newer_version');
       expect(manifestEntries(listing)).toEqual([{ dir: ok1.dir, name: 'Old' }]);
@@ -297,20 +293,20 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
 
     it('файл схемы повреждён: loadSchema — corrupt, остальные схемы проекта читаются', async () => {
       const { b, root } = await fresh(create);
-      let project = must(await createProject(b.adapter, root, 'P', CLOCK_1));
-      const s1 = must(await createSchema(b.adapter, project, 'One', CLOCK_1));
-      const s2 = must(await createSchema(b.adapter, s1.project, 'Two', CLOCK_1));
+      let project = unwrap(await createProject(b.adapter, root, 'P', CLOCK_1));
+      const s1 = unwrap(await createSchema(b.adapter, project, 'One', CLOCK_1));
+      const s2 = unwrap(await createSchema(b.adapter, s1.project, 'Two', CLOCK_1));
       project = s2.project;
       const file1 = project.manifest.schemas[0]?.file ?? '';
       await b.adapter.writeText(b.adapter.join(project.dir, file1), '{ truncated');
       expect(errorOf(await loadSchema(b.adapter, project, s1.schema.id)).code).toBe('corrupt');
-      expect(must(await loadSchema(b.adapter, project, s2.schema.id)).name).toBe('Two');
+      expect(unwrap(await loadSchema(b.adapter, project, s2.schema.id)).name).toBe('Two');
     });
 
     it('файл схемы удалён вручную: loadSchema — not_found', async () => {
       const { b, root } = await fresh(create);
-      const project = must(await createProject(b.adapter, root, 'P', CLOCK_1));
-      const made = must(await createSchema(b.adapter, project, 'One', CLOCK_1));
+      const project = unwrap(await createProject(b.adapter, root, 'P', CLOCK_1));
+      const made = unwrap(await createSchema(b.adapter, project, 'One', CLOCK_1));
       const file = made.project.manifest.schemas[0]?.file ?? '';
       await b.adapter.remove(b.adapter.join(project.dir, file));
       expect(errorOf(await loadSchema(b.adapter, made.project, made.schema.id)).code).toBe(
@@ -322,8 +318,8 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
   describe('схемы', () => {
     it('createSchema: файл в schemas/, запись в project.json, пустая схема kind architecture', async () => {
       const { b, root } = await fresh(create);
-      const project = must(await createProject(b.adapter, root, 'P', CLOCK_1));
-      const made = must(await createSchema(b.adapter, project, 'System overview', CLOCK_2));
+      const project = unwrap(await createProject(b.adapter, root, 'P', CLOCK_1));
+      const made = unwrap(await createSchema(b.adapter, project, 'System overview', CLOCK_2));
 
       expect(made.schema.name).toBe('System overview');
       expect(made.schema.kind).toBe('architecture');
@@ -357,10 +353,10 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
 
     it('схемы идут в порядке создания; одинаковые имена — разные файлы и id', async () => {
       const { b, root } = await fresh(create);
-      let project = must(await createProject(b.adapter, root, 'P', CLOCK_1));
+      let project = unwrap(await createProject(b.adapter, root, 'P', CLOCK_1));
       const ids: string[] = [];
       for (const name of ['Same', 'Same', 'Other', 'same']) {
-        const made = must(await createSchema(b.adapter, project, name, CLOCK_1));
+        const made = unwrap(await createSchema(b.adapter, project, name, CLOCK_1));
         project = made.project;
         ids.push(made.schema.id);
       }
@@ -378,13 +374,13 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
         (e) => `schemas/${e.name}`,
       );
       expect(onDisk.sort()).toEqual([...files].sort());
-      const reopened = must(await openProject(b.adapter, project.dir));
+      const reopened = unwrap(await openProject(b.adapter, project.dir));
       expect(reopened.manifest.schemas).toEqual(project.manifest.schemas);
     });
 
     it('createSchema: пустое имя — invalid_name, файлов и записей не прибавилось', async () => {
       const { b, root } = await fresh(create);
-      const project = must(await createProject(b.adapter, root, 'P', CLOCK_1));
+      const project = unwrap(await createProject(b.adapter, root, 'P', CLOCK_1));
       const before = await b.tree(project.dir);
       for (const name of ['', '  ']) {
         expect(errorOf(await createSchema(b.adapter, project, name, CLOCK_2)).code).toBe(
@@ -396,16 +392,16 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
 
     it('renameSchema: имя меняется в манифесте и в файле схемы, имя файла и id — нет', async () => {
       const { b, root } = await fresh(create);
-      const project = must(await createProject(b.adapter, root, 'P', CLOCK_1));
-      const first = must(await createSchema(b.adapter, project, 'Old name', CLOCK_1));
-      const second = must(await createSchema(b.adapter, first.project, 'Other', CLOCK_1));
+      const project = unwrap(await createProject(b.adapter, root, 'P', CLOCK_1));
+      const first = unwrap(await createSchema(b.adapter, project, 'Old name', CLOCK_1));
+      const second = unwrap(await createSchema(b.adapter, first.project, 'Other', CLOCK_1));
       const before = second.project;
       const entryBefore = before.manifest.schemas[0];
       const filesBefore = (await b.adapter.list(b.adapter.join(before.dir, 'schemas'))).map(
         (e) => e.name,
       );
 
-      const renamed = must(
+      const renamed = unwrap(
         await renameSchema(b.adapter, before, first.schema.id, 'Совсем новое имя', CLOCK_2),
       );
       expect(renamed.manifest.schemas[0]?.name).toBe('Совсем новое имя');
@@ -427,15 +423,15 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
       expect(
         (await b.adapter.list(b.adapter.join(before.dir, 'schemas'))).map((e) => e.name),
       ).toEqual(filesBefore);
-      expect(must(await loadSchema(b.adapter, renamed, first.schema.id)).name).toBe(
+      expect(unwrap(await loadSchema(b.adapter, renamed, first.schema.id)).name).toBe(
         'Совсем новое имя',
       );
     });
 
     it('renameSchema: отказы — пустое имя, неизвестный id; ничего не записано', async () => {
       const { b, root } = await fresh(create);
-      const project = must(await createProject(b.adapter, root, 'P', CLOCK_1));
-      const made = must(await createSchema(b.adapter, project, 'One', CLOCK_1));
+      const project = unwrap(await createProject(b.adapter, root, 'P', CLOCK_1));
+      const made = unwrap(await createSchema(b.adapter, project, 'One', CLOCK_1));
       const before = await b.tree(project.dir);
       expect(
         errorOf(await renameSchema(b.adapter, made.project, made.schema.id, '  ', CLOCK_2)).code,
@@ -450,14 +446,14 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
 
     it('deleteSchema: запись и файл исчезли, остальные схемы целы', async () => {
       const { b, root } = await fresh(create);
-      const project = must(await createProject(b.adapter, root, 'P', CLOCK_1));
-      const a = must(await createSchema(b.adapter, project, 'A', CLOCK_1));
-      const c = must(await createSchema(b.adapter, a.project, 'C', CLOCK_1));
+      const project = unwrap(await createProject(b.adapter, root, 'P', CLOCK_1));
+      const a = unwrap(await createSchema(b.adapter, project, 'A', CLOCK_1));
+      const c = unwrap(await createSchema(b.adapter, a.project, 'C', CLOCK_1));
       const fileA = c.project.manifest.schemas[0]?.file ?? '';
       const fileC = c.project.manifest.schemas[1]?.file ?? '';
       const keepBytes = await b.readRaw(b.adapter.join(project.dir, fileC));
 
-      const after = must(await deleteSchema(b.adapter, c.project, a.schema.id, CLOCK_2));
+      const after = unwrap(await deleteSchema(b.adapter, c.project, a.schema.id, CLOCK_2));
       expect(after.manifest.schemas.map((s) => s.id)).toEqual([c.schema.id]);
       expect(await b.adapter.exists(b.adapter.join(project.dir, fileA))).toBe(false);
       expect(await b.readRaw(b.adapter.join(project.dir, fileC))).toBe(keepBytes);
@@ -474,8 +470,8 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
 
     it('deleteSchema: неизвестный id — schema_not_found, ничего не тронуто', async () => {
       const { b, root } = await fresh(create);
-      const project = must(await createProject(b.adapter, root, 'P', CLOCK_1));
-      const made = must(await createSchema(b.adapter, project, 'A', CLOCK_1));
+      const project = unwrap(await createProject(b.adapter, root, 'P', CLOCK_1));
+      const made = unwrap(await createSchema(b.adapter, project, 'A', CLOCK_1));
       const before = await b.tree(project.dir);
       const error = errorOf(await deleteSchema(b.adapter, made.project, 'sch_nope', CLOCK_2));
       expect(error.code).toBe('schema_not_found');
@@ -485,26 +481,26 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
 
     it('удалённую схему можно создать заново с тем же именем', async () => {
       const { b, root } = await fresh(create);
-      const project = must(await createProject(b.adapter, root, 'P', CLOCK_1));
-      const a = must(await createSchema(b.adapter, project, 'A', CLOCK_1));
-      const gone = must(await deleteSchema(b.adapter, a.project, a.schema.id, CLOCK_1));
-      const again = must(await createSchema(b.adapter, gone, 'A', CLOCK_1));
+      const project = unwrap(await createProject(b.adapter, root, 'P', CLOCK_1));
+      const a = unwrap(await createSchema(b.adapter, project, 'A', CLOCK_1));
+      const gone = unwrap(await deleteSchema(b.adapter, a.project, a.schema.id, CLOCK_1));
+      const again = unwrap(await createSchema(b.adapter, gone, 'A', CLOCK_1));
       expect(again.schema.id).not.toBe(a.schema.id);
       expect(again.project.manifest.schemas).toHaveLength(1);
-      expect(must(await loadSchema(b.adapter, again.project, again.schema.id)).name).toBe('A');
+      expect(unwrap(await loadSchema(b.adapter, again.project, again.schema.id)).name).toBe('A');
     });
 
     it('saveSchema: содержимое файла равно переданной схеме, имя в манифесте берётся из схемы', async () => {
       const { b, root } = await fresh(create);
-      const project = must(await createProject(b.adapter, root, 'P', CLOCK_1));
-      const made = must(await createSchema(b.adapter, project, 'Draft', CLOCK_1));
+      const project = unwrap(await createProject(b.adapter, root, 'P', CLOCK_1));
+      const made = unwrap(await createSchema(b.adapter, project, 'Draft', CLOCK_1));
       const edited = {
         ...made.schema,
         name: 'Final',
         nodes: [{ id: 'n_ui', type: 'client', name: 'Chat UI' }],
         layout: { nodes: { n_ui: { x: 72, y: 268 } }, edges: {} },
       };
-      const saved = must(await saveSchema(b.adapter, made.project, edited, CLOCK_2));
+      const saved = unwrap(await saveSchema(b.adapter, made.project, edited, CLOCK_2));
       expect(saved.manifest.schemas[0]?.name).toBe('Final');
       expect(saved.manifest.updatedAt).toBe(ISO_2);
 
@@ -515,14 +511,14 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
       expect(onDisk['layout']).toEqual({ nodes: { n_ui: { x: 72, y: 268 } }, edges: {} });
       const manifest = json(await b.readRaw(b.adapter.join(project.dir, 'project.json')));
       expect((manifest['schemas'] as { name: string }[])[0]?.name).toBe('Final');
-      const reloaded = must(await loadSchema(b.adapter, saved, made.schema.id));
+      const reloaded = unwrap(await loadSchema(b.adapter, saved, made.schema.id));
       expect(reloaded.nodes.map((n) => n.id)).toEqual(['n_ui']);
     });
 
     it('saveSchema: схема не из проекта — schema_not_found, файлов не прибавилось', async () => {
       const { b, root } = await fresh(create);
-      const project = must(await createProject(b.adapter, root, 'P', CLOCK_1));
-      const made = must(await createSchema(b.adapter, project, 'A', CLOCK_1));
+      const project = unwrap(await createProject(b.adapter, root, 'P', CLOCK_1));
+      const made = unwrap(await createSchema(b.adapter, project, 'A', CLOCK_1));
       const before = await b.tree(project.dir);
       const stranger = { ...made.schema, id: 'sch_stranger' };
       expect(errorOf(await saveSchema(b.adapter, made.project, stranger, CLOCK_2)).code).toBe(
@@ -546,8 +542,8 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
       'file=%j: load/save/rename/delete возвращают unsafe_path и не трогают файлы снаружи',
       async (file) => {
         const { b, root } = await fresh(create);
-        const created = must(await createProject(b.adapter, root, 'P', CLOCK_1));
-        const made = must(await createSchema(b.adapter, created, 'A', CLOCK_1));
+        const created = unwrap(await createProject(b.adapter, root, 'P', CLOCK_1));
+        const made = unwrap(await createSchema(b.adapter, created, 'A', CLOCK_1));
         const project: Project = {
           dir: made.project.dir,
           manifest: {
@@ -581,21 +577,21 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
   describe('операции не изменяют переданный Project', () => {
     it('createSchema, renameSchema, deleteSchema, saveSchema возвращают новое значение', async () => {
       const { b, root } = await fresh(create);
-      const project = must(await createProject(b.adapter, root, 'P', CLOCK_1));
+      const project = unwrap(await createProject(b.adapter, root, 'P', CLOCK_1));
       const frozen = JSON.stringify(project);
-      const made = must(await createSchema(b.adapter, project, 'A', CLOCK_2));
+      const made = unwrap(await createSchema(b.adapter, project, 'A', CLOCK_2));
       expect(JSON.stringify(project)).toBe(frozen);
       const afterMade = JSON.stringify(made.project);
-      const renamed = must(
+      const renamed = unwrap(
         await renameSchema(b.adapter, made.project, made.schema.id, 'B', CLOCK_2),
       );
       expect(JSON.stringify(made.project)).toBe(afterMade);
-      const saved = must(
+      const saved = unwrap(
         await saveSchema(b.adapter, renamed, { ...made.schema, name: 'C' }, CLOCK_2),
       );
       expect(JSON.stringify(renamed)).not.toBe(JSON.stringify(saved));
       const afterRenamed = JSON.stringify(renamed);
-      must(await deleteSchema(b.adapter, renamed, made.schema.id, CLOCK_2));
+      unwrap(await deleteSchema(b.adapter, renamed, made.schema.id, CLOCK_2));
       expect(JSON.stringify(renamed)).toBe(afterRenamed);
     });
   });
