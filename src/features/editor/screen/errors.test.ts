@@ -2,7 +2,7 @@ import type { TFunction } from 'i18next';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { i18n, initI18n, setLanguage } from '../../../i18n';
 import { ModelError } from '../../../model/ops';
-import { noticeText } from './errors';
+import { noticeText, ProjectOpError, saveErrorText } from './errors';
 
 const rejected = (code: ConstructorParameters<typeof ModelError>[0]) =>
   ({ kind: 'rejected', error: new ModelError(code, 'x') }) as const;
@@ -69,5 +69,44 @@ describe('the plural of the dropped edges text', () => {
   ] as const)('%s, %i', async (lang, count, expected) => {
     await setLanguage(lang);
     expect(text({ kind: 'noteEdgesDropped', count })).toContain(expected);
+  });
+});
+
+describe('the phase of the failure in a notice and in the save text', () => {
+  const PATH = '/notes/p/schemas/a.json';
+  const io = { code: 'io', path: PATH } as const;
+
+  beforeAll(() => setLanguage('en'));
+
+  it('a failed load says the file could not be read, not written', () => {
+    const out = text({ kind: 'load', name: 'A', error: io });
+    expect(out).toBe(`Could not open the diagram «A». Could not read the file: ${PATH}`);
+    expect(out).not.toContain('Could not write');
+  });
+
+  it.each([
+    ['create', 'Could not create the diagram.'],
+    ['rename', 'Could not rename the diagram.'],
+    ['delete', 'Could not delete the diagram.'],
+  ] as const)('a failed %s says the file could not be written, not read', (kind, head) => {
+    const out = text({ kind, error: io });
+    expect(out).toBe(`${head} Could not write the file: ${PATH}`);
+    expect(out).not.toContain('Could not read');
+  });
+
+  it('a failed save carries the reason of the project failure', () => {
+    expect(saveErrorText(i18n.t as TFunction, new ProjectOpError(io))).toBe(
+      `Could not save the diagram. Could not write the file: ${PATH}`,
+    );
+    expect(
+      saveErrorText(i18n.t as TFunction, new ProjectOpError({ code: 'corrupt', path: PATH })),
+    ).toBe(`Could not save the diagram. The file is damaged: ${PATH}`);
+  });
+
+  it('a failed save with an error of another kind has no reason and no trailing space', () => {
+    expect(saveErrorText(i18n.t as TFunction, new Error('boom'))).toBe(
+      'Could not save the diagram.',
+    );
+    expect(saveErrorText(i18n.t as TFunction, null)).toBe('Could not save the diagram.');
   });
 });

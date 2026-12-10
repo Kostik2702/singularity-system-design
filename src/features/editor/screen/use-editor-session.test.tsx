@@ -10,6 +10,7 @@ import {
 } from '../../../storage/projects';
 import { ScriptedStorage } from '../../../storage/testing/scripted-storage';
 import { drainInAct } from '../../app-context/test-support';
+import { ProjectOpError } from './errors';
 import { useEditorSession } from './use-editor-session';
 
 afterEach(cleanup);
@@ -174,8 +175,8 @@ describe('a failed operation, as the close guard of the window sees it', () => {
     act(() => hook.result.current.rename(ids[0]!, 'Gamma'));
     await waitFor(() => expect(hook.result.current.notice?.kind).toBe('rename'));
     const first = hook.result.current.unsavedWork.operationError();
-    expect(first).toBeInstanceOf(Error);
-    expect((first as { projectError?: { code: string } }).projectError?.code).toBeTypeOf('string');
+    expect(first).toBeInstanceOf(ProjectOpError);
+    expect((first as ProjectOpError).projectError.code).toBeTypeOf('string');
 
     vi.restoreAllMocks();
     storage.failOn('writeText');

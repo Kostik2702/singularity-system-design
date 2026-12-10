@@ -283,6 +283,21 @@ describe('ExportDialog', () => {
     expect(screen.queryByTestId('export-error')).toBeNull();
   });
 
+  it('shows the read wording when another schema of the project cannot be read', async () => {
+    const { storage, user, onClose } = await setup();
+    await user.click(screen.getByRole('radio', { name: 'Whole project' }));
+    await user.click(screen.getByTestId('export-format-svg'));
+    const spy = vi.spyOn(storage, 'readText').mockRejectedValue(new Error('disk gone'));
+    await user.click(screen.getByTestId('export-run'));
+
+    const alert = await screen.findByRole('alert');
+    spy.mockRestore();
+    expect(alert.textContent).toContain('Export failed.');
+    expect(alert.textContent).toContain('Could not read the file: /projects/');
+    expect(alert.textContent).not.toContain('Could not write');
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it('shows a drawing failure as an error and writes nothing', async () => {
     const renderer: SheetRenderer = {
       png: async () => {
