@@ -175,9 +175,10 @@ where
     .invoke_handler(handler)
     .build(context)
     .expect("mock app");
-  let webview = tauri::WebviewWindowBuilder::new(&app, "main", tauri::WebviewUrl::default())
-    .build()
-    .expect("webview");
+  let webview =
+    tauri::WebviewWindowBuilder::new(&app, crate::MAIN_WINDOW, tauri::WebviewUrl::default())
+      .build()
+      .expect("webview");
   IpcApp { _app: app, webview }
 }
 

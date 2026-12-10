@@ -66,3 +66,25 @@ extern "C-unwind" fn should_terminate(
   request_quit(app);
   TERMINATE_CANCEL
 }
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  #[test]
+  fn terminate_replies_are_the_appkit_values() {
+    // NSApplicationTerminateReply: NSTerminateCancel = 0, NSTerminateNow = 1; a swap turns Quit into a no-op or a bypass.
+    assert_eq!(TERMINATE_CANCEL, 0);
+    assert_eq!(TERMINATE_NOW, 1);
+  }
+
+  #[test]
+  fn guard_is_installed_under_application_should_terminate() {
+    // The only selector the guard registers; tao's own `applicationWillTerminate:` cannot refuse a quit.
+    let source = include_str!("terminate_guard.rs");
+    let installed = format!("{}(applicationShouldTerminate:)", "sel!");
+    let wrong = format!("{}(applicationWillTerminate:)", "sel!");
+    assert_eq!(source.matches(&installed).count(), 1);
+    assert_eq!(source.matches(&wrong).count(), 0);
+  }
+}

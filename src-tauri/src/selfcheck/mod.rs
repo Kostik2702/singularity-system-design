@@ -8,7 +8,8 @@
 //!
 //! Env: `SSD_FS_SELFCHECK_EXTRA=<dir>` is a folder outside the allowed ones, `SSD_FS_SELFCHECK_EXTRA_MODE`
 //! is `denied` (default: it was never granted), `grant` (extend the scope the way the dialog does, with
-//! `recursive: true`) or `persisted` (do nothing: it must be allowed by what a previous run saved).
+//! `recursive: true`) or `persisted` (do nothing: it must be allowed by what a previous run saved). Any other
+//! value aborts the run with `pass: false` and the raw value in the message.
 
 pub(crate) mod commands;
 
@@ -36,8 +37,9 @@ const SENTINEL_TEXT: &str = "keep";
 const SCRIPT: &str = include_str!("main.js");
 const OTHER_SCRIPT: &str = include_str!("other.js");
 
-/// What the folder outside the allowed ones is doing in this run. An unknown value in the environment is `Denied`.
-#[derive(Clone, Copy)]
+/// What the folder outside the allowed ones is doing in this run. Unset is `Denied`; a value that names no mode
+/// is an error (the run reports `pass: false` with the raw value), never a silent `Denied`.
+#[derive(Clone, Copy, Debug, PartialEq)]
 enum ExtraMode {
   Denied,
   Grant,
@@ -45,11 +47,19 @@ enum ExtraMode {
 }
 
 impl ExtraMode {
-  fn from_env() -> Self {
-    match env::var(ENV_EXTRA_MODE).as_deref() {
-      Ok("grant") => Self::Grant,
-      Ok("persisted") => Self::Persisted,
-      _ => Self::Denied,
+  fn from_env() -> Result<Self, String> {
+    let raw = env::var_os(ENV_EXTRA_MODE);
+    Self::parse(raw.as_deref().map(|value| value.to_string_lossy()).as_deref())
+  }
+
+  fn parse(raw: Option<&str>) -> Result<Self, String> {
+    match raw {
+      None | Some("denied") => Ok(Self::Denied),
+      Some("grant") => Ok(Self::Grant),
+      Some("persisted") => Ok(Self::Persisted),
+      Some(other) => Err(format!(
+        "unknown {ENV_EXTRA_MODE} value '{other}', expected denied, grant or persisted"
+      )),
     }
   }
 
@@ -115,7 +125,10 @@ fn plan_from_env(
   let projects_root = documents.join("singularity-system-design");
   let config_parent = config_dir.parent().map(Path::to_path_buf).unwrap_or_default();
   let extra = env::var_os(ENV_EXTRA).map(PathBuf::from);
-  let extra_mode = ExtraMode::from_env();
+  let extra_mode = ExtraMode::from_env().unwrap_or_else(|message| {
+    write_result(&result_file, &json!({ "pass": false, "abort": message }));
+    std::process::exit(3);
+  });
   let home_env = env::var("HOME").unwrap_or_default();
 
   // Never touch a real home: the runs must use a substituted HOME.
@@ -218,4 +231,195 @@ pub(crate) fn on_page_load(webview: &Webview, payload: &PageLoadPayload<'_>) {
     return;
   }
   let _ = webview.eval(script.replace("__PLAN__", &plan.json));
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  /// Plain SHA-256 (FIPS 180-4), so the pins below need no crate that Cargo.toml does not list.
+  fn sha256_hex(data: &[u8]) -> String {
+    const K: [u32; 64] = [
+      0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4,
+      0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe,
+      0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f,
+      0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7,
+      0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc,
+      0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b,
+      0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116,
+      0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+      0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7,
+      0xc67178f2,
+    ];
+    let mut h: [u32; 8] = [
+      0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab,
+      0x5be0cd19,
+    ];
+    let mut msg = data.to_vec();
+    msg.push(0x80);
+    while msg.len() % 64 != 56 {
+      msg.push(0);
+    }
+    msg.extend_from_slice(&((data.len() as u64) * 8).to_be_bytes());
+    for block in msg.chunks(64) {
+      let mut w = [0u32; 64];
+      for (i, word) in block.chunks(4).enumerate() {
+        w[i] = u32::from_be_bytes([word[0], word[1], word[2], word[3]]);
+      }
+      for i in 16..64 {
+        let s0 = w[i - 15].rotate_right(7) ^ w[i - 15].rotate_right(18) ^ (w[i - 15] >> 3);
+        let s1 = w[i - 2].rotate_right(17) ^ w[i - 2].rotate_right(19) ^ (w[i - 2] >> 10);
+        w[i] = w[i - 16].wrapping_add(s0).wrapping_add(w[i - 7]).wrapping_add(s1);
+      }
+      let mut v = h;
+      for i in 0..64 {
+        let s1 = v[4].rotate_right(6) ^ v[4].rotate_right(11) ^ v[4].rotate_right(25);
+        let ch = (v[4] & v[5]) ^ (!v[4] & v[6]);
+        let t1 = v[7].wrapping_add(s1).wrapping_add(ch).wrapping_add(K[i]).wrapping_add(w[i]);
+        let s0 = v[0].rotate_right(2) ^ v[0].rotate_right(13) ^ v[0].rotate_right(22);
+        let maj = (v[0] & v[1]) ^ (v[0] & v[2]) ^ (v[1] & v[2]);
+        let t2 = s0.wrapping_add(maj);
+        v = [t1.wrapping_add(t2), v[0], v[1], v[2], v[3].wrapping_add(t1), v[4], v[5], v[6]];
+      }
+      for (state, add) in h.iter_mut().zip(v) {
+        *state = state.wrapping_add(add);
+      }
+    }
+    h.iter().map(|word| format!("{word:08x}")).collect()
+  }
+
+  #[test]
+  fn sha256_helper_matches_known_vectors() {
+    assert_eq!(sha256_hex(b""), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+    assert_eq!(
+      sha256_hex(b"abc"),
+      "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    );
+  }
+
+  // Pinned on purpose: an edit of a script must be a conscious one, so it has to touch the hash here too.
+  #[test]
+  fn main_script_bytes_are_pinned() {
+    assert_eq!(
+      sha256_hex(SCRIPT.as_bytes()),
+      "0030970a02e83428a8f216ebf86bab7a5c6dd3d7ec99e17aec0ac8ae6dcaf35f"
+    );
+  }
+
+  #[test]
+  fn other_script_bytes_are_pinned() {
+    assert_eq!(
+      sha256_hex(OTHER_SCRIPT.as_bytes()),
+      "b248ce4e0e969d4cb5b3b1c01f15511763119d36eba3102df9996aff7111df92"
+    );
+  }
+
+  #[test]
+  fn extra_mode_table() {
+    let table = [
+      (Some("denied"), Ok(ExtraMode::Denied), "denied"),
+      (Some("grant"), Ok(ExtraMode::Grant), "grant"),
+      (Some("persisted"), Ok(ExtraMode::Persisted), "persisted"),
+      (None, Ok(ExtraMode::Denied), "denied"),
+    ];
+    for (raw, expected, name) in table {
+      let mode = ExtraMode::parse(raw);
+      assert_eq!(mode, expected, "{raw:?}");
+      assert_eq!(mode.unwrap().as_str(), name, "{raw:?}");
+    }
+  }
+
+  #[test]
+  fn extra_mode_unknown_value_is_an_error_with_the_raw_value() {
+    for raw in ["grnat", "GRANT", "", " grant", "persisted\n"] {
+      let message = ExtraMode::parse(Some(raw)).expect_err(raw);
+      assert!(message.contains(&format!("'{raw}'")), "{message}");
+      assert!(message.contains(ENV_EXTRA_MODE), "{message}");
+    }
+  }
+
+  #[test]
+  fn extra_mode_as_str_round_trips_through_parse() {
+    for mode in [ExtraMode::Denied, ExtraMode::Grant, ExtraMode::Persisted] {
+      assert_eq!(ExtraMode::parse(Some(mode.as_str())), Ok(mode));
+    }
+  }
+
+  #[test]
+  fn main_window_is_the_label_of_the_window_in_tauri_conf() {
+    let conf: Value =
+      serde_json::from_str(crate::test_support::TAURI_CONF).expect("tauri.conf.json");
+    let windows = conf["app"]["windows"].as_array().expect("app.windows");
+    assert_eq!(windows.len(), 1, "one configured window");
+    // Tauri names a configured window without a label "main".
+    let label = windows[0].get("label").map_or("main", |label| label.as_str().expect("label"));
+    assert_eq!(label, MAIN_WINDOW);
+  }
+
+  const MOD_SOURCE: &str = include_str!("mod.rs");
+  const COMMANDS_SOURCE: &str = include_str!("commands.rs");
+  const PERMISSIONS: &str = include_str!("../../permissions/selfcheck/selfcheck.toml");
+
+  /// `(identifier, allowed command)` of each `[[permission]]` entry of selfcheck.toml.
+  fn toml_permissions() -> Vec<(String, String)> {
+    let quoted = |line: &str| line.split('"').nth(1).map(str::to_owned);
+    let mut found = Vec::new();
+    let mut identifier = None;
+    for line in PERMISSIONS.lines() {
+      if line.starts_with("identifier") {
+        identifier = quoted(line);
+      } else if line.starts_with("commands.allow") {
+        found.push((
+          identifier.take().expect("identifier before commands.allow"),
+          quoted(line).expect("command"),
+        ));
+      }
+    }
+    found
+  }
+
+  /// The permission names `grant_capabilities` passes to the builder, in the order of the source. The needles are
+  /// assembled so this file does not contain them literally outside the function under test.
+  fn granted_permissions() -> Vec<String> {
+    let start = MOD_SOURCE.find(&format!("fn {}_capabilities", "grant")).expect("grant fn");
+    let body = &MOD_SOURCE[start..];
+    let body = &body[..body.find("\n}\n").expect("end of grant fn")];
+    let needle = format!(".{}(\"", "permission");
+    body
+      .split(&needle)
+      .skip(1)
+      .map(|rest| rest[..rest.find('"').expect("closing quote")].to_owned())
+      .collect()
+  }
+
+  #[test]
+  fn granted_permissions_are_defined_in_selfcheck_toml() {
+    let granted = granted_permissions();
+    assert_eq!(granted.len(), 5, "{granted:?}");
+    let defined: Vec<String> = toml_permissions().into_iter().map(|(id, _)| id).collect();
+    for permission in &granted {
+      assert!(defined.contains(permission), "{permission} is not in selfcheck.toml");
+    }
+  }
+
+  #[test]
+  fn every_selfcheck_command_has_a_permission_and_a_grant() {
+    let definitions = toml_permissions();
+    let granted = granted_permissions();
+    let commands: Vec<&str> = COMMANDS_SOURCE
+      .lines()
+      .filter_map(|line| line.strip_prefix("pub(crate) fn "))
+      .filter_map(|rest| rest.split('(').next())
+      .filter(|name| name.starts_with("ssd_selfcheck_"))
+      .collect();
+    assert_eq!(commands.len(), 5, "{commands:?}");
+    for command in commands {
+      let (identifier, _) = definitions
+        .iter()
+        .find(|(_, allowed)| allowed == command)
+        .unwrap_or_else(|| panic!("{command} has no permission in selfcheck.toml"));
+      assert_eq!(identifier, &format!("allow-{}", command.replace('_', "-")));
+      assert!(granted.contains(identifier), "{identifier} is not granted by grant_capabilities");
+    }
+  }
 }
