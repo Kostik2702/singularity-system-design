@@ -3,17 +3,8 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { i18n, initI18n } from '../i18n';
 import type { SchemaFile } from '../model';
 import { sampleSchema } from './fixtures';
-import {
-  EDGE_RAISE,
-  createFlowEdges,
-  FLOW_EDGE_TYPE,
-  LOOP_EDGE_TYPE,
-  edgeColor,
-  edgeLabel,
-  labelLayer,
-  toFlowEdges,
-} from './flow-edges';
-import { currentLanguage, type SpokenNames } from './flow-nodes';
+import { EDGE_RAISE, edgeColor, edgeLabel, labelLayer } from './edge-style';
+import { createFlowEdges, FLOW_EDGE_TYPE, LOOP_EDGE_TYPE, toFlowEdges } from './flow-edges';
 import { nearestSides, selfLoopGeometry } from './geometry';
 import {
   EDGE_DASH,
@@ -23,6 +14,7 @@ import {
   NODE_WIDTH,
   SELF_LOOP_REACH,
 } from './metrics';
+import { currentLanguage, type SpokenNames } from './spoken-names';
 
 const none = new Set<string>();
 

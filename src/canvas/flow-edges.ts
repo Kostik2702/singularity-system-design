@@ -1,9 +1,13 @@
 import { MarkerType, Position, type Edge, type EdgeMarker } from '@xyflow/react';
 import { edgeWaypoints, samePoints, type SchemaEdge, type SchemaFile } from '../model';
 import { getEdgeType } from '../model/registry';
-import { currentLanguage, type SpokenNames } from './flow-nodes';
+import { edgeColor, edgeLabel } from './edge-style';
 import { NO_DRAG, layoutPosition, nearestSides, type Point } from './geometry';
 import { EDGE_DASH, EDGE_STROKE, EDGE_STROKE_SELECTED } from './metrics';
+import { currentLanguage, spokenEdge, type SpokenNames } from './spoken-names';
+
+/** Kept for the tests that still import them from here: they are `edge-style.ts`'s. */
+export { EDGE_RAISE, labelLayer } from './edge-style';
 
 /** The orthogonal edge, right angles with rounded corners, drawn as React Flow's `smoothstep` is (flow-edge.tsx). */
 export const FLOW_EDGE_TYPE = 'smoothstep';
@@ -21,45 +25,6 @@ export interface SchemaEdgeData extends Record<string, unknown> {
 export const LOOP_EDGE_TYPE = 'selfLoop';
 
 export type SchemaFlowEdge = Edge<SchemaEdgeData, typeof FLOW_EDGE_TYPE | typeof LOOP_EDGE_TYPE>;
-
-/** The colour of an edge's line, and of the frame of its name: accent while it is selected. */
-export function edgeColor(selected: boolean): string {
-  return selected ? 'var(--color-accent)' : 'var(--color-edge)';
-}
-
-/**
- * How much React Flow adds to the z-index of a selected edge, and of an edge that runs to a selected
- * node (`elevateEdgesOnSelect`). The library does not export the number.
- */
-export const EDGE_RAISE = 1000;
-
-/**
- * The z-index of the layer of names: above the line that React Flow raised highest, so that no line
- * crosses a name. The names are drawn by `EdgeLabel`, outside of the edges, and read this from the
- * sheet (`LabelLayerContext`), not from the edge: it moves with every selection, and an edge that
- * held it would be made anew for each of them. React Flow raises an edge by `EDGE_RAISE` for being
- * selected and again for each of its nodes that is selected, so the highest line is the sum over one edge.
- */
-export function labelLayer(
-  schema: SchemaFile,
-  selectedIds: ReadonlySet<string>,
-  selectedNodeIds: ReadonlySet<string>,
-): number {
-  let layer = 0;
-  for (const edge of schema.edges) {
-    const raised =
-      (selectedIds.has(edge.id) ? EDGE_RAISE : 0) +
-      (selectedNodeIds.has(edge.from.node) || selectedNodeIds.has(edge.to.node) ? EDGE_RAISE : 0);
-    if (raised > layer) layer = raised;
-  }
-  return layer;
-}
-
-/** The name of the edge; without one (or with a blank one) the label of the type, for an unknown type its key. */
-export function edgeLabel(edge: SchemaEdge): string {
-  const name = edge.name?.trim();
-  return name !== undefined && name !== '' ? name : getEdgeType(edge.type).label;
-}
 
 /** Attributes the tests and the e2e suite find an edge by. `data-*` is not in React's SVG attribute types. */
 type EdgeAttributes = NonNullable<Edge['domAttributes']> & Record<`data-${string}`, string>;
@@ -169,11 +134,6 @@ function sameWaypoints(a: readonly Point[] | undefined, b: readonly Point[] | un
   return samePoints(a, b);
 }
 
-function spokenName(edge: SchemaEdge, source: string, target: string, spoken: SpokenNames): string {
-  const name = edge.name?.trim();
-  return spoken.edge(name === '' ? undefined : name, source, target);
-}
-
 function buildFlowEdge(
   edge: SchemaEdge,
   source: Point,
@@ -218,7 +178,7 @@ function buildFlowEdge(
     markerStart: arrows === 'both' ? marker : undefined,
     // the name is drawn by `EdgeLabel`, not inside the edge; the library's own text is English and spells out ids.
     // Spoken: the kind of object, its own name (not the type's, which is no name), and the two ends.
-    ariaLabel: spokenName(edge, sourceName, targetName, spoken),
+    ariaLabel: spokenEdge(edge, sourceName, targetName, spoken),
     domAttributes: attributes,
   };
 }

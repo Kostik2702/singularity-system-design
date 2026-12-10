@@ -1,7 +1,8 @@
 import { Handle, Position, type NodeProps } from '@xyflow/react';
-import { createContext, useContext, type CSSProperties } from 'react';
+import { useContext, type CSSProperties } from 'react';
 import { Icon } from '../ui/components/icon';
 import type { SchemaFlowNode } from './flow-nodes';
+import { HandlesContext } from './sheet-context';
 
 const BOX = 'group flex size-full items-center border px-3 text-text';
 // a selected node: accent border plus a 1px accent ring, as on the mockup
@@ -17,12 +18,6 @@ const HANDLE =
  */
 const SIDES = [Position.Top, Position.Right, Position.Bottom, Position.Left];
 
-/**
- * False draws the connection points out of sight (the picture of the sheet). They keep their place
- * and size, not `display: none`: the lines end at the points, and a point without a box would
- * pull them to the corner of the page.
- */
-export const HandlesContext = createContext(true);
 const HIDDEN: CSSProperties = { visibility: 'hidden' };
 
 const join = (...classes: (string | false)[]) => classes.filter(Boolean).join(' ');

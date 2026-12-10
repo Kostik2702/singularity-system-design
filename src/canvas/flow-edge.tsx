@@ -2,12 +2,13 @@ import { BaseEdge, getSmoothStepPath, useReactFlow, type EdgeProps } from '@xyfl
 import { useContext, type MouseEvent } from 'react';
 import { EdgeLabel } from './edge-label';
 import { orthogonalPath, type PathAnchor } from './edge-path';
-import { edgeColor, type SchemaFlowEdge } from './flow-edges';
+import { edgeColor } from './edge-style';
+import type { SchemaFlowEdge } from './flow-edges';
 import type { Point } from './geometry';
 import { EDGE_CORNER_RADIUS } from './metrics';
-import { HandlesContext } from './schema-node';
+import { HandlesContext, WaypointCommandContext } from './sheet-context';
 import { insertedWaypoints } from './waypoint-edit';
-import { WaypointCommandContext, WaypointHandles } from './waypoint-handles';
+import { WaypointHandles } from './waypoint-handles';
 
 /**
  * An edge between two nodes: the path React Flow's `smoothstep` draws, or, when the layout has bends

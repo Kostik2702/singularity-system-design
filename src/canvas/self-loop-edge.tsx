@@ -1,6 +1,7 @@
 import { BaseEdge, type EdgeProps } from '@xyflow/react';
 import { EdgeLabel } from './edge-label';
-import { edgeColor, type SchemaFlowEdge } from './flow-edges';
+import { edgeColor } from './edge-style';
+import type { SchemaFlowEdge } from './flow-edges';
 import { selfLoopGeometry } from './geometry';
 
 /**

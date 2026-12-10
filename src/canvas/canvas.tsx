@@ -24,20 +24,10 @@ import type { ModelError } from '../model/ops';
 import { CanvasProvider, useHasCanvasProvider } from './canvas-api';
 import { nodeIdAtRelease } from './connection-end';
 import { isOverlayOpen } from './delete-keys';
-import { LabelLayerContext } from './edge-label';
+import { labelLayer as labelLayerOf } from './edge-style';
 import { FlowEdge } from './flow-edge';
-import {
-  FLOW_EDGE_TYPE,
-  LOOP_EDGE_TYPE,
-  createFlowEdges,
-  labelLayer as labelLayerOf,
-} from './flow-edges';
-import {
-  FLOW_NODE_TYPE,
-  createFlowNodes,
-  type SchemaFlowNode,
-  type SpokenNames,
-} from './flow-nodes';
+import { FLOW_EDGE_TYPE, LOOP_EDGE_TYPE, createFlowEdges } from './flow-edges';
+import { FLOW_NODE_TYPE, createFlowNodes, type SchemaFlowNode } from './flow-nodes';
 import { NO_DRAG, type Point } from './geometry';
 import {
   acceptsNodeDrag,
@@ -51,9 +41,10 @@ import {
   type CommandDeps,
 } from './handlers';
 import { DOT_GAP, DOT_RADIUS, EDGE_STROKE_SELECTED, FIT_VIEW_MAX_ZOOM, SNAP_STEP } from './metrics';
-import { HandlesContext, SchemaNode } from './schema-node';
+import { SchemaNode } from './schema-node';
 import { SelfLoopEdge } from './self-loop-edge';
-import { WaypointCommandContext, type WaypointCommandSender } from './waypoint-handles';
+import { SheetContextProvider, type WaypointCommandSender } from './sheet-context';
+import { spokenNames } from './spoken-names';
 
 const NODE_TYPES: NodeTypes = { [FLOW_NODE_TYPE]: SchemaNode };
 const EDGE_TYPES: EdgeTypes = { [FLOW_EDGE_TYPE]: FlowEdge, [LOOP_EDGE_TYPE]: SelfLoopEdge };
@@ -126,16 +117,7 @@ function Sheet({ onCommandRejected = logRejected, handles = true }: CanvasProps)
   // The converters remember the objects they made for this sheet, and hand the same ones out while
   // their inputs stay the same: React Flow redraws what it is given a new object for.
   // `t` keeps its identity until the language changes, which is when the spoken names must be made anew
-  const spoken = useMemo<SpokenNames>(
-    () => ({
-      node: (name) => t('editor.canvas.node', { name }),
-      edge: (name, source, target) =>
-        name === undefined
-          ? t('editor.canvas.edgeUnnamed', { source, target })
-          : t('editor.canvas.edge', { name, source, target }),
-    }),
-    [t],
-  );
+  const spoken = useMemo(() => spokenNames(t), [t]);
   const flowNodes = useMemo(() => createFlowNodes(spoken), [spoken]);
   const flowEdges = useMemo(() => createFlowEdges(spoken), [spoken]);
   const nodes = useMemo(
@@ -265,45 +247,41 @@ function Sheet({ onCommandRejected = logRejected, handles = true }: CanvasProps)
   );
 
   return (
-    <HandlesContext value={handles}>
-      <WaypointCommandContext value={sendWaypoints}>
-        <LabelLayerContext value={labelLayer}>
-          <ReactFlow
-            data-testid="canvas"
-            aria-label={t('editor.canvas.label')}
-            nodes={nodes}
-            edges={edges}
-            nodeTypes={NODE_TYPES}
-            edgeTypes={EDGE_TYPES}
-            onNodesChange={onNodesChange}
-            onEdgesChange={onEdgesChange}
-            onConnect={onConnect}
-            onConnectEnd={onConnectEnd}
-            isValidConnection={isValidConnection}
-            connectionMode={ConnectionMode.Loose}
-            connectionLineType={ConnectionLineType.SmoothStep}
-            connectionLineStyle={CONNECTION_LINE_STYLE}
-            proOptions={PRO_OPTIONS}
-            onBeforeDelete={onBeforeDelete}
-            deleteKeyCode={DELETE_KEYS}
-            onDragOver={onDragOver}
-            onDrop={onDrop}
-            snapToGrid
-            snapGrid={SNAP_GRID}
-            fitView={fitOnOpen}
-            fitViewOptions={FIT_VIEW_OPTIONS}
-          >
-            <Background
-              variant={BackgroundVariant.Dots}
-              gap={DOT_GAP}
-              size={DOT_RADIUS * 2}
-              color="var(--color-grid)"
-              bgColor="var(--color-canvas)"
-            />
-            <ViewportMark />
-          </ReactFlow>
-        </LabelLayerContext>
-      </WaypointCommandContext>
-    </HandlesContext>
+    <SheetContextProvider handles={handles} sendWaypoints={sendWaypoints} labelLayer={labelLayer}>
+      <ReactFlow
+        data-testid="canvas"
+        aria-label={t('editor.canvas.label')}
+        nodes={nodes}
+        edges={edges}
+        nodeTypes={NODE_TYPES}
+        edgeTypes={EDGE_TYPES}
+        onNodesChange={onNodesChange}
+        onEdgesChange={onEdgesChange}
+        onConnect={onConnect}
+        onConnectEnd={onConnectEnd}
+        isValidConnection={isValidConnection}
+        connectionMode={ConnectionMode.Loose}
+        connectionLineType={ConnectionLineType.SmoothStep}
+        connectionLineStyle={CONNECTION_LINE_STYLE}
+        proOptions={PRO_OPTIONS}
+        onBeforeDelete={onBeforeDelete}
+        deleteKeyCode={DELETE_KEYS}
+        onDragOver={onDragOver}
+        onDrop={onDrop}
+        snapToGrid
+        snapGrid={SNAP_GRID}
+        fitView={fitOnOpen}
+        fitViewOptions={FIT_VIEW_OPTIONS}
+      >
+        <Background
+          variant={BackgroundVariant.Dots}
+          gap={DOT_GAP}
+          size={DOT_RADIUS * 2}
+          color="var(--color-grid)"
+          bgColor="var(--color-canvas)"
+        />
+        <ViewportMark />
+      </ReactFlow>
+    </SheetContextProvider>
   );
 }

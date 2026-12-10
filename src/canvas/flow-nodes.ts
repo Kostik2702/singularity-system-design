@@ -1,73 +1,20 @@
 import type { Node } from '@xyflow/react';
-import { i18n } from '../i18n';
 import type { SchemaFile, SchemaNode } from '../model';
-import { getNodeType, isNodeTypeKey, type ColorTokenName, type IconName } from '../model/registry';
 import { NODE_HANDLES, NO_DRAG, layoutPosition, type Point } from './geometry';
-import { NODE_HEIGHT, NODE_WIDTH, NOTE_HEIGHT } from './metrics';
+import { NODE_WIDTH } from './metrics';
+import { nodeData, nodeHeight, takesEdges, type SchemaNodeData } from './node-look';
+import { currentLanguage, type SpokenNames } from './spoken-names';
 
-/** Kept for `handlers.test.ts`, which is not RF-10's to change; the one point type is in `geometry.ts`. */
+/**
+ * Kept for the modules and tests that still import them from here: `Point` is `geometry.ts`'s,
+ * `nodeHeight` and `takesEdges` are `node-look.ts`'s.
+ */
 export type { Point } from './geometry';
+export { nodeHeight, takesEdges } from './node-look';
 
 export const FLOW_NODE_TYPE = 'schema';
 
-/**
- * How the node is drawn. `unknown` is a type key the registry does not know: it is drawn with the
- * registry's generic description and a solid border, so only `external` has the dashed one.
- */
-export type NodeLook = 'standard' | 'external' | 'note' | 'unknown';
-
-export interface SchemaNodeData extends Record<string, unknown> {
-  name: string;
-  /** The type key exactly as stored in the file. */
-  typeKey: string;
-  look: NodeLook;
-  icon: IconName;
-  colorToken: ColorTokenName;
-}
-
-/**
- * What a screen reader is told of the objects of the sheet. The converters keep what they made, so
- * this must keep its identity while the language stays: the sheet makes one per language and makes
- * the converters anew when it changes (`spokenNames` in canvas.tsx).
- */
-export interface SpokenNames {
-  node(name: string): string;
-  /** `name` is the edge's own name; an edge without one is told by its ends alone. */
-  edge(name: string | undefined, source: string, target: string): string;
-}
-
-/** For callers that do not choose a language: the app's current one. */
-export const currentLanguage: SpokenNames = {
-  node: (name) => i18n.t('editor.canvas.node', { name }),
-  edge: (name, source, target) =>
-    name === undefined
-      ? i18n.t('editor.canvas.edgeUnnamed', { source, target })
-      : i18n.t('editor.canvas.edge', { name, source, target }),
-};
-
 export type SchemaFlowNode = Node<SchemaNodeData, typeof FLOW_NODE_TYPE>;
-
-function lookOf(typeKey: string): NodeLook {
-  if (!isNodeTypeKey(typeKey)) return 'unknown';
-  if (typeKey === 'external') return 'external';
-  if (typeKey === 'note') return 'note';
-  return 'standard';
-}
-
-/** Whether an edge may start or end at a node of this type; the model owns the rule (a note takes none). */
-export function takesEdges(typeKey: string): boolean {
-  return getNodeType(typeKey).takesEdges;
-}
-
-/** Height of the node of this type; a note is taller than the rest. */
-export function nodeHeight(typeKey: string): number {
-  return lookOf(typeKey) === 'note' ? NOTE_HEIGHT : NODE_HEIGHT;
-}
-
-export function nodeData(node: SchemaNode): SchemaNodeData {
-  const { icon, colorToken } = getNodeType(node.type);
-  return { name: node.name, typeKey: node.type, look: lookOf(node.type), icon, colorToken };
-}
 
 /** What the object of a node depends on: when none of it changed, the object is reused. */
 interface NodeEntry {

@@ -1,6 +1,7 @@
 import { EdgeLabelRenderer } from '@xyflow/react';
-import { createContext, useContext } from 'react';
+import { useContext } from 'react';
 import { EDGE_LABEL_PADDING, EDGE_LABEL_RADIUS } from './metrics';
+import { LabelLayerContext } from './sheet-context';
 
 export interface EdgeLabelProps {
   edgeId: string;
@@ -12,13 +13,6 @@ export interface EdgeLabelProps {
   /** The colour of the frame. */
   color: string;
 }
-
-/**
- * The z-index of the layer of names (`labelLayer`), which the sheet works out from the selection. It
- * goes to the names through the context, past the edges: a name is the only one to read it, so when
- * the layer moves only the names are drawn again, not the edges that carry them.
- */
-export const LabelLayerContext = createContext(0);
 
 /**
  * The name of an edge. React Flow draws every edge in an SVG of its own, so a name inside the edge

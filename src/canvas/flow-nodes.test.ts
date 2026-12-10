@@ -2,15 +2,9 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { i18n, initI18n } from '../i18n';
 import { sampleSchema } from './fixtures';
 import { NODE_TYPE_KEYS } from '../model/registry';
-import {
-  FLOW_NODE_TYPE,
-  createFlowNodes,
-  nodeData,
-  nodeHeight,
-  takesEdges,
-  toFlowNodes,
-} from './flow-nodes';
+import { FLOW_NODE_TYPE, createFlowNodes, toFlowNodes } from './flow-nodes';
 import { layoutPosition } from './geometry';
+import { nodeData, nodeHeight, takesEdges } from './node-look';
 
 const none = new Set<string>();
 
