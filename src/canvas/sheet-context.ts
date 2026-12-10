@@ -1,5 +1,5 @@
 import { createContext, createElement, type ReactNode } from 'react';
-import type { EditorCommand } from '../editor';
+import type { DispatchOptions, EditorCommand } from '../editor';
 
 /**
  * False draws the connection points out of sight (the picture of the sheet). They keep their place
@@ -11,7 +11,7 @@ export const HandlesContext = createContext(true);
 /** How the handles send a command: the sheet dispatches it and reports a rejection. `gesture` is of one drag. */
 export type WaypointCommandSender = (
   command: EditorCommand,
-  options?: { gesture?: string },
+  options?: Pick<DispatchOptions, 'gesture'>,
 ) => void;
 
 /** Set by the sheet; an edge drawn without it (outside a sheet) has no handles and no double-click to add one. */

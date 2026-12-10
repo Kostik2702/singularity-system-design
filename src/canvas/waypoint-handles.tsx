@@ -1,9 +1,10 @@
 import { useReactFlow } from '@xyflow/react';
 import { useRef, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
-import { newId } from '../model';
+import { ID_PREFIX, newId } from '../model';
 import { useTranslation } from '../i18n';
 import type { PathPoint } from './edge-path';
 import { HANDLE_SIZE } from './metrics';
+import { focusAfterRemoval } from './sheet-controller';
 import type { WaypointCommandSender } from './sheet-context';
 import { movedWaypoint, nudgedWaypoint, snapPoint, withoutWaypoint } from './waypoint-edit';
 
@@ -49,20 +50,18 @@ export function WaypointHandles({ edgeId, waypoints, send }: WaypointHandlesProp
     );
 
   const remove = (index: number, element: Element) => {
-    // after Delete the focus must not fall back to the page: the edge is still selected, and the
-    // next Delete there would remove the edge. It goes to the neighbour, else to the edge.
-    const siblings = element.parentElement?.querySelectorAll<SVGElement>('[data-waypoint-index]');
-    const neighbour = index === waypoints.length - 1 ? siblings?.[index - 1] : undefined;
-    (
-      neighbour ??
-      (waypoints.length === 1 ? element.closest<SVGElement>('.react-flow__edge') : null)
-    )?.focus();
+    focusAfterRemoval(element, index, waypoints.length);
     set(withoutWaypoint(waypoints, index));
   };
 
   const onPointerDown = (event: PointerEvent<SVGGElement>, index: number) => {
     if (event.button !== 0) return;
-    drag.current = { pointerId: event.pointerId, gesture: newId('g'), index, start: waypoints };
+    drag.current = {
+      pointerId: event.pointerId,
+      gesture: newId(ID_PREFIX.gesture),
+      index,
+      start: waypoints,
+    };
     try {
       event.currentTarget.setPointerCapture(event.pointerId);
     } catch {

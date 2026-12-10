@@ -1,0 +1,233 @@
+import {
+  useReactFlow,
+  type IsValidConnection,
+  type OnBeforeDelete,
+  type OnConnect,
+  type OnConnectEnd,
+  type OnEdgesChange,
+  type OnNodesChange,
+} from '@xyflow/react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type DragEvent,
+  type RefObject,
+} from 'react';
+import { useTranslation } from '../i18n';
+import { createCommandRunner, useEditor, type EditorSelection } from '../editor';
+import { ID_PREFIX, newId } from '../model';
+import type { ModelError } from '../model/ops';
+import { canConnect, handleConnect, handleConnectionEnd } from './connect';
+import { nodeIdAtRelease } from './connection-end';
+import type { CommandDeps } from './command-deps';
+import { handleDelete } from './delete';
+import { isOverlayOpen } from './delete-keys';
+import { labelLayer as labelLayerOf } from './edge-style';
+import { createFlowEdges } from './flow-edges';
+import { createFlowNodes, type SchemaFlowNode } from './flow-nodes';
+import { NO_DRAG, type Point } from './geometry';
+import { handleNodeChanges } from './node-moves';
+import { acceptsNodeDrag, handleDrop } from './palette-drop';
+import { handleEdgeChanges } from './selection-changes';
+import type { WaypointCommandSender } from './sheet-context';
+import { spokenNames } from './spoken-names';
+
+/**
+ * A ref that holds `value` as of the last render. For a callback that must keep its identity while
+ * the value changes: it reads the ref when it runs. The ref is written after the render is committed.
+ */
+export function useLatest<T>(value: T): RefObject<T> {
+  const ref = useRef(value);
+  useEffect(() => {
+    ref.current = value;
+  }, [value]);
+  return ref;
+}
+
+/**
+ * Puts the focus back on the sheet after the bend at `index` (of `count`, before the removal) is
+ * removed. After Delete the focus must not fall back to the page: the edge is still selected, and the
+ * next Delete there would remove the edge. A bend that is not the last is replaced at its place by the
+ * next one, which the keyed handles keep as the same element; the last one hands the focus to the
+ * previous bend; the only one hands it to the edge.
+ */
+export function focusAfterRemoval(element: Element, index: number, count: number): void {
+  const siblings = element.parentElement?.querySelectorAll<SVGElement>('[data-waypoint-index]');
+  const neighbour = index === count - 1 ? siblings?.[index - 1] : undefined;
+  (neighbour ?? (count === 1 ? element.closest<SVGElement>('.react-flow__edge') : null))?.focus();
+}
+
+/**
+ * What the sheet draws and how it answers React Flow: the nodes and edges made from the editor's
+ * state, the layer of names, and the handlers that turn gestures into editor commands. Every handler
+ * keeps its identity while the schema changes (it reads the schema through `useLatest`): a new handler
+ * makes React Flow take the whole sheet in again.
+ */
+export function useSheetController(onCommandRejected: (error: ModelError) => void) {
+  const { t } = useTranslation();
+  const schema = useEditor((state) => state.schema);
+  const selection = useEditor((state) => state.selection);
+  const dispatch = useEditor((state) => state.dispatch);
+  const select = useEditor((state) => state.select);
+  const { screenToFlowPosition } = useReactFlow();
+  // React Flow keeps `fitView` queued until the first node is measured, so on an empty sheet it
+  // would fit the view around the first node dropped and move it away from the pointer. A sheet
+  // is built per opened schema, so the choice is made once, when it opens.
+  const [fitOnOpen] = useState(() => schema.nodes.length > 0);
+  const [dragged, setDragged] = useState<ReadonlyMap<string, Point>>(NO_DRAG);
+  // The handler tells a key press from the end of a drag by whether a stream came before, so it
+  // must read the held positions as of the last change, not as of the last render. That is why this
+  // is written at once, not after the render like `useLatest`.
+  const draggedRef = useRef(dragged);
+  const updateDragged = useCallback(
+    (update: (previous: ReadonlyMap<string, Point>) => ReadonlyMap<string, Point>) => {
+      draggedRef.current = update(draggedRef.current);
+      setDragged(draggedRef.current);
+    },
+    [],
+  );
+
+  // The converters remember the objects they made for this sheet, and hand the same ones out while
+  // their inputs stay the same: React Flow redraws what it is given a new object for.
+  // `t` keeps its identity until the language changes, which is when the spoken names must be made anew
+  const spoken = useMemo(() => spokenNames(t), [t]);
+  const flowNodes = useMemo(() => createFlowNodes(spoken), [spoken]);
+  const flowEdges = useMemo(() => createFlowEdges(spoken), [spoken]);
+  const nodes = useMemo(
+    () => flowNodes(schema, new Set(selection.nodes), dragged),
+    [flowNodes, schema, selection, dragged],
+  );
+  const edges = useMemo(
+    () => flowEdges(schema, new Set(selection.edges), dragged),
+    [flowEdges, schema, selection, dragged],
+  );
+  // not in the edges: a layer that moved would make every edge new (see `LabelLayerContext`)
+  const labelLayer = useMemo(
+    () => labelLayerOf(schema, new Set(selection.edges), new Set(selection.nodes)),
+    [schema, selection],
+  );
+
+  // A click reports its node and edge changes in the same tick, before this component renders
+  // again: the second report must see what the first one wrote, so the selection is kept here too.
+  const selectionRef = useLatest(selection);
+  const selectionDeps = useMemo(
+    () => ({
+      getSelection: () => selectionRef.current,
+      select: (next: EditorSelection) => {
+        selectionRef.current = next;
+        select(next);
+      },
+    }),
+    [select, selectionRef],
+  );
+
+  const schemaRef = useLatest(schema);
+  const getSchema = useCallback(() => schemaRef.current, [schemaRef]);
+
+  const deps = useMemo<CommandDeps>(
+    () => ({ dispatch, onRejected: onCommandRejected }),
+    [dispatch, onCommandRejected],
+  );
+  const connectDeps = useMemo(
+    () => ({ ...deps, getSchema, newId: () => newId(ID_PREFIX.edge) }),
+    [deps, getSchema],
+  );
+
+  const sendWaypoints = useMemo<WaypointCommandSender>(
+    () => createCommandRunner(dispatch, onCommandRejected),
+    [dispatch, onCommandRejected],
+  );
+
+  const onNodesChange = useCallback<OnNodesChange<SchemaFlowNode>>(
+    (changes) =>
+      handleNodeChanges(changes.toArray(), {
+        ...deps,
+        ...selectionDeps,
+        getSchema,
+        getDragged: () => draggedRef.current,
+        setDragged: updateDragged,
+      }),
+    [deps, selectionDeps, getSchema, updateDragged],
+  );
+
+  const onEdgesChange = useCallback<OnEdgesChange>(
+    (changes) => handleEdgeChanges(changes.toArray(), selectionDeps),
+    [selectionDeps],
+  );
+
+  const isValidConnection = useCallback<IsValidConnection>(
+    (connection) => 'source' in connection && canConnect(getSchema(), connection),
+    [getSchema],
+  );
+
+  const onConnect = useCallback<OnConnect>(
+    (connection) => handleConnect(connection, connectDeps),
+    [connectDeps],
+  );
+
+  // a drop on a point arrives in `onConnect`; only a drop on the body of a node is handled here, and
+  // the node is the one under the point where the drag ended, not `event.target` (a touch's target is
+  // where it began; a name of an edge may lie on the node)
+  const onConnectEnd = useCallback<OnConnectEnd>(
+    (event, state) =>
+      handleConnectionEnd(
+        {
+          from: state.fromNode?.id ?? null,
+          onHandle: state.toHandle !== null,
+          over: nodeIdAtRelease(event),
+        },
+        connectDeps,
+      ),
+    [connectDeps],
+  );
+
+  // React Flow would remove the nodes itself; the editor owns the schema, so it is told instead.
+  // It listens for the key on the document, so a window above the sheet must be checked here.
+  const onBeforeDelete = useCallback<OnBeforeDelete<SchemaFlowNode>>(
+    async ({ nodes: doomed, edges: removed }) => {
+      if (isOverlayOpen()) return false;
+      handleDelete(
+        { nodes: doomed.map((node) => node.id), edges: removed.map((edge) => edge.id) },
+        { ...deps, getSchema },
+      );
+      return false;
+    },
+    [deps, getSchema],
+  );
+
+  const onDragOver = useCallback((event: DragEvent) => {
+    if (!acceptsNodeDrag(event)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'copy';
+  }, []);
+
+  const onDrop = useCallback(
+    (event: DragEvent) =>
+      handleDrop(event, {
+        ...deps,
+        // the corner is snapped once, in handleDrop; snapping the pointer here too would add the errors up
+        toFlowPosition: (screenPoint) => screenToFlowPosition(screenPoint, { snapToGrid: false }),
+        newId: () => newId(ID_PREFIX.node),
+      }),
+    [deps, screenToFlowPosition],
+  );
+
+  return {
+    fitOnOpen,
+    nodes,
+    edges,
+    labelLayer,
+    sendWaypoints,
+    onNodesChange,
+    onEdgesChange,
+    onConnect,
+    onConnectEnd,
+    isValidConnection,
+    onBeforeDelete,
+    onDragOver,
+    onDrop,
+  };
+}
