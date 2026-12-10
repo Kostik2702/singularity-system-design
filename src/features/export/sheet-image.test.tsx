@@ -72,11 +72,15 @@ describe('the sheet drawn for the picture', () => {
   it('is ready well before the wait for it times out: the sheet says so itself', async () => {
     const started = Date.now();
     await domSheetRenderer.png({ schema: sampleSchema(), stamp });
-    expect(captured[0]!.at - started).toBeLessThan(SETTLE_TIMEOUT_MS / 3);
+    expect(captured[0]!.at - started).toBeLessThan(1000);
   });
 });
 
 describe('settle', () => {
+  it('waits 3000 ms for a sheet that does not say so', () => {
+    expect(SETTLE_TIMEOUT_MS).toBe(3000);
+  });
+
   it('returns at once when the sheet has said it is settled, and leaves no timer behind', async () => {
     vi.useFakeTimers();
     let done = false;
@@ -98,7 +102,7 @@ describe('settle', () => {
     void settle(settled).then(() => {
       done = true;
     });
-    await vi.advanceTimersByTimeAsync(SETTLE_TIMEOUT_MS - 200);
+    await vi.advanceTimersByTimeAsync(2800);
     expect(done).toBe(false);
     say();
     await vi.advanceTimersByTimeAsync(0);
@@ -111,7 +115,7 @@ describe('settle', () => {
     void settle(new Promise<void>(() => {})).then(() => {
       done = true;
     });
-    await vi.advanceTimersByTimeAsync(SETTLE_TIMEOUT_MS - 200);
+    await vi.advanceTimersByTimeAsync(2800);
     expect(done).toBe(false);
     await vi.advanceTimersByTimeAsync(400);
     expect(done).toBe(true);

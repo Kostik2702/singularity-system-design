@@ -77,6 +77,17 @@ describe('Canvas onSettled', () => {
     expect(onSettled).toHaveBeenCalledTimes(1);
   });
 
+  it('does not say so again when the view moves after it has said so', async () => {
+    vi.useFakeTimers();
+    const onSettled = vi.fn();
+    mount(sampleSchema(), onSettled);
+    await advance(1000);
+    expect(onSettled).toHaveBeenCalledTimes(1);
+    act(() => void probe.flow?.setViewport({ x: 123, y: 45, zoom: 0.7 }));
+    await advance(1000);
+    expect(onSettled).toHaveBeenCalledTimes(1);
+  });
+
   it('a sheet without the prop draws as before', async () => {
     vi.useFakeTimers();
     mount();
