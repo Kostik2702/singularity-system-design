@@ -14,6 +14,10 @@ const gallery: GalleryDefinition = {
       ),
     })),
     {
+      name: 'size xs (12)',
+      render: () => <Icon name="settings" size="xs" className="text-accent" />,
+    },
+    {
       name: 'size md (20)',
       render: () => <Icon name="settings" size="md" className="text-accent" />,
     },

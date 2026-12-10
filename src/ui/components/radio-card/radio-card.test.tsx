@@ -104,6 +104,14 @@ describe('RadioCard', () => {
     expect(screen.getByRole('radio', { name: 'SVG' }).hasAttribute('data-testid')).toBe(false);
   });
 
+  it('корень несёт правило кольца фокуса превью отдельным классом и склеивается с className', () => {
+    render(<RadioCard aria-label="Format" options={options} className="extra" />);
+    const classes = screen.getByRole('radiogroup').className.split(' ');
+    expect(classes).toContain('data-preview-focus:*:outline-2');
+    expect(classes).toContain('data-preview-hover:*:border-edge');
+    expect(classes.at(-1)).toBe('extra');
+  });
+
   it('onValueChange получает значение опции типом опции', async () => {
     type Format = 'png' | 'svg';
     const picked: Format[] = [];

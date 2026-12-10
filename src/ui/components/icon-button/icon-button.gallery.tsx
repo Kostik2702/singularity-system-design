@@ -29,6 +29,10 @@ const gallery: GalleryDefinition = {
       },
     ]),
     {
+      name: 'radius sm',
+      render: () => <IconButton icon="settings" aria-label="Settings" radius="sm" />,
+    },
+    {
       name: 'variant default',
       render: () => <IconButton icon="plus" aria-label="Add" variant="default" />,
     },

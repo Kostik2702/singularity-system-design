@@ -1,6 +1,6 @@
 import * as RadixRadioGroup from '@radix-ui/react-radio-group';
 import { useId, type ComponentProps, type ReactNode } from 'react';
-import { focusRing } from '../styles';
+import { cx, focusRing } from '../styles';
 
 export type RadioCardOption<V extends string = string> = {
   value: V;
@@ -68,9 +68,10 @@ export function RadioCard<V extends string = string>({
         const chosen = options.find((option) => option.value === value);
         if (chosen) onValueChange?.(chosen.value);
       }}
-      // A template literal, not cx(): written this way the Tailwind scanner does not emit the
-      // data-preview-focus rule, and the gallery snapshots are taken without it (see SSD-235 report).
-      className={`flex flex-col gap-2 data-preview-hover:*:border-edge data-preview-focus:*:outline-2${className ? ` ${className}` : ''}`}
+      className={cx(
+        'flex flex-col gap-2 data-preview-hover:*:border-edge data-preview-focus:*:outline-2',
+        className,
+      )}
     >
       {options.map((option) => (
         <Card key={option.value} option={option} />
