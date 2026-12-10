@@ -114,6 +114,25 @@ describe('normalizeSvg', () => {
     expect(result).toContain('class="x pseudo-0" style="--a: 2; --b: 1;"');
   });
 
+  it('rewrites only `style` and `class`: the values of every other attribute stay byte for byte', () => {
+    const others =
+      'data-style="--b: 1; --a: 2;" title="--b: 1; --a: 2;" ' +
+      'aria-label="Узел: color: red; --b: 1; --a: 2;" ' +
+      'data-note="x &quot;--b: 1; --a: 2&quot; y" ' +
+      'data-class="ubd1h16" data-ids="n ubd1h16 ubd1h17" alt="class=&quot;ubd1h16&quot;"';
+    const svg =
+      '<svg xmlns="http://www.w3.org/2000/svg"><foreignObject>' +
+      `<div ${others} class="k ubd1h16" style="color: red; --b: 1; --a: 2;">x` +
+      "<style>.ubd1h16::after{content: ''; --b: 1; --a: 2;}</style></div>" +
+      '</foreignObject></svg>';
+    const result = normalizeSvg(svg);
+    // Generated class and custom properties are rewritten where they belong...
+    expect(result).toContain('class="k pseudo-0" style="color: red; --a: 2; --b: 1;"');
+    expect(result).toContain("<style>.pseudo-0::after{content: ''; --a: 2; --b: 1;}</style>");
+    // ...and the other attributes are untouched.
+    expect(result).toContain(`<div ${others} class=`);
+  });
+
   it('does not split a declaration on `;` inside parentheses', () => {
     const run = (custom: string[]): string =>
       `<svg><div style="color: red; ${custom.join('; ')};"></div></svg>`;
