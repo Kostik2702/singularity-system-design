@@ -20,7 +20,7 @@ const node = (
   key: NodeTypeKey,
   label: string,
   colorToken: ColorTokenName,
-  opts: { semantic?: boolean; tech?: boolean } = {},
+  opts: { semantic?: boolean; takesEdges?: boolean; tech?: boolean } = {},
 ): NodeTypeDef =>
   Object.freeze({
     key,
@@ -28,6 +28,7 @@ const node = (
     icon: key satisfies IconName,
     colorToken,
     semantic: opts.semantic ?? true,
+    takesEdges: opts.takesEdges ?? true,
     fields: Object.freeze(opts.tech === false ? [] : [TECH_FIELD]),
   });
 
@@ -46,7 +47,7 @@ const NODE_DEFS: Readonly<Record<NodeTypeKey, NodeTypeDef>> = Object.freeze({
   queue: node('queue', 'Queue', 'node-queue'),
   gateway: node('gateway', 'Gateway', 'node-gateway'),
   external: node('external', 'External', 'node-external', { tech: false }),
-  note: node('note', 'Note', 'note-border', { semantic: false, tech: false }),
+  note: node('note', 'Note', 'note-border', { semantic: false, takesEdges: false, tech: false }),
 });
 
 const EDGE_DEFS: Readonly<Record<EdgeTypeKey, EdgeTypeDef>> = Object.freeze({
@@ -87,6 +88,7 @@ export function getNodeType(key: string): NodeTypeDef {
     icon,
     colorToken,
     semantic: true,
+    takesEdges: true,
     fields: Object.freeze([]),
   });
 }

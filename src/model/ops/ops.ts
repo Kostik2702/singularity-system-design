@@ -1,6 +1,7 @@
 import type { SchemaEdge, SchemaFile, SchemaNode } from '../schema/format';
 import { isReservedId } from '../ids';
 import { edgeLayout, nodePosition } from '../layout';
+import { getNodeType } from '../registry';
 import { ModelError } from './errors';
 
 // Every operation is an Immer recipe body: `produce(schema, (d) => addNode(d, args))`.
@@ -99,13 +100,27 @@ export function addNode(draft: SchemaFile, args: AddNodeArgs): void {
   draft.layout.nodes[args.id] = { x: args.position.x, y: args.position.y };
 }
 
-/** Checks: not_found, then empty_name. Unknown keys of the node are kept. */
+/**
+ * Checks: not_found, then empty_name. Unknown keys of the node are kept. A new type that takes no edges
+ * (a note) removes every edge of the node, with their layout entries, in this same operation.
+ */
 export function updateNode(draft: SchemaFile, id: string, patch: NodePatch): void {
   const node = findNode(draft, id);
   const name = patch.name === undefined ? undefined : trimmedName(patch.name, 'node');
 
   if (name !== undefined) node.name = name;
-  if (patch.type !== undefined) node.type = patch.type;
+  if (patch.type !== undefined) {
+    node.type = patch.type;
+    if (!getNodeType(patch.type).takesEdges) {
+      const attached = draft.edges.filter((e) => e.from.node === id || e.to.node === id);
+      // no edges: nothing is assigned, so Immer records no patch for the edge lists
+      if (attached.length > 0)
+        removeEdges(
+          draft,
+          attached.map((e) => e.id),
+        );
+    }
+  }
   if (patch.description !== undefined) setOptionalText(node, 'description', patch.description);
   if (patch.props !== undefined) node.props = patch.props;
 }
@@ -185,15 +200,26 @@ export function removeNodes(draft: SchemaFile, ids: readonly string[]): void {
 }
 
 /**
- * Checks in order: invalid_id, duplicate_id, unknown_node (from, then to). Parallel edges are allowed,
+ * Checks in order: invalid_id, duplicate_id, unknown_node (from, then to), note_edge (an end whose type takes
+ * no edges: a note; after unknown_node, so a missing node is still reported as missing). Parallel edges are allowed,
  * and so is an edge from a node to itself (decision of 2026-12-06).
  */
 export function addEdge(draft: SchemaFile, args: AddEdgeArgs): void {
   assertIdValid(args.id);
   assertIdFree(draft, args.id);
-  for (const end of [args.from, args.to]) {
-    if (!draft.nodes.some((n) => n.id === end)) {
+  const ends = [args.from, args.to].map((end) => {
+    const found = draft.nodes.find((n) => n.id === end);
+    if (found === undefined) {
       throw new ModelError('unknown_node', `Edge "${args.id}" points to unknown node "${end}"`);
+    }
+    return found;
+  });
+  for (const end of ends) {
+    if (!getNodeType(end.type).takesEdges) {
+      throw new ModelError(
+        'note_edge',
+        `Edge "${args.id}" cannot end at "${end.id}": its type takes no edges`,
+      );
     }
   }
   draft.edges.push({

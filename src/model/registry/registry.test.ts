@@ -21,6 +21,7 @@ const EXPECTED_NODES = [
     icon: 'client',
     colorToken: 'node-client',
     semantic: true,
+    takesEdges: true,
     fields: TECH,
   },
   {
@@ -29,6 +30,7 @@ const EXPECTED_NODES = [
     icon: 'service',
     colorToken: 'node-service',
     semantic: true,
+    takesEdges: true,
     fields: TECH,
   },
   {
@@ -37,6 +39,7 @@ const EXPECTED_NODES = [
     icon: 'database',
     colorToken: 'node-database',
     semantic: true,
+    takesEdges: true,
     fields: TECH,
   },
   {
@@ -45,6 +48,7 @@ const EXPECTED_NODES = [
     icon: 'cache',
     colorToken: 'node-cache',
     semantic: true,
+    takesEdges: true,
     fields: TECH,
   },
   {
@@ -53,6 +57,7 @@ const EXPECTED_NODES = [
     icon: 'queue',
     colorToken: 'node-queue',
     semantic: true,
+    takesEdges: true,
     fields: TECH,
   },
   {
@@ -61,6 +66,7 @@ const EXPECTED_NODES = [
     icon: 'gateway',
     colorToken: 'node-gateway',
     semantic: true,
+    takesEdges: true,
     fields: TECH,
   },
   {
@@ -69,6 +75,7 @@ const EXPECTED_NODES = [
     icon: 'external',
     colorToken: 'node-external',
     semantic: true,
+    takesEdges: true,
     fields: [],
   },
   {
@@ -77,6 +84,7 @@ const EXPECTED_NODES = [
     icon: 'note',
     colorToken: 'note-border',
     semantic: false,
+    takesEdges: false,
     fields: [],
   },
 ];
@@ -126,6 +134,11 @@ describe('registry lists', () => {
     expect(NODE_TYPES.filter((n) => !n.semantic).map((n) => n.key)).toEqual(['note']);
   });
 
+  it('only note takes no edges, each type says so', () => {
+    expect(NODE_TYPES.filter((n) => !n.takesEdges).map((n) => n.key)).toEqual(['note']);
+    for (const key of NODE_TYPE_KEYS) expect(getNodeType(key).takesEdges).toBe(key !== 'note');
+  });
+
   it('known keys are recognised by the guards', () => {
     expect(NODE_TYPE_KEYS.every(isNodeTypeKey)).toBe(true);
     expect(EDGE_TYPE_KEYS.every(isEdgeTypeKey)).toBe(true);
@@ -143,6 +156,7 @@ describe('unknown keys', () => {
       icon: 'external',
       colorToken: 'node-external',
       semantic: true,
+      takesEdges: true,
       fields: [],
     });
   });

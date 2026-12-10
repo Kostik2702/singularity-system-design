@@ -45,6 +45,8 @@ export interface NodeTypeDef {
   readonly colorToken: ColorTokenName;
   /** false только у заметки: в спеку она не попадает. */
   readonly semantic: boolean;
+  /** false только у заметки: связь не может начинаться или кончаться в таком узле. */
+  readonly takesEdges: boolean;
   readonly fields: readonly FieldDef[];
 }
 

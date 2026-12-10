@@ -54,9 +54,9 @@ function lookOf(typeKey: string): NodeLook {
   return 'standard';
 }
 
-/** A note is free text, not a part of the system: no edge starts or ends at it. */
+/** Whether an edge may start or end at a node of this type; the model owns the rule (a note takes none). */
 export function takesEdges(typeKey: string): boolean {
-  return lookOf(typeKey) !== 'note';
+  return getNodeType(typeKey).takesEdges;
 }
 
 /** Height of the node of this type; a note is taller than the rest. */
