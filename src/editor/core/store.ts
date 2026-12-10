@@ -4,12 +4,13 @@ import type { SchemaFile } from '../../model';
 import { ModelError } from '../../model/ops';
 import {
   applyCommand,
-  isGestureCommand,
-  mergeKey,
+  mergePolicy,
   type DispatchOptions,
   type EditorCommand,
+  type EditorSelection,
 } from './commands';
-import { packPatches, unpackPatches, type HistoryPatch } from './history-patches';
+import { createHistory } from './history';
+import { packPatches, unpackPatches } from './history-patches';
 
 enablePatches();
 
@@ -21,10 +22,7 @@ export const HISTORY_LIMIT = 200;
  */
 export const MERGE_WINDOW_MS = 1000;
 
-export interface EditorSelection {
-  nodes: string[];
-  edges: string[];
-}
+export type { EditorSelection };
 
 export type DispatchResult = { ok: true } | { ok: false; error: ModelError };
 
@@ -35,6 +33,8 @@ export interface EditorState {
   canUndo: boolean;
   canRedo: boolean;
   isDirty: boolean;
+  /** Grows by one on every `replaceSchema` and only there: unequal reads mean the schema was replaced between them. */
+  schemaEpoch: number;
   dispatch: (command: EditorCommand, options?: DispatchOptions) => DispatchResult;
   undo: () => void;
   redo: () => void;
@@ -52,21 +52,6 @@ export interface EditorStoreOptions {
   now?: () => number;
 }
 
-/**
- * A history entry moves the document between two states. Every state of the document has a unique
- * stamp (a counter, never reused), so "is the current state the saved one" is a stamp comparison.
- */
-interface HistoryEntry {
-  undo: HistoryPatch[];
-  redo: HistoryPatch[];
-  before: number;
-  after: number;
-  mergeKey: string | null;
-  /** A drag gesture's entry: it stays open across `markSaved` and ignores the merge window. */
-  gesture: boolean;
-  time: number;
-}
-
 function sameIds(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((id, i) => id === b[i]);
 }
@@ -82,24 +67,20 @@ function pruneSelection(selection: EditorSelection, schema: SchemaFile): EditorS
     : { nodes, edges };
 }
 
+/** The state with no selection and no history; the schema and the epoch are added by the caller. */
+const idleState = () => ({
+  selection: { nodes: [], edges: [] } as EditorSelection,
+  canUndo: false,
+  canRedo: false,
+  isDirty: false,
+});
+
 export function createEditorStore(
   schema: SchemaFile,
   options: EditorStoreOptions = {},
 ): EditorStore {
   const now = options.now ?? Date.now;
-
-  let undoStack: HistoryEntry[] = [];
-  let redoStack: HistoryEntry[] = [];
-  let stampCounter = 0;
-  let current = 0;
-  // Stamps are never reused, so a saved state that was evicted by the limit or cut off by a new
-  // command can never equal `current` again: isDirty stays true until the next markSaved.
-  let saved = 0;
-  // the entry the next command may merge into; cleared by undo (and so redo needs no reset) and markSaved
-  // (markSaved keeps a drag gesture's entry: an autosave in the middle of a drag must not split it)
-  let mergeTarget: HistoryEntry | null = null;
-
-  const nextStamp = () => ++stampCounter;
+  const history = createHistory({ limit: HISTORY_LIMIT, mergeWindow: MERGE_WINDOW_MS });
 
   return createStore<EditorState>()((set, get) => {
     /** Writes the schema and everything derived from the history position in one `set`. */
@@ -107,17 +88,15 @@ export function createEditorStore(
       set((state) => ({
         schema: nextSchema,
         selection: pruneSelection(state.selection, nextSchema),
-        canUndo: undoStack.length > 0,
-        canRedo: redoStack.length > 0,
-        isDirty: current !== saved,
+        canUndo: history.canUndo,
+        canRedo: history.canRedo,
+        isDirty: history.isDirty,
       }));
 
     return {
       schema,
-      selection: { nodes: [], edges: [] },
-      canUndo: false,
-      canRedo: false,
-      isDirty: false,
+      ...idleState(),
+      schemaEpoch: 0,
 
       dispatch: (command, options) => {
         const base = get().schema;
@@ -133,64 +112,25 @@ export function createEditorStore(
           throw error;
         }
         if (redoPatches.length === 0) return { ok: true };
-        const redo = packPatches(redoPatches);
-        const undo = packPatches(undoPatches);
-
-        const time = now();
-        const key = mergeKey(command, options);
-        const gesture = isGestureCommand(command, options);
-        const target = mergeTarget;
-        const after = nextStamp();
-
-        if (
-          target !== null &&
-          key !== null &&
-          target.mergeKey === key &&
-          (gesture || time - target.time <= MERGE_WINDOW_MS)
-        ) {
-          // the inverse of the later change runs first
-          target.undo = [...undo, ...target.undo];
-          target.redo = [...target.redo, ...redo];
-          target.after = after;
-          target.time = time;
-        } else {
-          // a new command cuts off the redo branch
-          redoStack = [];
-          const entry: HistoryEntry = {
-            undo,
-            redo,
-            before: current,
-            after,
-            mergeKey: key,
-            gesture,
-            time,
-          };
-          undoStack.push(entry);
-          if (undoStack.length > HISTORY_LIMIT) {
-            undoStack.shift();
-          }
-          mergeTarget = entry;
-        }
-        current = after;
+        history.record(
+          { undo: packPatches(undoPatches), redo: packPatches(redoPatches) },
+          mergePolicy(command, options),
+          now(),
+        );
         publish(next);
         return { ok: true };
       },
 
       undo: () => {
-        const entry = undoStack.pop();
-        if (entry === undefined) return;
-        redoStack.push(entry);
-        current = entry.before;
-        mergeTarget = null;
-        publish(applyPatches(get().schema, unpackPatches(entry.undo)));
+        const patches = history.undo();
+        if (patches === null) return;
+        publish(applyPatches(get().schema, unpackPatches(patches)));
       },
 
       redo: () => {
-        const entry = redoStack.pop();
-        if (entry === undefined) return;
-        undoStack.push(entry);
-        current = entry.after;
-        publish(applyPatches(get().schema, unpackPatches(entry.redo)));
+        const patches = history.redo();
+        if (patches === null) return;
+        publish(applyPatches(get().schema, unpackPatches(patches)));
       },
 
       select: (selection) => {
@@ -208,24 +148,17 @@ export function createEditorStore(
       },
 
       markSaved: () => {
-        saved = current;
-        if (mergeTarget !== null && !mergeTarget.gesture) mergeTarget = null;
-        set({ isDirty: false });
+        history.markSaved();
+        set({ isDirty: history.isDirty });
       },
 
       replaceSchema: (nextSchema) => {
-        undoStack = [];
-        redoStack = [];
-        mergeTarget = null;
-        current = nextStamp();
-        saved = current;
-        set({
+        history.reset();
+        set((state) => ({
           schema: nextSchema,
-          selection: { nodes: [], edges: [] },
-          canUndo: false,
-          canRedo: false,
-          isDirty: false,
-        });
+          ...idleState(),
+          schemaEpoch: state.schemaEpoch + 1,
+        }));
       },
     };
   });

@@ -1,4 +1,4 @@
-import type { SchemaFile } from '../../model';
+import { edgeWaypoints, samePoints, type SchemaFile } from '../../model';
 import {
   addEdge,
   addNode,
@@ -15,6 +15,7 @@ import {
   type NodeMove,
   type NodePatch,
 } from '../../model/ops';
+import type { MergePolicy } from './history';
 
 /** One command per model operation; the fields repeat the operation's arguments after `draft`. */
 export type EditorCommand =
@@ -28,7 +29,7 @@ export type EditorCommand =
   | { type: 'removeSelection'; nodes: readonly string[]; edges: readonly string[] }
   | { type: 'renameSchema'; name: string }
   /** The whole new list of bend points of one edge; `[]` removes all of them. */
-  | { type: 'setEdgeWaypoints'; id: string; waypoints: readonly { x: number; y: number }[] };
+  | { type: 'setEdgeWaypoints'; id: string; waypoints: ReturnType<typeof edgeWaypoints> };
 
 /** How a command was issued; it is not part of the command and never reaches the saved schema. */
 export interface DispatchOptions {
@@ -84,16 +85,11 @@ export function applyCommand(draft: SchemaFile, command: EditorCommand): void {
     case 'setEdgeWaypoints': {
       // Equal points would still be recorded as a replaced array: no history entry, no dirty flag.
       // An unknown edge goes to the model, which reports it.
-      if (draft.edges.some((e) => e.id === command.id)) {
-        const current = draft.layout.edges[command.id]?.waypoints ?? [];
-        if (
-          current.length === command.waypoints.length &&
-          current.every(
-            (p, i) => p.x === command.waypoints[i]?.x && p.y === command.waypoints[i]?.y,
-          )
-        ) {
-          return;
-        }
+      if (
+        draft.edges.some((e) => e.id === command.id) &&
+        samePoints(edgeWaypoints(draft, command.id), command.waypoints)
+      ) {
+        return;
       }
       return setEdgeWaypoints(draft, command.id, command.waypoints);
     }
@@ -109,66 +105,75 @@ function singleField(patch: object): string | null {
 }
 
 /**
- * True for a command of a drag gesture: its entry stays open however long the pause between two
- * events is, so the time window of `mergeKey` does not apply to it.
- */
-export function isGestureCommand(command: EditorCommand, options: DispatchOptions = {}): boolean {
-  return command.type === 'setEdgeWaypoints' && options.gesture !== undefined;
-}
-
-/**
  * Two consecutive commands may share one history entry only if their keys are equal:
  * same field of the same element, the same set of nodes moved from the keyboard, or the waypoints
- * of the same edge within one drag gesture. null = never merges (a mouse move, add/remove,
- * multi-field patches, waypoints outside a gesture).
+ * of the same edge within one drag gesture. `gesture` marks the events of one drag: its entry stays
+ * open however long the pause between two events is, so the merge window of the history does not
+ * apply to it. null = never merges (a mouse move, add/remove, multi-field patches, waypoints
+ * outside a gesture).
  */
-export function mergeKey(command: EditorCommand, options: DispatchOptions = {}): string | null {
+export function mergePolicy(
+  command: EditorCommand,
+  options: DispatchOptions = {},
+): MergePolicy | null {
   switch (command.type) {
     case 'updateNode': {
       const field = singleField(command.patch);
-      return field === null ? null : JSON.stringify(['node', command.id, field]);
+      return field === null ? null : merging(['node', command.id, field]);
     }
     case 'updateEdge': {
       const field = singleField(command.patch);
-      return field === null ? null : JSON.stringify(['edge', command.id, field]);
+      return field === null ? null : merging(['edge', command.id, field]);
     }
     case 'renameSchema':
-      return JSON.stringify(['schema', 'name']);
+      return merging(['schema', 'name']);
     case 'moveNodes':
       return options.keyboard === true
-        ? JSON.stringify([
-            'nodes',
-            'keyboard-move',
-            [...new Set(command.moves.map((m) => m.id))].sort(),
-          ])
+        ? merging(['nodes', 'keyboard-move', [...new Set(command.moves.map((m) => m.id))].sort()])
         : null;
     case 'setEdgeWaypoints':
       return options.gesture === undefined
         ? null
-        : JSON.stringify(['edge', command.id, 'waypoints-drag', options.gesture]);
+        : merging(['edge', command.id, 'waypoints-drag', options.gesture], true);
     default:
       return null;
   }
 }
 
-/** What a delete acts on: the ids that are selected. */
-export interface DeleteTarget {
-  nodes: readonly string[];
-  edges: readonly string[];
+function merging(key: readonly unknown[], gesture = false): MergePolicy {
+  return { key: JSON.stringify(key), gesture };
 }
+
+/** The merge key of `mergePolicy`, or null when the command never merges. */
+export function mergeKey(command: EditorCommand, options: DispatchOptions = {}): string | null {
+  return mergePolicy(command, options)?.key ?? null;
+}
+
+/** True for a command of a drag gesture. */
+export function isGestureCommand(command: EditorCommand, options: DispatchOptions = {}): boolean {
+  return mergePolicy(command, options)?.gesture ?? false;
+}
+
+/** The ids of the selected nodes and edges. */
+export interface EditorSelection {
+  nodes: string[];
+  edges: string[];
+}
+
+/** What a delete acts on: the ids that are selected. */
+export type DeleteTarget = Readonly<EditorSelection>;
 
 /**
  * Delete / Backspace and the inspector's delete button. Edges of the removed nodes go with the nodes
  * in the model, so only the other selected edges are sent on their own (ids the schema does not
  * have are skipped). Nodes only and edges only keep their own `removeNodes` / `removeEdges`; a mix
  * of both is one `removeSelection`, so it is one history entry and one undo brings back the nodes
- * (with their edges) and the edges that were selected on their own. `send` returns false when the
- * editor rejected the command.
+ * (with their edges) and the edges that were selected on their own.
  */
 export function deleteSelection(
   schema: SchemaFile,
   target: DeleteTarget,
-  send: (command: EditorCommand) => boolean,
+  send: (command: EditorCommand) => void,
 ): void {
   const doomed = new Set(target.nodes);
   const own = new Set(
