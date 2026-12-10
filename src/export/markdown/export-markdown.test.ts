@@ -4,6 +4,7 @@ import { blankSchema } from '../../model/fixtures';
 import {
   exportProjectIndexMarkdown,
   exportSchemaMarkdown,
+  schemaFileStem,
   schemaMarkdownFileName,
   type MarkdownLabels,
 } from './index';
@@ -288,6 +289,24 @@ describe('exportProjectIndexMarkdown', () => {
     expect(exportProjectIndexMarkdown({ ...PROJECT, schemas: [] }, LABELS)).toBe(
       '# Chat \\*app\\*\n',
     );
+  });
+});
+
+describe('schemaFileStem', () => {
+  it.each([
+    ['schemas/system-overview.json', 'system-overview'],
+    ['schemas\\win.json', 'win'],
+    ['plain.json', 'plain'],
+    ['schemas/a.b.json', 'a.b'],
+    ['schemas/noext', 'noext'],
+    ['schemas/.hidden', '.hidden'],
+  ])('%s -> %s', (file, expected) => {
+    expect(schemaFileStem({ file })).toBe(expected);
+  });
+
+  it('is the markdown name without its extension', () => {
+    const file = 'schemas/a.b.json';
+    expect(schemaMarkdownFileName({ file })).toBe(`${schemaFileStem({ file })}.md`);
   });
 });
 

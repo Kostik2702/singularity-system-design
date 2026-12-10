@@ -124,11 +124,16 @@ export function exportSchemaMarkdown(schema: SchemaFile, labels: MarkdownLabels)
   ]);
 }
 
-/** `schemas/system-overview.json` -> `system-overview.md`. */
-export function schemaMarkdownFileName(entry: Pick<ProjectSchemaEntry, 'file'>): string {
+/** The file name of the schema without folder and extension: `schemas/system-overview.json` -> `system-overview`. */
+export function schemaFileStem(entry: Pick<ProjectSchemaEntry, 'file'>): string {
   const base = entry.file.split(/[\\/]/).pop() ?? entry.file;
   const dot = base.lastIndexOf('.');
-  return `${dot > 0 ? base.slice(0, dot) : base}.md`;
+  return dot > 0 ? base.slice(0, dot) : base;
+}
+
+/** `schemas/system-overview.json` -> `system-overview.md`. */
+export function schemaMarkdownFileName(entry: Pick<ProjectSchemaEntry, 'file'>): string {
+  return `${schemaFileStem(entry)}.md`;
 }
 
 /** Markdown index of a project: its title and the schemas in manifest order, linked to their spec files. */

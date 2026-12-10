@@ -1,5 +1,5 @@
 import { Position, type NodeHandle } from '@xyflow/react';
-import { nodePosition, type SchemaFile } from '../model';
+import { edgeWaypoints, nodePosition, type SchemaFile } from '../model';
 import {
   HANDLE_SIZE,
   NODE_HEIGHT,
@@ -21,6 +21,45 @@ const ORIGIN: Point = { x: 0, y: 0 };
 /** Where the editor says the node is; a node without a layout entry sits at the origin. */
 export function layoutPosition(schema: SchemaFile, id: string): Point {
   return nodePosition(schema, id) ?? ORIGIN;
+}
+
+/** The size of the part of the sheet a picture has to hold, in px of the sheet at 100%. */
+export interface SheetBounds {
+  width: number;
+  height: number;
+}
+
+/**
+ * The box of the nodes, widened evenly around its centre up to the farthest bend of an edge on each
+ * axis: the canvas fits the view to the nodes only and centres them, so a bend outside the nodes stays
+ * in view only if the area grows symmetrically. A loop has no bends on the sheet, and a layout entry
+ * without an edge is not drawn. A sheet without nodes has no bounds: 0 x 0.
+ */
+export function sheetBounds(schema: SchemaFile): SheetBounds {
+  if (schema.nodes.length === 0) return { width: 0, height: 0 };
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const node of schema.nodes) {
+    const { x, y } = layoutPosition(schema, node.id);
+    minX = Math.min(minX, x);
+    minY = Math.min(minY, y);
+    maxX = Math.max(maxX, x + NODE_WIDTH);
+    maxY = Math.max(maxY, y + nodeHeight(node.type));
+  }
+  const centreX = (minX + maxX) / 2;
+  const centreY = (minY + maxY) / 2;
+  let reachX = 0;
+  let reachY = 0;
+  for (const edge of schema.edges) {
+    if (edge.from.node === edge.to.node) continue;
+    for (const { x, y } of edgeWaypoints(schema, edge.id)) {
+      reachX = Math.max(reachX, Math.abs(x - centreX));
+      reachY = Math.max(reachY, Math.abs(y - centreY));
+    }
+  }
+  return { width: Math.max(maxX - minX, 2 * reachX), height: Math.max(maxY - minY, 2 * reachY) };
 }
 
 /**

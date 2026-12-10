@@ -1,7 +1,7 @@
 import {
   exportProjectIndexMarkdown,
   exportSchemaMarkdown,
-  schemaMarkdownFileName,
+  schemaFileStem,
   type MarkdownLabels,
 } from '../../export/markdown';
 import type { ProjectSchemaEntry, SchemaFile } from '../../model';
@@ -61,7 +61,7 @@ const EXTENSION: Record<ExportFormat, string> = { markdown: 'md', png: 'png', sv
 
 /** The schema file name with the extension of the format: `schemas/overview.json` -> `overview.png`. */
 function exportFileName(entry: Pick<ProjectSchemaEntry, 'file'>, format: ExportFormat) {
-  return `${schemaMarkdownFileName(entry).slice(0, -'.md'.length)}.${EXTENSION[format]}`;
+  return `${schemaFileStem(entry)}.${EXTENSION[format]}`;
 }
 
 interface Item {

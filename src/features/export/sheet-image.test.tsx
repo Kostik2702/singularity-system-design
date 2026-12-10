@@ -4,7 +4,6 @@ import { sampleSchema } from '../../canvas/fixtures';
 import { stubSheetDom } from '../../canvas/fixtures-dom';
 import { initI18n } from '../../i18n';
 import type { SchemaFile } from '../../model';
-import type { SheetJob } from './export-files';
 import { domSheetRenderer, paneSize, settle, SETTLE_TIMEOUT_MS } from './sheet-image';
 
 const captured: { sheet: HTMLElement; hidden: boolean[]; at: number }[] = [];
@@ -70,7 +69,7 @@ describe('the sheet drawn for the picture', () => {
     expect(hidden.filter((h) => !h)).toEqual([]);
   });
 
-  it('is ready well before the wait for it times out: the viewport mark is the signal', async () => {
+  it('is ready well before the wait for it times out: the sheet says so itself', async () => {
     const started = Date.now();
     await domSheetRenderer.png({ schema: sampleSchema(), stamp });
     expect(captured[0]!.at - started).toBeLessThan(SETTLE_TIMEOUT_MS / 3);
@@ -78,59 +77,38 @@ describe('the sheet drawn for the picture', () => {
 });
 
 describe('settle', () => {
-  const job = (): SheetJob => ({ schema: sampleSchema(), stamp });
-
-  function readySheet(): HTMLElement {
-    const sheet = document.createElement('div');
-    const { nodes, edges } = sampleSchema();
-    for (let i = 0; i < nodes.length; i += 1) sheet.append(testIdEl('canvas-node'));
-    for (let i = 0; i < edges.length; i += 1) sheet.append(testIdEl('canvas-edge'));
-    const mark = document.createElement('div');
-    mark.setAttribute('data-canvas-viewport', '10,20,1');
-    sheet.append(mark);
-    return sheet;
-  }
-
-  function testIdEl(id: string): HTMLElement {
-    const el = document.createElement('div');
-    el.setAttribute('data-testid', id);
-    return el;
-  }
-
-  it('returns long before the timeout when everything is drawn and the view has stopped moving', async () => {
+  it('returns at once when the sheet has said it is settled, and leaves no timer behind', async () => {
     vi.useFakeTimers();
     let done = false;
-    void settle(readySheet(), job()).then(() => {
+    void settle(Promise.resolve()).then(() => {
       done = true;
     });
-    await vi.advanceTimersByTimeAsync(SETTLE_TIMEOUT_MS / 3);
+    await vi.advanceTimersByTimeAsync(0);
     expect(done).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
-  it('keeps waiting while the view still moves', async () => {
+  it('waits for the sheet to say so, however long it takes within the timeout', async () => {
     vi.useFakeTimers();
-    const sheet = readySheet();
-    const mark = sheet.querySelector('[data-canvas-viewport]')!;
-    let n = 0;
-    const mover = setInterval(
-      () => mark.setAttribute('data-canvas-viewport', `${(n += 1)},0,1`),
-      8,
-    );
+    let say = () => {};
+    const settled = new Promise<void>((resolve) => {
+      say = resolve;
+    });
     let done = false;
-    void settle(sheet, job()).then(() => {
+    void settle(settled).then(() => {
       done = true;
     });
-    await vi.advanceTimersByTimeAsync(500);
+    await vi.advanceTimersByTimeAsync(SETTLE_TIMEOUT_MS - 200);
     expect(done).toBe(false);
-    clearInterval(mover);
-    await vi.advanceTimersByTimeAsync(SETTLE_TIMEOUT_MS / 3);
+    say();
+    await vi.advanceTimersByTimeAsync(0);
     expect(done).toBe(true);
   });
 
-  it('gives up at the timeout when the nodes never appear', async () => {
+  it('gives up at the timeout when the sheet never says it is settled', async () => {
     vi.useFakeTimers();
     let done = false;
-    void settle(document.createElement('div'), job()).then(() => {
+    void settle(new Promise<void>(() => {})).then(() => {
       done = true;
     });
     await vi.advanceTimersByTimeAsync(SETTLE_TIMEOUT_MS - 200);

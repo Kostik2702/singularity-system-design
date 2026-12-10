@@ -5,10 +5,12 @@ import {
   ConnectionLineType,
   ConnectionMode,
   ReactFlow,
+  useNodesInitialized,
   useViewportStore,
   type EdgeTypes,
   type NodeTypes,
 } from '@xyflow/react';
+import { useEffect, useRef } from 'react';
 import { useTranslation } from '../i18n';
 import type { ModelError } from '../model/ops';
 import { CanvasProvider, useHasCanvasProvider } from './canvas-api';
@@ -18,7 +20,7 @@ import { FLOW_NODE_TYPE } from './flow-nodes';
 import { DOT_GAP, DOT_RADIUS, EDGE_STROKE_SELECTED, FIT_VIEW_MAX_ZOOM, SNAP_STEP } from './metrics';
 import { SchemaNode } from './schema-node';
 import { SelfLoopEdge } from './self-loop-edge';
-import { useSheetController } from './sheet-controller';
+import { useLatest, useSheetController } from './sheet-controller';
 import { SheetContextProvider } from './sheet-context';
 
 const NODE_TYPES: NodeTypes = { [FLOW_NODE_TYPE]: SchemaNode };
@@ -27,6 +29,8 @@ const SNAP_GRID: [number, number] = [SNAP_STEP, SNAP_STEP];
 const DELETE_KEYS = ['Delete', 'Backspace'];
 const FIT_VIEW_OPTIONS = { maxZoom: FIT_VIEW_MAX_ZOOM };
 const PRO_OPTIONS = { hideAttribution: true };
+// How long the view must hold still before the sheet counts as placed.
+const SETTLED_QUIET_MS = 64;
 const CONNECTION_LINE_STYLE = { stroke: 'var(--color-accent)', strokeWidth: EDGE_STROKE_SELECTED };
 
 export interface CanvasProps {
@@ -40,6 +44,11 @@ export interface CanvasProps {
    * sight even under the pointer. Defaults to true.
    */
   handles?: boolean;
+  /**
+   * Called once, when the nodes are in place and the fit of the view to them has stopped moving: the
+   * sheet is ready to be drawn into a picture. Not called when the sheet never gets there.
+   */
+  onSettled?: () => void;
 }
 
 /**
@@ -49,6 +58,25 @@ export interface CanvasProps {
 function ViewportMark() {
   const [x, y, zoom] = useViewportStore((state) => state.transform);
   return <span hidden data-canvas-viewport={`${x},${y},${zoom}`} />;
+}
+
+/** Says `onSettled` once the nodes are measured and the view has held still for `SETTLED_QUIET_MS`. */
+function SettledSignal({ empty, onSettled }: { empty: boolean; onSettled: () => void }) {
+  const [x, y, zoom] = useViewportStore((state) => state.transform);
+  const initialized = useNodesInitialized();
+  const latest = useLatest(onSettled);
+  const said = useRef(false);
+  // an empty sheet has no fit to wait for
+  const ready = empty || initialized;
+  useEffect(() => {
+    if (!ready || said.current) return;
+    const timer = setTimeout(() => {
+      said.current = true;
+      latest.current();
+    }, SETTLED_QUIET_MS);
+    return () => clearTimeout(timer);
+  }, [ready, x, y, zoom, latest]);
+  return null;
 }
 
 function logRejected(error: ModelError): void {
@@ -66,7 +94,7 @@ export function Canvas(props: CanvasProps) {
   );
 }
 
-function Sheet({ onCommandRejected = logRejected, handles = true }: CanvasProps) {
+function Sheet({ onCommandRejected = logRejected, handles = true, onSettled }: CanvasProps) {
   const { t } = useTranslation();
   const {
     fitOnOpen,
@@ -119,6 +147,7 @@ function Sheet({ onCommandRejected = logRejected, handles = true }: CanvasProps)
           bgColor="var(--color-canvas)"
         />
         <ViewportMark />
+        {onSettled && <SettledSignal empty={nodes.length === 0} onSettled={onSettled} />}
       </ReactFlow>
     </SheetContextProvider>
   );
