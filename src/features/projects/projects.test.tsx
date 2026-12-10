@@ -7,7 +7,7 @@ import { MemoryStorage } from '../../storage/adapters/memory/memory-storage';
 import { createProject, createSchema } from '../../storage/projects';
 import { AppContextProvider } from '../app-context';
 import type { SaveSettingsResult } from '../app-context';
-import { fakeAppContext } from '../app-context/test-support';
+import { fakeAppContext, fakeUpdateSettings } from '../app-context/test-support';
 import { ProjectsScreen } from './index';
 
 const ROOT = '/projects';
@@ -34,13 +34,13 @@ function setup({ storage = new MemoryStorage(), pick = null, saveResult }: Optio
       storage,
       projectsRoot: root,
       platform: { kind: 'web', pickDirectory: async () => pick, defaultProjectsRoot: ROOT },
-      // Not the real semantics: a failed write leaves the shown folder as it was.
-      updateSettings: async (patch) => {
-        updateSettingsSpy(patch);
-        const result = saveResult ?? { ok: true as const };
-        if (result.ok && patch.projectsRoot) setRoot(patch.projectsRoot);
-        return result;
-      },
+      updateSettings: fakeUpdateSettings({
+        apply: (patch) => {
+          updateSettingsSpy(patch);
+          if (patch.projectsRoot) setRoot(patch.projectsRoot);
+        },
+        write: () => saveResult,
+      }),
       openSettings,
     });
     return (
@@ -326,13 +326,13 @@ describe('ProjectsScreen: папка проектов', () => {
     expect(screen.getByTestId('projects-root').textContent).toBe(ROOT);
   });
 
-  it('неудачное сохранение настройки: сообщение в role=alert, путь прежний', async () => {
+  it('неудачное сохранение настройки: сообщение в role=alert, новый путь остаётся применённым (как в реальном контексте)', async () => {
     setup({ pick: '/other', saveResult: { ok: false, error: new Error('disk') } });
     await screen.findByText('No projects yet. Create your first one.');
     await userEvent.click(screen.getByRole('button', { name: 'Change folder' }));
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toBe('Could not save the new projects folder.');
-    expect(screen.getByTestId('projects-root').textContent).toBe(ROOT);
+    expect(screen.getByTestId('projects-root').textContent).toBe('/other');
   });
 
   it('кнопка настроек вызывает openSettings', async () => {
