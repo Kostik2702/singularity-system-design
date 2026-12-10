@@ -76,3 +76,7 @@ export function initI18n(lang: Language | null): typeof i18next {
 export function setLanguage(lang: Language): Promise<unknown> {
   return i18next.changeLanguage(lang);
 }
+
+// Экраны загрузки и ошибки показывают тексты до того, как известны настройки; `boot` потом только
+// переключает язык через `setLanguage`. Импорт модуля идёт раньше первого рендера.
+initI18n(null);

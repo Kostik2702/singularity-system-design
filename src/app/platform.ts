@@ -1,9 +1,5 @@
 import type { StorageAdapter } from '../storage/adapter';
 
-/**
- * Everything that depends on where the app runs. This is the one replaceable point: startup takes a
- * `PlatformLoader`, so tests run the whole startup without a real Tauri.
- */
 /** The part of a window close request the app answers: `preventDefault()` keeps the window open. */
 export interface CloseRequest {
   preventDefault(): void;
@@ -12,6 +8,10 @@ export interface CloseRequest {
 /** Called for every request to close the window; the window closes unless it prevents it by the time it settles. */
 export type CloseRequestHandler = (request: CloseRequest) => Promise<void>;
 
+/**
+ * Everything that depends on where the app runs. This is the one replaceable point: startup takes a
+ * `PlatformLoader`, so tests run the whole startup without a real Tauri.
+ */
 export interface Platform {
   kind: 'tauri' | 'web';
   storage: StorageAdapter;

@@ -1,5 +1,5 @@
 import { applyTheme } from '../ui/theme';
-import { initI18n } from '../i18n';
+import { detectLanguage, setLanguage } from '../i18n';
 import { loadSettings } from '../storage/settings';
 import type { Settings, SettingsWarning } from '../storage/settings';
 import type { Platform, PlatformLoader } from './platform';
@@ -39,6 +39,6 @@ export async function boot(load: PlatformLoader): Promise<BootResult> {
   const { settings, warnings } = await loadSettings(platform.storage, platform.settingsPath);
   if (settings.projectsRoot === null) await ensureDefaultProjectsRoot(platform);
   applyTheme(settings.theme);
-  initI18n(settings.language);
+  await setLanguage(settings.language ?? detectLanguage());
   return { platform, settings, warnings };
 }
