@@ -1,4 +1,4 @@
-# Commands of the debug self-check (src/lib.rs, module `selfcheck`). build.rs reads this folder in a debug
+# Commands of the debug self-check (src-tauri/src/selfcheck/commands.rs, module `selfcheck`). build.rs reads this folder in a debug
 # build only; the permissions are granted at run time by that module, not by a capability file.
 [[permission]]
 identifier = "allow-ssd-selfcheck-prepare"
