@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { UnsavedWork } from '../features/app-context';
+import { deferred, drain } from '../features/app-context/test-support';
 import { CLOSE_WAIT_LIMIT_MS, createCloseGuard } from './close-guard';
 
 /**
@@ -56,20 +57,6 @@ function setup(
 }
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
-
-/** A promise settled by the test, so that the order of events is decided by it and not by a timer. */
-function deferred() {
-  let release = () => {};
-  const promise = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  return { promise, release };
-}
-
-/** Lets everything that is ready to run in microtasks run; nothing else (no timers). */
-async function drain() {
-  for (let i = 0; i < 50; i += 1) await Promise.resolve();
-}
 
 describe('close guard: window close requests', () => {
   it('closes at once without a question when there is no work or nothing is unsaved', async () => {

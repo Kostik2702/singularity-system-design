@@ -9,6 +9,7 @@ import { loadSettings, saveSettings, type Settings } from '../../storage/setting
 import { createProject, createSchema, saveSchema, type Project } from '../../storage/projects';
 import { AppContextProvider } from '../app-context';
 import type { AppContextValue } from '../app-context';
+import { fakeAppContext, fakeUpdateSettings } from '../app-context/test-support';
 import type { SheetJob, SheetRenderer } from './export-files';
 import { ExportDialog } from './index';
 
@@ -77,22 +78,19 @@ const SETTINGS_PATH = '/cfg/settings.json';
 /** What src/app builds: settings read from the file, updateSettings writes the file (a failure is a result). */
 async function appContext(storage: MemoryStorage, pick: string | null): Promise<AppContextValue> {
   let current: Settings = (await loadSettings(storage, SETTINGS_PATH)).settings;
-  return {
+  return fakeAppContext({
     storage,
     get settings() {
       return current;
     },
-    updateSettings: async (patch: Partial<Settings>) => {
-      current = { ...current, ...patch };
-      try {
-        await saveSettings(storage, SETTINGS_PATH, current);
-        return { ok: true };
-      } catch (error) {
-        return { ok: false, error };
-      }
-    },
+    updateSettings: fakeUpdateSettings({
+      apply: (patch) => {
+        current = { ...current, ...patch };
+      },
+      write: () => saveSettings(storage, SETTINGS_PATH, current),
+    }),
     platform: { kind: 'web', pickDirectory: async () => pick, defaultProjectsRoot: ROOT },
-  } as unknown as AppContextValue;
+  });
 }
 
 interface Options {

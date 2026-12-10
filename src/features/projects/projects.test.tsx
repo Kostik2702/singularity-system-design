@@ -6,7 +6,8 @@ import { initI18n } from '../../i18n';
 import { MemoryStorage } from '../../storage/adapters/memory/memory-storage';
 import { createProject, createSchema } from '../../storage/projects';
 import { AppContextProvider } from '../app-context';
-import type { AppContextValue, SaveSettingsResult } from '../app-context';
+import type { SaveSettingsResult } from '../app-context';
+import { fakeAppContext } from '../app-context/test-support';
 import { ProjectsScreen } from './index';
 
 const ROOT = '/projects';
@@ -29,18 +30,19 @@ function setup({ storage = new MemoryStorage(), pick = null, saveResult }: Optio
   const openSettings = vi.fn();
   function Host() {
     const [root, setRoot] = useState(ROOT);
-    const value = {
+    const value = fakeAppContext({
       storage,
       projectsRoot: root,
       platform: { kind: 'web', pickDirectory: async () => pick, defaultProjectsRoot: ROOT },
-      updateSettings: async (patch: { projectsRoot?: string | null }) => {
+      // Not the real semantics: a failed write leaves the shown folder as it was.
+      updateSettings: async (patch) => {
         updateSettingsSpy(patch);
         const result = saveResult ?? { ok: true as const };
         if (result.ok && patch.projectsRoot) setRoot(patch.projectsRoot);
         return result;
       },
       openSettings,
-    } as unknown as AppContextValue;
+    });
     return (
       <AppContextProvider value={value}>
         <ProjectsScreen onOpen={onOpen} />

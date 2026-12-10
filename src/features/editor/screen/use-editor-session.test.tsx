@@ -8,66 +8,22 @@ import {
   openProject,
   type Project,
 } from '../../../storage/projects';
+import { ScriptedStorage } from '../../../storage/testing/scripted-storage';
+import { drainInAct } from '../../app-context/test-support';
 import { useEditorSession } from './use-editor-session';
 
 afterEach(cleanup);
 
-/** A promise settled by the test, so that the order of events is decided by it and not by a timer. */
-function deferred() {
-  let release = () => {};
-  const promise = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  return { promise, release };
-}
-
-/** Lets everything that is ready to run in microtasks run; nothing else (no timers). */
-async function drain() {
-  await act(async () => {
-    for (let i = 0; i < 50; i += 1) await Promise.resolve();
-  });
-}
-
 /** A write can be held: a rename or a creation is "schema file, then manifest"; a save is the same two writes. */
-class GatedStorage extends MemoryStorage {
-  private gate: {
-    match: (path: string) => boolean;
-    reached: () => void;
-    open: Promise<void>;
-  } | null = null;
-
-  /** From now on the next write of `project.json` starts, reports it, and ends when `release()` is called. */
-  holdManifest() {
-    return this.hold((path) => path.endsWith('/project.json'));
-  }
-
-  /** The same for the next write of a schema file. */
-  holdSchemaFile() {
-    return this.hold((path) => path.includes('/schemas/'));
-  }
-
-  private hold(match: (path: string) => boolean) {
-    const reached = deferred();
-    const open = deferred();
-    this.gate = { match, reached: reached.release, open: open.promise };
-    return { reached: reached.promise, release: open.release };
-  }
-
-  override async writeText(path: string, text: string): Promise<void> {
-    if (this.gate !== null && this.gate.match(path)) {
-      const { reached, open } = this.gate;
-      this.gate = null;
-      reached();
-      await open;
-    }
-    return super.writeText(path, text);
-  }
-}
+const holdManifest = (storage: ScriptedStorage) =>
+  storage.hold('writeText', (path) => path.endsWith('/project.json'));
+const holdSchemaFile = (storage: ScriptedStorage) =>
+  storage.hold('writeText', (path) => path.includes('/schemas/'));
 
 const NOW = () => new Date(2020, 0, 2, 12);
 
 async function setup(autosave = false) {
-  const storage = new GatedStorage();
+  const storage = new ScriptedStorage(new MemoryStorage());
   const created = await createProject(storage, '/p', 'Chat', { now: NOW });
   if (!created.ok) throw new Error('setup');
   let project: Project = created.value;
@@ -114,12 +70,12 @@ async function setup(autosave = false) {
 describe('closing the window during an operation of the project', () => {
   it('rename: the close waits for the manifest write, and the rename on disk is whole', async () => {
     const { storage, hook, ids, requestClose, onDisk } = await setup();
-    const manifest = storage.holdManifest();
+    const manifest = holdManifest(storage);
 
     act(() => hook.result.current.rename(ids[0]!, 'Gamma'));
     await manifest.reached; // the schema file is written, the manifest is not
     const close = requestClose();
-    await drain();
+    await drainInAct();
 
     expect(close.settled()).toBe(false);
 
@@ -136,12 +92,12 @@ describe('closing the window during an operation of the project', () => {
 
   it('create: the close waits for the manifest write, and the new schema is listed', async () => {
     const { storage, hook, requestClose, onDisk } = await setup();
-    const manifest = storage.holdManifest();
+    const manifest = holdManifest(storage);
 
     act(() => hook.result.current.create('Gamma'));
     await manifest.reached;
     const close = requestClose();
-    await drain();
+    await drainInAct();
     expect(close.settled()).toBe(false);
 
     await act(async () => {
@@ -154,12 +110,12 @@ describe('closing the window during an operation of the project', () => {
 
   it('delete: the close waits for the manifest write, and the schema is gone from the manifest', async () => {
     const { storage, hook, ids, requestClose, onDisk } = await setup();
-    const manifest = storage.holdManifest();
+    const manifest = holdManifest(storage);
 
     act(() => hook.result.current.remove(ids[1]!));
     await manifest.reached;
     const close = requestClose();
-    await drain();
+    await drainInAct();
     expect(close.settled()).toBe(false);
 
     await act(async () => {
@@ -173,11 +129,11 @@ describe('closing the window during an operation of the project', () => {
   it('a close that comes after the operation was started, before its first write is queued, still waits', async () => {
     const { storage, hook, requestClose } = await setup();
     // `create` first makes sure the open schema is saved: that wait is not a write in the queue yet
-    const manifest = storage.holdManifest();
+    const manifest = holdManifest(storage);
     act(() => hook.result.current.create('Gamma'));
     const close = requestClose();
     await manifest.reached;
-    await drain();
+    await drainInAct();
     expect(close.settled()).toBe(false);
     await act(async () => {
       manifest.release();
@@ -203,7 +159,7 @@ describe('closing the window during an operation of the project', () => {
   it('nothing is running and nothing is unsaved: the wait is over at once', async () => {
     const { hook, requestClose } = await setup();
     const close = requestClose();
-    await drain();
+    await drainInAct();
     expect(close.settled()).toBe(true);
     expect(hook.result.current.unsavedWork.hasUnsavedChanges()).toBe(false);
   });
@@ -222,7 +178,7 @@ describe('a failed operation, as the close guard of the window sees it', () => {
     expect((first as { projectError?: { code: string } }).projectError?.code).toBeTypeOf('string');
 
     vi.restoreAllMocks();
-    storage.failNextWrite();
+    storage.failOn('writeText');
     act(() => hook.result.current.remove(ids[1]!));
     await waitFor(() => expect(hook.result.current.notice?.kind).toBe('delete'));
     const second = hook.result.current.unsavedWork.operationError();
@@ -237,14 +193,14 @@ describe('closing the window after the screen has gone', () => {
     const { store, persistence } = hook.result.current.session!;
     const edit = (name: string) => store.getState().dispatch({ type: 'renameSchema', name });
     edit('One');
-    const manifest = storage.holdManifest();
+    const manifest = holdManifest(storage);
     void persistence.save(); // the first write: the schema file is written, the manifest is held
     await manifest.reached;
     edit('Two'); // edited while that write runs
 
     hook.unmount(); // the final flush of the screen starts: it has to write 'Two' after the first write
     const close = requestClose();
-    await drain();
+    await drainInAct();
     expect(close.settled()).toBe(false);
 
     await act(async () => {
@@ -266,7 +222,7 @@ describe('a new session of the same project while the closed one is still writin
       type: 'addNode',
       args: { id: 'n1', type: 'cache', name: 'Final', position: { x: 0, y: 0 } },
     });
-    const file = made.storage.holdSchemaFile();
+    const file = holdSchemaFile(made.storage);
     return { ...made, file };
   }
 
@@ -277,7 +233,7 @@ describe('a new session of the same project while the closed one is still writin
     hook.unmount(); // the final write is requested here
     const reopened = openProject(storage, dir); // what the new screen does in the same commit
     await file.reached;
-    await drain();
+    await drainInAct();
     await act(async () => {
       file.release();
     });
@@ -301,7 +257,7 @@ describe('a new session of the same project while the closed one is still writin
       settled = true;
       return result;
     });
-    await drain();
+    await drainInAct();
     expect(settled).toBe(false);
 
     await act(async () => {

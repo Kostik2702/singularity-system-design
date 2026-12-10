@@ -1,6 +1,7 @@
 import { cleanup } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { sampleSchema } from '../../canvas/fixtures';
+import { stubSheetDom } from '../../canvas/fixtures-dom';
 import { initI18n } from '../../i18n';
 import type { SchemaFile } from '../../model';
 import type { SheetJob } from './export-files';
@@ -23,33 +24,7 @@ vi.mock('../../export/image', () => ({
 
 beforeAll(() => {
   initI18n('en');
-  // jsdom has no layout engine; React Flow needs these to mount
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  );
-  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
-    new DOMRect(0, 0, 1000, 800),
-  );
-  Object.defineProperties(HTMLElement.prototype, {
-    offsetWidth: { configurable: true, get: () => 1000 },
-    offsetHeight: { configurable: true, get: () => 800 },
-  });
-  Object.defineProperty(SVGElement.prototype, 'getBBox', {
-    configurable: true,
-    value: () => ({ x: 0, y: 0, width: 40, height: 12 }),
-  });
-  vi.stubGlobal(
-    'DOMMatrixReadOnly',
-    class {
-      m22 = 1;
-      constructor(public transform?: string) {}
-    },
-  );
+  stubSheetDom();
 });
 
 afterEach(() => {

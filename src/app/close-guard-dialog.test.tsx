@@ -3,17 +3,16 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { sampleSchema } from '../canvas/fixtures';
+import { stubSheetDom } from '../canvas/fixtures-dom';
 import { AUTOSAVE_DELAY_MS } from '../editor';
-import {
-  AppContextProvider,
-  type AppContextValue,
-  type UnsavedWork,
-} from '../features/app-context';
+import { AppContextProvider, type UnsavedWork } from '../features/app-context';
+import { fakeAppContext } from '../features/app-context/test-support';
 import { EditorScreen } from '../features/editor/screen';
 import { i18n, initI18n, setLanguage } from '../i18n';
 import { MemoryStorage } from '../storage/adapters/memory/memory-storage';
 import { createProject, createSchema, saveSchema, type Project } from '../storage/projects';
 import { DEFAULT_SETTINGS } from '../storage/settings';
+import { ScriptedStorage } from '../storage/testing/scripted-storage';
 import { CLOSE_WAIT_LIMIT_MS, createCloseGuard } from './close-guard';
 import { CloseGuardDialog } from './close-guard-dialog';
 import { ScreenBoundary } from './screen-boundary';
@@ -374,50 +373,9 @@ describe('a bend drag that is not finished', () => {
     { x: 130, y: 70 },
     { x: 200, y: 40 },
   ];
-  const SHEET_WIDTH = 1000;
-  const SHEET_HEIGHT = 800;
-
-  const restores: (() => void)[] = [];
-  beforeAll(() => {
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        observe() {}
-        unobserve() {}
-        disconnect() {}
-      },
-    );
-    vi.stubGlobal(
-      'DOMMatrixReadOnly',
-      class {
-        m22 = 1;
-        constructor(public transform?: string) {}
-      },
-    );
-    const rect = vi
-      .spyOn(Element.prototype, 'getBoundingClientRect')
-      .mockReturnValue(new DOMRect(0, 0, SHEET_WIDTH, SHEET_HEIGHT));
-    restores.push(() => rect.mockRestore());
-    for (const [proto, name, value] of [
-      [HTMLElement.prototype, 'offsetWidth', SHEET_WIDTH],
-      [HTMLElement.prototype, 'offsetHeight', SHEET_HEIGHT],
-      [SVGElement.prototype, 'getBBox', () => ({ x: 0, y: 0, width: 40, height: 12 })],
-    ] as const) {
-      const before = Object.getOwnPropertyDescriptor(proto, name);
-      Object.defineProperty(proto, name, {
-        configurable: true,
-        ...(typeof value === 'function' ? { value } : { get: () => value }),
-      });
-      restores.push(() =>
-        before === undefined
-          ? Reflect.deleteProperty(proto, name)
-          : Object.defineProperty(proto, name, before),
-      );
-    }
-  });
+  beforeAll(stubSheetDom);
   afterAll(() => {
     vi.unstubAllGlobals();
-    for (const restore of restores.splice(0)) restore();
   });
   // the spies of one test; the ones of `beforeAll` stay for the whole describe
   const spies: { mockRestore(): void }[] = [];
@@ -425,24 +383,14 @@ describe('a bend drag that is not finished', () => {
     for (const spy of spies.splice(0)) spy.mockRestore();
   });
 
-  /** Keeps the schema files written: one text per write; a write can be held until the test lets it go. */
-  class DiskStorage extends MemoryStorage {
-    schemaWrites: string[] = [];
-    holdWrites = false;
-    readonly held: (() => void)[] = [];
-    override async writeText(path: string, text: string): Promise<void> {
-      if (path.includes('/schemas/')) {
-        this.schemaWrites.push(text);
-        if (this.holdWrites) await new Promise<void>((resolve) => this.held.push(resolve));
-      }
-      return super.writeText(path, text);
-    }
-  }
+  /** The schema files written: the writes are logged by the storage, a write can be held by the test. */
+  const schemaWrites = (storage: ScriptedStorage) =>
+    storage.log.filter((call) => call.op === 'writeText' && call.path.includes('/schemas/'));
 
   type Point = { x: number; y: number };
 
   interface Rig {
-    storage: DiskStorage;
+    storage: ScriptedStorage<MemoryStorage>;
     project: Project;
     guard: ReturnType<typeof createCloseGuard>;
     onBack: ReturnType<typeof vi.fn>;
@@ -454,7 +402,7 @@ describe('a bend drag that is not finished', () => {
   }
 
   async function setup(autosave: boolean): Promise<Rig> {
-    const storage = new DiskStorage();
+    const storage = new ScriptedStorage(new MemoryStorage());
     const created = await createProject(storage, '/p', 'Chat');
     if (!created.ok) throw new Error('setup');
     const made = await createSchema(storage, created.value, 'Alpha');
@@ -464,21 +412,19 @@ describe('a bend drag that is not finished', () => {
     const saved = await saveSchema(storage, made.value.project, schema);
     if (!saved.ok) throw new Error('setup');
     const project = saved.value;
-    storage.schemaWrites = [];
+    storage.log.length = 0;
 
     const work: { current: UnsavedWork | null } = { current: null };
     const guard = createCloseGuard({ getWork: () => work.current, getAutosave: () => autosave });
     const onBack = vi.fn();
     const control = { reopen: () => {}, crash: () => {} };
-    const value = {
+    const value = fakeAppContext({
       storage,
       settings: { ...DEFAULT_SETTINGS, autosave },
-      updateSettings: async () => ({ ok: true }) as const,
-      openSettings: () => {},
-      setUnsavedWork: (next: UnsavedWork | null) => {
+      setUnsavedWork: (next) => {
         work.current = next;
       },
-    } as unknown as AppContextValue;
+    });
 
     function Bomb() {
       const [exploded, setExploded] = useState(false);
@@ -562,16 +508,16 @@ describe('a bend drag that is not finished', () => {
       const rig = await drag(false);
       const { event, done } = closeRequest(rig);
       await screen.findByTestId('close-guard-dialog');
-      expect(rig.storage.schemaWrites).toHaveLength(0);
+      expect(schemaWrites(rig.storage)).toHaveLength(0);
       await userEvent.click(screen.getByTestId('close-guard-save'));
       await done;
       expect(event.preventDefault).not.toHaveBeenCalled();
       expect(await rig.bendsOnDisk()).toEqual([DRAGGED, BENDS[1]]);
-      expect(rig.storage.schemaWrites).toHaveLength(1);
+      expect(schemaWrites(rig.storage)).toHaveLength(1);
       // the pointer coming up after that changes nothing
       release();
       expect(await rig.bendsOnDisk()).toEqual([DRAGGED, BENDS[1]]);
-      expect(rig.storage.schemaWrites).toHaveLength(1);
+      expect(schemaWrites(rig.storage)).toHaveLength(1);
     });
 
     it('autosave on: no question; the flush writes where the pointer was before the window closes', async () => {
@@ -590,7 +536,7 @@ describe('a bend drag that is not finished', () => {
       await userEvent.click(screen.getByTestId('close-guard-discard'));
       await done;
       expect(event.preventDefault).not.toHaveBeenCalled();
-      expect(rig.storage.schemaWrites).toHaveLength(0);
+      expect(schemaWrites(rig.storage)).toHaveLength(0);
       expect(await rig.bendsOnDisk()).toEqual(BENDS);
     });
 
@@ -603,7 +549,7 @@ describe('a bend drag that is not finished', () => {
       expect(event.preventDefault).toHaveBeenCalled();
       move({ x: 300, y: 40 });
       release();
-      expect(rig.storage.schemaWrites).toHaveLength(0);
+      expect(schemaWrites(rig.storage)).toHaveLength(0);
       await userEvent.click(screen.getByTestId('btn-undo'));
       expect(handle(0).getAttribute('transform')).toBe(`translate(${BENDS[0]!.x} ${BENDS[0]!.y})`);
       expect(undoDisabled()).toBe(true);
@@ -620,7 +566,7 @@ describe('a bend drag that is not finished', () => {
       await done;
       expect(screen.queryByTestId('close-guard-dialog')).toBeNull();
       expect(event.preventDefault).not.toHaveBeenCalled();
-      expect(rig.storage.schemaWrites).toHaveLength(0);
+      expect(schemaWrites(rig.storage)).toHaveLength(0);
     });
 
     it('without any drag the guard asks about other unsaved changes as before', async () => {
@@ -664,13 +610,13 @@ describe('a bend drag that is not finished', () => {
       await waitFor(() => expect(rig.onBack).toHaveBeenCalledTimes(1));
       expect(screen.queryByTestId('canvas-edge')).toBeNull();
       expect(await rig.bendsOnDisk()).toEqual([DRAGGED, BENDS[1]]);
-      expect(rig.storage.schemaWrites).toHaveLength(1);
+      expect(schemaWrites(rig.storage)).toHaveLength(1);
 
       // what the dead handle gets now goes nowhere
       fireEvent.pointerMove(stale, { pointerId: 1, buttons: 1, ...client({ x: 400, y: 400 }) });
       fireEvent.pointerUp(stale, { pointerId: 1 });
       await quiet();
-      expect(rig.storage.schemaWrites).toHaveLength(1);
+      expect(schemaWrites(rig.storage)).toHaveLength(1);
       expect(await rig.bendsOnDisk()).toEqual([DRAGGED, BENDS[1]]);
       expect(errors).not.toHaveBeenCalled();
       // and the events a drag follows are not heard anywhere else
@@ -683,13 +629,12 @@ describe('a bend drag that is not finished', () => {
       selectEdge();
       press();
       move(DRAG[0]!);
-      rig.storage.holdWrites = true;
+      const held = rig.storage.hold('writeText', (path) => path.includes('/schemas/'));
       void userEvent.click(screen.getByRole('button', { name: /Back to projects/ }));
-      await waitFor(() => expect(rig.storage.held).toHaveLength(1));
+      await held.reached;
       move(...DRAG.slice(1));
       expect(rig.onBack).not.toHaveBeenCalled();
-      rig.storage.holdWrites = false;
-      rig.storage.held.shift()?.();
+      held.release();
       await waitFor(() => expect(rig.onBack).toHaveBeenCalledTimes(1));
       expect(await rig.bendsOnDisk()).toEqual([DRAGGED, BENDS[1]]);
     });
@@ -724,9 +669,9 @@ describe('a bend drag that is not finished', () => {
       rig.crash();
       expect(screen.getByRole('alert')).toBeTruthy();
       await waitFor(async () => expect(await rig.bendsOnDisk()).toEqual([DRAGGED, BENDS[1]]));
-      const writes = rig.storage.schemaWrites.length;
+      const writes = schemaWrites(rig.storage).length;
       await quiet();
-      expect(rig.storage.schemaWrites).toHaveLength(writes);
+      expect(schemaWrites(rig.storage)).toHaveLength(writes);
     });
   });
 });

@@ -1,7 +1,8 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createEditorStore, type EditorCommand, type EditorSelection } from '../../../editor';
-import { AppContextProvider, type AppContextValue } from '../../app-context';
+import { AppContextProvider } from '../../app-context';
+import { fakeAppContext } from '../../app-context/test-support';
 import { initI18n } from '../../../i18n';
 import type { SchemaFile } from '../../../model';
 import { MemoryStorage } from '../../../storage/adapters/memory/memory-storage';
@@ -86,7 +87,7 @@ vi.mock('../../export', () => ({
 beforeAll(() => initI18n('en'));
 
 const openSettings = vi.fn();
-const appContext = { openSettings } as unknown as AppContextValue;
+const appContext = fakeAppContext({ openSettings });
 afterEach(cleanup);
 
 async function setup() {

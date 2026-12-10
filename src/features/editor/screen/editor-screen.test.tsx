@@ -8,9 +8,15 @@ import { initI18n } from '../../../i18n';
 import { ModelError } from '../../../model/ops';
 import { MemoryStorage } from '../../../storage/adapters/memory/memory-storage';
 import { createProject, createSchema, openProject, type Project } from '../../../storage/projects';
+import {
+  ScriptedStorage,
+  type HeldCall,
+  type StorageOp,
+} from '../../../storage/testing/scripted-storage';
 import type { Settings } from '../../../storage/settings';
 import { DEFAULT_SETTINGS } from '../../../storage/settings';
-import { AppContextProvider, type AppContextValue, type UnsavedWork } from '../../app-context';
+import { AppContextProvider, type UnsavedWork } from '../../app-context';
+import { fakeAppContext, fakeUpdateSettings } from '../../app-context/test-support';
 import { EditorScreen } from './editor-screen';
 
 // jsdom has no layout engine for React Flow; the stub draws one button per node and selects on click,
@@ -55,43 +61,25 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-/** Remembers the order of reads and writes; can refuse every write of a schema file. */
-class LoggingStorage extends MemoryStorage {
-  readonly log: string[] = [];
-  failSchemaWrites = false;
-  failManifestReads = false;
-  /** While set, a read of `project.json` waits for it. */
-  manifestGate: Promise<void> | null = null;
-  /** The next write of a schema file starts, but ends only when its entry here is called. */
-  holdNextSchemaWrite = false;
-  readonly heldSchemaWrites: (() => void)[] = [];
+type TestStorage = ScriptedStorage<MemoryStorage>;
 
-  override async readText(path: string): Promise<string> {
-    this.log.push(`read ${path}`);
-    if (path.endsWith('/project.json')) {
-      await this.manifestGate;
-      if (this.failManifestReads) throw new Error('disk gone');
-    }
-    return super.readText(path);
-  }
+/** Logs every call in order; the failures and the held calls are scripted by the test. */
+const newStorage = (): TestStorage => new ScriptedStorage(new MemoryStorage());
 
-  override async writeText(path: string, text: string): Promise<void> {
-    if (this.failSchemaWrites && path.includes('/schemas/')) {
-      this.log.push(`failed-write ${path}`);
-      throw new Error('disk full');
-    }
-    this.log.push(`write ${path}`);
-    if (this.holdNextSchemaWrite && path.includes('/schemas/')) {
-      this.holdNextSchemaWrite = false;
-      await new Promise<void>((resolve) => this.heldSchemaWrites.push(resolve));
-    }
-    return super.writeText(path, text);
-  }
-}
+const isSchemaFile = (path: string) => path.includes('/schemas/');
+const isManifest = (path: string) => path.endsWith('/project.json');
+
+/** Every write of a schema file from now on refuses. */
+const failSchemaWrites = (storage: TestStorage) =>
+  storage.failOn('writeText', isSchemaFile, Infinity, new Error('disk full'));
+
+/** Every read of `project.json` from now on refuses. */
+const failManifestReads = (storage: TestStorage) =>
+  storage.failOn('readText', isManifest, Infinity, new Error('disk gone'));
 
 const OLD_DATE = () => new Date(2020, 0, 2, 12);
 
-async function makeProject(storage: LoggingStorage, names: string[]): Promise<Project> {
+async function makeProject(storage: TestStorage, names: string[]): Promise<Project> {
   const created = await createProject(storage, '/p', 'Chat', { now: OLD_DATE });
   if (!created.ok) throw new Error('setup');
   let project = created.value;
@@ -103,6 +91,11 @@ async function makeProject(storage: LoggingStorage, names: string[]): Promise<Pr
   return project;
 }
 
+function register(work: UnsavedWork | null) {
+  registry.work = work;
+  registry.calls.push(work);
+}
+
 function Host({
   storage,
   project,
@@ -110,28 +103,25 @@ function Host({
   onBack,
   onSettings,
 }: {
-  storage: LoggingStorage;
+  storage: TestStorage;
   project: Project;
   autosave: boolean;
   onBack(): void;
   onSettings(settings: Settings): void;
 }): ReactNode {
   const [settings, setSettings] = useState<Settings>({ ...DEFAULT_SETTINGS, autosave });
-  const value = {
+  const value = fakeAppContext({
     storage,
     settings,
-    updateSettings: async (patch: Partial<Settings>) => {
-      const next = { ...settings, ...patch };
-      setSettings(next);
-      onSettings(next);
-      return { ok: true } as const;
-    },
-    openSettings: () => {},
-    setUnsavedWork: (work: UnsavedWork | null) => {
-      registry.work = work;
-      registry.calls.push(work);
-    },
-  } as unknown as AppContextValue;
+    updateSettings: fakeUpdateSettings({
+      apply: (patch) => {
+        const next = { ...settings, ...patch };
+        setSettings(next);
+        onSettings(next);
+      },
+    }),
+    setUnsavedWork: register,
+  });
   return (
     <AppContextProvider value={value}>
       <EditorScreen project={project} onBack={onBack} />
@@ -140,7 +130,7 @@ function Host({
 }
 
 async function open(names: string[] = ['Alpha', 'Beta'], autosave = true) {
-  const storage = new LoggingStorage();
+  const storage = newStorage();
   const project = await makeProject(storage, names);
   const onBack = vi.fn();
   const onSettings = vi.fn();
@@ -168,11 +158,11 @@ const activeName = () =>
     ?.textContent?.trim();
 const nodeCount = () => screen.getByTestId('node-count').textContent;
 const fileOf = (name: string) => `/schemas/${name}.json`;
-const indexOfLog = (storage: LoggingStorage, prefix: string, name: string) =>
-  storage.log.findIndex((line) => line.startsWith(prefix) && line.endsWith(fileOf(name)));
+const indexOfLog = (storage: TestStorage, op: StorageOp, name: string) =>
+  storage.log.findIndex((call) => call.op === op && call.path.endsWith(fileOf(name)));
 
 /** The node count of a schema file as the storage holds it (not the editor state). */
-const nodesInSchemaFile = async (storage: LoggingStorage, project: Project, name: string) => {
+const nodesInSchemaFile = async (storage: TestStorage, project: Project, name: string) => {
   const file = await storage.readText(storage.join(project.dir, `schemas/${name}.json`));
   return (JSON.parse(file) as { nodes: unknown[] }).nodes.length;
 };
@@ -187,7 +177,7 @@ async function addNode(user: ReturnType<typeof userEvent.setup>, type = 'service
 }
 
 describe('EditorScreen: the project is read from the disk at every mount', () => {
-  async function mount(storage: LoggingStorage, hint: Project) {
+  async function mount(storage: TestStorage, hint: Project) {
     render(
       <Host
         storage={storage}
@@ -200,7 +190,7 @@ describe('EditorScreen: the project is read from the disk at every mount', () =>
   }
 
   it('lists the schemas of the disk, not those of the snapshot it was given', async () => {
-    const storage = new LoggingStorage();
+    const storage = newStorage();
     const stale = await makeProject(storage, []);
     const current = await createSchema(storage, stale, 'Alpha', { now: OLD_DATE });
     if (!current.ok) throw new Error('setup');
@@ -213,27 +203,24 @@ describe('EditorScreen: the project is read from the disk at every mount', () =>
   });
 
   it('shows loading, without the invitation to create a schema, until the read ends', async () => {
-    const storage = new LoggingStorage();
+    const storage = newStorage();
     const stale = await makeProject(storage, []);
     const current = await createSchema(storage, stale, 'Alpha', { now: OLD_DATE });
     if (!current.ok) throw new Error('setup');
-    let release = () => {};
-    storage.manifestGate = new Promise<void>((resolve) => {
-      release = resolve;
-    });
+    const gate = storage.hold('readText', isManifest);
     await mount(storage, stale);
     const sheetless = await screen.findByTestId('editor-no-sheet');
     expect(sheetless.getAttribute('data-kind')).toBe('loading');
     expect(screen.queryByTestId('create-first-schema')).toBeNull();
     expect(screen.queryByTestId('schema-list')).toBeNull();
-    release();
+    gate.release();
     await screen.findByTestId('title-block');
   });
 
   it('shows the failure, not an empty project, when project.json cannot be read', async () => {
-    const storage = new LoggingStorage();
+    const storage = newStorage();
     const stale = await makeProject(storage, ['Alpha']);
-    storage.failManifestReads = true;
+    failManifestReads(storage);
     await mount(storage, stale);
     expect((await screen.findByRole('alert')).textContent).toContain('Could not read the file');
     expect(screen.getByTestId('editor-no-sheet').getAttribute('data-kind')).toBe('failed');
@@ -243,7 +230,7 @@ describe('EditorScreen: the project is read from the disk at every mount', () =>
   });
 
   it('shows a damaged project.json as damaged', async () => {
-    const storage = new LoggingStorage();
+    const storage = newStorage();
     const stale = await makeProject(storage, ['Alpha']);
     await storage.writeText('/p/chat/project.json', '{ not json');
     await mount(storage, stale);
@@ -252,7 +239,7 @@ describe('EditorScreen: the project is read from the disk at every mount', () =>
   });
 
   it('survives the double mount of StrictMode: one list, no second sheet', async () => {
-    const storage = new LoggingStorage();
+    const storage = newStorage();
     const project = await makeProject(storage, ['Alpha']);
     render(
       <StrictMode>
@@ -271,9 +258,9 @@ describe('EditorScreen: the project is read from the disk at every mount', () =>
   });
 
   it('lets the user go back while the read runs and after it failed', async () => {
-    const storage = new LoggingStorage();
+    const storage = newStorage();
     const stale = await makeProject(storage, ['Alpha']);
-    storage.failManifestReads = true;
+    failManifestReads(storage);
     const onBack = vi.fn();
     render(
       <Host
@@ -318,8 +305,8 @@ describe('EditorScreen: switching schemas (decision 1)', () => {
     storage.log.length = 0;
     await user.click(within(item('Beta')).getByRole('button', { name: 'Beta' }));
     await waitFor(() => expect(activeName()).toBe('Beta'));
-    const write = indexOfLog(storage, 'write', 'alpha');
-    const read = indexOfLog(storage, 'read', 'beta');
+    const write = indexOfLog(storage, 'writeText', 'alpha');
+    const read = indexOfLog(storage, 'readText', 'beta');
     expect(write).toBeGreaterThanOrEqual(0);
     expect(read).toBeGreaterThan(write);
     expect(await nodesInSchemaFile(storage, project, 'alpha')).toBe(1);
@@ -330,7 +317,7 @@ describe('EditorScreen: switching schemas (decision 1)', () => {
     await addNode(user);
     // nothing was written yet: the switch itself has to do it
     expect(
-      storage.log.some((line) => line.startsWith('write') && line.endsWith(fileOf('alpha'))),
+      storage.log.some((call) => call.op === 'writeText' && call.path.endsWith(fileOf('alpha'))),
     ).toBe(false);
     await user.click(within(item('Beta')).getByRole('button', { name: 'Beta' }));
     await waitFor(() => expect(activeName()).toBe('Beta'));
@@ -343,14 +330,14 @@ describe('EditorScreen: switching schemas (decision 1)', () => {
   it('stays on the current schema and says so when the write fails', async () => {
     const { storage, user } = await open(['Alpha', 'Beta'], false);
     await addNode(user);
-    storage.failSchemaWrites = true;
+    failSchemaWrites(storage);
     storage.log.length = 0;
     await user.click(within(item('Beta')).getByRole('button', { name: 'Beta' }));
     await screen.findByText(/Unsaved changes could not be saved/);
     expect(screen.getAllByRole('alert').length).toBeGreaterThan(0);
     expect(activeName()).toBe('Alpha');
     expect(nodeCount()).toBe('1 node');
-    expect(indexOfLog(storage, 'read', 'beta')).toBe(-1);
+    expect(indexOfLog(storage, 'readText', 'beta')).toBe(-1);
   });
 
   it('gives every schema its own history', async () => {
@@ -379,7 +366,7 @@ describe('EditorScreen: leaving (decision 2)', () => {
   it('stays and reports when saving fails', async () => {
     const { storage, user, onBack } = await open(['Alpha'], false);
     await addNode(user);
-    storage.failSchemaWrites = true;
+    failSchemaWrites(storage);
     await user.click(screen.getByRole('button', { name: /Chat/ }));
     await screen.findByText(/Unsaved changes could not be saved/);
     expect(onBack).not.toHaveBeenCalled();
@@ -394,7 +381,7 @@ describe('EditorScreen: leaving (decision 2)', () => {
 
 describe('EditorScreen: the screen goes away with unsaved changes', () => {
   /** The node count of the schema file as the storage holds it (not the editor state). */
-  const nodesInFile = async (storage: LoggingStorage, project: Project) => {
+  const nodesInFile = async (storage: TestStorage, project: Project) => {
     const path = storage.join(project.dir, project.manifest.schemas[0]!.file);
     const file = await storage.readText(path);
     return (JSON.parse(file) as { nodes: unknown[] }).nodes.length;
@@ -414,8 +401,8 @@ describe('EditorScreen: the screen goes away with unsaved changes', () => {
       );
     }
   }
-  const schemaWrites = (storage: LoggingStorage) =>
-    storage.log.filter((l) => l.startsWith('write ') && l.includes('/schemas/'));
+  const schemaWrites = (storage: TestStorage) =>
+    storage.log.filter((call) => call.op === 'writeText' && isSchemaFile(call.path));
 
   it('writes them with autosave on', async () => {
     const { storage, project, user } = await open(['Alpha'], true);
@@ -449,7 +436,7 @@ describe('EditorScreen: the screen goes away with unsaved changes', () => {
 
   it('writes them when the screen fails and the user goes to the projects (autosave on)', async () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const storage = new LoggingStorage();
+    const storage = newStorage();
     const project = await makeProject(storage, ['Alpha']);
     const onBack = vi.fn();
     render(
@@ -481,28 +468,28 @@ describe('EditorScreen: the screen goes away with unsaved changes', () => {
 });
 
 describe('EditorScreen: the screen goes away while a write is running', () => {
-  const nodesOnDisk = async (storage: LoggingStorage, project: Project) => {
+  const nodesOnDisk = async (storage: TestStorage, project: Project) => {
     const path = storage.join(project.dir, project.manifest.schemas[0]!.file);
     return (JSON.parse(await storage.readText(path)) as { nodes: unknown[] }).nodes.length;
   };
-  const schemaWrites = (storage: LoggingStorage) =>
-    storage.log.filter((l) => l.startsWith('write ') && l.includes('/schemas/'));
+  const schemaWrites = (storage: TestStorage) =>
+    storage.log.filter((call) => call.op === 'writeText' && isSchemaFile(call.path));
   /** The autosave timer fires and the (held) write of the first edit starts. */
-  async function startHeldWrite(storage: LoggingStorage) {
+  async function startHeldWrite(held: HeldCall) {
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, AUTOSAVE_DELAY_MS + 200));
     });
-    expect(storage.heldSchemaWrites).toHaveLength(1);
+    await held.reached;
   }
 
   it('edit A, write A running, edit B, unmount: both are on the disk (autosave on)', async () => {
     const { storage, project, user } = await open(['Alpha'], true);
-    storage.holdNextSchemaWrite = true;
+    const held = storage.hold('writeText', isSchemaFile);
     await addNode(user);
-    await startHeldWrite(storage);
+    await startHeldWrite(held);
     await addNode(user); // while the write of the first edit runs
     cleanup();
-    storage.heldSchemaWrites[0]!();
+    held.release();
     await waitFor(async () => expect(await nodesOnDisk(storage, project)).toBe(2));
     expect(schemaWrites(storage)).toHaveLength(2);
   });
@@ -512,7 +499,7 @@ describe('EditorScreen: the screen goes away while a write is running', () => {
     try {
       const { storage, project, user } = await open(['Alpha'], true);
       await addNode(user);
-      storage.failSchemaWrites = true;
+      failSchemaWrites(storage);
       cleanup();
       await waitFor(() =>
         expect(errors).toHaveBeenCalledWith(
@@ -528,13 +515,13 @@ describe('EditorScreen: the screen goes away while a write is running', () => {
 
   it('autosave off: as before, a running write ends and nothing more is written', async () => {
     const { storage, project, user } = await open(['Alpha'], false);
-    storage.holdNextSchemaWrite = true;
+    const held = storage.hold('writeText', isSchemaFile);
     await addNode(user);
     void registry.work!.save();
-    await waitFor(() => expect(storage.heldSchemaWrites).toHaveLength(1));
+    await held.reached;
     await addNode(user);
     cleanup();
-    storage.heldSchemaWrites[0]!();
+    held.release();
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, AUTOSAVE_DELAY_MS + 200));
     });
@@ -564,7 +551,7 @@ describe('EditorScreen: unsaved work for the close guard of the window', () => {
   it('reports the error of a failed write', async () => {
     const { storage, user } = await open(['Alpha'], false);
     await addNode(user);
-    storage.failSchemaWrites = true;
+    failSchemaWrites(storage);
     await registry.work!.save();
     expect(registry.work!.hasUnsavedChanges()).toBe(true);
     expect(registry.work!.lastError()).toBeInstanceOf(Error);
@@ -583,7 +570,7 @@ describe('EditorScreen: unsaved work for the close guard of the window', () => {
     await work.save();
     expect(await nodesInSchemaFile(storage, project, 'beta')).toBe(1);
     expect(await nodesInSchemaFile(storage, project, 'alpha')).toBe(0);
-    expect(indexOfLog(storage, 'write', 'alpha')).toBe(-1);
+    expect(indexOfLog(storage, 'writeText', 'alpha')).toBe(-1);
   });
 
   it('with autosave on, flush waits for the write', async () => {
@@ -675,7 +662,7 @@ describe('EditorScreen: creating, renaming, deleting', () => {
   it('creates nothing and stays when the open schema cannot be saved first', async () => {
     const { storage, user } = await open(['Alpha'], false);
     await addNode(user);
-    storage.failSchemaWrites = true;
+    failSchemaWrites(storage);
     await user.click(screen.getByTestId('create-schema'));
     await user.type(screen.getByLabelText('Diagram name'), 'Beta{Enter}');
     const message = await screen.findByText(/Unsaved changes could not be saved/);
@@ -725,7 +712,7 @@ describe('EditorScreen: creating, renaming, deleting', () => {
 });
 
 describe('EditorScreen: the date in the stamp', () => {
-  const renderProject = (storage: LoggingStorage, project: Project) =>
+  const renderProject = (storage: TestStorage, project: Project) =>
     render(
       <Host
         storage={storage}
@@ -737,7 +724,7 @@ describe('EditorScreen: the date in the stamp', () => {
     );
 
   it('saving schema A leaves the date of schema B alone', async () => {
-    const storage = new LoggingStorage();
+    const storage = newStorage();
     const created = await createProject(storage, '/p', 'Chat', { now: OLD_DATE });
     if (!created.ok) throw new Error('setup');
     const a = await createSchema(storage, created.value, 'Alpha', { now: OLD_DATE });
@@ -765,7 +752,7 @@ describe('EditorScreen: the date in the stamp', () => {
   });
 
   it('a project written before the field existed shows the date of the project', async () => {
-    const storage = new LoggingStorage();
+    const storage = newStorage();
     const created = await createProject(storage, '/p', 'Chat', { now: OLD_DATE });
     if (!created.ok) throw new Error('setup');
     const a = await createSchema(storage, created.value, 'Alpha', { now: OLD_DATE });
@@ -797,7 +784,7 @@ describe('EditorScreen: messages', () => {
   it('tells the user when the write of the schema fails', async () => {
     const { storage, user } = await open(['Alpha'], false);
     await addNode(user);
-    storage.failSchemaWrites = true;
+    failSchemaWrites(storage);
     await user.click(screen.getByTestId('btn-save'));
     await waitFor(() =>
       expect(screen.getByTestId('save-status').getAttribute('data-state')).toBe('error'),

@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAppContext } from '../features/app-context';
 import type { AppContextValue } from '../features/app-context';
+import { drainInAct, makePlatform, SETTINGS_PATH } from '../features/app-context/test-support';
 import { i18n } from '../i18n';
 import { MemoryStorage } from '../storage/adapters/memory/memory-storage';
 import { createProject, createSchema, loadSchema, openProject } from '../storage/projects';
@@ -12,18 +13,6 @@ import type { Settings } from '../storage/settings';
 import type { CanvasProps } from '../canvas';
 import { App } from './App';
 import type { CloseRequestHandler, Platform, PlatformLoader } from './platform';
-
-const SETTINGS_PATH = '/config/app/settings.json';
-
-function makePlatform(storage = new MemoryStorage(), pick: string | null = null): Platform {
-  return {
-    kind: 'tauri',
-    storage,
-    settingsPath: SETTINGS_PATH,
-    defaultProjectsRoot: '/docs/singularity-system-design',
-    pickDirectory: async () => pick,
-  };
-}
 
 const loader =
   (platform: Platform): PlatformLoader =>
@@ -545,10 +534,7 @@ describe('closing the window waits for the settings write', () => {
       });
       return { started, release };
     };
-    const drain = () =>
-      act(async () => {
-        for (let i = 0; i < 50; i += 1) await Promise.resolve();
-      });
+    const drain = drainInAct;
     return { storage, close, holdSettingsWrite, drain };
   }
 
@@ -721,9 +707,7 @@ describe('closing the window during a rename of a schema', () => {
     const done = handler!(request).then(() => {
       settled = true;
     });
-    await act(async () => {
-      for (let i = 0; i < 50; i += 1) await Promise.resolve();
-    });
+    await drainInAct();
     expect(settled).toBe(false);
     expect(request.preventDefault).not.toHaveBeenCalled();
     expect(screen.queryByTestId('close-guard-dialog')).toBeNull();
@@ -788,10 +772,7 @@ describe('closing the window around the end of an editor screen', () => {
       });
       return { request, done, settled: () => settled };
     };
-    const drain = () =>
-      act(async () => {
-        for (let i = 0; i < 50; i += 1) await Promise.resolve();
-      });
+    const drain = drainInAct;
     const savedNodes = async () => {
       const manifest = JSON.parse(await storage.readText(`${created.value.dir}/project.json`));
       const entry = manifest.schemas.find((e: { id: string }) => e.id === made.value.schema.id);

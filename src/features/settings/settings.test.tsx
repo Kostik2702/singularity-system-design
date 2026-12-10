@@ -3,11 +3,11 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { initI18n, setLanguage } from '../../i18n';
-import { MemoryStorage } from '../../storage/adapters/memory/memory-storage';
 import { DEFAULT_SETTINGS } from '../../storage/settings';
 import type { Settings } from '../../storage/settings';
 import { AppContextProvider } from '../app-context';
-import type { AppContextValue, SaveSettingsResult } from '../app-context';
+import type { SaveSettingsResult } from '../app-context';
+import { fakeAppContext, fakeUpdateSettings } from '../app-context/test-support';
 import { SettingsDialog } from './index';
 
 const ROOT = '/projects';
@@ -46,19 +46,20 @@ function setup({ settings = {}, pick = null, saveResults = [{ ok: true }] }: Opt
   const onClose = vi.fn();
   function Host() {
     const [current, setCurrent] = useState<Settings>({ ...DEFAULT_SETTINGS, ...settings });
-    const value = {
-      storage: new MemoryStorage(),
+    const value = fakeAppContext({
       settings: current,
       projectsRoot: current.projectsRoot ?? ROOT,
       platform: { kind: 'web', pickDirectory: async () => pick, defaultProjectsRoot: ROOT },
       // Like the real context: the value is applied first, a failed write does not roll it back.
-      updateSettings: async (patch: Partial<Settings>) => {
-        saved.push(patch);
-        setCurrent((s) => ({ ...s, ...patch }));
-        if (patch.language) await setLanguage(patch.language);
-        return saveResults[Math.min(saved.length, saveResults.length) - 1]!;
-      },
-    } as unknown as AppContextValue;
+      updateSettings: fakeUpdateSettings({
+        apply: async (patch) => {
+          saved.push(patch);
+          setCurrent((s) => ({ ...s, ...patch }));
+          if (patch.language) await setLanguage(patch.language);
+        },
+        write: () => saveResults[Math.min(saved.length, saveResults.length) - 1],
+      }),
+    });
     return (
       <AppContextProvider value={value}>
         <SettingsDialog open onClose={onClose} />
