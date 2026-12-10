@@ -245,7 +245,7 @@ pub(crate) async fn remove_entry<R: Runtime>(
 #[cfg(test)]
 mod tests {
   use super::*;
-  use crate::atomic_write::tests::{Home, TestDir};
+  use crate::test_support::{Home, TestDir, ipc_app};
 
   fn write(path: &Path) {
     fs::write(path, b"keep").expect("write");
@@ -783,9 +783,6 @@ mod tests {
 
   #[test]
   fn the_command_applies_the_scope_of_the_capability_and_protects_its_roots() {
-    use tauri::test::{INVOKE_KEY, get_ipc_response, mock_builder, mock_context, noop_assets};
-    use tauri::utils::acl::Value;
-    use tauri::utils::acl::resolved::{Resolved, ResolvedScope};
     let dir = TestDir::new("rm-ipc");
     let root = dir.path().join("projects");
     let other = dir.path().join("other");
@@ -794,40 +791,14 @@ mod tests {
     write(&root.join("p1/a.json"));
     write(&root.join("sentinel.txt"));
     write(&other.join("a.json"));
-    let entries =
-      |paths: &[PathBuf]| paths.iter().map(|p| Value::String(p.display().to_string())).collect();
-    let resolved = Resolved {
-      global_scope: std::collections::BTreeMap::from([(
-        "fs".to_string(),
-        ResolvedScope { allow: entries(&[root.clone(), root.join("**")]), deny: entries(&[]) },
-      )]),
-      ..Default::default()
-    };
-    let mut context = mock_context(noop_assets());
-    *context.runtime_authority_mut() = tauri::runtime_authority!(Default::default(), resolved);
-    let app = mock_builder()
-      .plugin(tauri_plugin_fs::init())
-      .invoke_handler(tauri::generate_handler![remove_entry])
-      .build(context)
-      .expect("mock app");
-    let webview = tauri::WebviewWindowBuilder::new(&app, "main", tauri::WebviewUrl::default())
-      .build()
-      .expect("webview");
+    let app =
+      ipc_app(&[root.clone(), root.join("**")], &[], tauri::generate_handler![remove_entry]);
     let call = |path: &Path| {
-      let request = tauri::webview::InvokeRequest {
-        cmd: "remove_entry".into(),
-        callback: tauri::ipc::CallbackFn(0),
-        error: tauri::ipc::CallbackFn(1),
-        url: (if cfg!(windows) { "http://tauri.localhost" } else { "tauri://localhost" })
-          .parse()
-          .expect("url"),
-        body: tauri::ipc::InvokeBody::Json(serde_json::json!({ "path": path })),
-        headers: tauri::http::HeaderMap::new(),
-        invoke_key: INVOKE_KEY.to_string(),
-      };
-      get_ipc_response(&webview, request)
-        .map(|_| ())
-        .map_err(|error| error.as_str().unwrap_or("not a string").to_string())
+      app.invoke(
+        "remove_entry",
+        tauri::ipc::InvokeBody::Json(serde_json::json!({ "path": path })),
+        tauri::http::HeaderMap::new(),
+      )
     };
     let root_slash = PathBuf::from(format!("{}/", root.display()));
     for refused in [&root, &root_slash, &other.join("a.json")] {

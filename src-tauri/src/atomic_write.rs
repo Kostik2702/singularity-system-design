@@ -700,9 +700,11 @@ pub(crate) async fn write_file_atomic<R: Runtime>(
 }
 
 #[cfg(test)]
-pub(crate) mod tests {
+mod tests {
   use super::*;
-  use std::sync::atomic::AtomicU64;
+  use crate::test_support::{
+    Home, TestDir, conf_literal_dot, header_for, ipc_app, mock_app_with_plugins, percent,
+  };
 
   thread_local! {
     /// The folders `flush_folder` was asked to flush on this thread.
@@ -712,41 +714,6 @@ pub(crate) mod tests {
     /// Which of the two macOS flushes were called on this thread, in order.
     #[cfg(target_os = "macos")]
     pub(super) static FSYNC_CALLS: std::cell::RefCell<Vec<&'static str>> = const { std::cell::RefCell::new(Vec::new()) };
-  }
-
-  pub(crate) struct TestDir(PathBuf);
-
-  impl TestDir {
-    pub(crate) fn new(label: &str) -> Self {
-      static COUNTER: AtomicU64 = AtomicU64::new(0);
-      let unique = format!(
-        "ssd109-{label}-{}-{}",
-        std::process::id(),
-        COUNTER.fetch_add(1, Ordering::Relaxed)
-      );
-      let dir = fs::canonicalize(std::env::temp_dir()).expect("temp dir").join(unique);
-      fs::create_dir_all(&dir).expect("create test dir");
-      Self(dir)
-    }
-
-    pub(crate) fn path(&self) -> &Path {
-      &self.0
-    }
-
-    pub(crate) fn names(&self, dir: &Path) -> Vec<String> {
-      let mut names: Vec<String> = fs::read_dir(dir)
-        .expect("read dir")
-        .map(|e| e.expect("entry").file_name().to_string_lossy().into_owned())
-        .collect();
-      names.sort();
-      names
-    }
-  }
-
-  impl Drop for TestDir {
-    fn drop(&mut self) {
-      let _ = fs::remove_dir_all(&self.0);
-    }
   }
 
   /// Allows everything that really lies below `root`, resolving links like `Policy::authorize` does.
@@ -1291,97 +1258,12 @@ pub(crate) mod tests {
   // The tests below run the real scope check (`Policy`) on a mock app, with the scope of
   // capabilities/default.json and the file the persisted-scope plugin forbids.
 
-  const CAPABILITY: &str = include_str!("../capabilities/default.json");
-  const TAURI_CONF: &str = include_str!("../tauri.conf.json");
-
-  /// A mock app whose `plugins` section of the config is `plugins` (an object of plugin name → config).
-  fn mock_app_with_plugins(plugins: serde_json::Value) -> tauri::App<tauri::test::MockRuntime> {
-    use tauri::test::{mock_builder, mock_context, noop_assets};
-    let mut context = mock_context(noop_assets());
-    context.config_mut().plugins =
-      tauri::utils::config::PluginConfig(serde_json::from_value(plugins).expect("plugins"));
-    mock_builder().build(context).expect("mock app")
+  /// What the command does after it has the request: the header, the scope check, the write.
+  trait HomeWrite {
+    fn write(&self, path: &Path, data: &[u8]) -> Result<(), String>;
   }
 
-  /// `plugins.fs.requireLiteralLeadingDot` of tauri.conf.json, as the file says it.
-  fn conf_literal_dot() -> Option<bool> {
-    let conf: serde_json::Value = serde_json::from_str(TAURI_CONF).expect("tauri.conf.json");
-    conf["plugins"]["fs"]["requireLiteralLeadingDot"].as_bool()
-  }
-
-  /// A real `Policy` over a temporary "home": the `fs:scope` entries of the capability with `$DOCUMENT` and
-  /// `$APPCONFIG` replaced by folders there, plus `<appconfig>/.persisted-scope` forbidden in the run-time
-  /// scope, as the persisted-scope plugin does (`forbid_file`). The app has the `plugins` section of
-  /// tauri.conf.json, so `Policy::from_entries` reads the leading-dot rule from it. On macOS `$APPCONFIG` is
-  /// the app data folder.
-  pub(crate) struct Home {
-    pub(crate) dir: TestDir,
-    pub(crate) documents: PathBuf,
-    pub(crate) appconfig: PathBuf,
-    pub(crate) policy: Policy,
-    // The mock app has to outlive the scopes made from it.
-    _app: tauri::App<tauri::test::MockRuntime>,
-  }
-
-  impl Home {
-    pub(crate) fn new(label: &str) -> Self {
-      Self::with_deny(label, &[])
-    }
-
-    /// `deny`: names in the app config folder that the capability scope forbids (it forbids none itself).
-    fn with_deny(label: &str, deny: &[&str]) -> Self {
-      let dir = TestDir::new(label);
-      let documents = dir.path().join("Documents");
-      let appconfig = dir.path().join("config").join("com.singularity.systemdesign");
-      fs::create_dir_all(documents.join("singularity-system-design")).expect("documents");
-      fs::create_dir_all(&appconfig).expect("appconfig");
-      let conf: serde_json::Value = serde_json::from_str(TAURI_CONF).expect("tauri.conf.json");
-      let app = mock_app_with_plugins(conf["plugins"].clone());
-
-      let capability: serde_json::Value = serde_json::from_str(CAPABILITY).expect("capability");
-      let allow: Vec<PathBuf> = capability["permissions"]
-        .as_array()
-        .expect("permissions")
-        .iter()
-        .find(|p| p["identifier"] == "fs:scope")
-        .expect("fs:scope permission")["allow"]
-        .as_array()
-        .expect("allow")
-        .iter()
-        .map(|entry| {
-          let raw = entry["path"].as_str().expect("path");
-          [("$DOCUMENT", &documents), ("$APPCONFIG", &appconfig)]
-            .iter()
-            .find_map(|(variable, folder)| {
-              raw
-                .strip_prefix(variable)
-                .map(|rest| PathBuf::from(format!("{}{rest}", folder.display())))
-            })
-            .unwrap_or_else(|| panic!("a variable of the scope that the test does not know: {raw}"))
-        })
-        .collect();
-      assert_eq!(allow.len(), 4, "{allow:?}");
-
-      let runtime = tauri::fs::Scope::new(
-        &app,
-        &FsScope::Scope {
-          allow: Vec::new(),
-          deny: Vec::new(),
-          require_literal_leading_dot: conf_literal_dot(),
-        },
-      )
-      .expect("run-time scope");
-      runtime.forbid_file(appconfig.join(".persisted-scope")).expect("forbid the state file");
-      let deny = deny.iter().map(|name| appconfig.join(name)).collect();
-      let policy = Policy::from_entries(&app, runtime, allow, deny).expect("policy");
-      Self { dir, documents, appconfig, policy, _app: app }
-    }
-
-    pub(crate) fn projects(&self) -> PathBuf {
-      self.documents.join("singularity-system-design")
-    }
-
-    /// What the command does after it has the request: the header, the scope check, the write.
+  impl HomeWrite for Home {
     fn write(&self, path: &Path, data: &[u8]) -> Result<(), String> {
       let path = path_from_header(path.to_str().expect("utf-8").as_bytes())?;
       write_atomic(&path, data, &|p| self.policy.authorize(p))
@@ -1980,64 +1862,15 @@ pub(crate) mod tests {
     deny: &[PathBuf],
     targets: &[&Path],
   ) -> Vec<Result<(), String>> {
-    use tauri::test::{INVOKE_KEY, get_ipc_response, mock_builder, mock_context, noop_assets};
-    use tauri::utils::acl::resolved::{Resolved, ResolvedScope};
-    let entries =
-      |paths: &[PathBuf]| paths.iter().map(|p| Value::String(p.display().to_string())).collect();
-    let resolved = Resolved {
-      global_scope: std::collections::BTreeMap::from([(
-        "fs".to_string(),
-        ResolvedScope { allow: entries(allow), deny: entries(deny) },
-      )]),
-      ..Default::default()
-    };
-    let mut context = mock_context(noop_assets());
-    // The `plugins` section of tauri.conf.json: it says how dot files are matched.
-    let conf: serde_json::Value = serde_json::from_str(TAURI_CONF).expect("tauri.conf.json");
-    context.config_mut().plugins = tauri::utils::config::PluginConfig(
-      serde_json::from_value(conf["plugins"].clone()).expect("plugins"),
-    );
-    *context.runtime_authority_mut() = tauri::runtime_authority!(Default::default(), resolved);
-    let app = mock_builder()
-      .plugin(tauri_plugin_fs::init())
-      .invoke_handler(tauri::generate_handler![write_file_atomic])
-      .build(context)
-      .expect("mock app");
-    let webview = tauri::WebviewWindowBuilder::new(&app, "main", tauri::WebviewUrl::default())
-      .build()
-      .expect("webview");
+    let app = ipc_app(allow, deny, tauri::generate_handler![write_file_atomic]);
     targets
       .iter()
       .map(|target| {
-        let mut headers = tauri::http::HeaderMap::new();
-        // What `encodeURIComponent` makes of it, as far as the header needs.
-        let encoded: String = target
-          .to_str()
-          .expect("utf-8")
-          .bytes()
-          .map(|b| match b {
-            b'0'..=b'9' | b'a'..=b'z' | b'A'..=b'Z' | b'-' | b'_' | b'.' | b'/' => {
-              (b as char).to_string()
-            }
-            _ => format!("%{b:02X}"),
-          })
-          .collect();
-        headers.insert("path", encoded.parse().expect("header"));
-        let request = tauri::webview::InvokeRequest {
-          cmd: "write_file_atomic".into(),
-          callback: tauri::ipc::CallbackFn(0),
-          error: tauri::ipc::CallbackFn(1),
-          // The address of the app's own pages, where the page of the window comes from.
-          url: (if cfg!(windows) { "http://tauri.localhost" } else { "tauri://localhost" })
-            .parse()
-            .expect("url"),
-          body: InvokeBody::Raw(b"data".to_vec()),
-          headers,
-          invoke_key: INVOKE_KEY.to_string(),
-        };
-        get_ipc_response(&webview, request)
-          .map(|_| ())
-          .map_err(|error| error.as_str().unwrap_or("not a string").to_string())
+        app.invoke(
+          "write_file_atomic",
+          InvokeBody::Raw(b"data".to_vec()),
+          header_for(&percent(target)),
+        )
       })
       .collect()
   }

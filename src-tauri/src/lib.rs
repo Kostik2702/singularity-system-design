@@ -1,5 +1,7 @@
 mod atomic_write;
 mod remove_entry;
+#[cfg(test)]
+mod test_support;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
