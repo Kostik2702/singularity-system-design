@@ -203,6 +203,39 @@ mod tests {
     }
   }
 
+  const LOG_CHILD_LINE: &str = "SSD_LOG_TO_STDERR_CHILD_LINE";
+
+  /// Does something only as the child process of `log_to_stderr_writes_the_line_and_a_newline_to_stderr_only`:
+  /// logs the line from the variable. Without it (the normal run) it does nothing and writes nothing.
+  #[test]
+  fn log_to_stderr_child_process() {
+    if let Some(line) = std::env::var_os(LOG_CHILD_LINE) {
+      log_to_stderr(line.to_str().expect("utf-8 line"));
+    }
+  }
+
+  /// libtest captures the stderr of a test in the same process, so the line is read from a child that runs with
+  /// `--nocapture`: stderr is exactly `<line>\n` (nothing added, nothing cut), and stdout has no part of the line.
+  #[test]
+  fn log_to_stderr_writes_the_line_and_a_newline_to_stderr_only() {
+    let line = "atomic write: flush of «a.json» failed (code 5)\t end  ";
+    let output = std::process::Command::new(std::env::current_exe().expect("test binary"))
+      .args([
+        "--exact",
+        "atomic_write::tests::log_to_stderr_child_process",
+        "--nocapture",
+        "--test-threads=1",
+      ])
+      .env(LOG_CHILD_LINE, line)
+      .output()
+      .expect("child process");
+    assert!(output.status.success(), "child: {output:?}");
+    assert_eq!(String::from_utf8(output.stderr).expect("utf-8 stderr"), format!("{line}\n"));
+    let stdout = String::from_utf8(output.stdout).expect("utf-8 stdout");
+    assert!(stdout.contains("running 1 test"), "the child did not run: {stdout:?}");
+    assert!(!stdout.contains("atomic write"), "the line went to stdout: {stdout:?}");
+  }
+
   #[test]
   fn writes_a_new_file() {
     let dir = TestDir::new("new");
