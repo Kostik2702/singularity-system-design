@@ -1,45 +1,17 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { createEditorStore, EditorProvider, type EditorStore } from '../editor';
+import { createEditorStore, type EditorStore } from '../editor';
 import { initI18n, setLanguage } from '../i18n';
 import type { SchemaFile } from '../model';
 import { ModelError } from '../model/ops';
-import { Canvas } from './canvas';
 import { sampleSchema } from './fixtures';
+import { mountSheet, stubSheetDom } from './fixtures-dom';
 import { SNAP_STEP, WAYPOINT_LARGE_STEP } from './metrics';
-
-const SHEET_WIDTH = 1000;
-const SHEET_HEIGHT = 800;
 
 beforeAll(() => {
   initI18n('en');
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  );
-  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
-    new DOMRect(0, 0, SHEET_WIDTH, SHEET_HEIGHT),
-  );
-  Object.defineProperties(HTMLElement.prototype, {
-    offsetWidth: { configurable: true, get: () => SHEET_WIDTH },
-    offsetHeight: { configurable: true, get: () => SHEET_HEIGHT },
-  });
-  Object.defineProperty(SVGElement.prototype, 'getBBox', {
-    configurable: true,
-    value: () => ({ x: 0, y: 0, width: 40, height: 12 }),
-  });
-  vi.stubGlobal(
-    'DOMMatrixReadOnly',
-    class {
-      m22 = 1;
-      constructor(public transform?: string) {}
-    },
-  );
+  stubSheetDom();
 });
 
 afterEach(cleanup);
@@ -60,13 +32,7 @@ function mount(
   schema: SchemaFile = bentSchema(),
   props: { handles?: boolean; onCommandRejected?: (error: unknown) => void } = {},
 ): EditorStore {
-  const store = createEditorStore(schema);
-  render(
-    <EditorProvider store={store}>
-      <Canvas {...props} />
-    </EditorProvider>,
-  );
-  return store;
+  return mountSheet(createEditorStore(schema), props);
 }
 
 const select = (store: EditorStore, edges: string[]) =>

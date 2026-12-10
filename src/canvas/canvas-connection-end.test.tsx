@@ -1,11 +1,10 @@
-import { act, cleanup, render } from '@testing-library/react';
+import { act, cleanup } from '@testing-library/react';
 import type { ReactFlowProps } from '@xyflow/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createEditorStore, EditorProvider, type EditorStore } from '../editor';
+import type { EditorStore } from '../editor';
 import { initI18n } from '../i18n';
 import type { SchemaFile } from '../model';
-import { Canvas } from './canvas';
-import { sampleSchema } from './fixtures';
+import { mountSheet } from './fixtures-dom';
 
 // The end of a connection drag finds the node by the point where the pointer was let go. jsdom
 // cannot make React Flow raise a connection, so ReactFlow is a stub that keeps its props (as in
@@ -14,14 +13,8 @@ import { sampleSchema } from './fixtures';
 const flow = vi.hoisted(() => ({ props: null as unknown }));
 
 vi.mock('@xyflow/react', async (importOriginal) => {
-  const original = await importOriginal<typeof import('@xyflow/react')>();
-  return {
-    ...original,
-    ReactFlow: (props: unknown) => {
-      flow.props = props;
-      return null;
-    },
-  };
+  const { withCapturedReactFlow } = await import('./fixtures-dom');
+  return withCapturedReactFlow(await importOriginal<typeof import('@xyflow/react')>(), flow);
 });
 
 type EndState = Parameters<NonNullable<ReactFlowProps['onConnectEnd']>>[1];
@@ -46,16 +39,6 @@ afterEach(() => {
   document.body.replaceChildren();
   Reflect.deleteProperty(document, 'elementsFromPoint');
 });
-
-function mountSheet(): EditorStore {
-  const store = createEditorStore(sampleSchema());
-  render(
-    <EditorProvider store={store}>
-      <Canvas />
-    </EditorProvider>,
-  );
-  return store;
-}
 
 /** An element inside the body of the node, the way the browser lists what lies at a point. */
 function inNode(id: string): Element {

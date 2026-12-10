@@ -1,6 +1,7 @@
 import { getSmoothStepPath, type Position } from '@xyflow/react';
 import { describe, expect, it } from 'vitest';
 import { orthogonalPath, type PathAnchor } from './edge-path';
+import { at } from './fixtures-dom';
 import { SNAP_STEP, WAYPOINT_LARGE_STEP } from './metrics';
 import {
   insertedWaypoints,
@@ -10,7 +11,6 @@ import {
   withoutWaypoint,
 } from './waypoint-edit';
 
-const at = (x: number, y: number, side: string): PathAnchor => ({ x, y, side });
 const SOURCE = at(184, 32, 'right');
 const TARGET = at(240, 32, 'left');
 

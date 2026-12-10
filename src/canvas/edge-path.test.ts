@@ -1,9 +1,8 @@
 import { getSmoothStepPath, Position } from '@xyflow/react';
 import { describe, expect, it } from 'vitest';
 import { EDGE_CORNER_RADIUS } from './metrics';
-import { orthogonalPath, type PathAnchor, type PathPoint } from './edge-path';
-
-const at = (x: number, y: number, side: string): PathAnchor => ({ x, y, side });
+import { orthogonalPath, type PathPoint } from './edge-path';
+import { at } from './fixtures-dom';
 
 function onlyRightAngles(points: readonly PathPoint[]) {
   for (let i = 1; i < points.length; i++) {

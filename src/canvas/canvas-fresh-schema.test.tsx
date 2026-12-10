@@ -1,10 +1,9 @@
-import { act, cleanup, render } from '@testing-library/react';
+import { act, cleanup } from '@testing-library/react';
 import type { ReactFlowProps } from '@xyflow/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { createEditorStore, EditorProvider, type EditorStore } from '../editor';
+import type { EditorStore } from '../editor';
 import { initI18n } from '../i18n';
-import { Canvas } from './canvas';
-import { sampleSchema } from './fixtures';
+import { mountSheet } from './fixtures-dom';
 
 // The handlers of the sheet read the schema through a ref, so that they keep their identity while
 // the schema changes. These tests change the schema AFTER the sheet is drawn and only then call the
@@ -14,14 +13,8 @@ import { sampleSchema } from './fixtures';
 const flow = vi.hoisted(() => ({ props: null as unknown }));
 
 vi.mock('@xyflow/react', async (importOriginal) => {
-  const original = await importOriginal<typeof import('@xyflow/react')>();
-  return {
-    ...original,
-    ReactFlow: (props: unknown) => {
-      flow.props = props;
-      return null;
-    },
-  };
+  const { withCapturedReactFlow } = await import('./fixtures-dom');
+  return withCapturedReactFlow(await importOriginal<typeof import('@xyflow/react')>(), flow);
 });
 
 const handlers = () => flow.props as ReactFlowProps;
@@ -37,12 +30,7 @@ afterEach(() => {
 
 /** Draws the sheet over the sample schema, then runs `change` on the store: the sheet is already open. */
 function openThenChange(change: (store: EditorStore) => void): EditorStore {
-  const store = createEditorStore(sampleSchema());
-  render(
-    <EditorProvider store={store}>
-      <Canvas />
-    </EditorProvider>,
-  );
+  const store = mountSheet();
   expect(flow.props).not.toBeNull();
   act(() => change(store));
   return store;

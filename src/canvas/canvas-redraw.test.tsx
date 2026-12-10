@@ -1,9 +1,9 @@
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { createEditorStore, EditorProvider, type EditorStore } from '../editor';
+import { createEditorStore, type EditorStore } from '../editor';
 import { initI18n } from '../i18n';
-import { Canvas } from './canvas';
 import { bigSchema } from './fixtures';
+import { mountSheet, stubSheetDom } from './fixtures-dom';
 
 // How often the body of a node, the line of an edge and the name of an edge are drawn: one `Icon`
 // per node (the nodes of this sheet are not notes), one `FlowEdge` or `SelfLoopEdge` per edge, one
@@ -58,43 +58,13 @@ const MOST_NODES = 5;
 
 beforeAll(() => {
   initI18n('en');
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  );
-  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
-    new DOMRect(0, 0, 1000, 800),
-  );
-  Object.defineProperties(HTMLElement.prototype, {
-    offsetWidth: { configurable: true, get: () => 1000 },
-    offsetHeight: { configurable: true, get: () => 800 },
-  });
-  Object.defineProperty(SVGElement.prototype, 'getBBox', {
-    configurable: true,
-    value: () => ({ x: 0, y: 0, width: 40, height: 12 }),
-  });
-  vi.stubGlobal(
-    'DOMMatrixReadOnly',
-    class {
-      m22 = 1;
-      constructor(public transform?: string) {}
-    },
-  );
+  stubSheetDom();
 });
 
 afterEach(cleanup);
 
 async function mountBig(): Promise<EditorStore> {
-  const store = createEditorStore(bigSchema(NODES, EDGES));
-  render(
-    <EditorProvider store={store}>
-      <Canvas />
-    </EditorProvider>,
-  );
+  const store = mountSheet(createEditorStore(bigSchema(NODES, EDGES)));
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
   });
