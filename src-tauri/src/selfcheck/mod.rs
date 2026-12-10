@@ -129,7 +129,7 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
     return Ok(());
   };
   let plan = plan_from_env(app, result_file)?;
-  start_watchdog(plan.result_file.clone());
+  start_watchdog(plan.result_file.clone(), WATCHDOG);
   app.manage(plan);
   app.manage(OtherReport(Mutex::new(None)));
   app.manage(DestroyNotes(Mutex::new(Vec::new())));
@@ -137,11 +137,21 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
   Ok(())
 }
 
-/// Reads the environment and the app's directories, refuses to run outside a substituted `$HOME`, and makes the
-/// fixtures that exist before the windows do.
-fn plan_from_env(
-  app: &tauri::App,
+/// `plan_with_home` for the real `$HOME` of the process.
+fn plan_from_env<R: tauri::Runtime>(
+  app: &tauri::App<R>,
   result_file: PathBuf,
+) -> Result<Plan, Box<dyn std::error::Error>> {
+  plan_with_home(app, result_file, env::var("HOME").unwrap_or_default())
+}
+
+/// Reads the environment and the app's directories, refuses to run outside a substituted `$HOME` (`home_env`),
+/// and makes the fixtures that exist before the windows do. `home_env` is a parameter so that a test can
+/// reach the refusal while `$HOME`, and with it every folder the app resolves, stays in a temporary folder.
+fn plan_with_home<R: tauri::Runtime>(
+  app: &tauri::App<R>,
+  result_file: PathBuf,
+  home_env: String,
 ) -> Result<Plan, Box<dyn std::error::Error>> {
   let path = app.path();
   let home = path.home_dir()?;
@@ -154,7 +164,6 @@ fn plan_from_env(
   let extra = env::var_os(ENV_EXTRA).map(PathBuf::from);
   let extra_mode =
     ExtraMode::from_env().unwrap_or_else(|message| refuse(&result_file, &mode_refusal(&message)));
-  let home_env = env::var("HOME").unwrap_or_default();
 
   // Never touch a real home: the runs must use a substituted HOME.
   if let Some(result) = home_refusal(&home_env, &documents) {
@@ -199,9 +208,9 @@ fn plan_from_env(
   })
 }
 
-fn start_watchdog(result_file: PathBuf) {
+fn start_watchdog(result_file: PathBuf, timeout: Duration) {
   thread::spawn(move || {
-    thread::sleep(WATCHDOG);
+    thread::sleep(timeout);
     write_result(
       &result_file,
       &json!({ "pass": false, "abort": "the window did not report in time" }),
@@ -434,6 +443,35 @@ mod tests {
     assert!(message.contains("'grnat'"), "{message}");
   }
 
+  // The text is in docs/test-plan.md §7.3 and is what the user reads in the result file: pinned whole, as a literal.
+  #[test]
+  fn extra_mode_refusal_text_is_pinned() {
+    assert_eq!(
+      ExtraMode::parse(Some("grnat")),
+      Err(
+        "unknown SSD_FS_SELFCHECK_EXTRA_MODE value 'grnat', expected denied, grant or persisted"
+          .to_owned()
+      )
+    );
+  }
+
+  // The name is the contract with the scripts that start the run; the other tests reach it through the constant.
+  #[test]
+  fn extra_mode_is_read_from_the_variable_with_this_exact_name() {
+    {
+      let _env = EnvScope::new(&[("SSD_FS_SELFCHECK_EXTRA_MODE", Some("grant"))]);
+      assert_eq!(ExtraMode::from_env(), Ok(ExtraMode::Grant));
+    }
+    let _env = EnvScope::new(&[("SSD_FS_SELFCHECK_EXTRA_MODE", Some("grnat"))]);
+    assert_eq!(
+      ExtraMode::from_env(),
+      Err(
+        "unknown SSD_FS_SELFCHECK_EXTRA_MODE value 'grnat', expected denied, grant or persisted"
+          .to_owned()
+      )
+    );
+  }
+
   #[test]
   fn mode_refusal_is_a_failed_result_with_the_message_and_no_other_key() {
     let result = mode_refusal("unknown mode 'x'");
@@ -502,6 +540,181 @@ mod tests {
       written.expect("the child wrote the result file"),
       "{\n  \"abort\": \"refused in the child\",\n  \"pass\": false\n}"
     );
+  }
+
+  const WATCHDOG_CHILD_FILE: &str = "SSD_SELFCHECK_TEST_WATCHDOG_FILE";
+
+  /// Does something only as the child process of `watchdog_writes_the_result_and_exits_with_code_2`.
+  #[test]
+  fn watchdog_child_process() {
+    if let Some(file) = env::var_os(WATCHDOG_CHILD_FILE) {
+      start_watchdog(PathBuf::from(file), Duration::from_millis(50));
+      // Far longer than the watchdog: only its `exit` ends this process before the test could return.
+      thread::sleep(Duration::from_secs(30));
+    }
+  }
+
+  /// The watchdog ends the process, so it runs in a child; no window is needed, only a timer that expires.
+  #[test]
+  fn watchdog_writes_the_result_and_exits_with_code_2() {
+    let dir = crate::test_support::TestDir::new("watchdog");
+    let file = dir.path().join("result.json");
+    let output = std::process::Command::new(env::current_exe().expect("test binary"))
+      .args(["--exact", "selfcheck::tests::watchdog_child_process", "--test-threads=1"])
+      .env(WATCHDOG_CHILD_FILE, &file)
+      .output()
+      .expect("child process");
+    assert_eq!(output.status.code(), Some(2), "{output:?}");
+    assert_eq!(
+      fs::read_to_string(&file).expect("the child wrote the result file"),
+      "{\n  \"abort\": \"the window did not report in time\",\n  \"pass\": false\n}"
+    );
+  }
+
+  const GLUE_CHILD_DIR: &str = "SSD_SELFCHECK_TEST_GLUE_DIR";
+  const GLUE_CHILD_HOME_ENV: &str = "SSD_SELFCHECK_TEST_GLUE_HOME_ENV";
+
+  /// Does something only as the child process of the `plan_from_env` tests. The child's `$HOME` is a folder inside
+  /// `GLUE_CHILD_DIR`, and it stops before any call that could write if the mock app resolves a folder outside it.
+  #[test]
+  fn plan_glue_child_process() {
+    let Some(dir) = env::var_os(GLUE_CHILD_DIR).map(PathBuf::from) else {
+      return;
+    };
+    let app = tauri::test::mock_builder()
+      .build(tauri::test::mock_context(tauri::test::noop_assets()))
+      .expect("mock app");
+    let resolved =
+      [app.path().home_dir().expect("home"), app.path().document_dir().expect("documents")];
+    if resolved.iter().any(|folder| !folder.starts_with(&dir)) {
+      eprintln!("the mock app resolved {resolved:?}, outside {dir:?}");
+      std::process::exit(99);
+    }
+    let result_file = dir.join("result.json");
+    let plan = match env::var(GLUE_CHILD_HOME_ENV) {
+      Ok(home_env) => plan_with_home(&app, result_file, home_env),
+      Err(_) => plan_from_env(&app, result_file),
+    };
+    fs::write(dir.join("plan.json"), plan.expect("plan").json).expect("plan.json");
+  }
+
+  struct GlueRun {
+    dir: crate::test_support::TestDir,
+    output: std::process::Output,
+  }
+
+  impl GlueRun {
+    fn home(&self) -> PathBuf {
+      self.dir.path().join("home")
+    }
+
+    fn result_file(&self) -> PathBuf {
+      self.dir.path().join("result.json")
+    }
+
+    fn written(&self, name: &str) -> Value {
+      let text = fs::read_to_string(self.dir.path().join(name)).unwrap_or_else(|error| {
+        panic!("{name}: {error}; child: {:?}", self.output);
+      });
+      serde_json::from_str(&text).expect("json")
+    }
+  }
+
+  /// Runs `plan_from_env` (or `plan_with_home` with `home_env`) in a child whose `$HOME` is `<dir>/home`, with the
+  /// extra mode and the extra folder (`<dir>/extra`) as asked. The variable names are written out here on purpose.
+  fn run_plan_glue(
+    label: &str,
+    mode: Option<&str>,
+    with_extra: bool,
+    home_env: Option<&str>,
+  ) -> GlueRun {
+    let dir = crate::test_support::TestDir::new(label);
+    fs::create_dir_all(dir.path().join("home")).expect("home");
+    let mut command = std::process::Command::new(env::current_exe().expect("test binary"));
+    command
+      .args(["--exact", "selfcheck::tests::plan_glue_child_process", "--test-threads=1"])
+      .env(GLUE_CHILD_DIR, dir.path())
+      .env("HOME", dir.path().join("home"))
+      .env_remove("SSD_FS_SELFCHECK_EXTRA_MODE")
+      .env_remove("SSD_FS_SELFCHECK_EXTRA")
+      .env_remove(GLUE_CHILD_HOME_ENV);
+    if let Some(mode) = mode {
+      command.env("SSD_FS_SELFCHECK_EXTRA_MODE", mode);
+    }
+    if with_extra {
+      command.env("SSD_FS_SELFCHECK_EXTRA", dir.path().join("extra"));
+    }
+    if let Some(home_env) = home_env {
+      command.env(GLUE_CHILD_HOME_ENV, home_env);
+    }
+    let output = command.output().expect("child process");
+    GlueRun { dir, output }
+  }
+
+  #[test]
+  fn plan_from_env_refuses_an_unknown_mode_with_the_text_and_code_3() {
+    let run = run_plan_glue("glue-mode", Some("grnat"), true, None);
+    assert_eq!(run.output.status.code(), Some(3), "{:?}", run.output);
+    assert_eq!(
+      fs::read_to_string(run.result_file()).expect("result file"),
+      "{\n  \"abort\": \"unknown SSD_FS_SELFCHECK_EXTRA_MODE value 'grnat', expected denied, grant or persisted\",\n  \
+       \"pass\": false\n}"
+    );
+    // The refusal comes before the fixtures: nothing was written, not even the extra folder.
+    assert!(!run.home().join("ssd-outside-secret.txt").exists());
+    assert!(!run.dir.path().join("extra").exists());
+  }
+
+  #[test]
+  fn plan_from_env_refuses_a_home_that_is_not_a_prefix_of_documents_with_code_3() {
+    let run = run_plan_glue("glue-home", Some("grant"), true, Some("/elsewhere"));
+    assert_eq!(run.output.status.code(), Some(3), "{:?}", run.output);
+    let result = run.written("result.json");
+    let documents = run.home().join("Documents");
+    assert_eq!(
+      result,
+      json!({
+        "pass": false,
+        "abort": "documentDir is outside $HOME, nothing was run",
+        "HOME": "/elsewhere",
+        "documentDir": documents,
+      })
+    );
+    assert!(!run.home().join("ssd-outside-secret.txt").exists());
+    assert!(!run.dir.path().join("extra").exists());
+  }
+
+  #[test]
+  fn plan_from_env_checks_the_mode_before_home() {
+    let run = run_plan_glue("glue-both", Some("grnat"), false, Some("/elsewhere"));
+    assert_eq!(run.output.status.code(), Some(3), "{:?}", run.output);
+    let result = run.written("result.json");
+    assert_eq!(
+      result["abort"],
+      json!(
+        "unknown SSD_FS_SELFCHECK_EXTRA_MODE value 'grnat', expected denied, grant or persisted"
+      )
+    );
+    assert_eq!(result.as_object().expect("object").len(), 2);
+  }
+
+  #[test]
+  fn plan_from_env_with_a_substituted_home_and_a_valid_mode_makes_the_plan_and_does_not_refuse() {
+    let run = run_plan_glue("glue-ok", Some("grant"), true, None);
+    assert_eq!(run.output.status.code(), Some(0), "{:?}", run.output);
+    assert!(!run.result_file().exists(), "a run that goes on writes no result file");
+    let plan = run.written("plan.json");
+    let home = run.home();
+    assert_eq!(plan["extraMode"], json!("grant"));
+    assert_eq!(plan["extra"], json!(run.dir.path().join("extra")));
+    assert_eq!(plan["home"], json!(home));
+    assert_eq!(plan["documents"], json!(home.join("Documents")));
+    assert_eq!(
+      plan["projectsRoot"],
+      json!(home.join("Documents").join("singularity-system-design"))
+    );
+    assert_eq!(fs::read_to_string(home.join("ssd-outside-secret.txt")).expect("secret"), "SECRET");
+    assert!(run.dir.path().join("extra").is_dir());
   }
 
   #[test]
