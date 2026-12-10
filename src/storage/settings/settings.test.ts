@@ -417,6 +417,23 @@ describe('saveSettings keeps what this build could not use', () => {
     expect(await fileOf(storage)).toMatchObject({ theme: 'dark', projectsRoot: '/work' });
   });
 
+  it('an export folder added after a failed first read is written, the rest of the file stays', async () => {
+    const storage = flakyRead();
+    await storage.mkdir('/cfg');
+    await storage.writeText(
+      PATH,
+      JSON.stringify({ formatVersion: 1, projectsRoot: '/work', exportFolders: { old: '/old' } }),
+    );
+    storage.failOn('readText');
+    const { settings, warnings } = await loadSettings(storage, PATH);
+    expect(warnings.map((w) => w.code)).toEqual(['unreadable']);
+    await saveSettings(storage, PATH, { ...settings, exportFolders: { added: '/added' } });
+    expect(await fileOf(storage)).toMatchObject({
+      projectsRoot: '/work',
+      exportFolders: { added: '/added' },
+    });
+  });
+
   it('a file that stays unreadable is written as before', async () => {
     const storage = flakyRead();
     await storage.mkdir('/cfg');
