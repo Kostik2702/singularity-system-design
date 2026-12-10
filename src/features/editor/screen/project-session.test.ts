@@ -246,6 +246,44 @@ describe('the exclusive operation', () => {
 
     expect(state(session).project.manifest.schemas[0]?.name).toBe('Delta');
   });
+
+  it('busy is set also when the notice was already empty: the second command meanwhile is ignored', async () => {
+    const { storage, session, ids, onDisk } = await setup();
+    expect(state(session).notice).toBeNull();
+    edit(session, 'Edited');
+    const file = holdSchemaFile(storage);
+
+    session.select(ids[1]!); // saves the open schema first: held on the disk
+    await file.reached;
+    expect(state(session).busy).toBe(true);
+    session.create('Gamma');
+    file.release();
+    await settleAll();
+    await session.unsavedWork.flush();
+
+    expect(opened(session).schemaId).toBe(ids[1]);
+    expect((await onDisk()).map((e) => e.entry)).toEqual(['Alpha', 'Beta']);
+  });
+
+  it('create twice in one tick makes one schema', async () => {
+    const { session, onDisk } = await setup();
+    session.create('Gamma');
+    session.create('Gamma');
+    await settleAll();
+    await session.unsavedWork.flush();
+
+    expect((await onDisk()).map((e) => e.entry)).toEqual(['Alpha', 'Beta', 'Gamma']);
+  });
+
+  it('control: create, wait, create again makes two, the second is not ignored once the first ended', async () => {
+    const { session, onDisk } = await setup();
+    session.create('Gamma');
+    await session.unsavedWork.flush();
+    session.create('Delta');
+    await session.unsavedWork.flush();
+
+    expect((await onDisk()).map((e) => e.entry)).toEqual(['Alpha', 'Beta', 'Gamma', 'Delta']);
+  });
 });
 
 describe('create, rename, remove', () => {
@@ -323,6 +361,26 @@ describe('create, rename, remove', () => {
     await settleAll();
 
     expect(opened(session).schemaId).toBe(ids[0]);
+  });
+
+  it('remove of the open middle schema of three opens the next one, not the previous', async () => {
+    const { session, ids } = await setup({ schemas: ['Alpha', 'Beta', 'Gamma'] });
+    session.select(ids[1]!);
+    await settleAll();
+    session.remove(ids[1]!);
+    await settleAll();
+
+    expect(opened(session).schemaId).toBe(ids[2]);
+  });
+
+  it('remove of the open last schema of three opens the previous one', async () => {
+    const { session, ids } = await setup({ schemas: ['Alpha', 'Beta', 'Gamma'] });
+    session.select(ids[2]!);
+    await settleAll();
+    session.remove(ids[2]!);
+    await settleAll();
+
+    expect(opened(session).schemaId).toBe(ids[1]);
   });
 
   it('remove of the only schema leaves nothing open', async () => {
@@ -534,6 +592,29 @@ describe('unsavedWork', () => {
     const file = holdSchemaFile(storage);
     manifest.release();
     await file.reached; // the creation is done, the session is replaced, its write is on the disk
+    await settleAll();
+    expect(opened(session)).not.toBe(replaced);
+    expect(close.settled()).toBe(false);
+
+    file.release();
+    await close.result;
+    expect(close.settled()).toBe(true);
+    expect(replaced.persistence.hasUnsavedChanges()).toBe(false);
+  });
+
+  it('a close during a select waits for the write of the replaced schema that was queued while the other one loads', async () => {
+    const { storage, session, ids, requestClose } = await setup();
+    const replaced = opened(session);
+    const read = storage.hold('readText', (path) => path.includes('/schemas/'));
+    session.select(ids[1]!); // nothing unsaved: the switch goes straight to loading Beta, which is held
+    await read.reached;
+    const close = requestClose(); // the queue is empty now
+
+    edit(session, 'Late');
+    const file = holdSchemaFile(storage);
+    void replaced.persistence.save(); // queued after the close was asked, not awaited by the switch
+    read.release();
+    await file.reached;
     await settleAll();
     expect(opened(session)).not.toBe(replaced);
     expect(close.settled()).toBe(false);

@@ -1,0 +1,88 @@
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { MemoryStorage } from '../../../storage/adapters/memory/memory-storage';
+import {
+  createProject,
+  createSchema,
+  loadSchema,
+  openProject,
+  type Project,
+} from '../../../storage/projects';
+import { ScriptedStorage } from '../../../storage/testing/scripted-storage';
+import { drainInAct } from '../../app-context/test-support';
+import { useEditorSession } from './use-editor-session';
+
+afterEach(cleanup);
+
+const NOW = () => new Date(2020, 0, 2, 12);
+
+async function makeProject() {
+  const storage = new ScriptedStorage(new MemoryStorage());
+  const created = await createProject(storage, '/p', 'Chat', { now: NOW });
+  if (!created.ok) throw new Error('setup');
+  let project: Project = created.value;
+  const ids: string[] = [];
+  for (const name of ['Alpha', 'Beta']) {
+    const next = await createSchema(storage, project, name, { now: NOW });
+    if (!next.ok) throw new Error('setup');
+    project = next.value.project;
+    ids.push(next.value.schema.id);
+  }
+  /** The nodes the schema file of the first schema holds on the disk. */
+  const nodesOnDisk = async () => {
+    const opened = await openProject(storage, project.dir);
+    if (!opened.ok) throw new Error('reopen');
+    const loaded = await loadSchema(storage, opened.value, ids[0]!);
+    if (!loaded.ok) throw new Error('reload');
+    return loaded.value.nodes.map((n) => n.id).join(',');
+  };
+  return { storage, project, nodesOnDisk };
+}
+
+describe('the callbacks given on a later render', () => {
+  it('onLeave of the later render is the one called', async () => {
+    const { storage, project } = await makeProject();
+    const first = vi.fn();
+    const second = vi.fn();
+    const getAutosave = () => false;
+    const hook = renderHook(
+      ({ onLeave }: { onLeave: () => void }) =>
+        useEditorSession({ storage, initial: project, getAutosave, onLeave }),
+      { initialProps: { onLeave: first } },
+    );
+    await waitFor(() => expect(hook.result.current.session).not.toBeNull());
+
+    hook.rerender({ onLeave: second });
+    act(() => hook.result.current.leave());
+    await drainInAct();
+
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledTimes(1);
+  });
+
+  it('getAutosave of the later render decides the flush of the open schema', async () => {
+    const { storage, project, nodesOnDisk } = await makeProject();
+    const onLeave = vi.fn();
+    const hook = renderHook(
+      ({ getAutosave }: { getAutosave: () => boolean }) =>
+        useEditorSession({ storage, initial: project, getAutosave, onLeave }),
+      { initialProps: { getAutosave: (): boolean => false } },
+    );
+    await waitFor(() => expect(hook.result.current.session).not.toBeNull());
+    act(() =>
+      hook.result.current.session!.store.getState().dispatch({
+        type: 'addNode',
+        args: { id: 'edited', type: 'cache', name: 'edited', position: { x: 0, y: 0 } },
+      }),
+    );
+    const key = hook.result.current.session!.key;
+    expect(await nodesOnDisk()).toBe(''); // autosave is off: nothing written yet
+
+    hook.rerender({ getAutosave: () => true });
+    await act(() => hook.result.current.unsavedWork.flush());
+
+    expect(hook.result.current.session?.key).toBe(key);
+    expect(hook.result.current.unsavedWork.hasUnsavedChanges()).toBe(false);
+    expect(await nodesOnDisk()).toBe('edited');
+  });
+});
