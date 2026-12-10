@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { StorageError } from '../../errors';
-import type { StorageErrorCode } from '../../errors';
+import { codeOf } from '../../testing/results';
 import { describeStorageContract } from '../contract';
 import { fake, fsModule, ipc } from './fake-plugin-fs';
 import { createTauriStorage, pickDirectory } from './index';
@@ -12,16 +12,6 @@ describeStorageContract('tauri', () => {
   fake.reset();
   return { adapter: createTauriStorage(), root: '/work' };
 });
-
-async function codeOf(promise: Promise<unknown>): Promise<StorageErrorCode | 'resolved'> {
-  try {
-    await promise;
-    return 'resolved';
-  } catch (error) {
-    if (!(error instanceof StorageError)) throw error;
-    return error.code;
-  }
-}
 
 async function errorOf(promise: Promise<unknown>): Promise<StorageError> {
   try {
@@ -173,7 +163,7 @@ describe('tauri storage: plugin errors become StorageError', () => {
     await storage.mkdir('/work/d');
     fake.failOn('readDir');
     fake.failOn('mkdir');
-    fake.failOn('remove');
+    fake.failOn('remove_entry');
     expect(await codeOf(storage.list('/work/d'))).toBe('io');
     expect(await codeOf(storage.mkdir('/work/new'))).toBe('io');
     expect(await codeOf(storage.remove('/work/d'))).toBe('io');

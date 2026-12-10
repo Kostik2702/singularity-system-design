@@ -1,5 +1,6 @@
 import { produce } from 'immer';
 import { afterEach, describe, expect, it } from 'vitest';
+import { abcSchema } from '../fixtures';
 import { parseSchemaFile } from '../schema/parse';
 import type { SchemaFile } from '../schema/format';
 import {
@@ -16,27 +17,13 @@ import {
   type ModelErrorCode,
 } from './index';
 
-const base = (): SchemaFile => ({
-  formatVersion: 1,
-  id: 'sch_1',
-  kind: 'architecture',
-  name: 'Overview',
-  extra: 'schema-extra',
-  nodes: [
-    { id: 'a', type: 'client', name: 'A', futureNode: 1 },
-    { id: 'b', type: 'service', name: 'B', description: 'desc', props: { tech: 'Go' } },
-    { id: 'c', type: 'db', name: 'C' },
-  ],
-  edges: [
-    { id: 'e1', type: 'http', from: { node: 'a' }, to: { node: 'b' }, futureEdge: true },
-    { id: 'e2', type: 'http', from: { node: 'b' }, to: { node: 'c' }, name: 'Q', description: 'd' },
-    { id: 'e3', type: 'http', from: { node: 'a' }, to: { node: 'c' } },
-  ],
-  layout: {
-    nodes: { a: { x: 1, y: 2 }, b: { x: 3, y: 4 }, c: { x: 5, y: 6 } },
-    edges: { e1: { waypoints: [] }, e2: { waypoints: [{ x: 9, y: 9 }] }, e3: { waypoints: [] } },
-  },
-});
+const base = (): SchemaFile => {
+  const schema = abcSchema();
+  schema.extra = 'schema-extra';
+  schema.nodes[0]!.futureNode = 1;
+  schema.edges[0]!.futureEdge = true;
+  return schema;
+};
 
 type Op = (d: SchemaFile) => void;
 

@@ -1,6 +1,7 @@
 import { applyPatches, enablePatches, produceWithPatches, type Patch } from 'immer';
 import { describe, expect, it } from 'vitest';
 import type { SchemaFile } from '../../model';
+import { bigSchema as bigNodes } from '../../model/fixtures';
 import { applyCommand } from './commands';
 import { packPatches, unpackPatches } from './history-patches';
 
@@ -114,24 +115,8 @@ describe('the history entry of setEdgeWaypoints', () => {
 });
 
 const TOTAL = 500;
-function bigSchema(): SchemaFile {
-  const nodes: SchemaFile['nodes'] = [];
-  const layout: SchemaFile['layout'] = { nodes: {}, edges: {} };
-  for (let i = 0; i < TOTAL; i++) {
-    const id = `n_${i.toString(36).padStart(8, 'k')}`;
-    nodes.push({ id, type: 'service', name: `Node ${i}` });
-    layout.nodes[id] = { x: (i % 25) * 240, y: Math.floor(i / 25) * 160 };
-  }
-  return {
-    formatVersion: 1,
-    id: 'sch_big',
-    kind: 'architecture',
-    name: 'Big',
-    nodes,
-    edges: [],
-    layout,
-  };
-}
+const bigSchema = (): SchemaFile =>
+  bigNodes(TOTAL, 0, (i) => `n_${i.toString(36).padStart(8, 'k')}`);
 
 describe('the history entry of a move of 500 nodes', () => {
   it('weighs at most 50 KB as JSON, a fraction of the raw patches, and replays to the same schema', () => {

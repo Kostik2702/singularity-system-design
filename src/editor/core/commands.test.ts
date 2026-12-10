@@ -1,6 +1,7 @@
 import { enablePatches, produce, produceWithPatches } from 'immer';
 import { describe, expect, it } from 'vitest';
 import type { SchemaFile } from '../../model';
+import { blankSchema } from '../../model/fixtures';
 import { ModelError } from '../../model/ops';
 import {
   applyCommand,
@@ -123,18 +124,15 @@ describe('isGestureCommand', () => {
 });
 
 describe('applyCommand: setEdgeWaypoints', () => {
-  const schema = (): SchemaFile => ({
-    formatVersion: 1,
-    id: 'sch_1',
-    kind: 'architecture',
-    name: 'S',
-    nodes: [
-      { id: 'a', type: 'client', name: 'A' },
-      { id: 'b', type: 'service', name: 'B' },
-    ],
-    edges: [{ id: 'e1', type: 'http', from: { node: 'a' }, to: { node: 'b' } }],
-    layout: { nodes: {}, edges: {} },
-  });
+  const schema = (): SchemaFile =>
+    blankSchema({
+      name: 'S',
+      nodes: [
+        { id: 'a', type: 'client', name: 'A' },
+        { id: 'b', type: 'service', name: 'B' },
+      ],
+      edges: [{ id: 'e1', type: 'http', from: { node: 'a' }, to: { node: 'b' } }],
+    });
 
   it('sets the waypoints of the edge in the layout', () => {
     const next = produce(schema(), (d) => applyCommand(d, waypoints('e1', 1, 2)));
@@ -184,10 +182,7 @@ describe('applyCommand: setEdgeWaypoints', () => {
 });
 
 describe('deleteSelection', () => {
-  const schema: SchemaFile = {
-    formatVersion: 1,
-    id: 'sch_1',
-    kind: 'architecture',
+  const schema: SchemaFile = blankSchema({
     name: 'S',
     nodes: [
       { id: 'a', type: 'client', name: 'A' },
@@ -198,8 +193,7 @@ describe('deleteSelection', () => {
       { id: 'e1', type: 'http', from: { node: 'a' }, to: { node: 'b' } },
       { id: 'e2', type: 'http', from: { node: 'b' }, to: { node: 'c' } },
     ],
-    layout: { nodes: {}, edges: {} },
-  };
+  });
 
   function sent(target: { nodes: string[]; edges: string[] }, accept = () => true) {
     const commands: EditorCommand[] = [];

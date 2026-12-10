@@ -180,8 +180,7 @@ export const ipc = {
       if (command === 'remove_entry') {
         const path = (args as { path?: unknown } | undefined)?.path;
         if (typeof path !== 'string') throw new Error('remove_entry: a path is required');
-        // The adapter's removal used to be the plugin's `remove`; a failure injected for `remove` still means that.
-        checkInjected('remove', path);
+        checkInjected('remove_entry', path);
         removeTree(path);
         return;
       }
@@ -214,7 +213,7 @@ export const fake = {
   },
   /** Makes plugin function `fn` reject for paths accepted by `match`; returns the error it will throw. */
   failOn(
-    fn: keyof typeof fsModule | 'write_file_atomic',
+    fn: keyof typeof fsModule | 'write_file_atomic' | 'remove_entry',
     match: (path: string) => boolean = () => true,
   ): Error {
     const error = new Error(`injected ${fn} failure`);

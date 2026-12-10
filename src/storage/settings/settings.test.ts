@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { MemoryStorage } from '../adapters/memory/memory-storage';
+import type { StorageAdapter } from '../adapter';
 import { StorageError } from '../errors';
+import { ScriptedStorage } from '../testing/scripted-storage';
 import { DEFAULT_SETTINGS, loadSettings, saveSettings } from './index';
 import type { Settings } from './index';
 
@@ -285,16 +287,7 @@ describe('saveSettings', () => {
   });
 });
 
-class FlakyReadStorage extends MemoryStorage {
-  failReads = 0;
-  override async readText(path: string): Promise<string> {
-    if (this.failReads > 0) {
-      this.failReads -= 1;
-      throw new StorageError('io', 'read failed once');
-    }
-    return super.readText(path);
-  }
-}
+const flakyRead = (): ScriptedStorage<MemoryStorage> => new ScriptedStorage(new MemoryStorage());
 
 describe('saveSettings keeps what this build could not use', () => {
   const FOREIGN = JSON.stringify({
@@ -306,7 +299,7 @@ describe('saveSettings keeps what this build could not use', () => {
     zoom: 3,
   });
 
-  async function fileOf(storage: MemoryStorage): Promise<Record<string, unknown>> {
+  async function fileOf(storage: StorageAdapter): Promise<Record<string, unknown>> {
     return JSON.parse(await storage.readText(PATH)) as Record<string, unknown>;
   }
 
@@ -400,13 +393,13 @@ describe('saveSettings keeps what this build could not use', () => {
   });
 
   it('a read that failed once does not let the next save wipe the healthy file', async () => {
-    const storage = new FlakyReadStorage();
+    const storage = flakyRead();
     await storage.mkdir('/cfg');
     await storage.writeText(
       PATH,
       JSON.stringify({ formatVersion: 1, language: 'ru', projectsRoot: '/work', zoom: 3 }),
     );
-    storage.failReads = 1;
+    storage.failOn('readText');
     const { settings, warnings } = await loadSettings(storage, PATH);
     expect(warnings.map((w) => w.code)).toEqual(['unreadable']);
     expect(settings).toEqual(DEFAULT_SETTINGS);
@@ -425,12 +418,12 @@ describe('saveSettings keeps what this build could not use', () => {
   });
 
   it('a file that stays unreadable is written as before', async () => {
-    const storage = new FlakyReadStorage();
+    const storage = flakyRead();
     await storage.mkdir('/cfg');
     await storage.writeText(PATH, JSON.stringify({ projectsRoot: '/work' }));
-    storage.failReads = 1;
+    storage.failOn('readText');
     const { settings } = await loadSettings(storage, PATH);
-    storage.failReads = 1; // the look before the save fails too
+    storage.failOn('readText'); // the look before the save fails too
     await saveSettings(storage, PATH, { ...settings, theme: 'light' });
     expect(await fileOf(storage)).toMatchObject({ theme: 'light', projectsRoot: null });
   });

@@ -1,45 +1,43 @@
 import { describe, expect, it } from 'vitest';
 import type { SchemaFile } from '../../model';
+import { blankSchema } from '../../model/fixtures';
 import { serializeSchema } from '../../storage/serialization';
 import type { EditorCommand } from './commands';
 import { createEditorStore, type EditorStore } from './store';
 
-const schema = (): SchemaFile => ({
-  formatVersion: 1,
-  id: 'sch_1',
-  kind: 'architecture',
-  name: 'Overview',
-  nodes: [
-    { id: 'n1', type: 'client', name: 'N1' },
-    { id: 'n2', type: 'service', name: 'N2', props: { z: 1, a: 2 } },
-    { id: 'n3', type: 'service', name: 'N3' },
-    { id: 'n4', type: 'db', name: 'N4' },
-    { id: 'n5', type: 'db', name: 'N5' },
-  ],
-  edges: [
-    { id: 'e1', type: 'http', from: { node: 'n1' }, to: { node: 'n2' } },
-    { id: 'e2', type: 'http', from: { node: 'n2' }, to: { node: 'n3' } },
-    { id: 'e3', type: 'http', from: { node: 'n3' }, to: { node: 'n4' } },
-    { id: 'e4', type: 'http', from: { node: 'n4' }, to: { node: 'n5' } },
-    { id: 'e5', type: 'http', from: { node: 'n1' }, to: { node: 'n5' } },
-  ],
-  layout: {
-    nodes: {
-      n1: { x: 1, y: 1 },
-      n2: { x: 2, y: 2 },
-      n3: { x: 3, y: 3 },
-      n4: { x: 4, y: 4 },
-      n5: { x: 5, y: 5 },
+const schema = (): SchemaFile =>
+  blankSchema({
+    nodes: [
+      { id: 'n1', type: 'client', name: 'N1' },
+      { id: 'n2', type: 'service', name: 'N2', props: { z: 1, a: 2 } },
+      { id: 'n3', type: 'service', name: 'N3' },
+      { id: 'n4', type: 'db', name: 'N4' },
+      { id: 'n5', type: 'db', name: 'N5' },
+    ],
+    edges: [
+      { id: 'e1', type: 'http', from: { node: 'n1' }, to: { node: 'n2' } },
+      { id: 'e2', type: 'http', from: { node: 'n2' }, to: { node: 'n3' } },
+      { id: 'e3', type: 'http', from: { node: 'n3' }, to: { node: 'n4' } },
+      { id: 'e4', type: 'http', from: { node: 'n4' }, to: { node: 'n5' } },
+      { id: 'e5', type: 'http', from: { node: 'n1' }, to: { node: 'n5' } },
+    ],
+    layout: {
+      nodes: {
+        n1: { x: 1, y: 1 },
+        n2: { x: 2, y: 2 },
+        n3: { x: 3, y: 3 },
+        n4: { x: 4, y: 4 },
+        n5: { x: 5, y: 5 },
+      },
+      edges: {
+        e1: { waypoints: [] },
+        e2: { waypoints: [{ x: 7, y: 7 }] },
+        e3: { waypoints: [] },
+        e4: { waypoints: [] },
+        e5: { waypoints: [] },
+      },
     },
-    edges: {
-      e1: { waypoints: [] },
-      e2: { waypoints: [{ x: 7, y: 7 }] },
-      e3: { waypoints: [] },
-      e4: { waypoints: [] },
-      e5: { waypoints: [] },
-    },
-  },
-});
+  });
 
 // Middle elements, so a restored key cannot land in its old place by accident.
 const COMMANDS: [string, EditorCommand][] = [

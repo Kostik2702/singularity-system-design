@@ -3,8 +3,9 @@ import { isTempFileName } from '../adapters/temp-file-name';
 import { fake, fsModule, ipc } from '../adapters/tauri/fake-plugin-fs';
 import { createTauriStorage } from '../adapters/tauri';
 import type { StorageAdapter } from '../adapter';
+import { unwrap } from '../testing/results';
 import { createProject, createSchema, listProjects, openProject } from './index';
-import type { Project, ProjectResult } from './index';
+import type { Project } from './index';
 
 vi.mock(
   '@tauri-apps/plugin-fs',
@@ -13,11 +14,6 @@ vi.mock(
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn() }));
 
 const ROOT = '/work/projects';
-
-function unwrap<T>(result: ProjectResult<T>): T {
-  if (!result.ok) throw new Error(`expected ok, got ${JSON.stringify(result.error)}`);
-  return result.value;
-}
 
 const LEFTOVERS = ['.project.json.k1a.tmp', '.extra.json.zz9.tmp'];
 const SCHEMA_LEFTOVERS = ['.a.json.k1b.tmp', '.b.json.k2.tmp'];
@@ -124,7 +120,7 @@ describe('openProject with the Tauri adapter: leftover temporary files', () => {
 
   it('a failed removal does not fail openProject or change its result; the other leftovers still go', async () => {
     const { storage, project } = await setup();
-    fake.failOn('remove', (path) => path.endsWith('/.project.json.k1a.tmp'));
+    fake.failOn('remove_entry', (path) => path.endsWith('/.project.json.k1a.tmp'));
     ipc.invoke.mockClear();
 
     expect(unwrap(await openProject(storage, project.dir))).toEqual(project);

@@ -1,17 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SchemaFile } from '../../model';
+import { blankSchema } from '../../model/fixtures';
 import { createEditorStore, type EditorStore } from '../core/store';
 import { AUTOSAVE_DELAY_MS, createPersistence, type PersistenceStatus } from './persistence';
 
-const base = (): SchemaFile => ({
-  formatVersion: 1,
-  id: 'sch_1',
-  kind: 'architecture',
-  name: 'v0',
-  nodes: [{ id: 'a', type: 'client', name: 'A' }],
-  edges: [],
-  layout: { nodes: { a: { x: 1, y: 2 } }, edges: {} },
-});
+const base = (): SchemaFile =>
+  blankSchema({
+    name: 'v0',
+    nodes: [{ id: 'a', type: 'client', name: 'A' }],
+    layout: { nodes: { a: { x: 1, y: 2 } }, edges: {} },
+  });
 
 interface WriteCall {
   schema: SchemaFile;

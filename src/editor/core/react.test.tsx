@@ -1,20 +1,12 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { SchemaFile } from '../../model';
+import { blankSchema } from '../../model/fixtures';
 import { EditorProvider, useEditor } from './react';
 import { createEditorStore } from './store';
 
 afterEach(cleanup);
 
-const schema = (): SchemaFile => ({
-  formatVersion: 1,
-  id: 'sch_1',
-  kind: 'architecture',
-  name: 'Overview',
-  nodes: [],
-  edges: [],
-  layout: { nodes: {}, edges: {} },
-});
+const schema = blankSchema;
 
 function Name() {
   const name = useEditor((s) => s.schema.name);

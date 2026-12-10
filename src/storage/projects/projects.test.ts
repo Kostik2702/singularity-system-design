@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { SchemaFile } from '../../model';
 import { MemoryStorage } from '../adapters/memory/memory-storage';
+import type { StorageAdapter } from '../adapter';
 import { StorageError } from '../errors';
+import { ScriptedStorage } from '../testing/scripted-storage';
+import { unwrap } from '../testing/results';
 import {
   createProject,
   createSchema,
@@ -12,7 +15,7 @@ import {
   renameSchema,
   saveSchema,
 } from './index';
-import type { Project, ProjectResult } from './index';
+import type { Project } from './index';
 
 const ROOT = '/projects';
 const T0 = '2026-01-01T00:00:00.000Z';
@@ -21,26 +24,8 @@ const T2 = '2026-01-03T06:07:08.000Z';
 const T3 = '2026-01-04T09:10:11.000Z';
 const at = (iso: string): { now: () => Date } => ({ now: () => new Date(iso) });
 
-/** Fails writes and removals on demand, to prove the order of operations on disk. */
-class FlakyStorage extends MemoryStorage {
-  failWrite: ((path: string) => boolean) | null = null;
-  failRemove = false;
-
-  override async writeText(path: string, text: string): Promise<void> {
-    if (this.failWrite?.(path)) throw new StorageError('io', 'injected write failure', { path });
-    return super.writeText(path, text);
-  }
-
-  override async remove(path: string): Promise<void> {
-    if (this.failRemove) throw new StorageError('io', 'injected remove failure', { path });
-    return super.remove(path);
-  }
-}
-
-function unwrap<T>(result: ProjectResult<T>): T {
-  if (!result.ok) throw new Error(`expected ok, got ${JSON.stringify(result.error)}`);
-  return result.value;
-}
+/** Memory storage whose writes, removals and listings the test can make fail, to prove the order of operations on disk. */
+const scripted = (): ScriptedStorage<MemoryStorage> => new ScriptedStorage(new MemoryStorage());
 
 function deepFreeze<T>(value: T): T {
   if (typeof value === 'object' && value !== null && !Object.isFrozen(value)) {
@@ -50,14 +35,14 @@ function deepFreeze<T>(value: T): T {
   return value;
 }
 
-async function setup<S extends MemoryStorage>(
+async function setup<S extends StorageAdapter>(
   storage: S,
 ): Promise<{ storage: S; project: Project }> {
   const project = unwrap(await createProject(storage, ROOT, 'Chat App', at(T0)));
   return { storage, project };
 }
 
-const names = async (storage: MemoryStorage, dir: string): Promise<string[]> =>
+const names = async (storage: StorageAdapter, dir: string): Promise<string[]> =>
   (await storage.list(dir)).map((entry) => entry.name);
 
 const isProject = (path: string): boolean => path.endsWith('/project.json');
@@ -146,14 +131,14 @@ describe('createProject', () => {
   });
 
   it('a failure while writing project.json leaves a folder that listProjects ignores', async () => {
-    const storage = new FlakyStorage();
-    storage.failWrite = isProject;
+    const storage = scripted();
+    storage.failOn('writeText', isProject, Infinity);
     const result = await createProject(storage, ROOT, 'Chat App');
     expect(result).toEqual({
       ok: false,
       error: { code: 'io', path: '/projects/chat-app/project.json', storageCode: 'io' },
     });
-    storage.failWrite = null;
+    storage.clearFailures();
     expect(unwrap(await listProjects(storage, ROOT))).toEqual([]);
   });
 });
@@ -272,27 +257,17 @@ describe('listProjects', () => {
   });
 
   it('fails with io when listing the root is refused', async () => {
-    class DeniedRoot extends MemoryStorage {
-      override async list(path: string): ReturnType<MemoryStorage['list']> {
-        throw new StorageError('io', 'injected list failure', { path });
-      }
-    }
-    expect(await listProjects(new DeniedRoot(), ROOT)).toEqual({
+    const storage = scripted();
+    storage.failOn('list', undefined, Infinity);
+    expect(await listProjects(storage, ROOT)).toEqual({
       ok: false,
       error: { code: 'io', path: ROOT, storageCode: 'io' },
     });
   });
 
   it('does not throw when exists fails for one project: that entry has an error, the rest are listed', async () => {
-    class BrokenExists extends MemoryStorage {
-      override async exists(path: string): Promise<boolean> {
-        if (path === '/projects/b/project.json') {
-          throw new StorageError('io', 'injected exists failure', { path });
-        }
-        return super.exists(path);
-      }
-    }
-    const storage = new BrokenExists();
+    const storage = scripted();
+    storage.failOn('exists', (path) => path === '/projects/b/project.json', Infinity);
     const a = unwrap(await createProject(storage, ROOT, 'a', at(T0)));
     unwrap(await createProject(storage, ROOT, 'b', at(T0)));
     const c = unwrap(await createProject(storage, ROOT, 'c', at(T1)));
@@ -456,8 +431,8 @@ describe('createSchema', () => {
   });
 
   it('writes the schema file first: when project.json fails, the file is there and the project is unchanged', async () => {
-    const { storage, project } = await setup(new FlakyStorage());
-    storage.failWrite = isProject;
+    const { storage, project } = await setup(scripted());
+    storage.failOn('writeText', isProject, Infinity);
 
     const result = await createSchema(storage, project, 'Overview', at(T1));
 
@@ -466,13 +441,13 @@ describe('createSchema', () => {
       error: { code: 'io', path: '/projects/chat-app/project.json', storageCode: 'io' },
     });
     expect(await names(storage, '/projects/chat-app/schemas')).toEqual(['overview.json']);
-    storage.failWrite = null;
+    storage.clearFailures();
     expect(unwrap(await openProject(storage, project.dir))).toEqual(project);
   });
 
   it('when the schema file fails, project.json is not touched and no entry appears', async () => {
-    const { storage, project } = await setup(new FlakyStorage());
-    storage.failWrite = isSchemaFile;
+    const { storage, project } = await setup(scripted());
+    storage.failOn('writeText', isSchemaFile, Infinity);
     const before = await storage.readText('/projects/chat-app/project.json');
 
     const result = await createSchema(storage, project, 'Overview', at(T1));
@@ -560,14 +535,14 @@ describe('renameSchema', () => {
   });
 
   it('when project.json fails, the manifest on disk keeps the old name and every entry still has its file', async () => {
-    const { storage, project } = await setup(new FlakyStorage());
+    const { storage, project } = await setup(scripted());
     const created = unwrap(await createSchema(storage, project, 'Overview', at(T1)));
-    storage.failWrite = isProject;
+    storage.failOn('writeText', isProject, Infinity);
 
     const result = await renameSchema(storage, created.project, created.schema.id, 'New', at(T2));
 
     expect(result).toMatchObject({ ok: false, error: { code: 'io' } });
-    storage.failWrite = null;
+    storage.clearFailures();
     expect(unwrap(await openProject(storage, project.dir))).toEqual(created.project);
     expect(unwrap(await loadSchema(storage, created.project, created.schema.id)).id).toBe(
       created.schema.id,
@@ -575,19 +550,19 @@ describe('renameSchema', () => {
   });
 
   it('when project.json fails, the schema file goes back byte for byte, so both names stay the old one', async () => {
-    const { storage, project } = await setup(new FlakyStorage());
+    const { storage, project } = await setup(scripted());
     const created = unwrap(await createSchema(storage, project, 'Overview', at(T1)));
     const file = '/projects/chat-app/schemas/overview.json';
     // Unknown field and odd formatting: only the raw text restores these.
     const raw = `{ "extra": [1,  2],\n${(await storage.readText(file)).trimStart().slice(1)}`;
     await storage.writeText(file, raw);
     const manifestBefore = await storage.readText('/projects/chat-app/project.json');
-    storage.failWrite = isProject;
+    storage.failOn('writeText', isProject, Infinity);
 
     const result = await renameSchema(storage, created.project, created.schema.id, 'New', at(T2));
 
     expect(result).toMatchObject({ ok: false, error: { code: 'io' } });
-    storage.failWrite = null;
+    storage.clearFailures();
     expect(await storage.readText(file)).toBe(raw);
     expect(await storage.readText('/projects/chat-app/project.json')).toBe(manifestBefore);
     const reopened = unwrap(await openProject(storage, project.dir));
@@ -596,9 +571,9 @@ describe('renameSchema', () => {
   });
 
   it('when the rollback fails too, the original project.json error comes back and nothing throws', async () => {
-    const { storage, project } = await setup(new FlakyStorage());
+    const { storage, project } = await setup(scripted());
     const created = unwrap(await createSchema(storage, project, 'Overview', at(T1)));
-    storage.failWrite = isProject;
+    storage.failOn('writeText', isProject, Infinity);
     const manifestWrite = storage.writeText.bind(storage);
     let schemaWrites = 0;
     storage.writeText = async (path, text) => {
@@ -618,7 +593,7 @@ describe('renameSchema', () => {
 });
 
 describe('deleteSchema', () => {
-  async function twoSchemas<S extends MemoryStorage>(storage: S) {
+  async function twoSchemas<S extends StorageAdapter>(storage: S) {
     const { project } = await setup(storage);
     const first = unwrap(await createSchema(storage, project, 'Overview', at(T1)));
     const second = unwrap(await createSchema(storage, first.project, 'Messages', at(T1)));
@@ -662,13 +637,13 @@ describe('deleteSchema', () => {
   });
 
   it('updates project.json first: when it fails, the file is still there and the entry too', async () => {
-    const { storage, project, first } = await twoSchemas(new FlakyStorage());
-    storage.failWrite = isProject;
+    const { storage, project, first } = await twoSchemas(scripted());
+    storage.failOn('writeText', isProject, Infinity);
 
     const result = await deleteSchema(storage, project, first.id, at(T2));
 
     expect(result).toMatchObject({ ok: false, error: { code: 'io' } });
-    storage.failWrite = null;
+    storage.clearFailures();
     expect(await names(storage, '/projects/chat-app/schemas')).toEqual([
       'messages.json',
       'overview.json',
@@ -677,8 +652,8 @@ describe('deleteSchema', () => {
   });
 
   it('when removing the file fails, the project is already consistent; the stray file is not reused', async () => {
-    const { storage, project, first, second } = await twoSchemas(new FlakyStorage());
-    storage.failRemove = true;
+    const { storage, project, first, second } = await twoSchemas(scripted());
+    storage.failOn('remove', undefined, Infinity);
 
     const next = unwrap(await deleteSchema(storage, project, first.id, at(T2)));
 
@@ -690,7 +665,7 @@ describe('deleteSchema', () => {
       'messages.json',
       'overview.json',
     ]);
-    storage.failRemove = false;
+    storage.clearFailures();
     const again = unwrap(await createSchema(storage, next, 'Overview', at(T3)));
     expect(again.project.manifest.schemas[1]?.file).toBe('schemas/overview-2.json');
   });
@@ -805,9 +780,9 @@ describe('loadSchema and saveSchema', () => {
   });
 
   it('a failed write leaves the old file and the old updatedAt', async () => {
-    const { storage, project } = await setup(new FlakyStorage());
+    const { storage, project } = await setup(scripted());
     const created = unwrap(await createSchema(storage, project, 'Overview', at(T1)));
-    storage.failWrite = isSchemaFile;
+    storage.failOn('writeText', isSchemaFile, Infinity);
 
     const result = await saveSchema(
       storage,
@@ -817,7 +792,7 @@ describe('loadSchema and saveSchema', () => {
     );
 
     expect(result).toMatchObject({ ok: false, error: { code: 'io' } });
-    storage.failWrite = null;
+    storage.clearFailures();
     expect(unwrap(await openProject(storage, project.dir))).toEqual(created.project);
     expect(unwrap(await loadSchema(storage, created.project, created.schema.id))).toEqual(
       created.schema,
@@ -825,7 +800,7 @@ describe('loadSchema and saveSchema', () => {
   });
 
   it('when project.json fails, the schema file keeps the new data and the next save aligns the name', async () => {
-    const { storage, project } = await setup(new FlakyStorage());
+    const { storage, project } = await setup(scripted());
     const created = unwrap(await createSchema(storage, project, 'Overview', at(T1)));
     const edited: SchemaFile = {
       ...created.schema,
@@ -833,12 +808,12 @@ describe('loadSchema and saveSchema', () => {
       nodes: [{ id: 'n_ui', type: 'client', name: 'Chat UI' }],
       layout: { nodes: { n_ui: { x: 72, y: 268 } }, edges: {} },
     };
-    storage.failWrite = isProject;
+    storage.failOn('writeText', isProject, Infinity);
 
     const result = await saveSchema(storage, created.project, edited, at(T2));
 
     expect(result).toMatchObject({ ok: false, error: { code: 'io' } });
-    storage.failWrite = null;
+    storage.clearFailures();
     const reopened = unwrap(await openProject(storage, project.dir));
     expect(reopened).toEqual(created.project);
     expect(unwrap(await loadSchema(storage, reopened, edited.id))).toEqual(edited);
@@ -970,7 +945,7 @@ describe('the whole round trip', () => {
 describe('the date of a schema entry', () => {
   const MANIFEST = '/projects/chat-app/project.json';
 
-  async function twoSchemas<S extends MemoryStorage>(storage: S) {
+  async function twoSchemas<S extends StorageAdapter>(storage: S) {
     const { project } = await setup(storage);
     const first = unwrap(await createSchema(storage, project, 'Overview', at(T1)));
     const second = unwrap(await createSchema(storage, first.project, 'Messages', at(T2)));
@@ -1056,14 +1031,14 @@ describe('the date of a schema entry', () => {
   });
 
   it('when project.json cannot be written, renameSchema leaves the old dates on disk', async () => {
-    const { storage, project, first } = await twoSchemas(new FlakyStorage());
+    const { storage, project, first } = await twoSchemas(scripted());
     const before = await storage.readText(MANIFEST);
-    storage.failWrite = isProject;
+    storage.failOn('writeText', isProject, Infinity);
 
     const result = await renameSchema(storage, project, first.id, 'Big', at(T3));
 
     expect(result.ok).toBe(false);
-    storage.failWrite = null;
+    storage.clearFailures();
     expect(await storage.readText(MANIFEST)).toBe(before);
     const reopened = unwrap(await openProject(storage, project.dir));
     expect(reopened.manifest.schemas.map((entry) => entry.updatedAt)).toEqual([
@@ -1073,14 +1048,14 @@ describe('the date of a schema entry', () => {
   });
 
   it('when project.json cannot be written, saveSchema returns the error and the file holds the data', async () => {
-    const { storage, project, first } = await twoSchemas(new FlakyStorage());
+    const { storage, project, first } = await twoSchemas(scripted());
     const before = await storage.readText(MANIFEST);
-    storage.failWrite = isProject;
+    storage.failOn('writeText', isProject, Infinity);
 
     const result = await saveSchema(storage, project, { ...first, kind: 'changed' }, at(T3));
 
     expect(result.ok).toBe(false);
-    storage.failWrite = null;
+    storage.clearFailures();
     expect(await storage.readText(MANIFEST)).toBe(before);
     expect(unwrap(await loadSchema(storage, project, first.id)).kind).toBe('changed');
   });
@@ -1090,7 +1065,7 @@ describe('a project.json changed by another writer since this copy was read', ()
   const MANIFEST = '/projects/chat-app/project.json';
 
   /** `stale` is writer B's copy: it knows One only. Writer A then adds Two on disk from the same copy. */
-  async function writerAAddedTwo<S extends MemoryStorage>(storage: S) {
+  async function writerAAddedTwo<S extends StorageAdapter>(storage: S) {
     const { project: empty } = await setup(storage);
     const one = unwrap(await createSchema(storage, empty, 'One', at(T1)));
     const stale = one.project;
@@ -1099,7 +1074,7 @@ describe('a project.json changed by another writer since this copy was read', ()
   }
 
   const ids = (project: Project): string[] => project.manifest.schemas.map((entry) => entry.id);
-  const onDiskIds = async (storage: MemoryStorage): Promise<string[]> =>
+  const onDiskIds = async (storage: StorageAdapter): Promise<string[]> =>
     (JSON.parse(await storage.readText(MANIFEST)) as { schemas: { id: string }[] }).schemas.map(
       (entry) => entry.id,
     );

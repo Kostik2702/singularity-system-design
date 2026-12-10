@@ -1,29 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { SchemaFile } from '../../model';
+import { abcSchema } from '../../model/fixtures';
 import { ModelError } from '../../model/ops';
 import { HISTORY_LIMIT, MERGE_WINDOW_MS, createEditorStore, type EditorStore } from './store';
 import { deleteSelection, type EditorCommand } from './commands';
 
-const base = (): SchemaFile => ({
-  formatVersion: 1,
-  id: 'sch_1',
-  kind: 'architecture',
-  name: 'Overview',
-  nodes: [
-    { id: 'a', type: 'client', name: 'A' },
-    { id: 'b', type: 'service', name: 'B', description: 'desc', props: { tech: 'Go' } },
-    { id: 'c', type: 'db', name: 'C' },
-  ],
-  edges: [
-    { id: 'e1', type: 'http', from: { node: 'a' }, to: { node: 'b' } },
-    { id: 'e2', type: 'http', from: { node: 'b' }, to: { node: 'c' }, name: 'Q', description: 'd' },
-    { id: 'e3', type: 'http', from: { node: 'a' }, to: { node: 'c' } },
-  ],
-  layout: {
-    nodes: { a: { x: 1, y: 2 }, b: { x: 3, y: 4 }, c: { x: 5, y: 6 } },
-    edges: { e1: { waypoints: [] }, e2: { waypoints: [{ x: 9, y: 9 }] }, e3: { waypoints: [] } },
-  },
-});
+const base = abcSchema;
 
 /** A clock the test drives by hand. */
 function clock(start = 1_000_000) {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ProjectFile, SchemaEdge, SchemaFile, SchemaNode } from '../../model';
+import { blankSchema } from '../../model/fixtures';
 import {
   exportProjectIndexMarkdown,
   exportSchemaMarkdown,
@@ -30,15 +31,8 @@ const edge = (
   extra: Partial<SchemaEdge> = {},
 ): SchemaEdge => ({ id, type, from: { node: from }, to: { node: to }, ...extra });
 
-const schema = (name: string, nodes: SchemaNode[], edges: SchemaEdge[] = []): SchemaFile => ({
-  formatVersion: 1,
-  id: 'sch_1',
-  kind: 'architecture',
-  name,
-  nodes,
-  edges,
-  layout: { nodes: {}, edges: {} },
-});
+const schema = (name: string, nodes: SchemaNode[], edges: SchemaEdge[] = []): SchemaFile =>
+  blankSchema({ name, nodes, edges });
 
 const CHAT = schema(
   'Обзор системы',
