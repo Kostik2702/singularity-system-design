@@ -1,0 +1,98 @@
+import { useTranslation } from '../../../i18n';
+import type { EditorSelection } from '../../../editor';
+import type { SchemaEdge } from '../../../model';
+import type { EdgePatch } from '../../../model/ops';
+import { EDGE_TYPES, getEdgeType } from '../../../model/registry';
+import { Button } from '../../../ui/components/button';
+import { Icon } from '../../../ui/components/icon';
+import { Select } from '../../../ui/components/select';
+import { AreaField, TextField, TypeFields, typeOptions } from './fields';
+import type { InspectorSchema } from './inspector-view';
+import { otherEdgeProperties } from './other-properties';
+import { EndButton, Footer, Header, OtherProperties } from './panel-parts';
+
+export function EdgePanel({
+  schema,
+  edge,
+  onUpdateEdge,
+  onDelete,
+  onSelect,
+  onResetBends,
+}: {
+  schema: InspectorSchema;
+  edge: SchemaEdge;
+  onUpdateEdge(id: string, patch: EdgePatch): void;
+  onDelete(selection: EditorSelection): void;
+  onSelect(selection: EditorSelection): void;
+  onResetBends?(id: string): void;
+}) {
+  const { t } = useTranslation();
+  const def = getEdgeType(edge.type);
+  return (
+    <>
+      <Header
+        icon={
+          <span className="grid size-control-md shrink-0 place-items-center rounded-md bg-field text-muted">
+            <Icon name="export" className="-rotate-90" />
+          </span>
+        }
+        title={edge.name ?? t('editor.inspector.edgeUnnamed')}
+        caption={t('editor.inspector.selectedEdge')}
+      />
+      <Select
+        label={t('editor.inspector.type')}
+        data-testid="inspector-type"
+        value={edge.type}
+        options={typeOptions(EDGE_TYPES, edge.type)}
+        onValueChange={(type) => onUpdateEdge(edge.id, { type })}
+      />
+      <TextField
+        label={t('editor.inspector.name')}
+        testId="inspector-name"
+        value={edge.name ?? ''}
+        onCommit={(name) => onUpdateEdge(edge.id, { name })}
+      />
+      <AreaField
+        label={t('editor.inspector.description')}
+        testId="inspector-description"
+        value={edge.description ?? ''}
+        onCommit={(description) => onUpdateEdge(edge.id, { description })}
+      />
+      <TypeFields
+        fields={def.fields}
+        props={edge.props}
+        onChange={(props) => onUpdateEdge(edge.id, { props })}
+      />
+      <OtherProperties
+        items={otherEdgeProperties(
+          edge,
+          def.fields.map((f) => f.key),
+        )}
+      />
+      <EndButton
+        label={t('editor.inspector.from')}
+        testId="inspector-from"
+        schema={schema}
+        nodeId={edge.from.node}
+        onSelect={onSelect}
+      />
+      <EndButton
+        label={t('editor.inspector.to')}
+        testId="inspector-to"
+        schema={schema}
+        nodeId={edge.to.node}
+        onSelect={onSelect}
+      />
+      {schema.bends === true && onResetBends ? (
+        <Button data-testid="inspector-reset-bends" onClick={() => onResetBends(edge.id)}>
+          {t('editor.inspector.resetBends')}
+        </Button>
+      ) : null}
+      <Footer
+        id={edge.id}
+        deleteLabel={t('editor.inspector.deleteEdge')}
+        onDelete={() => onDelete({ nodes: [], edges: [edge.id] })}
+      />
+    </>
+  );
+}

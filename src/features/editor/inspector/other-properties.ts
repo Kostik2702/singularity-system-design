@@ -1,4 +1,4 @@
-import { EdgeSchema, NodeSchema } from '../../../model';
+import { EDGE_KEYS, NODE_KEYS } from '../../../model';
 
 export interface OtherProperty {
   /** Where the entry lives, so two entries with the same key stay distinct. */
@@ -8,8 +8,8 @@ export interface OtherProperty {
   text: string;
 }
 
-const NODE_KEYS: ReadonlySet<string> = new Set(Object.keys(NodeSchema.shape));
-const EDGE_KEYS: ReadonlySet<string> = new Set(Object.keys(EdgeSchema.shape));
+const KNOWN_NODE_KEYS: ReadonlySet<string> = new Set(NODE_KEYS);
+const KNOWN_EDGE_KEYS: ReadonlySet<string> = new Set(EDGE_KEYS);
 
 function textOf(value: unknown): string {
   return typeof value === 'string' ? value : (JSON.stringify(value, null, 2) ?? String(value));
@@ -18,7 +18,7 @@ function textOf(value: unknown): string {
 /**
  * What the inspector has no field for: keys of the node or edge that the model does not know, and
  * keys of `props` that the type does not declare, in the order of the file. The known keys come
- * from the model's own schema, so a new known field there leaves this list on its own.
+ * from the model's key tuples, so a new known field there leaves this list on its own.
  */
 function otherProperties(
   item: Record<string, unknown>,
@@ -41,7 +41,7 @@ function otherProperties(
 }
 
 export const otherNodeProperties = (node: Record<string, unknown>, fieldKeys: readonly string[]) =>
-  otherProperties(node, NODE_KEYS, fieldKeys);
+  otherProperties(node, KNOWN_NODE_KEYS, fieldKeys);
 
 export const otherEdgeProperties = (edge: Record<string, unknown>, fieldKeys: readonly string[]) =>
-  otherProperties(edge, EDGE_KEYS, fieldKeys);
+  otherProperties(edge, KNOWN_EDGE_KEYS, fieldKeys);
