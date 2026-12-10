@@ -306,7 +306,7 @@
 - **Цель.** `createProjectSession` с очередью записи, монопольной операцией и жизненным циклом. Хук становится обёрткой над `useSyncExternalStore`. `ensureSaved` → `Persistence.saveAll()`. Находки: R3-01, R3 §3 (X24). `trackProjectWrite` остаётся контрактом.
 - **owns.** `src/features/editor/screen/{use-editor-session,project-session,project-write-queue}.ts` с юнит-тестами; `src/editor/persistence/persistence.ts` (`saveAll`).
 - **contracts.** Порядок «операция → очередь → flush» и цепочка `close()`/`flush()` прежние. Незаконченное перетаскивание записывается при уходе и закрытии.
-- **Приёмка.** B×3 + I; `use-editor-session.test.tsx` без правок; E(`tests/e2e/save`, `tests/e2e/editor`); M; P: поменять местами `await operation` и `await queue` → тест закрытия во время переименования красный.
+- **Приёмка.** B×3 + I; `use-editor-session.test.tsx` без правок; E(`tests/e2e/save`, `tests/e2e/editor`); M; P: поменять местами `await operation` и `await queue` → красный `project-session.test.ts` «a close waits for the write of the replaced session that was queued while the operation ran» (тест закрытия во время переименования не краснеет: `rename` ставит запись в очередь синхронно; уточнено в SSD-241).
 
 #### RF-R1. Rust — форматирование, видимость, версии · S · T0 · W0 · Q14, Q15
 
