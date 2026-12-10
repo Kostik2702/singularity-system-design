@@ -5,12 +5,12 @@ import { NODE_TYPE_KEYS } from '../model/registry';
 import {
   FLOW_NODE_TYPE,
   createFlowNodes,
-  layoutPosition,
   nodeData,
   nodeHeight,
   takesEdges,
   toFlowNodes,
 } from './flow-nodes';
+import { layoutPosition } from './geometry';
 
 const none = new Set<string>();
 

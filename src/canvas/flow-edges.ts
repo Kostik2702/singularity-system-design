@@ -1,16 +1,9 @@
 import { MarkerType, Position, type Edge, type EdgeMarker } from '@xyflow/react';
-import type { SchemaEdge, SchemaFile } from '../model';
+import { edgeWaypoints, samePoints, type SchemaEdge, type SchemaFile } from '../model';
 import { getEdgeType } from '../model/registry';
-import { currentLanguage, layoutPosition, type Point, type SpokenNames } from './flow-nodes';
-import {
-  EDGE_DASH,
-  EDGE_STROKE,
-  EDGE_STROKE_SELECTED,
-  NODE_HEIGHT,
-  NODE_WIDTH,
-  SELF_LOOP_RADIUS,
-  SELF_LOOP_REACH,
-} from './metrics';
+import { currentLanguage, type SpokenNames } from './flow-nodes';
+import { NO_DRAG, layoutPosition, nearestSides, type Point } from './geometry';
+import { EDGE_DASH, EDGE_STROKE, EDGE_STROKE_SELECTED } from './metrics';
 
 /** The orthogonal edge, right angles with rounded corners, drawn as React Flow's `smoothstep` is (flow-edge.tsx). */
 export const FLOW_EDGE_TYPE = 'smoothstep';
@@ -28,35 +21,6 @@ export interface SchemaEdgeData extends Record<string, unknown> {
 export const LOOP_EDGE_TYPE = 'selfLoop';
 
 export type SchemaFlowEdge = Edge<SchemaEdgeData, typeof FLOW_EDGE_TYPE | typeof LOOP_EDGE_TYPE>;
-
-/** The line of an edge from a node to itself, and the middle of its upper stretch, where the name goes. */
-export interface SelfLoopGeometry {
-  path: string;
-  labelX: number;
-  labelY: number;
-}
-
-/**
- * The loop of a node on itself: it leaves the node at `start` (the middle of the right side), runs
- * `SELF_LOOP_REACH` out to the right, up and `SELF_LOOP_REACH` above the node, back to the left over
- * `end` (the middle of the top side) and comes down into it. The corners are rounded.
- */
-export function selfLoopGeometry(start: Point, end: Point): SelfLoopGeometry {
-  const r = SELF_LOOP_RADIUS;
-  const right = start.x + SELF_LOOP_REACH;
-  const top = Math.min(start.y, end.y) - SELF_LOOP_REACH;
-  const path = [
-    `M ${start.x} ${start.y}`,
-    `L ${right - r} ${start.y}`,
-    `Q ${right} ${start.y} ${right} ${start.y - r}`,
-    `L ${right} ${top + r}`,
-    `Q ${right} ${top} ${right - r} ${top}`,
-    `L ${end.x + r} ${top}`,
-    `Q ${end.x} ${top} ${end.x} ${top + r}`,
-    `L ${end.x} ${end.y}`,
-  ].join(' ');
-  return { path, labelX: (right + end.x) / 2, labelY: top };
-}
 
 /** The colour of an edge's line, and of the frame of its name: accent while it is selected. */
 export function edgeColor(selected: boolean): string {
@@ -97,24 +61,6 @@ export function edgeLabel(edge: SchemaEdge): string {
   return name !== undefined && name !== '' ? name : getEdgeType(edge.type).label;
 }
 
-/**
- * Which sides of the two nodes the line runs between. The file has no ports, so the side is not
- * stored: it is the pair of facing sides along the axis on which the nodes are further apart
- * (compared by the gap between them, not by the distance between their corners).
- */
-export function nearestSides(from: Point, to: Point): { source: Position; target: Position } {
-  const dx = to.x - from.x;
-  const dy = to.y - from.y;
-  if (Math.abs(dx) - NODE_WIDTH >= Math.abs(dy) - NODE_HEIGHT) {
-    return dx >= 0
-      ? { source: Position.Right, target: Position.Left }
-      : { source: Position.Left, target: Position.Right };
-  }
-  return dy >= 0
-    ? { source: Position.Bottom, target: Position.Top }
-    : { source: Position.Top, target: Position.Bottom };
-}
-
 /** Attributes the tests and the e2e suite find an edge by. `data-*` is not in React's SVG attribute types. */
 type EdgeAttributes = NonNullable<Edge['domAttributes']> & Record<`data-${string}`, string>;
 
@@ -140,8 +86,6 @@ export type FlowEdges = (
   dragged?: ReadonlyMap<string, Point>,
 ) => SchemaFlowEdge[];
 
-const NOT_DRAGGED: ReadonlyMap<string, Point> = new Map();
-
 /**
  * A converter of editor state to React Flow edges that remembers what it returned: an edge whose
  * inputs (type, name, ends, positions of the ends, selection) are the same as last
@@ -156,7 +100,7 @@ const NOT_DRAGGED: ReadonlyMap<string, Point> = new Map();
 export function createFlowEdges(spoken: SpokenNames = currentLanguage): FlowEdges {
   let entries = new Map<string, EdgeEntry>();
   let previous: SchemaFlowEdge[] = [];
-  return (schema, selectedIds, dragged = NOT_DRAGGED) => {
+  return (schema, selectedIds, dragged = NO_DRAG) => {
     const position = (id: string) => dragged.get(id) ?? layoutPosition(schema, id);
     const next = new Map<string, EdgeEntry>();
     const names = new Map(schema.nodes.map((node) => [node.id, node.name]));
@@ -169,7 +113,7 @@ export function createFlowEdges(spoken: SpokenNames = currentLanguage): FlowEdge
       const source = position(edge.from.node);
       const target = position(edge.to.node);
       const selected = selectedIds.has(edge.id);
-      const waypoints = edgeWaypoints(schema, edge);
+      const waypoints = bendsOf(schema, edge);
       const entry = entries.get(edge.id);
       if (
         entry !== undefined &&
@@ -213,16 +157,16 @@ export function createFlowEdges(spoken: SpokenNames = currentLanguage): FlowEdge
 }
 
 /** The bends of the edge's line, copied; `undefined` for none. A loop has no bends: its line is its own. */
-function edgeWaypoints(schema: SchemaFile, edge: SchemaEdge): readonly Point[] | undefined {
+function bendsOf(schema: SchemaFile, edge: SchemaEdge): readonly Point[] | undefined {
   if (edge.from.node === edge.to.node) return undefined;
-  const points = schema.layout.edges[edge.id]?.waypoints;
-  if (points === undefined || points.length === 0) return undefined;
+  const points = edgeWaypoints(schema, edge.id);
+  if (points.length === 0) return undefined;
   return points.map(({ x, y }) => ({ x, y }));
 }
 
 function sameWaypoints(a: readonly Point[] | undefined, b: readonly Point[] | undefined): boolean {
   if (a === undefined || b === undefined) return a === b;
-  return a.length === b.length && a.every((p, i) => p.x === b[i]?.x && p.y === b[i]?.y);
+  return samePoints(a, b);
 }
 
 function spokenName(edge: SchemaEdge, source: string, target: string, spoken: SpokenNames): string {
@@ -283,7 +227,7 @@ function buildFlowEdge(
 export function toFlowEdges(
   schema: SchemaFile,
   selectedIds: ReadonlySet<string>,
-  dragged: ReadonlyMap<string, Point> = NOT_DRAGGED,
+  dragged: ReadonlyMap<string, Point> = NO_DRAG,
   spoken: SpokenNames = currentLanguage,
 ): SchemaFlowEdge[] {
   return createFlowEdges(spoken)(schema, selectedIds, dragged);

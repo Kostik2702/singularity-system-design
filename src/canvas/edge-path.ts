@@ -1,10 +1,10 @@
-export interface PathPoint {
-  x: number;
-  y: number;
-}
+import type { Point } from './geometry';
+
+/** Kept for `waypoint-handles.tsx`, which RF-13 owns; the one point type is `Point`. */
+export type PathPoint = Point;
 
 /** A handle of a node: where the line starts or ends, and the side of the node it sits on. */
-export interface PathAnchor extends PathPoint {
+export interface PathAnchor extends Point {
   /** `'left' | 'right' | 'top' | 'bottom'` (the values of React Flow's `Position`). */
   side: string;
 }
@@ -13,7 +13,7 @@ export interface OrthogonalPath {
   /** The SVG path: `M x y L x y ...`, with a `Q` curve at each right-angled corner when a radius is given. */
   path: string;
   /** The corner points of the polyline, the two ends included, without repeated or collinear points. */
-  points: PathPoint[];
+  points: Point[];
   /** The middle of the polyline by length: where the name goes. */
   labelX: number;
   labelY: number;
@@ -49,11 +49,11 @@ const isHorizontalSide = (side: string) => side === 'left' || side === 'right';
 export function orthogonalPath(
   source: PathAnchor,
   target: PathAnchor,
-  waypoints: readonly PathPoint[],
+  waypoints: readonly Point[],
   cornerRadius = 0,
 ): OrthogonalPath {
-  const stops: PathPoint[] = [source, ...waypoints, target];
-  const raw: PathPoint[] = [{ x: source.x, y: source.y }];
+  const stops: Point[] = [source, ...waypoints, target];
+  const raw: Point[] = [{ x: source.x, y: source.y }];
   // whether the leg that has just been drawn was horizontal; the source side stands in for the first
   let horizontal = isHorizontalSide(source.side);
   let first = true;
@@ -80,13 +80,13 @@ export function orthogonalPath(
 }
 
 /** Drops repeated points, then the points that sit on a straight run (same x or same y on both sides). */
-function simplify(raw: readonly PathPoint[]): PathPoint[] {
-  const distinct: PathPoint[] = [];
+function simplify(raw: readonly Point[]): Point[] {
+  const distinct: Point[] = [];
   for (const p of raw) {
     const prev = distinct[distinct.length - 1];
     if (prev === undefined || prev.x !== p.x || prev.y !== p.y) distinct.push(p);
   }
-  const out: PathPoint[] = [];
+  const out: Point[] = [];
   for (let i = 0; i < distinct.length; i++) {
     const p = distinct[i];
     if (p === undefined) continue;
@@ -104,7 +104,7 @@ function simplify(raw: readonly PathPoint[]): PathPoint[] {
   return out;
 }
 
-function toPath(points: readonly PathPoint[], radius: number): string {
+function toPath(points: readonly Point[], radius: number): string {
   const first = points[0];
   if (first === undefined) return '';
   let path = `M ${first.x} ${first.y}`;
@@ -133,10 +133,8 @@ function toPath(points: readonly PathPoint[], radius: number): string {
 }
 
 /** The point halfway along the polyline by length. */
-function middle(points: readonly PathPoint[]): { labelX: number; labelY: number } {
-  let total = 0;
-  for (let i = 1; i < points.length; i++) total += legLength(points[i - 1], points[i]);
-  let rest = total / 2;
+function middle(points: readonly Point[]): { labelX: number; labelY: number } {
+  let rest = polylineLength(points) / 2;
   for (let i = 1; i < points.length; i++) {
     const a = points[i - 1];
     const b = points[i];
@@ -151,7 +149,14 @@ function middle(points: readonly PathPoint[]): { labelX: number; labelY: number 
   return { labelX: points[0]?.x ?? 0, labelY: points[0]?.y ?? 0 };
 }
 
+/** The length of the polyline through the points, its horizontal and vertical legs added up. */
+export function polylineLength(points: readonly Point[]): number {
+  let total = 0;
+  for (let i = 1; i < points.length; i++) total += legLength(points[i - 1], points[i]);
+  return total;
+}
+
 /** The length of a horizontal or vertical leg. */
-function legLength(a: PathPoint | undefined, b: PathPoint | undefined): number {
+function legLength(a: Point | undefined, b: Point | undefined): number {
   return a === undefined || b === undefined ? 0 : Math.abs(b.x - a.x) + Math.abs(b.y - a.y);
 }

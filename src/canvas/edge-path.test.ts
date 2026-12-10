@@ -1,10 +1,11 @@
 import { getSmoothStepPath, Position } from '@xyflow/react';
 import { describe, expect, it } from 'vitest';
 import { EDGE_CORNER_RADIUS } from './metrics';
-import { orthogonalPath, type PathPoint } from './edge-path';
+import { orthogonalPath, polylineLength } from './edge-path';
 import { at } from './fixtures-dom';
+import type { Point } from './geometry';
 
-function onlyRightAngles(points: readonly PathPoint[]) {
+function onlyRightAngles(points: readonly Point[]) {
   for (let i = 1; i < points.length; i++) {
     const a = points[i - 1]!;
     const b = points[i]!;
@@ -116,7 +117,7 @@ describe('orthogonalPath', () => {
     const before = orthogonalPath(at(0, 0, 'right'), target, bends).points;
     const after = orthogonalPath(at(0, 40, 'right'), target, bends).points;
     // everything from the first bend on is the same
-    const tail = (points: PathPoint[]) =>
+    const tail = (points: Point[]) =>
       points.slice(points.findIndex((p) => p.x === 200 && p.y === 60));
     expect(tail(after)).toEqual(tail(before));
     expect(after[0]).toEqual({ x: 0, y: 40 });
@@ -236,5 +237,44 @@ describe('orthogonalPath corner rounding', () => {
       EDGE_CORNER_RADIUS,
     );
     expect(path.replace(/\s+/g, '')).toBe(smooth.replace(/\s+/g, '').replace(/,/g, ''));
+  });
+});
+
+describe('polylineLength', () => {
+  it('is 0 for no point and for one point', () => {
+    expect(polylineLength([])).toBe(0);
+    expect(polylineLength([{ x: 5, y: 5 }])).toBe(0);
+  });
+
+  it('adds up the horizontal and vertical legs', () => {
+    expect(
+      polylineLength([
+        { x: 0, y: 0 },
+        { x: 100, y: 0 },
+        { x: 100, y: 40 },
+        { x: 60, y: 40 },
+      ]),
+    ).toBe(180);
+  });
+
+  it('counts a leg that runs back as its length, not as a step back', () => {
+    expect(
+      polylineLength([
+        { x: 0, y: 0 },
+        { x: 50, y: 0 },
+        { x: 0, y: 0 },
+      ]),
+    ).toBe(100);
+  });
+
+  it('is the length of the line orthogonalPath draws', () => {
+    const { points } = orthogonalPath(at(0, 0, 'right'), at(100, 100, 'left'), [{ x: 50, y: 50 }]);
+    expect(polylineLength(points)).toBe(
+      points.slice(1).reduce((sum, p, i) => {
+        const prev = points[i]!;
+        return sum + Math.abs(p.x - prev.x) + Math.abs(p.y - prev.y);
+      }, 0),
+    );
+    expect(polylineLength(points)).toBe(200);
   });
 });

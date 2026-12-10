@@ -35,10 +35,10 @@ import {
 import {
   FLOW_NODE_TYPE,
   createFlowNodes,
-  type Point,
   type SchemaFlowNode,
   type SpokenNames,
 } from './flow-nodes';
+import { NO_DRAG, type Point } from './geometry';
 import {
   acceptsNodeDrag,
   canConnect,
@@ -100,8 +100,6 @@ export function Canvas(props: CanvasProps) {
   );
 }
 
-const EMPTY_DRAGGED: ReadonlyMap<string, Point> = new Map();
-
 function Sheet({ onCommandRejected = logRejected, handles = true }: CanvasProps) {
   const { t } = useTranslation();
   const schema = useEditor((state) => state.schema);
@@ -113,7 +111,7 @@ function Sheet({ onCommandRejected = logRejected, handles = true }: CanvasProps)
   // would fit the view around the first node dropped and move it away from the pointer. A sheet
   // is built per opened schema, so the choice is made once, when it opens.
   const [fitOnOpen] = useState(() => schema.nodes.length > 0);
-  const [dragged, setDragged] = useState<ReadonlyMap<string, Point>>(EMPTY_DRAGGED);
+  const [dragged, setDragged] = useState<ReadonlyMap<string, Point>>(NO_DRAG);
   // The handler tells a key press from the end of a drag by whether a stream came before, so it
   // must read the held positions as of the last change, not as of the last render.
   const draggedRef = useRef(dragged);

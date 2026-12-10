@@ -11,11 +11,10 @@ import {
   edgeColor,
   edgeLabel,
   labelLayer,
-  nearestSides,
-  selfLoopGeometry,
   toFlowEdges,
 } from './flow-edges';
 import { currentLanguage, type SpokenNames } from './flow-nodes';
+import { nearestSides, selfLoopGeometry } from './geometry';
 import {
   EDGE_DASH,
   EDGE_STROKE,
@@ -237,6 +236,18 @@ describe('toFlowEdges: test contract and selection', () => {
     expect(Object.keys(empty?.data ?? {})).toEqual(['typeKey', 'label']);
     expect(empty).toEqual(toFlowEdges(sampleSchema(), none)[0]);
   });
+
+  it.each(['constructor', 'toString', 'hasOwnProperty'])(
+    'reads the layout of an edge called %s by its own key only',
+    (id) => {
+      const schema = sampleSchema();
+      schema.edges.push({ id, type: 'http', from: { node: 'n_ui' }, to: { node: 'n_ext' } });
+      const drawn = () => toFlowEdges(schema, none).find((edge) => edge.id === id);
+      expect(drawn()?.data?.waypoints).toBeUndefined();
+      schema.layout.edges[id] = { waypoints: [{ x: 5, y: 5 }] };
+      expect(drawn()?.data?.waypoints).toEqual([{ x: 5, y: 5 }]);
+    },
+  );
 
   it('does not give a self-loop any waypoints', () => {
     const schema = schemaWithEdge({ to: { node: 'n_ui' } });

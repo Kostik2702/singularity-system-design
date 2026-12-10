@@ -1,4 +1,4 @@
-import type { Point } from './flow-nodes';
+import type { Point } from './geometry';
 
 /** The part of `Document` the lookup needs; jsdom has no `elementsFromPoint`, so it may be missing. */
 export interface HitTest {

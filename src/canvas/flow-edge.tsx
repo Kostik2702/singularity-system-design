@@ -1,8 +1,9 @@
 import { BaseEdge, getSmoothStepPath, useReactFlow, type EdgeProps } from '@xyflow/react';
 import { useContext, type MouseEvent } from 'react';
 import { EdgeLabel } from './edge-label';
-import { orthogonalPath } from './edge-path';
+import { orthogonalPath, type PathAnchor } from './edge-path';
 import { edgeColor, type SchemaFlowEdge } from './flow-edges';
+import type { Point } from './geometry';
 import { EDGE_CORNER_RADIUS } from './metrics';
 import { HandlesContext } from './schema-node';
 import { insertedWaypoints } from './waypoint-edit';
@@ -34,9 +35,11 @@ export function FlowEdge({
   const { screenToFlowPosition } = useReactFlow();
   const editable = showHandles && send !== null;
   const bends = data?.waypoints;
+  const source: PathAnchor = { x: sourceX, y: sourceY, side: sourcePosition };
+  const target: PathAnchor = { x: targetX, y: targetY, side: targetPosition };
   const [path, labelX, labelY] =
     bends !== undefined && bends.length > 0
-      ? bent(sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition, bends)
+      ? bent(source, target, bends)
       : getSmoothStepPath({
           sourceX,
           sourceY,
@@ -49,8 +52,8 @@ export function FlowEdge({
   const addBend = (event: MouseEvent) => {
     if (send === null) return;
     const next = insertedWaypoints(
-      { x: sourceX, y: sourceY, side: sourcePosition },
-      { x: targetX, y: targetY, side: targetPosition },
+      source,
+      target,
       bends ?? [],
       screenToFlowPosition({ x: event.clientX, y: event.clientY }, { snapToGrid: false }),
     );
@@ -82,19 +85,10 @@ export function FlowEdge({
 }
 
 function bent(
-  sourceX: number,
-  sourceY: number,
-  sourcePosition: string,
-  targetX: number,
-  targetY: number,
-  targetPosition: string,
-  bends: readonly { x: number; y: number }[],
+  source: PathAnchor,
+  target: PathAnchor,
+  bends: readonly Point[],
 ): [string, number, number] {
-  const { path, labelX, labelY } = orthogonalPath(
-    { x: sourceX, y: sourceY, side: sourcePosition },
-    { x: targetX, y: targetY, side: targetPosition },
-    bends,
-    EDGE_CORNER_RADIUS,
-  );
+  const { path, labelX, labelY } = orthogonalPath(source, target, bends, EDGE_CORNER_RADIUS);
   return [path, labelX, labelY];
 }

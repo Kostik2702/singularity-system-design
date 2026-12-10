@@ -1,8 +1,12 @@
-import { Position, type Node, type NodeHandle } from '@xyflow/react';
+import type { Node } from '@xyflow/react';
 import { i18n } from '../i18n';
 import type { SchemaFile, SchemaNode } from '../model';
 import { getNodeType, isNodeTypeKey, type ColorTokenName, type IconName } from '../model/registry';
-import { HANDLE_SIZE, NODE_HEIGHT, NODE_WIDTH, NOTE_HEIGHT } from './metrics';
+import { NODE_HANDLES, NO_DRAG, layoutPosition, type Point } from './geometry';
+import { NODE_HEIGHT, NODE_WIDTH, NOTE_HEIGHT } from './metrics';
+
+/** Kept for `handlers.test.ts`, which is not RF-10's to change; the one point type is in `geometry.ts`. */
+export type { Point } from './geometry';
 
 export const FLOW_NODE_TYPE = 'schema';
 
@@ -43,13 +47,6 @@ export const currentLanguage: SpokenNames = {
 
 export type SchemaFlowNode = Node<SchemaNodeData, typeof FLOW_NODE_TYPE>;
 
-export interface Point {
-  x: number;
-  y: number;
-}
-
-const ORIGIN: Point = { x: 0, y: 0 };
-
 function lookOf(typeKey: string): NodeLook {
   if (!isNodeTypeKey(typeKey)) return 'unknown';
   if (typeKey === 'external') return 'external';
@@ -67,35 +64,9 @@ export function nodeHeight(typeKey: string): number {
   return lookOf(typeKey) === 'note' ? NOTE_HEIGHT : NODE_HEIGHT;
 }
 
-const HALF = HANDLE_SIZE / 2;
-
-/**
- * Where the four connection points of a node sit, in the node's own coordinates: centred on the
- * middle of each side. The node has a fixed size, so React Flow is told instead of measuring, and
- * an edge is drawn from the first frame (and in jsdom, which cannot measure).
- */
-const NODE_HANDLES: NodeHandle[] = [
-  { id: Position.Top, position: Position.Top, x: NODE_WIDTH / 2 - HALF, y: -HALF },
-  { id: Position.Right, position: Position.Right, x: NODE_WIDTH - HALF, y: NODE_HEIGHT / 2 - HALF },
-  {
-    id: Position.Bottom,
-    position: Position.Bottom,
-    x: NODE_WIDTH / 2 - HALF,
-    y: NODE_HEIGHT - HALF,
-  },
-  { id: Position.Left, position: Position.Left, x: -HALF, y: NODE_HEIGHT / 2 - HALF },
-].map((handle) => ({ ...handle, type: 'source', width: HANDLE_SIZE, height: HANDLE_SIZE }));
-
 export function nodeData(node: SchemaNode): SchemaNodeData {
   const { icon, colorToken } = getNodeType(node.type);
   return { name: node.name, typeKey: node.type, look: lookOf(node.type), icon, colorToken };
-}
-
-/** Where the editor says the node is; a node without a layout entry sits at the origin. */
-export function layoutPosition(schema: SchemaFile, id: string): Point {
-  const nodes = schema.layout.nodes;
-  // own keys only: a node called "constructor" must not read Object.prototype
-  return Object.hasOwn(nodes, id) ? (nodes[id] ?? ORIGIN) : ORIGIN;
 }
 
 /** What the object of a node depends on: when none of it changed, the object is reused. */
@@ -114,8 +85,6 @@ export type FlowNodes = (
   dragged?: ReadonlyMap<string, Point>,
 ) => SchemaFlowNode[];
 
-const NOT_DRAGGED: ReadonlyMap<string, Point> = new Map();
-
 /**
  * A converter of editor state to React Flow nodes that remembers what it returned: a node whose
  * inputs (name, type, position, selection) are the same as last time comes back as the very same
@@ -128,7 +97,7 @@ const NOT_DRAGGED: ReadonlyMap<string, Point> = new Map();
 export function createFlowNodes(spoken: SpokenNames = currentLanguage): FlowNodes {
   let entries = new Map<string, NodeEntry>();
   let previous: SchemaFlowNode[] = [];
-  return (schema, selectedIds, dragged = NOT_DRAGGED) => {
+  return (schema, selectedIds, dragged = NO_DRAG) => {
     const next = new Map<string, NodeEntry>();
     const flows = schema.nodes.map((node) => {
       const { x, y } = dragged.get(node.id) ?? layoutPosition(schema, node.id);
@@ -186,7 +155,7 @@ function buildFlowNode(
 export function toFlowNodes(
   schema: SchemaFile,
   selectedIds: ReadonlySet<string>,
-  dragged: ReadonlyMap<string, Point> = NOT_DRAGGED,
+  dragged: ReadonlyMap<string, Point> = NO_DRAG,
   spoken: SpokenNames = currentLanguage,
 ): SchemaFlowNode[] {
   return createFlowNodes(spoken)(schema, selectedIds, dragged);

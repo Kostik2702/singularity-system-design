@@ -9,7 +9,8 @@ import {
 import type { SchemaFile } from '../model';
 import type { ModelError } from '../model/ops';
 import { getNodeType, isNodeTypeKey } from '../model/registry';
-import { layoutPosition, nodeHeight, takesEdges, type Point } from './flow-nodes';
+import { nodeHeight, takesEdges } from './flow-nodes';
+import { layoutPosition, type Point } from './geometry';
 import { NODE_WIDTH, snapToGrid } from './metrics';
 
 /** Drag-and-drop data type of the palette; the value is a node type key. */

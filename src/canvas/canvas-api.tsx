@@ -1,6 +1,6 @@
 import { ReactFlowProvider, useReactFlow, useViewportStore } from '@xyflow/react';
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
-import type { Point } from './flow-nodes';
+import type { Point } from './geometry';
 import { FIT_VIEW_MAX_ZOOM } from './metrics';
 
 export interface CanvasApi {

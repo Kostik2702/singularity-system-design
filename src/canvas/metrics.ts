@@ -1,6 +1,7 @@
 /**
  * The only place with numbers React Flow needs as numbers. Every one is a multiple of the design
- * system's step (`--spacing`), and metrics.test.ts ties them to tokens.css.
+ * system's step (`--spacing`), except the line weights, the radius of a background dot and the corner
+ * radius of an edge (React Flow's own default); metrics.test.ts ties them to tokens.css.
  */
 export const SPACING_STEP = 4;
 
@@ -20,7 +21,7 @@ export const DOT_GAP = 6 * SPACING_STEP;
 export const DOT_RADIUS = 1;
 
 /** Dash and gap of a dashed edge: 2 and 1 steps. */
-export const EDGE_DASH = '8 4';
+export const EDGE_DASH = `${2 * SPACING_STEP} ${SPACING_STEP}`;
 /** Line weights, not layout: a plain edge, and one that is selected or being drawn. */
 export const EDGE_STROKE = 2;
 export const EDGE_STROKE_SELECTED = 3;
@@ -37,7 +38,7 @@ export const EDGE_CORNER_RADIUS = 5;
 /** Shift+arrow moves a bend handle this far: 4 grid steps. */
 export const WAYPOINT_LARGE_STEP = 4 * SNAP_STEP;
 /** Space between an edge's name and the box behind it (horizontal, vertical): 2 and 1 steps. */
-export const EDGE_LABEL_PADDING: [number, number] = [8, 4];
+export const EDGE_LABEL_PADDING: [number, number] = [2 * SPACING_STEP, SPACING_STEP];
 /** Same value as `--radius-sm`. */
 export const EDGE_LABEL_RADIUS = 4;
 

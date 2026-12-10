@@ -1,19 +1,17 @@
-import { getSmoothStepPath, type Position } from '@xyflow/react';
-import { orthogonalPath, type PathAnchor, type PathPoint } from './edge-path';
+import { samePoints } from '../model';
+import { orthogonalPath, polylineLength, type PathAnchor } from './edge-path';
+import type { Point } from './geometry';
 import { SNAP_STEP, WAYPOINT_LARGE_STEP, snapToGrid } from './metrics';
+import { smoothStepCorners } from './xyflow-adapter';
 
-export const snapPoint = (p: PathPoint): PathPoint => ({ x: snapToGrid(p.x), y: snapToGrid(p.y) });
+export const snapPoint = (p: Point): Point => ({ x: snapToGrid(p.x), y: snapToGrid(p.y) });
 
 /** The bends with the one at `index` put at `to`; every other bend stays as it is. */
-export function movedWaypoint(
-  waypoints: readonly PathPoint[],
-  index: number,
-  to: PathPoint,
-): PathPoint[] {
+export function movedWaypoint(waypoints: readonly Point[], index: number, to: Point): Point[] {
   return waypoints.map((p, i) => (i === index ? { x: to.x, y: to.y } : { x: p.x, y: p.y }));
 }
 
-export function withoutWaypoint(waypoints: readonly PathPoint[], index: number): PathPoint[] {
+export function withoutWaypoint(waypoints: readonly Point[], index: number): Point[] {
   return waypoints.filter((_, i) => i !== index).map(({ x, y }) => ({ x, y }));
 }
 
@@ -29,7 +27,7 @@ const ARROWS: Record<string, readonly [number, number]> = {
  * snapped to the grid on that axis only, so that a bend that is off the grid on the other axis keeps
  * its line. `null` for a key that is not an arrow.
  */
-export function nudgedWaypoint(p: PathPoint, key: string, large: boolean): PathPoint | null {
+export function nudgedWaypoint(p: Point, key: string, large: boolean): Point | null {
   const dir = ARROWS[key];
   if (dir === undefined) return null;
   const step = large ? WAYPOINT_LARGE_STEP : SNAP_STEP;
@@ -39,52 +37,14 @@ export function nudgedWaypoint(p: PathPoint, key: string, large: boolean): PathP
   };
 }
 
-const length = (points: readonly PathPoint[]) =>
-  points.reduce((sum, p, i) => {
-    const prev = points[i - 1];
-    return prev === undefined ? sum : sum + Math.abs(p.x - prev.x) + Math.abs(p.y - prev.y);
-  }, 0);
-
-/**
- * The corners of the line React Flow draws for an edge without bends (flow-edge.tsx), ends included:
- * its own path with the rounding off, read back as points.
- */
-function automaticCorners(source: PathAnchor, target: PathAnchor): PathPoint[] {
-  const [path] = getSmoothStepPath({
-    sourceX: source.x,
-    sourceY: source.y,
-    sourcePosition: source.side as Position,
-    targetX: target.x,
-    targetY: target.y,
-    targetPosition: target.side as Position,
-    borderRadius: 0,
-  });
-  const numbers = (path.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
-  const corners: PathPoint[] = [];
-  for (let i = 0; i + 1 < numbers.length; i += 2) {
-    const p = { x: numbers[i] ?? 0, y: numbers[i + 1] ?? 0 };
-    const last = corners[corners.length - 1];
-    if (last === undefined || last.x !== p.x || last.y !== p.y) corners.push(p);
-  }
-  return corners;
-}
-
-const samePoints = (a: readonly PathPoint[], b: readonly PathPoint[]) =>
-  a.length === b.length && a.every((p, i) => p.x === b[i]?.x && p.y === b[i]?.y);
-
 /** `p` put into `list` where it lengthens the line through `list` least. */
-function placed(
-  source: PathAnchor,
-  target: PathAnchor,
-  list: readonly PathPoint[],
-  p: PathPoint,
-): PathPoint[] {
+function placed(source: PathAnchor, target: PathAnchor, list: readonly Point[], p: Point): Point[] {
   const copy = list.map(({ x, y }) => ({ x, y }));
   let chosen = 0;
   let shortest = Infinity;
   for (let k = 0; k <= copy.length; k++) {
     const candidate = [...copy.slice(0, k), p, ...copy.slice(k)];
-    const total = length(orthogonalPath(source, target, candidate).points);
+    const total = polylineLength(orthogonalPath(source, target, candidate).points);
     if (total < shortest) {
       shortest = total;
       chosen = k;
@@ -107,13 +67,13 @@ function placed(
 export function insertedWaypoints(
   source: PathAnchor,
   target: PathAnchor,
-  waypoints: readonly PathPoint[],
-  at: PathPoint,
-): PathPoint[] | null {
+  waypoints: readonly Point[],
+  at: Point,
+): Point[] | null {
   const automatic = waypoints.length === 0;
-  const corners = automatic ? automaticCorners(source, target).slice(1, -1) : [];
+  const corners = automatic ? smoothStepCorners(source, target).slice(1, -1) : [];
   const points = orthogonalPath(source, target, automatic ? corners : waypoints).points;
-  let best: { distance: number; point: PathPoint } | null = null;
+  let best: { distance: number; point: Point } | null = null;
   for (let i = 1; i < points.length; i++) {
     const a = points[i - 1];
     const b = points[i];
