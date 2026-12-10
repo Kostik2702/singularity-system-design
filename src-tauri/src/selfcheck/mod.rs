@@ -510,6 +510,26 @@ mod tests {
     assert_eq!(home_refusal("/sandbox/home/", documents), None);
   }
 
+  // `Path::starts_with` compares whole components: `/a/b` is not a parent of `/a/bc/Documents`, which a comparison of
+  // the strings would take for one.
+  #[test]
+  fn home_refusal_compares_whole_path_components_not_the_text() {
+    let table = [
+      ("/a/b", "/a/bc/Documents"),
+      ("/a/b/Doc", "/a/b/Documents"),
+      ("/a/bc", "/a/b/Documents"),
+      ("/a/b/Documents/x", "/a/b/Documents"),
+    ];
+    for (home, documents) in table {
+      let result = home_refusal(home, Path::new(documents))
+        .unwrap_or_else(|| panic!("{home:?} is not a parent of {documents:?}"));
+      assert_eq!(result["HOME"], json!(home));
+      assert_eq!(result["documentDir"], json!(documents));
+    }
+    assert_eq!(home_refusal("/a/b", Path::new("/a/b/Documents")), None);
+    assert_eq!(home_refusal("/a/bc", Path::new("/a/bc/Documents")), None);
+  }
+
   const REFUSE_CHILD_FILE: &str = "SSD_SELFCHECK_TEST_REFUSE_FILE";
 
   /// Does something only as the child process of `refuse_writes_the_result_and_exits_with_code_3`; on its own
@@ -573,22 +593,57 @@ mod tests {
 
   const GLUE_CHILD_DIR: &str = "SSD_SELFCHECK_TEST_GLUE_DIR";
   const GLUE_CHILD_HOME_ENV: &str = "SSD_SELFCHECK_TEST_GLUE_HOME_ENV";
+  const GLUE_CHILD_EXISTING: &str = "SSD_SELFCHECK_TEST_GLUE_EXISTING";
+
+  /// The app config and data folders of the child's mock app: two different folders inside the test folder (on
+  /// macOS the defaults are one and the same folder, so a plan field taken from the wrong one would go unnoticed).
+  fn glue_config_dir(dir: &Path) -> PathBuf {
+    dir.join("config-root").join("app")
+  }
+
+  fn glue_data_dir(dir: &Path) -> PathBuf {
+    dir.join("data-root").join("app")
+  }
 
   /// Does something only as the child process of the `plan_from_env` tests. The child's `$HOME` is a folder inside
   /// `GLUE_CHILD_DIR`, and it stops before any call that could write if the mock app resolves a folder outside it.
+  /// `GLUE_CHILD_EXISTING` lists (comma separated) the folders that are made before the plan is: `documents`,
+  /// `projectsRoot` (with `documents`) and `configDir`.
   #[test]
   fn plan_glue_child_process() {
+    use tauri::utils::config::{AppDirectoriesOverride, AppDirectoryOverrides};
     let Some(dir) = env::var_os(GLUE_CHILD_DIR).map(PathBuf::from) else {
       return;
     };
-    let app = tauri::test::mock_builder()
-      .build(tauri::test::mock_context(tauri::test::noop_assets()))
-      .expect("mock app");
-    let resolved =
-      [app.path().home_dir().expect("home"), app.path().document_dir().expect("documents")];
+    let mut context = tauri::test::mock_context(tauri::test::noop_assets());
+    context.config_mut().app.app_directories_override =
+      Some(AppDirectoriesOverride::Directories(AppDirectoryOverrides {
+        config: Some(glue_config_dir(&dir)),
+        data: Some(glue_data_dir(&dir)),
+        ..AppDirectoryOverrides::default()
+      }));
+    let app = tauri::test::mock_builder().build(context).expect("mock app");
+    let documents = app.path().document_dir().expect("documents");
+    let resolved = [
+      app.path().home_dir().expect("home"),
+      documents.clone(),
+      app.path().app_config_dir().expect("config dir"),
+      app.path().app_data_dir().expect("app data dir"),
+      app.path().temp_dir().expect("temp"),
+    ];
     if resolved.iter().any(|folder| !folder.starts_with(&dir)) {
       eprintln!("the mock app resolved {resolved:?}, outside {dir:?}");
       std::process::exit(99);
+    }
+    for name in env::var(GLUE_CHILD_EXISTING).unwrap_or_default().split(',') {
+      let folder = match name {
+        "" => continue,
+        "documents" => documents.clone(),
+        "projectsRoot" => documents.join("singularity-system-design"),
+        "configDir" => resolved[2].clone(),
+        other => panic!("unknown folder {other}"),
+      };
+      fs::create_dir_all(folder).expect("fixture folder");
     }
     let result_file = dir.join("result.json");
     let plan = match env::var(GLUE_CHILD_HOME_ENV) {
@@ -612,6 +667,33 @@ mod tests {
       self.dir.path().join("result.json")
     }
 
+    /// The plan the script reads, written out whole: every field a literal or a path built from the test folder.
+    /// `existing` is `existedBeforeApp` as `[documents, projectsRoot, configDir]`.
+    fn expected_plan(&self, mode: &str, with_extra: bool, existing: [bool; 3]) -> Value {
+      let dir = self.dir.path();
+      let documents = self.home().join("Documents");
+      json!({
+        "home": self.home(),
+        "documents": documents,
+        "config": dir.join("config-root"),
+        "configDir": dir.join("config-root").join("app"),
+        "appDataDir": dir.join("data-root").join("app"),
+        "temp": dir.join("tmp"),
+        "projectsRoot": documents.join("singularity-system-design"),
+        "extra": if with_extra { json!(dir.join("extra")) } else { Value::Null },
+        "extraMode": mode,
+        "sentinel": "ssd-sentinel.txt",
+        "sentinelText": "keep",
+        "unix": cfg!(unix),
+        "macos": cfg!(target_os = "macos"),
+        "existedBeforeApp": {
+          "documents": existing[0],
+          "projectsRoot": existing[1],
+          "configDir": existing[2],
+        },
+      })
+    }
+
     fn written(&self, name: &str) -> Value {
       let text = fs::read_to_string(self.dir.path().join(name)).unwrap_or_else(|error| {
         panic!("{name}: {error}; child: {:?}", self.output);
@@ -621,20 +703,26 @@ mod tests {
   }
 
   /// Runs `plan_from_env` (or `plan_with_home` with `home_env`) in a child whose `$HOME` is `<dir>/home`, with the
-  /// extra mode and the extra folder (`<dir>/extra`) as asked. The variable names are written out here on purpose.
+  /// extra mode and the extra folder (`<dir>/extra`) as asked, and with the folders of `existing` (see
+  /// `plan_glue_child_process`) made before the plan. `TMPDIR` is `<dir>/tmp`. The variable names are written out
+  /// here on purpose.
   fn run_plan_glue(
     label: &str,
     mode: Option<&str>,
     with_extra: bool,
     home_env: Option<&str>,
+    existing: &str,
   ) -> GlueRun {
     let dir = crate::test_support::TestDir::new(label);
     fs::create_dir_all(dir.path().join("home")).expect("home");
+    fs::create_dir_all(dir.path().join("tmp")).expect("tmp");
     let mut command = std::process::Command::new(env::current_exe().expect("test binary"));
     command
       .args(["--exact", "selfcheck::tests::plan_glue_child_process", "--test-threads=1"])
       .env(GLUE_CHILD_DIR, dir.path())
       .env("HOME", dir.path().join("home"))
+      .env("TMPDIR", dir.path().join("tmp"))
+      .env(GLUE_CHILD_EXISTING, existing)
       .env_remove("SSD_FS_SELFCHECK_EXTRA_MODE")
       .env_remove("SSD_FS_SELFCHECK_EXTRA")
       .env_remove(GLUE_CHILD_HOME_ENV);
@@ -653,7 +741,7 @@ mod tests {
 
   #[test]
   fn plan_from_env_refuses_an_unknown_mode_with_the_text_and_code_3() {
-    let run = run_plan_glue("glue-mode", Some("grnat"), true, None);
+    let run = run_plan_glue("glue-mode", Some("grnat"), true, None, "");
     assert_eq!(run.output.status.code(), Some(3), "{:?}", run.output);
     assert_eq!(
       fs::read_to_string(run.result_file()).expect("result file"),
@@ -667,7 +755,7 @@ mod tests {
 
   #[test]
   fn plan_from_env_refuses_a_home_that_is_not_a_prefix_of_documents_with_code_3() {
-    let run = run_plan_glue("glue-home", Some("grant"), true, Some("/elsewhere"));
+    let run = run_plan_glue("glue-home", Some("grant"), true, Some("/elsewhere"), "");
     assert_eq!(run.output.status.code(), Some(3), "{:?}", run.output);
     let result = run.written("result.json");
     let documents = run.home().join("Documents");
@@ -686,7 +774,7 @@ mod tests {
 
   #[test]
   fn plan_from_env_checks_the_mode_before_home() {
-    let run = run_plan_glue("glue-both", Some("grnat"), false, Some("/elsewhere"));
+    let run = run_plan_glue("glue-both", Some("grnat"), false, Some("/elsewhere"), "");
     assert_eq!(run.output.status.code(), Some(3), "{:?}", run.output);
     let result = run.written("result.json");
     assert_eq!(
@@ -700,7 +788,7 @@ mod tests {
 
   #[test]
   fn plan_from_env_with_a_substituted_home_and_a_valid_mode_makes_the_plan_and_does_not_refuse() {
-    let run = run_plan_glue("glue-ok", Some("grant"), true, None);
+    let run = run_plan_glue("glue-ok", Some("grant"), true, None, "");
     assert_eq!(run.output.status.code(), Some(0), "{:?}", run.output);
     assert!(!run.result_file().exists(), "a run that goes on writes no result file");
     let plan = run.written("plan.json");
@@ -715,6 +803,68 @@ mod tests {
     );
     assert_eq!(fs::read_to_string(home.join("ssd-outside-secret.txt")).expect("secret"), "SECRET");
     assert!(run.dir.path().join("extra").is_dir());
+  }
+
+  // main.js reads every field of the plan (appDataDir for the persisted-scope check, sentinel, the platform flags,
+  // ...): the whole object is compared, so a field taken from the wrong source or left out is red.
+  #[test]
+  fn plan_from_env_makes_the_plan_with_every_field_the_script_reads() {
+    let run = run_plan_glue("glue-plan", Some("grant"), true, None, "");
+    assert_eq!(run.output.status.code(), Some(0), "{:?}", run.output);
+    assert_eq!(run.written("plan.json"), run.expected_plan("grant", true, [false; 3]));
+  }
+
+  #[test]
+  fn plan_from_env_without_extra_and_mode_has_a_null_extra_and_the_denied_mode() {
+    let run = run_plan_glue("glue-plan-bare", None, false, None, "");
+    assert_eq!(run.output.status.code(), Some(0), "{:?}", run.output);
+    let plan = run.written("plan.json");
+    assert_eq!(plan, run.expected_plan("denied", false, [false; 3]));
+    assert!(plan["extra"].is_null());
+    assert!(!run.dir.path().join("extra").exists());
+  }
+
+  // Each flag is true in a run of its own (`projectsRoot` brings `documents` with it), so a flag read from another
+  // folder's `exists()` gives a different plan in at least one of the runs.
+  #[test]
+  fn plan_from_env_reports_which_folders_existed_before_the_app() {
+    let table = [
+      ("", [false, false, false]),
+      ("documents", [true, false, false]),
+      ("projectsRoot", [true, true, false]),
+      ("configDir", [false, false, true]),
+    ];
+    for (existing, flags) in table {
+      let run = run_plan_glue("glue-existed", Some("denied"), false, None, existing);
+      assert_eq!(run.output.status.code(), Some(0), "{existing:?}: {:?}", run.output);
+      assert_eq!(
+        run.written("plan.json"),
+        run.expected_plan("denied", false, flags),
+        "{existing:?}"
+      );
+    }
+  }
+
+  #[test]
+  fn watchdog_is_120_seconds() {
+    assert_eq!(WATCHDOG, Duration::from_secs(120));
+    assert_eq!(WATCHDOG.as_secs(), 120);
+    assert_eq!(WATCHDOG.subsec_nanos(), 0);
+  }
+
+  // `setup` needs a real window system, so the call is read from the source (needles assembled, as above): the
+  // only watchdog it starts gets the result file of the plan and `WATCHDOG`, not another number of seconds.
+  #[test]
+  fn setup_starts_the_watchdog_with_the_result_file_of_the_plan_and_the_constant() {
+    let start = MOD_SOURCE.find(&format!("pub(crate) fn {}(app", "setup")).expect("setup fn");
+    let body = &MOD_SOURCE[start..];
+    let body = &body[..body.find("\n}\n").expect("end of setup fn")];
+    let squeezed: String = body.split_whitespace().collect();
+    let call = format!("{}(", "start_watchdog");
+    assert_eq!(squeezed.matches(&call).count(), 1, "{squeezed}");
+    let arguments = squeezed.split(&call).nth(1).expect("call");
+    let arguments = &arguments[..arguments.find(");").expect("end of call")];
+    assert_eq!(arguments, "plan.result_file.clone(),WATCHDOG");
   }
 
   #[test]
