@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, it } from 'vitest';
-import { shortcutFor } from './shortcuts';
+import { cleanup, renderHook } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { shortcutFor, useEditorShortcuts } from './shortcuts';
 
 function press(init: KeyboardEventInit, target: Element = document.body): KeyboardEvent {
   const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
@@ -107,5 +108,55 @@ describe('shortcutFor', () => {
         'redo',
       );
     });
+  });
+});
+
+describe('useEditorShortcuts', () => {
+  afterEach(cleanup);
+
+  const handlers = () => ({ undo: vi.fn(), redo: vi.fn(), save: vi.fn() });
+  const key = (init: KeyboardEventInit) => {
+    const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
+    window.dispatchEvent(event);
+    return event;
+  };
+
+  it('calls the handler of the key and cancels its default action', () => {
+    const h = handlers();
+    renderHook(() => useEditorShortcuts(h));
+    const event = key({ key: 'z', ctrlKey: true });
+    expect(h.undo).toHaveBeenCalledTimes(1);
+    expect(h.redo).not.toHaveBeenCalled();
+    expect(event.defaultPrevented).toBe(true);
+  });
+
+  it('leaves a key that is not the editor’s to the system', () => {
+    const h = handlers();
+    renderHook(() => useEditorShortcuts(h));
+    const event = key({ key: 'a', ctrlKey: true });
+    expect(event.defaultPrevented).toBe(false);
+    expect(h.undo).not.toHaveBeenCalled();
+    expect(h.save).not.toHaveBeenCalled();
+  });
+
+  it('calls the handlers of the latest draw, not of the first', () => {
+    const first = handlers();
+    const second = handlers();
+    const { rerender } = renderHook(({ h }) => useEditorShortcuts(h), {
+      initialProps: { h: first },
+    });
+    rerender({ h: second });
+    key({ key: 's', metaKey: true });
+    expect(first.save).not.toHaveBeenCalled();
+    expect(second.save).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops listening when the screen is gone', () => {
+    const h = handlers();
+    const { unmount } = renderHook(() => useEditorShortcuts(h));
+    unmount();
+    const event = key({ key: 's', ctrlKey: true });
+    expect(h.save).not.toHaveBeenCalled();
+    expect(event.defaultPrevented).toBe(false);
   });
 });

@@ -1,14 +1,13 @@
 import { useId } from 'react';
+import type { PersistenceStatus } from '../../../editor';
 import { useTranslation } from '../../../i18n';
 import { Button } from '../../../ui/components/button';
 import { Icon } from '../../../ui/components/icon';
 import { IconButton } from '../../../ui/components/icon-button';
 import { Switch } from '../../../ui/components/switch';
 
-export type SaveState = 'saved' | 'dirty' | 'saving' | 'error';
-
 export interface StatusBarProps {
-  saveState: SaveState;
+  saveState: PersistenceStatus;
   autosave: boolean;
   onToggleAutosave(): void;
   nodeCount: number;

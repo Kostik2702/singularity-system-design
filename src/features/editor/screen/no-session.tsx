@@ -10,7 +10,8 @@ export function NoSession({
   onBack,
 }: {
   kind: NoSessionKind;
-  onCreateFirst(): void;
+  /** Only the `empty` kind has the button. */
+  onCreateFirst?: () => void;
   onBack(): void;
 }) {
   const { t } = useTranslation();

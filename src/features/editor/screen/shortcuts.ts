@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { isOverlayOpen } from '../../../canvas';
 
 export type ShortcutAction = 'undo' | 'redo' | 'save';
 
@@ -8,18 +9,6 @@ function isEditable(target: EventTarget | null): boolean {
   if (target.closest('input, textarea, select') !== null) return true;
   const editable = target.closest('[contenteditable]');
   return editable !== null && editable.getAttribute('contenteditable') !== 'false';
-}
-
-/**
- * A modal window or another overlay covers the sheet (the same test as the delete keys of the
- * canvas, which this layer may not import): its keys are not the editor's, wherever the focus is.
- */
-function isOverlayOpen(): boolean {
-  return (
-    document.querySelector(
-      '[role="dialog"], [aria-modal="true"], body > [aria-hidden="true"], body > [inert]',
-    ) !== null
-  );
 }
 
 /** The Latin letter of the key; a layout with other letters (ru, uk) is read by the physical key. */
@@ -43,14 +32,13 @@ export function shortcutFor(event: KeyboardEvent): ShortcutAction | null {
   return event.shiftKey ? 'redo' : 'undo';
 }
 
-/** Listens on the window while `enabled`; a handled key has its default action cancelled. */
-export function useEditorShortcuts(handlers: Record<ShortcutAction, () => void>, enabled: boolean) {
+/** Listens on the window while mounted; a handled key has its default action cancelled. */
+export function useEditorShortcuts(handlers: Record<ShortcutAction, () => void>) {
   const latest = useRef(handlers);
   useEffect(() => {
     latest.current = handlers;
   });
   useEffect(() => {
-    if (!enabled) return;
     const onKeyDown = (event: KeyboardEvent) => {
       const action = shortcutFor(event);
       if (action === null) return;
@@ -59,5 +47,5 @@ export function useEditorShortcuts(handlers: Record<ShortcutAction, () => void>,
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [enabled]);
+  }, []);
 }

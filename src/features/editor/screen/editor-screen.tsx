@@ -3,6 +3,7 @@ import { useTranslation } from '../../../i18n';
 import { openProject, type Project, type ProjectError } from '../../../storage/projects';
 import { projectErrorText, useAppContext } from '../../app-context';
 import { AlertBar } from './alert-bar';
+import { EditorLayout } from './editor-layout';
 import { noticeText } from './errors';
 import { LeftColumn } from './left-column';
 import { NoSession } from './no-session';
@@ -43,12 +44,14 @@ export function EditorScreen({ dir, onBack }: EditorScreenProps) {
 
   if (read.status === 'ready') return <LoadedEditorScreen project={read.project} onBack={onBack} />;
   return (
-    <div className="flex h-screen flex-col bg-canvas text-body text-text">
-      {read.status === 'failed' ? (
-        <AlertBar message={projectErrorText(t, read.error, 'read')} />
-      ) : null}
-      <NoSession kind={read.status} onCreateFirst={() => {}} onBack={onBack} />
-    </div>
+    <EditorLayout
+      alerts={
+        read.status === 'failed' ? (
+          <AlertBar message={projectErrorText(t, read.error, 'read')} />
+        ) : null
+      }
+      center={<NoSession kind={read.status} onBack={onBack} />}
+    />
   );
 }
 
@@ -95,8 +98,8 @@ function LoadedEditorScreen({ project: initial, onBack }: { project: Project; on
 
   const schemas = model.project.manifest.schemas;
   return (
-    <div className="flex h-screen flex-col bg-canvas text-body text-text">
-      <div className="flex min-h-0 flex-1">
+    <EditorLayout
+      left={
         <LeftColumn
           schemas={schemas}
           activeId={null}
@@ -105,17 +108,19 @@ function LoadedEditorScreen({ project: initial, onBack }: { project: Project; on
           onRename={model.rename}
           onDelete={model.remove}
         />
-        <main className="flex min-w-0 shrink basis-140 grow-999 flex-col">
-          {model.notice ? (
-            <AlertBar message={noticeText(t, model.notice)} onDismiss={() => report(null)} />
-          ) : null}
-          <NoSession
-            kind={model.loading ? 'loading' : schemas.length === 0 ? 'empty' : 'none-open'}
-            onCreateFirst={() => model.create(t('editor.screen.firstDiagramName'))}
-            onBack={model.leave}
-          />
-        </main>
-      </div>
-    </div>
+      }
+      alerts={
+        model.notice ? (
+          <AlertBar message={noticeText(t, model.notice)} onDismiss={() => report(null)} />
+        ) : null
+      }
+      center={
+        <NoSession
+          kind={model.loading ? 'loading' : schemas.length === 0 ? 'empty' : 'none-open'}
+          onCreateFirst={() => model.create(t('editor.screen.firstDiagramName'))}
+          onBack={model.leave}
+        />
+      }
+    />
   );
 }
