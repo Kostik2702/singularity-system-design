@@ -42,6 +42,8 @@ schema/         сгенерированная JSON Schema формата
 
 Правило проверяется командой `npm run lint:deps`.
 
+Адаптеры хранилища и операции модели бросают исключения; сценарии (`storage/projects`, `storage/settings`) возвращают Result.
+
 Юнит-тесты лежат рядом с кодом: `src/**/*.test.ts(x)`. Всё остальное — в `tests/**`.
 
 ## 3. Definition of Ready
