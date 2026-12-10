@@ -1,5 +1,6 @@
 import type { SchemaEdge, SchemaFile, SchemaNode } from '../schema/format';
 import { isReservedId } from '../ids';
+import { edgeLayout, nodePosition } from '../layout';
 import { ModelError } from './errors';
 
 // Every operation is an Immer recipe body: `produce(schema, (d) => addNode(d, args))`.
@@ -39,11 +40,6 @@ export interface EdgePatch {
   name?: string;
   description?: string;
   props?: Record<string, unknown>;
-}
-
-/** Layout maps are plain objects: an id like "constructor" must not resolve to an inherited member. */
-function ownEntry<T>(map: Record<string, T>, id: string): T | undefined {
-  return Object.hasOwn(map, id) ? map[id] : undefined;
 }
 
 function assertIdValid(id: string): void {
@@ -126,7 +122,7 @@ export function moveNodes(draft: SchemaFile, moves: readonly NodeMove[]): void {
     assertFinitePosition(m.x, m.y);
   }
   for (const m of moves) {
-    const position = ownEntry(draft.layout.nodes, m.id);
+    const position = nodePosition(draft, m.id);
     if (position === undefined) draft.layout.nodes[m.id] = { x: m.x, y: m.y };
     else {
       position.x = m.x;
@@ -158,7 +154,7 @@ export function setEdgeWaypoints(
     assertFinitePosition(p.x, p.y);
   }
 
-  const entry = ownEntry(draft.layout.edges, edgeId);
+  const entry = edgeLayout(draft, edgeId);
   if (waypoints.length === 0) {
     if (entry === undefined) return;
     entry.waypoints = [];

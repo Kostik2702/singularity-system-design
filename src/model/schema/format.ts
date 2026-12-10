@@ -74,6 +74,35 @@ export const ProjectFileSchema = z.looseObject({
   schemas: z.array(ProjectSchemaEntrySchema),
 });
 
+// Known keys of every format object, in the order the serializer writes them (format.test.ts keeps each tuple
+// equal to `Object.keys(X.shape)`). Anything outside a tuple is an unknown key that survives parsing.
+// The write order of a `schemas` entry in project.json is NOT derived from PROJECT_SCHEMA_ENTRY_KEYS:
+// the serializer keeps its own list there, and `updatedAt` is written among the unknown keys.
+export const POSITION_KEYS = ['x', 'y'] as const;
+export const EDGE_LAYOUT_KEYS = ['waypoints'] as const;
+export const LAYOUT_KEYS = ['nodes', 'edges'] as const;
+export const NODE_KEYS = ['id', 'type', 'name', 'description', 'props'] as const;
+export const EDGE_END_KEYS = ['node', 'port'] as const;
+export const EDGE_KEYS = ['id', 'type', 'from', 'to', 'name', 'description', 'props'] as const;
+export const SCHEMA_FILE_KEYS = [
+  'formatVersion',
+  'id',
+  'kind',
+  'name',
+  'nodes',
+  'edges',
+  'layout',
+] as const;
+export const PROJECT_SCHEMA_ENTRY_KEYS = ['id', 'file', 'name', 'updatedAt'] as const;
+export const PROJECT_FILE_KEYS = [
+  'formatVersion',
+  'id',
+  'name',
+  'createdAt',
+  'updatedAt',
+  'schemas',
+] as const;
+
 export type Position = z.output<typeof PositionSchema>;
 export type EdgeLayout = z.output<typeof EdgeLayoutSchema>;
 export type Layout = z.output<typeof LayoutSchema>;

@@ -1,4 +1,15 @@
-import type { ProjectFile, SchemaFile } from '../../model';
+import {
+  EDGE_END_KEYS,
+  EDGE_KEYS,
+  EDGE_LAYOUT_KEYS,
+  LAYOUT_KEYS,
+  NODE_KEYS,
+  POSITION_KEYS,
+  PROJECT_FILE_KEYS,
+  SCHEMA_FILE_KEYS,
+  type ProjectFile,
+  type SchemaFile,
+} from '../../model';
 
 // Own emitter instead of JSON.stringify over a rebuilt object: a JS object lists integer-like
 // keys ("9", "10") first in ascending order, so layout entries could not follow the `nodes` array.
@@ -102,22 +113,22 @@ const idsOf = (items: unknown): string[] =>
     ? items.flatMap((item: { id?: unknown }) => (typeof item?.id === 'string' ? [item.id] : []))
     : [];
 
-const position = record(['x', 'y']);
-const edgeEnd = record(['node', 'port']);
-const node = record(['id', 'type', 'name', 'description', 'props']);
-const edge = record(['id', 'type', 'from', 'to', 'name', 'description', 'props'], {
+const position = record(POSITION_KEYS);
+const edgeEnd = record(EDGE_END_KEYS);
+const node = record(NODE_KEYS);
+const edge = record(EDGE_KEYS, {
   from: edgeEnd,
   to: edgeEnd,
 });
-const edgeLayout = record(['waypoints'], { waypoints: arrayOf(position) });
+const edgeLayout = record(EDGE_LAYOUT_KEYS, { waypoints: arrayOf(position) });
 
 /** Canonical text of a schema file: 2-space indent, LF, trailing newline, stable key order. */
 export function serializeSchema(schema: SchemaFile): string {
-  const layout = record(['nodes', 'edges'], {
+  const layout = record(LAYOUT_KEYS, {
     nodes: keyedBy(idsOf(schema.nodes), position),
     edges: keyedBy(idsOf(schema.edges), edgeLayout),
   });
-  const file = record(['formatVersion', 'id', 'kind', 'name', 'nodes', 'edges', 'layout'], {
+  const file = record(SCHEMA_FILE_KEYS, {
     nodes: arrayOf(node),
     edges: arrayOf(edge),
     layout,
@@ -127,7 +138,8 @@ export function serializeSchema(schema: SchemaFile): string {
 
 /** Canonical text of project.json, same conventions as `serializeSchema`. */
 export function serializeProject(project: ProjectFile): string {
-  const file = record(['formatVersion', 'id', 'name', 'createdAt', 'updatedAt', 'schemas'], {
+  const file = record(PROJECT_FILE_KEYS, {
+    // own list, not PROJECT_SCHEMA_ENTRY_KEYS: `updatedAt` is written among the unknown keys (bytes of old files)
     schemas: arrayOf(record(['id', 'file', 'name'])),
   });
   return `${file(project, 0)}\n`;
