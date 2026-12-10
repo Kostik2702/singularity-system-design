@@ -132,9 +132,9 @@ describe('parseSchemaFile', () => {
 
   // Parsed from text so that "__proto__" is an own key, as when reading a real file.
   const trapFile = (id: string) =>
-    JSON.parse(
-      JSON.stringify(specExample()).replaceAll('n_ui', id),
-    ) as ReturnType<typeof specExample>;
+    JSON.parse(JSON.stringify(specExample()).replaceAll('n_ui', id)) as ReturnType<
+      typeof specExample
+    >;
 
   it.each(['toString', 'hasOwnProperty'])(
     'keeps the layout entry of a node whose id is "%s"',
@@ -185,7 +185,10 @@ describe('parseSchemaFile', () => {
     'drops a "%s" layout entry of an edge when no such edge exists, with a warning',
     (id) => {
       const f = JSON.parse(
-        JSON.stringify(specExample()).replace('"edges":{"e_ws"', `"edges":{"${id}":{"waypoints":[]},"e_ws"`),
+        JSON.stringify(specExample()).replace(
+          '"edges":{"e_ws"',
+          `"edges":{"${id}":{"waypoints":[]},"e_ws"`,
+        ),
       );
       const r = parseSchemaFile(f);
       expect(r.ok).toBe(true);
@@ -362,10 +365,20 @@ describe('reserved key "__proto__"', () => {
     ['edge end "to"', '"to":{', `"to":{${P},`, 'edges[0].to.__proto__'],
     ['layout', '"layout":{', `"layout":{${P},`, 'layout.__proto__'],
     ['layout node entry', '"n_ui":{', `"n_ui":{${P},`, 'layout.nodes.n_ui.__proto__'],
-    ['layout edge entry', '"e_ws":{"waypoints"', `"e_ws":{${P},"waypoints"`, 'layout.edges.e_ws.__proto__'],
+    [
+      'layout edge entry',
+      '"e_ws":{"waypoints"',
+      `"e_ws":{${P},"waypoints"`,
+      'layout.edges.e_ws.__proto__',
+    ],
     ['layout.nodes key', '"nodes":{"n_ui"', `"nodes":{${P},"n_ui"`, 'layout.nodes.__proto__'],
     ['node props', '"props":{', `"props":{${P},`, 'nodes[1].props.__proto__'],
-    ['nested node props', '"tech":"Go"', '"tech":{"deep":[{"__proto__":1}]}', 'nodes[1].props.tech.deep[0].__proto__'],
+    [
+      'nested node props',
+      '"tech":"Go"',
+      '"tech":{"deep":[{"__proto__":1}]}',
+      'nodes[1].props.tech.deep[0].__proto__',
+    ],
   ])('rejects the key in %s with its path', (_name, anchor, replacement, path) => {
     expect(schemaIssues(inject(schemaText(), anchor, replacement))).toEqual(reserved(path));
   });
@@ -395,9 +408,13 @@ describe('reserved key "__proto__"', () => {
   });
 
   it('rejects the key in the project root and in a schema entry', () => {
-    const root = parseProjectFile(JSON.parse(inject(projectText(), '{"formatVersion":1,', `{${P},"formatVersion":1,`)));
+    const root = parseProjectFile(
+      JSON.parse(inject(projectText(), '{"formatVersion":1,', `{${P},"formatVersion":1,`)),
+    );
     expect(!root.ok && root.errors.map((e) => [e.code, e.path])).toEqual(reserved('__proto__'));
-    const entry = parseProjectFile(JSON.parse(inject(projectText(), '{"id":"sch_8fk2m1",', `{${P},"id":"sch_8fk2m1",`)));
+    const entry = parseProjectFile(
+      JSON.parse(inject(projectText(), '{"id":"sch_8fk2m1",', `{${P},"id":"sch_8fk2m1",`)),
+    );
     expect(!entry.ok && entry.errors.map((e) => [e.code, e.path])).toEqual(
       reserved('schemas[0].__proto__'),
     );

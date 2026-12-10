@@ -1,11 +1,6 @@
 import type { z } from 'zod';
 import { isReservedId } from '../ids';
-import {
-  ProjectFileSchema,
-  SchemaFileSchema,
-  type ProjectFile,
-  type SchemaFile,
-} from './format';
+import { ProjectFileSchema, SchemaFileSchema, type ProjectFile, type SchemaFile } from './format';
 
 /** Machine-readable kind of a problem, so callers need not parse `message`. */
 export type ModelErrorCode =
@@ -101,7 +96,8 @@ export function parseSchemaFile(input: unknown): ParseResult<SchemaFile> {
     if (isReservedId(id)) errors.push(reservedIdIssue(path, id));
     const first = owners.get(id);
     if (first === undefined) owners.set(id, path);
-    else errors.push({
+    else
+      errors.push({
         code: 'duplicate_id',
         path,
         message: `Duplicate id "${id}" (first used at ${first})`,

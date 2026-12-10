@@ -13,7 +13,10 @@ describe('generated JSON Schema files', () => {
   });
 
   it('describe the contract (guards against an empty or degenerate generator)', () => {
-    const s = JSON.parse(schemaOnDisk) as { required: string[]; properties: Record<string, unknown> };
+    const s = JSON.parse(schemaOnDisk) as {
+      required: string[];
+      properties: Record<string, unknown>;
+    };
     expect(s.required).toEqual(
       expect.arrayContaining(['formatVersion', 'id', 'kind', 'name', 'nodes', 'edges', 'layout']),
     );

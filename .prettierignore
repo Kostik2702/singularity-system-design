@@ -5,5 +5,5 @@ playwright-report
 test-results
 package-lock.json
 src-tauri/target
-schema
+/schema
 src-tauri/gen
