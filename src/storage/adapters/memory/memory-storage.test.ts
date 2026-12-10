@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StorageError } from '../../errors';
-import type { StorageErrorCode } from '../../errors';
+import { codeOf } from '../../testing/results';
 import { describeStorageContract } from '../contract';
 import { MemoryStorage } from './memory-storage';
 
@@ -9,16 +9,6 @@ describeStorageContract('MemoryStorage', async () => {
   await adapter.mkdir('/work');
   return { adapter, root: '/work' };
 });
-
-async function codeOf(promise: Promise<unknown>): Promise<StorageErrorCode | 'resolved'> {
-  try {
-    await promise;
-    return 'resolved';
-  } catch (error) {
-    if (!(error instanceof StorageError)) throw error;
-    return error.code;
-  }
-}
 
 describe('MemoryStorage.failNextWrite', () => {
   it('writeText: the old content survives, the failure is io, the next write succeeds', async () => {

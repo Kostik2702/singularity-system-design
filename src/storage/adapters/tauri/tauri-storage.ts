@@ -1,0 +1,190 @@
+import { invoke } from '@tauri-apps/api/core';
+import {
+  exists as fsExists,
+  mkdir as fsMkdir,
+  readDir,
+  readTextFile,
+  stat,
+} from '@tauri-apps/plugin-fs';
+import { compareCodeUnits, joinPath } from '../../adapter';
+import type { StorageAdapter, StorageEntry } from '../../adapter';
+import { StorageError } from '../../errors';
+
+// Nothing in this module touches a Tauri API at load time: every plugin call is inside a function.
+
+const encoder = new TextEncoder();
+
+const DRIVE_ROOT = /^[A-Za-z]:$/;
+
+function parentOf(path: string): string {
+  const index = path.lastIndexOf('/');
+  if (index < 0) return '';
+  if (index === 0) return '/';
+  const parent = path.slice(0, index);
+  // "C:" alone means "the current directory of drive C" on Windows; the root needs the slash.
+  return DRIVE_ROOT.test(parent) ? `${parent}/` : parent;
+}
+
+type Kind = 'file' | 'dir';
+
+/** The kind of the entry at `path`, or null when nothing is there (or a parent is a file). */
+async function kindOf(path: string): Promise<Kind | null> {
+  let present: boolean;
+  try {
+    present = await fsExists(path);
+  } catch (cause) {
+    throw new StorageError('io', `Cannot check ${path}`, { path, cause });
+  }
+  if (!present) return null;
+  try {
+    const info = await stat(path);
+    return info.isDirectory ? 'dir' : 'file';
+  } catch (cause) {
+    throw new StorageError('io', `Cannot stat ${path}`, { path, cause });
+  }
+}
+
+/**
+ * Kind of the nearest existing ancestor of `path` (not `path` itself); null when none exists. The window may
+ * probe only the default projects folder and the settings folder with their parents ($DOCUMENT, $CONFIG); the
+ * fs plugin rejects exists/stat for anything above them, the home folder included. On an account without
+ * ~/Documents or ~/.config the climb reaches that edge, and the climb only diagnoses (a file in the way), so
+ * it stops there instead of failing: the folder creation that follows is the real test.
+ */
+async function nearestAncestorKind(path: string): Promise<Kind | null> {
+  let current = parentOf(path);
+  while (current !== '') {
+    let kind: Kind | null;
+    try {
+      kind = await kindOf(current);
+    } catch {
+      return null;
+    }
+    if (kind !== null) return kind;
+    const next = parentOf(current);
+    if (next === current) return null;
+    current = next;
+  }
+  return null;
+}
+
+async function wrapIo<T>(path: string, what: string, action: () => Promise<T>): Promise<T> {
+  try {
+    return await action();
+  } catch (cause) {
+    if (cause instanceof StorageError) throw cause;
+    throw new StorageError('io', `${what} failed: ${path}`, { path, cause });
+  }
+}
+
+async function checkWriteTarget(path: string): Promise<void> {
+  const parent = parentOf(path);
+  if (parent !== '') {
+    const parentKind = await kindOf(parent);
+    if (parentKind === 'file') {
+      throw new StorageError('not_a_directory', `Not a directory: ${parent}`, { path });
+    }
+    if (parentKind === null) {
+      const ancestor = await nearestAncestorKind(parent);
+      if (ancestor === 'file') {
+        throw new StorageError('not_a_directory', `An ancestor is a file: ${path}`, { path });
+      }
+      throw new StorageError('not_found', `Parent directory missing: ${path}`, { path });
+    }
+  }
+  if ((await kindOf(path)) === 'dir') {
+    throw new StorageError('io', `Is a directory: ${path}`, { path });
+  }
+}
+
+/**
+ * The write is done by our own Rust command, not by the fs plugin: it writes a hidden temporary file next
+ * to the target, flushes it to the disk, renames it over the target and flushes the folder, so a power
+ * loss leaves the old file or the new one (the plugin's write never flushes). It checks the path against
+ * the fs scope itself and removes its temporary file on any error. The bytes travel as the raw request
+ * body and the path as a header, like the plugin's own `write_file`.
+ */
+async function atomicWrite(path: string, bytes: Uint8Array): Promise<void> {
+  await checkWriteTarget(path);
+  try {
+    await invoke('write_file_atomic', bytes, { headers: { path: encodeURIComponent(path) } });
+  } catch (cause) {
+    throw new StorageError('io', `Write failed: ${path}`, { path, cause });
+  }
+}
+
+/**
+ * The removal is done by our own Rust command too: the window has no `fs:allow-remove`, because a deny entry of
+ * that permission can only name a path, and the folder dialog puts any folder (and everything below it) into the
+ * scope, `~/Documents` after an export included. The command refuses a root of the scope and whatever holds one
+ * (the projects folder, the settings folder, a folder chosen in the dialog and their ancestors, in every spelling
+ * and through links), and removes the rest: a file, a folder with everything in it, a link as a link.
+ */
+async function removeEntry(path: string): Promise<void> {
+  await invoke('remove_entry', { path });
+}
+
+export function createTauriStorage(): StorageAdapter {
+  return {
+    async readText(path) {
+      const kind = await kindOf(path);
+      if (kind === null) throw new StorageError('not_found', `No such file: ${path}`, { path });
+      if (kind === 'dir') throw new StorageError('io', `Is a directory: ${path}`, { path });
+      return wrapIo(path, 'Read', () => readTextFile(path));
+    },
+
+    writeText(path, text) {
+      return atomicWrite(path, encoder.encode(text));
+    },
+
+    writeBytes(path, bytes) {
+      // Copied now: the caller may reuse its buffer while the checks before the write are awaited.
+      return atomicWrite(path, bytes.slice());
+    },
+
+    async exists(path) {
+      try {
+        return await fsExists(path);
+      } catch {
+        return false;
+      }
+    },
+
+    async list(dir) {
+      const kind = await kindOf(dir);
+      if (kind === null)
+        throw new StorageError('not_found', `No such directory: ${dir}`, { path: dir });
+      if (kind === 'file') {
+        throw new StorageError('not_a_directory', `Not a directory: ${dir}`, { path: dir });
+      }
+      const entries = await wrapIo(dir, 'List', () => readDir(dir));
+      const result: StorageEntry[] = entries.map((entry) => ({
+        name: entry.name,
+        kind: entry.isDirectory ? 'dir' : 'file',
+      }));
+      return result.sort((a, b) => compareCodeUnits(a.name, b.name));
+    },
+
+    async mkdir(dir) {
+      const kind = await kindOf(dir);
+      if (kind === 'dir') return;
+      if (kind === 'file') {
+        throw new StorageError('already_exists', `A file already exists at ${dir}`, { path: dir });
+      }
+      if ((await nearestAncestorKind(dir)) === 'file') {
+        throw new StorageError('not_a_directory', `An ancestor is a file: ${dir}`, { path: dir });
+      }
+      await wrapIo(dir, 'Mkdir', () => fsMkdir(dir, { recursive: true }));
+    },
+
+    async remove(path) {
+      const kind = await kindOf(path);
+      if (kind === null) throw new StorageError('not_found', `No such path: ${path}`, { path });
+      await wrapIo(path, 'Remove', () => removeEntry(path));
+    },
+
+    join(...parts) {
+      return joinPath(...parts);
+    },
+  };
+}

@@ -1,12 +1,16 @@
 import type { StorageAdapter } from '../adapter';
 import { StorageError } from '../errors';
 
-export type Language = 'en' | 'ru' | 'uk';
-export type Theme = 'dark' | 'light' | 'system';
+const LANGUAGE_VALUES = ['en', 'ru', 'uk'] as const;
+const THEME_VALUES = ['dark', 'light', 'system'] as const;
+const SETTINGS_FORMAT_VERSION = 1;
+
+export type Language = (typeof LANGUAGE_VALUES)[number];
+export type Theme = (typeof THEME_VALUES)[number];
 
 /** Known keys plus whatever unknown keys the file carried (they survive load -> save). */
 export interface Settings {
-  formatVersion: 1;
+  formatVersion: typeof SETTINGS_FORMAT_VERSION;
   /** null = the system language. */
   language: Language | null;
   theme: Theme;
@@ -29,15 +33,12 @@ export interface SettingsWarning {
 }
 
 export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
-  formatVersion: 1,
+  formatVersion: SETTINGS_FORMAT_VERSION,
   language: null,
   theme: 'dark',
   autosave: true,
   projectsRoot: null,
 });
-
-const LANGUAGES: readonly unknown[] = ['en', 'ru', 'uk', null];
-const THEMES: readonly unknown[] = ['dark', 'light', 'system'];
 
 // Contract order of the known keys; also the order they are written in.
 const KNOWN_KEYS = [
@@ -49,6 +50,12 @@ const KNOWN_KEYS = [
   'exportFolders',
 ] as const;
 type KnownKey = (typeof KNOWN_KEYS)[number];
+type ValueKey = Exclude<KnownKey, 'formatVersion'>;
+type ScalarKey = Exclude<ValueKey, 'exportFolders'>;
+
+const VALUE_KEYS = KNOWN_KEYS.filter((key): key is ValueKey => key !== 'formatVersion');
+// `exportFolders` is optional and judged entry by entry, the rest fall back to their default as a whole.
+const SCALAR_KEYS = VALUE_KEYS.filter((key): key is ScalarKey => key !== 'exportFolders');
 
 function isStringMap(value: unknown): boolean {
   return (
@@ -59,9 +66,9 @@ function isStringMap(value: unknown): boolean {
   );
 }
 
-const validators: Record<Exclude<KnownKey, 'formatVersion'>, (value: unknown) => boolean> = {
-  language: (value) => LANGUAGES.includes(value),
-  theme: (value) => THEMES.includes(value),
+const validators: Record<ValueKey, (value: unknown) => boolean> = {
+  language: (value) => value === null || (LANGUAGE_VALUES as readonly unknown[]).includes(value),
+  theme: (value) => (THEME_VALUES as readonly unknown[]).includes(value),
   autosave: (value) => typeof value === 'boolean',
   projectsRoot: (value) => value === null || typeof value === 'string',
   exportFolders: isStringMap,
@@ -130,6 +137,56 @@ type ReadState = {
   note?: LoadNote;
 };
 
+/** Per-key check of the known keys: a bad value is replaced by the default and parked in `note` until the user sets it. */
+function validateKnownKeys(
+  record: Record<string, unknown>,
+  note: LoadNote,
+  invalid: (key: string) => void,
+): Record<string, unknown> {
+  const known: Record<string, unknown> = { formatVersion: SETTINGS_FORMAT_VERSION };
+  if (Object.hasOwn(record, 'formatVersion') && record['formatVersion'] !== SETTINGS_FORMAT_VERSION)
+    invalid('formatVersion');
+  for (const key of SCALAR_KEYS) {
+    if (!Object.hasOwn(record, key)) {
+      known[key] = DEFAULT_SETTINGS[key];
+    } else if (validators[key](record[key])) {
+      known[key] = record[key];
+    } else {
+      known[key] = DEFAULT_SETTINGS[key];
+      note.held[key] = { raw: record[key], subst: DEFAULT_SETTINGS[key] };
+      invalid(key);
+    }
+  }
+
+  // Optional: an absent or unusable value leaves the key out (the default is "no folder chosen").
+  if (Object.hasOwn(record, 'exportFolders')) {
+    const value = record['exportFolders'];
+    if (validators.exportFolders(value)) {
+      known['exportFolders'] = value;
+    } else {
+      invalid('exportFolders');
+      const good = splitExportFolders(value, note);
+      if (good !== undefined) known['exportFolders'] = good;
+    }
+  }
+  return known;
+}
+
+/**
+ * A map is judged entry by entry: the good ones act (returned), the others wait in the note. Anything that is not
+ * a map waits as a whole.
+ */
+function splitExportFolders(value: unknown, note: LoadNote): Record<string, unknown> | undefined {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    note.held['exportFolders'] = { raw: value, subst: undefined };
+    return undefined;
+  }
+  const entries = Object.entries(value);
+  const good = entries.filter(([, entry]) => typeof entry === 'string');
+  note.badFolders = Object.fromEntries(entries.filter(([, entry]) => typeof entry !== 'string'));
+  return good.length > 0 ? Object.fromEntries(good) : undefined;
+}
+
 async function readState(adapter: StorageAdapter, path: string): Promise<ReadState> {
   let text: string;
   try {
@@ -168,12 +225,12 @@ async function readState(adapter: StorageAdapter, path: string): Promise<ReadSta
   const record = raw as Record<string, unknown>;
 
   const version = record['formatVersion'];
-  if (typeof version === 'number' && version > 1) {
+  if (typeof version === 'number' && version > SETTINGS_FORMAT_VERSION) {
     return {
       ...defaults([
         {
           code: 'newer_version',
-          message: `Settings file ${path} has formatVersion ${version}, newer than 1`,
+          message: `Settings file ${path} has formatVersion ${version}, newer than ${SETTINGS_FORMAT_VERSION}`,
         },
       ]),
       status: 'broken',
@@ -190,40 +247,7 @@ async function readState(adapter: StorageAdapter, path: string): Promise<ReadSta
     });
   };
 
-  const known: Record<string, unknown> = { formatVersion: 1 };
-  if ('formatVersion' in record && version !== 1) invalid('formatVersion');
-  for (const key of ['language', 'theme', 'autosave', 'projectsRoot'] as const) {
-    if (!(key in record)) {
-      known[key] = DEFAULT_SETTINGS[key];
-    } else if (validators[key](record[key])) {
-      known[key] = record[key];
-    } else {
-      known[key] = DEFAULT_SETTINGS[key];
-      note.held[key] = { raw: record[key], subst: DEFAULT_SETTINGS[key] };
-      invalid(key);
-    }
-  }
-
-  // Optional: an absent or unusable value leaves the key out (the default is "no folder chosen").
-  // A map is judged entry by entry: the good ones act, the others wait in the note.
-  if ('exportFolders' in record) {
-    const value = record['exportFolders'];
-    if (validators.exportFolders(value)) {
-      known['exportFolders'] = value;
-    } else {
-      invalid('exportFolders');
-      if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
-        const entries = Object.entries(value);
-        const good = entries.filter(([, entry]) => typeof entry === 'string');
-        note.badFolders = Object.fromEntries(
-          entries.filter(([, entry]) => typeof entry !== 'string'),
-        );
-        if (good.length > 0) known['exportFolders'] = Object.fromEntries(good);
-      } else {
-        note.held['exportFolders'] = { raw: value, subst: undefined };
-      }
-    }
-  }
+  const known = validateKnownKeys(record, note, invalid);
 
   const unknownEntries = Object.entries(record).filter(([key]) => !isKnownKey(key));
   const settings = { ...Object.fromEntries(unknownEntries), ...known } as Settings;
@@ -244,8 +268,6 @@ export async function loadSettings(
   rememberNote(adapter, path, hasNote ? note : undefined);
   return { settings: state.settings, warnings: state.warnings };
 }
-
-const OPTIONAL_KEYS = ['language', 'theme', 'autosave', 'projectsRoot', 'exportFolders'] as const;
 
 /** Puts back, into what is about to be written, the file values this build did not use and the user has not replaced. */
 function overlay(settings: Settings, note: LoadNote): Settings {
@@ -274,7 +296,7 @@ async function mergeWithFile(
   for (const key of Object.keys(settings)) {
     if (!isKnownKey(key)) merged[key] = settings[key];
   }
-  for (const key of OPTIONAL_KEYS) {
+  for (const key of VALUE_KEYS) {
     if (note.owned.has(key) || !sameValue(settings[key], DEFAULT_SETTINGS[key])) {
       note.owned.add(key);
       if (settings[key] === undefined) delete merged[key];

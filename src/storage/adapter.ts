@@ -44,6 +44,9 @@ export interface StorageAdapter {
   join(...parts: string[]): string;
 }
 
+/** Orders names by UTF-16 code units (`a < b`), the order `StorageAdapter.list` promises. */
+export const compareCodeUnits = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
 /**
  * Pure path join shared by implementations: empty parts are skipped, runs of
  * '/' collapse to one, a trailing '/' is dropped, and only the leading slashes

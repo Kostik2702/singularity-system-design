@@ -44,8 +44,7 @@ export interface ProjectError {
 export type ProjectResult<T> = { ok: true; value: T } | { ok: false; error: ProjectError };
 
 /** One folder of the projects root: a project, or the reason it could not be read. */
-export type ProjectListing =
-  { dir: string; manifest: ProjectFile } | { dir: string; error: ProjectError };
+export type ProjectListing = Project | { dir: string; error: ProjectError };
 
 /** Time source for `updatedAt` / `createdAt`; tests pass a fixed one. */
 export interface ClockOptions {

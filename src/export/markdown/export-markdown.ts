@@ -48,9 +48,6 @@ function stringifyValue(value: unknown): string {
   return JSON.stringify(value);
 }
 
-const hasOwn = (obj: object, key: string): boolean =>
-  Object.prototype.hasOwnProperty.call(obj, key);
-
 /** Props sentences: registry fields first (captioned), then unknown keys as `key: value`, in file order. */
 function propSentences(
   props: Readonly<Record<string, unknown>> | undefined,
@@ -62,10 +59,11 @@ function propSentences(
   const keys = [...fields.map((f) => f.key), ...Object.keys(props).filter((k) => !known.has(k))];
   const out: string[] = [];
   for (const key of keys) {
-    if (!hasOwn(props, key)) continue;
+    if (!Object.hasOwn(props, key)) continue;
     const value = inline(stringifyValue(props[key]));
     if (value === '') continue;
-    const captioned = known.has(key) && hasOwn(labels.fields, key) ? labels.fields[key] : undefined;
+    const captioned =
+      known.has(key) && Object.hasOwn(labels.fields, key) ? labels.fields[key] : undefined;
     out.push(sentence(`${captioned ?? inline(key)}: ${value}`));
   }
   return out;

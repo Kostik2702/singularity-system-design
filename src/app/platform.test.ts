@@ -5,6 +5,8 @@ const probe = vi.hoisted(() => ({
   pathModuleLoaded: 0,
   windowHandler: null as null | ((request: unknown) => Promise<void>),
   unlisten: vi.fn(),
+  dialogModuleLoaded: 0,
+  open: vi.fn(),
 }));
 
 vi.mock('@tauri-apps/api/window', () => ({
@@ -25,10 +27,11 @@ async function freshModules() {
   vi.doMock('../storage/adapters/tauri', async () => {
     probe.tauriModuleLoaded += 1;
     const { MemoryStorage } = await import('../storage/adapters/memory/memory-storage');
-    return {
-      createTauriStorage: () => new MemoryStorage(),
-      pickDirectory: async () => '/picked',
-    };
+    return { createTauriStorage: () => new MemoryStorage() };
+  });
+  vi.doMock('@tauri-apps/plugin-dialog', () => {
+    probe.dialogModuleLoaded += 1;
+    return { open: probe.open };
   });
   vi.doMock('@tauri-apps/api/path', () => {
     probe.pathModuleLoaded += 1;
@@ -37,21 +40,24 @@ async function freshModules() {
       documentDir: async () => '/home/me/Documents',
     };
   });
-  const [{ MemoryStorage }, { loadPlatform }] = await Promise.all([
+  const [{ MemoryStorage }, { loadPlatform, pickDirectory }] = await Promise.all([
     import('../storage/adapters/memory/memory-storage'),
     import('./platform'),
   ]);
-  return { MemoryStorage, loadPlatform };
+  return { MemoryStorage, loadPlatform, pickDirectory };
 }
 
 let loadPlatform: Awaited<ReturnType<typeof freshModules>>['loadPlatform'];
 let MemoryStorage: Awaited<ReturnType<typeof freshModules>>['MemoryStorage'];
+let pickDirectory: Awaited<ReturnType<typeof freshModules>>['pickDirectory'];
 
 beforeEach(async () => {
   probe.tauriModuleLoaded = 0;
   probe.pathModuleLoaded = 0;
   probe.windowHandler = null;
-  ({ loadPlatform, MemoryStorage } = await freshModules());
+  probe.dialogModuleLoaded = 0;
+  probe.open.mockReset();
+  ({ loadPlatform, MemoryStorage, pickDirectory } = await freshModules());
 });
 
 afterEach(() => {
@@ -74,6 +80,7 @@ describe('loadPlatform', () => {
     expect(platform.onCloseRequested).toBeUndefined();
     expect(probe.tauriModuleLoaded).toBe(0);
     expect(probe.pathModuleLoaded).toBe(0);
+    expect(probe.dialogModuleLoaded).toBe(0);
   });
 
   it('inside a Tauri window picks the disk storage and the app paths', async () => {
@@ -83,7 +90,11 @@ describe('loadPlatform', () => {
     expect(probe.tauriModuleLoaded).toBe(1);
     expect(platform.settingsPath).toBe('C:/Users/me/AppData/app/settings.json');
     expect(platform.defaultProjectsRoot).toBe('/home/me/Documents/singularity-system-design');
+    // the dialog plugin is loaded when the picker is opened, not when the platform starts
+    expect(probe.dialogModuleLoaded).toBe(0);
+    probe.open.mockResolvedValue('/picked');
     expect(await platform.pickDirectory()).toBe('/picked');
+    expect(probe.dialogModuleLoaded).toBe(1);
   });
 
   it('inside a Tauri window hands the close requests of the window to the handler', async () => {
@@ -182,5 +193,52 @@ describe('loadPlatform', () => {
     Object.assign(window, { __TAURI_INTERNALS__: {} });
     await loadPlatform();
     expect(window.__SSD_TEST__).toBeUndefined();
+  });
+});
+
+describe('pickDirectory', () => {
+  it('asks for a single directory and passes title and defaultPath only when given', async () => {
+    const { open } = probe;
+    open.mockResolvedValue('/home/u/proj');
+    expect(await pickDirectory()).toBe('/home/u/proj');
+    expect(open).toHaveBeenLastCalledWith({ directory: true, multiple: false, recursive: true });
+    await pickDirectory({ title: 'Pick', defaultPath: '/home/u' });
+    expect(open).toHaveBeenLastCalledWith({
+      directory: true,
+      multiple: false,
+      recursive: true,
+      title: 'Pick',
+      defaultPath: '/home/u',
+    });
+  });
+
+  it('always asks for a recursive scope, so subfolders of the chosen folder stay reachable', async () => {
+    const { open } = probe;
+    open.mockResolvedValue('/home/u/proj');
+    await pickDirectory();
+    await pickDirectory({ title: 'Pick', defaultPath: '/home/u' });
+    expect(
+      open.mock.calls.map(([options]) => (options as { recursive?: boolean }).recursive),
+    ).toEqual([true, true]);
+  });
+
+  it('returns null when the user cancels', async () => {
+    const { open } = probe;
+    open.mockResolvedValue(null);
+    expect(await pickDirectory()).toBeNull();
+  });
+
+  it('converts backslashes of Windows drive and UNC paths to "/"', async () => {
+    const { open } = probe;
+    open.mockResolvedValueOnce('C:\\Users\\me\\proj');
+    expect(await pickDirectory()).toBe('C:/Users/me/proj');
+    open.mockResolvedValueOnce('\\\\server\\share\\proj');
+    expect(await pickDirectory()).toBe('//server/share/proj');
+  });
+
+  it('leaves a backslash in a POSIX path alone', async () => {
+    const { open } = probe;
+    open.mockResolvedValue('/home/u/we\\ird');
+    expect(await pickDirectory()).toBe('/home/u/we\\ird');
   });
 });

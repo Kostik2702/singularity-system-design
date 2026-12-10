@@ -7,8 +7,8 @@ export {
   openProject,
   renameSchema,
   saveSchema,
-  trackProjectWrite,
 } from './projects';
+export { trackProjectWrite } from './write-queue';
 export type {
   ClockOptions,
   Project,

@@ -38,6 +38,30 @@ export function isTauri(): boolean {
 
 const toSlashes = (path: string): string => path.replaceAll('\\', '/');
 
+const WINDOWS_PATH = /^(?:[A-Za-z]:[\\/]|\\\\)/;
+
+/**
+ * Opens the native folder picker; null when the user cancels. `recursive` makes the dialog plugin extend
+ * the fs scope to the folder AND its subfolders (without it only the folder's direct children are
+ * allowed, and projects are subfolders).
+ */
+export async function pickDirectory(options?: {
+  defaultPath?: string;
+  title?: string;
+}): Promise<string | null> {
+  // Dynamic import: the web build must not pull Tauri in.
+  const { open } = await import('@tauri-apps/plugin-dialog');
+  const picked = await open({
+    directory: true,
+    multiple: false,
+    recursive: true,
+    ...(options?.defaultPath === undefined ? {} : { defaultPath: options.defaultPath }),
+    ...(options?.title === undefined ? {} : { title: options.title }),
+  });
+  if (picked === null) return null;
+  return WINDOWS_PATH.test(picked) ? toSlashes(picked) : picked;
+}
+
 export const WEB_SNAPSHOT_KEY = 'ssd.web-storage.v1';
 
 /** Handle for end-to-end tests; exists only in the web build and acts on the storage the app uses. */
@@ -88,7 +112,7 @@ function loadWebPlatform(): Promise<Platform> {
 
 async function loadTauriPlatform(): Promise<Platform> {
   // Dynamic imports: the web build must not pull Tauri in.
-  const [{ createTauriStorage, pickDirectory }, path] = await Promise.all([
+  const [{ createTauriStorage }, path] = await Promise.all([
     import('../storage/adapters/tauri'),
     import('@tauri-apps/api/path'),
   ]);

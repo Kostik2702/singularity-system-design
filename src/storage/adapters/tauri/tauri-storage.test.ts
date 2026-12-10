@@ -3,10 +3,9 @@ import { StorageError } from '../../errors';
 import { codeOf } from '../../testing/results';
 import { describeStorageContract } from '../contract';
 import { fake, fsModule, ipc } from './fake-plugin-fs';
-import { createTauriStorage, pickDirectory } from './index';
+import { createTauriStorage } from './tauri-storage';
 
 vi.mock('@tauri-apps/plugin-fs', async () => (await import('./fake-plugin-fs')).fsModule);
-vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn() }));
 
 describeStorageContract('tauri', () => {
   fake.reset();
@@ -308,57 +307,5 @@ describe('tauri storage: atomic write', () => {
     await storage.writeText('/work/a.txt', 'new');
     expect(await storage.readText('/work/a.txt')).toBe('new');
     expect(fake.names('/work')).toEqual(['a.txt']);
-  });
-});
-
-describe('pickDirectory', () => {
-  async function dialogOpen(): Promise<ReturnType<typeof vi.fn>> {
-    const dialog = await import('@tauri-apps/plugin-dialog');
-    return dialog.open as unknown as ReturnType<typeof vi.fn>;
-  }
-
-  it('asks for a single directory and passes title and defaultPath only when given', async () => {
-    const open = await dialogOpen();
-    open.mockReset().mockResolvedValue('/home/u/proj');
-    expect(await pickDirectory()).toBe('/home/u/proj');
-    expect(open).toHaveBeenLastCalledWith({ directory: true, multiple: false, recursive: true });
-    await pickDirectory({ title: 'Pick', defaultPath: '/home/u' });
-    expect(open).toHaveBeenLastCalledWith({
-      directory: true,
-      multiple: false,
-      recursive: true,
-      title: 'Pick',
-      defaultPath: '/home/u',
-    });
-  });
-
-  it('always asks for a recursive scope, so subfolders of the chosen folder stay reachable', async () => {
-    const open = await dialogOpen();
-    open.mockReset().mockResolvedValue('/home/u/proj');
-    await pickDirectory();
-    await pickDirectory({ title: 'Pick', defaultPath: '/home/u' });
-    expect(
-      open.mock.calls.map(([options]) => (options as { recursive?: boolean }).recursive),
-    ).toEqual([true, true]);
-  });
-
-  it('returns null when the user cancels', async () => {
-    const open = await dialogOpen();
-    open.mockReset().mockResolvedValue(null);
-    expect(await pickDirectory()).toBeNull();
-  });
-
-  it('converts backslashes of Windows drive and UNC paths to "/"', async () => {
-    const open = await dialogOpen();
-    open.mockReset().mockResolvedValueOnce('C:\\Users\\me\\proj');
-    expect(await pickDirectory()).toBe('C:/Users/me/proj');
-    open.mockResolvedValueOnce('\\\\server\\share\\proj');
-    expect(await pickDirectory()).toBe('//server/share/proj');
-  });
-
-  it('leaves a backslash in a POSIX path alone', async () => {
-    const open = await dialogOpen();
-    open.mockReset().mockResolvedValue('/home/u/we\\ird');
-    expect(await pickDirectory()).toBe('/home/u/we\\ird');
   });
 });

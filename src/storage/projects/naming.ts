@@ -76,3 +76,12 @@ export function uniqueName(base: string, extension: string, taken: ReadonlySet<s
     if (!taken.has(`${candidate}${extension}`.toLowerCase())) return candidate;
   }
 }
+
+/** The name as stored, or null when nothing is left after trimming. */
+export function cleanName(name: string): string | null {
+  const trimmed = name.trim();
+  return trimmed === '' ? null : trimmed;
+}
+
+export const lowerNames = (entries: readonly { name: string }[]): Set<string> =>
+  new Set(entries.map((entry) => entry.name.toLowerCase()));

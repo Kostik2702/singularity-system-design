@@ -1,4 +1,4 @@
-import { joinPath } from '../../adapter';
+import { compareCodeUnits, joinPath } from '../../adapter';
 import type { StorageAdapter, StorageEntry } from '../../adapter';
 import { StorageError } from '../../errors';
 
@@ -97,7 +97,7 @@ export class MemoryStorage implements StorageAdapter {
       const name = nodeKey.slice(prefix.length);
       if (name !== '' && !name.includes('/')) entries.push({ name, kind: node.kind });
     }
-    return entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    return entries.sort((a, b) => compareCodeUnits(a.name, b.name));
   }
 
   async mkdir(dir: string): Promise<void> {
