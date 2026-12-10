@@ -290,8 +290,8 @@ mod error_texts {
     }
   }
 
-  /// `CommandError::forbidden` (error.rs:40) from `Policy::decide` (fs_scope/policy.rs:89), reached through
-  /// `Policy::authorize` from `write_atomic_with` (atomic_write.rs:90).
+  /// `CommandError::forbidden` (error.rs) from `Policy::decide` (fs_scope/policy.rs), reached through
+  /// `Policy::authorize` from `write_atomic_with` (atomic_write.rs), its `authorize` of the target.
   #[test]
   fn forbidden_path_of_a_write_outside_the_scope() {
     let f = fixture("text-forbidden-write");
@@ -303,8 +303,8 @@ mod error_texts {
     );
   }
 
-  /// `CommandError::forbidden` (error.rs:40) from `Policy::decide_entry` (fs_scope/policy.rs:108), reached
-  /// through `locate_entry` (remove_entry.rs:142).
+  /// `CommandError::forbidden` (error.rs) from `Policy::decide_entry` (fs_scope/policy.rs), reached
+  /// through `locate_entry` (remove_entry.rs).
   #[test]
   fn forbidden_path_of_a_removal_outside_the_scope() {
     let f = fixture("text-forbidden-remove");
@@ -315,9 +315,9 @@ mod error_texts {
     );
   }
 
-  /// `SafePathBuf` refuses `..` in `safe_path` (fs_scope/safe_path.rs:9), which makes `CommandError::UnsafePath`
-  /// (error.rs:24, text at error.rs:63); `safe_path` is called from `path_from_header` (atomic_write.rs:163) and
-  /// from `remove_entry` (remove_entry.rs:212).
+  /// `SafePathBuf` refuses `..` in `safe_path` (fs_scope/safe_path.rs), which makes `CommandError::UnsafePath`
+  /// (error.rs, its text in `fmt`); `safe_path` is called from `path_from_header` (atomic_write.rs) and
+  /// from `remove_entry` (remove_entry.rs).
   #[test]
   fn forbidden_path_of_a_parent_component_carries_the_reason_of_tauri() {
     let f = fixture("text-forbidden-dotdot");
@@ -330,8 +330,8 @@ mod error_texts {
     assert_eq!(remove_error(&f, &climbing), format!("forbidden path: {reason}"));
   }
 
-  /// `CommandError::protected` (error.rs:44) from `ensure_holds_no_root` (remove_entry.rs:187), reached
-  /// through `remove_checked_with` (remove_entry.rs:127).
+  /// `CommandError::protected` (error.rs) from `ensure_holds_no_root` (remove_entry.rs), reached
+  /// through `remove_checked_with` (remove_entry.rs).
   #[test]
   fn protected_path_of_a_root_of_the_scope() {
     let f = fixture("text-protected");
@@ -344,7 +344,7 @@ mod error_texts {
     );
   }
 
-  /// `CommandError::io` (error.rs:52) with `what` = `remove`, from `remove_on_disk` (remove_entry.rs:194),
+  /// `CommandError::io` (error.rs) with `what` = `remove`, from `remove_on_disk` (remove_entry.rs),
   /// the first call that meets the missing entry.
   #[test]
   fn io_error_of_a_removal_of_what_is_not_there() {
@@ -356,8 +356,8 @@ mod error_texts {
     );
   }
 
-  /// `CommandError::io` (error.rs:52) with `what` = `create the temporary file`, from `write_atomic_with`
-  /// (atomic_write.rs:102). The name of the temporary file carries the process and a counter, so only its place
+  /// `CommandError::io` (error.rs) with `what` = `create the temporary file`, from `write_atomic_with`
+  /// (atomic_write.rs), its `create_new` open. The name of the temporary file carries the process and a counter, so only its place
   /// is fixed.
   #[test]
   fn io_error_of_a_write_into_a_folder_that_is_not_there() {
@@ -371,7 +371,7 @@ mod error_texts {
     assert!(error.ends_with(&format!(": {}", not_found())), "{error}");
   }
 
-  /// `CommandError::no_file_name` (error.rs:48) from `locate_entry` (remove_entry.rs:136): the root has no name.
+  /// `CommandError::no_file_name` (error.rs) from `locate_entry` (remove_entry.rs): the root has no name.
   #[test]
   fn no_file_name_in_path_of_a_removal_of_the_root_directory() {
     let f = fixture("text-no-name-remove");
@@ -381,8 +381,9 @@ mod error_texts {
     );
   }
 
-  /// `CommandError::no_file_name` (error.rs:48) from `write_atomic_with` (atomic_write.rs:92): the scope check
-  /// of the target (atomic_write.rs:90) comes first, so the root is let through by the scope of this app.
+  /// `CommandError::no_file_name` (error.rs) from `write_atomic_with` (atomic_write.rs), where the name is taken
+  /// from the target: the scope check of the target (its `authorize`) comes first, so the root is let through by
+  /// the scope of this app.
   #[test]
   fn no_file_name_in_path_of_a_write_to_the_root_directory() {
     let root_dir = PathBuf::from(std::path::MAIN_SEPARATOR_STR);
@@ -397,7 +398,7 @@ mod error_texts {
     assert_eq!(error, format!("no file name in path: {}", std::path::MAIN_SEPARATOR));
   }
 
-  /// `CommandError::Replace` (error.rs:32) from `write_atomic_with` (atomic_write.rs:127), a rename that fails
+  /// `CommandError::Replace` (error.rs) from `write_atomic_with` (atomic_write.rs), a rename that fails
   /// because the target is a folder: the target comes first, then the temporary file, which is in the folder of
   /// the target and has the nonce of the process in its name, so only its place and its shape are fixed.
   #[test]
@@ -429,7 +430,7 @@ mod error_texts {
     assert_eq!(fs::read(target.join("inner.txt")).expect("inner"), b"keep");
   }
 
-  /// `CommandError::Scope` (error.rs:34) from `Policy::from_entries` (fs_scope/policy.rs:51), reached through
+  /// `CommandError::Scope` (error.rs) from `Policy::from_entries` (fs_scope/policy.rs), reached through
   /// `Policy::new` in both commands: an entry of the capability that is no glob. The words are tauri's, passed on
   /// as they are.
   #[test]
@@ -453,23 +454,21 @@ mod error_texts {
       .expect_err("the request must be refused");
     assert_eq!(written, removed);
     assert!(written.starts_with("invalid glob pattern: "), "{written}");
-    if cfg!(unix) {
-      assert_eq!(
-        written,
-        "invalid glob pattern: Pattern syntax error near position 3: invalid range pattern"
-      );
-    }
+    assert_eq!(
+      written,
+      "invalid glob pattern: Pattern syntax error near position 3: invalid range pattern"
+    );
     assert!(!target.exists());
   }
 
-  /// `CommandError::BadRequest` from `write_file_atomic` (atomic_write.rs:173): the header is absent.
+  /// `CommandError::BadRequest` from `write_file_atomic` (atomic_write.rs): the header is absent.
   #[test]
   fn missing_file_path_when_the_header_is_absent() {
     let f = fixture("text-missing-path");
     assert_eq!(write_error(&f, None, raw()), "missing file path");
   }
 
-  /// `CommandError::BadRequest` from `write_file_atomic` (atomic_write.rs:176): the header is fine, the body is
+  /// `CommandError::BadRequest` from `write_file_atomic` (atomic_write.rs): the header is fine, the body is
   /// not raw bytes.
   #[test]
   fn unexpected_invoke_body_when_the_body_is_not_raw() {
@@ -482,7 +481,7 @@ mod error_texts {
     assert!(!target.exists());
   }
 
-  /// `CommandError::BadRequest` from `decode_path` (atomic_write.rs:151): a `%` without two hex digits after it.
+  /// `CommandError::BadRequest` from `decode_path` (atomic_write.rs): a `%` without two hex digits after it.
   #[test]
   fn bad_percent_escape_in_the_path() {
     let f = fixture("text-escape");
@@ -495,7 +494,7 @@ mod error_texts {
     }
   }
 
-  /// `CommandError::BadRequest` from `decode_path` (atomic_write.rs:158): the escapes decode to bytes that are
+  /// `CommandError::BadRequest` from `decode_path` (atomic_write.rs): the escapes decode to bytes that are
   /// no UTF-8.
   #[test]
   fn path_is_not_a_valid_utf_8() {
