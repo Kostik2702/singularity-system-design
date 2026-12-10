@@ -1,5 +1,5 @@
 import * as RadixDialog from '@radix-ui/react-dialog';
-import { useId, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 
 export type DialogProps = {
@@ -33,6 +33,20 @@ const panelClass =
 
 const sizeClass = { md: 'w-96', lg: 'w-150' } as const;
 
+/**
+ * Триггер списка (Radix Select), если фокус стоит на его пункте. Триггер ссылается на список через
+ * aria-controls, но только пока список открыт, поэтому искать его надо в момент фокуса на пункте.
+ */
+function selectTriggerOf(el: Element | null): Element | null {
+  const listboxId = el?.closest('[role="listbox"]')?.id;
+  if (!listboxId) return null;
+  return (
+    [...document.querySelectorAll('[aria-controls]')].find(
+      (t) => t.getAttribute('aria-controls') === listboxId,
+    ) ?? null
+  );
+}
+
 export function Dialog({
   open,
   defaultOpen,
@@ -50,6 +64,15 @@ export function Dialog({
   const titleId = useId();
   const descriptionId = useId();
   const openerRef = useRef<Element | null>(null);
+  // Окно из пункта Select открывается, когда список уже закрыт, а фокус — на body: триггер запоминается заранее.
+  const selectTriggerRef = useRef<Element | null>(null);
+  useEffect(() => {
+    const onFocusIn = (e: FocusEvent) => {
+      selectTriggerRef.current = selectTriggerOf(e.target as Element | null);
+    };
+    document.addEventListener('focusin', onFocusIn);
+    return () => document.removeEventListener('focusin', onFocusIn);
+  }, []);
   // Без описания Radix предупреждает об отсутствии Description; явный undefined это снимает.
   const noDescription = description ? {} : { 'aria-describedby': undefined };
   const content = (
@@ -98,7 +121,11 @@ export function Dialog({
             data-testid={testId}
             // Без Trigger Radix возвращать фокус некуда (его triggerRef пуст) и фокус уходит на body.
             onOpenAutoFocus={() => {
-              openerRef.current = document.activeElement;
+              const active = document.activeElement;
+              const tracked = selectTriggerRef.current;
+              selectTriggerRef.current = null;
+              openerRef.current =
+                selectTriggerOf(active) ?? (active === document.body ? tracked : null) ?? active;
             }}
             onCloseAutoFocus={(event) => {
               if (trigger) return;

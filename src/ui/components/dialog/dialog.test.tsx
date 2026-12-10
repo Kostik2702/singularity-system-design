@@ -1,11 +1,28 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Button } from '../button';
+import { Select } from '../select';
 import { useState } from 'react';
 import { Dialog, DialogClose } from './dialog';
 
 afterEach(cleanup);
+
+// jsdom не знает этих API, а Radix Select их вызывает.
+beforeAll(() => {
+  Element.prototype.scrollIntoView = vi.fn();
+  Element.prototype.hasPointerCapture = vi.fn(() => false);
+  Element.prototype.setPointerCapture = vi.fn();
+  Element.prototype.releasePointerCapture = vi.fn();
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+});
 
 function Example({ onOpenChange }: { onOpenChange?: (open: boolean) => void }) {
   return (
@@ -222,6 +239,62 @@ describe('Dialog без trigger: возврат фокуса', () => {
     expect(document.contains(opener)).toBe(false);
     expect(error).not.toHaveBeenCalled();
     error.mockRestore();
+  });
+});
+
+// Как в панели свойств: выбор пункта списка открывает окно «Изменить/Отмена» (SSD-267).
+function FromSelect() {
+  const [pending, setPending] = useState<string | null>(null);
+  return (
+    <>
+      <Select
+        label="Type"
+        value="a"
+        options={[
+          { value: 'a', label: 'Alpha' },
+          { value: 'b', label: 'Beta' },
+        ]}
+        onValueChange={setPending}
+      />
+      <Dialog
+        open={pending !== null}
+        onOpenChange={(next) => {
+          if (!next) setPending(null);
+        }}
+        title="Change type"
+        actions={
+          <>
+            <DialogClose asChild>
+              <Button variant="quiet">Cancel</Button>
+            </DialogClose>
+            <Button variant="danger" onClick={() => setPending(null)}>
+              Change
+            </Button>
+          </>
+        }
+      />
+    </>
+  );
+}
+
+describe('Dialog, открытый из пункта Select: возврат фокуса', () => {
+  const closers: [string, () => Promise<unknown>][] = [
+    ['Отмена', () => userEvent.click(screen.getByRole('button', { name: 'Cancel' }))],
+    ['Esc', () => userEvent.keyboard('{Escape}')],
+    ['подтверждение', () => userEvent.click(screen.getByRole('button', { name: 'Change' }))],
+  ];
+
+  it.each(closers)('%s: фокус на триггере списка, не на body', async (_name, close) => {
+    render(<FromSelect />);
+    const trigger = screen.getByRole('combobox', { name: 'Type' });
+    await userEvent.click(trigger);
+    const option = screen.getByRole('option', { name: 'Beta' });
+    await userEvent.click(option);
+    await waitFor(() => expect(screen.getByRole('dialog')).toBeTruthy());
+    await close();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(option.isConnected).toBe(false);
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
   });
 });
 
