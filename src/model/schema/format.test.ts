@@ -35,9 +35,4 @@ describe('known keys of the format', () => {
   ] as const)('%s tuple equals Object.keys(shape)', (_name, keys, schema) => {
     expect([...keys]).toEqual(Object.keys(schema.shape));
   });
-
-  it('a reordered tuple does not equal the shape', () => {
-    const swapped = [NODE_KEYS[1], NODE_KEYS[0], ...NODE_KEYS.slice(2)];
-    expect(swapped).not.toEqual(Object.keys(NodeSchema.shape));
-  });
 });

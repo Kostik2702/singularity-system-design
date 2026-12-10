@@ -67,8 +67,22 @@ describe('samePoints', () => {
     expect(samePoints([{ x: 1, y: 2 }], [{ x: 1, y: 2 }])).toBe(true);
   });
 
-  it('is false for another length, another coordinate or another order', () => {
-    expect(samePoints([{ x: 1, y: 2 }], [])).toBe(false);
+  // A shorter first list has no point that differs, so `every` alone would call it equal: only the length check rejects it.
+  it('is false when the first list is shorter, empty or a prefix of the second', () => {
+    const p = { x: 1, y: 2 };
+    const q = { x: 3, y: 4 };
+    expect(samePoints([], [p])).toBe(false);
+    expect(samePoints([p], [p, q])).toBe(false);
+  });
+
+  it('is false when the first list is longer', () => {
+    const p = { x: 1, y: 2 };
+    const q = { x: 3, y: 4 };
+    expect(samePoints([p, q], [p])).toBe(false);
+    expect(samePoints([p], [])).toBe(false);
+  });
+
+  it('is false for another coordinate or another order', () => {
     expect(samePoints([{ x: 1, y: 2 }], [{ x: 1, y: 3 }])).toBe(false);
     expect(samePoints([{ x: 1, y: 2 }], [{ x: 2, y: 2 }])).toBe(false);
     const a = { x: 1, y: 1 };
