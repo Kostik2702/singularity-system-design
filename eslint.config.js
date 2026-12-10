@@ -12,6 +12,8 @@ export default tseslint.config(
       'playwright-report',
       'test-results',
       'src-tauri/target',
+      // The debug self-check's page scripts are Rust `include_str!` data (SSD-233, Q17), not app code.
+      'src-tauri/src/selfcheck/*.js',
     ],
   },
   js.configs.recommended,
