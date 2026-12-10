@@ -6,8 +6,8 @@ import { ModelError } from '../../model/ops';
 import {
   applyCommand,
   deleteSelection,
-  isGestureCommand,
-  mergeKey,
+  mergePolicy,
+  type DeleteTarget,
   type EditorCommand,
 } from './commands';
 
@@ -18,17 +18,18 @@ const move = (...ids: string[]): EditorCommand => ({
   moves: ids.map((id, i) => ({ id, x: 12 * (i + 1), y: 0 })),
 });
 
-describe('mergeKey: moveNodes', () => {
+describe('mergePolicy: moveNodes', () => {
   it('is null without the keyboard mark, so a mouse move never merges', () => {
-    expect(mergeKey(move('a'))).toBeNull();
-    expect(mergeKey(move('a'), {})).toBeNull();
-    expect(mergeKey(move('a'), { keyboard: false })).toBeNull();
+    expect(mergePolicy(move('a'))).toBeNull();
+    expect(mergePolicy(move('a'), {})).toBeNull();
+    expect(mergePolicy(move('a'), { keyboard: false })).toBeNull();
   });
 
   it('is a key with the keyboard mark, equal for the same set of nodes whatever the order and the positions', () => {
-    const key = mergeKey(move('a', 'b'), { keyboard: true });
-    expect(key).not.toBeNull();
-    expect(mergeKey(move('b', 'a'), { keyboard: true })).toBe(key);
+    const policy = mergePolicy(move('a', 'b'), { keyboard: true });
+    expect(policy).not.toBeNull();
+    const key = policy?.key;
+    expect(mergePolicy(move('b', 'a'), { keyboard: true })?.key).toBe(key);
     const moved: EditorCommand = {
       type: 'moveNodes',
       moves: [
@@ -37,19 +38,19 @@ describe('mergeKey: moveNodes', () => {
         { id: 'a', x: 98, y: 98 },
       ],
     };
-    expect(mergeKey(moved, { keyboard: true })).toBe(key);
+    expect(mergePolicy(moved, { keyboard: true })?.key).toBe(key);
   });
 
   it('differs for another set of nodes, a subset, and an empty set', () => {
-    const key = mergeKey(move('a', 'b'), { keyboard: true });
-    expect(mergeKey(move('a', 'c'), { keyboard: true })).not.toBe(key);
-    expect(mergeKey(move('a'), { keyboard: true })).not.toBe(key);
-    expect(mergeKey(move(), { keyboard: true })).not.toBe(key);
+    const key = mergePolicy(move('a', 'b'), { keyboard: true })?.key;
+    expect(mergePolicy(move('a', 'c'), { keyboard: true })?.key).not.toBe(key);
+    expect(mergePolicy(move('a'), { keyboard: true })?.key).not.toBe(key);
+    expect(mergePolicy(move(), { keyboard: true })?.key).not.toBe(key);
   });
 
   it('differs from the keys of the text edits, even for a node with the same id', () => {
-    const edit = mergeKey({ type: 'updateNode', id: 'a', patch: { name: 'x' } });
-    expect(mergeKey(move('a'), { keyboard: true })).not.toBe(edit);
+    const edit = mergePolicy({ type: 'updateNode', id: 'a', patch: { name: 'x' } })?.key;
+    expect(mergePolicy(move('a'), { keyboard: true })?.key).not.toBe(edit);
   });
 
   it('is ignored by the other commands', () => {
@@ -58,8 +59,8 @@ describe('mergeKey: moveNodes', () => {
       type: 'addNode',
       args: { id: 'z', type: 'service', name: 'Z', position: { x: 0, y: 0 } },
     };
-    expect(mergeKey(rename, { keyboard: true })).toBe(mergeKey(rename));
-    expect(mergeKey(add, { keyboard: true })).toBeNull();
+    expect(mergePolicy(rename, { keyboard: true })).toEqual(mergePolicy(rename));
+    expect(mergePolicy(add, { keyboard: true })).toBeNull();
   });
 });
 
@@ -69,57 +70,58 @@ const waypoints = (id: string, ...xs: number[]): EditorCommand => ({
   waypoints: xs.map((x) => ({ x, y: 0 })),
 });
 
-describe('mergeKey: setEdgeWaypoints', () => {
+describe('mergePolicy: setEdgeWaypoints', () => {
   it('is null without a gesture, so a click on a bend point never merges', () => {
-    expect(mergeKey(waypoints('e1', 1))).toBeNull();
-    expect(mergeKey(waypoints('e1', 1), {})).toBeNull();
-    expect(mergeKey(waypoints('e1', 1), { keyboard: true })).toBeNull();
+    expect(mergePolicy(waypoints('e1', 1))).toBeNull();
+    expect(mergePolicy(waypoints('e1', 1), {})).toBeNull();
+    expect(mergePolicy(waypoints('e1', 1), { keyboard: true })).toBeNull();
   });
 
   it('is one key for the same edge and gesture, whatever the points', () => {
-    const key = mergeKey(waypoints('e1', 1), { gesture: 'g1' });
-    expect(key).not.toBeNull();
-    expect(mergeKey(waypoints('e1', 5, 6, 7), { gesture: 'g1' })).toBe(key);
-    expect(mergeKey(waypoints('e1'), { gesture: 'g1' })).toBe(key);
+    const policy = mergePolicy(waypoints('e1', 1), { gesture: 'g1' });
+    expect(policy).not.toBeNull();
+    const key = policy?.key;
+    expect(mergePolicy(waypoints('e1', 5, 6, 7), { gesture: 'g1' })?.key).toBe(key);
+    expect(mergePolicy(waypoints('e1'), { gesture: 'g1' })?.key).toBe(key);
   });
 
   it('differs for another gesture, another edge, and from the keys of other commands', () => {
-    const key = mergeKey(waypoints('e1', 1), { gesture: 'g1' });
-    expect(mergeKey(waypoints('e1', 1), { gesture: 'g2' })).not.toBe(key);
-    expect(mergeKey(waypoints('e2', 1), { gesture: 'g1' })).not.toBe(key);
-    expect(mergeKey({ type: 'updateEdge', id: 'e1', patch: { name: 'x' } })).not.toBe(key);
-    expect(mergeKey(move('e1'), { gesture: 'g1' })).toBeNull();
+    const key = mergePolicy(waypoints('e1', 1), { gesture: 'g1' })?.key;
+    expect(mergePolicy(waypoints('e1', 1), { gesture: 'g2' })?.key).not.toBe(key);
+    expect(mergePolicy(waypoints('e2', 1), { gesture: 'g1' })?.key).not.toBe(key);
+    expect(mergePolicy({ type: 'updateEdge', id: 'e1', patch: { name: 'x' } })?.key).not.toBe(key);
+    expect(mergePolicy(move('e1'), { gesture: 'g1' })).toBeNull();
   });
 
   it('never equals the key of another command, whatever the gesture id spells', () => {
     const edits = [
-      mergeKey({ type: 'updateEdge', id: 'e1', patch: { name: 'x' } }),
-      mergeKey({ type: 'updateEdge', id: 'e1', patch: { description: 'x' } }),
-      mergeKey({ type: 'updateNode', id: 'e1', patch: { name: 'x' } }),
-      mergeKey({ type: 'renameSchema', name: 'x' }),
-      mergeKey(move('e1'), { keyboard: true }),
+      mergePolicy({ type: 'updateEdge', id: 'e1', patch: { name: 'x' } })?.key,
+      mergePolicy({ type: 'updateEdge', id: 'e1', patch: { description: 'x' } })?.key,
+      mergePolicy({ type: 'updateNode', id: 'e1', patch: { name: 'x' } })?.key,
+      mergePolicy({ type: 'renameSchema', name: 'x' })?.key,
+      mergePolicy(move('e1'), { keyboard: true })?.key,
     ];
     for (const gesture of ['name', 'description', 'keyboard-move', 'waypoints', 'schema', '']) {
-      const key = mergeKey(waypoints('e1', 1), { gesture });
-      expect(key).not.toBeNull();
-      for (const edit of edits) expect(edit).not.toBe(key);
+      const policy = mergePolicy(waypoints('e1', 1), { gesture });
+      expect(policy).not.toBeNull();
+      for (const edit of edits) expect(edit).not.toBe(policy?.key);
     }
   });
 
   it('is not confused by ids that contain the separators', () => {
-    expect(mergeKey(waypoints('e1","g', 1), { gesture: 'x' })).not.toBe(
-      mergeKey(waypoints('e1', 1), { gesture: 'g","x' }),
+    expect(mergePolicy(waypoints('e1","g', 1), { gesture: 'x' })?.key).not.toBe(
+      mergePolicy(waypoints('e1', 1), { gesture: 'g","x' })?.key,
     );
   });
 });
 
-describe('isGestureCommand', () => {
+describe('mergePolicy: gesture flag', () => {
   it('is true only for setEdgeWaypoints with a gesture', () => {
-    expect(isGestureCommand(waypoints('e1', 1), { gesture: 'g' })).toBe(true);
-    expect(isGestureCommand(waypoints('e1', 1))).toBe(false);
-    expect(isGestureCommand(waypoints('e1', 1), { keyboard: true })).toBe(false);
-    expect(isGestureCommand(move('a'), { gesture: 'g' })).toBe(false);
-    expect(isGestureCommand({ type: 'renameSchema', name: 'R' }, { gesture: 'g' })).toBe(false);
+    expect(mergePolicy(waypoints('e1', 1), { gesture: 'g' })?.gesture).toBe(true);
+    expect(mergePolicy(waypoints('e1', 1))).toBeNull();
+    expect(mergePolicy(waypoints('e1', 1), { keyboard: true })).toBeNull();
+    expect(mergePolicy(move('a'), { gesture: 'g' })).toBeNull();
+    expect(mergePolicy({ type: 'renameSchema', name: 'R' }, { gesture: 'g' })?.gesture).toBe(false);
   });
 });
 
@@ -195,7 +197,7 @@ describe('deleteSelection', () => {
     ],
   });
 
-  function sent(target: { nodes: string[]; edges: string[] }, accept = () => true) {
+  function sent(target: DeleteTarget, accept = () => true) {
     const commands: EditorCommand[] = [];
     deleteSelection(schema, target, (command) => {
       commands.push(command);
@@ -229,6 +231,14 @@ describe('deleteSelection', () => {
     ]);
     expect(sent({ nodes: [], edges: ['ghost'] })).toEqual([]);
     expect(sent({ nodes: [], edges: [] })).toEqual([]);
+  });
+
+  it('takes readonly id lists', () => {
+    const nodes: readonly string[] = ['a'];
+    const edges: readonly string[] = ['e2'];
+    expect(sent({ nodes, edges })).toEqual([
+      { type: 'removeSelection', nodes: ['a'], edges: ['e2'] },
+    ]);
   });
 
   it('sends a single command even when it is rejected', () => {

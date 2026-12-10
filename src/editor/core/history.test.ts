@@ -113,6 +113,30 @@ describe('history: saved state and stamps', () => {
     expect(h.isDirty).toBe(false);
   });
 
+  it('a merge gives the entry a new end stamp: markSaved after it, undo, redo is clean again', () => {
+    const h = setup();
+    h.record(change(1), field('name'), 0);
+    h.record(change(2), field('name'), 10); // merged into the first entry
+    h.markSaved();
+    h.undo();
+    expect(h.isDirty).toBe(true);
+    h.redo();
+    expect(h.isDirty).toBe(false);
+  });
+
+  it('a gesture merged after markSaved moves the end of its entry: redo lands on an unsaved state', () => {
+    const h = setup();
+    h.record(change(1), drag('g'), 0);
+    h.markSaved(); // a gesture entry stays open across markSaved
+    h.record(change(2), drag('g'), 10 * WINDOW); // merged: the entry now ends past the saved state
+    h.undo();
+    expect(h.isDirty).toBe(true);
+    h.redo();
+    expect(h.isDirty).toBe(true);
+    h.markSaved();
+    expect(h.isDirty).toBe(false);
+  });
+
   it('reset forgets all entries; the new state is the saved one', () => {
     const h = setup();
     h.record(change(1), null, 0);
@@ -304,14 +328,14 @@ describe('store schemaEpoch', () => {
   it('does not move on dispatch, undo, redo, select or markSaved', () => {
     const store = createEditorStore(abcSchema());
     store.getState().replaceSchema(abcSchema());
-    const epoch = store.getState().schemaEpoch;
+    expect(store.getState().schemaEpoch).toBe(1);
     store.getState().dispatch(rename);
     store.getState().undo();
     store.getState().redo();
     store.getState().select({ nodes: ['a'], edges: [] });
     store.getState().markSaved();
     store.getState().dispatch({ type: 'removeNodes', ids: ['missing-id'] });
-    expect(store.getState().schemaEpoch).toBe(epoch);
+    expect(store.getState().schemaEpoch).toBe(1);
   });
 
   it('replaceSchema still resets history, selection and the dirty flag', () => {

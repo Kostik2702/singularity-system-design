@@ -144,16 +144,6 @@ function merging(key: readonly unknown[], gesture = false): MergePolicy {
   return { key: JSON.stringify(key), gesture };
 }
 
-/** The merge key of `mergePolicy`, or null when the command never merges. */
-export function mergeKey(command: EditorCommand, options: DispatchOptions = {}): string | null {
-  return mergePolicy(command, options)?.key ?? null;
-}
-
-/** True for a command of a drag gesture. */
-export function isGestureCommand(command: EditorCommand, options: DispatchOptions = {}): boolean {
-  return mergePolicy(command, options)?.gesture ?? false;
-}
-
 /** The ids of the selected nodes and edges. */
 export interface EditorSelection {
   nodes: string[];
@@ -161,7 +151,10 @@ export interface EditorSelection {
 }
 
 /** What a delete acts on: the ids that are selected. */
-export type DeleteTarget = Readonly<EditorSelection>;
+export interface DeleteTarget {
+  nodes: readonly string[];
+  edges: readonly string[];
+}
 
 /**
  * Delete / Backspace and the inspector's delete button. Edges of the removed nodes go with the nodes
