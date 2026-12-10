@@ -2,8 +2,6 @@ import { PROJECT_FORMAT_VERSION, SCHEMA_FORMAT_VERSION } from '../../model';
 
 // The versions are declared in the model (it accepts exactly these); the readers take their targets from here.
 export { PROJECT_FORMAT_VERSION, SCHEMA_FORMAT_VERSION };
-/** Реэкспорт до SSD-228: tests/format/reject.test.ts still imports this name; same as the schema target. */
-export const CURRENT_FORMAT_VERSION = SCHEMA_FORMAT_VERSION;
 
 export type RawFile = Record<string, unknown>;
 

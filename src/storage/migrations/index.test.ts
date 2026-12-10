@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CURRENT_FORMAT_VERSION,
   PROJECT_FORMAT_VERSION,
   PROJECT_MIGRATIONS,
   SCHEMA_FORMAT_VERSION,
@@ -13,7 +12,6 @@ describe('migrateToCurrent', () => {
   it('the real tables are empty while there is one format version', () => {
     expect(SCHEMA_FORMAT_VERSION).toBe(1);
     expect(PROJECT_FORMAT_VERSION).toBe(1);
-    expect(CURRENT_FORMAT_VERSION).toBe(SCHEMA_FORMAT_VERSION);
     expect(Object.keys(SCHEMA_MIGRATIONS)).toEqual([]);
     expect(Object.keys(PROJECT_MIGRATIONS)).toEqual([]);
   });
