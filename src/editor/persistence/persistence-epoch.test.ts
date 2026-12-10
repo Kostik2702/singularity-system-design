@@ -1,0 +1,90 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { SchemaFile } from '../../model';
+import { blankSchema } from '../../model/fixtures';
+import type { PersistableState, PersistableStore } from './persistable-store';
+import { createPersistence } from './persistence';
+
+/**
+ * The stale-write guard follows `schemaEpoch` and nothing else: these stores replace the schema
+ * in shapes the real store never produces (history kept), so a guard that read the shape of the
+ * state would decide differently.
+ */
+function fakeStore(initial: SchemaFile) {
+  let state: PersistableState = {
+    schema: initial,
+    isDirty: false,
+    schemaEpoch: 0,
+    markSaved: () => set({ isDirty: false }),
+  };
+  const listeners = new Set<(s: PersistableState, p: PersistableState) => void>();
+  const set = (patch: Partial<PersistableState>) => {
+    const prev = state;
+    state = { ...state, ...patch };
+    for (const l of [...listeners]) l(state, prev);
+  };
+  const store: PersistableStore = {
+    getState: () => state,
+    subscribe: (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+  };
+  return { store, set };
+}
+
+async function settleMicrotasks() {
+  for (let i = 0; i < 10; i += 1) await Promise.resolve();
+}
+
+function setup() {
+  const first = blankSchema({ name: 'v0' });
+  const { store, set } = fakeStore(first);
+  let finish!: () => void;
+  const save = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
+  const p = createPersistence({ store, save, getAutosave: () => true });
+  return { store, set, p, save, finish: () => finish() };
+}
+
+describe('persistence follows schemaEpoch', () => {
+  it('a replacement (epoch grew) during a write: the loaded schema is not unsaved, whatever the shape', async () => {
+    const { set, p, finish } = setup();
+    set({ schema: blankSchema({ name: 'v1' }), isDirty: true });
+    const done = p.save();
+    // the replacement keeps "history" in this fake: not the shape the real store produces
+    set({ schema: blankSchema({ name: 'loaded' }), isDirty: false, schemaEpoch: 1 });
+    finish();
+    await done;
+
+    expect(p.hasUnsavedChanges()).toBe(false);
+    expect(p.status).toBe('saved');
+  });
+
+  it('the same state without an epoch change: the disk is stale and the document stays unsaved', async () => {
+    const { set, p, finish } = setup();
+    set({ schema: blankSchema({ name: 'v1' }), isDirty: true });
+    const done = p.save();
+    set({ schema: blankSchema({ name: 'v2' }), isDirty: false });
+    finish();
+    // the loop of `save` has started the repeat write for the stale disk
+    await settleMicrotasks();
+    expect(p.hasUnsavedChanges()).toBe(true);
+    finish();
+    await done;
+  });
+
+  it('a replacement while idle clears a stale disk state', async () => {
+    const { set, p, finish } = setup();
+    set({ schema: blankSchema({ name: 'v1' }), isDirty: true });
+    const done = p.save();
+    set({ schema: blankSchema({ name: 'v2' }), isDirty: false });
+    finish();
+    await settleMicrotasks();
+    expect(p.hasUnsavedChanges()).toBe(true);
+
+    set({ schema: blankSchema({ name: 'loaded' }), isDirty: false, schemaEpoch: 1 });
+    expect(p.hasUnsavedChanges()).toBe(false);
+    finish();
+    await done;
+    expect(p.status).toBe('saved');
+  });
+});

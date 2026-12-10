@@ -1,8 +1,10 @@
 import type { SchemaFile } from '../../model';
-import type { EditorStore } from '../core/store';
+import type { PersistableStore } from './persistable-store';
+import { createScheduler } from './scheduler';
+import { deriveStatus, type PersistenceStatus } from './status';
+import { createWriter } from './writer';
 
-/** Same values as `SaveState` of the status bar. */
-export type PersistenceStatus = 'saved' | 'dirty' | 'saving' | 'error';
+export type { PersistenceStatus };
 
 /** Quiet period after the LAST edit before the autosave writes, ms. */
 export const AUTOSAVE_DELAY_MS = 1000;
@@ -11,7 +13,7 @@ export const AUTOSAVE_DELAY_MS = 1000;
 export type CloseResult = { ok: true } | { ok: false; error: Error };
 
 export interface PersistenceOptions {
-  store: EditorStore;
+  store: PersistableStore;
   /** Writes one schema. Never called concurrently with itself. */
   save: (schema: SchemaFile) => Promise<unknown>;
   /** Read at the moment of every decision, not once. */
@@ -52,130 +54,49 @@ export function createPersistence(options: PersistenceOptions): Persistence {
   const { store, save, getAutosave } = options;
 
   let status: PersistenceStatus = 'saved';
-  let lastError: Error | null = null;
-  let failed = false;
-  let disposed = false;
-  let timer: ReturnType<typeof setTimeout> | null = null;
-  // the autosave timer fired while a write was running: write again right after it
-  let rerun = false;
-  // resolves to whether the write succeeded; never rejects
-  let inFlight: Promise<boolean> | null = null;
   const listeners = new Set<() => void>();
 
-  // The store compares the current state with the state of its last `markSaved`. A write that
-  // finished while the document had moved on (an edit, or an undo to the state from before the
-  // written one) leaves the store clean-looking although the disk holds another state.
-  let diskStale = false;
-  // counts `replaceSchema` calls of the store, so that a write started for the old schema does not
-  // make the loaded one look unsaved
-  let replaceCount = 0;
+  const writer = createWriter({ store, save });
 
-  const isDirty = () => store.getState().isDirty || diskStale;
+  const isDirty = () => store.getState().isDirty || writer.diskStale;
 
   const refresh = () => {
-    if (inFlight === null && !isDirty()) {
-      // nothing is unsaved (saved, or undone to the saved state): an old error is moot
-      failed = false;
-      lastError = null;
-    }
-    const next: PersistenceStatus =
-      inFlight !== null ? 'saving' : !isDirty() ? 'saved' : failed ? 'error' : 'dirty';
+    if (writer.inFlight === null && !isDirty()) writer.clearError();
+    const next = deriveStatus({
+      writing: writer.inFlight !== null,
+      dirty: isDirty(),
+      failed: writer.lastError !== null,
+    });
     if (next === status) return;
     status = next;
     for (const listener of [...listeners]) listener();
   };
 
-  const clearTimer = () => {
-    if (timer !== null) clearTimeout(timer);
-    timer = null;
-  };
+  const scheduler = createScheduler({
+    writer,
+    delayMs: AUTOSAVE_DELAY_MS,
+    isDirty,
+    getAutosave,
+    onChange: refresh,
+  });
 
-  const startWrite = () => {
-    clearTimer();
-    rerun = false;
-    const snapshot = store.getState().schema;
-    const epoch = replaceCount;
-    inFlight = (async () => {
-      let ok = true;
-      try {
-        // the wrapper turns a synchronous throw of `save` into a rejection
-        await (async () => save(snapshot))();
-      } catch (error) {
-        ok = false;
-        failed = true;
-        lastError = error instanceof Error ? error : new Error(String(error));
-      }
-      inFlight = null;
-      if (ok) {
-        failed = false;
-        lastError = null;
-        diskStale = replaceCount === epoch && store.getState().schema !== snapshot;
-        if (store.getState().schema === snapshot) store.getState().markSaved();
-      }
-      // decided after `diskStale` is updated: after an undo during the write the store looks clean
-      const repeat = ok && rerun && isDirty() && getAutosave();
-      rerun = false;
-      if (repeat) startWrite();
-      refresh();
-      return ok;
-    })();
+  const unsubscribe = store.subscribe((state, prev) => {
+    if (scheduler.disposed) return;
+    // the only change of the epoch is a replaced schema
+    if (state.schemaEpoch !== prev.schemaEpoch) writer.forgetStale();
+    if (state.schema !== prev.schema) scheduler.schemaChanged();
     refresh();
-  };
-
-  const onTimer = () => {
-    timer = null;
-    if (disposed || !getAutosave()) return;
-    if (inFlight !== null) {
-      rerun = true;
-      return;
-    }
-    if (isDirty()) startWrite();
-  };
-
-  /**
-   * Waits for the running write and keeps writing while `mayStart()` allows; stops at the first
-   * failure. After `dispose()` nothing is started, unless `afterDetach` (the final flush of `close()`).
-   */
-  const settle = async (mayStart: () => boolean, afterDetach = false) => {
-    for (;;) {
-      if (inFlight !== null) {
-        if (!(await inFlight)) return;
-        continue;
-      }
-      if ((disposed && !afterDetach) || !isDirty() || !mayStart()) return;
-      startWrite();
-    }
-  };
+  });
 
   // no write starts from the timer or the store any more; the listeners stay
   const detach = () => {
-    disposed = true;
-    rerun = false;
-    clearTimer();
+    scheduler.detach();
     unsubscribe();
   };
 
   let closing: Promise<CloseResult> | null = null;
 
-  const unsubscribe = store.subscribe((state, prev) => {
-    if (disposed) return;
-    if (state.schema !== prev.schema) {
-      // the timer is always armed and `getAutosave` is read when it fires, so a switch of the
-      // setting between the edit and the firing is honoured
-      // `replaceSchema`: the only change of the schema that leaves a clean store with no history
-      if (!state.isDirty && !state.canUndo && !state.canRedo) {
-        replaceCount += 1;
-        diskStale = false;
-      }
-      clearTimer();
-      // during a write the store may look clean (undo to the state before it): the timer still has
-      // to look at the result
-      if (isDirty() || inFlight !== null) timer = setTimeout(onTimer, AUTOSAVE_DELAY_MS);
-    }
-    refresh();
-  });
-
-  if (isDirty()) timer = setTimeout(onTimer, AUTOSAVE_DELAY_MS);
+  scheduler.begin();
   refresh();
 
   return {
@@ -183,10 +104,10 @@ export function createPersistence(options: PersistenceOptions): Persistence {
       return status;
     },
     get lastError() {
-      return lastError;
+      return writer.lastError;
     },
-    save: () => settle(() => true),
-    flush: () => settle(getAutosave),
+    save: () => scheduler.settle(() => true),
+    flush: () => scheduler.settle(getAutosave),
     hasUnsavedChanges: isDirty,
     subscribe: (listener) => {
       listeners.add(listener);
@@ -201,11 +122,11 @@ export function createPersistence(options: PersistenceOptions): Persistence {
     close: () => {
       closing ??= (async () => {
         // already disposed: the session is closed, there is nothing to write any more
-        const mayWrite = !disposed;
+        const mayWrite = !scheduler.disposed;
         detach();
-        await settle(getAutosave, mayWrite);
+        await scheduler.settle(getAutosave, mayWrite);
         listeners.clear();
-        return lastError === null ? { ok: true } : { ok: false, error: lastError };
+        return writer.lastError === null ? { ok: true } : { ok: false, error: writer.lastError };
       })();
       return closing;
     },

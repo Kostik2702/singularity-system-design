@@ -6,3 +6,4 @@ export {
   type PersistenceOptions,
   type PersistenceStatus,
 } from './persistence';
+export type { PersistableState, PersistableStore } from './persistable-store';
