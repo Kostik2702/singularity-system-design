@@ -111,10 +111,7 @@ fn scope_roots(policy: &Policy) -> Vec<PathBuf> {
 }
 
 fn folded_components(path: &Path, collapse: bool) -> Vec<String> {
-  path
-    .components()
-    .map(|c| fold(&c.as_os_str().to_string_lossy(), collapse))
-    .collect()
+  path.components().map(|c| fold(&c.as_os_str().to_string_lossy(), collapse)).collect()
 }
 
 /// Whether `root` is `entry` or lies below it, by the names, folded: both ways of `fold`, because a refusal for a
@@ -155,20 +152,19 @@ fn holds_by_identity(_entry: &Path, _roots: &[PathBuf]) -> bool {
 
 /// The path of the request. Same refusal of `..` as the plugin's `SafeFilePath`.
 fn path_from_arg(raw: &str) -> Result<PathBuf, String> {
-  let path = SafePathBuf::new(PathBuf::from(raw)).map_err(|reason| format!("forbidden path: {reason}"))?;
+  let path =
+    SafePathBuf::new(PathBuf::from(raw)).map_err(|reason| format!("forbidden path: {reason}"))?;
   Ok(path.as_ref().to_path_buf())
 }
 
 /// A link is removed as a link (never `remove_dir_all`, which would have to be trusted not to follow it); on
 /// Windows a link to a folder is removed like a folder.
 fn remove_link(path: &Path) -> io::Result<()> {
-  fs::remove_file(path).or_else(|error| {
-    if cfg!(windows) {
-      fs::remove_dir(path)
-    } else {
-      Err(error)
-    }
-  })
+  fs::remove_file(path).or_else(
+    |error| {
+      if cfg!(windows) { fs::remove_dir(path) } else { Err(error) }
+    },
+  )
 }
 
 /// What the command does after it has the request, the way the command does it: names are resolved on the disk.
@@ -194,9 +190,7 @@ fn remove_checked_with(
   }
   // The entry: the real folder it is in, then its own name. A link at the end stays a link, so what is checked and
   // what is removed is the link, never what it points to.
-  let entry = resolve_real_path(parent)
-    .map_err(|_| forbidden(&path))?
-    .join(name);
+  let entry = resolve_real_path(parent).map_err(|_| forbidden(&path))?.join(name);
   policy.decide_entry(&path, &entry)?;
 
   // The last name is the one of the request, and the system may spell it another way (`SINGUL~1`), so what is not a
@@ -218,9 +212,8 @@ fn remove_checked_with(
   }
   let roots = scope_roots(policy);
   let by_name = roots.iter().any(|root| holds_by_name(&entry, root));
-  let by_canonical_name = real
-    .as_ref()
-    .is_some_and(|real| roots.iter().any(|root| holds_by_name(real, root)));
+  let by_canonical_name =
+    real.as_ref().is_some_and(|real| roots.iter().any(|root| holds_by_name(real, root)));
   let by_identity = holds_by_identity(&entry, &roots);
   if by_name || by_canonical_name || by_identity {
     return Err(protected(&path));
@@ -239,7 +232,7 @@ fn remove_checked_with(
 
 /// Argument `path`: the file or folder to remove (a folder with everything in it).
 #[tauri::command]
-pub async fn remove_entry<R: Runtime>(
+pub(crate) async fn remove_entry<R: Runtime>(
   webview: Webview<R>,
   grant: FsGrant,
   path: String,
@@ -259,12 +252,14 @@ mod tests {
   }
 
   fn assert_protected(home: &Home, path: &Path) {
-    let error = remove_checked(&home.policy, path).expect_err(&format!("{} must be refused", path.display()));
+    let error =
+      remove_checked(&home.policy, path).expect_err(&format!("{} must be refused", path.display()));
     assert!(error.starts_with("protected path"), "{}: {error}", path.display());
   }
 
   fn assert_forbidden(home: &Home, path: &Path) {
-    let error = remove_checked(&home.policy, path).expect_err(&format!("{} must be refused", path.display()));
+    let error =
+      remove_checked(&home.policy, path).expect_err(&format!("{} must be refused", path.display()));
     assert!(error.contains("forbidden path"), "{}: {error}", path.display());
   }
 
@@ -338,7 +333,8 @@ mod tests {
   #[test]
   fn a_missing_path_is_an_error_and_nothing_is_created() {
     let home = Home::new("rm-missing");
-    let error = remove_checked(&home.policy, &home.projects().join("nothing")).expect_err("missing");
+    let error =
+      remove_checked(&home.policy, &home.projects().join("nothing")).expect_err("missing");
     assert!(error.contains("No such file"), "{error}");
     assert!(home.dir.names(&home.projects()).is_empty());
   }
@@ -367,9 +363,11 @@ mod tests {
     if cfg!(any(target_os = "macos", windows)) {
       assert!(error.starts_with("protected path"), "{error}");
     }
-    let config = home.appconfig.parent().expect("parent").join(
-      home.appconfig.file_name().expect("name").to_string_lossy().to_uppercase(),
-    );
+    let config = home
+      .appconfig
+      .parent()
+      .expect("parent")
+      .join(home.appconfig.file_name().expect("name").to_string_lossy().to_uppercase());
     assert!(remove_checked(&home.policy, &config).is_err());
     assert_intact(&kept);
   }
@@ -501,7 +499,8 @@ mod tests {
     // Inside the projects folder, a link up to `Documents`; outside any scope, a link to `Documents` too.
     symlink(&home.documents, home.projects().join("up")).expect("link");
     symlink(&home.documents, home.dir.path().join("docs-link")).expect("link");
-    symlink(home.appconfig.parent().expect("parent"), home.projects().join("config-parent")).expect("link");
+    symlink(home.appconfig.parent().expect("parent"), home.projects().join("config-parent"))
+      .expect("link");
     for path in [
       home.projects().join("up/singularity-system-design"),
       home.projects().join("up/singularity-system-design/"),
@@ -602,7 +601,10 @@ mod tests {
     fs::create_dir(home.projects().join("p1")).expect("p1");
     assert!(!holds_by_identity(&home.projects().join("p1"), &roots));
     symlink(home.projects(), home.projects().join("link")).expect("link");
-    assert!(!holds_by_identity(&home.projects().join("link"), &roots), "a link is removed as a link");
+    assert!(
+      !holds_by_identity(&home.projects().join("link"), &roots),
+      "a link is removed as a link"
+    );
     assert_intact(&kept);
   }
 
@@ -706,7 +708,9 @@ mod tests {
     let via = |path: &Path| data.join(path.strip_prefix("/").expect("absolute"));
     home.policy.runtime.allow_directory(via(home.dir.path()), true).expect("dialog");
     assert!(via(&home.projects()).is_dir());
-    for path in [via(&home.projects()), via(&home.documents), via(home.appconfig.parent().expect("parent"))] {
+    for path in
+      [via(&home.projects()), via(&home.documents), via(home.appconfig.parent().expect("parent"))]
+    {
       assert_protected(&home, &path);
     }
     fs::create_dir(home.projects().join("p1")).expect("p1");
@@ -748,7 +752,8 @@ mod tests {
       }
     };
     let short = home.appconfig.join("PERSIS~1");
-    let error = remove_checked_with(&home.policy, &short, &resolver).expect_err("forbidden by its long name");
+    let error =
+      remove_checked_with(&home.policy, &short, &resolver).expect_err("forbidden by its long name");
     assert!(error.contains("forbidden path"), "{error}");
     assert!(state.exists());
     // The same file under its own name is refused too.
@@ -770,7 +775,8 @@ mod tests {
     }
     assert!(folder.join("a.json").exists() && home.projects().join("f.json").exists());
     // What is not there is not asked about: the removal says so.
-    let error = remove_checked_with(&home.policy, &home.projects().join("none"), &fails).expect_err("missing");
+    let error = remove_checked_with(&home.policy, &home.projects().join("none"), &fails)
+      .expect_err("missing");
     assert!(error.contains("No such file"), "{error}");
     assert_intact(&kept);
   }
@@ -788,7 +794,8 @@ mod tests {
     write(&root.join("p1/a.json"));
     write(&root.join("sentinel.txt"));
     write(&other.join("a.json"));
-    let entries = |paths: &[PathBuf]| paths.iter().map(|p| Value::String(p.display().to_string())).collect();
+    let entries =
+      |paths: &[PathBuf]| paths.iter().map(|p| Value::String(p.display().to_string())).collect();
     let resolved = Resolved {
       global_scope: std::collections::BTreeMap::from([(
         "fs".to_string(),

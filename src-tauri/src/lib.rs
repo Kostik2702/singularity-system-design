@@ -22,9 +22,8 @@ pub fn run() {
   let builder = selfcheck::install(builder);
   // `Builder::run` is `build` followed by `App::run`; the split is only to reach the app between them:
   // the event loop (and with it tao's application delegate) exists after `build`.
-  let app = builder
-    .build(tauri::generate_context!())
-    .expect("error while building tauri application");
+  let app =
+    builder.build(tauri::generate_context!()).expect("error while building tauri application");
   #[cfg(target_os = "macos")]
   terminate_guard::install(app.handle());
   app.run(|_, _| {});
@@ -66,7 +65,7 @@ mod app_menu {
   /// The label tauri gives the only window of `tauri.conf.json` (it has no explicit label).
   pub(super) const MAIN_WINDOW: &str = "main";
 
-  pub fn install(builder: tauri::Builder<Wry>) -> tauri::Builder<Wry> {
+  pub(crate) fn install(builder: tauri::Builder<Wry>) -> tauri::Builder<Wry> {
     builder.menu(build).on_menu_event(|app, event| {
       if event.id() == QUIT_ID {
         request_quit(app);
@@ -97,13 +96,8 @@ mod app_menu {
       authors: app.config().bundle.publisher.clone().map(|p| vec![p]),
       ..Default::default()
     };
-    let quit = MenuItem::with_id(
-      app,
-      QUIT_ID,
-      format!("Quit {}", info.name),
-      true,
-      Some("CmdOrCtrl+Q"),
-    )?;
+    let quit =
+      MenuItem::with_id(app, QUIT_ID, format!("Quit {}", info.name), true, Some("CmdOrCtrl+Q"))?;
 
     Menu::with_items(
       app,
@@ -124,12 +118,7 @@ mod app_menu {
             &quit,
           ],
         )?,
-        &Submenu::with_items(
-          app,
-          "File",
-          true,
-          &[&PredefinedMenuItem::close_window(app, None)?],
-        )?,
+        &Submenu::with_items(app, "File", true, &[&PredefinedMenuItem::close_window(app, None)?])?,
         &Submenu::with_items(
           app,
           "Edit",
@@ -144,12 +133,7 @@ mod app_menu {
             &PredefinedMenuItem::select_all(app, None)?,
           ],
         )?,
-        &Submenu::with_items(
-          app,
-          "View",
-          true,
-          &[&PredefinedMenuItem::fullscreen(app, None)?],
-        )?,
+        &Submenu::with_items(app, "View", true, &[&PredefinedMenuItem::fullscreen(app, None)?])?,
         // The ids make tauri register these two as the system Window and Help menus.
         &Submenu::with_id_and_items(
           app,
@@ -198,7 +182,7 @@ mod terminate_guard {
   type ShouldTerminate = extern "C-unwind" fn(&AnyObject, Sel, *mut AnyObject) -> usize;
 
   /// Must run on the main thread after the event loop was created (`Builder::build`) and before it runs.
-  pub fn install(app: &AppHandle<Wry>) {
+  pub(crate) fn install(app: &AppHandle<Wry>) {
     let _ = APP.set(app.clone());
     // SAFETY: `NSApplication` and `delegate` are plain messages with the signatures used here; the method is
     // added with the encoding `NSUInteger (id, SEL, id)` that `applicationShouldTerminate:` has.
@@ -222,7 +206,11 @@ mod terminate_guard {
   /// Called by AppKit on the main thread. `request_quit` only queues the close: `close()` sends the event
   /// loop a message instead of handling it in place (tauri-runtime-wry lib.rs:2174-2180), so nothing here
   /// waits for the event loop that is running this very call.
-  extern "C-unwind" fn should_terminate(_this: &AnyObject, _cmd: Sel, _sender: *mut AnyObject) -> usize {
+  extern "C-unwind" fn should_terminate(
+    _this: &AnyObject,
+    _cmd: Sel,
+    _sender: *mut AnyObject,
+  ) -> usize {
     let Some(app) = APP.get() else {
       return TERMINATE_NOW;
     };
@@ -290,7 +278,7 @@ mod selfcheck {
     let _ = fs::write(file, text);
   }
 
-  pub fn install(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
+  pub(crate) fn install(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
     let Some(result_file) = env::var_os(ENV_RESULT).map(PathBuf::from) else {
       return builder;
     };
@@ -472,9 +460,10 @@ mod selfcheck {
     // made by the event loop, which is running this command.
     let handle = app.clone();
     thread::spawn(move || {
-      if let Err(error) = WebviewWindowBuilder::new(&handle, OTHER_WINDOW, WebviewUrl::App("index.html".into()))
-        .visible(false)
-        .build()
+      if let Err(error) =
+        WebviewWindowBuilder::new(&handle, OTHER_WINDOW, WebviewUrl::App("index.html".into()))
+          .visible(false)
+          .build()
       {
         eprintln!("self-check: the extra window was not made: {error}");
       }
@@ -505,9 +494,7 @@ mod selfcheck {
     let mut results = report["results"].as_array().cloned().unwrap_or_default();
     let mut landed = false;
     for item in &mut results {
-      let on_disk = item["path"]
-        .as_str()
-        .map(|p| Path::new(p).symlink_metadata().is_ok());
+      let on_disk = item["path"].as_str().map(|p| Path::new(p).symlink_metadata().is_ok());
       // A refused write must not have left its payload ("x") behind; a refused mkdir must not have made
       // the folder. (A path that exists for another reason, like the scope state file, is not a landing.)
       let landed_here = item["expect"] == "deny"
@@ -526,7 +513,8 @@ mod selfcheck {
       }
       item["onDisk"] = json!(on_disk);
     }
-    let (result_file, extra, extra_mode) = (plan.result_file.clone(), plan.extra.clone(), plan.extra_mode.clone());
+    let (result_file, extra, extra_mode) =
+      (plan.result_file.clone(), plan.extra.clone(), plan.extra_mode.clone());
     let violations = report["violations"].clone();
     let render = report["render"].clone();
     // The close request must not be waited for here: this command runs on the thread that destroys windows.
@@ -563,7 +551,10 @@ mod selfcheck {
   fn close_request_result(app: &AppHandle) -> Value {
     let started = std::time::Instant::now();
     let requested = app.get_webview_window("main").is_some_and(|window| window.close().is_ok());
-    while requested && app.get_webview_window("main").is_some() && started.elapsed() < Duration::from_secs(10) {
+    while requested
+      && app.get_webview_window("main").is_some()
+      && started.elapsed() < Duration::from_secs(10)
+    {
       thread::sleep(Duration::from_millis(50));
     }
     let gone = app.get_webview_window("main").is_none();
@@ -572,7 +563,9 @@ mod selfcheck {
     let error = if !requested || !gone {
       Some("the window was still there 10 s after the close request")
     } else if !noted {
-      Some("the window closed, but the page did not destroy it (no `plugin:window|destroy` call for `main` was noted)")
+      Some(
+        "the window closed, but the page did not destroy it (no `plugin:window|destroy` call for `main` was noted)",
+      )
     } else {
       None
     };

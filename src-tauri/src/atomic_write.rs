@@ -43,7 +43,7 @@ use tauri_plugin_fs::FsExt;
 
 /// One entry of the `fs:scope` permission of the capability, read the way the fs plugin reads it.
 #[derive(Debug)]
-pub struct ScopeEntry {
+pub(crate) struct ScopeEntry {
   path: Option<PathBuf>,
 }
 
@@ -68,7 +68,7 @@ impl ScopeObject for ScopeEntry {
 /// itself would get the scope of the app (`__app-acl__`), which is empty here, so the plugin's key is
 /// asked for explicitly. `ScopeEntry` is a type of its own, so this does not touch the plugin's cache
 /// (tauri keeps one cached global scope per scope type, not per key).
-pub struct FsGrant(GlobalScope<ScopeEntry>);
+pub(crate) struct FsGrant(GlobalScope<ScopeEntry>);
 
 impl<'a, R: Runtime> CommandArg<'a, R> for FsGrant {
   fn from_command(command: CommandItem<'a, R>) -> Result<Self, InvokeError> {
@@ -84,10 +84,7 @@ impl<'a, R: Runtime> CommandArg<'a, R> for FsGrant {
 }
 
 pub(crate) fn forbidden(path: &Path) -> String {
-  format!(
-    "forbidden path: {}, it is not allowed by the fs scope",
-    path.display()
-  )
+  format!("forbidden path: {}, it is not allowed by the fs scope", path.display())
 }
 
 /// What the fs plugin's `resolve_path` (tauri-plugin-fs 2.8.0 commands.rs:1552-1620) decides, built from
@@ -140,18 +137,10 @@ impl Policy {
   ) -> Result<Self, String> {
     let granted = tauri::fs::Scope::new(
       manager,
-      &FsScope::Scope {
-        allow,
-        deny,
-        require_literal_leading_dot: Some(literal_dot),
-      },
+      &FsScope::Scope { allow, deny, require_literal_leading_dot: Some(literal_dot) },
     )
     .map_err(|error| error.to_string())?;
-    Ok(Self {
-      runtime,
-      granted,
-      literal_dot,
-    })
+    Ok(Self { runtime, granted, literal_dot })
   }
 
   /// Like the plugin: every symlink in the path is resolved (also in the folders of a file that does not
@@ -193,10 +182,7 @@ impl Policy {
     };
     let entry: PathBuf = entry.components().collect();
     let is_allowed = |scope: &tauri::fs::Scope| {
-      scope
-        .allowed_patterns()
-        .iter()
-        .any(|pattern| pattern.matches_path_with(&entry, options))
+      scope.allowed_patterns().iter().any(|pattern| pattern.matches_path_with(&entry, options))
     };
     if self.denies(path)
       || self.denies(&entry)
@@ -398,7 +384,9 @@ pub(crate) fn resolve_real_path(path: &Path) -> io::Result<PathBuf> {
       break path;
     }
     let (step, parent) = match last {
-      Some(Component::Normal(name)) => (Some(Then::Join(name.to_os_string())), parent.to_path_buf()),
+      Some(Component::Normal(name)) => {
+        (Some(Then::Join(name.to_os_string())), parent.to_path_buf())
+      }
       Some(Component::ParentDir) => (Some(Then::Pop), parent.to_path_buf()),
       Some(Component::CurDir) => (None, parent.to_path_buf()),
       _ => break path,
@@ -428,16 +416,9 @@ fn temp_name(name: &std::ffi::OsStr) -> OsString {
   static START: OnceLock<u32> = OnceLock::new();
   let start = *START.get_or_init(|| {
     // The low 32 bits of the nanosecond clock: only a tie-breaker between processes of one pid.
-    SystemTime::now()
-      .duration_since(UNIX_EPOCH)
-      .map_or(0, |d| d.as_nanos() as u32)
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_nanos() as u32)
   });
-  temp_name_of(
-    name,
-    std::process::id(),
-    start,
-    COUNTER.fetch_add(1, Ordering::Relaxed),
-  )
+  temp_name_of(name, std::process::id(), start, COUNTER.fetch_add(1, Ordering::Relaxed))
 }
 
 fn temp_name_of(name: &std::ffi::OsStr, pid: u32, start: u32, count: u32) -> OsString {
@@ -464,11 +445,11 @@ fn temp_name_of(name: &std::ffi::OsStr, pid: u32, start: u32, count: u32) -> OsS
 /// macOS SDK): `EOPNOTSUPP` 102 and `ENOSYS` 78.
 #[cfg(any(target_os = "macos", test))]
 const MACOS_UNSUPPORTED: &[i32] = &[
-  19, // ENODEV
-  22, // EINVAL
-  25, // ENOTTY
-  45, // ENOTSUP
-  78, // ENOSYS
+  19,  // ENODEV
+  22,  // EINVAL
+  25,  // ENOTTY
+  45,  // ENOTSUP
+  78,  // ENOSYS
   102, // EOPNOTSUPP
 ];
 
@@ -502,9 +483,7 @@ const HOST_UNSUPPORTED: &[i32] = LINUX_UNSUPPORTED;
 
 /// Whether `error` says "this flush is not supported" in the table of a system.
 fn is_unsupported(unsupported: &[i32], error: &io::Error) -> bool {
-  error
-    .raw_os_error()
-    .is_some_and(|code| unsupported.contains(&code))
+  error.raw_os_error().is_some_and(|code| unsupported.contains(&code))
 }
 
 /// What the write does with the answer of the file flush: `Ok(None)` flushed; `Ok(Some(error))` the flush
@@ -527,9 +506,7 @@ fn tolerate_unsupported(
 fn sync_file(file: &fs::File) -> io::Result<()> {
   #[cfg(test)]
   tests::FLUSHED_FILES.with(|files| {
-    files
-      .borrow_mut()
-      .push(file.metadata().map(|m| (m.is_file(), m.len())).expect("metadata"))
+    files.borrow_mut().push(file.metadata().map(|m| (m.is_file(), m.len())).expect("metadata"))
   });
   #[cfg(target_os = "macos")]
   {
@@ -690,8 +667,7 @@ fn decode_path(raw: &[u8]) -> Result<String, String> {
       continue;
     }
     let hex = |b: Option<&u8>| {
-      b.and_then(|b| (*b as char).to_digit(16))
-        .ok_or("bad percent escape in the path")
+      b.and_then(|b| (*b as char).to_digit(16)).ok_or("bad percent escape in the path")
     };
     let high = hex(rest.next())?;
     let low = hex(rest.next())?;
@@ -709,7 +685,7 @@ fn path_from_header(raw: &[u8]) -> Result<PathBuf, String> {
 
 /// Request: raw body = the bytes, header `path` = the percent-encoded path (like the plugin's `write_file`).
 #[tauri::command]
-pub async fn write_file_atomic<R: Runtime>(
+pub(crate) async fn write_file_atomic<R: Runtime>(
   webview: Webview<R>,
   grant: FsGrant,
   request: Request<'_>,
@@ -748,9 +724,7 @@ pub(crate) mod tests {
         std::process::id(),
         COUNTER.fetch_add(1, Ordering::Relaxed)
       );
-      let dir = fs::canonicalize(std::env::temp_dir())
-        .expect("temp dir")
-        .join(unique);
+      let dir = fs::canonicalize(std::env::temp_dir()).expect("temp dir").join(unique);
       fs::create_dir_all(&dir).expect("create test dir");
       Self(dir)
     }
@@ -780,11 +754,7 @@ pub(crate) mod tests {
     let root = fs::canonicalize(root).expect("root");
     move |path| {
       let real = resolve_real_path(path).map_err(|_| forbidden(path))?;
-      if real.starts_with(&root) {
-        Ok(())
-      } else {
-        Err(forbidden(path))
-      }
+      if real.starts_with(&root) { Ok(()) } else { Err(forbidden(path)) }
     }
   }
 
@@ -835,9 +805,7 @@ pub(crate) mod tests {
     fs::write(&target, b"old").expect("seed");
     // A scope that, like a literal-leading-dot scope, lets the target through but not a hidden sibling.
     let no_hidden = |path: &Path| {
-      let hidden = path
-        .file_name()
-        .is_some_and(|n| n.to_string_lossy().starts_with('.'));
+      let hidden = path.file_name().is_some_and(|n| n.to_string_lossy().starts_with('.'));
       if hidden { Err(forbidden(path)) } else { Ok(()) }
     };
     let error = write_atomic(&target, b"new", &no_hidden).expect_err("must refuse");
@@ -879,9 +847,7 @@ pub(crate) mod tests {
   #[test]
   fn the_temporary_name_has_the_shape_the_app_cleans_up() {
     // src/storage/adapters/temp-file-name.ts: /^\..+\.[0-9a-z]+\.tmp$/
-    let name = temp_name(std::ffi::OsStr::new("project.json"))
-      .into_string()
-      .expect("utf-8");
+    let name = temp_name(std::ffi::OsStr::new("project.json")).into_string().expect("utf-8");
     let inner = name
       .strip_prefix(".project.json.")
       .and_then(|rest| rest.strip_suffix(".tmp"))
@@ -894,10 +860,7 @@ pub(crate) mod tests {
       assert!(!part.chars().any(|c| c.is_ascii_uppercase()), "{inner}");
     }
     // Two writes in a row in this process.
-    assert_ne!(
-      OsString::from(name),
-      temp_name(std::ffi::OsStr::new("project.json"))
-    );
+    assert_ne!(OsString::from(name), temp_name(std::ffi::OsStr::new("project.json")));
   }
 
   #[test]
@@ -1090,17 +1053,12 @@ pub(crate) mod tests {
           fs::write(&target, old).expect("seed");
         }
         let folder_flushed = std::cell::Cell::new(false);
-        let error = write_atomic_with(
-          &target,
-          b"new",
-          &below(dir.path()),
-          &|_| Err(os(code)),
-          &|_| {
+        let error =
+          write_atomic_with(&target, b"new", &below(dir.path()), &|_| Err(os(code)), &|_| {
             folder_flushed.set(true);
             Ok(())
-          },
-        )
-        .expect_err("a real failure must fail the write");
+          })
+          .expect_err("a real failure must fail the write");
         assert!(error.contains("failed to write"), "{code}: {error}");
         assert!(!folder_flushed.get(), "{code}: nothing was replaced, nothing to flush");
         match old {
@@ -1116,22 +1074,19 @@ pub(crate) mod tests {
 
   #[test]
   fn a_flush_that_is_not_supported_does_not_fail_the_write() {
-    assert!(!HOST_UNSUPPORTED.is_empty(), "an empty table would make this test a loop over nothing");
+    assert!(
+      !HOST_UNSUPPORTED.is_empty(),
+      "an empty table would make this test a loop over nothing"
+    );
     for &code in HOST_UNSUPPORTED {
       let dir = TestDir::new("unsupported");
       let target = dir.path().join("a.json");
       fs::write(&target, b"old").expect("seed");
       let folder_flushed = std::cell::Cell::new(false);
-      write_atomic_with(
-        &target,
-        b"new",
-        &below(dir.path()),
-        &|_| Err(os(code)),
-        &|_| {
-          folder_flushed.set(true);
-          Ok(())
-        },
-      )
+      write_atomic_with(&target, b"new", &below(dir.path()), &|_| Err(os(code)), &|_| {
+        folder_flushed.set(true);
+        Ok(())
+      })
       .unwrap_or_else(|error| panic!("{code}: {error}"));
       assert_eq!(fs::read(&target).expect("read"), b"new", "{code}");
       assert_eq!(dir.names(dir.path()), ["a.json"], "{code}");
@@ -1141,10 +1096,10 @@ pub(crate) mod tests {
 
   // Error numbers of the three systems, as the tables are checked on any host.
   const MACOS_REAL: &[i32] = &[
-    5,   // EIO
-    28,  // ENOSPC
-    69,  // EDQUOT
-    30,  // EROFS
+    5,  // EIO
+    28, // ENOSPC
+    69, // EDQUOT
+    30, // EROFS
     9999,
   ];
   const LINUX_REAL: &[i32] = &[
@@ -1196,13 +1151,27 @@ pub(crate) mod tests {
     assert_eq!(WINDOWS_UNSUPPORTED, [1, 50, 120]);
     // 19 is ENODEV (not supported) on macOS and ERROR_WRITE_PROTECT (a real failure) on Windows; 5 is EIO on
     // Unix and ERROR_ACCESS_DENIED on Windows; 95 and 38 are nothing on Windows, 50 and 120 are other errors on Unix.
-    assert!(is_unsupported(MACOS_UNSUPPORTED, &os(19)) && !is_unsupported(WINDOWS_UNSUPPORTED, &os(19)));
+    assert!(
+      is_unsupported(MACOS_UNSUPPORTED, &os(19)) && !is_unsupported(WINDOWS_UNSUPPORTED, &os(19))
+    );
     assert!(!is_unsupported(LINUX_UNSUPPORTED, &os(19)));
-    assert!(!is_unsupported(LINUX_UNSUPPORTED, &os(50)) && !is_unsupported(MACOS_UNSUPPORTED, &os(120)));
-    assert!(!is_unsupported(WINDOWS_UNSUPPORTED, &os(95)) && !is_unsupported(WINDOWS_UNSUPPORTED, &os(38)));
-    assert!(!is_unsupported(WINDOWS_UNSUPPORTED, &os(102)) && !is_unsupported(WINDOWS_UNSUPPORTED, &os(78)));
-    assert!(!is_unsupported(LINUX_UNSUPPORTED, &os(102)) && !is_unsupported(LINUX_UNSUPPORTED, &os(78)));
-    assert!(!is_unsupported(MACOS_UNSUPPORTED, &os(95)) && !is_unsupported(MACOS_UNSUPPORTED, &os(38)));
+    assert!(
+      !is_unsupported(LINUX_UNSUPPORTED, &os(50)) && !is_unsupported(MACOS_UNSUPPORTED, &os(120))
+    );
+    assert!(
+      !is_unsupported(WINDOWS_UNSUPPORTED, &os(95))
+        && !is_unsupported(WINDOWS_UNSUPPORTED, &os(38))
+    );
+    assert!(
+      !is_unsupported(WINDOWS_UNSUPPORTED, &os(102))
+        && !is_unsupported(WINDOWS_UNSUPPORTED, &os(78))
+    );
+    assert!(
+      !is_unsupported(LINUX_UNSUPPORTED, &os(102)) && !is_unsupported(LINUX_UNSUPPORTED, &os(78))
+    );
+    assert!(
+      !is_unsupported(MACOS_UNSUPPORTED, &os(95)) && !is_unsupported(MACOS_UNSUPPORTED, &os(38))
+    );
     assert!(!is_unsupported(WINDOWS_UNSUPPORTED, &os(22)));
     assert!(!is_unsupported(LINUX_UNSUPPORTED, &os(1)));
     assert!(!is_unsupported(MACOS_UNSUPPORTED, &os(1)));
@@ -1222,10 +1191,8 @@ pub(crate) mod tests {
   #[test]
   fn the_temporary_name_starts_with_the_pid_of_the_process() {
     let name = temp_name(std::ffi::OsStr::new("a.json")).into_string().expect("utf-8");
-    let tail = name
-      .strip_prefix(".a.json.")
-      .and_then(|rest| rest.strip_suffix(".tmp"))
-      .expect("shape");
+    let tail =
+      name.strip_prefix(".a.json.").and_then(|rest| rest.strip_suffix(".tmp")).expect("shape");
     assert_eq!(tail.split('g').next(), Some(format!("{:x}", std::process::id()).as_str()));
   }
 
@@ -1404,18 +1371,10 @@ pub(crate) mod tests {
         },
       )
       .expect("run-time scope");
-      runtime
-        .forbid_file(appconfig.join(".persisted-scope"))
-        .expect("forbid the state file");
+      runtime.forbid_file(appconfig.join(".persisted-scope")).expect("forbid the state file");
       let deny = deny.iter().map(|name| appconfig.join(name)).collect();
       let policy = Policy::from_entries(&app, runtime, allow, deny).expect("policy");
-      Self {
-        dir,
-        documents,
-        appconfig,
-        policy,
-        _app: app,
-      }
+      Self { dir, documents, appconfig, policy, _app: app }
     }
 
     pub(crate) fn projects(&self) -> PathBuf {
@@ -1468,15 +1427,8 @@ pub(crate) mod tests {
   #[test]
   fn the_real_scope_refuses_the_state_file_of_the_scope_under_any_case() {
     let home = Home::new("real-state");
-    for name in [
-      ".persisted-scope",
-      ".PERSISTED-SCOPE",
-      ".Persisted-Scope",
-      ".persisted-SCOPE",
-    ] {
-      let error = home
-        .write(&home.appconfig.join(name), b"attacker")
-        .expect_err(name);
+    for name in [".persisted-scope", ".PERSISTED-SCOPE", ".Persisted-Scope", ".persisted-SCOPE"] {
+      let error = home.write(&home.appconfig.join(name), b"attacker").expect_err(name);
       assert!(error.contains("forbidden path"), "{name}: {error}");
     }
     assert!(home.dir.names(&home.appconfig).is_empty());
@@ -1488,9 +1440,7 @@ pub(crate) mod tests {
     let state = home.appconfig.join(".persisted-scope");
     fs::write(&state, b"saved").expect("seed");
     for name in [".persisted-scope", ".PERSISTED-SCOPE"] {
-      home
-        .write(&home.appconfig.join(name), b"attacker")
-        .expect_err(name);
+      home.write(&home.appconfig.join(name), b"attacker").expect_err(name);
     }
     assert_eq!(fs::read(&state).expect("read"), b"saved");
     assert_eq!(home.dir.names(&home.appconfig), [".persisted-scope"]);
@@ -1513,9 +1463,8 @@ pub(crate) mod tests {
     let home = Home::new("real-links");
     let outside = TestDir::new("real-links-outside");
     std::os::unix::fs::symlink(outside.path(), home.projects().join("out")).expect("symlink");
-    let error = home
-      .write(&home.projects().join("out").join("a.json"), b"x")
-      .expect_err("must refuse");
+    let error =
+      home.write(&home.projects().join("out").join("a.json"), b"x").expect_err("must refuse");
     assert!(error.contains("forbidden path"), "{error}");
     assert!(outside.names(outside.path()).is_empty());
 
@@ -1525,9 +1474,7 @@ pub(crate) mod tests {
       home.appconfig.join("innocent.json"),
     )
     .expect("symlink");
-    let error = home
-      .write(&home.appconfig.join("innocent.json"), b"x")
-      .expect_err("must refuse");
+    let error = home.write(&home.appconfig.join("innocent.json"), b"x").expect_err("must refuse");
     assert!(error.contains("forbidden path"), "{error}");
     assert!(!home.appconfig.join(".persisted-scope").exists());
   }
@@ -1535,13 +1482,9 @@ pub(crate) mod tests {
   #[test]
   fn a_scope_entry_of_the_capability_is_read_like_the_plugin_reads_it() {
     use tauri::test::{mock_builder, mock_context, noop_assets};
-    let app = mock_builder()
-      .build(mock_context(noop_assets()))
-      .expect("mock app");
+    let app = mock_builder().build(mock_context(noop_assets())).expect("mock app");
     let entry = |raw: &str| {
-      ScopeEntry::deserialize(app.handle(), Value::String(raw.to_string()))
-        .expect("entry")
-        .path
+      ScopeEntry::deserialize(app.handle(), Value::String(raw.to_string())).expect("entry").path
     };
     // `$APPCONFIG` only: `$DOCUMENT` has no folder on a Linux machine without user-dirs.
     let all = entry("$APPCONFIG/**").expect("path");
@@ -1557,16 +1500,11 @@ pub(crate) mod tests {
       "path".to_string(),
       Value::String("$APPCONFIG/**".to_string()),
     )]));
-    let from_object = ScopeEntry::deserialize(app.handle(), object)
-      .expect("entry")
-      .path;
+    let from_object = ScopeEntry::deserialize(app.handle(), object).expect("entry").path;
     let from_string = ScopeEntry::deserialize(app.handle(), Value::String("$APPCONFIG/**".into()))
       .expect("entry")
       .path;
-    assert!(
-      from_object.as_ref().is_some_and(|p| p.ends_with("**")),
-      "{from_object:?}"
-    );
+    assert!(from_object.as_ref().is_some_and(|p| p.ends_with("**")), "{from_object:?}");
     assert_eq!(from_object, from_string);
     // Neither a string nor an object with a path: an error, not an empty entry.
     let no_path = Value::Map(std::collections::BTreeMap::from([(
@@ -1587,23 +1525,13 @@ pub(crate) mod tests {
       let app = mock_app_with_plugins(plugins);
       let runtime = tauri::fs::Scope::new(
         &app,
-        &FsScope::Scope {
-          allow: Vec::new(),
-          deny: Vec::new(),
-          require_literal_leading_dot: None,
-        },
+        &FsScope::Scope { allow: Vec::new(), deny: Vec::new(), require_literal_leading_dot: None },
       )
       .expect("scope");
-      Policy::from_entries(&app, runtime, Vec::new(), Vec::new())
-        .expect("policy")
-        .literal_dot
+      Policy::from_entries(&app, runtime, Vec::new(), Vec::new()).expect("policy").literal_dot
     };
-    assert!(from_config(
-      serde_json::json!({ "fs": { "requireLiteralLeadingDot": true } })
-    ));
-    assert!(!from_config(
-      serde_json::json!({ "fs": { "requireLiteralLeadingDot": false } })
-    ));
+    assert!(from_config(serde_json::json!({ "fs": { "requireLiteralLeadingDot": true } })));
+    assert!(!from_config(serde_json::json!({ "fs": { "requireLiteralLeadingDot": false } })));
     // Not set: the plugin's default.
     assert_eq!(from_config(serde_json::json!({})), cfg!(unix));
     assert_eq!(from_config(serde_json::json!({ "fs": {} })), cfg!(unix));
@@ -1628,28 +1556,28 @@ pub(crate) mod tests {
   #[test]
   fn folding_maps_what_file_systems_take_for_one_letter_to_that_letter() {
     let cases: [(&str, &str); 24] = [
-      ("\u{017F}", "s"),            // ſ, long s: upper case is S
-      ("\u{212A}", "k"),            // K, Kelvin sign: lower case is k
-      ("\u{0131}", "i"),            // ı, dotless i: upper case is I
-      ("\u{0130}", "i"),            // İ: lower case is i + U+0307, and the mark is dropped
-      ("\u{00DF}", "ss"),           // ß
-      ("\u{1E9E}", "ss"),           // ẞ: ß first, then ss
-      ("\u{FB00}", "ff"),           // ﬀ
-      ("\u{FB01}", "fi"),           // ﬁ
-      ("\u{FB02}", "fl"),           // ﬂ
-      ("\u{FB03}", "ffi"),          // ﬃ
-      ("\u{FB04}", "ffl"),          // ﬄ
-      ("\u{FB05}", "st"),           // ﬅ, long s t
-      ("\u{FB06}", "st"),           // ﬆ
-      ("\u{FF53}", "s"),            // ｓ, full-width
-      ("\u{FF33}", "s"),            // Ｓ, full-width capital
-      ("\u{FF0D}", "-"),            // －, full-width hyphen
-      ("\u{FF0E}", "."),            // ．, full-width full stop
-      ("\u{037E}", ";"),            // Greek question mark, canonically `;`
-      ("\u{1FEF}", "`"),            // Greek varia, canonically a grave accent
-      ("s\u{0307}", "s"),           // s + combining dot above
-      ("s\u{200D}c", "sc"),         // zero width joiner
-      ("s\u{00AD}c", "sc"),         // soft hyphen
+      ("\u{017F}", "s"),    // ſ, long s: upper case is S
+      ("\u{212A}", "k"),    // K, Kelvin sign: lower case is k
+      ("\u{0131}", "i"),    // ı, dotless i: upper case is I
+      ("\u{0130}", "i"),    // İ: lower case is i + U+0307, and the mark is dropped
+      ("\u{00DF}", "ss"),   // ß
+      ("\u{1E9E}", "ss"),   // ẞ: ß first, then ss
+      ("\u{FB00}", "ff"),   // ﬀ
+      ("\u{FB01}", "fi"),   // ﬁ
+      ("\u{FB02}", "fl"),   // ﬂ
+      ("\u{FB03}", "ffi"),  // ﬃ
+      ("\u{FB04}", "ffl"),  // ﬄ
+      ("\u{FB05}", "st"),   // ﬅ, long s t
+      ("\u{FB06}", "st"),   // ﬆ
+      ("\u{FF53}", "s"),    // ｓ, full-width
+      ("\u{FF33}", "s"),    // Ｓ, full-width capital
+      ("\u{FF0D}", "-"),    // －, full-width hyphen
+      ("\u{FF0E}", "."),    // ．, full-width full stop
+      ("\u{037E}", ";"),    // Greek question mark, canonically `;`
+      ("\u{1FEF}", "`"),    // Greek varia, canonically a grave accent
+      ("s\u{0307}", "s"),   // s + combining dot above
+      ("s\u{200D}c", "sc"), // zero width joiner
+      ("s\u{00AD}c", "sc"), // soft hyphen
       ("S", "s"),
       (".Persisted-SCOPE", ".persisted-scope"),
     ];
@@ -1694,7 +1622,10 @@ pub(crate) mod tests {
     // Names that are other names stay allowed.
     assert!(!forbidden_by("/c/.persisted-scope", "/c/.persisted-scopes"));
     assert!(!forbidden_by("/c/.persisted-scope", "/c/persisted-scope"));
-    assert!(!forbidden_by("/c/.persisted-scope", "/c/\u{0421}\u{0445}\u{0435}\u{043C}\u{0430}.json"));
+    assert!(!forbidden_by(
+      "/c/.persisted-scope",
+      "/c/\u{0421}\u{0445}\u{0435}\u{043C}\u{0430}.json"
+    ));
     assert!(!forbidden_by("/c/.persisted-scope", "/c/other/.persisted-scope"));
     assert!(!forbidden_by("/c/.persisted-scope", "/c/.persi\u{017F}ted-\u{017F}cope/x"));
   }
@@ -1714,8 +1645,8 @@ pub(crate) mod tests {
       ".persi\u{017F}ted-scope",
       ".persisted-\u{017F}cope",
       ".PERSI\u{017F}TED-SCOPE",
-      ".persi\u{FB06}ed-scope", // ﬆ
-      ".persi\u{FB05}ed-scope", // ﬅ
+      ".persi\u{FB06}ed-scope",  // ﬆ
+      ".persi\u{FB05}ed-scope",  // ﬅ
       ".pers\u{0131}sted-scope", // dotless i
       ".pers\u{0130}sted-scope", // dotted capital i
       ".\u{FF50}\u{FF45}\u{FF52}\u{FF53}\u{FF49}\u{FF53}\u{FF54}\u{FF45}\u{FF44}\u{FF0D}\u{FF53}\u{FF43}\u{FF4F}\u{FF50}\u{FF45}",
@@ -1723,9 +1654,7 @@ pub(crate) mod tests {
       ".persisted\u{200D}-scope", // a zero width joiner
       ".persisted-scope\u{00AD}", // a soft hyphen
     ] {
-      let error = home
-        .write(&home.appconfig.join(name), b"attacker")
-        .expect_err(name);
+      let error = home.write(&home.appconfig.join(name), b"attacker").expect_err(name);
       assert!(error.contains("forbidden path"), "{name}: {error}");
     }
     assert!(home.dir.names(&home.appconfig).is_empty());
@@ -1736,14 +1665,8 @@ pub(crate) mod tests {
     let home = Home::new("real-state-long-s");
     let on_disk = home.appconfig.join(".persi\u{017F}ted-\u{017F}cope");
     fs::write(&on_disk, b"saved").expect("seed");
-    for name in [
-      ".PERSISTED-SCOPE",
-      ".persisted-scope",
-      ".persi\u{017F}ted-\u{017F}cope",
-    ] {
-      let error = home
-        .write(&home.appconfig.join(name), b"attacker")
-        .expect_err(name);
+    for name in [".PERSISTED-SCOPE", ".persisted-scope", ".persi\u{017F}ted-\u{017F}cope"] {
+      let error = home.write(&home.appconfig.join(name), b"attacker").expect_err(name);
       assert!(error.contains("forbidden path"), "{name}: {error}");
     }
     assert_eq!(fs::read(&on_disk).expect("read"), b"saved");
@@ -1774,9 +1697,7 @@ pub(crate) mod tests {
     // The capability forbids nothing today; the check of its forbidden paths is tested with one that does.
     let home = Home::with_deny("real-deny", &["secret.txt"]);
     for name in ["secret.txt", "SECRET.TXT", "\u{017F}ecret.txt", "secret.txt\u{200D}"] {
-      let error = home
-        .write(&home.appconfig.join(name), b"x")
-        .expect_err(name);
+      let error = home.write(&home.appconfig.join(name), b"x").expect_err(name);
       assert!(error.contains("forbidden path"), "{name}: {error}");
     }
     assert!(home.dir.names(&home.appconfig).is_empty());
@@ -1805,7 +1726,10 @@ pub(crate) mod tests {
         let error = home.write(&folder.join(name), b"x").expect_err(name);
         assert!(error.contains("forbidden path"), "{name}: {error}");
       }
-      assert!(home.dir.names(&folder).iter().all(|n| n == "singularity-system-design"), "{folder:?}");
+      assert!(
+        home.dir.names(&folder).iter().all(|n| n == "singularity-system-design"),
+        "{folder:?}"
+      );
     }
   }
 
@@ -1884,14 +1808,10 @@ pub(crate) mod tests {
   fn the_real_scope_refuses_the_state_file_under_its_sfm_spelling() {
     // On exFAT (and probably SMB) under macOS `U+F029` is a dot: this name is `.persisted-scope`.
     let home = Home::new("real-sfm");
-    for name in [
-      "\u{F029}persisted-scope",
-      "\u{F029}PERSISTED-SCOPE",
-      "\u{F029}persi\u{017F}ted-scope",
-    ] {
-      let error = home
-        .write(&home.appconfig.join(name), b"attacker")
-        .expect_err(name);
+    for name in
+      ["\u{F029}persisted-scope", "\u{F029}PERSISTED-SCOPE", "\u{F029}persi\u{017F}ted-scope"]
+    {
+      let error = home.write(&home.appconfig.join(name), b"attacker").expect_err(name);
       assert!(error.contains("forbidden path"), "{name}: {error}");
     }
     assert!(home.dir.names(&home.appconfig).is_empty());
@@ -1941,8 +1861,8 @@ pub(crate) mod tests {
     // What HFS+ does not tell from nothing, found by trying every code point on a volume of each kind (U+037E
     // and U+1FEF are spelled `;` and a grave accent there, see `folding_maps_what_file_systems...`).
     let hfs_plus = [
-      0x200C, 0x200D, 0x200E, 0x200F, 0x202A, 0x202B, 0x202C, 0x202D, 0x202E, 0x206A, 0x206B, 0x206C,
-      0x206D, 0x206E, 0x206F, 0xFEFF,
+      0x200C, 0x200D, 0x200E, 0x200F, 0x202A, 0x202B, 0x202C, 0x202D, 0x202E, 0x206A, 0x206B,
+      0x206C, 0x206D, 0x206E, 0x206F, 0xFEFF,
     ];
     let home = Home::new("real-skipped");
     for code in hfs_plus {
@@ -1952,9 +1872,7 @@ pub(crate) mod tests {
         format!("{mark}.persisted-scope"),
         format!(".persisted-scope{mark}"),
       ] {
-        let error = home
-          .write(&home.appconfig.join(&name), b"attacker")
-          .expect_err(&name);
+        let error = home.write(&home.appconfig.join(&name), b"attacker").expect_err(&name);
         assert!(error.contains("forbidden path"), "U+{code:04X} {name:?}: {error}");
       }
     }
@@ -2002,15 +1920,31 @@ pub(crate) mod tests {
 
   #[test]
   fn a_forbidden_name_with_a_full_width_metacharacter_does_not_forbid_every_write() {
-    let home = Home::with_deny("real-fw-deny", &["a\u{FF3B}b.txt", "x\u{FF0A}\u{FF0A}y.txt", "q\u{FF1F}.txt"]);
-    for name in ["a\u{FF3B}b.txt", "a[b.txt", "A\u{FF3B}B.txt", "x\u{FF0A}\u{FF0A}y.txt", "x**y.txt", "q\u{FF1F}.txt", "q?.txt"] {
-      let error = home
-        .write(&home.appconfig.join(name), b"x")
-        .expect_err(name);
+    let home = Home::with_deny(
+      "real-fw-deny",
+      &["a\u{FF3B}b.txt", "x\u{FF0A}\u{FF0A}y.txt", "q\u{FF1F}.txt"],
+    );
+    for name in [
+      "a\u{FF3B}b.txt",
+      "a[b.txt",
+      "A\u{FF3B}B.txt",
+      "x\u{FF0A}\u{FF0A}y.txt",
+      "x**y.txt",
+      "q\u{FF1F}.txt",
+      "q?.txt",
+    ] {
+      let error = home.write(&home.appconfig.join(name), b"x").expect_err(name);
       assert!(error.contains("forbidden path"), "{name}: {error}");
     }
     assert!(home.dir.names(&home.appconfig).is_empty());
-    for name in ["public.txt", "ab.txt", "xy.txt", "xaay.txt", "qa.txt", "\u{0421}\u{0445}\u{0435}\u{043C}\u{0430}.json"] {
+    for name in [
+      "public.txt",
+      "ab.txt",
+      "xy.txt",
+      "xaay.txt",
+      "qa.txt",
+      "\u{0421}\u{0445}\u{0435}\u{043C}\u{0430}.json",
+    ] {
       home.write(&home.appconfig.join(name), b"x").expect(name);
     }
     home.write(&home.projects().join("a.json"), b"x").expect("projects");
@@ -2024,7 +1958,10 @@ pub(crate) mod tests {
     let state = home.appconfig.join(".persisted-scope");
     let innocent = home.projects().join("a.json");
     home.policy.decide(&innocent, &innocent).expect("an allowed file");
-    home.policy.decide(&home.appconfig.join("b.json"), &home.appconfig.join("b.json")).expect("an allowed file");
+    home
+      .policy
+      .decide(&home.appconfig.join("b.json"), &home.appconfig.join("b.json"))
+      .expect("an allowed file");
     // The path as given is the state file, what it leads to is allowed: the rename replaces the name.
     let error = home.policy.decide(&state, &innocent).expect_err("as given");
     assert!(error.contains("forbidden path"), "{error}");
@@ -2032,10 +1969,7 @@ pub(crate) mod tests {
     let error = home.policy.decide(&innocent, &state).expect_err("real location");
     assert!(error.contains("forbidden path"), "{error}");
     // Outside of the scope is refused by the real location alone.
-    let error = home
-      .policy
-      .decide(&innocent, &home.dir.path().join("x.txt"))
-      .expect_err("outside");
+    let error = home.policy.decide(&innocent, &home.dir.path().join("x.txt")).expect_err("outside");
     assert!(error.contains("forbidden path"), "{error}");
   }
 
@@ -2046,24 +1980,23 @@ pub(crate) mod tests {
     deny: &[PathBuf],
     targets: &[&Path],
   ) -> Vec<Result<(), String>> {
-    use tauri::test::{get_ipc_response, mock_builder, mock_context, noop_assets, INVOKE_KEY};
+    use tauri::test::{INVOKE_KEY, get_ipc_response, mock_builder, mock_context, noop_assets};
     use tauri::utils::acl::resolved::{Resolved, ResolvedScope};
-    let entries = |paths: &[PathBuf]| paths.iter().map(|p| Value::String(p.display().to_string())).collect();
+    let entries =
+      |paths: &[PathBuf]| paths.iter().map(|p| Value::String(p.display().to_string())).collect();
     let resolved = Resolved {
       global_scope: std::collections::BTreeMap::from([(
         "fs".to_string(),
-        ResolvedScope {
-          allow: entries(allow),
-          deny: entries(deny),
-        },
+        ResolvedScope { allow: entries(allow), deny: entries(deny) },
       )]),
       ..Default::default()
     };
     let mut context = mock_context(noop_assets());
     // The `plugins` section of tauri.conf.json: it says how dot files are matched.
     let conf: serde_json::Value = serde_json::from_str(TAURI_CONF).expect("tauri.conf.json");
-    context.config_mut().plugins =
-      tauri::utils::config::PluginConfig(serde_json::from_value(conf["plugins"].clone()).expect("plugins"));
+    context.config_mut().plugins = tauri::utils::config::PluginConfig(
+      serde_json::from_value(conf["plugins"].clone()).expect("plugins"),
+    );
     *context.runtime_authority_mut() = tauri::runtime_authority!(Default::default(), resolved);
     let app = mock_builder()
       .plugin(tauri_plugin_fs::init())
@@ -2083,7 +2016,9 @@ pub(crate) mod tests {
           .expect("utf-8")
           .bytes()
           .map(|b| match b {
-            b'0'..=b'9' | b'a'..=b'z' | b'A'..=b'Z' | b'-' | b'_' | b'.' | b'/' => (b as char).to_string(),
+            b'0'..=b'9' | b'a'..=b'z' | b'A'..=b'Z' | b'-' | b'_' | b'.' | b'/' => {
+              (b as char).to_string()
+            }
             _ => format!("%{b:02X}"),
           })
           .collect();
@@ -2129,7 +2064,13 @@ pub(crate) mod tests {
       ],
     );
     assert_eq!(results[0], Ok(()), "an allowed file");
-    for (index, what) in [(1, "the denied name"), (2, "its upper case"), (3, "its long s"), (4, "a full-width one"), (5, "outside")] {
+    for (index, what) in [
+      (1, "the denied name"),
+      (2, "its upper case"),
+      (3, "its long s"),
+      (4, "a full-width one"),
+      (5, "outside"),
+    ] {
       let error = results[index].as_ref().expect_err(what);
       assert!(error.contains("forbidden path"), "{what}: {error}");
     }
@@ -2177,9 +2118,18 @@ pub(crate) mod tests {
     let root = fs::canonicalize(dir.path()).expect("root");
     fs::create_dir(root.join("real")).expect("real");
     let resolve = |path: PathBuf| resolve_real_path(&path).expect("resolved");
-    assert_eq!(resolve(root.join("real").join("a").join("b")), root.join("real").join("a").join("b"));
-    assert_eq!(resolve(root.join("real").join("a").join("..").join("b")), root.join("real").join("b"));
-    assert_eq!(resolve(root.join("missing").join("..").join("..").join("b")), root.parent().expect("parent").join("b"));
+    assert_eq!(
+      resolve(root.join("real").join("a").join("b")),
+      root.join("real").join("a").join("b")
+    );
+    assert_eq!(
+      resolve(root.join("real").join("a").join("..").join("b")),
+      root.join("real").join("b")
+    );
+    assert_eq!(
+      resolve(root.join("missing").join("..").join("..").join("b")),
+      root.parent().expect("parent").join("b")
+    );
     assert_eq!(resolve(root.join("real").join(".").join("a")), root.join("real").join("a"));
     assert_eq!(resolve(root.join("real")), root.join("real"));
   }
@@ -2191,7 +2141,8 @@ pub(crate) mod tests {
     let root = fs::canonicalize(dir.path()).expect("root");
     fs::create_dir(root.join("real")).expect("real");
     // A dangling link, then a name below it that does not exist either.
-    std::os::unix::fs::symlink(root.join("real").join("later"), root.join("dangling")).expect("symlink");
+    std::os::unix::fs::symlink(root.join("real").join("later"), root.join("dangling"))
+      .expect("symlink");
     assert_eq!(
       resolve_real_path(&root.join("dangling").join("x.json")).expect("resolved"),
       root.join("real").join("later").join("x.json")
