@@ -3,7 +3,7 @@
 //! The fs plugin writes with `write_all` and never `sync_all` (tauri-plugin-fs 2.8.0 commands.rs:1202), so
 //! "write a temporary file, then rename it over the target" can still leave an empty or old file after a
 //! power loss: the rename may reach the disk before the data does. Here the order is: create a hidden
-//! temporary file next to the target, write, flush it (`sync_file`), rename it over the target, flush the
+//! temporary file next to the target, write, flush it (`durable::sync_file`), rename it over the target, flush the
 //! folder.
 //!
 //! `File::sync_all` is `fcntl(F_FULLFSYNC)` on Apple platforms (std sys/fs/unix.rs `fsync`, `target_vendor =
@@ -21,8 +21,8 @@
 //!
 //! The command is granted by the app permission `allow-write-file-atomic` (permissions/app/write-file-atomic.toml),
 //! which capabilities/default.json gives to the `main` window only. The path is checked again inside the command,
-//! as a second defence, against the same scope the fs plugin's commands use (see `Policy`): both the target and
-//! the temporary file.
+//! as a second defence, against the same scope the fs plugin's commands use (see `fs_scope::Policy`): both the
+//! target and the temporary file.
 
 use std::ffi::OsString;
 use std::fs::{self, OpenOptions};
@@ -32,378 +32,12 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use tauri::ipc::{
-  CommandArg, CommandItem, GlobalScope, InvokeBody, InvokeError, Request, ScopeObject,
-};
+use tauri::ipc::{InvokeBody, Request};
 use tauri::path::SafePathBuf;
-use tauri::utils::acl::Value;
-use tauri::utils::config::FsScope;
-use tauri::{AppHandle, Manager, Runtime, Webview};
-use tauri_plugin_fs::FsExt;
+use tauri::{Runtime, Webview};
 
-/// One entry of the `fs:scope` permission of the capability, read the way the fs plugin reads it.
-#[derive(Debug)]
-pub(crate) struct ScopeEntry {
-  path: Option<PathBuf>,
-}
-
-impl ScopeObject for ScopeEntry {
-  type Error = io::Error;
-
-  fn deserialize<R: Runtime>(app: &AppHandle<R>, raw: Value) -> Result<Self, Self::Error> {
-    let raw: serde_json::Value = raw.into();
-    let path = raw
-      .as_str()
-      .or_else(|| raw.get("path").and_then(serde_json::Value::as_str))
-      .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "invalid fs scope entry"))?;
-    match app.path().parse(path) {
-      Ok(path) => Ok(Self { path: Some(path) }),
-      Err(tauri::Error::UnknownPath) => Ok(Self { path: None }),
-      Err(error) => Err(io::Error::other(error)),
-    }
-  }
-}
-
-/// The global scope of the `fs` plugin (what `fs:scope` in the capability grants). A command of the app
-/// itself would get the scope of the app (`__app-acl__`), which is empty here, so the plugin's key is
-/// asked for explicitly. `ScopeEntry` is a type of its own, so this does not touch the plugin's cache
-/// (tauri keeps one cached global scope per scope type, not per key).
-pub(crate) struct FsGrant(GlobalScope<ScopeEntry>);
-
-impl<'a, R: Runtime> CommandArg<'a, R> for FsGrant {
-  fn from_command(command: CommandItem<'a, R>) -> Result<Self, InvokeError> {
-    GlobalScope::from_command(CommandItem {
-      plugin: Some("fs"),
-      name: command.name,
-      key: command.key,
-      message: command.message,
-      acl: command.acl,
-    })
-    .map(Self)
-  }
-}
-
-pub(crate) fn forbidden(path: &Path) -> String {
-  format!("forbidden path: {}, it is not allowed by the fs scope", path.display())
-}
-
-/// What the fs plugin's `resolve_path` (tauri-plugin-fs 2.8.0 commands.rs:1552-1620) decides, built from
-/// the same two scopes: the one the folder dialog extends at run time and the one of the capability.
-pub(crate) struct Policy {
-  pub(crate) runtime: tauri::fs::Scope,
-  pub(crate) granted: tauri::fs::Scope,
-  /// What the plugin matches the deny patterns with, see `matches_forbidden_pattern`.
-  literal_dot: bool,
-}
-
-impl Policy {
-  pub(crate) fn new<R: Runtime>(webview: &Webview<R>, grant: &FsGrant) -> Result<Self, String> {
-    let paths = |entries: &Vec<std::sync::Arc<ScopeEntry>>| -> Vec<PathBuf> {
-      entries.iter().filter_map(|e| e.path.clone()).collect()
-    };
-    Self::from_entries(
-      webview,
-      webview.fs_scope(),
-      paths(grant.0.allows()),
-      paths(grant.0.denies()),
-    )
-  }
-
-  /// `new` without the webview: the entries of the capability scope are given as paths.
-  pub(crate) fn from_entries<R: Runtime, M: Manager<R>>(
-    manager: &M,
-    runtime: tauri::fs::Scope,
-    allow: Vec<PathBuf>,
-    deny: Vec<PathBuf>,
-  ) -> Result<Self, String> {
-    // `plugins.fs.requireLiteralLeadingDot` of tauri.conf.json, the default of the plugin otherwise.
-    let literal_dot = manager
-      .config()
-      .plugins
-      .0
-      .get("fs")
-      .and_then(|fs| fs.get("requireLiteralLeadingDot"))
-      .and_then(serde_json::Value::as_bool)
-      .unwrap_or(cfg!(unix));
-    Self::build(manager, runtime, allow, deny, literal_dot)
-  }
-
-  fn build<R: Runtime, M: Manager<R>>(
-    manager: &M,
-    runtime: tauri::fs::Scope,
-    allow: Vec<PathBuf>,
-    deny: Vec<PathBuf>,
-    literal_dot: bool,
-  ) -> Result<Self, String> {
-    let granted = tauri::fs::Scope::new(
-      manager,
-      &FsScope::Scope { allow, deny, require_literal_leading_dot: Some(literal_dot) },
-    )
-    .map_err(|error| error.to_string())?;
-    Ok(Self { runtime, granted, literal_dot })
-  }
-
-  /// Like the plugin: every symlink in the path is resolved (also in the folders of a file that does not
-  /// exist yet) and the real location must be allowed, not forbidden, by either scope. A path that cannot
-  /// be resolved is refused. Deny patterns are matched like the plugin matches them and, on top of that,
-  /// folded (see `matches_forbidden_pattern`). `write_atomic` asks about the target and the
-  /// temporary file, so the folder whose entry gets replaced is checked even when the target is a link
-  /// that points elsewhere.
-  fn authorize(&self, path: &Path) -> Result<(), String> {
-    let real = resolve_real_path(path).map_err(|_| forbidden(path))?;
-    self.decide(path, &real)
-  }
-
-  /// The decision of `authorize` for a path and its real location, which a test can give apart from each
-  /// other without a link in the file system.
-  pub(crate) fn decide(&self, path: &Path, real: &Path) -> Result<(), String> {
-    let is_forbidden = |scope: &tauri::fs::Scope| {
-      matches_forbidden_pattern(scope, path, self.literal_dot)
-        || matches_forbidden_pattern(scope, real, self.literal_dot)
-    };
-    if is_forbidden(&self.runtime)
-      || is_forbidden(&self.granted)
-      || !(self.runtime.is_allowed(real) || self.granted.is_allowed(real))
-    {
-      return Err(forbidden(path));
-    }
-    Ok(())
-  }
-
-  /// `decide` for an entry that is acted on itself (`remove_entry`): `entry` is the real folder it lies in and its
-  /// own name, and it is matched with the allowed patterns as it is. `decide` asks `Scope::is_allowed`, which
-  /// resolves a link at the end first, so a link would be judged by what it points to; here it is judged by where
-  /// the link itself is, which is what is removed.
-  pub(crate) fn decide_entry(&self, path: &Path, entry: &Path) -> Result<(), String> {
-    let options = glob::MatchOptions {
-      require_literal_separator: true,
-      require_literal_leading_dot: self.literal_dot,
-      ..Default::default()
-    };
-    let entry: PathBuf = entry.components().collect();
-    let is_allowed = |scope: &tauri::fs::Scope| {
-      scope.allowed_patterns().iter().any(|pattern| pattern.matches_path_with(&entry, options))
-    };
-    if self.denies(path)
-      || self.denies(&entry)
-      || !(is_allowed(&self.runtime) || is_allowed(&self.granted))
-    {
-      return Err(forbidden(path));
-    }
-    Ok(())
-  }
-
-  /// Whether `path`, as it is, matches a forbidden pattern of either scope (see `matches_forbidden_pattern`).
-  pub(crate) fn denies(&self, path: &Path) -> bool {
-    [&self.runtime, &self.granted]
-      .into_iter()
-      .any(|scope| matches_forbidden_pattern(scope, path, self.literal_dot))
-  }
-}
-
-/// Whether `path` matches one of the forbidden patterns of `scope`, as is (no path resolution). First the
-/// plugin's own check, a copy of its function of the same name (tauri-plugin-fs 2.8.0
-/// commands.rs:1728-1746), which keeps it private: the same `MatchOptions`. `Default` of
-/// `glob::MatchOptions` is case-INsensitive, but only for ASCII (glob 0.3.4 `chars_eq`), so `.PERSISTED-SCOPE`
-/// is as forbidden as `.persisted-scope`, while `.persiſted-ſcope` is not, although macOS and Windows file
-/// systems give the same file under that name. So the path is also checked folded, see `matches_folded`:
-/// stricter than the plugin, never looser.
-fn matches_forbidden_pattern(
-  scope: &tauri::fs::Scope,
-  path: &Path,
-  require_literal_leading_dot: bool,
-) -> bool {
-  let path: PathBuf = path.components().collect();
-  let options = glob::MatchOptions {
-    require_literal_separator: true,
-    require_literal_leading_dot,
-    ..Default::default()
-  };
-  let patterns = scope.forbidden_patterns();
-  patterns.iter().any(|p| p.matches_path_with(&path, options))
-    || matches_folded(&patterns, &path, options)
-}
-
-/// Stands for a run of non-ASCII characters in the second folding, see `fold`. A noncharacter, so that no
-/// real name contains it.
-const NON_ASCII: char = '\u{FFFF}';
-
-/// Combining marks and characters that file systems ignore or that do not show: dropped by `fold`, because
-/// `.persi` + U+0307 + `sted-scope` is not the same name for the code but looks like one and is cheap to
-/// refuse. HFS+ ignores the format characters outright; APFS and ext4 casefold compare after decomposition.
-fn is_ignorable(c: char) -> bool {
-  matches!(c,
-    '\u{00AD}' | '\u{0300}'..='\u{036F}' | '\u{180B}'..='\u{180E}' | '\u{1AB0}'..='\u{1AFF}'
-    | '\u{1DC0}'..='\u{1DFF}' | '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}'
-    | '\u{2060}'..='\u{206F}' | '\u{20D0}'..='\u{20FF}' | '\u{FE00}'..='\u{FE0F}'
-    | '\u{FE20}'..='\u{FE2F}' | '\u{FEFF}')
-}
-
-/// ASCII characters that the file system of a share stands in for with a private-use code point (the table
-/// of "Services for Macintosh", SFM; Linux `cifs` `SFM_*` in fs/smb/client/cifs_unicode.h, Samba
-/// `vfs_catia`, and what macOS does on exFAT and SMB): U+F001..U+F01F are the control characters
-/// U+0001..U+001F, U+F020..U+F029 are `"` `*` `:` `<` `>` `?` `\` `|`, a trailing space and a trailing dot.
-/// A name written with them is the same file as the name with the plain characters.
-fn sfm_stand_in(c: char) -> Option<char> {
-  const NAMED: [char; 10] = ['"', '*', ':', '<', '>', '?', '\\', '|', ' ', '.'];
-  match c {
-    '\u{F001}'..='\u{F01F}' => char::from_u32(c as u32 - 0xF000),
-    '\u{F020}'..='\u{F029}' => Some(NAMED[c as usize - 0xF020]),
-    _ => None,
-  }
-}
-
-/// The name as the file systems compare it, or more coarsely: what two spellings that a case-insensitive or
-/// normalization-insensitive file system may take for one file have in common. Per character:
-/// - ASCII letters lower case;
-/// - the full-width forms U+FF01..U+FF5E become their ASCII counterparts (no file system known to me
-///   equates them, a refusal for a false match is accepted);
-/// - the private-use stand-ins of the SFM table become the ASCII character they stand for, see `sfm_stand_in`;
-/// - U+037E and U+1FEF, whose canonical decomposition (what APFS compares after) is `;` and `` ` ``;
-/// - anything else upper case, then lower case, twice: `str::to_uppercase` / `to_lowercase` are the full
-///   Unicode mappings with the special casing, so `ſ` → `s`, `K` (Kelvin) → `k`, `ı` → `i`, `ß` and `ẞ` →
-///   `ss`, `ﬁ` → `fi`, `ﬆ` → `st`, `İ` → `i` + U+0307. Twice, because `ẞ` is lower-cased to `ß` first;
-/// - `is_ignorable` characters are dropped.
-///
-/// With `collapse` every run of what is still not ASCII becomes one `NON_ASCII`: names that differ only in
-/// the form of a non-ASCII letter (`й` against `и` + U+0306) are then equal, which full normalization would
-/// decide without a table. The price is that all-non-ASCII names look alike to a pattern that has one.
-///
-/// With `pattern` the text is a glob pattern: an ASCII `*`, `?`, `[` or `]` that a full-width or SFM character
-/// became is written as a class of one (`[*]`), so that it stays the character and does not turn into a
-/// wildcard (or into a pattern that does not compile) that the pattern never had.
-pub(crate) fn fold(text: &str, collapse: bool) -> String {
-  fold_text(text, collapse, false)
-}
-
-fn fold_text(text: &str, collapse: bool, pattern: bool) -> String {
-  let mut out = String::with_capacity(text.len());
-  // `stand_in`: the character is the ASCII one a non-ASCII character stands for.
-  let mut push = |c: char, stand_in: bool| {
-    if !c.is_ascii() && collapse {
-      if !out.ends_with(NON_ASCII) {
-        out.push(NON_ASCII);
-      }
-    } else if stand_in && pattern && matches!(c, '*' | '?' | '[' | ']') {
-      out.extend(['[', c, ']']);
-    } else {
-      out.push(c);
-    }
-  };
-  for c in text.chars() {
-    match c {
-      _ if c.is_ascii() => push(c.to_ascii_lowercase(), false),
-      '\u{FF01}'..='\u{FF5E}' => {
-        push(char::from_u32(c as u32 - 0xFEE0).map_or(c, |a| a.to_ascii_lowercase()), true)
-      }
-      '\u{F001}'..='\u{F029}' => push(sfm_stand_in(c).map_or(c, |a| a.to_ascii_lowercase()), true),
-      '\u{037E}' => push(';', false),
-      '\u{1FEF}' => push('`', false),
-      _ => {
-        let once = c.to_uppercase().flat_map(char::to_lowercase);
-        for folded in once.flat_map(|c| c.to_uppercase().flat_map(char::to_lowercase)) {
-          if !is_ignorable(folded) {
-            push(folded, false);
-          }
-        }
-      }
-    }
-  }
-  out
-}
-
-/// Whether `path` matches a pattern after both are folded (`fold`, with and without `collapse`). A folded
-/// pattern that no longer compiles counts as a match: refusing too much is allowed, letting one through is
-/// not. The path is taken as text, a part that is not UTF-8 becomes U+FFFD, which only makes it coarser.
-fn matches_folded<'a>(
-  patterns: impl IntoIterator<Item = &'a glob::Pattern>,
-  path: &Path,
-  options: glob::MatchOptions,
-) -> bool {
-  let path = path.to_string_lossy();
-  let patterns: Vec<&glob::Pattern> = patterns.into_iter().collect();
-  [false, true].into_iter().any(|collapse| {
-    let path = fold(&path, collapse);
-    patterns.iter().any(|pattern| {
-      glob::Pattern::new(&fold_text(pattern.as_str(), collapse, true))
-        .map_or(true, |folded| folded.matches_with(&path, options))
-    })
-  })
-}
-
-/// Whether Windows would take the name for another one: a trailing dot or space is dropped (`a.json.` is
-/// `a.json`), a colon starts an alternate data stream (`a.json:stream`, `a.json::$DATA`). Refused on every
-/// system, so that the answer does not depend on the machine the file is moved to.
-pub(crate) fn is_windows_alias(name: &std::ffi::OsStr) -> bool {
-  let bytes = name.as_encoded_bytes();
-  matches!(bytes.last(), Some(b'.' | b' ')) || bytes.contains(&b':')
-}
-
-/// Maximum number of symlinks followed by `resolve_real_path`, like `MAXSYMLINKS` / `ELOOP`.
-const MAX_SYMLINK_FOLLOWS: usize = 40;
-
-/// The path the OS operates on: the canonical path if it exists, otherwise the canonical path of its
-/// nearest existing ancestor with the rest appended. Dangling symlinks are followed. Copied from the fs
-/// plugin (commands.rs:1657-1708), which keeps it private, but as a loop: the plugin recurses once per
-/// component of a path that does not exist, and a path of a few thousand components overflows the stack
-/// (and takes the process down with it).
-pub(crate) fn resolve_real_path(path: &Path) -> io::Result<PathBuf> {
-  use std::path::Component;
-
-  /// What is left to do to the real location of the folder once that is known.
-  enum Then {
-    Join(OsString),
-    Pop,
-  }
-
-  let mut path = path.to_path_buf();
-  let mut symlinks_followed = 0;
-  let mut then = Vec::new();
-  let mut resolved = loop {
-    if let Ok(canonical) = fs::canonicalize(&path) {
-      break canonical;
-    }
-
-    if fs::symlink_metadata(&path).is_ok_and(|m| m.file_type().is_symlink()) {
-      if symlinks_followed >= MAX_SYMLINK_FOLLOWS {
-        return Err(io::Error::other("too many levels of symbolic links"));
-      }
-      let target = fs::read_link(&path)?;
-      path = match path.parent() {
-        Some(parent) if target.is_relative() => parent.join(target),
-        _ => target,
-      };
-      symlinks_followed += 1;
-      continue;
-    }
-
-    let mut components = path.components();
-    let last = components.next_back();
-    let parent = components.as_path();
-    if parent.as_os_str().is_empty() {
-      break path;
-    }
-    let (step, parent) = match last {
-      Some(Component::Normal(name)) => {
-        (Some(Then::Join(name.to_os_string())), parent.to_path_buf())
-      }
-      Some(Component::ParentDir) => (Some(Then::Pop), parent.to_path_buf()),
-      Some(Component::CurDir) => (None, parent.to_path_buf()),
-      _ => break path,
-    };
-    then.extend(step);
-    path = parent;
-  };
-  for step in then.into_iter().rev() {
-    match step {
-      Then::Join(name) => resolved.push(name),
-      Then::Pop => {
-        resolved.pop();
-      }
-    }
-  }
-  Ok(resolved)
-}
+use crate::durable::{HOST_UNSUPPORTED, flush_folder, sync_file, tolerate_unsupported};
+use crate::fs_scope::{FsGrant, Policy, forbidden, io_error, is_windows_alias};
 
 /// `.<name>.<nonce>.tmp`, the nonce being `<pid>g<start>g<counter>` in hex (`g` cannot be a digit, so the
 /// parts never run together): the shape `isTempFileName` (src/storage/adapters/temp-file-name.ts,
@@ -428,159 +62,6 @@ fn temp_name_of(name: &std::ffi::OsStr, pid: u32, start: u32, count: u32) -> OsS
   temp
 }
 
-// Error numbers a flush answers with when the volume or device cannot flush ("not supported"), per system.
-// An allow-list: whatever is not here is a real failure (EIO, ENOSPC, EDQUOT, EROFS, an unknown number),
-// and the write fails. The numbers differ between systems (EDQUOT is 69 on macOS and 122 on Linux), so
-// there is a table per system, each checkable on any host; `HOST_UNSUPPORTED` picks the one of the
-// system the app is built for. What is in a table: the numbers a flush answers with when the volume has no
-// support for it (each with its source), and the numbers that mean "not supported / not implemented" by
-// definition (ENOTSUP / EOPNOTSUPP, ENOSYS, ERROR_NOT_SUPPORTED, ERROR_CALL_NOT_IMPLEMENTED): a real I/O
-// failure is never reported with them, and a volume that answers a flush so is a volume without flush support.
-
-/// macOS (`F_FULLFSYNC` and `fsync`). XNU treats `ENOTTY`, `ENOTSUP` and `EINVAL` from the filesystem's
-/// ioctl as "does not support it" (bsd/kern/kern_descrip.c, the `F_BARRIERFSYNC` promotion to
-/// `F_FULLFSYNC`); Go falls back on `ENOTSUP` (SMB shares, internal/poll/fd_fsync_darwin.go); fsync(2)
-/// documents `EINVAL` for "a file type that does not support this operation"; a device without an ioctl
-/// answers `ENODEV` (bsd/dev/mem.c `mmioctl`, what `/dev/null` does). By definition (sys/errno.h of the
-/// macOS SDK): `EOPNOTSUPP` 102 and `ENOSYS` 78.
-#[cfg(any(target_os = "macos", test))]
-const MACOS_UNSUPPORTED: &[i32] = &[
-  19,  // ENODEV
-  22,  // EINVAL
-  25,  // ENOTTY
-  45,  // ENOTSUP
-  78,  // ENOSYS
-  102, // EOPNOTSUPP
-];
-
-/// Linux and other Unix (`fsync`). The kernel returns `EINVAL` when the file has no `fsync` operation
-/// (fs/sync.c `vfs_fsync_range`), and fsync(2) lists `EINVAL` for a special file that does not support
-/// synchronization. By definition (asm-generic/errno.h): `ENOSYS` 38, `EOPNOTSUPP` = `ENOTSUP` 95.
-#[cfg(any(not(any(target_os = "macos", windows)), test))]
-const LINUX_UNSUPPORTED: &[i32] = &[
-  22, // EINVAL
-  38, // ENOSYS
-  95, // ENOTSUP / EOPNOTSUPP
-];
-
-/// Windows (`FlushFileBuffers`, whose `GetLastError` std returns as the raw OS error). A driver without a
-/// flush handler completes the request with `STATUS_INVALID_DEVICE_REQUEST`, which `RtlNtStatusToDosError`
-/// turns into `ERROR_INVALID_FUNCTION` (1). By definition (Win32 system error codes): `ERROR_NOT_SUPPORTED` 50
-/// ("The request is not supported") and `ERROR_CALL_NOT_IMPLEMENTED` 120 ("This function is not supported").
-#[cfg(any(windows, test))]
-const WINDOWS_UNSUPPORTED: &[i32] = &[
-  1,   // ERROR_INVALID_FUNCTION
-  50,  // ERROR_NOT_SUPPORTED
-  120, // ERROR_CALL_NOT_IMPLEMENTED
-];
-
-#[cfg(target_os = "macos")]
-const HOST_UNSUPPORTED: &[i32] = MACOS_UNSUPPORTED;
-#[cfg(windows)]
-const HOST_UNSUPPORTED: &[i32] = WINDOWS_UNSUPPORTED;
-#[cfg(not(any(target_os = "macos", windows)))]
-const HOST_UNSUPPORTED: &[i32] = LINUX_UNSUPPORTED;
-
-/// Whether `error` says "this flush is not supported" in the table of a system.
-fn is_unsupported(unsupported: &[i32], error: &io::Error) -> bool {
-  error.raw_os_error().is_some_and(|code| unsupported.contains(&code))
-}
-
-/// What the write does with the answer of the file flush: `Ok(None)` flushed; `Ok(Some(error))` the flush
-/// is not supported here, the write goes on without it; `Err` a real failure, the write fails.
-fn tolerate_unsupported(
-  unsupported: &[i32],
-  flushed: io::Result<()>,
-) -> io::Result<Option<io::Error>> {
-  match flushed {
-    Ok(()) => Ok(None),
-    Err(error) if is_unsupported(unsupported, &error) => Ok(Some(error)),
-    Err(error) => Err(error),
-  }
-}
-
-/// Flushes `file` to the disk. `File::sync_all` is `fcntl(F_FULLFSYNC)` on Apple platforms, and std does
-/// not fall back to `fsync` when a volume refuses it (some network shares, some external drives), so on
-/// macOS the fallback is made here. Elsewhere `sync_all` is `fsync` / `FlushFileBuffers`. The error is
-/// the raw one: `write_atomic_with` decides whether it is "not supported".
-fn sync_file(file: &fs::File) -> io::Result<()> {
-  #[cfg(test)]
-  tests::FLUSHED_FILES.with(|files| {
-    files.borrow_mut().push(file.metadata().map(|m| (m.is_file(), m.len())).expect("metadata"))
-  });
-  #[cfg(target_os = "macos")]
-  {
-    flush_with_fallback(MACOS_UNSUPPORTED, || full_fsync(file), || plain_fsync(file))
-  }
-  #[cfg(not(target_os = "macos"))]
-  {
-    file.sync_all()
-  }
-}
-
-/// The full flush is tried first. When it is refused as "not supported" (`unsupported`), the plain flush is
-/// tried and its answer is the result; any other failure of the full flush is the result at once, with no
-/// plain flush after it: SQLite, libuv and LevelDB fall back on any error, but after an I/O error (EIO) a
-/// repeated `fsync` often returns 0, which would report a lost write as saved. Go falls back on `ENOTSUP` only.
-#[cfg(any(target_os = "macos", test))]
-fn flush_with_fallback(
-  unsupported: &[i32],
-  full: impl FnOnce() -> io::Result<()>,
-  plain: impl FnOnce() -> io::Result<()>,
-) -> io::Result<()> {
-  match full() {
-    Err(error) if is_unsupported(unsupported, &error) => plain(),
-    other => other,
-  }
-}
-
-#[cfg(target_os = "macos")]
-fn retry_on_interrupt(mut call: impl FnMut() -> libc::c_int) -> io::Result<()> {
-  loop {
-    if call() != -1 {
-      return Ok(());
-    }
-    let error = io::Error::last_os_error();
-    if error.kind() != io::ErrorKind::Interrupted {
-      return Err(error);
-    }
-  }
-}
-
-/// What std's `File::sync_all` does on Apple platforms.
-#[cfg(target_os = "macos")]
-fn full_fsync(file: &fs::File) -> io::Result<()> {
-  use std::os::fd::AsRawFd;
-  #[cfg(test)]
-  tests::FSYNC_CALLS.with(|calls| calls.borrow_mut().push("full"));
-  // SAFETY: the descriptor is open for as long as `file` is borrowed.
-  retry_on_interrupt(|| unsafe { libc::fcntl(file.as_raw_fd(), libc::F_FULLFSYNC) })
-}
-
-#[cfg(target_os = "macos")]
-fn plain_fsync(file: &fs::File) -> io::Result<()> {
-  use std::os::fd::AsRawFd;
-  #[cfg(test)]
-  tests::FSYNC_CALLS.with(|calls| calls.borrow_mut().push("plain"));
-  // SAFETY: as above.
-  retry_on_interrupt(|| unsafe { libc::fsync(file.as_raw_fd()) })
-}
-
-#[cfg(unix)]
-fn sync_dir(dir: &Path) -> io::Result<()> {
-  sync_file(&fs::File::open(dir)?)
-}
-
-#[cfg(not(unix))]
-fn sync_dir(_dir: &Path) -> io::Result<()> {
-  // A folder cannot be flushed through std on Windows; see the module comment.
-  Ok(())
-}
-
-pub(crate) fn io_error(what: &str, path: &Path, error: io::Error) -> String {
-  format!("failed to {what} {}: {error}", path.display())
-}
-
 /// Writes `data` to `target` so that a crash leaves either the old file or the new one. A name that
 /// Windows turns into another one (`is_windows_alias`) is refused first, then `authorize` is asked about the
 /// target and about the temporary file, all before anything is created. On an error before the rename (a
@@ -591,13 +72,6 @@ fn write_atomic(
   authorize: &dyn Fn(&Path) -> Result<(), String>,
 ) -> Result<(), String> {
   write_atomic_with(target, data, authorize, &sync_file, &flush_folder)
-}
-
-/// The folder flush `write_atomic` is wired to.
-fn flush_folder(dir: &Path) -> io::Result<()> {
-  #[cfg(test)]
-  tests::FLUSHED_FOLDERS.with(|folders| folders.borrow_mut().push(dir.to_path_buf()));
-  sync_dir(dir)
 }
 
 /// `write_atomic` with the file flush and the folder flush given, so that a test can see when the file is
@@ -626,18 +100,21 @@ fn write_atomic_with(
     .create_new(true)
     .open(&temp)
     .map_err(|e| io_error("create the temporary file", &temp, e))?;
-  let written = file
+  let flushed = file
     .write_all(data)
     .and_then(|()| tolerate_unsupported(HOST_UNSUPPORTED, flush_file(&file)))
-    .map(|not_supported| {
-      if let Some(error) = not_supported {
-        eprintln!(
-          "write_file_atomic: {}",
-          io_error("flush (not supported here, written without it)", &temp, error)
-        );
-      }
-    })
     .map_err(|e| io_error("write", &temp, e));
+  let written = match flushed {
+    Ok(None) => Ok(()),
+    Ok(Some(error)) => {
+      eprintln!(
+        "write_file_atomic: {}",
+        io_error("flush (not supported here, written without it)", &temp, error)
+      );
+      Ok(())
+    }
+    Err(error) => Err(error),
+  };
   // The handle is closed before the rename (Windows cannot rename an open file).
   drop(file);
   let swapped = written.and_then(|()| {
@@ -671,7 +148,8 @@ fn decode_path(raw: &[u8]) -> Result<String, String> {
     };
     let high = hex(rest.next())?;
     let low = hex(rest.next())?;
-    bytes.push(u8::try_from(high * 16 + low).map_err(|_| "bad percent escape in the path")?);
+    // Two hex digits: at most 0xFF.
+    bytes.push((high * 16 + low) as u8);
   }
   String::from_utf8(bytes).map_err(|_| "path is not a valid UTF-8".to_string())
 }
@@ -702,19 +180,10 @@ pub(crate) async fn write_file_atomic<R: Runtime>(
 #[cfg(test)]
 mod tests {
   use super::*;
-  use crate::test_support::{
-    Home, TestDir, conf_literal_dot, header_for, ipc_app, mock_app_with_plugins, percent,
-  };
-
-  thread_local! {
-    /// The folders `flush_folder` was asked to flush on this thread.
-    pub(super) static FLUSHED_FOLDERS: std::cell::RefCell<Vec<PathBuf>> = const { std::cell::RefCell::new(Vec::new()) };
-    /// What `sync_file` was given on this thread: (is a regular file, its length).
-    pub(super) static FLUSHED_FILES: std::cell::RefCell<Vec<(bool, u64)>> = const { std::cell::RefCell::new(Vec::new()) };
-    /// Which of the two macOS flushes were called on this thread, in order.
-    #[cfg(target_os = "macos")]
-    pub(super) static FSYNC_CALLS: std::cell::RefCell<Vec<&'static str>> = const { std::cell::RefCell::new(Vec::new()) };
-  }
+  use crate::durable::real_errors::{HOST_REAL, os};
+  use crate::durable::spy::{FLUSHED_FILES, FLUSHED_FOLDERS};
+  use crate::fs_scope::resolve_real_path;
+  use crate::test_support::{Home, TestDir, header_for, ipc_app, percent};
 
   /// Allows everything that really lies below `root`, resolving links like `Policy::authorize` does.
   fn below(root: &Path) -> impl Fn(&Path) -> Result<(), String> {
@@ -871,15 +340,6 @@ mod tests {
     assert!(SafePathBuf::new(PathBuf::from("/allowed/../etc/x")).is_err());
     assert!(SafePathBuf::new(PathBuf::from("/allowed/./x")).is_ok());
   }
-
-  #[test]
-  fn resolves_a_path_that_does_not_exist_through_its_existing_folder() {
-    let dir = TestDir::new("resolve");
-    let real = fs::canonicalize(dir.path()).expect("canon");
-    let resolved = resolve_real_path(&dir.path().join("a").join("b.txt")).expect("resolve");
-    assert_eq!(resolved, real.join("a").join("b.txt"));
-  }
-
   #[cfg(unix)]
   #[test]
   fn refuses_a_write_through_a_symlinked_folder_that_leaves_the_allowed_folder() {
@@ -936,14 +396,6 @@ mod tests {
     assert!(!fs::symlink_metadata(&link).expect("meta").file_type().is_symlink());
   }
 
-  #[cfg(unix)]
-  #[test]
-  fn flushes_a_folder() {
-    let dir = TestDir::new("syncdir");
-    sync_dir(dir.path()).expect("sync folder");
-    assert!(sync_dir(&dir.path().join("missing")).is_err());
-  }
-
   #[test]
   fn a_failed_folder_flush_after_the_rename_is_not_a_failed_write() {
     let dir = TestDir::new("flushfail");
@@ -969,13 +421,6 @@ mod tests {
       .expect_err("rename must fail");
     assert!(error.contains("failed to replace"), "{error}");
   }
-
-  #[cfg(target_os = "macos")]
-  const HOST_REAL: &[i32] = MACOS_REAL;
-  #[cfg(windows)]
-  const HOST_REAL: &[i32] = WINDOWS_REAL;
-  #[cfg(not(any(target_os = "macos", windows)))]
-  const HOST_REAL: &[i32] = LINUX_REAL;
 
   #[test]
   fn the_file_is_flushed_after_it_is_written_and_before_the_rename() {
@@ -1061,100 +506,6 @@ mod tests {
     }
   }
 
-  // Error numbers of the three systems, as the tables are checked on any host.
-  const MACOS_REAL: &[i32] = &[
-    5,  // EIO
-    28, // ENOSPC
-    69, // EDQUOT
-    30, // EROFS
-    9999,
-  ];
-  const LINUX_REAL: &[i32] = &[
-    5,   // EIO
-    28,  // ENOSPC
-    122, // EDQUOT
-    30,  // EROFS
-    9999,
-  ];
-  const WINDOWS_REAL: &[i32] = &[
-    5,    // ERROR_ACCESS_DENIED
-    6,    // ERROR_INVALID_HANDLE
-    19,   // ERROR_WRITE_PROTECT
-    29,   // ERROR_WRITE_FAULT
-    112,  // ERROR_DISK_FULL
-    1117, // ERROR_IO_DEVICE
-    1295, // ERROR_DISK_QUOTA_EXCEEDED
-  ];
-
-  fn os(code: i32) -> io::Error {
-    io::Error::from_raw_os_error(code)
-  }
-
-  #[test]
-  fn the_tables_tell_not_supported_from_a_real_failure_on_every_system() {
-    for (table, real) in [
-      (MACOS_UNSUPPORTED, MACOS_REAL),
-      (LINUX_UNSUPPORTED, LINUX_REAL),
-      (WINDOWS_UNSUPPORTED, WINDOWS_REAL),
-    ] {
-      assert!(!table.is_empty());
-      for &code in table {
-        assert!(is_unsupported(table, &os(code)), "{code} must be not supported");
-        assert!(matches!(tolerate_unsupported(table, Err(os(code))), Ok(Some(_))), "{code}");
-      }
-      for &code in real {
-        assert!(!is_unsupported(table, &os(code)), "{code} must be a real failure");
-        let error = tolerate_unsupported(table, Err(os(code))).expect_err("a real failure");
-        assert_eq!(error.raw_os_error(), Some(code));
-      }
-      // A flush that worked, and an error that has no OS number at all.
-      assert!(matches!(tolerate_unsupported(table, Ok(())), Ok(None)));
-      assert!(tolerate_unsupported(table, Err(io::Error::other("no number"))).is_err());
-    }
-    // The numbers are the ones of each system: 22 is EINVAL on the two Unix systems, but not a "not
-    // supported" answer of Windows; 1 is not one of Unix; 69 is EDQUOT on macOS and nothing on Linux.
-    assert_eq!(MACOS_UNSUPPORTED, [19, 22, 25, 45, 78, 102]);
-    assert_eq!(LINUX_UNSUPPORTED, [22, 38, 95]);
-    assert_eq!(WINDOWS_UNSUPPORTED, [1, 50, 120]);
-    // 19 is ENODEV (not supported) on macOS and ERROR_WRITE_PROTECT (a real failure) on Windows; 5 is EIO on
-    // Unix and ERROR_ACCESS_DENIED on Windows; 95 and 38 are nothing on Windows, 50 and 120 are other errors on Unix.
-    assert!(
-      is_unsupported(MACOS_UNSUPPORTED, &os(19)) && !is_unsupported(WINDOWS_UNSUPPORTED, &os(19))
-    );
-    assert!(!is_unsupported(LINUX_UNSUPPORTED, &os(19)));
-    assert!(
-      !is_unsupported(LINUX_UNSUPPORTED, &os(50)) && !is_unsupported(MACOS_UNSUPPORTED, &os(120))
-    );
-    assert!(
-      !is_unsupported(WINDOWS_UNSUPPORTED, &os(95))
-        && !is_unsupported(WINDOWS_UNSUPPORTED, &os(38))
-    );
-    assert!(
-      !is_unsupported(WINDOWS_UNSUPPORTED, &os(102))
-        && !is_unsupported(WINDOWS_UNSUPPORTED, &os(78))
-    );
-    assert!(
-      !is_unsupported(LINUX_UNSUPPORTED, &os(102)) && !is_unsupported(LINUX_UNSUPPORTED, &os(78))
-    );
-    assert!(
-      !is_unsupported(MACOS_UNSUPPORTED, &os(95)) && !is_unsupported(MACOS_UNSUPPORTED, &os(38))
-    );
-    assert!(!is_unsupported(WINDOWS_UNSUPPORTED, &os(22)));
-    assert!(!is_unsupported(LINUX_UNSUPPORTED, &os(1)));
-    assert!(!is_unsupported(MACOS_UNSUPPORTED, &os(1)));
-  }
-
-  #[test]
-  fn the_table_of_the_host_is_the_table_of_this_system() {
-    #[cfg(target_os = "macos")]
-    assert_eq!(HOST_UNSUPPORTED, MACOS_UNSUPPORTED);
-    #[cfg(windows)]
-    assert_eq!(HOST_UNSUPPORTED, WINDOWS_UNSUPPORTED);
-    #[cfg(not(any(target_os = "macos", windows)))]
-    assert_eq!(HOST_UNSUPPORTED, LINUX_UNSUPPORTED);
-    assert!(!HOST_UNSUPPORTED.is_empty());
-  }
-
   #[test]
   fn the_temporary_name_starts_with_the_pid_of_the_process() {
     let name = temp_name(std::ffi::OsStr::new("a.json")).into_string().expect("utf-8");
@@ -1176,83 +527,6 @@ mod tests {
     FLUSHED_FILES.with(|files| files.borrow_mut().clear());
     assert!(write_atomic(&target, b"x", &|p| Err(forbidden(p))).is_err());
     assert!(FLUSHED_FILES.with(|files| files.borrow().is_empty()));
-  }
-
-  #[test]
-  fn the_full_flush_falls_back_to_the_plain_one_only_when_it_is_not_supported() {
-    use std::cell::Cell;
-    let plain_calls = Cell::new(0);
-    let plain = || {
-      plain_calls.set(plain_calls.get() + 1);
-      Ok(())
-    };
-
-    // ENOTSUP (what SMB shares answer) -> the plain flush, whose answer is the result.
-    assert!(flush_with_fallback(MACOS_UNSUPPORTED, || Err(os(45)), plain).is_ok());
-    assert_eq!(plain_calls.get(), 1);
-    // EOPNOTSUPP and ENOSYS are "not supported" by definition.
-    for code in [102, 78] {
-      plain_calls.set(0);
-      assert!(flush_with_fallback(MACOS_UNSUPPORTED, || Err(os(code)), plain).is_ok());
-      assert_eq!(plain_calls.get(), 1, "{code}");
-    }
-    let error = flush_with_fallback(MACOS_UNSUPPORTED, || Err(os(45)), || Err(os(5)))
-      .expect_err("the plain flush failed");
-    assert_eq!(error.raw_os_error(), Some(5));
-    let error = flush_with_fallback(MACOS_UNSUPPORTED, || Err(os(45)), || Err(os(22)))
-      .expect_err("the plain flush is not supported either");
-    assert_eq!(error.raw_os_error(), Some(22));
-
-    // No plain flush when the full flush works.
-    plain_calls.set(0);
-    assert!(flush_with_fallback(MACOS_UNSUPPORTED, || Ok(()), plain).is_ok());
-    assert_eq!(plain_calls.get(), 0);
-
-    // No plain flush after a real failure, however the plain one would answer: EIO, ENOSPC, EDQUOT, EROFS
-    // and a number nobody knows are the result as they are.
-    for &code in MACOS_REAL {
-      plain_calls.set(0);
-      let error = flush_with_fallback(MACOS_UNSUPPORTED, || Err(os(code)), plain)
-        .expect_err("a real failure");
-      assert_eq!(error.raw_os_error(), Some(code));
-      assert_eq!(plain_calls.get(), 0, "{code}: the plain flush must not be tried");
-    }
-  }
-
-  #[cfg(target_os = "macos")]
-  #[test]
-  fn a_file_that_refuses_the_full_flush_is_flushed_with_the_plain_one() {
-    // /dev/null answers F_FULLFSYNC with ENODEV and fsync with success: a stand-in for a volume that does
-    // not support the full flush, which std's `sync_all` (F_FULLFSYNC only) turns into an error.
-    let file = fs::File::open("/dev/null").expect("open");
-    assert!(full_fsync(&file).is_err());
-    assert!(file.sync_all().is_err());
-    sync_file(&file).expect("falls back to fsync");
-  }
-
-  #[cfg(target_os = "macos")]
-  #[test]
-  fn sync_file_tries_the_full_flush_first_and_the_plain_one_only_after_a_refusal() {
-    let dir = TestDir::new("fsync-order");
-    let file = fs::File::create(dir.path().join("a.txt")).expect("file");
-    FSYNC_CALLS.with(|calls| calls.borrow_mut().clear());
-    sync_file(&file).expect("sync_file");
-    assert_eq!(FSYNC_CALLS.with(|calls| calls.borrow().clone()), ["full"]);
-    let null = fs::File::open("/dev/null").expect("open");
-    FSYNC_CALLS.with(|calls| calls.borrow_mut().clear());
-    sync_file(&null).expect("falls back");
-    assert_eq!(FSYNC_CALLS.with(|calls| calls.borrow().clone()), ["full", "plain"]);
-  }
-
-  #[cfg(target_os = "macos")]
-  #[test]
-  fn both_flushes_work_on_a_real_file_and_a_real_folder() {
-    let dir = TestDir::new("realsync");
-    let file = fs::File::create(dir.path().join("a.txt")).expect("file");
-    full_fsync(&file).expect("full");
-    plain_fsync(&file).expect("plain");
-    sync_file(&file).expect("sync_file");
-    sync_dir(dir.path()).expect("folder");
   }
 
   // The tests below run the real scope check (`Policy`) on a mock app, with the scope of
@@ -1362,64 +636,6 @@ mod tests {
   }
 
   #[test]
-  fn a_scope_entry_of_the_capability_is_read_like_the_plugin_reads_it() {
-    use tauri::test::{mock_builder, mock_context, noop_assets};
-    let app = mock_builder().build(mock_context(noop_assets())).expect("mock app");
-    let entry = |raw: &str| {
-      ScopeEntry::deserialize(app.handle(), Value::String(raw.to_string())).expect("entry").path
-    };
-    // `$APPCONFIG` only: `$DOCUMENT` has no folder on a Linux machine without user-dirs.
-    let all = entry("$APPCONFIG/**").expect("path");
-    assert!(all.ends_with("**"), "{all:?}");
-    assert!(entry("$APPCONFIG").is_some());
-  }
-
-  #[test]
-  fn a_scope_entry_may_be_an_object_with_a_path_like_in_the_capability() {
-    // capabilities/default.json writes its `fs:scope` entries as `{ "path": ... }`.
-    let app = mock_app_with_plugins(serde_json::json!({}));
-    let object = Value::Map(std::collections::BTreeMap::from([(
-      "path".to_string(),
-      Value::String("$APPCONFIG/**".to_string()),
-    )]));
-    let from_object = ScopeEntry::deserialize(app.handle(), object).expect("entry").path;
-    let from_string = ScopeEntry::deserialize(app.handle(), Value::String("$APPCONFIG/**".into()))
-      .expect("entry")
-      .path;
-    assert!(from_object.as_ref().is_some_and(|p| p.ends_with("**")), "{from_object:?}");
-    assert_eq!(from_object, from_string);
-    // Neither a string nor an object with a path: an error, not an empty entry.
-    let no_path = Value::Map(std::collections::BTreeMap::from([(
-      "other".to_string(),
-      Value::String("x".to_string()),
-    )]));
-    assert!(ScopeEntry::deserialize(app.handle(), no_path).is_err());
-    assert!(ScopeEntry::deserialize(app.handle(), Value::Bool(true)).is_err());
-  }
-
-  #[test]
-  fn the_leading_dot_rule_comes_from_the_plugins_section_of_the_config() {
-    // The file says `false`; the real policy of `Home` has to say the same.
-    assert_eq!(conf_literal_dot(), Some(false));
-    assert!(!Home::new("dot-conf").policy.literal_dot);
-
-    let from_config = |plugins: serde_json::Value| {
-      let app = mock_app_with_plugins(plugins);
-      let runtime = tauri::fs::Scope::new(
-        &app,
-        &FsScope::Scope { allow: Vec::new(), deny: Vec::new(), require_literal_leading_dot: None },
-      )
-      .expect("scope");
-      Policy::from_entries(&app, runtime, Vec::new(), Vec::new()).expect("policy").literal_dot
-    };
-    assert!(from_config(serde_json::json!({ "fs": { "requireLiteralLeadingDot": true } })));
-    assert!(!from_config(serde_json::json!({ "fs": { "requireLiteralLeadingDot": false } })));
-    // Not set: the plugin's default.
-    assert_eq!(from_config(serde_json::json!({})), cfg!(unix));
-    assert_eq!(from_config(serde_json::json!({ "fs": {} })), cfg!(unix));
-  }
-
-  #[test]
   fn write_atomic_flushes_the_folder_of_the_target() {
     let dir = TestDir::new("flush-wired");
     let target = dir.path().join("a.json");
@@ -1431,92 +647,6 @@ mod tests {
     FLUSHED_FOLDERS.with(|folders| folders.borrow_mut().clear());
     assert!(write_atomic(&target, b"x", &|p| Err(forbidden(p))).is_err());
     assert!(FLUSHED_FOLDERS.with(|folders| folders.borrow().is_empty()));
-  }
-
-  // Folding: the characters below were checked against std (`char::to_uppercase` / `to_lowercase`).
-
-  #[test]
-  fn folding_maps_what_file_systems_take_for_one_letter_to_that_letter() {
-    let cases: [(&str, &str); 24] = [
-      ("\u{017F}", "s"),    // ſ, long s: upper case is S
-      ("\u{212A}", "k"),    // K, Kelvin sign: lower case is k
-      ("\u{0131}", "i"),    // ı, dotless i: upper case is I
-      ("\u{0130}", "i"),    // İ: lower case is i + U+0307, and the mark is dropped
-      ("\u{00DF}", "ss"),   // ß
-      ("\u{1E9E}", "ss"),   // ẞ: ß first, then ss
-      ("\u{FB00}", "ff"),   // ﬀ
-      ("\u{FB01}", "fi"),   // ﬁ
-      ("\u{FB02}", "fl"),   // ﬂ
-      ("\u{FB03}", "ffi"),  // ﬃ
-      ("\u{FB04}", "ffl"),  // ﬄ
-      ("\u{FB05}", "st"),   // ﬅ, long s t
-      ("\u{FB06}", "st"),   // ﬆ
-      ("\u{FF53}", "s"),    // ｓ, full-width
-      ("\u{FF33}", "s"),    // Ｓ, full-width capital
-      ("\u{FF0D}", "-"),    // －, full-width hyphen
-      ("\u{FF0E}", "."),    // ．, full-width full stop
-      ("\u{037E}", ";"),    // Greek question mark, canonically `;`
-      ("\u{1FEF}", "`"),    // Greek varia, canonically a grave accent
-      ("s\u{0307}", "s"),   // s + combining dot above
-      ("s\u{200D}c", "sc"), // zero width joiner
-      ("s\u{00AD}c", "sc"), // soft hyphen
-      ("S", "s"),
-      (".Persisted-SCOPE", ".persisted-scope"),
-    ];
-    for (raw, folded) in cases {
-      assert_eq!(fold(raw, false), folded, "{raw:?}");
-      assert_eq!(fold(raw, true), folded, "{raw:?} collapsed");
-    }
-    // What is not ASCII after that stays in the first folding and is one stand-in per run in the second.
-    assert_eq!(fold("Схема 1.json", false), "схема 1.json");
-    assert_eq!(fold("Схема 1.json", true), format!("{NON_ASCII} 1.json"));
-    assert_eq!(fold("\u{0439}", true), fold("\u{0438}\u{0306}", true));
-    assert_ne!(fold("\u{0439}", false), fold("\u{0438}\u{0306}", false));
-  }
-
-  fn forbidden_by(pattern: &str, path: &str) -> bool {
-    let pattern = glob::Pattern::new(pattern).expect("pattern");
-    let options = glob::MatchOptions {
-      require_literal_separator: true,
-      require_literal_leading_dot: false,
-      ..Default::default()
-    };
-    matches_folded([&pattern], Path::new(path), options)
-  }
-
-  #[test]
-  fn folded_matching_catches_the_spellings_of_a_forbidden_name() {
-    assert!(forbidden_by("/c/.persisted-scope", "/c/.persi\u{017F}ted-\u{017F}cope"));
-    assert!(forbidden_by("/c/.token-key", "/c/.token-\u{212A}ey"));
-    assert!(forbidden_by("/c/.past", "/c/.pa\u{FB05}"));
-    assert!(forbidden_by("/c/.office", "/c/.o\u{FB03}ce"));
-    assert!(forbidden_by("/c/.strasse", "/c/.stra\u{00DF}e"));
-    assert!(forbidden_by("/c/.strasse", "/c/.stra\u{1E9E}e"));
-    assert!(forbidden_by("/c/.iris", "/c/.\u{0130}r\u{0131}\u{017F}"));
-    assert!(forbidden_by("/c/.libre", "/c/.\u{FF4C}\u{FF49}bre"));
-    // A non-ASCII name of the pattern: other case, and the other form of the letter.
-    assert!(forbidden_by("/c/\u{0437}\u{0430}\u{0439}", "/c/\u{0417}\u{0410}\u{0419}"));
-    assert!(forbidden_by("/c/\u{0437}\u{0430}\u{0439}", "/c/\u{0437}\u{0430}\u{0438}\u{0306}"));
-    // Folders count too, not only the last name.
-    assert!(forbidden_by("/c/secret/**", "/c/\u{017F}ecret/a/b.json"));
-    // The wildcards of the pattern keep working.
-    assert!(forbidden_by("/c/.persisted-*", "/c/.persi\u{017F}ted-x"));
-    // Names that are other names stay allowed.
-    assert!(!forbidden_by("/c/.persisted-scope", "/c/.persisted-scopes"));
-    assert!(!forbidden_by("/c/.persisted-scope", "/c/persisted-scope"));
-    assert!(!forbidden_by(
-      "/c/.persisted-scope",
-      "/c/\u{0421}\u{0445}\u{0435}\u{043C}\u{0430}.json"
-    ));
-    assert!(!forbidden_by("/c/.persisted-scope", "/c/other/.persisted-scope"));
-    assert!(!forbidden_by("/c/.persisted-scope", "/c/.persi\u{017F}ted-\u{017F}cope/x"));
-  }
-
-  #[test]
-  fn a_pattern_that_does_not_compile_once_folded_forbids() {
-    // `[U+0301]` is a class of one mark; folded, the mark is gone and `[]` is not a pattern.
-    assert!(glob::Pattern::new("/c/[\u{0301}]").is_ok());
-    assert!(forbidden_by("/c/[\u{0301}]", "/c/anything"));
   }
 
   #[test]
@@ -1664,29 +794,6 @@ mod tests {
   // SSD-146: what the review of SSD-144 found.
 
   #[test]
-  fn folding_maps_the_sfm_stand_ins_to_the_characters_they_stand_for() {
-    // The "Services for Macintosh" table: U+F001..U+F01F are U+0001..U+001F, then `" * : < > ? \ |`, a
-    // space and a dot. exFAT under macOS gave U+F028 and U+F029 as the space and the dot (measured).
-    let named = ['"', '*', ':', '<', '>', '?', '\\', '|', ' ', '.'];
-    for (offset, expected) in named.into_iter().enumerate() {
-      let stand_in = char::from_u32(0xF020 + offset as u32).expect("char").to_string();
-      assert_eq!(fold(&stand_in, false), expected.to_string(), "{stand_in:?}");
-      assert_eq!(fold(&stand_in, true), expected.to_string(), "{stand_in:?} collapsed");
-    }
-    for code in 0x01..=0x1F_u32 {
-      let stand_in = char::from_u32(0xF000 + code).expect("char").to_string();
-      let control = char::from_u32(code).expect("char").to_string();
-      assert_eq!(fold(&stand_in, false), control, "U+{:04X}", 0xF000 + code);
-    }
-    assert_eq!(fold("\u{F029}persisted-scope", false), ".persisted-scope");
-    // The neighbours of the table are not in it.
-    for other in ["\u{F000}", "\u{F02A}"] {
-      assert_eq!(fold(other, false), other);
-      assert_eq!(fold(other, true), NON_ASCII.to_string());
-    }
-  }
-
-  #[test]
   fn the_real_scope_refuses_the_state_file_under_its_sfm_spelling() {
     // On exFAT (and probably SMB) under macOS `U+F029` is a dot: this name is `.persisted-scope`.
     let home = Home::new("real-sfm");
@@ -1700,41 +807,6 @@ mod tests {
     // Not a stand-in of the dot: another name.
     for name in ["\u{F02A}persisted-scope", "\u{F029}persisted-scopes"] {
       home.write(&home.appconfig.join(name), b"x").expect(name);
-    }
-  }
-
-  /// The ranges `is_ignorable` has to cover: marks and format characters that a file system drops or that
-  /// do not show, as `[first, last]`.
-  const IGNORABLE: [(u32, u32); 12] = [
-    (0x00AD, 0x00AD),
-    (0x0300, 0x036F),
-    (0x180B, 0x180E),
-    (0x1AB0, 0x1AFF),
-    (0x1DC0, 0x1DFF),
-    (0x200B, 0x200F),
-    (0x202A, 0x202E),
-    (0x2060, 0x206F),
-    (0x20D0, 0x20FF),
-    (0xFE00, 0xFE0F),
-    (0xFE20, 0xFE2F),
-    (0xFEFF, 0xFEFF),
-  ];
-
-  #[test]
-  fn the_ignorable_characters_are_exactly_these_ranges() {
-    for code in 0..=0xFFFF_u32 {
-      let Some(c) = char::from_u32(code) else { continue };
-      let expected = IGNORABLE.iter().any(|&(first, last)| (first..=last).contains(&code));
-      assert_eq!(is_ignorable(c), expected, "U+{code:04X}");
-    }
-    // Dropped by `fold`, in the middle of a name and at its ends, whatever the form of the second folding.
-    for &(first, last) in &IGNORABLE {
-      for code in [first, last] {
-        let mark = char::from_u32(code).expect("char");
-        let spelled = format!("{mark}s{mark}c{mark}");
-        assert_eq!(fold(&spelled, false), "sc", "U+{code:04X}");
-        assert_eq!(fold(&spelled, true), "sc", "U+{code:04X} collapsed");
-      }
     }
   }
 
@@ -1759,45 +831,6 @@ mod tests {
       }
     }
     assert!(home.dir.names(&home.appconfig).is_empty());
-  }
-
-  #[test]
-  fn a_variation_selector_does_not_make_a_name_another_one() {
-    assert_eq!(fold("s\u{FE0F}c", false), "sc");
-    assert_eq!(fold("s\u{FE00}c", false), "sc");
-    assert!(forbidden_by("/c/.persisted-scope", "/c/.persi\u{FE0F}sted-scope"));
-  }
-
-  #[test]
-  fn both_foldings_are_asked() {
-    // `?` is one character in a pattern: the folding that keeps non-ASCII letters tells `яж` from `ж`, the
-    // one that makes a run of them one stand-in tells it from nothing at all.
-    assert!(forbidden_by("/c/\u{044F}?", "/c/\u{042F}\u{0416}"));
-    assert!(forbidden_by("/c/?.json", "/c/\u{044F}\u{0436}.json"));
-    assert!(!forbidden_by("/c/\u{044F}?", "/c/\u{044F}\u{0436}\u{0436}"));
-  }
-
-  #[test]
-  fn a_full_width_or_sfm_metacharacter_in_a_pattern_is_that_character_not_a_wildcard() {
-    // Unfolded these patterns are plain names; folded to ASCII they would be a class that does not close and
-    // a wildcard, and the pattern that does not compile forbids everything.
-    for (pattern, forbidden, other) in [
-      ("/c/a\u{FF3B}b/x", "/c/a[b/x", "/c/axb/x"),
-      ("/c/a\u{FF3B}b/x", "/c/a\u{FF3B}b/x", "/c/unrelated"),
-      ("/c/a\u{FF3D}b/x", "/c/a]b/x", "/c/ab/x"),
-      ("/c/a\u{FF0A}\u{FF0A}b", "/c/a**b", "/c/aXXb"),
-      ("/c/a\u{FF1F}b", "/c/a?b", "/c/axb"),
-      ("/c/a\u{F021}b", "/c/a*b", "/c/axb"),
-      ("/c/a\u{F025}b", "/c/a?b", "/c/axb"),
-      ("/c/\u{FF3B}*", "/c/[x", "/c/x"),
-    ] {
-      assert!(forbidden_by(pattern, forbidden), "{pattern:?} against {forbidden:?}");
-      assert!(!forbidden_by(pattern, other), "{pattern:?} against {other:?}");
-    }
-    // The metacharacters that the pattern itself has stay what they are.
-    assert!(forbidden_by("/c/a*b", "/c/aXXb"));
-    assert!(forbidden_by("/c/a[xy]b", "/c/ayb"));
-    assert!(!forbidden_by("/c/a[xy]b", "/c/a[xy]b"));
   }
 
   #[test]
@@ -1830,29 +863,6 @@ mod tests {
       home.write(&home.appconfig.join(name), b"x").expect(name);
     }
     home.write(&home.projects().join("a.json"), b"x").expect("projects");
-  }
-
-  #[test]
-  fn the_decision_looks_at_the_path_as_given_and_at_its_real_location() {
-    // Without a link in the file system (so also where links cannot be made): `real` is what a link, a
-    // junction or an 8.3 name would resolve the path to.
-    let home = Home::new("real-decide");
-    let state = home.appconfig.join(".persisted-scope");
-    let innocent = home.projects().join("a.json");
-    home.policy.decide(&innocent, &innocent).expect("an allowed file");
-    home
-      .policy
-      .decide(&home.appconfig.join("b.json"), &home.appconfig.join("b.json"))
-      .expect("an allowed file");
-    // The path as given is the state file, what it leads to is allowed: the rename replaces the name.
-    let error = home.policy.decide(&state, &innocent).expect_err("as given");
-    assert!(error.contains("forbidden path"), "{error}");
-    // The path as given is innocent, what it leads to is the state file.
-    let error = home.policy.decide(&innocent, &state).expect_err("real location");
-    assert!(error.contains("forbidden path"), "{error}");
-    // Outside of the scope is refused by the real location alone.
-    let error = home.policy.decide(&innocent, &home.dir.path().join("x.txt")).expect_err("outside");
-    assert!(error.contains("forbidden path"), "{error}");
   }
 
   /// The command itself, called the way the webview calls it, over the global scope of the `fs` plugin of
@@ -1943,45 +953,5 @@ mod tests {
     climbing.push("..");
     climbing.push("outside.json");
     assert!(inside(&climbing).is_err());
-  }
-
-  #[test]
-  fn a_missing_folder_is_resolved_through_the_nearest_existing_one() {
-    let dir = TestDir::new("resolve-shapes");
-    let root = fs::canonicalize(dir.path()).expect("root");
-    fs::create_dir(root.join("real")).expect("real");
-    let resolve = |path: PathBuf| resolve_real_path(&path).expect("resolved");
-    assert_eq!(
-      resolve(root.join("real").join("a").join("b")),
-      root.join("real").join("a").join("b")
-    );
-    assert_eq!(
-      resolve(root.join("real").join("a").join("..").join("b")),
-      root.join("real").join("b")
-    );
-    assert_eq!(
-      resolve(root.join("missing").join("..").join("..").join("b")),
-      root.parent().expect("parent").join("b")
-    );
-    assert_eq!(resolve(root.join("real").join(".").join("a")), root.join("real").join("a"));
-    assert_eq!(resolve(root.join("real")), root.join("real"));
-  }
-
-  #[cfg(unix)]
-  #[test]
-  fn a_link_in_a_missing_path_is_followed_and_a_loop_of_links_is_refused() {
-    let dir = TestDir::new("resolve-links");
-    let root = fs::canonicalize(dir.path()).expect("root");
-    fs::create_dir(root.join("real")).expect("real");
-    // A dangling link, then a name below it that does not exist either.
-    std::os::unix::fs::symlink(root.join("real").join("later"), root.join("dangling"))
-      .expect("symlink");
-    assert_eq!(
-      resolve_real_path(&root.join("dangling").join("x.json")).expect("resolved"),
-      root.join("real").join("later").join("x.json")
-    );
-    std::os::unix::fs::symlink(root.join("loop-b"), root.join("loop-a")).expect("symlink");
-    std::os::unix::fs::symlink(root.join("loop-a"), root.join("loop-b")).expect("symlink");
-    assert!(resolve_real_path(&root.join("loop-a").join("x.json")).is_err());
   }
 }

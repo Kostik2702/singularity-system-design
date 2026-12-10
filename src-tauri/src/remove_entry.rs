@@ -15,14 +15,14 @@
 //! a link at the end of the path is removed as a link, whatever it points to. Links in the folders of the path
 //! are resolved, so a path through a link that leads to a root is the root. Spellings of one name (trailing slash,
 //! `/.`, `//`, other case, the names Windows turns into other names) are one entry: the path is normalized and the
-//! names are compared folded (`atomic_write::fold`). That is done for the name of the request and, for what is not a
+//! names are compared folded (`fs_scope::fold`). That is done for the name of the request and, for what is not a
 //! link, for the name the system gives it (`fs::canonicalize`: the long name of a Windows short name `SINGUL~1`, the
 //! name as it is stored on macOS). On Unix the entry is also compared by what it is on the disk (device and inode),
 //! which catches what neither knows of a file system (a firmlink of macOS, another normalization form on APFS).
 //!
 //! The command is granted by the app permission `allow-remove-entry` (permissions/app/remove-entry.toml), which
 //! capabilities/default.json gives to the `main` window only. The path goes through the same scope check as the
-//! atomic write (`Policy`), as a second defence.
+//! atomic write (`fs_scope::Policy`), as a second defence.
 
 use std::fs;
 use std::io;
@@ -31,8 +31,9 @@ use std::path::{Path, PathBuf};
 use tauri::path::SafePathBuf;
 use tauri::{Runtime, Webview};
 
-use crate::atomic_write::{
-  FsGrant, Policy, fold, forbidden, io_error, is_windows_alias, resolve_real_path,
+use crate::fs_scope::{
+  FOLDINGS, Folding, FsGrant, Policy, fold, forbidden, io_error, is_windows_alias, pattern_root,
+  resolve_real_path,
 };
 
 fn protected(path: &Path) -> String {
@@ -42,84 +43,35 @@ fn protected(path: &Path) -> String {
   )
 }
 
-/// One path component of a glob pattern as plain text, or `None` when it is a wildcard. `Pattern::escape` writes
-/// a metacharacter as a class of one (`[*]`, `[?]`, `[[]`), which stands for that character.
-fn literal_component(component: &str) -> Option<String> {
-  let mut literal = String::new();
-  let mut chars = component.chars();
-  while let Some(c) = chars.next() {
-    match c {
-      '[' => {
-        let (Some(inner), Some(']')) = (chars.next(), chars.next()) else {
-          return None;
-        };
-        literal.push(inner);
-      }
-      '*' | '?' => return None,
-      _ => literal.push(c),
-    }
-  }
-  Some(literal)
-}
-
-/// The folder a pattern allows: its leading literal components, i.e. the pattern without its trailing `**` or `*`
-/// (`X/**`, `X/*` and `X` are all `X`). A wildcard in the middle (`a/*/b/**`) ends the literal part there, so the
-/// root becomes `a`: a larger set to protect, never a smaller one.
-fn pattern_root(pattern: &str) -> PathBuf {
-  use std::path::Component;
-  let mut root = PathBuf::new();
-  for component in Path::new(pattern).components() {
-    match component {
-      Component::Normal(name) => match literal_component(&name.to_string_lossy()) {
-        Some(literal) => root.push(literal),
-        None => break,
-      },
-      // The scope writes the canonical form of a Windows path escaped, `\\[?]\C:`, which a `Path` there takes for a
-      // network share named `[?]`: unescaped it is the prefix `\\?\C:` it stands for.
-      Component::Prefix(prefix) => root.push(literal_prefix(&prefix.as_os_str().to_string_lossy())),
-      other => root.push(other.as_os_str()),
-    }
-  }
-  root
-}
-
-/// The prefix of a pattern as the path it stands for: `[?]` is `?`. A prefix with a bare `?` (`\\?\C:` written as it
-/// is) is no escaped one and stays.
-fn literal_prefix(prefix: &str) -> String {
-  literal_component(prefix).unwrap_or_else(|| prefix.to_string())
-}
-
 /// The roots of both scopes (the one the dialog extends at run time, with what persisted-scope restored, and the
 /// one of the capability), each as written and as it really is on the disk.
 fn scope_roots(policy: &Policy) -> Vec<PathBuf> {
   let mut roots: Vec<PathBuf> = Vec::new();
-  for scope in [&policy.runtime, &policy.granted] {
-    for pattern in scope.allowed_patterns() {
-      let root = pattern_root(pattern.as_str());
-      if root.as_os_str().is_empty() {
-        continue;
-      }
-      if let Ok(real) = resolve_real_path(&root) {
-        roots.push(real);
-      }
-      roots.push(root);
+  for pattern in policy.allowed_patterns() {
+    let root = pattern_root(pattern.as_str());
+    if root.as_os_str().is_empty() {
+      continue;
     }
+    if let Ok(real) = resolve_real_path(&root) {
+      roots.push(real);
+    }
+    roots.push(root);
   }
   roots.sort();
   roots.dedup();
   roots
 }
 
-fn folded_components(path: &Path, collapse: bool) -> Vec<String> {
-  path.components().map(|c| fold(&c.as_os_str().to_string_lossy(), collapse)).collect()
+fn folded_components(path: &Path, folding: Folding) -> Vec<String> {
+  path.components().map(|c| fold(&c.as_os_str().to_string_lossy(), folding)).collect()
 }
 
 /// Whether `root` is `entry` or lies below it, by the names, folded: both ways of `fold`, because a refusal for a
 /// false match is allowed and a removal of a root is not.
 fn holds_by_name(entry: &Path, root: &Path) -> bool {
-  [false, true].into_iter().any(|collapse| {
-    let entry = folded_components(entry, collapse);
-    let root = folded_components(root, collapse);
+  FOLDINGS.into_iter().any(|folding| {
+    let entry = folded_components(entry, folding);
+    let root = folded_components(root, folding);
     root.starts_with(&entry)
   })
 }
@@ -292,22 +244,6 @@ mod tests {
   }
 
   #[test]
-  fn a_pattern_root_is_the_literal_start_of_the_pattern() {
-    let root = |p: &str| pattern_root(p);
-    assert_eq!(root("/a/b"), PathBuf::from("/a/b"));
-    assert_eq!(root("/a/b/**"), PathBuf::from("/a/b"));
-    assert_eq!(root("/a/b/*"), PathBuf::from("/a/b"));
-    // How the scope writes a folder with a name that has glob characters in it.
-    assert_eq!(root("/a/[*]x/[[]y[]]/**"), PathBuf::from("/a/*x/[y]"));
-    assert_eq!(root("/a/b[?]c/*"), PathBuf::from("/a/b?c"));
-    // A wildcard in the middle: the part before it.
-    assert_eq!(root("/a/*/b/**"), PathBuf::from("/a"));
-    assert_eq!(root("/a/b?/c"), PathBuf::from("/a"));
-    assert_eq!(root("/a/[ab]/c"), PathBuf::from("/a"));
-    assert_eq!(root("/**"), PathBuf::from("/"));
-  }
-
-  #[test]
   fn removes_a_file_and_a_folder_with_everything_in_it_inside_the_roots() {
     let home = Home::new("rm-inside");
     let kept = sentinels(&home);
@@ -374,7 +310,7 @@ mod tests {
 
   #[test]
   fn refuses_the_name_of_a_root_in_the_folded_forms() {
-    // Folded as `atomic_write::fold` does, on every system: a root with a letter that has more than one spelling.
+    // Folded as `fs_scope::fold` does, on every system: a root with a letter that has more than one spelling.
     assert!(holds_by_name(Path::new("/d/Stra\u{DF}e"), Path::new("/d/STRASSE/x")));
     assert!(holds_by_name(Path::new("/d/\u{17F}ys"), Path::new("/d/sys")));
     assert!(!holds_by_name(Path::new("/d/a"), Path::new("/d/b/x")));
@@ -390,7 +326,7 @@ mod tests {
     // protect `Documents` and the home itself.
     let home = Home::new("rm-ancestor");
     let kept = sentinels(&home);
-    home.policy.runtime.allow_directory(home.dir.path(), true).expect("dialog");
+    home.policy.dialog_scope().allow_directory(home.dir.path(), true).expect("dialog");
     assert_protected(&home, &home.documents);
     assert_protected(&home, home.appconfig.parent().expect("parent"));
     assert_protected(&home, home.dir.path());
@@ -420,12 +356,12 @@ mod tests {
     assert_forbidden(&home, &chosen);
     assert_forbidden(&home, &chosen.join("deep/other"));
 
-    home.policy.runtime.allow_directory(&chosen, true).expect("dialog");
+    home.policy.dialog_scope().allow_directory(&chosen, true).expect("dialog");
     for path in spellings(&chosen) {
       assert_protected(&home, &path);
     }
     // Chosen again, deeper: the folder in between holds a root, its neighbour does not.
-    home.policy.runtime.allow_directory(&nested, true).expect("dialog");
+    home.policy.dialog_scope().allow_directory(&nested, true).expect("dialog");
     assert_protected(&home, &nested);
     assert_protected(&home, &chosen.join("deep"));
     assert_protected(&home, &chosen.join("deep/"));
@@ -444,7 +380,7 @@ mod tests {
     let home = Home::new("rm-flat");
     let chosen = home.dir.path().join("flat");
     fs::create_dir_all(chosen.join("child")).expect("child");
-    home.policy.runtime.allow_directory(&chosen, false).expect("dialog");
+    home.policy.dialog_scope().allow_directory(&chosen, false).expect("dialog");
     assert_protected(&home, &chosen);
     remove_checked(&home.policy, &chosen.join("child")).expect("a child");
   }
@@ -456,7 +392,7 @@ mod tests {
     let roots = scope_roots(&home.policy);
     assert!(roots.contains(&home.projects()), "{roots:?}");
     assert!(roots.contains(&home.appconfig), "{roots:?}");
-    assert!(home.policy.runtime.allowed_patterns().is_empty());
+    assert!(home.policy.dialog_scope().allowed_patterns().is_empty());
   }
 
   #[test]
@@ -626,7 +562,7 @@ mod tests {
     let home = Home::new("rm-short-name");
     let kept = sentinels(&home);
     // The home folder is chosen in the dialog, so every short name below it is in the scope.
-    home.policy.runtime.allow_directory(home.dir.path(), true).expect("dialog");
+    home.policy.dialog_scope().allow_directory(home.dir.path(), true).expect("dialog");
     let config = home.appconfig.parent().expect("parent");
     for path in [
       home.documents.join("SINGUL~1"),
@@ -659,7 +595,7 @@ mod tests {
     write(&target.join("sentinel.txt"));
     let chosen = home.dir.path().join("chosen-link");
     symlink(&target, &chosen).expect("link");
-    home.policy.runtime.allow_directory(&chosen, true).expect("dialog");
+    home.policy.dialog_scope().allow_directory(&chosen, true).expect("dialog");
     // The link is not asked what it leads to (it is removed as a link), so only its own name can hold it.
     for path in spellings(&chosen) {
       assert_protected(&home, &path);
@@ -675,12 +611,12 @@ mod tests {
     // The folder the dialog chose was removed from outside: its parent holds the root as much as before.
     let home = Home::new("rm-root-gone");
     let kept = sentinels(&home);
-    home.policy.runtime.allow_directory(home.dir.path(), true).expect("dialog");
+    home.policy.dialog_scope().allow_directory(home.dir.path(), true).expect("dialog");
     let above = home.dir.path().join("Caf\u{E9}");
     let chosen = above.join("out");
     fs::create_dir_all(&chosen).expect("chosen");
     fs::create_dir(above.join("other")).expect("other");
-    home.policy.runtime.allow_directory(&chosen, true).expect("dialog");
+    home.policy.dialog_scope().allow_directory(&chosen, true).expect("dialog");
     fs::remove_dir_all(&chosen).expect("removed from outside");
     for path in spellings(&above) {
       assert_protected(&home, &path);
@@ -706,7 +642,7 @@ mod tests {
     let data = Path::new("/System/Volumes/Data");
     assert!(data.is_dir(), "the test needs the data volume of macOS");
     let via = |path: &Path| data.join(path.strip_prefix("/").expect("absolute"));
-    home.policy.runtime.allow_directory(via(home.dir.path()), true).expect("dialog");
+    home.policy.dialog_scope().allow_directory(via(home.dir.path()), true).expect("dialog");
     assert!(via(&home.projects()).is_dir());
     for path in
       [via(&home.projects()), via(&home.documents), via(home.appconfig.parent().expect("parent"))]
@@ -717,27 +653,6 @@ mod tests {
     remove_checked(&home.policy, &via(&home.projects().join("p1"))).expect("inside the root");
     assert!(!home.projects().join("p1").exists());
     assert_intact(&kept);
-  }
-
-  #[test]
-  fn a_prefix_of_a_pattern_is_unescaped_to_the_path_it_stands_for() {
-    // The scope stores the canonical form of `C:\X` as `\\[?]\C:\X\**` (`glob::Pattern::escape`): a `Path` on
-    // Windows reads `\\[?]\C:` as a share, which is no root and a network request at each removal.
-    assert_eq!(literal_prefix("\\\\[?]\\C:"), "\\\\?\\C:");
-    assert_eq!(literal_prefix("\\\\?\\C:"), "\\\\?\\C:");
-    assert_eq!(literal_prefix("C:"), "C:");
-    assert_eq!(literal_prefix("\\\\server\\share"), "\\\\server\\share");
-    // Every class `Pattern::escape` writes.
-    assert_eq!(literal_prefix("[*][?][[][]]"), "*?[]");
-    // The same in a folder name, which is what `a_pattern_root_is_the_literal_start...` also covers.
-    assert_eq!(pattern_root("/a/[?]x/[]]y/**"), PathBuf::from("/a/?x/]y"));
-  }
-
-  #[cfg(windows)]
-  #[test]
-  fn a_windows_pattern_in_the_escaped_canonical_form_has_the_root_it_stands_for() {
-    assert_eq!(pattern_root(r"\\[?]\C:\X\Y\**"), PathBuf::from(r"\\?\C:\X\Y"));
-    assert_eq!(pattern_root(r"C:\X\[?]a\**"), PathBuf::from(r"C:\X\?a"));
   }
 
   #[test]

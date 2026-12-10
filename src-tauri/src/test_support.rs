@@ -13,7 +13,7 @@ use tauri::ipc::InvokeBody;
 use tauri::utils::acl::Value;
 use tauri::utils::config::FsScope;
 
-use crate::atomic_write::Policy;
+use crate::fs_scope::Policy;
 
 pub(crate) const CAPABILITY: &str = include_str!("../capabilities/default.json");
 pub(crate) const TAURI_CONF: &str = include_str!("../tauri.conf.json");
