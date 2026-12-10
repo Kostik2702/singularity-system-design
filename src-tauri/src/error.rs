@@ -100,8 +100,9 @@ impl From<CommandError> for InvokeError {
 mod tests {
   use super::*;
 
-  /// Each text, written out. The same texts are held to through the IPC by `error_texts` (test_support.rs),
-  /// except the two of them that no command can be made to give in a mock app (`Replace`, `Scope`).
+  /// Each text, written out. `error_texts` (test_support.rs) holds the texts to the IPC, except `Replace` and
+  /// `Scope`: no test in the tree gives them through the IPC. `Replace` is built only in `write_atomic_with`
+  /// (atomic_write.rs:121, a failed rename); `Scope` only in `Policy::from_entries` (fs_scope/policy.rs:51).
   #[test]
   fn every_variant_says_what_it_always_said() {
     let path = || PathBuf::from("/p/a.json");
