@@ -1,5 +1,6 @@
 import { toPng, toSvg } from 'html-to-image';
 import type { Options } from 'html-to-image/lib/types';
+import { normalizeSvg } from './normalize-svg';
 
 export interface ImageExportOptions {
   /** Any CSS color. Default: the sheet color of the current theme (`--color-canvas`). */
@@ -76,5 +77,5 @@ export async function exportElementToSvg(
   } catch (cause) {
     throw new Error('Failed to export the element to SVG', { cause });
   }
-  return decodeSvgDataUrl(dataUrl);
+  return normalizeSvg(decodeSvgDataUrl(dataUrl));
 }

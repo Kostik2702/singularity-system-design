@@ -156,6 +156,19 @@ describe('exportElementToSvg', () => {
     expect(await exportElementToSvg(element)).toBe(SVG_TEXT);
   });
 
+  it('returns equal bytes for two library runs that differ only in the random pseudo class and custom property order', async () => {
+    const run = (cls: string, custom: string): string =>
+      `<svg><div class="a ${cls}" style="color: red; ${custom};"></div><style>.${cls}::before{content: ''; ${custom};}</style></svg>`;
+    const dataUrl = (svg: string): string =>
+      `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+    vi.mocked(toSvg).mockResolvedValueOnce(dataUrl(run('ubd1h16', '--a: 1; --b: 2')));
+    vi.mocked(toSvg).mockResolvedValueOnce(dataUrl(run('uq0z917', '--b: 2; --a: 1')));
+    const first = await exportElementToSvg(element);
+    const second = await exportElementToSvg(element);
+    expect(first).toBe(second);
+    expect(first).not.toContain('ubd1h16');
+  });
+
   it('wraps a library rejection with the original error as cause', async () => {
     const original = new Error('boom');
     vi.mocked(toSvg).mockRejectedValue(original);
