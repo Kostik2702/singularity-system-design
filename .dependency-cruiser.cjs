@@ -45,6 +45,26 @@ const onlyForTests = (name, testPath) => ({
   to: { path: testPath },
 });
 
+/**
+ * Правило: фича берёт другую фичу только через её index.ts (docs/process.md §2). Общее тело правил
+ * "через index" для продуктового кода и для тестов; `allowed` - дополнительные разрешённые пути.
+ */
+const featureOnlyThroughIndex = ({ name, comment, from, allowed }) => ({
+  name,
+  severity: 'error',
+  comment,
+  from,
+  to: {
+    path: '^src/features/[^/]+/',
+    pathNot: [
+      '^src/features/$1/',
+      '^src/features/[^/]+/index\\.ts$',
+      ...allowed,
+      '^src/features/app-context/use-change-projects-folder\\.ts$',
+    ],
+  },
+});
+
 /** @type {import('dependency-cruiser').IConfiguration} */
 module.exports = {
   forbidden: [
@@ -142,22 +162,20 @@ module.exports = {
       from: { path: '^src/features/' },
       to: { path: '^src/app/' },
     },
-    {
+    featureOnlyThroughIndex({
       name: 'feature-only-through-index',
-      severity: 'error',
       comment:
-        'Фича берёт другую фичу (src/features/<другая>/) только через её src/features/<другая>/index.ts, не по глубоким путям. Исключения: тестовая поддержка */test-support.ts и use-change-projects-folder.ts (он сам импортирует useAppContext из index.ts app-context, так что экспорт через index дал бы цикл; уйдёт вместе с разделением контекста приложения).',
-      from: { path: '^src/features/([^/]+)/' },
-      to: {
-        path: '^src/features/[^/]+/',
-        pathNot: [
-          '^src/features/$1/',
-          '^src/features/[^/]+/index\\.ts$',
-          '(^|/)test-support\\.ts$',
-          '^src/features/app-context/use-change-projects-folder\\.ts$',
-        ],
-      },
-    },
+        'Фича берёт другую фичу (src/features/<другая>/) только через её src/features/<другая>/index.ts, не по глубоким путям. Исключение: use-change-projects-folder.ts (он сам импортирует useAppContext из index.ts app-context, так что экспорт через index дал бы цикл; уйдёт вместе с разделением контекста приложения). Чужой */test-support.ts продуктовому коду не разрешён - см. feature-only-through-index-tests.',
+      from: { path: '^src/features/([^/]+)/', pathNot: '\\.test\\.tsx?$' },
+      allowed: [],
+    }),
+    featureOnlyThroughIndex({
+      name: 'feature-only-through-index-tests',
+      comment:
+        'То же правило для тестов (*.test.ts(x)): им дополнительно разрешена тестовая поддержка другой фичи, */test-support.ts (решение Q20); исключение use-change-projects-folder.ts действует так же.',
+      from: { path: '^src/features/([^/]+)/.*\\.test\\.tsx?$' },
+      allowed: ['(^|/)test-support\\.ts$'],
+    }),
     {
       name: 'src-not-import-tests',
       severity: 'error',
