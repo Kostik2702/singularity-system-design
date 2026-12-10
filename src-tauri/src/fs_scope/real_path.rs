@@ -121,4 +121,29 @@ mod tests {
     std::os::unix::fs::symlink(root.join("loop-a"), root.join("loop-b")).expect("symlink");
     assert!(resolve_real_path(&root.join("loop-a").join("x.json")).is_err());
   }
+
+  #[cfg(unix)]
+  #[test]
+  fn a_chain_of_forty_links_is_followed_and_one_more_is_refused() {
+    // The chain ends in nothing, so the system's own `canonicalize` fails and every link is followed by the loop.
+    let dir = TestDir::new("resolve-chain");
+    let root = fs::canonicalize(dir.path()).expect("root");
+    let chain = |links: usize| {
+      let name = |i: usize| root.join(format!("link-{links}-{i}"));
+      for i in 0..links {
+        let target = if i + 1 < links { name(i + 1) } else { root.join("missing") };
+        std::os::unix::fs::symlink(target, name(i)).expect("symlink");
+      }
+      name(0)
+    };
+    assert_eq!(resolve_real_path(&chain(2)).expect("two"), root.join("missing"));
+    assert_eq!(
+      resolve_real_path(&chain(MAX_SYMLINK_FOLLOWS)).expect("the limit"),
+      root.join("missing")
+    );
+    let error = resolve_real_path(&chain(MAX_SYMLINK_FOLLOWS + 1)).expect_err("one over the limit");
+    assert!(error.to_string().contains("too many levels of symbolic links"), "{error}");
+    // The limit is the 40 of the system (`MAXSYMLINKS` is 32 on macOS, 40 on Linux), not a number of the test.
+    assert_eq!(MAX_SYMLINK_FOLLOWS, 40);
+  }
 }

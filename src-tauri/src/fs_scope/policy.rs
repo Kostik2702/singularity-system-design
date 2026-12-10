@@ -160,6 +160,7 @@ pub(crate) fn is_windows_alias(name: &OsStr) -> bool {
 mod tests {
   use super::*;
   use crate::test_support::{Home, conf_literal_dot, mock_app_with_plugins};
+  use std::fs;
 
   #[test]
   fn the_leading_dot_rule_comes_from_the_plugins_section_of_the_config() {
@@ -208,5 +209,44 @@ mod tests {
       .expect_err("outside")
       .to_string();
     assert!(error.contains("forbidden path"), "{error}");
+  }
+
+  #[test]
+  fn an_entry_is_refused_when_the_entry_itself_is_forbidden_though_the_path_is_not() {
+    // `decide_entry` asks the deny patterns about the entry as well as about the path of the request.
+    let home = Home::new("entry-deny-entry");
+    let state = home.appconfig.join(".persisted-scope");
+    let innocent = home.projects().join("a.json");
+    let entry = home.appconfig.join("b.json");
+    home.policy.decide_entry(&innocent, &entry).expect("a control: nothing forbidden");
+    let error = home.policy.decide_entry(&innocent, &state).expect_err("the entry").to_string();
+    assert!(error.contains("forbidden path"), "{error}");
+  }
+
+  #[test]
+  fn an_entry_is_refused_when_the_path_is_forbidden_though_the_entry_is_not() {
+    let home = Home::new("entry-deny-path");
+    let state = home.appconfig.join(".persisted-scope");
+    let innocent = home.projects().join("a.json");
+    let error = home.policy.decide_entry(&state, &innocent).expect_err("the path").to_string();
+    assert!(error.contains("forbidden path"), "{error}");
+  }
+
+  #[test]
+  fn a_star_does_not_cross_a_folder_boundary_in_the_allowed_and_in_the_forbidden_patterns() {
+    // A folder chosen without "recursive" allows `flat/*`: its children, not what is below them.
+    let home = Home::new("literal-separator");
+    let flat = home.dir.path().join("flat");
+    fs::create_dir_all(flat.join("child")).expect("child");
+    home.policy.dialog_scope().allow_directory(&flat, false).expect("dialog");
+    home.policy.decide_entry(&flat.join("child"), &flat.join("child")).expect("a child");
+    let deep = flat.join("child").join("grandchild");
+    let error = home.policy.decide_entry(&deep, &deep).expect_err("a grandchild").to_string();
+    assert!(error.contains("forbidden path"), "{error}");
+
+    // The same options for a forbidden `*.json`: the file in the folder, not the one in a folder below it.
+    let home = Home::with_deny("literal-separator-deny", &["*.json"]);
+    assert!(home.policy.denies(&home.appconfig.join("a.json")));
+    assert!(!home.policy.denies(&home.appconfig.join("sub").join("a.json")));
   }
 }

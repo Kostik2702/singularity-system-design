@@ -344,6 +344,18 @@ mod tests {
   }
 
   #[test]
+  fn the_names_are_compared_collapsed_as_well_as_exact() {
+    // One letter in two forms (`й`, and `и` + a combining breve): the exact folding tells them apart, the
+    // collapsed one does not, and a root must not be removed because only the first one was asked.
+    let (short, long) = ("\u{439}", "\u{438}\u{306}");
+    assert_ne!(fold(short, Folding::Exact), fold(long, Folding::Exact));
+    assert_eq!(fold(short, Folding::Collapsed), fold(long, Folding::Collapsed));
+    assert!(holds_by_name(Path::new(&format!("/d/{short}")), Path::new(&format!("/d/{long}/x"))));
+    assert!(holds_by_name(Path::new(&format!("/d/{long}")), Path::new(&format!("/d/{short}"))));
+    assert!(!holds_by_name(Path::new(&format!("/d/{short}")), Path::new("/e/x")));
+  }
+
+  #[test]
   fn refuses_what_holds_the_projects_folder_once_it_is_in_the_scope() {
     // The user picks the "home" in the dialog: everything below it is in the scope, so only the roots
     // protect `Documents` and the home itself.

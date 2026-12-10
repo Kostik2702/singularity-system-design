@@ -71,18 +71,24 @@ fn write_atomic(
   data: &[u8],
   authorize: &dyn Fn(&Path) -> Result<(), CommandError>,
 ) -> Result<(), CommandError> {
-  write_atomic_with(target, data, authorize, &sync_file, &flush_folder)
+  write_atomic_with(target, data, authorize, &sync_file, &flush_folder, &log_to_stderr)
 }
 
-/// `write_atomic` with the file flush and the folder flush given, so that a test can see when the file is
-/// flushed and make either fail. `flush_file` answers with the raw error of the system; "not supported"
-/// is told from a real failure here, by the table of the host.
+/// Where the lines of `write_atomic_with` go in the app.
+fn log_to_stderr(line: &str) {
+  eprintln!("{line}");
+}
+
+/// `write_atomic` with the file flush, the folder flush and the log given, so that a test can see when the
+/// file is flushed, make either fail and read the lines that are logged. `flush_file` answers with the raw
+/// error of the system; "not supported" is told from a real failure here, by the table of the host.
 fn write_atomic_with(
   target: &Path,
   data: &[u8],
   authorize: &dyn Fn(&Path) -> Result<(), CommandError>,
   flush_file: &dyn Fn(&fs::File) -> io::Result<()>,
   flush_dir: &dyn Fn(&Path) -> io::Result<()>,
+  log: &dyn Fn(&str),
 ) -> Result<(), CommandError> {
   if target.file_name().is_some_and(is_windows_alias) {
     return Err(CommandError::forbidden(target));
@@ -107,10 +113,10 @@ fn write_atomic_with(
   let written = match flushed {
     Ok(None) => Ok(()),
     Ok(Some(error)) => {
-      eprintln!(
+      log(&format!(
         "write_file_atomic: {}",
         CommandError::io("flush (not supported here, written without it)", &temp, error)
-      );
+      ));
       Ok(())
     }
     Err(error) => Err(error),
@@ -132,7 +138,7 @@ fn write_atomic_with(
   // is not a failed write: the data is in place, only the durability of the rename itself through a power
   // loss is not guaranteed. Reporting it would show "not saved" for a file that is saved.
   if let Err(error) = flush_dir(dir) {
-    eprintln!("write_file_atomic: {}", CommandError::io("flush the folder", dir, error));
+    log(&format!("write_file_atomic: {}", CommandError::io("flush the folder", dir, error)));
   }
   Ok(())
 }
@@ -414,7 +420,8 @@ mod tests {
       flushed.set(true);
       Err(io::Error::other("folder flush refused"))
     };
-    write_atomic_with(&target, b"new", &below(dir.path()), &sync_file, &refuse).expect("saved");
+    write_atomic_with(&target, b"new", &below(dir.path()), &sync_file, &refuse, &|_| {})
+      .expect("saved");
     assert!(flushed.get(), "the folder flush must have been tried");
     assert_eq!(fs::read(&target).expect("read"), b"new");
     assert_eq!(dir.names(dir.path()), ["a.json"]);
@@ -425,9 +432,10 @@ mod tests {
     let dir = TestDir::new("flushok");
     let target = dir.path().join("taken");
     fs::create_dir(&target).expect("dir");
-    let error = write_atomic_with(&target, b"new", &below(dir.path()), &sync_file, &|_| Ok(()))
-      .expect_err("rename must fail")
-      .to_string();
+    let error =
+      write_atomic_with(&target, b"new", &below(dir.path()), &sync_file, &|_| Ok(()), &|_| {})
+        .expect_err("rename must fail")
+        .to_string();
     assert!(error.contains("failed to replace"), "{error}");
   }
 
@@ -456,7 +464,7 @@ mod tests {
         assert_eq!(fs::read(dir.path().join(&temps[0])).expect("temp"), b"new content");
         Ok(())
       };
-      write_atomic_with(&target, b"new content", &below(dir.path()), &flush, &|_| Ok(()))
+      write_atomic_with(&target, b"new content", &below(dir.path()), &flush, &|_| Ok(()), &|_| {})
         .expect("write");
       assert_eq!(calls.get(), 1, "the file must be flushed once");
       assert_eq!(fs::read(&target).expect("read"), b"new content");
@@ -474,13 +482,19 @@ mod tests {
           fs::write(&target, old).expect("seed");
         }
         let folder_flushed = std::cell::Cell::new(false);
-        let error =
-          write_atomic_with(&target, b"new", &below(dir.path()), &|_| Err(os(code)), &|_| {
+        let error = write_atomic_with(
+          &target,
+          b"new",
+          &below(dir.path()),
+          &|_| Err(os(code)),
+          &|_| {
             folder_flushed.set(true);
             Ok(())
-          })
-          .expect_err("a real failure must fail the write")
-          .to_string();
+          },
+          &|_| {},
+        )
+        .expect_err("a real failure must fail the write")
+        .to_string();
         assert!(error.contains("failed to write"), "{code}: {error}");
         assert!(!folder_flushed.get(), "{code}: nothing was replaced, nothing to flush");
         match old {
@@ -505,15 +519,89 @@ mod tests {
       let target = dir.path().join("a.json");
       fs::write(&target, b"old").expect("seed");
       let folder_flushed = std::cell::Cell::new(false);
-      write_atomic_with(&target, b"new", &below(dir.path()), &|_| Err(os(code)), &|_| {
-        folder_flushed.set(true);
-        Ok(())
-      })
+      write_atomic_with(
+        &target,
+        b"new",
+        &below(dir.path()),
+        &|_| Err(os(code)),
+        &|_| {
+          folder_flushed.set(true);
+          Ok(())
+        },
+        &|_| {},
+      )
       .unwrap_or_else(|error| panic!("{code}: {error}"));
       assert_eq!(fs::read(&target).expect("read"), b"new", "{code}");
       assert_eq!(dir.names(dir.path()), ["a.json"], "{code}");
       assert!(folder_flushed.get(), "{code}: the rename happened, the folder is flushed as always");
     }
+  }
+
+  /// What `write_atomic_with` logs, the lines as they would go to stderr, and the paths it asked the scope about
+  /// (the second one is the temporary file, whose name is not fixed).
+  fn logged_write(
+    dir: &TestDir,
+    flush_file: &dyn Fn(&fs::File) -> io::Result<()>,
+    flush_dir: &dyn Fn(&Path) -> io::Result<()>,
+  ) -> (Result<(), CommandError>, Vec<String>, Vec<PathBuf>) {
+    let lines = std::cell::RefCell::new(Vec::new());
+    let asked = std::cell::RefCell::new(Vec::new());
+    let allow = below(dir.path());
+    let authorize = |path: &Path| {
+      asked.borrow_mut().push(path.to_path_buf());
+      allow(path)
+    };
+    let target = dir.path().join("a.json");
+    let result = write_atomic_with(&target, b"new", &authorize, flush_file, flush_dir, &|line| {
+      lines.borrow_mut().push(line.to_string());
+    });
+    (result, lines.into_inner(), asked.into_inner())
+  }
+
+  #[test]
+  fn a_flush_that_is_not_supported_is_logged_with_this_text_and_nothing_else_is() {
+    assert!(
+      !HOST_UNSUPPORTED.is_empty(),
+      "an empty table would make this test a loop over nothing"
+    );
+    for &code in HOST_UNSUPPORTED {
+      let dir = TestDir::new("unsupported-log");
+      let (result, lines, asked) = logged_write(&dir, &|_| Err(os(code)), &|_| Ok(()));
+      result.unwrap_or_else(|error| panic!("{code}: {error}"));
+      let temp = &asked[1];
+      assert_eq!(
+        lines,
+        [format!(
+          "write_file_atomic: failed to flush (not supported here, written without it) {}: {}",
+          temp.display(),
+          os(code)
+        )],
+        "{code}"
+      );
+    }
+    // A flush that works, and one that really fails, log nothing about "not supported".
+    let dir = TestDir::new("unsupported-log-none");
+    let (result, lines, _) = logged_write(&dir, &|_| Ok(()), &|_| Ok(()));
+    result.expect("write");
+    assert!(lines.is_empty(), "{lines:?}");
+    let (result, lines, _) = logged_write(&dir, &|_| Err(os(HOST_REAL[0])), &|_| Ok(()));
+    result.expect_err("a real failure");
+    assert!(lines.is_empty(), "{lines:?}");
+  }
+
+  #[test]
+  fn a_failed_folder_flush_is_logged_with_this_text() {
+    let dir = TestDir::new("folder-log");
+    let (result, lines, _) =
+      logged_write(&dir, &|_| Ok(()), &|_| Err(io::Error::other("folder flush refused")));
+    result.expect("saved");
+    assert_eq!(
+      lines,
+      [format!(
+        "write_file_atomic: failed to flush the folder {}: folder flush refused",
+        dir.path().display()
+      )]
+    );
   }
 
   #[test]
