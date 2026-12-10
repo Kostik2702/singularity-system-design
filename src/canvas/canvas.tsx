@@ -60,7 +60,12 @@ function ViewportMark() {
   return <span hidden data-canvas-viewport={`${x},${y},${zoom}`} />;
 }
 
-/** Says `onSettled` once the nodes are measured and the view has held still for `SETTLED_QUIET_MS`. */
+/**
+ * Says `onSettled` once the view has held still for `SETTLED_QUIET_MS`. App nodes come with
+ * `measured` set (flow-nodes.ts), so `useNodesInitialized()` is true from the first render: in
+ * practice the signal comes that long after mount. The wait stays as a safety net for nodes
+ * without `measured`.
+ */
 function SettledSignal({ empty, onSettled }: { empty: boolean; onSettled: () => void }) {
   const [x, y, zoom] = useViewportStore((state) => state.transform);
   const initialized = useNodesInitialized();
