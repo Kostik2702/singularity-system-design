@@ -73,7 +73,13 @@
       "selectedNode": "Selected node",
       "selectedEdge": "Selected edge",
       "otherProps": "Other properties",
-      "otherPropsReadOnly": "read only"
+      "otherPropsReadOnly": "read only",
+      "changeType": {
+        "title": "Change type?",
+        "description_one": "Type «{{type}}» takes no edges. {{count}} edge of this node will be removed.",
+        "description_other": "Type «{{type}}» takes no edges. {{count}} edges of this node will be removed.",
+        "confirm": "Change"
+      }
     },
     "status": {
       "saved": "Saved",

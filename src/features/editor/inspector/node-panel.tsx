@@ -1,8 +1,11 @@
+import { useState } from 'react';
 import { useTranslation } from '../../../i18n';
 import type { EditorSelection } from '../../../editor';
 import type { SchemaEdge, SchemaNode } from '../../../model';
 import type { NodePatch } from '../../../model/ops';
 import { NODE_TYPES, getEdgeType, getNodeType } from '../../../model/registry';
+import { Button } from '../../../ui/components/button';
+import { Dialog } from '../../../ui/components/dialog';
 import { ListItem } from '../../../ui/components/list-item';
 import { Select } from '../../../ui/components/select';
 import { AreaField, TextField, TypeFields, typeOptions } from './fields';
@@ -72,6 +75,15 @@ export function NodePanel({
 }) {
   const { t } = useTranslation();
   const def = getNodeType(node.type);
+  // The type the user picked while the question about its edges is open; the select keeps showing node.type
+  const [pendingType, setPendingType] = useState<string | null>(null);
+  const edgeCount = schema.edges.filter(
+    (e) => e.from.node === node.id || e.to.node === node.id,
+  ).length;
+  const changeType = (type: string) => {
+    if (edgeCount > 0 && !getNodeType(type).takesEdges) setPendingType(type);
+    else onUpdateNode(node.id, { type });
+  };
   return (
     <>
       <Header
@@ -91,7 +103,7 @@ export function NodePanel({
         data-testid="inspector-type"
         value={node.type}
         options={typeOptions(NODE_TYPES, node.type)}
-        onValueChange={(type) => onUpdateNode(node.id, { type })}
+        onValueChange={changeType}
       />
       <AreaField
         label={t('editor.inspector.description')}
@@ -111,6 +123,40 @@ export function NodePanel({
         )}
       />
       <NodeEdges schema={schema} node={node} onSelect={onSelect} />
+      <Dialog
+        open={pendingType !== null}
+        onOpenChange={(next) => {
+          if (!next) setPendingType(null);
+        }}
+        data-testid="change-type-confirm"
+        title={t('editor.inspector.changeType.title')}
+        description={t('editor.inspector.changeType.description', {
+          count: edgeCount,
+          type: pendingType === null ? '' : getNodeType(pendingType).label,
+        })}
+        actions={
+          <>
+            <Button
+              variant="quiet"
+              data-testid="change-type-confirm-cancel"
+              onClick={() => setPendingType(null)}
+            >
+              {t('common.cancel')}
+            </Button>
+            <Button
+              variant="danger"
+              data-testid="change-type-confirm-ok"
+              onClick={() => {
+                // One update: the model removes the edges in the same operation, so one undo restores both
+                if (pendingType !== null) onUpdateNode(node.id, { type: pendingType });
+                setPendingType(null);
+              }}
+            >
+              {t('editor.inspector.changeType.confirm')}
+            </Button>
+          </>
+        }
+      />
       <Footer
         id={node.id}
         deleteLabel={t('editor.inspector.deleteNode')}

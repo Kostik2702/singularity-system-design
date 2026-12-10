@@ -57,6 +57,8 @@ test.describe('SSD-212: заметка и связи', () => {
 
     await selectNode(page, sigma);
     await setType(page, 'Note');
+    // SSD-267: у узла со связями смена на Note сначала спрашивает; ответ «Change»
+    await tid(page, 'change-type-confirm-ok').click();
     await expect(sigma).toHaveAttribute('data-node-type', 'note');
     // на листе осталась только связь Alpha → Delta
     await expect(edges(page)).toHaveCount(1);
@@ -86,6 +88,8 @@ test.describe('SSD-212: заметка и связи', () => {
 
     await selectNode(page, sigma);
     await setType(page, 'Note');
+    // SSD-267: у узла со связями смена на Note сначала спрашивает; ответ «Change»
+    await tid(page, 'change-type-confirm-ok').click();
     await expect(sigma).toHaveAttribute('data-node-type', 'note');
     await setType(page, 'Service');
     await expect(sigma).toHaveAttribute('data-node-type', 'service');

@@ -77,7 +77,14 @@
       "selectedNode": "Выбранный узел",
       "selectedEdge": "Выбранная связь",
       "otherProps": "Прочие свойства",
-      "otherPropsReadOnly": "только чтение"
+      "otherPropsReadOnly": "только чтение",
+      "changeType": {
+        "title": "Изменить тип?",
+        "description_one": "Тип «{{type}}» не принимает связи. Будет удалена {{count}} связь этого узла.",
+        "description_few": "Тип «{{type}}» не принимает связи. Будут удалены {{count}} связи этого узла.",
+        "description_many": "Тип «{{type}}» не принимает связи. Будут удалены {{count}} связей этого узла.",
+        "confirm": "Изменить"
+      }
     },
     "status": {
       "saved": "Сохранено",

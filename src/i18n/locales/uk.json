@@ -77,7 +77,14 @@
       "selectedNode": "Вибраний вузол",
       "selectedEdge": "Вибраний зв’язок",
       "otherProps": "Інші властивості",
-      "otherPropsReadOnly": "лише читання"
+      "otherPropsReadOnly": "лише читання",
+      "changeType": {
+        "title": "Змінити тип?",
+        "description_one": "Тип «{{type}}» не приймає зв’язків. Буде видалено {{count}} зв’язок цього вузла.",
+        "description_few": "Тип «{{type}}» не приймає зв’язків. Буде видалено {{count}} зв’язки цього вузла.",
+        "description_many": "Тип «{{type}}» не приймає зв’язків. Буде видалено {{count}} зв’язків цього вузла.",
+        "confirm": "Змінити"
+      }
     },
     "status": {
       "saved": "Збережено",
