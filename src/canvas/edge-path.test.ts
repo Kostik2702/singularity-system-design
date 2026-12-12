@@ -588,6 +588,87 @@ describe('orthogonalPath rules, whatever the bend and the nodes are', () => {
   });
 });
 
+describe('orthogonalPath when the search runs out of its steps (SSD-381)', () => {
+  const sourceCorner: Point = { x: 0, y: 0 };
+  // two inputs from the SSD-363 report (S3-3), the source node at 0,0: each of them used up the 20000
+  // steps of the search that keeps the nodes in the way and was then drawn through the target node
+  it.each([
+    [
+      'left -> right, target 192,288',
+      'left',
+      'right',
+      { x: 192, y: 288 },
+      [
+        { x: 336, y: -216 },
+        { x: 324, y: 528 },
+        { x: 300, y: -684 },
+      ],
+    ],
+    [
+      'right -> top, target 588,84',
+      'right',
+      'top',
+      { x: 588, y: 84 },
+      [
+        { x: 696, y: 468 },
+        { x: 696, y: -372 },
+        { x: 660, y: 204 },
+      ],
+    ],
+  ] as const)(
+    '%s: the line keeps P1 to P4, in particular it does not go through a node',
+    (_name, sourceSide, targetSide, targetCorner, bends) => {
+      const source = handleAnchor(sourceCorner, sourceSide as never);
+      const target = handleAnchor(targetCorner, targetSide as never);
+      const { points } = orthogonalPath(source, target, bends);
+      const found = violations(points, source, target, bends, [
+        nodeRect(sourceCorner),
+        nodeRect(targetCorner),
+      ]);
+      expect(found).toEqual([]);
+    },
+  );
+
+  // two inputs where the searches that keep the nodes in the way give up (the step limit, or the 16
+  // searches with lanes) before they have a line that does not run over itself: the first way found is
+  // drawn, so P3 may not hold, the rest has to
+  it.each([
+    [
+      'left -> top, target -180,-96',
+      'left',
+      'top',
+      { x: -180, y: -96 },
+      [
+        { x: 732, y: 12 },
+        { x: 12, y: -12 },
+      ],
+    ],
+    [
+      'bottom -> right, target -204,0',
+      'bottom',
+      'right',
+      { x: -204, y: 0 },
+      [
+        { x: -96, y: -180 },
+        { x: 132, y: 432 },
+        { x: 108, y: -60 },
+      ],
+    ],
+  ] as const)(
+    '%s: the line that is drawn when the search gives up keeps P1, P2 and P4',
+    (_name, sourceSide, targetSide, targetCorner, bends) => {
+      const source = handleAnchor(sourceCorner, sourceSide as never);
+      const target = handleAnchor(targetCorner, targetSide as never);
+      const { points } = orthogonalPath(source, target, bends);
+      const found = violations(points, source, target, bends, [
+        nodeRect(sourceCorner),
+        nodeRect(targetCorner),
+      ]);
+      expect(found.filter((what) => !what.startsWith('P3'))).toEqual([]);
+    },
+  );
+});
+
 /** The line drawn before UX-02, by the turn rule alone (`git show 136b6f9:src/canvas/edge-path.ts`). */
 function plainLine(source: PathAnchor, target: PathAnchor, bends: readonly Point[]): Point[] {
   const across = (side: Side) => side === 'left' || side === 'right';

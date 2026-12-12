@@ -38,9 +38,11 @@ const isHorizontalSide = (side: PathAnchor['side']) => side === 'left' || side =
  * line that has always been right is drawn as it always was. Only a line that breaks them is looked for
  * again (`routed`): the shortest that keeps them, then the one with fewest corners, along the lines
  * through the bends and the handles, `STANDOFF` beside the bends and outside the nodes and halfway
- * between the nodes; a bend may then lie on a straight run. A line with no such way (a bend inside a
- * node, nodes on top of each other) is looked for without the bodies of the nodes in the way, and when
- * there is still none, the plain line is drawn.
+ * between the nodes; a bend may then lie on a straight run. When the searches run out of their steps
+ * before they have a line that does not run over itself, the first way they found is drawn (it keeps
+ * out of the nodes, but a stretch of it may be drawn twice): never a line through a node. A line with
+ * no such way (a bend inside a node, nodes on top of each other) is looked for without the bodies of the
+ * nodes in the way, and when there is still none, the plain line is drawn.
  *
  * With a `cornerRadius` above 0 every right-angled corner is rounded the way React Flow's smoothstep
  * rounds it: the leg before the corner stops `r` short of it, a quadratic curve runs through the corner
@@ -55,11 +57,13 @@ export function orthogonalPath(
   cornerRadius = 0,
 ): OrthogonalPath {
   const direct = directRoute(source, target, waypoints);
+  const spent: Spent = { exhausted: false, plain: null };
   const points = keepsRules(direct, source, target)
     ? direct
-    : (routed(source, target, waypoints, true, false) ??
-      routed(source, target, waypoints, true, true) ??
-      routed(source, target, waypoints, false, true) ??
+    : (routed(source, target, waypoints, true, false, spent, MOST_STEPS) ??
+      routed(source, target, waypoints, true, true, spent, MORE_STEPS) ??
+      (spent.exhausted ? spent.plain : null) ??
+      routed(source, target, waypoints, false, true, spent, MOST_STEPS) ??
       direct);
   return { path: toPath(points, cornerRadius), points, ...middle(points) };
 }
@@ -325,10 +329,25 @@ const FIRST_SEARCHES = 2;
 const MOST_SEARCHES = 16;
 
 /**
- * The states all the searches for one line may take out of the queue together (a few ms). A line
- * that needs more (about 1 in 1000 with three bends put anywhere) is drawn without the rules.
+ * The states all the searches on one grid may take out of the queue together (a few ms). The grid with
+ * lanes may take `MORE_STEPS`: a line that needs more than `MOST_STEPS` there (about 1 in 1000 with
+ * three bends put anywhere) is found with the steps the grid without the nodes would have had; when it
+ * is still not found, the way found first is drawn (`Spent`), and that grid is not looked at. So the
+ * steps for one line never come to more than three times `MOST_STEPS`.
  */
 const MOST_STEPS = 20000;
+const MORE_STEPS = 2 * MOST_STEPS;
+
+/**
+ * What the searches that keep the nodes in the way leave for `orthogonalPath`: whether one of them
+ * stopped at its limit and so did not show that there is no such line (`exhausted`; on the grid with
+ * lanes also at `MOST_SEARCHES`), and `plain`, the first way the last of them found, before the
+ * stretches that run over themselves were looked at again.
+ */
+interface Spent {
+  exhausted: boolean;
+  plain: Point[] | null;
+}
 
 /**
  * The cheapest line that keeps the rules of `orthogonalPath`, on the grid of the lines through the
@@ -346,6 +365,8 @@ function routed(
   waypoints: readonly Point[],
   solid: boolean,
   lanes: boolean,
+  spent: Spent,
+  most: number,
 ): Point[] | null {
   const bends: Point[] = [];
   for (const p of waypoints) {
@@ -437,7 +458,10 @@ function routed(
       const item = queue.pop();
       const state = queue.state[item]!;
       if (done[state] === 1) continue;
-      if (++steps > MOST_STEPS) return null;
+      if (++steps > most) {
+        if (solid) spent.exhausted = true;
+        return null;
+      }
       done[state] = 1;
       from[state] = queue.from[item]!;
       const d = state % 4;
@@ -489,9 +513,15 @@ function routed(
    * first, then the earlier, and the way is looked for again; at most `FIRST_SEARCHES` or `MOST_SEARCHES` searches.
    */
   function untangled(closed: ReadonlySet<number>): number[] | null {
-    if (++searches > (lanes ? MOST_SEARCHES : FIRST_SEARCHES)) return null;
+    if (++searches > (lanes ? MOST_SEARCHES : FIRST_SEARCHES)) {
+      if (solid && lanes) spent.exhausted = true;
+      return null;
+    }
     const way = search(closed);
     if (way === null) return null;
+    if (solid && closed.size === 0) {
+      spent.plain = simplify(way.map((s) => at(Math.floor(s / 4) % total)));
+    }
     // the stretch that went along each piece of the grid first, and the moves of the first two
     // stretches found to share pieces
     const first = new Map<number, number>();
@@ -526,7 +556,12 @@ function routed(
   }
 
   const way = untangled(new Set());
-  return way === null ? null : simplify(way.map((s) => at(Math.floor(s / 4) % total)));
+  if (way === null) {
+    // after more than `MOST_STEPS` it is not shown that there is no line: the other grids have no more steps to give
+    if (solid && lanes && steps > MOST_STEPS) spent.exhausted = true;
+    return null;
+  }
+  return simplify(way.map((s) => at(Math.floor(s / 4) % total)));
 }
 
 /** Whether two legs of the line lie on one line and share a stretch. */
