@@ -41,8 +41,11 @@ const isHorizontalSide = (side: PathAnchor['side']) => side === 'left' || side =
  * between the nodes; a bend may then lie on a straight run. When the searches run out of their steps
  * before they have a line that does not run over itself, the first way they found is drawn (it keeps
  * out of the nodes, but a stretch of it may be drawn twice): never a line through a node. A line with
- * no such way (a bend inside a node, nodes on top of each other) is looked for without the bodies of the
- * nodes in the way, and when there is still none, the plain line is drawn.
+ * no such way, because a handle ring is in the way (nodes closer than a ring, a bend inside a ring), is
+ * looked for with only the bodies of the nodes in the way: it goes round both of them, with as many
+ * corners as it takes, and keeps out of the bodies. Only a line with no way even then (a bend inside a
+ * node, nodes on top of each other, a handle that faces into the other node) is drawn through the
+ * node: first looked for with nothing in the way, and when there is still none, the plain line.
  *
  * With a `cornerRadius` above 0 every right-angled corner is rounded the way React Flow's smoothstep
  * rounds it: the leg before the corner stops `r` short of it, a quadratic curve runs through the corner
@@ -57,15 +60,43 @@ export function orthogonalPath(
   cornerRadius = 0,
 ): OrthogonalPath {
   const direct = directRoute(source, target, waypoints);
-  const spent: Spent = { exhausted: false, plain: null };
+  const spent: Spent = { exhausted: false, plain: null, total: 0 };
   const points = keepsRules(direct, source, target)
     ? direct
     : (routed(source, target, waypoints, true, false, spent, MOST_STEPS) ??
       routed(source, target, waypoints, true, true, spent, MORE_STEPS) ??
       (spent.exhausted ? spent.plain : null) ??
-      routed(source, target, waypoints, false, true, spent, MOST_STEPS) ??
-      direct);
+      withoutRings(direct, source, target, waypoints, spent));
   return { path: toPath(points, cornerRadius), points, ...middle(points) };
+}
+
+/**
+ * The line for one that has no way round the nodes with their handle rings in the way: looked for with
+ * nothing in the way. When that goes through the body of a node, it is looked for again with just the
+ * bodies in the way, with the steps one line has left; the first way found stays when it runs over
+ * itself, as a line through a node is worse. Where there is no way at all, the line through the node
+ * stays.
+ */
+function withoutRings(
+  direct: Point[],
+  source: PathAnchor,
+  target: PathAnchor,
+  waypoints: readonly Point[],
+  spent: Spent,
+): Point[] {
+  const open = routed(source, target, waypoints, false, true, spent, MOST_STEPS) ?? direct;
+  if (!goesThroughNode(open, source, target)) return open;
+  // the steps this line has left of what one line may take; the way found stays out of `spent`
+  const left = MOST_LINE_STEPS - spent.total;
+  if (left <= 0) return open;
+  const round: Spent = { exhausted: false, plain: null, total: 0 };
+  const plain = routed(source, target, waypoints, true, false, round, left, true);
+  if (plain !== null) return plain;
+  const lanes =
+    left > round.total
+      ? routed(source, target, waypoints, true, true, round, left - round.total, true)
+      : null;
+  return lanes ?? round.plain ?? open;
 }
 
 /**
@@ -192,20 +223,32 @@ function keepsRules(points: readonly Point[], source: PathAnchor, target: PathAn
   if (n < 2) return false;
   if (!heads(points[0]!, points[1]!, OUT[source.side])) return false;
   if (!heads(points[n - 2]!, points[n - 1]!, (OUT[target.side] + 2) % 4)) return false;
-  // the bodies of the nodes, without the rings of the handles: the plain line may run along a node
+  return !goesThroughNode(points, source, target) && !runsOverItself(points);
+}
+
+/** The bodies of the two nodes, without the rings of the handles: the plain line may run along a node. */
+function bodiesOf(source: PathAnchor, target: PathAnchor): [Box, Box] {
   const half = HANDLE_SIZE / 2;
-  const boxes = [boxBehind(source), boxBehind(target)].map((b) => ({
-    left: b.left + half,
-    top: b.top + half,
-    right: b.right - half,
-    bottom: b.bottom - half,
-  }));
-  for (let i = 1; i < n; i++) {
-    const a = points[i - 1]!;
-    const b = points[i]!;
-    if (boxes.some((box) => crosses(box, a, b))) return false;
-  }
-  return !runsOverItself(points);
+  const body = (a: PathAnchor): Box => {
+    const b = boxBehind(a);
+    return {
+      left: b.left + half,
+      top: b.top + half,
+      right: b.right - half,
+      bottom: b.bottom - half,
+    };
+  };
+  return [body(source), body(target)];
+}
+
+/** Whether a leg of the line goes through the body of either node. */
+function goesThroughNode(
+  points: readonly Point[],
+  source: PathAnchor,
+  target: PathAnchor,
+): boolean {
+  const boxes = bodiesOf(source, target);
+  return points.some((b, i) => i > 0 && boxes.some((box) => crosses(box, points[i - 1]!, b)));
 }
 
 /** The middle line of the gap between two boxes on one axis, when they do not overlap on it (it may be the border they share). */
@@ -337,6 +380,7 @@ const MOST_SEARCHES = 16;
  */
 const MOST_STEPS = 20000;
 const MORE_STEPS = 2 * MOST_STEPS;
+const MOST_LINE_STEPS = 3 * MOST_STEPS;
 
 /**
  * What the searches that keep the nodes in the way leave for `orthogonalPath`: whether one of them
@@ -347,6 +391,8 @@ const MORE_STEPS = 2 * MOST_STEPS;
 interface Spent {
   exhausted: boolean;
   plain: Point[] | null;
+  /** The states taken out of the queue by all the searches so far. */
+  total: number;
 }
 
 /**
@@ -367,6 +413,7 @@ function routed(
   lanes: boolean,
   spent: Spent,
   most: number,
+  bodiesOnly = false,
 ): Point[] | null {
   const bends: Point[] = [];
   for (const p of waypoints) {
@@ -374,14 +421,28 @@ function routed(
     const same = (q: Point) => q.x === p.x && q.y === p.y;
     if (!same(prev) && !same(target) && !same(source)) bends.push(p);
   }
-  const boxes = [boxBehind(source), boxBehind(target)] as const;
+  const boxes = bodiesOnly
+    ? bodiesOf(source, target)
+    : ([boxBehind(source), boxBehind(target)] as const);
   // a bend inside a node cannot be reached from outside it
   if (solid && bends.some((p) => boxes.some((b) => inside(b, p)))) return null;
+  // with only the bodies in the way, the line may also run in the gap of less than a ring between a
+  // handle and the body of the other node, so there is a line halfway across it
+  const narrow = (values: number[]) =>
+    bodiesOnly
+      ? values.flatMap((v, i) =>
+          values
+            .slice(i + 1)
+            .filter((w) => v !== w && Math.abs(v - w) < HANDLE_SIZE)
+            .map((w) => (v + w) / 2),
+        )
+      : [];
   const ownX = [
     source.x,
     target.x,
     ...boxes.flatMap((b) => [b.left - STANDOFF, b.right + STANDOFF]),
     ...between(boxes[0], boxes[1], 'left', 'right'),
+    ...narrow([source.x, target.x, ...boxes.flatMap((b) => [b.left, b.right])]),
   ];
   const laneX = [source.x, target.x, ...bends.map((p) => p.x)]
     .flatMap((x) => [x - STANDOFF, x + STANDOFF])
@@ -391,6 +452,7 @@ function routed(
     target.y,
     ...boxes.flatMap((b) => [b.top - STANDOFF, b.bottom + STANDOFF]),
     ...between(boxes[0], boxes[1], 'top', 'bottom'),
+    ...narrow([source.y, target.y, ...boxes.flatMap((b) => [b.top, b.bottom])]),
   ];
   const laneY = [source.y, target.y, ...bends.map((p) => p.y)]
     .flatMap((y) => [y - STANDOFF, y + STANDOFF])
@@ -458,10 +520,8 @@ function routed(
       const item = queue.pop();
       const state = queue.state[item]!;
       if (done[state] === 1) continue;
-      if (++steps > most) {
-        if (solid) spent.exhausted = true;
-        return null;
-      }
+      if (++steps > most) return null;
+      spent.total++;
       done[state] = 1;
       from[state] = queue.from[item]!;
       const d = state % 4;
@@ -557,8 +617,9 @@ function routed(
 
   const way = untangled(new Set());
   if (way === null) {
-    // after more than `MOST_STEPS` it is not shown that there is no line: the other grids have no more steps to give
-    if (solid && lanes && steps > MOST_STEPS) spent.exhausted = true;
+    // after more than `MOST_STEPS` (a search that stopped at its limit, here or on the grid without
+    // lanes) it is not shown that there is no line: the other grids have no more steps to give
+    if (solid && steps > MOST_STEPS) spent.exhausted = true;
     return null;
   }
   return simplify(way.map((s) => at(Math.floor(s / 4) % total)));

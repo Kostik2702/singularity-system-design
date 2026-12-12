@@ -669,6 +669,105 @@ describe('orthogonalPath when the search runs out of its steps (SSD-381)', () =>
   );
 });
 
+describe('orthogonalPath with the nodes closer than a handle ring (SSD-386)', () => {
+  const sourceCorner: Point = { x: 0, y: 0 };
+
+  // Nodes snap to 12, so two nodes side by side are 8 apart (the width 184 is not a multiple of 12):
+  // the rings of the handles, 6 on each side, overlap, and no line keeps a ring on each side clear. The
+  // line goes round both nodes, as long as it has to, and never through one.
+  it.each([
+    ['right -> left, target 192,0', 'right', 'left', { x: 192, y: 0 }, []],
+    ['bottom -> top, target 0,72', 'bottom', 'top', { x: 0, y: 72 }, []],
+    [
+      'right -> right, target -192,24, a bend',
+      'right',
+      'right',
+      { x: -192, y: 24 },
+      [{ x: 96, y: -96 }],
+    ],
+    [
+      'top -> bottom, target 24,-72, two bends',
+      'top',
+      'bottom',
+      { x: 24, y: -72 },
+      [
+        { x: -120, y: -24 },
+        { x: 300, y: -36 },
+      ],
+    ],
+    [
+      'left -> left, target 192,0, a bend in a ring',
+      'left',
+      'left',
+      { x: 192, y: 0 },
+      [{ x: 190, y: -3 }],
+    ],
+  ] as const)(
+    '%s: the line keeps P1 to P4, in particular it does not go through a node',
+    (_name, sourceSide, targetSide, targetCorner, bends) => {
+      const source = handleAnchor(sourceCorner, sourceSide as never);
+      const target = handleAnchor(targetCorner, targetSide as never);
+      const { points } = orthogonalPath(source, target, bends);
+      const found = violations(points, source, target, bends, [
+        nodeRect(sourceCorner),
+        nodeRect(targetCorner),
+      ]);
+      expect(found).toEqual([]);
+    },
+  );
+
+  it('goes out past the end of the gap between two nodes 8 apart and back into it, not through them', () => {
+    const source = handleAnchor(sourceCorner, 'bottom' as never);
+    const target = handleAnchor({ x: 0, y: 72 }, 'top' as never);
+    const { points } = orthogonalPath(source, target, []);
+    expect(points.map((p) => `${p.x},${p.y}`).join(' ')).toBe(
+      '92,70 92,71 208,71 208,65 92,65 92,66',
+    );
+  });
+
+  it('keeps P1 to P4 for every side pair and every place of the other node that snaps, 0 or 1 bend', () => {
+    const broken: string[] = [];
+    let tried = 0;
+    for (let x = -192; x <= 192; x += 12) {
+      for (let y = -72; y <= 72; y += 12) {
+        // the rings overlap, the nodes do not
+        if (Math.abs(x) < NODE_WIDTH && Math.abs(y) < NODE_HEIGHT) continue;
+        const targetCorner = { x, y };
+        const rects = [nodeRect(sourceCorner), nodeRect(targetCorner)];
+        for (const sourceSide of SIDES) {
+          for (const targetSide of SIDES) {
+            const source = handleAnchor(sourceCorner, sourceSide as never);
+            const target = handleAnchor(targetCorner, targetSide as never);
+            const mid = { x: (source.x + target.x) / 2, y: (source.y + target.y) / 2 };
+            for (const bends of [
+              [],
+              [{ x: mid.x + 120, y: mid.y - 96 }],
+              [{ x: source.x - 96, y: source.y + 96 }],
+              [{ x: target.x + 24, y: target.y - 120 }],
+            ]) {
+              if (
+                bends.some((b) =>
+                  rects.some((r) => b.x > r.left && b.x < r.right && b.y > r.top && b.y < r.bottom),
+                )
+              )
+                continue;
+              tried++;
+              const { points } = orthogonalPath(source, target, bends);
+              for (const what of violations(points, source, target, bends, rects)) {
+                broken.push(
+                  `${what}: target ${x},${y} ${sourceSide}->${targetSide} bends ${JSON.stringify(bends)}`,
+                );
+              }
+            }
+          }
+        }
+      }
+    }
+    expect(tried).toBeGreaterThan(5000);
+    expect(broken.slice(0, 20), `${broken.length} broken of ${tried}`).toEqual([]);
+  });
+});
+
 /** The line drawn before UX-02, by the turn rule alone (`git show 136b6f9:src/canvas/edge-path.ts`). */
 function plainLine(source: PathAnchor, target: PathAnchor, bends: readonly Point[]): Point[] {
   const across = (side: Side) => side === 'left' || side === 'right';
