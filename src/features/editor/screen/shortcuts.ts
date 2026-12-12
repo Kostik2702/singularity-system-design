@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { isOverlayOpen } from '../../../canvas';
 
-export type ShortcutAction = 'undo' | 'redo' | 'save';
+export type ShortcutAction =
+  'undo' | 'redo' | 'save' | 'selectAll' | 'zoomIn' | 'zoomOut' | 'zoomReset' | 'zoomFit';
 
 /** A field where the system owns the keys: its own undo and redo, text selection. */
 function isEditable(target: EventTarget | null): boolean {
@@ -11,28 +12,66 @@ function isEditable(target: EventTarget | null): boolean {
   return editable !== null && editable.getAttribute('contenteditable') !== 'false';
 }
 
+const PHYSICAL_LETTERS: Record<string, string> = { KeyZ: 'z', KeyS: 's', KeyA: 'a', KeyY: 'y' };
+
 /** The Latin letter of the key; a layout with other letters (ru, uk) is read by the physical key. */
 function letterOf(event: KeyboardEvent): string | null {
   if (/^[a-z]$/i.test(event.key)) return event.key.toLowerCase();
   if (!/^\p{L}$/u.test(event.key)) return null;
-  if (event.code === 'KeyZ') return 'z';
-  if (event.code === 'KeyS') return 's';
+  return PHYSICAL_LETTERS[event.code] ?? null;
+}
+
+/**
+ * The physical key first (a layout with other letters says something else in `key`); the sign as well,
+ * for a layout that has it on another key (German `+`).
+ */
+function zoomKeyOf(event: KeyboardEvent): 'zoomIn' | 'zoomOut' | 'zoomReset' | null {
+  if (event.code === 'Equal' || event.code === 'NumpadAdd') return 'zoomIn';
+  if (event.code === 'Minus' || event.code === 'NumpadSubtract') return 'zoomOut';
+  if (event.code === 'Digit0' || event.code === 'Numpad0') return 'zoomReset';
+  if (event.key === '+' || event.key === '=') return 'zoomIn';
+  if (event.key === '-') return 'zoomOut';
   return null;
 }
 
 /**
- * Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z redo, Ctrl/Cmd+S save. Save is always the editor's, in a field
- * too; undo and redo are left to the system while the focus is in a field, and do not touch the sheet under a modal window.
+ * Ctrl/Cmd with =, +, − or 0: the keys of the page's own zoom, whatever the focus is on. Shift is part
+ * of '+' on many layouts, but not of the others.
  */
-export function shortcutFor(event: KeyboardEvent): ShortcutAction | null {
-  if (!(event.ctrlKey || event.metaKey) || event.altKey) return null;
-  const letter = letterOf(event);
-  if (letter === 's') return event.shiftKey ? null : 'save';
-  if (letter !== 'z' || isEditable(event.target) || isOverlayOpen()) return null;
-  return event.shiftKey ? 'redo' : 'undo';
+function zoomActionOf(event: KeyboardEvent): 'zoomIn' | 'zoomOut' | 'zoomReset' | null {
+  if (event.altKey || !(event.ctrlKey || event.metaKey)) return null;
+  const zoom = zoomKeyOf(event);
+  if (zoom === 'zoomIn') return zoom;
+  return event.shiftKey ? null : zoom;
 }
 
-/** Listens on the window while mounted; a handled key has its default action cancelled. */
+/**
+ * Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z and Ctrl+Y redo, Ctrl/Cmd+S save, Ctrl/Cmd+A select all,
+ * Ctrl/Cmd+= / − / 0 zoom, Shift+1 fit. Save is always the editor's, in a field too; everything else
+ * is left to the system while the focus is in a field, and does not touch the sheet under a modal window.
+ */
+export function shortcutFor(event: KeyboardEvent): ShortcutAction | null {
+  if (event.altKey) return null;
+  const withCommandKey = event.ctrlKey || event.metaKey;
+  const letter = withCommandKey ? letterOf(event) : null;
+  if (letter === 's') return event.shiftKey ? null : 'save';
+  const isFit = !withCommandKey && event.shiftKey && event.code === 'Digit1';
+  if (!withCommandKey && !isFit) return null;
+  if (isEditable(event.target) || isOverlayOpen()) return null;
+  if (isFit) return 'zoomFit';
+
+  if (letter === 'z') return event.shiftKey ? 'redo' : 'undo';
+  // Cmd+Y is not redo: it is Ctrl+Y that every platform knows
+  if (letter === 'y') return event.ctrlKey && !event.metaKey && !event.shiftKey ? 'redo' : null;
+  if (letter === 'a') return event.shiftKey ? null : 'selectAll';
+  if (letter !== null) return null;
+  return zoomActionOf(event);
+}
+
+/**
+ * Listens on the window while mounted; a handled key has its default action cancelled. So are the zoom
+ * keys that are not handled (in a field, under a dialog): the page itself must not zoom.
+ */
 export function useEditorShortcuts(handlers: Record<ShortcutAction, () => void>) {
   const latest = useRef(handlers);
   useEffect(() => {
@@ -41,7 +80,11 @@ export function useEditorShortcuts(handlers: Record<ShortcutAction, () => void>)
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const action = shortcutFor(event);
-      if (action === null) return;
+      if (action === null) {
+        // the browser and the webview zoom the whole page with these keys, in a field and under a dialog too
+        if (zoomActionOf(event) !== null) event.preventDefault();
+        return;
+      }
       event.preventDefault();
       latest.current[action]();
     };

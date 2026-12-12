@@ -88,6 +88,56 @@ describe('TopBar', () => {
     expect(screen.getByRole('button', { name: 'Повторить' })).toBe(screen.getByTestId('btn-redo'));
   });
 
+  describe('сочетания клавиш в подсказках', () => {
+    const platform = (name: string) =>
+      Object.defineProperty(navigator, 'platform', { value: name, configurable: true });
+    afterEach(() => void Reflect.deleteProperty(navigator, 'platform'));
+
+    it.each([
+      ['btn-undo', 'Отменить (Ctrl+Z)'],
+      ['btn-redo', 'Повторить (Ctrl+Y)'],
+      ['btn-save', 'Сохранить (Ctrl+S)'],
+    ])('%s на платформе не-Apple: «%s»', async (id, tip) => {
+      platform('Win32');
+      setup();
+      await userEvent.hover(screen.getByTestId(id));
+      expect((await screen.findAllByText(tip)).length).toBeGreaterThan(0);
+    });
+
+    it.each([
+      ['btn-undo', 'Отменить (⌘Z)'],
+      ['btn-redo', 'Повторить (⇧⌘Z)'],
+      ['btn-save', 'Сохранить (⌘S)'],
+    ])('%s на Apple: «%s»', async (id, tip) => {
+      platform('MacIntel');
+      setup();
+      await userEvent.hover(screen.getByTestId(id));
+      expect((await screen.findAllByText(tip)).length).toBeGreaterThan(0);
+    });
+
+    it('у каждой из трёх кнопок есть aria-keyshortcuts, подпись не меняется', () => {
+      platform('Win32');
+      setup();
+      expect(screen.getByTestId('btn-undo').getAttribute('aria-keyshortcuts')).toBe('Control+Z');
+      expect(screen.getByTestId('btn-redo').getAttribute('aria-keyshortcuts')).toBe(
+        'Control+Y Control+Shift+Z',
+      );
+      expect(screen.getByTestId('btn-save').getAttribute('aria-keyshortcuts')).toBe('Control+S');
+      expect(screen.getByRole('button', { name: 'Отменить' })).toBe(screen.getByTestId('btn-undo'));
+      expect(screen.getByTestId('btn-save').textContent).toBe('Сохранить');
+    });
+
+    it('на Apple aria-keyshortcuts называет Meta', () => {
+      platform('MacIntel');
+      setup();
+      expect(screen.getByTestId('btn-undo').getAttribute('aria-keyshortcuts')).toBe('Meta+Z');
+      expect(screen.getByTestId('btn-redo').getAttribute('aria-keyshortcuts')).toBe(
+        'Meta+Shift+Z Control+Y',
+      );
+      expect(screen.getByTestId('btn-save').getAttribute('aria-keyshortcuts')).toBe('Meta+S');
+    });
+  });
+
   it('кнопка настроек стоит последней, после «Экспорт», и имеет подпись из переводов', () => {
     setup();
     const settings = screen.getByRole('button', { name: 'Настройки' });

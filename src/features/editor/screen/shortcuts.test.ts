@@ -27,14 +27,14 @@ describe('shortcutFor', () => {
     expect(shortcutFor(press({ key: 'z' }))).toBeNull();
     expect(shortcutFor(press({ key: 's' }))).toBeNull();
     expect(shortcutFor(press({ key: 'z', ctrlKey: true, altKey: true }))).toBeNull();
-    expect(shortcutFor(press({ key: 'a', ctrlKey: true }))).toBeNull();
+    expect(shortcutFor(press({ key: 'q', ctrlKey: true }))).toBeNull();
     expect(shortcutFor(press({ key: 's', ctrlKey: true, shiftKey: true }))).toBeNull();
   });
 
   it('reads a layout with other letters by the physical key', () => {
     expect(shortcutFor(press({ key: 'я', code: 'KeyZ', ctrlKey: true }))).toBe('undo');
     expect(shortcutFor(press({ key: 'ы', code: 'KeyS', ctrlKey: true }))).toBe('save');
-    expect(shortcutFor(press({ key: 'ф', code: 'KeyA', ctrlKey: true }))).toBeNull();
+    expect(shortcutFor(press({ key: 'й', code: 'KeyQ', ctrlKey: true }))).toBeNull();
     // not a letter: the key code of another layout must not trigger it
     expect(shortcutFor(press({ key: ';', code: 'KeyZ', ctrlKey: true }))).toBeNull();
   });
@@ -109,12 +109,150 @@ describe('shortcutFor', () => {
       );
     });
   });
+  describe('select all', () => {
+    it('is Ctrl or Cmd+A outside a field, in a Latin layout and by the physical key', () => {
+      expect(shortcutFor(press({ key: 'a', ctrlKey: true }))).toBe('selectAll');
+      expect(shortcutFor(press({ key: 'A', metaKey: true }))).toBe('selectAll');
+      expect(shortcutFor(press({ key: 'ф', code: 'KeyA', ctrlKey: true }))).toBe('selectAll');
+      expect(shortcutFor(press({ key: 'і', code: 'KeyS', ctrlKey: true }))).toBe('save');
+    });
+
+    it('is not A without Ctrl or Cmd, with Shift or Alt', () => {
+      expect(shortcutFor(press({ key: 'a' }))).toBeNull();
+      expect(shortcutFor(press({ key: 'a', ctrlKey: true, shiftKey: true }))).toBeNull();
+      expect(shortcutFor(press({ key: 'a', ctrlKey: true, altKey: true }))).toBeNull();
+    });
+
+    it.each(['<input />', '<textarea></textarea>', '<div contenteditable="true"></div>'])(
+      'leaves the text of a field (%s) to the system',
+      (html) => {
+        expect(shortcutFor(press({ key: 'a', ctrlKey: true }, field(html)))).toBeNull();
+        expect(
+          shortcutFor(press({ key: 'ф', code: 'KeyA', metaKey: true }, field(html))),
+        ).toBeNull();
+      },
+    );
+  });
+
+  describe('redo with Ctrl+Y', () => {
+    it('is Ctrl+Y on any platform, also by the physical key; Cmd+Y is not redo', () => {
+      expect(shortcutFor(press({ key: 'y', ctrlKey: true }))).toBe('redo');
+      expect(shortcutFor(press({ key: 'н', code: 'KeyY', ctrlKey: true }))).toBe('redo');
+      expect(shortcutFor(press({ key: 'y', metaKey: true }))).toBeNull();
+      expect(shortcutFor(press({ key: 'y', ctrlKey: true, shiftKey: true }))).toBeNull();
+      expect(shortcutFor(press({ key: 'y', ctrlKey: true, altKey: true }))).toBeNull();
+      expect(shortcutFor(press({ key: 'y' }))).toBeNull();
+    });
+
+    it('leaves Ctrl+Y to a field', () => {
+      expect(shortcutFor(press({ key: 'y', ctrlKey: true }, field('<input />')))).toBeNull();
+    });
+
+    it('keeps Ctrl and Cmd+Shift+Z', () => {
+      expect(shortcutFor(press({ key: 'Z', metaKey: true, shiftKey: true }))).toBe('redo');
+      expect(shortcutFor(press({ key: 'Z', ctrlKey: true, shiftKey: true }))).toBe('redo');
+    });
+  });
+
+  describe('zoom keys', () => {
+    it('Ctrl or Cmd with = or + zooms in, read by the physical key and by the sign', () => {
+      expect(shortcutFor(press({ key: '=', code: 'Equal', ctrlKey: true }))).toBe('zoomIn');
+      expect(shortcutFor(press({ key: '=', code: 'Equal', metaKey: true }))).toBe('zoomIn');
+      expect(shortcutFor(press({ key: '+', code: 'Equal', ctrlKey: true, shiftKey: true }))).toBe(
+        'zoomIn',
+      );
+      // a layout whose letters are not Latin: the key does not say '='
+      expect(shortcutFor(press({ key: 'ё', code: 'Equal', ctrlKey: true }))).toBe('zoomIn');
+      expect(shortcutFor(press({ key: '+', code: 'NumpadAdd', ctrlKey: true }))).toBe('zoomIn');
+      // a layout with + on another key (German)
+      expect(shortcutFor(press({ key: '+', code: 'BracketRight', ctrlKey: true }))).toBe('zoomIn');
+    });
+
+    it('Ctrl or Cmd with the minus zooms out', () => {
+      expect(shortcutFor(press({ key: '-', code: 'Minus', ctrlKey: true }))).toBe('zoomOut');
+      expect(shortcutFor(press({ key: '-', code: 'Minus', metaKey: true }))).toBe('zoomOut');
+      expect(shortcutFor(press({ key: 'ё', code: 'Minus', ctrlKey: true }))).toBe('zoomOut');
+      expect(shortcutFor(press({ key: '-', code: 'NumpadSubtract', ctrlKey: true }))).toBe(
+        'zoomOut',
+      );
+    });
+
+    it('Ctrl or Cmd+0 goes back to 100%, Shift+1 fits the sheet', () => {
+      expect(shortcutFor(press({ key: '0', code: 'Digit0', ctrlKey: true }))).toBe('zoomReset');
+      expect(shortcutFor(press({ key: '0', code: 'Digit0', metaKey: true }))).toBe('zoomReset');
+      expect(shortcutFor(press({ key: '0', code: 'Numpad0', ctrlKey: true }))).toBe('zoomReset');
+      expect(shortcutFor(press({ key: '!', code: 'Digit1', shiftKey: true }))).toBe('zoomFit');
+      // a layout where Shift+1 is not '!'
+      expect(shortcutFor(press({ key: '1', code: 'Digit1', shiftKey: true }))).toBe('zoomFit');
+    });
+
+    it('does not take the keys without their modifier, or with another', () => {
+      expect(shortcutFor(press({ key: '=', code: 'Equal' }))).toBeNull();
+      expect(shortcutFor(press({ key: '-', code: 'Minus' }))).toBeNull();
+      expect(shortcutFor(press({ key: '0', code: 'Digit0' }))).toBeNull();
+      expect(shortcutFor(press({ key: '1', code: 'Digit1' }))).toBeNull();
+      expect(
+        shortcutFor(press({ key: '0', code: 'Digit0', ctrlKey: true, shiftKey: true })),
+      ).toBeNull();
+      expect(
+        shortcutFor(press({ key: '!', code: 'Digit1', shiftKey: true, ctrlKey: true })),
+      ).toBeNull();
+      expect(
+        shortcutFor(press({ key: '!', code: 'Digit1', shiftKey: true, metaKey: true })),
+      ).toBeNull();
+      expect(
+        shortcutFor(press({ key: '!', code: 'Digit1', shiftKey: true, altKey: true })),
+      ).toBeNull();
+      expect(
+        shortcutFor(press({ key: '=', code: 'Equal', ctrlKey: true, altKey: true })),
+      ).toBeNull();
+      expect(shortcutFor(press({ key: '2', code: 'Digit2', ctrlKey: true }))).toBeNull();
+    });
+
+    it('leaves the keys to a field (it types them)', () => {
+      const input = field('<input />');
+      expect(shortcutFor(press({ key: '=', code: 'Equal', ctrlKey: true }, input))).toBeNull();
+      expect(shortcutFor(press({ key: '-', code: 'Minus', ctrlKey: true }, input))).toBeNull();
+      expect(shortcutFor(press({ key: '0', code: 'Digit0', ctrlKey: true }, input))).toBeNull();
+      expect(shortcutFor(press({ key: '!', code: 'Digit1', shiftKey: true }, input))).toBeNull();
+    });
+  });
+
+  describe('under an overlay', () => {
+    const added: Element[] = [];
+    afterEach(() => {
+      added.splice(0).forEach((element) => element.remove());
+    });
+
+    it('select all and zoom are not the sheet’s while a dialog is open', () => {
+      const dialog = document.createElement('div');
+      dialog.setAttribute('role', 'dialog');
+      document.body.append(dialog);
+      added.push(dialog);
+      expect(shortcutFor(press({ key: 'a', ctrlKey: true }))).toBeNull();
+      expect(shortcutFor(press({ key: 'y', ctrlKey: true }))).toBeNull();
+      expect(shortcutFor(press({ key: '=', code: 'Equal', ctrlKey: true }))).toBeNull();
+      expect(shortcutFor(press({ key: '-', code: 'Minus', ctrlKey: true }))).toBeNull();
+      expect(shortcutFor(press({ key: '0', code: 'Digit0', ctrlKey: true }))).toBeNull();
+      expect(shortcutFor(press({ key: '!', code: 'Digit1', shiftKey: true }))).toBeNull();
+      expect(shortcutFor(press({ key: 's', ctrlKey: true }))).toBe('save');
+    });
+  });
 });
 
 describe('useEditorShortcuts', () => {
   afterEach(cleanup);
 
-  const handlers = () => ({ undo: vi.fn(), redo: vi.fn(), save: vi.fn() });
+  const handlers = () => ({
+    undo: vi.fn(),
+    redo: vi.fn(),
+    save: vi.fn(),
+    selectAll: vi.fn(),
+    zoomIn: vi.fn(),
+    zoomOut: vi.fn(),
+    zoomReset: vi.fn(),
+    zoomFit: vi.fn(),
+  });
   const key = (init: KeyboardEventInit) => {
     const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
     window.dispatchEvent(event);
@@ -130,10 +268,103 @@ describe('useEditorShortcuts', () => {
     expect(event.defaultPrevented).toBe(true);
   });
 
+  it.each([
+    ['a', { key: 'a', ctrlKey: true }, 'selectAll'],
+    ['y', { key: 'y', ctrlKey: true }, 'redo'],
+    ['=', { key: '=', code: 'Equal', metaKey: true }, 'zoomIn'],
+    ['-', { key: '-', code: 'Minus', ctrlKey: true }, 'zoomOut'],
+    ['0', { key: '0', code: 'Digit0', ctrlKey: true }, 'zoomReset'],
+    ['Shift+1', { key: '!', code: 'Digit1', shiftKey: true }, 'zoomFit'],
+  ] as const)(
+    '%s calls its handler once and cancels the page’s own action',
+    (_name, init, action) => {
+      const h = handlers();
+      renderHook(() => useEditorShortcuts(h));
+      const event = key(init);
+      expect(event.defaultPrevented).toBe(true);
+      for (const [name, handler] of Object.entries(h)) {
+        expect(handler).toHaveBeenCalledTimes(name === action ? 1 : 0);
+      }
+    },
+  );
+
+  it('does not cancel select-all in a field, nor take Shift+1 there', () => {
+    const h = handlers();
+    renderHook(() => useEditorShortcuts(h));
+    const input = field('<input />') as HTMLInputElement;
+    for (const init of [
+      { key: 'a', ctrlKey: true },
+      { key: '!', code: 'Digit1', shiftKey: true },
+    ]) {
+      const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
+      input.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+    }
+    expect(h.selectAll).not.toHaveBeenCalled();
+    expect(h.zoomFit).not.toHaveBeenCalled();
+  });
+
+  describe('the page’s own zoom keys are cancelled everywhere in the editor, the sheet is moved only outside fields and dialogs', () => {
+    const zoomKeys = [
+      { key: '=', code: 'Equal', ctrlKey: true },
+      { key: '+', code: 'Equal', metaKey: true, shiftKey: true },
+      { key: '+', code: 'NumpadAdd', ctrlKey: true },
+      { key: '-', code: 'Minus', ctrlKey: true },
+      { key: '-', code: 'NumpadSubtract', metaKey: true },
+      { key: '0', code: 'Digit0', ctrlKey: true },
+      { key: '0', code: 'Numpad0', metaKey: true },
+    ];
+    const noneCalled = (h: ReturnType<typeof handlers>) =>
+      Object.values(h).forEach((handler) => expect(handler).not.toHaveBeenCalled());
+
+    it.each(zoomKeys)('in a field: %o', (init) => {
+      const h = handlers();
+      renderHook(() => useEditorShortcuts(h));
+      const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
+      (field('<input />') as HTMLInputElement).dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+      noneCalled(h);
+    });
+
+    it.each(zoomKeys)('under a dialog: %o', (init) => {
+      const h = handlers();
+      renderHook(() => useEditorShortcuts(h));
+      const dialog = field('<div role="dialog"><button></button></div>');
+      try {
+        expect(key(init).defaultPrevented).toBe(true);
+        noneCalled(h);
+      } finally {
+        dialog.remove();
+      }
+    });
+
+    it('still leaves Ctrl+Shift+0 and Alt+= alone', () => {
+      const h = handlers();
+      renderHook(() => useEditorShortcuts(h));
+      expect(
+        key({ key: '0', code: 'Digit0', ctrlKey: true, shiftKey: true }).defaultPrevented,
+      ).toBe(false);
+      expect(key({ key: '=', code: 'Equal', ctrlKey: true, altKey: true }).defaultPrevented).toBe(
+        false,
+      );
+    });
+
+    it('Shift+1 in a field or under a dialog is plain typing', () => {
+      const h = handlers();
+      renderHook(() => useEditorShortcuts(h));
+      const dialog = field('<div role="dialog"></div>');
+      try {
+        expect(key({ key: '!', code: 'Digit1', shiftKey: true }).defaultPrevented).toBe(false);
+      } finally {
+        dialog.remove();
+      }
+    });
+  });
+
   it('leaves a key that is not the editor’s to the system', () => {
     const h = handlers();
     renderHook(() => useEditorShortcuts(h));
-    const event = key({ key: 'a', ctrlKey: true });
+    const event = key({ key: 'q', ctrlKey: true });
     expect(event.defaultPrevented).toBe(false);
     expect(h.undo).not.toHaveBeenCalled();
     expect(h.save).not.toHaveBeenCalled();

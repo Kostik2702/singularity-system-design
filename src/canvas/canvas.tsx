@@ -17,7 +17,17 @@ import { CanvasProvider, useHasCanvasProvider } from './canvas-api';
 import { FlowEdge } from './flow-edge';
 import { FLOW_EDGE_TYPE, LOOP_EDGE_TYPE } from './flow-edges';
 import { FLOW_NODE_TYPE } from './flow-nodes';
-import { DOT_GAP, DOT_RADIUS, EDGE_STROKE_SELECTED, FIT_VIEW_MAX_ZOOM, SNAP_STEP } from './metrics';
+import {
+  DOT_GAP,
+  DOT_RADIUS,
+  DOTS_MIN_ZOOM,
+  EDGE_STROKE_SELECTED,
+  FIT_VIEW_MAX_ZOOM,
+  SNAP_STEP,
+  ZOOM_MAX,
+  ZOOM_MIN,
+} from './metrics';
+import { PanHint, usePanHint } from './pan-hint';
 import { SchemaNode } from './schema-node';
 import { SelfLoopEdge } from './self-loop-edge';
 import { useLatest, useSheetController } from './sheet-controller';
@@ -27,6 +37,8 @@ const NODE_TYPES: NodeTypes = { [FLOW_NODE_TYPE]: SchemaNode };
 const EDGE_TYPES: EdgeTypes = { [FLOW_EDGE_TYPE]: FlowEdge, [LOOP_EDGE_TYPE]: SelfLoopEdge };
 const SNAP_GRID: [number, number] = [SNAP_STEP, SNAP_STEP];
 const DELETE_KEYS = ['Delete', 'Backspace'];
+// Shift adds to the selection like Cmd/Ctrl does; it is also the key of the box, which needs a drag
+const MULTI_SELECT_KEYS = ['Meta', 'Control', 'Shift'];
 const FIT_VIEW_OPTIONS = { maxZoom: FIT_VIEW_MAX_ZOOM };
 const PRO_OPTIONS = { hideAttribution: true };
 // How long the view must hold still before the sheet counts as placed.
@@ -89,6 +101,21 @@ function SettledSignal({ empty, onSettled }: { empty: boolean; onSettled: () => 
   return null;
 }
 
+/** The dots are left out where they would crowd: below `DOTS_MIN_ZOOM` they are a haze under the nodes. */
+function SheetBackground() {
+  const dotted = useViewportStore((state) => state.transform[2] >= DOTS_MIN_ZOOM);
+  if (!dotted) return null;
+  return (
+    <Background
+      variant={BackgroundVariant.Dots}
+      gap={DOT_GAP}
+      size={DOT_RADIUS * 2}
+      color="var(--color-grid)"
+      bgColor="var(--color-canvas)"
+    />
+  );
+}
+
 function logRejected(error: ModelError): void {
   console.error(error);
 }
@@ -126,6 +153,7 @@ function Sheet({
     onDragOver,
     onDrop,
   } = useSheetController(onCommandRejected, keepClearOf);
+  const panHint = usePanHint();
 
   return (
     <SheetContextProvider handles={handles} sendWaypoints={sendWaypoints} labelLayer={labelLayer}>
@@ -151,17 +179,17 @@ function Sheet({
         onDrop={onDrop}
         snapToGrid
         zoomOnDoubleClick={false}
+        minZoom={ZOOM_MIN}
+        maxZoom={ZOOM_MAX}
+        multiSelectionKeyCode={MULTI_SELECT_KEYS}
+        onMove={panHint.onMove}
+        onSelectionStart={panHint.onBoxSelect}
         snapGrid={SNAP_GRID}
         fitView={fitOnOpen}
         fitViewOptions={FIT_VIEW_OPTIONS}
       >
-        <Background
-          variant={BackgroundVariant.Dots}
-          gap={DOT_GAP}
-          size={DOT_RADIUS * 2}
-          color="var(--color-grid)"
-          bgColor="var(--color-canvas)"
-        />
+        <SheetBackground />
+        {panHint.visible && <PanHint />}
         <ViewportMark />
         {onSettled && <SettledSignal empty={nodes.length === 0} onSettled={onSettled} />}
       </ReactFlow>

@@ -23,13 +23,24 @@ async function expectClear(page: Page, node: ReturnType<Page['locator']>, label:
 const num = async (page: Page, id: string) =>
   Number(((await tid(page, id).textContent()) ?? '').replace(/[^0-9]/g, ''));
 
+/**
+ * Presses the zoom button until the first level at or beyond the target (below it when zooming out,
+ * above it when zooming in). The steps are 1.2x, so 50 is not always a level (UX-04: the range is 25-200,
+ * the way down from 100 gives 48). A disabled button is never clicked.
+ */
 async function zoomTo(page: Page, target: number) {
-  const btn = page.getByRole('button', {
-    name: target > 100 ? 'Zoom in' : 'Zoom out',
-    exact: true,
-  });
-  for (let i = 0; i < 20 && (await num(page, 'zoom-level')) !== target; i++) await btn.click();
-  expect(await num(page, 'zoom-level')).toBe(target);
+  const out = target < 100;
+  const btn = page.getByRole('button', { name: out ? 'Zoom out' : 'Zoom in', exact: true });
+  const reached = async () => {
+    const level = await num(page, 'zoom-level');
+    return out ? level <= target : level >= target;
+  };
+  for (let i = 0; i < 20 && !(await reached()) && (await btn.isEnabled()); i++) await btn.click();
+  expect(await reached(), `zoom-level ${await num(page, 'zoom-level')} reaches ${target}`).toBe(
+    true,
+  );
+  // the case keeps its meaning: the level is near the target, not at the far end of the range
+  expect(Math.abs((await num(page, 'zoom-level')) - target)).toBeLessThanOrEqual(target * 0.2);
 }
 
 const VIEWPORTS = [

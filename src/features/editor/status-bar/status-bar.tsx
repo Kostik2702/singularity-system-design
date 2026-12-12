@@ -13,6 +13,9 @@ export interface StatusBarProps {
   nodeCount: number;
   edgeCount: number;
   zoomPercent: number;
+  /** False at the end of the zoom range: the button of that direction is off. */
+  canZoomIn: boolean;
+  canZoomOut: boolean;
   onZoomIn(): void;
   onZoomOut(): void;
   onFit(): void;
@@ -37,6 +40,8 @@ export function StatusBar({
   nodeCount,
   edgeCount,
   zoomPercent,
+  canZoomIn,
+  canZoomOut,
   onZoomIn,
   onZoomOut,
   onFit,
@@ -69,13 +74,16 @@ export function StatusBar({
       </span>
       <span data-testid="node-count">{t('count.nodes', { count: nodeCount })}</span>
       <span data-testid="edge-count">{t('count.edges', { count: edgeCount })}</span>
+      <span data-testid="box-select-hint">{t('editor.status.boxSelectHint')}</span>
       <div className="flex-1" />
       <div className="flex items-center gap-1">
         <IconButton
           icon="minus"
           size={24}
           aria-label={t('editor.status.zoomOut')}
+          data-testid="zoom-out"
           radius="sm"
+          disabled={!canZoomOut}
           onClick={onZoomOut}
         />
         <span data-testid="zoom-level" className="min-w-10 text-center text-text">
@@ -85,7 +93,9 @@ export function StatusBar({
           icon="plus"
           size={24}
           aria-label={t('editor.status.zoomIn')}
+          data-testid="zoom-in"
           radius="sm"
+          disabled={!canZoomIn}
           onClick={onZoomIn}
         />
         <Button variant="quiet" size="xs" radius="sm" onClick={onFit}>

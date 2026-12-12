@@ -309,6 +309,76 @@ describe('SessionView: reset of the bends from the inspector', () => {
   });
 });
 
+describe('SessionView: keys of the sheet', () => {
+  const press = (init: KeyboardEventInit, target: Element = document.body) => {
+    const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
+    act(() => void target.dispatchEvent(event));
+    return event;
+  };
+
+  it('Ctrl+A selects every node and edge and cancels the selection of the text', async () => {
+    const store = await setup();
+    const event = press({ key: 'a', ctrlKey: true });
+    expect(store.getState().selection).toEqual({ nodes: ['a', 'b'], edges: ['e'] });
+    expect(event.defaultPrevented).toBe(true);
+    expect(screen.getByTestId('inspector-count').textContent).toMatch(/2/);
+  });
+
+  it('Cmd+A on a layout with other letters selects by the physical key', async () => {
+    const store = await setup();
+    press({ key: 'ф', code: 'KeyA', metaKey: true });
+    expect(store.getState().selection).toEqual({ nodes: ['a', 'b'], edges: ['e'] });
+  });
+
+  it('Ctrl+A in the name field of the inspector leaves the selection and the text to the field', async () => {
+    const store = await setup();
+    act(() => store.getState().select({ nodes: ['a'], edges: [] }));
+    const field = screen.getByTestId('inspector-name');
+    const event = press({ key: 'a', ctrlKey: true }, field);
+    expect(store.getState().selection).toEqual({ nodes: ['a'], edges: [] });
+    expect(event.defaultPrevented).toBe(false);
+  });
+
+  it('Ctrl+A under an open dialog leaves the selection alone', async () => {
+    const store = await setup();
+    const dialog = document.createElement('div');
+    dialog.setAttribute('role', 'dialog');
+    document.body.append(dialog);
+    try {
+      press({ key: 'a', ctrlKey: true });
+      expect(store.getState().selection).toEqual({ nodes: [], edges: [] });
+    } finally {
+      dialog.remove();
+    }
+  });
+
+  it('Ctrl+Y redoes what Ctrl+Z took back', async () => {
+    const store = await setup();
+    act(() => {
+      store.getState().dispatch({ type: 'moveNodes', moves: [{ id: 'a', x: 30, y: 30 }] });
+    });
+    press({ key: 'z', ctrlKey: true });
+    expect(store.getState().schema.layout.nodes.a).toEqual({ x: 0, y: 0 });
+    press({ key: 'y', ctrlKey: true });
+    expect(store.getState().schema.layout.nodes.a).toEqual({ x: 30, y: 30 });
+  });
+
+  it.each([
+    ['zoom in', { key: '=', code: 'Equal', ctrlKey: true }],
+    ['zoom out', { key: '-', code: 'Minus', metaKey: true }],
+    ['100%', { key: '0', code: 'Digit0', ctrlKey: true }],
+    ['fit', { key: '!', code: 'Digit1', shiftKey: true }],
+  ])('the key of %s does not reach the page’s own zoom', async (_name, init) => {
+    await setup();
+    expect(press(init).defaultPrevented).toBe(true);
+  });
+
+  it('the zoom buttons are on in the middle of the range', async () => {
+    await setup();
+    expect(seen.props.statusBar).toMatchObject({ canZoomIn: true, canZoomOut: true });
+  });
+});
+
 describe('SessionView: what draws the inspector', () => {
   /** Opens the editor with a, b, e (a to b) and, apart from them, c, d and f (c to d), a selection on top. */
   async function open(selection: EditorSelection) {

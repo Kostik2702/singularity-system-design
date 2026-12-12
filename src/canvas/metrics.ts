@@ -44,6 +44,14 @@ export const EDGE_LABEL_RADIUS = 4;
 
 /** The initial view never zooms in past 100%. */
 export const FIT_VIEW_MAX_ZOOM = 1;
+/** The range of the zoom: 25% to 200%. At 25% a sheet of 30 nodes spread over 3000×2000 fits one screen. */
+export const ZOOM_MIN = 0.25;
+export const ZOOM_MAX = 2;
+/**
+ * Below this the background dots are not drawn: the gap of 24 would shrink under 12 px and the dots
+ * (2 px across at 100%) would be a grey haze under the nodes. 12 px was the tightest gap at the old minimum.
+ */
+export const DOTS_MIN_ZOOM = 0.5;
 
 export function snapToGrid(value: number): number {
   const snapped = Math.round(value / SNAP_STEP) * SNAP_STEP;

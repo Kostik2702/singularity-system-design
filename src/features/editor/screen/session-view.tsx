@@ -1,4 +1,12 @@
-import { memo, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps } from 'react';
+import {
+  memo,
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ComponentProps,
+} from 'react';
 import { Canvas, CanvasProvider, useCanvasApi, useClearPlacement } from '../../../canvas';
 import { EditorProvider, useEditor, type EditorStore } from '../../../editor';
 import { useTranslation } from '../../../i18n';
@@ -95,7 +103,25 @@ function SessionContent({ model, session, autosave, onToggleAutosave }: SessionV
   const schemaName = schemas[entryIndex]?.name ?? sheetName;
 
   const commands = useSessionCommands({ session, busy, report, canvas, sheetRef, cornerAt });
-  useEditorShortcuts({ undo: commands.undo, redo: commands.redo, save: commands.save });
+  const selectAll = useCallback(() => {
+    // while the sheet is being switched the store is the old one's: nothing to select there
+    if (busy) return;
+    const { schema, select } = store.getState();
+    select({
+      nodes: schema.nodes.map((node) => node.id),
+      edges: schema.edges.map((edge) => edge.id),
+    });
+  }, [store, busy]);
+  useEditorShortcuts({
+    undo: commands.undo,
+    redo: commands.redo,
+    save: commands.save,
+    selectAll,
+    zoomIn: canvas.zoomIn,
+    zoomOut: canvas.zoomOut,
+    zoomReset: canvas.zoomReset,
+    zoomFit: canvas.fitView,
+  });
 
   return (
     <EditorLayout
@@ -167,6 +193,8 @@ function SessionContent({ model, session, autosave, onToggleAutosave }: SessionV
             nodeCount={nodeCount}
             edgeCount={edgeCount}
             zoomPercent={canvas.zoomPercent}
+            canZoomIn={canvas.canZoomIn}
+            canZoomOut={canvas.canZoomOut}
             onZoomIn={canvas.zoomIn}
             onZoomOut={canvas.zoomOut}
             onFit={canvas.fitView}

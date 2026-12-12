@@ -1,13 +1,18 @@
 import { ReactFlowProvider, useReactFlow, useViewportStore } from '@xyflow/react';
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import type { Point } from './geometry';
-import { FIT_VIEW_MAX_ZOOM } from './metrics';
+import { FIT_VIEW_MAX_ZOOM, ZOOM_MAX, ZOOM_MIN } from './metrics';
 
 export interface CanvasApi {
   /** Current zoom, 100 = 1:1. */
   zoomPercent: number;
+  /** False at the end of the range: the button of that direction has nothing to do. */
+  canZoomIn: boolean;
+  canZoomOut: boolean;
   zoomIn: () => void;
   zoomOut: () => void;
+  /** Back to 100%. */
+  zoomReset: () => void;
   fitView: () => void;
   /**
    * A point of the screen (client coordinates) as a point of the sheet. The result is snapped to
@@ -15,6 +20,9 @@ export interface CanvasApi {
    */
   screenToSheet: (point: Point) => Point;
 }
+
+// d3 clamps to the extent exactly; the margin is for a zoom that went through arithmetic
+const ZOOM_EPSILON = 1e-6;
 
 const CanvasContext = createContext(false);
 
@@ -39,8 +47,11 @@ export function useCanvasApi(): CanvasApi {
   return useMemo(
     () => ({
       zoomPercent: Math.round(zoom * 100),
+      canZoomIn: zoom < ZOOM_MAX - ZOOM_EPSILON,
+      canZoomOut: zoom > ZOOM_MIN + ZOOM_EPSILON,
       zoomIn: () => void flow.zoomIn(),
       zoomOut: () => void flow.zoomOut(),
+      zoomReset: () => void flow.zoomTo(1),
       fitView: () => void flow.fitView({ maxZoom: FIT_VIEW_MAX_ZOOM }),
       screenToSheet: (point) => flow.screenToFlowPosition(point),
     }),

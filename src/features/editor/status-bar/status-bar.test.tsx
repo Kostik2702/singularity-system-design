@@ -12,7 +12,16 @@ afterEach(cleanup);
 
 function setup(
   over: Partial<
-    Pick<StatusBarProps, 'saveState' | 'autosave' | 'nodeCount' | 'edgeCount' | 'zoomPercent'>
+    Pick<
+      StatusBarProps,
+      | 'saveState'
+      | 'autosave'
+      | 'nodeCount'
+      | 'edgeCount'
+      | 'zoomPercent'
+      | 'canZoomIn'
+      | 'canZoomOut'
+    >
   > = {},
 ) {
   const fns = {
@@ -27,6 +36,8 @@ function setup(
     nodeCount: 8,
     edgeCount: 6,
     zoomPercent: 100,
+    canZoomIn: true,
+    canZoomOut: true,
     ...fns,
     ...over,
   };
@@ -201,6 +212,34 @@ describe('StatusBar: автосохранение и масштаб', () => {
     expect(text('zoom-level')).toBe('50%');
   });
 
+  it('подсказка про рамку с Shift всегда видна в строке состояния', () => {
+    setup();
+    expect(text('box-select-hint')).toBe('Рамка выделения: Shift + перетаскивание.');
+  });
+
+  it('кнопки масштаба включены внутри диапазона', () => {
+    setup({ zoomPercent: 100 });
+    expect((screen.getByTestId('zoom-out') as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByTestId('zoom-in') as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('«−» выключена на минимуме, «+» остаётся включённой, и нажатие на неё не вызывает обработчик', async () => {
+    const p = setup({ zoomPercent: 25, canZoomOut: false });
+    const out = screen.getByTestId('zoom-out') as HTMLButtonElement;
+    expect(out.disabled).toBe(true);
+    expect((screen.getByTestId('zoom-in') as HTMLButtonElement).disabled).toBe(false);
+    await userEvent.click(out);
+    expect(p.onZoomOut).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByTestId('zoom-in'));
+    expect(p.onZoomIn).toHaveBeenCalledTimes(1);
+  });
+
+  it('«+» выключена на максимуме, «−» остаётся включённой', () => {
+    setup({ zoomPercent: 200, canZoomIn: false });
+    expect((screen.getByTestId('zoom-in') as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByTestId('zoom-out') as HTMLButtonElement).disabled).toBe(false);
+  });
+
   it('в псевдоязыке весь текст и все подписи идут через t (кроме процента)', () => {
     cleanup();
     window.history.replaceState({}, '', '/?lang=qps');
@@ -212,7 +251,7 @@ describe('StatusBar: автосохранение и масштаб', () => {
       const s = (n.textContent ?? '').trim();
       if (s && s !== '100' && s !== '%') raw.push(s);
     }
-    expect(raw.length).toBe(5);
+    expect(raw.length).toBe(6);
     expect(raw.filter((s) => !/^⟦.*⟧$/.test(s))).toEqual([]);
     const labels = [...container.querySelectorAll('[aria-label]')].map((e) =>
       e.getAttribute('aria-label'),

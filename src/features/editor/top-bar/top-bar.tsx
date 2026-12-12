@@ -4,6 +4,7 @@ import { Button } from '../../../ui/components/button';
 import { Icon } from '../../../ui/components/icon';
 import { IconButton } from '../../../ui/components/icon-button';
 import { Tooltip } from '../../../ui/components/tooltip';
+import { ariaKeyShortcuts, withShortcut } from '../screen/shortcut-label';
 
 const AUTOFOCUS_GRACE_MS = 400;
 
@@ -84,28 +85,36 @@ export function TopBar(props: TopBarProps) {
       <div className="flex-1" />
       {props.schemaName === undefined ? null : (
         <>
-          <Tooltip content={t('editor.topBar.undo')}>
+          <Tooltip content={withShortcut(t('editor.topBar.undo'), 'undo')}>
             <IconButton
               icon="undo"
               aria-label={t('editor.topBar.undo')}
+              aria-keyshortcuts={ariaKeyShortcuts('undo')}
               data-testid="btn-undo"
               disabled={!props.canUndo}
               onClick={props.onUndo}
             />
           </Tooltip>
-          <Tooltip content={t('editor.topBar.redo')}>
+          <Tooltip content={withShortcut(t('editor.topBar.redo'), 'redo')}>
             <IconButton
               icon="redo"
               aria-label={t('editor.topBar.redo')}
+              aria-keyshortcuts={ariaKeyShortcuts('redo')}
               data-testid="btn-redo"
               disabled={!props.canRedo}
               onClick={props.onRedo}
             />
           </Tooltip>
-          <Button data-testid="btn-save" onClick={props.onSave}>
-            <Icon name="save" />
-            {t('common.save')}
-          </Button>
+          <Tooltip content={withShortcut(t('common.save'), 'save')}>
+            <Button
+              data-testid="btn-save"
+              aria-keyshortcuts={ariaKeyShortcuts('save')}
+              onClick={props.onSave}
+            >
+              <Icon name="save" />
+              {t('common.save')}
+            </Button>
+          </Tooltip>
           <Button
             variant="primary"
             className="font-semibold"

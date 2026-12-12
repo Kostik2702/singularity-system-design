@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { darkTokens, lightTokens } from '../ui/tokens/read-tokens';
 import {
   DOT_GAP,
+  DOTS_MIN_ZOOM,
   EDGE_CORNER_RADIUS,
   EDGE_DASH,
   EDGE_LABEL_PADDING,
@@ -18,6 +19,8 @@ import {
   SNAP_STEP,
   SPACING_STEP,
   WAYPOINT_LARGE_STEP,
+  ZOOM_MAX,
+  ZOOM_MIN,
   snapToGrid,
 } from './metrics';
 
@@ -46,6 +49,20 @@ describe('canvas metrics vs design tokens', () => {
   ])('%s is %i, a whole number of steps', (_name, value, expected) => {
     expect(value).toBe(expected);
     expect(value % px(darkTokens['--spacing'])).toBe(0);
+  });
+});
+
+describe('zoom range', () => {
+  it('is 25% to 200%', () => {
+    expect(ZOOM_MIN).toBe(0.25);
+    expect(ZOOM_MAX).toBe(2);
+  });
+
+  it('the background dots stay at least as far apart on the screen as at the old 50% minimum', () => {
+    expect(DOTS_MIN_ZOOM).toBeGreaterThanOrEqual(0.5);
+    expect(DOTS_MIN_ZOOM).toBeGreaterThan(ZOOM_MIN);
+    expect(DOTS_MIN_ZOOM).toBeLessThanOrEqual(1);
+    expect(DOT_GAP * DOTS_MIN_ZOOM).toBeGreaterThanOrEqual(12);
   });
 });
 
