@@ -17,6 +17,8 @@ function makeWork(overrides: Partial<UnsavedWork> = {}): UnsavedWork {
     lastError: () => null,
     flush: async () => {},
     save: async () => {},
+    freeze: () => {},
+    unfreeze: () => {},
     ...overrides,
   };
 }

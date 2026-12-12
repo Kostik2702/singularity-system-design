@@ -5,6 +5,7 @@ const probe = vi.hoisted(() => ({
   pathModuleLoaded: 0,
   windowHandler: null as null | ((request: unknown) => Promise<void>),
   unlisten: vi.fn(),
+  destroy: vi.fn(),
   dialogModuleLoaded: 0,
   open: vi.fn(),
 }));
@@ -15,6 +16,7 @@ vi.mock('@tauri-apps/api/window', () => ({
       probe.windowHandler = handler;
       return probe.unlisten;
     },
+    destroy: () => probe.destroy(),
   }),
 }));
 
@@ -57,6 +59,7 @@ beforeEach(async () => {
   probe.windowHandler = null;
   probe.dialogModuleLoaded = 0;
   probe.open.mockReset();
+  probe.destroy.mockReset();
   ({ loadPlatform, MemoryStorage, pickDirectory } = await freshModules());
 });
 
@@ -97,6 +100,18 @@ describe('loadPlatform', () => {
     expect(probe.dialogModuleLoaded).toBe(1);
   });
 
+  /** A close request as the window API hands it over: `preventDefault` is remembered, as there. */
+  const windowRequest = () => {
+    const request = {
+      prevented: 0,
+      preventDefault: () => {
+        request.prevented += 1;
+      },
+      isPreventDefault: () => request.prevented > 0,
+    };
+    return request;
+  };
+
   it('inside a Tauri window hands the close requests of the window to the handler', async () => {
     Object.assign(window, { __TAURI_INTERNALS__: {} });
     const platform = await loadPlatform();
@@ -108,13 +123,8 @@ describe('loadPlatform', () => {
           finish = resolve;
         }),
     );
-    const unlisten = await platform.onCloseRequested!(handler);
-    let prevented = 0;
-    const request = {
-      preventDefault: () => {
-        prevented += 1;
-      },
-    };
+    const unlisten = await platform.onCloseRequested!(handler, vi.fn());
+    const request = windowRequest();
     let settled = false;
     const answer = probe.windowHandler!(request).then(() => {
       settled = true;
@@ -124,11 +134,87 @@ describe('loadPlatform', () => {
     // The window decides by the moment the handler settles, so the platform must not settle earlier.
     await Promise.resolve();
     expect(settled).toBe(false);
-    expect(prevented).toBe(1);
+    expect(request.prevented).toBe(1);
     finish();
     await answer;
     expect(settled).toBe(true);
     expect(unlisten).toBe(probe.unlisten);
+    // the handler kept the window: nothing closes it
+    expect(probe.destroy).not.toHaveBeenCalled();
+  });
+
+  // SSD-326: the window API destroys the window after the handler with no catch; the platform does it
+  // itself, so that a refused `destroy` is seen.
+  describe('closing the window after the handler', () => {
+    it('not prevented: the platform destroys the window once, and the API is told it is handled', async () => {
+      Object.assign(window, { __TAURI_INTERNALS__: {} });
+      const platform = await loadPlatform();
+      const failed = vi.fn();
+      probe.destroy.mockResolvedValue(undefined);
+      await platform.onCloseRequested!(async () => {}, failed);
+      const request = windowRequest();
+
+      await probe.windowHandler!(request);
+
+      expect(probe.destroy).toHaveBeenCalledTimes(1);
+      // the API's own `destroy` after the handler must not run a second time
+      expect(request.prevented).toBe(1);
+      expect(failed).not.toHaveBeenCalled();
+    });
+
+    it('destroy is refused: the failure is logged and reported, and the request still settles', async () => {
+      Object.assign(window, { __TAURI_INTERNALS__: {} });
+      const platform = await loadPlatform();
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const refusal = new Error('destroy refused');
+      probe.destroy.mockRejectedValue(refusal);
+      const failed = vi.fn();
+      await platform.onCloseRequested!(async () => {}, failed);
+
+      await expect(probe.windowHandler!(windowRequest())).resolves.toBeUndefined();
+
+      expect(failed).toHaveBeenCalledTimes(1);
+      expect(failed).toHaveBeenCalledWith(refusal);
+      expect(error).toHaveBeenCalledWith('The window could not be closed', refusal);
+      error.mockRestore();
+    });
+
+    // SSD-329: Tauri's IPC rejects a command with what the command returned as its error — a string
+    // (e.g. a missing `core:window:allow-destroy` permission), not an `Error`; any refusal counts.
+    it.each([
+      ['a string, as the IPC rejects', 'window.destroy not allowed'],
+      ['a plain object', { message: 'refused' }],
+    ])(
+      'destroy is refused with %s: the failure is still reported and the request settles',
+      async (_, refusal) => {
+        Object.assign(window, { __TAURI_INTERNALS__: {} });
+        const platform = await loadPlatform();
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+        probe.destroy.mockRejectedValue(refusal);
+        const failed = vi.fn();
+        await platform.onCloseRequested!(async () => {}, failed);
+
+        await expect(probe.windowHandler!(windowRequest())).resolves.toBeUndefined();
+
+        expect(probe.destroy).toHaveBeenCalledTimes(1);
+        expect(failed).toHaveBeenCalledTimes(1);
+        expect(failed).toHaveBeenCalledWith(refusal);
+        expect(error).toHaveBeenCalledWith('The window could not be closed', refusal);
+        error.mockRestore();
+      },
+    );
+
+    it('prevented by the handler: no destroy, no report', async () => {
+      Object.assign(window, { __TAURI_INTERNALS__: {} });
+      const platform = await loadPlatform();
+      const failed = vi.fn();
+      await platform.onCloseRequested!(async (request) => request.preventDefault(), failed);
+
+      await probe.windowHandler!(windowRequest());
+
+      expect(probe.destroy).not.toHaveBeenCalled();
+      expect(failed).not.toHaveBeenCalled();
+    });
   });
 
   it('in the browser without a parameter never touches sessionStorage', async () => {

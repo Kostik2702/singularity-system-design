@@ -37,7 +37,7 @@ export function useCloseGuard(
       window.addEventListener('beforeunload', guard.onBeforeUnload);
       return () => window.removeEventListener('beforeunload', guard.onBeforeUnload);
     }
-    const unlisten = platform.onCloseRequested(guard.onCloseRequest);
+    const unlisten = platform.onCloseRequested(guard.onCloseRequest, guard.onCloseFailed);
     unlisten.catch((error: unknown) => console.error('Close guard is not registered', error));
     return () => {
       void unlisten.then(

@@ -22,6 +22,8 @@ function makeWork(opts: { dirty?: boolean; failWrites?: boolean } = {}) {
     }),
     hasUnsavedChanges: () => dirty,
     lastError: () => error,
+    freeze: vi.fn(),
+    unfreeze: vi.fn(),
   };
   const write = async () => {
     if (!dirty) return;
@@ -666,7 +668,11 @@ describe('close guard: the work is frozen when the close is decided', () => {
       await save();
       calls.push('save');
     });
-    return Object.assign(work, { calls, freeze: vi.fn(() => void calls.push('freeze')) });
+    return Object.assign(work, {
+      calls,
+      freeze: vi.fn(() => void calls.push('freeze')),
+      unfreeze: vi.fn(() => void calls.push('unfreeze')),
+    });
   }
 
   it('nothing unsaved: frozen after the flush, before the request settles', async () => {
@@ -825,13 +831,10 @@ describe('close guard: the work is frozen when the close is decided', () => {
     await first.done;
   });
 
-  it('work that cannot be frozen (no `freeze`) and no work at all close as before', async () => {
-    const plain = makeWork({ dirty: false });
-    for (const work of [plain, null]) {
-      const { event, done } = setup(work, false).request();
-      await done;
-      expect(event.preventDefault).not.toHaveBeenCalled();
-    }
+  it('no work at all closes as before', async () => {
+    const { event, done } = setup(null, false).request();
+    await done;
+    expect(event.preventDefault).not.toHaveBeenCalled();
   });
 
   it('a page unload (browser) does not freeze: it is a warning, not a decision', () => {
@@ -842,5 +845,75 @@ describe('close guard: the work is frozen when the close is decided', () => {
       returnValue: undefined,
     } as unknown as BeforeUnloadEvent);
     expect(work.freeze).not.toHaveBeenCalled();
+  });
+});
+
+// SSD-326: the platform decided to close the window and could not (`destroy` was refused); the screen
+// lives on, so the freeze must not stay.
+describe('close guard: the window did not close after the decision', () => {
+  const freezable = () => makeWork({ dirty: false });
+
+  it('nothing unsaved: the freeze is taken back, once', async () => {
+    const work = freezable();
+    const { guard, request } = setup(work, false);
+    await request().done;
+    expect(work.freeze).toHaveBeenCalledTimes(1);
+    expect(work.unfreeze).not.toHaveBeenCalled();
+
+    guard.onCloseFailed();
+    guard.onCloseFailed();
+
+    expect(work.unfreeze).toHaveBeenCalledTimes(1);
+  });
+
+  it('"Save" and "Don\'t save": the freeze is taken back after each', async () => {
+    for (const answer of ['save', 'discard'] as const) {
+      const work = makeWork();
+      const { guard, request } = setup(work, false);
+      const { done } = request();
+      await tick();
+      guard.answer(answer);
+      await done;
+      expect(work.unfreeze).not.toHaveBeenCalled();
+
+      guard.onCloseFailed();
+
+      expect(work.unfreeze).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('"Cancel": nothing was frozen, so nothing is taken back', async () => {
+    const work = makeWork();
+    const { guard, request } = setup(work, false);
+    const { done } = request();
+    await tick();
+    guard.answer('cancel');
+    await done;
+
+    guard.onCloseFailed();
+
+    expect(work.freeze).not.toHaveBeenCalled();
+    expect(work.unfreeze).not.toHaveBeenCalled();
+  });
+
+  it('a close that failed leaves the guard able to freeze and take back again', async () => {
+    const work = freezable();
+    const { guard, request } = setup(work, false);
+    await request().done;
+    guard.onCloseFailed();
+    await request().done;
+    expect(work.freeze).toHaveBeenCalledTimes(2);
+    guard.onCloseFailed();
+    expect(work.unfreeze).toHaveBeenCalledTimes(2);
+  });
+
+  it('no decision to close, or no work: nothing happens', async () => {
+    const work = freezable();
+    const { guard } = setup(work, false);
+    expect(() => guard.onCloseFailed()).not.toThrow();
+    expect(work.unfreeze).not.toHaveBeenCalled();
+    const none = setup(null, false);
+    await none.request().done;
+    expect(() => none.guard.onCloseFailed()).not.toThrow();
   });
 });

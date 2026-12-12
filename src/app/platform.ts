@@ -21,9 +21,13 @@ export interface Platform {
   pickDirectory(): Promise<string | null>;
   /**
    * Subscribes to the requests to close the window; resolves to the unsubscribe function. Absent in the
-   * browser: the page warns through `beforeunload` instead.
+   * browser: the page warns through `beforeunload` instead. The platform closes the window itself once
+   * `handler` settles without `preventDefault()`; when that fails (the window stays), `onCloseFailed` is called.
    */
-  onCloseRequested?(handler: CloseRequestHandler): Promise<() => void>;
+  onCloseRequested?(
+    handler: CloseRequestHandler,
+    onCloseFailed: (error: unknown) => void,
+  ): Promise<() => void>;
 }
 
 export type PlatformLoader = () => Promise<Platform>;
@@ -124,9 +128,22 @@ async function loadTauriPlatform(): Promise<Platform> {
     settingsPath: storage.join(toSlashes(configDir), 'settings.json'),
     defaultProjectsRoot: storage.join(toSlashes(documents), DEFAULT_FOLDER_NAME),
     pickDirectory: () => pickDirectory(),
-    onCloseRequested: async (handler) => {
+    onCloseRequested: async (handler, onCloseFailed) => {
       const { getCurrentWindow } = await import('@tauri-apps/api/window');
-      return getCurrentWindow().onCloseRequested(handler);
+      const win = getCurrentWindow();
+      // The API closes the window after the handler with no catch: a refused `destroy` would leave the
+      // window open and nobody told. So the close is done here, and the API is told it was handled.
+      return win.onCloseRequested(async (request) => {
+        await handler(request);
+        if (request.isPreventDefault()) return;
+        request.preventDefault();
+        try {
+          await win.destroy();
+        } catch (error) {
+          console.error('The window could not be closed', error);
+          onCloseFailed(error);
+        }
+      });
     },
   };
 }
