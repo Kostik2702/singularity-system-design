@@ -81,6 +81,8 @@ mod tests {
     assert_eq!(pattern_root("/a/[?]x/[]]y/**"), PathBuf::from("/a/?x/]y"));
   }
 
+  // cfg(windows): only `std::path` on Windows reads `\\[?]\C:` as a prefix (a share) and `C:` as a drive; on Unix the
+  // same text is a folder name, so the assertions mean nothing there.
   #[cfg(windows)]
   #[test]
   fn a_windows_pattern_in_the_escaped_canonical_form_has_the_root_it_stands_for() {

@@ -250,18 +250,27 @@ mod tests {
     }
   }
 
-  /// The ways to write the path of a folder that one entry has: as is, with a slash, `/.`, a doubled slash.
+  /// The words of the system for error 2, "no such file", as `CommandError::io` prints them (Windows says
+  /// "The system cannot find the file specified.", Unix "No such file or directory").
+  fn not_found() -> String {
+    io::Error::from_raw_os_error(2).to_string()
+  }
+
+  /// The ways to write the path of a folder that one entry has: as is, with a separator, `<sep>.`, a doubled
+  /// separator. The separator of the system, not `/`: the temporary folder is canonical, which on Windows is a
+  /// `\\?\` path, and inside one `/` is no separator, so `/` would spell another name there.
   fn spellings(folder: &Path) -> Vec<PathBuf> {
+    let sep = std::path::MAIN_SEPARATOR;
     let text = folder.to_str().expect("utf-8");
-    let (parent, name) = text.rsplit_once('/').expect("a path");
+    let (parent, name) = text.rsplit_once(sep).expect("a path");
     vec![
       folder.to_path_buf(),
-      PathBuf::from(format!("{text}/")),
-      PathBuf::from(format!("{text}/.")),
-      PathBuf::from(format!("{text}//")),
-      PathBuf::from(format!("{parent}//{name}")),
-      PathBuf::from(format!("{parent}/./{name}")),
-      PathBuf::from(format!("{text}/./")),
+      PathBuf::from(format!("{text}{sep}")),
+      PathBuf::from(format!("{text}{sep}.")),
+      PathBuf::from(format!("{text}{sep}{sep}")),
+      PathBuf::from(format!("{parent}{sep}{sep}{name}")),
+      PathBuf::from(format!("{parent}{sep}.{sep}{name}")),
+      PathBuf::from(format!("{text}{sep}.{sep}")),
     ]
   }
 
@@ -294,7 +303,7 @@ mod tests {
     let error = remove_checked(&home.policy, &home.projects().join("nothing"))
       .expect_err("missing")
       .to_string();
-    assert!(error.contains("No such file"), "{error}");
+    assert!(error.contains(&not_found()), "{error}");
     assert!(home.dir.names(&home.projects()).is_empty());
   }
 
@@ -461,6 +470,7 @@ mod tests {
     assert!(home.projects().join("a.json").exists());
   }
 
+  // cfg(unix): makes symlinks, which Windows lets only a process with the symlink privilege or developer mode make.
   #[cfg(unix)]
   #[test]
   fn a_path_through_a_link_to_a_root_is_the_root() {
@@ -488,6 +498,7 @@ mod tests {
     assert!(home.projects().exists() && home.appconfig.exists());
   }
 
+  // cfg(unix): makes symlinks, which Windows lets only a process with the symlink privilege or developer mode make.
   #[cfg(unix)]
   #[test]
   fn a_link_at_the_end_is_removed_as_a_link_and_what_it_points_to_stays() {
@@ -524,6 +535,7 @@ mod tests {
     assert!(home.documents.exists() && home.appconfig.exists());
   }
 
+  // cfg(unix): makes symlinks, which Windows lets only a process with the symlink privilege or developer mode make.
   #[cfg(unix)]
   #[test]
   fn a_link_outside_the_scope_is_not_removed_even_when_it_points_inside() {
@@ -536,6 +548,7 @@ mod tests {
     assert!(fs::symlink_metadata(&link).is_ok());
   }
 
+  // cfg(unix): makes symlinks, which Windows lets only a process with the symlink privilege or developer mode make.
   #[cfg(unix)]
   #[test]
   fn a_folder_with_a_link_inside_is_removed_without_following_the_link() {
@@ -555,6 +568,7 @@ mod tests {
     assert_intact(&kept);
   }
 
+  // cfg(unix): `holds_by_identity` (device and inode) exists on Unix only, and the test makes a symlink.
   #[cfg(unix)]
   #[test]
   fn a_root_is_found_by_what_it_is_on_the_disk_whatever_its_name_says() {
@@ -616,11 +630,12 @@ mod tests {
     let error = remove_checked_with(&home.policy, &home.documents.join("OTHER~1"), &short_names)
       .expect_err("nothing of that name")
       .to_string();
-    assert!(error.contains("No such file"), "{error}");
+    assert!(error.contains(&not_found()), "{error}");
     assert_intact(&kept);
     assert!(home.projects().exists() && home.appconfig.exists());
   }
 
+  // cfg(unix): makes symlinks, which Windows lets only a process with the symlink privilege or developer mode make.
   #[cfg(unix)]
   #[test]
   fn a_link_that_the_dialog_chose_is_a_root_by_its_own_name_and_so_is_what_it_leads_to() {
@@ -670,6 +685,7 @@ mod tests {
     assert_intact(&kept);
   }
 
+  // cfg(macos): firmlinks and `/System/Volumes/Data` are a macOS volume layout.
   #[cfg(target_os = "macos")]
   #[test]
   fn a_path_through_a_firmlink_is_found_by_what_it_is_on_the_disk() {
@@ -732,7 +748,7 @@ mod tests {
     let error = remove_checked_with(&home.policy, &home.projects().join("none"), &fails)
       .expect_err("missing")
       .to_string();
-    assert!(error.contains("No such file"), "{error}");
+    assert!(error.contains(&not_found()), "{error}");
     assert_intact(&kept);
   }
 
@@ -793,6 +809,7 @@ mod tests {
     assert_eq!(error, CommandError::protected(&root).to_string());
   }
 
+  // cfg(unix): makes symlinks, which Windows lets only a process with the symlink privilege or developer mode make.
   #[cfg(unix)]
   #[test]
   fn a_refusal_by_the_scope_names_the_path_of_the_request_and_not_the_entry() {
@@ -814,6 +831,7 @@ mod tests {
     assert!(entry.exists());
   }
 
+  // cfg(unix): makes symlinks, which Windows lets only a process with the symlink privilege or developer mode make.
   #[cfg(unix)]
   #[test]
   fn a_refusal_of_a_root_names_the_path_of_the_request_and_not_the_entry() {
@@ -851,11 +869,12 @@ mod tests {
     let forbidden =
       format!("forbidden path: {}, it is not allowed by the fs scope", normalized.display());
     let text = outside.path().to_str().expect("utf-8");
+    let sep = std::path::MAIN_SEPARATOR;
     for spelled in [
-      format!("{text}/sub/./a.txt"),
-      format!("{text}//sub//a.txt"),
-      format!("{text}/./sub/a.txt/"),
-      format!("{text}/sub/a.txt/."),
+      format!("{text}{sep}sub{sep}.{sep}a.txt"),
+      format!("{text}{sep}{sep}sub{sep}{sep}a.txt"),
+      format!("{text}{sep}.{sep}sub{sep}a.txt{sep}"),
+      format!("{text}{sep}sub{sep}a.txt{sep}."),
     ] {
       let error = remove_checked(&home.policy, Path::new(&spelled)).expect_err("outside");
       assert_eq!(error.to_string(), forbidden, "{spelled}");
@@ -882,13 +901,17 @@ mod tests {
         tauri::http::HeaderMap::new(),
       )
     };
-    let root_slash = PathBuf::from(format!("{}/", root.display()));
+    // The separator of the system and a `..` that stays a component: `join("..")` on a canonical Windows path
+    // (`\\?\`) takes the last name off instead, and `/` is no separator inside it.
+    let sep = std::path::MAIN_SEPARATOR;
+    let root_slash = PathBuf::from(format!("{}{sep}", root.display()));
+    let climbing = PathBuf::from(format!("{}{sep}..{sep}other{sep}a.json", root.display()));
     for refused in [&root, &root_slash, &other.join("a.json")] {
       assert!(call(refused).is_err(), "{}", refused.display());
     }
     assert!(call(&root).expect_err("root").starts_with("protected path"));
     assert!(call(&other.join("a.json")).expect_err("outside").contains("forbidden path"));
-    assert!(call(&root.join("../other/a.json")).expect_err("parent").contains("forbidden path"));
+    assert!(call(&climbing).expect_err("parent").contains("forbidden path"));
     call(&root.join("p1")).expect("a folder inside");
     assert!(!root.join("p1").exists());
     assert_eq!(fs::read(root.join("sentinel.txt")).expect("sentinel"), b"keep");

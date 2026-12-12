@@ -104,6 +104,7 @@ mod tests {
     assert_eq!(resolve(root.join("real")), root.join("real"));
   }
 
+  // cfg(unix): makes symlinks, which Windows lets only a process with the symlink privilege or developer mode make.
   #[cfg(unix)]
   #[test]
   fn a_link_in_a_missing_path_is_followed_and_a_loop_of_links_is_refused() {
@@ -122,6 +123,7 @@ mod tests {
     assert!(resolve_real_path(&root.join("loop-a").join("x.json")).is_err());
   }
 
+  // cfg(unix): makes symlinks, which Windows lets only a process with the symlink privilege or developer mode make.
   #[cfg(unix)]
   #[test]
   fn a_chain_of_forty_links_is_followed_and_one_more_is_refused() {

@@ -229,6 +229,7 @@ mod tests {
     assert_eq!(error, text(&innocent));
   }
 
+  // cfg(unix): makes symlinks, which Windows lets only a process with the symlink privilege or developer mode make.
   #[cfg(unix)]
   #[test]
   fn a_path_through_a_link_is_refused_in_the_words_of_the_path_not_of_where_it_leads() {

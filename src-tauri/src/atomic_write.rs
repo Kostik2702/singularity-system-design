@@ -384,6 +384,8 @@ mod tests {
     assert!(SafePathBuf::new(PathBuf::from("/allowed/../etc/x")).is_err());
     assert!(SafePathBuf::new(PathBuf::from("/allowed/./x")).is_ok());
   }
+
+  // cfg(unix): makes symlinks, which Windows lets only a process with the symlink privilege or developer mode make.
   #[cfg(unix)]
   #[test]
   fn refuses_a_write_through_a_symlinked_folder_that_leaves_the_allowed_folder() {
@@ -397,6 +399,7 @@ mod tests {
     assert!(outside.names(outside.path()).is_empty());
   }
 
+  // cfg(unix): makes symlinks, which Windows lets only a process with the symlink privilege or developer mode make.
   #[cfg(unix)]
   #[test]
   fn refuses_a_write_over_a_dangling_symlink_that_points_outside() {
@@ -412,6 +415,7 @@ mod tests {
     assert!(outside.names(outside.path()).is_empty());
   }
 
+  // cfg(unix): makes symlinks, which Windows lets only a process with the symlink privilege or developer mode make.
   #[cfg(unix)]
   #[test]
   fn refuses_a_link_outside_that_points_into_the_allowed_folder() {
@@ -429,6 +433,7 @@ mod tests {
     assert!(fs::symlink_metadata(&link).expect("meta").file_type().is_symlink());
   }
 
+  // cfg(unix): makes symlinks, which Windows lets only a process with the symlink privilege or developer mode make.
   #[cfg(unix)]
   #[test]
   fn a_symlink_target_inside_the_allowed_folder_is_replaced_not_followed() {
@@ -737,7 +742,10 @@ mod tests {
   #[test]
   fn the_real_scope_refuses_a_parent_component() {
     let home = Home::new("real-dotdot");
-    let escape = home.projects().join("..").join("x.txt");
+    // Spelled out: `join("..")` on a canonical Windows path (`\\?\`, which the temporary folder is) takes the last
+    // name off instead of keeping the component, and there `/` is no separator either.
+    let sep = std::path::MAIN_SEPARATOR;
+    let escape = PathBuf::from(format!("{}{sep}..{sep}x.txt", home.projects().display()));
     let error = home.write(&escape, b"x").expect_err("must refuse").to_string();
     assert!(error.contains("forbidden path"), "{error}");
     // Without the header check the resolution of the path alone still puts it outside.
@@ -745,6 +753,7 @@ mod tests {
     assert!(!home.documents.join("x.txt").exists());
   }
 
+  // cfg(unix): makes symlinks, which Windows lets only a process with the symlink privilege or developer mode make.
   #[cfg(unix)]
   #[test]
   fn the_real_scope_refuses_a_link_that_leads_out_or_to_the_state_file() {
@@ -820,6 +829,7 @@ mod tests {
     assert_eq!(home.dir.names(&home.appconfig), [".persi\u{017F}ted-\u{017F}cope"]);
   }
 
+  // cfg(unix): makes symlinks, which Windows lets only a process with the symlink privilege or developer mode make.
   #[cfg(unix)]
   #[test]
   fn the_real_scope_refuses_the_name_of_the_state_file_even_as_a_link_to_an_allowed_file() {
@@ -1122,23 +1132,24 @@ mod tests {
     expected.push("file.json");
     assert_eq!(resolve_real_path(&deep).expect("resolved"), expected);
     // With `.` and `..` between them, still one answer: the folder that exists, then what is left.
-    let mut winding = root.clone();
+    // Spelled out, as a string: `push("..")` on a canonical Windows path (`\\?\`, which `root` is) takes the last
+    // name off instead of keeping the component, so the path would never have the `..` that is tested.
+    let sep = std::path::MAIN_SEPARATOR;
+    let mut winding = root.clone().into_os_string();
     for _ in 0..3000 {
-      winding.push("x");
-      winding.push("..");
-      winding.push(".");
+      winding.push(format!("{sep}x{sep}..{sep}."));
     }
-    winding.push("y.json");
+    winding.push(format!("{sep}y.json"));
+    let winding = PathBuf::from(winding);
     assert_eq!(resolve_real_path(&winding).expect("resolved"), root.join("y.json"));
     // Allowed or not is still decided: a deep path inside is allowed, one that climbs out is not.
     let inside = below(&root);
     inside(&deep).expect("inside");
-    let mut climbing = deep.clone();
-    for _ in 0..5002 {
-      climbing.push("..");
+    let mut climbing = deep.clone().into_os_string();
+    for _ in 0..5003 {
+      climbing.push(format!("{sep}.."));
     }
-    climbing.push("..");
-    climbing.push("outside.json");
-    assert!(inside(&climbing).is_err());
+    climbing.push(format!("{sep}outside.json"));
+    assert!(inside(Path::new(&climbing)).is_err());
   }
 }

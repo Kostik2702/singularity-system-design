@@ -66,9 +66,15 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # The Rust side on both systems the unit tests have paths for: Linux (the system the checks above run on) and
+  # Windows (path prefixes, names and errors that differ). One failing system does not hide the other's result.
   rust:
-    name: Rust
-    runs-on: ubuntu-latest
+    name: Rust (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -79,7 +85,9 @@ jobs:
           components: rustfmt, clippy
 
       # Tauri 2 prerequisites for Debian/Ubuntu (same list as release.yml, minus bundler-only tools).
+      # Windows needs no system packages: the MSVC toolchain is on the runner image.
       - name: Install Linux system packages
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential curl wget file libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf xdg-utils
@@ -91,12 +99,16 @@ jobs:
 
       # tauri::generate_context! requires frontendDist (../dist) to exist at compile time;
       # the Rust checks do not need the real frontend bundle, so an empty page is enough.
+      # bash on both systems: `mkdir -p` and `echo > file` mean other things in PowerShell.
       - name: Stub frontend dist
+        shell: bash
         run: |
           mkdir -p dist
           echo '<!doctype html><title>stub</title>' > dist/index.html
 
+      # Formatting does not depend on the system; checked once, where files have the line endings of the repo.
       - name: Format check
+        if: runner.os == 'Linux'
         run: cargo fmt --manifest-path src-tauri/Cargo.toml --check
 
       - name: Clippy
