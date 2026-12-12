@@ -1,0 +1,109 @@
+import { renderHook } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import { DuplicateEdgeError } from '../../../canvas';
+import { createEditorStore, EditorProvider } from '../../../editor';
+import type { SchemaFile } from '../../../model';
+import { blankSchema } from '../../../model/fixtures';
+import { ModelError } from '../../../model/ops';
+import type { Notice } from './errors';
+import type { Session } from './use-editor-session';
+import { useSessionCommands } from './use-session-commands';
+
+function twoNodes(): SchemaFile {
+  return blankSchema({
+    nodes: [
+      { id: 'a', type: 'client', name: 'Client' },
+      { id: 'b', type: 'service', name: 'Service' },
+    ],
+    edges: [
+      { id: 'e1', type: 'generic', from: { node: 'a' }, to: { node: 'b' } },
+      { id: 'e2', type: 'http', from: { node: 'a' }, to: { node: 'b' } },
+    ],
+    layout: {
+      nodes: { a: { x: 0, y: 0 }, b: { x: 600, y: 0 } },
+      edges: { e1: { waypoints: [] }, e2: { waypoints: [] } },
+    },
+  });
+}
+
+function setup() {
+  const store = createEditorStore(twoNodes());
+  const report = vi.fn<(notice: Notice | null) => void>();
+  const session = { store, persistence: { save: vi.fn() } } as unknown as Session;
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <EditorProvider store={store}>{children}</EditorProvider>
+  );
+  const { result } = renderHook(
+    () =>
+      useSessionCommands({
+        session,
+        busy: false,
+        report,
+        canvas: { screenToSheet: (p) => p },
+        sheetRef: { current: null },
+        cornerAt: (c) => ({ x: c.x, y: c.y }),
+      }),
+    { wrapper },
+  );
+  return { store, report, commands: result.current };
+}
+
+describe('updateEdge', () => {
+  it('applies a change of type that makes the edge a copy of another, and says so', () => {
+    const { store, report, commands } = setup();
+    commands.updateEdge('e1', { type: 'http' });
+    expect(store.getState().schema.edges.find((e) => e.id === 'e1')?.type).toBe('http');
+    expect(report).toHaveBeenCalledExactlyOnceWith({
+      kind: 'duplicateEdgeRetyped',
+      from: 'Client',
+      to: 'Service',
+      type: 'HTTP',
+    });
+  });
+
+  it('says nothing for a change of type that makes no copy', () => {
+    const { store, report, commands } = setup();
+    commands.updateEdge('e1', { type: 'async' });
+    expect(store.getState().schema.edges.find((e) => e.id === 'e1')?.type).toBe('async');
+    expect(report).not.toHaveBeenCalled();
+  });
+
+  it('says nothing for a change that leaves the type alone, even when a copy stands already', () => {
+    const { store, report, commands } = setup();
+    commands.updateEdge('e1', { type: 'http' });
+    report.mockClear();
+    commands.updateEdge('e1', { name: 'again' });
+    expect(store.getState().schema.edges.find((e) => e.id === 'e1')?.name).toBe('again');
+    expect(report).not.toHaveBeenCalled();
+  });
+});
+
+describe('addNode', () => {
+  it('selects the node it added', () => {
+    const { store, commands } = setup();
+    commands.addNode('service');
+    const added = store.getState().schema.nodes.at(-1);
+    expect(added?.type).toBe('service');
+    expect(store.getState().selection).toEqual({ nodes: [added?.id], edges: [] });
+  });
+
+  it('selects nothing for a type that is not in the registry', () => {
+    const { store, commands } = setup();
+    commands.addNode('teleporter');
+    expect(store.getState().selection).toEqual({ nodes: [], edges: [] });
+    expect(store.getState().schema.nodes).toHaveLength(2);
+  });
+});
+
+describe('onCommandRejected', () => {
+  it('turns a refused duplicate edge into its own notice and any other refusal into `rejected`', () => {
+    const { report, commands } = setup();
+    const duplicate = { from: 'Client', to: 'Service', type: 'Generic' };
+    commands.onCommandRejected(new DuplicateEdgeError(duplicate));
+    expect(report).toHaveBeenLastCalledWith({ kind: 'duplicateEdge', ...duplicate });
+    const other = new ModelError('not_found', 'x');
+    commands.onCommandRejected(other);
+    expect(report).toHaveBeenLastCalledWith({ kind: 'rejected', error: other });
+  });
+});

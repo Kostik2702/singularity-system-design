@@ -53,13 +53,27 @@ describe('Palette', () => {
     expect(onAdd.mock.calls).toEqual([['queue']]);
   });
 
-  it('другие клавиши и щелчок мышью onAdd не вызывают', async () => {
+  it('щелчок мышью вызывает onAdd с ключом типа, один раз', async () => {
     const onAdd = vi.fn();
     render(<Palette onAdd={onAdd} />);
-    const item = screen.getAllByTestId('palette-item')[0]!;
-    item.focus();
+    await userEvent.click(screen.getAllByTestId('palette-item')[3]!);
+    expect(onAdd.mock.calls).toEqual([['cache']]);
+  });
+
+  it('начало перетаскивания узел не добавляет', () => {
+    const onAdd = vi.fn();
+    render(<Palette onAdd={onAdd} />);
+    const dataTransfer = { setData: vi.fn(), effectAllowed: '' };
+    fireEvent.dragStart(screen.getAllByTestId('palette-item')[0]!, { dataTransfer });
+    fireEvent.dragEnd(screen.getAllByTestId('palette-item')[0]!, { dataTransfer });
+    expect(onAdd).not.toHaveBeenCalled();
+  });
+
+  it('другие клавиши onAdd не вызывают', async () => {
+    const onAdd = vi.fn();
+    render(<Palette onAdd={onAdd} />);
+    screen.getAllByTestId('palette-item')[0]!.focus();
     await userEvent.keyboard('a{Escape}');
-    await userEvent.click(item);
     expect(onAdd).not.toHaveBeenCalled();
   });
 });

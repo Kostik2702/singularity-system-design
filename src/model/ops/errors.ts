@@ -5,7 +5,8 @@ export type ModelErrorCode =
   | 'not_found'
   | 'invalid_position'
   | 'invalid_id'
-  | 'note_edge';
+  | 'note_edge'
+  | 'duplicate_edge';
 
 /** Thrown by an operation before it writes anything to the draft. */
 export class ModelError extends Error {

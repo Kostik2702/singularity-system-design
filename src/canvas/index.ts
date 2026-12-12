@@ -9,7 +9,8 @@ export {
   type SheetBounds,
 } from './geometry';
 export { nodeHeight } from './node-look';
-export { NODE_TYPE_MIME, newNodeCommand } from './palette-drop';
+export { duplicateOfEdge, DuplicateEdgeError, type DuplicateEdge } from './connect';
+export { NODE_TYPE_MIME, freeCorner, newNodeCommand, placedNodes } from './palette-drop';
 export { NODE_WIDTH, SNAP_STEP, snapToGrid } from './metrics';
 export { keepClear, placeClear, type SheetRect } from './keep-clear';
 export { useClearPlacement } from './use-clear-placement';

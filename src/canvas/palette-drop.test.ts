@@ -1,9 +1,18 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { EditorCommand } from '../editor';
+import { blankSchema } from '../model/fixtures';
+import type { SchemaFile } from '../model';
 import { ModelError } from '../model/ops';
 import type { Point } from './geometry';
 import { NODE_HEIGHT, NODE_WIDTH, NOTE_HEIGHT } from './metrics';
-import { NODE_TYPE_MIME, acceptsNodeDrag, handleDrop, type DragEventLike } from './palette-drop';
+import {
+  NODE_TYPE_MIME,
+  acceptsNodeDrag,
+  freeCorner,
+  handleDrop,
+  placedNodes,
+  type DragEventLike,
+} from './palette-drop';
 
 function dragEvent(value: string | null, clientX = 100, clientY = 50) {
   const preventDefault = vi.fn();
@@ -23,7 +32,10 @@ function dropDeps(overrides: Partial<Parameters<typeof handleDrop>[1]> = {}) {
   const commands: EditorCommand[] = [];
   const onRejected = vi.fn();
   const toFlowPosition = vi.fn((screen: Point) => ({ x: screen.x - 300, y: screen.y - 200 }));
+  const select = vi.fn();
   const deps = {
+    getSchema: () => blankSchema(),
+    select,
     dispatch: (command: EditorCommand) => {
       commands.push(command);
       return { ok: true } as const;
@@ -33,7 +45,7 @@ function dropDeps(overrides: Partial<Parameters<typeof handleDrop>[1]> = {}) {
     newId: () => 'n_new',
     ...overrides,
   };
-  return { deps, commands, onRejected, toFlowPosition };
+  return { deps, commands, onRejected, toFlowPosition, select };
 }
 
 describe('handleDrop', () => {
@@ -157,6 +169,124 @@ describe('handleDrop', () => {
     const ctx = dropDeps({ dispatch: () => ({ ok: false, error }) });
     handleDrop(dragEvent('service').event, ctx.deps);
     expect(ctx.onRejected).toHaveBeenCalledExactlyOnceWith(error);
+  });
+});
+
+const schemaWith = (...at: [string, string, number, number][]): SchemaFile =>
+  blankSchema({
+    nodes: at.map(([id, type]) => ({ id, type, name: id })),
+    layout: {
+      nodes: Object.fromEntries(at.map(([id, , x, y]) => [id, { x, y }])),
+      edges: {},
+    },
+  });
+
+describe('handleDrop: selection and overlap', () => {
+  it('selects the node it added, and only after the command was accepted', () => {
+    const ctx = dropDeps();
+    handleDrop(dragEvent('service').event, ctx.deps);
+    expect(ctx.select).toHaveBeenCalledExactlyOnceWith({ nodes: ['n_new'], edges: [] });
+    const refused = dropDeps({
+      dispatch: () => ({ ok: false, error: new ModelError('invalid_position', 'bad') }),
+    });
+    handleDrop(dragEvent('service').event, refused.deps);
+    expect(refused.select).not.toHaveBeenCalled();
+  });
+
+  it('selects nothing for a value that is not a node type', () => {
+    const ctx = dropDeps();
+    handleDrop(dragEvent('teleporter').event, ctx.deps);
+    expect(ctx.select).not.toHaveBeenCalled();
+  });
+
+  it('moves a node dropped 5 px from the centre of another down and to the right until it covers none', () => {
+    // the drop point (200, 100) puts the corner of a service at (108, 72)
+    const ctx = dropDeps({
+      toFlowPosition: () => ({ x: 205, y: 100 }),
+      getSchema: () => schemaWith(['n1', 'service', 108, 72]),
+    });
+    handleDrop(dragEvent('service').event, ctx.deps);
+    const command = ctx.commands[0];
+    const at = command?.type === 'addNode' ? command.args.position : undefined;
+    // 64 high: the first shift of 24 that clears the node in y is 3 steps (72 >= 64)
+    expect(at).toEqual({ x: 108 + 72, y: 72 + 72 });
+  });
+
+  it('keeps the place of a node dropped on free ground', () => {
+    const ctx = dropDeps({
+      toFlowPosition: () => ({ x: 200, y: 100 }),
+      getSchema: () => schemaWith(['n1', 'service', 600, 600]),
+    });
+    handleDrop(dragEvent('service').event, ctx.deps);
+    const command = ctx.commands[0];
+    expect(command?.type === 'addNode' && command.args.position).toEqual({ x: 108, y: 72 });
+  });
+
+  it('asks `cornerAt` again for every shift, so that the keep-clear rules apply to the moved place', () => {
+    const cornerAt = vi.fn((c: Point) => ({ x: c.x, y: c.y }));
+    const ctx = dropDeps({
+      toFlowPosition: () => ({ x: 100, y: 100 }),
+      cornerAt,
+      getSchema: () => schemaWith(['n1', 'service', 100, 100]),
+    });
+    handleDrop(dragEvent('service').event, ctx.deps);
+    expect(cornerAt.mock.calls.map(([c]) => c)).toEqual([
+      { x: 100, y: 100 },
+      { x: 124, y: 124 },
+      { x: 148, y: 148 },
+      { x: 172, y: 172 },
+    ]);
+  });
+});
+
+describe('freeCorner', () => {
+  const start = { x: 100, y: 100 };
+
+  it('returns the start when the node there would touch no other', () => {
+    expect(freeCorner(start, 'service', [])).toEqual(start);
+    // next to a node (edges meet) is not an overlap
+    expect(
+      freeCorner(start, 'service', [
+        { typeKey: 'service', position: { x: 100 + NODE_WIDTH, y: 100 } },
+      ]),
+    ).toEqual(start);
+  });
+
+  it('moves down and to the right by 2 * SNAP_STEP (24) at a time until it clears every node', () => {
+    const nodes = [{ typeKey: 'service', position: { x: 100, y: 100 } }];
+    expect(freeCorner(start, 'service', nodes)).toEqual({ x: 172, y: 172 });
+  });
+
+  it('measures the existing node by its own type (a note is 88 high)', () => {
+    const nodes = [{ typeKey: 'note', position: { x: 100, y: 100 } }];
+    // 88 high: 4 steps (96)
+    expect(freeCorner(start, 'service', nodes)).toEqual({ x: 196, y: 196 });
+  });
+
+  it('steps over a row of nodes that each cover the next place', () => {
+    const nodes = [
+      { typeKey: 'service', position: { x: 100, y: 100 } },
+      { typeKey: 'service', position: { x: 124, y: 124 } },
+    ];
+    expect(freeCorner(start, 'service', nodes)).toEqual({ x: 196, y: 196 });
+  });
+
+  it('ends even when the place cannot move on', () => {
+    const at = vi.fn(() => start);
+    const nodes = [{ typeKey: 'service', position: start }];
+    expect(freeCorner(start, 'service', nodes, at)).toEqual(start);
+    expect(at.mock.calls.length).toBe(64);
+  });
+});
+
+describe('placedNodes', () => {
+  it('lists the nodes that have a place, with their types', () => {
+    const schema = schemaWith(['a', 'service', 1, 2], ['b', 'note', 3, 4]);
+    schema.nodes.push({ id: 'lost', type: 'db', name: 'x' });
+    expect(placedNodes(schema)).toEqual([
+      { typeKey: 'service', position: { x: 1, y: 2 } },
+      { typeKey: 'note', position: { x: 3, y: 4 } },
+    ]);
   });
 });
 

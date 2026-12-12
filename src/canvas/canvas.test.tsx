@@ -1040,11 +1040,11 @@ describe('Canvas delete', () => {
 describe('Canvas palette drop', () => {
   it('creates a node of the dropped type, named after its label, at the drop point on the grid', () => {
     const store = mount();
-    drop(screen.getByTestId('canvas'), 'queue', 101, 53);
+    drop(screen.getByTestId('canvas'), 'queue', 501, 453);
     const { nodes, layout } = store.getState().schema;
     const added = nodes.find((n) => n.type === 'queue');
     expect(added?.name).toBe('Queue');
-    expect(layout.nodes[added?.id ?? '']).toEqual({ x: 12, y: 24 });
+    expect(layout.nodes[added?.id ?? '']).toEqual({ x: 408, y: 420 });
     expect(nodeEl(added?.id ?? '')).toBeTruthy();
   });
 

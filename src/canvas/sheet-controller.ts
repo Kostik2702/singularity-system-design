@@ -216,6 +216,8 @@ export function useSheetController(
         screenToFlowPosition(screenPoint, { snapToGrid: false });
       handleDrop(event, {
         ...deps,
+        getSchema,
+        select: selectionDeps.select,
         toFlowPosition,
         newId: () => newId(ID_PREFIX.node),
         // the sheet is the element the handler is on; whatever lies over it hides a node under it
@@ -229,7 +231,7 @@ export function useSheetController(
           ),
       });
     },
-    [deps, screenToFlowPosition, keepClearRef],
+    [deps, getSchema, selectionDeps, screenToFlowPosition, keepClearRef],
   );
 
   return {

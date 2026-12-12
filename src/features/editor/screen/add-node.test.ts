@@ -8,7 +8,7 @@ function emptySchema(taken: Record<string, { x: number; y: number }> = {}): Sche
     id: 'sch_1',
     kind: 'architecture',
     name: 'Test',
-    nodes: [],
+    nodes: Object.keys(taken).map((id) => ({ id, type: 'service', name: id })),
     edges: [],
     layout: { nodes: taken, edges: {} },
   };
@@ -38,14 +38,21 @@ describe('addNodeCommand', () => {
     });
   });
 
-  it('moves diagonally by two grid steps off an occupied place', () => {
+  it('moves diagonally by two grid steps off a node it would cover, until it covers none', () => {
+    // the node is 64 high: the first shift of 24 that clears it in y is 3 steps (72)
     const schema = emptySchema({ n1: { x: 408, y: 456 } });
-    expect(addedAt(addNodeCommand(schema, center, 'note')).position).toEqual({ x: 432, y: 480 });
+    expect(addedAt(addNodeCommand(schema, center, 'note')).position).toEqual({ x: 480, y: 528 });
   });
 
-  it('keeps moving while the next place is occupied too', () => {
+  it('moves off a node that is only partly under the new one, not just off the same corner', () => {
+    const schema = emptySchema({ n1: { x: 420, y: 470 } });
+    const position = addedAt(addNodeCommand(schema, center, 'service')).position;
+    expect(position).toEqual({ x: 408 + 72, y: 468 + 72 });
+  });
+
+  it('keeps moving while the next place is covered too', () => {
     const schema = emptySchema({ n1: { x: 408, y: 456 }, n2: { x: 432, y: 480 } });
-    expect(addedAt(addNodeCommand(schema, center, 'note')).position).toEqual({ x: 456, y: 504 });
+    expect(addedAt(addNodeCommand(schema, center, 'note')).position).toEqual({ x: 504, y: 552 });
   });
 
   it('puts the node at the corner `cornerAt` gives for the centre and the type', () => {
@@ -62,8 +69,10 @@ describe('addNodeCommand', () => {
     expect(cornerAt.mock.calls.map(([c]) => c)).toEqual([
       { x: 500, y: 500 },
       { x: 524, y: 524 },
+      { x: 548, y: 548 },
+      { x: 572, y: 572 },
     ]);
-    expect(args.position).toEqual({ x: 524, y: 524 });
+    expect(args.position).toEqual({ x: 572, y: 572 });
   });
 
   it('gives up shifting when the corner cannot move on (the edge of the view)', () => {
@@ -73,6 +82,24 @@ describe('addNodeCommand', () => {
     expect(args.position).toEqual({ x: 60, y: 24 });
     expect(cornerAt.mock.calls.length).toBeGreaterThan(1);
     expect(cornerAt.mock.calls.length).toBeLessThan(100);
+  });
+
+  it('in a view too tight for a free place, six adds in a row give six different corners', () => {
+    // 120 x 24 of room: every try is clamped onto places that are all covered after a few adds
+    const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi);
+    const cornerAt = (c: { x: number; y: number }) => ({
+      x: clamp(c.x, 96, 216),
+      y: clamp(c.y, 96, 120),
+    });
+    const schema = emptySchema();
+    const seen = new Set<string>();
+    for (let i = 0; i < 6; i++) {
+      const args = addedAt(addNodeCommand(schema, { x: 0, y: 0 }, 'service', cornerAt));
+      schema.nodes.push({ id: `n${i}`, type: 'service', name: 'x' });
+      schema.layout.nodes[`n${i}`] = args.position;
+      seen.add(`${args.position.x},${args.position.y}`);
+    }
+    expect(seen.size).toBe(6);
   });
 
   it('gives every node its own id', () => {

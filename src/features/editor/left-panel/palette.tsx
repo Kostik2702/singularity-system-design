@@ -5,7 +5,7 @@ import { NODE_TYPES } from '../../../model/registry';
 import { TypeTile } from '../../../ui/components/type-tile';
 
 export interface PaletteProps {
-  /** Enter на пункте: добавить узел этого типа в центр листа. */
+  /** Enter или щелчок на пункте: добавить узел этого типа в центр листа. */
   onAdd(type: string): void;
 }
 
@@ -37,6 +37,7 @@ export function Palette({ onAdd }: PaletteProps) {
             data-node-type={def.key}
             onDragStart={(event) => onDragStart(event, def.key)}
             onKeyDown={(event) => onKeyDown(event, def.key)}
+            onClick={() => onAdd(def.key)}
             className="flex h-9.5 cursor-grab items-center gap-2 rounded-md border border-border bg-field px-1.5 text-left text-body text-text outline-accent outline-offset-1 hover:border-edge focus-visible:outline-2 active:cursor-grabbing"
           >
             <TypeTile colorToken={def.colorToken} icon={def.icon} size="xs" />

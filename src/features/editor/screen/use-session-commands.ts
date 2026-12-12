@@ -1,5 +1,5 @@
 import { useCallback, useMemo, type RefObject } from 'react';
-import type { CanvasApi, Point } from '../../../canvas';
+import { DuplicateEdgeError, duplicateOfEdge, type CanvasApi, type Point } from '../../../canvas';
 import {
   createCommandRunner,
   deleteSelection,
@@ -38,7 +38,12 @@ export function useSessionCommands({
   const dispatch = useEditor((state) => state.dispatch);
 
   const onCommandRejected = useCallback(
-    (error: ModelError) => report({ kind: 'rejected', error }),
+    (error: ModelError) =>
+      report(
+        error instanceof DuplicateEdgeError
+          ? { kind: 'duplicateEdge', ...error.duplicate }
+          : { kind: 'rejected', error },
+      ),
     [report],
   );
   const send = useMemo(
@@ -61,7 +66,9 @@ export function useSessionCommands({
       y: (rect?.top ?? 0) + (rect?.height ?? 0) / 2,
     });
     const command = addNodeCommand(store.getState().schema, center, type, cornerAt);
-    if (command !== null) send(command);
+    if (command !== null && send(command) && command.type === 'addNode') {
+      store.getState().select({ nodes: [command.args.id], edges: [] });
+    }
   };
 
   const updateNode = useCallback(
@@ -69,8 +76,13 @@ export function useSessionCommands({
     [send],
   );
   const updateEdge = useCallback(
-    (id: string, patch: EdgePatch) => void send({ type: 'updateEdge', id, patch }),
-    [send],
+    (id: string, patch: EdgePatch) => {
+      // a change of type that makes the edge a copy of another is not refused: only said
+      if (!send({ type: 'updateEdge', id, patch }) || patch.type === undefined) return;
+      const twin = duplicateOfEdge(store.getState().schema, id);
+      if (twin !== null) report({ kind: 'duplicateEdgeRetyped', ...twin });
+    },
+    [send, store, report],
   );
   const resetBends = useCallback(
     (id: string) => void send({ type: 'setEdgeWaypoints', id, waypoints: [] }),

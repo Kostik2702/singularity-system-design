@@ -27,6 +27,19 @@ describe.each(['en', 'ru', 'uk'] as const)('noticeText in %s', (lang) => {
     expect(text(rejected('not_found'))).toBe(text(rejected('duplicate_id')));
   });
 
+  it('the duplicate edge texts carry the names of the nodes and the type, and differ from each other', () => {
+    const data = { from: 'Client', to: 'Service', type: 'Generic' } as const;
+    const refused = text({ kind: 'duplicateEdge', ...data });
+    const retyped = text({ kind: 'duplicateEdgeRetyped', ...data });
+    for (const message of [refused, retyped]) {
+      expect(message).toContain('Client');
+      expect(message).toContain('Service');
+      expect(message).toContain('Generic');
+      expect(message).not.toMatch(/editor\.screen|\{\{/);
+    }
+    expect(refused).not.toBe(retyped);
+  });
+
   it('the dropped edges text carries the number', () => {
     for (const count of [1, 2, 5, 21]) {
       expect(text({ kind: 'noteEdgesDropped', count })).toContain(String(count));

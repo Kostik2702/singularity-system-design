@@ -1,6 +1,7 @@
-import { Handle, Position, type NodeProps } from '@xyflow/react';
+import { Handle, Position, useConnection, type NodeProps } from '@xyflow/react';
 import { useContext, type CSSProperties } from 'react';
 import { TypeTile } from '../ui/components/type-tile';
+import { isConnectTarget } from './connect';
 import type { SchemaFlowNode } from './flow-nodes';
 import { HandlesContext } from './sheet-context';
 
@@ -13,6 +14,9 @@ const FOCUS_RING = String.raw`in-[.react-flow\_\_node:focus-visible]:outline-2 i
 const BOX = `group flex size-full items-center border px-3 text-text ${FOCUS_RING}`;
 // a selected node: accent border plus a 1px accent ring, as on the mockup
 const SELECTED = 'border-accent shadow-[0_0_0_1px_var(--color-accent)]';
+// a node a connection being dragged may end at: the border of a selected node and a light fill of the accent
+const CONNECT_TARGET =
+  'border-accent bg-[color-mix(in_srgb,var(--color-accent)_14%,var(--color-node))]';
 // `!`: the stylesheet of React Flow is not in a layer, so without it its 6px dot wins over these utilities
 const HANDLE =
   'size-3! border-2! border-solid! border-node! bg-accent! opacity-0 transition-opacity ' +
@@ -29,9 +33,24 @@ const HIDDEN: CSSProperties = { visibility: 'hidden' };
 const join = (...classes: (string | false)[]) => classes.filter(Boolean).join(' ');
 
 /** One node of the sheet: type icon on a tile in the type colour, name, type key in mono. */
-export function SchemaNode({ id, data, selected }: NodeProps<SchemaFlowNode>) {
+export function SchemaNode({
+  id,
+  data,
+  selected,
+  positionAbsoluteX,
+  positionAbsoluteY,
+}: NodeProps<SchemaFlowNode>) {
   const showHandles = useContext(HandlesContext);
+  const target = useConnection(
+    (connection) =>
+      connection.inProgress &&
+      isConnectTarget(
+        { id, typeKey: data.typeKey, position: { x: positionAbsoluteX, y: positionAbsoluteY } },
+        { fromId: connection.fromNode.id, toId: connection.toNode?.id ?? null, to: connection.to },
+      ),
+  );
   const attributes = {
+    ...(target && { 'data-connect-target': 'true' }),
     'data-testid': 'canvas-node',
     'data-node-id': id,
     'data-node-type': data.typeKey,
@@ -61,9 +80,10 @@ export function SchemaNode({ id, data, selected }: NodeProps<SchemaFlowNode>) {
       {...attributes}
       className={join(
         BOX,
-        selected ? SELECTED : 'border-border',
+        selected ? SELECTED : target ? CONNECT_TARGET : 'border-border',
         border,
-        'gap-2.5 rounded-lg bg-node',
+        'gap-2.5 rounded-lg',
+        !target && 'bg-node',
       )}
     >
       <TypeTile colorToken={data.colorToken} icon={data.icon} size="sm" />

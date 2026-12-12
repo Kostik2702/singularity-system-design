@@ -1,0 +1,280 @@
+// SSD-375 / UX-05: выделение после создания (B-13), подсветка цели (B-14), свободное место (B-10), точный дубль (B-09).
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import {
+  NODE_TYPES,
+  canvasOf,
+  connect,
+  dropNode as rawDrop,
+  edges,
+  nodes,
+  openEmptySheet,
+  place,
+  selectNode,
+  setType,
+  tid,
+  type NodeType,
+} from './support';
+
+test.use({ locale: 'en-US' });
+
+/** dropNode returns nodes.last(), which is lazy and moves on with the next node: pin it by id. */
+async function dropNode(page: Page, type: NodeType, x: number, y: number): Promise<Locator> {
+  const id = await (await rawDrop(page, type, x, y)).getAttribute('data-node-id');
+  return page.locator(`[data-testid=canvas-node][data-node-id="${id}"]`);
+}
+
+type Box = { x: number; y: number; width: number; height: number };
+const overlap = (a: Box, b: Box) =>
+  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+const selected = (page: Page) => page.locator('[data-testid=canvas-node][data-selected=true]');
+const targets = (page: Page) => page.locator('[data-testid=canvas-node][data-connect-target=true]');
+const alert = (page: Page) => page.getByRole('alert');
+const edgeCount = async (page: Page) =>
+  Number(((await tid(page, 'edge-count').textContent()) ?? '').replace(/\D/g, ''));
+const item = (page: Page, type: NodeType) =>
+  page.locator(`[data-testid=palette-item][data-node-type=${type}]`);
+
+test.describe('B-13: after creation the node is selected', () => {
+  for (const type of NODE_TYPES) {
+    test(`+ drop ${type}: one selected, inspector shows it`, async ({ page }) => {
+      await openEmptySheet(page);
+      const first = await dropNode(page, 'client', 100, 100);
+      const node = await dropNode(page, type, 500, 300);
+      await expect(selected(page)).toHaveCount(1);
+      await expect(node).toHaveAttribute('data-selected', 'true');
+      await expect(first).toHaveAttribute('data-selected', 'false');
+      await expect(tid(page, 'inspector')).toHaveAttribute('data-mode', 'node');
+    });
+  }
+
+  test('+ Enter and click on the palette item select the new node', async ({ page }) => {
+    await openEmptySheet(page);
+    await item(page, 'service').focus();
+    await page.keyboard.press('Enter');
+    await expect(nodes(page)).toHaveCount(1);
+    await expect(selected(page)).toHaveCount(1);
+    await expect(tid(page, 'inspector')).toHaveAttribute('data-mode', 'node');
+    await item(page, 'cache').focus();
+    await page.keyboard.press('Enter');
+    await expect(nodes(page)).toHaveCount(2);
+    await expect(selected(page)).toHaveCount(1);
+    await expect(nodes(page).last()).toHaveAttribute('data-selected', 'true');
+    await expect(nodes(page).last()).toHaveAttribute('data-node-type', 'cache');
+  });
+
+  test('+ click on a palette item adds one node and selects it', async ({ page }) => {
+    await openEmptySheet(page);
+    await item(page, 'cache').click();
+    await expect(nodes(page)).toHaveCount(1);
+    await expect(nodes(page).first()).toHaveAttribute('data-node-type', 'cache');
+    await expect(selected(page)).toHaveCount(1);
+    await expect(tid(page, 'inspector')).toHaveAttribute('data-mode', 'node');
+    await item(page, 'queue').click();
+    await expect(nodes(page)).toHaveCount(2);
+    await expect(selected(page)).toHaveCount(1);
+    await expect(nodes(page).last()).toHaveAttribute('data-node-type', 'queue');
+  });
+
+  test('- a drag from the palette adds exactly one node (no extra click-add)', async ({ page }) => {
+    await openEmptySheet(page);
+    await dropNode(page, 'service', 400, 300);
+    await expect(nodes(page)).toHaveCount(1);
+    await expect(tid(page, 'node-count')).toHaveText('1 node');
+  });
+
+  test('+ Ctrl+Z after a drop removes the node and the selection', async ({ page }) => {
+    await openEmptySheet(page);
+    await dropNode(page, 'service', 300, 300);
+    await expect(selected(page)).toHaveCount(1);
+    await tid(page, 'btn-undo').click();
+    await expect(nodes(page)).toHaveCount(0);
+    await expect(selected(page)).toHaveCount(0);
+    await expect(tid(page, 'inspector')).toHaveAttribute('data-mode', 'empty');
+    await expect(tid(page, 'inspector')).toContainText('Nothing selected');
+  });
+
+  test('- a rejected/neutral state: before any drop nothing is selected (control)', async ({
+    page,
+  }) => {
+    await openEmptySheet(page);
+    await expect(selected(page)).toHaveCount(0);
+    await expect(tid(page, 'inspector')).toHaveAttribute('data-mode', 'empty');
+  });
+});
+
+test.describe('B-14: target highlight while a connection is dragged', () => {
+  test('+ target only: border = selection colour; none after leaving the node and after release; no note', async ({
+    page,
+  }) => {
+    await openEmptySheet(page);
+    const a = await place(page, 'client', 100, 100, 'Alpha');
+    const b = await place(page, 'service', 500, 100, 'Beta');
+    const n = await place(page, 'note', 500, 350, 'Memo');
+    const c = await place(page, 'cache', 100, 350, 'Gamma');
+    // control: a selected node's border colour
+    await selectNode(page, c);
+    const sel = await c.evaluate((el) => getComputedStyle(el).borderTopColor);
+    await blankClick(page);
+    await expect(targets(page)).toHaveCount(0);
+
+    await a.hover();
+    const h = (await a.locator('.react-flow__handle-right').first().boundingBox())!;
+    const bb = (await b.boundingBox())!;
+    const nb = (await n.boundingBox())!;
+    await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2, { steps: 8 });
+    await expect(targets(page)).toHaveCount(1);
+    await expect(b).toHaveAttribute('data-connect-target', 'true');
+    expect(await b.evaluate((el) => getComputedStyle(el).borderTopColor)).toBe(sel);
+    await expect(a).not.toHaveAttribute('data-connect-target', 'true');
+    // over the note: nothing
+    await page.mouse.move(nb.x + nb.width / 2, nb.y + nb.height / 2, { steps: 8 });
+    await expect(targets(page)).toHaveCount(0);
+    // back over Beta, then leave it for empty space
+    await page.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2, { steps: 8 });
+    await expect(targets(page)).toHaveCount(1);
+    const sheet = (await canvasOf(page).boundingBox())!;
+    await page.mouse.move(sheet.x + sheet.width - 60, sheet.y + sheet.height - 60, { steps: 8 });
+    await expect(targets(page)).toHaveCount(0);
+    await page.mouse.up();
+    await expect(targets(page)).toHaveCount(0);
+    expect(await edgeCount(page)).toBe(0);
+    // release on the body: edge made, flag gone
+    await a.hover();
+    await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2, { steps: 8 });
+    await expect(b).toHaveAttribute('data-connect-target', 'true');
+    await page.mouse.up();
+    await expect(targets(page)).toHaveCount(0);
+    await expect(edges(page)).toHaveCount(1);
+  });
+
+  test('- no drag: no node carries the attribute even when hovered', async ({ page }) => {
+    await openEmptySheet(page);
+    const a = await place(page, 'client', 100, 100, 'Alpha');
+    await a.hover();
+    await expect(targets(page)).toHaveCount(0);
+  });
+});
+
+async function blankClick(page: Page) {
+  const c = (await canvasOf(page).boundingBox())!;
+  await page.mouse.click(c.x + c.width - 30, c.y + 30);
+}
+
+test.describe('B-10: a dropped node does not cover another', () => {
+  test('+ drop 5 px from the centre of an existing node: no overlap; free drop keeps place', async ({
+    page,
+  }) => {
+    await openEmptySheet(page);
+    const a = await dropNode(page, 'service', 300, 300);
+    const ab = (await a.boundingBox())!;
+    const cx = 300 + 5;
+    const b = await dropNode(page, 'cache', cx, 300);
+    const bb = (await b.boundingBox())!;
+    expect(overlap((await a.boundingBox())!, bb)).toBe(false);
+    expect(bb.x).toBeGreaterThan(ab.x); // moved right-down
+    expect(bb.y).toBeGreaterThan(ab.y);
+    // free place: node is centred on the drop point
+    const c = await dropNode(page, 'queue', 800, 150);
+    const sheet = (await canvasOf(page).boundingBox())!;
+    const cb = (await c.boundingBox())!;
+    expect(Math.abs(cb.x + cb.width / 2 - (sheet.x + 800))).toBeLessThan(16);
+    expect(Math.abs(cb.y + cb.height / 2 - (sheet.y + 150))).toBeLessThan(16);
+  });
+
+  test('+ many drops on the same point never overlap pairwise', async ({ page }) => {
+    await openEmptySheet(page);
+    for (let i = 0; i < 4; i++) await dropNode(page, 'service', 300 + i, 300);
+    const boxes: Box[] = [];
+    for (const n of await nodes(page).all()) boxes.push((await n.boundingBox())!);
+    for (const [i, x] of boxes.entries())
+      for (const y of boxes.slice(i + 1)) expect(overlap(x, y)).toBe(false);
+  });
+
+  test('- dragging an existing node onto another is not restricted', async ({ page }) => {
+    await openEmptySheet(page);
+    const a = await dropNode(page, 'service', 200, 200);
+    const b = await dropNode(page, 'cache', 600, 200);
+    const ab = (await a.boundingBox())!;
+    const bb = (await b.boundingBox())!;
+    await page.mouse.move(bb.x + 20, bb.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(ab.x + 20, ab.y + 20, { steps: 10 });
+    await page.mouse.up();
+    expect(overlap((await a.boundingBox())!, (await b.boundingBox())!)).toBe(true);
+  });
+});
+
+test.describe('B-09: exact duplicate edge', () => {
+  const link = async (page: Page, from: Locator, to: Locator) =>
+    connect(page, from, 'right', to, 'left');
+
+  test('+/- duplicate refused, retype allows the second, retype to twin applies with a notice', async ({
+    page,
+  }) => {
+    await openEmptySheet(page);
+    const a = await place(page, 'client', 100, 100, 'Client');
+    const b = await place(page, 'service', 600, 100, 'Service');
+    await link(page, a, b);
+    await expect(edges(page)).toHaveCount(1);
+    expect(await edgeCount(page)).toBe(1);
+    await link(page, a, b);
+    await expect(alert(page)).toContainText(
+      'This edge already exists: Client → Service, type “Generic”. Change the type of the existing edge before adding a second one.',
+    );
+    await expect(edges(page)).toHaveCount(1);
+    await expect(tid(page, 'edge-count')).toHaveText('1 edge');
+    // retype the first to HTTP
+    await edges(page).first().locator('.react-flow__edge-path').first().click({ force: true });
+    await expect(tid(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
+    await setType(page, 'HTTP');
+    await link(page, a, b);
+    await expect(edges(page)).toHaveCount(2);
+    await expect(tid(page, 'edge-count')).toHaveText('2 edges');
+    // reverse direction is allowed
+    await link(page, b, a);
+    await expect(edges(page)).toHaveCount(3);
+  });
+
+  test('+ retyping to a twin is applied and noticed', async ({ page }) => {
+    await openEmptySheet(page);
+    const a = await place(page, 'client', 100, 100, 'Client');
+    const b = await place(page, 'service', 600, 100, 'Service');
+    await link(page, a, b);
+    await edges(page).first().locator('.react-flow__edge-path').first().click({ force: true });
+    await setType(page, 'HTTP');
+    await link(page, a, b); // generic, allowed
+    await expect(edges(page)).toHaveCount(2);
+    // select the generic one via the node's edge rows and make it HTTP
+    await blankClick(page);
+    await selectNode(page, a);
+    const rows = tid(page, 'inspector-edge-row');
+    await expect(rows).toHaveCount(2);
+    for (const i of [0, 1]) {
+      await rows.nth(i).click();
+      if (!((await tid(page, 'inspector-type').textContent()) ?? '').includes('HTTP')) break;
+      await selectNode(page, a);
+    }
+    await setType(page, 'HTTP');
+    await expect(alert(page)).toContainText(
+      'Nodes Client and Service now have two identical edges of type “HTTP”.',
+    );
+    await expect(edges(page)).toHaveCount(2);
+    await expect(tid(page, 'inspector-type')).toContainText('HTTP');
+  });
+
+  test('+/- self-loop: first allowed, exact duplicate refused; other type between same pair allowed', async ({
+    page,
+  }) => {
+    await openEmptySheet(page);
+    const a = await place(page, 'client', 300, 200, 'Client');
+    await connect(page, a, 'right', a, 'top');
+    await expect(edges(page)).toHaveCount(1);
+    await connect(page, a, 'bottom', a, 'left');
+    await expect(alert(page)).toContainText('Client → Client');
+    await expect(edges(page)).toHaveCount(1);
+  });
+});

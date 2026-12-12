@@ -1,7 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { EditorCommand } from '../editor';
 import { ModelError } from '../model/ops';
-import { canConnect, handleConnect, handleConnectionEnd } from './connect';
+import {
+  DuplicateEdgeError,
+  canConnect,
+  duplicateOfEdge,
+  handleConnect,
+  handleConnectionEnd,
+  isConnectTarget,
+} from './connect';
 import { sampleSchema } from './fixtures';
 
 describe('canConnect', () => {
@@ -81,10 +88,79 @@ describe('handleConnect', () => {
     expect(JSON.stringify(ctx.commands)).not.toMatch(/top|left|Handle/);
   });
 
-  it('joins a pair that is already joined once more, with a new id', () => {
+  it('joins a pair that is already joined by an edge of another type: the new edge is generic, the one there is http', () => {
     const ctx = connectDeps();
     handleConnect({ source: 'n_ui', target: 'n_ext' }, ctx.deps);
     expect(ctx.commands).toHaveLength(1);
+    expect(ctx.onRejected).not.toHaveBeenCalled();
+  });
+
+  describe('an exact copy of an edge', () => {
+    const withGeneric = (from: string, to: string) => {
+      const schema = sampleSchema();
+      schema.edges.push({ id: 'e_g', type: 'generic', from: { node: from }, to: { node: to } });
+      return schema;
+    };
+
+    it('is refused: no addEdge, and the refusal says the nodes and the type', () => {
+      const schema = withGeneric('n_ui', 'n_ext');
+      const ctx = connectDeps({ getSchema: () => schema });
+      handleConnect({ source: 'n_ui', target: 'n_ext' }, ctx.deps);
+      expect(ctx.commands).toEqual([]);
+      const error: unknown = ctx.onRejected.mock.calls[0]?.[0];
+      expect(ctx.onRejected).toHaveBeenCalledOnce();
+      expect(error).toBeInstanceOf(DuplicateEdgeError);
+      expect(error).toBeInstanceOf(ModelError);
+      expect((error as DuplicateEdgeError).duplicate).toEqual({
+        from: 'Chat UI',
+        to: 'Payments',
+        type: 'Generic',
+      });
+    });
+
+    it('is not a copy in the other direction', () => {
+      const schema = withGeneric('n_ext', 'n_ui');
+      const ctx = connectDeps({ getSchema: () => schema });
+      handleConnect({ source: 'n_ui', target: 'n_ext' }, ctx.deps);
+      expect(ctx.commands).toHaveLength(1);
+      expect(ctx.onRejected).not.toHaveBeenCalled();
+    });
+
+    it('is not a copy of an edge of another type between the same nodes', () => {
+      const ctx = connectDeps();
+      handleConnect({ source: 'n_ui', target: 'n_ext' }, ctx.deps);
+      expect(ctx.commands).toHaveLength(1);
+    });
+
+    it('is refused for a loop too, and a first loop is made', () => {
+      const schema = withGeneric('n_ui', 'n_ui');
+      const refused = connectDeps({ getSchema: () => schema });
+      handleConnect({ source: 'n_ui', target: 'n_ui' }, refused.deps);
+      expect(refused.commands).toEqual([]);
+      expect(refused.onRejected.mock.calls[0]?.[0]).toBeInstanceOf(DuplicateEdgeError);
+      const first = connectDeps();
+      handleConnect({ source: 'n_ui', target: 'n_ui' }, first.deps);
+      expect(first.commands).toHaveLength(1);
+    });
+
+    it('is refused on a drop on the body of a node as well', () => {
+      const schema = withGeneric('n_ui', 'n_ext');
+      const ctx = connectDeps({ getSchema: () => schema });
+      handleConnectionEnd({ from: 'n_ui', onHandle: false, over: 'n_ext' }, ctx.deps);
+      expect(ctx.commands).toEqual([]);
+      expect(ctx.onRejected).toHaveBeenCalledOnce();
+    });
+
+    it('uses the key of an unknown type as its label', () => {
+      const schema = withGeneric('n_odd', 'n_ui');
+      schema.edges.push({ id: 'e_z', type: 'zzz', from: { node: 'n_odd' }, to: { node: 'n_ui' } });
+      schema.edges.push({ id: 'e_y', type: 'zzz', from: { node: 'n_odd' }, to: { node: 'n_ui' } });
+      expect(duplicateOfEdge(schema, 'e_y')).toEqual({
+        from: expect.any(String),
+        to: 'Chat UI',
+        type: 'zzz',
+      });
+    });
   });
 
   it('sends exactly one addEdge from a node to itself', () => {
@@ -160,5 +236,70 @@ describe('handleConnectionEnd', () => {
     const ctx = connectDeps();
     handleConnectionEnd(end('n_ext', { onHandle: true }), ctx.deps);
     expect(ctx.commands).toEqual([]);
+  });
+});
+
+describe('duplicateOfEdge', () => {
+  const twins = () => {
+    const schema = sampleSchema();
+    schema.edges.push({ id: 'e_2', type: 'http', from: { node: 'n_ui' }, to: { node: 'n_ext' } });
+    return schema;
+  };
+
+  it('says the nodes and the type label when another edge is its exact copy', () => {
+    expect(duplicateOfEdge(twins(), 'e_2')).toEqual({
+      from: 'Chat UI',
+      to: 'Payments',
+      type: 'HTTP',
+    });
+    expect(duplicateOfEdge(twins(), 'e_1')).not.toBeNull();
+  });
+
+  it('is null for an edge with no twin, and for an id the schema does not have', () => {
+    expect(duplicateOfEdge(sampleSchema(), 'e_1')).toBeNull();
+    expect(duplicateOfEdge(twins(), 'ghost')).toBeNull();
+  });
+
+  it('is null when only the direction or the type differs', () => {
+    const schema = twins();
+    const e2 = schema.edges.find((e) => e.id === 'e_2');
+    if (e2) e2.type = 'async';
+    expect(duplicateOfEdge(schema, 'e_2')).toBeNull();
+    if (e2) Object.assign(e2, { type: 'http', from: { node: 'n_ext' }, to: { node: 'n_ui' } });
+    expect(duplicateOfEdge(schema, 'e_2')).toBeNull();
+  });
+});
+
+describe('isConnectTarget', () => {
+  const node = { id: 'n', typeKey: 'service', position: { x: 100, y: 100 } };
+  const drag = (to: { x: number; y: number }, toId: string | null = null) => ({
+    fromId: 'src',
+    toId,
+    to,
+  });
+
+  it('is true while the pointer is over the body of the node', () => {
+    expect(isConnectTarget(node, drag({ x: 150, y: 120 }))).toBe(true);
+  });
+
+  it('is false for a pointer outside the node', () => {
+    expect(isConnectTarget(node, drag({ x: 99, y: 120 }))).toBe(false);
+    expect(isConnectTarget(node, drag({ x: 150, y: 100 + 65 }))).toBe(false);
+  });
+
+  it('is false for a note, over its body or at its point', () => {
+    const note = { id: 'n', typeKey: 'note', position: { x: 100, y: 100 } };
+    expect(isConnectTarget(note, drag({ x: 150, y: 120 }))).toBe(false);
+    expect(isConnectTarget(note, drag({ x: 150, y: 120 }, 'n'))).toBe(false);
+  });
+
+  it('is true for the node of the connection point the drag is at, wherever the point lies', () => {
+    expect(isConnectTarget(node, drag({ x: 90, y: 95 }, 'n'))).toBe(true);
+  });
+
+  it('is false over the body of the node the drag began at, true at one of its own points (a loop)', () => {
+    const source = { ...node, id: 'src' };
+    expect(isConnectTarget(source, drag({ x: 150, y: 120 }))).toBe(false);
+    expect(isConnectTarget(source, drag({ x: 150, y: 120 }, 'src'))).toBe(true);
   });
 });
