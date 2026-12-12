@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { initI18n } from '../../../i18n';
@@ -259,6 +259,19 @@ describe('TopBar: the project button takes the focus on mount', () => {
     expect(onBack).toHaveBeenCalledTimes(1);
     await userEvent.click(screen.getByTestId('btn-back'));
     expect(onBack).toHaveBeenCalledTimes(2);
+  });
+
+  it('an auto-repeat of a held Enter after the grace period does not go back', async () => {
+    const onBack = vi.fn();
+    render(<TopBar projectName="Чат" onBack={onBack} onOpenSettings={() => {}} />);
+    await new Promise((resolve) => setTimeout(resolve, 450));
+    // One real press (repeat=false) and two auto-repeats: only the press goes back.
+    await userEvent.keyboard('{Enter>3}{/Enter}');
+    expect(onBack).toHaveBeenCalledTimes(1);
+    // A repeating Space is swallowed too (fireEvent returns false when preventDefault was called).
+    expect(fireEvent.keyDown(screen.getByTestId('btn-back'), { key: ' ', repeat: true })).toBe(
+      false,
+    );
   });
 
   it('a click right after the mount works', async () => {
