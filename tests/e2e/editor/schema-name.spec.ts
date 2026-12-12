@@ -869,4 +869,90 @@ test.describe('SSD-382 запись кончается между нажатие
     // ограничитель ожидания отпускания — 1000 мс (решение по SSD-382): при ожидании создание длится не меньше
     expect(ms).toBeLessThan(1000);
   });
+
+  test('F1real (настоящее нажатие на листе без отпускания, сразу «+» и Enter с клавиатуры): схема создаётся без ожидания отпускания', async ({
+    page,
+  }) => {
+    await start(page);
+    // разогрев: без него клавиши приходят позже окна 13–30 мс после нажатия, и ожидания нет и до SSD-389
+    await tid(page, 'create-schema').focus();
+    await page.keyboard.press('Enter');
+    await field(page).fill('Разогрев');
+    await page.keyboard.press('Enter');
+    await expect(item(page, 'Разогрев')).toHaveAttribute('data-active', 'true');
+    const box = await canvasOf(page).boundingBox();
+    if (box === null) throw new Error('лист не виден');
+    await page.mouse.move(box.x + 40, box.y + 40);
+    await page.mouse.down();
+    await tid(page, 'create-schema').focus();
+    await page.keyboard.press('Enter');
+    await field(page).fill('Клавиатура');
+    await page.evaluate(() => {
+      const w = window as unknown as { __t: { start: number; end: number } };
+      w.__t = { start: 0, end: 0 };
+      document.addEventListener('keydown', () => void (w.__t.start ||= performance.now()), {
+        capture: true,
+        once: true,
+      });
+      const obs = new MutationObserver(() => {
+        const on = [...document.querySelectorAll<HTMLElement>('[data-testid="schema-item"]')].some(
+          (e) => e.dataset['active'] === 'true' && (e.textContent ?? '').trim() === 'Клавиатура',
+        );
+        if (on && w.__t.start > 0 && !w.__t.end) {
+          w.__t.end = performance.now();
+          obs.disconnect();
+        }
+      });
+      obs.observe(document.body, { subtree: true, childList: true, attributes: true });
+    });
+    await page.keyboard.press('Enter');
+    await expect(item(page, 'Клавиатура')).toHaveAttribute('data-active', 'true');
+    const ms = await page.evaluate(() => {
+      const t = (window as unknown as { __t: { start: number; end: number } }).__t;
+      return t.end - t.start;
+    });
+    await page.mouse.up();
+    // ограничитель ожидания отпускания — 1000 мс (решение SSD-382); без ожидания запись идёт десятки мс
+    expect(ms).toBeLessThan(200);
+  });
+
+  test('M1 (клавиши при удержании): «+», ввод, нажатие на другую схему, Shift и Ctrl до отпускания — новая схема не открывается до отпускания, затем открыта та схема', async ({
+    page,
+  }) => {
+    await startWithSecond(page);
+    await tid(page, 'create-schema').click();
+    await field(page).fill('Новая');
+    await page.evaluate(() => {
+      const w = window as unknown as { __up: boolean; __early: boolean };
+      w.__up = false;
+      w.__early = false;
+      new MutationObserver(() => {
+        const opened = [
+          ...document.querySelectorAll<HTMLElement>('[data-testid="schema-item"]'),
+        ].some((e) => e.dataset['active'] === 'true' && (e.textContent ?? '').trim() === 'Новая');
+        if (opened && !w.__up) w.__early = true;
+      }).observe(document.body, { subtree: true, childList: true, attributes: true });
+    });
+    const box = await item(page, FIRST).boundingBox();
+    if (box === null) throw new Error('цель клика не видна');
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    // клавиши после нажатия: ожидание отпускания уже начато blur-ом от нажатия, клавиша его не снимает
+    await page.keyboard.down('Shift');
+    await page.keyboard.up('Shift');
+    await page.keyboard.press('Control');
+    await page.evaluate(
+      () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
+    );
+    await page.evaluate(() => {
+      (window as unknown as { __up: boolean }).__up = true;
+    });
+    await page.mouse.up();
+    await expect(item(page, FIRST)).toHaveAttribute('data-active', 'true');
+    await expect(item(page, 'Новая')).toHaveCount(1);
+    // «Новая» не открывалась до отпускания
+    expect(await page.evaluate(() => (window as unknown as { __early: boolean }).__early)).toBe(
+      false,
+    );
+  });
 });

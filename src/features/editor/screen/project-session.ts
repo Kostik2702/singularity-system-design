@@ -156,6 +156,14 @@ function watchPointer() {
   document.addEventListener('pointerup', up, true);
   document.addEventListener('mouseup', up, true);
   document.addEventListener('pointercancel', releasePointer, true);
+  // A key after the press means a blur that follows is the key's, not the press's (the timer 0 may be 13-30 ms away).
+  document.addEventListener(
+    'keydown',
+    () => {
+      pointer.fresh = false;
+    },
+    true,
+  );
 }
 
 /**

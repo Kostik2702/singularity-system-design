@@ -801,6 +801,24 @@ describe('a write started by a pressed pointer', () => {
     expect(await renaming).toEqual({ ok: true });
   });
 
+  it('a key pressed right after a real press (before the task of the press ends): create and rename by key do not wait (F1real)', async () => {
+    const { session, ids } = await setup();
+    press(); // the press is still fresh: its timer 0 has not run
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+
+    const creating = session.create('Gamma');
+    await settleAll();
+    expect(state(session).busy).toBe(false);
+    expect(await creating).toEqual({ ok: true });
+
+    press();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+    const renaming = session.rename(ids[1]!, 'Delta');
+    await settleAll();
+    expect(state(session).busy).toBe(false);
+    expect(await renaming).toEqual({ ok: true });
+  });
+
   it('the listeners of the pointer are added once for the document, however many sessions are made', async () => {
     await setup(); // the first session adds them (or an earlier test did)
     const added = vi.spyOn(document, 'addEventListener');
@@ -811,7 +829,7 @@ describe('a write started by a pressed pointer', () => {
 
     const pointerTypes = added.mock.calls
       .map(([type]) => String(type))
-      .filter((type) => /^(pointer|mouse)/.test(type));
+      .filter((type) => /^(pointer|mouse|key)/.test(type));
     expect(pointerTypes).toEqual([]);
   });
 
