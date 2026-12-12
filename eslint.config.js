@@ -12,6 +12,8 @@ export default tseslint.config(
       'playwright-report',
       'test-results',
       'src-tauri/target',
+      // Vite cacheDir that the acceptance stand (docs/acceptance.conf.sh acc_pwsetup) puts in the copy's root (SSD-401).
+      '.vite-cache',
       // The debug self-check's page scripts are Rust `include_str!` data (SSD-233, Q17), not app code.
       'src-tauri/src/selfcheck/*.js',
     ],
