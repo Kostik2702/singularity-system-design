@@ -435,6 +435,30 @@ describe('useEditorShortcuts', () => {
       );
     });
 
+    it('does not cancel the history keys the sheet does not take (Cmd+Y, Shift+Y) outside a field without a window', () => {
+      const h = handlers();
+      renderHook(() => useEditorShortcuts(h));
+      const notTaken = [
+        { key: 'y', metaKey: true },
+        { key: 'Y', ctrlKey: true, shiftKey: true },
+        { key: 'Y', metaKey: true, shiftKey: true },
+        { key: 'н', code: 'KeyY', metaKey: true },
+      ];
+      for (const init of notTaken) {
+        expect(key(init).defaultPrevented).toBe(false);
+        expect(dispatchOn(document.body, init).defaultPrevented).toBe(false);
+      }
+      expect(h.undo).not.toHaveBeenCalled();
+      expect(h.redo).not.toHaveBeenCalled();
+      // control: the same keys do reach the cancelling branch once a window is open
+      const cover = mount('<div role="dialog"></div>');
+      try {
+        for (const init of notTaken) expect(key(init).defaultPrevented).toBe(true);
+      } finally {
+        cover.remove();
+      }
+    });
+
     it('does not cancel Alt+Z, plain Z or other letters under a window', () => {
       const h = handlers();
       renderHook(() => useEditorShortcuts(h));
