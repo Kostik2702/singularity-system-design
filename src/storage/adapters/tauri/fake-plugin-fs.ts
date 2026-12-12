@@ -18,7 +18,8 @@ import { vi } from 'vitest';
 // disk gets the fake command. It stands in for what the Rust tests of the command prove: the bytes land in
 // the target as a whole or not at all, it never creates the parent, it rejects when the target is a
 // directory, and it leaves no temporary file behind on an error. `remove_entry` removes a file, or a directory
-// with everything in it, and rejects for a missing path; that it refuses the roots of the scope and what holds
+// with everything in it, and rejects for a missing path (with `emptyOnly`: a folder only if it is empty, as
+// `fs::remove_dir` does, and says "directory is not empty" if not); that it refuses the roots of the scope and what holds
 // them is proven by the Rust tests and by the window's self-check, there is no scope here.
 
 type Node = { kind: 'dir' } | { kind: 'file'; bytes: Uint8Array };
@@ -165,6 +166,15 @@ export const fsModule = {
   }),
 };
 
+/** `remove_entry` with `emptyOnly`: `fs::remove_dir`, which fails on a folder with anything in it. */
+function removeEmptyDir(path: string): void {
+  const node = lookup(path);
+  if (node === undefined) throw enoent(path);
+  if (node.kind !== 'dir') throw new Error(`Not a directory (os error 20): ${path}`);
+  if (children(path).length > 0) throw 'directory is not empty';
+  nodes.delete(key(path));
+}
+
 function removeTree(path: string): void {
   const node = lookup(path);
   if (node === undefined) throw enoent(path);
@@ -181,7 +191,8 @@ export const ipc = {
         const path = (args as { path?: unknown } | undefined)?.path;
         if (typeof path !== 'string') throw new Error('remove_entry: a path is required');
         checkInjected('remove_entry', path);
-        removeTree(path);
+        if ((args as { emptyOnly?: unknown }).emptyOnly === true) removeEmptyDir(path);
+        else removeTree(path);
         return;
       }
       if (command !== 'write_file_atomic') throw new Error(`Command ${command} not found`);

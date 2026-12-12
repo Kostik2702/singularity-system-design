@@ -134,6 +134,24 @@ export class MemoryStorage implements StorageAdapter {
     this.persist();
   }
 
+  async removeEmptyDir(path: string): Promise<void> {
+    await this.pause();
+    // No await from here to the delete: the emptiness is checked and the directory removed in one step.
+    const key = this.key(path);
+    if (key === '/') throw new StorageError('io', 'Cannot remove the root', { path });
+    const node = this.nodes.get(key);
+    if (node === undefined) throw new StorageError('not_found', `No such path: ${path}`, { path });
+    if (node.kind === 'file')
+      throw new StorageError('not_a_directory', `Not a directory: ${path}`, { path });
+    const prefix = `${key}/`;
+    for (const nodeKey of this.nodes.keys()) {
+      if (nodeKey.startsWith(prefix))
+        throw new StorageError('not_empty', `Directory is not empty: ${path}`, { path });
+    }
+    this.nodes.delete(key);
+    this.persist();
+  }
+
   join(...parts: string[]): string {
     return joinPath(...parts);
   }

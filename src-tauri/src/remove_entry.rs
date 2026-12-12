@@ -20,6 +20,12 @@
 //! name as it is stored on macOS). On Unix the entry is also compared by what it is on the disk (device and inode),
 //! which catches what neither knows of a file system (a firmlink of macOS, another normalization form on APFS).
 //!
+//! With `empty_only` (SSD-411) the command removes a folder only if nothing is in it: one `remove_dir` (`rmdir`), which
+//! the system refuses for a folder with any entry, so there is no gap between the look and the removal in which
+//! something written into the folder (another project of the same name, say) would be taken with it. A link and a
+//! file are no folder for it and stay. Everything before the removal (the scope, the roots, the links in the path)
+//! is the same as for the whole removal.
+//!
 //! The command is granted by the app permission `allow-remove-entry` (permissions/app/remove-entry.toml), which
 //! capabilities/default.json gives to the `main` window only. The path goes through the same scope check as the
 //! atomic write (`fs_scope::Policy`), as a second defence.
@@ -110,22 +116,47 @@ fn remove_checked(policy: &Policy, path: &Path) -> Result<(), CommandError> {
   remove_checked_with(policy, path, &|entry| fs::canonicalize(entry))
 }
 
+/// What the page gets when `empty_only` met a folder with something in it; the adapter (tauri-storage.ts) reads it
+/// by these words.
+const NOT_EMPTY: &str = "directory is not empty";
+
+/// Whether the entry goes whole, or only if it is a folder with nothing in it.
+#[derive(Clone, Copy)]
+enum Removal {
+  Whole,
+  EmptyDirOnly,
+}
+
+/// The removal of a folder that is empty, and only of that: a full folder stays whole.
+fn remove_empty_dir_checked(policy: &Policy, path: &Path) -> Result<(), CommandError> {
+  remove_checked_in(policy, path, &|entry| fs::canonicalize(entry), Removal::EmptyDirOnly)
+}
+
+fn remove_checked_with(
+  policy: &Policy,
+  path: &Path,
+  canonical: &dyn Fn(&Path) -> io::Result<PathBuf>,
+) -> Result<(), CommandError> {
+  remove_checked_in(policy, path, canonical, Removal::Whole)
+}
+
 /// The scope check, the refusal of roots and of what holds them, the removal, one stage after the other (the
 /// order is the order of the refusals: of two reasons to refuse, the earlier one is the text the page gets).
 /// `canonical` is what the system calls the entry (`fs::canonicalize`: on Windows the long name of `SINGUL~1`, on
 /// macOS the name as it is stored); a parameter, so that a test can stand in for a system that has two names for a
 /// file.
-fn remove_checked_with(
+fn remove_checked_in(
   policy: &Policy,
   path: &Path,
   canonical: &dyn Fn(&Path) -> io::Result<PathBuf>,
+  removal: Removal,
 ) -> Result<(), CommandError> {
   // `.` and a slash at the end or doubled are no part of the entry: the same path with the components as they are.
   let path: PathBuf = path.components().collect();
   let entry = locate_entry(policy, &path)?;
   let real = system_name(policy, &path, &entry, canonical)?;
   ensure_holds_no_root(policy, &path, &entry, real.as_deref())?;
-  remove_on_disk(&entry)
+  remove_on_disk(&entry, removal)
 }
 
 /// The entry the normalized `path` stands for: the real folder it is in, then its own name, after the names Windows
@@ -190,8 +221,19 @@ fn ensure_holds_no_root(
 }
 
 /// What the entry is is asked again, as late as possible: it is what decides how it goes.
-fn remove_on_disk(entry: &Path) -> Result<(), CommandError> {
+fn remove_on_disk(entry: &Path, removal: Removal) -> Result<(), CommandError> {
   let meta = fs::symlink_metadata(entry).map_err(|e| CommandError::io("remove", entry, e))?;
+  if matches!(removal, Removal::EmptyDirOnly) {
+    // A link is no folder here (symlink_metadata does not follow it, and `remove_dir` on a link is not asked).
+    if !meta.is_dir() {
+      let error = io::Error::from(io::ErrorKind::NotADirectory);
+      return Err(CommandError::io("remove", entry, error));
+    }
+    return fs::remove_dir(entry).map_err(|e| match e.kind() {
+      io::ErrorKind::DirectoryNotEmpty => CommandError::BadRequest(NOT_EMPTY),
+      _ => CommandError::io("remove", entry, e),
+    });
+  }
   let removed = if meta.file_type().is_symlink() {
     remove_link(entry)
   } else if meta.is_dir() {
@@ -202,16 +244,23 @@ fn remove_on_disk(entry: &Path) -> Result<(), CommandError> {
   removed.map_err(|e| CommandError::io("remove", entry, e))
 }
 
-/// Argument `path`: the file or folder to remove (a folder with everything in it).
+/// Argument `path`: the file or folder to remove (a folder with everything in it). Argument `empty_only` (`emptyOnly`
+/// on the page, absent or `false` for the removal above): the folder is removed only if it is empty, a full folder
+/// answers `directory is not empty` and stays, a file or a link is refused.
 #[tauri::command]
 pub(crate) async fn remove_entry<R: Runtime>(
   webview: Webview<R>,
   grant: FsGrant,
   path: String,
+  empty_only: Option<bool>,
 ) -> Result<(), CommandError> {
   let path = safe_path(path)?;
   let policy = Policy::new(&webview, &grant)?;
-  remove_checked(&policy, &path)
+  if empty_only == Some(true) {
+    remove_empty_dir_checked(&policy, &path)
+  } else {
+    remove_checked(&policy, &path)
+  }
 }
 
 #[cfg(test)]
@@ -880,6 +929,150 @@ mod tests {
       assert_eq!(error.to_string(), forbidden, "{spelled}");
     }
     assert_intact(&kept);
+  }
+
+  // SSD-411: `empty_only` removes a folder only when it is empty, in one call of the system (`rmdir`).
+  #[test]
+  fn empty_only_removes_an_empty_folder_and_keeps_a_folder_with_anything_in_it() {
+    let home = Home::new("rm-empty-only");
+    let kept = sentinels(&home);
+    let empty = home.projects().join("empty");
+    let with_file = home.projects().join("with-file");
+    let with_folder = home.projects().join("with-folder");
+    fs::create_dir(&empty).expect("empty");
+    fs::create_dir(&with_file).expect("with-file");
+    write(&with_file.join("project.json"));
+    fs::create_dir_all(with_folder.join("inner")).expect("with-folder");
+
+    remove_empty_dir_checked(&home.policy, &empty).expect("an empty folder");
+    assert!(!empty.exists());
+    for folder in [&with_file, &with_folder] {
+      let error =
+        remove_empty_dir_checked(&home.policy, folder).expect_err("not empty").to_string();
+      assert_eq!(error, "directory is not empty", "{}", folder.display());
+    }
+    assert_eq!(fs::read(with_file.join("project.json")).expect("kept"), b"keep");
+    assert!(with_folder.join("inner").is_dir());
+    assert_intact(&kept);
+  }
+
+  #[test]
+  fn empty_only_refuses_a_file_and_a_missing_path_and_leaves_them() {
+    let home = Home::new("rm-empty-only-kinds");
+    let kept = sentinels(&home);
+    let file = home.projects().join("a.json");
+    write(&file);
+    let error = remove_empty_dir_checked(&home.policy, &file).expect_err("a file").to_string();
+    assert!(error.starts_with("failed to remove"), "{error}");
+    assert_eq!(fs::read(&file).expect("kept"), b"keep");
+    let error = remove_empty_dir_checked(&home.policy, &home.projects().join("nothing"))
+      .expect_err("missing")
+      .to_string();
+    assert!(error.contains(&not_found()), "{error}");
+    assert_intact(&kept);
+  }
+
+  #[test]
+  fn empty_only_keeps_the_protection_of_the_roots_and_of_the_scope() {
+    let home = Home::new("rm-empty-only-roots");
+    let kept = sentinels(&home);
+    // An empty root is as protected as a full one: the projects folder of a fresh install is empty.
+    let fresh = Home::new("rm-empty-only-fresh");
+    for path in spellings(&fresh.projects()) {
+      let error = remove_empty_dir_checked(&fresh.policy, &path).expect_err("root").to_string();
+      assert!(error.starts_with("protected path"), "{}: {error}", path.display());
+    }
+    assert!(fresh.projects().is_dir());
+    // What holds a root, and the folder of the dialog, with the flag too.
+    let chosen = home.dir.path().join("chosen");
+    fs::create_dir_all(chosen.join("deep/inner")).expect("chosen");
+    home.policy.dialog_scope().allow_directory(&chosen, true).expect("dialog");
+    home.policy.dialog_scope().allow_directory(chosen.join("deep/inner"), true).expect("dialog");
+    for path in [chosen.clone(), chosen.join("deep"), chosen.join("deep/inner")] {
+      let error = remove_empty_dir_checked(&home.policy, &path).expect_err("root").to_string();
+      assert!(error.starts_with("protected path"), "{}: {error}", path.display());
+    }
+    // Outside the scope and what the scope forbids.
+    let outside = TestDir::new("rm-empty-only-outside");
+    let error = remove_empty_dir_checked(&home.policy, outside.path()).expect_err("outside");
+    assert!(error.to_string().contains("forbidden path"), "{error}");
+    assert!(outside.path().is_dir());
+    assert_intact(&kept);
+  }
+
+  // cfg(unix): makes symlinks, which Windows lets only a process with the symlink privilege or developer mode make.
+  #[cfg(unix)]
+  #[test]
+  fn empty_only_does_not_follow_a_link_and_does_not_remove_it_as_a_folder() {
+    use std::os::unix::fs::symlink;
+    let home = Home::new("rm-empty-only-link");
+    let kept = sentinels(&home);
+    let empty_target = home.projects().join("empty-target");
+    fs::create_dir(&empty_target).expect("target");
+    let outside = TestDir::new("rm-empty-only-link-target");
+    symlink(&empty_target, home.projects().join("to-empty")).expect("link");
+    symlink(outside.path(), home.projects().join("to-outside")).expect("link");
+    symlink(home.projects(), home.projects().join("to-root")).expect("link");
+    for name in ["to-empty", "to-outside", "to-root"] {
+      let link = home.projects().join(name);
+      let error = remove_empty_dir_checked(&home.policy, &link)
+        .expect_err(&format!("{name} is no folder"))
+        .to_string();
+      assert!(error.starts_with("failed to remove"), "{name}: {error}");
+      assert!(fs::symlink_metadata(&link).is_ok(), "{name} is gone");
+    }
+    // A path through a link to a root is still the root.
+    let up = home.projects().join("up");
+    symlink(&home.documents, &up).expect("link");
+    assert_protected_empty(&home, &up.join("singularity-system-design"));
+    assert!(empty_target.is_dir() && outside.path().is_dir());
+    assert_intact(&kept);
+  }
+
+  #[test]
+  fn without_empty_only_a_folder_with_anything_in_it_still_goes() {
+    let home = Home::new("rm-empty-only-off");
+    let folder = home.projects().join("p1");
+    fs::create_dir_all(folder.join("inner")).expect("p1");
+    write(&folder.join("inner/a.json"));
+    remove_checked(&home.policy, &folder).expect("recursive, as before");
+    assert!(!folder.exists());
+  }
+
+  #[cfg(unix)]
+  fn assert_protected_empty(home: &Home, path: &Path) {
+    let error = remove_empty_dir_checked(&home.policy, path)
+      .expect_err(&format!("{} must be refused", path.display()))
+      .to_string();
+    assert!(error.starts_with("protected path"), "{}: {error}", path.display());
+  }
+
+  #[test]
+  fn the_command_takes_empty_only_through_the_ipc() {
+    let dir = TestDir::new("rm-ipc-empty-only");
+    let root = dir.path().join("projects");
+    fs::create_dir_all(root.join("full")).expect("full");
+    fs::create_dir_all(root.join("empty")).expect("empty");
+    write(&root.join("full/a.json"));
+    let app =
+      ipc_app(&[root.clone(), root.join("**")], &[], tauri::generate_handler![remove_entry]);
+    let call = |body: serde_json::Value| {
+      app.invoke("remove_entry", tauri::ipc::InvokeBody::Json(body), tauri::http::HeaderMap::new())
+    };
+    let error = call(serde_json::json!({ "path": root.join("full"), "emptyOnly": true }))
+      .expect_err("not empty");
+    assert_eq!(error, "directory is not empty");
+    assert!(root.join("full/a.json").exists());
+    assert!(
+      call(serde_json::json!({ "path": root, "emptyOnly": true }))
+        .expect_err("root")
+        .starts_with("protected path")
+    );
+    call(serde_json::json!({ "path": root.join("empty"), "emptyOnly": true })).expect("empty");
+    assert!(!root.join("empty").exists());
+    // `false` and no flag at all are the removal as it was.
+    call(serde_json::json!({ "path": root.join("full"), "emptyOnly": false })).expect("whole");
+    assert!(!root.join("full").exists());
   }
 
   #[test]

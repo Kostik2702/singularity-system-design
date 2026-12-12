@@ -124,6 +124,24 @@ async function removeEntry(path: string): Promise<void> {
   await invoke('remove_entry', { path });
 }
 
+/** What the command says (the exact words, `NOT_EMPTY` in remove_entry.rs) when `emptyOnly` met a full folder. */
+const NOT_EMPTY_MESSAGE = 'directory is not empty';
+
+/**
+ * Same command with `emptyOnly`: it takes the folder with one `rmdir` that the system refuses for a folder with
+ * anything in it, so nothing that appears after the checks of the adapter can be lost.
+ */
+async function removeEmptyEntry(path: string): Promise<void> {
+  try {
+    await invoke('remove_entry', { path, emptyOnly: true });
+  } catch (cause) {
+    if (cause === NOT_EMPTY_MESSAGE) {
+      throw new StorageError('not_empty', `Directory is not empty: ${path}`, { path, cause });
+    }
+    throw cause;
+  }
+}
+
 export function createTauriStorage(): StorageAdapter {
   return {
     async readText(path) {
@@ -181,6 +199,15 @@ export function createTauriStorage(): StorageAdapter {
       const kind = await kindOf(path);
       if (kind === null) throw new StorageError('not_found', `No such path: ${path}`, { path });
       await wrapIo(path, 'Remove', () => removeEntry(path));
+    },
+
+    async removeEmptyDir(path) {
+      const kind = await kindOf(path);
+      if (kind === null) throw new StorageError('not_found', `No such path: ${path}`, { path });
+      if (kind === 'file') {
+        throw new StorageError('not_a_directory', `Not a directory: ${path}`, { path });
+      }
+      await wrapIo(path, 'Remove', () => removeEmptyEntry(path));
     },
 
     join(...parts) {

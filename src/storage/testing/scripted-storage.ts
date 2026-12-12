@@ -2,7 +2,14 @@ import type { StorageAdapter, StorageEntry } from '../adapter';
 import { StorageError } from '../errors';
 
 export type StorageOp =
-  'readText' | 'writeText' | 'writeBytes' | 'exists' | 'list' | 'mkdir' | 'remove';
+  | 'readText'
+  | 'writeText'
+  | 'writeBytes'
+  | 'exists'
+  | 'list'
+  | 'mkdir'
+  | 'remove'
+  | 'removeEmptyDir';
 
 /** A string matches every path that starts with it; a function decides by itself. */
 export type PathMatch = string | ((path: string) => boolean);
@@ -110,6 +117,10 @@ export class ScriptedStorage<I extends StorageAdapter = StorageAdapter> implemen
 
   remove(path: string): Promise<void> {
     return this.run('remove', path, () => this.inner.remove(path));
+  }
+
+  removeEmptyDir(path: string): Promise<void> {
+    return this.run('removeEmptyDir', path, () => this.inner.removeEmptyDir(path));
   }
 
   join(...parts: string[]): string {

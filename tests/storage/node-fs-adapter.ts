@@ -102,6 +102,18 @@ export class NodeFsAdapter implements StorageAdapter {
     }
   }
 
+  async removeEmptyDir(path: string): Promise<void> {
+    try {
+      await fs.rmdir(path);
+    } catch (error) {
+      const code = errno(error);
+      if (code === 'ENOENT') throw fail('not_found', path, error);
+      if (code === 'ENOTDIR') throw fail('not_a_directory', path, error);
+      if (code === 'ENOTEMPTY' || code === 'EEXIST') throw fail('not_empty', path, error);
+      throw fail('io', path, error);
+    }
+  }
+
   private async atomicWrite(path: string, data: Buffer): Promise<void> {
     const parent = parentOf(path);
     try {

@@ -4,10 +4,11 @@
  *
  * | situation                                                    | code             |
  * | ------------------------------------------------------------ | ---------------- |
- * | readText / list / remove on a missing path                   | not_found        |
+ * | readText / list / remove / removeEmptyDir on a missing path  | not_found        |
  * | writeText / writeBytes: parent directory is missing          | not_found        |
  * | writeText / writeBytes: parent (or an ancestor) is a file    | not_a_directory  |
- * | list on a file                                               | not_a_directory  |
+ * | list / removeEmptyDir on a file                              | not_a_directory  |
+ * | removeEmptyDir on a directory with anything inside           | not_empty        |
  * | mkdir: an ancestor is a file                                 | not_a_directory  |
  * | mkdir: the path itself is a file                             | already_exists   |
  * | readText on a directory                                      | io               |
@@ -18,7 +19,8 @@
  * directory (removes the whole subtree), exists on anything (never throws for
  * a missing path, including a path below a file).
  */
-export type StorageErrorCode = 'not_found' | 'already_exists' | 'not_a_directory' | 'io';
+export type StorageErrorCode =
+  'not_found' | 'already_exists' | 'not_a_directory' | 'not_empty' | 'io';
 
 export class StorageError extends Error {
   readonly code: StorageErrorCode;

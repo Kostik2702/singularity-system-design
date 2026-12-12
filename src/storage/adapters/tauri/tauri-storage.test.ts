@@ -128,6 +128,51 @@ describe('tauri storage: plugin calls', () => {
     expect(fsModule.remove).not.toHaveBeenCalled();
   });
 
+  it('removeEmptyDir goes through remove_entry with emptyOnly, never the plugin', async () => {
+    await storage.mkdir('/work/d');
+    ipc.invoke.mockClear();
+    await storage.removeEmptyDir('/work/d');
+    expect(ipc.invoke).toHaveBeenCalledExactlyOnceWith(
+      'remove_entry',
+      { path: '/work/d', emptyOnly: true },
+      undefined,
+    );
+    expect(fake.names('/work')).toEqual([]);
+    expect(fsModule.remove).not.toHaveBeenCalled();
+  });
+
+  it('removeEmptyDir of a missing path is not_found and of a file not_a_directory, with no command', async () => {
+    await storage.writeText('/work/f', 'x');
+    ipc.invoke.mockClear();
+    expect(await codeOf(storage.removeEmptyDir('/work/none'))).toBe('not_found');
+    expect(await codeOf(storage.removeEmptyDir('/work/f'))).toBe('not_a_directory');
+    expect(ipc.invoke).not.toHaveBeenCalled();
+    expect(fake.names('/work')).toEqual(['f']);
+  });
+
+  it('removeEmptyDir of a folder that got a file after the check is not_empty, as the command says', async () => {
+    await storage.mkdir('/work/d');
+    ipc.invoke.mockImplementationOnce(async () => {
+      await storage.writeText('/work/d/late.txt', 'late');
+      throw 'directory is not empty';
+    });
+    const error = await errorOf(storage.removeEmptyDir('/work/d'));
+    expect(error.code).toBe('not_empty');
+    expect(error.path).toBe('/work/d');
+    expect(fake.names('/work/d')).toEqual(['late.txt']);
+  });
+
+  it('removeEmptyDir refused by the command for another reason (a root, the scope) is io, not not_empty', async () => {
+    await storage.mkdir('/work/root');
+    const message =
+      'protected path: /work/root is a root of the fs scope or holds one, it cannot be removed';
+    ipc.invoke.mockRejectedValueOnce(message);
+    const error = await errorOf(storage.removeEmptyDir('/work/root'));
+    expect(error.code).toBe('io');
+    expect(error.cause).toBe(message);
+    expect(fake.names('/work')).toEqual(['root']);
+  });
+
   it('join is synchronous and equals joinPath', () => {
     expect(storage.join('/work', 'a/', '/b')).toBe('/work/a/b');
   });

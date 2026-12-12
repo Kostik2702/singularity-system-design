@@ -270,6 +270,51 @@ export function describeStorageContract(name: string, factory: StorageContractFa
       });
     });
 
+    describe('removeEmptyDir', () => {
+      it('removes an empty directory and leaves its siblings', async () => {
+        await adapter.mkdir(at('d'));
+        await adapter.mkdir(at('d2'));
+        await adapter.writeText(at('f'), 'keep');
+        await adapter.removeEmptyDir(at('d'));
+        expect(await adapter.exists(at('d'))).toBe(false);
+        expect(await adapter.exists(at('d2'))).toBe(true);
+        expect(await adapter.readText(at('f'))).toBe('keep');
+      });
+
+      it('removes a directory whose content was removed before', async () => {
+        await adapter.mkdir(at('d', 'sub'));
+        await adapter.writeText(at('d', 'f.txt'), 'x');
+        await adapter.remove(at('d', 'sub'));
+        await adapter.remove(at('d', 'f.txt'));
+        await adapter.removeEmptyDir(at('d'));
+        expect(await adapter.exists(at('d'))).toBe(false);
+      });
+
+      it('fails with not_empty for a directory with a file, and removes nothing', async () => {
+        await adapter.mkdir(at('d'));
+        await adapter.writeText(at('d', 'f.txt'), 'keep');
+        await expectCode(adapter.removeEmptyDir(at('d')), 'not_empty');
+        expect(await adapter.readText(at('d', 'f.txt'))).toBe('keep');
+      });
+
+      it('fails with not_empty for a directory with only an empty subdirectory, and removes nothing', async () => {
+        await adapter.mkdir(at('d', 'sub'));
+        await expectCode(adapter.removeEmptyDir(at('d')), 'not_empty');
+        expect(await adapter.list(at('d'))).toEqual([{ name: 'sub', kind: 'dir' }]);
+      });
+
+      it('fails with not_a_directory for a file, and keeps the file', async () => {
+        await adapter.writeText(at('f'), 'keep');
+        await expectCode(adapter.removeEmptyDir(at('f')), 'not_a_directory');
+        expect(await adapter.readText(at('f'))).toBe('keep');
+      });
+
+      it('fails with not_found for a missing path', async () => {
+        await expectCode(adapter.removeEmptyDir(at('missing')), 'not_found');
+        expect(await adapter.list(ctx.root)).toEqual([]);
+      });
+    });
+
     describe('join', () => {
       it('returns a string synchronously, not a Promise', () => {
         const joined: unknown = adapter.join('a', 'b');

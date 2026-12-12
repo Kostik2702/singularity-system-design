@@ -40,6 +40,14 @@ export interface StorageAdapter {
   /** Removes a file, or a directory with everything inside it. */
   remove(path: string): Promise<void>;
 
+  /**
+   * Removes a directory only if it has nothing inside, in one step: the check and the removal cannot be split by
+   * another writer, so a file that appears meanwhile is never lost (`remove` would take it with the subtree).
+   * A directory with any entry fails with `not_empty` and nothing is removed; a file fails with `not_a_directory`,
+   * a missing path with `not_found`.
+   */
+  removeEmptyDir(path: string): Promise<void>;
+
   /** Joins path parts, see `joinPath`. */
   join(...parts: string[]): string;
 }
