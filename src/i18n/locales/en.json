@@ -78,8 +78,6 @@
       },
       "id": "ID",
       "selectHint": "Select a node or an edge to see its properties.",
-      "selectedCount_one": "{{count}} item selected",
-      "selectedCount_other": "{{count}} items selected",
       "deleteSelected": "Delete selected",
       "edgeUnnamed": "Unnamed edge",
       "selectedNode": "Selected node",
@@ -209,8 +207,8 @@
   "errors": {
     "readFailed": "Check that the file is in place and readable. File: {{path}}",
     "writeFailed": "Check that the folder is writable and try again. File: {{path}}",
-    "fileCorrupted": "The file is damaged. Restore it from a copy or delete it. File: {{path}}",
-    "fileTooNew": "The file was created by a newer version of the app. Update the app. File: {{path}}",
+    "fileCorrupted": "The file is damaged. Restore it from a copy or delete it. Path: {{path}}",
+    "fileTooNew": "The file was created by a newer version of the app. Update the app. Path: {{path}}",
     "folderUnavailable": "The projects folder is unavailable: {{path}}. Choose another folder or check access to it.",
     "folderHint": "Check that the projects folder is writable and try again."
   },

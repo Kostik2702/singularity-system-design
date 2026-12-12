@@ -103,7 +103,7 @@ describe('the phase of the failure in a notice and in the save text', () => {
     expect(
       saveErrorText(i18n.t as TFunction, new ProjectOpError({ code: 'corrupt', path: PATH })),
     ).toBe(
-      `Could not save the diagram. The file is damaged. Restore it from a copy or delete it. File: ${PATH}`,
+      `Could not save the diagram. The file is damaged. Restore it from a copy or delete it. Path: ${PATH}`,
     );
   });
 
