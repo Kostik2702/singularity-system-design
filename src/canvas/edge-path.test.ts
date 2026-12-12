@@ -768,6 +768,142 @@ describe('orthogonalPath with the nodes closer than a handle ring (SSD-386)', ()
   });
 });
 
+describe('orthogonalPath when the steps of one line run out round the bodies (SSD-396)', () => {
+  const sourceCorner: Point = { x: 0, y: 0 };
+  const route = (
+    sourceSide: string,
+    targetSide: string,
+    targetCorner: Point,
+    bends: readonly Point[],
+  ) => {
+    const source = handleAnchor(sourceCorner, sourceSide as never);
+    const target = handleAnchor(targetCorner, targetSide as never);
+    const { points } = orthogonalPath(source, target, bends);
+    const found = violations(points, source, target, bends, [
+      nodeRect(sourceCorner),
+      nodeRect(targetCorner),
+    ]);
+    return { found, line: points.map((p) => `${p.x},${p.y}`).join(' ') };
+  };
+
+  // Seven or eight bends scattered over the sheet, nodes 8 apart or a bend in the way: the searches that
+  // keep the nodes in the way, and the search with nothing in the way, use up MOST_LINE_STEPS (60000)
+  // together, so the search round the bodies has no step left and the line is the one that has no way
+  // round: through the node. Without the limit the search goes on and finds a line outside the nodes
+  // (every P1 to P4 holds), so this line is how the limit shows.
+  it('with no step left for the search round the bodies the line stays the open one, through the nodes', () => {
+    const { found, line } = route('right', 'bottom', { x: 48, y: -72 }, [
+      { x: -228, y: -276 },
+      { x: -468, y: -24 },
+      { x: 252, y: -240 },
+      { x: 192, y: 288 },
+      { x: 456, y: -180 },
+      { x: 12, y: -252 },
+      { x: -480, y: -312 },
+      { x: 252, y: 96 },
+    ]);
+    expect(found.some((what) => what.startsWith('P2'))).toBe(true);
+    expect(line).toBe(
+      '190,32 -228,32 -228,-276 -468,-276 -468,-24 252,-24 252,-240 192,-240 192,288 456,288 456,-180 12,-180 12,-252 -480,-252 -480,-312 252,-312 252,96 140,96 140,-2',
+    );
+  });
+
+  // The search round the bodies is cut off at the steps that are left of the 60000: the first way it found
+  // is drawn. It runs over itself (P3), and with a larger limit the search goes on and finds a way that
+  // does not, so a limit that is raised changes the line.
+  it.each([
+    [
+      'top -> bottom, target -192,156',
+      'top',
+      'bottom',
+      { x: -192, y: 156 },
+      [
+        { x: -24, y: 156 },
+        { x: -396, y: -108 },
+        { x: -36, y: 156 },
+        { x: -12, y: -72 },
+      ],
+      '92,-6 92,-24 -24,-24 -24,156 -216,156 -216,-108 -396,-108 -396,156 -24,156 -24,-72 -4,-72 -4,244 -100,244 -100,226',
+    ],
+    [
+      'bottom -> top, target 228,36',
+      'bottom',
+      'top',
+      { x: 228, y: 36 },
+      [
+        { x: -468, y: 312 },
+        { x: -396, y: -300 },
+        { x: -216, y: 312 },
+        { x: -132, y: -72 },
+        { x: 228, y: 84 },
+        { x: -288, y: 312 },
+      ],
+      '92,70 92,312 -468,312 -468,-300 -216,-300 -216,312 -132,312 -132,-72 228,-72 228,124 -288,124 -288,312 208,312 208,12 320,12 320,30',
+    ],
+  ] as const)(
+    '%s: the way found before the steps ran out is drawn, as it is',
+    (_name, sourceSide, targetSide, targetCorner, bends, expected) => {
+      const { found, line } = route(sourceSide, targetSide, targetCorner, bends);
+      expect(found.every((what) => what.startsWith('P3'))).toBe(true);
+      expect(found.length).toBeGreaterThan(0);
+      expect(line).toBe(expected);
+    },
+  );
+
+  // Neither the search without lanes nor the one with lanes finds a line that does not run over itself
+  // inside the steps: the first way the last of them found (`round.plain`) is drawn, and not the open line,
+  // which goes through a node. P2 is worth more than P3.
+  it.each([
+    [
+      'top -> bottom, target -192,156',
+      'top',
+      'bottom',
+      { x: -192, y: 156 },
+      [
+        { x: -24, y: 156 },
+        { x: -396, y: -108 },
+        { x: -36, y: 156 },
+        { x: -12, y: -72 },
+      ],
+    ],
+    [
+      'top -> left, target -180,-72',
+      'top',
+      'left',
+      { x: -180, y: -72 },
+      [
+        { x: -108, y: 144 },
+        { x: -300, y: 48 },
+        { x: 84, y: 0 },
+        { x: 216, y: -120 },
+        { x: -84, y: -348 },
+        { x: 84, y: 0 },
+      ],
+    ],
+    [
+      'bottom -> top, target 60,72',
+      'bottom',
+      'top',
+      { x: 60, y: 72 },
+      [
+        { x: 252, y: 132 },
+        { x: -288, y: 216 },
+        { x: -348, y: -48 },
+        { x: 420, y: -276 },
+        { x: 132, y: 204 },
+        { x: 252, y: 120 },
+        { x: 444, y: -324 },
+      ],
+    ],
+  ] as const)(
+    '%s: with no line from the lanes the line keeps out of the nodes, P3 is what it gives up',
+    (_name, sourceSide, targetSide, targetCorner, bends) => {
+      const { found } = route(sourceSide, targetSide, targetCorner, bends);
+      expect(found.filter((what) => !what.startsWith('P3'))).toEqual([]);
+    },
+  );
+});
+
 /** The line drawn before UX-02, by the turn rule alone (`git show 136b6f9:src/canvas/edge-path.ts`). */
 function plainLine(source: PathAnchor, target: PathAnchor, bends: readonly Point[]): Point[] {
   const across = (side: Side) => side === 'left' || side === 'right';
