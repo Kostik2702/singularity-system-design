@@ -16,6 +16,12 @@ export interface SchemaEdgeData extends Record<string, unknown> {
   label: string;
   /** The bends of the line in the coordinates of the sheet; absent for an edge without any. */
   waypoints?: readonly Point[];
+  /**
+   * Set while a node at an end of the line is being dragged: the line is drawn without the search round the
+   * nodes (flow-edge.tsx). Only on a line with bends. Never in the file or the history: it is made here
+   * from `dragged`, which lives in the canvas until the drag ends.
+   */
+  moving?: true;
 }
 
 /** The edge of a node to itself: it has no other node to run to, so it is its own component (self-loop-edge.tsx). */
@@ -39,6 +45,8 @@ interface EdgeEntry {
   ends: readonly [number, number, number, number];
   /** The bends the line was made with; `undefined` for none. */
   waypoints: readonly Point[] | undefined;
+  /** Whether an end was being dragged: the line is drawn plain then. */
+  moving: boolean;
   flow: SchemaFlowEdge;
 }
 
@@ -75,8 +83,14 @@ export function createFlowEdges(spoken: SpokenNames = currentLanguage): FlowEdge
       const source = position(edge.from.node);
       const target = position(edge.to.node);
       const selected = selectedIds.has(edge.id);
-      const waypoints = bendsOf(schema, edge);
       const entry = entries.get(edge.id);
+      const bends = bendsOf(schema, edge);
+      // The same bends keep their array when only the name or the selection made the object anew: the line
+      // is looked for again when the array changes (flow-edge.tsx), and a rename or a click does not move it.
+      const waypoints =
+        entry !== undefined && sameWaypoints(entry.waypoints, bends) ? entry.waypoints : bends;
+      const moving =
+        waypoints !== undefined && (dragged.has(edge.from.node) || dragged.has(edge.to.node));
       if (
         entry !== undefined &&
         entry.type === edge.type &&
@@ -90,12 +104,22 @@ export function createFlowEdges(spoken: SpokenNames = currentLanguage): FlowEdge
         entry.ends[1] === source.y &&
         entry.ends[2] === target.x &&
         entry.ends[3] === target.y &&
+        entry.moving === moving &&
         sameWaypoints(entry.waypoints, waypoints)
       ) {
         next.set(edge.id, entry);
         return entry.flow;
       }
-      const flow = buildFlowEdge(edge, source, target, selected, endNames, spoken, waypoints);
+      const flow = buildFlowEdge(
+        edge,
+        source,
+        target,
+        selected,
+        endNames,
+        spoken,
+        waypoints,
+        moving,
+      );
       next.set(edge.id, {
         type: edge.type,
         name: edge.name,
@@ -105,6 +129,7 @@ export function createFlowEdges(spoken: SpokenNames = currentLanguage): FlowEdge
         selected,
         ends: [source.x, source.y, target.x, target.y],
         waypoints,
+        moving,
         flow,
       });
       return flow;
@@ -139,6 +164,7 @@ function buildFlowEdge(
   [sourceName, targetName]: readonly [string, string],
   spoken: SpokenNames,
   waypoints: readonly Point[] | undefined,
+  moving: boolean,
 ): SchemaFlowEdge {
   const { line, arrows } = getEdgeType(edge.type);
   const label = edgeLabel(edge);
@@ -165,7 +191,7 @@ function buildFlowEdge(
     data:
       waypoints === undefined
         ? { typeKey: edge.type, label }
-        : { typeKey: edge.type, label, waypoints },
+        : { typeKey: edge.type, label, waypoints, ...(moving ? { moving: true as const } : {}) },
     style: {
       stroke: color,
       strokeWidth: selected ? EDGE_STROKE_SELECTED : EDGE_STROKE,

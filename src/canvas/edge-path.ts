@@ -1,5 +1,6 @@
 import type { Position } from '@xyflow/react';
-import type { Point } from './geometry';
+import { HANDLE_SIZE, NODE_HEIGHT, NODE_WIDTH, SNAP_STEP } from './metrics';
+import type { Point } from './point';
 
 /** Kept for `waypoint-handles.tsx`, which RF-13 owns; the one point type is `Point`. */
 export type PathPoint = Point;
@@ -25,21 +26,21 @@ const isHorizontalSide = (side: PathAnchor['side']) => side === 'left' || side =
 /**
  * The line of an edge with manual bends: from the handle `source` through every point of `waypoints`
  * (absolute coordinates of the sheet, left where they are when a node moves) to the handle `target`,
- * all of its segments horizontal or vertical.
+ * in the order of the list, all of its segments horizontal or vertical. The line has to
+ * - leave the source handle straight out of its side and enter the target handle straight into its
+ *   side, from outside, so the arrow always points into the node;
+ * - keep out of the body of either node (the node behind a handle is known from the handle: nodes have
+ *   one size, `NODE_HANDLES`);
+ * - never turn back on itself: no two legs run along one line in opposite directions, no stretch is
+ *   drawn twice, so a bend beside the straight way between the nodes is a detour, not a dead-end branch.
  *
- * Two neighbouring points that share neither x nor y get a right angle between them. Which way it
- * turns is the rule:
- * - the first stretch (handle -> first bend) leaves the handle along its side: horizontal from a left
- *   or right handle, vertical from a top or bottom one;
- * - the last stretch (last bend -> handle) arrives along the side of the target handle: its last leg is
- *   horizontal into a left or right handle, vertical into a top or bottom one;
- * - a stretch between two bends turns first: its first leg is perpendicular to the leg before it, so
- *   the line never doubles back over itself;
- * - a stretch whose points already share an axis is a single straight leg.
- *
- * Points that repeat, and points that lie on a straight run between their neighbours (the line goes on the same way), are dropped, so
- * no zero-length leg is left in the path. Without waypoints it is the plain two-leg or one-leg
- * connection between the handles by the same rule.
+ * It is first drawn the plain way (`directRoute`), and that line stays whenever it keeps the rules, so a
+ * line that has always been right is drawn as it always was. Only a line that breaks them is looked for
+ * again (`routed`): the shortest that keeps them, then the one with fewest corners, along the lines
+ * through the bends and the handles, `STANDOFF` beside the bends and outside the nodes and halfway
+ * between the nodes; a bend may then lie on a straight run. A line with no such way (a bend inside a
+ * node, nodes on top of each other) is looked for without the bodies of the nodes in the way, and when
+ * there is still none, the plain line is drawn.
  *
  * With a `cornerRadius` above 0 every right-angled corner is rounded the way React Flow's smoothstep
  * rounds it: the leg before the corner stops `r` short of it, a quadratic curve runs through the corner
@@ -53,6 +54,44 @@ export function orthogonalPath(
   waypoints: readonly Point[],
   cornerRadius = 0,
 ): OrthogonalPath {
+  const direct = directRoute(source, target, waypoints);
+  const points = keepsRules(direct, source, target)
+    ? direct
+    : (routed(source, target, waypoints, true, false) ??
+      routed(source, target, waypoints, true, true) ??
+      routed(source, target, waypoints, false, true) ??
+      direct);
+  return { path: toPath(points, cornerRadius), points, ...middle(points) };
+}
+
+/**
+ * The line `orthogonalPath` starts from, with no search round the nodes and no check of the rules: what
+ * the sheet drew through bends before there was a search. For a line whose ends or bends are moving
+ * right now; it costs nothing, and it is not always the line `orthogonalPath` gives once they stop.
+ */
+export function plainPath(
+  source: PathAnchor,
+  target: PathAnchor,
+  waypoints: readonly Point[],
+  cornerRadius = 0,
+): OrthogonalPath {
+  const points = directRoute(source, target, waypoints);
+  return { path: toPath(points, cornerRadius), points, ...middle(points) };
+}
+
+/**
+ * The plain line: two neighbouring points that share neither x nor y get a right angle between them,
+ * and which way it turns is the rule:
+ * - the first stretch (handle -> first bend) leaves the handle along its side: horizontal from a left
+ *   or right handle, vertical from a top or bottom one;
+ * - the last stretch (last bend -> handle) arrives along the side of the target handle: its last leg is
+ *   horizontal into a left or right handle, vertical into a top or bottom one;
+ * - a stretch between two bends turns first: its first leg is perpendicular to the leg before it;
+ * - a stretch whose points already share an axis is a single straight leg.
+ * Points that repeat, and points on a straight run between their neighbours, are dropped; a point where
+ * the line turns back on itself stays. Without waypoints it is the two-leg or one-leg connection.
+ */
+function directRoute(source: PathAnchor, target: PathAnchor, waypoints: readonly Point[]): Point[] {
   const stops: Point[] = [source, ...waypoints, target];
   const raw: Point[] = [{ x: source.x, y: source.y }];
   // whether the leg that has just been drawn was horizontal; the source side stands in for the first
@@ -76,8 +115,445 @@ export function orthogonalPath(
     raw.push({ x: b.x, y: b.y });
     first = false;
   }
-  const points = simplify(raw);
-  return { path: toPath(points, cornerRadius), points, ...middle(points) };
+  return simplify(raw);
+}
+
+/**
+ * How far outside a node and beside a bend the line may run on its way round them: 2 grid steps. It is
+ * a line the route may turn on, not a leg the route must make.
+ */
+const STANDOFF = 2 * SNAP_STEP;
+
+interface Box {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/** East, south, west, north: the number of a direction is the index into `DX` and `DY`; +2 is the opposite. */
+const DX = [1, 0, -1, 0] as const;
+const DY = [0, 1, 0, -1] as const;
+const OUT: Record<PathAnchor['side'], number> = { right: 0, bottom: 1, left: 2, top: 3 };
+
+/**
+ * The node behind a handle, with the handle itself (React Flow puts the end of the line on the outer
+ * edge of the handle, `NODE_HANDLES`): the border of this box passes through the handle, so the line
+ * may start on it, but never goes inside.
+ */
+function boxBehind(a: PathAnchor): Box {
+  const w = NODE_WIDTH + HANDLE_SIZE;
+  const h = NODE_HEIGHT + HANDLE_SIZE;
+  switch (a.side) {
+    case 'right':
+      return { left: a.x - w, right: a.x, top: a.y - h / 2, bottom: a.y + h / 2 };
+    case 'left':
+      return { left: a.x, right: a.x + w, top: a.y - h / 2, bottom: a.y + h / 2 };
+    case 'top':
+      return { left: a.x - w / 2, right: a.x + w / 2, top: a.y, bottom: a.y + h };
+    case 'bottom':
+      return { left: a.x - w / 2, right: a.x + w / 2, top: a.y - h, bottom: a.y };
+  }
+}
+
+/** Whether the straight piece from `a` to `b` (on one horizontal or vertical line) goes through the inside of `box`. */
+function crosses(box: Box, a: Point, b: Point): boolean {
+  if (a.y === b.y) {
+    return (
+      box.top < a.y &&
+      a.y < box.bottom &&
+      Math.max(a.x, b.x) > box.left &&
+      Math.min(a.x, b.x) < box.right
+    );
+  }
+  return (
+    box.left < a.x &&
+    a.x < box.right &&
+    Math.max(a.y, b.y) > box.top &&
+    Math.min(a.y, b.y) < box.bottom
+  );
+}
+
+/** Whether `p` is inside `box`, not on its border. */
+const inside = (box: Box, p: Point) =>
+  box.left < p.x && p.x < box.right && box.top < p.y && p.y < box.bottom;
+
+/** Whether the leg from `a` to `b` heads in direction `d`. */
+const heads = (a: Point, b: Point, d: number) =>
+  Math.sign(b.x - a.x) === DX[d] && Math.sign(b.y - a.y) === DY[d];
+
+/** Whether the line leaves the source and enters the target straight and from outside, keeps out of the bodies of both nodes and never runs over itself. */
+function keepsRules(points: readonly Point[], source: PathAnchor, target: PathAnchor): boolean {
+  const n = points.length;
+  if (n < 2) return false;
+  if (!heads(points[0]!, points[1]!, OUT[source.side])) return false;
+  if (!heads(points[n - 2]!, points[n - 1]!, (OUT[target.side] + 2) % 4)) return false;
+  // the bodies of the nodes, without the rings of the handles: the plain line may run along a node
+  const half = HANDLE_SIZE / 2;
+  const boxes = [boxBehind(source), boxBehind(target)].map((b) => ({
+    left: b.left + half,
+    top: b.top + half,
+    right: b.right - half,
+    bottom: b.bottom - half,
+  }));
+  for (let i = 1; i < n; i++) {
+    const a = points[i - 1]!;
+    const b = points[i]!;
+    if (boxes.some((box) => crosses(box, a, b))) return false;
+  }
+  return !runsOverItself(points);
+}
+
+/** The middle line of the gap between two boxes on one axis, when they do not overlap on it (it may be the border they share). */
+const between = (a: Box, b: Box, low: 'left' | 'top', high: 'right' | 'bottom'): number[] => {
+  if (b[low] >= a[high]) return [(a[high] + b[low]) / 2];
+  if (a[low] >= b[high]) return [(b[high] + a[low]) / 2];
+  return [];
+};
+
+const sortedUnique = (values: number[]) => [...new Set(values)].sort((a, b) => a - b);
+
+const EPSILON = 1e-6;
+
+/**
+ * The ways the search has reached and not yet followed, the cheapest first. What a way costs: `ahead`
+ * (its length and the least it still has to go: the A* estimate), then corners, then `off` (how far the
+ * turns are from the lines the route would take on its own, `offX` and `offY`), then `late` (smaller the
+ * farther along its heading each turn is made: of equal lines the one that goes on straight longer
+ * wins; each turn adds a positive amount, so that the search stays exact). Kept in typed arrays: the
+ * search pushes thousands of them.
+ */
+class Frontier {
+  private size = 0;
+  private count = 0;
+  private heap = new Int32Array(256);
+  ahead = new Float64Array(256);
+  length = new Float64Array(256);
+  corners = new Float64Array(256);
+  off = new Float64Array(256);
+  late = new Float64Array(256);
+  state = new Int32Array(256);
+  /** The state the way came from, -1 at the start. */
+  from = new Int32Array(256);
+
+  get empty(): boolean {
+    return this.size === 0;
+  }
+
+  private cheaper(a: number, b: number): boolean {
+    const { ahead, corners, off, late } = this;
+    if (Math.abs(ahead[a]! - ahead[b]!) > EPSILON) return ahead[a]! < ahead[b]!;
+    if (corners[a] !== corners[b]) return corners[a]! < corners[b]!;
+    if (Math.abs(off[a]! - off[b]!) > EPSILON) return off[a]! < off[b]!;
+    return late[a]! < late[b]! - EPSILON;
+  }
+
+  private grow(): void {
+    const more = <T extends Float64Array | Int32Array>(a: T): T => {
+      const b = new (a.constructor as new (n: number) => T)(a.length * 2);
+      b.set(a);
+      return b;
+    };
+    this.ahead = more(this.ahead);
+    this.length = more(this.length);
+    this.corners = more(this.corners);
+    this.off = more(this.off);
+    this.late = more(this.late);
+    this.state = more(this.state);
+    this.from = more(this.from);
+  }
+
+  push(
+    ahead: number,
+    length: number,
+    corners: number,
+    off: number,
+    late: number,
+    state: number,
+    from: number,
+  ): void {
+    if (this.count === this.ahead.length) this.grow();
+    if (this.size === this.heap.length) {
+      const heap = new Int32Array(this.heap.length * 2);
+      heap.set(this.heap);
+      this.heap = heap;
+    }
+    const id = this.count++;
+    this.ahead[id] = ahead;
+    this.length[id] = length;
+    this.corners[id] = corners;
+    this.off[id] = off;
+    this.late[id] = late;
+    this.state[id] = state;
+    this.from[id] = from;
+    const heap = this.heap;
+    let i = this.size++;
+    while (i > 0) {
+      const parent = (i - 1) >> 1;
+      if (!this.cheaper(id, heap[parent]!)) break;
+      heap[i] = heap[parent]!;
+      i = parent;
+    }
+    heap[i] = id;
+  }
+
+  /** The cheapest entry, taken out of the queue. */
+  pop(): number {
+    const heap = this.heap;
+    const top = heap[0]!;
+    const last = heap[--this.size]!;
+    let i = 0;
+    for (;;) {
+      const l = 2 * i + 1;
+      if (l >= this.size) break;
+      const r = l + 1;
+      const least = r < this.size && this.cheaper(heap[r]!, heap[l]!) ? r : l;
+      if (!this.cheaper(heap[least]!, last)) break;
+      heap[i] = heap[least]!;
+      i = least;
+    }
+    heap[i] = last;
+    return top;
+  }
+}
+
+/**
+ * How many searches the way that does not run over itself may take, the first one and the ones after
+ * it: on the small grid, where a way that is not found soon is mostly not there, and with the lanes.
+ */
+const FIRST_SEARCHES = 2;
+const MOST_SEARCHES = 16;
+
+/**
+ * The states all the searches for one line may take out of the queue together (a few ms). A line
+ * that needs more (about 1 in 1000 with three bends put anywhere) is drawn without the rules.
+ */
+const MOST_STEPS = 20000;
+
+/**
+ * The cheapest line that keeps the rules of `orthogonalPath`, on the grid of the lines through the
+ * handles and the bends, `STANDOFF` outside the nodes and halfway between the nodes; with `lanes`, also
+ * `STANDOFF` beside the handles and the bends and twice `STANDOFF` outside the nodes, for a stretch
+ * that has to come back past the way of another (the grid is about six times larger, so it is the
+ * second try). A search over (point, heading, bends passed) that goes straight on or turns a right
+ * angle, never back. It does not remember its own way, so a line that runs over a piece of the grid
+ * twice is looked for again with that piece closed to one of the two stretches (`untangled`).
+ * `null` when there is no such line. `solid`: the bodies of the two nodes are in the way.
+ */
+function routed(
+  source: PathAnchor,
+  target: PathAnchor,
+  waypoints: readonly Point[],
+  solid: boolean,
+  lanes: boolean,
+): Point[] | null {
+  const bends: Point[] = [];
+  for (const p of waypoints) {
+    const prev = bends[bends.length - 1] ?? source;
+    const same = (q: Point) => q.x === p.x && q.y === p.y;
+    if (!same(prev) && !same(target) && !same(source)) bends.push(p);
+  }
+  const boxes = [boxBehind(source), boxBehind(target)] as const;
+  // a bend inside a node cannot be reached from outside it
+  if (solid && bends.some((p) => boxes.some((b) => inside(b, p)))) return null;
+  const ownX = [
+    source.x,
+    target.x,
+    ...boxes.flatMap((b) => [b.left - STANDOFF, b.right + STANDOFF]),
+    ...between(boxes[0], boxes[1], 'left', 'right'),
+  ];
+  const laneX = [source.x, target.x, ...bends.map((p) => p.x)]
+    .flatMap((x) => [x - STANDOFF, x + STANDOFF])
+    .concat(boxes.flatMap((b) => [b.left - 2 * STANDOFF, b.right + 2 * STANDOFF]));
+  const ownY = [
+    source.y,
+    target.y,
+    ...boxes.flatMap((b) => [b.top - STANDOFF, b.bottom + STANDOFF]),
+    ...between(boxes[0], boxes[1], 'top', 'bottom'),
+  ];
+  const laneY = [source.y, target.y, ...bends.map((p) => p.y)]
+    .flatMap((y) => [y - STANDOFF, y + STANDOFF])
+    .concat(boxes.flatMap((b) => [b.top - 2 * STANDOFF, b.bottom + 2 * STANDOFF]));
+  const xs = sortedUnique([...ownX, ...(lanes ? laneX : []), ...bends.map((p) => p.x)]);
+  const ys = sortedUnique([...ownY, ...(lanes ? laneY : []), ...bends.map((p) => p.y)]);
+  // the lines the route takes when nothing but the nodes asks for another: a turn off them is worse than
+  // one on them, so that a bend put on a straight run does not move the corners of the line
+  const own = (values: number[], lines: number[]) =>
+    values.map((v) => Math.min(...lines.map((l) => Math.abs(l - v))));
+  const offX = own(xs, ownX);
+  const offY = own(ys, ownY);
+  const nx = xs.length;
+  const ny = ys.length;
+  const total = nx * ny;
+  const xIndex = new Map(xs.map((x, i) => [x, i]));
+  const yIndex = new Map(ys.map((y, i) => [y, i]));
+  const vertex = (p: Point) => xIndex.get(p.x)! * ny + yIndex.get(p.y)!;
+  const at = (v: number): Point => ({ x: xs[Math.floor(v / ny)]!, y: ys[v % ny]! });
+  const start = vertex(source);
+  const goal = vertex(target);
+  if (start === goal) return null;
+  const stops = bends.map(vertex);
+  const last = bends.length;
+  const arrival = (OUT[target.side] + 2) % 4;
+  const step = [ny, 1, -ny, -1] as const;
+  // open[v * 4 + d]: the move from v in direction d stays on the grid and, when solid, out of the nodes
+  const open = new Uint8Array(total * 4);
+  for (let v = 0; v < total; v++) {
+    const ix = Math.floor(v / ny);
+    const iy = v % ny;
+    for (let d = 0; d < 4; d++) {
+      const jx = ix + DX[d]!;
+      const jy = iy + DY[d]!;
+      if (jx < 0 || jy < 0 || jx >= nx || jy >= ny) continue;
+      if (solid && boxes.some((b) => crosses(b, at(v), at(v + step[d]!)))) continue;
+      open[v * 4 + d] = 1;
+    }
+  }
+  const states = (last + 1) * total * 4;
+
+  // the least length left from a vertex, `passed` bends passed: to the next bend, then from bend to bend
+  // and on to the target (A*: never more than the way really has to go)
+  const aims = [...stops, goal];
+  const rest = aims.map(() => 0);
+  for (let k = aims.length - 2; k >= 0; k--) rest[k] = rest[k + 1]! + apart(aims[k]!, aims[k + 1]!);
+  function apart(v: number, w: number): number {
+    return (
+      Math.abs(xs[Math.floor(v / ny)]! - xs[Math.floor(w / ny)]!) +
+      Math.abs(ys[v % ny]! - ys[w % ny]!)
+    );
+  }
+  const beyond = Math.max(...xs.map(Math.abs), ...ys.map(Math.abs));
+
+  let steps = 0;
+
+  /** The states of the cheapest way to the target, without the moves in `closed` ((passed * total + v) * 4 + d). */
+  function search(closed: ReadonlySet<number>): number[] | null {
+    const done = new Uint8Array(states);
+    const from = new Int32Array(states);
+    const queue = new Frontier();
+    const startState = start * 4 + OUT[source.side];
+    queue.push(apart(start, aims[0]!) + rest[0]!, 0, 0, 0, 0, startState, -1);
+    while (!queue.empty) {
+      const item = queue.pop();
+      const state = queue.state[item]!;
+      if (done[state] === 1) continue;
+      if (++steps > MOST_STEPS) return null;
+      done[state] = 1;
+      from[state] = queue.from[item]!;
+      const d = state % 4;
+      const v = Math.floor(state / 4) % total;
+      const passed = Math.floor(state / 4 / total);
+      if (v === goal && d === arrival && passed === last) {
+        const way: number[] = [];
+        for (let s = state; s !== -1; s = from[s]!) way.push(s);
+        return way.reverse();
+      }
+      const hx = xs[Math.floor(v / ny)]!;
+      const hy = ys[v % ny]!;
+      const length = queue.length[item]!;
+      const corners = queue.corners[item]!;
+      const off = queue.off[item]!;
+      const late = queue.late[item]!;
+      // straight on; a turn is made at once together with the first step after it, so it can never be a U-turn
+      for (let turn = 0; turn < (v === start ? 1 : 3); turn++) {
+        const nd = (d + (turn === 0 ? 0 : turn === 1 ? 1 : 3)) % 4;
+        if (open[v * 4 + nd] !== 1 || closed.has((passed * total + v) * 4 + nd)) continue;
+        const next = v + step[nd]!;
+        if (next === start) continue;
+        // the target is entered once, from outside, when every bend has been passed
+        if (next === goal && (nd !== arrival || passed !== last)) continue;
+        const reached = passed < last && next === stops[passed] ? passed + 1 : passed;
+        const nextState = (reached * total + next) * 4 + nd;
+        if (done[nextState] === 1) continue;
+        const further =
+          length + Math.abs(xs[Math.floor(next / ny)]! - hx) + Math.abs(ys[next % ny]! - hy);
+        const turned = turn !== 0;
+        queue.push(
+          further + apart(next, aims[reached]!) + rest[reached]!,
+          further,
+          corners + (turned ? 1 : 0),
+          off + (turned ? (d % 2 === 0 ? offX[Math.floor(v / ny)]! : offY[v % ny]!) : 0),
+          late + (turned ? beyond - DX[d]! * hx - DY[d]! * hy : 0),
+          nextState,
+          state,
+        );
+      }
+    }
+    return null;
+  }
+
+  let searches = 0;
+  /**
+   * The cheapest way without the moves in `closed`. When it runs over a piece of the grid twice, the
+   * pieces the first two stretches that share one run over again are closed to one of them, the later
+   * first, then the earlier, and the way is looked for again; at most `FIRST_SEARCHES` or `MOST_SEARCHES` searches.
+   */
+  function untangled(closed: ReadonlySet<number>): number[] | null {
+    if (++searches > (lanes ? MOST_SEARCHES : FIRST_SEARCHES)) return null;
+    const way = search(closed);
+    if (way === null) return null;
+    // the stretch that went along each piece of the grid first, and the moves of the first two
+    // stretches found to share pieces
+    const first = new Map<number, number>();
+    let shared: { earlier: number; later: number; moves: [number, number, number][] } | null = null;
+    for (let i = 1; i < way.length; i++) {
+      const s = way[i - 1]!;
+      const v = Math.floor(s / 4) % total;
+      const passed = Math.floor(s / 4 / total);
+      const d = way[i]! % 4;
+      const w = v + step[d]!;
+      const piece = Math.min(v, w) * total + Math.max(v, w);
+      const before = first.get(piece);
+      if (before === undefined) {
+        first.set(piece, passed);
+        continue;
+      }
+      shared ??= { earlier: before, later: passed, moves: [] };
+      if (shared.earlier === before && shared.later === passed) shared.moves.push([v, w, d]);
+    }
+    if (shared === null) return way;
+    const { earlier, later, moves } = shared;
+    for (const stretch of earlier === later ? [later] : [later, earlier]) {
+      const more = new Set(closed);
+      for (const [v, w, d] of moves) {
+        more.add((stretch * total + v) * 4 + d);
+        more.add((stretch * total + w) * 4 + ((d + 2) % 4));
+      }
+      const found = untangled(more);
+      if (found !== null) return found;
+    }
+    return null;
+  }
+
+  const way = untangled(new Set());
+  return way === null ? null : simplify(way.map((s) => at(Math.floor(s / 4) % total)));
+}
+
+/** Whether two legs of the line lie on one line and share a stretch. */
+function runsOverItself(points: readonly Point[]): boolean {
+  for (let i = 1; i < points.length; i++) {
+    for (let j = i + 1; j < points.length; j++) {
+      const a = points[i - 1]!;
+      const b = points[i]!;
+      const c = points[j - 1]!;
+      const d = points[j]!;
+      const horizontal = a.y === b.y && c.y === d.y && a.y === c.y;
+      const vertical = a.x === b.x && c.x === d.x && a.x === c.x;
+      if (
+        horizontal &&
+        Math.min(Math.max(a.x, b.x), Math.max(c.x, d.x)) >
+          Math.max(Math.min(a.x, b.x), Math.min(c.x, d.x))
+      )
+        return true;
+      if (
+        vertical &&
+        Math.min(Math.max(a.y, b.y), Math.max(c.y, d.y)) >
+          Math.max(Math.min(a.y, b.y), Math.min(c.y, d.y))
+      )
+        return true;
+    }
+  }
+  return false;
 }
 
 /** Drops repeated points, then the points that sit on a straight run (same x or same y on both sides). */

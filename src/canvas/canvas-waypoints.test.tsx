@@ -144,6 +144,22 @@ describe('Canvas bend handles: a drag', () => {
     expectRightAngled(after ?? '');
   });
 
+  it('B-02: a bend dragged beyond the target node does not take the line through it: the arrow still points into the node', () => {
+    const store = mount();
+    select(store, ['e_1']);
+    dragTo(handleAt(0), { x: 504, y: -60 });
+    expect(bends(store)?.[0]).toEqual({ x: 504, y: -60 });
+    const d = linePath().getAttribute('d') ?? '';
+    expectRightAngled(d);
+    // the last piece of the path comes to the left handle of the target (x 234, y 32) from the left
+    const numbers = (d.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
+    const end = { x: numbers[numbers.length - 2], y: numbers[numbers.length - 1] };
+    const before = { x: numbers[numbers.length - 4], y: numbers[numbers.length - 3] };
+    expect(end).toEqual({ x: 234, y: 32 });
+    expect(before.y).toBe(32);
+    expect(before.x).toBeLessThan(234);
+  });
+
   it('keeps every leg of the line horizontal or vertical after the move', () => {
     const store = mount();
     select(store, ['e_1']);

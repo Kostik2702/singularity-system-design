@@ -1,5 +1,5 @@
 import { useReactFlow } from '@xyflow/react';
-import { useRef, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
+import { useEffect, useRef, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
 import { ID_PREFIX, newId } from '../model';
 import { useTranslation } from '../i18n';
 import type { PathPoint } from './edge-path';
@@ -14,12 +14,16 @@ interface Drag {
   index: number;
   /** The bends as they were when the pointer went down: every move is made from them, not from the last move. */
   start: readonly PathPoint[];
+  /** Whether the pointer has moved since it went down: only then is the line drawn plain (`onMoving`). */
+  moving: boolean;
 }
 
 export interface WaypointHandlesProps {
   edgeId: string;
   waypoints: readonly PathPoint[];
   send: WaypointCommandSender;
+  /** Told when a drag starts to move a bend and when it ends: the line is not looked for round the nodes meanwhile. */
+  onMoving: (moving: boolean) => void;
 }
 
 /**
@@ -36,10 +40,23 @@ export interface WaypointHandlesProps {
  * where the final save finds it. The drag listens on the handle only (the pointer is captured there) and
  * ends at pointerup, pointercancel, a lost capture or a move with no button down.
  */
-export function WaypointHandles({ edgeId, waypoints, send }: WaypointHandlesProps) {
+export function WaypointHandles({ edgeId, waypoints, send, onMoving }: WaypointHandlesProps) {
   const { t } = useTranslation();
   const { screenToFlowPosition } = useReactFlow();
   const drag = useRef<Drag | null>(null);
+
+  // handles that go away in the middle of a drag (the edge is no longer selected) end it
+  useEffect(() => {
+    const current = drag;
+    return () => {
+      if (current.current?.moving) onMoving(false);
+    };
+  }, [onMoving]);
+
+  const endDrag = () => {
+    if (drag.current?.moving) onMoving(false);
+    drag.current = null;
+  };
 
   const at = (event: { clientX: number; clientY: number }) =>
     snapPoint(screenToFlowPosition({ x: event.clientX, y: event.clientY }, { snapToGrid: false }));
@@ -61,6 +78,7 @@ export function WaypointHandles({ edgeId, waypoints, send }: WaypointHandlesProp
       gesture: newId(ID_PREFIX.gesture),
       index,
       start: waypoints,
+      moving: false,
     };
     try {
       event.currentTarget.setPointerCapture(event.pointerId);
@@ -75,14 +93,18 @@ export function WaypointHandles({ edgeId, waypoints, send }: WaypointHandlesProp
     // A move with no button down means the pointerup was lost (released outside the window, over a
     // dialog that came up in the middle of the drag): the drag is over, not continued by hovering.
     if (event.buttons === 0) {
-      drag.current = null;
+      endDrag();
       return;
+    }
+    if (!current.moving) {
+      current.moving = true;
+      onMoving(true);
     }
     set(movedWaypoint(current.start, current.index, at(event)), current.gesture);
   };
 
   const onPointerEnd = (event: PointerEvent<SVGGElement>) => {
-    if (drag.current?.pointerId === event.pointerId) drag.current = null;
+    if (drag.current?.pointerId === event.pointerId) endDrag();
   };
 
   const onKeyDown = (event: KeyboardEvent<SVGGElement>, index: number) => {

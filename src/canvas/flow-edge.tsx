@@ -1,10 +1,10 @@
 import { BaseEdge, getSmoothStepPath, useReactFlow, type EdgeProps } from '@xyflow/react';
-import { useContext, type MouseEvent } from 'react';
+import { useContext, useMemo, useState, type MouseEvent } from 'react';
 import { EdgeLabel } from './edge-label';
-import { orthogonalPath, type PathAnchor } from './edge-path';
+import { orthogonalPath, plainPath, type PathAnchor } from './edge-path';
 import { edgeColor } from './edge-style';
 import type { SchemaFlowEdge } from './flow-edges';
-import type { Point } from './geometry';
+import type { Point } from './point';
 import { EDGE_CORNER_RADIUS } from './metrics';
 import { HandlesContext, WaypointCommandContext } from './sheet-context';
 import { insertedWaypoints } from './waypoint-edit';
@@ -38,18 +38,30 @@ export function FlowEdge({
   const bends = data?.waypoints;
   const source: PathAnchor = { x: sourceX, y: sourceY, side: sourcePosition };
   const target: PathAnchor = { x: targetX, y: targetY, side: targetPosition };
-  const [path, labelX, labelY] =
-    bends !== undefined && bends.length > 0
-      ? bent(source, target, bends)
-      : getSmoothStepPath({
-          sourceX,
-          sourceY,
-          sourcePosition,
-          targetX,
-          targetY,
-          targetPosition,
-          borderRadius: EDGE_CORNER_RADIUS,
-        });
+  // A line that has to be looked for round the nodes takes up to a few ms, and a drag asks for one at every
+  // move. While a bend of this line (`handleMoving`) or a node at its end (`data.moving`) is being dragged,
+  // it is drawn plain, as it was drawn before there was a search; when the drag ends it is looked for once.
+  const [handleMoving, setHandleMoving] = useState(false);
+  const plain = handleMoving || data?.moving === true;
+  const [path, labelX, labelY] = useMemo(() => {
+    if (bends === undefined || bends.length === 0) {
+      return getSmoothStepPath({
+        sourceX,
+        sourceY,
+        sourcePosition,
+        targetX,
+        targetY,
+        targetPosition,
+        borderRadius: EDGE_CORNER_RADIUS,
+      });
+    }
+    return bent(
+      { x: sourceX, y: sourceY, side: sourcePosition },
+      { x: targetX, y: targetY, side: targetPosition },
+      bends,
+      plain,
+    );
+  }, [sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition, bends, plain]);
   const addBend = (event: MouseEvent) => {
     if (send === null) return;
     const next = insertedWaypoints(
@@ -79,7 +91,7 @@ export function FlowEdge({
         color={edgeColor(selected)}
       />
       {editable && selected && bends !== undefined && (
-        <WaypointHandles edgeId={id} waypoints={bends} send={send} />
+        <WaypointHandles edgeId={id} waypoints={bends} send={send} onMoving={setHandleMoving} />
       )}
     </>
   );
@@ -89,7 +101,9 @@ function bent(
   source: PathAnchor,
   target: PathAnchor,
   bends: readonly Point[],
+  plain: boolean,
 ): [string, number, number] {
-  const { path, labelX, labelY } = orthogonalPath(source, target, bends, EDGE_CORNER_RADIUS);
+  const draw = plain ? plainPath : orthogonalPath;
+  const { path, labelX, labelY } = draw(source, target, bends, EDGE_CORNER_RADIUS);
   return [path, labelX, labelY];
 }

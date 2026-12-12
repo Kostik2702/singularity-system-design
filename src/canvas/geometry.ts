@@ -1,10 +1,5 @@
 import { Position, type NodeHandle } from '@xyflow/react';
-import {
-  edgeWaypoints,
-  nodePosition,
-  type Position as ModelPosition,
-  type SchemaFile,
-} from '../model';
+import { edgeWaypoints, nodePosition, type SchemaFile } from '../model';
 import {
   HANDLE_SIZE,
   NODE_HEIGHT,
@@ -13,10 +8,11 @@ import {
   SELF_LOOP_REACH,
   snapToGrid,
 } from './metrics';
+import { orthogonalPath, type PathAnchor } from './edge-path';
 import { nodeHeight } from './node-look';
+import type { Point } from './point';
 
-/** A point of the sheet: the model's `Position` (React Flow's `Position`, the side of a node, is another type). */
-export type Point = ModelPosition;
+export type { Point };
 
 const ORIGIN: Point = { x: 0, y: 0 };
 
@@ -32,10 +28,12 @@ export interface SheetBounds {
 }
 
 /**
- * The box of the nodes, widened evenly around its centre up to the farthest bend of an edge on each
- * axis: the canvas fits the view to the nodes only and centres them, so a bend outside the nodes stays
- * in view only if the area grows symmetrically. A loop has no bends on the sheet, and a layout entry
- * without an edge is not drawn. A sheet without nodes has no bounds: 0 x 0.
+ * The box of the nodes, widened evenly around its centre up to the farthest point of an edge with
+ * bends on each axis: the canvas fits the view to the nodes only and centres them, so a line outside
+ * the nodes stays in view only if the area grows symmetrically. The points are the bends and the
+ * corners of the line the sheet draws through them (`orthogonalPath`), which goes round a node and
+ * may leave the bends behind. A loop has no bends on the sheet, and a layout entry without an edge is
+ * not drawn. A sheet without nodes has no bounds: 0 x 0.
  */
 export function sheetBounds(schema: SchemaFile): SheetBounds {
   if (schema.nodes.length === 0) return { width: 0, height: 0 };
@@ -56,7 +54,18 @@ export function sheetBounds(schema: SchemaFile): SheetBounds {
   let reachY = 0;
   for (const edge of schema.edges) {
     if (edge.from.node === edge.to.node) continue;
-    for (const { x, y } of edgeWaypoints(schema, edge.id)) {
+    const bends = edgeWaypoints(schema, edge.id);
+    if (bends.length === 0) continue;
+    const from = layoutPosition(schema, edge.from.node);
+    const to = layoutPosition(schema, edge.to.node);
+    const sides = nearestSides(from, to);
+    const line = orthogonalPath(
+      handleAnchor(from, sides.source),
+      handleAnchor(to, sides.target),
+      bends,
+    ).points;
+    // the two ends are on the nodes
+    for (const { x, y } of [...bends, ...line.slice(1, -1)]) {
       reachX = Math.max(reachX, Math.abs(x - centreX));
       reachY = Math.max(reachY, Math.abs(y - centreY));
     }
@@ -97,6 +106,24 @@ export const NODE_HANDLES: NodeHandle[] = [
   },
   { id: Position.Left, position: Position.Left, x: -HALF, y: NODE_HEIGHT / 2 - HALF },
 ].map((handle) => ({ ...handle, type: 'source', width: HANDLE_SIZE, height: HANDLE_SIZE }));
+
+/**
+ * Where the line of an edge meets the node whose top-left corner is `corner`: the middle of the outer
+ * edge of its handle on `side`, as React Flow reads `NODE_HANDLES`. React Flow gives these points to the
+ * edge it draws; this is the same point for code that has no React Flow (`sheetBounds`).
+ */
+export function handleAnchor(corner: Point, side: Position): PathAnchor {
+  switch (side) {
+    case Position.Right:
+      return { x: corner.x + NODE_WIDTH + HALF, y: corner.y + NODE_HEIGHT / 2, side };
+    case Position.Left:
+      return { x: corner.x - HALF, y: corner.y + NODE_HEIGHT / 2, side };
+    case Position.Top:
+      return { x: corner.x + NODE_WIDTH / 2, y: corner.y - HALF, side };
+    case Position.Bottom:
+      return { x: corner.x + NODE_WIDTH / 2, y: corner.y + NODE_HEIGHT + HALF, side };
+  }
+}
 
 /**
  * Which sides of the two nodes the line runs between. The file has no ports, so the side is not

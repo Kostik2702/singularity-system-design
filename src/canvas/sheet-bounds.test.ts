@@ -34,6 +34,21 @@ describe('sheetBounds', () => {
     expect(sheetBounds(twoNodes({ e_1: { waypoints: [{ x: 300, y: 500 }] } })).height).toBe(936);
   });
 
+  it('the box takes in the whole line, not only the bends: a detour round a node may leave them behind', () => {
+    // the bend is level with the handles and left of A, so the line goes round A, above it and below it,
+    // 24 beyond its top and bottom (the handle rings are 6 more): a box of 64 would cut it
+    const box = sheetBounds(twoNodes({ e_1: { waypoints: [{ x: -100, y: 32 }] } }));
+    expect(box.width).toBe(784);
+    expect(box.height).toBe(124);
+  });
+
+  it('a bend that the line passes in a straight run adds nothing', () => {
+    expect(sheetBounds(twoNodes({ e_1: { waypoints: [{ x: 250, y: 32 }] } }))).toEqual({
+      width: 584,
+      height: NODE_HEIGHT,
+    });
+  });
+
   it('a note is taller than the other nodes', () => {
     const schema = twoNodes({});
     schema.nodes[1] = { id: 'n_b', type: 'note', name: 'B' };

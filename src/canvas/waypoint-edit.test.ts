@@ -2,6 +2,8 @@ import { getSmoothStepPath, type Position } from '@xyflow/react';
 import { describe, expect, it } from 'vitest';
 import { orthogonalPath, type PathAnchor } from './edge-path';
 import { at } from './fixtures-dom';
+import { handleAnchor } from './geometry';
+import type { Point } from './point';
 import { SNAP_STEP, WAYPOINT_LARGE_STEP } from './metrics';
 import {
   insertedWaypoints,
@@ -215,3 +217,154 @@ describe('insertedWaypoints on an edge without bends', () => {
     expect(insertedWaypoints(source, target, [], { x: 358, y: 300 })).toEqual([{ x: 358, y: 300 }]);
   });
 });
+
+describe('insertedWaypoints on an edge with bends: a double click does not change the line', () => {
+  const nodeA = { x: 408, y: 168 };
+  const nodeB = { x: 408, y: 432 };
+  const scenarios: [string, PathAnchor, PathAnchor, Point[]][] = [
+    [
+      'two bends beside the nodes',
+      SOURCE,
+      TARGET,
+      [
+        { x: 192, y: 72 },
+        { x: 216, y: 72 },
+      ],
+    ],
+    [
+      'a Z with a bend on its middle leg',
+      at(358, 200, 'right'),
+      at(606, 524, 'left'),
+      [{ x: 482, y: 276 }],
+    ],
+    [
+      'two bends, each on a straight run',
+      at(0, 0, 'right'),
+      at(300, 200, 'left'),
+      [
+        { x: 48, y: 48 },
+        { x: 144, y: 120 },
+      ],
+    ],
+    [
+      'B-02: a bend above and to the right of the target',
+      handleAnchor({ x: 108, y: 168 }, 'right' as never),
+      handleAnchor({ x: 456, y: 324 }, 'left' as never),
+      [{ x: 756, y: 252 }],
+    ],
+    [
+      'B-03: a bend 200 to the side of a vertical line (a detour)',
+      handleAnchor(nodeA, 'bottom' as never),
+      handleAnchor(nodeB, 'top' as never),
+      [{ x: 700, y: 276 }],
+    ],
+  ];
+
+  it.each(scenarios)('%s', (_name, source, target, bends) => {
+    const before = orthogonalPath(source, target, bends).points;
+    expect(before.length).toBeGreaterThan(2);
+    for (let i = 1; i < before.length; i++) {
+      const a = before[i - 1]!;
+      const b = before[i]!;
+      for (const t of [0.15, 0.5, 0.85]) {
+        const click = { x: a.x + (b.x - a.x) * t + 3, y: a.y + (b.y - a.y) * t + 3 };
+        const next = insertedWaypoints(source, target, bends, click);
+        expect(keepsOrder(next ?? [], bends), `leg ${i} t ${t}`).toBe(true);
+        expect(next!.length, `leg ${i} t ${t}`).toBeGreaterThan(bends.length);
+        expect(orthogonalPath(source, target, next ?? []).points, `leg ${i} t ${t}`).toEqual(
+          before,
+        );
+      }
+    }
+  });
+
+  it('adds just the one bend where the line keeps its shape through it', () => {
+    // the plain line of a Z keeps the rules: a bend on its middle leg is all it takes
+    const source = at(358, 200, 'right');
+    const target = at(606, 524, 'left');
+    const bends = [{ x: 482, y: 276 }];
+    expect(insertedWaypoints(source, target, bends, { x: 485, y: 420 })).toEqual([
+      { x: 482, y: 276 },
+      { x: 482, y: 420 },
+    ]);
+  });
+
+  it('pins the line with as few of its corners as it needs when one bend would let another line be drawn', () => {
+    // B-03: the detour turns 24 below the source; a bend on its first leg alone would let the plain
+    // line through it (turning at the level of the bend) be drawn instead
+    const source = handleAnchor(nodeA, 'bottom' as never);
+    const target = handleAnchor(nodeB, 'top' as never);
+    const bends = [{ x: 700, y: 276 }];
+    const before = orthogonalPath(source, target, bends).points;
+    const next = insertedWaypoints(source, target, bends, { x: 503, y: 250 });
+    expect(next).not.toBeNull();
+    expect(next![0]).toEqual({ x: 500, y: 252 });
+    expect(orthogonalPath(source, target, next!).points).toEqual(before);
+    // fewer than all the corners of the line (four) with the new bend and the old one
+    expect(next!.length).toBeLessThan(before.length - 2 + 2);
+  });
+
+  it('WIT-1 (SSD-363): a click on the leg just under a top handle that a far bend loops round', () => {
+    const source = handleAnchor({ x: 0, y: 0 }, 'top' as never);
+    const target = handleAnchor({ x: 60, y: -312 }, 'bottom' as never);
+    const bends = [{ x: -492, y: -396 }];
+    const before = orthogonalPath(source, target, bends).points;
+    const next = insertedWaypoints(source, target, bends, { x: 43.29676102460211, y: -242 });
+    expect(next).not.toBeNull();
+    expect(orthogonalPath(source, target, next!).points).toEqual(before);
+  });
+
+  it('keeps the shape for a click on any leg, whatever the sides, the nodes and the bends', () => {
+    const changed: string[] = [];
+    let clicks = 0;
+    const sides = ['top', 'right', 'bottom', 'left'] as const;
+    for (const corner of [
+      { x: 480, y: 300 },
+      { x: -480, y: -300 },
+    ]) {
+      for (const sourceSide of sides) {
+        for (const targetSide of sides) {
+          const source = handleAnchor({ x: 0, y: 0 }, sourceSide as never);
+          const target = handleAnchor(corner, targetSide as never);
+          for (const bends of [
+            [{ x: 720, y: -240 }],
+            [
+              { x: 240, y: -360 },
+              { x: -360, y: 120 },
+            ],
+            [
+              { x: 600, y: 600 },
+              { x: 240, y: 120 },
+            ],
+          ]) {
+            const before = orthogonalPath(source, target, bends).points;
+            for (let i = 1; i < before.length; i++) {
+              const a = before[i - 1]!;
+              const b = before[i]!;
+              if (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) < 2) continue;
+              const click = { x: a.x + (b.x - a.x) * 0.4, y: a.y + (b.y - a.y) * 0.4 };
+              clicks++;
+              const next = insertedWaypoints(source, target, bends, click) ?? [];
+              if (
+                !keepsOrder(next, bends) ||
+                JSON.stringify(orthogonalPath(source, target, next).points) !==
+                  JSON.stringify(before)
+              ) {
+                changed.push(`${sourceSide}->${targetSide} ${corner.x},${corner.y} leg ${i}`);
+              }
+            }
+          }
+        }
+      }
+    }
+    expect(clicks).toBeGreaterThan(400);
+    expect(changed.slice(0, 20), `${changed.length} of ${clicks}`).toEqual([]);
+  }, 20_000);
+});
+
+/** Whether `list` has every point of `bends` in it, in the same order. */
+function keepsOrder(list: readonly Point[], bends: readonly Point[]): boolean {
+  let k = 0;
+  for (const p of list) if (k < bends.length && p.x === bends[k]!.x && p.y === bends[k]!.y) k++;
+  return k === bends.length;
+}

@@ -88,7 +88,10 @@ describe('Экспорт: связь с изломами в картинке', (
   it('идентификатор связи constructor: изломы читаются, путь тот же', async () => {
     const bends = [{ x: 900, y: -300 }];
     await domSheetRenderer.svg({ schema: withBends('constructor', bends), stamp });
-    expect(drawn[0]![0]).toContain('L 900 -300');
+    // the bend is read: the line passes through it (UX-02 P4). Since UX-02 the line through this bend
+    // is a detour round the target, so the point is a rounded corner (`Q 900 -300`), not the sharp
+    // U-turn of the old line (`L 900 -300`)
+    expect(drawn[0]![0]).toMatch(/[LQ] 900 -300(?= |$)/);
   });
 
   it('связь без записи раскладки рисуется обычной ломаной, без ошибки', async () => {
