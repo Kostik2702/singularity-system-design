@@ -65,7 +65,13 @@ export function useSessionCommands({
       x: (rect?.left ?? 0) + (rect?.width ?? 0) / 2,
       y: (rect?.top ?? 0) + (rect?.height ?? 0) / 2,
     });
-    const command = addNodeCommand(store.getState().schema, center, type, cornerAt);
+    const topLeft = canvas.screenToSheet({ x: rect?.left ?? 0, y: rect?.top ?? 0 });
+    const bottomRight = canvas.screenToSheet({ x: rect?.right ?? 0, y: rect?.bottom ?? 0 });
+    const view =
+      rect === undefined
+        ? undefined
+        : { left: topLeft.x, top: topLeft.y, right: bottomRight.x, bottom: bottomRight.y };
+    const command = addNodeCommand(store.getState().schema, center, type, cornerAt, view);
     if (command !== null && send(command) && command.type === 'addNode') {
       store.getState().select({ nodes: [command.args.id], edges: [] });
     }
