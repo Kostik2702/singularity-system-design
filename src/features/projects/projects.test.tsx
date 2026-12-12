@@ -190,7 +190,12 @@ describe('ProjectsScreen: список', () => {
     storage.list = () => Promise.reject(new Error('boom'));
     setup({ storage });
     const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toBe(`The folder is unavailable: ${ROOT}`);
+    expect(alert.textContent).toBe(
+      `The projects folder is unavailable: ${ROOT}. Choose another folder or check access to it.`,
+    );
+    expect(alert.textContent).not.toMatch(/file/i);
+    // the text sits in the same block as the change-folder button
+    expect(alert.parentElement?.textContent).toContain('Change folder');
     expect(screen.getByTestId('create-project')).toBeTruthy();
     expect(screen.queryByTestId('projects-list')).toBeNull();
   });
@@ -283,7 +288,13 @@ describe('ProjectsScreen: создание', () => {
     storage.failNextWrite();
     await createViaDialog('Doomed');
     const alert = await within(screen.getByRole('dialog')).findByRole('alert');
-    expect(alert.textContent).toContain('Could not write the file');
+    expect(alert.textContent).toContain('Could not create the project.');
+    expect(alert.textContent).toContain(
+      'Check that the projects folder is writable and try again.',
+    );
+    expect(alert.textContent).toContain(`Projects folder: ${ROOT}`);
+    expect(alert.textContent).not.toMatch(/Could not.*Could not/);
+    expect(alert.textContent).not.toMatch(/file/i);
     expect(rows()).toHaveLength(0);
   });
 });
@@ -320,8 +331,11 @@ describe('ProjectsScreen: повреждённый проект', () => {
     await waitFor(() => expect(rows()).toHaveLength(2));
     const broken = rows().find((r) => r.textContent?.includes('broken'))!;
     const good = rows().find((r) => r.textContent?.includes('Good'))!;
-    expect(broken.textContent).toContain('damaged, cannot be opened');
+    expect(broken.textContent).toContain(
+      'The project file is damaged. Restore project.json from a copy or delete the project folder.',
+    );
     expect((broken as HTMLButtonElement).disabled).toBe(true);
+    expect(broken.className).not.toContain('opacity');
     await userEvent.click(broken);
     broken.focus();
     await userEvent.keyboard('{Enter}');
@@ -332,14 +346,29 @@ describe('ProjectsScreen: повреждённый проект', () => {
     expect((onOpen.mock.calls[0]![0] as { manifest: { name: string } }).manifest.name).toBe('Good');
   });
 
-  it('показывает имя папки, а полный путь — только в title', async () => {
+  it('имя папки крупно; путь к файлу — в title строки и мелким текстом под причиной', async () => {
     const storage = await withBroken();
     setup({ storage });
     await waitFor(() => expect(rows()).toHaveLength(2));
     const broken = rows().find((r) => r.textContent?.includes('broken'))!;
-    const fullPath = storage.join(ROOT, 'broken');
-    expect(broken.textContent).not.toContain(ROOT);
-    expect(within(broken).getByTitle(fullPath).textContent).toBe('broken');
+    const filePath = storage.join(ROOT, 'broken', 'project.json');
+    expect(broken.getAttribute('title')).toBe(filePath);
+    expect(within(broken).getByTestId('project-error-path').textContent).toBe(filePath);
+    expect(broken.textContent).toContain('broken');
+  });
+
+  it('проект, который не удалось прочитать (io): «не удалось прочитать», не «повреждён»', async () => {
+    const storage = await withBroken();
+    const read = storage.readText.bind(storage);
+    storage.readText = (path: string) =>
+      path.includes('broken') ? Promise.reject(new Error('EIO')) : read(path);
+    setup({ storage });
+    await waitFor(() => expect(rows()).toHaveLength(2));
+    const broken = rows().find((r) => r.textContent?.includes('broken'))!;
+    expect(within(broken).getByTestId('project-error').textContent).toBe(
+      'Could not read the project. Check access to the folder.',
+    );
+    expect(broken.textContent).not.toContain('damaged');
   });
 
   it('проект новее версии формата: своя пометка, не «повреждён», не открывается; целый сосед открывается', async () => {
@@ -351,7 +380,9 @@ describe('ProjectsScreen: повреждённый проект', () => {
     await waitFor(() => expect(rows()).toHaveLength(2));
     const future = rows().find((r) => r.textContent?.includes('future'))!;
     const good = rows().find((r) => r.textContent?.includes('Good'))!;
-    expect(future.textContent).toContain('created by a newer version, cannot be opened');
+    expect(future.textContent).toContain(
+      'The project was created by a newer version of the app. Update the app.',
+    );
     expect(future.textContent).not.toContain('damaged');
     expect((future as HTMLButtonElement).disabled).toBe(true);
     await userEvent.click(future);

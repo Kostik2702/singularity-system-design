@@ -39,3 +39,34 @@ describe('ProjectRow: modification date', () => {
     expect(await renderRow('2026-03-05T12:00:00.000Z')).toContain('modified Mar 5, 2026');
   });
 });
+
+describe('ProjectRow: broken project', () => {
+  const dir = '/projects/broken';
+  const path = '/projects/broken/project.json';
+
+  function renderBroken(code: 'corrupt' | 'newer_version' | 'io') {
+    render(
+      <ProjectRow listing={{ dir, error: { code, path } }} repeated={new Set()} onOpen={vi.fn()} />,
+    );
+    return screen.getByTestId('project-row');
+  }
+
+  it.each([
+    ['corrupt', 'The project file is damaged.'],
+    ['newer_version', 'The project was created by a newer version of the app.'],
+    ['io', 'Could not read the project. Check access to the folder.'],
+  ] as const)('%s: reason with a step, folder name, path in title and below', (code, reason) => {
+    const row = renderBroken(code);
+    expect(screen.getByTestId('project-error').textContent).toContain(reason);
+    expect(row.textContent).toContain('broken');
+    expect(row.getAttribute('title')).toBe(path);
+    expect(screen.getByTestId('project-error-path').textContent).toBe(path);
+  });
+
+  it('the row is not dimmed and cannot be opened; only io avoids the word "damaged"', () => {
+    const row = renderBroken('io');
+    expect((row as HTMLButtonElement).disabled).toBe(true);
+    expect(row.className).not.toContain('opacity');
+    expect(row.textContent).not.toContain('damaged');
+  });
+});

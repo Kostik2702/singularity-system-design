@@ -80,8 +80,10 @@ describe('the phase of the failure in a notice and in the save text', () => {
 
   it('a failed load says the file could not be read, not written', () => {
     const out = text({ kind: 'load', name: 'A', error: io });
-    expect(out).toBe(`Could not open the diagram “A”. Could not read the file: ${PATH}`);
-    expect(out).not.toContain('Could not write');
+    expect(out).toBe(
+      `Could not open the diagram “A”. Check that the file is in place and readable. File: ${PATH}`,
+    );
+    expect(out).not.toMatch(/Could not.*Could not/);
   });
 
   it.each([
@@ -90,17 +92,19 @@ describe('the phase of the failure in a notice and in the save text', () => {
     ['delete', 'Could not delete the diagram.'],
   ] as const)('a failed %s says the file could not be written, not read', (kind, head) => {
     const out = text({ kind, error: io });
-    expect(out).toBe(`${head} Could not write the file: ${PATH}`);
-    expect(out).not.toContain('Could not read');
+    expect(out).toBe(`${head} Check that the folder is writable and try again. File: ${PATH}`);
+    expect(out).not.toMatch(/Could not.*Could not/);
   });
 
   it('a failed save carries the reason of the project failure', () => {
     expect(saveErrorText(i18n.t as TFunction, new ProjectOpError(io))).toBe(
-      `Could not save the diagram. Could not write the file: ${PATH}`,
+      `Could not save the diagram. Check that the folder is writable and try again. File: ${PATH}`,
     );
     expect(
       saveErrorText(i18n.t as TFunction, new ProjectOpError({ code: 'corrupt', path: PATH })),
-    ).toBe(`Could not save the diagram. The file is damaged: ${PATH}`);
+    ).toBe(
+      `Could not save the diagram. The file is damaged. Restore it from a copy or delete it. File: ${PATH}`,
+    );
   });
 
   it('a failed save with an error of another kind has no reason and no trailing space', () => {
@@ -108,5 +112,35 @@ describe('the phase of the failure in a notice and in the save text', () => {
       'Could not save the diagram.',
     );
     expect(saveErrorText(i18n.t as TFunction, null)).toBe('Could not save the diagram.');
+  });
+});
+
+describe('no repeated "failed" in a notice, any language', () => {
+  const PATH = '/notes/p/schemas/a.json';
+  const repeat = {
+    en: /Could not.*Could not/,
+    ru: /Не удалось.*Не удалось/,
+    uk: /Не вдалося.*Не вдалося/,
+  };
+
+  it.each(['en', 'ru', 'uk'] as const)('%s', async (lang) => {
+    await setLanguage(lang);
+    for (const code of ['io', 'not_found', 'corrupt', 'newer_version'] as const) {
+      const error = { code, path: PATH } as const;
+      const notices = [
+        { kind: 'load', name: 'A', error },
+        { kind: 'create', error },
+        { kind: 'rename', error },
+        { kind: 'delete', error },
+      ] as const;
+      for (const notice of notices) {
+        const out = text(notice);
+        expect(out, `${lang} ${notice.kind} ${code}`).not.toMatch(repeat[lang]);
+        expect(out.endsWith(PATH)).toBe(true);
+      }
+      expect(saveErrorText(i18n.t as TFunction, new ProjectOpError(error))).not.toMatch(
+        repeat[lang],
+      );
+    }
   });
 });

@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { i18n, initI18n, setLanguage } from '../../i18n';
 import type { ProjectErrorCode } from '../../storage/projects';
 import {
   errorReason,
@@ -37,13 +38,13 @@ const EXPECTED: Record<ProjectErrorPhase, Record<ProjectErrorCode, string>> = {
     unsafe_path: `errors.writeFailed|${PATH}`,
   },
   list: {
-    not_found: 'projects.corrupted|',
+    not_found: 'projects.unreadable|',
     corrupt: 'projects.corrupted|',
     newer_version: 'projects.newerVersion|',
-    io: 'projects.corrupted|',
-    invalid_name: 'projects.corrupted|',
-    schema_not_found: 'projects.corrupted|',
-    unsafe_path: 'projects.corrupted|',
+    io: 'projects.unreadable|',
+    invalid_name: 'projects.unreadable|',
+    schema_not_found: 'projects.unreadable|',
+    unsafe_path: 'projects.unreadable|',
   },
 };
 
@@ -113,5 +114,54 @@ describe('ProjectOpError', () => {
     expect(error).toBeInstanceOf(Error);
     expect(error.name).toBe('ProjectOpError');
     expect(error.projectError).toEqual({ code: 'io', path: PATH });
+  });
+});
+
+describe('the real texts (ru, uk, en)', () => {
+  const PATH2 = '/p/a.json';
+  const langs = {
+    en: { not: 'Could not', repeat: /Could not.*Could not/ },
+    ru: { not: 'Не удалось', repeat: /Не удалось.*Не удалось/ },
+    uk: { not: 'Не вдалося', repeat: /Не вдалося.*Не вдалося/ },
+  } as const;
+
+  beforeAll(() => initI18n('en'));
+  afterAll(() => setLanguage('en'));
+
+  describe.each(['en', 'ru', 'uk'] as const)('%s', (lang) => {
+    beforeAll(() => setLanguage(lang));
+    const real = () => i18n.t as TFunction;
+
+    it.each(['read', 'write'] as const)(
+      'phase %s: the step first, the path at the end',
+      (phase) => {
+        for (const code of ['io', 'not_found', 'corrupt', 'newer_version'] as const) {
+          const out = projectErrorText(real(), { code, path: PATH2 }, phase);
+          expect(out.endsWith(PATH2), `${code}: ${out}`).toBe(true);
+          expect(out.length).toBeGreaterThan(PATH2.length + 20);
+          expect(out).not.toContain('{{');
+        }
+      },
+    );
+
+    it('phase list: io is not called damaged, corrupt is; each has a step', () => {
+      const io = projectErrorText(real(), { code: 'io', path: PATH2 }, 'list');
+      const corrupt = projectErrorText(real(), { code: 'corrupt', path: PATH2 }, 'list');
+      const newer = projectErrorText(real(), { code: 'newer_version', path: PATH2 }, 'list');
+      expect(new Set([io, corrupt, newer]).size).toBe(3);
+      const damaged = { en: /damaged/i, ru: /поврежд/i, uk: /пошкодж/i }[lang];
+      expect(io).not.toMatch(damaged);
+      expect(corrupt).toMatch(damaged);
+      expect(corrupt).toContain('project.json');
+    });
+
+    it('no repeated "failed" after a heading phrase', () => {
+      for (const code of ['io', 'corrupt', 'newer_version'] as const) {
+        for (const phase of ['read', 'write'] as const) {
+          const out = projectErrorText(real(), { code, path: PATH2 }, phase);
+          expect(`${langs[lang].not} x. ${out}`).not.toMatch(langs[lang].repeat);
+        }
+      }
+    });
   });
 });

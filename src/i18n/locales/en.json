@@ -30,8 +30,8 @@
       "nameRequired": "Enter a name"
     },
     "empty": "No projects yet. Create your first one.",
-    "corrupted": "damaged, cannot be opened",
-    "newerVersion": "created by a newer version, cannot be opened",
+    "corrupted": "The project file is damaged. Restore project.json from a copy or delete the project folder.",
+    "newerVersion": "The project was created by a newer version of the app. Update the app.",
     "loading": "Loading projects…",
     "emptyTitle": "Your projects will appear here",
     "emptyHint": "A project is a set of diagrams. Create your first one and start drawing.",
@@ -207,11 +207,12 @@
     }
   },
   "errors": {
-    "readFailed": "Could not read the file: {{path}}",
-    "writeFailed": "Could not write the file: {{path}}",
-    "fileCorrupted": "The file is damaged: {{path}}",
-    "fileTooNew": "The file was created by a newer version of the app: {{path}}",
-    "folderUnavailable": "The folder is unavailable: {{path}}"
+    "readFailed": "Check that the file is in place and readable. File: {{path}}",
+    "writeFailed": "Check that the folder is writable and try again. File: {{path}}",
+    "fileCorrupted": "The file is damaged. Restore it from a copy or delete it. File: {{path}}",
+    "fileTooNew": "The file was created by a newer version of the app. Update the app. File: {{path}}",
+    "folderUnavailable": "The projects folder is unavailable: {{path}}. Choose another folder or check access to it.",
+    "folderHint": "Check that the projects folder is writable and try again."
   },
   "registry": {
     "field": {

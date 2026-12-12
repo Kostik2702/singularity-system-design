@@ -26,7 +26,9 @@ export function projectErrorText(
 ): string {
   const path = error.path;
   if (phase === 'list') {
-    return error.code === 'newer_version' ? t('projects.newerVersion') : t('projects.corrupted');
+    // io / not_found: the file may be intact, so it is never called damaged.
+    if (error.code === 'corrupt') return t('projects.corrupted');
+    return error.code === 'newer_version' ? t('projects.newerVersion') : t('projects.unreadable');
   }
   switch (error.code) {
     case 'corrupt':

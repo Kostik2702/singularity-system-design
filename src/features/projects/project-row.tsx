@@ -5,7 +5,7 @@ import type { Project, ProjectListing } from '../../storage/projects';
 import { projectErrorText } from '../app-context';
 import { folderName, nameKey, splitFolderName } from './same-names';
 
-const rowClass = `flex w-full flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3.5 text-left text-body disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`;
+const rowClass = `flex w-full flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3.5 text-left text-body disabled:cursor-not-allowed ${focusRing}`;
 
 /**
  * Folder name next to a repeated project name. Two-part layout: the head shrinks with an ellipsis,
@@ -40,15 +40,26 @@ export function ProjectRow({ listing, repeated, onOpen }: ProjectRowProps) {
 
   if ('error' in listing) {
     return (
-      <button type="button" disabled data-testid="project-row" className={rowClass}>
+      <button
+        type="button"
+        disabled
+        data-testid="project-row"
+        className={rowClass}
+        title={listing.error.path}
+      >
         <Icon name="folder" className="text-accent" />
-        <span
-          className="min-w-48 flex-1 basis-48 truncate text-lead font-semibold"
-          title={listing.dir}
-        >
-          {folderName(listing.dir)}
+        <span className="flex min-w-48 flex-1 basis-48 flex-col gap-0.5">
+          <span className="truncate text-lead font-semibold">{folderName(listing.dir)}</span>
+          <span className="text-danger" data-testid="project-error">
+            {projectErrorText(t, listing.error, 'list')}
+          </span>
+          <span
+            className="truncate font-mono text-mono text-muted"
+            data-testid="project-error-path"
+          >
+            {listing.error.path}
+          </span>
         </span>
-        <span className="text-danger">{projectErrorText(t, listing.error, 'list')}</span>
       </button>
     );
   }

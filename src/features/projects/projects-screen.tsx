@@ -60,11 +60,6 @@ export function ProjectsScreen({ onOpen }: ProjectsScreenProps) {
           <CreateProjectDialog existingNames={names} onCreated={onOpen} />
         </div>
 
-        {list.status === 'failed' ? (
-          <p role="alert" className={alertClass}>
-            {t('errors.folderUnavailable', { path: projectsRoot })}
-          </p>
-        ) : null}
         {list.status === 'loading' ? (
           <p role="status" className="text-body text-muted">
             {t('projects.loading')}
@@ -99,6 +94,11 @@ export function ProjectsScreen({ onOpen }: ProjectsScreenProps) {
 
         {list.status !== 'loading' ? (
           <footer className="flex flex-col gap-2 border-t border-border pt-4">
+            {list.status === 'failed' ? (
+              <p role="alert" className={alertClass}>
+                {t('errors.folderUnavailable', { path: projectsRoot })}
+              </p>
+            ) : null}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex min-w-0 flex-col gap-0.5">
                 <span className="text-caption text-muted">{t('projects.folder')}</span>

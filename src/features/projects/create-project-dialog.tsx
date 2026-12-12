@@ -7,7 +7,7 @@ import { Input } from '../../ui/components/input';
 import { useTranslation } from '../../i18n';
 import { createProject } from '../../storage/projects';
 import type { Project, ProjectError } from '../../storage/projects';
-import { projectErrorText, useAppContext } from '../app-context';
+import { useAppContext } from '../app-context';
 import { nameKey } from './same-names';
 import { alertClass } from './styles';
 
@@ -134,7 +134,10 @@ export function CreateProjectDialog({
       ) : null}
       {createError ? (
         <p role="alert" className={alertClass}>
-          {projectErrorText(t, createError, 'write')}
+          {t('projects.createFailed')} {t('errors.folderHint')}
+          <span className="mt-1 block truncate font-mono text-mono" data-testid="create-error-path">
+            {t('projects.folder')}: {projectsRoot}
+          </span>
         </p>
       ) : null}
     </Dialog>

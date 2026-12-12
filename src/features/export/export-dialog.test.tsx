@@ -267,7 +267,10 @@ describe('ExportDialog', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toBe(screen.getByTestId('export-error'));
     expect(alert.textContent).toContain('Export failed.');
-    expect(alert.textContent).toContain('Could not write the file: /projects/');
+    // UX-10: one phrase, then the next step, the path last (spec, Appendix A: errors.writeFailed)
+    expect(alert.textContent).toContain('Check that the folder is writable and try again.');
+    expect(alert.textContent).toMatch(/ File: \/projects\/\S+$/);
+    expect(alert.textContent).not.toMatch(/Could not.*Could not/);
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.getByTestId('export-dialog')).toBeTruthy();
     expect(screen.queryByTestId('export-result')).toBeNull();
@@ -293,7 +296,10 @@ describe('ExportDialog', () => {
     const alert = await screen.findByRole('alert');
     spy.mockRestore();
     expect(alert.textContent).toContain('Export failed.');
-    expect(alert.textContent).toContain('Could not read the file: /projects/');
+    // UX-10: the read wording names the next step and puts the path last (Appendix A: errors.readFailed)
+    expect(alert.textContent).toContain('Check that the file is in place and readable.');
+    expect(alert.textContent).toMatch(/ File: \/projects\/\S+$/);
+    expect(alert.textContent).not.toContain('writable');
     expect(alert.textContent).not.toContain('Could not write');
     expect(onClose).not.toHaveBeenCalled();
   });
