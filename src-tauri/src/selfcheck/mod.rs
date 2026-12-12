@@ -125,15 +125,27 @@ fn refuse(result_file: &Path, result: &Value) -> ! {
 
 /// The self-check's part of `Builder::setup`: does nothing unless `SSD_FS_SELFCHECK` is set.
 pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+  setup_with(app, start_watchdog, grant_capabilities)
+}
+
+/// The body of `setup`. `start` is what starts the watchdog and `grant` what adds the capabilities (for the app:
+/// `start_watchdog` and `grant_capabilities`): parameters so that a test can see the one call `start` gets, with the
+/// result file of the plan and `WATCHDOG`, without a timer that ends the test process, and without the capabilities,
+/// which a mock app has no permission manifests for (`add_capability` panics there).
+fn setup_with<R: tauri::Runtime>(
+  app: &mut tauri::App<R>,
+  start: impl FnOnce(PathBuf, Duration),
+  grant: impl FnOnce(&mut tauri::App<R>) -> Result<(), Box<dyn std::error::Error>>,
+) -> Result<(), Box<dyn std::error::Error>> {
   let Some(result_file) = env::var_os(ENV_RESULT).map(PathBuf::from) else {
     return Ok(());
   };
   let plan = plan_from_env(app, result_file)?;
-  start_watchdog(plan.result_file.clone(), WATCHDOG);
+  start(plan.result_file.clone(), WATCHDOG);
   app.manage(plan);
   app.manage(OtherReport(Mutex::new(None)));
   app.manage(DestroyNotes(Mutex::new(Vec::new())));
-  grant_capabilities(app)?;
+  grant(app)?;
   Ok(())
 }
 
@@ -605,36 +617,48 @@ mod tests {
     dir.join("data-root").join("app")
   }
 
+  /// The mock app of the glue children: its config and data folders are the two folders above.
+  fn glue_mock_app(dir: &Path) -> tauri::App<tauri::test::MockRuntime> {
+    use tauri::utils::config::{AppDirectoriesOverride, AppDirectoryOverrides};
+    let mut context = tauri::test::mock_context(tauri::test::noop_assets());
+    context.config_mut().app.app_directories_override =
+      Some(AppDirectoriesOverride::Directories(AppDirectoryOverrides {
+        config: Some(glue_config_dir(dir)),
+        data: Some(glue_data_dir(dir)),
+        ..AppDirectoryOverrides::default()
+      }));
+    tauri::test::mock_builder().build(context).expect("mock app")
+  }
+
+  /// `[home, documents, config dir, app data dir, temp]` of the mock app; the child stops (code 99) before any
+  /// call that could write if one of them is outside `dir`.
+  fn glue_resolved_inside(app: &tauri::App<tauri::test::MockRuntime>, dir: &Path) -> [PathBuf; 5] {
+    let resolved = [
+      app.path().home_dir().expect("home"),
+      app.path().document_dir().expect("documents"),
+      app.path().app_config_dir().expect("config dir"),
+      app.path().app_data_dir().expect("app data dir"),
+      app.path().temp_dir().expect("temp"),
+    ];
+    if resolved.iter().any(|folder| !folder.starts_with(dir)) {
+      eprintln!("the mock app resolved {resolved:?}, outside {dir:?}");
+      std::process::exit(99);
+    }
+    resolved
+  }
+
   /// Does something only as the child process of the `plan_from_env` tests. The child's `$HOME` is a folder inside
   /// `GLUE_CHILD_DIR`, and it stops before any call that could write if the mock app resolves a folder outside it.
   /// `GLUE_CHILD_EXISTING` lists (comma separated) the folders that are made before the plan is: `documents`,
   /// `projectsRoot` (with `documents`) and `configDir`.
   #[test]
   fn plan_glue_child_process() {
-    use tauri::utils::config::{AppDirectoriesOverride, AppDirectoryOverrides};
     let Some(dir) = env::var_os(GLUE_CHILD_DIR).map(PathBuf::from) else {
       return;
     };
-    let mut context = tauri::test::mock_context(tauri::test::noop_assets());
-    context.config_mut().app.app_directories_override =
-      Some(AppDirectoriesOverride::Directories(AppDirectoryOverrides {
-        config: Some(glue_config_dir(&dir)),
-        data: Some(glue_data_dir(&dir)),
-        ..AppDirectoryOverrides::default()
-      }));
-    let app = tauri::test::mock_builder().build(context).expect("mock app");
-    let documents = app.path().document_dir().expect("documents");
-    let resolved = [
-      app.path().home_dir().expect("home"),
-      documents.clone(),
-      app.path().app_config_dir().expect("config dir"),
-      app.path().app_data_dir().expect("app data dir"),
-      app.path().temp_dir().expect("temp"),
-    ];
-    if resolved.iter().any(|folder| !folder.starts_with(&dir)) {
-      eprintln!("the mock app resolved {resolved:?}, outside {dir:?}");
-      std::process::exit(99);
-    }
+    let app = glue_mock_app(&dir);
+    let resolved = glue_resolved_inside(&app, &dir);
+    let documents = resolved[1].clone();
     for name in env::var(GLUE_CHILD_EXISTING).unwrap_or_default().split(',') {
       let folder = match name {
         "" => continue,
@@ -702,10 +726,32 @@ mod tests {
     }
   }
 
+  /// The folder of a glue child (with `<dir>/home` and `<dir>/tmp` made) and the command that runs the test binary
+  /// filtered to `child`, with `$HOME` and `TMPDIR` inside the folder and the variables of the self-check removed.
+  /// The variable names are written out here on purpose.
+  fn glue_command(
+    label: &str,
+    child: &str,
+  ) -> (crate::test_support::TestDir, std::process::Command) {
+    let dir = crate::test_support::TestDir::new(label);
+    fs::create_dir_all(dir.path().join("home")).expect("home");
+    fs::create_dir_all(dir.path().join("tmp")).expect("tmp");
+    let mut command = std::process::Command::new(env::current_exe().expect("test binary"));
+    command
+      .args(["--exact", child, "--test-threads=1"])
+      .env(GLUE_CHILD_DIR, dir.path())
+      .env("HOME", dir.path().join("home"))
+      .env("TMPDIR", dir.path().join("tmp"))
+      .env_remove("SSD_FS_SELFCHECK")
+      .env_remove("SSD_FS_SELFCHECK_EXTRA_MODE")
+      .env_remove("SSD_FS_SELFCHECK_EXTRA")
+      .env_remove(GLUE_CHILD_HOME_ENV);
+    (dir, command)
+  }
+
   /// Runs `plan_from_env` (or `plan_with_home` with `home_env`) in a child whose `$HOME` is `<dir>/home`, with the
   /// extra mode and the extra folder (`<dir>/extra`) as asked, and with the folders of `existing` (see
-  /// `plan_glue_child_process`) made before the plan. `TMPDIR` is `<dir>/tmp`. The variable names are written out
-  /// here on purpose.
+  /// `plan_glue_child_process`) made before the plan. `TMPDIR` is `<dir>/tmp`.
   fn run_plan_glue(
     label: &str,
     mode: Option<&str>,
@@ -713,19 +759,8 @@ mod tests {
     home_env: Option<&str>,
     existing: &str,
   ) -> GlueRun {
-    let dir = crate::test_support::TestDir::new(label);
-    fs::create_dir_all(dir.path().join("home")).expect("home");
-    fs::create_dir_all(dir.path().join("tmp")).expect("tmp");
-    let mut command = std::process::Command::new(env::current_exe().expect("test binary"));
-    command
-      .args(["--exact", "selfcheck::tests::plan_glue_child_process", "--test-threads=1"])
-      .env(GLUE_CHILD_DIR, dir.path())
-      .env("HOME", dir.path().join("home"))
-      .env("TMPDIR", dir.path().join("tmp"))
-      .env(GLUE_CHILD_EXISTING, existing)
-      .env_remove("SSD_FS_SELFCHECK_EXTRA_MODE")
-      .env_remove("SSD_FS_SELFCHECK_EXTRA")
-      .env_remove(GLUE_CHILD_HOME_ENV);
+    let (dir, mut command) = glue_command(label, "selfcheck::tests::plan_glue_child_process");
+    command.env(GLUE_CHILD_EXISTING, existing);
     if let Some(mode) = mode {
       command.env("SSD_FS_SELFCHECK_EXTRA_MODE", mode);
     }
@@ -852,19 +887,72 @@ mod tests {
     assert_eq!(WATCHDOG.subsec_nanos(), 0);
   }
 
-  // `setup` needs a real window system, so the call is read from the source (needles assembled, as above): the
-  // only watchdog it starts gets the result file of the plan and `WATCHDOG`, not another number of seconds.
+  const SETUP_CHILD_CALLS: &str = "watchdog-calls.txt";
+
+  /// Does something only as the child process of the `setup_*` tests: runs `setup_with` in the mock app with a
+  /// `start` that records its arguments (one line per call: `<result file>\t<secs>\t<nanos>`) instead of a timer.
   #[test]
-  fn setup_starts_the_watchdog_with_the_result_file_of_the_plan_and_the_constant() {
-    let start = MOD_SOURCE.find(&format!("pub(crate) fn {}(app", "setup")).expect("setup fn");
-    let body = &MOD_SOURCE[start..];
-    let body = &body[..body.find("\n}\n").expect("end of setup fn")];
-    let squeezed: String = body.split_whitespace().collect();
-    let call = format!("{}(", "start_watchdog");
-    assert_eq!(squeezed.matches(&call).count(), 1, "{squeezed}");
-    let arguments = squeezed.split(&call).nth(1).expect("call");
-    let arguments = &arguments[..arguments.find(");").expect("end of call")];
-    assert_eq!(arguments, "plan.result_file.clone(),WATCHDOG");
+  fn setup_glue_child_process() {
+    use std::io::Write;
+    let Some(dir) = env::var_os(GLUE_CHILD_DIR).map(PathBuf::from) else {
+      return;
+    };
+    let mut app = glue_mock_app(&dir);
+    glue_resolved_inside(&app, &dir);
+    let calls = dir.join(SETUP_CHILD_CALLS);
+    let result = setup_with(
+      &mut app,
+      |file, timeout| {
+        let mut out =
+          fs::OpenOptions::new().create(true).append(true).open(&calls).expect("calls file");
+        writeln!(out, "{}\t{}\t{}", file.display(), timeout.as_secs(), timeout.subsec_nanos())
+          .expect("record the call");
+      },
+      |_| Ok(()),
+    );
+    if let Err(error) = result {
+      eprintln!("setup_with failed: {error}");
+      std::process::exit(98);
+    }
+  }
+
+  /// `setup_with` in a child (see `setup_glue_child_process`), with `SSD_FS_SELFCHECK` set to `<dir>/result.json`
+  /// when `with_result`. The lines the child's `start` recorded come back as `[file, secs, nanos]`.
+  fn run_setup_glue(label: &str, with_result: bool) -> (GlueRun, Vec<[String; 3]>) {
+    let (dir, mut command) = glue_command(label, "selfcheck::tests::setup_glue_child_process");
+    if with_result {
+      command.env("SSD_FS_SELFCHECK", dir.path().join("result.json"));
+    }
+    let output = command.output().expect("child process");
+    let run = GlueRun { dir, output };
+    assert_eq!(run.output.status.code(), Some(0), "{:?}", run.output);
+    let recorded = fs::read_to_string(run.dir.path().join(SETUP_CHILD_CALLS)).unwrap_or_default();
+    let calls = recorded
+      .lines()
+      .map(|line| {
+        let fields: Vec<&str> = line.split('\t').collect();
+        [fields[0].to_owned(), fields[1].to_owned(), fields[2].to_owned()]
+      })
+      .collect();
+    (run, calls)
+  }
+
+  // `setup_with` runs for real in a mock app (the plan, the managed state and the capabilities included); only the
+  // start of the timer is replaced, so what the test sees is the one call `setup` makes: whatever way the call is
+  // written in the source, a call that is skipped, made twice, or made with another file or timeout is red.
+  #[test]
+  fn setup_starts_the_watchdog_once_with_the_result_file_of_the_env_and_120_seconds() {
+    let (run, calls) = run_setup_glue("glue-setup", true);
+    let expected = [run.result_file().display().to_string(), "120".to_owned(), "0".to_owned()];
+    assert_eq!(calls, [expected], "{:?}", run.output);
+  }
+
+  #[test]
+  fn setup_without_the_result_variable_starts_no_watchdog() {
+    let (run, calls) = run_setup_glue("glue-setup-off", false);
+    assert!(calls.is_empty(), "{calls:?}");
+    assert!(!run.result_file().exists());
+    assert!(!run.home().join("ssd-outside-secret.txt").exists(), "no plan was made");
   }
 
   #[test]
