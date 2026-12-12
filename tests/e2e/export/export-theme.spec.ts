@@ -1,0 +1,200 @@
+// SSD-354 (UX-14): PNG-экспорт повторяет текущую тему приложения — светлая тема даёт светлый лист,
+// тёмная — тёмный; сетка остаётся, лист со штампом. Ожидаемые цвета записаны руками по tokens.css
+// (светлая: --color-canvas #eef0f3, --color-grid #c3c9d2; тёмная: #1a1d22, #343a44), а не взяты у кода.
+import { expect, test, type Page } from '@playwright/test';
+import {
+  openSeeded,
+  runExport,
+  schemaText,
+  seedProjects,
+  tid,
+  writtenFiles,
+  type SeedProject,
+} from './support';
+
+test.use({ locale: 'ru-RU' });
+
+type Rgb = [number, number, number];
+type Mode = 'dark' | 'light';
+
+const CANVAS: Record<Mode, Rgb> = { light: [0xee, 0xf0, 0xf3], dark: [0x1a, 0x1d, 0x22] };
+const RADIO: Record<Mode | 'system', string> = {
+  dark: 'Тёмная',
+  light: 'Светлая',
+  system: 'Как в системе',
+};
+const CHANNEL_TOLERANCE = 2;
+
+const PROJECTS: SeedProject[] = [
+  {
+    folder: 'theme',
+    id: 'prj_theme01',
+    name: 'Theme',
+    schemas: [
+      {
+        id: 'sch_theme01',
+        file: 'schemas/main.json',
+        name: 'Лист',
+        text: schemaText('sch_theme01', 'Лист', [{ id: 'n1', type: 'service', name: 'Service' }]),
+      },
+    ],
+  },
+];
+
+interface Analysis {
+  width: number;
+  height: number;
+  corner: Rgb;
+  /** Остальные три угла: правый верхний, левый нижний, правый нижний. */
+  otherCorners: Rgb[];
+  darkShare: number;
+  /** Пиксели в левом верхнем углу (там узлов нет), заметно отличные от цвета листа: точки сетки. */
+  gridInk: number;
+  /** Пиксели правого нижнего угла (полоса штампа), заметно отличные от цвета листа. */
+  stampInk: number;
+  /** Пиксели в полосе штампа слева от штампа (поле листа): контроль, штампа там нет. */
+  controlInk: number;
+}
+
+/** Декодирует PNG в странице и считает числа, по которым проверяется тема. */
+async function analyse(page: Page, bytes: number[], canvas: Rgb): Promise<Analysis> {
+  return page.evaluate(
+    async ([data, cv]) => {
+      const bmp = await createImageBitmap(new Blob([Uint8Array.from(data)], { type: 'image/png' }));
+      const c = document.createElement('canvas');
+      c.width = bmp.width;
+      c.height = bmp.height;
+      const ctx = c.getContext('2d')!;
+      ctx.drawImage(bmp, 0, 0);
+      const { width: w, height: h } = bmp;
+      const px = ctx.getImageData(0, 0, w, h).data;
+      const near = (i: number, ref: number[], t: number) =>
+        Math.abs(px[i]! - ref[0]!) <= t &&
+        Math.abs(px[i + 1]! - ref[1]!) <= t &&
+        Math.abs(px[i + 2]! - ref[2]!) <= t;
+      let dark = 0;
+      for (let i = 0; i < px.length; i += 4) {
+        const luma = 0.299 * px[i]! + 0.587 * px[i + 1]! + 0.114 * px[i + 2]!;
+        if (luma < 64) dark += 1;
+      }
+      // Штамп: нижние 112 css-px листа (28 * 4) при pixelRatio 2 = 224 px, правая треть.
+      const inkIn = (x0: number, y0: number, x1: number, y1: number) => {
+        let n = 0;
+        for (let y = y0; y < y1; y += 1)
+          for (let x = x0; x < x1; x += 1) {
+            const i = (y * w + x) * 4;
+            if (!near(i, cv!, 12)) n += 1;
+          }
+        return n;
+      };
+      const band = 224;
+      const x0 = Math.floor((w * 2) / 3);
+      return {
+        width: w,
+        height: h,
+        corner: [px[0]!, px[1]!, px[2]!] as Rgb,
+        otherCorners: [
+          [w - 1, 0],
+          [0, h - 1],
+          [w - 1, h - 1],
+        ].map(([x, y]) => {
+          const i = (y! * w + x!) * 4;
+          return [px[i]!, px[i + 1]!, px[i + 2]!] as Rgb;
+        }),
+        darkShare: dark / (w * h),
+        gridInk: inkIn(0, 0, 100, 100),
+        stampInk: inkIn(x0, h - band, w, h),
+        controlInk: inkIn(0, h - 20, 20, h),
+      };
+    },
+    [bytes, canvas] as const,
+  );
+}
+
+async function setTheme(page: Page, theme: Mode | 'system'): Promise<void> {
+  await tid(page, 'btn-settings').click();
+  await expect(tid(page, 'settings-dialog')).toBeVisible();
+  await tid(page, 'settings-theme').getByRole('radio', { name: RADIO[theme], exact: true }).click();
+  await tid(page, 'settings-done').click();
+  await expect(tid(page, 'settings-dialog')).toHaveCount(0);
+}
+
+async function exportPng(page: Page): Promise<number[]> {
+  await runExport(page, 'Текущая схема', 'png');
+  const files = await writtenFiles(page, '.png');
+  expect(files).toHaveLength(1);
+  return files[0]!.bytes;
+}
+
+const attr = (page: Page) =>
+  page.evaluate(() => document.documentElement.getAttribute('data-theme'));
+const liveCanvas = (page: Page) =>
+  page.evaluate(() =>
+    getComputedStyle(document.documentElement).getPropertyValue('--color-canvas').trim(),
+  );
+
+test.beforeEach(async ({ page }) => {
+  await seedProjects(page, PROJECTS);
+});
+
+function expectRgb(actual: Rgb, expected: Rgb, what: string): void {
+  for (let k = 0; k < 3; k += 1) {
+    expect(
+      Math.abs(actual[k]! - expected[k]!),
+      `${what}, канал ${k}: ${actual} против ${expected}`,
+    ).toBeLessThanOrEqual(CHANNEL_TOLERANCE);
+  }
+}
+
+test.describe('PNG-экспорт повторяет тему приложения', () => {
+  for (const mode of ['light', 'dark'] as const) {
+    test(`${mode}: угол картинки — цвет листа темы, сетка и штамп на месте`, async ({ page }) => {
+      await openSeeded(page, 'Theme', 'Лист');
+      await setTheme(page, mode);
+      expect(await attr(page), 'тема применена к документу').toBe(mode);
+      const other: Mode = mode === 'light' ? 'dark' : 'light';
+      const png = await analyse(page, await exportPng(page), CANVAS[mode]);
+      expectRgb(png.corner, CANVAS[mode], 'левый верхний пиксель');
+      png.otherCorners.forEach((c, k) => expectRgb(c, CANVAS[mode], `угол ${k + 2}`));
+      // контроль: ожидание отличается от цвета листа другой темы, значит проверка различает темы
+      expect(Math.abs(CANVAS[mode][0] - CANVAS[other][0])).toBeGreaterThan(60);
+      expect(await liveCanvas(page), 'живая переменная темы совпадает с ожиданием').toBe(
+        mode === 'light' ? '#eef0f3' : '#1a1d22',
+      );
+      if (mode === 'light') expect(png.darkShare, 'доля тёмных пикселей').toBeLessThanOrEqual(0.1);
+      else expect(png.darkShare, 'контроль: в тёмной теме тёмных много').toBeGreaterThan(0.5);
+      // Сетка есть: в углу без узлов есть точки. Цвет точек здесь НЕ закрепляется (см. отчёт: сейчас они чёрные).
+      expect(png.gridInk, 'точки сетки в левом верхнем углу').toBeGreaterThan(0);
+      expect(png.stampInk, 'штамп в правом нижнем углу').toBeGreaterThan(0);
+      expect(png.controlInk, 'контроль: в левом нижнем углу листа пусто').toBe(0);
+    });
+  }
+
+  test('смена темы между экспортами меняет картинку (не залипает первая)', async ({ page }) => {
+    await openSeeded(page, 'Theme', 'Лист');
+    await setTheme(page, 'light');
+    const first = await analyse(page, await exportPng(page), CANVAS.light);
+    await setTheme(page, 'dark');
+    // второй экспорт добавляет второй файл в то же хранилище; берём последний по порядку записи
+    await runExport(page, 'Текущая схема', 'png');
+    const files = await writtenFiles(page, '.png');
+    const second = await analyse(page, files[files.length - 1]!.bytes, CANVAS.dark);
+    expectRgb(first.corner, CANVAS.light, 'первый экспорт, светлая тема');
+    expectRgb(second.corner, CANVAS.dark, 'второй экспорт, тёмная тема');
+  });
+
+  for (const scheme of ['light', 'dark'] as const) {
+    test(`«Как в системе» при prefers-color-scheme: ${scheme} — картинка ${scheme === 'light' ? 'светлая' : 'тёмная'}`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await openSeeded(page, 'Theme', 'Лист');
+      await setTheme(page, 'system');
+      expect(await attr(page), 'система разрешилась в тему').toBe(scheme);
+      const png = await analyse(page, await exportPng(page), CANVAS[scheme]);
+      expectRgb(png.corner, CANVAS[scheme], 'левый верхний пиксель');
+      if (scheme === 'light') expect(png.darkShare).toBeLessThanOrEqual(0.1);
+      expect(png.gridInk, 'точки сетки').toBeGreaterThan(0);
+    });
+  }
+});

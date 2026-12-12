@@ -116,6 +116,58 @@ describe('exportElementToPng', () => {
   });
 });
 
+// SSD-354 (UX-14): the picture follows the theme; the values are those of tokens.css written by hand.
+describe('the picture follows the theme', () => {
+  const LIGHT = '#eef0f3';
+  const DARK = '#1a1d22';
+
+  it('PNG: the color is read at every call, so a theme change between two exports shows', async () => {
+    echoPng();
+    document.documentElement.style.setProperty('--color-canvas', LIGHT);
+    expect(decodeEcho(await exportElementToPng(element))).toMatchObject({
+      options: { backgroundColor: LIGHT },
+    });
+    document.documentElement.style.setProperty('--color-canvas', DARK);
+    expect(decodeEcho(await exportElementToPng(element))).toMatchObject({
+      options: { backgroundColor: DARK },
+    });
+  });
+
+  it('SVG: the same, light then dark', async () => {
+    echoSvg();
+    document.documentElement.style.setProperty('--color-canvas', LIGHT);
+    expect(decodeSvgEcho(await exportElementToSvg(element))).toMatchObject({
+      options: { backgroundColor: LIGHT },
+    });
+    document.documentElement.style.setProperty('--color-canvas', DARK);
+    expect(decodeSvgEcho(await exportElementToSvg(element))).toMatchObject({
+      options: { backgroundColor: DARK },
+    });
+  });
+
+  it('the color of the nested element is the one the theme sets on <html>', async () => {
+    echoPng();
+    const inner = document.createElement('div');
+    element.appendChild(inner);
+    document.documentElement.style.setProperty('--color-canvas', LIGHT);
+    expect(decodeEcho(await exportElementToPng(inner))).toMatchObject({
+      options: { backgroundColor: LIGHT },
+    });
+  });
+
+  it('an own color wins over the theme in both formats', async () => {
+    echoPng();
+    echoSvg();
+    document.documentElement.style.setProperty('--color-canvas', LIGHT);
+    expect(
+      decodeEcho(await exportElementToPng(element, { backgroundColor: '#000' })),
+    ).toMatchObject({ options: { backgroundColor: '#000' } });
+    expect(
+      decodeSvgEcho(await exportElementToSvg(element, { backgroundColor: '#000' })),
+    ).toMatchObject({ options: { backgroundColor: '#000' } });
+  });
+});
+
 describe('exportElementToSvg', () => {
   it('draws the element on the passed color without pixelRatio, and the result is what the library drew', async () => {
     echoSvg();

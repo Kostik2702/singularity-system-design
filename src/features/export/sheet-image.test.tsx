@@ -6,15 +6,29 @@ import { initI18n } from '../../i18n';
 import type { SchemaFile } from '../../model';
 import { domSheetRenderer, paneSize, settle, SETTLE_TIMEOUT_MS } from './sheet-image';
 
-const captured: { sheet: HTMLElement; hidden: boolean[]; at: number }[] = [];
+const captured: {
+  sheet: HTMLElement;
+  hidden: boolean[];
+  at: number;
+  args: unknown[];
+  inBody: boolean;
+  sheetClass: string;
+  hasGrid: boolean;
+  hasStamp: boolean;
+}[] = [];
 
 vi.mock('../../export/image', () => ({
-  exportElementToPng: vi.fn(async (sheet: HTMLElement) => {
+  exportElementToPng: vi.fn(async (sheet: HTMLElement, ...rest: unknown[]) => {
     const handles = [...sheet.querySelectorAll<HTMLElement>('.react-flow__handle')];
     captured.push({
       sheet,
       hidden: handles.map((h) => h.style.visibility === 'hidden'),
       at: Date.now(),
+      args: rest,
+      inBody: sheet.parentElement !== null && document.body.contains(sheet),
+      sheetClass: sheet.className,
+      hasGrid: sheet.querySelector('[data-testid=rf__background]') !== null,
+      hasStamp: sheet.querySelector('[data-testid=title-block]') !== null,
     });
     return new Uint8Array([1]);
   }),
@@ -73,6 +87,26 @@ describe('the sheet drawn for the picture', () => {
     const started = Date.now();
     await domSheetRenderer.png({ schema: sampleSchema(), stamp });
     expect(captured[0]!.at - started).toBeLessThan(1000);
+  });
+});
+
+// SSD-354 (UX-14): the picture follows the theme of the app. The sheet is drawn inside the document
+// (so it inherits data-theme of <html>), its color is the canvas token, and the export is called
+// without a color of its own, so the library layer reads --color-canvas.
+describe('the sheet follows the theme of the app', () => {
+  it('is drawn inside the document body, paints with the canvas token, and passes no color of its own', async () => {
+    await domSheetRenderer.png({ schema: sampleSchema(), stamp });
+    expect(captured).toHaveLength(1);
+    const shot = captured[0]!;
+    expect(shot.inBody).toBe(true);
+    expect(shot.sheetClass.split(' ')).toContain('bg-canvas');
+    expect(shot.args).toEqual([]);
+  });
+
+  it('keeps the grid and the title block on the sheet', async () => {
+    await domSheetRenderer.png({ schema: sampleSchema(), stamp });
+    expect(captured[0]!.hasGrid).toBe(true);
+    expect(captured[0]!.hasStamp).toBe(true);
   });
 });
 
