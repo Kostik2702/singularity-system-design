@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { Button } from '../../ui/components/button';
 import { Dialog, DialogClose } from '../../ui/components/dialog';
@@ -30,6 +30,9 @@ export function CreateProjectDialog({
   const [name, setName] = useState('');
   const [createError, setCreateError] = useState<ProjectError | null>(null);
   const [nameMissing, setNameMissing] = useState(false);
+  const [creating, setCreating] = useState(false);
+  // A ref, not only state: two triggers in one tick both see the same stale `creating`.
+  const inFlight = useRef(false);
   const errorId = useId();
   const duplicateId = useId();
 
@@ -51,7 +54,16 @@ export function CreateProjectDialog({
       setNameMissing(true);
       return;
     }
-    const result = await createProject(storage, projectsRoot, name);
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setCreating(true);
+    let result: Awaited<ReturnType<typeof createProject>>;
+    try {
+      result = await createProject(storage, projectsRoot, name);
+    } finally {
+      inFlight.current = false;
+      setCreating(false);
+    }
     if (!result.ok) {
       setCreateError(result.error);
       return;
@@ -86,7 +98,12 @@ export function CreateProjectDialog({
           <DialogClose asChild>
             <Button variant="quiet">{t('common.cancel')}</Button>
           </DialogClose>
-          <Button variant="primary" disabled={!canCreate} onClick={() => void submit()}>
+          <Button
+            variant="primary"
+            disabled={!canCreate || creating}
+            aria-busy={creating || undefined}
+            onClick={() => void submit()}
+          >
             {t('common.create')}
           </Button>
         </>
