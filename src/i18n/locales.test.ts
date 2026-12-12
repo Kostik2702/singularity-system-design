@@ -122,6 +122,92 @@ describe('locales', () => {
   });
 });
 
+// Ключи, которые завела UX-12 для задач эпика SSD-336 (Приложение A спецификации): код их подхватит позже.
+const EPIC_KEYS = [
+  'editor.inspector.bendHint',
+  'editor.canvas.addBend',
+  'editor.canvas.panHint',
+  'editor.status.boxSelectHint',
+  'editor.screen.alerts.duplicateEdge',
+  'editor.screen.alerts.duplicateEdgeRetyped',
+  'editor.screen.loadingProject',
+  'projects.loading',
+  'editor.screen.heading',
+  'editor.left.diagramsLabel',
+  'editor.inspector.label',
+  'projects.create.duplicate',
+  'projects.create.nameRequired',
+  'projects.emptyTitle',
+  'projects.emptyHint',
+  'projects.folderNote',
+  'editor.left.nameDuplicate',
+  'editor.left.newDiagramName',
+  'editor.left.diagramNamePlaceholder',
+  'editor.left.deleteDiagramConfirm',
+  'errors.writeFailed',
+  'errors.readFailed',
+  'errors.folderUnavailable',
+  'projects.createFailed',
+  'projects.corrupted',
+  'projects.newerVersion',
+  'projects.unreadable',
+  'closing.leaveTitle',
+  'closing.leaveDescription',
+  'editor.inspector.noEdges',
+  'editor.inspector.selectedBreakdown',
+];
+
+describe('тексты интерфейса', () => {
+  it('каждый ключ Приложения A есть во всех трёх языках', () => {
+    for (const lang of ['en', 'ru', 'uk'] as const) {
+      for (const key of EPIC_KEYS)
+        expect(Object.keys(flat[lang]), `${lang}: ${key}`).toContain(key);
+    }
+  });
+
+  it('en: нет кавычек « и », только “ ”', () => {
+    const bad = Object.entries(flat.en).filter(([, v]) => /[«»]/.test(String(v)));
+    expect(bad.map(([k]) => k)).toEqual([]);
+  });
+
+  // Решение владельца (C-03): в сообщениях тип назван как в палитре («Note»), не «заметкой».
+  // Заголовок раздела Markdown-экспорта (export.markdown.notes) остаётся словом языка.
+  for (const lang of ['ru', 'uk'] as const) {
+    it(`${lang}: сообщения editor.screen.alerts.* не называют тип «заметкой»`, () => {
+      const bad = Object.entries(flat[lang]).filter(
+        ([k, v]) => k.startsWith('editor.screen.alerts.') && /заметк|нотатк/i.test(String(v)),
+      );
+      expect(bad.map(([k]) => k)).toEqual([]);
+      expect(flat[lang]['export.markdown.notes']).toMatch(/^(Заметки|Нотатки)$/);
+    });
+  }
+
+  // Правило точек: подсказка — предложение, поэтому с точкой; заголовки и подписи без точки.
+  it('подсказки (*.hint, *Hint) во всех языках заканчиваются точкой', () => {
+    for (const lang of ['en', 'ru', 'uk'] as const) {
+      const hints = Object.entries(flat[lang]).filter(([k]) =>
+        /(^|\.)(hint|[a-zA-Z]*Hint)$/.test(k),
+      );
+      expect(hints.length, `${lang}: подсказки найдены`).toBeGreaterThan(8);
+      const bad = hints.filter(([, v]) => !String(v).endsWith('.'));
+      expect(bad.map(([k]) => `${lang}: ${k}`)).toEqual([]);
+    }
+  });
+
+  it('подсказка автосохранения называет Ctrl+S и ⌘S', () => {
+    for (const lang of ['en', 'ru', 'uk'] as const) {
+      expect(flat[lang]['settings.autosave.hint'], lang).toContain('Ctrl+S');
+      expect(flat[lang]['settings.autosave.hint'], lang).toContain('⌘S');
+    }
+  });
+
+  it('название формата Markdown согласовано между языками', () => {
+    expect(flat.ru['export.format.markdown.title']).toBe('Спецификация в Markdown');
+    expect(flat.uk['export.format.markdown.title']).toBe('Специфікація в Markdown');
+    expect(flat.en['export.format.markdown.title']).toBe('Markdown specification');
+  });
+});
+
 describe('editor.inspector.selectedCount', () => {
   const cases: Record<'en' | 'ru' | 'uk', [number, string][]> = {
     en: [

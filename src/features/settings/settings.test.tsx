@@ -79,7 +79,7 @@ describe('SettingsDialog', () => {
     expect(order.every((i) => i >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(text).toContain(
-      'Changes are written to disk right after each edit. If turned off, save with the “Save” button or the save keyboard shortcut.',
+      'Changes are written to disk right after each edit. If turned off, save with the “Save” button or the Ctrl+S shortcut (⌘S on Mac).',
     );
     expect(screen.getByTestId('settings-projects-folder').textContent).toBe('/data/p');
     expect(screen.getByRole('button', { name: 'Change folder' })).toBeTruthy();

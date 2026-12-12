@@ -54,10 +54,18 @@ const pseudoProcessor: PostProcessorModule = {
 
 let pluginsAttached = false;
 
+// Единственное место, где язык попадает в <html lang>: экранный диктор выбирает голос по нему.
+// Событие приходит и при init, и при каждой смене языка.
+function syncHtmlLang(lng: string): void {
+  if (typeof document === 'undefined') return;
+  document.documentElement.lang = isLanguage(lng) ? lng : FALLBACK;
+}
+
 /** Инициализирует переводы. `null` - определить язык системы. Синхронно: переводы вшиты в сборку. */
 export function initI18n(lang: Language | null): typeof i18next {
   if (!pluginsAttached) {
     i18next.use(initReactI18next).use(pseudoProcessor);
+    i18next.on('languageChanged', syncHtmlLang);
     pluginsAttached = true;
   }
   void i18next.init({

@@ -83,7 +83,7 @@ describe('Inspector: смена типа на тип без связей у уз
     const store = setup('s');
     await pick('Note');
     expect(dialog()).not.toBeNull();
-    expect(dialog()!.textContent).toContain('Type «Note» takes no edges. 3 edges of this node');
+    expect(dialog()!.textContent).toContain('Type “Note” takes no edges. 3 edges of this node');
     expect(store.getState().schema.edges).toHaveLength(4);
     expect(store.getState().canUndo).toBe(false);
     expect(screen.getByTestId('inspector-type').textContent).toBe('Service');

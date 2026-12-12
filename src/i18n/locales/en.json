@@ -25,11 +25,19 @@
     "modified": "modified {{date}}",
     "folder": "Projects folder",
     "create": {
-      "name": "Project name"
+      "name": "Project name",
+      "duplicate": "A project with this name already exists. Another one will be created.",
+      "nameRequired": "Enter a name"
     },
     "empty": "No projects yet. Create your first one.",
     "corrupted": "damaged, cannot be opened",
-    "newerVersion": "created by a newer version, cannot be opened"
+    "newerVersion": "created by a newer version, cannot be opened",
+    "loading": "Loading projects…",
+    "emptyTitle": "Your projects will appear here",
+    "emptyHint": "A project is a set of diagrams. Create your first one and start drawing.",
+    "folderNote": "Changing the folder does not move projects: the old ones stay in the previous folder and will reappear if you select it again.",
+    "createFailed": "Could not create the project.",
+    "unreadable": "Could not read the project. Check access to the folder."
   },
   "editor": {
     "topBar": {
@@ -41,12 +49,16 @@
       "diagrams": "Diagrams",
       "createDiagram": "New diagram",
       "nodes": "Nodes",
-      "dragHint": "Drag a node onto the sheet",
+      "dragHint": "Drag a node onto the sheet.",
       "rename": "Rename",
       "diagramName": "Diagram name",
       "nameRequired": "Enter a name",
       "deleteDiagram": "Delete diagram",
-      "deleteDiagramConfirm": "Delete diagram «{{name}}»? This cannot be undone."
+      "deleteDiagramConfirm": "Delete diagram “{{name}}” ({{index}} of {{total}})? This cannot be undone.",
+      "diagramsLabel": "Project diagrams",
+      "nameDuplicate": "A diagram with this name already exists.",
+      "newDiagramName": "Diagram {{n}}",
+      "diagramNamePlaceholder": "Diagram name"
     },
     "inspector": {
       "name": "Name",
@@ -65,7 +77,7 @@
         "both": "both ways"
       },
       "id": "ID",
-      "selectHint": "Select a node or an edge to see its properties",
+      "selectHint": "Select a node or an edge to see its properties.",
       "selectedCount_one": "{{count}} item selected",
       "selectedCount_other": "{{count}} items selected",
       "deleteSelected": "Delete selected",
@@ -76,10 +88,14 @@
       "otherPropsReadOnly": "read only",
       "changeType": {
         "title": "Change type?",
-        "description_one": "Type «{{type}}» takes no edges. {{count}} edge of this node will be removed.",
-        "description_other": "Type «{{type}}» takes no edges. {{count}} edges of this node will be removed.",
+        "description_one": "Type “{{type}}” takes no edges. {{count}} edge of this node will be removed.",
+        "description_other": "Type “{{type}}” takes no edges. {{count}} edges of this node will be removed.",
         "confirm": "Change"
-      }
+      },
+      "bendHint": "Double-click the line or click the circle to add a bend.",
+      "label": "Properties",
+      "noEdges": "This node has no edges. Drag a line from its connection point.",
+      "selectedBreakdown": "Selected: {{nodes}}, {{edges}}"
     },
     "status": {
       "saved": "Saved",
@@ -89,7 +105,8 @@
       "autosave": "Autosave",
       "fitView": "Fit to view",
       "zoomIn": "Zoom in",
-      "zoomOut": "Zoom out"
+      "zoomOut": "Zoom out",
+      "boxSelectHint": "Box select: Shift + drag."
     },
     "titleBlock": {
       "project": "Project",
@@ -103,7 +120,9 @@
       "edge": "Edge {{name}} from {{source}} to {{target}}",
       "edgeUnnamed": "Edge from {{source}} to {{target}}",
       "node": "Node {{name}}",
-      "waypoint": "Bend {{index}} of {{count}}"
+      "waypoint": "Bend {{index}} of {{count}}",
+      "addBend": "Add bend",
+      "panHint": "Drag to pan the sheet. To box-select, hold Shift and drag."
     },
     "screen": {
       "loading": "Opening the diagram…",
@@ -116,7 +135,7 @@
       "alerts": {
         "unsaved": "Unsaved changes could not be saved. The current diagram stays open.",
         "save": "Could not save the diagram.",
-        "load": "Could not open the diagram «{{name}}».",
+        "load": "Could not open the diagram “{{name}}”.",
         "create": "Could not create the diagram.",
         "rename": "Could not rename the diagram.",
         "delete": "Could not delete the diagram.",
@@ -125,8 +144,12 @@
         "rejectedEmptyName": "The change was not applied: the name must not be empty.",
         "rejectedNoteEdge": "The change was not applied: a note cannot have edges.",
         "noteEdgesDropped_one": "Opening the diagram removed {{count}} edge attached to a note: notes cannot have edges.",
-        "noteEdgesDropped_other": "Opening the diagram removed {{count}} edges attached to notes: notes cannot have edges."
-      }
+        "noteEdgesDropped_other": "Opening the diagram removed {{count}} edges attached to notes: notes cannot have edges.",
+        "duplicateEdge": "This edge already exists: {{from}} → {{to}}, type “{{type}}”. Change the type of the existing edge before adding a second one.",
+        "duplicateEdgeRetyped": "Nodes {{from}} and {{to}} now have two identical edges of type “{{type}}”."
+      },
+      "loadingProject": "Opening the project…",
+      "heading": "Diagram “{{schema}}”, project “{{project}}”"
     }
   },
   "settings": {
@@ -140,7 +163,7 @@
     },
     "autosave": {
       "title": "Autosave",
-      "hint": "Changes are written to disk right after each edit. If turned off, save with the “Save” button or the save keyboard shortcut."
+      "hint": "Changes are written to disk right after each edit. If turned off, save with the “Save” button or the Ctrl+S shortcut (⌘S on Mac)."
     },
     "projectsFolder": "Projects folder",
     "saveFailed": "Could not save the settings."
@@ -155,7 +178,7 @@
     "format": {
       "title": "Format",
       "markdown": {
-        "title": "Markdown spec",
+        "title": "Markdown specification",
         "hint": "Text for the implementer: nodes with types and descriptions, edges with directions."
       },
       "png": {
@@ -207,7 +230,9 @@
     "keepWaiting": "Keep waiting",
     "operationDescription": "The last action in the project did not finish, so the project may not be as you left it.",
     "leftTitle": "The diagram was not saved",
-    "leftDescription": "The last changes to the diagram could not be saved when you left the editor."
+    "leftDescription": "The last changes to the diagram could not be saved when you left the editor.",
+    "leaveTitle": "Save changes?",
+    "leaveDescription": "Diagram “{{name}}” has unsaved changes."
   },
   "app": {
     "loading": "Loading…",

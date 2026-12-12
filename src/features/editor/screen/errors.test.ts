@@ -44,13 +44,13 @@ describe('texts of note_edge, quoted', () => {
   it('ru', async () => {
     await setLanguage('ru');
     expect(text(rejected('note_edge'))).toBe(
-      'Изменение не применено: к заметке нельзя провести связь.',
+      'Изменение не применено: к узлу Note нельзя провести связь.',
     );
   });
   it('uk', async () => {
     await setLanguage('uk');
     expect(text(rejected('note_edge'))).toBe(
-      'Зміну не застосовано: до нотатки не можна провести зв’язок.',
+      'Зміну не застосовано: до вузла Note не можна провести зв’язок.',
     );
   });
 });
@@ -80,7 +80,7 @@ describe('the phase of the failure in a notice and in the save text', () => {
 
   it('a failed load says the file could not be read, not written', () => {
     const out = text({ kind: 'load', name: 'A', error: io });
-    expect(out).toBe(`Could not open the diagram «A». Could not read the file: ${PATH}`);
+    expect(out).toBe(`Could not open the diagram “A”. Could not read the file: ${PATH}`);
     expect(out).not.toContain('Could not write');
   });
 

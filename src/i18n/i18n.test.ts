@@ -203,3 +203,31 @@ describe('псевдоязык ?lang=qps', () => {
     expect(i18n.t('common.save')).toBe('Save');
   });
 });
+
+describe('<html lang>', () => {
+  it('следует языку интерфейса: старт и каждая смена', async () => {
+    initI18n('ru');
+    expect(document.documentElement.lang).toBe('ru');
+    for (const lang of ['uk', 'en', 'ru'] as const) {
+      await setLanguage(lang);
+      expect(document.documentElement.lang).toBe(lang);
+    }
+  });
+
+  it('при старте с языком системы ставит его, при неподдерживаемом - en', () => {
+    mockNavigator(['uk-UA']);
+    initI18n(null);
+    expect(document.documentElement.lang).toBe('uk');
+    mockNavigator(['de-DE']);
+    initI18n(null);
+    expect(document.documentElement.lang).toBe('en');
+  });
+
+  it('импорт модуля сразу ставит lang, без вызова initI18n снаружи', async () => {
+    document.documentElement.lang = 'zz';
+    vi.resetModules();
+    mockNavigator(['ru-RU']);
+    await import('./index');
+    expect(document.documentElement.lang).toBe('ru');
+  });
+});

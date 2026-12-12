@@ -797,7 +797,7 @@ describe('EditorScreen: messages', () => {
     const { storage, user } = await open(['Alpha', 'Beta']);
     await storage.writeText('/p/chat/schemas/beta.json', '{ not json');
     await user.click(within(item('Beta')).getByRole('button', { name: 'Beta' }));
-    expect((await screen.findByRole('alert')).textContent).toContain('«Beta»');
+    expect((await screen.findByRole('alert')).textContent).toContain('“Beta”');
     expect(activeName()).toBe('Alpha');
   });
 });

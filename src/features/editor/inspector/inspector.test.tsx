@@ -93,7 +93,7 @@ describe('Inspector: три состояния выделения', () => {
     setup(none);
     expect(mode()).toBe('empty');
     expect(screen.getByText('Ничего не выбрано')).toBeTruthy();
-    expect(screen.getByText('Выберите узел или связь, чтобы увидеть свойства')).toBeTruthy();
+    expect(screen.getByText('Выберите узел или связь, чтобы увидеть свойства.')).toBeTruthy();
     expect(screen.queryByTestId('inspector-name')).toBeNull();
     expect(screen.queryByTestId('inspector-delete')).toBeNull();
   });

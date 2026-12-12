@@ -24,7 +24,7 @@ describe('Palette', () => {
   it('заголовок и подсказка из переводов', () => {
     render(<Palette onAdd={vi.fn()} />);
     expect(screen.getByRole('heading', { name: 'Узлы' })).toBeTruthy();
-    expect(screen.getByText('Перетащите узел на лист')).toBeTruthy();
+    expect(screen.getByText('Перетащите узел на лист.')).toBeTruthy();
   });
 
   it('начало перетаскивания кладёт ключ типа под application/x-ssd-node-type', () => {
