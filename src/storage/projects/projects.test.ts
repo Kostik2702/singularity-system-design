@@ -141,6 +141,76 @@ describe('createProject', () => {
     storage.clearFailures();
     expect(unwrap(await listProjects(storage, ROOT))).toEqual([]);
   });
+
+  describe('a failed write of a new project', () => {
+    const FAILED = {
+      ok: false,
+      error: { code: 'io', path: '/projects/chat-app/project.json', storageCode: 'io' },
+    };
+
+    it('leaves no folder behind, and a retry with the same name gets the same folder', async () => {
+      const storage = scripted();
+      storage.failOn('writeText', isProject, Infinity);
+      expect(await createProject(storage, ROOT, 'Chat App', at(T0))).toEqual(FAILED);
+      expect(await names(storage, ROOT)).toEqual([]);
+
+      storage.clearFailures();
+      const retry = unwrap(await createProject(storage, ROOT, 'Chat App', at(T0)));
+      expect(retry.dir).toBe('/projects/chat-app');
+      expect(await names(storage, ROOT)).toEqual(['chat-app']);
+    });
+
+    it('keeps the other projects of the root', async () => {
+      const storage = scripted();
+      const first = unwrap(await createProject(storage, ROOT, 'Chat App', at(T0)));
+      storage.failOn('writeText', isProject, Infinity);
+      const failed = await createProject(storage, ROOT, 'Chat App', at(T0));
+      expect(failed).toEqual({
+        ok: false,
+        error: { code: 'io', path: '/projects/chat-app-2/project.json', storageCode: 'io' },
+      });
+      expect(await names(storage, ROOT)).toEqual(['chat-app']);
+      storage.clearFailures();
+      expect(unwrap(await openProject(storage, first.dir))).toEqual(first);
+    });
+
+    it('returns the write error, not the error of the cleanup, when the folder cannot be removed', async () => {
+      const storage = scripted();
+      storage.failOn('writeText', isProject, Infinity);
+      storage.failOn('removeEmptyDir', () => true, Infinity);
+      expect(await createProject(storage, ROOT, 'Chat App', at(T0))).toEqual(FAILED);
+      expect(await names(storage, '/projects/chat-app')).toEqual(['schemas']);
+    });
+
+    it.each(['notes.txt', 'project.json'])(
+      'does not remove a folder in which another process put %s',
+      async (stranger) => {
+        const storage = scripted();
+        const parked = storage.hold('mkdir', '/projects/chat-app/schemas');
+        storage.failOn('writeText', isProject, Infinity);
+        const creating = createProject(storage, ROOT, 'Chat App', at(T0));
+        await parked.reached;
+        await storage.inner.mkdir('/projects/chat-app');
+        await storage.inner.writeText(`/projects/chat-app/${stranger}`, 'theirs');
+        parked.release();
+        expect(await creating).toEqual(FAILED);
+        expect(await storage.readText(`/projects/chat-app/${stranger}`)).toBe('theirs');
+      },
+    );
+
+    it('does not remove a folder in which our own schemas/ holds something', async () => {
+      const storage = scripted();
+      const parked = storage.hold('mkdir', '/projects/chat-app/schemas');
+      storage.failOn('writeText', isProject, Infinity);
+      const creating = createProject(storage, ROOT, 'Chat App', at(T0));
+      await parked.reached;
+      await storage.inner.mkdir('/projects/chat-app/schemas');
+      await storage.inner.writeText('/projects/chat-app/schemas/a.json', 'theirs');
+      parked.release();
+      expect(await creating).toEqual(FAILED);
+      expect(await storage.readText('/projects/chat-app/schemas/a.json')).toBe('theirs');
+    });
+  });
 });
 
 describe('openProject', () => {
