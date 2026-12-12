@@ -888,9 +888,17 @@ mod tests {
   }
 
   const SETUP_CHILD_CALLS: &str = "watchdog-calls.txt";
+  const SETUP_CHILD_MANAGED: &str = "managed-state.txt";
+  const SETUP_CHILD_ERROR: &str = "setup-error.txt";
+  const SETUP_CHILD_GRANT_FAILS: &str = "SSD_SELFCHECK_TEST_GRANT_FAILS";
+  const SETUP_CHILD_GRANT_ERROR: &str = "grant refused by the test";
+  const SETUP_CHILD_FAILED_EXIT: i32 = 98;
 
   /// Does something only as the child process of the `setup_*` tests: runs `setup_with` in the mock app with a
-  /// `start` that records its arguments (one line per call: `<result file>\t<secs>\t<nanos>`) instead of a timer.
+  /// `start` that records its arguments (one line per call: `<result file>\t<secs>\t<nanos>`) instead of a timer,
+  /// and a `grant` that succeeds, or, with `SETUP_CHILD_GRANT_FAILS` set, returns an error. After a successful
+  /// `setup_with` the child writes which of `Plan`, `OtherReport` and `DestroyNotes` the app manages
+  /// (`<bool>\t<bool>\t<bool>`); after a failed one it writes the error to `SETUP_CHILD_ERROR` and exits with `SETUP_CHILD_FAILED_EXIT`.
   #[test]
   fn setup_glue_child_process() {
     use std::io::Write;
@@ -900,6 +908,7 @@ mod tests {
     let mut app = glue_mock_app(&dir);
     glue_resolved_inside(&app, &dir);
     let calls = dir.join(SETUP_CHILD_CALLS);
+    let grant_fails = env::var_os(SETUP_CHILD_GRANT_FAILS).is_some();
     let result = setup_with(
       &mut app,
       |file, timeout| {
@@ -908,24 +917,41 @@ mod tests {
         writeln!(out, "{}\t{}\t{}", file.display(), timeout.as_secs(), timeout.subsec_nanos())
           .expect("record the call");
       },
-      |_| Ok(()),
+      |_| if grant_fails { Err(SETUP_CHILD_GRANT_ERROR.into()) } else { Ok(()) },
     );
     if let Err(error) = result {
-      eprintln!("setup_with failed: {error}");
-      std::process::exit(98);
+      fs::write(dir.join(SETUP_CHILD_ERROR), error.to_string()).expect("error file");
+      std::process::exit(SETUP_CHILD_FAILED_EXIT);
     }
+    let managed = format!(
+      "{}\t{}\t{}",
+      app.try_state::<Plan>().is_some(),
+      app.try_state::<OtherReport>().is_some(),
+      app.try_state::<DestroyNotes>().is_some()
+    );
+    fs::write(dir.join(SETUP_CHILD_MANAGED), managed).expect("managed state file");
   }
 
   /// `setup_with` in a child (see `setup_glue_child_process`), with `SSD_FS_SELFCHECK` set to `<dir>/result.json`
-  /// when `with_result`. The lines the child's `start` recorded come back as `[file, secs, nanos]`.
-  fn run_setup_glue(label: &str, with_result: bool) -> (GlueRun, Vec<[String; 3]>) {
+  /// when `with_result`, and a `grant` that fails when `grant_fails` (the child then exits with
+  /// `SETUP_CHILD_FAILED_EXIT`, otherwise with 0). The lines the child's `start` recorded come back as
+  /// `[file, secs, nanos]`.
+  fn run_setup_glue(
+    label: &str,
+    with_result: bool,
+    grant_fails: bool,
+  ) -> (GlueRun, Vec<[String; 3]>) {
     let (dir, mut command) = glue_command(label, "selfcheck::tests::setup_glue_child_process");
     if with_result {
       command.env("SSD_FS_SELFCHECK", dir.path().join("result.json"));
     }
+    if grant_fails {
+      command.env(SETUP_CHILD_GRANT_FAILS, "1");
+    }
     let output = command.output().expect("child process");
     let run = GlueRun { dir, output };
-    assert_eq!(run.output.status.code(), Some(0), "{:?}", run.output);
+    let expected_code = if grant_fails { SETUP_CHILD_FAILED_EXIT } else { 0 };
+    assert_eq!(run.output.status.code(), Some(expected_code), "{:?}", run.output);
     let recorded = fs::read_to_string(run.dir.path().join(SETUP_CHILD_CALLS)).unwrap_or_default();
     let calls = recorded
       .lines()
@@ -937,22 +963,58 @@ mod tests {
     (run, calls)
   }
 
-  // `setup_with` runs for real in a mock app (the plan, the managed state and the capabilities included); only the
-  // start of the timer is replaced, so what the test sees is the one call `setup` makes: whatever way the call is
-  // written in the source, a call that is skipped, made twice, or made with another file or timeout is red.
+  // `setup_with` runs for real in a mock app (the plan and the managed state); the start of the timer and the
+  // capabilities (a mock app has no permission manifests for them) are replaced, so what the test sees is the one
+  // call `setup_with` makes to `start`: whatever way the call is written in the source, a call that is skipped,
+  // or made with another file or timeout is red. A second call is not a case: `start` is an `FnOnce`, and the
+  // compiler refuses it.
   #[test]
   fn setup_starts_the_watchdog_once_with_the_result_file_of_the_env_and_120_seconds() {
-    let (run, calls) = run_setup_glue("glue-setup", true);
+    let (run, calls) = run_setup_glue("glue-setup", true, false);
     let expected = [run.result_file().display().to_string(), "120".to_owned(), "0".to_owned()];
     assert_eq!(calls, [expected], "{:?}", run.output);
   }
 
   #[test]
+  fn setup_manages_the_plan_the_other_report_and_the_destroy_notes() {
+    let (run, _) = run_setup_glue("glue-setup-managed", true, false);
+    let managed = fs::read_to_string(run.dir.path().join(SETUP_CHILD_MANAGED)).expect("managed");
+    assert_eq!(managed, "true\ttrue\ttrue", "{:?}", run.output);
+  }
+
+  #[test]
+  fn setup_returns_the_error_of_the_capabilities() {
+    let (run, _) = run_setup_glue("glue-setup-grant-err", true, true);
+    let error = fs::read_to_string(run.dir.path().join(SETUP_CHILD_ERROR)).expect("error file");
+    assert_eq!(error, SETUP_CHILD_GRANT_ERROR, "{:?}", run.output);
+    assert!(!run.dir.path().join(SETUP_CHILD_MANAGED).exists(), "setup_with returned Ok");
+  }
+
+  #[test]
   fn setup_without_the_result_variable_starts_no_watchdog() {
-    let (run, calls) = run_setup_glue("glue-setup-off", false);
+    let (run, calls) = run_setup_glue("glue-setup-off", false, false);
     assert!(calls.is_empty(), "{calls:?}");
     assert!(!run.result_file().exists());
     assert!(!run.home().join("ssd-outside-secret.txt").exists(), "no plan was made");
+    let managed = fs::read_to_string(run.dir.path().join(SETUP_CHILD_MANAGED)).expect("managed");
+    assert_eq!(managed, "false\tfalse\tfalse", "nothing is managed when the self-check is off");
+  }
+
+  /// The source of `setup`, whitespace removed. The needles are assembled so that this file does not contain them
+  /// literally outside the function under test.
+  fn setup_wrapper_body() -> String {
+    let start = MOD_SOURCE.find(&format!("pub(crate) fn {}(app", "setup")).expect("setup fn");
+    let body = &MOD_SOURCE[start..];
+    let body = &body[body.find('{').expect("body")..body.find("\n}\n").expect("end of setup")];
+    body.split_whitespace().collect()
+  }
+
+  // `setup` is the one expression that hands the real `start_watchdog` and `grant_capabilities` to `setup_with`;
+  // the tests above run `setup_with` with stand-ins, so a wrapper that passes other functions is red only here.
+  #[test]
+  fn setup_passes_start_watchdog_and_grant_capabilities_to_setup_with() {
+    let expected = format!("{{{}_with(app,{}_watchdog,{}_capabilities)", "setup", "start", "grant");
+    assert_eq!(setup_wrapper_body(), expected);
   }
 
   #[test]
