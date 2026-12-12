@@ -46,6 +46,17 @@ function zoomActionOf(event: KeyboardEvent): 'zoomIn' | 'zoomOut' | 'zoomReset' 
 }
 
 /**
+ * Ctrl/Cmd with Z (Shift or not) or Y outside a field, under a modal window: the sheet leaves them alone,
+ * but the browser would undo the field behind the window and write that back into the model.
+ */
+function nativeHistoryUnderOverlay(event: KeyboardEvent): boolean {
+  if (event.altKey || !(event.ctrlKey || event.metaKey)) return false;
+  const letter = letterOf(event);
+  if (letter !== 'z' && letter !== 'y') return false;
+  return !isEditable(event.target) && isOverlayOpen();
+}
+
+/**
  * Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z and Ctrl+Y redo, Ctrl/Cmd+S save, Ctrl/Cmd+A select all,
  * Ctrl/Cmd+= / − / 0 zoom, Shift+1 fit. Save is always the editor's, in a field too; everything else
  * is left to the system while the focus is in a field, and does not touch the sheet under a modal window.
@@ -82,7 +93,8 @@ export function useEditorShortcuts(handlers: Record<ShortcutAction, () => void>)
       const action = shortcutFor(event);
       if (action === null) {
         // the browser and the webview zoom the whole page with these keys, in a field and under a dialog too
-        if (zoomActionOf(event) !== null) event.preventDefault();
+        if (zoomActionOf(event) !== null || nativeHistoryUnderOverlay(event))
+          event.preventDefault();
         return;
       }
       event.preventDefault();

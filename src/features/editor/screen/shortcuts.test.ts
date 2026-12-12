@@ -361,6 +361,106 @@ describe('useEditorShortcuts', () => {
     });
   });
 
+  describe('the browser’s own undo and redo under a modal window', () => {
+    const covers = [
+      '<div role="dialog"><button></button></div>',
+      '<div aria-modal="true"><button></button></div>',
+      '<div aria-hidden="true"><button></button></div>',
+      '<div inert><button></button></div>',
+    ];
+    const history = [
+      { key: 'z', ctrlKey: true },
+      { key: 'z', metaKey: true },
+      { key: 'Z', ctrlKey: true, shiftKey: true },
+      { key: 'Z', metaKey: true, shiftKey: true },
+      { key: 'y', ctrlKey: true },
+      { key: 'я', code: 'KeyZ', ctrlKey: true },
+      { key: 'Я', code: 'KeyZ', metaKey: true, shiftKey: true },
+      { key: 'н', code: 'KeyY', ctrlKey: true },
+    ];
+    const mount = (html: string) => {
+      const host = document.createElement('div');
+      host.innerHTML = html;
+      const element = host.firstElementChild as Element;
+      document.body.append(element);
+      return element;
+    };
+    const dispatchOn = (target: Element, init: KeyboardEventInit) => {
+      const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
+      target.dispatchEvent(event);
+      return event;
+    };
+
+    it.each(covers)('is cancelled when the focus is on a button (%s)', (html) => {
+      const h = handlers();
+      renderHook(() => useEditorShortcuts(h));
+      const cover = mount(html);
+      try {
+        const button = cover.querySelector('button') as Element;
+        for (const init of history) {
+          expect(dispatchOn(button, init).defaultPrevented).toBe(true);
+          expect(dispatchOn(document.body, init).defaultPrevented).toBe(true);
+        }
+        expect(h.undo).not.toHaveBeenCalled();
+        expect(h.redo).not.toHaveBeenCalled();
+      } finally {
+        cover.remove();
+      }
+    });
+
+    it.each(covers)('is left to a field inside the window (%s)', (html) => {
+      const h = handlers();
+      renderHook(() => useEditorShortcuts(h));
+      const cover = mount(html);
+      try {
+        const input = document.createElement('input');
+        cover.append(input);
+        for (const init of history) {
+          expect(dispatchOn(input, init).defaultPrevented).toBe(false);
+        }
+      } finally {
+        cover.remove();
+      }
+    });
+
+    it('is not cancelled without a window: undo and redo of the sheet run as before', () => {
+      const h = handlers();
+      renderHook(() => useEditorShortcuts(h));
+      expect(key({ key: 'z', ctrlKey: true }).defaultPrevented).toBe(true);
+      expect(h.undo).toHaveBeenCalledTimes(1);
+      expect(key({ key: 'y', ctrlKey: true }).defaultPrevented).toBe(true);
+      expect(h.redo).toHaveBeenCalledTimes(1);
+      expect(dispatchOn(field('<input />'), { key: 'z', ctrlKey: true }).defaultPrevented).toBe(
+        false,
+      );
+    });
+
+    it('does not cancel Alt+Z, plain Z or other letters under a window', () => {
+      const h = handlers();
+      renderHook(() => useEditorShortcuts(h));
+      const cover = mount('<div role="dialog"></div>');
+      try {
+        expect(key({ key: 'z', ctrlKey: true, altKey: true }).defaultPrevented).toBe(false);
+        expect(key({ key: 'z' }).defaultPrevented).toBe(false);
+        expect(key({ key: 'q', ctrlKey: true }).defaultPrevented).toBe(false);
+      } finally {
+        cover.remove();
+      }
+    });
+
+    it('leaves Save to the editor under a window', () => {
+      const h = handlers();
+      renderHook(() => useEditorShortcuts(h));
+      const cover = mount('<div role="dialog"></div>');
+      try {
+        expect(key({ key: 's', ctrlKey: true }).defaultPrevented).toBe(true);
+        expect(h.save).toHaveBeenCalledTimes(1);
+      } finally {
+        cover.remove();
+      }
+    });
+  });
+
   it('leaves a key that is not the editor’s to the system', () => {
     const h = handlers();
     renderHook(() => useEditorShortcuts(h));
