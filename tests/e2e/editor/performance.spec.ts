@@ -232,6 +232,15 @@ async function centre(page: Page, index: number) {
 let MIDDLE: number[] = [];
 let CDP: CDPSession;
 let MACHINE: Machine;
+let ZOOM = 1;
+
+/** Текущий масштаб листа из transform .react-flow__viewport (scale последнего значения matrix/scale). */
+async function viewportZoom(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const el = document.querySelector('.react-flow__viewport') as HTMLElement;
+    return new DOMMatrixReadOnly(getComputedStyle(el).transform).a;
+  });
+}
 
 const sum = (xs: number[]): number => xs.reduce((a, b) => a + b, 0);
 
@@ -359,7 +368,7 @@ function report(
   const busyRounded = busy.map(Math.round);
   const m = MACHINE;
   console.log(
-    `PERF500 ${name} ref=${Math.round(m.referenceMs)}ms chosen=${m.chosen.toFixed(2)} applied=${m.applied.toFixed(2)} stretch=${m.stretch.toFixed(2)} medians=${JSON.stringify(medians)} maxima=${JSON.stringify(maxima)} longSum=${JSON.stringify(longSum)} longCount=${JSON.stringify(longCount)} busy=${JSON.stringify(busyRounded)}`,
+    `PERF500 ${name} zoom=${ZOOM.toFixed(2)} ref=${Math.round(m.referenceMs)}ms chosen=${m.chosen.toFixed(2)} applied=${m.applied.toFixed(2)} stretch=${m.stretch.toFixed(2)} medians=${JSON.stringify(medians)} maxima=${JSON.stringify(maxima)} longSum=${JSON.stringify(longSum)} longCount=${JSON.stringify(longCount)} busy=${JSON.stringify(busyRounded)}`,
   );
   return { medians, maxima, longSum, longCount, busy: busyRounded };
 }
@@ -383,6 +392,7 @@ for (const variant of VARIANTS) {
       CDP = await page.context().newCDPSession(page);
       await CDP.send('Performance.enable');
       MACHINE = await calibrate(page, CDP);
+      ZOOM = await viewportZoom(page);
     });
 
     test('перетаскивание одного узла', async ({ page }) => {
@@ -400,8 +410,9 @@ for (const variant of VARIANTS) {
         await startLongTasks(page);
         const b0 = await busyMs(CDP);
         const lat: number[] = [];
+        // путь в единицах листа не зависит от зума: 4×2 ед. за шаг (при 50 % это прежние 2×1 px)
         for (let m = 1; m <= 30; m++)
-          lat.push(await timed(page, () => page.mouse.move(x - m * 2, y - m)));
+          lat.push(await timed(page, () => page.mouse.move(x - m * 4 * ZOOM, y - m * 2 * ZOOM)));
         busy.push((await busyMs(CDP)) - b0);
         longs.push(await stopLongTasks(page));
         await page.mouse.up();
