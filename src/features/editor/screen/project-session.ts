@@ -110,12 +110,83 @@ export interface ProjectSessionOptions extends ProjectSessionCallbacks {
   initial: Project;
 }
 
+/** How long a write waits for a pressed pointer to be released; a release that never comes must not hold the screen. */
+const POINTER_WAIT_MS = 1000;
+
+/**
+ * Whether a pointer button is down, as the document sees it. A name field that loses focus to a press
+ * starts its write at once; if the write ended and the open schema changed before the button is released,
+ * the screen would be rebuilt under the pointer and the browser would never send the `click` (SSD-382).
+ */
+const pointer = {
+  watching: false,
+  pressed: false,
+  /** Until the end of the task of the press: a blur in it is caused by the press, a later one is not. */
+  fresh: false,
+  presses: 0,
+  waiters: new Set<() => void>(),
+};
+
+const releasePointer = () => {
+  pointer.pressed = false;
+  for (const wake of [...pointer.waiters]) wake();
+};
+
+function watchPointer() {
+  if (pointer.watching || typeof document === 'undefined') return;
+  pointer.watching = true;
+  const down = () => {
+    pointer.pressed = true;
+    pointer.fresh = true;
+    const press = (pointer.presses += 1);
+    setTimeout(() => {
+      if (pointer.presses === press) pointer.fresh = false;
+    }, 0);
+  };
+  // The click follows the release in the same task: a later task is after it.
+  // ... unless a newer press came meanwhile: that release is not its release.
+  const up = () => {
+    const press = pointer.presses;
+    setTimeout(() => {
+      if (pointer.presses === press) releasePointer();
+    }, 0);
+  };
+  document.addEventListener('pointerdown', down, true);
+  document.addEventListener('mousedown', down, true);
+  document.addEventListener('pointerup', up, true);
+  document.addEventListener('mouseup', up, true);
+  document.addEventListener('pointercancel', releasePointer, true);
+}
+
+/**
+ * Settles when the press that caused the running blur is released: at once if there is none, else at the
+ * release or after `POINTER_WAIT_MS`. A press that is left from an earlier task (its release never came:
+ * a context menu took it) is not the cause of a write started by Enter, Tab or any key: those never wait.
+ */
+function pointerReleased(): Promise<void> {
+  if (!pointer.pressed || !pointer.fresh) return Promise.resolve();
+  return new Promise((resolve) => {
+    const wake = () => {
+      clearTimeout(timer);
+      pointer.waiters.delete(wake);
+      resolve();
+    };
+    // a release that never came (outside the window): do not take the next press for this one
+    const timer = setTimeout(() => {
+      pointer.pressed = false;
+      wake();
+    }, POINTER_WAIT_MS);
+    pointer.waiters.add(wake);
+  });
+}
+
 /**
  * Holds the project and the open schema, without React. Every change of the project goes through one queue
  * (`project-write-queue.ts`), and select / create / rename / remove / leave run one at a time.
  */
 export function createProjectSession(options: ProjectSessionOptions): ProjectSession {
   const { storage, initial } = options;
+  watchPointer();
   let callbacks: ProjectSessionCallbacks = options;
 
   let state: ProjectSessionState = {
@@ -143,6 +214,14 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
   /** The running select / create / rename / remove / leave; settles also when it failed. */
   let operation: Promise<unknown> = Promise.resolve();
   let operationFailure: Error | null = null;
+  /** Counts the operations that ended without doing what was asked; a postponed way out reads it (SSD-382). */
+  let failures = 0;
+  /** The way out clicked while a create / rename ran: it goes after that operation, when it succeeded. */
+  let postponed: (() => void) | null = null;
+  /** The running operation takes a way out meanwhile (create, rename: the write of a name field that lost focus). */
+  let postponing = false;
+  /** Settles when the pointer that was down at the start of the running create / rename is released. */
+  let pointerHeld: Promise<void> = Promise.resolve();
   let keyCounter = 0;
 
   const writeSchema = (schema: SchemaFile) =>
@@ -232,6 +311,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
     error: ProjectError,
   ): OperationResult => {
     operationFailure = new ProjectOpError(error);
+    failures += 1;
     setState({ notice: { kind, error } });
     return { ok: false, error };
   };
@@ -260,28 +340,55 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
     answered(answer);
   };
 
-  const exclusive = async (task: () => Promise<void>) => {
+  /**
+   * `postpones`: a way out (`select`, `leave`) asked meanwhile waits for the end instead of being refused.
+   * Only the last one waits: it is the latest intent of the user, and a second click on the same thing
+   * must not run twice. It does not run when the operation failed (the notice or the question of the
+   * failure must stay in front of the user, and `select` would clear the notice), or when the way out
+   * was decided meanwhile (the window closes).
+   * Such an operation started with a pointer button down does not end before the release (`pointerHeld`):
+   * the click of that press then comes while it still runs, and lands in the waiting slot.
+   * `operation` covers the hold and the postponed way out that starts at the end.
+   */
+  const exclusive = async (task: () => Promise<void>, postpones = false) => {
     if (state.busy) return;
+    const failuresBefore = failures;
+    postponing = postpones;
+    pointerHeld = postpones ? pointerReleased() : Promise.resolve();
+    const held = pointerHeld;
     setState({ busy: true, notice: null });
     const running = task();
-    // The failure is reported by the task itself (a notice); the close of the window only waits.
-    operation = running.catch(() => undefined);
-    try {
-      await running;
-    } finally {
+    let completed = false;
+    let thrown: { error: unknown } | null = null;
+    // Settles also when the task failed; the failure is reported by the task itself (a notice).
+    const ended = (async () => {
+      try {
+        await running;
+        completed = true;
+      } catch (error) {
+        thrown = { error };
+      }
+      await held;
+      const next = postponed;
+      postponed = null;
+      postponing = false;
       setState({ busy: false });
-    }
+      if (completed && next !== null && failures === failuresBefore && !frozen) next();
+    })();
+    operation = ended;
+    await ended;
+    if (thrown !== null) throw (thrown as { error: unknown }).error;
   };
 
   /**
    * `exclusive` for a task with a result. `null` when the task did not run: another operation was running.
    * Started in the same tick (`exclusive` takes the `busy` flag before its first wait).
    */
-  const attempt = async <T>(task: () => Promise<T>): Promise<T | null> => {
+  const attempt = async <T>(task: () => Promise<T>, postpones = false): Promise<T | null> => {
     let result = null as T | null;
     await exclusive(async () => {
       result = await task();
-    });
+    }, postpones);
     return result;
   };
 
@@ -297,9 +404,20 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
    * An answer starts its operation in the same breath (`answerLeave` calls `exclusive` at once), so
    * no moment exists where the answer is given and `operation` does not hold it yet.
    * Settles with what `go` returned, or `null` when `go` did not run (busy, "Cancel", unsaved changes left).
+   * `again` runs the same way out once more; with it, a call that meets a running create / rename
+   * is postponed to the end of that operation instead of being refused (SSD-382). `postpones`: this
+   * departure is itself such an operation (create).
    */
-  const depart = <T = void>(go: (discard: boolean) => Promise<T> | T): Promise<T | null> =>
-    new Promise((resolve) => {
+  const depart = <T = void>(
+    go: (discard: boolean) => Promise<T> | T,
+    { again, postpones = false }: { again?: () => void; postpones?: boolean } = {},
+  ): Promise<T | null> =>
+    new Promise((resolve, reject) => {
+      if (state.busy && postponing && again !== undefined && state.leaveQuestion === null) {
+        postponed = again;
+        resolve(null);
+        return;
+      }
       if (state.busy || state.leaveQuestion !== null) {
         resolve(null);
         return;
@@ -314,11 +432,12 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
             attempt(async () => {
               const discard = answer === 'discard';
               if (!discard && !(await saved(state.session))) {
+                failures += 1;
                 setState({ notice: { kind: 'unsaved' } });
                 return null;
               }
               return await go(discard);
-            }),
+            }, postpones),
           );
         });
       const current = state.session;
@@ -333,9 +452,9 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
         asked = true;
         ask(current?.persistence.lastError ?? null);
         return null;
-      }).then((done) => {
+      }, postpones).then((done) => {
         if (!asked) resolve(done);
-      });
+      }, reject);
     });
 
   const unsavedWork: ProjectSessionCommands['unsavedWork'] = {
@@ -353,8 +472,13 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
       // The window must not close in the middle of an operation: a rename is two writes, and the
       // schema file alone would bring the old name back. The operation first (it may still have to
       // queue its writes), then the queue, then the writes of the session that is current by now.
-      await operation;
-      answerLeave('cancel');
+      // A way out that was postponed starts when the operation ends: wait for that one as well.
+      let waited: Promise<unknown>;
+      do {
+        waited = operation;
+        await waited;
+        answerLeave('cancel');
+      } while (operation !== waited);
       await queue.idle();
       await state.session?.persistence.flush();
     },
@@ -370,6 +494,30 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
       frozen = false;
     },
   };
+
+  const select = (id: string) => {
+    // A running create replaces the open schema: a click on the open one is a way out then, taken at the end.
+    if (state.session?.schemaId === id && !(state.busy && postponing)) return;
+    // the old schema is gone from the editor after the switch: whatever must be saved is decided first
+    void depart(
+      async () => {
+        await open(id);
+      },
+      { again: () => select(id) },
+    );
+  };
+
+  const leave = () =>
+    void depart(
+      (discard) => {
+        const current = state.session;
+        if (discard && current !== null) discarded.add(current.key);
+        // The way out is decided. A failed save returned before and left the screen editable.
+        frozen = true;
+        callbacks.onLeave();
+      },
+      { again: leave },
+    );
 
   return {
     getSnapshot: () => state,
@@ -395,24 +543,23 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
       });
     },
     report: (notice) => setState({ notice }),
-    select: (id) => {
-      if (state.session?.schemaId === id) return;
-      // the old schema is gone from the editor after the switch: whatever must be saved is decided first
-      void depart(async () => {
-        await open(id);
-      });
-    },
+    select,
     create: async (name) =>
       outcome(
-        await depart<OperationResult>(async () => {
-          const result = await queue.change(
-            (current) => createSchema(storage, current, name),
-            (value) => value.project,
-          );
-          if (!result.ok) return failOperation('create', result.error);
-          install(makeSession(result.value.schema));
-          return { ok: true };
-        }),
+        await depart<OperationResult>(
+          async () => {
+            const result = await queue.change(
+              (current) => createSchema(storage, current, name),
+              (value) => value.project,
+            );
+            // the new schema replaces the open one: not under a pressed pointer
+            await pointerHeld;
+            if (!result.ok) return failOperation('create', result.error);
+            install(makeSession(result.value.schema));
+            return { ok: true };
+          },
+          { postpones: true },
+        ),
       ),
     rename: async (id, name) =>
       outcome(
@@ -422,7 +569,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
             (value) => value,
           );
           return result.ok ? { ok: true } : failOperation('rename', result.error);
-        }),
+        }, true),
       ),
     remove: async (id) =>
       outcome(
@@ -441,14 +588,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
           return { ok: true };
         }),
       ),
-    leave: () =>
-      void depart((discard) => {
-        const current = state.session;
-        if (discard && current !== null) discarded.add(current.key);
-        // The way out is decided. A failed save returned before and left the screen editable.
-        frozen = true;
-        callbacks.onLeave();
-      }),
+    leave,
     answerLeave,
     unsavedWork,
   };

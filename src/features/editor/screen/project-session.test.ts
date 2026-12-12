@@ -299,6 +299,562 @@ describe('the exclusive operation', () => {
   });
 });
 
+// SSD-382: a name field that loses focus starts create / rename; the click that made it lose focus (the
+// way out of the project, another schema) comes while that write runs and must not be lost.
+describe('a way out asked while a name is being written', () => {
+  const names = (session: ProjectSession) =>
+    state(session).project.manifest.schemas.map((e) => e.name);
+
+  it('select after create: the schema is made first, then the other one is opened', async () => {
+    const { storage, session, ids, onDisk } = await setup();
+    const file = holdSchemaFile(storage);
+    const creating = session.create('Gamma');
+    await file.reached;
+
+    session.select(ids[1]!);
+    await settleAll();
+    expect(opened(session).schemaId).toBe(ids[0]);
+
+    file.release();
+    expect(await creating).toEqual({ ok: true });
+    await settleAll();
+
+    expect(opened(session).schemaId).toBe(ids[1]);
+    expect((await onDisk()).map((e) => e.entry)).toEqual(['Alpha', 'Beta', 'Gamma']);
+    expect(state(session).busy).toBe(false);
+  });
+
+  it('select of the schema that is open while create runs: after the create it is opened again (Q1)', async () => {
+    const { storage, session, ids, onDisk } = await setup();
+    const file = holdSchemaFile(storage);
+    const creating = session.create('Gamma');
+    await file.reached;
+
+    session.select(ids[0]!); // the open one: the create is about to replace it
+    file.release();
+    expect(await creating).toEqual({ ok: true });
+    await settleAll();
+
+    expect(opened(session).schemaId).toBe(ids[0]);
+    expect((await onDisk()).map((e) => e.entry)).toEqual(['Alpha', 'Beta', 'Gamma']);
+    expect(state(session).busy).toBe(false);
+  });
+
+  it('control: select of the open schema while a rename runs changes nothing, the session stays', async () => {
+    const { storage, session, ids } = await setup();
+    const first = opened(session);
+    const file = holdSchemaFile(storage);
+    const renaming = session.rename(ids[0]!, 'Gamma');
+    await file.reached;
+
+    session.select(ids[0]!);
+    file.release();
+    await renaming;
+    await settleAll();
+
+    expect(opened(session)).toBe(first);
+    expect(state(session).busy).toBe(false);
+  });
+
+  it('leave after create: onLeave comes once, only after the schema is made', async () => {
+    const { storage, session, onLeave, onDisk } = await setup();
+    const file = holdSchemaFile(storage);
+    const creating = session.create('Gamma');
+    await file.reached;
+
+    session.leave();
+    await settleAll();
+    expect(onLeave).not.toHaveBeenCalled();
+
+    file.release();
+    await creating;
+    await settleAll();
+
+    expect(onLeave).toHaveBeenCalledTimes(1);
+    expect((await onDisk()).map((e) => e.entry)).toEqual(['Alpha', 'Beta', 'Gamma']);
+  });
+
+  it('a click during the save of the schema that create leaves is postponed as well', async () => {
+    const { storage, session, onLeave } = await setup({ autosave: true });
+    edit(session, 'Edited');
+    const file = holdSchemaFile(storage); // the quiet save of the open schema, before the creation
+    const creating = session.create('Gamma');
+    await file.reached;
+
+    session.leave();
+    file.release();
+    await creating;
+    await settleAll();
+
+    expect(names(session)).toEqual(['Alpha', 'Beta', 'Gamma']);
+    expect(onLeave).toHaveBeenCalledTimes(1);
+  });
+
+  it('after rename: select and leave go once the new name is written', async () => {
+    const { storage, session, ids, onLeave, onDisk } = await setup();
+    const file = holdSchemaFile(storage);
+    const renaming = session.rename(ids[0]!, 'Gamma');
+    await file.reached;
+
+    session.select(ids[1]!);
+    file.release();
+    expect(await renaming).toEqual({ ok: true });
+    await settleAll();
+
+    expect(opened(session).schemaId).toBe(ids[1]);
+    expect((await onDisk()).map((e) => e.entry)).toEqual(['Gamma', 'Beta']);
+
+    const again = holdSchemaFile(storage);
+    const second = session.rename(ids[1]!, 'Delta');
+    await again.reached;
+    session.leave();
+    expect(onLeave).not.toHaveBeenCalled();
+    again.release();
+    await second;
+    await settleAll();
+    expect(onLeave).toHaveBeenCalledTimes(1);
+  });
+
+  it('a create that fails: the way out is dropped, the error stays, the screen stays editable', async () => {
+    const { storage, session, ids, onLeave } = await setup();
+    const file = holdSchemaFile(storage);
+    const creating = session.create('Gamma');
+    await file.reached;
+
+    session.select(ids[1]!);
+    session.leave();
+    file.fail();
+    const result = await creating;
+    await settleAll();
+
+    expect(result.ok).toBe(false);
+    expect(onLeave).not.toHaveBeenCalled();
+    expect(opened(session).schemaId).toBe(ids[0]);
+    expect(state(session).notice?.kind).toBe('create');
+    expect(session.unsavedWork.operationError()).toBeInstanceOf(ProjectOpError);
+    expect(state(session).busy).toBe(false);
+    edit(session, 'Still editing');
+    expect(opened(session).store.getState().schema.name).toBe('Still editing');
+  });
+
+  it('a rename that fails: select is dropped, the notice of the failure is not cleared by it', async () => {
+    const { storage, session, ids } = await setup();
+    const file = holdSchemaFile(storage);
+    const renaming = session.rename(ids[1]!, 'Gamma');
+    await file.reached;
+
+    session.select(ids[1]!);
+    file.fail();
+    await renaming;
+    await settleAll();
+
+    expect(opened(session).schemaId).toBe(ids[0]);
+    expect(state(session).notice?.kind).toBe('rename');
+  });
+
+  it('a create that is refused after "Save" could not save: no way out afterwards', async () => {
+    const { storage, session, ids, onLeave } = await setup();
+    edit(session, 'Edited');
+    const creating = session.create('Gamma');
+    await settleAll();
+    expect(state(session).leaveQuestion).not.toBeNull();
+    const file = holdSchemaFile(storage);
+    session.answerLeave('save');
+    await file.reached;
+
+    session.select(ids[1]!);
+    file.fail();
+    await creating;
+    await settleAll();
+
+    expect(state(session).notice?.kind).toBe('unsaved');
+    expect(state(session).leaveQuestion).toBeNull();
+    expect(onLeave).not.toHaveBeenCalled();
+    expect(opened(session).schemaId).toBe(ids[0]);
+  });
+
+  it('several clicks during one write: the last one wins and runs once', async () => {
+    const { storage, session, ids, onLeave } = await setup({ schemas: ['Alpha', 'Beta', 'Gamma'] });
+    const file = holdSchemaFile(storage);
+    const creating = session.create('Delta');
+    await file.reached;
+    const logged = storage.log.length;
+
+    session.select(ids[1]!);
+    session.select(ids[2]!);
+    session.select(ids[2]!);
+    file.release();
+    await creating;
+    await settleAll();
+
+    expect(opened(session).schemaId).toBe(ids[2]);
+    const readsOf = (id: string) => {
+      const file = state(session).project.manifest.schemas.find((e) => e.id === id)?.file ?? '';
+      return storage.log.slice(logged).filter((c) => c.op === 'readText' && c.path.endsWith(file))
+        .length;
+    };
+    expect(readsOf(ids[2]!)).toBe(1);
+    expect(readsOf(ids[1]!)).toBe(0);
+    expect(onLeave).not.toHaveBeenCalled();
+  });
+
+  it('leave twice, or select and then leave: onLeave once, the select did not run', async () => {
+    const { storage, session, ids, onLeave } = await setup();
+    const file = holdSchemaFile(storage);
+    const creating = session.create('Gamma');
+    await file.reached;
+
+    session.leave();
+    session.select(ids[1]!);
+    session.leave();
+    file.release();
+    await creating;
+    await settleAll();
+
+    expect(onLeave).toHaveBeenCalledTimes(1);
+    expect(opened(session).schemaId).not.toBe(ids[1]);
+  });
+
+  it('the question about unsaved changes is asked as always when the postponed way out runs', async () => {
+    const { storage, session, ids, onLeave } = await setup();
+    const file = holdSchemaFile(storage);
+    const renaming = session.rename(ids[1]!, 'Gamma');
+    await file.reached;
+    edit(session, 'Edited'); // autosave is off: leaving the open schema now has to ask
+
+    session.select(ids[1]!);
+    file.release();
+    await renaming;
+    await settleAll();
+
+    expect(state(session).leaveQuestion).toMatchObject({ error: null });
+    expect(opened(session).schemaId).toBe(ids[0]);
+    session.answerLeave('save');
+    await settleAll();
+    expect(opened(session).schemaId).toBe(ids[1]);
+    expect(onLeave).not.toHaveBeenCalled();
+  });
+
+  it('the window closes meanwhile: the postponed way out does not run', async () => {
+    const { storage, session, ids, onLeave } = await setup();
+    const file = holdSchemaFile(storage);
+    const creating = session.create('Gamma');
+    await file.reached;
+
+    session.select(ids[1]!);
+    session.unsavedWork.freeze();
+    file.release();
+    await creating;
+    await settleAll();
+
+    expect(onLeave).not.toHaveBeenCalled();
+    expect(opened(session).schemaId).not.toBe(ids[1]);
+  });
+
+  it('control: during a remove or a select the way out is refused as before, not postponed', async () => {
+    const { storage, session, ids, onLeave } = await setup({ schemas: ['Alpha', 'Beta', 'Gamma'] });
+    const file = holdManifest(storage);
+    const removing = session.remove(ids[2]!);
+    await file.reached;
+
+    session.leave();
+    session.select(ids[1]!);
+    file.release();
+    await removing;
+    await settleAll();
+
+    expect(onLeave).not.toHaveBeenCalled();
+    expect(opened(session).schemaId).toBe(ids[0]);
+    expect(names(session)).toEqual(['Alpha', 'Beta']);
+  });
+
+  it('control: a write that has ended postpones nothing, a later way out runs at once', async () => {
+    const { session, ids } = await setup();
+    await session.create('Gamma');
+    session.select(ids[1]!);
+    await settleAll();
+
+    expect(opened(session).schemaId).toBe(ids[1]);
+  });
+});
+
+// SSD-382 (return): the name field loses focus to a PRESS; the write must not end before the release, or the
+// screen is rebuilt under the pointer and the browser sends no `click`.
+describe('a write started by a pressed pointer', () => {
+  const press = () => document.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+  const lift = () => document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+  afterEach(() => {
+    vi.useRealTimers();
+    document.dispatchEvent(new Event('pointercancel'));
+  });
+
+  it('create waits for the release: the open schema stays, the click lands in the slot, then it runs', async () => {
+    const { session, ids, onDisk } = await setup();
+    press();
+    const creating = session.create('Gamma');
+    await settleAll();
+    // the write is done, the pointer is still down: nothing changed on screen
+    expect(state(session)).toMatchObject({ busy: true });
+    expect(opened(session).schemaId).toBe(ids[0]);
+
+    lift();
+    // the click comes in the same task as the release, after the microtasks that follow the mouseup
+    for (let i = 0; i < 10; i += 1) await Promise.resolve();
+    expect(state(session)).toMatchObject({ busy: true });
+    expect(opened(session).schemaId).toBe(ids[0]); // the screen under the pointer is still the same
+    session.select(ids[1]!);
+    expect(await creating).toEqual({ ok: true });
+    await settleAll();
+
+    expect(opened(session).schemaId).toBe(ids[1]);
+    expect((await onDisk()).map((e) => e.entry)).toEqual(['Alpha', 'Beta', 'Gamma']);
+    expect(state(session).busy).toBe(false);
+  });
+
+  it('leave: onLeave comes after the release and the write, not before', async () => {
+    const { session, onLeave } = await setup();
+    press();
+    const creating = session.create('Gamma');
+    await settleAll();
+    session.leave();
+    expect(onLeave).not.toHaveBeenCalled();
+
+    lift();
+    await creating;
+    await settleAll();
+
+    expect(onLeave).toHaveBeenCalledTimes(1);
+    expect(state(session).project.manifest.schemas).toHaveLength(3);
+  });
+
+  it('rename waits for the release as well', async () => {
+    const { session, ids } = await setup();
+    press();
+    const renaming = session.rename(ids[1]!, 'Gamma');
+    await settleAll();
+    expect(state(session).busy).toBe(true);
+    session.select(ids[1]!);
+    lift();
+    await renaming;
+    await settleAll();
+
+    expect(opened(session).schemaId).toBe(ids[1]);
+    expect(state(session).busy).toBe(false);
+  });
+
+  it('a write that failed before the release: the click that comes after it is dropped, the error stays', async () => {
+    const { storage, session, ids, onLeave } = await setup();
+    const file = holdSchemaFile(storage);
+    press();
+    const creating = session.create('Gamma');
+    await file.reached;
+    file.fail();
+    await settleAll();
+    expect(state(session).busy).toBe(true); // the failure is told when the pointer is up
+
+    session.leave();
+    session.select(ids[1]!);
+    lift();
+    expect((await creating).ok).toBe(false);
+    await settleAll();
+
+    expect(onLeave).not.toHaveBeenCalled();
+    expect(opened(session).schemaId).toBe(ids[0]);
+    expect(state(session).notice?.kind).toBe('create');
+    expect(session.unsavedWork.operationError()).toBeInstanceOf(ProjectOpError);
+  });
+
+  it('a failure, then a retry that works: the dropped click does not come back', async () => {
+    const { storage, session, ids } = await setup();
+    const file = holdSchemaFile(storage);
+    const failing = session.create('Gamma');
+    await file.reached;
+    session.select(ids[1]!);
+    file.fail();
+    await failing;
+    await settleAll();
+
+    expect(await session.create('Gamma')).toEqual({ ok: true });
+    await settleAll();
+
+    expect(opened(session).schemaId).not.toBe(ids[1]);
+    expect(opened(session).schemaId).not.toBe(ids[0]);
+    expect(state(session).notice).toBeNull();
+  });
+
+  it('an operation that throws: busy ends, the postponed way out is dropped, the close does not hang', async () => {
+    const { session, ids, requestClose } = await setup();
+    let thrown = false;
+    session.subscribe(() => {
+      if (!thrown && state(session).session?.schemaId !== ids[0]) {
+        thrown = true;
+        throw new Error('listener broke');
+      }
+    });
+    const creating = session.create('Gamma');
+    creating.catch(() => undefined);
+    await settleAll();
+    session.select(ids[1]!); // too late: the create has ended; this one is taken at once
+    await expect(creating).rejects.toThrow('listener broke');
+    await settleAll();
+    expect(state(session).busy).toBe(false);
+
+    const again = await requestClose().result.then(() => 'closed');
+    expect(again).toBe('closed');
+  });
+
+  it('a slot filled during an operation that throws is dropped', async () => {
+    const { storage, session, ids } = await setup();
+    let thrown = false;
+    session.subscribe(() => {
+      if (!thrown && state(session).session?.schemaId !== ids[0]) {
+        thrown = true;
+        throw new Error('listener broke');
+      }
+    });
+    const file = holdSchemaFile(storage);
+    const creating = session.create('Gamma');
+    creating.catch(() => undefined);
+    await file.reached;
+    session.select(ids[1]!);
+    file.release();
+    await expect(creating).rejects.toThrow('listener broke');
+    await settleAll();
+
+    expect(state(session).busy).toBe(false);
+    expect(opened(session).schemaId).not.toBe(ids[1]);
+  });
+
+  it('the release never comes: the write ends after the limit and the click is lost as before, nothing hangs', async () => {
+    const { session, ids } = await setup();
+    vi.useFakeTimers();
+    press();
+    const creating = session.create('Gamma');
+    await vi.advanceTimersByTimeAsync(900);
+    expect(state(session).busy).toBe(true);
+
+    await vi.advanceTimersByTimeAsync(200);
+    expect(await creating).toEqual({ ok: true });
+    expect(state(session).busy).toBe(false);
+
+    // a press that was never lifted does not hold the next write
+    const next = session.rename(ids[1]!, 'Delta');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(await next).toEqual({ ok: true });
+    expect(state(session).busy).toBe(false);
+  });
+
+  it('pointercancel releases at once, not at the limit', async () => {
+    const { session } = await setup();
+    vi.useFakeTimers();
+    press();
+    const creating = session.create('Gamma');
+    await vi.advanceTimersByTimeAsync(100);
+    expect(state(session).busy).toBe(true);
+
+    document.dispatchEvent(new Event('pointercancel'));
+    await vi.advanceTimersByTimeAsync(0); // the limit (1000 ms) is far away: only the event can end it now
+    expect(state(session).busy).toBe(false);
+    expect(await creating).toEqual({ ok: true });
+  });
+
+  it('the delayed release of an earlier click does not release a newer press (D4)', async () => {
+    const { session, ids } = await setup();
+    vi.useFakeTimers();
+    lift(); // the release of an earlier click: its delayed release is still queued
+    press(); // the new press comes before that timer ran
+    const creating = session.create('Gamma');
+    await vi.advanceTimersByTimeAsync(0); // the old timer fires now
+    await vi.advanceTimersByTimeAsync(50);
+    expect(state(session).busy).toBe(true);
+    expect(opened(session).schemaId).toBe(ids[0]); // not replaced under the pressed button
+
+    lift();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(await creating).toEqual({ ok: true });
+    expect(opened(session).schemaId).not.toBe(ids[0]);
+    expect(state(session).busy).toBe(false);
+  });
+
+  it('no pointer down (Enter, Tab): nothing is waited for', async () => {
+    const { session } = await setup();
+    const creating = session.create('Gamma');
+    await settleAll();
+
+    expect(state(session).busy).toBe(false);
+    expect(await creating).toEqual({ ok: true });
+  });
+
+  it('a press that was never released and is long past: a create or rename by key does not wait for it (F1)', async () => {
+    const { session, ids } = await setup();
+    press(); // e.g. a context menu took the release
+    await settleAll(); // the task of that press is over: a blur from now on is not caused by it
+
+    const creating = session.create('Gamma');
+    await settleAll();
+    expect(state(session).busy).toBe(false);
+    expect(await creating).toEqual({ ok: true });
+
+    const renaming = session.rename(ids[1]!, 'Delta');
+    await settleAll();
+    expect(state(session).busy).toBe(false);
+    expect(await renaming).toEqual({ ok: true });
+  });
+
+  it('the listeners of the pointer are added once for the document, however many sessions are made', async () => {
+    await setup(); // the first session adds them (or an earlier test did)
+    const added = vi.spyOn(document, 'addEventListener');
+
+    await setup();
+    await setup();
+    await setup();
+
+    const pointerTypes = added.mock.calls
+      .map(([type]) => String(type))
+      .filter((type) => /^(pointer|mouse)/.test(type));
+    expect(pointerTypes).toEqual([]);
+  });
+
+  it('a close request waits for the hold of the pointer and for the way out postponed behind it (D3)', async () => {
+    const { session, ids, requestClose } = await setup();
+    press();
+    // a rename: its own work is over at once, only the hold of the pointer keeps the operation going
+    const renaming = session.rename(ids[1]!, 'Gamma');
+    await settleAll();
+    session.select(ids[1]!);
+    const closing = requestClose();
+    await settleAll();
+    expect(closing.settled()).toBe(false); // the operation still holds the screen: the pointer is down
+
+    lift();
+    await renaming;
+    await closing.result;
+
+    expect(state(session).busy).toBe(false);
+    expect(opened(session).schemaId).toBe(ids[1]);
+    session.unsavedWork.freeze();
+  });
+
+  it('a close request meets the postponed way out: it waits for that operation as well (order of the guard: flush, then freeze)', async () => {
+    const { storage, session, ids, onLeave, requestClose } = await setup();
+    const file = holdSchemaFile(storage);
+    const creating = session.create('Gamma');
+    await file.reached;
+    session.select(ids[1]!);
+    const closing = requestClose();
+
+    file.release();
+    await creating;
+    await closing.result;
+
+    // the flush ended after the postponed select was done, not while it was still running
+    expect(state(session).busy).toBe(false);
+    expect(opened(session).schemaId).toBe(ids[1]);
+    expect(onLeave).not.toHaveBeenCalled();
+    session.unsavedWork.freeze();
+  });
+});
+
 describe('create, rename, remove', () => {
   it('create: saves the open schema, lists the new one and opens it', async () => {
     const { session, onDisk } = await setup();

@@ -1,9 +1,13 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { initI18n } from '../../../i18n';
 import type { ProjectSchemaEntry } from '../../../model';
+import { MemoryStorage } from '../../../storage/adapters/memory/memory-storage';
+import { createProject, createSchema, type Project } from '../../../storage/projects';
+import { ScriptedStorage } from '../../../storage/testing/scripted-storage';
+import { createProjectSession, type ProjectSession } from '../screen/project-session';
 import { SchemaList } from './schema-list';
 
 beforeEach(() => {
@@ -495,5 +499,137 @@ describe('SchemaList: фокус после удаления', () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(screen.getAllByTestId('schema-item')).toHaveLength(3);
     expect(document.activeElement).not.toBe(rowButton(2));
+  });
+});
+
+// SSD-382: the name field loses focus to a PRESS on another element. The write ends and the screen is
+// rebuilt around the new schema (as the screen of the editor does, keyed by the session). The release of
+// the press must still produce its click on the element that was pressed.
+describe('SchemaList: клик, на котором поле потеряло фокус, не теряется (SSD-382)', () => {
+  async function wired() {
+    const storage = new ScriptedStorage(new MemoryStorage());
+    const created = await createProject(storage, '/p', 'Chat', { now: () => new Date(2020, 0, 2) });
+    if (!created.ok) throw new Error('setup');
+    let project: Project = created.value;
+    for (const name of ['Alpha', 'Beta']) {
+      const next = await createSchema(storage, project, name);
+      if (!next.ok) throw new Error('setup');
+      project = next.value.project;
+    }
+    const onLeave = vi.fn();
+    const session: ProjectSession = createProjectSession({
+      storage,
+      initial: project,
+      getAutosave: () => true,
+      onLeave,
+    });
+    session.start();
+    await settle();
+
+    function Harness() {
+      const snap = useSyncExternalStore(session.subscribe, session.getSnapshot);
+      return (
+        <div key={snap.session?.key ?? 'none'}>
+          <button onClick={() => session.leave()}>К проектам</button>
+          <p data-testid="notice">{snap.notice?.kind ?? ''}</p>
+          <SchemaList
+            schemas={snap.project.manifest.schemas}
+            activeId={snap.session?.schemaId ?? null}
+            onSelect={session.select}
+            onCreate={async (name) => (await session.create(name)).ok}
+            onRename={async (id, name) => (await session.rename(id, name)).ok}
+            onDelete={async (id) => (await session.remove(id)).ok}
+          />
+        </div>
+      );
+    }
+    render(<Harness />);
+    return { storage, session, onLeave };
+  }
+
+  const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 20))));
+  const activeName = () =>
+    screen.getAllByTestId('schema-item').find((r) => r.dataset.active === 'true')?.textContent;
+
+  async function press(user: ReturnType<typeof userEvent.setup>, target: Element) {
+    await user.pointer({ keys: '[MouseLeft>]', target });
+    await settle(); // the write ends while the button is still down
+  }
+  const lift = (user: ReturnType<typeof userEvent.setup>, target: Element) =>
+    user.pointer({ keys: '[/MouseLeft]', target });
+
+  it('нажатие на другую схему: после записи создана новая и открыта нажатая строка', async () => {
+    const { session } = await wired();
+    const user = userEvent.setup();
+    await user.click(screen.getByTestId('create-schema'));
+    const target = row(1).querySelector('button')!;
+
+    await press(user, target);
+    await lift(user, target);
+    await settle();
+
+    expect(session.getSnapshot().project.manifest.schemas.map((e) => e.name)).toEqual([
+      'Alpha',
+      'Beta',
+      'Схема 3',
+    ]);
+    expect(activeName()).toBe('Beta');
+  });
+
+  // The row that is open when the field loses focus: the create is about to replace it, so a click on it
+  // is a way out like any other (the session used to take it for "already open" and drop it).
+  it('нажатие на открытую строку: после записи создана новая и снова открыта нажатая строка', async () => {
+    const { session } = await wired();
+    expect(activeName()).toBe('Alpha');
+    const user = userEvent.setup();
+    await user.click(screen.getByTestId('create-schema'));
+    const target = row(0).querySelector('button')!;
+
+    await press(user, target);
+    expect(activeName()).toBe('Alpha');
+    await lift(user, target);
+    await settle();
+
+    expect(session.getSnapshot().project.manifest.schemas.map((e) => e.name)).toEqual([
+      'Alpha',
+      'Beta',
+      'Схема 3',
+    ]);
+    expect(activeName()).toBe('Alpha');
+    expect(row(0).dataset.active).toBe('true');
+  });
+
+  it('нажатие на «К проектам»: схема создана, затем уход ровно один раз', async () => {
+    const { session, onLeave } = await wired();
+    const user = userEvent.setup();
+    await user.click(screen.getByTestId('create-schema'));
+    const target = screen.getByRole('button', { name: 'К проектам' });
+
+    await press(user, target);
+    expect(onLeave).not.toHaveBeenCalled();
+    await lift(user, target);
+    await settle();
+
+    expect(session.getSnapshot().project.manifest.schemas).toHaveLength(3);
+    expect(onLeave).toHaveBeenCalledTimes(1);
+  });
+
+  it('запись упала до отпускания: уход не выполнен, в поле остаётся текст, ошибка показана', async () => {
+    const { storage, onLeave } = await wired();
+    const user = userEvent.setup();
+    await user.click(screen.getByTestId('create-schema'));
+    storage.failOn('writeText', (path) => path.includes('/schemas/'), 1);
+    const target = screen.getByRole('button', { name: 'К проектам' });
+
+    await press(user, target);
+    await lift(user, target);
+    await settle();
+
+    expect(onLeave).not.toHaveBeenCalled();
+    expect(screen.getByTestId('notice').textContent).toBe('create');
+    expect(within(screen.getByTestId('schema-name-editor')).getByRole('textbox')).toHaveProperty(
+      'value',
+      'Схема 3',
+    );
   });
 });
