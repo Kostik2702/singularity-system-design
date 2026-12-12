@@ -47,6 +47,28 @@ describe('Tooltip', () => {
     expect(screen.queryByRole('tooltip')).toBeNull();
   });
 
+  it('не открывается, когда фокус поставили не клавишей Tab (возврат фокуса после диалога)', async () => {
+    render(
+      <Tooltip content="Undo last change">
+        <Button>Undo</Button>
+      </Tooltip>,
+    );
+    await userEvent.keyboard('{Escape}');
+    screen.getByRole('button', { name: 'Undo' }).focus();
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
+  it('при наведении указателя показывается как раньше', async () => {
+    render(
+      <Tooltip content="Undo last change">
+        <Button>Undo</Button>
+      </Tooltip>,
+    );
+    await userEvent.hover(screen.getByRole('button', { name: 'Undo' }));
+    expect((await screen.findByRole('tooltip')).textContent).toBe('Undo last change');
+  });
+
   it('inline и open показывают подсказку сразу', () => {
     render(
       <Tooltip inline open content="Hint">

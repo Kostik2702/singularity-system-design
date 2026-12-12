@@ -6,10 +6,13 @@ export type NoSessionKind = 'loading' | 'failed' | 'empty' | 'none-open';
 /** The centre when there is no sheet: loading, a project that could not be read, no diagrams, or nothing chosen. */
 export function NoSession({
   kind,
+  target = 'schema',
   onCreateFirst,
   onBack,
 }: {
   kind: NoSessionKind;
+  /** What `loading` waits for: the project read from the disk, or a schema inside the open project. */
+  target?: 'project' | 'schema';
   /** Only the `empty` kind has the button. */
   onCreateFirst?: () => void;
   onBack(): void;
@@ -23,7 +26,7 @@ export function NoSession({
     >
       {kind === 'loading' ? (
         <p role="status" className="text-body text-muted">
-          {t('editor.screen.loading')}
+          {t(target === 'project' ? 'editor.screen.loadingProject' : 'editor.screen.loading')}
         </p>
       ) : null}
       {kind === 'empty' ? (
@@ -38,7 +41,7 @@ export function NoSession({
       {kind === 'none-open' ? (
         <p className="text-body text-muted">{t('editor.screen.noneOpen')}</p>
       ) : null}
-      <Button variant="quiet" onClick={onBack}>
+      <Button variant="quiet" data-testid="no-session-back" onClick={onBack}>
         {t('common.backToProjects')}
       </Button>
     </div>

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from '../../../i18n';
 import { openProject, type Project, type ProjectError } from '../../../storage/projects';
 import { projectErrorText, useAppContext } from '../../app-context';
+import { TopBar } from '../top-bar';
 import { AlertBar } from './alert-bar';
 import { EditorLayout } from './editor-layout';
 import { noticeText } from './errors';
@@ -25,7 +26,7 @@ type ProjectRead =
 /** Opens the project from the disk on every mount: the schema list changes inside this screen. */
 export function EditorScreen({ dir, onBack }: EditorScreenProps) {
   const { t } = useTranslation();
-  const { storage } = useAppContext();
+  const { storage, openSettings } = useAppContext();
   const [read, setRead] = useState<ProjectRead>({ status: 'loading' });
 
   useEffect(() => {
@@ -46,12 +47,13 @@ export function EditorScreen({ dir, onBack }: EditorScreenProps) {
   if (read.status === 'ready') return <LoadedEditorScreen project={read.project} onBack={onBack} />;
   return (
     <EditorLayout
+      top={<TopBar projectName="" onOpenSettings={openSettings} onBack={onBack} />}
       alerts={
         read.status === 'failed' ? (
           <AlertBar message={projectErrorText(t, read.error, 'read')} />
         ) : null
       }
-      center={<NoSession kind={read.status} onBack={onBack} />}
+      center={<NoSession kind={read.status} target="project" onBack={onBack} />}
     />
   );
 }
@@ -59,7 +61,7 @@ export function EditorScreen({ dir, onBack }: EditorScreenProps) {
 /** Assembles the panels, the sheet, the editor core and the saving around one project. */
 function LoadedEditorScreen({ project: initial, onBack }: { project: Project; onBack(): void }) {
   const { t } = useTranslation();
-  const { storage, settings, updateSettings, setUnsavedWork } = useAppContext();
+  const { storage, settings, updateSettings, setUnsavedWork, openSettings } = useAppContext();
 
   // Read by the persistence when it decides; set at once on a toggle, before the settings re-render.
   const autosave = useRef(settings.autosave);
@@ -103,6 +105,13 @@ function LoadedEditorScreen({ project: initial, onBack }: { project: Project; on
   const schemas = model.project.manifest.schemas;
   return (
     <EditorLayout
+      top={
+        <TopBar
+          projectName={model.project.manifest.name}
+          onOpenSettings={openSettings}
+          onBack={model.leave}
+        />
+      }
       left={
         <LeftColumn
           schemas={schemas}

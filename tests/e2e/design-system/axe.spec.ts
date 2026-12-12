@@ -28,7 +28,8 @@ for (const theme of THEMES) {
     expect(withDialog.blocking.length, describeViolations(withDialog.blocking)).toBe(0);
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toBeHidden();
-    await page.getByRole('button', { name: 'Undo' }).focus();
+    // UX-07: подсказка по фокусу только после Tab (программный focus() её не открывает) — открываем наведением.
+    await page.getByRole('button', { name: 'Undo' }).hover();
     await expect(page.getByRole('tooltip')).toBeVisible();
     const withTooltip = await axeScan(page);
     expect(withTooltip.blocking.length, describeViolations(withTooltip.blocking)).toBe(0);

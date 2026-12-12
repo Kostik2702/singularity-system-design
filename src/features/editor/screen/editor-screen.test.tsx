@@ -215,6 +215,10 @@ describe('EditorScreen: the project is read from the disk at every mount', () =>
     await mount(storage, stale);
     const sheetless = await screen.findByTestId('editor-no-sheet');
     expect(sheetless.getAttribute('data-kind')).toBe('loading');
+    expect(sheetless.textContent).toContain('Opening the project…');
+    expect(sheetless.textContent).not.toContain('Opening the diagram…');
+    expect(within(screen.getByRole('banner')).getByTestId('btn-settings')).toBeTruthy();
+    expect(within(screen.getByRole('banner')).getByTestId('btn-back')).toBeTruthy();
     expect(screen.queryByTestId('create-first-schema')).toBeNull();
     expect(screen.queryByTestId('schema-list')).toBeNull();
     gate.release();
@@ -230,6 +234,10 @@ describe('EditorScreen: the project is read from the disk at every mount', () =>
       'Check that the file is in place and readable. File: /p/chat/project.json',
     );
     expect(screen.getByTestId('editor-no-sheet').getAttribute('data-kind')).toBe('failed');
+    const failedBar = within(screen.getByRole('banner'));
+    expect(failedBar.getByTestId('btn-back')).toBeTruthy();
+    expect(failedBar.getByTestId('btn-settings')).toBeTruthy();
+    expect(failedBar.queryByTestId('btn-save')).toBeNull();
     expect(screen.queryByTestId('create-first-schema')).toBeNull();
     expect(screen.queryByText('No diagrams in this project yet')).toBeNull();
     expect(screen.queryByTestId('schema-list')).toBeNull();
@@ -278,8 +286,67 @@ describe('EditorScreen: the project is read from the disk at every mount', () =>
       />,
     );
     await screen.findByRole('alert');
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Back to projects' }));
+    const user = userEvent.setup();
+    await user.click(screen.getByTestId('btn-back'));
     expect(onBack).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByTestId('no-session-back'));
+    expect(onBack).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('EditorScreen: the frame without a sheet (UX-07)', () => {
+  const noEditButtons = () => {
+    for (const id of ['btn-undo', 'btn-redo', 'btn-save', 'btn-export'])
+      expect(screen.queryByTestId(id)).toBeNull();
+  };
+
+  it('an empty project has the bar with the project name and Settings, and no edit buttons', async () => {
+    const { user } = await open([]);
+    const bar = within(screen.getByRole('banner'));
+    expect(bar.getByTestId('btn-back').textContent).toContain('Chat');
+    expect(bar.getByRole('button', { name: /Back to projects/ })).toBeTruthy();
+    expect(bar.getByRole('heading', { level: 1 }).textContent).toBe('Chat');
+    expect(screen.getByTestId('editor-no-sheet').getAttribute('data-kind')).toBe('empty');
+    noEditButtons();
+    expect(bar.getByTestId('btn-back').querySelector('[data-icon="chevron-down"]')).toBeNull();
+    expect(bar.getByTestId('btn-back').querySelector('[data-icon="arrow-left"]')).not.toBeNull();
+    await user.click(bar.getByTestId('btn-settings'));
+  });
+
+  it('puts the focus on the project button, not on the body', async () => {
+    await open([]);
+    expect(document.activeElement).toBe(screen.getByTestId('btn-back'));
+  });
+
+  it('schemas exist but none could be opened: the bar stays', async () => {
+    const storage = newStorage();
+    const project = await makeProject(storage, ['Alpha']);
+    storage.failOn('readText', isSchemaFile, Infinity, new Error('disk gone'));
+    render(
+      <Host
+        storage={storage}
+        project={project}
+        autosave={true}
+        onBack={() => {}}
+        onSettings={() => {}}
+      />,
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('editor-no-sheet').getAttribute('data-kind')).toBe('none-open'),
+    );
+    const bar = within(screen.getByRole('banner'));
+    expect(bar.getByTestId('btn-back').textContent).toContain('Chat');
+    expect(bar.getByTestId('btn-settings')).toBeTruthy();
+    noEditButtons();
+  });
+
+  it('names the sidebars and has exactly one h1 with the sheet open', async () => {
+    await open();
+    expect(screen.getByRole('complementary', { name: 'Project diagrams' })).toBeTruthy();
+    expect(screen.getByRole('complementary', { name: 'Properties' })).toBeTruthy();
+    const h1 = screen.getAllByRole('heading', { level: 1 });
+    expect(h1).toHaveLength(1);
+    expect(h1[0]?.textContent).toBe('Diagram “Alpha”, project “Chat”');
   });
 });
 

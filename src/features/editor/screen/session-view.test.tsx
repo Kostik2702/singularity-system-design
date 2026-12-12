@@ -219,7 +219,7 @@ describe('SessionView: what follows an edit of the schema', () => {
       });
     // the first edit of all turns undo on, which the top bar shows: after it only the dialog is left to follow a move
     move(10);
-    act(() => seen.props.topBar?.onExport());
+    act(() => seen.props.topBar?.onExport?.());
     expect(seen.props.exportDialog?.open).toBe(true);
     const openDraws = seen.exportDialog;
 
@@ -233,7 +233,7 @@ describe('SessionView: what follows an edit of the schema', () => {
     move(50);
     expect(seen.exportDialog).toBe(closedDraws);
 
-    act(() => seen.props.topBar?.onExport());
+    act(() => seen.props.topBar?.onExport?.());
     expect(seen.props.exportDialog?.schema.layout.nodes.a).toEqual({ x: 50, y: 50 });
   });
 

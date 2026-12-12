@@ -14,6 +14,7 @@ const expected = [
   'folder',
   'sheet',
   'chevron-down',
+  'arrow-left',
   'undo',
   'redo',
   'save',

@@ -158,3 +158,63 @@ describe('TopBar', () => {
     expect(labels.filter((s) => !/^⟦.*⟧$/.test(s ?? ''))).toEqual([]);
   });
 });
+
+describe('TopBar without a schema', () => {
+  it('has the project button and Settings, and no schema name or edit buttons', async () => {
+    const onBack = vi.fn();
+    const onOpenSettings = vi.fn();
+    render(<TopBar projectName="Чат" onBack={onBack} onOpenSettings={onOpenSettings} />);
+    for (const id of ['btn-undo', 'btn-redo', 'btn-save', 'btn-export'])
+      expect(screen.queryByTestId(id)).toBeNull();
+    expect(screen.getByRole('banner')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Чат');
+    await userEvent.click(screen.getByRole('button', { name: /К проектам/ }));
+    await userEvent.click(screen.getByTestId('btn-settings'));
+    expect(onBack).toHaveBeenCalledTimes(1);
+    expect(onOpenSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it('with an unknown project name has no heading and no name, but both buttons', () => {
+    render(<TopBar projectName="" onBack={() => {}} onOpenSettings={() => {}} />);
+    expect(screen.queryByRole('heading')).toBeNull();
+    expect(screen.getByRole('button', { name: 'К проектам' })).toBeTruthy();
+    expect(screen.getByTestId('btn-settings')).toBeTruthy();
+  });
+
+  it('shows the back arrow, not the chevron, also with a schema', () => {
+    setup();
+    const back = screen.getByTestId('btn-back');
+    expect(back.querySelector('[data-icon="arrow-left"]')).not.toBeNull();
+    expect(back.querySelector('[data-icon="chevron-down"]')).toBeNull();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
+      'Схема «Обзор системы», проект «Чат-приложение»',
+    );
+  });
+});
+
+describe('TopBar: the project button takes the focus on mount', () => {
+  it('an Enter right after the autofocus does not go back', async () => {
+    const onBack = vi.fn();
+    render(<TopBar projectName="Чат" onBack={onBack} onOpenSettings={() => {}} />);
+    expect(document.activeElement).toBe(screen.getByTestId('btn-back'));
+    await userEvent.keyboard('{Enter}');
+    expect(onBack).not.toHaveBeenCalled();
+  });
+
+  it('a new Enter after the grace period goes back, and a click always does', async () => {
+    const onBack = vi.fn();
+    render(<TopBar projectName="Чат" onBack={onBack} onOpenSettings={() => {}} />);
+    await new Promise((resolve) => setTimeout(resolve, 450));
+    await userEvent.keyboard('{Enter}');
+    expect(onBack).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByTestId('btn-back'));
+    expect(onBack).toHaveBeenCalledTimes(2);
+  });
+
+  it('a click right after the mount works', async () => {
+    const onBack = vi.fn();
+    render(<TopBar projectName="Чат" onBack={onBack} onOpenSettings={() => {}} />);
+    await userEvent.click(screen.getByTestId('btn-back'));
+    expect(onBack).toHaveBeenCalledTimes(1);
+  });
+});

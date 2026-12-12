@@ -26,6 +26,7 @@ const paths = {
   folder: ['M2 4.5a1 1 0 0 1 1-1h3l1.5 1.5H13a1 1 0 0 1 1 1V12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z'],
   sheet: ['M4 2h5l3 3v9H4z', 'M9 2v3h3', 'M6.5 8.5h3', 'M6.5 11h3'],
   'chevron-down': ['M4 6l4 4 4-4'],
+  'arrow-left': ['M13 8H3', 'M7 4L3 8l4 4'],
   undo: ['M5.5 3l-3 3 3 3', 'M2.5 6H9a4 4 0 0 1 0 8H6'],
   redo: ['M10.5 3l3 3-3 3', 'M13.5 6H7a4 4 0 0 0 0 8h3'],
   save: [

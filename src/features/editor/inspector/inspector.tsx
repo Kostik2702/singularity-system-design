@@ -43,7 +43,12 @@ export function Inspector({
 
   if (node) {
     return (
-      <aside className={panelClass} data-testid="inspector" data-mode="node">
+      <aside
+        aria-label={t('editor.inspector.label')}
+        className={panelClass}
+        data-testid="inspector"
+        data-mode="node"
+      >
         {/* key: черновик поля не переходит на другой узел */}
         <PanelIdContext value={node.id}>
           <NodePanel
@@ -60,7 +65,12 @@ export function Inspector({
   }
   if (edge) {
     return (
-      <aside className={panelClass} data-testid="inspector" data-mode="edge">
+      <aside
+        aria-label={t('editor.inspector.label')}
+        className={panelClass}
+        data-testid="inspector"
+        data-mode="edge"
+      >
         <PanelIdContext value={edge.id}>
           <EdgePanel
             key={edge.id}
@@ -77,7 +87,12 @@ export function Inspector({
   }
   if (count > 1) {
     return (
-      <aside className={panelClass} data-testid="inspector" data-mode="multiple">
+      <aside
+        aria-label={t('editor.inspector.label')}
+        className={panelClass}
+        data-testid="inspector"
+        data-mode="multiple"
+      >
         <p data-testid="inspector-count" className="text-title text-text">
           {t(
             nodeCount > 0 && edgeCount > 0
@@ -104,7 +119,12 @@ export function Inspector({
     );
   }
   return (
-    <aside className={panelClass} data-testid="inspector" data-mode="empty">
+    <aside
+      aria-label={t('editor.inspector.label')}
+      className={panelClass}
+      data-testid="inspector"
+      data-mode="empty"
+    >
       <h2 className="text-title text-text">{t('editor.inspector.nothingSelected')}</h2>
       <p className="text-caption text-faint">{t('editor.inspector.selectHint')}</p>
     </aside>

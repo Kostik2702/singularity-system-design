@@ -140,7 +140,8 @@ export async function drawPair(page: Page, a: string, b: string): Promise<void> 
 }
 
 export async function backToProjects(page: Page, lang: Lang = 'en'): Promise<void> {
-  await page.getByRole('button', { name: TEXT[lang].back }).click();
+  // UX-07: в пустом проекте имя «К проектам» у двух кнопок (шапка и пустое состояние) — берём кнопку шапки.
+  await page.getByRole('banner').getByRole('button', { name: TEXT[lang].back }).click();
   await expect(tid(page, 'create-project')).toBeVisible();
 }
 
