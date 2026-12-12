@@ -31,6 +31,8 @@ const ACCEPTED: Record<CloseQuestion | 'unsaved', readonly CloseAnswer[]> = {
 export type ClosableWork = UnsavedWork & {
   /** Called once the decision to close is final, before the window goes; never on a cancel. */
   freeze?(): void;
+  /** Takes the freeze back: the window was decided to close and did not (SSD-326). */
+  unfreeze?(): void;
 };
 
 export interface CloseGuardOptions {
@@ -57,6 +59,11 @@ export interface CloseGuard {
   onCloseRequest(request: CloseRequest): Promise<void>;
   /** The page is going away (browser). */
   onBeforeUnload(event: BeforeUnloadEvent): void;
+  /**
+   * The window was decided to close and the platform could not close it: the screen lives on, so the
+   * freeze is taken back and the next request asks again. Without a freeze it does nothing.
+   */
+  onCloseFailed(): void;
 }
 
 const CLOSED: CloseGuardState = { open: false, busy: false, error: null };
@@ -70,6 +77,8 @@ export function createCloseGuard({
   let state = CLOSED;
   let deciding = false;
   let waiting: ((answer: CloseAnswer) => void) | null = null;
+  /** The work frozen by a decision to close, until the window is gone or the close fails. */
+  const frozenWork = new Set<ClosableWork>();
   const listeners = new Set<() => void>();
 
   const set = (next: CloseGuardState) => {
@@ -123,7 +132,11 @@ export function createCloseGuard({
    * disk part (the screen stays mounted until the window is gone). Called on every way out that does not
    * `preventDefault()`, before `decide` returns.
    */
-  const closing = (work: ClosableWork | null) => work?.freeze?.();
+  const closing = (work: ClosableWork | null) => {
+    if (work?.freeze === undefined) return;
+    work.freeze();
+    frozenWork.add(work);
+  };
 
   const decide = async (request: CloseRequest): Promise<void> => {
     const asked = getWork();
@@ -221,6 +234,11 @@ export function createCloseGuard({
       if (getAutosave()) void work.flush();
       event.preventDefault();
       event.returnValue = '';
+    },
+    onCloseFailed() {
+      const frozen = [...frozenWork];
+      frozenWork.clear();
+      for (const work of frozen) work.unfreeze?.();
     },
   };
 }

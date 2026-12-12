@@ -742,6 +742,35 @@ describe('the freeze after the way out is decided', () => {
     expect(store.getState().canRedo).toBe(true);
   });
 
+  // SSD-326: the window did not close after all; the screen lives on and takes edits again.
+  it('unfreeze: edits, undo and redo change the document again, and the dirty flag follows', async () => {
+    const { session } = await setup();
+    const store = opened(session).store;
+    session.unsavedWork.freeze();
+    edit(session, 'While frozen');
+    expect(session.unsavedWork.hasUnsavedChanges()).toBe(false);
+
+    session.unsavedWork.unfreeze();
+
+    expect(edit(session, 'After')).toEqual({ ok: true });
+    expect(nameOf(session)).toBe('After');
+    expect(session.unsavedWork.hasUnsavedChanges()).toBe(true);
+    store.getState().undo();
+    expect(store.getState().canRedo).toBe(true);
+    store.getState().redo();
+    expect(nameOf(session)).toBe('After');
+  });
+
+  it('unfreeze: a schema opened after it takes edits as well', async () => {
+    const { session, ids } = await setup();
+    session.unsavedWork.freeze();
+    session.unsavedWork.unfreeze();
+    session.select(ids[1]!);
+    await settleAll();
+    edit(session, 'Second');
+    expect(nameOf(session)).toBe('Second');
+  });
+
   it('a schema opened after the freeze is frozen as well', async () => {
     const { session, ids } = await setup();
     session.unsavedWork.freeze();

@@ -57,9 +57,11 @@ export interface ProjectSessionCommands {
     /**
      * The window is going to close (the guard has decided): from now on no command changes the
      * document, so that nothing arrives after the last write and parts the document from the disk.
-     * Not undone: the guard calls it only when the window closes, never on a cancel.
+     * The guard calls it only when the window is decided to close, never on a cancel.
      */
     freeze(): void;
+    /** Takes `freeze` back: the window did not close after all (SSD-326), so edits are taken again. */
+    unfreeze(): void;
   };
 }
 
@@ -242,6 +244,9 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
     operationError: () => operationFailure,
     freeze: () => {
       frozen = true;
+    },
+    unfreeze: () => {
+      frozen = false;
     },
   };
 
