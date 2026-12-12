@@ -226,6 +226,8 @@ mod tests {
   #[cfg(target_os = "macos")]
   use super::spy::FSYNC_CALLS;
   use super::*;
+  // Used by the folder flush test and the macOS ones: Unix only.
+  #[cfg(unix)]
   use crate::test_support::TestDir;
 
   #[cfg(unix)]

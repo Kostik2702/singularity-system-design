@@ -20,12 +20,25 @@ pub(crate) const TAURI_CONF: &str = include_str!("../tauri.conf.json");
 
 pub(crate) struct TestDir(PathBuf);
 
+/// A canonical Windows path is `\\?\C:\...`, which no user and no dialog hands the app, and inside which `/` is no
+/// separator and `join("..")` takes a name off instead of keeping the `..`: the tests spell their paths the way a
+/// request does, `C:\...`. The long names (`RUNNER~1` is `runneradmin`) are the canonical ones. Every other path
+/// stays as it is.
+fn plain_path(path: PathBuf) -> PathBuf {
+  let plain = path
+    .to_str()
+    .and_then(|text| text.strip_prefix(r"\\?\"))
+    .filter(|rest| rest.as_bytes().get(1) == Some(&b':'))
+    .map(PathBuf::from);
+  plain.unwrap_or(path)
+}
+
 impl TestDir {
   pub(crate) fn new(label: &str) -> Self {
     static COUNTER: AtomicU64 = AtomicU64::new(0);
     let unique =
       format!("ssd109-{label}-{}-{}", std::process::id(), COUNTER.fetch_add(1, Ordering::Relaxed));
-    let dir = fs::canonicalize(std::env::temp_dir()).expect("temp dir").join(unique);
+    let dir = plain_path(fs::canonicalize(std::env::temp_dir()).expect("temp dir")).join(unique);
     fs::create_dir_all(&dir).expect("create test dir");
     Self(dir)
   }
@@ -290,6 +303,12 @@ mod error_texts {
     }
   }
 
+  /// The words the system gives to a missing folder in the path of a file to create: Windows has an error of its
+  /// own for it (3, "cannot find the path"), Unix has the same error 2 as for a missing file.
+  fn folder_not_found() -> String {
+    std::io::Error::from_raw_os_error(if cfg!(windows) { 3 } else { 2 }).to_string()
+  }
+
   /// `CommandError::forbidden` (error.rs) from `Policy::decide` (fs_scope/policy.rs), reached through
   /// `Policy::authorize` from `write_atomic_with` (atomic_write.rs), its `authorize` of the target.
   #[test]
@@ -368,7 +387,7 @@ mod error_texts {
     let head = format!("failed to create the temporary file {}", folder.join(".").display());
     let head = head.trim_end_matches('.');
     assert!(error.starts_with(head), "{error}");
-    assert!(error.ends_with(&format!(": {}", not_found())), "{error}");
+    assert!(error.ends_with(&format!(": {}", folder_not_found())), "{error}");
   }
 
   /// `CommandError::no_file_name` (error.rs) from `locate_entry` (remove_entry.rs): the root has no name.
