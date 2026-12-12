@@ -24,6 +24,38 @@ function buildLibraryOptions(element: HTMLElement, options?: ImageExportOptions)
   return backgroundColor === undefined ? {} : { backgroundColor };
 }
 
+// html-to-image copies the computed style onto every HTML node it clones, but an <svg> is cloned whole
+// (cloneChildren returns early for it) and the stylesheet is not embedded in the picture. A shape inside a
+// <pattern> (the grid dots) is painted only by a stylesheet rule, so it would come out in the default
+// black. Its resolved paint is written inline for the length of the capture, then put back.
+const PATTERN_SHAPES = 'pattern circle, pattern rect, pattern path, pattern line';
+const PAINT_PROPERTIES = ['fill', 'stroke'] as const;
+
+async function withInlinedPatternPaint<T>(
+  element: HTMLElement,
+  capture: () => Promise<T>,
+): Promise<T> {
+  const restore: Array<() => void> = [];
+  for (const shape of element.querySelectorAll<SVGElement>(PATTERN_SHAPES)) {
+    const computed = getComputedStyle(shape);
+    for (const property of PAINT_PROPERTIES) {
+      const before = shape.style.getPropertyValue(property);
+      const priority = shape.style.getPropertyPriority(property);
+      shape.style.setProperty(property, computed.getPropertyValue(property));
+      restore.push(() =>
+        before === ''
+          ? shape.style.removeProperty(property)
+          : shape.style.setProperty(property, before, priority),
+      );
+    }
+  }
+  try {
+    return await capture();
+  } finally {
+    restore.forEach((undo) => undo());
+  }
+}
+
 function decodeBase64(payload: string): Uint8Array {
   const binary = atob(payload);
   const bytes = new Uint8Array(binary.length);
@@ -57,10 +89,9 @@ export async function exportElementToPng(
 ): Promise<Uint8Array> {
   let dataUrl: string;
   try {
-    dataUrl = await toPng(element, {
-      ...buildLibraryOptions(element, options),
-      pixelRatio: PNG_PIXEL_RATIO,
-    });
+    dataUrl = await withInlinedPatternPaint(element, () =>
+      toPng(element, { ...buildLibraryOptions(element, options), pixelRatio: PNG_PIXEL_RATIO }),
+    );
   } catch (cause) {
     throw new Error('Failed to export the element to PNG', { cause });
   }
@@ -73,7 +104,9 @@ export async function exportElementToSvg(
 ): Promise<string> {
   let dataUrl: string;
   try {
-    dataUrl = await toSvg(element, buildLibraryOptions(element, options));
+    dataUrl = await withInlinedPatternPaint(element, () =>
+      toSvg(element, buildLibraryOptions(element, options)),
+    );
   } catch (cause) {
     throw new Error('Failed to export the element to SVG', { cause });
   }

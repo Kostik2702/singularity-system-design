@@ -1,6 +1,7 @@
 // SSD-354 (UX-14): PNG-экспорт повторяет текущую тему приложения — светлая тема даёт светлый лист,
 // тёмная — тёмный; сетка остаётся, лист со штампом. Ожидаемые цвета записаны руками по tokens.css
 // (светлая: --color-canvas #eef0f3, --color-grid #c3c9d2; тёмная: #1a1d22, #343a44), а не взяты у кода.
+// SSD-358: точки сетки в PNG — цвета --color-grid темы (±2 по каналу), как на экране, а не чёрные.
 import { expect, test, type Page } from '@playwright/test';
 import {
   openSeeded,
@@ -18,6 +19,7 @@ type Rgb = [number, number, number];
 type Mode = 'dark' | 'light';
 
 const CANVAS: Record<Mode, Rgb> = { light: [0xee, 0xf0, 0xf3], dark: [0x1a, 0x1d, 0x22] };
+const GRID: Record<Mode, Rgb> = { light: [0xc3, 0xc9, 0xd2], dark: [0x34, 0x3a, 0x44] };
 const RADIO: Record<Mode | 'system', string> = {
   dark: 'Тёмная',
   light: 'Светлая',
@@ -50,6 +52,8 @@ interface Analysis {
   darkShare: number;
   /** Пиксели в левом верхнем углу (там узлов нет), заметно отличные от цвета листа: точки сетки. */
   gridInk: number;
+  /** Самый далёкий от цвета листа пиксель в том же углу: центр точки сетки, её цвет. */
+  gridDot: Rgb;
   /** Пиксели правого нижнего угла (полоса штампа), заметно отличные от цвета листа. */
   stampInk: number;
   /** Пиксели в полосе штампа слева от штампа (поле листа): контроль, штампа там нет. */
@@ -87,6 +91,18 @@ async function analyse(page: Page, bytes: number[], canvas: Rgb): Promise<Analys
           }
         return n;
       };
+      let far = -1;
+      let gridDot: number[] = [];
+      for (let y = 0; y < 100; y += 1)
+        for (let x = 0; x < 100; x += 1) {
+          const i = (y * w + x) * 4;
+          const d =
+            Math.abs(px[i]! - cv![0]!) + Math.abs(px[i + 1]! - cv![1]!) + Math.abs(px[i + 2]! - cv![2]!);
+          if (d > far) {
+            far = d;
+            gridDot = [px[i]!, px[i + 1]!, px[i + 2]!];
+          }
+        }
       const band = 224;
       const x0 = Math.floor((w * 2) / 3);
       return {
@@ -103,6 +119,7 @@ async function analyse(page: Page, bytes: number[], canvas: Rgb): Promise<Analys
         }),
         darkShare: dark / (w * h),
         gridInk: inkIn(0, 0, 100, 100),
+        gridDot: gridDot as Rgb,
         stampInk: inkIn(x0, h - band, w, h),
         controlInk: inkIn(0, h - 20, 20, h),
       };
@@ -131,6 +148,10 @@ const attr = (page: Page) =>
 const liveCanvas = (page: Page) =>
   page.evaluate(() =>
     getComputedStyle(document.documentElement).getPropertyValue('--color-canvas').trim(),
+  );
+const liveGrid = (page: Page) =>
+  page.evaluate(() =>
+    getComputedStyle(document.documentElement).getPropertyValue('--color-grid').trim(),
   );
 
 test.beforeEach(async ({ page }) => {
@@ -163,8 +184,23 @@ test.describe('PNG-экспорт повторяет тему приложени
       );
       if (mode === 'light') expect(png.darkShare, 'доля тёмных пикселей').toBeLessThanOrEqual(0.1);
       else expect(png.darkShare, 'контроль: в тёмной теме тёмных много').toBeGreaterThan(0.5);
-      // Сетка есть: в углу без узлов есть точки. Цвет точек здесь НЕ закрепляется (см. отчёт: сейчас они чёрные).
+      // Сетка есть: в углу без узлов есть точки, и их цвет — --color-grid темы, как на экране (SSD-358).
       expect(png.gridInk, 'точки сетки в левом верхнем углу').toBeGreaterThan(0);
+      expectRgb(png.gridDot, GRID[mode], 'цвет точки сетки');
+      // контроль: ожидание отличается от чёрного и от сетки другой темы, значит проверка их различает
+      expect(Math.max(...GRID[mode]), 'сетка не чёрная').toBeGreaterThan(40);
+      expect(Math.abs(GRID[mode][0] - GRID[other][0])).toBeGreaterThan(60);
+      expect(await liveGrid(page), 'живая переменная сетки совпадает с ожиданием').toBe(
+        mode === 'light' ? '#c3c9d2' : '#343a44',
+      );
+      // захват идёт по листу вне экрана: живой холст он не трогает, инлайн-заливки там нет; контроль — кружки найдены
+      const dots = await page.evaluate(() =>
+        [...document.querySelectorAll<SVGElement>('.react-flow pattern circle')].map((c) =>
+          c.getAttribute('style') ?? '',
+        ),
+      );
+      expect(dots.length, 'контроль: кружок сетки в живом холсте найден').toBeGreaterThan(0);
+      dots.forEach((s) => expect(s, 'инлайн-стиль кружка после экспорта').not.toMatch(/fill|stroke/));
       expect(png.stampInk, 'штамп в правом нижнем углу').toBeGreaterThan(0);
       expect(png.controlInk, 'контроль: в левом нижнем углу листа пусто').toBe(0);
     });
@@ -181,6 +217,9 @@ test.describe('PNG-экспорт повторяет тему приложени
     const second = await analyse(page, files[files.length - 1]!.bytes, CANVAS.dark);
     expectRgb(first.corner, CANVAS.light, 'первый экспорт, светлая тема');
     expectRgb(second.corner, CANVAS.dark, 'второй экспорт, тёмная тема');
+    // точки второго экспорта — сетка тёмной темы, а не залипшая заливка первого захвата
+    expectRgb(first.gridDot, GRID.light, 'первый экспорт, точка сетки');
+    expectRgb(second.gridDot, GRID.dark, 'второй экспорт, точка сетки');
   });
 
   for (const scheme of ['light', 'dark'] as const) {

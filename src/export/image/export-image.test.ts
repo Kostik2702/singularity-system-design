@@ -230,3 +230,58 @@ describe('exportElementToSvg', () => {
     expect((error as Error).cause).toBe(original);
   });
 });
+
+// SSD-358: the grid dots sit in an SVG <pattern> and are painted by a stylesheet rule only; html-to-image
+// does not carry that rule into the picture, so the paint has to be inline while it captures.
+describe('the paint of shapes inside an SVG pattern', () => {
+  const DOT_COLOR = 'rgb(195, 201, 210)';
+  let style: HTMLStyleElement;
+  let dot: SVGCircleElement;
+  let outside: SVGCircleElement;
+
+  beforeEach(() => {
+    style = document.createElement('style');
+    style.textContent = '.dots { fill: rgb(195, 201, 210); }';
+    document.head.appendChild(style);
+    element.innerHTML =
+      '<svg><pattern id="p"><circle class="dots" id="dot"></circle></pattern><circle class="dots" id="outside"></circle></svg>';
+    dot = element.querySelector<SVGCircleElement>('#dot')!;
+    outside = element.querySelector<SVGCircleElement>('#outside')!;
+  });
+
+  afterEach(() => style.remove());
+
+  it('PNG: the dot has its resolved fill inline at capture time, and the element is left as it was', async () => {
+    const seen: string[] = [];
+    vi.mocked(toPng).mockImplementation(async () => {
+      seen.push(dot.style.getPropertyValue('fill'));
+      return `data:image/png;base64,${PNG_BASE64}`;
+    });
+    await exportElementToPng(element);
+    expect(seen).toEqual([DOT_COLOR]);
+    expect(dot.getAttribute('style') ?? '').not.toContain('fill');
+  });
+
+  it('SVG: the same', async () => {
+    const seen: string[] = [];
+    vi.mocked(toSvg).mockImplementation(async () => {
+      seen.push(dot.style.getPropertyValue('fill'));
+      return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(SVG_TEXT)}`;
+    });
+    await exportElementToSvg(element);
+    expect(seen).toEqual([DOT_COLOR]);
+    expect(dot.getAttribute('style') ?? '').not.toContain('fill');
+  });
+
+  it('a shape outside a pattern is not touched; an own inline fill comes back after a failed capture', async () => {
+    dot.style.setProperty('fill', 'red');
+    const seen: string[] = [];
+    vi.mocked(toPng).mockImplementation(async () => {
+      seen.push(outside.style.getPropertyValue('fill'));
+      throw new Error('boom');
+    });
+    await expect(exportElementToPng(element)).rejects.toThrow(/PNG/);
+    expect(seen).toEqual(['']);
+    expect(dot.style.getPropertyValue('fill')).toBe('red');
+  });
+});
