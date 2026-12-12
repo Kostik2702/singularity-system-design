@@ -154,6 +154,7 @@ test.describe('язык: применяется сразу и сохраняет
   test('P12, P21: язык виден в редакторе; данные и имена типов не переведены', async ({ page }) => {
     await gotoProjects(page);
     await createProject(page, 'Chat');
+    await backToProjects(page);
     await openProject(page, row(page, 'Chat'));
     await drawPair(page, 'Gateway-A', 'Billing-B');
     await backToProjects(page);
@@ -245,6 +246,7 @@ test.describe('тема: применяется сразу и сохраняет
   test('P16: тема действует и в редакторе', async ({ page }) => {
     await gotoProjects(page);
     await createProject(page, 'Chat');
+    await backToProjects(page);
     await openSettings(page);
     await chooseTheme(page, 'en', 'light');
     await closeSettings(page);
@@ -284,6 +286,7 @@ test.describe('автосохранение и отрицательные слу
   }) => {
     await gotoProjects(page);
     await createProject(page, 'Chat');
+    await backToProjects(page);
     await openSettings(page);
     await expect(autosaveSwitch(page)).toHaveAttribute('aria-checked', 'true');
     await autosaveSwitch(page).click();

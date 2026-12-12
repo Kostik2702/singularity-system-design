@@ -100,17 +100,27 @@ export async function gotoProjects(page: Page, url = PERSIST_URL): Promise<void>
   await expect(tid(page, 'create-project')).toBeVisible();
 }
 
+/**
+ * Создаёт проект через окно «New project» (Enter в поле). Новый проект открывается сам (A-12, SSD-348):
+ * хелпер ждёт редактор этого проекта без схем, экрана проектов уже нет. Сценарий, которому нужен список,
+ * возвращается к нему явно — `backToProjects`.
+ */
 export async function createProject(page: Page, name: string): Promise<void> {
-  const before = await rows(page).count();
   await tid(page, 'create-project').click();
   await page.getByRole('dialog').locator('input').fill(name);
   await page.keyboard.press('Enter');
-  await expect(rows(page)).toHaveCount(before + 1);
+  await expect(tid(page, 'editor-no-sheet')).toHaveAttribute('data-kind', 'empty');
+  await expect(tid(page, 'create-project')).toHaveCount(0);
 }
 
-/** Открывает проект; если в нём нет схем — создаёт первую. Ждёт лист. */
+/** Открывает проект строкой списка; если в нём нет схем — создаёт первую. Ждёт лист. */
 export async function openProject(page: Page, rowLocator: Locator): Promise<void> {
   await rowLocator.click();
+  await openSheet(page);
+}
+
+/** В уже открытом проекте: ждёт лист; если схем нет — создаёт первую. */
+export async function openSheet(page: Page): Promise<void> {
   await expect(tid(page, 'title-block').or(tid(page, 'create-first-schema'))).toBeVisible();
   if (await tid(page, 'create-first-schema').isVisible()) {
     await tid(page, 'create-first-schema').click();

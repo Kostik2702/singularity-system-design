@@ -162,12 +162,10 @@ describe('navigation', () => {
     await userEvent.click(await screen.findByTestId('create-project'));
     await userEvent.type(screen.getByLabelText('Project name'), 'Alpha');
     await userEvent.keyboard('{Enter}');
-    const row = await screen.findByTestId('project-row');
-    // Creating a project does not open it.
-    expect(screen.getByRole('heading', { name: 'Projects' })).toBeTruthy();
-    await userEvent.click(row);
-    expect(await screen.findByTestId('editor-no-sheet')).toBeTruthy();
+    // A-12 (SSD-348): a created project opens at once, with no click on its row.
+    expect((await screen.findByTestId('editor-no-sheet')).getAttribute('data-kind')).toBe('empty');
     expect(screen.queryByRole('heading', { name: 'Projects' })).toBeNull();
+    expect(screen.queryByTestId('project-row')).toBeNull();
     // A sheet makes the top bar show the project name: it is the editor of THIS project.
     await userEvent.click(screen.getByTestId('create-first-schema'));
     const back = await screen.findByRole('button', { name: /Alpha\s+Back to projects/ });

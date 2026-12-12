@@ -67,10 +67,65 @@ async function createViaDialog(name: string, submitWith: 'button' | 'enter' = 'b
 describe('ProjectsScreen: список', () => {
   it('пустая корневая папка (первый запуск): приглашение, ни одной строки, без ошибки', async () => {
     setup();
-    expect(await screen.findByText('No projects yet. Create your first one.')).toBeTruthy();
+    expect(await screen.findByText('Your projects will appear here')).toBeTruthy();
     expect(rows()).toHaveLength(0);
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByTestId('create-project')).toBeTruthy();
+    const empty = screen.getByTestId('projects-empty');
+    expect(
+      within(empty).getByText(
+        'A project is a set of diagrams. Create your first one and start drawing.',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText('Each project is a folder of diagrams on your disk.')).toBeTruthy();
+  });
+
+  it('пустое состояние: кнопка внутри блока открывает тот же диалог; фокус на ней', async () => {
+    setup();
+    const inBlock = await within(await screen.findByTestId('projects-empty')).findByRole('button', {
+      name: 'New project',
+    });
+    await waitFor(() => expect(document.activeElement).toBe(inBlock));
+    await userEvent.click(inBlock);
+    expect(within(screen.getByRole('dialog')).getByLabelText('Project name')).toBeTruthy();
+  });
+
+  it('пока список читается: «Loading projects…», блока папки ещё нет; после загрузки он есть, пояснение про смену папки видно', async () => {
+    const storage = new MemoryStorage();
+    await createProject(storage, ROOT, 'Alpha');
+    setup({ storage });
+    expect(screen.getByText('Loading projects…')).toBeTruthy();
+    expect(screen.queryByTestId('projects-root')).toBeNull();
+    await screen.findByText(/Alpha/);
+    expect(screen.queryByText('Loading projects…')).toBeNull();
+    expect(screen.getByTestId('projects-root')).toBeTruthy();
+    expect(screen.getByTestId('projects-folder-note').textContent).toContain(
+      'Changing the folder does not move projects',
+    );
+  });
+
+  it('фокус после загрузки на первой открываемой строке (сломанная выше не берётся), не на body', async () => {
+    const storage = new MemoryStorage();
+    await createProject(storage, ROOT, 'Alpha');
+    await storage.mkdir(storage.join(ROOT, 'broken'));
+    await storage.writeText(storage.join(ROOT, 'broken', 'project.json'), '{ not json');
+    setup({ storage });
+    await waitFor(() => expect(rows()).toHaveLength(2));
+    const alpha = rows().find((r) => r.textContent?.includes('Alpha'))!;
+    await waitFor(() => expect(document.activeElement).toBe(alpha));
+  });
+
+  it('недавние сверху: проект, изменённый позже, стоит выше', async () => {
+    const storage = new MemoryStorage();
+    const at = (iso: string) => ({ now: () => new Date(iso) });
+    await createProject(storage, ROOT, 'Old', at('2026-01-01T00:00:00Z'));
+    await createProject(storage, ROOT, 'Fresh', at('2026-02-01T00:00:00Z'));
+    setup({ storage });
+    await waitFor(() => expect(rows()).toHaveLength(2));
+    expect(rows().map((r) => r.textContent)).toEqual([
+      expect.stringContaining('Fresh'),
+      expect.stringContaining('Old'),
+    ]);
   });
 
   async function seedCounts(storage: MemoryStorage) {
@@ -142,48 +197,89 @@ describe('ProjectsScreen: список', () => {
 });
 
 describe('ProjectsScreen: создание', () => {
-  it('создаёт проект, он появляется в списке и сам не открывается; в хранилище есть project.json', async () => {
+  it('создаёт проект и сразу открывает его (onOpen с созданным проектом); в хранилище есть project.json', async () => {
     const { storage, onOpen } = setup();
-    await screen.findByText('No projects yet. Create your first one.');
+    await screen.findByText('Your projects will appear here');
     await createViaDialog('  My project  ');
-    await waitFor(() => expect(rows()).toHaveLength(1));
-    expect(rows()[0]!.textContent).toContain('My project');
+    await waitFor(() => expect(onOpen).toHaveBeenCalledTimes(1));
+    const opened = onOpen.mock.calls[0]![0] as { dir: string; manifest: { name: string } };
+    expect(opened.manifest.name).toBe('My project');
+    expect(opened.dir).toBe(storage.join(ROOT, 'my-project'));
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.queryByText('No projects yet. Create your first one.')).toBeNull();
-    expect(onOpen).not.toHaveBeenCalled();
     const entries = await storage.list(ROOT);
     expect(entries).toHaveLength(1);
     expect(await storage.exists(storage.join(ROOT, entries[0]!.name, 'project.json'))).toBe(true);
   });
 
-  it('Enter в поле создаёт проект', async () => {
-    setup();
-    await screen.findByText('No projects yet. Create your first one.');
+  it('Enter в поле тоже создаёт и открывает проект', async () => {
+    const { onOpen } = setup();
+    await screen.findByText('Your projects will appear here');
     await createViaDialog('Via enter', 'enter');
-    await waitFor(() => expect(rows()).toHaveLength(1));
-    expect(rows()[0]!.textContent).toContain('Via enter');
+    await waitFor(() => expect(onOpen).toHaveBeenCalledTimes(1));
+    expect((onOpen.mock.calls[0]![0] as { manifest: { name: string } }).manifest.name).toBe(
+      'Via enter',
+    );
   });
 
-  it('пустое название и название из пробелов: кнопка выключена, Enter ничего не создаёт', async () => {
-    const { storage } = setup();
-    await screen.findByText('No projects yet. Create your first one.');
+  it('пустое название и название из пробелов: кнопка выключена; Enter показывает «Enter a name» с aria-invalid, ввод символа убирает; ничего не создаётся', async () => {
+    const { storage, onOpen } = setup();
+    await screen.findByText('Your projects will appear here');
     await userEvent.click(screen.getByTestId('create-project'));
     const dialog = screen.getByRole('dialog');
     const create = within(dialog).getByRole('button', { name: 'Create' });
+    const field = within(dialog).getByLabelText('Project name');
     expect((create as HTMLButtonElement).disabled).toBe(true);
-    await userEvent.type(within(dialog).getByLabelText('Project name'), '   ');
+    expect(field.getAttribute('aria-invalid')).toBeNull();
+    await userEvent.type(field, '   ');
     expect((create as HTMLButtonElement).disabled).toBe(true);
     await userEvent.keyboard('{Enter}');
+    expect(within(dialog).getByRole('alert').textContent).toBe('Enter a name');
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    expect(field.getAttribute('aria-describedby')).toBe(within(dialog).getByRole('alert').id);
+    await userEvent.type(field, 'x');
+    expect(within(dialog).queryByRole('alert')).toBeNull();
+    expect(field.getAttribute('aria-invalid')).toBeNull();
+    await userEvent.clear(field);
     await userEvent.click(create);
     expect(screen.getByRole('dialog')).toBeTruthy();
-    expect(rows()).toHaveLength(0);
+    expect(onOpen).not.toHaveBeenCalled();
     expect(await storage.exists(ROOT)).toBe(false);
+  });
+
+  it('повтор имени (без учёта регистра и краевых пробелов): предупреждение, «Create» активна, создание удаётся; для уникального имени и имени сломанного проекта предупреждения нет', async () => {
+    const storage = new MemoryStorage();
+    await createProject(storage, ROOT, 'Shop');
+    await storage.mkdir(storage.join(ROOT, 'broken'));
+    await storage.writeText(storage.join(ROOT, 'broken', 'project.json'), '{ not json');
+    const { onOpen } = setup({ storage });
+    await screen.findByText(/Shop/);
+    await userEvent.click(screen.getByTestId('create-project'));
+    const dialog = screen.getByRole('dialog');
+    const field = within(dialog).getByLabelText('Project name');
+    const warning = 'A project with this name already exists. Another one will be created.';
+    await userEvent.type(field, 'sHOP ');
+    expect(within(dialog).getByText(warning)).toBeTruthy();
+    expect(field.getAttribute('aria-describedby')).toBe(within(dialog).getByText(warning).id);
+    expect(
+      (within(dialog).getByRole('button', { name: 'Create' }) as HTMLButtonElement).disabled,
+    ).toBe(false);
+    await userEvent.clear(field);
+    await userEvent.type(field, 'Unique');
+    expect(within(dialog).queryByText(warning)).toBeNull();
+    await userEvent.clear(field);
+    await userEvent.type(field, 'broken');
+    expect(within(dialog).queryByText(warning)).toBeNull();
+    await userEvent.clear(field);
+    await userEvent.type(field, 'shop');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Create' }));
+    await waitFor(() => expect(onOpen).toHaveBeenCalledTimes(1));
+    expect(await storage.exists(storage.join(ROOT, 'shop-2', 'project.json'))).toBe(true);
   });
 
   it('сбой записи: ошибка в role=alert внутри окна, окно остаётся, проекта нет', async () => {
     const storage = new MemoryStorage();
     setup({ storage });
-    await screen.findByText('No projects yet. Create your first one.');
+    await screen.findByText('Your projects will appear here');
     storage.failNextWrite();
     await createViaDialog('Doomed');
     const alert = await within(screen.getByRole('dialog')).findByRole('alert');
@@ -206,28 +302,6 @@ describe('ProjectsScreen: открытие', () => {
     row.focus();
     await userEvent.keyboard('{Enter}');
     expect(onOpen).toHaveBeenCalledTimes(2);
-  });
-
-  it('создание нового проекта не открывает ни его, ни соседей; открытие после этого идёт с нужным проектом', async () => {
-    const storage = new MemoryStorage();
-    await createProject(storage, ROOT, 'Alpha');
-    const { onOpen } = setup({ storage });
-    await screen.findAllByTestId('project-row');
-    await createViaDialog('Beta');
-    await waitFor(() => expect(rows()).toHaveLength(2));
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(rows().map((r) => r.textContent)).toEqual([
-      expect.stringContaining('Alpha'),
-      expect.stringContaining('Beta'),
-    ]);
-    expect(await storage.exists(storage.join(ROOT, 'beta', 'project.json'))).toBe(true);
-    expect(onOpen).not.toHaveBeenCalled();
-    // The spy is live: a click after the creation reaches it, with the clicked project.
-    await userEvent.click(rows()[0]!);
-    expect(onOpen).toHaveBeenCalledTimes(1);
-    expect((onOpen.mock.calls[0]![0] as { manifest: { name: string } }).manifest.name).toBe(
-      'Alpha',
-    );
   });
 });
 
@@ -328,7 +402,7 @@ describe('ProjectsScreen: папка проектов', () => {
 
   it('неудачное сохранение настройки: сообщение в role=alert, новый путь остаётся применённым (как в реальном контексте)', async () => {
     setup({ pick: '/other', saveResult: { ok: false, error: new Error('disk') } });
-    await screen.findByText('No projects yet. Create your first one.');
+    await screen.findByText('Your projects will appear here');
     await userEvent.click(screen.getByRole('button', { name: 'Change folder' }));
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toBe('Could not save the new projects folder.');
@@ -374,13 +448,10 @@ describe('ProjectsScreen: одноимённые проекты', () => {
     expect(new Set(names).size).toBe(3);
   });
 
-  it('после появления одноимённого проекта папка появляется у обоих; название по-прежнему обрезается', async () => {
+  it('у одноимённых проектов папка у обоих; название по-прежнему обрезается', async () => {
     const storage = new MemoryStorage();
-    await createProject(storage, ROOT, 'Solo');
+    for (const name of ['Solo', 'Solo']) await createProject(storage, ROOT, name);
     setup({ storage });
-    await waitFor(() => expect(rows()).toHaveLength(1));
-    expect(folders(rows()[0]!)).toEqual([]);
-    await createViaDialog('Solo');
     await waitFor(() => expect(rows()).toHaveLength(2));
     for (const row of rows()) expect(folders(row)).toHaveLength(1);
     const name = within(rows()[0]!).getByText('Solo');

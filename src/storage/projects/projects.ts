@@ -38,6 +38,9 @@ export async function openProject(
  * One entry per folder of `root` that has a `project.json`; files and folders without one are skipped.
  * A project that cannot be read is an entry with `error`, the rest are unaffected. A missing `root` is the
  * first-run state and gives `[]`; any other failure to list `root` is an error.
+ *
+ * Order: projects by `manifest.updatedAt`, newest first (equal or unparsable dates by folder name); entries
+ * with an `error` come last, by folder name.
  */
 export async function listProjects(
   adapter: StorageAdapter,
@@ -59,7 +62,26 @@ export async function listProjects(
     const opened = await readProject(adapter, dir);
     entries.push(opened.ok ? opened.value : { dir, error: opened.error });
   }
-  return ok(entries);
+  return ok(entries.sort(compareListings));
+}
+
+const byFolderName = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+function updatedAtMs(listing: Project): number {
+  const ms = Date.parse(listing.manifest.updatedAt);
+  return Number.isNaN(ms) ? Number.NEGATIVE_INFINITY : ms;
+}
+
+function compareListings(a: ProjectListing, b: ProjectListing): number {
+  const aBroken = 'error' in a;
+  const bBroken = 'error' in b;
+  if (aBroken || bBroken) {
+    return aBroken === bBroken ? byFolderName(a.dir, b.dir) : aBroken ? 1 : -1;
+  }
+  const aMs = updatedAtMs(a);
+  const bMs = updatedAtMs(b);
+  if (aMs === bMs) return byFolderName(a.dir, b.dir);
+  return aMs < bMs ? 1 : -1;
 }
 
 /** Creates `root` if missing, then a folder named after `name` (see `slugify`) holding `project.json` and `schemas/`. */

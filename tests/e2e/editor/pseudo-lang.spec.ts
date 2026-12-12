@@ -76,11 +76,14 @@ test.describe('Строки не из переводов в псевдоязык
     await screen('проекты, окно создания');
     await page.getByRole('dialog').locator('input').fill('PseudoProject');
     await page.keyboard.press('Enter');
+    // A-12 (SSD-348): новый проект открывается сам; к списку — явно, последней кнопкой экрана без схем («К проектам»)
+    await expect(tid(page, 'create-first-schema')).toBeVisible();
+    await screen('проект без схем');
+    await tid(page, 'editor-no-sheet').getByRole('button').last().click();
     await expect(tid(page, 'project-row')).toHaveCount(1);
     await screen('проекты, список');
     await tid(page, 'project-row').click();
     await expect(tid(page, 'create-first-schema')).toBeVisible();
-    await screen('проект без схем');
     await tid(page, 'create-first-schema').click();
     await expect(tid(page, 'title-block')).toBeVisible();
     await screen('редактор, пустой лист');

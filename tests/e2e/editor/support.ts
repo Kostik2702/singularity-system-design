@@ -59,9 +59,8 @@ export async function openEmptySheet(
   await tid(page, 'create-project').click();
   await page.getByRole('dialog').locator('input').fill(project);
   await page.keyboard.press('Enter');
-  const row = tid(page, 'project-row').filter({ hasText: project });
-  await expect(row).toHaveCount(1);
-  await row.click();
+  // A-12 (SSD-348): новый проект открывается сам — сразу его редактор без схем, без щелчка по строке.
+  await expect(tid(page, 'editor-no-sheet')).toHaveAttribute('data-kind', 'empty');
   await tid(page, 'create-first-schema').click();
   await expect(tid(page, 'title-block')).toBeVisible();
   await expect(canvasOf(page)).toBeVisible();

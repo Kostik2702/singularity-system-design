@@ -7,6 +7,7 @@ import {
   chooseLanguage,
   chooseTheme,
   closeSettings,
+  backToProjects,
   createProject,
   describeViolations,
   drawPair,
@@ -38,6 +39,7 @@ for (const theme of THEMES) {
   test(`A1: экран проектов, тема ${theme}: нет serious/critical`, async ({ page }, info) => {
     await gotoProjects(page);
     await createProject(page, 'Chat'); // непустой список: строки проекта тоже сканируются
+    await backToProjects(page);
     await openSettings(page);
     await chooseTheme(page, 'en', theme);
     await closeSettings(page);
@@ -61,6 +63,7 @@ for (const theme of THEMES) {
   }, info) => {
     await gotoProjects(page);
     await createProject(page, 'Chat');
+    await backToProjects(page);
     await openSettings(page);
     await chooseTheme(page, 'en', theme);
     await closeSettings(page);

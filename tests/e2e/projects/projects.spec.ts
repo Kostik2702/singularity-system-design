@@ -15,11 +15,14 @@ import {
 } from './support';
 
 test.describe('проекты: сквозной сценарий', () => {
-  test('P1: свежий запуск — строк нет, созданный проект появляется в списке', async ({ page }) => {
+  test('P1: свежий запуск — строк нет, созданный проект открывается и после возврата есть в списке', async ({
+    page,
+  }) => {
     await gotoProjects(page);
     await expect(rows(page)).toHaveCount(0);
-    await expect(page.getByText('No projects yet. Create your first one.')).toBeVisible();
+    await expect(tid(page, 'projects-empty')).toContainText('Your projects will appear here');
     await createProject(page, 'Alpha project');
+    await backToProjects(page);
     await expect(row(page, 'Alpha project')).toHaveCount(1);
     await expect(rows(page)).toHaveCount(1);
   });
@@ -29,6 +32,7 @@ test.describe('проекты: сквозной сценарий', () => {
   }) => {
     await gotoProjects(page);
     await createProject(page, 'Chat');
+    await backToProjects(page);
     await openProject(page, row(page, 'Chat'));
     await drawPair(page, 'Gateway-A', 'Billing-B');
     await expect(nodes(page)).toHaveCount(2);
@@ -52,6 +56,7 @@ test.describe('проекты: сквозной сценарий', () => {
   }) => {
     await gotoProjects(page);
     await createProject(page, 'Chat');
+    await backToProjects(page);
     await openProject(page, row(page, 'Chat'));
     await drawPair(page, 'Gateway-A', 'Billing-B');
     await backToProjects(page);
@@ -68,7 +73,9 @@ test.describe('проекты: сквозной сценарий', () => {
   test('P4: данные двух проектов не смешиваются', async ({ page }) => {
     await gotoProjects(page);
     await createProject(page, 'One');
+    await backToProjects(page);
     await createProject(page, 'Two');
+    await backToProjects(page);
 
     await openProject(page, row(page, 'One'));
     await drawPair(page, 'One-A', 'One-B');
@@ -99,7 +106,9 @@ test.describe('проекты: сквозной сценарий', () => {
   test('P5: два проекта с одинаковым именем — две строки, данные не смешаны', async ({ page }) => {
     await gotoProjects(page);
     await createProject(page, 'Same');
+    await backToProjects(page);
     await createProject(page, 'Same');
+    await backToProjects(page);
     await expect(row(page, 'Same')).toHaveCount(2);
 
     await openProject(page, row(page, 'Same').first());
@@ -133,10 +142,12 @@ test.describe('проекты: сквозной сценарий', () => {
     await page.keyboard.press('Enter');
     await expect(dialog).toBeVisible();
     await expect(rows(page)).toHaveCount(0);
-    // контроль: непустое имя создаёт
+    // контроль: непустое имя создаёт, и проект открывается сам (A-12)
     await dialog.locator('input').fill('Real');
     await expect(create).toBeEnabled();
     await page.keyboard.press('Enter');
+    await expect(tid(page, 'editor-no-sheet')).toHaveAttribute('data-kind', 'empty');
+    await backToProjects(page);
     await expect(rows(page)).toHaveCount(1);
   });
 

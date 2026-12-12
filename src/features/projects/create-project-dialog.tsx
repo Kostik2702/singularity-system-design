@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { Button } from '../../ui/components/button';
 import { Dialog, DialogClose } from '../../ui/components/dialog';
@@ -6,36 +6,58 @@ import { Icon } from '../../ui/components/icon';
 import { Input } from '../../ui/components/input';
 import { useTranslation } from '../../i18n';
 import { createProject } from '../../storage/projects';
-import type { ProjectError } from '../../storage/projects';
+import type { Project, ProjectError } from '../../storage/projects';
 import { projectErrorText, useAppContext } from '../app-context';
+import { nameKey } from './same-names';
 import { alertClass } from './styles';
 
-export function CreateProjectDialog({ onCreated }: { onCreated(): void }) {
+export interface CreateProjectDialogProps {
+  /** Names of the projects that were read; a name equal to one of them (`nameKey`) gets a warning. */
+  existingNames: readonly string[];
+  onCreated(project: Project): void;
+  /** `data-testid` of the trigger button; a second trigger on the same screen needs its own. */
+  triggerTestId?: string;
+}
+
+export function CreateProjectDialog({
+  existingNames,
+  onCreated,
+  triggerTestId = 'create-project',
+}: CreateProjectDialogProps) {
   const { t } = useTranslation();
   const { storage, projectsRoot } = useAppContext();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [name, setName] = useState('');
   const [createError, setCreateError] = useState<ProjectError | null>(null);
+  const [nameMissing, setNameMissing] = useState(false);
+  const errorId = useId();
+  const duplicateId = useId();
 
   const canCreate = name.trim() !== '';
+  const duplicate =
+    canCreate && existingNames.some((existing) => nameKey(existing) === nameKey(name));
 
   const handleDialogChange = (open: boolean) => {
     setDialogOpen(open);
     if (!open) {
       setName('');
       setCreateError(null);
+      setNameMissing(false);
     }
   };
 
   const submit = async () => {
-    if (!canCreate) return;
+    if (!canCreate) {
+      setNameMissing(true);
+      return;
+    }
     const result = await createProject(storage, projectsRoot, name);
     if (!result.ok) {
       setCreateError(result.error);
       return;
     }
     handleDialogChange(false);
-    onCreated();
+    onCreated(result.value);
   };
 
   const onNameKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -52,7 +74,7 @@ export function CreateProjectDialog({ onCreated }: { onCreated(): void }) {
         <Button
           variant="primary"
           className="h-control-md px-3.5 font-semibold"
-          data-testid="create-project"
+          data-testid={triggerTestId}
         >
           <Icon name="plus" />
           {t('projects.createProject')}
@@ -74,12 +96,25 @@ export function CreateProjectDialog({ onCreated }: { onCreated(): void }) {
         label={t('projects.create.name')}
         value={name}
         autoFocus
+        aria-invalid={nameMissing || undefined}
+        aria-describedby={nameMissing ? errorId : duplicate ? duplicateId : undefined}
         onChange={(event) => {
           setName(event.target.value);
           setCreateError(null);
+          setNameMissing(false);
         }}
         onKeyDown={onNameKeyDown}
       />
+      {nameMissing ? (
+        <p id={errorId} role="alert" className={alertClass}>
+          {t('projects.create.nameRequired')}
+        </p>
+      ) : null}
+      {duplicate ? (
+        <p id={duplicateId} role="status" className="text-body text-muted">
+          {t('projects.create.duplicate')}
+        </p>
+      ) : null}
       {createError ? (
         <p role="alert" className={alertClass}>
           {projectErrorText(t, createError, 'write')}

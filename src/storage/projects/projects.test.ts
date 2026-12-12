@@ -212,12 +212,15 @@ describe('listProjects', () => {
     expect(unwrap(await listProjects(storage, ROOT))).toEqual([]);
   });
 
-  it('lists projects in folder-name order; a broken project and strangers do not hide the rest', async () => {
+  it('lists projects newest first by updatedAt; broken entries go last by folder name; strangers are skipped', async () => {
     const storage = new MemoryStorage();
-    const a = unwrap(await createProject(storage, ROOT, 'a', at(T0)));
-    const c = unwrap(await createProject(storage, ROOT, 'c', at(T1)));
+    const a = unwrap(await createProject(storage, ROOT, 'a', at(T1)));
+    const c = unwrap(await createProject(storage, ROOT, 'c', at(T3)));
+    const d = unwrap(await createProject(storage, ROOT, 'd', at(T2)));
     await storage.mkdir('/projects/b');
     await storage.writeText('/projects/b/project.json', 'not json at all');
+    await storage.mkdir('/projects/0-newer');
+    await storage.writeText('/projects/0-newer/project.json', '{ "formatVersion": 2 }');
     await storage.writeText('/projects/notes.txt', 'a stranger file');
     await storage.writeText('/projects/project.json', '{}'); // a file named like a manifest, in the root
     await storage.mkdir('/projects/empty-folder');
@@ -227,7 +230,13 @@ describe('listProjects', () => {
     const listing = unwrap(await listProjects(storage, ROOT));
 
     expect(listing).toEqual([
+      { dir: '/projects/c', manifest: c.manifest },
+      { dir: '/projects/d', manifest: d.manifest },
       { dir: '/projects/a', manifest: a.manifest },
+      {
+        dir: '/projects/0-newer',
+        error: expect.objectContaining({ code: 'newer_version' }),
+      },
       {
         dir: '/projects/b',
         error: {
@@ -236,7 +245,51 @@ describe('listProjects', () => {
           formatErrors: [{ code: 'invalid_json', message: expect.any(String) }],
         },
       },
-      { dir: '/projects/c', manifest: c.manifest },
+    ]);
+  });
+
+  it('puts projects with the same updatedAt in folder-name order', async () => {
+    const storage = new MemoryStorage();
+    for (const name of ['c', 'a', 'b']) await createProject(storage, ROOT, name, at(T1));
+    const listing = unwrap(await listProjects(storage, ROOT));
+    expect(listing.map((entry) => entry.dir)).toEqual([
+      '/projects/a',
+      '/projects/b',
+      '/projects/c',
+    ]);
+  });
+
+  it('puts a project saved later above one created earlier, whatever the folder names', async () => {
+    const storage = new MemoryStorage();
+    const a = unwrap(await createProject(storage, ROOT, 'a', at(T0)));
+    unwrap(await createProject(storage, ROOT, 'b', at(T1)));
+    const created = unwrap(await createSchema(storage, a, 'Overview', at(T1)));
+    const edited = { ...created.schema, nodes: [] } as SchemaFile;
+    unwrap(await saveSchema(storage, created.project, edited, at(T2)));
+
+    const listing = unwrap(await listProjects(storage, ROOT));
+
+    expect(listing.map((entry) => entry.dir)).toEqual(['/projects/a', '/projects/b']);
+    expect((listing[0] as Project).manifest.updatedAt).toBe(T2);
+  });
+
+  it('lists the project with an unparsable updatedAt after the dated ones, before the broken ones', async () => {
+    const storage = new MemoryStorage();
+    unwrap(await createProject(storage, ROOT, 'dated', at(T0)));
+    const odd = unwrap(await createProject(storage, ROOT, 'odd', at(T0)));
+    await storage.writeText(
+      '/projects/odd/project.json',
+      JSON.stringify({ ...odd.manifest, updatedAt: 'yesterday-ish' }),
+    );
+    await storage.mkdir('/projects/aaa-broken');
+    await storage.writeText('/projects/aaa-broken/project.json', 'nope');
+
+    const listing = unwrap(await listProjects(storage, ROOT));
+
+    expect(listing.map((entry) => entry.dir)).toEqual([
+      '/projects/dated',
+      '/projects/odd',
+      '/projects/aaa-broken',
     ]);
   });
 
@@ -275,12 +328,12 @@ describe('listProjects', () => {
     const result = await listProjects(storage, ROOT);
 
     expect(unwrap(result)).toEqual([
+      { dir: '/projects/c', manifest: c.manifest },
       { dir: '/projects/a', manifest: a.manifest },
       {
         dir: '/projects/b',
         error: { code: 'io', path: '/projects/b/project.json', storageCode: 'io' },
       },
-      { dir: '/projects/c', manifest: c.manifest },
     ]);
   });
 
