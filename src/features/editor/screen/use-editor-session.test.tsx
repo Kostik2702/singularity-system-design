@@ -73,7 +73,9 @@ describe('closing the window during an operation of the project', () => {
     const { storage, hook, ids, requestClose, onDisk } = await setup();
     const manifest = holdManifest(storage);
 
-    act(() => hook.result.current.rename(ids[0]!, 'Gamma'));
+    act(() => {
+      void hook.result.current.rename(ids[0]!, 'Gamma');
+    });
     await manifest.reached; // the schema file is written, the manifest is not
     const close = requestClose();
     await drainInAct();
@@ -95,7 +97,9 @@ describe('closing the window during an operation of the project', () => {
     const { storage, hook, requestClose, onDisk } = await setup();
     const manifest = holdManifest(storage);
 
-    act(() => hook.result.current.create('Gamma'));
+    act(() => {
+      void hook.result.current.create('Gamma');
+    });
     await manifest.reached;
     const close = requestClose();
     await drainInAct();
@@ -113,7 +117,9 @@ describe('closing the window during an operation of the project', () => {
     const { storage, hook, ids, requestClose, onDisk } = await setup();
     const manifest = holdManifest(storage);
 
-    act(() => hook.result.current.remove(ids[1]!));
+    act(() => {
+      void hook.result.current.remove(ids[1]!);
+    });
     await manifest.reached;
     const close = requestClose();
     await drainInAct();
@@ -131,7 +137,9 @@ describe('closing the window during an operation of the project', () => {
     const { storage, hook, requestClose } = await setup();
     // `create` first makes sure the open schema is saved: that wait is not a write in the queue yet
     const manifest = holdManifest(storage);
-    act(() => hook.result.current.create('Gamma'));
+    act(() => {
+      void hook.result.current.create('Gamma');
+    });
     const close = requestClose();
     await manifest.reached;
     await drainInAct();
@@ -147,7 +155,9 @@ describe('closing the window during an operation of the project', () => {
     const { storage, hook, ids, requestClose } = await setup();
     vi.spyOn(storage, 'readText').mockRejectedValue(new Error('disk gone'));
 
-    act(() => hook.result.current.rename(ids[0]!, 'Gamma'));
+    act(() => {
+      void hook.result.current.rename(ids[0]!, 'Gamma');
+    });
     const close = requestClose();
     await act(async () => {
       await close.result;
@@ -172,7 +182,9 @@ describe('a failed operation, as the close guard of the window sees it', () => {
     expect(hook.result.current.unsavedWork.operationError()).toBeNull();
     vi.spyOn(storage, 'readText').mockRejectedValue(new Error('disk gone'));
 
-    act(() => hook.result.current.rename(ids[0]!, 'Gamma'));
+    act(() => {
+      void hook.result.current.rename(ids[0]!, 'Gamma');
+    });
     await waitFor(() => expect(hook.result.current.notice?.kind).toBe('rename'));
     const first = hook.result.current.unsavedWork.operationError();
     expect(first).toBeInstanceOf(ProjectOpError);
@@ -180,7 +192,9 @@ describe('a failed operation, as the close guard of the window sees it', () => {
 
     vi.restoreAllMocks();
     storage.failOn('writeText');
-    act(() => hook.result.current.remove(ids[1]!));
+    act(() => {
+      void hook.result.current.remove(ids[1]!);
+    });
     await waitFor(() => expect(hook.result.current.notice?.kind).toBe('delete'));
     const second = hook.result.current.unsavedWork.operationError();
     expect(second).not.toBeNull();

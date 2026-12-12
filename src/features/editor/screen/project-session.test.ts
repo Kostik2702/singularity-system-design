@@ -430,6 +430,168 @@ describe('create, rename, remove', () => {
   });
 });
 
+describe('the result of create, rename and remove', () => {
+  it('ok: each resolves { ok: true } once the work is done and the state shows it', async () => {
+    const { session, ids } = await setup();
+
+    expect(await session.create('Gamma')).toEqual({ ok: true });
+    expect(state(session).project.manifest.schemas.map((e) => e.name)).toEqual([
+      'Alpha',
+      'Beta',
+      'Gamma',
+    ]);
+    expect(await session.rename(ids[0]!, 'Delta')).toEqual({ ok: true });
+    expect(state(session).project.manifest.schemas[0]?.name).toBe('Delta');
+    expect(await session.remove(ids[1]!)).toEqual({ ok: true });
+    expect(state(session).project.manifest.schemas.map((e) => e.name)).toEqual(['Delta', 'Gamma']);
+    expect(state(session).notice).toBeNull();
+    expect(session.unsavedWork.operationError()).toBeNull();
+  });
+
+  it('create that fails: resolves the error, and the notice and the close-guard error stay', async () => {
+    const { storage, session } = await setup();
+    storage.failOn('writeText', () => true, Infinity);
+
+    const result = await session.create('Gamma');
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error).not.toBeNull();
+    expect(state(session).notice).toEqual({ kind: 'create', error: result.error });
+    expect(session.unsavedWork.operationError()).toBeInstanceOf(ProjectOpError);
+    expect(state(session).busy).toBe(false);
+  });
+
+  it('rename that fails: resolves the error, and the notice and the close-guard error stay', async () => {
+    const { storage, session, ids } = await setup();
+    vi.spyOn(storage, 'readText').mockRejectedValue(new Error('disk gone'));
+
+    const result = await session.rename(ids[0]!, 'Gamma');
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error).not.toBeNull();
+    expect(state(session).notice).toEqual({ kind: 'rename', error: result.error });
+    expect(session.unsavedWork.operationError()).toBeInstanceOf(ProjectOpError);
+  });
+
+  it('remove that fails: resolves the error, the schema is still listed', async () => {
+    const { storage, session, ids } = await setup();
+    storage.failOn('writeText', () => true, Infinity);
+
+    const result = await session.remove(ids[1]!);
+
+    expect(result.ok).toBe(false);
+    expect(state(session).notice?.kind).toBe('delete');
+    expect(state(session).project.manifest.schemas).toHaveLength(2);
+  });
+
+  it('a failure is followed by a success on the same session: the retry resolves ok and clears the notice', async () => {
+    const { storage, session } = await setup();
+    storage.failOn('writeText', () => true, 1);
+    expect((await session.create('Gamma')).ok).toBe(false);
+    expect(state(session).project.manifest.schemas).toHaveLength(2);
+
+    expect(await session.create('Gamma')).toEqual({ ok: true });
+    expect(state(session).project.manifest.schemas.map((e) => e.name)).toEqual([
+      'Alpha',
+      'Beta',
+      'Gamma',
+    ]);
+    expect(state(session).notice).toBeNull();
+  });
+
+  it('refused while another operation runs: not done, no error, nothing written for it', async () => {
+    const { storage, session, ids } = await setup();
+    const file = holdSchemaFile(storage);
+    const running = session.rename(ids[0]!, 'Gamma');
+    await file.reached;
+    const writesBefore = storage.log.filter((c) => c.op === 'writeText').length;
+
+    expect(await session.create('Delta')).toEqual({ ok: false, error: null });
+    expect(await session.rename(ids[1]!, 'Other')).toEqual({ ok: false, error: null });
+    expect(await session.remove(ids[1]!)).toEqual({ ok: false, error: null });
+    expect(storage.log.filter((c) => c.op === 'writeText').length).toBe(writesBefore);
+
+    file.release();
+    expect(await running).toEqual({ ok: true });
+    expect(state(session).project.manifest.schemas.map((e) => e.name)).toEqual(['Gamma', 'Beta']);
+    expect(state(session).notice).toBeNull();
+  });
+
+  it('create twice in one tick: the first is done, the second is not done and is not an error', async () => {
+    const { session } = await setup();
+    const [first, second] = await Promise.all([session.create('Gamma'), session.create('Gamma')]);
+
+    expect(first).toEqual({ ok: true });
+    expect(second).toEqual({ ok: false, error: null });
+    expect(state(session).project.manifest.schemas).toHaveLength(3);
+  });
+
+  describe('with the question before the open schema is left', () => {
+    it('create waits for the answer: "cancel" is not done, nothing is created or marked failed', async () => {
+      const { session } = await setup();
+      edit(session, 'Edited');
+      const pending = session.create('Gamma');
+      await settleAll();
+      expect(state(session).leaveQuestion).not.toBeNull();
+
+      session.answerLeave('cancel');
+
+      expect(await pending).toEqual({ ok: false, error: null });
+      expect(state(session).project.manifest.schemas).toHaveLength(2);
+      expect(state(session).notice).toBeNull();
+      expect(session.unsavedWork.operationError()).toBeNull();
+    });
+
+    it('create waits for the answer: "save" resolves ok after the schema is made', async () => {
+      const { session } = await setup();
+      edit(session, 'Edited');
+      const pending = session.create('Gamma');
+      await settleAll();
+
+      session.answerLeave('save');
+
+      expect(await pending).toEqual({ ok: true });
+      expect(state(session).project.manifest.schemas).toHaveLength(3);
+    });
+
+    it('create after "save": a failed write is resolved as the error of the create', async () => {
+      const { storage, session } = await setup();
+      edit(session, 'Edited');
+      const pending = session.create('Gamma');
+      await settleAll();
+      storage.failOn('writeText', (path) => path.endsWith('/project.json'), Infinity);
+
+      session.answerLeave('discard');
+      const result = await pending;
+
+      expect(result.ok).toBe(false);
+      expect(state(session).notice?.kind).toBe('create');
+      expect(session.unsavedWork.operationError()).toBeInstanceOf(ProjectOpError);
+    });
+
+    it('a quiet save that fails asks, and the answer settles the promise (not before)', async () => {
+      const { storage, session } = await setup({ autosave: true });
+      edit(session, 'Edited');
+      storage.failOn('writeText', () => true, Infinity);
+      let done = false;
+      const pending = session.create('Gamma').then((result) => {
+        done = true;
+        return result;
+      });
+      await settleAll();
+      expect(state(session).leaveQuestion).not.toBeNull();
+      expect(done).toBe(false);
+
+      session.answerLeave('cancel');
+
+      expect(await pending).toEqual({ ok: false, error: null });
+      expect(state(session).project.manifest.schemas).toHaveLength(2);
+    });
+  });
+});
+
 describe('leave', () => {
   it('saves the unsaved schema, then calls onLeave once', async () => {
     const { session, onLeave, onDisk } = await setup();

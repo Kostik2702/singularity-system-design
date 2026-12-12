@@ -38,6 +38,13 @@ export interface LeaveQuestion {
   error: Error | null;
 }
 
+/**
+ * How create / rename / remove ended, for the caller that waits on it. `error` is null when the
+ * operation did not run to the end without failing: it was refused (another one is running) or the
+ * user answered "Cancel" to the question before leaving the open schema.
+ */
+export type OperationResult = { ok: true } | { ok: false; error: ProjectError | null };
+
 /** What the screen draws; a new object whenever one of the fields changes. */
 export interface ProjectSessionState {
   project: Project;
@@ -54,9 +61,9 @@ export interface ProjectSessionState {
 export interface ProjectSessionCommands {
   report(notice: Notice | null): void;
   select(id: string): void;
-  create(name: string): void;
-  rename(id: string, name: string): void;
-  remove(id: string): void;
+  create(name: string): Promise<OperationResult>;
+  rename(id: string, name: string): Promise<OperationResult>;
+  remove(id: string): Promise<OperationResult>;
   /**
    * Leaves the project screen. Changes that would be lost (autosave off, or a write that failed) are
    * asked about first (`leaveQuestion`); otherwise it saves what is unsaved, then calls `onLeave`.
@@ -219,10 +226,14 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
     return true;
   };
 
-  /** A failed create / rename / delete: the notice for the screen, and the record for the close guard. */
-  const failOperation = (kind: 'create' | 'rename' | 'delete', error: ProjectError) => {
+  /** A failed create / rename / delete: the notice for the screen, and the record for the close guard; the result for the caller. */
+  const failOperation = (
+    kind: 'create' | 'rename' | 'delete',
+    error: ProjectError,
+  ): OperationResult => {
     operationFailure = new ProjectOpError(error);
     setState({ notice: { kind, error } });
+    return { ok: false, error };
   };
 
   /** Writes the unsaved changes of the session; false when some are left. */
@@ -263,40 +274,69 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
   };
 
   /**
+   * `exclusive` for a task with a result. `null` when the task did not run: another operation was running.
+   * Started in the same tick (`exclusive` takes the `busy` flag before its first wait).
+   */
+  const attempt = async <T>(task: () => Promise<T>): Promise<T | null> => {
+    let result = null as T | null;
+    await exclusive(async () => {
+      result = await task();
+    });
+    return result;
+  };
+
+  /** A failed create / rename / delete as seen by the caller; `null` (not done, no error) when it did not run. */
+  const outcome = (done: OperationResult | null): OperationResult =>
+    done ?? { ok: false, error: null };
+
+  /**
    * Runs `go` (the way out of the open schema) after the question of its unsaved changes is settled.
    * Autosave off and something unsaved: ask. Otherwise save quietly, and ask only when that fails (the
    * error goes into the question). The question is asked OUTSIDE `exclusive`: `flush` of the window
    * waits for the running operation, and an operation that waits for an answer would hang the close.
    * An answer starts its operation in the same breath (`answerLeave` calls `exclusive` at once), so
    * no moment exists where the answer is given and `operation` does not hold it yet.
+   * Settles with what `go` returned, or `null` when `go` did not run (busy, "Cancel", unsaved changes left).
    */
-  const depart = (go: (discard: boolean) => Promise<void> | void) => {
-    if (state.busy || state.leaveQuestion !== null) return;
-    const ask = (error: Error | null) =>
-      askLeave(error, (answer) => {
-        if (answer === 'cancel') return;
-        void exclusive(async () => {
-          const discard = answer === 'discard';
-          if (!discard && !(await saved(state.session))) {
-            setState({ notice: { kind: 'unsaved' } });
-            return;
-          }
-          await go(discard);
-        });
-      });
-    const current = state.session;
-    if (current !== null && !callbacks.getAutosave() && current.persistence.hasUnsavedChanges()) {
-      ask(null);
-      return;
-    }
-    void exclusive(async () => {
-      if (await saved(current)) {
-        await go(false);
+  const depart = <T = void>(go: (discard: boolean) => Promise<T> | T): Promise<T | null> =>
+    new Promise((resolve) => {
+      if (state.busy || state.leaveQuestion !== null) {
+        resolve(null);
         return;
       }
-      ask(current?.persistence.lastError ?? null);
+      const ask = (error: Error | null) =>
+        askLeave(error, (answer) => {
+          if (answer === 'cancel') {
+            resolve(null);
+            return;
+          }
+          resolve(
+            attempt(async () => {
+              const discard = answer === 'discard';
+              if (!discard && !(await saved(state.session))) {
+                setState({ notice: { kind: 'unsaved' } });
+                return null;
+              }
+              return await go(discard);
+            }),
+          );
+        });
+      const current = state.session;
+      if (current !== null && !callbacks.getAutosave() && current.persistence.hasUnsavedChanges()) {
+        ask(null);
+        return;
+      }
+      // when the quiet save fails the question is asked, and its answer settles the promise
+      let asked = false;
+      void attempt(async () => {
+        if (await saved(current)) return await go(false);
+        asked = true;
+        ask(current?.persistence.lastError ?? null);
+        return null;
+      }).then((done) => {
+        if (!asked) resolve(done);
+      });
     });
-  };
 
   const unsavedWork: ProjectSessionCommands['unsavedWork'] = {
     hasUnsavedChanges: () => {
@@ -358,49 +398,51 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
     select: (id) => {
       if (state.session?.schemaId === id) return;
       // the old schema is gone from the editor after the switch: whatever must be saved is decided first
-      depart(async () => {
+      void depart(async () => {
         await open(id);
       });
     },
-    create: (name) =>
-      depart(async () => {
-        const result = await queue.change(
-          (current) => createSchema(storage, current, name),
-          (value) => value.project,
-        );
-        if (!result.ok) {
-          failOperation('create', result.error);
-          return;
-        }
-        install(makeSession(result.value.schema));
-      }),
-    rename: (id, name) =>
-      void exclusive(async () => {
-        const result = await queue.change(
-          (current) => renameSchema(storage, current, id, name),
-          (value) => value,
-        );
-        if (!result.ok) failOperation('rename', result.error);
-      }),
-    remove: (id) =>
-      void exclusive(async () => {
-        const before = queue.project().manifest.schemas;
-        const index = before.findIndex((e) => e.id === id);
-        const result = await queue.change(
-          (current) => deleteSchema(storage, current, id),
-          (value) => value,
-        );
-        if (!result.ok) {
-          failOperation('delete', result.error);
-          return;
-        }
-        if (state.session?.schemaId !== id) return;
-        // the next schema, or the previous one when the deleted one was last
-        const neighbour = before[index + 1] ?? before[index - 1];
-        if (neighbour === undefined || !(await open(neighbour.id))) install(null);
-      }),
+    create: async (name) =>
+      outcome(
+        await depart<OperationResult>(async () => {
+          const result = await queue.change(
+            (current) => createSchema(storage, current, name),
+            (value) => value.project,
+          );
+          if (!result.ok) return failOperation('create', result.error);
+          install(makeSession(result.value.schema));
+          return { ok: true };
+        }),
+      ),
+    rename: async (id, name) =>
+      outcome(
+        await attempt<OperationResult>(async () => {
+          const result = await queue.change(
+            (current) => renameSchema(storage, current, id, name),
+            (value) => value,
+          );
+          return result.ok ? { ok: true } : failOperation('rename', result.error);
+        }),
+      ),
+    remove: async (id) =>
+      outcome(
+        await attempt<OperationResult>(async () => {
+          const before = queue.project().manifest.schemas;
+          const index = before.findIndex((e) => e.id === id);
+          const result = await queue.change(
+            (current) => deleteSchema(storage, current, id),
+            (value) => value,
+          );
+          if (!result.ok) return failOperation('delete', result.error);
+          if (state.session?.schemaId !== id) return { ok: true };
+          // the next schema, or the previous one when the deleted one was last
+          const neighbour = before[index + 1] ?? before[index - 1];
+          if (neighbour === undefined || !(await open(neighbour.id))) install(null);
+          return { ok: true };
+        }),
+      ),
     leave: () =>
-      depart((discard) => {
+      void depart((discard) => {
         const current = state.session;
         if (discard && current !== null) discarded.add(current.key);
         // The way out is decided. A failed save returned before and left the screen editable.

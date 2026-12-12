@@ -1036,7 +1036,7 @@ describe('retry after the editor screen failed', () => {
     await crashAndRetry();
     await screen.findByTestId('title-block');
     await userEvent.click(screen.getByTestId('create-schema'));
-    await userEvent.type(screen.getByLabelText('Diagram name'), 'Second{Enter}');
+    await userEvent.keyboard('Second{Enter}');
     await waitFor(() => expect(schemaNames()).toHaveLength(2));
     const manifest = await manifestOf(storage, dir);
     expect(manifest.schemas.map((e) => e.name)).toEqual(['Diagram 1', 'Second']);

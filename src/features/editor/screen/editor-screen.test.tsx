@@ -838,7 +838,7 @@ describe('EditorScreen: creating, renaming, deleting', () => {
   it('creates a schema from the list and opens it', async () => {
     const { user } = await open(['Alpha'], true);
     await user.click(screen.getByTestId('create-schema'));
-    await user.type(screen.getByLabelText('Diagram name'), 'Beta{Enter}');
+    await user.keyboard('Beta{Enter}');
     await waitFor(() => expect(activeName()).toBe('Beta'));
     expect(screen.getByTestId('title-block-sheet').textContent).toBe('2 of 2');
   });
@@ -847,7 +847,7 @@ describe('EditorScreen: creating, renaming, deleting', () => {
     const { storage, user } = await open(['Alpha'], false);
     await addNode(user);
     await user.click(screen.getByTestId('create-schema'));
-    await user.type(screen.getByLabelText('Diagram name'), 'Beta{Enter}');
+    await user.keyboard('Beta{Enter}');
     await answer(user, 'save');
     await waitFor(() => expect(activeName()).toBe('Beta'));
     const saved = JSON.parse(await storage.readText('/p/chat/schemas/alpha.json'));
@@ -860,7 +860,7 @@ describe('EditorScreen: creating, renaming, deleting', () => {
     await addNode(user);
     failSchemaWrites(storage);
     await user.click(screen.getByTestId('create-schema'));
-    await user.type(screen.getByLabelText('Diagram name'), 'Beta{Enter}');
+    await user.keyboard('Beta{Enter}');
     await answer(user, 'save');
     const message = await screen.findByText(/Unsaved changes could not be saved/);
     expect(message.closest('[role="alert"]')).not.toBeNull();
