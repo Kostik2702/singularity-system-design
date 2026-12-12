@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('html-to-image', () => ({ toPng: vi.fn(), toSvg: vi.fn() }));
+vi.mock('html-to-image', () => ({ toPng: vi.fn(), toSvg: vi.fn(), getFontEmbedCSS: vi.fn() }));
 
-import { toPng, toSvg } from 'html-to-image';
+import { getFontEmbedCSS, toPng, toSvg } from 'html-to-image';
 import { exportElementToPng, exportElementToSvg } from './index';
 
 // 1x1 transparent PNG; the expected bytes are written by hand, not derived from the code under test.
@@ -18,6 +18,12 @@ const PNG_BYTES = [
 
 const SVG_TEXT =
   '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><text>Привет, Chat Server — 日本語</text></svg>';
+
+// html-to-image copies the resolved display (`flow-root` for a clamped box) and loses `-webkit-box`, so the
+// clone shows no ellipsis; this rule, shipped in the picture's own <style>, puts `-webkit-box` back.
+const CLAMP_RULE =
+  '[style*="-webkit-line-clamp: "]:not([style*="-webkit-line-clamp: none"]){display:-webkit-box!important}';
+const EMBED_CSS = `FONTS\n${CLAMP_RULE}`;
 
 let element: HTMLElement;
 
@@ -44,6 +50,7 @@ beforeEach(() => {
   element = document.createElement('div');
   document.body.appendChild(element);
   document.documentElement.style.setProperty('--color-canvas', ' #1a1d22 ');
+  vi.mocked(getFontEmbedCSS).mockResolvedValue('FONTS');
   vi.mocked(toPng).mockResolvedValue(`data:image/png;base64,${PNG_BASE64}`);
   vi.mocked(toSvg).mockResolvedValue(
     `data:image/svg+xml;charset=utf-8,${encodeURIComponent(SVG_TEXT)}`,
@@ -62,10 +69,14 @@ describe('exportElementToPng', () => {
     const bytes = await exportElementToPng(element, { backgroundColor: '#ffffff' });
     expect(decodeEcho(bytes)).toEqual({
       sameElement: true,
-      options: { backgroundColor: '#ffffff', pixelRatio: 2 },
+      options: { backgroundColor: '#ffffff', pixelRatio: 2, fontEmbedCSS: EMBED_CSS },
     });
     expect(toPng).toHaveBeenCalledTimes(1);
-    expect(toPng).toHaveBeenCalledWith(element, { backgroundColor: '#ffffff', pixelRatio: 2 });
+    expect(toPng).toHaveBeenCalledWith(element, {
+      backgroundColor: '#ffffff',
+      pixelRatio: 2,
+      fontEmbedCSS: EMBED_CSS,
+    });
   });
 
   it('takes the sheet color from --color-canvas when no color is passed', async () => {
@@ -73,7 +84,7 @@ describe('exportElementToPng', () => {
     const bytes = await exportElementToPng(element);
     expect(decodeEcho(bytes)).toEqual({
       sameElement: true,
-      options: { backgroundColor: '#1a1d22', pixelRatio: 2 },
+      options: { backgroundColor: '#1a1d22', pixelRatio: 2, fontEmbedCSS: EMBED_CSS },
     });
     expect(toPng).toHaveBeenCalledTimes(1);
   });
@@ -84,7 +95,10 @@ describe('exportElementToPng', () => {
     const bytes = await exportElementToPng(element);
     // JSON drops undefined values, so a stray `backgroundColor: undefined` would not show here;
     // the exact call arguments are checked below.
-    expect(decodeEcho(bytes)).toEqual({ sameElement: true, options: { pixelRatio: 2 } });
+    expect(decodeEcho(bytes)).toEqual({
+      sameElement: true,
+      options: { pixelRatio: 2, fontEmbedCSS: EMBED_CSS },
+    });
     expect(toPng).toHaveBeenCalledTimes(1);
     expect(vi.mocked(toPng).mock.calls[0]?.[1]).not.toHaveProperty('backgroundColor');
   });
@@ -168,13 +182,38 @@ describe('the picture follows the theme', () => {
   });
 });
 
+// SSD-393: the name of a node is clamped to two lines with an ellipsis on the sheet; the picture has to show it too.
+describe('the ellipsis of a clamped text in the picture', () => {
+  it('PNG: the fonts the library finds stay, and the rule that restores -webkit-box follows them', async () => {
+    await exportElementToPng(element);
+    expect(getFontEmbedCSS).toHaveBeenCalledWith(element, expect.any(Object));
+    const css = vi.mocked(toPng).mock.calls[0]?.[1]?.fontEmbedCSS;
+    expect(css).toBe(EMBED_CSS);
+    expect(css).toContain('display:-webkit-box!important');
+  });
+
+  it('SVG: the same', async () => {
+    await exportElementToSvg(element);
+    expect(vi.mocked(toSvg).mock.calls[0]?.[1]?.fontEmbedCSS).toBe(EMBED_CSS);
+  });
+
+  it('a failure while collecting the fonts is an export error with the cause', async () => {
+    const original = new Error('fonts');
+    vi.mocked(getFontEmbedCSS).mockRejectedValue(original);
+    const error = await exportElementToPng(element).catch((e: unknown) => e);
+    expect((error as Error).message).toMatch(/PNG/);
+    expect((error as Error).cause).toBe(original);
+    expect(toPng).not.toHaveBeenCalled();
+  });
+});
+
 describe('exportElementToSvg', () => {
   it('draws the element on the passed color without pixelRatio, and the result is what the library drew', async () => {
     echoSvg();
     const svg = await exportElementToSvg(element, { backgroundColor: '#ffffff' });
     expect(decodeSvgEcho(svg)).toEqual({
       sameElement: true,
-      options: { backgroundColor: '#ffffff' },
+      options: { backgroundColor: '#ffffff', fontEmbedCSS: EMBED_CSS },
     });
     expect(toSvg).toHaveBeenCalledTimes(1);
   });
@@ -184,7 +223,7 @@ describe('exportElementToSvg', () => {
     const svg = await exportElementToSvg(element);
     expect(decodeSvgEcho(svg)).toEqual({
       sameElement: true,
-      options: { backgroundColor: '#1a1d22' },
+      options: { backgroundColor: '#1a1d22', fontEmbedCSS: EMBED_CSS },
     });
     expect(toSvg).toHaveBeenCalledTimes(1);
   });
@@ -193,7 +232,10 @@ describe('exportElementToSvg', () => {
     document.documentElement.style.removeProperty('--color-canvas');
     echoSvg();
     const svg = await exportElementToSvg(element);
-    expect(decodeSvgEcho(svg)).toEqual({ sameElement: true, options: {} });
+    expect(decodeSvgEcho(svg)).toEqual({
+      sameElement: true,
+      options: { fontEmbedCSS: EMBED_CSS },
+    });
     expect(toSvg).toHaveBeenCalledTimes(1);
     expect(vi.mocked(toSvg).mock.calls[0]?.[1]).not.toHaveProperty('backgroundColor');
   });

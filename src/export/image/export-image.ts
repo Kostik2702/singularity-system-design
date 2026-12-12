@@ -1,4 +1,4 @@
-import { toPng, toSvg } from 'html-to-image';
+import { getFontEmbedCSS, toPng, toSvg } from 'html-to-image';
 import type { Options } from 'html-to-image/lib/types';
 import { normalizeSvg } from './normalize-svg';
 
@@ -19,9 +19,20 @@ function resolveBackground(element: HTMLElement, options?: ImageExportOptions): 
   return value === '' ? undefined : value;
 }
 
-function buildLibraryOptions(element: HTMLElement, options?: ImageExportOptions): Options {
+// html-to-image copies the resolved style, and the browser resolves a clamped box (`display: -webkit-box`
+// with `-webkit-line-clamp`) to `flow-root`: the clone keeps the clamp but not the box, and shows no
+// ellipsis. The library puts `fontEmbedCSS` into a <style> inside the picture, so the rule rides there.
+const LINE_CLAMP_RULE =
+  '[style*="-webkit-line-clamp: "]:not([style*="-webkit-line-clamp: none"]){display:-webkit-box!important}';
+
+async function buildLibraryOptions(
+  element: HTMLElement,
+  options?: ImageExportOptions,
+): Promise<Options> {
   const backgroundColor = resolveBackground(element, options);
-  return backgroundColor === undefined ? {} : { backgroundColor };
+  const base: Options = backgroundColor === undefined ? {} : { backgroundColor };
+  const fonts = await getFontEmbedCSS(element, base);
+  return { ...base, fontEmbedCSS: `${fonts}\n${LINE_CLAMP_RULE}` };
 }
 
 // html-to-image copies the computed style onto every HTML node it clones, but an <svg> is cloned whole
@@ -89,8 +100,11 @@ export async function exportElementToPng(
 ): Promise<Uint8Array> {
   let dataUrl: string;
   try {
-    dataUrl = await withInlinedPatternPaint(element, () =>
-      toPng(element, { ...buildLibraryOptions(element, options), pixelRatio: PNG_PIXEL_RATIO }),
+    dataUrl = await withInlinedPatternPaint(element, async () =>
+      toPng(element, {
+        ...(await buildLibraryOptions(element, options)),
+        pixelRatio: PNG_PIXEL_RATIO,
+      }),
     );
   } catch (cause) {
     throw new Error('Failed to export the element to PNG', { cause });
@@ -104,8 +118,8 @@ export async function exportElementToSvg(
 ): Promise<string> {
   let dataUrl: string;
   try {
-    dataUrl = await withInlinedPatternPaint(element, () =>
-      toSvg(element, buildLibraryOptions(element, options)),
+    dataUrl = await withInlinedPatternPaint(element, async () =>
+      toSvg(element, await buildLibraryOptions(element, options)),
     );
   } catch (cause) {
     throw new Error('Failed to export the element to SVG', { cause });
