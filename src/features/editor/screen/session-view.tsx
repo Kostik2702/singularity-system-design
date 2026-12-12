@@ -1,5 +1,5 @@
 import { memo, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps } from 'react';
-import { Canvas, CanvasProvider, useCanvasApi } from '../../../canvas';
+import { Canvas, CanvasProvider, useCanvasApi, useClearPlacement } from '../../../canvas';
 import { EditorProvider, useEditor, type EditorStore } from '../../../editor';
 import { useTranslation } from '../../../i18n';
 import { useAppContext } from '../../app-context';
@@ -86,13 +86,15 @@ function SessionContent({ model, session, autosave, onToggleAutosave }: SessionV
   const saveError = useSyncExternalStore(persistence.subscribe, () => persistence.lastError);
   const [exportOpen, setExportOpen] = useState(false);
   const sheetRef = useRef<HTMLDivElement>(null);
+  const stampRef = useRef<HTMLDListElement>(null);
+  const cornerAt = useClearPlacement(sheetRef, stampRef);
 
   const schemas = project.manifest.schemas;
   const entryIndex = schemas.findIndex((entry) => entry.id === session.schemaId);
   // The name in the project list is the current one: a rename does not touch the editor's copy.
   const schemaName = schemas[entryIndex]?.name ?? sheetName;
 
-  const commands = useSessionCommands({ session, busy, report, canvas, sheetRef });
+  const commands = useSessionCommands({ session, busy, report, canvas, sheetRef, cornerAt });
   useEditorShortcuts({ undo: commands.undo, redo: commands.redo, save: commands.save });
 
   return (
@@ -133,9 +135,10 @@ function SessionContent({ model, session, autosave, onToggleAutosave }: SessionV
       center={
         <div ref={sheetRef} inert={busy} className="relative min-h-0 flex-1">
           <div className="absolute inset-0">
-            <Canvas onCommandRejected={commands.onCommandRejected} />
+            <Canvas onCommandRejected={commands.onCommandRejected} keepClearOf={stampRef} />
           </div>
           <TitleBlock
+            ref={stampRef}
             projectName={project.manifest.name}
             schemaName={schemaName}
             index={entryIndex + 1}

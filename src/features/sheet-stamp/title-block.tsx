@@ -1,3 +1,4 @@
+import type { Ref } from 'react';
 import { formatDate, useTranslation } from '../../i18n';
 
 /** Width of the stamp in px: the `w-80` of `TitleBlock`. */
@@ -13,6 +14,8 @@ export interface TitleBlockProps {
   total: number;
   /** ISO timestamp. */
   modified: string;
+  /** The element itself, for whoever has to keep a node from under it. */
+  ref?: Ref<HTMLDListElement>;
 }
 
 /** The date in the language of the interface; a value that is not a date shows a dash. */
@@ -42,10 +45,18 @@ function Cell({
 }
 
 /** The stamp in the lower right corner of the sheet. */
-export function TitleBlock({ projectName, schemaName, index, total, modified }: TitleBlockProps) {
+export function TitleBlock({
+  projectName,
+  schemaName,
+  index,
+  total,
+  modified,
+  ref,
+}: TitleBlockProps) {
   const { t, i18n } = useTranslation();
   return (
     <dl
+      ref={ref}
       data-testid="title-block"
       className="pointer-events-none absolute right-4 bottom-4 z-10 m-0 grid w-80 grid-cols-2 border border-edge bg-panel"
     >

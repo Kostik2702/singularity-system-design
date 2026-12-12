@@ -1053,7 +1053,7 @@ describe('Canvas palette drop', () => {
     ['queue', 613, 508],
     ['queue', 101, 53],
     ['note', 613, 508],
-    ['note', 17, 29],
+    ['note', 117, 77],
   ])(
     'keeps the centre of a dropped %s within half a grid step of the pointer at (%i, %i)',
     (type, x, y) => {
@@ -1076,6 +1076,40 @@ describe('Canvas palette drop', () => {
       expect(Math.abs((corner?.y ?? 1) % SNAP_STEP)).toBe(0);
     },
   );
+
+  it('moves a node dropped at the corner of the sheet in, one grid step from the edges', () => {
+    const store = mount(
+      createEditorStore({
+        ...sampleSchema(),
+        nodes: [],
+        edges: [],
+        layout: { nodes: {}, edges: {} },
+      }),
+    );
+    drop(screen.getByTestId('canvas'), 'service', 0, 0);
+    const { nodes, layout } = store.getState().schema;
+    expect(layout.nodes[nodes[0]?.id ?? '']).toEqual({ x: SNAP_STEP, y: SNAP_STEP });
+  });
+
+  it('moves a node dropped under the element given as keepClearOf to the nearest place beside it', () => {
+    const stamp = document.createElement('div');
+    // the sheet is 1000 x 800 in the stub; the stamp lies 16 from its right and bottom edge
+    stamp.getBoundingClientRect = () => new DOMRect(680, 700, 304, 84);
+    const store = mount(
+      createEditorStore({
+        ...sampleSchema(),
+        nodes: [],
+        edges: [],
+        layout: { nodes: {}, edges: {} },
+      }),
+      { keepClearOf: { current: stamp } },
+    );
+    drop(screen.getByTestId('canvas'), 'gateway', 950, 780);
+    const { nodes, layout } = store.getState().schema;
+    // the corner the pointer alone gives is (864, 744), clamped to (804, 720): under the stamp, so
+    // it goes up above the stamp's margin (700 - 12 - 64 = 624)
+    expect(layout.nodes[nodes[0]?.id ?? '']).toEqual({ x: 804, y: 624 });
+  });
 
   it.each(['', 'teleporter', 'constructor'])('creates nothing for the value "%s"', (value) => {
     const store = mount();

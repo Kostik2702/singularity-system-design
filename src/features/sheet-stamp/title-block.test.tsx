@@ -1,4 +1,5 @@
 import { cleanup, render, screen } from '@testing-library/react';
+import { createRef } from 'react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { i18n, initI18n, setLanguage } from '../../i18n';
 import { TitleBlock, formatModified } from './title-block';
@@ -25,6 +26,12 @@ describe('TitleBlock', () => {
     expect(block.textContent).toContain('Overview');
     expect(screen.getByTestId('title-block-sheet').textContent).toBe('2 of 3');
     expect(screen.getByTestId('title-block-modified').textContent).toBe('December 6, 2026');
+  });
+
+  it('hands its element to the ref, for whoever keeps a node from under it', () => {
+    const ref = createRef<HTMLDListElement>();
+    render(<TitleBlock {...props} ref={ref} />);
+    expect(ref.current).toBe(screen.getByTestId('title-block'));
   });
 
   it('sets the labels in the 11px key size and the values in the caption size', () => {

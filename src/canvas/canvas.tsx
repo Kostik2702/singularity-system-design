@@ -10,7 +10,7 @@ import {
   type EdgeTypes,
   type NodeTypes,
 } from '@xyflow/react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
 import { useTranslation } from '../i18n';
 import type { ModelError } from '../model/ops';
 import { CanvasProvider, useHasCanvasProvider } from './canvas-api';
@@ -49,6 +49,11 @@ export interface CanvasProps {
    * sheet is ready to be drawn into a picture. Not called when the sheet never gets there.
    */
   onSettled?: () => void;
+  /**
+   * An element that lies over the sheet (the stamp). A node dropped from the palette is put where
+   * it is neither under that element nor partly outside the sheet.
+   */
+  keepClearOf?: RefObject<Element | null>;
 }
 
 /**
@@ -99,7 +104,12 @@ export function Canvas(props: CanvasProps) {
   );
 }
 
-function Sheet({ onCommandRejected = logRejected, handles = true, onSettled }: CanvasProps) {
+function Sheet({
+  onCommandRejected = logRejected,
+  handles = true,
+  onSettled,
+  keepClearOf,
+}: CanvasProps) {
   const { t } = useTranslation();
   const {
     fitOnOpen,
@@ -115,7 +125,7 @@ function Sheet({ onCommandRejected = logRejected, handles = true, onSettled }: C
     onBeforeDelete,
     onDragOver,
     onDrop,
-  } = useSheetController(onCommandRejected);
+  } = useSheetController(onCommandRejected, keepClearOf);
 
   return (
     <SheetContextProvider handles={handles} sendWaypoints={sendWaypoints} labelLayer={labelLayer}>

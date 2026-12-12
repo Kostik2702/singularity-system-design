@@ -31,9 +31,14 @@ export interface DropDeps extends CommandDeps {
   /** Screen (client) coordinates -> canvas coordinates, accounting for pan and zoom. */
   toFlowPosition: (screen: Point) => Point;
   newId: () => string;
+  /** The corner of a node of this type centred on a point of the canvas; defaults to `nodeCornerAt`. */
+  cornerAt?: (center: Point, typeKey: string) => Point;
 }
 
-/** A palette drop creates one node centred on the drop point (canvas coordinates); its corner is snapped to the grid. */
+/**
+ * A palette drop creates one node centred on the drop point (canvas coordinates); its corner is snapped
+ * to the grid, and `cornerAt` may move it off a place where the node would not be seen.
+ */
 export function handleDrop(event: DragEventLike, deps: DropDeps): void {
   event.preventDefault();
   const key = event.dataTransfer?.getData(NODE_TYPE_MIME) ?? '';
@@ -42,5 +47,5 @@ export function handleDrop(event: DragEventLike, deps: DropDeps): void {
   createCommandRunner(
     deps.dispatch,
     deps.onRejected,
-  )(newNodeCommand(deps.newId(), key, nodeCornerAt(point, key)));
+  )(newNodeCommand(deps.newId(), key, (deps.cornerAt ?? nodeCornerAt)(point, key)));
 }

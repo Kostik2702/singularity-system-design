@@ -103,6 +103,23 @@ describe('handleDrop', () => {
     expect(command?.type === 'addNode' && command.args.position).toEqual({ x: 108, y: 60 });
   });
 
+  it('puts the node at the corner `cornerAt` gives for the drop point and the type', () => {
+    const cornerAt = vi.fn(() => ({ x: 60, y: 24 }));
+    const ctx = dropDeps({ toFlowPosition: () => ({ x: 700, y: 650 }), cornerAt });
+    handleDrop(dragEvent('note').event, ctx.deps);
+    expect(cornerAt).toHaveBeenCalledExactlyOnceWith({ x: 700, y: 650 }, 'note');
+    const command = ctx.commands[0];
+    expect(command?.type === 'addNode' && command.args.position).toEqual({ x: 60, y: 24 });
+  });
+
+  it('does not ask `cornerAt` for a value that is not a node type', () => {
+    const cornerAt = vi.fn(() => ({ x: 0, y: 0 }));
+    const ctx = dropDeps({ cornerAt });
+    handleDrop(dragEvent('teleporter').event, ctx.deps);
+    expect(cornerAt).not.toHaveBeenCalled();
+    expect(ctx.commands).toEqual([]);
+  });
+
   it('names the node after the label of the type', () => {
     const ctx = dropDeps();
     handleDrop(dragEvent('gateway').event, ctx.deps);

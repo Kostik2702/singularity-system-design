@@ -30,6 +30,7 @@ import { createFlowEdges } from './flow-edges';
 import { createFlowNodes, type SchemaFlowNode } from './flow-nodes';
 import { NO_DRAG, type Point } from './geometry';
 import { handleNodeChanges } from './node-moves';
+import { placeClear } from './keep-clear';
 import { acceptsNodeDrag, handleDrop } from './palette-drop';
 import { handleEdgeChanges } from './selection-changes';
 import type { WaypointCommandSender } from './sheet-context';
@@ -66,7 +67,10 @@ export function focusAfterRemoval(element: Element, index: number, count: number
  * keeps its identity while the schema changes (it reads the schema through `useLatest`): a new handler
  * makes React Flow take the whole sheet in again.
  */
-export function useSheetController(onCommandRejected: (error: ModelError) => void) {
+export function useSheetController(
+  onCommandRejected: (error: ModelError) => void,
+  keepClearOf?: RefObject<Element | null>,
+) {
   const { t } = useTranslation();
   const schema = useEditor((state) => state.schema);
   const selection = useEditor((state) => state.selection);
@@ -204,15 +208,28 @@ export function useSheetController(onCommandRejected: (error: ModelError) => voi
     event.dataTransfer.dropEffect = 'copy';
   }, []);
 
+  const keepClearRef = useLatest(keepClearOf);
   const onDrop = useCallback(
-    (event: DragEvent) =>
+    (event: DragEvent) => {
+      // the corner is snapped once, in handleDrop; snapping the pointer here too would add the errors up
+      const toFlowPosition = (screenPoint: Point) =>
+        screenToFlowPosition(screenPoint, { snapToGrid: false });
       handleDrop(event, {
         ...deps,
-        // the corner is snapped once, in handleDrop; snapping the pointer here too would add the errors up
-        toFlowPosition: (screenPoint) => screenToFlowPosition(screenPoint, { snapToGrid: false }),
+        toFlowPosition,
         newId: () => newId(ID_PREFIX.node),
-      }),
-    [deps, screenToFlowPosition],
+        // the sheet is the element the handler is on; whatever lies over it hides a node under it
+        cornerAt: (center, typeKey) =>
+          placeClear(
+            center,
+            typeKey,
+            event.currentTarget,
+            keepClearRef.current?.current ?? null,
+            toFlowPosition,
+          ),
+      });
+    },
+    [deps, screenToFlowPosition, keepClearRef],
   );
 
   return {

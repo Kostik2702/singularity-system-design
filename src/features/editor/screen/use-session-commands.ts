@@ -1,5 +1,5 @@
 import { useCallback, useMemo, type RefObject } from 'react';
-import type { CanvasApi } from '../../../canvas';
+import type { CanvasApi, Point } from '../../../canvas';
 import {
   createCommandRunner,
   deleteSelection,
@@ -18,6 +18,8 @@ export interface SessionCommandsInput {
   canvas: Pick<CanvasApi, 'screenToSheet'>;
   /** The element whose middle is where a new node goes. */
   sheetRef: RefObject<HTMLElement | null>;
+  /** The corner of a node of a type centred on a point of the sheet, kept out from under the stamp. */
+  cornerAt: (center: Point, typeKey: string) => Point;
 }
 
 /**
@@ -30,6 +32,7 @@ export function useSessionCommands({
   report,
   canvas,
   sheetRef,
+  cornerAt,
 }: SessionCommandsInput) {
   const { store, persistence } = session;
   const dispatch = useEditor((state) => state.dispatch);
@@ -57,7 +60,7 @@ export function useSessionCommands({
       x: (rect?.left ?? 0) + (rect?.width ?? 0) / 2,
       y: (rect?.top ?? 0) + (rect?.height ?? 0) / 2,
     });
-    const command = addNodeCommand(store.getState().schema, center, type);
+    const command = addNodeCommand(store.getState().schema, center, type, cornerAt);
     if (command !== null) send(command);
   };
 
