@@ -226,7 +226,9 @@ describe('EditorScreen: the project is read from the disk at every mount', () =>
     const stale = await makeProject(storage, ['Alpha']);
     failManifestReads(storage);
     await mount(storage, stale);
-    expect((await screen.findByRole('alert')).textContent).toContain('Could not read the file');
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'Check that the file is in place and readable. File: /p/chat/project.json',
+    );
     expect(screen.getByTestId('editor-no-sheet').getAttribute('data-kind')).toBe('failed');
     expect(screen.queryByTestId('create-first-schema')).toBeNull();
     expect(screen.queryByText('No diagrams in this project yet')).toBeNull();

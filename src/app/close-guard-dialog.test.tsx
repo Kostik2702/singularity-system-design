@@ -60,8 +60,8 @@ describe('CloseGuardDialog', () => {
   });
 
   describe.each([
-    ['en', 'Could not write the file: /notes/a.json'],
-    ['ru', 'Не удалось записать файл: /notes/a.json'],
+    ['en', 'Check that the folder is writable and try again. File: /notes/a.json'],
+    ['ru', 'Проверьте, что папка доступна для записи, и попробуйте ещё раз. Файл: /notes/a.json'],
   ])('a failed write in %s', (lng, expectedReason) => {
     afterEach(async () => {
       await initI18n('en');
