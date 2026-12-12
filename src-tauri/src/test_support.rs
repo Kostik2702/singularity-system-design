@@ -194,7 +194,7 @@ where
 
 impl IpcApp {
   /// Calls the command as the webview does. An error is what reaches the page: the string the command
-  /// returned, or "not a string".
+  /// returned, or the text of the JSON value that is not a string (an error with a code, `NotEmpty`).
   pub(crate) fn invoke(
     &self,
     cmd: &str,
@@ -216,7 +216,7 @@ impl IpcApp {
     };
     get_ipc_response(&self.webview, request)
       .map(|_| ())
-      .map_err(|error| error.as_str().unwrap_or("not a string").to_string())
+      .map_err(|error| error.as_str().map_or_else(|| error.to_string(), str::to_string))
   }
 }
 
@@ -358,6 +358,27 @@ mod error_texts {
         f.root.display()
       )
     );
+  }
+
+  /// `CommandError::NotEmpty` (error.rs) from `remove_on_disk` (remove_entry.rs) for `emptyOnly` on a folder with
+  /// something in it. The one error the page gets as an object: the adapter tells it by `code`, the words are for
+  /// people.
+  #[test]
+  fn not_empty_of_an_empty_only_removal_of_a_full_folder_has_a_code() {
+    let f = fixture("text-not-empty");
+    let full = f.root.join("full");
+    fs::create_dir_all(&full).expect("full");
+    fs::write(full.join("a.json"), b"keep").expect("a.json");
+    let error = f
+      .app
+      .invoke(
+        "remove_entry",
+        InvokeBody::Json(serde_json::json!({ "path": full, "emptyOnly": true })),
+        tauri::http::HeaderMap::new(),
+      )
+      .expect_err("the folder is not empty");
+    assert_eq!(error, r#"{"code":"not_empty","message":"directory is not empty"}"#);
+    assert_eq!(fs::read(full.join("a.json")).expect("kept"), b"keep");
   }
 
   /// `CommandError::io` (error.rs) with `what` = `remove`, from `remove_on_disk` (remove_entry.rs),

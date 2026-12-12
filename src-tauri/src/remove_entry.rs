@@ -21,7 +21,7 @@
 //! which catches what neither knows of a file system (a firmlink of macOS, another normalization form on APFS).
 //!
 //! With `empty_only` (SSD-411) the command removes a folder only if nothing is in it: one `remove_dir` (`rmdir`), which
-//! the system refuses for a folder with any entry, so there is no gap between the look and the removal in which
+//! the system refuses for a folder with any entry (`CommandError::NotEmpty`, a code of its own on the page), so there is no gap between the look and the removal in which
 //! something written into the folder (another project of the same name, say) would be taken with it. A link and a
 //! file are no folder for it and stay. Everything before the removal (the scope, the roots, the links in the path)
 //! is the same as for the whole removal.
@@ -34,6 +34,8 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use serde_json::Value;
+use tauri::ipc::{CommandArg, CommandItem, InvokeBody, InvokeError};
 use tauri::{Runtime, Webview};
 
 use crate::error::CommandError;
@@ -115,10 +117,6 @@ fn remove_link(path: &Path) -> io::Result<()> {
 fn remove_checked(policy: &Policy, path: &Path) -> Result<(), CommandError> {
   remove_checked_with(policy, path, &|entry| fs::canonicalize(entry))
 }
-
-/// What the page gets when `empty_only` met a folder with something in it; the adapter (tauri-storage.ts) reads it
-/// by these words.
-const NOT_EMPTY: &str = "directory is not empty";
 
 /// Whether the entry goes whole, or only if it is a folder with nothing in it.
 #[derive(Clone, Copy)]
@@ -230,7 +228,7 @@ fn remove_on_disk(entry: &Path, removal: Removal) -> Result<(), CommandError> {
       return Err(CommandError::io("remove", entry, error));
     }
     return fs::remove_dir(entry).map_err(|e| match e.kind() {
-      io::ErrorKind::DirectoryNotEmpty => CommandError::BadRequest(NOT_EMPTY),
+      io::ErrorKind::DirectoryNotEmpty => CommandError::NotEmpty,
       _ => CommandError::io("remove", entry, e),
     });
   }
@@ -244,19 +242,39 @@ fn remove_on_disk(entry: &Path, removal: Removal) -> Result<(), CommandError> {
   removed.map_err(|e| CommandError::io("remove", entry, e))
 }
 
+/// The argument `emptyOnly` (SSD-412): a boolean, and `false` when it is absent, which is the removal as it was
+/// before SSD-411. Anything else, `null` included, is refused at the parse: a flag that is not understood must not
+/// turn into a removal of a whole folder. (`Option<bool>` would take `null` for absent, and a command argument takes
+/// no `#[serde(default)]`.)
+pub(crate) struct EmptyOnly(bool);
+
+impl<'a, R: Runtime> CommandArg<'a, R> for EmptyOnly {
+  fn from_command(command: CommandItem<'a, R>) -> Result<Self, InvokeError> {
+    let flag = match command.message.payload() {
+      InvokeBody::Json(body) => body.get(command.key),
+      InvokeBody::Raw(_) => None,
+    };
+    match flag {
+      None => Ok(Self(false)),
+      Some(Value::Bool(flag)) => Ok(Self(*flag)),
+      Some(_) => Err(CommandError::BadRequest("emptyOnly must be a boolean or absent").into()),
+    }
+  }
+}
+
 /// Argument `path`: the file or folder to remove (a folder with everything in it). Argument `empty_only` (`emptyOnly`
 /// on the page, absent or `false` for the removal above): the folder is removed only if it is empty, a full folder
-/// answers `directory is not empty` and stays, a file or a link is refused.
+/// answers `NotEmpty` and stays, a file or a link is refused.
 #[tauri::command]
 pub(crate) async fn remove_entry<R: Runtime>(
   webview: Webview<R>,
   grant: FsGrant,
   path: String,
-  empty_only: Option<bool>,
+  empty_only: EmptyOnly,
 ) -> Result<(), CommandError> {
   let path = safe_path(path)?;
   let policy = Policy::new(&webview, &grant)?;
-  if empty_only == Some(true) {
+  if empty_only.0 {
     remove_empty_dir_checked(&policy, &path)
   } else {
     remove_checked(&policy, &path)
@@ -1061,7 +1079,7 @@ mod tests {
     };
     let error = call(serde_json::json!({ "path": root.join("full"), "emptyOnly": true }))
       .expect_err("not empty");
-    assert_eq!(error, "directory is not empty");
+    assert_eq!(error, r#"{"code":"not_empty","message":"directory is not empty"}"#);
     assert!(root.join("full/a.json").exists());
     assert!(
       call(serde_json::json!({ "path": root, "emptyOnly": true }))
@@ -1073,6 +1091,125 @@ mod tests {
     // `false` and no flag at all are the removal as it was.
     call(serde_json::json!({ "path": root.join("full"), "emptyOnly": false })).expect("whole");
     assert!(!root.join("full").exists());
+  }
+
+  // SSD-412 (from the acceptance of SSD-411): an empty root is refused in the other spellings of its name too.
+  #[test]
+  fn empty_only_refuses_an_empty_root_in_other_spellings() {
+    let fresh = Home::new("rm-empty-only-spell");
+    assert_eq!(fs::read_dir(fresh.projects()).expect("read").count(), 0, "the root is empty");
+    fs::create_dir(fresh.projects().join("sub")).expect("sub");
+    let upper = fresh.documents.join("SINGULARITY-SYSTEM-DESIGN");
+    let through_parent = fresh.projects().join("sub").join("..");
+    for path in [upper, through_parent] {
+      let error = remove_empty_dir_checked(&fresh.policy, &path).expect_err("root").to_string();
+      assert!(
+        error.starts_with("protected path")
+          || error.contains("forbidden path")
+          || error.contains("no file name"),
+        "{}: {error}",
+        path.display()
+      );
+    }
+    fs::remove_dir(fresh.projects().join("sub")).expect("sub");
+    assert!(fresh.projects().is_dir(), "the empty projects root is gone");
+    // The dialog folder, empty, in NFD and upper case (macOS takes them for the same name).
+    fresh.policy.dialog_scope().allow_directory(fresh.dir.path(), true).expect("dialog");
+    let chosen = fresh.dir.path().join("Caf\u{E9}");
+    fs::create_dir(&chosen).expect("chosen");
+    fresh.policy.dialog_scope().allow_directory(&chosen, true).expect("dialog");
+    if cfg!(target_os = "macos") {
+      for name in ["Caf\u{E9}", "Cafe\u{301}", "CAF\u{C9}", "CAFE\u{301}"] {
+        let error = remove_empty_dir_checked(&fresh.policy, &fresh.dir.path().join(name))
+          .expect_err("dialog root")
+          .to_string();
+        assert!(error.starts_with("protected path"), "{name}: {error}");
+      }
+    }
+    assert!(chosen.is_dir(), "the empty dialog folder is gone");
+    // The empty folder of the app's config, upper case.
+    let config = fresh
+      .appconfig
+      .parent()
+      .expect("parent")
+      .join(fresh.appconfig.file_name().expect("name").to_string_lossy().to_uppercase());
+    assert!(remove_empty_dir_checked(&fresh.policy, &config).is_err());
+    assert!(remove_empty_dir_checked(&fresh.policy, &fresh.appconfig).is_err());
+    assert!(fresh.appconfig.is_dir(), "the empty config root is gone");
+  }
+
+  // cfg(unix): makes symlinks, which Windows lets only a process with the symlink privilege or developer mode make.
+  #[cfg(unix)]
+  #[test]
+  fn empty_only_keeps_a_folder_with_only_a_dangling_link_or_a_hidden_file() {
+    use std::os::unix::fs::symlink;
+    let home = Home::new("rm-empty-only-hidden");
+    let kept = sentinels(&home);
+    let with_link = home.projects().join("with-link");
+    let with_hidden = home.projects().join("with-hidden");
+    fs::create_dir(&with_link).expect("with-link");
+    fs::create_dir(&with_hidden).expect("with-hidden");
+    symlink(home.projects().join("nowhere"), with_link.join("dangling")).expect("link");
+    write(&with_hidden.join(".DS_Store"));
+    for folder in [&with_link, &with_hidden] {
+      let error =
+        remove_empty_dir_checked(&home.policy, folder).expect_err("not empty").to_string();
+      assert_eq!(error, "directory is not empty", "{}", folder.display());
+    }
+    assert!(fs::symlink_metadata(with_link.join("dangling")).is_ok());
+    assert_eq!(fs::read(with_hidden.join(".DS_Store")).expect("kept"), b"keep");
+    // A path through a link that leads out of the scope.
+    let outside = TestDir::new("rm-empty-only-hidden-out");
+    fs::create_dir(outside.path().join("empty")).expect("empty");
+    symlink(outside.path(), home.projects().join("out")).expect("link");
+    let error = remove_empty_dir_checked(&home.policy, &home.projects().join("out").join("empty"))
+      .expect_err("outside");
+    assert!(error.to_string().contains("forbidden path"), "{error}");
+    assert!(outside.path().join("empty").is_dir());
+    assert_intact(&kept);
+  }
+
+  // SSD-412 (Q1): the flag is a boolean or absent; anything else, `null` included, is refused at the parse and
+  // removes nothing, and absent is the removal as it was before SSD-411.
+  #[test]
+  fn the_ipc_takes_empty_only_as_a_boolean_or_not_at_all() {
+    let dir = TestDir::new("rm-ipc-flag-forms");
+    let root = dir.path().join("projects");
+    let folders = ["null", "string", "number", "array", "absent", "off", "on-full", "on-empty"];
+    for name in folders {
+      fs::create_dir_all(root.join(name)).expect("folder");
+    }
+    for name in folders.iter().filter(|name| **name != "on-empty") {
+      write(&root.join(name).join("a.json"));
+    }
+    let app =
+      ipc_app(&[root.clone(), root.join("**")], &[], tauri::generate_handler![remove_entry]);
+    let call = |body: serde_json::Value| {
+      app.invoke("remove_entry", tauri::ipc::InvokeBody::Json(body), tauri::http::HeaderMap::new())
+    };
+    for (name, flag) in [
+      ("null", serde_json::Value::Null),
+      ("string", serde_json::json!("true")),
+      ("number", serde_json::json!(1)),
+      ("array", serde_json::json!([true])),
+    ] {
+      let error = call(serde_json::json!({ "path": root.join(name), "emptyOnly": flag }))
+        .expect_err(&format!("{name} is no boolean"));
+      assert!(error.contains("emptyOnly"), "{name}: {error}");
+      assert!(root.join(name).join("a.json").exists(), "{name}: a full folder was removed");
+    }
+    // `true`: a full folder stays (and says why), an empty one goes.
+    let error = call(serde_json::json!({ "path": root.join("on-full"), "emptyOnly": true }))
+      .expect_err("not empty");
+    assert!(error.contains("not_empty"), "{error}");
+    assert!(root.join("on-full/a.json").exists());
+    call(serde_json::json!({ "path": root.join("on-empty"), "emptyOnly": true })).expect("empty");
+    assert!(!root.join("on-empty").exists());
+    // No flag, and `false`: the whole removal.
+    call(serde_json::json!({ "path": root.join("absent") })).expect("whole");
+    assert!(!root.join("absent").exists());
+    call(serde_json::json!({ "path": root.join("off"), "emptyOnly": false })).expect("whole");
+    assert!(!root.join("off").exists());
   }
 
   #[test]

@@ -313,6 +313,12 @@ export function describeStorageContract(name: string, factory: StorageContractFa
         await expectCode(adapter.removeEmptyDir(at('missing')), 'not_found');
         expect(await adapter.list(ctx.root)).toEqual([]);
       });
+
+      it('fails with not_found for a path below a file, and keeps the file', async () => {
+        await adapter.writeText(at('f'), 'keep');
+        await expectCode(adapter.removeEmptyDir(at('f', 'x')), 'not_found');
+        expect(await adapter.readText(at('f'))).toBe('keep');
+      });
     });
 
     describe('join', () => {

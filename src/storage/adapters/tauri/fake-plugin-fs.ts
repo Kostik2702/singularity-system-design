@@ -19,7 +19,7 @@ import { vi } from 'vitest';
 // the target as a whole or not at all, it never creates the parent, it rejects when the target is a
 // directory, and it leaves no temporary file behind on an error. `remove_entry` removes a file, or a directory
 // with everything in it, and rejects for a missing path (with `emptyOnly`: a folder only if it is empty, as
-// `fs::remove_dir` does, and says "directory is not empty" if not); that it refuses the roots of the scope and what holds
+// `fs::remove_dir` does, and fails with the code `not_empty` if not); that it refuses the roots of the scope and what holds
 // them is proven by the Rust tests and by the window's self-check, there is no scope here.
 
 type Node = { kind: 'dir' } | { kind: 'file'; bytes: Uint8Array };
@@ -171,7 +171,7 @@ function removeEmptyDir(path: string): void {
   const node = lookup(path);
   if (node === undefined) throw enoent(path);
   if (node.kind !== 'dir') throw new Error(`Not a directory (os error 20): ${path}`);
-  if (children(path).length > 0) throw 'directory is not empty';
+  if (children(path).length > 0) throw { code: 'not_empty', message: 'directory is not empty' };
   nodes.delete(key(path));
 }
 

@@ -8,7 +8,9 @@
 //!
 //! `Serialize` is not implemented: `serde` is not a dependency of the crate (and a new one is not worth a
 //! trait impl). tauri turns every `Serialize` error into its JSON form, which for a string is the string, and
-//! `From<CommandError> for InvokeError` makes the same string directly.
+//! `From<CommandError> for InvokeError` makes the same string directly. The one exception is `NotEmpty`
+//! (SSD-412): the storage code of the app acts on it, so it reaches the page as `{ code, message }` and is told
+//! by the code, never by its words.
 
 use std::borrow::Cow;
 use std::fmt;
@@ -35,7 +37,12 @@ pub(crate) enum CommandError {
   Scope(tauri::Error),
   /// The request is not what the command expects (the header, the body, the escapes of the path).
   BadRequest(&'static str),
+  /// `remove_entry` with `emptyOnly` met a folder with something in it, and left it whole.
+  NotEmpty,
 }
+
+/// The `code` of `NotEmpty` on the page (`tauri-storage.ts` maps it to the storage code `not_empty`).
+const NOT_EMPTY_CODE: &str = "not_empty";
 
 impl CommandError {
   pub(crate) fn forbidden(path: &Path) -> Self {
@@ -115,6 +122,7 @@ impl fmt::Display for CommandError {
       }
       Self::Scope(error) => write!(f, "{error}"),
       Self::BadRequest(reason) => f.write_str(reason),
+      Self::NotEmpty => f.write_str("directory is not empty"),
     }
   }
 }
@@ -129,10 +137,17 @@ impl std::error::Error for CommandError {
   }
 }
 
-/// The page gets the text of the error as a string, as it did when the commands returned `String`.
+/// The page gets the text of the error as a string, as it did when the commands returned `String`; `NotEmpty` is
+/// an object with the code and the text.
 impl From<CommandError> for InvokeError {
   fn from(error: CommandError) -> Self {
-    Self::from_error(error)
+    match error {
+      CommandError::NotEmpty => Self(serde_json::json!({
+        "code": NOT_EMPTY_CODE,
+        "message": error.to_string(),
+      })),
+      _ => Self::from_error(error),
+    }
   }
 }
 
@@ -168,9 +183,27 @@ mod tests {
       ),
       (CommandError::Scope(tauri::Error::UnknownPath), "unknown path"),
       (CommandError::BadRequest("missing file path"), "missing file path"),
+      (CommandError::NotEmpty, "directory is not empty"),
     ];
     for (error, text) in cases {
       assert_eq!(error.to_string(), text);
+    }
+  }
+
+  /// `NotEmpty` is the one error the page tells by a code (SSD-412): an object with the code and the words, where
+  /// every other variant is its words as a string.
+  #[test]
+  fn not_empty_reaches_the_page_with_a_code_and_the_others_as_a_string() {
+    assert_eq!(
+      InvokeError::from(CommandError::NotEmpty).0,
+      serde_json::json!({ "code": "not_empty", "message": "directory is not empty" })
+    );
+    for error in [
+      CommandError::protected(Path::new("/p")),
+      CommandError::BadRequest("directory is not empty"),
+      CommandError::io("remove", Path::new("/p"), io::Error::other("x")),
+    ] {
+      assert!(InvokeError::from(error).0.is_string());
     }
   }
 

@@ -154,12 +154,29 @@ describe('tauri storage: plugin calls', () => {
     await storage.mkdir('/work/d');
     ipc.invoke.mockImplementationOnce(async () => {
       await storage.writeText('/work/d/late.txt', 'late');
-      throw 'directory is not empty';
+      throw { code: 'not_empty', message: 'directory is not empty' };
     });
     const error = await errorOf(storage.removeEmptyDir('/work/d'));
     expect(error.code).toBe('not_empty');
     expect(error.path).toBe('/work/d');
     expect(fake.names('/work/d')).toEqual(['late.txt']);
+  });
+
+  it('removeEmptyDir tells not_empty by the code of the command error, not by its words', async () => {
+    await storage.mkdir('/work/d');
+    for (const rejection of [
+      'directory is not empty',
+      { message: 'directory is not empty' },
+      { code: 'other', message: 'directory is not empty' },
+      { code: 'not_empty_at_all' },
+      null,
+    ]) {
+      ipc.invoke.mockRejectedValueOnce(rejection);
+      const error = await errorOf(storage.removeEmptyDir('/work/d'));
+      expect(error.code, JSON.stringify(rejection)).toBe('io');
+      expect(error.cause).toBe(rejection);
+    }
+    expect(fake.names('/work')).toEqual(['d']);
   });
 
   it('removeEmptyDir refused by the command for another reason (a root, the scope) is io, not not_empty', async () => {

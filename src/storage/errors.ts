@@ -8,6 +8,7 @@
  * | writeText / writeBytes: parent directory is missing          | not_found        |
  * | writeText / writeBytes: parent (or an ancestor) is a file    | not_a_directory  |
  * | list / removeEmptyDir on a file                              | not_a_directory  |
+ * | removeEmptyDir on a path below a file                        | not_found        |
  * | removeEmptyDir on a directory with anything inside           | not_empty        |
  * | mkdir: an ancestor is a file                                 | not_a_directory  |
  * | mkdir: the path itself is a file                             | already_exists   |

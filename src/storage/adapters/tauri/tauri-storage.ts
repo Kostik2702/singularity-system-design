@@ -124,8 +124,14 @@ async function removeEntry(path: string): Promise<void> {
   await invoke('remove_entry', { path });
 }
 
-/** What the command says (the exact words, `NOT_EMPTY` in remove_entry.rs) when `emptyOnly` met a full folder. */
-const NOT_EMPTY_MESSAGE = 'directory is not empty';
+/** The command tells a full folder by the `code` of its error (`CommandError::NotEmpty`), never by its words. */
+function isNotEmpty(cause: unknown): boolean {
+  return (
+    typeof cause === 'object' &&
+    cause !== null &&
+    (cause as { code?: unknown }).code === 'not_empty'
+  );
+}
 
 /**
  * Same command with `emptyOnly`: it takes the folder with one `rmdir` that the system refuses for a folder with
@@ -135,7 +141,7 @@ async function removeEmptyEntry(path: string): Promise<void> {
   try {
     await invoke('remove_entry', { path, emptyOnly: true });
   } catch (cause) {
-    if (cause === NOT_EMPTY_MESSAGE) {
+    if (isNotEmpty(cause)) {
       throw new StorageError('not_empty', `Directory is not empty: ${path}`, { path, cause });
     }
     throw cause;

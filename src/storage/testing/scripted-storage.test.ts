@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { MemoryStorage } from '../adapters/memory/memory-storage';
 import { StorageError } from '../errors';
 import { codeOf, unwrap } from './results';
@@ -45,6 +45,42 @@ describe('ScriptedStorage: without a script', () => {
   it('passes the errors of the inner storage on', async () => {
     const { storage } = await setup();
     expect(await codeOf(storage.readText('/d/none.txt'))).toBe('not_found');
+  });
+});
+
+describe('ScriptedStorage.removeEmptyDir', () => {
+  it('goes to removeEmptyDir of the inner storage, never to its remove, and logs the op', async () => {
+    const { inner, storage } = await setup();
+    await inner.mkdir('/d/empty');
+    await inner.mkdir('/d/full');
+    await inner.writeText('/d/full/keep.txt', 'keep');
+    const removeEmptyDir = vi.spyOn(inner, 'removeEmptyDir');
+    const remove = vi.spyOn(inner, 'remove');
+
+    await storage.removeEmptyDir('/d/empty');
+    expect(await codeOf(storage.removeEmptyDir('/d/full'))).toBe('not_empty');
+
+    expect(removeEmptyDir.mock.calls).toEqual([['/d/empty'], ['/d/full']]);
+    expect(remove).not.toHaveBeenCalled();
+    expect(await inner.exists('/d/empty')).toBe(false);
+    expect(await inner.readText('/d/full/keep.txt')).toBe('keep');
+    expect(storage.log).toEqual([
+      { op: 'removeEmptyDir', path: '/d/empty' },
+      { op: 'removeEmptyDir', path: '/d/full' },
+    ]);
+  });
+
+  it('is scripted by its own op: failOn("removeEmptyDir") fails it before the inner storage, failOn("remove") does not', async () => {
+    const { inner, storage } = await setup();
+    await inner.mkdir('/d/empty');
+    storage.failOn('remove');
+    await storage.removeEmptyDir('/d/empty');
+    expect(await inner.exists('/d/empty')).toBe(false);
+
+    await inner.mkdir('/d/again');
+    storage.failOn('removeEmptyDir');
+    expect(await codeOf(storage.removeEmptyDir('/d/again'))).toBe('io');
+    expect(await inner.exists('/d/again')).toBe(true);
   });
 });
 

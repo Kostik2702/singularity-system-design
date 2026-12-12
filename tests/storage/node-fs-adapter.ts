@@ -30,6 +30,14 @@ function parentOf(path: string): string {
   return cut <= 0 ? '/' : path.slice(0, cut);
 }
 
+/** Whether `path` itself is there and is no directory (false for a path below a file, whose stat is ENOTDIR). */
+async function isFile(path: string): Promise<boolean> {
+  return fs.stat(path).then(
+    (stat) => !stat.isDirectory(),
+    () => false,
+  );
+}
+
 export class NodeFsAdapter implements StorageAdapter {
   constructor(private readonly options: NodeFsAdapterOptions = {}) {}
 
@@ -107,8 +115,11 @@ export class NodeFsAdapter implements StorageAdapter {
       await fs.rmdir(path);
     } catch (error) {
       const code = errno(error);
+      // ENOTDIR is both "the path is a file" and "a folder of the path is a file"; only the first is
+      // not_a_directory (the second path is not there), and rmdir cannot tell them apart, so look.
       if (code === 'ENOENT') throw fail('not_found', path, error);
-      if (code === 'ENOTDIR') throw fail('not_a_directory', path, error);
+      if (code === 'ENOTDIR')
+        throw fail((await isFile(path)) ? 'not_a_directory' : 'not_found', path, error);
       if (code === 'ENOTEMPTY' || code === 'EEXIST') throw fail('not_empty', path, error);
       throw fail('io', path, error);
     }
