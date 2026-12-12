@@ -81,7 +81,8 @@ export function shortcutFor(event: KeyboardEvent): ShortcutAction | null {
 
 /**
  * Listens on the window while mounted; a handled key has its default action cancelled. So are the zoom
- * keys that are not handled (in a field, under a dialog): the page itself must not zoom.
+ * keys that are not handled (in a field, under a dialog): the page itself must not zoom. A native
+ * undo or redo aimed at a field other than the focused one is cancelled.
  */
 export function useEditorShortcuts(handlers: Record<ShortcutAction, () => void>) {
   const latest = useRef(handlers);
@@ -100,7 +101,17 @@ export function useEditorShortcuts(handlers: Record<ShortcutAction, () => void>)
       event.preventDefault();
       latest.current[action]();
     };
+    // The browser's undo stack is one for the whole document, and a history step aims at the field where
+    // the step was made, not at the focused one; it would move the focus there and write that field to the model.
+    const onBeforeInput = (event: InputEvent) => {
+      if (event.inputType !== 'historyUndo' && event.inputType !== 'historyRedo') return;
+      if (event.target !== document.activeElement) event.preventDefault();
+    };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    document.addEventListener('beforeinput', onBeforeInput, true);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('beforeinput', onBeforeInput, true);
+    };
   }, []);
 }

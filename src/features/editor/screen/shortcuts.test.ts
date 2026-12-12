@@ -515,3 +515,63 @@ describe('useEditorShortcuts', () => {
     expect(event.defaultPrevented).toBe(false);
   });
 });
+
+describe('useEditorShortcuts: native history aimed at another field', () => {
+  const noop = () => undefined;
+  const handlers = {
+    undo: noop,
+    redo: noop,
+    save: noop,
+    selectAll: noop,
+    zoomIn: noop,
+    zoomOut: noop,
+    zoomReset: noop,
+    zoomFit: noop,
+  };
+  function input() {
+    const input = document.createElement('input');
+    document.body.append(input);
+    return input;
+  }
+  function beforeInput(target: Element, inputType: string): InputEvent {
+    const event = new InputEvent('beforeinput', { inputType, bubbles: true, cancelable: true });
+    target.dispatchEvent(event);
+    return event;
+  }
+  afterEach(() => {
+    cleanup();
+    document.body.replaceChildren();
+  });
+
+  it.each(['historyUndo', 'historyRedo'])(
+    'cancels %s aimed at a field without the focus',
+    (type) => {
+      renderHook(() => useEditorShortcuts(handlers));
+      const name = input();
+      input().focus();
+      expect(beforeInput(name, type).defaultPrevented).toBe(true);
+    },
+  );
+
+  it.each(['historyUndo', 'historyRedo'])('leaves %s aimed at the focused field', (type) => {
+    renderHook(() => useEditorShortcuts(handlers));
+    const description = input();
+    description.focus();
+    expect(beforeInput(description, type).defaultPrevented).toBe(false);
+  });
+
+  it.each(['insertText', 'insertCompositionText'])('does not touch %s', (type) => {
+    renderHook(() => useEditorShortcuts(handlers));
+    const name = input();
+    input().focus();
+    expect(beforeInput(name, type).defaultPrevented).toBe(false);
+  });
+
+  it('stops listening when the screen is gone', () => {
+    const { unmount } = renderHook(() => useEditorShortcuts(handlers));
+    unmount();
+    const name = input();
+    input().focus();
+    expect(beforeInput(name, 'historyUndo').defaultPrevented).toBe(false);
+  });
+});
