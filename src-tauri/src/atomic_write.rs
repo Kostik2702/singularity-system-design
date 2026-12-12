@@ -924,8 +924,10 @@ mod tests {
       Ok(())
     };
     for name in ["a.json.", "a.json ", "a.json:stream", "a.json::$DATA", "a:b", "x.", "x "] {
-      let error =
-        write_atomic(&dir.path().join(name), b"x", &allow_all).expect_err(name).to_string();
+      // A string, as the page sends it: `Path::join("a:b")` on Windows reads `a:` as a drive and drops `dir`.
+      let target =
+        PathBuf::from(format!("{}{}{}", dir.path().display(), std::path::MAIN_SEPARATOR, name));
+      let error = write_atomic(&target, b"x", &allow_all).expect_err(name).to_string();
       assert!(error.contains("forbidden path"), "{name}: {error}");
     }
     assert!(dir.names(dir.path()).is_empty());
