@@ -1,5 +1,5 @@
 import { EdgeLabelRenderer } from '@xyflow/react';
-import { useContext } from 'react';
+import { useContext, useLayoutEffect, useRef, type MouseEvent } from 'react';
 import { EDGE_LABEL_PADDING, EDGE_LABEL_RADIUS } from './metrics';
 import { LabelLayerContext } from './sheet-context';
 
@@ -12,6 +12,10 @@ export interface EdgeLabelProps {
   y: number;
   /** The colour of the frame. */
   color: string;
+  /** Told the size of the box, in the units of the sheet, when it is drawn and when it changes. */
+  onSize?: (width: number, height: number) => void;
+  /** A double click on the name: the edge takes a bend where it fell, as on the line. */
+  onDoubleClick?: (event: MouseEvent) => void;
 }
 
 /**
@@ -22,15 +26,29 @@ export interface EdgeLabelProps {
  * line does. Assistive technology reads the name from the `aria-label` of the edge, so the name here
  * is hidden from it, not read twice.
  */
-export function EdgeLabel({ edgeId, text, x, y, color }: EdgeLabelProps) {
+export function EdgeLabel({ edgeId, text, x, y, color, onSize, onDoubleClick }: EdgeLabelProps) {
   const layer = useContext(LabelLayerContext);
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (el === null || onSize === undefined) return;
+    // the layout size, which the zoom of the sheet does not change
+    const measure = () => onSize(el.offsetWidth, el.offsetHeight);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [text, onSize]);
   if (text === '') return null;
   return (
     <EdgeLabelRenderer>
       <div
+        ref={box}
         data-testid="canvas-edge-label"
         data-edge-id={edgeId}
         aria-hidden="true"
+        onDoubleClick={onDoubleClick}
         className="pointer-events-auto absolute w-max cursor-pointer border border-solid bg-canvas font-sans text-caption whitespace-nowrap text-text select-none"
         style={{
           transform: `translate(-50%, -50%) translate(${x}px, ${y}px)`,

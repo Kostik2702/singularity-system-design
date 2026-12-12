@@ -150,6 +150,7 @@ function Sheet({
         onDragOver={onDragOver}
         onDrop={onDrop}
         snapToGrid
+        zoomOnDoubleClick={false}
         snapGrid={SNAP_GRID}
         fitView={fitOnOpen}
         fitViewOptions={FIT_VIEW_OPTIONS}

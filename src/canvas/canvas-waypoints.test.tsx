@@ -1,13 +1,14 @@
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createEditorStore, type EditorStore } from '../editor';
 import { initI18n, setLanguage } from '../i18n';
 import type { SchemaFile } from '../model';
 import { ModelError } from '../model/ops';
 import { sampleSchema } from './fixtures';
-import { mountSheet, stubSheetDom } from './fixtures-dom';
-import { SNAP_STEP, WAYPOINT_LARGE_STEP } from './metrics';
+import { SHEET_HEIGHT, SHEET_WIDTH, mountSheet, stubSheetDom } from './fixtures-dom';
+import { HANDLE_SIZE, SNAP_STEP, WAYPOINT_LARGE_STEP, snapToGrid } from './metrics';
+import { GHOST_CLICK_DELAY } from './waypoint-ghosts';
 
 beforeAll(() => {
   initI18n('en');
@@ -505,5 +506,188 @@ describe('Canvas bend handles: a rejected command', () => {
     dragTo(handleAt(0), { x: 100, y: 100 });
     expect(onCommandRejected).toHaveBeenCalledWith(error);
     expect(bends(store)).toEqual(BENDS);
+  });
+});
+
+const ghostEls = () => screen.queryAllByTestId('canvas-waypoint-ghost');
+
+/** `e_1` over a long way (190 to 474 on the row 32), so that its name leaves room for the ghosts. */
+function wideSchema(waypoints: { x: number; y: number }[] = []): SchemaFile {
+  const schema = sampleSchema();
+  schema.layout.nodes['n_ext'] = { x: 480, y: 0 };
+  schema.layout.edges['e_1'] = { waypoints };
+  return schema;
+}
+const WIDE_BENDS = [
+  { x: 300, y: 80 },
+  { x: 396, y: 80 },
+];
+
+/** jsdom has no layout: the box of the name (the layout size of the element) is the one a test gives it. */
+function sizeLabel(width: number, height: number) {
+  const size = (own: number, other: number) =>
+    function (this: HTMLElement) {
+      return this.dataset['testid'] === 'canvas-edge-label' ? own : other;
+    };
+  Object.defineProperties(HTMLElement.prototype, {
+    offsetWidth: { configurable: true, get: size(width, SHEET_WIDTH) },
+    offsetHeight: { configurable: true, get: size(height, SHEET_HEIGHT) },
+  });
+}
+const labelEl = () => screen.getByTestId('canvas-edge-label');
+const placeOf = (el: Element) => {
+  const [x = NaN, y = NaN] =
+    (el.getAttribute('transform') ?? '').match(/-?\d+/g)?.map(Number) ?? [];
+  return { x, y };
+};
+
+describe('Canvas bend ghosts', () => {
+  beforeEach(() => sizeLabel(40, 16));
+  afterEach(() => {
+    Object.defineProperties(HTMLElement.prototype, {
+      offsetWidth: { configurable: true, get: () => SHEET_WIDTH },
+      offsetHeight: { configurable: true, get: () => SHEET_HEIGHT },
+    });
+  });
+
+  it('shows none on an edge that is not selected, and none with handles={false}', () => {
+    const store = mount(wideSchema());
+    expect(ghostEls()).toHaveLength(0);
+    select(store, ['e_1']);
+    expect(ghostEls()).toHaveLength(1);
+    select(store, []);
+    expect(ghostEls()).toHaveLength(0);
+    cleanup();
+    const plain = mount(wideSchema(), { handles: false });
+    select(plain, ['e_1']);
+    expect(ghostEls()).toHaveLength(0);
+  });
+
+  it('shows one on a selected edge with no bends, off the name, on the grid, named for the screen reader', () => {
+    const store = mount(wideSchema());
+    select(store, ['e_1']);
+    expect(ghostEls()).toHaveLength(1);
+    const ghost = ghostEls()[0]!;
+    const place = placeOf(ghost);
+    expect(place.y).toBe(32);
+    expect(place.x % SNAP_STEP).toBe(0);
+    // the name is 40 wide on the middle of the line (332)
+    expect(Math.abs(place.x - 332)).toBeGreaterThan(20);
+    expect(ghost.getAttribute('aria-label')).toBe('Add bend');
+    expect(ghost.getAttribute('tabindex')).toBeNull();
+    expect(handleEls()).toHaveLength(0);
+  });
+
+  it('shows none on an edge whose only leg the name covers', () => {
+    const store = mount(sampleSchema());
+    select(store, ['e_1']);
+    expect(ghostEls()).toHaveLength(0);
+  });
+
+  it('shows one on each leg of an edge with bends, those between the handles included, and leaves the handles alone', () => {
+    const store = mount(wideSchema(WIDE_BENDS));
+    select(store, ['e_1']);
+    expect(handleEls()).toHaveLength(2);
+    expect(ghostEls()).toHaveLength(5);
+    // the leg between the two handles has one, and none stands on a handle
+    const places = ghostEls().map(placeOf);
+    expect(places.some((p) => p.y === 80 && p.x > 300 && p.x < 396)).toBe(true);
+    for (const b of WIDE_BENDS) expect(places).not.toContainEqual(b);
+  });
+
+  it('adds a bend at its place by a click, as one history entry, and the edge stays selected', async () => {
+    const store = mount(wideSchema());
+    select(store, ['e_1']);
+    const place = placeOf(ghostEls()[0]!);
+    fireEvent.click(ghostEls()[0]!);
+    // the click waits for a second one, which would make it a double click on the line
+    expect(bends(store)).toEqual([]);
+    await waitFor(() => expect(bends(store)).toEqual([place]));
+    expect(handleEls()).toHaveLength(1);
+    expect(store.getState().selection.edges).toEqual(['e_1']);
+    act(() => store.getState().undo());
+    expect(bends(store)).toEqual([]);
+    expect(store.getState().canUndo).toBe(false);
+  });
+
+  it('puts the bend between the bends it lies between, and the line keeps its shape', async () => {
+    const store = mount(wideSchema(WIDE_BENDS));
+    select(store, ['e_1']);
+    const before = linePath().getAttribute('d');
+    const between = ghostEls().find((el) => {
+      const p = placeOf(el);
+      return p.y === 80 && p.x > 300 && p.x < 396;
+    })!;
+    const place = placeOf(between);
+    fireEvent.click(between);
+    await waitFor(() => expect(bends(store)).toEqual([WIDE_BENDS[0], place, WIDE_BENDS[1]]));
+    expect(linePath().getAttribute('d')).toBe(before);
+  });
+
+  it('adds one bend, where the click fell, by a double click on a ghost, as on the line', async () => {
+    const store = mount(wideSchema());
+    select(store, ['e_1']);
+    const ghost = ghostEls()[0]!;
+    const { x } = placeOf(ghost);
+    // what the browser sends for a double click: two clicks, then the double click
+    fireEvent.click(ghost, { detail: 1, ...client({ x, y: 32 }) });
+    fireEvent.click(ghost, { detail: 2, ...client({ x, y: 32 }) });
+    fireEvent.doubleClick(ghost, { detail: 2, ...client({ x: x + 1, y: 32 }) });
+    expect(bends(store)).toEqual([{ x: snapToGrid(x + 1), y: 32 }]);
+    await new Promise((r) => setTimeout(r, GHOST_CLICK_DELAY + 50));
+    expect(bends(store)).toHaveLength(1);
+    act(() => store.getState().undo());
+    expect(bends(store)).toEqual([]);
+  });
+
+  it('draws the handles after the ghosts, so that a handle over the area of a ghost is the one hit', () => {
+    const store = mount(wideSchema(WIDE_BENDS));
+    select(store, ['e_1']);
+    const order = [...document.querySelectorAll('[data-testid^=canvas-waypoint]')].map((el) =>
+      el.getAttribute('data-testid'),
+    );
+    expect(order).toEqual([
+      ...ghostEls().map(() => 'canvas-waypoint-ghost'),
+      'canvas-waypoint',
+      'canvas-waypoint',
+    ]);
+  });
+
+  it('leaves out a ghost that would lie in the area of a handle', () => {
+    const store = mount(wideSchema([{ x: 336, y: 32 }]));
+    select(store, ['e_1']);
+    for (const ghost of ghostEls()) {
+      const p = placeOf(ghost);
+      expect(Math.hypot(p.x - 336, p.y - 32)).toBeGreaterThanOrEqual(HANDLE_SIZE);
+    }
+  });
+
+  it('keeps Tab on the handles: a ghost is no stop', async () => {
+    const store = mount(wideSchema(WIDE_BENDS));
+    select(store, ['e_1']);
+    for (const ghost of ghostEls()) expect(ghost.getAttribute('tabindex')).toBeNull();
+    const user = userEvent.setup();
+    act(() => edgeEl().focus());
+    await user.tab();
+    expect(document.activeElement).toBe(handleAt(0));
+    await user.tab();
+    expect(document.activeElement).toBe(handleAt(1));
+  });
+
+  it('adds one bend by a double click on the name, and the line is drawn as it was', () => {
+    const store = mount(wideSchema());
+    const before = linePath().getAttribute('d');
+    fireEvent.doubleClick(labelEl(), client({ x: 332, y: 32 }));
+    expect(bends(store)).toEqual([{ x: 336, y: 32 }]);
+    // the library writes `M190 32L474 32`, `orthogonalPath` `M 190 32 L 474 32`: one line
+    expect(linePath().getAttribute('d')?.replace(/\s/g, '')).toBe(before?.replace(/\s/g, ''));
+    act(() => store.getState().undo());
+    expect(bends(store)).toEqual([]);
+  });
+
+  it('adds no bend by a double click on the name with handles={false}', () => {
+    const store = mount(wideSchema(), { handles: false });
+    fireEvent.doubleClick(labelEl(), client({ x: 332, y: 32 }));
+    expect(bends(store)).toEqual([]);
   });
 });

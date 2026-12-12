@@ -88,6 +88,9 @@ export function EdgePanel({
           {t('editor.inspector.resetBends')}
         </Button>
       ) : null}
+      <p data-testid="inspector-bend-hint" className="text-caption text-muted">
+        {t('editor.inspector.bendHint')}
+      </p>
       <Footer
         id={edge.id}
         deleteLabel={t('editor.inspector.deleteEdge')}
