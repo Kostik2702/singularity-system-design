@@ -10,6 +10,7 @@
 //! trait impl). tauri turns every `Serialize` error into its JSON form, which for a string is the string, and
 //! `From<CommandError> for InvokeError` makes the same string directly.
 
+use std::borrow::Cow;
 use std::fmt;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -54,24 +55,63 @@ impl CommandError {
   }
 }
 
+const VERBATIM_PREFIX: &str = r"\\?\";
+
+/// The path as a user spells it: `C:\...` for `\\?\C:\...` and `\\server\share\...` for `\\?\UNC\server\share\...`.
+/// `fs::canonicalize` on Windows answers with the verbatim form, which no user and no file manager shows; the
+/// other verbatim forms (`\\?\Volume{...}`) have no plain spelling and stay as they are. Text in, text out, so it
+/// does not depend on the platform it runs on; `UserPath` is what applies it, on Windows only.
+pub(crate) fn plain_text(text: &str) -> Cow<'_, str> {
+  let Some(rest) = text.strip_prefix(VERBATIM_PREFIX) else {
+    return Cow::Borrowed(text);
+  };
+  let unc = rest.get(..4).filter(|head| head.eq_ignore_ascii_case(r"UNC\")).map(|_| &rest[4..]);
+  if let Some(share) = unc.filter(|share| !share.is_empty()) {
+    return Cow::Owned(format!(r"\\{share}"));
+  }
+  match rest.as_bytes() {
+    [letter, b':', tail @ ..]
+      if letter.is_ascii_alphabetic() && matches!(tail, [] | [b'\\', ..]) =>
+    {
+      Cow::Borrowed(rest)
+    }
+    _ => Cow::Borrowed(text),
+  }
+}
+
+/// A path inside the text of an error. The one place where a path becomes words for the user: every variant
+/// of `CommandError` that names a path names it through this. On macOS and Linux it is `Path::display`, as it
+/// was (a name there may start with `\\?\` and mean it); the paths themselves are never changed, only what is said.
+struct UserPath<'a>(&'a Path);
+
+impl fmt::Display for UserPath<'_> {
+  fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    if cfg!(windows) {
+      f.write_str(&plain_text(&self.0.to_string_lossy()))
+    } else {
+      fmt::Display::fmt(&self.0.display(), f)
+    }
+  }
+}
+
 impl fmt::Display for CommandError {
   fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
     match self {
       Self::Forbidden(path) => {
-        write!(f, "forbidden path: {}, it is not allowed by the fs scope", path.display())
+        write!(f, "forbidden path: {}, it is not allowed by the fs scope", UserPath(path))
       }
       Self::UnsafePath(reason) => write!(f, "forbidden path: {reason}"),
       Self::Protected(path) => write!(
         f,
         "protected path: {} is a root of the fs scope or holds one, it cannot be removed",
-        path.display()
+        UserPath(path)
       ),
-      Self::NoFileName(path) => write!(f, "no file name in path: {}", path.display()),
+      Self::NoFileName(path) => write!(f, "no file name in path: {}", UserPath(path)),
       Self::Io { what, path, source } => {
-        write!(f, "failed to {what} {}: {source}", path.display())
+        write!(f, "failed to {what} {}: {source}", UserPath(path))
       }
       Self::Replace { target, temp, source } => {
-        write!(f, "failed to replace {} with {}: {source}", target.display(), temp.display())
+        write!(f, "failed to replace {} with {}: {source}", UserPath(target), UserPath(temp))
       }
       Self::Scope(error) => write!(f, "{error}"),
       Self::BadRequest(reason) => f.write_str(reason),
@@ -139,5 +179,87 @@ mod tests {
     let error = CommandError::Protected(PathBuf::from("/p"));
     let text = error.to_string();
     assert_eq!(InvokeError::from(error).0, serde_json::Value::String(text));
+  }
+
+  #[test]
+  fn the_verbatim_prefix_is_taken_off_where_it_has_a_plain_spelling() {
+    let cases = [
+      (r"\\?\C:\Users\me\a.json", r"C:\Users\me\a.json"),
+      (r"\\?\c:\a", r"c:\a"),
+      (r"\\?\C:", "C:"),
+      (r"\\?\C:\", r"C:\"),
+      (r"\\?\UNC\server\share\a.json", r"\\server\share\a.json"),
+      (r"\\?\unc\server\share", r"\\server\share"),
+      (r"\\?\UNC\server", r"\\server"),
+      (r"C:\Users\me\a.json", r"C:\Users\me\a.json"),
+      (r"\\server\share\a.json", r"\\server\share\a.json"),
+      (r"\\.\C:\a", r"\\.\C:\a"),
+      ("/p/a.json", "/p/a.json"),
+      ("a.json", "a.json"),
+      ("", ""),
+    ];
+    for (text, plain) in cases {
+      assert_eq!(plain_text(text), plain, "{text}");
+    }
+  }
+
+  #[test]
+  fn the_verbatim_prefix_stays_where_it_has_no_plain_spelling() {
+    for text in [
+      r"\\?\",
+      r"\\?\UNC\",
+      r"\\?\UNCX\server",
+      r"\\?\Volume{01234567-89ab-cdef-0123-456789abcdef}\a",
+      r"\\?\GLOBALROOT\Device\a",
+      r"\\?\C:a",
+      r"\\?\1:\a",
+      r"\\?\Ж:\a",
+      r"x\\?\C:\a",
+    ] {
+      assert_eq!(plain_text(text), text, "{text}");
+    }
+  }
+
+  /// A name that starts with the prefix on a system where it is no prefix is a name, and is said as it is.
+  #[cfg(not(windows))]
+  #[test]
+  fn a_path_is_said_as_it_is_off_windows() {
+    let path = PathBuf::from(r"\\?\C:\a.json");
+    assert_eq!(
+      CommandError::forbidden(&path).to_string(),
+      format!("forbidden path: {}, it is not allowed by the fs scope", path.display())
+    );
+  }
+
+  /// What `fs::canonicalize` gives on Windows reaches the text of every variant that names a path without its
+  /// prefix (SSD-332); the system's own words are not touched.
+  #[cfg(windows)]
+  #[test]
+  fn no_variant_shows_the_verbatim_prefix() {
+    let drive = || PathBuf::from(r"\\?\C:\p\a.json");
+    let share = || PathBuf::from(r"\\?\UNC\server\share\.t");
+    let source = || io::Error::other("the system's words");
+    let cases = [
+      (
+        CommandError::forbidden(&drive()),
+        r"forbidden path: C:\p\a.json, it is not allowed by the fs scope",
+      ),
+      (
+        CommandError::protected(&drive()),
+        r"protected path: C:\p\a.json is a root of the fs scope or holds one, it cannot be removed",
+      ),
+      (CommandError::no_file_name(&drive()), r"no file name in path: C:\p\a.json"),
+      (
+        CommandError::io("remove", &drive(), source()),
+        r"failed to remove C:\p\a.json: the system's words",
+      ),
+      (
+        CommandError::Replace { target: drive(), temp: share(), source: source() },
+        r"failed to replace C:\p\a.json with \\server\share\.t: the system's words",
+      ),
+    ];
+    for (error, text) in cases {
+      assert_eq!(error.to_string(), text);
+    }
   }
 }

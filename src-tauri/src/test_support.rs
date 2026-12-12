@@ -13,6 +13,7 @@ use tauri::ipc::InvokeBody;
 use tauri::utils::acl::Value;
 use tauri::utils::config::FsScope;
 
+use crate::error::plain_text;
 use crate::fs_scope::Policy;
 
 pub(crate) const CAPABILITY: &str = include_str!("../capabilities/default.json");
@@ -22,14 +23,10 @@ pub(crate) struct TestDir(PathBuf);
 
 /// A canonical Windows path is `\\?\C:\...`, which no user and no dialog hands the app, and inside which `/` is no
 /// separator and `join("..")` takes a name off instead of keeping the `..`: the tests spell their paths the way a
-/// request does, `C:\...`. The long names (`RUNNER~1` is `runneradmin`) are the canonical ones. Every other path
-/// stays as it is.
+/// request does, `C:\...`, and the way the texts of the errors do (`error::plain_text`, one spelling for both). The
+/// long names (`RUNNER~1` is `runneradmin`) are the canonical ones. Every other path stays as it is.
 fn plain_path(path: PathBuf) -> PathBuf {
-  let plain = path
-    .to_str()
-    .and_then(|text| text.strip_prefix(r"\\?\"))
-    .filter(|rest| rest.as_bytes().get(1) == Some(&b':'))
-    .map(PathBuf::from);
+  let plain = path.to_str().map(|text| PathBuf::from(&*plain_text(text)));
   plain.unwrap_or(path)
 }
 
