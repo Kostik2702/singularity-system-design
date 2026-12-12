@@ -18,9 +18,9 @@ describe('tokens: the same keys in both themes', () => {
   });
 
   // Явный перечень вместо числа: потеря или добавление токена видно по имени.
-  // Поверхности и линии 7, текст 3, акцент и опасность 4, успех 1, заметка 3, цвета типов узлов 7 = 25.
+  // Поверхности и линии 8, текст 3, акцент и опасность 4, успех 1, заметка 3, цвета типов узлов 7 = 26.
   const expectedColorKeys = [
-    ...['canvas', 'panel', 'field', 'node', 'border', 'grid', 'edge'],
+    ...['canvas', 'panel', 'field', 'node', 'border', 'grid', 'edge', 'scrim'],
     ...['text', 'muted', 'faint'],
     ...['accent', 'accent-hover', 'on-accent', 'danger'],
     ['success'],
@@ -30,8 +30,8 @@ describe('tokens: the same keys in both themes', () => {
     ),
   ].map((name) => `--color-${name}`);
 
-  it('the colour set is exactly the listed 25 tokens (guards against silent loss)', () => {
-    expect(expectedColorKeys).toHaveLength(25);
+  it('the colour set is exactly the listed 26 tokens (guards against silent loss)', () => {
+    expect(expectedColorKeys).toHaveLength(26);
     expect(colorKeys(darkTokens).sort()).toEqual([...expectedColorKeys].sort());
   });
 

@@ -20,6 +20,7 @@
   --color-border: #363c46;
   --color-grid: #343a44;
   --color-edge: #8d96a5;
+  --color-scrim: #0b0d10;
 
   /* Текст */
   --color-text: #e6e9ee;
@@ -94,6 +95,7 @@
   --color-border: #d5d9e0;
   --color-grid: #c3c9d2;
   --color-edge: #6b7482;
+  --color-scrim: #000000;
 
   --color-text: #1d2129;
   --color-muted: #4f5866;

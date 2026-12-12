@@ -115,7 +115,7 @@ export function Dialog({
         ) : null
       ) : (
         <RadixDialog.Portal>
-          <RadixDialog.Overlay className="fixed inset-0 z-40 bg-canvas/70" />
+          <RadixDialog.Overlay className="fixed inset-0 z-40 bg-scrim/40" />
           <RadixDialog.Content
             {...noDescription}
             data-testid={testId}

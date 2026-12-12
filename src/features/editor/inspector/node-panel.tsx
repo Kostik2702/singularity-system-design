@@ -36,6 +36,11 @@ function NodeEdges({
       <h3 className="mb-1 text-caption font-semibold text-muted">
         {t('editor.inspector.nodeEdges')}
       </h3>
+      {edges.length === 0 ? (
+        <p data-testid="inspector-no-edges" className="m-0 text-caption text-faint">
+          {t('editor.inspector.noEdges')}
+        </p>
+      ) : null}
       {edges.map((edge) => {
         const otherId = edge.from.node === node.id ? edge.to.node : edge.from.node;
         const other = schema.nodes.find((n) => n.id === otherId);

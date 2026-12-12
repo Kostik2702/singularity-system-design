@@ -198,7 +198,7 @@ describe('ExportDialog', () => {
     const names =
       scope === 'currentDiagram' ? [`${first}.${ext}`] : [`${first}.${ext}`, `${second}.${ext}`];
     if (format === 'markdown' && scope === 'wholeProject') names.push('index.md');
-    expect(listed()).toEqual(names.map((name) => `${dir}/${name}`));
+    expect(listed()).toEqual(names);
     expect((await storage.list(dir)).map((e) => e.name).sort()).toEqual([...names].sort());
 
     const read = (name: string) => storage.readText(`${dir}/${name}`);
@@ -312,6 +312,25 @@ describe('ExportDialog', () => {
     expect(await storage.exists(dir)).toBe(false);
   });
 
+  it('marks the success: a check, the folder once, Done becomes the primary button', async () => {
+    const { user, dir } = await setup();
+    const primary = (id: string) => screen.getByTestId(id).className.includes('bg-accent');
+    expect(screen.queryByTestId('export-success')).toBeNull();
+    expect(primary('export-run')).toBe(true);
+    expect(primary('export-cancel')).toBe(false);
+    await user.click(screen.getByTestId('export-run'));
+    await screen.findByTestId('export-result');
+    const success = screen.getByTestId('export-success');
+    expect(success.querySelector('svg')).not.toBeNull();
+    expect(success.textContent).toContain(dir);
+    expect(screen.getByTestId('export-cancel').textContent).toBe('Done');
+    expect(primary('export-cancel')).toBe(true);
+    expect(primary('export-run')).toBe(false);
+    for (const file of screen.getAllByTestId('export-result-file')) {
+      expect(file.textContent).not.toContain(dir);
+    }
+  });
+
   it('overwrites the files of an earlier export', async () => {
     const { storage, user, dir, project } = await setup();
     const file = `${dir}/${stems(project)[0]}.md`;
@@ -320,7 +339,7 @@ describe('ExportDialog', () => {
     await storage.writeText(file, 'old text');
     await user.click(screen.getByTestId('export-run'));
     await waitFor(async () => expect(await storage.readText(file)).toContain('# Overview'));
-    expect(listed()).toEqual([file]);
+    expect(listed()).toEqual([`${stems(project)[0]}.md`]);
   });
 
   it.each(['markdown', 'png', 'svg'] as const)('exports an empty diagram as %s', async (format) => {
@@ -366,7 +385,7 @@ describe('ExportDialog', () => {
     );
     await user.click(screen.getByTestId('export-run'));
     await screen.findByTestId('export-result');
-    expect(listed()).toEqual([`/elsewhere/out/${stems(project)[0]}.md`]);
+    expect(listed()).toEqual([`${stems(project)[0]}.md`]);
     expect(await storage.exists('/elsewhere/out')).toBe(true);
   });
 
@@ -418,7 +437,7 @@ describe('ExportDialog', () => {
       expect(screen.getByTestId('export-folder').textContent).toBe(PICKED);
       await userEvent.click(screen.getByTestId('export-run'));
       await screen.findByTestId('export-result');
-      expect(listed()).toEqual([`${PICKED}/${stems(project)[0]}.md`]);
+      expect(listed()).toEqual([`${stems(project)[0]}.md`]);
       expect(await storage.exists(`${project.dir}/export`)).toBe(false);
     });
 
@@ -460,7 +479,7 @@ describe('ExportDialog', () => {
 
       await user.click(screen.getByTestId('export-run'));
       await screen.findByTestId('export-result');
-      expect(listed()).toEqual([`${PICKED}/${stems(project)[0]}.md`]);
+      expect(listed()).toEqual([`${stems(project)[0]}.md`]);
       expect(screen.queryByTestId('export-error')).toBeNull();
     });
   });

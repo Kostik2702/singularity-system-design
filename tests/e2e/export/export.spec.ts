@@ -102,6 +102,55 @@ test.describe('Экспорт: Markdown', () => {
     expect(base(md[0]!.path)).toBe('system-overview.md');
     expect(asText(md[0]!)).toBe(fixture('chat.expected.md.txt'));
   });
+
+  // SSD-364 (UX-13 п.6): после успеха — значок, «Готово» основная, «Экспортировать» вторичная, путь один раз.
+  test('X19: после экспорта Markdown успех выделен, «Готово» основная, папка в результате один раз', async ({
+    page,
+  }) => {
+    await openSeeded(page, 'Chat App', 'Обзор системы');
+    await tid(page, 'btn-export').click();
+    await expect(tid(page, 'export-folder')).not.toBeEmpty();
+    const folder = (await tid(page, 'export-folder').textContent())!.trim();
+    const bg = (id: string) => tid(page, id).evaluate((el) => getComputedStyle(el).backgroundColor);
+    const accent = await page.evaluate(() => {
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--color-accent)';
+      document.body.append(probe);
+      const rgb = getComputedStyle(probe).color;
+      probe.remove();
+      return rgb;
+    });
+    // до запуска основная — «Экспортировать», «Отмена» без заливки акцентом
+    expect(await bg('export-run')).toBe(accent);
+    expect(await bg('export-cancel')).not.toBe(accent);
+
+    await tid(page, 'export-scope').getByText('Текущая схема', { exact: true }).click();
+    await tid(page, 'export-format-markdown').click();
+    await tid(page, 'export-run').click();
+    await expect(tid(page, 'export-result')).toBeVisible({ timeout: 30_000 });
+    await expect(tid(page, 'export-cancel')).toHaveText('Готово');
+    expect(await bg('export-cancel')).toBe(accent);
+    expect(await bg('export-run')).not.toBe(accent);
+
+    const result = tid(page, 'export-result').locator('..');
+    const text = (await result.textContent())!;
+    expect(text.split(folder).length - 1, `папка «${folder}» в результате`).toBe(1);
+    await expect(tid(page, 'export-result-file')).toHaveText(['system-overview.md']);
+    const success = tid(page, 'export-success');
+    await expect(success).toBeVisible();
+    await expect(success.locator('svg')).toHaveCount(1);
+    const success_ = await page.evaluate(() => {
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--color-success)';
+      document.body.append(probe);
+      const rgb = getComputedStyle(probe).color;
+      probe.remove();
+      return rgb;
+    });
+    expect(await success.locator('svg').evaluate((el) => getComputedStyle(el).color)).toBe(
+      success_,
+    );
+  });
 });
 
 test.describe('Экспорт: SVG', () => {

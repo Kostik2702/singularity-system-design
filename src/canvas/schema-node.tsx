@@ -4,7 +4,13 @@ import { TypeTile } from '../ui/components/type-tile';
 import type { SchemaFlowNode } from './flow-nodes';
 import { HandlesContext } from './sheet-context';
 
-const BOX = 'group flex size-full items-center border px-3 text-text';
+// the keyboard-focus ring sits on the `.react-flow__node` wrapper (React Flow removes its outline), so the box
+// answers to the wrapper's :focus-visible; an outline stays apart from the selection's box-shadow, both can show.
+// Every class carries the variant: a node never has a plain `outline*` class (see canvas.test.tsx).
+// Written out in full: Tailwind finds classes in the source text, it does not run string templates.
+// `\_` (so String.raw): a bare underscore in an arbitrary variant turns into a space.
+const FOCUS_RING = String.raw`in-[.react-flow\_\_node:focus-visible]:outline-2 in-[.react-flow\_\_node:focus-visible]:outline-accent in-[.react-flow\_\_node:focus-visible]:outline-offset-2`;
+const BOX = `group flex size-full items-center border px-3 text-text ${FOCUS_RING}`;
 // a selected node: accent border plus a 1px accent ring, as on the mockup
 const SELECTED = 'border-accent shadow-[0_0_0_1px_var(--color-accent)]';
 // `!`: the stylesheet of React Flow is not in a layer, so without it its 6px dot wins over these utilities

@@ -4,6 +4,7 @@ import type { SchemaFile } from '../../model';
 import type { Project } from '../../storage/projects';
 import { Button } from '../../ui/components/button';
 import { Dialog } from '../../ui/components/dialog';
+import { Icon } from '../../ui/components/icon';
 import { RadioCard } from '../../ui/components/radio-card';
 import { SegmentedControl } from '../../ui/components/segmented';
 import { failedPathText, useAppContext } from '../app-context';
@@ -121,11 +122,16 @@ export function ExportDialog({
       title={t('export.title')}
       actions={
         <>
-          <Button variant="quiet" disabled={busy} onClick={dismiss} data-testid="export-cancel">
+          <Button
+            variant={files === null ? 'quiet' : 'primary'}
+            disabled={busy}
+            onClick={dismiss}
+            data-testid="export-cancel"
+          >
             {files === null ? t('common.cancel') : t('common.done')}
           </Button>
           <Button
-            variant="primary"
+            variant={files === null ? 'primary' : 'default'}
             disabled={busy}
             onClick={() => void run()}
             data-testid="export-run"
@@ -194,7 +200,15 @@ export function ExportDialog({
         ) : null}
         {files !== null ? (
           <div className="flex flex-col gap-1.5">
-            <span className={labelClass}>{t('export.result.success', { path: folder })}</span>
+            <span
+              data-testid="export-success"
+              className="flex items-start gap-2 text-body font-semibold text-text"
+            >
+              <Icon name="check" className="mt-0.5 text-success" />
+              <span className="min-w-0 break-all">
+                {t('export.result.success', { path: folder })}
+              </span>
+            </span>
             <ul data-testid="export-result" className="m-0 flex list-none flex-col gap-1 p-0">
               {files.map((path) => (
                 <li
@@ -202,7 +216,7 @@ export function ExportDialog({
                   data-testid="export-result-file"
                   className="font-mono text-mono break-all"
                 >
-                  {path}
+                  {path.startsWith(`${folder}/`) ? path.slice(folder.length + 1) : path}
                 </li>
               ))}
             </ul>

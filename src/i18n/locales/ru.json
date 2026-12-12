@@ -100,7 +100,8 @@
       "bendHint": "Двойной щелчок по линии или клик по кружку добавляет излом.",
       "label": "Свойства",
       "noEdges": "У узла нет связей. Протяните линию от его точки соединения.",
-      "selectedBreakdown": "Выбрано: {{nodes}}, {{edges}}"
+      "selectedBreakdown": "Выбрано: {{nodes}}, {{edges}}",
+      "selectedOnly": "Выбрано: {{items}}"
     },
     "status": {
       "saved": "Сохранено",

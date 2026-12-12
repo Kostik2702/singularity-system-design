@@ -440,7 +440,7 @@ describe('SessionView: what draws the inspector', () => {
     it('a change of the selection', async () => {
       const { store } = await open(node('a'));
       expect(draws(() => act(() => store.getState().select(node('c'))))).toBe(true);
-      expect(screen.getByTestId('inspector-id').textContent).toContain('c');
+      expect(screen.getByTestId('inspector-title').getAttribute('title')).toBe('c');
       expect(draws(() => act(() => store.getState().select(edge('f'))))).toBe(true);
       expect(panel().getAttribute('data-mode')).toBe('edge');
     });

@@ -1,3 +1,4 @@
+import { createContext, useContext } from 'react';
 import { useTranslation } from '../../../i18n';
 import type { EditorSelection } from '../../../editor';
 import { getNodeType } from '../../../model/registry';
@@ -7,6 +8,9 @@ import { ListItem } from '../../../ui/components/list-item';
 import { TypeTile } from '../../../ui/components/type-tile';
 import type { InspectorSchema } from './inspector-view';
 import type { OtherProperty } from './other-properties';
+
+/** The id of the node or edge the panel shows: it is not printed, the heading keeps it in `title`. */
+export const PanelIdContext = createContext<string | undefined>(undefined);
 
 export function OtherProperties({ items }: { items: readonly OtherProperty[] }) {
   const { t } = useTranslation();
@@ -48,14 +52,13 @@ export function Footer({
   deleteLabel: string;
   onDelete(): void;
 }) {
-  const { t } = useTranslation();
   return (
     <>
       <div className="flex-1" />
-      <div className="flex items-center justify-between border-t border-border pt-3">
-        <span data-testid="inspector-id" className="font-mono text-mono text-faint">
-          {t('editor.inspector.id')}: {id}
-        </span>
+      <div
+        data-entity-id={id}
+        className="flex items-center justify-end border-t border-border pt-3"
+      >
         <Button variant="danger" data-testid="inspector-delete" onClick={onDelete}>
           {deleteLabel}
         </Button>
@@ -78,11 +81,14 @@ export function Header({
   title: string;
   caption: string;
 }) {
+  const id = useContext(PanelIdContext);
   return (
     <div className="flex items-center gap-2.5">
       {icon}
       <div className="flex min-w-0 flex-col">
-        <h2 className="truncate text-title text-text">{title}</h2>
+        <h2 data-testid="inspector-title" title={id} className="truncate text-title text-text">
+          {title}
+        </h2>
         <span className="text-caption text-faint">{caption}</span>
       </div>
     </div>

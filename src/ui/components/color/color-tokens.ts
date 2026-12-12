@@ -10,6 +10,7 @@ export const COLOR_TOKENS = [
   'border',
   'grid',
   'edge',
+  'scrim',
   'text',
   'muted',
   'faint',

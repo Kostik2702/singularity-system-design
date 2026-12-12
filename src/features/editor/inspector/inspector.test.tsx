@@ -112,7 +112,7 @@ describe('Inspector: три состояния выделения', () => {
     const selection = { nodes: ['n_srv', 'n_ui'], edges: ['e_in'] };
     const { onDelete } = setup(selection);
     expect(mode()).toBe('multiple');
-    expect(screen.getByTestId('inspector-count').textContent).toBe('Выбрано 3 элемента');
+    expect(screen.getByTestId('inspector-count').textContent).toBe('Выбрано: 2 узла, 1 связь');
     expect(screen.queryByTestId('inspector-name')).toBeNull();
     await userEvent.click(screen.getByTestId('inspector-delete'));
     expect(onDelete).toHaveBeenCalledTimes(1);
@@ -122,7 +122,20 @@ describe('Inspector: три состояния выделения', () => {
   it('узел и связь вместе - это «несколько», а не одна панель', () => {
     setup({ nodes: ['n_srv'], edges: ['e_in'] });
     expect(mode()).toBe('multiple');
-    expect(screen.getByTestId('inspector-count').textContent).toBe('Выбрано 2 элемента');
+    expect(screen.getByTestId('inspector-count').textContent).toBe('Выбрано: 1 узел, 1 связь');
+  });
+
+  it('разбивка считает узлы и связи отдельно: 3 узла и 2 связи', () => {
+    setup({ nodes: ['n_srv', 'n_ui', 'n_db'], edges: ['e_in', 'e_out'] });
+    expect(screen.getByTestId('inspector-count').textContent).toBe('Выбрано: 3 узла, 2 связи');
+  });
+
+  it('только узлы или только связи: одна часть без запятой', () => {
+    const { unmount } = setup({ nodes: ['n_srv', 'n_ui'], edges: [] });
+    expect(screen.getByTestId('inspector-count').textContent).toBe('Выбрано: 2 узла');
+    unmount();
+    setup({ nodes: [], edges: ['e_in', 'e_out', 'e_both'] });
+    expect(screen.getByTestId('inspector-count').textContent).toBe('Выбрано: 3 связи');
   });
 
   it('выделенный id, которого нет в схеме, показывает пустое состояние', () => {
@@ -132,7 +145,7 @@ describe('Inspector: три состояния выделения', () => {
 });
 
 describe('Inspector: узел', () => {
-  it('показывает название, значок, тип, описание, поле типа и id моноширинным', () => {
+  it('показывает название, значок, тип, описание и поле типа; id только в title заголовка', () => {
     setup(node('n_srv'));
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Chat Server');
     expect((screen.getByTestId('inspector-name') as HTMLInputElement).value).toBe('Chat Server');
@@ -142,9 +155,8 @@ describe('Inspector: узел', () => {
     );
     expect((screen.getByTestId('inspector-field-tech') as HTMLInputElement).value).toBe('Go');
     expect(screen.getByLabelText('Технология')).toBe(screen.getByTestId('inspector-field-tech'));
-    const id = screen.getByTestId('inspector-id');
-    expect(id.textContent).toBe('ID: n_srv');
-    expect(id.className).toContain('font-mono');
+    expect(screen.queryByText(/^ID:/)).toBeNull();
+    expect(screen.getByRole('heading', { level: 2 }).getAttribute('title')).toBe('n_srv');
     expect(screen.getByRole('button', { name: 'Удалить узел' })).toBe(
       screen.getByTestId('inspector-delete'),
     );
@@ -251,6 +263,20 @@ describe('Inspector: узел', () => {
 describe('Inspector: связи узла', () => {
   const rows = () => screen.getAllByTestId('inspector-edge-row');
 
+  it('у узла без связей показывает пояснение вместо пустого списка', () => {
+    const lonely: SchemaFile = { ...schema, edges: [] };
+    setup(node('n_srv'), { schema: lonely });
+    expect(screen.getByTestId('inspector-no-edges').textContent).toBe(
+      'У узла нет связей. Протяните линию от его точки соединения.',
+    );
+    expect(screen.queryAllByTestId('inspector-edge-row')).toHaveLength(0);
+  });
+
+  it('у узла со связями пояснения нет', () => {
+    setup(node('n_srv'));
+    expect(screen.queryByTestId('inspector-no-edges')).toBeNull();
+  });
+
   it('показывает исходящие, входящие и двусторонние с типом и направлением', () => {
     setup(node('n_srv'));
     const byId = Object.fromEntries(
@@ -283,7 +309,7 @@ describe('Inspector: связи узла', () => {
 });
 
 describe('Inspector: связь', () => {
-  it('показывает тип, название, описание, откуда и куда; id моноширинным', () => {
+  it('показывает тип, название, описание, откуда и куда; id только в title заголовка', () => {
     setup(edge('e_both'));
     expect(screen.getByTestId('inspector-type').textContent).toBe('WebSocket');
     expect((screen.getByTestId('inspector-name') as HTMLInputElement).value).toBe('');
@@ -292,7 +318,8 @@ describe('Inspector: связь', () => {
     );
     expect(screen.getByTestId('inspector-from').textContent).toBe('Chat UI');
     expect(screen.getByTestId('inspector-to').textContent).toBe('Chat Server');
-    expect(screen.getByTestId('inspector-id').textContent).toBe('ID: e_both');
+    expect(screen.queryByText(/^ID:/)).toBeNull();
+    expect(screen.getByRole('heading', { level: 2 }).getAttribute('title')).toBe('e_both');
     expect(screen.getByRole('button', { name: 'Удалить связь' })).toBe(
       screen.getByTestId('inspector-delete'),
     );

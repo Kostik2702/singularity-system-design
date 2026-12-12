@@ -5,6 +5,7 @@ import { Button } from '../../../ui/components/button';
 import { EdgePanel } from './edge-panel';
 import type { InspectorSchema } from './inspector-view';
 import { NodePanel } from './node-panel';
+import { PanelIdContext } from './panel-parts';
 
 export interface InspectorProps {
   /** Только узлы и связи: панель не читает раскладку, и ей достаточно среза схемы. */
@@ -32,7 +33,11 @@ export function Inspector({
   onResetBends,
 }: InspectorProps) {
   const { t } = useTranslation();
-  const count = selection.nodes.length + selection.edges.length;
+  const nodeCount = selection.nodes.length;
+  const edgeCount = selection.edges.length;
+  const count = nodeCount + edgeCount;
+  const nodes = t('count.nodes', { count: nodeCount });
+  const edges = t('count.edges', { count: edgeCount });
   const node = count === 1 ? schema.nodes.find((n) => n.id === selection.nodes[0]) : undefined;
   const edge = count === 1 ? schema.edges.find((e) => e.id === selection.edges[0]) : undefined;
 
@@ -40,29 +45,33 @@ export function Inspector({
     return (
       <aside className={panelClass} data-testid="inspector" data-mode="node">
         {/* key: черновик поля не переходит на другой узел */}
-        <NodePanel
-          key={node.id}
-          schema={schema}
-          node={node}
-          onUpdateNode={onUpdateNode}
-          onDelete={onDelete}
-          onSelect={onSelect}
-        />
+        <PanelIdContext value={node.id}>
+          <NodePanel
+            key={node.id}
+            schema={schema}
+            node={node}
+            onUpdateNode={onUpdateNode}
+            onDelete={onDelete}
+            onSelect={onSelect}
+          />
+        </PanelIdContext>
       </aside>
     );
   }
   if (edge) {
     return (
       <aside className={panelClass} data-testid="inspector" data-mode="edge">
-        <EdgePanel
-          key={edge.id}
-          schema={schema}
-          edge={edge}
-          onUpdateEdge={onUpdateEdge}
-          onDelete={onDelete}
-          onSelect={onSelect}
-          onResetBends={onResetBends}
-        />
+        <PanelIdContext value={edge.id}>
+          <EdgePanel
+            key={edge.id}
+            schema={schema}
+            edge={edge}
+            onUpdateEdge={onUpdateEdge}
+            onDelete={onDelete}
+            onSelect={onSelect}
+            onResetBends={onResetBends}
+          />
+        </PanelIdContext>
       </aside>
     );
   }
@@ -70,7 +79,16 @@ export function Inspector({
     return (
       <aside className={panelClass} data-testid="inspector" data-mode="multiple">
         <p data-testid="inspector-count" className="text-title text-text">
-          {t('editor.inspector.selectedCount', { count })}
+          {t(
+            nodeCount > 0 && edgeCount > 0
+              ? 'editor.inspector.selectedBreakdown'
+              : 'editor.inspector.selectedOnly',
+            {
+              nodes: nodes,
+              edges: edges,
+              items: nodeCount > 0 ? nodes : edges,
+            },
+          )}
         </p>
         <div className="flex-1" />
         <div className="flex justify-end border-t border-border pt-3">

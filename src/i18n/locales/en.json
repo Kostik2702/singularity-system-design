@@ -95,7 +95,8 @@
       "bendHint": "Double-click the line or click the circle to add a bend.",
       "label": "Properties",
       "noEdges": "This node has no edges. Drag a line from its connection point.",
-      "selectedBreakdown": "Selected: {{nodes}}, {{edges}}"
+      "selectedBreakdown": "Selected: {{nodes}}, {{edges}}",
+      "selectedOnly": "Selected: {{items}}"
     },
     "status": {
       "saved": "Saved",
