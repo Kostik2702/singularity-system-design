@@ -85,4 +85,30 @@ describe('the callbacks given on a later render', () => {
     expect(hook.result.current.unsavedWork.hasUnsavedChanges()).toBe(false);
     expect(await nodesOnDisk()).toBe('edited');
   });
+
+  it('the question of a leave with unsaved changes reaches the screen, and its answer goes back', async () => {
+    const { storage, project, nodesOnDisk } = await makeProject();
+    const onLeave = vi.fn();
+    const hook = renderHook(() =>
+      useEditorSession({ storage, initial: project, getAutosave: () => false, onLeave }),
+    );
+    await waitFor(() => expect(hook.result.current.session).not.toBeNull());
+    act(() =>
+      hook.result.current.session!.store.getState().dispatch({
+        type: 'addNode',
+        args: { id: 'edited', type: 'cache', name: 'edited', position: { x: 0, y: 0 } },
+      }),
+    );
+
+    act(() => hook.result.current.leave());
+    expect(hook.result.current.leaveQuestion).toEqual({ name: 'Alpha', error: null });
+    expect(onLeave).not.toHaveBeenCalled();
+
+    act(() => hook.result.current.answerLeave('discard'));
+    await drainInAct();
+
+    expect(hook.result.current.leaveQuestion).toBeNull();
+    expect(onLeave).toHaveBeenCalledTimes(1);
+    expect(await nodesOnDisk()).toBe('');
+  });
 });

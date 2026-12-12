@@ -29,11 +29,35 @@ async function goTo(page: import('@playwright/test').Page, name: string) {
 }
 
 /**
- * Спецификация (§9, план «Сохранение» п.4) требует одного: правка не исчезает при уходе на другую
- * схему и возврате. Пишет ли переключение правку на диск при выключенном автосохранении,
- * спецификация не говорит, поэтому тесты проверяют наличие правок на листах, а не `data-state`
- * после переключения.
+ * UX-11 (C-02, SSD-351): при выключенном автосохранении уход со схемы с несохранёнными правками
+ * (смена схемы, создание схемы) сначала спрашивает «Сохранить / Не сохранять / Отмена». Здесь
+ * ответ — «Сохранить»: правка не исчезает при уходе и возврате (§9, план «Сохранение» п.4). Все три
+ * ответа проверяет `leave.spec.ts`. При включённом автосохранении вопроса нет.
  */
+async function saveOnLeave(page: import('@playwright/test').Page) {
+  await expect(tid(page, 'leave-dialog')).toBeVisible();
+  await tid(page, 'leave-save').click();
+  await expect(tid(page, 'leave-dialog')).toHaveCount(0);
+}
+
+/** Уход со схемы с правкой: при выключенном автосохранении — вопрос и ответ «Сохранить». */
+async function leaveEdited(page: import('@playwright/test').Page, autosave: boolean, name: string) {
+  await schemaItem(page, name).click();
+  if (!autosave) await saveOnLeave(page);
+  await expect(schemaItem(page, name)).toHaveAttribute('data-active', 'true');
+}
+
+async function createAfterEdit(
+  page: import('@playwright/test').Page,
+  autosave: boolean,
+  name: string,
+) {
+  await tid(page, 'create-schema').click();
+  await page.getByRole('textbox', { name: 'Diagram name' }).fill(name);
+  await page.keyboard.press('Enter');
+  if (!autosave) await saveOnLeave(page);
+  await expect(schemaItem(page, name)).toHaveAttribute('data-active', 'true');
+}
 for (const autosave of [false, true]) {
   const mode = autosave ? 'автосохранение включено' : 'автосохранение выключено';
 
@@ -44,11 +68,11 @@ for (const autosave of [false, true]) {
       await startPersistent(page, autosave);
       await addSelectedNode(page, 'Alpha');
       // сразу, не дожидаясь таймера автосохранения
-      await createSchema(page, B);
+      await createAfterEdit(page, autosave, B);
       await expect(nodes(page)).toHaveCount(0); // новая схема пуста: правка A не протекла
       await addSelectedNode(page, 'Beta');
 
-      await goTo(page, FIRST_SCHEMA);
+      await leaveEdited(page, autosave, FIRST_SCHEMA);
       await expect(nodeByName(page, 'Alpha')).toHaveCount(1);
       await expect(nodeByName(page, 'Beta')).toHaveCount(0);
 
@@ -58,7 +82,7 @@ for (const autosave of [false, true]) {
 
       // правка поверх возвращённой схемы тоже не теряется при следующем переходе
       await addSelectedNode(page, 'Beta2', 520, 320);
-      await goTo(page, FIRST_SCHEMA);
+      await leaveEdited(page, autosave, FIRST_SCHEMA);
       await goTo(page, B);
       await expect(nodes(page)).toHaveCount(2);
     });
@@ -68,9 +92,9 @@ for (const autosave of [false, true]) {
     }) => {
       await startPersistent(page, autosave);
       await addSelectedNode(page, 'Alpha');
-      await createSchema(page, B);
+      await createAfterEdit(page, autosave, B);
       await addSelectedNode(page, 'Beta');
-      await goTo(page, FIRST_SCHEMA);
+      await leaveEdited(page, autosave, FIRST_SCHEMA);
       await expect(nodeByName(page, 'Alpha')).toHaveCount(1);
       await saveButton(page).click();
       await expectState(page, 'saved');
@@ -108,7 +132,7 @@ test('S20, П4: настоящая смена схемы — без правок
   await addSelectedNode(page, 'Alpha 2', 520, 320);
   await expectState(page, 'dirty'); // первая правка на только что открытой схеме
 
-  await goTo(page, B);
+  await leaveEdited(page, false, B);
   await expect(nodeByName(page, 'Beta')).toHaveCount(1);
   await expect(nodeByName(page, 'Alpha 2')).toHaveCount(0);
   await expect(tid(page, 'btn-undo')).toBeDisabled();
@@ -120,7 +144,7 @@ test('S20, П4: настоящая смена схемы — без правок
   await expect(nodeByName(page, 'Beta 2')).toHaveCount(0);
 });
 
-test('S26, П3/П4: переход на другую схему, когда запись не удалась, не теряет правки и сообщает об ошибке', async ({
+test('S26, П3/П4, UX-11 кр. 5: переход на другую схему, когда запись «Сохранить» не удалась, не теряет правки и сообщает об ошибке', async ({
   page,
 }) => {
   await startPersistent(page, false);
@@ -129,11 +153,12 @@ test('S26, П3/П4: переход на другую схему, когда за
   await expectState(page, 'dirty');
   await failNextWrite(page);
   await schemaItem(page, FIRST_SCHEMA).click();
+  await saveOnLeave(page);
   await expect(alerts(page).first()).toBeVisible();
   await expect(nodeByName(page, 'Beta')).toHaveCount(1); // правка на листе
   await expect(schemaItem(page, B)).toHaveAttribute('data-active', 'true'); // остались на B
 
-  await goTo(page, FIRST_SCHEMA); // повтор проходит
+  await leaveEdited(page, false, FIRST_SCHEMA); // повтор проходит
   await goTo(page, B);
   await expect(nodeByName(page, 'Beta')).toHaveCount(1);
 });

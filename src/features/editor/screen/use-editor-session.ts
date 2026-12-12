@@ -53,6 +53,7 @@ export function useEditorSession({
       rename: controller.rename,
       remove: controller.remove,
       leave: controller.leave,
+      answerLeave: controller.answerLeave,
       unsavedWork: controller.unsavedWork,
     }),
     [state, controller],

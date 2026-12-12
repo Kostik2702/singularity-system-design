@@ -608,12 +608,18 @@ describe('a bend drag that is not finished', () => {
       const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
       spies.push(errors);
       const added: string[] = [];
+      const removed: string[] = [];
       for (const target of [window, document]) {
         const add = target.addEventListener.bind(target);
+        const remove = target.removeEventListener.bind(target);
         spies.push(
           vi.spyOn(target, 'addEventListener').mockImplementation((type, ...rest) => {
             added.push(type);
             add(type, ...(rest as [EventListenerOrEventListenerObject]));
+          }),
+          vi.spyOn(target, 'removeEventListener').mockImplementation((type, ...rest) => {
+            removed.push(type);
+            remove(type, ...(rest as [EventListenerOrEventListenerObject]));
           }),
         );
       }
@@ -627,6 +633,9 @@ describe('a bend drag that is not finished', () => {
       expect(added.slice(before)).toEqual([]);
 
       await userEvent.click(screen.getByRole('button', { name: /Back to projects/ }));
+      // UX-11 (C-02): autosave off and an unsaved drag: the leave asks first; "Save" writes, then leaves
+      expect(rig.onBack).not.toHaveBeenCalled();
+      await userEvent.click(await screen.findByTestId('leave-save'));
       await waitFor(() => expect(rig.onBack).toHaveBeenCalledTimes(1));
       expect(screen.queryByTestId('canvas-edge')).toBeNull();
       expect(await rig.bendsOnDisk()).toEqual([DRAGGED, BENDS[1]]);
@@ -640,8 +649,12 @@ describe('a bend drag that is not finished', () => {
       expect(await rig.bendsOnDisk()).toEqual([DRAGGED, BENDS[1]]);
       expect(errors).not.toHaveBeenCalled();
       // and the events a drag follows are not heard anywhere else
-      for (const type of ['pointermove', 'mousemove', 'touchmove'])
-        expect(added).not.toContain(type);
+      for (const type of ['pointermove', 'mousemove']) expect(added).not.toContain(type);
+      // UX-11: the modal question of the leave locks the page scroll (touchmove/wheel on the document)
+      // while it is open; nothing of it outlives the screen
+      const count = (list: string[], type: string) => list.filter((t) => t === type).length;
+      for (const type of ['touchmove', 'wheel'])
+        expect(count(removed, type), type).toBe(count(added, type));
     });
 
     it('a move that comes while the write runs is written too; the screen is left only when the file is current', async () => {
@@ -650,7 +663,10 @@ describe('a bend drag that is not finished', () => {
       press();
       move(DRAG[0]!);
       const held = rig.storage.hold('writeText', (path) => path.includes('/schemas/'));
-      void userEvent.click(screen.getByRole('button', { name: /Back to projects/ }));
+      await userEvent.click(screen.getByRole('button', { name: /Back to projects/ }));
+      // the question comes before any write: nothing is held yet
+      expect(schemaWrites(rig.storage)).toHaveLength(0);
+      void userEvent.click(await screen.findByTestId('leave-save'));
       await held.reached;
       move(...DRAG.slice(1));
       expect(rig.onBack).not.toHaveBeenCalled();
@@ -665,6 +681,9 @@ describe('a bend drag that is not finished', () => {
       press();
       move(...DRAG);
       await userEvent.click(screen.getByRole('button', { name: /Back to projects/ }));
+      // UX-11 (C-02): autosave off and an unsaved drag: the leave asks first; "Save" writes, then leaves
+      expect(rig.onBack).not.toHaveBeenCalled();
+      await userEvent.click(await screen.findByTestId('leave-save'));
       await waitFor(() => expect(rig.onBack).toHaveBeenCalledTimes(1));
 
       rig.reopen();
@@ -678,6 +697,26 @@ describe('a bend drag that is not finished', () => {
       await userEvent.click(screen.getByTestId('btn-undo'));
       expect(handle(0).getAttribute('transform')).toBe(`translate(${DRAGGED.x} ${DRAGGED.y})`);
       expect(undoDisabled()).toBe(true);
+    });
+
+    it('"Don\'t save" (UX-11): leaves at once, nothing is written, the file keeps the bends from before the drag', async () => {
+      const rig = await setup(false);
+      selectEdge();
+      const stale = handle();
+      press();
+      move(...DRAG);
+      await userEvent.click(screen.getByRole('button', { name: /Back to projects/ }));
+      await screen.findByTestId('leave-dialog');
+      expect(rig.onBack).not.toHaveBeenCalled();
+      await userEvent.click(screen.getByTestId('leave-discard'));
+      await waitFor(() => expect(rig.onBack).toHaveBeenCalledTimes(1));
+      expect(screen.queryByTestId('canvas-edge')).toBeNull();
+      // what the dead handle gets now goes nowhere either
+      fireEvent.pointerMove(stale, { pointerId: 1, buttons: 1, ...client({ x: 400, y: 400 }) });
+      fireEvent.pointerUp(stale, { pointerId: 1 });
+      await quiet();
+      expect(schemaWrites(rig.storage)).toHaveLength(0);
+      expect(await rig.bendsOnDisk()).toEqual(BENDS);
     });
 
     it('the screen crashes in the middle of it (autosave on): the final save writes where the pointer was', async () => {

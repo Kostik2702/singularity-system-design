@@ -28,6 +28,16 @@ export interface Session {
   persistence: Persistence;
 }
 
+/** The three answers of the question asked before the open schema is left with changes that would be lost. */
+export type LeaveAnswer = 'save' | 'discard' | 'cancel';
+
+export interface LeaveQuestion {
+  /** The current name of the open schema. */
+  name: string;
+  /** The error of the write that failed (autosave on); null when autosave is off. */
+  error: Error | null;
+}
+
 /** What the screen draws; a new object whenever one of the fields changes. */
 export interface ProjectSessionState {
   project: Project;
@@ -37,6 +47,8 @@ export interface ProjectSessionState {
   /** A switch, creation, deletion or leaving is under way: the sheet must not be edited meanwhile. */
   busy: boolean;
   notice: Notice | null;
+  /** Open while the user decides what happens to the unsaved changes of a schema about to be left. */
+  leaveQuestion: LeaveQuestion | null;
 }
 
 export interface ProjectSessionCommands {
@@ -45,8 +57,14 @@ export interface ProjectSessionCommands {
   create(name: string): void;
   rename(id: string, name: string): void;
   remove(id: string): void;
-  /** Saves what is unsaved, then calls `onLeave`; stays and reports when saving fails. */
+  /**
+   * Leaves the project screen. Changes that would be lost (autosave off, or a write that failed) are
+   * asked about first (`leaveQuestion`); otherwise it saves what is unsaved, then calls `onLeave`.
+   * `select` and `create` ask the same way before they drop the open schema.
+   */
   leave(): void;
+  /** The answer to `leaveQuestion`; ignored while no question is open. */
+  answerLeave(answer: LeaveAnswer): void;
   /**
    * One stable object that always reads the CURRENT session; for the close guard of the window. It
    * outlives the screen: after `dispose` it still waits for the final write and reports its result.
@@ -99,6 +117,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
     loading: initial.manifest.schemas.length > 0,
     busy: false,
     notice: null,
+    leaveQuestion: null,
   };
   const listeners = new Set<() => void>();
 
@@ -141,6 +160,13 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
    */
   let frozen = false;
 
+  /**
+   * Sessions whose changes the user gave up ("Don't save"). Nothing of them reaches the disk any more,
+   * whoever asks: neither the autosave nor the final flush of `close` (it writes while autosave is on),
+   * and the guard of the window no longer counts them as unsaved.
+   */
+  const discarded = new Set<number>();
+
   /** The one place where commands enter the document: every handle, the palette and the keys go through these three. */
   const freezable = (store: EditorStore) => {
     const { dispatch, undo, redo } = store.getState();
@@ -160,14 +186,15 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
   const makeSession = (schema: SchemaFile): Session => {
     const store = freezable(createEditorStore(schema));
     keyCounter += 1;
+    const key = keyCounter;
     return {
-      key: keyCounter,
+      key,
       schemaId: schema.id,
       store,
       persistence: createPersistence({
         store,
         save: writeSchema,
-        getAutosave: () => callbacks.getAutosave(),
+        getAutosave: () => !discarded.has(key) && callbacks.getAutosave(),
       }),
     };
   };
@@ -198,12 +225,28 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
     setState({ notice: { kind, error } });
   };
 
-  /** Writes the unsaved changes of the session; false (and a notice) when some are left. */
-  const ensureSaved = async (current: Session | null): Promise<boolean> => {
-    if (current === null) return true;
-    if (await current.persistence.saveAll()) return true;
-    setState({ notice: { kind: 'unsaved' } });
-    return false;
+  /** Writes the unsaved changes of the session; false when some are left. */
+  const saved = async (current: Session | null): Promise<boolean> =>
+    current === null || (await current.persistence.saveAll());
+
+  /** The one open question: what to do with its answer. Null while none is open. */
+  let onAnswer: ((answer: LeaveAnswer) => void) | null = null;
+
+  const askLeave = (error: Error | null, answered: (answer: LeaveAnswer) => void) => {
+    const current = state.session;
+    const entry = state.project.manifest.schemas.find((e) => e.id === current?.schemaId);
+    onAnswer = answered;
+    setState({
+      leaveQuestion: { name: entry?.name ?? current?.store.getState().schema.name ?? '', error },
+    });
+  };
+
+  const answerLeave = (answer: LeaveAnswer) => {
+    const answered = onAnswer;
+    if (answered === null) return;
+    onAnswer = null;
+    setState({ leaveQuestion: null });
+    answered(answer);
   };
 
   const exclusive = async (task: () => Promise<void>) => {
@@ -219,19 +262,65 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
     }
   };
 
+  /**
+   * Runs `go` (the way out of the open schema) after the question of its unsaved changes is settled.
+   * Autosave off and something unsaved: ask. Otherwise save quietly, and ask only when that fails (the
+   * error goes into the question). The question is asked OUTSIDE `exclusive`: `flush` of the window
+   * waits for the running operation, and an operation that waits for an answer would hang the close.
+   * An answer starts its operation in the same breath (`answerLeave` calls `exclusive` at once), so
+   * no moment exists where the answer is given and `operation` does not hold it yet.
+   */
+  const depart = (go: (discard: boolean) => Promise<void> | void) => {
+    if (state.busy || state.leaveQuestion !== null) return;
+    const ask = (error: Error | null) =>
+      askLeave(error, (answer) => {
+        if (answer === 'cancel') return;
+        void exclusive(async () => {
+          const discard = answer === 'discard';
+          if (!discard && !(await saved(state.session))) {
+            setState({ notice: { kind: 'unsaved' } });
+            return;
+          }
+          await go(discard);
+        });
+      });
+    const current = state.session;
+    if (current !== null && !callbacks.getAutosave() && current.persistence.hasUnsavedChanges()) {
+      ask(null);
+      return;
+    }
+    void exclusive(async () => {
+      if (await saved(current)) {
+        await go(false);
+        return;
+      }
+      ask(current?.persistence.lastError ?? null);
+    });
+  };
+
   const unsavedWork: ProjectSessionCommands['unsavedWork'] = {
-    hasUnsavedChanges: () => state.session?.persistence.hasUnsavedChanges() ?? false,
+    hasUnsavedChanges: () => {
+      const current = state.session;
+      return (
+        current !== null && !discarded.has(current.key) && current.persistence.hasUnsavedChanges()
+      );
+    },
     lastError: () => state.session?.persistence.lastError ?? null,
     flush: async () => {
+      // A question about leaving must not wait for an answer here: the guard of the window asks its own.
+      // The second look is for a question the running operation opened (a quiet save that failed).
+      answerLeave('cancel');
       // The window must not close in the middle of an operation: a rename is two writes, and the
       // schema file alone would bring the old name back. The operation first (it may still have to
       // queue its writes), then the queue, then the writes of the session that is current by now.
       await operation;
+      answerLeave('cancel');
       await queue.idle();
       await state.session?.persistence.flush();
     },
     save: async () => {
-      await state.session?.persistence.save();
+      const current = state.session;
+      if (current !== null && !discarded.has(current.key)) await current.persistence.save();
     },
     operationError: () => operationFailure,
     freeze: () => {
@@ -266,17 +355,15 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
       });
     },
     report: (notice) => setState({ notice }),
-    select: (id) =>
-      void exclusive(async () => {
-        const current = state.session;
-        if (current?.schemaId === id) return;
-        // flush comes first: after the switch the old schema is gone from the editor
-        if (!(await ensureSaved(current))) return;
+    select: (id) => {
+      if (state.session?.schemaId === id) return;
+      // the old schema is gone from the editor after the switch: whatever must be saved is decided first
+      depart(async () => {
         await open(id);
-      }),
+      });
+    },
     create: (name) =>
-      void exclusive(async () => {
-        if (!(await ensureSaved(state.session))) return;
+      depart(async () => {
         const result = await queue.change(
           (current) => createSchema(storage, current, name),
           (value) => value.project,
@@ -313,12 +400,14 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
         if (neighbour === undefined || !(await open(neighbour.id))) install(null);
       }),
     leave: () =>
-      void exclusive(async () => {
-        if (!(await ensureSaved(state.session))) return;
-        // Saved: the way out is decided. A failed save returned above and left the screen editable.
+      depart((discard) => {
+        const current = state.session;
+        if (discard && current !== null) discarded.add(current.key);
+        // The way out is decided. A failed save returned before and left the screen editable.
         frozen = true;
         callbacks.onLeave();
       }),
+    answerLeave,
     unsavedWork,
   };
 }

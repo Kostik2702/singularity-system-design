@@ -167,6 +167,10 @@ const nodesInSchemaFile = async (storage: TestStorage, project: Project, name: s
   return (JSON.parse(file) as { nodes: unknown[] }).nodes.length;
 };
 
+/** The answer to the question before a schema with unsaved changes is left. */
+const answer = (user: ReturnType<typeof userEvent.setup>, which: 'save' | 'discard' | 'cancel') =>
+  user.click(screen.getByTestId(`leave-${which}`));
+
 /** Enter on a palette item adds a node of that type. */
 async function addNode(user: ReturnType<typeof userEvent.setup>, type = 'service') {
   const palette = screen
@@ -320,6 +324,7 @@ describe('EditorScreen: switching schemas (decision 1)', () => {
       storage.log.some((call) => call.op === 'writeText' && call.path.endsWith(fileOf('alpha'))),
     ).toBe(false);
     await user.click(within(item('Beta')).getByRole('button', { name: 'Beta' }));
+    await answer(user, 'save');
     await waitFor(() => expect(activeName()).toBe('Beta'));
     expect(nodeCount()).toBe('0 nodes');
     await user.click(within(item('Alpha')).getByRole('button', { name: 'Alpha' }));
@@ -333,6 +338,7 @@ describe('EditorScreen: switching schemas (decision 1)', () => {
     failSchemaWrites(storage);
     storage.log.length = 0;
     await user.click(within(item('Beta')).getByRole('button', { name: 'Beta' }));
+    await answer(user, 'save');
     await screen.findByText(/Unsaved changes could not be saved/);
     expect(screen.getAllByRole('alert').length).toBeGreaterThan(0);
     expect(activeName()).toBe('Alpha');
@@ -359,6 +365,7 @@ describe('EditorScreen: leaving (decision 2)', () => {
     const { storage, project, user, onBack } = await open(['Alpha'], false);
     await addNode(user);
     await user.click(screen.getByRole('button', { name: /Chat/ }));
+    await answer(user, 'save');
     await waitFor(() => expect(onBack).toHaveBeenCalledTimes(1));
     expect(await nodesInSchemaFile(storage, project, 'alpha')).toBe(1);
   });
@@ -368,14 +375,133 @@ describe('EditorScreen: leaving (decision 2)', () => {
     await addNode(user);
     failSchemaWrites(storage);
     await user.click(screen.getByRole('button', { name: /Chat/ }));
+    await answer(user, 'save');
     await screen.findByText(/Unsaved changes could not be saved/);
     expect(onBack).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('leave-dialog')).toBeNull();
   });
 
   it('goes back at once when nothing is unsaved', async () => {
     const { user, onBack } = await open(['Alpha'], false);
     await user.click(screen.getByRole('button', { name: /Chat/ }));
     await waitFor(() => expect(onBack).toHaveBeenCalledTimes(1));
+  });
+});
+
+// SSD-351: the same three answers as when the window closes, before a schema with changes that would be lost is left.
+describe('EditorScreen: the question before the schema is left', () => {
+  const writesOf = (storage: TestStorage) =>
+    storage.log.filter((call) => call.op === 'writeText').length;
+
+  it('autosave off, an edit, "to the projects": a dialog with three buttons, nothing written, nothing left', async () => {
+    const { storage, user, onBack } = await open(['Alpha'], false);
+    await addNode(user);
+    await user.click(screen.getByRole('button', { name: /Chat/ }));
+
+    const dialog = await screen.findByTestId('leave-dialog');
+    expect(within(dialog).getByText('Save changes?')).toBeTruthy();
+    expect(screen.getByTestId('leave-dialog-text').textContent).toBe(
+      'Diagram “Alpha” has unsaved changes.',
+    );
+    expect(
+      within(dialog)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['Cancel', "Don't save", 'Save']);
+    expect(onBack).not.toHaveBeenCalled();
+    expect(writesOf(storage)).toBe(0);
+  });
+
+  it('"Cancel", also Esc: the screen and the edit stay, nothing is written', async () => {
+    const { storage, user, onBack } = await open(['Alpha'], false);
+    await addNode(user);
+    await user.click(screen.getByRole('button', { name: /Chat/ }));
+    await answer(user, 'cancel');
+    await waitFor(() => expect(screen.queryByTestId('leave-dialog')).toBeNull());
+    expect(nodeCount()).toBe('1 node');
+
+    await user.click(screen.getByRole('button', { name: /Chat/ }));
+    await screen.findByTestId('leave-dialog');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByTestId('leave-dialog')).toBeNull());
+
+    expect(onBack).not.toHaveBeenCalled();
+    expect(nodeCount()).toBe('1 node');
+    expect(screen.getByTestId('save-status').getAttribute('data-state')).toBe('dirty');
+    expect(writesOf(storage)).toBe(0);
+  });
+
+  it('"Don’t save": leaves, and the disk never gets the edit (also after the screen is gone)', async () => {
+    const { storage, project, user, onBack } = await open(['Alpha'], false);
+    await addNode(user);
+    await user.click(screen.getByRole('button', { name: /Chat/ }));
+    await answer(user, 'discard');
+    await waitFor(() => expect(onBack).toHaveBeenCalledTimes(1));
+    cleanup();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(writesOf(storage)).toBe(0);
+    expect(await nodesInSchemaFile(storage, project, 'alpha')).toBe(0);
+  });
+
+  it('a switch and a new schema ask the same way; "Don’t save" opens the other one without writing', async () => {
+    const { storage, user } = await open(['Alpha', 'Beta'], false);
+    await addNode(user);
+    await user.click(within(item('Beta')).getByRole('button', { name: 'Beta' }));
+    await answer(user, 'discard');
+    await waitFor(() => expect(activeName()).toBe('Beta'));
+    expect(writesOf(storage)).toBe(0);
+
+    await addNode(user);
+    await user.click(screen.getByTestId('create-schema'));
+    await user.type(screen.getByLabelText('Diagram name'), 'Gamma{Enter}');
+    await screen.findByTestId('leave-dialog');
+    await answer(user, 'cancel');
+    expect(activeName()).toBe('Beta');
+    expect(screen.getAllByTestId('schema-item')).toHaveLength(2);
+  });
+
+  it('autosave on, the write failed: the dialog carries the error; "Don’t save" leaves without a retry', async () => {
+    const { storage, user, onBack } = await open(['Alpha'], true);
+    await addNode(user);
+    failSchemaWrites(storage);
+    await user.click(screen.getByRole('button', { name: /Chat/ }));
+
+    const dialog = await screen.findByTestId('leave-dialog');
+    expect(within(dialog).getByRole('alert').textContent).toContain('Could not save the diagram');
+    expect(screen.queryByText(/Unsaved changes could not be saved/)).toBeNull();
+    expect(onBack).not.toHaveBeenCalled();
+
+    // every call is logged at its start, also a failing one: a retry would show
+    const before = writesOf(storage);
+    await answer(user, 'discard');
+    await waitFor(() => expect(onBack).toHaveBeenCalledTimes(1));
+    cleanup();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(writesOf(storage)).toBe(before);
+  });
+
+  it('autosave on, the write works: no question, it saves and leaves', async () => {
+    const { user, onBack } = await open(['Alpha'], true);
+    await addNode(user);
+    await user.click(screen.getByRole('button', { name: /Chat/ }));
+    await waitFor(() => expect(onBack).toHaveBeenCalledTimes(1));
+    expect(screen.queryByTestId('leave-dialog')).toBeNull();
+  });
+
+  it('a window close while the question is open closes the question and leaves the guard to ask', async () => {
+    const { user, onBack } = await open(['Alpha'], false);
+    await addNode(user);
+    await user.click(screen.getByRole('button', { name: /Chat/ }));
+    await screen.findByTestId('leave-dialog');
+
+    await act(async () => {
+      await registry.work?.flush();
+    });
+
+    expect(screen.queryByTestId('leave-dialog')).toBeNull();
+    expect(onBack).not.toHaveBeenCalled();
+    expect(registry.work?.hasUnsavedChanges()).toBe(true);
   });
 });
 
@@ -653,6 +779,7 @@ describe('EditorScreen: creating, renaming, deleting', () => {
     await addNode(user);
     await user.click(screen.getByTestId('create-schema'));
     await user.type(screen.getByLabelText('Diagram name'), 'Beta{Enter}');
+    await answer(user, 'save');
     await waitFor(() => expect(activeName()).toBe('Beta'));
     const saved = JSON.parse(await storage.readText('/p/chat/schemas/alpha.json'));
     expect(saved.nodes).toHaveLength(1);
@@ -665,6 +792,7 @@ describe('EditorScreen: creating, renaming, deleting', () => {
     failSchemaWrites(storage);
     await user.click(screen.getByTestId('create-schema'));
     await user.type(screen.getByLabelText('Diagram name'), 'Beta{Enter}');
+    await answer(user, 'save');
     const message = await screen.findByText(/Unsaved changes could not be saved/);
     expect(message.closest('[role="alert"]')).not.toBeNull();
     expect(activeName()).toBe('Alpha');

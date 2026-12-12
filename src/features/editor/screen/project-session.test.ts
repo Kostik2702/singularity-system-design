@@ -172,6 +172,7 @@ describe('select', () => {
     expect(first.persistence.hasUnsavedChanges()).toBe(true);
 
     session.select(ids[1]!);
+    session.answerLeave('save');
     await settleAll();
 
     const second = opened(session);
@@ -199,9 +200,11 @@ describe('select', () => {
     storage.failOn('writeText', () => true, Infinity);
 
     session.select(ids[1]!);
+    session.answerLeave('save');
     await settleAll();
 
     expect(opened(session)).toBe(first);
+    expect(state(session).leaveQuestion).toBeNull();
     expect(state(session).notice).toEqual({ kind: 'unsaved' });
     expect(state(session).busy).toBe(false);
   });
@@ -226,7 +229,8 @@ describe('the exclusive operation', () => {
     edit(session, 'Edited');
     const file = holdSchemaFile(storage);
 
-    session.select(ids[1]!); // saves the open schema first: held on the disk
+    session.select(ids[1]!);
+    session.answerLeave('save'); // saves the open schema first: held on the disk
     await file.reached;
     expect(state(session)).toMatchObject({ busy: true, notice: null });
 
@@ -261,7 +265,8 @@ describe('the exclusive operation', () => {
     edit(session, 'Edited');
     const file = holdSchemaFile(storage);
 
-    session.select(ids[1]!); // saves the open schema first: held on the disk
+    session.select(ids[1]!);
+    session.answerLeave('save'); // saves the open schema first: held on the disk
     await file.reached;
     expect(state(session).busy).toBe(true);
     session.create('Gamma');
@@ -436,6 +441,7 @@ describe('leave', () => {
       });
 
     session.leave();
+    session.answerLeave('save');
     await settleAll();
 
     expect(onLeave).toHaveBeenCalledTimes(1);
@@ -460,6 +466,7 @@ describe('leave', () => {
     storage.failOn('writeText', () => true, Infinity);
 
     session.leave();
+    session.answerLeave('save');
     await settleAll();
 
     expect(onLeave).not.toHaveBeenCalled();
@@ -637,7 +644,8 @@ describe('unsavedWork', () => {
     const { storage, session, ids, requestClose } = await setup();
     edit(session, 'Edited');
     const file = holdSchemaFile(storage);
-    session.select(ids[1]!); // the save of the open schema is held
+    session.select(ids[1]!);
+    session.answerLeave('save'); // the save of the open schema is held
     await file.reached;
     const close = requestClose();
     await settleAll();
@@ -797,6 +805,7 @@ describe('the freeze after the way out is decided', () => {
       edit(session, 'Saved');
       onLeave.mockImplementation(() => edit(session, 'Late'));
       session.leave();
+      session.answerLeave('save');
       await settleAll();
       expect(onLeave).toHaveBeenCalledTimes(1);
       expect(nameOf(session)).toBe('Saved');
@@ -808,6 +817,7 @@ describe('the freeze after the way out is decided', () => {
       addNode(session, 'first');
       const held = holdSchemaFile(storage);
       session.leave();
+      session.answerLeave('save');
       await held.reached;
       addNode(session, 'during');
       held.release();
@@ -822,6 +832,7 @@ describe('the freeze after the way out is decided', () => {
       edit(session, 'Edited');
       storage.failOn('writeText', () => true, Infinity);
       session.leave();
+      session.answerLeave('save');
       await settleAll();
       expect(onLeave).not.toHaveBeenCalled();
       edit(session, 'Still editing');
@@ -835,6 +846,377 @@ describe('the freeze after the way out is decided', () => {
       await settleAll();
       edit(session, 'After');
       expect(nameOf(session)).toBe('After');
+    });
+  });
+});
+
+// SSD-351: one rule for every way off a schema (the way out, a switch, a new schema): changes that would
+// be lost are asked about, with the same three answers as when the window closes.
+describe('the question before the open schema is left', () => {
+  const writes = (storage: ScriptedStorage) =>
+    storage.log.filter((call) => call.op === 'writeText').length;
+  /** The three ways off the open schema, each with the effect that shows it was taken. */
+  const ways = {
+    leave: {
+      start: (session: ProjectSession) => session.leave(),
+      taken: (ctx: { onLeave: ReturnType<typeof vi.fn> }) => ctx.onLeave.mock.calls.length === 1,
+    },
+    select: {
+      start: (session: ProjectSession, ids: string[]) => session.select(ids[1]!),
+      taken: (_: unknown, session: ProjectSession, ids: string[]) =>
+        opened(session).schemaId === ids[1],
+    },
+    create: {
+      start: (session: ProjectSession) => session.create('Gamma'),
+      taken: (_: unknown, session: ProjectSession) =>
+        state(session).project.manifest.schemas.length === 3,
+    },
+  } as const;
+  const wayNames = Object.keys(ways) as (keyof typeof ways)[];
+
+  describe.each(wayNames)('%s, autosave off, something unsaved', (way) => {
+    it('asks and does nothing else: no write, nothing taken, not busy', async () => {
+      const ctx = await setup();
+      const { session, ids, storage } = ctx;
+      const first = opened(session);
+      edit(session, 'Edited');
+      const before = writes(storage);
+
+      ways[way].start(session, ids);
+      await settleAll();
+
+      expect(state(session).leaveQuestion).toEqual({ name: 'Alpha', error: null });
+      expect(state(session)).toMatchObject({ busy: false, notice: null });
+      expect(writes(storage)).toBe(before);
+      expect(ways[way].taken(ctx, session, ids)).toBe(false);
+      expect(opened(session)).toBe(first);
+    });
+
+    it('"save" writes, then takes the way once; the question is gone', async () => {
+      const ctx = await setup();
+      const { session, ids, nodesOnDisk, onDisk } = ctx;
+      opened(session)
+        .store.getState()
+        .dispatch({
+          type: 'addNode',
+          args: { id: 'n1', type: 'cache', name: 'Kept', position: { x: 0, y: 0 } },
+        });
+      ways[way].start(session, ids);
+
+      session.answerLeave('save');
+      await settleAll();
+
+      expect(state(session).leaveQuestion).toBeNull();
+      expect(ways[way].taken(ctx, session, ids)).toBe(true);
+      expect(await nodesOnDisk(ids[0]!)).toEqual(['n1']);
+      expect((await onDisk())[0]).toMatchObject({ id: ids[0], inFile: 'Alpha' });
+    });
+
+    it('"discard" takes the way and the edit never reaches the disk: not by the way, not by dispose, not by a close', async () => {
+      const ctx = await setup();
+      const { session, ids, storage, nodesOnDisk, requestClose } = ctx;
+      const first = opened(session);
+      first.store.getState().dispatch({
+        type: 'addNode',
+        args: { id: 'n1', type: 'cache', name: 'Dropped', position: { x: 0, y: 0 } },
+      });
+      ways[way].start(session, ids);
+      const before = writes(storage);
+      const schemaWrites = () =>
+        storage.log.filter((c) => c.op === 'writeText' && c.path.includes(`/${ids[0]}`)).length;
+      const schemaBefore = schemaWrites();
+
+      session.answerLeave('discard');
+      await settleAll();
+      session.dispose();
+      await requestClose().result;
+      await settleAll();
+
+      expect(ways[way].taken(ctx, session, ids)).toBe(true);
+      expect(state(session).leaveQuestion).toBeNull();
+      expect(schemaWrites()).toBe(schemaBefore);
+      expect(await nodesOnDisk(ids[0]!)).toEqual([]);
+      if (way === 'leave') {
+        expect(writes(storage)).toBe(before);
+        expect(session.unsavedWork.hasUnsavedChanges()).toBe(false);
+      }
+    });
+
+    it('"cancel" (and Esc) changes nothing: session, edit and busy stay', async () => {
+      const ctx = await setup();
+      const { session, ids, storage, onLeave } = ctx;
+      const first = opened(session);
+      edit(session, 'Edited');
+      const before = writes(storage);
+      ways[way].start(session, ids);
+
+      session.answerLeave('cancel');
+      await settleAll();
+
+      expect(state(session)).toMatchObject({ leaveQuestion: null, busy: false, notice: null });
+      expect(opened(session)).toBe(first);
+      expect(first.persistence.hasUnsavedChanges()).toBe(true);
+      expect(writes(storage)).toBe(before);
+      expect(onLeave).not.toHaveBeenCalled();
+      expect(state(session).project.manifest.schemas).toHaveLength(2);
+    });
+
+    it('a second request while the question is open does not open another', async () => {
+      const ctx = await setup();
+      const { session, ids, onLeave } = ctx;
+      edit(session, 'Edited');
+      ways[way].start(session, ids);
+      const question = state(session).leaveQuestion;
+      ways[way].start(session, ids);
+      session.leave();
+      expect(state(session).leaveQuestion).toBe(question);
+
+      session.answerLeave('discard');
+      session.answerLeave('discard'); // the question is gone: ignored
+      await settleAll();
+      expect(onLeave.mock.calls.length).toBeLessThanOrEqual(1);
+    });
+  });
+
+  describe.each(wayNames)('%s, nothing unsaved', (way) => {
+    it.each([false, true])('no question with autosave %s', async (autosave) => {
+      const ctx = await setup({ autosave });
+      const { session, ids } = ctx;
+      ways[way].start(session, ids);
+      expect(state(session).leaveQuestion).toBeNull();
+      await settleAll();
+      expect(state(session).leaveQuestion).toBeNull();
+      expect(ways[way].taken(ctx, session, ids)).toBe(true);
+    });
+
+    it('no question right after "save" either', async () => {
+      const ctx = await setup();
+      const { session, ids } = ctx;
+      edit(session, 'Edited');
+      await opened(session).persistence.save();
+      ways[way].start(session, ids);
+      await settleAll();
+      expect(state(session).leaveQuestion).toBeNull();
+      expect(ways[way].taken(ctx, session, ids)).toBe(true);
+    });
+  });
+
+  describe.each(wayNames)('%s, autosave on', (way) => {
+    it('saves quietly and takes the way: no question', async () => {
+      const ctx = await setup({ autosave: true });
+      const { session, ids, nodesOnDisk } = ctx;
+      opened(session)
+        .store.getState()
+        .dispatch({
+          type: 'addNode',
+          args: { id: 'n1', type: 'cache', name: 'Kept', position: { x: 0, y: 0 } },
+        });
+      ways[way].start(session, ids);
+      await settleAll();
+
+      expect(state(session).leaveQuestion).toBeNull();
+      expect(ways[way].taken(ctx, session, ids)).toBe(true);
+      expect(await nodesOnDisk(ids[0]!)).toEqual(['n1']);
+    });
+
+    it('a write that fails: asks, with the error, and stays', async () => {
+      const ctx = await setup({ autosave: true });
+      const { session, ids, storage } = ctx;
+      const first = opened(session);
+      edit(session, 'Edited');
+      storage.failOn('writeText', () => true, Infinity);
+
+      ways[way].start(session, ids);
+      await settleAll();
+
+      expect(state(session).leaveQuestion?.name).toBe('Alpha');
+      expect(state(session).leaveQuestion?.error).toBeInstanceOf(Error);
+      expect(state(session)).toMatchObject({ busy: false, notice: null });
+      expect(opened(session)).toBe(first);
+      expect(ways[way].taken(ctx, session, ids)).toBe(false);
+    });
+
+    it('a failed write, "cancel": stays, no notice', async () => {
+      const ctx = await setup({ autosave: true });
+      const { session, ids, storage } = ctx;
+      edit(session, 'Edited');
+      storage.failOn('writeText', () => true, Infinity);
+      ways[way].start(session, ids);
+      await settleAll();
+
+      session.answerLeave('cancel');
+      await settleAll();
+
+      expect(state(session)).toMatchObject({ leaveQuestion: null, notice: null, busy: false });
+      expect(ways[way].taken(ctx, session, ids)).toBe(false);
+    });
+
+    it('a failed write, "save" that fails again: stays with the unsaved notice', async () => {
+      const ctx = await setup({ autosave: true });
+      const { session, ids, storage } = ctx;
+      edit(session, 'Edited');
+      storage.failOn('writeText', () => true, Infinity);
+      ways[way].start(session, ids);
+      await settleAll();
+
+      session.answerLeave('save');
+      await settleAll();
+
+      expect(state(session).notice).toEqual({ kind: 'unsaved' });
+      expect(ways[way].taken(ctx, session, ids)).toBe(false);
+    });
+
+    it('a failed write, "discard": takes the way and writes nothing more, also at dispose', async () => {
+      const ctx = await setup({ autosave: true });
+      const { session, ids, storage, requestClose } = ctx;
+      edit(session, 'Edited');
+      storage.failOn('writeText', () => true, 2); // the write of the autosave and the retry of the leave
+      ways[way].start(session, ids);
+      await settleAll();
+      expect(state(session).leaveQuestion).not.toBeNull();
+      const before = writes(storage);
+
+      session.answerLeave('discard');
+      await settleAll();
+      session.dispose();
+      await requestClose().result;
+      await settleAll();
+
+      expect(ways[way].taken(ctx, session, ids)).toBe(true);
+      if (way === 'leave') expect(writes(storage)).toBe(before);
+    });
+  });
+
+  it('"save" that works after a failed write takes the way (the retry is the save)', async () => {
+    const { session, storage, onLeave } = await setup({ autosave: true });
+    edit(session, 'Edited');
+    storage.failOn('writeText', () => true, 2); // the write of the autosave and the retry of the leave
+    session.leave();
+    await settleAll();
+    expect(state(session).leaveQuestion?.error).toBeInstanceOf(Error);
+
+    session.answerLeave('save');
+    await settleAll();
+
+    expect(onLeave).toHaveBeenCalledTimes(1);
+    expect(state(session).notice).toBeNull();
+  });
+
+  it('the question does not hold busy or the running operation: it is asked outside exclusive', async () => {
+    const { session, onLeave } = await setup();
+    edit(session, 'Edited');
+    session.leave();
+    expect(state(session).busy).toBe(false);
+    expect(onLeave).not.toHaveBeenCalled();
+  });
+
+  it('the name in the question is the current one of the list, not the editor copy', async () => {
+    const { session, ids } = await setup();
+    session.rename(ids[0]!, 'Renamed');
+    await settleAll();
+    edit(session, 'Edited');
+    session.leave();
+    expect(state(session).leaveQuestion?.name).toBe('Renamed');
+  });
+
+  describe('the close of the window meets the question', () => {
+    it('a close request answers an open question as "cancel" and does not hang', async () => {
+      const { session, onLeave, requestClose } = await setup();
+      edit(session, 'Edited');
+      session.leave();
+      expect(state(session).leaveQuestion).not.toBeNull();
+
+      const close = requestClose();
+      await close.result;
+
+      expect(state(session).leaveQuestion).toBeNull();
+      expect(onLeave).not.toHaveBeenCalled();
+      expect(session.unsavedWork.hasUnsavedChanges()).toBe(true);
+      expect(state(session).busy).toBe(false);
+    });
+
+    it('a late answer to the closed question is ignored: no way taken, no write', async () => {
+      const { session, storage, onLeave, requestClose } = await setup();
+      edit(session, 'Edited');
+      session.leave();
+      await requestClose().result;
+      const before = writes(storage);
+
+      session.answerLeave('save');
+      await settleAll();
+
+      expect(onLeave).not.toHaveBeenCalled();
+      expect(writes(storage)).toBe(before);
+    });
+
+    it('a question opened by the quiet save that failed is closed by a close request that came meanwhile', async () => {
+      const { session, storage, onLeave, requestClose } = await setup({ autosave: true });
+      edit(session, 'Edited');
+      const file = holdSchemaFile(storage);
+      session.leave(); // the quiet save runs, held
+      await file.reached;
+      storage.failOn('writeText', () => true, Infinity);
+      const close = requestClose();
+      file.release(); // ... the held write goes through, the autosave retry fails: the save fails
+      await close.result;
+      await settleAll();
+
+      expect(state(session).leaveQuestion).toBeNull();
+      expect(state(session).busy).toBe(false);
+      expect(onLeave.mock.calls.length).toBeLessThanOrEqual(1);
+    });
+
+    it('"save" answered, then a close request: it waits for that operation, and the schema is written once', async () => {
+      const { session, storage, onLeave, requestClose } = await setup();
+      edit(session, 'Edited');
+      session.leave();
+      const schemaWrites = () =>
+        storage.log.filter((c) => c.op === 'writeText' && c.path.includes('/schemas/')).length;
+      const before = schemaWrites();
+      const file = holdSchemaFile(storage);
+      session.answerLeave('save');
+      await file.reached;
+      const close = requestClose();
+      await settleAll();
+      expect(close.settled()).toBe(false);
+
+      file.release();
+      await close.result;
+
+      expect(onLeave).toHaveBeenCalledTimes(1);
+      expect(schemaWrites() - before).toBe(1);
+      expect(session.unsavedWork.hasUnsavedChanges()).toBe(false);
+    });
+
+    it('"discard" answered, then a close request: the changes count as given up and are not written', async () => {
+      const { session, storage, onLeave, requestClose } = await setup();
+      edit(session, 'Edited');
+      session.leave();
+      session.answerLeave('discard');
+      const before = writes(storage);
+      const close = requestClose();
+      await close.result;
+      await settleAll();
+
+      expect(onLeave).toHaveBeenCalledTimes(1);
+      expect(session.unsavedWork.hasUnsavedChanges()).toBe(false);
+      await session.unsavedWork.save();
+      expect(writes(storage)).toBe(before);
+    });
+
+    it('a close that is refused takes the freeze back; the screen takes edits and asks again', async () => {
+      const { session, onLeave } = await setup();
+      edit(session, 'Edited');
+      session.leave();
+      session.answerLeave('cancel');
+      session.unsavedWork.freeze();
+      session.unsavedWork.unfreeze();
+      edit(session, 'Again');
+      expect(opened(session).store.getState().schema.name).toBe('Again');
+
+      session.leave();
+      expect(state(session).leaveQuestion).not.toBeNull();
+      expect(onLeave).not.toHaveBeenCalled();
     });
   });
 });

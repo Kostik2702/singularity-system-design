@@ -352,13 +352,16 @@ test.describe('Сохранение: уход к списку проектов',
     await expect(nodeByName(page, 'Hurry')).toHaveCount(1);
   });
 
-  test('S30, сквозной §5: «назад» при выключенном автосохранении не теряет правку (принятое решение 2)', async ({
+  test('S30, сквозной §5, UX-11 кр. 7: «назад» при выключенном автосохранении спрашивает; «Сохранить» не теряет правку', async ({
     page,
   }) => {
     await startPersistent(page, false);
     await addSelectedNode(page, 'Kept');
     await expectState(page, 'dirty');
     await back(page).click();
+    // C-02: вопрос вместо молчаливой записи (все три ответа — leave.spec.ts)
+    await expect(tid(page, 'leave-dialog')).toBeVisible();
+    await tid(page, 'leave-save').click();
     await reopenSameSession(page);
     await expect(nodeByName(page, 'Kept')).toHaveCount(1);
   });

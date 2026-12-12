@@ -5,6 +5,7 @@ import { projectErrorText, useAppContext } from '../../app-context';
 import { AlertBar } from './alert-bar';
 import { EditorLayout } from './editor-layout';
 import { noticeText } from './errors';
+import { LeaveDialog } from './leave-dialog';
 import { LeftColumn } from './left-column';
 import { NoSession } from './no-session';
 import { SessionView } from './session-view';
@@ -87,12 +88,15 @@ function LoadedEditorScreen({ project: initial, onBack }: { project: Project; on
 
   if (session !== null) {
     return (
-      <SessionView
-        model={model}
-        session={session}
-        autosave={settings.autosave}
-        onToggleAutosave={() => void toggleAutosave()}
-      />
+      <>
+        <SessionView
+          model={model}
+          session={session}
+          autosave={settings.autosave}
+          onToggleAutosave={() => void toggleAutosave()}
+        />
+        <LeaveDialog question={model.leaveQuestion} onAnswer={model.answerLeave} />
+      </>
     );
   }
 

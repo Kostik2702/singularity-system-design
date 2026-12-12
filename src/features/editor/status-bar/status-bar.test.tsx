@@ -42,12 +42,56 @@ describe('StatusBar: состояние сохранения', () => {
     ['dirty', 'Не сохранено'],
     ['saving', 'Сохраняется'],
     ['error', 'Ошибка сохранения'],
-  ] as const)('%s -> data-state и текст «%s»', (state, expected) => {
-    setup({ saveState: state });
+  ] as const)('%s (автосохранение выключено) -> data-state и текст «%s»', (state, expected) => {
+    setup({ saveState: state, autosave: false });
     const el = screen.getByTestId('save-status');
     expect(el.getAttribute('data-state')).toBe(state);
     expect(el.textContent).toBe(expected);
     expect(el.getAttribute('role')).toBe('status');
+  });
+
+  it.each([
+    ['saved', 'Сохранено'],
+    ['dirty', 'Сохраняется'],
+    ['saving', 'Сохраняется'],
+    ['error', 'Ошибка сохранения'],
+  ] as const)(
+    '%s (автосохранение включено): правка в ожидании записи — «Сохраняется», не «Не сохранено»',
+    (state, expected) => {
+      setup({ saveState: state, autosave: true });
+      const el = screen.getByTestId('save-status');
+      expect(el.getAttribute('data-state')).toBe(state);
+      expect(el.textContent).toBe(expected);
+    },
+  );
+
+  it('«Не сохранено» заметно: значок и цвет акцента, а не серый текст строки', () => {
+    setup({ saveState: 'dirty', autosave: false });
+    const el = screen.getByTestId('save-status');
+    expect(el.querySelector('svg')).not.toBeNull();
+    expect(el.classList.contains('text-accent')).toBe(true);
+    expect(screen.getByText('Автосохранение').classList.contains('text-accent')).toBe(false);
+  });
+
+  it('значок и акцент есть только у «Не сохранено» при выключенном автосохранении', () => {
+    const { rerender, ...p } = setup({ saveState: 'dirty', autosave: false });
+    const marked = () => screen.getByTestId('save-status').classList.contains('text-accent');
+    expect(marked()).toBe(true);
+    rerender(<StatusBar {...p} saveState="dirty" autosave />);
+    expect(marked()).toBe(false);
+    expect(screen.getByTestId('save-status').querySelector('svg')).toBeNull();
+    for (const s of ['saved', 'saving', 'error'] as const) {
+      rerender(<StatusBar {...p} saveState={s} autosave={false} />);
+      expect(marked(), s).toBe(false);
+    }
+  });
+
+  it('смена автосохранения при ожидающей правке меняет текст в той же области', () => {
+    const { rerender, ...p } = setup({ saveState: 'dirty', autosave: true });
+    const el = screen.getByTestId('save-status');
+    rerender(<StatusBar {...p} saveState="dirty" autosave={false} />);
+    expect(screen.getByTestId('save-status')).toBe(el);
+    expect(el.textContent).toBe('Не сохранено');
   });
 
   it('галочка только у saved', () => {

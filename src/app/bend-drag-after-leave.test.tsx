@@ -206,6 +206,7 @@ describe('a bend drag move that comes after the screen is decided to be left (au
     rig.left.hook = () => move(LATE_POINT);
 
     await userEvent.click(screen.getByRole('button', { name: /Back to projects/ }));
+    await userEvent.click(await screen.findByTestId('leave-save'));
     await waitFor(() => expect(rig.onBack).toHaveBeenCalledTimes(1));
 
     expect(bendOnScreen()).toEqual(BEFORE);
@@ -216,6 +217,7 @@ describe('a bend drag move that comes after the screen is decided to be left (au
   it('the late move, sent after the leave has handed over (the screen is still mounted), is dropped too', async () => {
     const rig = await dragging();
     await userEvent.click(screen.getByRole('button', { name: /Back to projects/ }));
+    await userEvent.click(await screen.findByTestId('leave-save'));
     await waitFor(() => expect(rig.onBack).toHaveBeenCalledTimes(1));
 
     move(LATE_POINT);
@@ -229,7 +231,8 @@ describe('a bend drag move that comes after the screen is decided to be left (au
   it('a move that comes while the save of the leave runs came before the decision: it stays and is written', async () => {
     const rig = await dragging();
     const held = rig.storage.hold('writeText', (path) => path.includes('/schemas/'));
-    void userEvent.click(screen.getByRole('button', { name: /Back to projects/ }));
+    await userEvent.click(screen.getByRole('button', { name: /Back to projects/ }));
+    void userEvent.click(await screen.findByTestId('leave-save'));
     await held.reached;
     move(LATE_POINT);
     expect(rig.onBack).not.toHaveBeenCalled();
@@ -243,6 +246,7 @@ describe('a bend drag move that comes after the screen is decided to be left (au
     const rig = await dragging();
     rig.storage.failOn('writeText', (path) => path.includes('/schemas/'), Infinity);
     await userEvent.click(screen.getByRole('button', { name: /Back to projects/ }));
+    await userEvent.click(await screen.findByTestId('leave-save'));
     await screen.findAllByRole('alert');
     expect(rig.onBack).not.toHaveBeenCalled();
 
@@ -252,6 +256,7 @@ describe('a bend drag move that comes after the screen is decided to be left (au
     rig.storage.clearFailures();
     act(() => {});
     await userEvent.click(screen.getByRole('button', { name: /Back to projects/ }));
+    await userEvent.click(await screen.findByTestId('leave-save'));
     await waitFor(() => expect(rig.onBack).toHaveBeenCalledTimes(1));
     expect(await rig.bendsOnDisk()).toEqual([LATE, BENDS[1]]);
   });
