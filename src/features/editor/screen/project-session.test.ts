@@ -59,6 +59,14 @@ async function setup({ autosave = false, schemas = ['Alpha', 'Beta'], started = 
     }
     return files;
   };
+  /** The ids of the nodes in the schema file as the disk holds it. */
+  const nodesOnDisk = async (id: string) => {
+    const opened = await openProject(storage, project.dir);
+    if (!opened.ok) throw new Error('reopen');
+    const loaded = await loadSchema(storage, opened.value, id);
+    if (!loaded.ok) throw new Error('reload');
+    return loaded.value.nodes.map((n) => n.id);
+  };
   /** What the close guard of the window does first: waits for `flush` of the registered work. */
   const requestClose = (target: ProjectSession = session) => {
     let done = false;
@@ -67,7 +75,7 @@ async function setup({ autosave = false, schemas = ['Alpha', 'Beta'], started = 
     });
     return { result, settled: () => done };
   };
-  return { storage, session, ids, onLeave, onDisk, requestClose };
+  return { storage, session, ids, onLeave, onDisk, nodesOnDisk, requestClose };
 }
 
 const state = (session: ProjectSession) => session.getSnapshot();
@@ -691,5 +699,113 @@ describe('unsavedWork', () => {
     session.select(ids[1]!);
     await settleAll();
     expect(session.unsavedWork).toBe(work);
+  });
+});
+
+// SSD-205: once the way out is decided the document takes no more commands (a late bend drag, a key, undo),
+// or it would part from the disk while the screen is still mounted.
+describe('the freeze after the way out is decided', () => {
+  const nameOf = (session: ProjectSession) => opened(session).store.getState().schema.name;
+  const addNode = (session: ProjectSession, id: string) =>
+    opened(session)
+      .store.getState()
+      .dispatch({
+        type: 'addNode',
+        args: { id, type: 'cache', name: id, position: { x: 0, y: 0 } },
+      });
+  const nodeIds = (session: ProjectSession) =>
+    opened(session)
+      .store.getState()
+      .schema.nodes.map((n) => n.id);
+
+  it('an edit before the freeze is taken, one after it is dropped: ok is reported, the document and the dirty flag stay', async () => {
+    const { session } = await setup();
+    const store = opened(session).store;
+    expect(edit(session, 'Before')).toEqual({ ok: true });
+    session.unsavedWork.freeze();
+    expect(edit(session, 'After')).toEqual({ ok: true });
+    expect(nameOf(session)).toBe('Before');
+    expect(store.getState().canUndo).toBe(true);
+  });
+
+  it('undo and redo are dropped too', async () => {
+    const { session } = await setup();
+    const store = opened(session).store;
+    edit(session, 'One');
+    store.getState().undo();
+    expect(store.getState().canRedo).toBe(true);
+    session.unsavedWork.freeze();
+    store.getState().redo();
+    expect(nameOf(session)).not.toBe('One');
+    edit(session, 'Two');
+    store.getState().undo();
+    expect(store.getState().canRedo).toBe(true);
+  });
+
+  it('a schema opened after the freeze is frozen as well', async () => {
+    const { session, ids } = await setup();
+    session.unsavedWork.freeze();
+    session.select(ids[1]!);
+    await settleAll();
+    const before = nameOf(session);
+    edit(session, 'After');
+    expect(nameOf(session)).toBe(before);
+  });
+
+  it('the write of what came before the freeze still goes: flush and save work', async () => {
+    const { session, ids, nodesOnDisk } = await setup();
+    addNode(session, 'before');
+    session.unsavedWork.freeze();
+    addNode(session, 'after');
+    await session.unsavedWork.save();
+    expect(await nodesOnDisk(ids[0]!)).toEqual(['before']);
+    expect(session.unsavedWork.hasUnsavedChanges()).toBe(false);
+  });
+
+  describe('leave', () => {
+    it('freezes after the save and before onLeave: a command sent from onLeave is dropped', async () => {
+      const { session, onLeave } = await setup();
+      edit(session, 'Saved');
+      onLeave.mockImplementation(() => edit(session, 'Late'));
+      session.leave();
+      await settleAll();
+      expect(onLeave).toHaveBeenCalledTimes(1);
+      expect(nameOf(session)).toBe('Saved');
+      expect(session.unsavedWork.hasUnsavedChanges()).toBe(false);
+    });
+
+    it('a command sent while the save runs is taken (it came before the decision) and is written', async () => {
+      const { storage, session, ids, onLeave, nodesOnDisk } = await setup();
+      addNode(session, 'first');
+      const held = holdSchemaFile(storage);
+      session.leave();
+      await held.reached;
+      addNode(session, 'during');
+      held.release();
+      await settleAll();
+      expect(onLeave).toHaveBeenCalledTimes(1);
+      expect(nodeIds(session)).toEqual(['first', 'during']);
+      expect(await nodesOnDisk(ids[0]!)).toEqual(['first', 'during']);
+    });
+
+    it('a save that fails: not frozen, the screen goes on taking edits', async () => {
+      const { storage, session, onLeave } = await setup();
+      edit(session, 'Edited');
+      storage.failOn('writeText', () => true, Infinity);
+      session.leave();
+      await settleAll();
+      expect(onLeave).not.toHaveBeenCalled();
+      edit(session, 'Still editing');
+      expect(nameOf(session)).toBe('Still editing');
+    });
+
+    it('a leave that does nothing because another operation runs does not freeze', async () => {
+      const { session, ids } = await setup();
+      session.select(ids[1]!);
+      session.leave();
+      await settleAll();
+      edit(session, 'After');
+      expect(nameOf(session)).toBe('After');
+    });
   });
 });

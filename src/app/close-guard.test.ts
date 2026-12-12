@@ -644,3 +644,203 @@ describe('close guard: an operation that failed after the request', () => {
     expect(guard.getState().open).toBe(false);
   });
 });
+
+// SSD-205: the work is told the window is closing, on every way out that does not keep the window, and
+// only there. After that the screen takes no edit (the screen stays mounted until the window is gone).
+describe('close guard: the work is frozen when the close is decided', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** Work that logs `freeze` with the writes around it, so the order is visible. */
+  function freezable(opts: { dirty?: boolean } = {}) {
+    const calls: string[] = [];
+    const work = makeWork(opts);
+    const flush = work.flush.getMockImplementation()!;
+    const save = work.save.getMockImplementation()!;
+    work.flush.mockImplementation(async () => {
+      await flush();
+      calls.push('flush');
+    });
+    work.save.mockImplementation(async () => {
+      await save();
+      calls.push('save');
+    });
+    return Object.assign(work, { calls, freeze: vi.fn(() => void calls.push('freeze')) });
+  }
+
+  it('nothing unsaved: frozen after the flush, before the request settles', async () => {
+    const work = freezable({ dirty: false });
+    const { event, done } = setup(work, false).request();
+    await done;
+    expect(work.calls).toEqual(['flush', 'freeze']);
+    expect(event.preventDefault).not.toHaveBeenCalled();
+  });
+
+  it('autosave on: frozen after the flush has written', async () => {
+    const work = freezable();
+    const { event, done } = setup(work, true).request();
+    await done;
+    expect(work.calls).toEqual(['flush', 'freeze']);
+    expect(work.written).toBe(1);
+    expect(event.preventDefault).not.toHaveBeenCalled();
+  });
+
+  it('"Save": frozen after the save has written, once', async () => {
+    const work = freezable();
+    const { guard, request } = setup(work, false);
+    const { done } = request();
+    await tick();
+    expect(work.freeze).not.toHaveBeenCalled();
+    guard.answer('save');
+    await done;
+    expect(work.calls).toEqual(['flush', 'save', 'freeze']);
+  });
+
+  it('"Save" that fails and is retried: frozen only after the write that succeeded', async () => {
+    const work = freezable();
+    work.fail = true;
+    const { guard, request } = setup(work, false);
+    const { done } = request();
+    await tick();
+    guard.answer('save');
+    await tick();
+    expect(work.freeze).not.toHaveBeenCalled();
+    work.fail = false;
+    guard.answer('save');
+    await done;
+    expect(work.calls.filter((c) => c === 'freeze')).toHaveLength(1);
+    expect(work.calls.at(-1)).toBe('freeze');
+    expect(work.written).toBe(1);
+  });
+
+  it('"Don\'t save": frozen, nothing written', async () => {
+    const work = freezable();
+    const { guard, request } = setup(work, false);
+    const { event, done } = request();
+    await tick();
+    guard.answer('discard');
+    await done;
+    expect(work.freeze).toHaveBeenCalledTimes(1);
+    expect(work.written).toBe(0);
+    expect(event.preventDefault).not.toHaveBeenCalled();
+  });
+
+  it('"Cancel": not frozen, the next request works as the first one', async () => {
+    const work = freezable();
+    const { guard, request } = setup(work, false);
+    const first = request();
+    await tick();
+    guard.answer('cancel');
+    await first.done;
+    expect(first.event.preventDefault).toHaveBeenCalled();
+    expect(work.freeze).not.toHaveBeenCalled();
+    const second = request();
+    await tick();
+    guard.answer('discard');
+    await second.done;
+    expect(work.freeze).toHaveBeenCalledTimes(1);
+  });
+
+  it('a failed write of the autosave shown to the user, then "Cancel": not frozen', async () => {
+    const work = freezable();
+    work.fail = true;
+    const { guard, request } = setup(work, true);
+    const { event, done } = request();
+    await tick();
+    guard.answer('cancel');
+    await done;
+    expect(event.preventDefault).toHaveBeenCalled();
+    expect(work.freeze).not.toHaveBeenCalled();
+  });
+
+  it('a failed operation: "Cancel" does not freeze, "Close anyway" does', async () => {
+    const work = Object.assign(freezable({ dirty: false }), {
+      failure: null as Error | null,
+      operationError: () => work.failure,
+    });
+    work.flush.mockImplementation(async () => {
+      work.failure = new Error('rename failed');
+    });
+    const { guard, request } = setup(work, true);
+    const first = request();
+    await tick();
+    guard.answer('cancel');
+    await first.done;
+    expect(work.freeze).not.toHaveBeenCalled();
+    work.failure = null;
+    const second = request();
+    await tick();
+    guard.answer('discard');
+    await second.done;
+    expect(second.event.preventDefault).not.toHaveBeenCalled();
+    expect(work.freeze).toHaveBeenCalledTimes(1);
+  });
+
+  it('"close anyway" in the long wait: frozen; "keep waiting": not', async () => {
+    vi.useFakeTimers();
+    const work = freezable({ dirty: false });
+    const gate = deferred();
+    work.flush.mockImplementation(() => gate.promise);
+    const { guard, request } = setup(work, true);
+    const { done } = request();
+    await vi.advanceTimersByTimeAsync(CLOSE_WAIT_LIMIT_MS);
+    guard.answer('wait');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(work.freeze).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(CLOSE_WAIT_LIMIT_MS);
+    guard.answer('discard');
+    await done;
+    expect(work.freeze).toHaveBeenCalledTimes(1);
+  });
+
+  // SSD-324: the long SAVE has its own "close anyway" (the `!done` half of the condition after `save`).
+  it('"close anyway" in a long save: frozen, the window is not kept', async () => {
+    vi.useFakeTimers();
+    const work = freezable();
+    const gate = deferred();
+    work.save.mockImplementation(() => gate.promise);
+    const { guard, request } = setup(work, false);
+    const { event, done } = request();
+    await vi.advanceTimersByTimeAsync(0);
+    guard.answer('save');
+    await vi.advanceTimersByTimeAsync(CLOSE_WAIT_LIMIT_MS);
+    expect(work.freeze).not.toHaveBeenCalled();
+    guard.answer('discard');
+    await done;
+    expect(work.freeze).toHaveBeenCalledTimes(1);
+    expect(event.preventDefault).not.toHaveBeenCalled();
+  });
+
+  it('a request refused because another is being decided does not freeze', async () => {
+    const work = freezable();
+    const { guard, request } = setup(work, false);
+    const first = request();
+    await tick();
+    const second = request();
+    await second.done;
+    expect(second.event.preventDefault).toHaveBeenCalled();
+    expect(work.freeze).not.toHaveBeenCalled();
+    guard.answer('cancel');
+    await first.done;
+  });
+
+  it('work that cannot be frozen (no `freeze`) and no work at all close as before', async () => {
+    const plain = makeWork({ dirty: false });
+    for (const work of [plain, null]) {
+      const { event, done } = setup(work, false).request();
+      await done;
+      expect(event.preventDefault).not.toHaveBeenCalled();
+    }
+  });
+
+  it('a page unload (browser) does not freeze: it is a warning, not a decision', () => {
+    const work = freezable();
+    const { guard } = setup(work, true);
+    guard.onBeforeUnload({
+      preventDefault: vi.fn(),
+      returnValue: undefined,
+    } as unknown as BeforeUnloadEvent);
+    expect(work.freeze).not.toHaveBeenCalled();
+  });
+});

@@ -54,6 +54,12 @@ export interface ProjectSessionCommands {
   unsavedWork: UnsavedWork & {
     /** The latest failure of create / rename / delete: a new object each time, null before the first. */
     operationError(): Error | null;
+    /**
+     * The window is going to close (the guard has decided): from now on no command changes the
+     * document, so that nothing arrives after the last write and parts the document from the disk.
+     * Not undone: the guard calls it only when the window closes, never on a cancel.
+     */
+    freeze(): void;
   };
 }
 
@@ -134,8 +140,31 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
         if (!result.ok) throw new ProjectOpError(result.error);
       });
 
+  /**
+   * Set once the way out is decided (the window closes, or `leave` has saved and is about to hand over).
+   * A late event of the screen that is still mounted (a bend drag, a key) must not change the document
+   * after its last write. Moves that came BEFORE the decision stay (SSD-178).
+   */
+  let frozen = false;
+
+  /** The one place where commands enter the document: every handle, the palette and the keys go through these three. */
+  const freezable = (store: EditorStore) => {
+    const { dispatch, undo, redo } = store.getState();
+    store.setState({
+      // `ok`: a refusal would put a notice on a screen that is going away
+      dispatch: (command, options) => (frozen ? { ok: true } : dispatch(command, options)),
+      undo: () => {
+        if (!frozen) undo();
+      },
+      redo: () => {
+        if (!frozen) redo();
+      },
+    });
+    return store;
+  };
+
   const makeSession = (schema: SchemaFile): Session => {
-    const store = createEditorStore(schema);
+    const store = freezable(createEditorStore(schema));
     keyCounter += 1;
     return {
       key: keyCounter,
@@ -211,6 +240,9 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
       await state.session?.persistence.save();
     },
     operationError: () => operationFailure,
+    freeze: () => {
+      frozen = true;
+    },
   };
 
   return {
@@ -286,6 +318,8 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
     leave: () =>
       void exclusive(async () => {
         if (!(await ensureSaved(state.session))) return;
+        // Saved: the way out is decided. A failed save returned above and left the screen editable.
+        frozen = true;
         callbacks.onLeave();
       }),
     unsavedWork,

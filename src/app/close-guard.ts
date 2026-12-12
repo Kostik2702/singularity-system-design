@@ -27,12 +27,18 @@ const ACCEPTED: Record<CloseQuestion | 'unsaved', readonly CloseAnswer[]> = {
   operation: ['discard', 'cancel'],
 };
 
+/** The work the guard can tell that the window is going to close: it then stops taking edits. */
+export type ClosableWork = UnsavedWork & {
+  /** Called once the decision to close is final, before the window goes; never on a cancel. */
+  freeze?(): void;
+};
+
 export interface CloseGuardOptions {
   /**
    * The unsaved work of the screen. An operation error that appears while the window waits is asked
    * about, because the screen that would show it is about to go away.
    */
-  getWork(): UnsavedWork | null;
+  getWork(): ClosableWork | null;
   /** Read at the moment of the request, not once. */
   getAutosave(): boolean;
   /**
@@ -112,6 +118,13 @@ export function createCloseGuard({
     }
   };
 
+  /**
+   * The window will close: no edit may reach the document after this point, or the document and the
+   * disk part (the screen stays mounted until the window is gone). Called on every way out that does not
+   * `preventDefault()`, before `decide` returns.
+   */
+  const closing = (work: ClosableWork | null) => work?.freeze?.();
+
   const decide = async (request: CloseRequest): Promise<void> => {
     const asked = getWork();
     const failedBefore = asked?.operationError?.() ?? null;
@@ -128,7 +141,10 @@ export function createCloseGuard({
       })(),
       CLOSED,
     );
-    if (!waited.done) return;
+    if (!waited.done) {
+      closing(getWork());
+      return;
+    }
     const work = waited.value;
     if (work === null) return;
 
@@ -141,20 +157,28 @@ export function createCloseGuard({
         return;
       }
     }
-    if (!work.hasUnsavedChanges()) return;
+    if (!work.hasUnsavedChanges()) {
+      closing(work);
+      return;
+    }
 
     let error = getAutosave() ? work.lastError() : null;
     for (;;) {
       const answer = await ask(error);
-      if (answer === 'discard') return;
+      if (answer === 'discard') {
+        closing(work);
+        return;
+      }
       if (answer === 'cancel') {
         request.preventDefault();
         return;
       }
       const busy: CloseGuardState = { open: true, busy: true, error: null };
       set(busy);
-      if (!(await patiently(work.save(), busy)).done) return;
-      if (!work.hasUnsavedChanges()) return;
+      if (!(await patiently(work.save(), busy)).done || !work.hasUnsavedChanges()) {
+        closing(work);
+        return;
+      }
       error = work.lastError();
     }
   };
