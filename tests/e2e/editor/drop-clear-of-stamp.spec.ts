@@ -1,12 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import {
-  canvasOf,
-  dropNode,
-  nodes,
-  openEmptySheet,
-  tid,
-  type NodeType,
-} from './support';
+import { canvasOf, dropNode, nodes, openEmptySheet, tid, type NodeType } from './support';
 
 type Box = { x: number; y: number; width: number; height: number };
 const overlap = (a: Box, b: Box) =>
@@ -18,8 +11,12 @@ async function expectClear(page: Page, node: ReturnType<Page['locator']>, label:
   const b = (await node.boundingBox())!;
   expect(b.x, `${label}: left in sheet`).toBeGreaterThanOrEqual(sheet.x - 0.5);
   expect(b.y, `${label}: top in sheet`).toBeGreaterThanOrEqual(sheet.y - 0.5);
-  expect(b.x + b.width, `${label}: right in sheet`).toBeLessThanOrEqual(sheet.x + sheet.width + 0.5);
-  expect(b.y + b.height, `${label}: bottom in sheet`).toBeLessThanOrEqual(sheet.y + sheet.height + 0.5);
+  expect(b.x + b.width, `${label}: right in sheet`).toBeLessThanOrEqual(
+    sheet.x + sheet.width + 0.5,
+  );
+  expect(b.y + b.height, `${label}: bottom in sheet`).toBeLessThanOrEqual(
+    sheet.y + sheet.height + 0.5,
+  );
   expect(overlap(b, stamp), `${label}: not under the stamp`).toBe(false);
 }
 
@@ -27,7 +24,10 @@ const num = async (page: Page, id: string) =>
   Number(((await tid(page, id).textContent()) ?? '').replace(/[^0-9]/g, ''));
 
 async function zoomTo(page: Page, target: number) {
-  const btn = page.getByRole('button', { name: target > 100 ? 'Zoom in' : 'Zoom out', exact: true });
+  const btn = page.getByRole('button', {
+    name: target > 100 ? 'Zoom in' : 'Zoom out',
+    exact: true,
+  });
   for (let i = 0; i < 20 && (await num(page, 'zoom-level')) !== target; i++) await btn.click();
   expect(await num(page, 'zoom-level')).toBe(target);
 }
@@ -57,10 +57,17 @@ for (const vp of VIEWPORTS) {
     });
   }
 
-  test(`C2 ${vp.width}x${vp.height}: bottom-right drop: count 1, inspector shows it`, async ({ page }) => {
+  test(`C2 ${vp.width}x${vp.height}: bottom-right drop: count 1, inspector shows it`, async ({
+    page,
+  }) => {
     await openEmptySheet(page, 'Clear2', '/', vp);
     const sheet = (await canvasOf(page).boundingBox())!;
-    const node = await dropNode(page, 'gateway', Math.floor(sheet.width) - 5, Math.floor(sheet.height) - 5);
+    const node = await dropNode(
+      page,
+      'gateway',
+      Math.floor(sheet.width) - 5,
+      Math.floor(sheet.height) - 5,
+    );
     await expectClear(page, node, 'gateway BR');
     expect(await num(page, 'node-count')).toBe(1);
     // inspector selection after drop is B-13 (UX-05), out of UX-01 by lead decision
@@ -73,7 +80,12 @@ for (const zoom of [50, 200]) {
     await zoomTo(page, zoom);
     const sheet = (await canvasOf(page).boundingBox())!;
     for (const type of ['gateway', 'note'] as NodeType[]) {
-      const node = await dropNode(page, type, Math.floor(sheet.width) - 3, Math.floor(sheet.height) - 3);
+      const node = await dropNode(
+        page,
+        type,
+        Math.floor(sheet.width) - 3,
+        Math.floor(sheet.height) - 3,
+      );
       await expectClear(page, node, `${type} zoom ${zoom}`);
     }
   });
@@ -109,11 +121,18 @@ test('N1 negative: a free spot is not moved; an existing node is not moved', asy
   expect(after).toEqual(ab);
 });
 
-test('N2 repeat drop at the same corner: no stack under the stamp, count grows', async ({ page }) => {
+test('N2 repeat drop at the same corner: no stack under the stamp, count grows', async ({
+  page,
+}) => {
   await openEmptySheet(page, 'Rep');
   const sheet = (await canvasOf(page).boundingBox())!;
   for (let i = 0; i < 3; i++) {
-    const node = await dropNode(page, 'gateway', Math.floor(sheet.width) - 3, Math.floor(sheet.height) - 3);
+    const node = await dropNode(
+      page,
+      'gateway',
+      Math.floor(sheet.width) - 3,
+      Math.floor(sheet.height) - 3,
+    );
     await expectClear(page, node, `repeat ${i}`);
   }
   expect(await num(page, 'node-count')).toBe(3);
@@ -126,7 +145,12 @@ test('P1 after pan: bottom-right drop clear', async ({ page }) => {
   await page.mouse.down();
   await page.mouse.move(sheet.x + 100, sheet.y + 150, { steps: 8 });
   await page.mouse.up();
-  const node = await dropNode(page, 'gateway', Math.floor(sheet.width) - 3, Math.floor(sheet.height) - 3);
+  const node = await dropNode(
+    page,
+    'gateway',
+    Math.floor(sheet.width) - 3,
+    Math.floor(sheet.height) - 3,
+  );
   await expectClear(page, node, 'after pan');
 });
 
@@ -144,7 +168,9 @@ async function pressEnter(page: Page, count: number): Promise<Set<string>> {
   return seen;
 }
 
-test('E1 Enter x20 at 100%: all inside the sheet and clear of the stamp, count 20', async ({ page }) => {
+test('E1 Enter x20 at 100%: all inside the sheet and clear of the stamp, count 20', async ({
+  page,
+}) => {
   await pressEnter(page, 20);
   expect(await num(page, 'node-count')).toBe(20);
 });

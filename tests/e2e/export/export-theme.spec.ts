@@ -97,7 +97,9 @@ async function analyse(page: Page, bytes: number[], canvas: Rgb): Promise<Analys
         for (let x = 0; x < 100; x += 1) {
           const i = (y * w + x) * 4;
           const d =
-            Math.abs(px[i]! - cv![0]!) + Math.abs(px[i + 1]! - cv![1]!) + Math.abs(px[i + 2]! - cv![2]!);
+            Math.abs(px[i]! - cv![0]!) +
+            Math.abs(px[i + 1]! - cv![1]!) +
+            Math.abs(px[i + 2]! - cv![2]!);
           if (d > far) {
             far = d;
             gridDot = [px[i]!, px[i + 1]!, px[i + 2]!];
@@ -195,12 +197,14 @@ test.describe('PNG-экспорт повторяет тему приложени
       );
       // захват идёт по листу вне экрана: живой холст он не трогает, инлайн-заливки там нет; контроль — кружки найдены
       const dots = await page.evaluate(() =>
-        [...document.querySelectorAll<SVGElement>('.react-flow pattern circle')].map((c) =>
-          c.getAttribute('style') ?? '',
+        [...document.querySelectorAll<SVGElement>('.react-flow pattern circle')].map(
+          (c) => c.getAttribute('style') ?? '',
         ),
       );
       expect(dots.length, 'контроль: кружок сетки в живом холсте найден').toBeGreaterThan(0);
-      dots.forEach((s) => expect(s, 'инлайн-стиль кружка после экспорта').not.toMatch(/fill|stroke/));
+      dots.forEach((s) =>
+        expect(s, 'инлайн-стиль кружка после экспорта').not.toMatch(/fill|stroke/),
+      );
       expect(png.stampInk, 'штамп в правом нижнем углу').toBeGreaterThan(0);
       expect(png.controlInk, 'контроль: в левом нижнем углу листа пусто').toBe(0);
     });
