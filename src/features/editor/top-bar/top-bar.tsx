@@ -52,7 +52,7 @@ export function TopBar(props: TopBarProps) {
   };
   const { t } = useTranslation();
   return (
-    <header className="flex min-h-11 flex-wrap items-center gap-3 border-b border-border bg-panel px-3 py-1 text-body text-text">
+    <header className="flex min-h-11 items-center gap-3 border-b border-border bg-panel px-3 py-1 text-body text-text">
       {projectName || props.schemaName !== undefined ? (
         <h1 className="sr-only">
           {props.schemaName === undefined
@@ -66,12 +66,15 @@ export function TopBar(props: TopBarProps) {
           onKeyDown={swallowEarlyKey}
           onKeyUp={swallowEarlyKey}
           onClick={onBack}
-          className="font-medium"
+          className="min-w-0 shrink! font-medium"
           data-testid="btn-back"
         >
           <Icon name="arrow-left" size="xs" />
           <Icon name="folder" />
-          <span>{projectName}</span> <span className="sr-only">{t('common.backToProjects')}</span>
+          <span className="min-w-0 truncate" title={projectName}>
+            {projectName}
+          </span>{' '}
+          <span className="sr-only">{t('common.backToProjects')}</span>
         </Button>
       </Tooltip>
       {props.schemaName === undefined ? null : (
@@ -79,7 +82,9 @@ export function TopBar(props: TopBarProps) {
           <span aria-hidden="true" className="text-faint">
             /
           </span>
-          <span className="font-semibold">{props.schemaName}</span>
+          <span className="min-w-0 truncate font-semibold" title={props.schemaName}>
+            {props.schemaName}
+          </span>
         </>
       )}
       <div className="flex-1" />

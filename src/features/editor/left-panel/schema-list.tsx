@@ -260,7 +260,9 @@ export function SchemaList({
                 className={active ? 'pr-14' : 'group-focus-within:pr-14 group-hover:pr-14'}
               >
                 <Icon name="sheet" className={active ? 'text-accent' : undefined} />
-                <span className="truncate">{schema.name}</span>
+                <span className="truncate" title={schema.name}>
+                  {schema.name}
+                </span>
               </ListItem>
               <div className={cx(actionsClass, active ? 'opacity-100' : actionsHidden)}>
                 <IconButton

@@ -633,3 +633,11 @@ describe('SchemaList: клик, на котором поле потеряло ф
     );
   });
 });
+
+describe('SchemaList: a long name', () => {
+  it('gives the cut name of a row a title with the whole name', () => {
+    const name = 'Схема репликации хранилища истории сообщений между регионами';
+    setup('sch_a', { schemas: [{ id: 'sch_a', file: 'schemas/a.json', name }] });
+    expect(within(row(0)).getByText(name).getAttribute('title')).toBe(name);
+  });
+});

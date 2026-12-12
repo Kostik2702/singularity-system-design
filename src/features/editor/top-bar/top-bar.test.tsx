@@ -268,3 +268,45 @@ describe('TopBar: the project button takes the focus on mount', () => {
     expect(onBack).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('TopBar: long names', () => {
+  const LONG_PROJECT = 'Платформа обмена сообщениями '.repeat(3).trim();
+  const LONG_SCHEMA = 'Схема репликации хранилища истории '.repeat(3).trim();
+
+  function longSetup() {
+    setup();
+    cleanup();
+    render(
+      <TopBar
+        projectName={LONG_PROJECT}
+        schemaName={LONG_SCHEMA}
+        canUndo
+        canRedo
+        onUndo={vi.fn()}
+        onRedo={vi.fn()}
+        onSave={vi.fn()}
+        onExport={vi.fn()}
+        onOpenSettings={vi.fn()}
+        onBack={vi.fn()}
+      />,
+    );
+  }
+
+  it('gives the project and the schema a title with the whole name', () => {
+    longSetup();
+    expect(screen.getByTestId('btn-back').querySelector('span')?.getAttribute('title')).toBe(
+      LONG_PROJECT,
+    );
+    expect(screen.getByText(LONG_SCHEMA).getAttribute('title')).toBe(LONG_SCHEMA);
+  });
+
+  it('shrinks both names with an ellipsis and keeps the bar on one line', () => {
+    longSetup();
+    const header = screen.getByRole('banner');
+    expect(header.className).not.toContain('flex-wrap');
+    expect(screen.getByText(LONG_SCHEMA).className).toMatch(
+      /\bmin-w-0\b.*\btruncate\b|\btruncate\b.*\bmin-w-0\b/,
+    );
+    expect(screen.getByTestId('btn-back').querySelector('span')?.className).toContain('truncate');
+  });
+});

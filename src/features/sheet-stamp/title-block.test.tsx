@@ -58,3 +58,13 @@ describe('TitleBlock', () => {
     expect(screen.getByTestId('title-block-modified').textContent).toBe('—');
   });
 });
+
+describe('TitleBlock: long names', () => {
+  it('gives the cut project and schema cells a title with the whole value', () => {
+    const projectName = 'A project name long enough for the stamp to cut it';
+    const schemaName = 'A schema name long enough for the stamp to cut it as well';
+    render(<TitleBlock {...props} projectName={projectName} schemaName={schemaName} />);
+    expect(screen.getByTestId('title-block-project').getAttribute('title')).toBe(projectName);
+    expect(screen.getByTestId('title-block-schema').getAttribute('title')).toBe(schemaName);
+  });
+});

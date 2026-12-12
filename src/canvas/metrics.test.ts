@@ -6,6 +6,7 @@ import {
   EDGE_CORNER_RADIUS,
   EDGE_DASH,
   EDGE_LABEL_PADDING,
+  EDGE_LABEL_MAX_WIDTH,
   EDGE_LABEL_RADIUS,
   EDGE_STROKE,
   EDGE_STROKE_SELECTED,
@@ -132,5 +133,12 @@ describe('snapToGrid', () => {
 
   it('never returns negative zero', () => {
     expect(Object.is(snapToGrid(-0.4), 0)).toBe(true);
+  });
+});
+
+describe('EDGE_LABEL_MAX_WIDTH', () => {
+  it('is 240 px of the sheet, a whole number of grid steps', () => {
+    expect(EDGE_LABEL_MAX_WIDTH).toBe(240);
+    expect(EDGE_LABEL_MAX_WIDTH % SNAP_STEP).toBe(0);
   });
 });

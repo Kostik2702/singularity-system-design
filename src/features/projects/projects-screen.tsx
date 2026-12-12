@@ -102,7 +102,11 @@ export function ProjectsScreen({ onOpen }: ProjectsScreenProps) {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex min-w-0 flex-col gap-0.5">
                 <span className="text-caption text-muted">{t('projects.folder')}</span>
-                <span className="truncate font-mono text-mono" data-testid="projects-root">
+                <span
+                  className="truncate font-mono text-mono"
+                  data-testid="projects-root"
+                  title={projectsRoot}
+                >
                   {projectsRoot}
                 </span>
               </div>

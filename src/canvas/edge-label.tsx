@@ -1,6 +1,6 @@
 import { EdgeLabelRenderer } from '@xyflow/react';
 import { useContext, useLayoutEffect, useRef, type MouseEvent } from 'react';
-import { EDGE_LABEL_PADDING, EDGE_LABEL_RADIUS } from './metrics';
+import { EDGE_LABEL_MAX_WIDTH, EDGE_LABEL_PADDING, EDGE_LABEL_RADIUS } from './metrics';
 import { LabelLayerContext } from './sheet-context';
 
 export interface EdgeLabelProps {
@@ -48,13 +48,15 @@ export function EdgeLabel({ edgeId, text, x, y, color, onSize, onDoubleClick }: 
         data-testid="canvas-edge-label"
         data-edge-id={edgeId}
         aria-hidden="true"
+        title={text}
         onDoubleClick={onDoubleClick}
-        className="pointer-events-auto absolute w-max cursor-pointer border border-solid bg-canvas font-sans text-caption whitespace-nowrap text-text select-none"
+        className="pointer-events-auto absolute w-max cursor-pointer border border-solid bg-canvas font-sans text-caption wrap-anywhere text-text select-none"
         style={{
           transform: `translate(-50%, -50%) translate(${x}px, ${y}px)`,
           zIndex: layer,
           borderColor: color,
           borderRadius: EDGE_LABEL_RADIUS,
+          maxWidth: EDGE_LABEL_MAX_WIDTH,
           padding: `${EDGE_LABEL_PADDING[1]}px ${EDGE_LABEL_PADDING[0]}px`,
         }}
       >

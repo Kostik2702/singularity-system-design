@@ -49,7 +49,9 @@ export function ProjectRow({ listing, repeated, onOpen }: ProjectRowProps) {
       >
         <Icon name="folder" className="text-accent" />
         <span className="flex min-w-48 flex-1 basis-48 flex-col gap-0.5">
-          <span className="truncate text-lead font-semibold">{folderName(listing.dir)}</span>
+          <span className="truncate text-lead font-semibold" title={folderName(listing.dir)}>
+            {folderName(listing.dir)}
+          </span>
           <span className="text-danger" data-testid="project-error">
             {projectErrorText(t, listing.error, 'list')}
           </span>
@@ -75,11 +77,16 @@ export function ProjectRow({ listing, repeated, onOpen }: ProjectRowProps) {
       <Icon name="folder" className="text-accent" />
       {repeated.has(nameKey(manifest.name)) ? (
         <span className="flex min-w-48 flex-1 basis-48 items-baseline gap-2">
-          <span className="min-w-0 truncate text-lead font-semibold">{manifest.name}</span>
+          <span className="min-w-0 truncate text-lead font-semibold" title={manifest.name}>
+            {manifest.name}
+          </span>
           <FolderName name={folderName(listing.dir)} />
         </span>
       ) : (
-        <span className="min-w-48 flex-1 basis-48 truncate text-lead font-semibold">
+        <span
+          className="min-w-48 flex-1 basis-48 truncate text-lead font-semibold"
+          title={manifest.name}
+        >
           {manifest.name}
         </span>
       )}

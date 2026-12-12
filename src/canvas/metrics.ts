@@ -41,6 +41,8 @@ export const WAYPOINT_LARGE_STEP = 4 * SNAP_STEP;
 export const EDGE_LABEL_PADDING: [number, number] = [2 * SPACING_STEP, SPACING_STEP];
 /** Same value as `--radius-sm`. */
 export const EDGE_LABEL_RADIUS = 4;
+/** An edge's name wraps onto lines past this width of the sheet, so it never runs under a panel. */
+export const EDGE_LABEL_MAX_WIDTH = 240;
 
 /** The initial view never zooms in past 100%. */
 export const FIT_VIEW_MAX_ZOOM = 1;

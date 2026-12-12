@@ -61,6 +61,7 @@ export function SchemaNode({
     return (
       <div
         {...attributes}
+        title={data.name}
         className={join(
           BOX,
           selected ? SELECTED : 'border-note-border',
@@ -78,6 +79,7 @@ export function SchemaNode({
   return (
     <div
       {...attributes}
+      title={data.name}
       className={join(
         BOX,
         selected ? SELECTED : target ? CONNECT_TARGET : 'border-border',
@@ -88,7 +90,9 @@ export function SchemaNode({
     >
       <TypeTile colorToken={data.colorToken} icon={data.icon} size="sm" />
       <span className="flex min-w-0 flex-col">
-        <span className="truncate text-title">{data.name}</span>
+        <span data-testid="canvas-node-name" className="line-clamp-2 text-title wrap-anywhere">
+          {data.name}
+        </span>
         <span className="truncate font-mono text-key text-faint">{data.typeKey}</span>
       </span>
       {SIDES.map((side) => (

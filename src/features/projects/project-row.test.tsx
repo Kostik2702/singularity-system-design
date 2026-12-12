@@ -5,6 +5,7 @@ import { MemoryStorage } from '../../storage/adapters/memory/memory-storage';
 import { createProject } from '../../storage/projects';
 import type { Project } from '../../storage/projects';
 import { ProjectRow } from './project-row';
+import { nameKey } from './same-names';
 
 beforeEach(() => initI18n('en'));
 afterEach(cleanup);
@@ -68,5 +69,30 @@ describe('ProjectRow: broken project', () => {
     expect((row as HTMLButtonElement).disabled).toBe(true);
     expect(row.className).not.toContain('opacity');
     expect(row.textContent).not.toContain('damaged');
+  });
+});
+
+describe('ProjectRow: a long name', () => {
+  const LONG = 'A project name long enough that the row has to cut it with an ellipsis';
+
+  async function rowOf(repeated: boolean) {
+    const { dir, manifest } = await seededProject();
+    const named = { ...manifest, name: LONG };
+    render(
+      <ProjectRow
+        listing={{ dir, manifest: named }}
+        repeated={repeated ? new Set([nameKey(LONG)]) : new Set()}
+        onOpen={vi.fn()}
+      />,
+    );
+    return screen.getByText(LONG);
+  }
+
+  it('gives the cut name a title with the whole name', async () => {
+    expect((await rowOf(false)).getAttribute('title')).toBe(LONG);
+  });
+
+  it('does so for a name that repeats, next to the folder name', async () => {
+    expect((await rowOf(true)).getAttribute('title')).toBe(LONG);
   });
 });
