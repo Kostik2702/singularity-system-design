@@ -32,6 +32,8 @@ function failingWork(error: Error = new Error('disk full')): UnsavedWork {
     lastError: () => error,
     flush: async () => {},
     save: async () => {},
+    freeze: () => {},
+    unfreeze: () => {},
   };
 }
 
@@ -212,6 +214,8 @@ describe('CloseGuardDialog', () => {
         saves += 1;
         dirty = false;
       },
+      freeze: () => {},
+      unfreeze: () => {},
     };
     const guard = createCloseGuard({ getWork: () => work, getAutosave: () => false });
     render(<CloseGuardDialog guard={guard} />);
@@ -238,6 +242,8 @@ describe('CloseGuardDialog', () => {
         await gate;
         dirty = false;
       },
+      freeze: () => {},
+      unfreeze: () => {},
     };
     const guard = createCloseGuard({ getWork: () => work, getAutosave: () => false });
     render(<CloseGuardDialog guard={guard} />);
@@ -274,6 +280,8 @@ describe('CloseGuardDialog: the wait for the writes and a failed operation', () 
     lastError: () => null,
     flush: () => new Promise(() => {}),
     save: async () => {},
+    freeze: () => {},
+    unfreeze: () => {},
   });
 
   async function openSlow() {
@@ -351,6 +359,8 @@ describe('CloseGuardDialog: the wait for the writes and a failed operation', () 
       },
       save: async () => {},
       operationError: () => failure,
+      freeze: () => {},
+      unfreeze: () => {},
     };
     const guard = createCloseGuard({ getWork: () => work, getAutosave: () => true });
     render(<CloseGuardDialog guard={guard} />);

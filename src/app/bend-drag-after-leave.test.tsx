@@ -11,7 +11,7 @@ import { MemoryStorage } from '../storage/adapters/memory/memory-storage';
 import { createProject, createSchema, saveSchema } from '../storage/projects';
 import { DEFAULT_SETTINGS } from '../storage/settings';
 import { ScriptedStorage } from '../storage/testing/scripted-storage';
-import { createCloseGuard, type ClosableWork } from './close-guard';
+import { createCloseGuard } from './close-guard';
 import { CloseGuardDialog } from './close-guard-dialog';
 
 // SSD-205: the way out is decided (the window closes, or the screen is left), the screen is still
@@ -60,7 +60,7 @@ async function setup() {
   const project = saved.value;
   storage.log.length = 0;
 
-  const work: { current: ClosableWork | null } = { current: null };
+  const work: { current: UnsavedWork | null } = { current: null };
   const guard = createCloseGuard({ getWork: () => work.current, getAutosave: () => false });
   // The screen stays mounted when it is left: this is the stretch between the decision and the unmount.
   const left = { hook: () => {} };
@@ -88,6 +88,8 @@ async function setup() {
     guard,
     onBack,
     left,
+    /** Resolves when the writes and the operations of the screen are done: nothing is left that could still land. */
+    settled: () => act(async () => void (await work.current?.flush())),
     bendsOnDisk: async () =>
       (JSON.parse(await storage.readText(file)) as typeof schema).layout.edges['e_1']?.waypoints,
   };
@@ -118,7 +120,6 @@ const closeRequest = (guard: ReturnType<typeof createCloseGuard>) => {
   const event = { preventDefault: vi.fn() };
   return { event, done: guard.onCloseRequest(event) };
 };
-const quiet = () => new Promise((resolve) => setTimeout(resolve, 600));
 
 /** A drag that is under way: pressed, and two moves made. */
 async function dragging() {
@@ -218,7 +219,7 @@ describe('a bend drag move that comes after the screen is decided to be left (au
     await waitFor(() => expect(rig.onBack).toHaveBeenCalledTimes(1));
 
     move(LATE_POINT);
-    await quiet();
+    await rig.settled();
 
     expect(bendOnScreen()).toEqual(BEFORE);
     expect(await rig.bendsOnDisk()).toEqual([BEFORE, BENDS[1]]);

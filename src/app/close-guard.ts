@@ -27,20 +27,12 @@ const ACCEPTED: Record<CloseQuestion | 'unsaved', readonly CloseAnswer[]> = {
   operation: ['discard', 'cancel'],
 };
 
-/** The work the guard can tell that the window is going to close: it then stops taking edits. */
-export type ClosableWork = UnsavedWork & {
-  /** Called once the decision to close is final, before the window goes; never on a cancel. */
-  freeze?(): void;
-  /** Takes the freeze back: the window was decided to close and did not (SSD-326). */
-  unfreeze?(): void;
-};
-
 export interface CloseGuardOptions {
   /**
    * The unsaved work of the screen. An operation error that appears while the window waits is asked
    * about, because the screen that would show it is about to go away.
    */
-  getWork(): ClosableWork | null;
+  getWork(): UnsavedWork | null;
   /** Read at the moment of the request, not once. */
   getAutosave(): boolean;
   /**
@@ -61,7 +53,7 @@ export interface CloseGuard {
   onBeforeUnload(event: BeforeUnloadEvent): void;
   /**
    * The window was decided to close and the platform could not close it: the screen lives on, so the
-   * freeze is taken back and the next request asks again. Without a freeze it does nothing.
+   * freeze is taken back and the next request asks again.
    */
   onCloseFailed(): void;
 }
@@ -78,7 +70,7 @@ export function createCloseGuard({
   let deciding = false;
   let waiting: ((answer: CloseAnswer) => void) | null = null;
   /** The work frozen by a decision to close, until the window is gone or the close fails. */
-  const frozenWork = new Set<ClosableWork>();
+  const frozenWork = new Set<UnsavedWork>();
   const listeners = new Set<() => void>();
 
   const set = (next: CloseGuardState) => {
@@ -132,8 +124,8 @@ export function createCloseGuard({
    * disk part (the screen stays mounted until the window is gone). Called on every way out that does not
    * `preventDefault()`, before `decide` returns.
    */
-  const closing = (work: ClosableWork | null) => {
-    if (work?.freeze === undefined) return;
+  const closing = (work: UnsavedWork | null) => {
+    if (work === null) return;
     work.freeze();
     frozenWork.add(work);
   };
@@ -238,7 +230,7 @@ export function createCloseGuard({
     onCloseFailed() {
       const frozen = [...frozenWork];
       frozenWork.clear();
-      for (const work of frozen) work.unfreeze?.();
+      for (const work of frozen) work.unfreeze();
     },
   };
 }

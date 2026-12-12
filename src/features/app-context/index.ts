@@ -27,6 +27,14 @@ export interface UnsavedWork {
    * operations does not declare it.
    */
   operationError?(): Error | null;
+  /**
+   * Called once the decision to close (or to leave) is final, before the window goes; never on a cancel.
+   * After it the work takes no more edits. Required: work that cannot freeze would let the document and
+   * the disk part.
+   */
+  freeze(): void;
+  /** Takes `freeze` back: the window was decided to close and did not (SSD-326). */
+  unfreeze(): void;
 }
 
 /** Built by src/app; screens only read it. */

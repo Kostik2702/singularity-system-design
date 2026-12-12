@@ -54,14 +54,6 @@ export interface ProjectSessionCommands {
   unsavedWork: UnsavedWork & {
     /** The latest failure of create / rename / delete: a new object each time, null before the first. */
     operationError(): Error | null;
-    /**
-     * The window is going to close (the guard has decided): from now on no command changes the
-     * document, so that nothing arrives after the last write and parts the document from the disk.
-     * The guard calls it only when the window is decided to close, never on a cancel.
-     */
-    freeze(): void;
-    /** Takes `freeze` back: the window did not close after all (SSD-326), so edits are taken again. */
-    unfreeze(): void;
   };
 }
 

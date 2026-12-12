@@ -859,6 +859,8 @@ describe('closing the window around the end of an editor screen', () => {
         lastError: () => new Error('write failed'),
         flush: vi.fn(() => gate),
         save: vi.fn(async () => {}),
+        freeze: vi.fn(),
+        unfreeze: vi.fn(),
       };
       const finish = async () => {
         await act(async () => {
