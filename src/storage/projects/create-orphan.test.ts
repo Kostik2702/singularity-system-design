@@ -4,7 +4,7 @@ import type { StorageAdapter } from '../adapter';
 import { StorageError } from '../errors';
 import { ScriptedStorage } from '../testing/scripted-storage';
 import { unwrap } from '../testing/results';
-import { createProject, listProjects, openProject } from './index';
+import { createProject, createSchema, listProjects, openProject } from './index';
 
 const ROOT = '/projects';
 const DIR = '/projects/chat-app';
@@ -172,20 +172,24 @@ describe('createProject: failures that must not leave an orphan folder', () => {
     expect(await storage.exists(`${DIR}/schemas`)).toBe(true);
   });
 
-  it('A10 the returned error is the write error even when the cleanup list throws a different error', async () => {
+  it('A10 the returned error is the write error even when the cleanup (removeEmptyDir) throws a different error', async () => {
     const storage = scripted();
     storage.failOn('writeText', isProject);
     storage.failOn(
-      'list',
-      DIR,
+      'removeEmptyDir',
+      () => true,
       Infinity,
-      new StorageError('not_a_directory', 'cleanup list', { path: DIR }),
+      new StorageError('not_a_directory', 'cleanup', { path: DIR }),
     );
     const failed = await createProject(storage, ROOT, 'Chat App', at(T0));
     expect(failed).toEqual({
       ok: false,
       error: { code: 'io', path: `${DIR}/project.json`, storageCode: 'io' },
     });
+    // the cleanup did run (both steps tried, each one threw), so the assertion above is about the swallowed error
+    expect(
+      storage.log.filter((call) => call.op === 'removeEmptyDir').map((call) => call.path),
+    ).toEqual([`${DIR}/schemas`, DIR]);
   });
 });
 
@@ -209,5 +213,26 @@ describe('createProject: the cleanup against a concurrent create of the same nam
     emptyOnly.release();
     expect((await a).ok).toBe(false);
     expect((await openProject(storage, DIR)).ok).toBe(true);
+  });
+
+  it('R2 parked at the schemas/ step: B survives, is listed, and its first schema can be created', async () => {
+    const storage = new ScriptedStorage(new MemoryStorage());
+    await storage.mkdir(ROOT);
+    storage.failOn('writeText', `${DIR}/project.json`, 1);
+    const parked = storage.hold('removeEmptyDir', `${DIR}/schemas`);
+    const bWrite = storage.hold('writeText', `${DIR}/project.json`);
+    const a = createProject(storage, ROOT, 'Chat App', at(T0));
+    const b = createProject(storage, ROOT, 'Chat App', at(T0));
+    await parked.reached;
+    bWrite.release();
+    const created = await b;
+    parked.release();
+    expect((await a).ok).toBe(false);
+    expect(created.ok).toBe(true);
+    const opened = unwrap(await openProject(storage, DIR));
+    expect(unwrap(await listProjects(storage, ROOT)).map((entry) => entry.dir)).toEqual([DIR]);
+    // the cleanup of A took B's still-empty schemas/ away; creating the first schema must still work
+    expect((await createSchema(storage, opened, 'Main')).ok).toBe(true);
+    expect((await storage.list(`${DIR}/schemas`)).length).toBe(1);
   });
 });
