@@ -574,4 +574,30 @@ describe('useEditorShortcuts: native history aimed at another field', () => {
     input().focus();
     expect(beforeInput(name, 'historyUndo').defaultPrevented).toBe(false);
   });
+
+  // a panel that stops the bubbling hides the event from a listener on the bubbling phase only
+  function fieldsUnderStoppingParent() {
+    const panel = document.createElement('div');
+    panel.addEventListener('beforeinput', (event) => event.stopPropagation());
+    const name = document.createElement('input');
+    const description = document.createElement('input');
+    panel.append(name, description);
+    document.body.append(panel);
+    description.focus();
+    return name;
+  }
+
+  it.each(['historyUndo', 'historyRedo'])(
+    'cancels %s aimed at another field under a parent that stops the bubbling',
+    (type) => {
+      renderHook(() => useEditorShortcuts(handlers));
+      expect(beforeInput(fieldsUnderStoppingParent(), type).defaultPrevented).toBe(true);
+    },
+  );
+
+  it('leaves no listener behind on the capture phase when the screen is gone', () => {
+    const { unmount } = renderHook(() => useEditorShortcuts(handlers));
+    unmount();
+    expect(beforeInput(fieldsUnderStoppingParent(), 'historyUndo').defaultPrevented).toBe(false);
+  });
 });
