@@ -10,6 +10,35 @@ describeStorageContract('MemoryStorage', async () => {
   return { adapter, root: '/work' };
 });
 
+describe('MemoryStorage.remove: the root', () => {
+  it.each([['/'], ['//'], ['']])(
+    'remove(%j) is refused with io and leaves every node in place',
+    async (spelling) => {
+      const storage = new MemoryStorage();
+      await storage.mkdir('/d');
+      await storage.writeText('/d/f.txt', 'keep');
+      await storage.writeText('/top.txt', 'top');
+      const error = await storage.remove(spelling).then(
+        () => undefined,
+        (e: unknown) => e,
+      );
+      expect(error).toBeInstanceOf(StorageError);
+      expect((error as StorageError).code).toBe('io');
+      expect((error as StorageError).message).toBe('Cannot remove the root');
+      expect(await storage.readText('/d/f.txt')).toBe('keep');
+      expect(await storage.readText('/top.txt')).toBe('top');
+      expect((await storage.list('/')).map((entry) => entry.name)).toEqual(['d', 'top.txt']);
+    },
+  );
+
+  it('control: a child of the root is removable, so the refusal is specific to the root', async () => {
+    const storage = new MemoryStorage();
+    await storage.writeText('/top.txt', 'top');
+    await storage.remove('/top.txt');
+    expect(await storage.exists('/top.txt')).toBe(false);
+  });
+});
+
 describe('MemoryStorage.failNextWrite', () => {
   it('writeText: the old content survives, the failure is io, the next write succeeds', async () => {
     const storage = new MemoryStorage();
