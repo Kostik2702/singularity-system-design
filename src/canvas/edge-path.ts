@@ -622,7 +622,149 @@ function routed(
     if (solid && steps > MOST_STEPS) spent.exhausted = true;
     return null;
   }
-  return simplify(way.map((s) => at(Math.floor(s / 4) % total)));
+  return separated(
+    simplify(way.map((s) => at(Math.floor(s / 4) % total))),
+    bends,
+    solid ? boxes : [],
+  );
+}
+
+/**
+ * The pairs of legs (by the index of their first point) that run side by side in opposite directions,
+ * closer than a grid step, with a stretch of the way in common: the line goes out along one and comes
+ * back along the other, a few px away. The search cannot see them: it draws its lines on grid lines that
+ * lie 2 px apart where a bend, a node's frame and the middle of a gap are close together. Legs on one
+ * line (no gap) are not these: `runsOverItself` has them.
+ */
+function hairpins(points: readonly Point[]): [number, number][] {
+  const found: [number, number][] = [];
+  for (let i = 0; i + 1 < points.length; i++) {
+    for (let j = i + 1; j + 1 < points.length; j++) {
+      const a = points[i]!;
+      const b = points[i + 1]!;
+      const c = points[j]!;
+      const d = points[j + 1]!;
+      const across = a.y === b.y && c.y === d.y ? 'y' : a.x === b.x && c.x === d.x ? 'x' : null;
+      if (across === null) continue;
+      const along = across === 'y' ? 'x' : 'y';
+      const gap = Math.abs(a[across] - c[across]);
+      if (gap === 0 || gap >= SNAP_STEP) continue;
+      const shared =
+        Math.min(Math.max(a[along], b[along]), Math.max(c[along], d[along])) -
+        Math.max(Math.min(a[along], b[along]), Math.min(c[along], d[along]));
+      if (shared > 0 && Math.sign(b[along] - a[along]) === -Math.sign(d[along] - c[along])) {
+        found.push([i, j]);
+      }
+    }
+  }
+  return found;
+}
+
+/** The line with leg `k` (the one from point `k` to point `k + 1`) moved sideways onto `to`; `null` when that cannot be done. */
+function shifted(points: readonly Point[], k: number, to: number): Point[] | null {
+  // the first and the last leg start and end on a handle, and the legs next to the moved one are
+  // stretched or shortened: they stay, with their direction
+  if (k < 1 || k + 3 > points.length) return null;
+  const a = points[k]!;
+  const b = points[k + 1]!;
+  const vertical = a.x === b.x;
+  const across = vertical ? 'x' : 'y';
+  const out = points.slice();
+  out[k] = { ...a, [across]: to };
+  out[k + 1] = { ...b, [across]: to };
+  const before = points[k - 1]![across];
+  const after = points[k + 2]![across];
+  if ((a[across] - before) * (to - before) <= 0 || (after - b[across]) * (after - to) <= 0) {
+    return null;
+  }
+  return out;
+}
+
+/** Whether `p` lies on the line, at a corner or along a leg. */
+const lies = (points: readonly Point[], p: Point) =>
+  points.some(
+    (b, i) =>
+      i > 0 &&
+      p.x >= Math.min(points[i - 1]!.x, b.x) &&
+      p.x <= Math.max(points[i - 1]!.x, b.x) &&
+      p.y >= Math.min(points[i - 1]!.y, b.y) &&
+      p.y <= Math.max(points[i - 1]!.y, b.y),
+  );
+
+/** How many corners of the line lie on a leg that does not end in them: the line touches itself there. */
+function touches(points: readonly Point[]): number {
+  let count = 0;
+  points.forEach((p, v) => {
+    for (let l = 1; l < points.length; l++) {
+      if (l === v || l - 1 === v) continue;
+      const a = points[l - 1]!;
+      const b = points[l]!;
+      if (
+        p.x >= Math.min(a.x, b.x) &&
+        p.x <= Math.max(a.x, b.x) &&
+        p.y >= Math.min(a.y, b.y) &&
+        p.y <= Math.max(a.y, b.y)
+      ) {
+        count++;
+      }
+    }
+  });
+  return count;
+}
+
+/**
+ * What a line has that is wrong with it besides hairpins: whether it runs over itself, how many of its
+ * legs go through a box, how many of the bends it does not pass, and how often it touches itself.
+ */
+function flaws(points: readonly Point[], bends: readonly Point[], boxes: readonly Box[]): number[] {
+  return [
+    runsOverItself(points) ? 1 : 0,
+    points.filter((b, i) => i > 0 && boxes.some((box) => crosses(box, points[i - 1]!, b))).length,
+    bends.filter((p) => !lies(points, p)).length,
+    touches(points),
+  ];
+}
+
+/** The most legs `separated` moves for one line; each move takes one hairpin away at least. */
+const MOST_MOVES = 8;
+
+/**
+ * The line without its hairpins (see `hairpins`): of the two legs of the first one, the leg that leaves
+ * the fewest hairpins, then the shortest line, is moved sideways until it is a grid step from the other.
+ * A line without a hairpin is returned as it is. A leg is moved only when the line then breaks nothing
+ * that it did not break before (it does not run over itself, nor through the `boxes`, nor touch itself
+ * more, and passes every bend it passed), and when the line has then fewer hairpins; otherwise the line
+ * stays as it was, a hairpin and all: P1 to P4 are worth more than the step.
+ */
+function separated(points: Point[], bends: readonly Point[], boxes: readonly Box[]): Point[] {
+  let line = points;
+  for (let move = 0; move < MOST_MOVES; move++) {
+    const pairs = hairpins(line);
+    const first = pairs[0];
+    if (first === undefined) return line;
+    const worse = flaws(line, bends, boxes);
+    let best: { line: Point[]; left: number; length: number } | null = null;
+    for (const [k, other] of [
+      [first[0], first[1]],
+      [first[1], first[0]],
+    ] as const) {
+      const a = line[k]!;
+      const vertical = a.x === line[k + 1]!.x;
+      const from = vertical ? a.x : a.y;
+      const side = vertical ? line[other]!.x : line[other]!.y;
+      const moved = shifted(line, k, side + Math.sign(from - side) * SNAP_STEP);
+      if (moved === null || flaws(moved, bends, boxes).some((n, i) => n > worse[i]!)) continue;
+      const left = hairpins(moved).length;
+      if (left >= pairs.length) continue;
+      const length = polylineLength(moved);
+      if (best === null || left < best.left || (left === best.left && length < best.length)) {
+        best = { line: moved, left, length };
+      }
+    }
+    if (best === null) return line;
+    line = best.line;
+  }
+  return line;
 }
 
 /** Whether two legs of the line lie on one line and share a stretch. */

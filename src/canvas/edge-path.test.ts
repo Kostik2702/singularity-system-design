@@ -1,6 +1,6 @@
 import { getSmoothStepPath, Position } from '@xyflow/react';
 import { describe, expect, it } from 'vitest';
-import { EDGE_CORNER_RADIUS, HANDLE_SIZE, NODE_HEIGHT, NODE_WIDTH } from './metrics';
+import { EDGE_CORNER_RADIUS, HANDLE_SIZE, NODE_HEIGHT, NODE_WIDTH, SNAP_STEP } from './metrics';
 import { orthogonalPath, polylineLength, type PathAnchor } from './edge-path';
 import { at } from './fixtures-dom';
 import { handleAnchor, type Point } from './geometry';
@@ -1039,3 +1039,151 @@ describe('orthogonalPath keeps every line that already kept the rules (criterion
     expect(changed.slice(0, 20), `${changed.length} of ${kept}`).toEqual([]);
   });
 });
+
+/**
+ * The pairs of legs that run side by side, closer than a grid step, in opposite directions, with a stretch
+ * of the way in common (the "hairpin" of SSD-380): the line goes out along one and comes back along the
+ * other, 2 px away. Legs on one line (gap 0) are P3, not this.
+ */
+function hairpins(points: readonly Point[]): string[] {
+  const found: string[] = [];
+  for (let i = 1; i < points.length; i++) {
+    for (let j = i + 1; j < points.length; j++) {
+      const [a, b, c, d] = [points[i - 1]!, points[i]!, points[j - 1]!, points[j]!];
+      // `across` is the axis the two legs are spread on, `along` the one they run on
+      const across = a.y === b.y && c.y === d.y ? 'y' : a.x === b.x && c.x === d.x ? 'x' : null;
+      if (across === null) continue;
+      const along = across === 'y' ? 'x' : 'y';
+      const gap = Math.abs(a[across] - c[across]);
+      const shared =
+        Math.min(Math.max(a[along], b[along]), Math.max(c[along], d[along])) -
+        Math.max(Math.min(a[along], b[along]), Math.min(c[along], d[along]));
+      const opposite = Math.sign(b[along] - a[along]) === -Math.sign(d[along] - c[along]);
+      if (gap > 0 && gap < SNAP_STEP && shared > 0 && opposite) {
+        found.push(`${across} ${a[across]}/${c[across]}`);
+      }
+    }
+  }
+  return found;
+}
+
+describe('orthogonalPath does not go out and back along two legs closer than a grid step (SSD-380)', () => {
+  const lineOf = (points: readonly Point[]) => points.map((p) => `${p.x},${p.y}`).join(' ');
+
+  // WIT-4: a bend at 240 and a way round the target that went up along 238 and came down along 240
+  it('a bend 2 px from the line round the target: the way up keeps a grid step from the way down', () => {
+    const source = handleAnchor({ x: 0, y: 0 }, 'right' as never);
+    const target = handleAnchor({ x: 24, y: 384 }, 'bottom' as never);
+    const bends = [{ x: 240, y: -540 }];
+    const { points } = orthogonalPath(source, target, bends);
+    expect(hairpins(points)).toEqual([]);
+    expect(
+      violations(points, source, target, bends, [
+        nodeRect({ x: 0, y: 0 }),
+        nodeRect({ x: 24, y: 384 }),
+      ]),
+    ).toEqual([]);
+    // the way up moved 10 px away from the way down, the bend is on the line as before
+    expect(lineOf(points)).toBe('190,32 228,32 228,-540 240,-540 240,478 116,478 116,454');
+  });
+
+  // WIT-5: the export test of a bend at 900,-300 on the sample sheet: the way back past the nodes ran
+  // along 212 beside the way out along 214, for the 60 px of the gap between the nodes
+  it('a bend far above the gap between two nodes: the way back past the nodes is a grid step from the way out', () => {
+    const source = handleAnchor({ x: 0, y: 0 }, 'right' as never);
+    const target = handleAnchor({ x: 240, y: 0 }, 'left' as never);
+    const bends = [{ x: 900, y: -300 }];
+    const { points } = orthogonalPath(source, target, bends);
+    expect(hairpins(points)).toEqual([]);
+    expect(
+      violations(points, source, target, bends, [
+        nodeRect({ x: 0, y: 0 }),
+        nodeRect({ x: 240, y: 0 }),
+      ]),
+    ).toEqual([]);
+    expect(lineOf(points)).toBe(
+      '190,32 214,32 214,-30 900,-30 900,-300 202,-300 202,56 214,56 214,32 234,32',
+    );
+  });
+
+  // The class: a bend anywhere beside nodes that have room gives a line without a hairpin, wherever it is
+  // more than a grid step from the lines through the handles (nearer, the line has to pass the bend and
+  // the handle's own line, and may keep them a few px apart: the bend wins over the step).
+  it('no hairpin for a bend more than a grid step from the lines through the handles, round nodes with room', () => {
+    const sourceCorner: Point = { x: 0, y: 0 };
+    const cases: [Point, Side, Side][] = [
+      [{ x: 240, y: 0 }, 'right', 'left'],
+      [{ x: 24, y: 384 }, 'right', 'bottom'],
+      [{ x: 480, y: 300 }, 'right', 'left'],
+      [{ x: 0, y: 300 }, 'bottom', 'top'],
+      [{ x: 480, y: 300 }, 'bottom', 'top'],
+      [{ x: -480, y: -300 }, 'top', 'bottom'],
+    ];
+    const found: string[] = [];
+    let tried = 0;
+    for (const [corner, sourceSide, targetSide] of cases) {
+      const source = handleAnchor(sourceCorner, sourceSide as never);
+      const target = handleAnchor(corner, targetSide as never);
+      const rects = [nodeRect(sourceCorner), nodeRect(corner)];
+      for (let x = -900; x <= 1200; x += 36) {
+        for (let y = -900; y <= 1200; y += 36) {
+          const near = [source.x, target.x].some((v) => Math.abs(x - v) <= SNAP_STEP);
+          const level = [source.y, target.y].some((v) => Math.abs(y - v) <= SNAP_STEP);
+          if (near || level) continue;
+          if (
+            rects.some(
+              (r) => x > r.left - 24 && x < r.right + 24 && y > r.top - 24 && y < r.bottom + 24,
+            )
+          )
+            continue;
+          tried++;
+          const { points } = orthogonalPath(source, target, [{ x, y }]);
+          if (hairpins(points).length > 0) {
+            found.push(
+              `${sourceSide}->${targetSide} ${corner.x},${corner.y} bend ${x},${y}: ${lineOf(points)}`,
+            );
+          }
+        }
+      }
+    }
+    expect(tried).toBeGreaterThan(10000);
+    expect(found.slice(0, 5), `${found.length} of ${tried}`).toEqual([]);
+  });
+
+  it('the oracle sees the witnesses of the old line (it is not blind)', () => {
+    expect(hairpins(pointsOf('190,32 238,32 238,-540 240,-540 240,478 116,478 116,454'))).toEqual([
+      'x 238/240',
+    ]);
+    expect(
+      hairpins(
+        pointsOf('190,32 214,32 214,-30 900,-30 900,-300 212,-300 212,56 214,56 214,32 234,32'),
+      ),
+    ).toEqual(['x 214/212', 'x 212/214']);
+    // a grid step apart is not a hairpin; legs one on the other are P3, not this
+    expect(hairpins(pointsOf('0,0 0,100 12,100 12,0'))).toEqual([]);
+    expect(hairpins(pointsOf('0,0 0,100 0,50'))).toEqual([]);
+  });
+
+  it('two bends a hair apart keep both of them on the line: the line does not give up a bend for the step', () => {
+    const source = handleAnchor({ x: 0, y: 0 }, 'right' as never);
+    const target = handleAnchor({ x: 24, y: 384 }, 'bottom' as never);
+    const bends = [
+      { x: 238, y: -540 },
+      { x: 240, y: -540 },
+    ];
+    const { points } = orthogonalPath(source, target, bends);
+    expect(
+      violations(points, source, target, bends, [
+        nodeRect({ x: 0, y: 0 }),
+        nodeRect({ x: 24, y: 384 }),
+      ]),
+    ).toEqual([]);
+  });
+});
+
+function pointsOf(line: string): Point[] {
+  return line.split(' ').map((p) => {
+    const [x, y] = p.split(',').map(Number);
+    return { x: x!, y: y! };
+  });
+}
