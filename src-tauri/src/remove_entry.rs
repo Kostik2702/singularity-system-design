@@ -1334,33 +1334,23 @@ mod tests {
   fn probe_empty_only(_empty_only: EmptyOnly) {}
 
   // SSD-419 (F3, from the tester of SSD-415): a raw body has no flag to read, and that is not "absent" (the whole
-  // removal): the flag is refused, and `remove_entry` removes nothing.
+  // removal): the flag is refused. Only the probe proves it: `remove_entry` takes `path` before the flag, so a raw
+  // body to it is refused on `path` and never reaches `EmptyOnly` (SSD-424), and that refusal says nothing of the flag.
   #[test]
   fn a_raw_body_is_refused_and_never_turns_into_the_whole_removal() {
     let dir = TestDir::new("rm-ipc-raw");
     let root = dir.path().join("projects");
-    fs::create_dir_all(root.join("full")).expect("full");
-    write(&root.join("full/a.json"));
-    let app = ipc_app(
-      &[root.clone(), root.join("**")],
-      &[],
-      tauri::generate_handler![remove_entry, probe_empty_only],
-    );
-    let call = |cmd: &str, body: tauri::ipc::InvokeBody| {
-      app.invoke(cmd, body, tauri::http::HeaderMap::new())
+    let app =
+      ipc_app(&[root.clone(), root.join("**")], &[], tauri::generate_handler![probe_empty_only]);
+    let call = |body: tauri::ipc::InvokeBody| {
+      app.invoke("probe_empty_only", body, tauri::http::HeaderMap::new())
     };
-    let raw = || tauri::ipc::InvokeBody::Raw(b"{\"emptyOnly\":true}".to_vec());
     // The control: the same flag in a JSON body, and no flag, are read.
-    call(
-      "probe_empty_only",
-      tauri::ipc::InvokeBody::Json(serde_json::json!({ "emptyOnly": true })),
-    )
-    .expect("a flag");
-    call("probe_empty_only", tauri::ipc::InvokeBody::Json(serde_json::json!({}))).expect("absent");
-    let error = call("probe_empty_only", raw()).expect_err("raw");
-    assert!(error.contains("emptyOnly"), "{error}");
-    call("remove_entry", raw()).expect_err("raw body");
-    assert_eq!(fs::read(root.join("full/a.json")).expect("kept"), b"keep");
+    call(tauri::ipc::InvokeBody::Json(serde_json::json!({ "emptyOnly": true }))).expect("a flag");
+    call(tauri::ipc::InvokeBody::Json(serde_json::json!({}))).expect("absent");
+    let error =
+      call(tauri::ipc::InvokeBody::Raw(b"{\"emptyOnly\":true}".to_vec())).expect_err("raw");
+    assert!(error.contains("emptyOnly needs a JSON body"), "{error}");
   }
 
   #[test]
