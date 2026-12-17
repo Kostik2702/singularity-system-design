@@ -1416,6 +1416,95 @@ mod tests {
     assert!(!folder.exists());
   }
 
+  // SSD-434 (from the tester of SSD-430): the other spelling next to the exact key, `false` included (the case where a
+  // flag that is not read would be the whole removal), every value type of the other spelling, and the exact words
+  // of the refusal. A key order that puts the exact key first (`emptyOnly` < `emptyonly` in a sorted map) is here.
+  #[test]
+  fn another_spelling_next_to_the_exact_key_or_with_any_value_is_refused() {
+    let dir = TestDir::new("rm-acc-430-next");
+    let root = dir.path().join("projects");
+    let folder = root.join("full");
+    fs::create_dir_all(&folder).expect("folder");
+    write(&folder.join("a.json"));
+    let app =
+      ipc_app(&[root.clone(), root.join("**")], &[], tauri::generate_handler![remove_entry]);
+    let call = |body: serde_json::Value| {
+      app.invoke("remove_entry", tauri::ipc::InvokeBody::Json(body), tauri::http::HeaderMap::new())
+    };
+    let refusal = "emptyOnly must be spelled exactly emptyOnly";
+    for spelling in [
+      "emptyonly",
+      "EmptyOnly",
+      "empty_only",
+      "empty-only",
+      "EMPTY-ONLY",
+      "eMpTy_-OnLy",
+      "emptyOnly-",
+    ] {
+      for (exact, other) in [(false, true), (false, false), (true, false)] {
+        let error =
+          call(serde_json::json!({ "path": &folder, "emptyOnly": exact, spelling: other }))
+            .expect_err(&format!("{spelling}={other} next to emptyOnly={exact}"));
+        assert_eq!(error, refusal, "{spelling}={other} next to emptyOnly={exact}");
+        assert!(folder.join("a.json").exists(), "{spelling} next to emptyOnly={exact}: removed");
+      }
+      for value in [
+        serde_json::Value::Null,
+        serde_json::json!(1),
+        serde_json::json!({}),
+        serde_json::json!([true]),
+      ] {
+        let error = call(serde_json::json!({ "path": &folder, spelling: value }))
+          .expect_err(&format!("{spelling}: {value}"));
+        assert_eq!(error, refusal, "{spelling}: {value}");
+        assert!(folder.join("a.json").exists(), "{spelling}: {value}: removed");
+      }
+    }
+    // The refusal is the flag's own: the probe takes the flag and nothing else (no `path` to refuse first).
+    let probe =
+      ipc_app(&[root.clone(), root.join("**")], &[], tauri::generate_handler![probe_empty_only]);
+    let flag = |body: serde_json::Value| {
+      probe.invoke(
+        "probe_empty_only",
+        tauri::ipc::InvokeBody::Json(body),
+        tauri::http::HeaderMap::new(),
+      )
+    };
+    flag(serde_json::json!({ "emptyOnly": false })).expect("the exact key, the control");
+    assert_eq!(flag(serde_json::json!({ "Empty-Only": false })).expect_err("probe"), refusal);
+  }
+
+  // SSD-434 (from the tester of SSD-430), catalogue items 5 and 6: prototype names and a key that differs from the flag by more
+  // than case and `_`/`-` are not the flag; the removal is as on BASE (regression, green before the fix).
+  #[test]
+  fn prototype_names_and_other_words_are_not_the_flag() {
+    let dir = TestDir::new("rm-acc-430-proto");
+    let root = dir.path().join("projects");
+    let app =
+      ipc_app(&[root.clone(), root.join("**")], &[], tauri::generate_handler![remove_entry]);
+    let call = |body: serde_json::Value| {
+      app.invoke("remove_entry", tauri::ipc::InvokeBody::Json(body), tauri::http::HeaderMap::new())
+    };
+    for (n, key) in [
+      "__proto__",
+      "constructor",
+      "toString",
+      "prototype",
+      "emptyOnlyX",
+      "xemptyOnly",
+      "emptyOn_ly_y",
+    ]
+    .iter()
+    .enumerate()
+    {
+      let own = root.join(format!("k{n}"));
+      fs::create_dir_all(&own).expect("own");
+      write(&own.join("a.json"));
+      call(serde_json::json!({ "path": &own, *key: true })).expect(key);
+      assert!(!own.exists(), "{key}: not the flag, the removal as before");
+    }
+  }
+
   /// A command with the flag and nothing else, so that the refusal of the flag is the only thing a call can meet.
   #[tauri::command]
   fn probe_empty_only(_empty_only: EmptyOnly) {}
