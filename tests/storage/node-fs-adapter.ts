@@ -30,12 +30,25 @@ function parentOf(path: string): string {
   return cut <= 0 ? '/' : path.slice(0, cut);
 }
 
-/** Whether `path` itself is there and is no directory (false for a path below a file, whose stat is ENOTDIR). */
-async function isFile(path: string): Promise<boolean> {
-  return fs.stat(path).then(
-    (stat) => !stat.isDirectory(),
-    () => false,
+/**
+ * The code of an ENOTDIR from rmdir of `path`, which is both "the path is a file" and "a folder of the path is a
+ * file" (that path is not there). The Tauri adapter looks at a path the way `stat` does, which follows links, and
+ * its command refuses a link as no folder: a link to a folder is `io`, a dangling link is not there (`not_found`),
+ * a link to a file is a file (`not_a_directory`).
+ */
+async function notADirectoryCode(path: string): Promise<StorageErrorCode> {
+  const own = await fs.lstat(path).then(
+    (stat) => stat,
+    () => null,
   );
+  if (own === null) return 'not_found';
+  if (!own.isSymbolicLink()) return 'not_a_directory';
+  const target = await fs.stat(path).then(
+    (stat) => stat,
+    () => null,
+  );
+  if (target === null) return 'not_found';
+  return target.isDirectory() ? 'io' : 'not_a_directory';
 }
 
 export class NodeFsAdapter implements StorageAdapter {
@@ -115,11 +128,8 @@ export class NodeFsAdapter implements StorageAdapter {
       await fs.rmdir(path);
     } catch (error) {
       const code = errno(error);
-      // ENOTDIR is both "the path is a file" and "a folder of the path is a file"; only the first is
-      // not_a_directory (the second path is not there), and rmdir cannot tell them apart, so look.
       if (code === 'ENOENT') throw fail('not_found', path, error);
-      if (code === 'ENOTDIR')
-        throw fail((await isFile(path)) ? 'not_a_directory' : 'not_found', path, error);
+      if (code === 'ENOTDIR') throw fail(await notADirectoryCode(path), path, error);
       if (code === 'ENOTEMPTY' || code === 'EEXIST') throw fail('not_empty', path, error);
       throw fail('io', path, error);
     }

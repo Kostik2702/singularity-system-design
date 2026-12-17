@@ -245,14 +245,17 @@ fn remove_on_disk(entry: &Path, removal: Removal) -> Result<(), CommandError> {
 /// The argument `emptyOnly` (SSD-412): a boolean, and `false` when it is absent, which is the removal as it was
 /// before SSD-411. Anything else, `null` included, is refused at the parse: a flag that is not understood must not
 /// turn into a removal of a whole folder. (`Option<bool>` would take `null` for absent, and a command argument takes
-/// no `#[serde(default)]`.)
+/// no `#[serde(default)]`.) A raw body (SSD-419) has no flag to read, and a flag that cannot be read is not an absent
+/// one: it is refused too. The page always sends JSON to this command.
 pub(crate) struct EmptyOnly(bool);
 
 impl<'a, R: Runtime> CommandArg<'a, R> for EmptyOnly {
   fn from_command(command: CommandItem<'a, R>) -> Result<Self, InvokeError> {
     let flag = match command.message.payload() {
       InvokeBody::Json(body) => body.get(command.key),
-      InvokeBody::Raw(_) => None,
+      InvokeBody::Raw(_) => {
+        return Err(CommandError::BadRequest("emptyOnly needs a JSON body").into());
+      }
     };
     match flag {
       None => Ok(Self(false)),
@@ -1093,6 +1096,120 @@ mod tests {
     assert!(!root.join("full").exists());
   }
 
+  /// What the rounds of `race_rounds` found.
+  struct Race {
+    /// A file the other thread made (its `create_new` answered `Ok`) and that is not on the disk after the removal.
+    lost: usize,
+    removed: usize,
+    kept: usize,
+  }
+
+  /// `rounds` times: an empty folder, a thread that makes a file in it, and `remove` of the folder at the same
+  /// moment. The thread waits a random time (up to twice the median time of one `remove`, measured first, so the
+  /// file lands before, inside and after the removal alike, whatever the machine's speed). A removal may take the
+  /// folder or answer `NotEmpty`; it may never take a file that the thread made, however late.
+  fn race_rounds(
+    home: &Home,
+    rounds: usize,
+    remove: &dyn Fn(&Path) -> Result<(), CommandError>,
+  ) -> Race {
+    use std::sync::Barrier;
+    use std::time::{Duration, Instant};
+    let mut times: Vec<Duration> = (0..21)
+      .map(|n| {
+        let folder = home.projects().join(format!("warm-{n}"));
+        fs::create_dir(&folder).expect("warm");
+        let start = Instant::now();
+        remove(&folder).expect("an empty folder");
+        start.elapsed()
+      })
+      .collect();
+    let mut span = 0;
+    let mut seed: u64 = 0x9E37_79B9_7F4A_7C15;
+    let mut race = Race { lost: 0, removed: 0, kept: 0 };
+    for round in 0..rounds {
+      if round % 16 == 0 {
+        // What a removal takes while the other thread is running is longer than what it took alone: the
+        // times of the rounds so far are the ones to go by.
+        let mut sorted = times.clone();
+        sorted.sort();
+        span = u64::try_from(sorted[sorted.len() / 2].as_nanos()).expect("small").max(1_000) * 2;
+      }
+      // xorshift64: the delays are the same on every run, only the machine's timing differs.
+      seed ^= seed << 13;
+      seed ^= seed >> 7;
+      seed ^= seed << 17;
+      let delay = Duration::from_nanos(seed % span);
+      let folder = home.projects().join(format!("race-{round}"));
+      let file = folder.join("late.json");
+      fs::create_dir(&folder).expect("folder");
+      let barrier = Barrier::new(2);
+      let (created, result) = std::thread::scope(|scope| {
+        let writer = scope.spawn(|| {
+          barrier.wait();
+          let start = Instant::now();
+          while start.elapsed() < delay {
+            std::hint::spin_loop();
+          }
+          fs::OpenOptions::new().write(true).create_new(true).open(&file).is_ok()
+        });
+        barrier.wait();
+        let start = Instant::now();
+        let result = remove(&folder);
+        times.push(start.elapsed());
+        (writer.join().expect("the writer thread"), result)
+      });
+      if created && !file.exists() {
+        race.lost += 1;
+      }
+      match result {
+        Ok(()) => {
+          assert!(!folder.exists(), "round {round}: removed, and still there");
+          race.removed += 1;
+        }
+        Err(CommandError::NotEmpty) => {
+          assert!(created, "round {round}: not empty, and nothing was made in it");
+          race.kept += 1;
+        }
+        Err(error) => panic!("round {round}: {error}"),
+      }
+    }
+    race
+  }
+
+  // SSD-419 (F1, from the tester of SSD-415): `empty_only` is one `rmdir`, so a file made at any moment between the
+  // start of the command and its end is either kept with its folder (`NotEmpty`) or the folder went before the file
+  // could be made. A look at the folder followed by `remove_dir_all` (what the control below is) takes the file that
+  // came after the look.
+  #[test]
+  fn empty_only_race_never_takes_a_file_that_is_made_at_the_same_time() {
+    let home = Home::new("rm-empty-only-race");
+    let race = race_rounds(&home, 1500, &|path| remove_empty_dir_checked(&home.policy, path));
+    assert_eq!(race.lost, 0, "a file made in the folder went with it");
+    // The rounds must have been a race: the file came both before the removal and after it.
+    assert!(race.removed > 0 && race.kept > 0, "removed {}, kept {}", race.removed, race.kept);
+  }
+
+  // The control of the test above: the same rounds against the removal that looks and then removes everything. It
+  // has to lose a file, or the rounds are no proof of the real one.
+  #[test]
+  fn the_race_rounds_catch_a_look_followed_by_remove_all() {
+    let home = Home::new("rm-empty-only-race-control");
+    let look_then_remove_all = |path: &Path| -> Result<(), CommandError> {
+      let mut entries = fs::read_dir(path).map_err(|e| CommandError::io("remove", path, e))?;
+      if entries.next().is_some() {
+        return Err(CommandError::NotEmpty);
+      }
+      // A file made after `remove_dir_all` has listed the folder stops its last `rmdir`: kept, not lost.
+      fs::remove_dir_all(path).map_err(|e| match e.kind() {
+        io::ErrorKind::DirectoryNotEmpty => CommandError::NotEmpty,
+        _ => CommandError::io("remove", path, e),
+      })
+    };
+    let race = race_rounds(&home, 400, &look_then_remove_all);
+    assert!(race.lost > 0, "no file was lost in 400 rounds: the rounds do not see the race");
+  }
+
   // SSD-412 (from the acceptance of SSD-411): an empty root is refused in the other spellings of its name too.
   #[test]
   fn empty_only_refuses_an_empty_root_in_other_spellings() {
@@ -1210,6 +1327,40 @@ mod tests {
     assert!(!root.join("absent").exists());
     call(serde_json::json!({ "path": root.join("off"), "emptyOnly": false })).expect("whole");
     assert!(!root.join("off").exists());
+  }
+
+  /// A command with the flag and nothing else, so that the refusal of the flag is the only thing a call can meet.
+  #[tauri::command]
+  fn probe_empty_only(_empty_only: EmptyOnly) {}
+
+  // SSD-419 (F3, from the tester of SSD-415): a raw body has no flag to read, and that is not "absent" (the whole
+  // removal): the flag is refused, and `remove_entry` removes nothing.
+  #[test]
+  fn a_raw_body_is_refused_and_never_turns_into_the_whole_removal() {
+    let dir = TestDir::new("rm-ipc-raw");
+    let root = dir.path().join("projects");
+    fs::create_dir_all(root.join("full")).expect("full");
+    write(&root.join("full/a.json"));
+    let app = ipc_app(
+      &[root.clone(), root.join("**")],
+      &[],
+      tauri::generate_handler![remove_entry, probe_empty_only],
+    );
+    let call = |cmd: &str, body: tauri::ipc::InvokeBody| {
+      app.invoke(cmd, body, tauri::http::HeaderMap::new())
+    };
+    let raw = || tauri::ipc::InvokeBody::Raw(b"{\"emptyOnly\":true}".to_vec());
+    // The control: the same flag in a JSON body, and no flag, are read.
+    call(
+      "probe_empty_only",
+      tauri::ipc::InvokeBody::Json(serde_json::json!({ "emptyOnly": true })),
+    )
+    .expect("a flag");
+    call("probe_empty_only", tauri::ipc::InvokeBody::Json(serde_json::json!({}))).expect("absent");
+    let error = call("probe_empty_only", raw()).expect_err("raw");
+    assert!(error.contains("emptyOnly"), "{error}");
+    call("remove_entry", raw()).expect_err("raw body");
+    assert_eq!(fs::read(root.join("full/a.json")).expect("kept"), b"keep");
   }
 
   #[test]
