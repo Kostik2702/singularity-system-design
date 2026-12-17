@@ -179,12 +179,17 @@ for (const win of WINDOWS) {
   });
 }
 
-test('Черновик поля в фокусе переживает окно, открытое без увода фокуса', async ({ page }) => {
+// SSD-431 (решение владельца по SSD-405 Q1): поле, оставшееся в фокусе при открытии окна без увода
+// фокуса, теряет его как при обычном уходе из поля: черновик сброшен к значению модели (эталон — тот же
+// ввод и уход из поля), модель не получает лишней правки; после закрытия поле снова редактируемо.
+test('Окно без увода фокуса: поле теряет фокус, черновик сброшен к модели, после закрытия ввод работает', async ({
+  page,
+}) => {
   await withHistory(page);
   await name(page).click();
   await page.keyboard.press('End');
   await page.keyboard.type('  ');
-  // модель обрезает пробелы, поле показывает черновик
+  // до окна поле показывает черновик, модель обрезает пробелы
   await expect(name(page)).toHaveValue(`${NAME}  `);
   const win = WINDOWS[1]!;
   await addHost(page);
@@ -193,16 +198,18 @@ test('Черновик поля в фокусе переживает окно, �
     { host: ['role=dialog', 'aria-modal=true'], root: 'aria-hidden=true' },
     true,
   );
-  await expect(name(page)).toBeFocused();
+  await expect(name(page)).not.toBeFocused();
   await expect(name(page)).toHaveAttribute('readonly');
-  await expect(name(page)).toHaveValue(`${NAME}  `);
+  // как при обычном уходе из поля: значение модели без хвостовых пробелов
+  await expect(name(page)).toHaveValue(NAME);
   await expect(nodeByName(page, NAME)).toHaveCount(1);
   await win.close(page);
   await expect(name(page)).not.toHaveAttribute('readonly');
-  await expect(name(page)).toBeFocused();
+  await name(page).click();
+  await page.keyboard.press('End');
   await page.keyboard.type('X');
-  await expect(name(page)).toHaveValue(`${NAME}  X`);
-  await expect(nodeByName(page, `${NAME}  X`)).toHaveCount(1);
+  await expect(name(page)).toHaveValue(`${NAME}X`);
+  await expect(nodeByName(page, `${NAME}X`)).toHaveCount(1);
 });
 
 test('Три отмены под окном настроек, сохранение и перезагрузка: имя и описание на диске прежние', async ({

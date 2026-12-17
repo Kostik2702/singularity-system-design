@@ -4,7 +4,7 @@ import type { SchemaNode } from '../../../model';
 import { Input } from '../../../ui/components/input';
 import type { SelectOption } from '../../../ui/components/select';
 import { Textarea } from '../../../ui/components/textarea';
-import { useOverlayOpen } from './use-overlay-open';
+import { useBlurOnOverlayOpen, useOverlayOpen } from './use-overlay-open';
 
 /**
  * Модель обрезает пробелы по краям при каждой правке, поэтому поле, целиком управляемое значением
@@ -35,8 +35,10 @@ export function TextField({
 }) {
   const draft = useDraft(value);
   const overlayOpen = useOverlayOpen();
+  const ref = useBlurOnOverlayOpen<HTMLInputElement>();
   return (
     <Input
+      ref={ref}
       label={label}
       data-testid={testId}
       readOnly={overlayOpen}
@@ -63,8 +65,10 @@ export function AreaField({
 }) {
   const draft = useDraft(value);
   const overlayOpen = useOverlayOpen();
+  const ref = useBlurOnOverlayOpen<HTMLTextAreaElement>();
   return (
     <Textarea
+      ref={ref}
       label={label}
       data-testid={testId}
       readOnly={overlayOpen}

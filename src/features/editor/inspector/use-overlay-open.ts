@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useEffect, useRef, useSyncExternalStore, type RefObject } from 'react';
 import { isOverlayOpen } from '../../../canvas';
 
 // Один наблюдатель на все поля: getSnapshot зовётся на каждом рендере каждого поля, обход
@@ -47,4 +47,19 @@ export function useOverlayOpen(): boolean {
     () => open,
     () => false,
   );
+}
+
+/**
+ * Поле, оставшееся в фокусе под окном, теряет его при открытии окна: blur идёт тем же путём, что
+ * обычный уход из поля (onBlur поля), а значение в модель уже ушло с последним вводом, поэтому
+ * повторной правки не будет. Если окно само забрало фокус (автофокус), поле не трогаем.
+ */
+export function useBlurOnOverlayOpen<T extends HTMLElement>(): RefObject<T | null> {
+  const ref = useRef<T | null>(null);
+  const overlayOpen = useOverlayOpen();
+  useEffect(() => {
+    const el = ref.current;
+    if (overlayOpen && el && document.activeElement === el) el.blur();
+  }, [overlayOpen]);
+  return ref;
 }
