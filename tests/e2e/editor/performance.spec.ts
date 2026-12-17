@@ -138,6 +138,13 @@ const BIG_BENDS_FILE = new URL(
 const BIG_NODES = 500;
 const BIG_EDGES = 700;
 const SAMPLES = 5;
+/**
+ * Первый замер каждого прогона прогревочный (JIT, первые раскладки): на 500 узлах он на 40-60 %
+ * выше остальных (SSD-409: 380-490 мс против 250-330) и тянет медиану. Снимается WARMUP + SAMPLES
+ * замеров, первый только печатается (warm=...), медиана и проверки идут по последним SAMPLES.
+ */
+const WARMUP = 1;
+const RUNS = WARMUP + SAMPLES;
 
 const median = (xs: number[]): number => {
   const s = [...xs].sort((a, b) => a - b);
@@ -355,20 +362,33 @@ async function busyMs(cdp: CDPSession): Promise<number> {
   return (task?.value ?? 0) * 1000;
 }
 
-/** Печатает все числа замера; возвращает сводку для проверок. */
+/**
+ * Печатает все числа замера; возвращает сводку для проверок. Все массивы по одному элементу на
+ * замер (WARMUP + SAMPLES); первый замер печатается отдельно (warm=), в сводку и в проверки не идёт.
+ */
 function report(
   name: string,
-  medians: number[],
-  maxima: number[],
-  longs: number[][],
-  busy: number[],
+  allMedians: number[],
+  allMaxima: number[],
+  allLongs: number[][],
+  allBusy: number[],
 ) {
+  const warm = {
+    ms: Math.round(allMedians[0] ?? 0),
+    max: Math.round(allMaxima[0] ?? 0),
+    long: Math.round(sum(allLongs[0] ?? [])),
+    busy: Math.round(allBusy[0] ?? 0),
+  };
+  const medians = allMedians.slice(WARMUP);
+  const maxima = allMaxima.slice(WARMUP);
+  const longs = allLongs.slice(WARMUP);
+  const busy = allBusy.slice(WARMUP);
   const longSum = longs.map(sum).map(Math.round);
   const longCount = longs.map((l) => l.length);
   const busyRounded = busy.map(Math.round);
   const m = MACHINE;
   console.log(
-    `PERF500 ${name} zoom=${ZOOM.toFixed(2)} ref=${Math.round(m.referenceMs)}ms chosen=${m.chosen.toFixed(2)} applied=${m.applied.toFixed(2)} stretch=${m.stretch.toFixed(2)} medians=${JSON.stringify(medians)} maxima=${JSON.stringify(maxima)} longSum=${JSON.stringify(longSum)} longCount=${JSON.stringify(longCount)} busy=${JSON.stringify(busyRounded)}`,
+    `PERF500 ${name} zoom=${ZOOM.toFixed(2)} ref=${Math.round(m.referenceMs)}ms chosen=${m.chosen.toFixed(2)} applied=${m.applied.toFixed(2)} stretch=${m.stretch.toFixed(2)} warm=${JSON.stringify(warm)} medians=${JSON.stringify(medians)} maxima=${JSON.stringify(maxima)} longSum=${JSON.stringify(longSum)} longCount=${JSON.stringify(longCount)} busy=${JSON.stringify(busyRounded)}`,
   );
   return { medians, maxima, longSum, longCount, busy: busyRounded };
 }
@@ -388,7 +408,7 @@ for (const variant of VARIANTS) {
       test.setTimeout(120_000);
       await openBigSheet(page, variant.file);
       await page.waitForTimeout(500);
-      MIDDLE = await visibleNodes(page, SAMPLES);
+      MIDDLE = await visibleNodes(page, RUNS);
       CDP = await page.context().newCDPSession(page);
       await CDP.send('Performance.enable');
       MACHINE = await calibrate(page, CDP);
@@ -399,7 +419,7 @@ for (const variant of VARIANTS) {
       const perMove: number[][] = [];
       const longs: number[][] = [];
       const busy: number[] = [];
-      for (let k = 0; k < SAMPLES; k++) {
+      for (let k = 0; k < RUNS; k++) {
         const idx = MIDDLE[k]!;
         const target = nodes(page).nth(idx);
         const { x, y } = await centre(page, idx);
@@ -442,7 +462,7 @@ for (const variant of VARIANTS) {
       const edgeMs: number[] = [];
       const longs: number[][] = [];
       const busy: number[] = [];
-      for (let k = 0; k < SAMPLES; k++) {
+      for (let k = 0; k < RUNS; k++) {
         const idx = MIDDLE[k]!;
         const target = nodes(page).nth(idx);
         const { x, y } = await centre(page, idx);
@@ -468,7 +488,7 @@ for (const variant of VARIANTS) {
       const r = report(
         'select',
         nodeMs.map((n, i) => n + edgeMs[i]!),
-        nodeMs.concat(edgeMs),
+        nodeMs.map((n, i) => Math.max(n, edgeMs[i]!)),
         longs,
         busy,
       );
@@ -515,8 +535,8 @@ for (const variant of VARIANTS) {
           }
           out.sort((a, b) => a.d - b.d);
           return out.filter((_, k) => k % 3 === 0).slice(0, want);
-        }, SAMPLES);
-        expect(found.length, 'на листе видно достаточно связей с изломами').toBe(SAMPLES);
+        }, RUNS);
+        expect(found.length, 'на листе видно достаточно связей с изломами').toBe(RUNS);
 
         const handles = tid(page, 'canvas-waypoint');
         const busy: number[] = [];
@@ -568,7 +588,7 @@ for (const variant of VARIANTS) {
       const runs: number[][] = [];
       const longs: number[][] = [];
       const busy: number[] = [];
-      for (let k = 0; k < SAMPLES; k++) {
+      for (let k = 0; k < RUNS; k++) {
         const idx = MIDDLE[k]!;
         const target = nodes(page).nth(idx);
         const { x, y } = await centre(page, idx);

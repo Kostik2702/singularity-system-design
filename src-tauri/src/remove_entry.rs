@@ -242,17 +242,41 @@ fn remove_on_disk(entry: &Path, removal: Removal) -> Result<(), CommandError> {
   removed.map_err(|e| CommandError::io("remove", entry, e))
 }
 
+/// Whether `key` is `name` in another spelling: equal once ASCII case and the separators `_` and `-` are ignored, but
+/// not the same string (SSD-430). Only these: other look-alikes (full-width or accented letters, spaces, dots) are not
+/// ignored, so they are a key the command does not know.
+fn misspells(key: &str, name: &str) -> bool {
+  let plain = |text: &str| {
+    text
+      .chars()
+      .filter(|c| !matches!(c, '_' | '-'))
+      .map(|c| c.to_ascii_lowercase())
+      .collect::<String>()
+  };
+  key != name && plain(key) == plain(name)
+}
+
 /// The argument `emptyOnly` (SSD-412): a boolean, and `false` when it is absent, which is the removal as it was
 /// before SSD-411. Anything else, `null` included, is refused at the parse: a flag that is not understood must not
 /// turn into a removal of a whole folder. (`Option<bool>` would take `null` for absent, and a command argument takes
 /// no `#[serde(default)]`.) A raw body (SSD-419) has no flag to read, and a flag that cannot be read is not an absent
-/// one: it is refused too. The page always sends JSON to this command.
+/// one: it is refused too. So is a key that is the flag in another spelling (SSD-430, `EmptyOnly`, `empty_only`): the
+/// flag was meant and not read, and reading it as absent would be the whole removal. The page always sends JSON to
+/// this command. The name compared is `command.key`, the key the macro made from the argument, so the rule follows
+/// a rename of the argument and no second copy of the name is kept here.
 pub(crate) struct EmptyOnly(bool);
 
 impl<'a, R: Runtime> CommandArg<'a, R> for EmptyOnly {
   fn from_command(command: CommandItem<'a, R>) -> Result<Self, InvokeError> {
     let flag = match command.message.payload() {
-      InvokeBody::Json(body) => body.get(command.key),
+      InvokeBody::Json(body) => {
+        if body.as_object().is_some_and(|keys| keys.keys().any(|key| misspells(key, command.key))) {
+          return Err(
+            CommandError::BadRequest("emptyOnly must be spelled exactly emptyOnly").into(),
+          );
+        }
+        body.get(command.key)
+      }
       InvokeBody::Raw(_) => {
         return Err(CommandError::BadRequest("emptyOnly needs a JSON body").into());
       }
@@ -1327,6 +1351,69 @@ mod tests {
     assert!(!root.join("absent").exists());
     call(serde_json::json!({ "path": root.join("off"), "emptyOnly": false })).expect("whole");
     assert!(!root.join("off").exists());
+  }
+
+  // SSD-430: a key that is `emptyOnly` in another spelling (case, `_`, `-`) is a flag that was meant and not read, and
+  // reading it as absent would turn it into the whole removal: the call is refused and nothing is removed. Exactly
+  // `emptyOnly` (`true`, `false`, absent) is as before, and a key that is some other word is not the flag.
+  #[test]
+  fn another_spelling_of_empty_only_is_refused_and_never_turns_into_the_whole_removal() {
+    let dir = TestDir::new("rm-ipc-flag-spellings");
+    let root = dir.path().join("projects");
+    let folder = root.join("full");
+    fs::create_dir_all(&folder).expect("folder");
+    write(&folder.join("a.json"));
+    let app =
+      ipc_app(&[root.clone(), root.join("**")], &[], tauri::generate_handler![remove_entry]);
+    let call = |body: serde_json::Value| {
+      app.invoke("remove_entry", tauri::ipc::InvokeBody::Json(body), tauri::http::HeaderMap::new())
+    };
+    let spellings = [
+      "EmptyOnly",
+      "emptyonly",
+      "EMPTYONLY",
+      "empty_only",
+      "empty-only",
+      "Empty_Only",
+      "EMPTY_ONLY",
+      "empty_Only",
+      "Empty-Only",
+      "_emptyOnly",
+      "empty__only",
+      "emptyOnly_",
+    ];
+    for spelling in spellings {
+      for flag in [serde_json::json!(true), serde_json::json!(false), serde_json::json!("yes")] {
+        let error = call(serde_json::json!({ "path": &folder, spelling: flag }))
+          .expect_err(&format!("{spelling}: {flag}"));
+        assert!(error.contains("emptyOnly"), "{spelling}: {error}");
+        assert!(folder.join("a.json").exists(), "{spelling}: {flag}: the folder was removed");
+      }
+      // Next to the exact key the other spelling is still a flag that is not read.
+      let both = call(serde_json::json!({ "path": &folder, "emptyOnly": true, spelling: true }))
+        .expect_err(&format!("{spelling} next to emptyOnly"));
+      assert!(both.contains("emptyOnly"), "{spelling}: {both}");
+      assert!(folder.join("a.json").exists(), "{spelling} + emptyOnly: the folder was removed");
+    }
+    // A key that is not the flag in any spelling is as unknown as it was.
+    for other in ["empty", "only", "emptyOnlyy", "empty only", "emptyOnly2"] {
+      let name = format!("other-{}", other.replace(' ', "_"));
+      let own = root.join(&name);
+      fs::create_dir_all(&own).expect("own");
+      write(&own.join("a.json"));
+      call(serde_json::json!({ "path": &own, other: true })).expect(other);
+      assert!(!own.exists(), "{other}: not the flag, the removal as before");
+    }
+    // The exact key: `true` keeps the full folder, `false` and absent remove it.
+    let error = call(serde_json::json!({ "path": &folder, "emptyOnly": true })).expect_err("full");
+    assert!(error.contains("not_empty"), "{error}");
+    assert!(folder.join("a.json").exists());
+    call(serde_json::json!({ "path": &folder, "emptyOnly": false })).expect("whole");
+    assert!(!folder.exists());
+    fs::create_dir_all(&folder).expect("again");
+    write(&folder.join("a.json"));
+    call(serde_json::json!({ "path": &folder })).expect("absent");
+    assert!(!folder.exists());
   }
 
   /// A command with the flag and nothing else, so that the refusal of the flag is the only thing a call can meet.
