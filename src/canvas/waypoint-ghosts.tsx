@@ -117,11 +117,19 @@ export function WaypointGhosts({
   const ghosts = ghostPositions(points, label).filter(
     (g) => !waypoints.some((w) => Math.hypot(w.x - g.x, w.y - g.y) < HANDLE_SIZE),
   );
+  // two legs that double back over each other have the same middle: the coordinates alone are no key
+  const seen = new Map<string, number>();
+  const keys = ghosts.map((g) => {
+    const at = `${g.x},${g.y}`;
+    const n = seen.get(at) ?? 0;
+    seen.set(at, n + 1);
+    return `${at}#${n}`;
+  });
   return (
     <>
       {ghosts.map((point, index) => (
         <g
-          key={`${point.x},${point.y}`}
+          key={keys[index]}
           data-testid="canvas-waypoint-ghost"
           data-edge-id={edgeId}
           data-ghost-index={index}
