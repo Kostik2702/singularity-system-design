@@ -8,3 +8,4 @@ src-tauri/target
 /schema
 src-tauri/gen
 src-tauri/src/selfcheck/*.js
+docs/contracts/mockups

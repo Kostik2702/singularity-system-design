@@ -1,0 +1,3017 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Контракты — сравнение вариантов</title>
+    <meta
+      name="claude:search"
+      content="Сравнение трёх вариантов списка контрактов и трёх вариантов детали контракта для редактора системного дизайна, рядом в три колонки на одних данных: HTTP-связь, связь с очередью, цепочка через очередь. Тёмная и светлая темы, плюсы и минусы под каждым вариантом, рекомендация."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+    />
+    <style>
+      /* Значения 1:1 из src/ui/tokens/tokens.css; --warning — предложенный новый токен (ux.md, раздел 6) */
+      .page {
+        --canvas: #1a1d22;
+        --panel: #22262d;
+        --field: #2a2f37;
+        --node: #2d323b;
+        --border: #363c46;
+        --grid: #343a44;
+        --edge: #8d96a5;
+        --scrim: #0b0d10;
+        --text: #e6e9ee;
+        --muted: #a3abb8;
+        --faint: #949dac;
+        --accent: #5b9dff;
+        --accent-h: #8dbbff;
+        --on-accent: #0e1622;
+        --danger: #ff8f8f;
+        --success: #45c8b8;
+        --warning: #e8b33a;
+        --n-client: #b39dff;
+        --n-service: #45c8b8;
+        --n-database: #e8b33a;
+        --n-cache: #f07aa5;
+        --n-queue: #a9cf45;
+        --n-gateway: #ff8a5b;
+        --n-external: #a7aebb;
+        color-scheme: dark;
+      }
+      .page[data-t='light'] {
+        --canvas: #eef0f3;
+        --panel: #ffffff;
+        --field: #f3f4f7;
+        --node: #ffffff;
+        --border: #d5d9e0;
+        --grid: #c3c9d2;
+        --edge: #6b7482;
+        --scrim: #000000;
+        --text: #1d2129;
+        --muted: #4f5866;
+        --faint: #5f6875;
+        --accent: #1f6feb;
+        --accent-h: #1558c0;
+        --on-accent: #ffffff;
+        --danger: #c62828;
+        --success: #0c7f72;
+        --warning: #8f5c00;
+        --n-client: #6d4fd6;
+        --n-service: #0e8f80;
+        --n-database: #a56a00;
+        --n-cache: #c2356b;
+        --n-queue: #5e7f12;
+        --n-gateway: #c7501f;
+        --n-external: #606a78;
+        color-scheme: light;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      html,
+      body {
+        margin: 0;
+      }
+      body {
+        background: #1a1d22;
+      }
+      .page {
+        background: var(--canvas);
+        color: var(--text);
+        font:
+          13px/1.4 'IBM Plex Sans',
+          system-ui,
+          sans-serif;
+        min-height: 100vh;
+        overflow-x: clip;
+      }
+      button,
+      input,
+      select,
+      textarea {
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        cursor: pointer;
+      }
+      .mono,
+      code,
+      pre {
+        font-family: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
+      }
+      :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 1px;
+      }
+      .sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+      }
+      .i {
+        width: 16px;
+        height: 16px;
+        flex: none;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.5;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .i.xs {
+        width: 12px;
+        height: 12px;
+      }
+
+      /* Полоса макета (вне приложения) */
+      .intro {
+        padding: 24px max(4vw, 16px) 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .intro h1 {
+        margin: 0;
+        font-size: 28px;
+        line-height: 1.2;
+        font-weight: 600;
+      }
+      .intro p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 14px;
+        max-width: 80ch;
+      }
+      .ctl {
+        padding: 8px max(4vw, 16px) 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .ctl .row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 12px;
+      }
+      .ctl .lab {
+        font-size: 12px;
+        color: var(--muted);
+        min-width: 110px;
+      }
+      .seg {
+        display: inline-flex;
+        flex-wrap: wrap;
+        gap: 2px;
+        padding: 2px;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        background: var(--field);
+      }
+      .seg button {
+        height: 28px;
+        padding: 0 12px;
+        border: 0;
+        border-radius: 4px;
+        background: transparent;
+        color: var(--muted);
+      }
+      .seg button:hover {
+        color: var(--text);
+      }
+      .seg button[aria-pressed='true'] {
+        background: var(--accent);
+        color: var(--on-accent);
+        font-weight: 600;
+      }
+      .vnote {
+        font-size: 12px;
+        color: var(--faint);
+      }
+      .frame {
+        padding: 0 max(4vw, 16px) 24px;
+        overflow-x: auto;
+      }
+
+      /* Приложение */
+      .app {
+        min-width: 1180px;
+        height: 780px;
+        display: flex;
+        flex-direction: column;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        overflow: hidden;
+        background: var(--canvas);
+      }
+      .top {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 44px;
+        padding: 6px 12px;
+        background: var(--panel);
+        border-bottom: 1px solid var(--border);
+      }
+      .top .sl {
+        color: var(--faint);
+      }
+      .crumb {
+        font-weight: 600;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 280px;
+      }
+      .crumb.mono {
+        font-weight: 500;
+      }
+      .flex1 {
+        flex: 1;
+      }
+      .btn {
+        height: 30px;
+        padding: 0 12px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        background: var(--field);
+        color: var(--text);
+        white-space: nowrap;
+      }
+      .btn:hover:not(:disabled) {
+        background: var(--node);
+        border-color: var(--edge);
+      }
+      .btn.pri {
+        background: var(--accent);
+        color: var(--on-accent);
+        border-color: transparent;
+        font-weight: 600;
+      }
+      .btn.pri:hover:not(:disabled) {
+        background: var(--accent-h);
+      }
+      .btn.q {
+        background: transparent;
+        border-color: transparent;
+        color: var(--muted);
+      }
+      .btn.q:hover:not(:disabled) {
+        background: var(--field);
+        color: var(--text);
+      }
+      .btn.dg {
+        background: transparent;
+        color: var(--danger);
+        border-color: var(--danger);
+      }
+      .btn.xs {
+        height: 24px;
+        padding: 0 8px;
+        font-size: 12px;
+      }
+      .btn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+      .ib {
+        width: 30px;
+        height: 30px;
+        padding: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid transparent;
+        border-radius: 6px;
+        background: transparent;
+        color: var(--muted);
+      }
+      .ib:hover:not(:disabled) {
+        background: var(--field);
+        color: var(--text);
+      }
+      .ib:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+      .ib.s {
+        width: 24px;
+        height: 24px;
+      }
+      .body {
+        flex: 1;
+        display: flex;
+        min-height: 0;
+      }
+      .left {
+        width: 240px;
+        flex: none;
+        background: var(--panel);
+        border-right: 1px solid var(--border);
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .left h2 {
+        margin: 0;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--muted);
+      }
+      .li {
+        height: 32px;
+        padding: 0 8px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        border: 0;
+        border-radius: 6px;
+        background: transparent;
+        color: var(--muted);
+        text-align: left;
+        width: 100%;
+      }
+      .li[aria-current='true'] {
+        background: color-mix(in srgb, var(--accent) 15%, transparent);
+        color: var(--text);
+        font-weight: 600;
+      }
+      .sheet-area {
+        flex: 1;
+        position: relative;
+        overflow: hidden;
+        background-color: var(--canvas);
+        background-image: radial-gradient(var(--grid) 1px, transparent 1px);
+        background-size: 24px 24px;
+      }
+      .insp {
+        width: 300px;
+        flex: none;
+        background: var(--panel);
+        border-left: 1px solid var(--border);
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        overflow: auto;
+      }
+      .ph {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .ph h2 {
+        margin: 0;
+        font-size: 15px;
+        font-weight: 600;
+        line-height: 1.4;
+      }
+      .ph span {
+        font-size: 12px;
+        color: var(--faint);
+      }
+      .fld {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .fld > label,
+      .fld > .l {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .in {
+        height: 32px;
+        padding: 0 8px;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        background: var(--field);
+        color: var(--text);
+        width: 100%;
+      }
+      .in:hover {
+        border-color: var(--edge);
+      }
+      textarea.in {
+        height: auto;
+        padding: 4px 8px;
+        resize: vertical;
+        line-height: 1.4;
+      }
+      .in.mono {
+        font-size: 12px;
+      }
+      select.in {
+        appearance: none;
+        background-image:
+          linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+          linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+        background-position:
+          calc(100% - 13px) 14px,
+          calc(100% - 9px) 14px;
+        background-size: 4px 4px;
+        background-repeat: no-repeat;
+        padding-right: 24px;
+      }
+      .end {
+        height: 32px;
+        padding: 0 8px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        background: var(--field);
+        width: 100%;
+        text-align: left;
+      }
+      .foot {
+        margin-top: auto;
+        padding-top: 12px;
+        border-top: 1px solid var(--border);
+        display: flex;
+        justify-content: flex-end;
+      }
+      .cap {
+        font-size: 12px;
+        color: var(--faint);
+      }
+      .entry {
+        justify-content: flex-start;
+        width: 100%;
+        height: 32px;
+      }
+      .entry .cnt {
+        margin-left: auto;
+        min-width: 22px;
+        height: 18px;
+        padding: 0 6px;
+        border-radius: 9px;
+        background: var(--node);
+        border: 1px solid var(--border);
+        font-size: 12px;
+        line-height: 16px;
+        color: var(--text);
+        text-align: center;
+      }
+      .entry .cnt.z {
+        color: var(--faint);
+      }
+      .entry2 {
+        width: 100%;
+        padding: 8px 10px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        background: var(--field);
+        text-align: left;
+      }
+      .entry2:hover {
+        border-color: var(--edge);
+        background: var(--node);
+      }
+      .entry2 b {
+        display: block;
+        font-weight: 600;
+      }
+      .entry2 small {
+        display: block;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .hint {
+        display: flex;
+        gap: 8px;
+        font-size: 12px;
+        color: var(--muted);
+        padding: 8px 10px;
+        border: 1px dashed var(--border);
+        border-radius: 6px;
+      }
+
+      /* Узлы на листе */
+      .nd {
+        position: absolute;
+        width: 184px;
+        height: 64px;
+        padding: 0 12px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        background: var(--node);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+      }
+      .nd b {
+        font-weight: 600;
+        display: block;
+      }
+      .nd small {
+        font:
+          11px 'IBM Plex Mono',
+          monospace;
+        color: var(--faint);
+      }
+      .tile {
+        display: grid;
+        place-items: center;
+        flex: none;
+        border-radius: 6px;
+        color: var(--c);
+        background: color-mix(in srgb, var(--c) 15%, transparent);
+      }
+      .tile.s28 {
+        width: 28px;
+        height: 28px;
+      }
+      .tile.s24 {
+        width: 24px;
+        height: 24px;
+        border-radius: 4px;
+      }
+      .tile.s32 {
+        width: 32px;
+        height: 32px;
+      }
+      .elbl {
+        position: absolute;
+        font:
+          12px/16px 'IBM Plex Mono',
+          monospace;
+        color: var(--accent);
+        text-align: center;
+      }
+
+      /* Вид контрактов */
+      .cv {
+        flex: 1;
+        overflow: auto;
+        padding: 16px 24px 32px;
+      }
+      .sheet {
+        max-width: 960px;
+        margin: 0 auto;
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+      }
+      .bar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 12px;
+        border-bottom: 1px solid var(--border);
+        position: sticky;
+        top: -16px;
+        background: var(--panel);
+        border-radius: 8px 8px 0 0;
+        z-index: 2;
+      }
+      .bar .pos {
+        font-size: 12px;
+        color: var(--faint);
+        padding: 0 4px;
+      }
+      .sh {
+        padding: 20px 24px;
+        border-bottom: 1px solid var(--border);
+      }
+      .parties {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(120px, 1.2fr) minmax(0, 1fr);
+        align-items: center;
+        gap: 0;
+      }
+      .parties.three {
+        grid-template-columns: minmax(0, 1fr) minmax(60px, 0.6fr) minmax(0, 1fr) minmax(
+            60px,
+            0.6fr
+          ) minmax(0, 1fr);
+      }
+      .pc {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        height: 64px;
+        padding: 0 12px;
+        background: var(--node);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+      }
+      .pc b {
+        display: block;
+        font-weight: 600;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .pc small {
+        display: block;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .link {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 2px;
+        padding: 0 6px;
+      }
+      .link .t {
+        font:
+          12px/16px 'IBM Plex Mono',
+          monospace;
+        color: var(--muted);
+      }
+      .link .ln {
+        width: 100%;
+      }
+      .ro {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12px;
+        color: var(--muted);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 1px 8px;
+      }
+
+      .lh {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 14px 24px 6px;
+      }
+      .lh h2 {
+        margin: 0;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--muted);
+      }
+      .lh .cap {
+        margin-left: auto;
+      }
+      ul.cl {
+        list-style: none;
+        margin: 0;
+        padding: 0 12px 12px;
+      }
+      .cl li {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        border-radius: 6px;
+      }
+      .cl li:hover,
+      .cl li:focus-within {
+        background: var(--field);
+      }
+      .cl li .acts {
+        display: flex;
+        gap: 2px;
+        opacity: 0;
+        padding-right: 6px;
+      }
+      .cl li:hover .acts,
+      .cl li:focus-within .acts {
+        opacity: 1;
+      }
+      .rowb {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-height: 40px;
+        padding: 8px 12px;
+        border: 0;
+        background: transparent;
+        text-align: left;
+        border-radius: 6px;
+        color: var(--text);
+      }
+      .rowb .sig {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        white-space: nowrap;
+        overflow: hidden;
+        min-width: 0;
+        flex: 0 1 auto;
+      }
+      .rowb .ttl {
+        color: var(--muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        margin-left: auto;
+        flex: 0 1 40%;
+        text-align: right;
+      }
+      .rowb.c {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 4px;
+      }
+      .rowb.c .ttl {
+        margin: 0;
+        text-align: left;
+        color: var(--text);
+        font-weight: 600;
+        flex: none;
+      }
+      .rowb.b {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 2px;
+      }
+      .rowb.b .ttl {
+        margin: 0;
+        text-align: left;
+        flex: none;
+        font-size: 12px;
+      }
+      .grp {
+        padding: 12px 24px 4px;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--muted);
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      .grp span {
+        font-weight: 400;
+        color: var(--faint);
+      }
+      .lanes-h {
+        display: flex;
+        justify-content: space-between;
+        padding: 0 24px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .marks {
+        display: inline-flex;
+        gap: 6px;
+        flex: none;
+      }
+      .mk {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 12px;
+        color: var(--faint);
+        white-space: nowrap;
+      }
+      .mk.w {
+        color: var(--warning);
+      }
+      .meth {
+        flex: none;
+        font:
+          600 12px/18px 'IBM Plex Mono',
+          monospace;
+        color: var(--text);
+        padding: 0 6px;
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        background: var(--node);
+      }
+      .path {
+        font:
+          12px/18px 'IBM Plex Mono',
+          monospace;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .arr {
+        color: var(--faint);
+        font-family: 'IBM Plex Mono', monospace;
+      }
+      .tag {
+        flex: none;
+        display: inline-flex;
+        align-items: center;
+        height: 18px;
+        padding: 0 6px;
+        border-radius: 4px;
+        font:
+          500 12px/1 'IBM Plex Mono',
+          monospace;
+        border: 1px solid var(--border);
+        color: var(--muted);
+        white-space: nowrap;
+      }
+      .tag.ok {
+        color: var(--success);
+        border-color: color-mix(in srgb, var(--success) 45%, transparent);
+      }
+      .tag.err {
+        color: var(--danger);
+        border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+      }
+      .tag.acc {
+        color: var(--accent);
+        border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+      }
+      .empty {
+        padding: 48px 24px 56px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+        text-align: center;
+      }
+      .empty h2 {
+        margin: 0;
+        font-size: 15px;
+        font-weight: 600;
+      }
+      .empty p {
+        margin: 0;
+        color: var(--muted);
+        max-width: 52ch;
+      }
+
+      /* Деталь */
+      .dh {
+        padding: 20px 24px 4px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .dh h2 {
+        margin: 0;
+        font-size: 15px;
+        font-weight: 600;
+        line-height: 1.4;
+      }
+      .dh .sig {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .desc {
+        margin: 0;
+        color: var(--text);
+        max-width: 75ch;
+        white-space: pre-wrap;
+      }
+      .sec {
+        padding: 16px 24px;
+        border-top: 1px solid var(--border);
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .sec > h3 {
+        margin: 0;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--muted);
+      }
+      .sub {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .sub h4 {
+        margin: 0;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--text);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .sub h4 span {
+        font-weight: 400;
+        color: var(--muted);
+      }
+      .when {
+        margin: 0;
+        color: var(--muted);
+      }
+      .tw {
+        overflow-x: auto;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+      }
+      table.ft {
+        border-collapse: collapse;
+        width: 100%;
+      }
+      .ft th {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--muted);
+        text-align: left;
+        padding: 6px 10px;
+        border-bottom: 1px solid var(--border);
+        background: var(--field);
+      }
+      .ft td {
+        padding: 6px 10px;
+        border-bottom: 1px solid var(--border);
+        vertical-align: top;
+      }
+      .ft tr:last-child td {
+        border-bottom: 0;
+      }
+      .ft .fn {
+        font:
+          12px/18px 'IBM Plex Mono',
+          monospace;
+        white-space: nowrap;
+      }
+      .ft .fn .par {
+        color: var(--faint);
+      }
+      .ft .ty {
+        font:
+          12px/18px 'IBM Plex Mono',
+          monospace;
+        color: var(--muted);
+      }
+      .ft .rq {
+        color: var(--accent);
+      }
+      .ft td.d {
+        color: var(--muted);
+      }
+      .ft input.in,
+      .ft select.in {
+        height: 28px;
+      }
+      figure.code {
+        margin: 0;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        overflow: hidden;
+      }
+      figure.code figcaption {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 4px 6px 4px 10px;
+        background: var(--field);
+        border-bottom: 1px solid var(--border);
+        font-size: 12px;
+        color: var(--muted);
+      }
+      figure.code pre {
+        margin: 0;
+        padding: 10px;
+        font-size: 12px;
+        line-height: 1.5;
+        overflow: auto;
+        max-height: 260px;
+        color: var(--text);
+        background: var(--panel);
+      }
+      .note {
+        display: flex;
+        gap: 8px;
+        align-items: flex-start;
+        margin: 0;
+        padding: 8px 10px;
+        border-radius: 6px;
+        font-size: 12px;
+        border: 1px solid var(--border);
+        color: var(--muted);
+      }
+      .note.w {
+        color: var(--warning);
+        border-color: color-mix(in srgb, var(--warning) 45%, transparent);
+      }
+      .note.inf {
+        color: var(--text);
+        border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+        background: color-mix(in srgb, var(--accent) 8%, transparent);
+      }
+      .note.inf .i {
+        color: var(--accent);
+      }
+      .resp {
+        display: grid;
+        grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr));
+        gap: 16px;
+      }
+      .resp div {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .resp b {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--muted);
+      }
+      .resp p {
+        margin: 0;
+        white-space: pre-wrap;
+      }
+      .resp p.no {
+        color: var(--faint);
+      }
+      .jump {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      /* Схема последовательности */
+      .seq {
+        position: relative;
+        --lw: 160px;
+      }
+      .seq .life,
+      .seq .head,
+      .seq ol {
+        display: grid;
+        grid-template-columns: var(--cols);
+      }
+      .seq .life {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+      }
+      .seq .life i {
+        justify-self: center;
+        width: 0;
+        border-left: 1px dashed var(--border);
+        grid-row: 1;
+      }
+      .seq .head {
+        position: relative;
+        margin-bottom: 6px;
+      }
+      .seq .head > div {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+        text-align: center;
+        background: var(--panel);
+        padding-bottom: 4px;
+      }
+      .seq .head b {
+        font-weight: 600;
+      }
+      .seq .head small {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .seq ol {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        position: relative;
+        row-gap: 10px;
+      }
+      .msg {
+        padding-inline: calc(var(--lw) / 2);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 3px;
+      }
+      .msg .lbl {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+        justify-content: center;
+        font:
+          12px/18px 'IBM Plex Mono',
+          monospace;
+        padding: 0 6px;
+        background: var(--panel);
+        max-width: 100%;
+        text-align: center;
+      }
+      .msg .lbl .s {
+        font-family: 'IBM Plex Sans', sans-serif;
+        color: var(--muted);
+      }
+      .ln {
+        align-self: stretch;
+        height: 0;
+        border-top: 1.5px solid var(--edge);
+        position: relative;
+      }
+      .ln::after {
+        content: '';
+        position: absolute;
+        right: -1px;
+        top: -6px;
+        border: 5px solid transparent;
+        border-left: 8px solid var(--edge);
+        border-right: 0;
+      }
+      .msg.rtl .ln::after,
+      .ln.rtl::after {
+        right: auto;
+        left: -1px;
+        border-left: 0;
+        border-right: 8px solid var(--edge);
+      }
+      .ln.both::before {
+        content: '';
+        position: absolute;
+        left: -1px;
+        top: -6px;
+        border: 5px solid transparent;
+        border-right: 8px solid var(--edge);
+        border-left: 0;
+      }
+      .msg.dash .ln,
+      .ln.dash {
+        border-top-style: dashed;
+      }
+      .msg .c2 {
+        font-size: 12px;
+        color: var(--faint);
+        text-align: center;
+      }
+      .seq.cmp {
+        --lw: 0px;
+      }
+      .seq.cmp ol {
+        row-gap: 2px;
+      }
+      .seq.cmp .msg {
+        gap: 0;
+      }
+      .seq.cmp .msg .lbl {
+        background: var(--panel);
+      }
+      li:hover .seq.cmp .msg .lbl,
+      li:focus-within .seq.cmp .msg .lbl {
+        background: var(--field);
+      }
+
+      /* Вариант B детали */
+      .sides {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 72px minmax(0, 1fr);
+        gap: 0;
+        padding: 16px 24px;
+      }
+      .side {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .side h3 {
+        margin: 0;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--muted);
+      }
+      .mid {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        justify-content: flex-start;
+        gap: 28px;
+        padding: 22px 8px 0;
+      }
+
+      /* Правка */
+      .grid2 {
+        display: grid;
+        grid-template-columns: 140px minmax(0, 1fr);
+        gap: 12px;
+      }
+      .grid3 {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+      }
+      .ocard {
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .ocard .hd {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .sw {
+        position: relative;
+        width: 30px;
+        height: 16px;
+        padding: 0;
+        border: 0;
+        border-radius: 8px;
+        background: var(--border);
+        flex: none;
+      }
+      .sw::after {
+        content: '';
+        position: absolute;
+        left: 2px;
+        top: 2px;
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: var(--muted);
+        transition: left 0.15s;
+      }
+      .sw[aria-checked='true'] {
+        background: var(--accent);
+      }
+      .sw[aria-checked='true']::after {
+        left: 16px;
+        background: var(--on-accent);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .sw::after {
+          transition: none;
+        }
+      }
+      .addq {
+        align-self: flex-start;
+      }
+
+      /* Строка состояния */
+      .status {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        min-height: 28px;
+        padding: 2px 12px;
+        background: var(--panel);
+        border-top: 1px solid var(--border);
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .status .ok {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .status .ok .i {
+        color: var(--success);
+      }
+      .status .err {
+        color: var(--danger);
+        display: inline-flex;
+        gap: 6px;
+        align-items: center;
+      }
+      .ann {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--text);
+      }
+
+      /* Диалог */
+      .scrim {
+        position: absolute;
+        inset: 0;
+        background: color-mix(in srgb, var(--scrim) 55%, transparent);
+        display: grid;
+        place-items: center;
+        z-index: 5;
+      }
+      .dlg {
+        width: 440px;
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .dlg h2 {
+        margin: 0;
+        font-size: 15px;
+        font-weight: 600;
+      }
+      .rc {
+        display: flex;
+        gap: 10px;
+        align-items: flex-start;
+        padding: 10px;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        background: var(--field);
+        text-align: left;
+        width: 100%;
+      }
+      .rc[aria-checked='true'] {
+        border-color: var(--accent);
+        background: color-mix(in srgb, var(--accent) 10%, var(--field));
+      }
+      .rc .dot {
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        border: 1.5px solid var(--edge);
+        margin-top: 2px;
+        flex: none;
+      }
+      .rc[aria-checked='true'] .dot {
+        border: 4px solid var(--accent);
+      }
+      .rc small {
+        display: block;
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      /* Состояния под макетом */
+      .states {
+        padding: 8px max(4vw, 16px) 48px;
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+        gap: 16px;
+      }
+      .states h2 {
+        grid-column: 1/-1;
+        margin: 16px 0 0;
+        font-size: 15px;
+        font-weight: 600;
+      }
+      .card {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .card h3 {
+        margin: 0;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--muted);
+      }
+      .card .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+      }
+      .tip {
+        display: inline-block;
+        border: 1px solid var(--border);
+        background: var(--panel);
+        border-radius: 6px;
+        padding: 4px 8px;
+        font-size: 12px;
+        max-width: 280px;
+      }
+
+      /* Сравнение */
+      .bandh {
+        padding: 20px max(2vw, 16px) 8px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .bandh h2 {
+        margin: 0;
+        font-size: 20px;
+        font-weight: 600;
+        line-height: 1.3;
+      }
+      .bandh .rec {
+        margin: 0;
+        font-size: 14px;
+        color: var(--text);
+      }
+      .bandh .rec b {
+        color: var(--accent);
+      }
+      .cmpg {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+        padding: 8px max(2vw, 16px) 24px;
+        align-items: start;
+      }
+      .cmpg.one {
+        grid-template-columns: minmax(0, 1100px);
+        justify-content: center;
+      }
+      .cmpg.one .col:not(.on) {
+        display: none;
+      }
+      @media (max-width: 1000px) {
+        .cmpg {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+      .col {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        min-width: 0;
+      }
+      .col > h3 {
+        margin: 0;
+        font-size: 14px;
+        font-weight: 600;
+        display: flex;
+        gap: 8px;
+        align-items: baseline;
+        flex-wrap: wrap;
+      }
+      .col > h3 span {
+        font-weight: 400;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .col.rec > h3::after {
+        content: 'рекомендую';
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--on-accent);
+        background: var(--accent);
+        border-radius: 9px;
+        padding: 1px 8px;
+      }
+      .frag {
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        overflow: hidden;
+        background: var(--canvas);
+      }
+      .frag .body {
+        display: block;
+      }
+      .frag .cv {
+        padding: 12px;
+      }
+      .frag .bar {
+        position: static;
+      }
+      .frag .seq:not(.cmp) {
+        --lw: 112px;
+      }
+      .cmpg.one .frag .seq:not(.cmp) {
+        --lw: 160px;
+      }
+      .frag .sh {
+        padding: 14px 16px;
+      }
+      .frag .dh,
+      .frag .sec,
+      .frag .sides {
+        padding-left: 16px;
+        padding-right: 16px;
+      }
+      .frag .lh,
+      .frag .grp,
+      .frag .lanes-h {
+        padding-left: 16px;
+        padding-right: 16px;
+      }
+      .frag .parties .pc {
+        height: 56px;
+        padding: 0 8px;
+        gap: 8px;
+      }
+      .frag .parties .pc small {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .frag .rowb .sig {
+        flex: 0 1 auto;
+      }
+      .frag .rowb .ttl {
+        flex: 0 100 auto;
+        max-width: 40%;
+      }
+      .frag .bar .pos {
+        white-space: nowrap;
+      }
+      .pm {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        font-size: 13px;
+      }
+      .pm li {
+        display: grid;
+        grid-template-columns: 76px minmax(0, 1fr);
+        gap: 8px;
+      }
+      .pm li b {
+        font-weight: 600;
+        color: var(--muted);
+        font-size: 12px;
+        padding-top: 1px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page" id="page" data-t="dark">
+      <header class="intro">
+        <h1>Контракты — сравнение вариантов</h1>
+        <p>
+          SSD-449. Варианты списка и детали рядом, в реальном масштабе, на одних и тех же данных.
+          Деталь — одна и та же операция во всех трёх колонках. Данные примерные. Кликабельный путь
+          целиком — в основном макете.
+        </p>
+      </header>
+      <div class="ctl" id="ctl"></div>
+      <section aria-labelledby="hl">
+        <div class="bandh">
+          <h2 id="hl">Список контрактов</h2>
+          <p class="rec" id="recl"></p>
+        </div>
+        <div class="cmpg" id="gl"></div>
+      </section>
+      <section aria-labelledby="hd">
+        <div class="bandh">
+          <h2 id="hd">Деталь контракта</h2>
+          <p class="rec" id="recd"></p>
+        </div>
+        <div class="cmpg" id="gd"></div>
+      </section>
+    </div>
+    <script>
+      {
+        const IC = {
+          client: [
+            'M3 3h10a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z',
+            'M6 14h4',
+            'M8 11v3',
+          ],
+          service: ['M8 1.5l5.5 3.2v6.6L8 14.5l-5.5-3.2V4.7z', 'M2.5 4.7L8 8l5.5-3.3', 'M8 8v6.5'],
+          database: [
+            'M3 4c0-1.1 2.2-2 5-2s5 .9 5 2-2.2 2-5 2-5-.9-5-2z',
+            'M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4',
+            'M3 8c0 1.1 2.2 2 5 2s5-.9 5-2',
+          ],
+          queue: ['M2 5h3v6H2z', 'M6.5 5h3v6h-3z', 'M11 5h3v6h-3z'],
+          gateway: ['M3 14V7a5 5 0 0 1 10 0v7', 'M1.5 14h13', 'M8 14V9'],
+          external: [
+            'M12 9v4a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h4',
+            'M10 2h4v4',
+            'M14 2L7.5 8.5',
+          ],
+          folder: [
+            'M2 4.5a1 1 0 0 1 1-1h3l1.5 1.5H13a1 1 0 0 1 1 1V12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z',
+          ],
+          sheet: ['M4 2h5l3 3v9H4z', 'M9 2v3h3', 'M6.5 8.5h3', 'M6.5 11h3'],
+          'arrow-left': ['M13 8H3', 'M7 4L3 8l4 4'],
+          undo: ['M5.5 3l-3 3 3 3', 'M2.5 6H9a4 4 0 0 1 0 8H6'],
+          redo: ['M10.5 3l3 3-3 3', 'M13.5 6H7a4 4 0 0 0 0 8h3'],
+          save: [
+            'M3 2h8l3 3v8a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z',
+            'M5 2v4h5V2',
+            'M5 14v-4h6v4',
+          ],
+          export: ['M8 10V2', 'M5 5l3-3 3 3', 'M3 9v4a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V9'],
+          plus: ['M8 3v10', 'M3 8h10'],
+          settings: [
+            'M2 4h4.25',
+            'M9.75 4H14',
+            'M8 2.25a1.75 1.75 0 1 0 0 3.5 1.75 1.75 0 0 0 0-3.5z',
+            'M2 12h2.25',
+            'M7.75 12H14',
+            'M6 10.25a1.75 1.75 0 1 0 0 3.5 1.75 1.75 0 0 0 0-3.5z',
+          ],
+          check: ['M3 8.5l3.5 3.5L13 4.5'],
+          close: ['M4 4l8 8', 'M12 4l-8 8'],
+          edit: ['M10.5 2.5l3 3L5 14H2v-3z', 'M9 4l3 3'],
+          trash: [
+            'M2.5 4h11',
+            'M6 4V2.5h4V4',
+            'M3.5 4l.7 8.9a1 1 0 0 0 1 .9h5.6a1 1 0 0 0 1-.9l.7-8.9',
+            'M6.5 7v4',
+            'M9.5 7v4',
+          ],
+          'chevron-down': ['M4 6l4 4 4-4'],
+          /* новые значки (ux.md, раздел 7) */
+          'chevron-right': ['M6 4l4 4-4 4'],
+          'chevron-left': ['M10 4L6 8l4 4'],
+          copy: [
+            'M5.5 5.5h7a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1z',
+            'M2.5 10.5v-7a1 1 0 0 1 1-1h7',
+          ],
+          warning: ['M8 2l6.5 11.5h-13z', 'M8 6.5v3', 'M8 11.6v.1'],
+          info: [
+            'M8 1.75a6.25 6.25 0 1 0 0 12.5 6.25 6.25 0 0 0 0-12.5z',
+            'M8 7.25v4',
+            'M8 4.9v.1',
+          ],
+          contracts: [
+            'M2.5 4.5h7',
+            'M2.5 8h11',
+            'M2.5 11.5h7',
+            'M11.5 2.5l2 2-2 2',
+            'M6.5 9.5l-2 2 2 2',
+          ],
+          incomplete: ['M8 2.25a5.75 5.75 0 1 0 0 11.5 5.75 5.75 0 0 0 0-11.5z'],
+        };
+        const ic = (n, c = '') =>
+          `<svg class="i ${c}" viewBox="0 0 16 16" aria-hidden="true">${IC[n].map((d) => `<path d="${d}"${n === 'incomplete' ? ' stroke-dasharray="2.2 2.2"' : ''}/>`).join('')}</svg>`;
+        const esc = (s) =>
+          String(s ?? '').replace(
+            /[&<>"']/g,
+            (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
+          );
+        const N = {
+          web: ['Web App', 'client'],
+          api: ['API', 'service'],
+          os: ['Order Service', 'service'],
+          oq: ['Orders Queue', 'queue'],
+          bill: ['Billing', 'service'],
+          chatui: ['Chat UI', 'client'],
+          chat: ['Chat Server', 'service'],
+          gw: ['API Gateway', 'gateway'],
+          auth: ['Auth Service', 'service'],
+          odb: ['Orders DB', 'database'],
+          bank: ['Bank SFTP', 'external'],
+        };
+        const nm = (k) => N[k][0];
+        const tile = (k, s = 28) =>
+          `<span class="tile s${s}" style="--c:var(--n-${N[k][1]})">${ic(N[k][1])}</span>`;
+        const tag = (t, tone = '') => `<span class="tag ${tone}">${esc(t)}</span>`;
+        const F = (n, t, r, d) => [n, t, r, d || ''];
+
+        /* ---------- данные ---------- */
+        const tok200 = `{
+  "access_token": "eyJhbGciOiJSUzI1NiJ9…",
+  "refresh_token": "def50200a1…",
+  "expires_in": 900,
+  "token_type": "Bearer"
+}`;
+        const H = (code, label, o = {}) => ({
+          code: String(code),
+          label,
+          tone: code >= 400 ? 'err' : code >= 300 ? '' : 'ok',
+          ...o,
+        });
+        const CS = {
+          http: [
+            {
+              form: 'HTTP',
+              title: 'Выдача токена по паролю',
+              m: 'POST',
+              p: '/oauth/token',
+              desc: 'Выдаёт пару токенов по логину и паролю. Access-токен живёт 15 минут, refresh — 30 дней.',
+              resp: [
+                'Не хранит пароль после запроса. Обновляет токен до истечения expires_in.',
+                'Ограничивает попытки входа: не больше 5 в минуту на username. Пароль не пишет в журнал.',
+              ],
+              req: {
+                ctype: 'application/json',
+                blocks: [
+                  [
+                    'Тело запроса',
+                    [
+                      F('grant_type', 'string', 1, 'всегда password'),
+                      F('username', 'string', 1),
+                      F('password', 'string', 1),
+                      F('scope', 'string', 0, 'через пробел: orders profile'),
+                    ],
+                  ],
+                ],
+                ex: `{
+  "grant_type": "password",
+  "username": "anna@example.com",
+  "password": "••••••••",
+  "scope": "orders profile"
+}`,
+              },
+              outs: [
+                H(200, 'Токен выдан', {
+                  blocks: [
+                    [
+                      'Тело ответа',
+                      [
+                        F('access_token', 'string', 1),
+                        F('refresh_token', 'string', 1),
+                        F('expires_in', 'integer', 1, 'секунды'),
+                        F('token_type', 'string', 1, 'всегда Bearer'),
+                      ],
+                    ],
+                  ],
+                  ex: tok200,
+                }),
+                H(400, 'Неверный или пустой grant_type', {
+                  when: 'Инициатор показывает общую ошибку и не повторяет запрос.',
+                  blocks: [
+                    [
+                      'Тело ответа',
+                      [
+                        F('error', 'string', 1, 'invalid_request | unsupported_grant_type'),
+                        F('error_description', 'string', 0),
+                      ],
+                    ],
+                  ],
+                }),
+                H(401, 'Неверные учётные данные', {
+                  when: 'Инициатор просит ввести пароль заново; после 5 ошибок показывает таймер.',
+                }),
+              ],
+            },
+            {
+              form: 'HTTP',
+              title: 'Заказ по идентификатору',
+              m: 'GET',
+              p: '/orders/{id}',
+              desc: 'Возвращает заказ текущего пользователя со строками и итогом.',
+              resp: [
+                'Передаёт access_token в заголовке Authorization.',
+                'Отдаёт только заказы владельца токена; чужой заказ — 404, а не 403.',
+              ],
+              req: {
+                blocks: [
+                  ['Параметры пути', [F('id', 'string', 1, 'UUID заказа')]],
+                  ['Заголовки', [F('Authorization', 'string', 1, 'Bearer <access_token>')]],
+                ],
+              },
+              outs: [
+                H(200, 'Заказ найден', {
+                  blocks: [
+                    [
+                      'Тело ответа',
+                      [
+                        F('id', 'string', 1),
+                        F('status', 'string', 1, 'created | paid | shipped | cancelled'),
+                        F('total', 'number', 1),
+                        F('currency', 'string', 1, 'ISO 4217'),
+                        F('customer', 'object', 1),
+                        F('customer.id', 'string', 1),
+                        F('customer.name', 'string', 0),
+                        F('items', 'array', 1),
+                        F('items[].sku', 'string', 1),
+                        F('items[].qty', 'integer', 1),
+                      ],
+                    ],
+                  ],
+                }),
+                H(401, 'Токен отсутствует или истёк', {
+                  when: 'Инициатор обновляет токен и повторяет запрос один раз.',
+                }),
+                H(404, 'Заказа нет или он чужой'),
+              ],
+            },
+            {
+              form: 'HTTP',
+              title: 'Обновление токена',
+              m: 'POST',
+              p: '/oauth/token',
+              desc: 'Меняет refresh-токен на новую пару токенов.',
+              resp: ['', ''],
+              req: {
+                ctype: 'application/x-www-form-urlencoded',
+                blocks: [
+                  [
+                    'Тело запроса',
+                    [
+                      F('grant_type', 'string', 1, 'refresh_token'),
+                      F('refresh_token', 'string', 1),
+                    ],
+                  ],
+                ],
+                ex: 'grant_type=refresh_token&refresh_token=def50200a1…',
+              },
+              outs: [H(200, 'Новая пара токенов'), H(401, 'Refresh-токен отозван')],
+              marks: { notJson: 1 },
+            },
+            {
+              form: 'HTTP',
+              title: 'Профиль',
+              m: 'GET',
+              p: '',
+              desc: '',
+              resp: ['', ''],
+              req: { blocks: [] },
+              outs: [H(200, 'Профиль пользователя')],
+              marks: { inc: 1 },
+            },
+            {
+              form: 'gRPC',
+              title: 'Вход через gRPC',
+              svc: 'auth.v1.AuthService',
+              meth: 'Login',
+              kind: 'unary',
+              reqMsg: 'LoginRequest',
+              resMsg: 'LoginReply',
+              desc: 'Остался с тех пор, как связь была gRPC.',
+              resp: ['', ''],
+              req: {
+                blocks: [['LoginRequest', [F('login', 'string', 1), F('password', 'string', 1)]]],
+              },
+              outs: [
+                { code: 'LoginReply', tone: 'ok', label: 'Успех' },
+                { code: 'UNAUTHENTICATED', tone: 'err', label: 'Неверный логин или пароль' },
+              ],
+              marks: { mismatch: 'gRPC' },
+            },
+          ],
+          queue: [
+            {
+              form: 'Async',
+              title: '',
+              name: 'OrderCreated',
+              ch: 'orders',
+              role: 'pub',
+              usage: 3,
+              desc: 'Заказ создан и оплачен не был. Публикуется один раз на заказ.',
+              resp: [
+                'Публикует после фиксации транзакции заказа (outbox). Ключ сообщения — orderId.',
+                'Хранит сообщения 7 дней, порядок внутри ключа сохраняется.',
+              ],
+              req: {
+                blocks: [
+                  [
+                    'Заголовки и ключ',
+                    [
+                      F('key', 'string', 1, 'orderId'),
+                      F('traceparent', 'string', 0, 'W3C trace context'),
+                    ],
+                  ],
+                  [
+                    'Полезная нагрузка',
+                    [
+                      F('orderId', 'string', 1, 'UUID'),
+                      F('customerId', 'string', 1),
+                      F('total', 'number', 1),
+                      F('currency', 'string', 1),
+                      F('items', 'array', 1),
+                      F('items[].sku', 'string', 1),
+                      F('items[].qty', 'integer', 1),
+                    ],
+                  ],
+                ],
+                ex: `{
+  "orderId": "7f3c9a2e-1b4d-4e8a-9c71-2d5f0b6a8e13",
+  "customerId": "c_1042",
+  "total": 129.90,
+  "currency": "EUR",
+  "items": [{ "sku": "BK-204", "qty": 2 }]
+}`,
+              },
+              errs: [
+                {
+                  code: 'retry',
+                  tone: '',
+                  label: '3 повтора с паузой 30 с, затем сообщение уходит в orders.dlq',
+                },
+              ],
+            },
+            {
+              form: 'Async',
+              title: '',
+              name: 'RefundIssued',
+              ch: 'refunds',
+              role: 'sub',
+              usage: 2,
+              desc: 'Возврат денег проведён. Order Service переводит заказ в refunded.',
+              resp: ['Обрабатывает идемпотентно по refundId.', ''],
+              req: {
+                blocks: [
+                  [
+                    'Полезная нагрузка',
+                    [
+                      F('refundId', 'string', 1),
+                      F('orderId', 'string', 1),
+                      F('amount', 'number', 1),
+                    ],
+                  ],
+                ],
+              },
+              errs: [],
+            },
+          ],
+          ws: [
+            {
+              form: 'WebSocket',
+              title: 'Подписка на комнату',
+              wsPath: '/ws/chat',
+              desc: 'Клиент подписывается на комнату и получает новые сообщения потоком.',
+              resp: [
+                'Переподключается с экспоненциальной паузой, после переподключения подписывается заново.',
+                'Шлёт ping каждые 30 с и закрывает соединение без pong через 60 с.',
+              ],
+              msgs: [
+                { n: 'subscribe', dir: 1, f: [F('room', 'string', 1)] },
+                { n: 'subscribed', dir: -1, when: 'сразу после подписки' },
+                {
+                  n: 'message',
+                  dir: -1,
+                  when: 'при каждом новом сообщении в комнате',
+                  f: [
+                    F('id', 'string', 1),
+                    F('author', 'string', 1),
+                    F('text', 'string', 1),
+                    F('sentAt', 'string', 1, 'date-time'),
+                  ],
+                },
+              ],
+              errs: [
+                {
+                  code: '4401',
+                  tone: 'err',
+                  label: 'Токен истёк — клиент переподключается с новым токеном',
+                },
+                { code: '4404', tone: 'err', label: 'Комнаты нет' },
+              ],
+            },
+          ],
+          grpc: [
+            {
+              form: 'gRPC',
+              title: 'Вход по логину',
+              svc: 'auth.v1.AuthService',
+              meth: 'Login',
+              kind: 'unary',
+              reqMsg: 'LoginRequest',
+              resMsg: 'LoginReply',
+              desc: 'Проверяет логин и пароль и выдаёт токен сессии.',
+              resp: [
+                'Ставит дедлайн 2 с.',
+                'Ограничивает попытки: RESOURCE_EXHAUSTED после 5 ошибок за минуту.',
+              ],
+              req: {
+                blocks: [['LoginRequest', [F('login', 'string', 1), F('password', 'string', 1)]]],
+              },
+              outs: [
+                {
+                  code: 'LoginReply',
+                  tone: 'ok',
+                  label: 'Успех',
+                  blocks: [
+                    [
+                      'LoginReply',
+                      [F('token', 'string', 1), F('expires_at', 'string', 1, 'date-time')],
+                    ],
+                  ],
+                },
+              ],
+              errs: [
+                { code: 'UNAUTHENTICATED', tone: 'err', label: 'Неверный логин или пароль' },
+                {
+                  code: 'RESOURCE_EXHAUSTED',
+                  tone: 'err',
+                  label: 'Слишком много попыток; повтор через Retry-After из метаданных',
+                },
+              ],
+            },
+            {
+              form: 'gRPC',
+              title: 'Лента событий сессии',
+              svc: 'auth.v1.AuthService',
+              meth: 'WatchSessions',
+              kind: 'server streaming',
+              reqMsg: 'WatchRequest',
+              resMsg: 'SessionEvent',
+              desc: '',
+              resp: ['', ''],
+              req: { blocks: [] },
+              outs: [{ code: 'SessionEvent', tone: 'ok', label: 'поток' }],
+              errs: [],
+            },
+          ],
+          data: [
+            {
+              form: 'Data',
+              title: 'Заказ по ключу',
+              op: 'read',
+              obj: 'orders',
+              desc: 'Читает заказ со строками одним запросом.',
+              resp: [
+                'Читает с реплики; допускает задержку до 1 с.',
+                'Индекс по id; строки в той же таблице как jsonb.',
+              ],
+              req: { blocks: [['Условие', [F('id', 'string', 1, 'UUID')]]] },
+              outs: [
+                {
+                  code: 'Order',
+                  tone: 'ok',
+                  label: 'Результат',
+                  blocks: [
+                    [
+                      'Результат',
+                      [
+                        F('id', 'string', 1),
+                        F('status', 'string', 1),
+                        F('total', 'number', 1),
+                        F('items', 'array', 1),
+                      ],
+                    ],
+                  ],
+                },
+              ],
+              errs: [{ code: 'not_found', tone: 'err', label: 'Заказа нет — сервис отвечает 404' }],
+              extra: [
+                [
+                  'Согласованность и транзакции',
+                  'Чтение вне транзакции; после записи в том же запросе читать с мастера.',
+                ],
+              ],
+            },
+            {
+              form: 'Data',
+              title: 'Создание заказа',
+              op: 'create',
+              obj: 'orders',
+              desc: '',
+              resp: ['', ''],
+              req: { blocks: [] },
+              outs: [],
+              errs: [{ code: 'unique_violation', tone: 'err', label: 'Повтор по Idempotency-Key' }],
+            },
+          ],
+          generic: [
+            {
+              form: 'Generic',
+              title: 'Выгрузка выписки',
+              name: 'UploadStatement',
+              desc: 'Раз в сутки Billing кладёт выписку в SFTP банка.',
+              resp: [
+                'Повторяет выгрузку до 3 раз с паузой 10 минут.',
+                'Возвращает квитанцию в течение 5 минут после приёма файла.',
+              ],
+              req: {
+                blocks: [
+                  [
+                    'Вход',
+                    [
+                      F('file', 'string', 1, 'путь /in/statement-YYYY-MM-DD.csv'),
+                      F('checksum', 'string', 1, 'sha256'),
+                    ],
+                  ],
+                ],
+              },
+              outs: [
+                {
+                  code: 'receiptId',
+                  tone: 'ok',
+                  label: 'Выход',
+                  blocks: [['Выход', [F('receiptId', 'string', 1)]]],
+                },
+              ],
+              errs: [
+                { code: 'E_AUTH', tone: 'err', label: 'Ключ SSH отклонён' },
+                {
+                  code: 'E_CHECKSUM',
+                  tone: 'err',
+                  label: 'Сумма не совпала — Billing выгружает заново',
+                },
+              ],
+            },
+          ],
+        };
+        const chainMsgs = [
+          {
+            ...CS.queue[0],
+            from: 'os',
+            to: 'bill',
+            title: '',
+            resp: [
+              'Публикует после фиксации транзакции заказа (outbox).',
+              'Читает в группе billing; подтверждает после проведения счёта.',
+            ],
+          },
+          {
+            ...CS.queue[1],
+            from: 'bill',
+            to: 'os',
+            title: '',
+            resp: [
+              'Обрабатывает идемпотентно по refundId.',
+              'Публикует после проведения возврата в банке.',
+            ],
+          },
+        ];
+        const queueB = [
+          {
+            ...CS.queue[0],
+            role: 'sub',
+            resp: ['', 'Читает в группе billing; подтверждает после проведения счёта.'],
+          },
+          {
+            ...CS.queue[1],
+            role: 'pub',
+            resp: ['', 'Публикует после проведения возврата в банке.'],
+          },
+        ];
+        const SC = {
+          http: { label: 'HTTP-связь', edge: ['web', 'api', 'HTTP', 'Вход и заказы'], cs: CS.http },
+          queue: {
+            label: 'Связь с очередью',
+            edge: ['os', 'oq', 'Async', 'События заказов'],
+            queue: 1,
+            cs: CS.queue,
+          },
+          chain: { label: 'Цепочка через очередь', chain: ['os', 'oq', 'bill'], cs: chainMsgs },
+          empty: { label: 'Пустое состояние', edge: ['gw', 'auth', 'gRPC', null], cs: [] },
+          ws: { label: 'WebSocket', edge: ['chatui', 'chat', 'WebSocket', 'Чат'], cs: CS.ws },
+          grpc: { label: 'gRPC', edge: ['gw', 'auth', 'gRPC', 'Аутентификация'], cs: CS.grpc },
+          data: { label: 'Data', edge: ['os', 'odb', 'Data', null], cs: CS.data },
+          generic: {
+            label: 'Generic',
+            edge: ['bill', 'bank', 'Generic', 'Выписки'],
+            cs: CS.generic,
+          },
+          queueB: {
+            hidden: 1,
+            label: 'Orders Queue → Billing',
+            edge: ['oq', 'bill', 'Async', null],
+            queue: 1,
+            cs: queueB,
+          },
+        };
+        const LV = {
+          A: [
+            'Строка-подпись',
+            'одна строка: подпись запроса и исходы, название справа — плотнее всего',
+          ],
+          B: [
+            'Дорожки сторон',
+            'каждая строка — мини-схема: стрелка запроса и стрелка ответа между сторонами',
+          ],
+          C: ['Карточка с названием', 'название крупно, подпись под ним — читается как оглавление'],
+        };
+        const DV = {
+          A: [
+            'Схема + разделы',
+            'диаграмма взаимодействия сверху, ответственность под каждой стороной, ниже поля и примеры',
+          ],
+          B: [
+            'По сторонам',
+            'две колонки: что отправляет, что получает и за что отвечает каждая сторона',
+          ],
+          C: [
+            'Справочник',
+            'без диаграммы: подпись, таблица исходов, поля и примеры подряд, как документация API',
+          ],
+        };
+
+        let st = {
+          sc: 'http',
+          t: 'dark',
+          lv: 'A',
+          dv: 'A',
+          scr: 'schema',
+          i: 0,
+          edit: false,
+          ann: '',
+          dlg: false,
+          pick: 0,
+          undo: null,
+          from: null,
+        };
+        const cur = () => SC[st.sc];
+
+        /* ---------- выборка: стороны и роли ---------- */
+        function lanes(sc) {
+          if (sc.chain)
+            return sc.chain.map((k, i) => ({ k, role: i === 1 ? 'очередь' : 'участник' }));
+          const [a, b, t] = sc.edge;
+          if (sc.queue)
+            return [
+              { k: a, role: N[a][1] === 'queue' ? 'очередь' : 'участник' },
+              { k: b, role: N[b][1] === 'queue' ? 'очередь' : 'участник' },
+            ];
+          const r = {
+            HTTP: ['инициатор', 'поставщик'],
+            gRPC: ['инициатор', 'поставщик'],
+            Data: ['инициатор', 'хранилище'],
+            Generic: ['инициатор', 'поставщик'],
+            WebSocket: ['открывает соединение', 'принимает соединение'],
+            Async: ['отправитель', 'получатель'],
+          }[t];
+          return [
+            { k: a, role: r[0] },
+            { k: b, role: r[1] },
+          ];
+        }
+        const selTitle = (sc) =>
+          sc.chain
+            ? `${nm(sc.chain[0])} ⇄ ${nm(sc.chain[2])} через ${nm(sc.chain[1])}`
+            : `${nm(sc.edge[0])} ${sc.edge[2] === 'WebSocket' ? '↔' : '→'} ${nm(sc.edge[1])} · ${sc.edge[2]}`;
+        const plural = (n, [one, few, many]) => {
+          const m10 = n % 10,
+            m100 = n % 100;
+          return `${n} ${m10 === 1 && m100 !== 11 ? one : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? few : many}`;
+        };
+        const cntText = (sc, n) =>
+          plural(
+            n,
+            sc.chain || sc.queue
+              ? ['сообщение', 'сообщения', 'сообщений']
+              : ['контракт', 'контракта', 'контрактов'],
+          );
+        const qside = (sc) => (N[sc.edge[0]][1] === 'queue' ? 1 : 0); // индекс узла-очереди в связи
+
+        /* ---------- подписи и шаги ---------- */
+        function sigHtml(c, sc) {
+          const codes = (arr) => arr.map((o) => tag(o.code, o.tone)).join('');
+          switch (c.form) {
+            case 'HTTP': {
+              const o = [...(c.outs || [])].sort((a, b) => a.code - b.code);
+              return `<span class="meth">${c.m}</span><span class="path">${esc(c.p) || '<span class="cap">путь не задан</span>'}</span><span class="arr">→</span>${codes(o.filter((x) => x.tone !== 'err'))}${o.some((x) => x.tone === 'err') ? '<span class="arr">·</span>' : ''}${codes(o.filter((x) => x.tone === 'err'))}`;
+            }
+            case 'gRPC':
+              return `<span class="path">${esc(c.svc)}.<b>${esc(c.meth)}</b></span>${c.kind !== 'unary' ? tag(c.kind) : ''}<span class="arr">→</span><span class="path">${esc(c.resMsg)}</span>${codes(c.errs || c.outs.filter((x) => x.tone === 'err'))}`;
+            case 'WebSocket': {
+              const m = c.msgs[0];
+              return `<span class="arr">${m.dir > 0 ? '→' : '←'}</span><span class="path">${esc(m.n)}</span><span class="cap">${c.msgs.length - 1 ? plural(c.msgs.length - 1, ['ответ', 'ответа', 'ответов']) : ''}</span>${codes(c.errs)}`;
+            }
+            case 'Async': {
+              if (sc.chain)
+                return `<span class="path"><b>${esc(c.name)}</b> @ ${esc(c.ch)}</span><span class="cap">${nm(c.from)} → ${nm(c.to)}</span>`;
+              return `<span class="path"><b>${esc(c.name)}</b> @ ${esc(c.ch)}</span>`;
+            }
+            case 'Data':
+              return `<span class="meth">${c.op}</span><span class="path">${esc(c.obj)}</span>${c.outs[0] ? `<span class="arr">→</span><span class="path">${esc(c.outs[0].code)}</span>` : ''}${codes(c.errs || [])}`;
+            case 'Generic':
+              return `<span class="path"><b>${esc(c.name)}</b></span>${c.outs[0] ? `<span class="arr">→</span><span class="path">${esc(c.outs[0].code)}</span>` : ''}${codes(c.errs || [])}`;
+          }
+        }
+        const cTitle = (c) =>
+          c.title ||
+          (c.form === 'Async'
+            ? c.name
+            : c.form === 'HTTP'
+              ? c.p
+                ? `${c.m} ${c.p}`
+                : ''
+              : c.form === 'gRPC'
+                ? c.svc && c.meth
+                  ? `${c.svc}.${c.meth}`
+                  : ''
+                : c.name) ||
+          'Новый контракт';
+        function marks(c, sc) {
+          const m = c.marks || {};
+          let h = '';
+          if (m.inc) h += `<span class="mk">${ic('incomplete', 'xs')}не заполнен</span>`;
+          if (m.mismatch)
+            h += `<span class="mk w">${ic('warning', 'xs')}форма ${m.mismatch}, тип связи — ${sc.edge ? sc.edge[2] : ''}</span>`;
+          if (m.notJson)
+            h += `<span class="mk w" title="Пример — не JSON">${ic('warning', 'xs')}пример — не JSON</span>`;
+          return h ? `<span class="marks">${h}</span>` : '';
+        }
+        /* шаги для схемы: {a,b,label(html),cap,dash} индексы дорожек */
+        function steps(c, sc) {
+          const S = [];
+          const fn = (b) =>
+            b && b.length
+              ? b
+                  .map((x) =>
+                    x[1]
+                      .filter((f) => !f[0].includes('.'))
+                      .map((f) => f[0])
+                      .join(', '),
+                  )
+                  .join('; ')
+              : '';
+          switch (c.form) {
+            case 'HTTP':
+              S.push({
+                a: 0,
+                b: 1,
+                label: `${c.m} ${esc(c.p) || '…'}`,
+                cap: fn(c.req.blocks.filter((b) => b[0] === 'Тело запроса')),
+              });
+              [...c.outs]
+                .sort((x, y) => x.code - y.code)
+                .forEach((o) =>
+                  S.push({
+                    a: 1,
+                    b: 0,
+                    label: `${tag(o.code, o.tone)}<span class="s">${esc(o.label)}</span>`,
+                  }),
+                );
+              break;
+            case 'gRPC': {
+              const sv = c.kind === 'server streaming' || c.kind === 'bidirectional streaming',
+                cl = c.kind === 'client streaming' || c.kind === 'bidirectional streaming';
+              S.push({
+                a: 0,
+                b: 1,
+                label: `${esc(c.meth)}(${esc(c.reqMsg)})${cl ? ' <span class="s">· поток запросов</span>' : ''}`,
+              });
+              (c.outs || []).forEach((o) =>
+                S.push({
+                  a: 1,
+                  b: 0,
+                  label: `${tag(o.code, o.tone)}${sv ? '<span class="s">поток ответов</span>' : ''}`,
+                }),
+              );
+              (c.errs || []).forEach((o) =>
+                S.push({
+                  a: 1,
+                  b: 0,
+                  label: `${tag(o.code, o.tone)}<span class="s">${esc(o.label)}</span>`,
+                }),
+              );
+              break;
+            }
+            case 'WebSocket':
+              c.msgs.forEach((m) =>
+                S.push({
+                  a: m.dir > 0 ? 0 : 1,
+                  b: m.dir > 0 ? 1 : 0,
+                  label: esc(m.n),
+                  cap: m.when || '',
+                }),
+              );
+              (c.errs || []).forEach((o) =>
+                S.push({
+                  a: 1,
+                  b: 0,
+                  label: `${tag(o.code, o.tone)}<span class="s">${esc(o.label)}</span>`,
+                }),
+              );
+              break;
+            case 'Async':
+              if (sc.chain) {
+                const pa = sc.chain.indexOf(c.from),
+                  pb = sc.chain.indexOf(c.to);
+                S.push({
+                  a: pa,
+                  b: 1,
+                  label: `${esc(c.name)} <span class="s">публикует</span>`,
+                  dash: 1,
+                });
+                S.push({
+                  a: 1,
+                  b: pb,
+                  label: `${esc(c.name)} <span class="s">читает</span>`,
+                  dash: 1,
+                });
+              } else {
+                const q = qside(sc),
+                  p = 1 - q;
+                S.push(
+                  c.role === 'pub'
+                    ? {
+                        a: p,
+                        b: q,
+                        label: `${esc(c.name)} <span class="s">@ ${esc(c.ch)} · публикует</span>`,
+                        dash: 1,
+                      }
+                    : {
+                        a: q,
+                        b: p,
+                        label: `${esc(c.name)} <span class="s">@ ${esc(c.ch)} · читает</span>`,
+                        dash: 1,
+                      },
+                );
+              }
+              break;
+            case 'Data':
+              S.push({
+                a: 0,
+                b: 1,
+                label: `${c.op} ${esc(c.obj)}`,
+                cap: fn(c.req.blocks.filter((b) => b[0] === 'Условие'))
+                  ? 'где ' + fn(c.req.blocks.filter((b) => b[0] === 'Условие'))
+                  : '',
+              });
+              (c.outs || []).forEach((o) => S.push({ a: 1, b: 0, label: `${tag(o.code, 'ok')}` }));
+              (c.errs || []).forEach((o) =>
+                S.push({
+                  a: 1,
+                  b: 0,
+                  label: `${tag(o.code, 'err')}<span class="s">${esc(o.label)}</span>`,
+                }),
+              );
+              break;
+            case 'Generic':
+              S.push({ a: 0, b: 1, label: `${esc(c.name)}`, cap: fn(c.req.blocks) });
+              (c.outs || []).forEach((o) => S.push({ a: 1, b: 0, label: tag(o.code, 'ok') }));
+              (c.errs || []).forEach((o) =>
+                S.push({
+                  a: 1,
+                  b: 0,
+                  label: `${tag(o.code, 'err')}<span class="s">${esc(o.label)}</span>`,
+                }),
+              );
+              break;
+          }
+          return S;
+        }
+        function seq(L, S, cmp) {
+          const n = L.length,
+            cols = `var(--lw) repeat(${n - 1},minmax(0,1fr) var(--lw))`;
+          const life = cmp
+            ? ''
+            : `<div class="life" aria-hidden="true">${L.map((_, i) => `<i style="grid-column:${2 * i + 1}"></i>`).join('')}</div>`;
+          const head = cmp
+            ? ''
+            : `<div class="head">${L.map((l, i) => `<div style="grid-column:${2 * i + 1}">${tile(l.k)}<b>${nm(l.k)}</b><small>${l.role}</small></div>`).join('')}</div>`;
+          const items = S.map((s, r) => {
+            const lo = Math.min(s.a, s.b),
+              hi = Math.max(s.a, s.b);
+            return `<li class="msg ${s.a > s.b ? 'rtl' : ''} ${s.dash ? 'dash' : ''}" style="grid-column:${2 * lo + 1}/${2 * hi + 2};grid-row:${r + 1}"><span class="sr">${nm(L[s.a].k)} → ${nm(L[s.b].k)}: </span><span class="lbl">${s.label}</span><span class="ln" aria-hidden="true"></span>${s.cap ? `<span class="c2">${esc(s.cap)}</span>` : ''}</li>`;
+          }).join('');
+          return `<div class="seq ${cmp ? 'cmp' : ''}" style="--cols:${cols}">${life}${head}<ol aria-label="Ход взаимодействия">${items}</ol></div>`;
+        }
+
+        /* ---------- куски детали ---------- */
+        function ftable(fields) {
+          return `<div class="tw"><table class="ft"><thead><tr><th>Поле</th><th>Тип</th><th><span title="Обязательное">Обяз.</span></th><th>Описание</th></tr></thead><tbody>${fields
+            .map(([n, t, r, d]) => {
+              const parts = n.split('.'),
+                dep = parts.length - 1,
+                last = parts.pop();
+              return `<tr><td class="fn" style="padding-left:${10 + dep * 16}px">${dep ? `<span class="par">${esc(parts.join('.'))}.</span>` : ''}${esc(last)}</td><td class="ty">${t}</td><td>${r ? `<span class="rq">${ic('check', 'xs')}<span class="sr">обязательное</span></span>` : ''}</td><td class="d">${esc(d)}</td></tr>`;
+            })
+            .join('')}</tbody></table></div>`;
+        }
+        const code = (cap, txt, warn) =>
+          `<figure class="code"><figcaption>${esc(cap)}${(() => {
+            try {
+              JSON.parse(txt);
+              return ' <span class="tag">json</span>';
+            } catch (e) {
+              return '';
+            }
+          })()}<span class="flex1"></span><button class="btn q xs" data-copy>Копировать</button></figcaption><pre tabindex="0">${esc(txt)}</pre></figure>${warn ? `<p class="note w">${ic('warning')}Пример — не JSON. Сохранение и экспорт не затронуты.</p>` : ''}`;
+        const blocks = (bs) =>
+          (bs || [])
+            .filter((b) => b[1].length)
+            .map(([h, f]) => `<div class="sub"><h4>${esc(h)}</h4>${ftable(f)}</div>`)
+            .join('');
+        function itemList(items) {
+          return items
+            .map(
+              (o) =>
+                `<div class="sub"><h4>${tag(o.code, o.tone)}<span>${esc(o.label)}</span></h4>${o.when ? `<p class="when">${esc(o.when)}</p>` : ''}${blocks(o.blocks)}${o.ex ? code('Пример тела ответа', o.ex) : ''}</div>`,
+            )
+            .join('');
+        }
+        function parts(c, sc) {
+          let h = '';
+          const reqTitle = {
+            HTTP: 'Запрос',
+            gRPC: 'Запрос',
+            Data: 'Операция',
+            Generic: 'Вход',
+            Async: 'Сообщение',
+            WebSocket: 'Сообщения',
+          }[c.form];
+          if (c.form === 'WebSocket') {
+            h += `<section class="sec"><h3>Сообщения</h3>${c.wsPath ? `<p class="when">Подключение: <code>${esc(c.wsPath)}</code></p>` : ''}${c.msgs
+              .map((m) => {
+                const L = lanes(sc);
+                const a = m.dir > 0 ? 0 : 1;
+                return `<div class="sub"><h4><code>${esc(m.n)}</code><span>${nm(L[a].k)} → ${nm(L[1 - a].k)}${m.when ? ' · ' + esc(m.when) : ''}</span></h4>${m.f ? ftable(m.f) : ''}</div>`;
+              })
+              .join('')}</section>`;
+          } else if (c.req && (c.req.blocks.some((b) => b[1].length) || c.req.ex)) {
+            h += `<section class="sec"><h3>${reqTitle}${c.req.ctype ? ` <span class="tag">${esc(c.req.ctype)}</span>` : ''}</h3>${blocks(c.req.blocks)}${c.req.ex ? code(c.form === 'Async' ? 'Пример сообщения' : 'Пример тела запроса', c.req.ex, (c.marks || {}).notJson) : ''}</section>`;
+          }
+          const oks = (c.outs || []).filter((o) => o.tone !== 'err'),
+            errs = [...(c.outs || []).filter((o) => o.tone === 'err'), ...(c.errs || [])];
+          if (c.form === 'HTTP') {
+            oks.sort((a, b) => a.code - b.code);
+            errs.sort((a, b) => a.code - b.code);
+          }
+          if (oks.length)
+            h += `<section class="sec"><h3>${c.form === 'HTTP' ? 'Ответы' : 'Результат'}</h3>${itemList(oks)}</section>`;
+          if (errs.length)
+            h += `<section class="sec"><h3>${c.form === 'Async' ? 'Ошибки обработки' : 'Ошибки'}</h3>${itemList(errs)}</section>`;
+          (c.extra || []).forEach(
+            ([t, x]) =>
+              (h += `<section class="sec"><h3>${esc(t)}</h3><p class="desc">${esc(x)}</p></section>`),
+          );
+          return h;
+        }
+        function respGrid(c, L) {
+          const r = c.resp || [];
+          if (!r.some(Boolean)) return '';
+          const cells = [L[0], L[L.length - 1]]
+            .map(
+              (l, i) =>
+                `<div><b>Отвечает ${nm(l.k)}</b>${r[i] ? `<p>${esc(r[i])}</p>` : '<p class="no">не описано</p>'}</div>`,
+            )
+            .join('');
+          return `<section class="sec"><h3>Кто за что отвечает</h3><div class="resp">${cells}</div></section>`;
+        }
+        function detailHead(c, sc) {
+          const q = sc.queue && c.form === 'Async';
+          return `<div class="dh"><h2 id="dtitle" tabindex="-1">${esc(cTitle(c))}</h2><div class="sig">${sigHtml(c, sc)}${q ? tag(c.role === 'pub' ? 'публикует' : 'читает', 'acc') : ''}${marks(c, sc)}</div>${c.desc ? `<p class="desc">${esc(c.desc)}</p>` : ''}</div>`;
+        }
+        function detailRead(c, sc) {
+          const L = lanes(sc),
+            S = steps(c, sc);
+          if (st.dv === 'A')
+            return (
+              detailHead(c, sc) +
+              `<div class="sec" style="border-top:0">${seq(L, S)}</div>` +
+              respGrid(c, L) +
+              parts(c, sc) +
+              chainJumps(c, sc)
+            );
+          if (st.dv === 'B') {
+            const a = L[0],
+              b = L[L.length - 1];
+            const from = S.filter((s) => s.a === 0),
+              to = S.filter((s) => s.a === L.length - 1 || (s.a === 1 && L.length === 3));
+            const col = (l, i, list, title, extra) =>
+              `<div class="side"><div class="pc">${tile(l.k)}<div><b>${nm(l.k)}</b><small>${l.role}</small></div></div><h3>${title}</h3>${list.map((s) => `<div class="sub"><h4 class="mono" style="font-weight:400;flex-wrap:wrap">${s.label}</h4>${s.cap ? `<p class="when">${esc(s.cap)}</p>` : ''}</div>`).join('') || '<p class="when">—</p>'}${extra}<h3>Отвечает за</h3><p class="desc">${esc((c.resp || [])[i]) || '<span class="cap">не описано</span>'}</p></div>`;
+            const reqB = c.req ? blocks(c.req.blocks) : '';
+            const outB = (c.outs || []).map((o) => blocks(o.blocks)).join('');
+            return (
+              detailHead(c, sc) +
+              `<div class="sides">${col(a, 0, from, 'Отправляет', reqB)}<div class="mid" aria-hidden="true"><span class="ln"></span><span class="ln rtl"></span></div>${col(b, 1, to, L.length === 3 ? 'Читает и отвечает' : 'Возвращает', outB)}</div>` +
+              chainJumps(c, sc)
+            );
+          }
+          /* C: справочник */
+          const outs = [...(c.outs || []), ...(c.errs || [])];
+          const tbl = outs.length
+            ? `<section class="sec"><h3>Исходы</h3><div class="tw"><table class="ft"><thead><tr><th>Код</th><th>Значение</th><th>Что делает ${nm(L[0].k)}</th></tr></thead><tbody>${outs.map((o) => `<tr><td>${tag(o.code, o.tone)}</td><td>${esc(o.label)}</td><td class="d">${esc(o.when || '')}</td></tr>`).join('')}</tbody></table></div></section>`
+            : '';
+          const rp = (c.resp || []).some(Boolean)
+            ? `<section class="sec"><h3>Кто за что отвечает</h3><div class="tw"><table class="ft"><tbody>${[L[0], L[L.length - 1]].map((l, i) => `<tr><td style="width:180px"><b>${nm(l.k)}</b><br><span class="cap">${l.role}</span></td><td>${esc(c.resp[i]) || '<span class="cap">не описано</span>'}</td></tr>`).join('')}</tbody></table></div></section>`
+            : '';
+          const c2 = {
+            ...c,
+            outs: (c.outs || []).map((o) => ({ ...o, label: o.label })),
+            errs: [],
+          };
+          return (
+            detailHead(c, sc) +
+            tbl +
+            rp +
+            parts({ ...c2, outs: c2.outs.filter((o) => o.blocks || o.ex), errs: [] }, sc) +
+            chainJumps(c, sc)
+          );
+        }
+        function chainJumps(c, sc) {
+          if (!sc.chain) return '';
+          const [a, q, b] = sc.chain;
+          return `<section class="sec"><h3>Открыть на связи</h3><p class="when">Вид цепочки только для чтения. Править сообщение — на одной из связей.</p><div class="jump"><button class="btn" data-jump="queue">${nm(a)} — ${nm(q)} ${ic('chevron-right')}</button><button class="btn" data-jump="queueB">${nm(q)} — ${nm(b)} ${ic('chevron-right')}</button></div></section>`;
+        }
+
+        /* ---------- правка ---------- */
+        let uid = 0;
+        const inp = (label, val, o = {}) => {
+          const id = 'e' + ++uid;
+          return `<div class="fld"><label for="${id}" class="${o.hide ? 'sr' : ''}">${label}</label>${o.area ? `<textarea id="${id}" class="in ${o.mono ? 'mono' : ''}" rows="${o.rows || 2}" placeholder="${esc(o.ph || '')}">${esc(val)}</textarea>` : `<input id="${id}" class="in ${o.mono ? 'mono' : ''}" value="${esc(val)}" placeholder="${esc(o.ph || '')}"${o.num ? ' inputmode="numeric"' : ''}>`}</div>`;
+        };
+        const sel = (label, val, opts, o = {}) => {
+          const id = 'e' + ++uid;
+          return `<div class="fld"><label for="${id}" class="${o.hide ? 'sr' : ''}">${label}</label><select id="${id}" class="in ${o.mono ? 'mono' : ''}">${opts.map((x) => `<option${x === val ? ' selected' : ''}>${x}</option>`).join('')}</select></div>`;
+        };
+        const segm = (label, val, opts) =>
+          `<div class="fld"><span class="l">${label}</span><div class="seg" role="radiogroup" aria-label="${esc(label)}">${opts.map((x) => `<button type="button" role="radio" aria-checked="${x === val}" aria-pressed="${x === val}" data-segpick>${esc(x)}</button>`).join('')}</div></div>`;
+        const TYPES = ['string', 'integer', 'number', 'boolean', 'object', 'array', 'any'];
+        function editFields(title, fields) {
+          return `<div class="sub"><h4>${esc(title)}</h4><div class="tw"><table class="ft"><thead><tr><th>Поле</th><th style="width:120px">Тип</th><th style="width:64px">Обяз.</th><th>Описание</th><th style="width:40px"><span class="sr">Действия</span></th></tr></thead><tbody>${fields.map(([n, t, r, d]) => `<tr><td>${inp('Имя поля', n, { hide: 1, mono: 1 })}</td><td>${sel('Тип поля', t, TYPES, { hide: 1, mono: 1 })}</td><td style="vertical-align:middle"><button class="sw" role="switch" aria-checked="${!!r}" aria-label="Обязательное: ${esc(n)}" data-sw></button></td><td>${inp('Описание поля', d, { hide: 1 })}</td><td style="vertical-align:middle"><button class="ib s" aria-label="Удалить поле ${esc(n)}" data-delrow>${ic('trash', 'xs')}</button></td></tr>`).join('')}</tbody></table></div><button class="btn q xs addq">${ic('plus', 'xs')}Добавить поле</button></div>`;
+        }
+        function detailEdit(c, sc) {
+          const L = lanes(sc);
+          uid = 0;
+          let op = '';
+          switch (c.form) {
+            case 'HTTP':
+              op = `<div class="grid2">${sel('Метод', c.m, ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'], { mono: 1 })}${inp('Путь', c.p, { mono: 1, ph: '/orders/{id}' })}</div>${c.p && !c.p.startsWith('/') ? `<p class="note w">${ic('warning')}Путь должен начинаться с /</p>` : ''}${!c.p ? `<p class="note">${ic('incomplete')}Контракт не заполнен: укажите путь. Сохранять можно и так.</p>` : ''}`;
+              break;
+            case 'gRPC':
+              op = `<div class="grid3">${inp('Сервис', c.svc, { mono: 1 })}${inp('Метод', c.meth, { mono: 1 })}${sel('Вид вызова', c.kind, ['unary', 'server streaming', 'client streaming', 'bidirectional streaming'], { mono: 1 })}</div>`;
+              break;
+            case 'WebSocket':
+              op = `<div class="grid2">${inp('Путь подключения', c.wsPath, { mono: 1 })}${inp('Начальное сообщение', c.msgs[0].n, { mono: 1 })}</div>${segm('Направление', c.msgs[0].dir > 0 ? `${nm(L[0].k)} → ${nm(L[1].k)}` : `${nm(L[1].k)} → ${nm(L[0].k)}`, [`${nm(L[0].k)} → ${nm(L[1].k)}`, `${nm(L[1].k)} → ${nm(L[0].k)}`])}`;
+              break;
+            case 'Async':
+              op = `${sc.queue ? `<p class="note inf">${ic('info')}Сообщение используется на ${c.usage} связях этой очереди — правка содержимого изменит его везде. Роль и ответственность — только этой связи.</p>` : ''}<div class="grid2">${inp('Канал', c.ch, { mono: 1 })}${inp('Имя сообщения', c.name, { mono: 1 })}</div>${sc.queue ? segm(`Роль ${nm(L[qside(sc) ? 0 : 1].k)}`, c.role === 'pub' ? 'публикует' : 'читает', ['публикует', 'читает']) : ''}`;
+              break;
+            case 'Data':
+              op = `${segm('Вид операции', c.op, ['read', 'create', 'update', 'upsert', 'delete'])}${inp('Объект данных', c.obj, { mono: 1, ph: 'orders, session:{userId}' })}`;
+              break;
+            case 'Generic':
+              op = inp('Имя операции', c.name, { mono: 1 });
+              break;
+          }
+          const common = `${inp('Название', c.title, { ph: cTitle(c) })}${inp('Описание поведения', c.desc, { area: 1, rows: 3 })}`;
+          const resp = `<div class="resp">${[L[0], L[L.length - 1]].map((l, i) => inp(`Отвечает ${nm(l.k)} (${l.role})`, (c.resp || [])[i], { area: 1, rows: 3 })).join('')}</div>`;
+          const reqBlocks =
+            c.form === 'WebSocket'
+              ? c.msgs.map((m) => editFields(`Поля ${m.n}`, m.f || [])).join('')
+              : c.req
+                ? c.req.blocks.map((b) => editFields(b[0], b[1])).join('')
+                : '';
+          const ex =
+            c.req && c.form !== 'WebSocket'
+              ? inp(
+                  c.form === 'Async' ? 'Пример сообщения' : 'Пример тела запроса',
+                  c.req.ex || '',
+                  { area: 1, rows: 5, mono: 1 },
+                ) +
+                ((c.marks || {}).notJson
+                  ? `<p class="note w">${ic('warning')}Пример — не JSON. Сохранение и экспорт не затронуты.</p>`
+                  : '')
+              : '';
+          const outs = [...(c.outs || []), ...(c.errs || [])];
+          const oc = outs
+            .map(
+              (o) =>
+                `<div class="ocard"><div class="hd"><div style="width:${c.form === 'HTTP' ? '72px' : '200px'}">${inp('Код', o.code, { hide: 1, mono: 1, num: c.form === 'HTTP' })}</div><div class="flex1">${inp('Описание исхода', o.label, { hide: 1 })}</div><button class="ib" aria-label="Удалить исход ${esc(o.code)}" data-delrow>${ic('trash')}</button></div>${(o.blocks || []).map((b) => editFields(b[0], b[1])).join('')}</div>`,
+            )
+            .join('');
+          const outTitle = {
+            HTTP: 'Ответы и ошибки',
+            gRPC: 'Ответ и статусы ошибок',
+            WebSocket: 'Ошибки',
+            Async: 'Ошибки обработки',
+            Data: 'Результат и ошибки',
+            Generic: 'Выход и ошибки',
+          }[c.form];
+          const addOut = {
+            HTTP: 'Добавить ответ',
+            gRPC: 'Добавить ошибку',
+            WebSocket: 'Добавить ошибку',
+            Async: 'Добавить ошибку обработки',
+            Data: 'Добавить ошибку',
+            Generic: 'Добавить ошибку',
+          }[c.form];
+          return `<div class="dh"><h2 id="dtitle" tabindex="-1">${esc(cTitle(c))}</h2><div class="sig">${sigHtml(c, sc)}${marks(c, sc)}</div></div>
+ <section class="sec">${op}${common}</section>
+ <section class="sec"><h3>Кто за что отвечает</h3>${resp}</section>
+ ${reqBlocks || ex ? `<section class="sec"><h3>${c.form === 'WebSocket' ? 'Сообщения' : 'Запрос'}</h3>${reqBlocks}${ex}</section>` : ''}
+ <section class="sec"><h3>${outTitle}</h3>${oc}<button class="btn q xs addq">${ic('plus', 'xs')}${addOut}</button></section>`;
+        }
+
+        /* ---------- экраны ---------- */
+        function topbar(sc) {
+          const inC = st.scr !== 'schema';
+          let crumbs = `<button class="btn" style="font-weight:500">${ic('arrow-left', 'xs')}${ic('folder')}Чат-приложение</button><span class="sl" aria-hidden="true">/</span>`;
+          crumbs += inC
+            ? `<button class="btn q crumb" data-toschema title="Вернуться к схеме">Обзор системы</button>`
+            : `<span class="crumb">Обзор системы</span>`;
+          if (inC) {
+            crumbs +=
+              `<span class="sl" aria-hidden="true">/</span>` +
+              (st.scr === 'detail'
+                ? `<button class="btn q crumb" data-tolist>${esc(selTitle(sc))}</button><span class="sl" aria-hidden="true">/</span><span class="crumb" aria-current="page">${esc(cTitle(sc.cs[st.i]))}</span>`
+                : `<span class="crumb" aria-current="page">${esc(selTitle(sc))}</span>`);
+          }
+          const undoDis = inC && !st.undo;
+          return `<header class="top"><nav aria-label="Путь" style="display:flex;align-items:center;gap:10px;min-width:0">${crumbs}</nav><div class="flex1"></div>
+ <button class="ib" aria-label="Отменить" ${undoDis ? 'disabled title="Следующий шаг отмены — на схеме. Вернитесь к схеме, чтобы отменить его"' : ''} data-undo>${ic('undo')}</button><button class="ib" aria-label="Повторить" disabled>${ic('redo')}</button>
+ <button class="btn">${ic('save')}Сохранить</button><button class="btn pri">${ic('export')}Экспорт</button><button class="ib" aria-label="Настройки">${ic('settings')}</button></header>`;
+        }
+        function schemaScreen(sc) {
+          const ks = sc.chain || sc.edge.slice(0, 2);
+          const xs = ks.length === 3 ? [60, 330, 600] : [110, 520],
+            y = 200;
+          const nodes = ks
+            .map(
+              (k, i) =>
+                `<div class="nd" style="left:${xs[i]}px;top:${y}px">${tile(k)}<span><b>${nm(k)}</b><small>${N[k][1]}</small></span></div>`,
+            )
+            .join('');
+          const t = sc.chain ? 'Async' : sc.edge[2];
+          const dash = t === 'Async';
+          const edges = ks
+            .slice(1)
+            .map((k, i) => {
+              const x1 = xs[i] + 184,
+                x2 = xs[i + 1];
+              return `<svg style="position:absolute;left:${x1}px;top:${y + 28}px;overflow:visible" width="${x2 - x1}" height="8" aria-hidden="true"><line x1="0" y1="4" x2="${x2 - x1 - 6}" y2="4" stroke="var(--accent)" stroke-width="2" ${dash ? 'stroke-dasharray="6 6"' : ''}/><path d="M${x2 - x1 - 8} -1 L${x2 - x1} 4 L${x2 - x1 - 8} 9z" fill="var(--accent)"/>${t === 'WebSocket' ? '<path d="M8 -1 L0 4 L8 9z" fill="var(--accent)"/>' : ''}</svg><div class="elbl" style="left:${x1}px;width:${x2 - x1}px;top:${y + 8}px">${t}</div>`;
+            })
+            .join('');
+          const left = `<aside class="left"><h2>Схемы</h2><button class="li" aria-current="true">${ic('sheet')}Обзор системы</button><button class="li">${ic('sheet')}Обмен сообщениями</button><h2 style="margin-top:12px">Узлы</h2><p class="cap" style="margin:0">Перетащите узел на лист</p></aside>`;
+          return `<div class="body">${left}<main class="sheet-area" aria-label="Лист">${edges}${nodes}</main>${inspector(sc)}</div>`;
+        }
+        function inspector(sc) {
+          if (sc.chain) {
+            return `<aside class="insp" aria-label="Свойства"><p style="margin:0;font-size:15px;font-weight:600">Выбрано: 2 связи</p>
+  <button class="entry2" data-go aria-label="Контракты ${esc(selTitle(sc))}">${ic('contracts')}<span class="flex1"><b>Контракты</b><small>${esc(selTitle(sc))}</small></span>${ic('chevron-right')}</button>
+  <p class="cap" style="margin:0">Только общие сообщения этих двух участников: один публикует, другой читает.</p>
+  <div class="foot"><button class="btn dg">Удалить выбранное</button></div></aside>`;
+          }
+          const [a, b, t, name] = sc.edge,
+            n = sc.cs.length;
+          return `<aside class="insp" aria-label="Свойства">
+ <div class="ph"><span class="tile s32" style="--c:var(--muted);background:var(--field)">${ic('export').replace('class="i ', 'class="i r ')}</span><div><h2>${esc(name || 'Связь без названия')}</h2><span>Выбранная связь</span></div></div>
+ <button class="btn entry" data-go aria-label="Контракты (${n})">${ic('contracts')}Контракты<span class="cnt ${n ? '' : 'z'}" aria-hidden="true">${n}</span>${ic('chevron-right')}</button>
+ <div class="fld"><label for="it">Тип</label><select id="it" class="in"><option>${t}</option></select></div>
+ <div class="fld"><label for="inm">Название</label><input id="inm" class="in" value="${esc(name || '')}"></div>
+ <div class="fld"><label for="ids">Описание</label><textarea id="ids" class="in" rows="2"></textarea></div>
+ <div class="fld"><span class="l">Откуда</span><button class="end">${ic(N[a][1])}${nm(a)}</button></div>
+ <div class="fld"><span class="l">Куда</span><button class="end">${ic(N[b][1])}${nm(b)}</button></div>
+ <p class="cap" style="margin:0">Двойной щелчок по линии или клик по кружку добавляет излом.</p>
+ <div class="foot"><button class="btn dg">Удалить связь</button></div></aside>`;
+        }
+        function rowHtml(c, i, sc) {
+          const L = lanes(sc);
+          let inner;
+          if (st.lv === 'A')
+            inner = `<span class="sig">${sigHtml(c, sc)}</span>${marks(c, sc)}<span class="ttl">${c.title ? esc(c.title) : ''}</span>`;
+          else if (st.lv === 'C')
+            inner = `<span class="ttl">${esc(cTitle(c))}</span><span class="sig">${sigHtml(c, sc)}${marks(c, sc)}</span>`;
+          else {
+            const S = steps(c, sc);
+            const comp =
+              S.length > 2 && !sc.chain
+                ? [
+                    S[0],
+                    {
+                      a: S[1].a,
+                      b: S[1].b,
+                      label: S.slice(1)
+                        .map((s) => s.label.replace(/<span class="s">.*?<\/span>/g, ''))
+                        .join(' '),
+                    },
+                  ]
+                : S;
+            inner = `<span class="ttl">${esc(cTitle(c))} ${marks(c, sc)}</span>${seq(
+              L,
+              comp.map((s) => ({ ...s, cap: '' })),
+              1,
+            )}`;
+          }
+          const ro = !!sc.chain;
+          return `<li><button class="rowb ${st.lv === 'A' ? '' : st.lv.toLowerCase()}" data-open="${i}" aria-label="${esc(cTitle(c))}">${inner}</button>${ro ? '' : `<span class="acts"><button class="ib s" aria-label="Дублировать ${esc(cTitle(c))}" data-dup="${i}">${ic('copy', 'xs')}</button><button class="ib s" aria-label="Удалить ${esc(cTitle(c))}" data-del="${i}">${ic('trash', 'xs')}</button></span>`}</li>`;
+        }
+        function partiesHead(sc) {
+          const L = lanes(sc);
+          const pc = (l) =>
+            `<div class="pc">${tile(l.k)}<div><b>${nm(l.k)}</b><small>${N[l.k][1]} · ${l.role}</small></div></div>`;
+          if (sc.chain)
+            return `<div class="sh"><div class="parties three">${pc(L[0])}<div class="link"><span class="t">Async</span><span class="ln dash" style="width:100%"></span></div>${pc(L[1])}<div class="link"><span class="t">Async</span><span class="ln dash" style="width:100%"></span></div>${pc(L[2])}</div></div>`;
+          const t = sc.edge[2];
+          return `<div class="sh"><div class="parties">${pc(L[0])}<div class="link"><span class="t">${t}</span><span class="ln ${t === 'Async' ? 'dash' : ''} ${t === 'WebSocket' ? 'both' : ''}" style="width:100%"></span><span class="cap">${esc(sc.edge[3] || '')}</span></div>${pc(L[1])}</div></div>`;
+        }
+        function listScreen(sc) {
+          const n = sc.cs.length,
+            ro = !!sc.chain;
+          const bar = `<div class="bar"><button class="btn q" data-toschema>${ic('arrow-left')}К схеме</button><div class="flex1"></div>${ro ? `<span class="ro">только чтение</span>` : sc.queue ? `<button class="btn pri" data-addq>${ic('plus')}Добавить сообщение</button>` : `<button class="btn pri" data-add>${ic('plus')}Добавить контракт</button>`}</div>`;
+          let body;
+          if (!n) {
+            body = sc.chain
+              ? `<div class="empty">${ic('contracts')}<h2>У этих участников нет общих сообщений через очередь</h2><p>Общее сообщение — то, что один участник публикует, а другой читает.</p><div class="jump"><button class="btn">Контракты ${nm(sc.chain[0])} — ${nm(sc.chain[1])}</button><button class="btn">Контракты ${nm(sc.chain[1])} — ${nm(sc.chain[2])}</button></div></div>`
+              : `<div class="empty"><span class="tile s32" style="--c:var(--accent)">${ic('contracts')}</span><h2>Контрактов пока нет</h2><p>${emptyLine(sc.edge[2])}</p><button class="btn pri" data-add>${ic('plus')}Добавить контракт</button></div>`;
+          } else if (sc.queue) {
+            const g = (r) => sc.cs.map((c, i) => [c, i]).filter(([c]) => c.role === r);
+            const grp = (r, t) => {
+              const x = g(r);
+              return `<div class="grp">${t}<span>${x.length}</span></div><ul class="cl" aria-label="${t}">${x.map(([c, i]) => rowHtml(c, i, sc)).join('') || '<li class="cap" style="padding:8px 12px">нет</li>'}</ul>`;
+            };
+            body = `<div class="lh"><h2>${cntText(sc, n)}</h2><span class="cap">Другие участники ${nm(sc.edge[qside(sc)])} здесь не показаны</span></div>${st.lv === 'B' ? lanesHead(sc) : ''}${grp('pub', 'Публикует')}${grp('sub', 'Читает')}`;
+          } else {
+            body = `<div class="lh"><h2>${cntText(sc, n)}</h2>${sc.chain ? '<span class="cap">Только общие: один публикует, другой читает</span>' : ''}</div>${st.lv === 'B' ? lanesHead(sc) : ''}<ul class="cl" aria-label="Контракты">${sc.cs.map((c, i) => rowHtml(c, i, sc)).join('')}</ul>`;
+          }
+          return `<div class="body"><main class="cv" aria-label="Контракты"><div class="sheet">${bar}${partiesHead(sc)}${body}</div></main></div>`;
+        }
+        const lanesHead = (sc) =>
+          `<div class="lanes-h" aria-hidden="true">${lanes(sc)
+            .map((l) => `<span>${nm(l.k)}</span>`)
+            .join('')}</div>`;
+        const emptyLine = (t) =>
+          ({
+            HTTP: 'HTTP-контракт — один запрос (метод и путь) и все его ответы и ошибки.',
+            gRPC: 'Контракт gRPC — вызов метода сервиса: сообщение запроса, ответ и статусы ошибок.',
+            WebSocket: 'Контракт WebSocket — обмен: начальное сообщение и ответы на него.',
+            Async: 'Контракт Async — одно сообщение или событие: имя, канал и полезная нагрузка.',
+            Data: 'Контракт Data — операция с хранилищем: что читается или пишется и что возвращается.',
+            Generic: 'Контракт Generic — операция в общем виде: вход, выход и ошибки.',
+          })[t];
+        function detailScreen(sc) {
+          const c = sc.cs[st.i],
+            n = sc.cs.length,
+            ro = !!sc.chain;
+          const bar = `<div class="bar"><button class="btn q" data-tolist>${ic('arrow-left')}К списку</button><button class="ib" aria-label="Предыдущий контракт" data-prev ${st.i ? '' : 'disabled'}>${ic('chevron-left')}</button><span class="pos">${st.i + 1} из ${n}</span><button class="ib" aria-label="Следующий контракт" data-next ${st.i < n - 1 ? '' : 'disabled'}>${ic('chevron-right')}</button><div class="flex1"></div>
+ ${ro ? '<span class="ro">только чтение</span>' : st.edit ? `<button class="ib" aria-label="Дублировать" data-dup="${st.i}">${ic('copy')}</button><button class="ib" aria-label="Удалить контракт" data-del="${st.i}">${ic('trash')}</button><button class="btn pri" data-edit>${ic('check')}Готово</button>` : `<button class="ib" aria-label="Дублировать" data-dup="${st.i}">${ic('copy')}</button><button class="ib" aria-label="Удалить контракт" data-del="${st.i}">${ic('trash')}</button><button class="btn" data-edit>${ic('edit')}Изменить</button>`}</div>`;
+          return `<div class="body"><main class="cv" aria-label="Контракт"><div class="sheet">${bar}${st.edit ? detailEdit(c, sc) : detailRead(c, sc)}</div></main></div>`;
+        }
+        function statusbar(sc) {
+          const inC = st.scr !== 'schema';
+          return `<footer class="status"><span class="ok">${ic('check', 'xs')}Сохранено</span><span style="display:inline-flex;align-items:center;gap:8px">Автосохранение<button class="sw" role="switch" aria-checked="true" aria-label="Автосохранение" data-sw></button></span>${inC ? `<span>${sc.cs.length ? cntText(sc, sc.cs.length) : ''}</span>` : '<span>8 узлов</span><span>6 связей</span>'}<div class="flex1"></div><span role="status" class="ann">${st.ann ? esc(st.ann) + (st.undo ? ' <button class="btn q xs" data-undo>Отменить</button>' : '') : ''}</span>${inC ? `<span class="cap">Esc — ${st.scr === 'detail' ? 'к списку' : 'к схеме'}</span>` : '<span>100%</span>'}</footer>`;
+        }
+        function dialog(sc) {
+          if (!st.dlg) return '';
+          const opts = [
+            ['Новое сообщение', 'Пустое: канал, имя и роль заполните сами'],
+            ['StockReserved @ stock', 'Уже описано на другой связи этой очереди'],
+            ['OrderShipped @ orders', 'Уже описано на другой связи этой очереди'],
+          ];
+          return `<div class="scrim"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgt"><h2 id="dlgt">Добавить сообщение</h2><p class="cap" style="margin:0">Сообщения ${nm(sc.edge[qside(sc)])}, описанные на других её связях. Участники не показываются.</p><div role="radiogroup" aria-label="Сообщение" style="display:flex;flex-direction:column;gap:6px">${opts.map((o, i) => `<button class="rc" role="radio" aria-checked="${st.pick === i}" data-pick="${i}"><span class="dot"></span><span><b class="${i ? 'mono' : ''}">${o[0]}</b><small>${o[1]}</small></span></button>`).join('')}</div><div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn" data-dlgx>Отмена</button><button class="btn pri" data-dlgok>Добавить</button></div></div></div>`;
+        }
+
+        /* ---------- сравнение ---------- */
+        const NOTE = {
+          l: {
+            A: [
+              [
+                'Плюсы',
+                'Плотнее всего: 40 px на строку. Читается как оглавление API: запрос → исходы цветными кодами.',
+              ],
+              [
+                'Минусы',
+                'Название вторично, серым справа. Два контракта на один путь различаются только кодами и названием.',
+              ],
+              [
+                '200 шт.',
+                '≈ 15 строк на экране, прокрутка ≈ 8000 px, меньше всего DOM (NFR-02, NFR-09).',
+              ],
+              [
+                'Цепочка',
+                'Строка «OrderCreated @ orders · Order Service → Billing»: направление текстом, без картинки.',
+              ],
+            ],
+            B: [
+              [
+                'Плюсы',
+                'Нагляднее всего: каждая строка — «запрос → ответ» стрелками между сторонами.',
+              ],
+              [
+                'Минусы',
+                'Строка в 2–3 раза выше A, на каждой строке рисуются стрелки — больше DOM. HTTP с 10 кодами — перегруженная стрелка.',
+              ],
+              ['200 шт.', '≈ 6 строк на экране, прокрутка в 2,5 раза длиннее A.'],
+              ['Цепочка', 'Лучше всех: путь через очередь виден стрелками publish → read.'],
+            ],
+            C: [
+              [
+                'Плюсы',
+                'Название первым — удобно, когда названия содержательные («Выдача по паролю» / «Обновление токена»).',
+              ],
+              [
+                'Минусы',
+                'Вдвое выше A. Без названий заголовок повторяет подпись (для очереди так почти всегда).',
+              ],
+              ['200 шт.', '≈ 8 строк на экране, прокрутка вдвое длиннее A.'],
+              ['Цепочка', 'Как A, но имя сообщения дублируется: заголовок и подпись.'],
+            ],
+          },
+          d: {
+            A: [
+              [
+                'Плюсы',
+                'Направление и все исходы видны без чтения полей; ответственность стоит под своей стороной; одна схема на все 6 форм и цепочку.',
+              ],
+              ['Минусы', 'Длиннее остальных на высоту схемы: ≈ 60 px + 32 px на каждый исход.'],
+              ['200 шт.', 'Не влияет: деталь одна; переход ‹ › к соседнему контракту.'],
+              ['Цепочка', 'Три дорожки: участник → очередь → участник, publish и read пунктиром.'],
+            ],
+            B: [
+              [
+                'Плюсы',
+                'Всё сгруппировано по сторонам: что отправляет, что получает, за что отвечает.',
+              ],
+              [
+                'Минусы',
+                'Таблицы полей в полколонки тесные. WebSocket (сообщения в обе стороны) раскладывается плохо.',
+              ],
+              ['200 шт.', 'Не влияет.'],
+              ['Цепочка', 'Средняя сторона — очередь — пропадает; путь через неё не виден.'],
+            ],
+            C: [
+              [
+                'Плюсы',
+                'Компактно и привычно, как Swagger/OpenAPI: таблица исходов «код — значение — что делает инициатор».',
+              ],
+              [
+                'Минусы',
+                'Не схематично: направление исходов не видно — расходится со словами владельца.',
+              ],
+              ['200 шт.', 'Не влияет.'],
+              [
+                'Цепочка',
+                'Исходов нет — остаются заголовок, поля и пример; путь через очередь только текстом.',
+              ],
+            ],
+          },
+        };
+        const REC = {
+          l: 'Рекомендую <b>A</b>: минималистично, держит 200 контрактов; «картинка» живёт в детали. B — если нужна схема прямо в списке (сильнее всего на цепочке).',
+          d: 'Рекомендую <b>A</b>: поведение и исходы видны сразу, ответственность — под своей стороной, работает для всех форм и цепочки.',
+        };
+        const DS = {
+          http: 'HTTP-связь',
+          queue: 'Связь с очередью',
+          chain: 'Цепочка через очередь',
+        };
+        let cm = { sc: 'http', t: 'dark', mode: 'side', one: 'A' };
+        const cols = (kind, fn) =>
+          ['A', 'B', 'C']
+            .map((v) => {
+              const meta = kind === 'l' ? LV[v] : DV[v];
+              return `<div class="col ${v === 'A' ? 'rec' : ''} ${cm.one === v ? 'on' : ''}"><h3>Вариант ${v} · ${meta[0]} <span>${meta[1]}</span></h3><div class="frag">${fn(v)}</div><ul class="pm">${NOTE[kind][v].map(([a, b]) => `<li><b>${a}</b><span>${b}</span></li>`).join('')}</ul></div>`;
+            })
+            .join('');
+        function draw() {
+          document.getElementById('page').dataset.t = cm.t;
+          const sc = SC[cm.sc];
+          st.scr = 'list';
+          st.edit = false;
+          st.i = 0;
+          st.sc = cm.sc;
+          const gl = document.getElementById('gl'),
+            gd = document.getElementById('gd');
+          gl.className = 'cmpg' + (cm.mode === 'one' ? ' one' : '');
+          gd.className = gl.className;
+          gl.innerHTML = cols('l', (v) => {
+            st.lv = v;
+            return listScreen(sc);
+          });
+          gd.innerHTML = cols('d', (v) => {
+            st.dv = v;
+            st.scr = 'detail';
+            return detailScreen(sc);
+          });
+          document.getElementById('recl').innerHTML = REC.l;
+          document.getElementById('recd').innerHTML = REC.d;
+          const segB = (key, list, val) =>
+            `<div class="seg" role="group">${list.map(([v, l]) => `<button type="button" aria-pressed="${v === val}" data-${key}="${v}">${l}</button>`).join('')}</div>`;
+          document.getElementById('ctl').innerHTML =
+            `<div class="row"><span class="lab">Данные</span>${segB('c-sc', Object.entries(DS), cm.sc)}</div>
+ <div class="row"><span class="lab">Тема</span>${segB(
+   'c-t',
+   [
+     ['dark', 'Тёмная'],
+     ['light', 'Светлая'],
+   ],
+   cm.t,
+ )}</div>
+ <div class="row"><span class="lab">Показ</span>${segB(
+   'c-mode',
+   [
+     ['side', 'Рядом'],
+     ['one', 'По одному'],
+   ],
+   cm.mode,
+ )}${
+   cm.mode === 'one'
+     ? segB(
+         'c-one',
+         [
+           ['A', 'Вариант A'],
+           ['B', 'Вариант B'],
+           ['C', 'Вариант C'],
+         ],
+         cm.one,
+       )
+     : ''
+ }</div>`;
+        }
+        document.addEventListener('click', (e) => {
+          const t = e.target.closest('button');
+          if (!t) return;
+          const d = t.dataset;
+          const k = ['cSc', 'cT', 'cMode', 'cOne'].find((x) => x in d);
+          if (k) {
+            cm[{ cSc: 'sc', cT: 't', cMode: 'mode', cOne: 'one' }[k]] = d[k];
+            draw();
+            const b = document.querySelector(
+              `#ctl [data-${k.replace(/[A-Z]/, (m) => '-' + m.toLowerCase())}="${d[k]}"]`,
+            );
+            if (b) b.focus();
+            return;
+          }
+          if ('copy' in d) {
+            const pre = t.closest('figure').querySelector('pre');
+            try {
+              navigator.clipboard.writeText(pre.textContent).then(
+                () => {
+                  t.textContent = 'Скопировано';
+                },
+                () => {},
+              );
+            } catch (err) {}
+          }
+        });
+        draw();
+      }
+    </script>
+  </body>
+</html>
