@@ -1067,6 +1067,28 @@ function hairpins(points: readonly Point[]): string[] {
   return found;
 }
 
+/** How many pairs of legs that do not follow one another cross at a point inside both of them (SSD-436). */
+function crossings(points: readonly Point[]): number {
+  let count = 0;
+  for (let i = 1; i < points.length; i++) {
+    for (let j = i + 2; j < points.length; j++) {
+      const [a, b, c, d] = [points[i - 1]!, points[i]!, points[j - 1]!, points[j]!];
+      const [h0, h1, v0, v1] = a.y === b.y ? [a, b, c, d] : [c, d, a, b];
+      if (
+        h0.y === h1.y &&
+        v0.x === v1.x &&
+        v0.x > Math.min(h0.x, h1.x) &&
+        v0.x < Math.max(h0.x, h1.x) &&
+        h0.y > Math.min(v0.y, v1.y) &&
+        h0.y < Math.max(v0.y, v1.y)
+      ) {
+        count++;
+      }
+    }
+  }
+  return count;
+}
+
 describe('orthogonalPath does not go out and back along two legs closer than a grid step (SSD-380)', () => {
   const lineOf = (points: readonly Point[]) => points.map((p) => `${p.x},${p.y}`).join(' ');
 
@@ -1162,6 +1184,27 @@ describe('orthogonalPath does not go out and back along two legs closer than a g
     // a grid step apart is not a hairpin; legs one on the other are P3, not this
     expect(hairpins(pointsOf('0,0 0,100 12,100 12,0'))).toEqual([]);
     expect(hairpins(pointsOf('0,0 0,100 0,50'))).toEqual([]);
+  });
+
+  // SSD-436: the line the search gives here crosses itself twice; the leg moved off the hairpin made it four
+  it('the leg is not moved off a hairpin when that makes the line cross itself more often', () => {
+    const source = handleAnchor({ x: 0, y: 0 }, 'right' as never);
+    const target = handleAnchor({ x: -481, y: -55 }, 'left' as never);
+    const bends = [
+      { x: -152.5, y: -15.5 },
+      { x: 193, y: 11 },
+    ];
+    const { points } = orthogonalPath(source, target, bends);
+    expect(crossings(points)).toBe(2);
+    // the legs 193 and 190 stay a hairpin: the step would cost two more crossings
+    expect(hairpins(points)).not.toEqual([]);
+  });
+
+  it('the oracle counts crossings of legs that do not follow one another', () => {
+    // a plus: the first and the third leg cross; legs that follow one another and legs that only touch do not
+    expect(crossings(pointsOf('0,0 20,0 20,20 10,20 10,-10'))).toBe(1);
+    expect(crossings(pointsOf('0,0 20,0 20,20 0,20'))).toBe(0);
+    expect(crossings(pointsOf('0,0 20,0 20,20 10,20 10,0'))).toBe(0);
   });
 
   it('two bends a hair apart keep both of them on the line: the line does not give up a bend for the step', () => {

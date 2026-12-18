@@ -659,7 +659,9 @@ function routed(
   return separated(
     simplify(way.map((s) => at(Math.floor(s / 4) % total))),
     bends,
-    solid ? boxes : [],
+    // on the grid without the nodes the search ignores them, but a leg that `separated` moves must not
+    // be moved into one: the line would then be thrown away for another, with crossings
+    solid ? boxes : bodiesOf(source, target),
   );
 }
 
@@ -746,9 +748,35 @@ function touches(points: readonly Point[]): number {
   return count;
 }
 
+/** How many pairs of legs that do not follow one another cross at a point inside both of them. */
+function crossings(points: readonly Point[]): number {
+  let count = 0;
+  for (let i = 1; i < points.length; i++) {
+    for (let j = i + 2; j < points.length; j++) {
+      const a = points[i - 1]!;
+      const b = points[i]!;
+      const c = points[j - 1]!;
+      const d = points[j]!;
+      const [h0, h1, v0, v1] = a.y === b.y ? [a, b, c, d] : [c, d, a, b];
+      if (
+        h0.y === h1.y &&
+        v0.x === v1.x &&
+        v0.x > Math.min(h0.x, h1.x) &&
+        v0.x < Math.max(h0.x, h1.x) &&
+        h0.y > Math.min(v0.y, v1.y) &&
+        h0.y < Math.max(v0.y, v1.y)
+      ) {
+        count++;
+      }
+    }
+  }
+  return count;
+}
+
 /**
  * What a line has that is wrong with it besides hairpins: whether it runs over itself, how many of its
- * legs go through a box, how many of the bends it does not pass, and how often it touches itself.
+ * legs go through a box, how many of the bends it does not pass, how often it touches itself and how
+ * many times it crosses itself. `separated` compares the counts one by one, so the order does not matter.
  */
 function flaws(points: readonly Point[], bends: readonly Point[], boxes: readonly Box[]): number[] {
   return [
@@ -756,6 +784,7 @@ function flaws(points: readonly Point[], bends: readonly Point[], boxes: readonl
     points.filter((b, i) => i > 0 && boxes.some((box) => crosses(box, points[i - 1]!, b))).length,
     bends.filter((p) => !lies(points, p)).length,
     touches(points),
+    crossings(points),
   ];
 }
 
@@ -766,8 +795,8 @@ const MOST_MOVES = 8;
  * The line without its hairpins (see `hairpins`): of the two legs of the first one, the leg that leaves
  * the fewest hairpins, then the shortest line, is moved sideways until it is a grid step from the other.
  * A line without a hairpin is returned as it is. A leg is moved only when the line then breaks nothing
- * that it did not break before (it does not run over itself, nor through the `boxes`, nor touch itself
- * more, and passes every bend it passed), and when the line has then fewer hairpins; otherwise the line
+ * that it did not break before (it does not run over itself, nor through the `boxes`, nor touch or cross
+ * itself more, and passes every bend it passed), and when the line has then fewer hairpins; otherwise the line
  * stays as it was, a hairpin and all: P1 to P4 are worth more than the step.
  */
 function separated(points: Point[], bends: readonly Point[], boxes: readonly Box[]): Point[] {
