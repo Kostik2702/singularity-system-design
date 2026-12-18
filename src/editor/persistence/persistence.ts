@@ -1,5 +1,8 @@
 import type { SchemaFile } from '../../model';
+import type { ContractsFile } from '../../model/contracts';
+import type { PersistableState, SchemaOnlyStore } from './persistable-store';
 import type { PersistableStore } from './persistable-store';
+import { schemaOnlyParts } from './schema-only-store';
 import { createScheduler } from './scheduler';
 import { deriveStatus, type PersistenceStatus } from './status';
 import { createWriter } from './writer';
@@ -14,6 +17,19 @@ export type CloseResult = { ok: true } | { ok: false; error: Error };
 
 export interface PersistenceOptions {
   store: PersistableStore;
+  /** Write one part. Never called concurrently with each other or with themselves; in a cycle the schema goes first. */
+  saveSchema: (schema: SchemaFile) => Promise<unknown>;
+  saveContracts: (doc: ContractsFile) => Promise<unknown>;
+  /** Read at the moment of every decision, not once. */
+  getAutosave: () => boolean;
+}
+
+/**
+ * Persistence of a store that holds a schema only (the editor store before the contracts part):
+ * the same behaviour as `PersistenceOptions` with the contracts part absent.
+ */
+export interface SchemaOnlyPersistenceOptions {
+  store: SchemaOnlyStore;
   /** Writes one schema. Never called concurrently with itself. */
   save: (schema: SchemaFile) => Promise<unknown>;
   /** Read at the moment of every decision, not once. */
@@ -40,7 +56,10 @@ export interface Persistence {
    * (autosave off, or the write failed). Resolves to true when nothing is left unsaved. Never rejects.
    */
   saveAll(): Promise<boolean>;
+  /** Some part is unsaved or a write is running over an unsaved state. */
   hasUnsavedChanges(): boolean;
+  /** There are no unsaved changes of the contracts and no write of them is running. */
+  contractsSettled(): boolean;
   /** Calls `listener` after every change of `status` or `lastError`. Returns the unsubscribe function. */
   subscribe(listener: () => void): () => void;
   /** Drops the store subscription, the timer and the listeners. A running write is not cancelled. */
@@ -55,15 +74,31 @@ export interface Persistence {
   close(): Promise<CloseResult>;
 }
 
-export function createPersistence(options: PersistenceOptions): Persistence {
-  const { store, save, getAutosave } = options;
+const contractsDoc = (state: PersistableState) =>
+  state.contracts.kind === 'ready' ? state.contracts.doc : null;
+
+/** A part of the document moved: another reference or another revision. */
+const changed = (state: PersistableState, prev: PersistableState) =>
+  state.schema !== prev.schema ||
+  state.schemaRev !== prev.schemaRev ||
+  contractsDoc(state) !== contractsDoc(prev) ||
+  state.contractsRev !== prev.contractsRev;
+
+export function createPersistence(options: PersistenceOptions): Persistence;
+export function createPersistence(options: SchemaOnlyPersistenceOptions): Persistence;
+export function createPersistence(
+  options: PersistenceOptions | SchemaOnlyPersistenceOptions,
+): Persistence {
+  const { getAutosave } = options;
 
   let status: PersistenceStatus = 'saved';
   const listeners = new Set<() => void>();
 
-  const writer = createWriter({ store, save });
+  const { store, saveSchema, saveContracts } =
+    'save' in options ? schemaOnlyParts(options) : options;
+  const writer = createWriter({ store, saveSchema, saveContracts });
 
-  const isDirty = () => store.getState().isDirty || writer.diskStale;
+  const isDirty = () => writer.unsaved;
 
   const refresh = () => {
     if (writer.inFlight === null && !isDirty()) writer.clearError();
@@ -88,8 +123,12 @@ export function createPersistence(options: PersistenceOptions): Persistence {
   const unsubscribe = store.subscribe((state, prev) => {
     if (scheduler.disposed) return;
     // the only change of the epoch is a replaced schema
-    if (state.schemaEpoch !== prev.schemaEpoch) writer.forgetStale();
-    if (state.schema !== prev.schema) scheduler.schemaChanged();
+    if (state.schemaEpoch !== prev.schemaEpoch) writer.forgetStale('schema');
+    // a contracts document that is not loaded has no disk state to compare with
+    if (state.contracts.kind !== 'ready') writer.forgetStale('contracts');
+    // a new reference with the same revision (a reconciliation, a sweep) restarts the quiet period too,
+    // but it writes nothing: the timer writes only when `isDirty`
+    if (changed(state, prev)) scheduler.schemaChanged();
     refresh();
   });
 
@@ -122,6 +161,7 @@ export function createPersistence(options: PersistenceOptions): Persistence {
       return !isDirty();
     },
     hasUnsavedChanges: isDirty,
+    contractsSettled: () => writer.contractsSettled,
     subscribe: (listener) => {
       listeners.add(listener);
       return () => {

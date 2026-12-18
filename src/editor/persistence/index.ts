@@ -5,5 +5,12 @@ export {
   type Persistence,
   type PersistenceOptions,
   type PersistenceStatus,
+  type SchemaOnlyPersistenceOptions,
 } from './persistence';
-export type { PersistableState, PersistableStore } from './persistable-store';
+export type {
+  PersistableState,
+  PersistableStore,
+  PersistedPart,
+  SchemaOnlyState,
+  SchemaOnlyStore,
+} from './persistable-store';

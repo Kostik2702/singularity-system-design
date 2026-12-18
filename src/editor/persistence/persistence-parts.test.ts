@@ -1,0 +1,737 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { SchemaFile } from '../../model';
+import { emptyContractsFile, type ContractsFile } from '../../model/contracts';
+import { blankSchema } from '../../model/fixtures';
+import type { PersistableState, PersistableStore, PersistedPart } from './persistable-store';
+import { AUTOSAVE_DELAY_MS, createPersistence } from './persistence';
+import { createWriter } from './writer';
+
+/**
+ * A store with two parts and nothing of the editor core: the test says what moved. A part is saved
+ * by `markSaved(part)`, as the core store will do it; edits bump the revision of the part, a
+ * "sweep" (an index reconciliation, an orphan clean-up) replaces the reference and keeps the revision.
+ */
+function partsStore(phase: PersistableState['contracts']['kind'] = 'ready') {
+  const first = blankSchema({ name: 'v0' });
+  const firstDoc = emptyContractsFile('s');
+  let state: PersistableState = {
+    schema: first,
+    contracts: phase === 'ready' ? { kind: 'ready', doc: firstDoc } : { kind: phase },
+    schemaDirty: false,
+    contractsDirty: false,
+    schemaEpoch: 0,
+    schemaRev: 0,
+    contractsRev: 0,
+    markSaved: (part) => {
+      if (part === 'schema') set({ schemaDirty: false });
+      else set({ contractsDirty: false });
+      marked.push(part);
+    },
+  };
+  const marked: PersistedPart[] = [];
+  const listeners = new Set<(s: PersistableState, p: PersistableState) => void>();
+  const set = (patch: Partial<PersistableState>) => {
+    const prev = state;
+    state = { ...state, ...patch };
+    for (const l of [...listeners]) l(state, prev);
+  };
+  const store: PersistableStore = {
+    getState: () => state,
+    subscribe: (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+  };
+  const doc = (): ContractsFile => {
+    if (state.contracts.kind !== 'ready') throw new Error('not ready');
+    return state.contracts.doc;
+  };
+  return {
+    store,
+    marked,
+    set,
+    get: () => state,
+    editSchema: (name = `v${state.schemaRev + 1}`) =>
+      set({
+        schema: { ...state.schema, name },
+        schemaDirty: true,
+        schemaRev: state.schemaRev + 1,
+      }),
+    sweepSchema: () => set({ schema: { ...state.schema } }),
+    editContracts: () =>
+      set({
+        contracts: { kind: 'ready', doc: { ...doc() } },
+        contractsDirty: true,
+        contractsRev: state.contractsRev + 1,
+      }),
+    sweepContracts: () => set({ contracts: { kind: 'ready', doc: { ...doc() } } }),
+    setPhase: (kind: 'unloaded' | 'loading' | 'blocked') => set({ contracts: { kind } }),
+  };
+}
+
+interface Call {
+  part: PersistedPart;
+  arg: SchemaFile | ContractsFile;
+  resolve(): void;
+  reject(error: unknown): void;
+}
+
+const done = new WeakSet<Call>();
+
+/** Both save functions, finished by hand; `log` is the order of the calls, `maxActive` the overlap. */
+function saves() {
+  const calls: Call[] = [];
+  const log: PersistedPart[] = [];
+  let active = 0;
+  let maxActive = 0;
+  const make = <T extends SchemaFile | ContractsFile>(part: PersistedPart) =>
+    vi.fn(
+      (arg: T) =>
+        new Promise<void>((resolve, reject) => {
+          log.push(part);
+          active += 1;
+          maxActive = Math.max(maxActive, active);
+          calls.push({
+            part,
+            arg,
+            resolve: () => {
+              active -= 1;
+              resolve();
+            },
+            reject: (error) => {
+              active -= 1;
+              reject(error);
+            },
+          });
+        }),
+    );
+  return {
+    saveSchema: make<SchemaFile>('schema'),
+    saveContracts: make<ContractsFile>('contracts'),
+    calls,
+    log,
+    maxActive: () => maxActive,
+    /** The oldest call not finished yet. */
+    next: () => calls.find((c) => !done.has(c))!,
+    finish: (call?: Call) => {
+      const target = call ?? calls.find((c) => !done.has(c))!;
+      done.add(target);
+      target.resolve();
+    },
+    fail: (message: string, call?: Call) => {
+      const target = call ?? calls.find((c) => !done.has(c))!;
+      done.add(target);
+      target.reject(new Error(message));
+    },
+  };
+}
+function setup(autosave = true, phase: PersistableState['contracts']['kind'] = 'ready') {
+  const s = partsStore(phase);
+  const fn = saves();
+  const flag = { autosave };
+  const p = createPersistence({
+    store: s.store,
+    saveSchema: fn.saveSchema,
+    saveContracts: fn.saveContracts,
+    getAutosave: () => flag.autosave,
+  });
+  return { ...s, fn, flag, p };
+}
+
+const tick = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('autosave writes only the dirty parts, the schema first', () => {
+  it('a dirty schema only: saveSchema only', async () => {
+    const { editSchema, fn, p } = setup();
+    editSchema();
+    await tick(AUTOSAVE_DELAY_MS);
+    expect(fn.log).toEqual(['schema']);
+    fn.finish();
+    await tick(0);
+    expect(fn.saveContracts).not.toHaveBeenCalled();
+    expect(p.status).toBe('saved');
+  });
+
+  it('dirty contracts only: saveContracts only, with the loaded document', async () => {
+    const { editContracts, get, fn, p } = setup();
+    editContracts();
+    await tick(AUTOSAVE_DELAY_MS);
+    expect(fn.log).toEqual(['contracts']);
+    expect(fn.calls[0]!.arg).toBe((get().contracts as { doc: ContractsFile }).doc);
+    fn.finish();
+    await tick(0);
+    expect(fn.saveSchema).not.toHaveBeenCalled();
+    expect(p.status).toBe('saved');
+  });
+
+  it('both dirty: saveSchema, then saveContracts only after the schema write ended', async () => {
+    const { editSchema, editContracts, fn, p } = setup();
+    editSchema();
+    editContracts();
+    await tick(AUTOSAVE_DELAY_MS);
+    expect(fn.log).toEqual(['schema']);
+    await tick(5000);
+    expect(fn.log).toEqual(['schema']);
+    fn.finish();
+    await tick(0);
+    expect(fn.log).toEqual(['schema', 'contracts']);
+    expect(p.status).toBe('saving');
+    fn.finish();
+    await tick(0);
+    expect(fn.maxActive()).toBe(1);
+    expect(p.status).toBe('saved');
+    expect(fn.log).toEqual(['schema', 'contracts']);
+  });
+
+  it('contracts edited while the schema is written go in the same cycle', async () => {
+    const { editSchema, editContracts, fn } = setup();
+    editSchema();
+    await tick(AUTOSAVE_DELAY_MS);
+    editContracts();
+    fn.finish();
+    await tick(0);
+    expect(fn.log).toEqual(['schema', 'contracts']);
+    fn.finish();
+    await tick(0);
+    expect(fn.log).toEqual(['schema', 'contracts']);
+  });
+
+  it('an edit of either part restarts the quiet period', async () => {
+    const { editSchema, editContracts, fn } = setup();
+    editSchema();
+    await tick(600);
+    editContracts();
+    await tick(AUTOSAVE_DELAY_MS - 1);
+    expect(fn.log).toEqual([]);
+    await tick(1);
+    expect(fn.log).toEqual(['schema']);
+  });
+
+  it('a clean start writes nothing', async () => {
+    const { fn, p } = setup();
+    await tick(10_000);
+    expect(fn.log).toEqual([]);
+    expect(p.status).toBe('saved');
+    expect(p.hasUnsavedChanges()).toBe(false);
+  });
+});
+
+describe('a failed part does not stop the other (С-04, С-05)', () => {
+  it('saveContracts fails after saveSchema: the schema is saved, the contracts stay dirty, the error is C', async () => {
+    const { editSchema, editContracts, get, fn, p } = setup();
+    editSchema();
+    editContracts();
+    await tick(AUTOSAVE_DELAY_MS);
+    fn.finish();
+    await tick(0);
+    fn.fail('disk full: C');
+    await tick(0);
+
+    expect(get().schemaDirty).toBe(false);
+    expect(get().contractsDirty).toBe(true);
+    expect(p.status).toBe('error');
+    expect(p.lastError?.message).toBe('disk full: C');
+    expect(p.hasUnsavedChanges()).toBe(true);
+    expect(p.contractsSettled()).toBe(false);
+
+    // the next cycle writes the contracts only
+    const pending = p.save();
+    await tick(0);
+    expect(fn.log).toEqual(['schema', 'contracts', 'contracts']);
+    fn.finish();
+    await pending;
+    expect(p.status).toBe('saved');
+    expect(p.lastError).toBeNull();
+    expect(fn.saveSchema).toHaveBeenCalledTimes(1);
+  });
+
+  it('saveSchema fails: the contracts are written anyway, the error is S, the next cycle writes S only', async () => {
+    const { editSchema, editContracts, get, fn, p } = setup();
+    editSchema();
+    editContracts();
+    await tick(AUTOSAVE_DELAY_MS);
+    fn.fail('disk full: S');
+    await tick(0);
+    expect(fn.log).toEqual(['schema', 'contracts']);
+    fn.finish();
+    await tick(0);
+
+    expect(get().schemaDirty).toBe(true);
+    expect(get().contractsDirty).toBe(false);
+    expect(p.status).toBe('error');
+    expect(p.lastError?.message).toBe('disk full: S');
+    expect(p.contractsSettled()).toBe(true);
+
+    const pending = p.save();
+    await tick(0);
+    expect(fn.log).toEqual(['schema', 'contracts', 'schema']);
+    fn.finish();
+    await pending;
+    expect(p.status).toBe('saved');
+    expect(p.lastError).toBeNull();
+    expect(fn.saveContracts).toHaveBeenCalledTimes(1);
+  });
+
+  it('both fail: both stay dirty and the last failure is reported', async () => {
+    const { editSchema, editContracts, fn, p } = setup();
+    editSchema();
+    editContracts();
+    await tick(AUTOSAVE_DELAY_MS);
+    fn.fail('S');
+    await tick(0);
+    fn.fail('C');
+    await tick(0);
+    expect(p.status).toBe('error');
+    expect(p.lastError?.message).toBe('C');
+    expect(p.hasUnsavedChanges()).toBe(true);
+  });
+
+  it('a synchronous throw of saveContracts is a failure of the part, not a crash', async () => {
+    const s = partsStore();
+    const saveSchema = vi.fn(() => Promise.resolve());
+    const saveContracts = vi.fn((): Promise<unknown> => {
+      throw new Error('sync C');
+    });
+    const p = createPersistence({
+      store: s.store,
+      saveSchema,
+      saveContracts,
+      getAutosave: () => true,
+    });
+    s.editContracts();
+    await tick(AUTOSAVE_DELAY_MS);
+    expect(p.status).toBe('error');
+    expect(p.lastError?.message).toBe('sync C');
+    expect(s.get().contractsDirty).toBe(true);
+  });
+});
+
+describe('the part is saved by revision, not by reference (К-08)', () => {
+  it('the schema reference changes during its write, the revision does not: saved, no new write', async () => {
+    const { editSchema, sweepSchema, marked, get, fn, p } = setup();
+    editSchema();
+    await tick(AUTOSAVE_DELAY_MS);
+    sweepSchema();
+    fn.finish();
+    await tick(0);
+    expect(marked).toEqual(['schema']);
+    expect(get().schemaDirty).toBe(false);
+    expect(p.status).toBe('saved');
+    expect(p.hasUnsavedChanges()).toBe(false);
+    await tick(10 * AUTOSAVE_DELAY_MS);
+    expect(fn.log).toEqual(['schema']);
+  });
+
+  it('the same for the contracts document', async () => {
+    const { editContracts, sweepContracts, marked, fn, p } = setup();
+    editContracts();
+    await tick(AUTOSAVE_DELAY_MS);
+    sweepContracts();
+    fn.finish();
+    await tick(0);
+    expect(marked).toEqual(['contracts']);
+    expect(p.status).toBe('saved');
+    expect(p.contractsSettled()).toBe(true);
+    await tick(10 * AUTOSAVE_DELAY_MS);
+    expect(fn.log).toEqual(['contracts']);
+  });
+
+  it('a sweep of a clean part restarts the quiet period but writes nothing', async () => {
+    const { sweepSchema, sweepContracts, fn, p } = setup();
+    sweepSchema();
+    sweepContracts();
+    await tick(10 * AUTOSAVE_DELAY_MS);
+    expect(fn.log).toEqual([]);
+    expect(p.status).toBe('saved');
+  });
+});
+
+describe('an edit during the write of a part (diskStale)', () => {
+  it('schema: the part stays dirty and the next cycle starts', async () => {
+    const { editSchema, get, fn, p } = setup();
+    editSchema('first');
+    await tick(AUTOSAVE_DELAY_MS);
+    editSchema('second');
+    fn.finish();
+    await tick(0);
+    expect(get().schemaDirty).toBe(true);
+    expect(p.hasUnsavedChanges()).toBe(true);
+    await tick(AUTOSAVE_DELAY_MS);
+    expect(fn.log).toEqual(['schema', 'schema']);
+    expect((fn.calls[1]!.arg as SchemaFile).name).toBe('second');
+    fn.finish();
+    await tick(0);
+    expect(p.status).toBe('saved');
+  });
+
+  it('contracts: the part stays dirty and the next cycle starts', async () => {
+    const { editContracts, get, fn, p } = setup();
+    editContracts();
+    await tick(AUTOSAVE_DELAY_MS);
+    editContracts();
+    fn.finish();
+    await tick(0);
+    expect(get().contractsDirty).toBe(true);
+    expect(p.contractsSettled()).toBe(false);
+    await tick(AUTOSAVE_DELAY_MS);
+    expect(fn.log).toEqual(['contracts', 'contracts']);
+    fn.finish();
+    await tick(0);
+    expect(p.status).toBe('saved');
+    expect(p.contractsSettled()).toBe(true);
+  });
+
+  it('an undo to the state before the written one: the store looks clean, the disk is stale and is written', async () => {
+    const { editContracts, set, fn, p } = setup();
+    editContracts();
+    await tick(AUTOSAVE_DELAY_MS);
+    // the history position is back at the saved one: clean, with an older revision
+    set({ contractsDirty: false, contractsRev: 0 });
+    fn.finish();
+    await tick(0);
+    expect(p.hasUnsavedChanges()).toBe(true);
+    expect(p.contractsSettled()).toBe(false);
+    await tick(AUTOSAVE_DELAY_MS);
+    expect(fn.log).toEqual(['contracts', 'contracts']);
+  });
+
+  it('the stale schema does not hide behind a successful write of the contracts', async () => {
+    const { editSchema, editContracts, fn, p } = setup();
+    editSchema();
+    editContracts();
+    await tick(AUTOSAVE_DELAY_MS);
+    editSchema();
+    fn.finish();
+    await tick(0);
+    fn.finish();
+    await tick(0);
+    expect(p.hasUnsavedChanges()).toBe(true);
+    await tick(AUTOSAVE_DELAY_MS);
+    expect(fn.log).toEqual(['schema', 'contracts', 'schema']);
+  });
+
+  it('a replaced schema (epoch) during the write: the loaded one is not unsaved', async () => {
+    const { editSchema, set, fn, p } = setup();
+    editSchema();
+    await tick(AUTOSAVE_DELAY_MS);
+    set({
+      schema: blankSchema({ name: 'loaded' }),
+      schemaDirty: false,
+      schemaRev: 0,
+      schemaEpoch: 1,
+    });
+    fn.finish();
+    await tick(0);
+    expect(p.hasUnsavedChanges()).toBe(false);
+    expect(p.status).toBe('saved');
+  });
+});
+
+describe('a document that is not ready is never written', () => {
+  it.each(['unloaded', 'loading', 'blocked'] as const)(
+    'phase %s with a dirty flag: no saveContracts from autosave, save, flush, saveAll, close',
+    async (kind) => {
+      const { set, fn, p } = setup(true, kind);
+      set({ contractsDirty: true, contractsRev: 1 });
+      await tick(10 * AUTOSAVE_DELAY_MS);
+      await p.save();
+      await p.flush();
+      expect(await p.saveAll()).toBe(true);
+      expect((await p.close()).ok).toBe(true);
+      expect(fn.saveContracts).not.toHaveBeenCalled();
+      expect(fn.saveSchema).not.toHaveBeenCalled();
+      expect(p.hasUnsavedChanges()).toBe(false);
+      expect(p.contractsSettled()).toBe(true);
+    },
+  );
+
+  it('the schema is still written when the contracts are not ready', async () => {
+    const { editSchema, set, fn } = setup(true, 'loading');
+    set({ contractsDirty: true });
+    editSchema();
+    await tick(AUTOSAVE_DELAY_MS);
+    expect(fn.log).toEqual(['schema']);
+    fn.finish();
+    await tick(0);
+    expect(fn.log).toEqual(['schema']);
+  });
+
+  it('the phase leaves ready during the schema write: the contracts of the cycle are skipped', async () => {
+    const { editSchema, editContracts, setPhase, fn, p } = setup();
+    editSchema();
+    editContracts();
+    await tick(AUTOSAVE_DELAY_MS);
+    setPhase('blocked');
+    fn.finish();
+    await tick(0);
+    expect(fn.log).toEqual(['schema']);
+    expect(p.status).toBe('saved');
+  });
+
+  it('the phase leaves ready during the contracts write: not marked saved, not stale', async () => {
+    const { editContracts, setPhase, marked, fn, p } = setup();
+    editContracts();
+    await tick(AUTOSAVE_DELAY_MS);
+    setPhase('unloaded');
+    fn.finish();
+    await tick(0);
+    expect(marked).toEqual([]);
+    expect(p.hasUnsavedChanges()).toBe(false);
+    await tick(10 * AUTOSAVE_DELAY_MS);
+    expect(fn.log).toEqual(['contracts']);
+  });
+});
+
+describe('contractsSettled', () => {
+  it('is true on a clean start, false while dirty, false while writing, true after a successful write', async () => {
+    const { editContracts, fn, p } = setup();
+    expect(p.contractsSettled()).toBe(true);
+    editContracts();
+    expect(p.contractsSettled()).toBe(false);
+    await tick(AUTOSAVE_DELAY_MS);
+    expect(p.status).toBe('saving');
+    expect(p.contractsSettled()).toBe(false);
+    fn.finish();
+    await tick(0);
+    expect(p.contractsSettled()).toBe(true);
+  });
+
+  it('stays false while the contracts are written even when the store looks clean (an undo to the saved state)', async () => {
+    const { editContracts, set, fn, p } = setup();
+    editContracts();
+    await tick(AUTOSAVE_DELAY_MS);
+    set({ contractsDirty: false, contractsRev: 0 });
+    expect(p.contractsSettled()).toBe(false);
+    fn.finish();
+    await tick(0);
+    // the written document is not the one the store holds now: written again, settled after that
+    expect(p.contractsSettled()).toBe(false);
+    await tick(AUTOSAVE_DELAY_MS);
+    fn.finish();
+    await tick(0);
+    expect(p.contractsSettled()).toBe(true);
+  });
+
+  it('a dirty schema does not unsettle the contracts', async () => {
+    const { editSchema, p } = setup();
+    editSchema();
+    expect(p.contractsSettled()).toBe(true);
+  });
+
+  it('is false while the schema is written and the contracts wait for their turn', async () => {
+    const { editSchema, editContracts, fn, p } = setup();
+    editSchema();
+    editContracts();
+    await tick(AUTOSAVE_DELAY_MS);
+    expect(fn.log).toEqual(['schema']);
+    expect(p.contractsSettled()).toBe(false);
+  });
+
+  it('is false after a failed write of the contracts', async () => {
+    const { editContracts, fn, p } = setup();
+    editContracts();
+    await tick(AUTOSAVE_DELAY_MS);
+    fn.fail('x');
+    await tick(0);
+    expect(p.contractsSettled()).toBe(false);
+  });
+});
+
+describe('save, flush, saveAll and close cover both parts', () => {
+  it('save writes both parts with autosave off', async () => {
+    const { editSchema, editContracts, fn, p } = setup(false);
+    editSchema();
+    editContracts();
+    await tick(10 * AUTOSAVE_DELAY_MS);
+    expect(fn.log).toEqual([]);
+    expect(p.status).toBe('dirty');
+    const pending = p.save();
+    await tick(0);
+    fn.finish();
+    await tick(0);
+    fn.finish();
+    await pending;
+    expect(fn.log).toEqual(['schema', 'contracts']);
+    expect(p.status).toBe('saved');
+  });
+
+  it('save with only the contracts dirty writes only the contracts', async () => {
+    const { editContracts, fn, p } = setup(false);
+    editContracts();
+    const pending = p.save();
+    await tick(0);
+    fn.finish();
+    await pending;
+    expect(fn.log).toEqual(['contracts']);
+  });
+
+  it('flush with autosave on waits for both parts', async () => {
+    const { editSchema, editContracts, fn, p } = setup(true);
+    editSchema();
+    editContracts();
+    let flushed = false;
+    void p.flush().then(() => {
+      flushed = true;
+    });
+    await tick(0);
+    fn.finish();
+    await tick(0);
+    expect(flushed).toBe(false);
+    fn.finish();
+    await tick(0);
+    expect(flushed).toBe(true);
+    expect(fn.log).toEqual(['schema', 'contracts']);
+  });
+
+  it('flush with autosave off starts nothing', async () => {
+    const { editSchema, editContracts, fn, p } = setup(false);
+    editSchema();
+    editContracts();
+    await p.flush();
+    expect(fn.log).toEqual([]);
+  });
+
+  it('saveAll writes both parts and reports whether nothing is left', async () => {
+    const { editSchema, editContracts, fn, p } = setup(false);
+    editSchema();
+    editContracts();
+    const pending = p.saveAll();
+    await tick(0);
+    fn.finish();
+    await tick(0);
+    fn.finish();
+    await expect(pending).resolves.toBe(true);
+    expect(fn.log).toEqual(['schema', 'contracts']);
+  });
+
+  it('saveAll is false when the contracts failed, and the schema was still written', async () => {
+    const { editSchema, editContracts, fn, p } = setup(false);
+    editSchema();
+    editContracts();
+    const pending = p.saveAll();
+    await tick(0);
+    fn.finish();
+    await tick(0);
+    fn.fail('C');
+    await expect(pending).resolves.toBe(false);
+    expect(p.lastError?.message).toBe('C');
+  });
+
+  it('close writes both parts and returns ok', async () => {
+    const { editSchema, editContracts, fn, p } = setup(true);
+    editSchema();
+    editContracts();
+    const closing = p.close();
+    await tick(0);
+    fn.finish();
+    await tick(0);
+    fn.finish();
+    await expect(closing).resolves.toEqual({ ok: true });
+    expect(fn.log).toEqual(['schema', 'contracts']);
+  });
+
+  it('close returns the error of the contracts, after the schema was written', async () => {
+    const { editSchema, editContracts, fn, p } = setup(true);
+    editSchema();
+    editContracts();
+    const closing = p.close();
+    await tick(0);
+    fn.finish();
+    await tick(0);
+    fn.fail('C failed');
+    const result = await closing;
+    expect(result.ok).toBe(false);
+    expect(!result.ok && result.error.message).toBe('C failed');
+    expect(fn.log).toEqual(['schema', 'contracts']);
+  });
+
+  it('close writes the contracts although the schema failed', async () => {
+    const { editSchema, editContracts, fn, p } = setup(true);
+    editSchema();
+    editContracts();
+    const closing = p.close();
+    await tick(0);
+    fn.fail('S failed');
+    await tick(0);
+    fn.finish();
+    const result = await closing;
+    expect(!result.ok && result.error.message).toBe('S failed');
+    expect(fn.log).toEqual(['schema', 'contracts']);
+  });
+
+  it('after close nothing starts from a late edit of the contracts', async () => {
+    const { editContracts, fn, p } = setup(true);
+    await p.close();
+    editContracts();
+    await tick(10 * AUTOSAVE_DELAY_MS);
+    expect(fn.log).toEqual([]);
+  });
+});
+
+describe('writer cycle', () => {
+  it('start with nothing unsaved still writes the schema (the caller insists), never the contracts', async () => {
+    const s = partsStore();
+    const fn = saves();
+    const writer = createWriter({
+      store: s.store,
+      saveSchema: fn.saveSchema,
+      saveContracts: fn.saveContracts,
+    });
+    writer.start(() => undefined);
+    fn.finish();
+    await writer.inFlight;
+    expect(fn.log).toEqual(['schema']);
+  });
+
+  it('one afterWrite per cycle, with ok false when a part failed', async () => {
+    const s = partsStore();
+    const fn = saves();
+    const afterWrite = vi.fn();
+    const writer = createWriter({
+      store: s.store,
+      saveSchema: fn.saveSchema,
+      saveContracts: fn.saveContracts,
+    });
+    s.editSchema();
+    s.editContracts();
+    writer.start(afterWrite);
+    fn.finish();
+    await tick(0);
+    fn.fail('C');
+    await expect(writer.inFlight).resolves.toBe(false);
+    expect(afterWrite).toHaveBeenCalledTimes(1);
+    expect(afterWrite).toHaveBeenCalledWith(false);
+    expect(writer.unsaved).toBe(true);
+  });
+
+  it('forgetStale takes one part or both', async () => {
+    const s = partsStore();
+    const fn = saves();
+    const writer = createWriter({
+      store: s.store,
+      saveSchema: fn.saveSchema,
+      saveContracts: fn.saveContracts,
+    });
+    s.editSchema();
+    s.editContracts();
+    writer.start(() => undefined);
+    s.editSchema();
+    fn.finish();
+    await tick(0);
+    s.editContracts();
+    fn.finish();
+    await writer.inFlight;
+    expect(writer.diskStale).toBe(true);
+    writer.forgetStale('schema');
+    expect(writer.diskStale).toBe(true);
+    writer.forgetStale('contracts');
+    expect(writer.diskStale).toBe(false);
+  });
+});
