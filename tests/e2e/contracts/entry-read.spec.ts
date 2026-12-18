@@ -1,0 +1,106 @@
+// SSD-478 CT-T5 (второй заход), группа «первое чтение файла контрактов»: S-01.10…S-01.13.
+// Медленное чтение — тестовая ручка хранилища setDelay (7.7): каждая следующая операция стартует через ms.
+import { expect, test, type Page } from '@playwright/test';
+import { tid } from '../editor/support';
+import { AUTH_WORLD, enterContracts, openWorld, selectEdge } from './support/world';
+
+test.use({ locale: 'en-US' });
+
+const view = (page: Page) => tid(page, 'contracts-view');
+const slow = (page: Page, ms: number) =>
+  page.evaluate((n) => {
+    window.__SSD_TEST__!.startLog();
+    window.__SSD_TEST__!.takeLog();
+    window.__SSD_TEST__!.setDelay(n);
+  }, ms);
+
+/** Ждёт, пока хранилище выполнит чтение файла контрактов (по журналу операций), и два кадра отрисовки после него. */
+async function untilContractsRead(page: Page): Promise<void> {
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const w = window as unknown as { __seen?: boolean };
+          const log = window.__SSD_TEST__!.takeLog();
+          if (log.some((e) => e.op === 'readText' && e.path.endsWith('.contracts.json')))
+            w.__seen = true;
+          return w.__seen === true;
+        }),
+      { timeout: 10_000 },
+    )
+    .toBe(true);
+  await page.evaluate(
+    () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))),
+  );
+}
+
+test.describe('первое чтение', () => {
+  test('S-01.10 первый вход читает файл: плейсхолдер, «К схеме» доступна, затем список из 2', async ({
+    page,
+  }) => {
+    await openWorld(page, AUTH_WORLD);
+    await selectEdge(page, 'Web App', 'Auth Service');
+    await slow(page, 1500);
+    await tid(page, 'contracts-entry').click();
+    await expect(tid(page, 'contracts-placeholder')).toBeVisible();
+    await expect(tid(page, 'contract-row')).toHaveCount(0); // негатив: списка ещё нет
+    await expect(page.getByRole('button', { name: 'Back to schema' })).toBeEnabled();
+    await expect(tid(page, 'contract-row')).toHaveCount(2, { timeout: 10_000 });
+    await expect(tid(page, 'contracts-placeholder')).toHaveCount(0);
+  });
+
+  test('S-01.11 «К схеме» во время чтения: вид схемы с тем же выделением, список сам не открывается', async ({
+    page,
+  }) => {
+    await openWorld(page, AUTH_WORLD);
+    await selectEdge(page, 'Web App', 'Auth Service');
+    await slow(page, 1500);
+    await tid(page, 'contracts-entry').click();
+    await expect(tid(page, 'contracts-placeholder')).toBeVisible();
+    await page.getByRole('button', { name: 'Back to schema' }).click();
+    await expect(tid(page, 'canvas-node').first()).toBeVisible();
+    await expect(view(page)).toHaveCount(0);
+    await expect(tid(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
+    // чтение заканчивается — вид не открывается (ждём дольше задержки; контроль: вход после этого открывает вид)
+    await untilContractsRead(page);
+    await expect(view(page)).toHaveCount(0);
+    await slow(page, 0);
+    await enterContracts(page);
+    await expect(tid(page, 'contract-row')).toHaveCount(2);
+  });
+
+  test('S-01.12 число в панели исправляется после чтения: «Contracts (3)» → «Contracts (2)», без «Не сохранено»', async ({
+    page,
+  }) => {
+    const world = {
+      ...AUTH_WORLD,
+      edges: AUTH_WORLD.edges.map((e) => (e.id === 'e_web_auth' ? { ...e, count: 3 } : e)),
+    };
+    await openWorld(page, world);
+    await selectEdge(page, 'Web App', 'Auth Service');
+    await expect(tid(page, 'contracts-entry')).toHaveAccessibleName('Contracts (3)');
+    await enterContracts(page);
+    await expect(tid(page, 'contract-row')).toHaveCount(2);
+    await page.getByRole('button', { name: 'Back to schema' }).click();
+    await expect(tid(page, 'canvas-node').first()).toBeVisible();
+    await expect(tid(page, 'contracts-entry')).toHaveAccessibleName('Contracts (2)');
+    await expect(page.getByText(/unsaved|not saved/i)).toHaveCount(0);
+  });
+
+  test('S-01.13 отменённое чтение не открывает список; повторный вход снова показывает плейсхолдер, затем список', async ({
+    page,
+  }) => {
+    await openWorld(page, AUTH_WORLD);
+    await selectEdge(page, 'Web App', 'Auth Service');
+    await slow(page, 1500);
+    await tid(page, 'contracts-entry').click();
+    await expect(tid(page, 'contracts-placeholder')).toBeVisible();
+    await page.getByRole('button', { name: 'Back to schema' }).click();
+    await untilContractsRead(page);
+    await expect(view(page)).toHaveCount(0);
+    await expect(tid(page, 'canvas-node').first()).toBeVisible();
+    await tid(page, 'contracts-entry').click();
+    await expect(tid(page, 'contracts-placeholder')).toBeVisible();
+    await expect(tid(page, 'contract-row')).toHaveCount(2, { timeout: 10_000 });
+  });
+});

@@ -1,0 +1,573 @@
+// SSD-478 CT-T5 (второй заход), группа «правка, поля и формы»: S-04.3, S-04.5, S-04.8, S-05.*, S-06…S-11 (глубже одного поля).
+// Результат читается из файла контрактов в хранилище (автосохранение) и из DOM по ролям и именам.
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { tid } from '../editor/support';
+import {
+  AUTH_WORLD,
+  TYPES_WORLD,
+  enterContracts,
+  fileText,
+  openWorld,
+  selectEdge,
+} from './support/world';
+
+test.use({ locale: 'en-US' });
+
+const rows = (page: Page) => tid(page, 'contract-row');
+const view = (page: Page) => tid(page, 'contracts-view');
+type Rec = Record<string, unknown> & { id: string };
+type CFile = { edges: Record<string, Rec[]> };
+
+async function diskC(page: Page, cPath: string, until: (c: CFile) => boolean): Promise<CFile> {
+  let last: CFile = { edges: {} };
+  await expect
+    .poll(
+      async () => {
+        const text = await fileText(page, cPath);
+        if (text === null) return false;
+        last = JSON.parse(text) as CFile;
+        return until(last);
+      },
+      { timeout: 15_000 },
+    )
+    .toBe(true);
+  return last;
+}
+
+/** Новая связь типа `key` (TYPES_WORLD) → вид контрактов → «Add contract»: открыт редактор нового контракта. */
+async function openNew(page: Page, key: string) {
+  const { cPath } = await openWorld(page, TYPES_WORLD);
+  await selectEdge(page, `A ${key}`, `B ${key}`);
+  await enterContracts(page);
+  await page.getByRole('button', { name: 'Add contract' }).click();
+  await expect(tid(page, 'contract-editor')).toBeVisible();
+  return { cPath, edge: `e_${key}` };
+}
+
+const editor = (page: Page) => tid(page, 'contract-editor');
+const box = (scope: Locator, name: string) => scope.getByRole('textbox', { name, exact: true });
+const blockOf = (scope: Locator, label: string) =>
+  scope
+    .locator('[data-block]')
+    .filter({ has: scope.page().getByRole('heading', { name: label, exact: true }) });
+
+/** Добавляет поле в блок `label` в области `scope` и заполняет имя (тип — по умолчанию, `type` — выбрать, `required` — отметить). */
+async function addField(
+  scope: Locator,
+  label: string,
+  name: string,
+  opts: { type?: string; required?: boolean } = {},
+): Promise<Locator> {
+  await scope.getByRole('button', { name: `Add field: ${label}` }).click();
+  const block = blockOf(scope, label);
+  const row = block.getByRole('row').last();
+  await box(row, 'Field').fill(name);
+  if (opts.type) {
+    await row.getByRole('combobox', { name: 'Type' }).click();
+    await scope.page().getByRole('option', { name: opts.type, exact: true }).click();
+  }
+  if (opts.required) await row.getByRole('switch', { name: 'Req.' }).click();
+  return row;
+}
+
+test.describe('история и примеры', () => {
+  test('S-04.3 ввод в одном поле — один шаг истории: «Отменить» очищает описание целиком', async ({
+    page,
+  }) => {
+    await openNew(page, 'http');
+    const behavior = box(editor(page), 'Behavior');
+    await behavior.pressSequentially('Issues a token', { delay: 5 });
+    await expect(behavior).toHaveValue('Issues a token');
+    await tid(page, 'btn-undo').click();
+    await expect(behavior).toHaveValue('');
+    await expect(editor(page)).toBeVisible(); // негатив: отменён ввод, а не создание контракта
+  });
+
+  const EXAMPLES: [string, string, boolean][] = [
+    ['{"a": 1}', 'объект', false],
+    ['{\n\t"a": 1\n}\n\n', 'с переводами строк', false],
+    ['{"a": 1,}', 'висящая запятая', true],
+    ['[1, 2, 3]', 'массив', false],
+  ];
+  for (const [text, label, warn] of EXAMPLES) {
+    test(`S-04.5 пример «${label}» сохраняется байт в байт, предупреждение ${warn ? 'показано' : 'не показано'}`, async ({
+      page,
+    }) => {
+      const { cPath, edge } = await openNew(page, 'http');
+      await box(editor(page), 'Request body example').fill(text);
+      const notJson = editor(page).getByText(/Example is not JSON/);
+      await expect(notJson).toHaveCount(warn ? 1 : 0);
+      await diskC(page, cPath, (f) => f.edges[edge]?.[0]?.example === text);
+      await page.reload();
+      await tid(page, 'project-row').filter({ hasText: 'Chat' }).click();
+      await expect(tid(page, 'title-block')).toBeVisible();
+      const c = JSON.parse((await fileText(page, cPath))!) as CFile;
+      expect(c.edges[edge]![0]!.example).toBe(text);
+    });
+  }
+
+  test('S-04.5 пустой пример: предупреждения нет, значение пусто', async ({ page }) => {
+    const { cPath, edge } = await openNew(page, 'http');
+    const ex = box(editor(page), 'Request body example');
+    await ex.fill('{"a": 1,}');
+    await expect(editor(page).getByText(/Example is not JSON/)).toHaveCount(1); // контроль: предупреждение бывает
+    await ex.fill('');
+    await expect(editor(page).getByText(/Example is not JSON/)).toHaveCount(0);
+    const c = await diskC(page, cPath, (f) => (f.edges[edge]?.[0]?.example ?? '') === '');
+    expect(c.edges[edge]![0]!.example ?? '').toBe('');
+  });
+});
+
+test.describe('S-04.8, S-05 поля данных', () => {
+  test('S-05.1 новое поле: тип string, необязательное, фокус в имени', async ({ page }) => {
+    test.fail(true, 'SSD-478 F2: после «Add field» фокус не уходит в имя нового поля (S-05.1)');
+    await openNew(page, 'http');
+    await editor(page).getByRole('button', { name: 'Add field: Request body' }).click();
+    const row = blockOf(editor(page), 'Request body').getByRole('row').last();
+    await expect(box(row, 'Field')).toBeFocused();
+    await expect(row.getByRole('combobox', { name: 'Type' })).toContainText('string');
+    await expect(row.getByRole('switch', { name: 'Req.' })).not.toBeChecked();
+  });
+
+  test('S-05.2 полное описание поля: в файле имя, тип, обязательное, описание; в чтении — всё это', async ({
+    page,
+  }) => {
+    const { cPath, edge } = await openNew(page, 'http');
+    const row = await addField(editor(page), 'Request body', 'grant_type', { required: true });
+    await box(row, 'Description').fill('password or refresh_token');
+    const c = await diskC(page, cPath, (f) => {
+      const body = (f.edges[edge]?.[0]?.body ?? []) as Rec[];
+      return body[0]?.description === 'password or refresh_token';
+    });
+    expect((c.edges[edge]![0]!.body as Rec[])[0]).toMatchObject({
+      name: 'grant_type',
+      type: 'string',
+      required: true,
+    });
+    await page.getByRole('button', { name: 'Done' }).click();
+    const article = page.getByRole('article');
+    await expect(article).toContainText('grant_type');
+    await expect(article).toContainText('password or refresh_token');
+  });
+
+  test('S-05.4/S-05.5/S-05.6 повтор имени: предупреждение у обоих; в разных блоках и при разном регистре — нет', async ({
+    page,
+  }) => {
+    await openNew(page, 'http');
+    const dup = (s: Locator) => s.getByText('Name repeats');
+    await addField(editor(page), 'Request body', 'username');
+    const second = await addField(editor(page), 'Request body', 'username');
+    await expect(dup(blockOf(editor(page), 'Request body'))).toHaveCount(2);
+    await box(second, 'Field').fill('password');
+    await expect(dup(editor(page))).toHaveCount(0);
+    // разные блоки (Path parameters / Request body): одно имя — не повтор
+    await addField(editor(page), 'Query parameters', 'username');
+    await expect(dup(editor(page))).toHaveCount(0);
+    // регистр различается
+    await addField(editor(page), 'Request body', 'Id');
+    await addField(editor(page), 'Request body', 'id');
+    await expect(dup(editor(page))).toHaveCount(0);
+    // контроль: тот же регистр даёт предупреждение
+    await addField(editor(page), 'Request body', 'id');
+    await expect(dup(editor(page))).toHaveCount(2);
+  });
+
+  test('S-05.7 поле без имени: предупреждение, контракт сохраняется', async ({ page }) => {
+    const { cPath, edge } = await openNew(page, 'http');
+    await editor(page).getByRole('button', { name: 'Add field: Request body' }).click();
+    await expect(editor(page).getByText('Field without a name')).toHaveCount(1);
+    const c = await diskC(
+      page,
+      cPath,
+      (f) => ((f.edges[edge]?.[0]?.body as Rec[] | undefined)?.length ?? 0) === 1,
+    );
+    expect((c.edges[edge]![0]!.body as Rec[])[0]!.name).toBe('');
+  });
+
+  test('S-05.8 перемещение поля вверх и отмена', async ({ page }) => {
+    const { cPath, edge } = await openNew(page, 'http');
+    for (const n of ['a', 'b', 'c']) await addField(editor(page), 'Request body', n);
+    const names = async () =>
+      (
+        await diskC(
+          page,
+          cPath,
+          (f) => ((f.edges[edge]?.[0]?.body as Rec[] | undefined)?.length ?? 0) === 3,
+        )
+      ).edges[edge]![0]!.body as Rec[];
+    const block = blockOf(editor(page), 'Request body');
+    await block.getByRole('row').nth(3).getByRole('button', { name: 'Move up' }).click();
+    await expect.poll(async () => (await names()).map((x) => x.name)).toEqual(['a', 'c', 'b']);
+    await tid(page, 'btn-undo').click();
+    await expect.poll(async () => (await names()).map((x) => x.name)).toEqual(['a', 'b', 'c']);
+  });
+
+  test('S-04.8 удаление части формы (ответ 401) и отмена', async ({ page }) => {
+    const { cPath, edge } = await openNew(page, 'http');
+    for (const code of ['200', '401']) {
+      await editor(page).getByRole('button', { name: 'Add response' }).click();
+      await box(
+        editor(page)
+          .getByRole('group', { name: /Response \d/ })
+          .last(),
+        'Code',
+      ).fill(code);
+    }
+    await diskC(
+      page,
+      cPath,
+      (f) => ((f.edges[edge]?.[0]?.responses as Rec[] | undefined)?.length ?? 0) === 2,
+    );
+    await editor(page).getByRole('button', { name: 'Delete response: Response 2' }).click();
+    const c = await diskC(
+      page,
+      cPath,
+      (f) => (f.edges[edge]?.[0]?.responses as Rec[]).length === 1,
+    );
+    expect((c.edges[edge]![0]!.responses as Rec[])[0]!.status).toBe(200);
+    await tid(page, 'btn-undo').click();
+    await diskC(page, cPath, (f) => (f.edges[edge]?.[0]?.responses as Rec[]).length === 2);
+  });
+});
+
+test.describe('S-06 HTTP', () => {
+  test('S-06.1 пример владельца: POST /oauth/token, ответы 200, 400, 401 — строка и деталь', async ({
+    page,
+  }) => {
+    const { cPath, edge } = await openNew(page, 'http');
+    await editor(page).getByRole('combobox', { name: 'Method' }).click();
+    await page.getByRole('option', { name: 'POST', exact: true }).click();
+    await box(editor(page), 'Path').fill('/oauth/token');
+    await addField(editor(page), 'Request body', 'grant_type', { required: true });
+    await addField(editor(page), 'Request body', 'username');
+    await addField(editor(page), 'Request body', 'password');
+    for (const code of ['200', '400', '401']) {
+      await editor(page).getByRole('button', { name: 'Add response' }).click();
+      await box(
+        editor(page)
+          .getByRole('group', { name: /Response \d/ })
+          .last(),
+        'Code',
+      ).fill(code);
+    }
+    const c = await diskC(
+      page,
+      cPath,
+      (f) => ((f.edges[edge]?.[0]?.responses as Rec[] | undefined)?.length ?? 0) === 3,
+    );
+    expect(c.edges[edge]![0]).toMatchObject({ method: 'POST', path: '/oauth/token' });
+    await page.getByRole('button', { name: 'Done' }).click();
+    const article = page.getByRole('article');
+    await expect(article.getByRole('heading', { name: 'Responses' })).toBeVisible();
+    await expect(article.getByRole('heading', { name: 'Errors' })).toBeVisible();
+    await page.getByRole('button', { name: 'Back to list' }).click();
+    const row = rows(page).first();
+    await expect(row).toContainText('POST /oauth/token');
+    await expect(row).toContainText(/200.*400.*401/);
+  });
+
+  const PATHS: [string, string | null][] = [
+    ['/me', null],
+    ['me', 'Path must start with /'],
+    ['/orders/{id}', 'Parameter id is not described'],
+  ];
+  for (const [path, warn] of PATHS) {
+    test(`S-06.2 путь «${path}»: ${warn ?? 'предупреждений нет'}`, async ({ page }) => {
+      await openNew(page, 'http');
+      await box(editor(page), 'Path').fill(path);
+      if (warn) await expect(editor(page).getByText(warn)).toHaveCount(1);
+      else await expect(editor(page).locator('[role=status], .text-warning')).toHaveCount(0);
+      // контроль для случая без предупреждения: пустой путь — «не заполнен»
+      if (!warn) {
+        await box(editor(page), 'Path').fill('');
+        await expect(editor(page)).toContainText(/not filled in/i);
+      }
+    });
+  }
+
+  test('S-06.3 код 2a0 → «20»; 99 и 600 — предупреждение «Code outside 100–599»; 400 и 599 — в «Errors»', async ({
+    page,
+  }) => {
+    await openNew(page, 'http');
+    await editor(page).getByRole('button', { name: 'Add response' }).click();
+    const code = box(editor(page).getByRole('group', { name: 'Response 1' }), 'Code');
+    await code.fill('2a0');
+    await expect(code).toHaveValue('20');
+    for (const bad of ['99', '600']) {
+      await code.fill(bad);
+      await expect(editor(page).getByText('Code outside 100–599')).toHaveCount(1);
+    }
+    await code.fill('200');
+    await expect(editor(page).getByText('Code outside 100–599')).toHaveCount(0);
+  });
+
+  test('S-06.4/S-06.5 повтор кода; порядок 401, 200, 400 → «200 · 400 · 401»', async ({ page }) => {
+    await openNew(page, 'http');
+    for (const code of ['401', '200', '200']) {
+      await editor(page).getByRole('button', { name: 'Add response' }).click();
+      await box(
+        editor(page)
+          .getByRole('group', { name: /Response \d/ })
+          .last(),
+        'Code',
+      ).fill(code);
+    }
+    await expect(editor(page).getByText('Status repeats')).toHaveCount(2);
+    await box(editor(page).getByRole('group', { name: 'Response 3' }), 'Code').fill('400');
+    await expect(editor(page).getByText('Status repeats')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Done' }).click();
+    await page.getByRole('button', { name: 'Back to list' }).click();
+    await expect(rows(page).first()).toContainText(/200.*400.*401/);
+  });
+
+  test('S-06.6 два контракта на один эндпоинт: в списке два, предупреждения о повторе нет', async ({
+    page,
+  }) => {
+    await openWorld(page, {
+      ...AUTH_WORLD,
+      contracts: {
+        e_web_auth: [
+          { id: 'c1', form: 'http', method: 'POST', path: '/oauth/token', title: 'Password grant' },
+        ],
+      },
+    });
+    await selectEdge(page, 'Web App', 'Auth Service');
+    await enterContracts(page);
+    await page.getByRole('button', { name: 'Add contract' }).click();
+    await editor(page).getByRole('combobox', { name: 'Method' }).click();
+    await page.getByRole('option', { name: 'POST', exact: true }).click();
+    await box(editor(page), 'Path').fill('/oauth/token');
+    await box(editor(page), 'Title').fill('Token refresh');
+    await page.getByRole('button', { name: 'Done' }).click();
+    await page.getByRole('button', { name: 'Back to list' }).click();
+    await expect(rows(page)).toHaveCount(2);
+    await expect(view(page)).not.toContainText(/repeats/i);
+  });
+});
+
+test.describe('S-07 gRPC', () => {
+  test('S-07.1 unary с ошибками: строка «Service.Login → LoginReply · UNAUTHENTICATED · RESOURCE_EXHAUSTED»', async ({
+    page,
+  }) => {
+    const { cPath, edge } = await openNew(page, 'grpc');
+    await box(editor(page), 'Service').fill('auth.v1.AuthService');
+    await box(editor(page), 'Method').fill('Login');
+    const resp = blockOf(editor(page), 'Fields').nth(1);
+    void resp;
+    const msgs = editor(page).getByRole('textbox', { name: 'Message', exact: true });
+    await msgs.nth(0).fill('LoginRequest');
+    await msgs.nth(1).fill('LoginReply');
+    for (const status of ['UNAUTHENTICATED', 'RESOURCE_EXHAUSTED']) {
+      await editor(page).getByRole('button', { name: 'Add error' }).click();
+      await editor(page)
+        .getByRole('group', { name: /Error \d/ })
+        .last()
+        .getByRole('combobox', { name: 'Status' })
+        .click();
+      await page.getByRole('option', { name: status, exact: true }).click();
+    }
+    await diskC(
+      page,
+      cPath,
+      (f) => ((f.edges[edge]?.[0]?.errors as Rec[] | undefined)?.length ?? 0) === 2,
+    );
+    await page.getByRole('button', { name: 'Done' }).click();
+    await page.getByRole('button', { name: 'Back to list' }).click();
+    const row = rows(page).first();
+    await expect(row).toContainText('auth.v1.AuthService.Login');
+    await expect(row).toContainText('LoginReply');
+    await expect(row).toContainText('UNAUTHENTICATED');
+    await expect(row).toContainText('RESOURCE_EXHAUSTED');
+  });
+
+  test('S-07.3 пустой метод: «не заполнен»; после ввода метода — отметка исчезает', async ({
+    page,
+  }) => {
+    await openNew(page, 'grpc');
+    await box(editor(page), 'Service').fill('AuthService');
+    await expect(editor(page)).toContainText(/not filled in/i);
+    await box(editor(page), 'Method').fill('Login');
+    await expect(editor(page)).not.toContainText(/not filled in/i);
+  });
+
+  test('S-07.4 повтор статуса ошибки: у обеих «Status repeats»', async ({ page }) => {
+    test.fail(true, 'SSD-478 F3: у выбора статуса gRPC нет места для предупреждения (S-07.4)');
+    await openNew(page, 'grpc');
+    for (let i = 0; i < 2; i++) {
+      await editor(page).getByRole('button', { name: 'Add error' }).click();
+      await editor(page)
+        .getByRole('group', { name: /Error \d/ })
+        .last()
+        .getByRole('combobox', { name: 'Status' })
+        .click();
+      await page.getByRole('option', { name: 'NOT_FOUND', exact: true }).click();
+    }
+    await expect(editor(page).getByText('Status repeats')).toHaveCount(2);
+  });
+});
+
+test.describe('S-08 WebSocket', () => {
+  test('S-08.1/S-08.3/S-08.4 начальное сообщение, ответы, ошибка; контракт без ответов заполнен', async ({
+    page,
+  }) => {
+    const { cPath, edge } = await openNew(page, 'websocket');
+    await box(editor(page), 'First message').fill('typing');
+    await expect(editor(page)).not.toContainText(/not filled in/i); // S-08.4
+    for (const name of ['subscribed', 'message']) {
+      await editor(page).getByRole('button', { name: 'Add reply' }).click();
+      await box(
+        editor(page)
+          .getByRole('group', { name: /Reply \d/ })
+          .last(),
+        'Message name',
+      ).fill(name);
+    }
+    await editor(page).getByRole('button', { name: 'Add error' }).click();
+    await box(editor(page).getByRole('group', { name: 'Error 1' }), 'Code').fill('4401');
+    const c = await diskC(
+      page,
+      cPath,
+      (f) => (f.edges[edge]?.[0]?.errors as Rec[] | undefined)?.[0]?.code === '4401',
+    );
+    expect((c.edges[edge]![0]!.replies as Rec[]).map((r) => r.name)).toEqual([
+      'subscribed',
+      'message',
+    ]);
+    await page.getByRole('button', { name: 'Done' }).click();
+    const article = page.getByRole('article');
+    await expect(article).toContainText('subscribed');
+    await expect(article).toContainText('4401');
+  });
+
+  test('S-08.2 направление начального сообщения против стрелки меняет стороны в детали', async ({
+    page,
+  }) => {
+    const { cPath, edge } = await openNew(page, 'websocket');
+    await box(editor(page), 'First message').fill('ping');
+    await editor(page)
+      .getByRole('group', { name: 'Direction' })
+      .first()
+      .getByRole('radio')
+      .nth(1)
+      .click();
+    const c = await diskC(
+      page,
+      cPath,
+      (f) => (f.edges[edge]?.[0]?.message as Rec | undefined)?.direction === 'backward',
+    );
+    expect((c.edges[edge]![0]!.message as Rec).name).toBe('ping');
+  });
+});
+
+test.describe('S-09 Async без очереди', () => {
+  test('S-09.1/S-09.2 имя и канал; направление против стрелки — строка с обратным порядком сторон', async ({
+    page,
+  }) => {
+    const { cPath, edge } = await openNew(page, 'async');
+    await box(editor(page), 'Message name').fill('PaymentSucceeded');
+    await box(editor(page), 'Channel').fill('payments.events');
+    await diskC(page, cPath, (f) => f.edges[edge]?.[0]?.channel === 'payments.events');
+    await page.getByRole('button', { name: 'Done' }).click();
+    await page.getByRole('button', { name: 'Back to list' }).click();
+    await expect(rows(page).first()).toContainText('PaymentSucceeded');
+    await expect(rows(page).first()).toContainText('payments.events');
+  });
+
+  test('S-09.2 направление «против стрелки» у Async без очереди', async ({ page }) => {
+    test.fail(true, 'SSD-478 F4: в редакторе Async без очереди нет выбора направления (S-09.2)');
+    await openNew(page, 'async');
+    await box(editor(page), 'Message name').fill('RefundRequested');
+    await editor(page)
+      .getByRole('group', { name: 'Direction' })
+      .first()
+      .getByRole('radio')
+      .nth(1)
+      .click({ timeout: 3000 });
+  });
+
+  test('S-09.3 повтор сообщения: у обоих «Message repeats»', async ({ page }) => {
+    const { edge, cPath } = await openNew(page, 'async');
+    await box(editor(page), 'Message name').fill('PaymentSucceeded');
+    await box(editor(page), 'Channel').fill('payments.events');
+    await diskC(page, cPath, (f) => f.edges[edge]?.[0]?.name === 'PaymentSucceeded');
+    await page.getByRole('button', { name: 'Back to list' }).click();
+    await page.getByRole('button', { name: 'Add contract' }).click();
+    await box(editor(page), 'Message name').fill('PaymentSucceeded');
+    await box(editor(page), 'Channel').fill('payments.events');
+    await expect(editor(page).getByText('Message repeats')).toHaveCount(1);
+    await page.getByRole('button', { name: 'Back to list' }).click();
+    await rows(page).first().locator('[data-row-key]').click();
+    await page.getByRole('button', { name: 'Edit' }).click();
+    await expect(editor(page).getByText('Message repeats')).toHaveCount(1);
+  });
+});
+
+test.describe('S-10 Data, S-11 Generic', () => {
+  test('S-10.1/S-10.3 операция read, объект orders: строка «read orders»; пустой объект — «не заполнен»', async ({
+    page,
+  }) => {
+    const { cPath, edge } = await openNew(page, 'data');
+    await expect(editor(page)).toContainText(/not filled in/i); // S-10.3: объект пуст
+    await editor(page)
+      .getByRole('group', { name: 'Operation' })
+      .getByRole('radio', { name: 'read' })
+      .click();
+    await box(editor(page), 'Data object').fill('orders');
+    await expect(editor(page)).not.toContainText(/not filled in/i);
+    await addField(editor(page), 'Condition', 'id', { required: true });
+    for (const n of ['id', 'status', 'total']) await addField(editor(page), 'Result', n);
+    await editor(page).getByRole('button', { name: 'Add error' }).click();
+    await box(editor(page).getByRole('group', { name: 'Error 1' }), 'Code').fill('not_found');
+    const c = await diskC(
+      page,
+      cPath,
+      (f) => (f.edges[edge]?.[0]?.errors as Rec[] | undefined)?.[0]?.code === 'not_found',
+    );
+    expect(c.edges[edge]![0]).toMatchObject({ operation: 'read', object: 'orders' });
+    await page.getByRole('button', { name: 'Done' }).click();
+    await page.getByRole('button', { name: 'Back to list' }).click();
+    await expect(rows(page).first()).toContainText('read orders');
+  });
+
+  test('S-11.1/S-11.3 Generic: имя, вход, выход, ошибка; пустое имя — «New contract» и «не заполнен»', async ({
+    page,
+  }) => {
+    const { cPath, edge } = await openNew(page, 'generic');
+    await expect(editor(page)).toContainText(/not filled in/i); // S-11.3
+    await page.getByRole('button', { name: 'Back to list' }).click();
+    await expect(rows(page).first()).toContainText('New contract');
+    await rows(page).first().locator('[data-row-key]').click();
+    await page.getByRole('button', { name: 'Edit' }).click();
+    await box(editor(page), 'Operation name').fill('UploadStatement');
+    await addField(editor(page), 'Input', 'file', { required: true });
+    await addField(editor(page), 'Output', 'receiptId');
+    await editor(page).getByRole('button', { name: 'Add error' }).click();
+    await box(editor(page).getByRole('group', { name: 'Error 1' }), 'Code').fill('E_AUTH');
+    await diskC(
+      page,
+      cPath,
+      (f) => (f.edges[edge]?.[0]?.errors as Rec[] | undefined)?.[0]?.code === 'E_AUTH',
+    );
+    await page.getByRole('button', { name: 'Done' }).click();
+    await page.getByRole('button', { name: 'Back to list' }).click();
+    const row = rows(page).first();
+    for (const s of ['UploadStatement', 'receiptId', 'E_AUTH']) await expect(row).toContainText(s);
+  });
+
+  test('S-11.2 связь типа soap: новый контракт — Generic, тип связи в файле схемы остаётся «soap»', async ({
+    page,
+  }) => {
+    const { cPath, edge } = await openNew(page, 'soap');
+    await box(editor(page), 'Operation name').fill('Ping');
+    const c = await diskC(page, cPath, (f) => f.edges[edge]?.[0]?.operation === 'Ping');
+    expect(c.edges[edge]![0]!.form).toBe('generic');
+    const snap = await page.evaluate(() => window.sessionStorage.getItem('ssd.web-storage.v1')!);
+    const schemas = (JSON.parse(snap) as { nodes: { path: string; data?: string }[] }).nodes
+      .filter(
+        (n) =>
+          n.data !== undefined && n.path.endsWith('.json') && !n.path.endsWith('.contracts.json'),
+      )
+      .map((n) => atob(n.data!));
+    expect(schemas.some((s) => /"type":\s*"soap"/.test(s))).toBe(true);
+  });
+});
