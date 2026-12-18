@@ -4,3 +4,4 @@
  */
 export { ContractsScreen } from './contracts-screen';
 export type { ContractsFrameParts, ContractsScreenProps, TrailItem } from './types';
+export { flushContractDrafts } from './draft-flush';

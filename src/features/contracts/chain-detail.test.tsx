@@ -5,7 +5,7 @@ import type { ContractsBlock } from '../../editor';
 import { emptyContractsFile, type Contract, type ContractSelection } from '../../model';
 import { stepCaptions } from './detail-model';
 import { ContractsScreen } from './contracts-screen';
-import { edge, frame, http, mount, newStore, node, webApi } from './test-support';
+import { edge, frame, http, mount, newStore, node, rowButton, webApi } from './test-support';
 
 afterEach(() => {
   cleanup();
@@ -53,7 +53,7 @@ describe('цепочка: список и «Открыть на связи» (FR
       expect.stringContaining('participant'),
     ]);
     const row = screen.getByTestId('contract-row');
-    expect(within(row).getByRole('button').getAttribute('aria-label')).toContain('Order created');
+    expect(rowButton(row).getAttribute('aria-label')).toContain('Order created');
     expect(row.textContent).toContain('OrderCreated @ orders · publishes');
     expect(row.textContent).toContain('reads');
     expect(screen.queryByTestId('contracts-chain-conflicts')).toBeNull();
@@ -183,7 +183,7 @@ describe('строка: «+N» при 11 кодах (ux.md §2.1)', () => {
     expect(within(row).getByText('+5')).toBeTruthy();
     expect(within(row).getByText('205')).toBeTruthy();
     expect(within(row).queryByText('206')).toBeNull();
-    expect(within(row).getByRole('button').getAttribute('aria-label')).toContain('210');
+    expect(rowButton(row).getAttribute('aria-label')).toContain('210');
   });
 });
 
@@ -200,7 +200,7 @@ describe('деталь: подписи под стрелками (ux.md §2.2)',
       ),
       { kind: 'edge', edgeId: 'e1' },
     );
-    await user.click(within(await screen.findByTestId('contract-row')).getByRole('button'));
+    await user.click(rowButton(await screen.findByTestId('contract-row')));
     return screen.getByTestId('contract-detail');
   };
   const f = (name: string) => ({ id: `f-${name}`, name, type: 'string' });
@@ -268,7 +268,7 @@ describe('деталь: незнакомая форма - только чтен�
     const [nodes, edges] = webApi();
     const raw = { id: 'x1', form: 'soap', action: 'Ping', extra: { a: 1 } } as unknown as Contract;
     mount(newStore([...nodes], [...edges], { e1: [raw] }), { kind: 'edge', edgeId: 'e1' });
-    await user.click(within(await screen.findByTestId('contract-row')).getByRole('button'));
+    await user.click(rowButton(await screen.findByTestId('contract-row')));
     const detail = screen.getByTestId('contract-detail');
     expect(within(detail).getAllByText('unknown form').length).toBeGreaterThan(0);
     expect(detail.textContent).toContain('"action": "Ping"');

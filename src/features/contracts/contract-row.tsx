@@ -1,4 +1,5 @@
-import { Fragment } from 'react';
+import { Fragment, useId } from 'react';
+import { IconButton } from '../../ui/components/icon-button';
 import { Sequence, type SequenceStep } from '../../ui/components/sequence';
 import { Tag } from '../../ui/components/tag';
 import { ListItem } from '../../ui/components/list-item';
@@ -64,24 +65,36 @@ export function sequenceSteps(row: ListRow, t: T, all: boolean): SequenceStep[] 
   }));
 }
 
+/** Действия строки списка в режиме правки: видны при наведении и фокусе внутри строки (ux.md §2.1). */
+export interface RowActions {
+  onDuplicate: () => void;
+  onDelete: () => void;
+  /** `undefined` - двигать некуда. */
+  onUp?: () => void;
+  onDown?: () => void;
+}
+
 export function ContractRow({
   row,
   edge,
   t,
   onOpen,
+  actions,
 }: {
   row: ListRow;
   edge: SliceEdge;
   t: T;
   onOpen: () => void;
+  actions?: RowActions;
 }) {
   const title = rowTitle(row, t);
+  const titleId = useId();
   return (
     <li
       data-testid="contract-row"
       data-contract-id={row.contractId}
       style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 76px' }}
-      className="list-none"
+      className="group relative list-none"
     >
       <ListItem
         size="auto"
@@ -91,7 +104,9 @@ export function ContractRow({
       >
         <span className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="flex min-w-0 items-center gap-2" title={title}>
-            <span className="min-w-0 truncate font-semibold text-text">{title}</span>
+            <span id={titleId} className="min-w-0 truncate font-semibold text-text">
+              {title}
+            </span>
             <Marks marks={marksOf(row, edge, t)} />
           </span>
           <span aria-hidden="true" className="block">
@@ -104,6 +119,44 @@ export function ContractRow({
           </span>
         </span>
       </ListItem>
+      {actions === undefined ? null : (
+        <div
+          data-testid="row-actions"
+          className="absolute top-1 right-1 flex items-center gap-0.5 rounded-md bg-panel opacity-0 group-focus-within:opacity-100 group-hover:opacity-100"
+        >
+          <IconButton
+            icon="chevron-down"
+            size={24}
+            className="rotate-180"
+            aria-label={t('moveUp')}
+            aria-describedby={titleId}
+            disabled={actions.onUp === undefined}
+            onClick={actions.onUp}
+          />
+          <IconButton
+            icon="chevron-down"
+            size={24}
+            aria-label={t('moveDown')}
+            aria-describedby={titleId}
+            disabled={actions.onDown === undefined}
+            onClick={actions.onDown}
+          />
+          <IconButton
+            icon="copy"
+            size={24}
+            aria-label={t('duplicate')}
+            aria-describedby={titleId}
+            onClick={actions.onDuplicate}
+          />
+          <IconButton
+            icon="trash"
+            size={24}
+            aria-label={t('delete')}
+            aria-describedby={titleId}
+            onClick={actions.onDelete}
+          />
+        </div>
+      )}
     </li>
   );
 }

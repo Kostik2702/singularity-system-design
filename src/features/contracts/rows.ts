@@ -246,3 +246,16 @@ export function buildListModel(slice: ContractsSlice): ListModel | null {
   })).filter((g) => g.rows.length > 0);
   return { kind: 'queue', lanes, groups, rows: groups.flatMap((g) => g.rows), conflicts: 0 };
 }
+
+/** FR-129: строки, в заголовке или подписи которых есть текст (без учёта регистра); порядок и группы прежние. */
+export function filterModel(model: ListModel, text: string, untitled: string): ListModel {
+  const needle = text.trim().toLowerCase();
+  const keep = (row: ListRow): boolean => {
+    const signature = row.description.flow?.request.label ?? row.description.signature;
+    return `${row.description.title ?? untitled}\n${signature}`.toLowerCase().includes(needle);
+  };
+  const groups = model.groups
+    .map((g) => ({ ...g, rows: g.rows.filter(keep) }))
+    .filter((g) => g.rows.length > 0);
+  return { ...model, groups, rows: groups.flatMap((g) => g.rows) };
+}

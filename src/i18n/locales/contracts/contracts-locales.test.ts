@@ -60,3 +60,96 @@ describe('пространство contracts: паритет языков', () =
     }
   });
 });
+
+/**
+ * Ключи `ContractsMarkdownLabels` (src/export/contracts/labels.ts, список из отчёта CT-08), развёрнутые в точки:
+ * `forms` - по формам. Список записан здесь, потому что i18n не импортирует export (lint:deps).
+ */
+const EXPORT_LABEL_KEYS = [
+  'section',
+  'untitled',
+  'unnamedMessage',
+  'incomplete',
+  'formMismatch',
+  'unknownForm',
+  'conflict',
+  'forms.http',
+  'forms.websocket',
+  'forms.grpc',
+  'forms.async',
+  'forms.data',
+  'forms.generic',
+  'signature',
+  'parties',
+  'description',
+  'responsibility',
+  'initiator',
+  'provider',
+  'opensConnection',
+  'acceptsConnection',
+  'sender',
+  'receiver',
+  'publishes',
+  'reads',
+  'queueEnd',
+  'queue',
+  'publishers',
+  'readers',
+  'fieldName',
+  'fieldType',
+  'fieldRequired',
+  'fieldDescription',
+  'yes',
+  'no',
+  'code',
+  'status',
+  'example',
+  'pathParams',
+  'query',
+  'headers',
+  'contentType',
+  'body',
+  'request',
+  'response',
+  'responseBody',
+  'metadata',
+  'path',
+  'message',
+  'reply',
+  'when',
+  'payload',
+  'errors',
+  'condition',
+  'conditionText',
+  'dataIn',
+  'result',
+  'consistency',
+  'input',
+  'inputExample',
+  'output',
+  'outputExample',
+] as const;
+
+describe('пространство contracts: подписи экспорта (CT-08, 62 ключа ContractsMarkdownLabels)', () => {
+  it('62 ключа без повторов', () => {
+    expect(new Set(EXPORT_LABEL_KEYS).size).toBe(62);
+  });
+
+  it('каждый ключ ContractsMarkdownLabels есть под export.* в трёх языках', () => {
+    for (const lang of ['en', 'ru', 'uk'] as const) {
+      for (const key of EXPORT_LABEL_KEYS) {
+        expect(typeof flat[lang][`export.${key}`], `${lang}: export.${key}`).toBe('string');
+      }
+      const extra = Object.keys(flat[lang]).filter(
+        (k) => k.startsWith('export.') && !EXPORT_LABEL_KEYS.includes(k.slice(7) as never),
+      );
+      expect(extra, `${lang}: лишние ключи export.*`).toEqual([]);
+    }
+  });
+
+  it('contracts.exportBlocked есть в трёх языках с {{schema}} и {{path}}', () => {
+    for (const lang of ['en', 'ru', 'uk'] as const) {
+      expect(flat[lang]['exportBlocked'], lang).toMatch(/\{\{schema\}\}.*\{\{path\}\}/);
+    }
+  });
+});

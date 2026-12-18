@@ -9,6 +9,7 @@ import {
 } from 'react';
 import type { ContractsBlock } from '../../editor';
 import { ensureContractsNamespace } from '../../i18n';
+import type { ContractFormKey } from '../../model';
 import { getEdgeType } from '../../model/registry';
 import { Button } from '../../ui/components/button';
 import { Icon } from '../../ui/components/icon';
@@ -16,11 +17,15 @@ import { IconButton } from '../../ui/components/icon-button';
 import { Tag } from '../../ui/components/tag';
 import { BlockedPanel } from './blocked-panel';
 import { ContractDetail } from './contract-detail';
-import { rowTitle } from './contract-row';
+import { ContractEditor } from './contract-editor';
+import { useDraftFlushTriggers } from './draft-flush';
+import { rowTitle, type RowActions } from './contract-row';
 import { ContractList } from './contract-list';
+import { EditContext } from './edit-context';
+import { PickDialog } from './pick-dialog';
 import { LoadingPlaceholder } from './loading-placeholder';
 import { rolesOf } from './roles';
-import { buildListModel, type ListRow } from './rows';
+import { buildListModel, filterModel, type ListGroup, type ListRow } from './rows';
 import { SidesHeader } from './sides-header';
 import {
   selectionKey,
@@ -32,6 +37,7 @@ import {
 } from './slice';
 import type { ContractsFrameParts, ContractsScreenProps, TrailItem } from './types';
 import { useAnnouncer } from './use-announcer';
+import { useEditActions } from './use-edit-actions';
 import { useT, type T } from './use-t';
 
 type Level = 'list' | 'detail';
@@ -39,9 +45,12 @@ interface Nav {
   key: string;
   level: Level;
   rowKey: string | null;
+  /** Деталь открыта в режиме правки (FR-22). */
+  editing: boolean;
 }
 type Target =
-  { k: 'row'; key: string } | { k: 'first' | 'detail' | 'panel' | 'retry' | 'startOver' | 'back' };
+  | { k: 'row'; key: string }
+  | { k: 'first' | 'detail' | 'panel' | 'retry' | 'startOver' | 'back' | 'field' };
 
 const FOCUSABLE_FIELD =
   'input, textarea, select, [contenteditable=""], [contenteditable="true"], [role="combobox"], [role="textbox"]';
@@ -110,12 +119,21 @@ function LoadedScreen({
   const phase = usePhaseKind(store);
   const block = useBlock(store);
   const schemaName = useSchemaName(store);
-  const { announcement, announce } = useAnnouncer();
+  const { announcement, announce, dismiss } = useAnnouncer();
+  useDraftFlushTriggers();
   const model = useMemo(() => buildListModel(slice), [slice]);
+  const edit = useEditActions(store, slice, t, announce);
+  const [picking, setPicking] = useState(false);
+  const [filterState, setFilterState] = useState<{ key: string; text: string }>({
+    key: '',
+    text: '',
+  });
 
   const selKey = selectionKey(selection);
-  const [nav, setNav] = useState<Nav>({ key: selKey, level: 'list', rowKey: null });
-  const current: Nav = nav.key === selKey ? nav : { key: selKey, level: 'list', rowKey: null };
+  const filter = filterState.key === selKey ? filterState.text : '';
+  const [nav, setNav] = useState<Nav>({ key: selKey, level: 'list', rowKey: null, editing: false });
+  const current: Nav =
+    nav.key === selKey ? nav : { key: selKey, level: 'list', rowKey: null, editing: false };
   const row =
     current.level === 'detail' && model !== null
       ? model.rows.find((r) => r.key === current.rowKey)
@@ -126,7 +144,7 @@ function LoadedScreen({
   const [deletedCount, setDeletedCount] = useState(0);
   if (vanished) {
     // FR-27: открытый контракт исчез; сброс уровня и сигнал объявлению - в самой отрисовке, до фиксации.
-    setNav({ key: selKey, level: 'list', rowKey: null });
+    setNav({ key: selKey, level: 'list', rowKey: null, editing: false });
     setDeletedCount((n) => n + 1);
   }
 
@@ -151,16 +169,19 @@ function LoadedScreen({
   };
   const appliedFocus = useRef(0);
   const skipList = useRef(false);
+  const selfDeleted = useRef(false);
   const handledBlock = useRef<ContractsBlock | null>(null);
   const prevPhase = useRef(phase);
 
   const open = (next: Nav) => {
+    edit.clearJoined();
     setNav(next);
     requestFocus({ k: 'detail' });
   };
   const toList = () => {
+    edit.clearJoined();
     requestFocus(row === undefined ? { k: 'first' } : { k: 'row', key: row.key });
-    setNav({ key: selKey, level: 'list', rowKey: null });
+    setNav({ key: selKey, level: 'list', rowKey: null, editing: false });
   };
   const back = () => (level === 'detail' ? toList() : onExit());
   const backEvent = useEffectEvent(back);
@@ -175,10 +196,12 @@ function LoadedScreen({
     return () => document.removeEventListener('keydown', onKey);
   }, []);
 
-  // FR-27: объявление «Контракт удалён»; объявление списка в этот раз пропускается.
+  // FR-27: объявление «Контракт удалён»; объявление списка в этот раз пропускается. Своё удаление
+  // (кнопка, Delete) уже объявлено с «Отменить».
   useEffect(() => {
     if (deletedCount === 0) return;
-    announce(t('announce.deleted'));
+    if (selfDeleted.current) selfDeleted.current = false;
+    else announce(t('announce.deleted'));
     skipList.current = true;
     focusNow({ k: 'first' });
   }, [deletedCount, announce, t]);
@@ -237,8 +260,76 @@ function LoadedScreen({
   const first = slice.edges[0];
   const rowEdge = (r: ListRow) => slice.edges.find((e) => e.id === r.edgeId) ?? first;
 
-  const openRow = (r: ListRow) => open({ key: selKey, level: 'detail', rowKey: r.key });
+  const openRow = (r: ListRow) =>
+    open({ key: selKey, level: 'detail', rowKey: r.key, editing: false });
   const openEdge = (edgeId: string) => onSelectionChange({ kind: 'edge', edgeId });
+
+  const canEdit = phase === 'ready' && model !== null && slice.selection.kind === 'edge';
+  const addLabel = t(first?.queueEnd == null ? 'add' : 'addMessage');
+  const openNew = (edgeId: string, contractId: string) => {
+    open({ key: selKey, level: 'detail', rowKey: `${edgeId}/${contractId}`, editing: true });
+    requestFocus({ k: 'field' });
+  };
+  const addNew = () => {
+    if (!canEdit || first === undefined) return;
+    if (first.queueEnd !== null) {
+      setPicking(true);
+      return;
+    }
+    const id = edit.addContract(first);
+    if (id !== null) openNew(first.id, id);
+  };
+  const addMessage = (source: { edgeId: string; contractId: string } | null) => {
+    setPicking(false);
+    if (first === undefined) return;
+    const id = edit.addMessage(first, source);
+    if (id !== null) openNew(first.id, id);
+  };
+  const neighbourOf = (r: ListRow): Target => {
+    const rows = model?.rows ?? [];
+    const at = rows.indexOf(r);
+    const next = rows[at + 1] ?? rows[at - 1];
+    return next === undefined ? { k: 'first' } : { k: 'row', key: next.key };
+  };
+  const removeRow = (r: ListRow) => {
+    const after = neighbourOf(r);
+    if (edit.remove(rowEdge(r)!, r.contractId)) requestFocus(after);
+  };
+  const removeOpen = () => {
+    if (row === undefined) return;
+    selfDeleted.current = true;
+    if (!edit.remove(rowEdge(row)!, row.contractId)) selfDeleted.current = false;
+  };
+  const duplicateRow = (r: ListRow) => {
+    const edge = rowEdge(r)!;
+    const id = edit.duplicate(edge, r.contractId);
+    if (id === null) return;
+    // FR-126: деталь копии открывается в режиме правки и из строки списка, и из детали (в том числе из чтения);
+    // копия контракта незнакомой формы правки не имеет.
+    open({ key: selKey, level: 'detail', rowKey: `${edge.id}/${id}`, editing: r.read.known });
+  };
+  const moveRow = (r: ListRow, group: ListGroup, delta: -1 | 1) => {
+    const edge = rowEdge(r)!;
+    const neighbour = group.rows[group.rows.indexOf(r) + delta];
+    const to = edge.contracts?.findIndex(
+      (c) => (c as { id?: unknown } | null)?.id === neighbour?.contractId,
+    );
+    if (to !== undefined && to >= 0) edit.move(edge, r.contractId, to);
+  };
+  const actionsOf = (r: ListRow, group: ListGroup): RowActions | undefined => {
+    if (r.duplicateId) return undefined;
+    const at = group.rows.indexOf(r);
+    return {
+      onDuplicate: () => duplicateRow(r),
+      onDelete: () => removeRow(r),
+      ...(at > 0 ? { onUp: () => moveRow(r, group, -1) } : {}),
+      ...(at < group.rows.length - 1 ? { onDown: () => moveRow(r, group, 1) } : {}),
+    };
+  };
+  const visible =
+    model !== null && canEdit && filter.trim() !== ''
+      ? filterModel(model, filter, t('untitled'))
+      : model;
 
   const doRetry = () => {
     setStartFailed(false);
@@ -279,7 +370,9 @@ function LoadedScreen({
   const index = model !== null && row !== undefined ? model.rows.indexOf(row) : -1;
   const step = (delta: number) => {
     const next = model?.rows[index + delta];
-    if (next !== undefined) open({ key: selKey, level: 'detail', rowKey: next.key });
+    if (next !== undefined) {
+      open({ key: selKey, level: 'detail', rowKey: next.key, editing: current.editing });
+    }
   };
 
   const body = bodyOf();
@@ -328,6 +421,7 @@ function LoadedScreen({
                     key: selectionKey({ kind: 'edge', edgeId: e.id }),
                     level: 'detail',
                     rowKey: `${e.id}/${target}`,
+                    editing: false,
                   });
                   onSelectionChange({ kind: 'edge', edgeId: e.id });
                 },
@@ -335,24 +429,50 @@ function LoadedScreen({
             })
           : undefined;
       void peerEdge;
+      const ctx = current.editing && canEdit ? edit.ctxFor(row, edge) : null;
       return (
         <ContractDetail
           row={row}
           edge={edge}
           lanes={row.lanes.map((end, i) => ({ end, role: roles[i] ?? 'participant' }))}
           onOpenOnEdge={openOnEdge}
+          {...(ctx === null
+            ? {}
+            : {
+                editor: (
+                  <EditContext.Provider value={ctx}>
+                    <ContractEditor
+                      form={ctx.raw['form'] as ContractFormKey}
+                      missing={row.description.missing}
+                    />
+                  </EditContext.Provider>
+                ),
+              })}
           t={t}
         />
       );
     }
     return (
       <ContractList
-        model={model}
+        model={visible ?? model}
         edges={slice.edges}
         queueName={slice.queue?.name ?? ''}
         t={t}
         onOpen={openRow}
         onOpenEdge={openEdge}
+        {...(canEdit
+          ? {
+              edit: {
+                actionsOf,
+                onAdd: addNew,
+                addLabel,
+                onDeleteRow: removeRow,
+                filter,
+                onFilter: (text: string) => setFilterState({ key: selKey, text }),
+                total: model.rows.length,
+              },
+            }
+          : {})}
       />
     );
   }
@@ -369,6 +489,21 @@ function LoadedScreen({
           level={level}
           t={t}
           readOnly={slice.selection.kind === 'chain'}
+          edit={
+            canEdit && model.rows.length >= 0
+              ? {
+                  addLabel,
+                  onAdd: addNew,
+                  showAdd: model.rows.length > 0,
+                  editable: row !== undefined && row.read.known && !row.duplicateId,
+                  hasRow: row !== undefined && !row.duplicateId,
+                  editing: current.editing,
+                  onToggle: () => setNav({ ...current, editing: !current.editing }),
+                  onDuplicate: () => (row === undefined ? undefined : duplicateRow(row)),
+                  onDelete: removeOpen,
+                }
+              : undefined
+          }
           position={
             model !== null && row !== undefined
               ? { index: index + 1, total: model.rows.length }
@@ -385,6 +520,15 @@ function LoadedScreen({
         >
           {body}
         </div>
+        {picking && first !== undefined ? (
+          <PickDialog
+            groups={edit.pickable(first)}
+            queueName={slice.queue?.name ?? ''}
+            t={t}
+            onConfirm={addMessage}
+            onClose={() => setPicking(false)}
+          />
+        ) : null}
       </div>
     </div>
   );
@@ -395,16 +539,43 @@ function LoadedScreen({
       announcement === null ? null : (
         <span key={announcement.id} data-testid="contracts-announcement">
           {announcement.text}
+          {announcement.action === undefined ? null : (
+            <Button
+              size="xs"
+              variant="quiet"
+              onClick={() => {
+                announcement.action!.run();
+                dismiss();
+              }}
+            >
+              {announcement.action.label}
+            </Button>
+          )}
         </span>
       ),
   };
   return renderFrame(parts);
 }
 
+interface EditBar {
+  addLabel: string;
+  /** В пустом списке «Добавить» стоит в самом списке (FR-14). */
+  showAdd: boolean;
+  onAdd: () => void;
+  /** «Изменить» есть только у контракта известной формы (FR-95). */
+  editable: boolean;
+  hasRow: boolean;
+  editing: boolean;
+  onToggle: () => void;
+  onDuplicate: () => void;
+  onDelete: () => void;
+}
+
 function ActionRow({
   level,
   t,
   readOnly,
+  edit,
   position,
   onBack,
   onPrev,
@@ -413,6 +584,7 @@ function ActionRow({
   level: Level;
   t: T;
   readOnly: boolean;
+  edit: EditBar | undefined;
   position: { index: number; total: number } | null;
   onBack: () => void;
   onPrev: () => void;
@@ -445,6 +617,26 @@ function ActionRow({
       )}
       <div className="flex-1" />
       {readOnly ? <Tag>{t('readOnly')}</Tag> : null}
+      {edit === undefined ? null : level === 'list' ? (
+        edit.showAdd ? (
+          <Button variant="primary" data-focus="add" onClick={edit.onAdd}>
+            <Icon name="plus" size="sm" />
+            {edit.addLabel}
+          </Button>
+        ) : null
+      ) : edit.hasRow ? (
+        <div className="flex items-center gap-2">
+          <Button onClick={edit.onDuplicate}>{t('duplicate')}</Button>
+          <Button variant="danger" onClick={edit.onDelete}>
+            {t('delete')}
+          </Button>
+          {edit.editable ? (
+            <Button variant="primary" data-focus="edit" onClick={edit.onToggle}>
+              {t(edit.editing ? 'done' : 'edit')}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -73,19 +73,25 @@ export function mount(
     onStartOver: () => Promise<{ copy: string | null } | null>;
     schemaNameOf: (id: string) => string | undefined;
     onSelectionChange: (s: ContractSelection) => void;
+    lang: 'en' | 'ru' | 'uk';
   }> = {},
 ) {
-  initI18n('en');
+  const { lang = 'en', ...rest } = overrides;
+  initI18n(lang);
   Element.prototype.scrollIntoView = vi.fn();
   const props = {
     onExit: vi.fn(),
     onRetry: vi.fn(),
     onStartOver: vi.fn(() => Promise.resolve({ copy: null })),
     onSelectionChange: vi.fn(),
-    ...overrides,
+    ...rest,
   };
   const view = render(
     <ContractsScreen store={store} selection={selection} renderFrame={frame} {...props} />,
   );
   return { ...view, ...props };
 }
+
+/** Кнопка-цель самой строки списка; действия строки (дубль, удаление, порядок) - соседние кнопки. */
+export const rowButton = (row: HTMLElement): HTMLElement =>
+  row.querySelector<HTMLElement>('[data-row-key]')!;

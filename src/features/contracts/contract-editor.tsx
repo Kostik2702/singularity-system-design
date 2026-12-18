@@ -1,0 +1,345 @@
+import type { ReactNode } from 'react';
+import {
+  DATA_OPERATIONS,
+  GRPC_CALLS,
+  GRPC_STATUSES,
+  HTTP_METHODS,
+  type ContractFormKey,
+  type ContractPath,
+} from '../../model';
+import { Notice } from '../../ui/components/notice';
+import { useEdit } from './edit-context';
+import {
+  AreaField,
+  ExampleField,
+  FieldBlock,
+  PartCards,
+  PickField,
+  SegField,
+  TextField,
+  newPartId,
+  rawOptions,
+} from './edit-fields';
+import { getAt, str, type Raw } from './edit-support';
+import { CommitField, QueueNotices, RoleField } from './queue-fields';
+import { rolesOf } from './roles';
+
+/** Обязательные поля формы по порядку: первое пустое получает фокус при создании (ux.md §1.4). */
+export const REQUIRED_CONTROLS: { readonly [K in ContractFormKey]: readonly ContractPath[] } = {
+  http: [['method'], ['path']],
+  grpc: [['service'], ['method']],
+  websocket: [['message', 'name']],
+  async: [['name']],
+  data: [['object']],
+  generic: [['operation']],
+};
+
+/** Ключ части, которой не хватает, - ключ подписи в пространстве `contracts` (для заметки FR-35). */
+export const MISSING_LABELS: { readonly [K in ContractFormKey]: Readonly<Record<string, string>> } =
+  {
+    http: { method: 'form.method', path: 'form.path' },
+    grpc: { service: 'form.service', method: 'form.rpcMethod' },
+    websocket: { message: 'form.firstMessage' },
+    async: { name: 'form.messageName' },
+    data: { operation: 'form.operation', object: 'form.object' },
+    generic: { operation: 'form.operationName' },
+  };
+
+export function firstControlKey(form: ContractFormKey, raw: Raw): string {
+  const controls = REQUIRED_CONTROLS[form];
+  const blank = controls.find((p) => str(getAt(raw, p)).trim() === '') ?? controls[0];
+  return JSON.stringify(blank ?? []);
+}
+
+function Common() {
+  const { t, edge } = useEdit();
+  const [fromRole, toRole] = rolesOf(edge);
+  const nodes = [
+    { node: edge.from.name, key: 'from', role: fromRole },
+    { node: edge.to.name, key: 'to', role: toRole },
+  ];
+  return (
+    <>
+      <TextField path={['title']} label={t('form.title')} />
+      <AreaField path={['description']} label={t('form.behavior')} />
+      <section data-section="responsibility" className="flex flex-col gap-2">
+        <h3 className="text-body font-semibold text-text">{t('section.responsibility')}</h3>
+        {nodes.map(({ node, key, role }) => (
+          <AreaField
+            key={key}
+            path={['responsibility', key]}
+            label={t('responsibleEdit', { node, role: t(`role.${role}`) })}
+          />
+        ))}
+      </section>
+    </>
+  );
+}
+
+const Section = ({ title, children }: { title: string; children: ReactNode }) => (
+  <section className="flex flex-col gap-3">
+    <h3 className="text-body font-semibold text-text">{title}</h3>
+    {children}
+  </section>
+);
+
+function CodeCards({ path }: { path: ContractPath }) {
+  const { t } = useEdit();
+  return (
+    <PartCards
+      path={path}
+      titleKey="part.error"
+      deleteKey="deleteError"
+      addKey="addError"
+      make={() => ({ id: newPartId() })}
+    >
+      {(_part, at) => (
+        <>
+          <TextField path={at('code')} label={t('field.code')} mono />
+          <TextField path={at('description')} label={t('field.description')} />
+        </>
+      )}
+    </PartCards>
+  );
+}
+
+function Direction({ path }: { path: ContractPath }) {
+  const { t, edge } = useEdit();
+  return (
+    <SegField
+      path={path}
+      label={t('form.direction')}
+      options={[
+        { value: 'forward', label: `${edge.from.name} → ${edge.to.name}` },
+        { value: 'backward', label: `${edge.to.name} → ${edge.from.name}` },
+      ]}
+    />
+  );
+}
+
+/** Редактор по форме: таблица, как `BUILDERS` чтения, - без ветвления по форме внутри компонентов. */
+type Slots = { common: ReactNode };
+
+const FORM_EDITORS: { readonly [K in ContractFormKey]: (slots: Slots) => ReactNode } = {
+  http: function Http({ common }: Slots) {
+    const { t } = useEdit();
+    return (
+      <>
+        <PickField path={['method']} label={t('form.method')} options={rawOptions(HTTP_METHODS)} />
+        <TextField path={['path']} label={t('form.path')} mono />
+        {common}
+        <Section title={t('section.request')}>
+          <TextField path={['contentType']} label={t('form.contentType')} mono />
+          <FieldBlock path={['pathParams']} label={t('block.pathParams')} />
+          <FieldBlock path={['query']} label={t('block.query')} />
+          <FieldBlock path={['headers']} label={t('block.headers')} />
+          <FieldBlock path={['body']} label={t('block.requestBody')} />
+          <ExampleField path={['example']} label={t('example.request')} />
+        </Section>
+        <Section title={t('section.responses')}>
+          <PartCards
+            path={['responses']}
+            titleKey="part.response"
+            deleteKey="deleteResponse"
+            addKey="addResponse"
+            make={() => ({ id: newPartId() })}
+          >
+            {(_part, at) => (
+              <>
+                <TextField path={at('status')} label={t('field.code')} mono numeric />
+                <TextField path={at('description')} label={t('field.description')} />
+                <FieldBlock path={at('headers')} label={t('block.headers')} />
+                <FieldBlock path={at('body')} label={t('block.responseBody')} />
+                <ExampleField path={at('example')} label={t('example.response')} />
+              </>
+            )}
+          </PartCards>
+        </Section>
+      </>
+    );
+  },
+  grpc: function Grpc({ common }: Slots) {
+    const { t } = useEdit();
+    return (
+      <>
+        <TextField path={['service']} label={t('form.service')} mono />
+        <TextField path={['method']} label={t('form.rpcMethod')} mono />
+        <PickField path={['call']} label={t('form.callKind')} options={rawOptions(GRPC_CALLS)} />
+        {common}
+        <Section title={t('section.request')}>
+          <FieldBlock path={['metadata']} label={t('block.metadata')} />
+          <TextField path={['request', 'message']} label={t('form.message')} mono />
+          <FieldBlock path={['request', 'fields']} label={t('block.fields')} />
+          <ExampleField path={['request', 'example']} label={t('example.request')} />
+        </Section>
+        <Section title={t('section.result')}>
+          <TextField path={['response', 'message']} label={t('form.message')} mono />
+          <FieldBlock path={['response', 'fields']} label={t('block.fields')} />
+          <ExampleField path={['response', 'example']} label={t('example.response')} />
+        </Section>
+        <Section title={t('section.errors')}>
+          <PartCards
+            path={['errors']}
+            titleKey="part.error"
+            deleteKey="deleteError"
+            addKey="addError"
+            make={() => ({ id: newPartId(), status: 'UNKNOWN' })}
+          >
+            {(_part, at) => (
+              <>
+                <PickField
+                  path={at('status')}
+                  label={t('form.status')}
+                  options={rawOptions(GRPC_STATUSES)}
+                />
+                <TextField path={at('description')} label={t('field.description')} />
+              </>
+            )}
+          </PartCards>
+        </Section>
+      </>
+    );
+  },
+  websocket: function WebSocket({ common }: Slots) {
+    const { t, raw } = useEdit();
+    const first = getAt(raw, ['message', 'direction']) === 'backward' ? 'forward' : 'backward';
+    return (
+      <>
+        <TextField path={['path']} label={t('form.wsPath')} mono />
+        <TextField path={['message', 'name']} label={t('form.firstMessage')} mono />
+        <Direction path={['message', 'direction']} />
+        {common}
+        <Section title={t('section.messages')}>
+          <FieldBlock path={['message', 'fields']} label={t('block.fields')} />
+          <ExampleField path={['message', 'example']} label={t('example.message')} />
+          <PartCards
+            path={['replies']}
+            titleKey="part.reply"
+            deleteKey="deleteReply"
+            addKey="addReply"
+            make={() => ({ id: newPartId(), name: '', direction: first })}
+          >
+            {(_part, at) => (
+              <>
+                <TextField path={at('name')} label={t('form.messageName')} mono />
+                <Direction path={at('direction')} />
+                <TextField path={at('when')} label={t('form.when')} />
+                <FieldBlock path={at('fields')} label={t('block.fields')} />
+                <ExampleField path={at('example')} label={t('example.message')} />
+              </>
+            )}
+          </PartCards>
+        </Section>
+        <Section title={t('section.errors')}>
+          <CodeCards path={['errors']} />
+        </Section>
+      </>
+    );
+  },
+  async: function Async({ common }: Slots) {
+    const { t, queue, duplicateMessage } = useEdit();
+    return (
+      <>
+        <QueueNotices />
+        {duplicateMessage ? (
+          <Notice view="inline" tone="warning">
+            {t('warn.duplicateMessage')}
+          </Notice>
+        ) : null}
+        {queue === null ? (
+          <>
+            <TextField path={['channel']} label={t('form.channel')} mono />
+            <TextField path={['name']} label={t('form.messageName')} mono />
+          </>
+        ) : (
+          <>
+            <CommitField path={['channel']} label={t('form.channel')} mono />
+            <CommitField path={['name']} label={t('form.messageName')} mono />
+            <RoleField />
+          </>
+        )}
+        {common}
+        <Section title={t('section.message')}>
+          <FieldBlock path={['headers']} label={t('block.headersAndKey')} />
+          <FieldBlock path={['payload']} label={t('block.payload')} />
+          <ExampleField path={['example']} label={t('example.message')} />
+        </Section>
+        <Section title={t('section.processingErrors')}>
+          <CodeCards path={['errors']} />
+        </Section>
+      </>
+    );
+  },
+  data: function Data({ common }: Slots) {
+    const { t } = useEdit();
+    return (
+      <>
+        <SegField
+          path={['operation']}
+          label={t('form.operation')}
+          options={DATA_OPERATIONS.map((v) => ({ value: v, label: t(`dataOp.${v}`) }))}
+        />
+        <TextField path={['object']} label={t('form.object')} mono />
+        {common}
+        <Section title={t('section.operation')}>
+          <FieldBlock path={['condition']} label={t('block.condition')} />
+          <AreaField path={['conditionText']} label={t('form.conditionText')} />
+          <FieldBlock path={['data']} label={t('block.data')} />
+        </Section>
+        <Section title={t('section.result')}>
+          <FieldBlock path={['result']} label={t('block.result')} />
+          <ExampleField path={['example']} label={t('example.generic')} />
+        </Section>
+        <Section title={t('section.errors')}>
+          <CodeCards path={['errors']} />
+        </Section>
+        <Section title={t('section.consistency')}>
+          <AreaField path={['consistency']} label={t('section.consistency')} />
+        </Section>
+      </>
+    );
+  },
+  generic: function Generic({ common }: Slots) {
+    const { t } = useEdit();
+    return (
+      <>
+        <TextField path={['operation']} label={t('form.operationName')} mono />
+        {common}
+        <Section title={t('section.input')}>
+          <FieldBlock path={['input']} label={t('block.input')} />
+          <ExampleField path={['inputExample']} label={t('example.input')} />
+        </Section>
+        <Section title={t('section.result')}>
+          <FieldBlock path={['output']} label={t('block.output')} />
+          <ExampleField path={['outputExample']} label={t('example.output')} />
+        </Section>
+        <Section title={t('section.errors')}>
+          <CodeCards path={['errors']} />
+        </Section>
+      </>
+    );
+  },
+};
+
+/** Режим правки детали (ux.md §2.3): общие поля, ответственность сторон и разделы формы контракта. */
+export function ContractEditor({
+  form,
+  missing,
+}: {
+  form: ContractFormKey;
+  missing: readonly string[];
+}) {
+  const { t } = useEdit();
+  const Form = FORM_EDITORS[form];
+  const what = missing.map((m) => t(MISSING_LABELS[form][m] ?? m).toLowerCase()).join(', ');
+  return (
+    <div data-testid="contract-editor" className="flex flex-col gap-4">
+      {missing.length === 0 ? null : (
+        <Notice view="inline" tone="neutral">
+          {t('incompleteNote', { what })}
+        </Notice>
+      )}
+      <Form common={<Common />} />
+    </div>
+  );
+}

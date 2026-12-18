@@ -3,7 +3,8 @@ import { formOfEdgeType } from '../../model';
 import { Button } from '../../ui/components/button';
 import { Icon } from '../../ui/components/icon';
 import { Notice } from '../../ui/components/notice';
-import { ContractRow } from './contract-row';
+import { Input } from '../../ui/components/input';
+import { ContractRow, type RowActions } from './contract-row';
 import type { ListGroup, ListModel, ListRow } from './rows';
 import type { SliceEdge } from './slice';
 import type { T } from './use-t';
@@ -23,10 +24,13 @@ function moveFocus(event: React.KeyboardEvent<HTMLElement>): void {
 function Empty({
   title,
   text,
+  focusOnTitle = true,
   children,
 }: {
   title: string;
   text: string;
+  /** Фокус при входе - на заголовок; в режиме правки его берёт кнопка «Добавить» из `children`. */
+  focusOnTitle?: boolean;
   children?: React.ReactNode;
 }) {
   return (
@@ -37,7 +41,11 @@ function Empty({
       <span className="grid size-control-md place-items-center rounded-md bg-accent/15 text-accent">
         <Icon name="contracts" />
       </span>
-      <h2 data-focus="empty" tabIndex={-1} className="text-title text-text outline-none">
+      <h2
+        {...(focusOnTitle ? { 'data-focus': 'empty' } : {})}
+        tabIndex={-1}
+        className="text-title text-text outline-none"
+      >
         {title}
       </h2>
       <p className="max-w-md text-body text-muted">{text}</p>
@@ -82,17 +90,26 @@ function Group({
   edge,
   t,
   onOpen,
+  actionsOf,
 }: {
   group: ListGroup;
   label: string | null;
   edge: SliceEdge;
   t: T;
   onOpen: (row: ListRow) => void;
+  actionsOf?: (row: ListRow, group: ListGroup) => RowActions | undefined;
 }) {
   const list = (
     <ul aria-label={label ?? undefined} className="m-0 flex list-none flex-col gap-1 p-0">
       {group.rows.map((row) => (
-        <ContractRow key={row.key} row={row} edge={edge} t={t} onOpen={() => onOpen(row)} />
+        <ContractRow
+          key={row.key}
+          row={row}
+          edge={edge}
+          t={t}
+          onOpen={() => onOpen(row)}
+          {...(actionsOf === undefined ? {} : { actions: actionsOf(row, group) })}
+        />
       ))}
     </ul>
   );
@@ -116,6 +133,7 @@ export function ContractList({
   t,
   onOpen,
   onOpenEdge,
+  edit,
 }: {
   model: ListModel;
   edges: readonly SliceEdge[];
@@ -123,10 +141,21 @@ export function ContractList({
   t: T;
   onOpen: (row: ListRow) => void;
   onOpenEdge: (edgeId: string) => void;
+  /** Правка списка (не цепочка): действия строк, «Добавить» в пустом состоянии, фильтр, Delete на строке. */
+  edit?: {
+    actionsOf: (row: ListRow, group: ListGroup) => RowActions | undefined;
+    onAdd: () => void;
+    addLabel: string;
+    onDeleteRow: (row: ListRow) => void;
+    filter: string;
+    onFilter: (text: string) => void;
+    /** Строк до фильтра: поле фильтра есть, пока их больше одной (FR-129). */
+    total: number;
+  };
 }) {
   const first = edges[0]!;
   const count = model.rows.length;
-  if (count === 0) {
+  if (count === 0 && (edit === undefined || edit.total === 0)) {
     if (model.kind === 'chain') {
       return (
         <Empty title={t('emptyChain.title')} text={t('emptyChain.text')}>
@@ -134,7 +163,20 @@ export function ContractList({
         </Empty>
       );
     }
-    return <Empty title={t('empty.title')} text={t(`empty.${formOfEdgeType(first.type)}`)} />;
+    return (
+      <Empty
+        title={t('empty.title')}
+        text={t(`empty.${formOfEdgeType(first.type)}`)}
+        focusOnTitle={edit === undefined}
+      >
+        {edit === undefined ? null : (
+          <Button variant="primary" data-focus="empty" onClick={edit.onAdd}>
+            <Icon name="plus" size="sm" />
+            {edit.addLabel}
+          </Button>
+        )}
+      </Empty>
+    );
   }
   const messages = model.kind !== 'edge';
   const heading = t(messages ? 'messageCount' : 'count', { count });
@@ -149,10 +191,31 @@ export function ContractList({
     </div>
   );
   return (
-    <div className="flex flex-col gap-2" onKeyDown={moveFocus}>
+    <div
+      className="flex flex-col gap-2"
+      onKeyDown={(event) => {
+        moveFocus(event);
+        if (edit === undefined || (event.key !== 'Delete' && event.key !== 'Backspace')) return;
+        const target = event.target as HTMLElement;
+        if (!target.matches('[data-row-key]')) return;
+        const row = model.rows.find((r) => r.key === target.dataset['rowKey']);
+        if (row === undefined) return;
+        event.preventDefault();
+        edit.onDeleteRow(row);
+      }}
+    >
       <h2 data-testid="contracts-count" className="text-title text-text">
         {heading}
       </h2>
+      {edit !== undefined && edit.total > 1 ? (
+        <Input
+          label={t('filter.label')}
+          type="search"
+          value={edit.filter}
+          onChange={(e) => edit.onFilter(e.target.value)}
+        />
+      ) : null}
+      {count === 0 ? <p className="text-body text-muted">{t('filter.empty')}</p> : null}
       {model.kind === 'queue' ? (
         <p className="text-caption text-muted">
           {t('otherParticipantsHidden', { queue: queueName })}
@@ -170,6 +233,7 @@ export function ContractList({
             edge={edges.find((e) => e.id === group.rows[0]?.edgeId) ?? first}
             t={t}
             onOpen={onOpen}
+            {...(edit === undefined ? {} : { actionsOf: edit.actionsOf })}
           />
         </Fragment>
       ))}

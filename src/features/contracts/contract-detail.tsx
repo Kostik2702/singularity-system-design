@@ -163,6 +163,7 @@ export function ContractDetail({
   edge,
   lanes,
   onOpenOnEdge,
+  editor,
   t,
 }: {
   row: ListRow;
@@ -171,6 +172,8 @@ export function ContractDetail({
   lanes: readonly { end: EndInfo; role: string }[];
   /** Цепочка: переходы «Открыть на связи …» (FR-79). */
   onOpenOnEdge?: readonly { key: string; label: string; open: () => void }[];
+  /** Режим правки (ux.md §2.3): форма вместо ответственности и разделов чтения. */
+  editor?: ReactNode;
   t: T;
 }) {
   const { description } = row;
@@ -222,7 +225,11 @@ export function ContractDetail({
   ];
   const described = sides.some((s) => (s.text ?? '').trim() !== '');
   return (
-    <article data-testid="contract-detail" data-editing="false" className="flex flex-col gap-4">
+    <article
+      data-testid="contract-detail"
+      data-editing={editor === undefined ? 'false' : 'true'}
+      className="flex flex-col gap-4"
+    >
       <header className="flex flex-col gap-1">
         <h2 data-focus="detail" tabIndex={-1} className="text-title text-text outline-none">
           {title}
@@ -233,7 +240,9 @@ export function ContractDetail({
           ) : null}
           <Marks marks={marksOf(row, edge, t)} />
         </div>
-        {contract?.description !== undefined && contract.description.trim() !== '' ? (
+        {editor === undefined &&
+        contract?.description !== undefined &&
+        contract.description.trim() !== '' ? (
           <p className="m-0 text-body whitespace-pre-wrap text-muted">{contract.description}</p>
         ) : null}
       </header>
@@ -250,7 +259,8 @@ export function ContractDetail({
           <Sequence mode="full" label={t('section.flow')} lanes={sequenceLanes} steps={steps} />
         </section>
       )}
-      {described ? (
+      {editor !== undefined ? editor : null}
+      {editor === undefined && described ? (
         <section data-section="responsibility" className="flex flex-col gap-2">
           <h3 className="text-body font-semibold text-text">{t('section.responsibility')}</h3>
           <div className="grid grid-cols-2 gap-4">
@@ -269,7 +279,7 @@ export function ContractDetail({
           </div>
         </section>
       ) : null}
-      {contract === null
+      {editor !== undefined || contract === null
         ? null
         : detailSections(contract).map((s) => <SectionView key={s.key} section={s} t={t} />)}
       {onOpenOnEdge === undefined ? null : (

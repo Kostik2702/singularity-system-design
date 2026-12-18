@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ContractsBlock } from '../../editor';
 import type { Contract } from '../../model';
 import { PLACEHOLDER_DELAY_MS } from './loading-placeholder';
-import { http, mount, newStore, webApi } from './test-support';
+import { http, mount, newStore, rowButton, webApi } from './test-support';
 
 afterEach(() => {
   cleanup();
@@ -33,10 +33,10 @@ describe('вид контрактов: уровни, Esc, фокус, объяв
     expect(await screen.findByText('2 contracts')).toBeTruthy();
     const rows = screen.getAllByTestId('contract-row');
     expect(rows.map((r) => r.dataset['contractId'])).toEqual(['c1', 'c2']);
-    expect(within(rows[0]!).getByRole('button').getAttribute('aria-label')).toBe(
+    expect(rowButton(rows[0]!).getAttribute('aria-label')).toBe(
       'Token, POST /oauth/token, responses 200, errors 401',
     );
-    await waitFor(() => expect(within(rows[0]!).getByRole('button')).toBe(document.activeElement));
+    await waitFor(() => expect(rowButton(rows[0]!)).toBe(document.activeElement));
     expect(screen.getByTestId('contracts-view').dataset['level']).toBe('list');
     await screen.findByTestId('contracts-announcement');
     expect(screen.getAllByTestId('contracts-announcement')).toHaveLength(1);
@@ -112,11 +112,13 @@ describe('вид контрактов: уровни, Esc, фокус, объяв
     expect(status().getByText('Contract deleted')).toBeTruthy();
   });
 
-  it('пустая выборка: пояснение для типа связи и ни одной кнопки «Добавить»', async () => {
+  it('пустая выборка: пояснение для типа связи и одна кнопка «Добавить контракт» с фокусом (FR-14)', async () => {
     mount(newStore([...nodes], [...edges], { e1: [] }), sel);
     expect(await screen.findByText('No contracts yet')).toBeTruthy();
     expect(screen.getByText(/An HTTP contract is one request/)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /^Add/ })).toBeNull();
+    const add = screen.getByRole('button', { name: /^Add/ });
+    expect(add.textContent).toBe('Add contract');
+    await waitFor(() => expect(document.activeElement).toBe(add));
   });
 
   it('пустая выборка: фокус на пустом состоянии, не на body (FR-119)', async () => {

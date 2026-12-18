@@ -106,6 +106,18 @@ const panelOf = (heading: HTMLElement): HTMLElement => {
     el = el.parentElement;
   return el!;
 };
+/**
+ * The row's own target button (`[data-row-key]`). Since CT-11 a list row also holds its action buttons
+ * (duplicate, delete, move: ux.md §2.1, §1.4), so the row is no longer a single button; the target is still
+ * exactly one per row and is a real button.
+ */
+const rowTarget = (row: HTMLElement): HTMLElement => {
+  const targets = row.querySelectorAll<HTMLElement>('[data-row-key]');
+  expect(targets).toHaveLength(1);
+  const target = targets[0]!;
+  expect(within(row).getAllByRole('button')).toContain(target);
+  return target;
+};
 const buttonNames = (root: HTMLElement) =>
   within(root)
     .queryAllByRole('button')
@@ -240,7 +252,7 @@ describe('blocked panels of the six reasons (ux.md §2.5) through a real session
     const list = await screen.findByRole('list');
     const rows = within(list).getAllByRole('listitem');
     expect(rows).toHaveLength(1);
-    await waitFor(() => expect(document.activeElement).toBe(within(rows[0]!).getByRole('button')));
+    await waitFor(() => expect(document.activeElement).toBe(rowTarget(rows[0]!)));
   });
 
   it('С-08 start over through the session: confirm, copy on disk, empty C, status names the copy', async () => {
@@ -376,7 +388,7 @@ describe('rows of the six forms, detail, chain (FR-119, FR-121)', () => {
       const list = await screen.findByRole('list');
       const rows = within(list).getAllByRole('listitem');
       expect(rows).toHaveLength(1);
-      const button = within(rows[0]!).getByRole('button');
+      const button = rowTarget(rows[0]!);
       const name = button.getAttribute('aria-label') ?? '';
       for (const part of parts) expect(name).toContain(part);
       await waitFor(() => expect(document.activeElement).toBe(button));
