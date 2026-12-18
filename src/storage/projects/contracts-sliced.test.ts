@@ -1,0 +1,113 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ContractsFile } from '../../model';
+import { MemoryStorage } from '../adapters/memory/memory-storage';
+import { serializeContracts } from '../serialization';
+import { unwrap } from '../testing/results';
+import { ScriptedStorage } from '../testing/scripted-storage';
+import { saveContracts } from './contracts';
+import { createProject, createSchema } from './projects';
+
+// saveContracts writes the file in slices (CT-15): the page gets control back between the entries of `edges`
+// while the text is built, and the file is the same bytes as before.
+
+const ROOT = '/projects';
+const T0 = '2026-01-01T00:00:00.000Z';
+const at = (iso: string): { now: () => Date } => ({ now: () => new Date(iso) });
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  delete (globalThis as { scheduler?: unknown }).scheduler;
+});
+
+async function setup() {
+  const storage = new ScriptedStorage(new MemoryStorage());
+  const created = unwrap(await createProject(storage, ROOT, 'Chat App', at(T0)));
+  const { project, schema } = unwrap(await createSchema(storage, created, 'Orders', at(T0)));
+  storage.log.length = 0;
+  return { storage, project, schema, cPath: '/projects/chat-app/schemas/orders.contracts.json' };
+}
+
+const docOf = (schemaId: string, edgeCount: number): ContractsFile => ({
+  formatVersion: 1,
+  schemaId,
+  edges: Object.fromEntries(
+    Array.from({ length: edgeCount }, (_, i) => [
+      `e_${i + 1}`,
+      [{ id: `c_${i + 1}`, form: 'http', method: 'GET', path: `/a/${i + 1}` }],
+    ]),
+  ),
+});
+
+/** Every read of the clock moves it by 10 ms: each entry of `edges` fills a slice. */
+const slowClock = (): void => {
+  let now = 0;
+  vi.spyOn(performance, 'now').mockImplementation(() => (now += 10));
+};
+
+describe('saveContracts in slices', () => {
+  it('gives the thread back between the entries of edges before the file is written', async () => {
+    slowClock();
+    const { storage, project, schema, cPath } = await setup();
+    const yielded = vi.fn(() => Promise.resolve());
+    (globalThis as { scheduler?: unknown }).scheduler = { yield: yielded };
+    const doc = docOf(schema.id, 5);
+
+    unwrap(await saveContracts(storage, project, schema.id, doc, { kind: 'ours' }, at(T0)));
+
+    expect(yielded).toHaveBeenCalledTimes(5);
+    expect(await storage.readText(cPath)).toBe(serializeContracts(doc));
+  });
+
+  it('a task of the page runs before the write: the write waits for the slices, not the other way round', async () => {
+    slowClock();
+    const { storage, project, schema, cPath } = await setup();
+    const order: string[] = [];
+    const write = storage.writeText.bind(storage);
+    vi.spyOn(storage, 'writeText').mockImplementation((path, text) => {
+      if (path === cPath) order.push('write');
+      return write(path, text);
+    });
+
+    const saving = saveContracts(storage, project, schema.id, docOf(schema.id, 3), {
+      kind: 'ours',
+    });
+    setTimeout(() => order.push('page task'), 0);
+    unwrap(await saving);
+
+    expect(order).toEqual(['page task', 'write']);
+  });
+
+  it('writes are still one after the other under the queue of the project', async () => {
+    slowClock();
+    const { storage, project, schema, cPath } = await setup();
+    const first = docOf(schema.id, 6);
+    const second = docOf(schema.id, 2);
+
+    const saves = [
+      saveContracts(storage, project, schema.id, first, { kind: 'ours' }),
+      saveContracts(storage, project, schema.id, second, { kind: 'ours' }),
+    ];
+    for (const result of await Promise.all(saves)) unwrap(result);
+
+    const writes = storage.log.filter((c) => c.op === 'writeText' && c.path === cPath);
+    expect(writes).toHaveLength(2);
+    expect(await storage.readText(cPath)).toBe(serializeContracts(second));
+  });
+
+  it('a document that cannot be serialized is an io error and nothing is written', async () => {
+    slowClock();
+    const { storage, project, schema, cPath } = await setup();
+    const doc = docOf(schema.id, 3);
+    Object.defineProperty(doc.edges['e_2']![0], 'path', {
+      enumerable: true,
+      get: () => {
+        throw new Error('broken getter');
+      },
+    });
+
+    const result = await saveContracts(storage, project, schema.id, doc, { kind: 'ours' });
+
+    expect(result).toMatchObject({ ok: false, error: { code: 'io', path: cPath } });
+    expect(storage.log.filter((c) => c.op === 'writeText')).toEqual([]);
+  });
+});

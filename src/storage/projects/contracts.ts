@@ -1,7 +1,7 @@
 import { emptyContractsFile } from '../../model';
 import type { ContractsFile } from '../../model';
 import type { StorageAdapter } from '../adapter';
-import { parseContractsFile, serializeContracts } from '../serialization';
+import { parseContractsFile, serializeContracts, serializeContractsSliced } from '../serialization';
 import { timestamp, touched, writeManifest } from './manifest';
 import { uniqueName } from './naming';
 import { attempt, fail, fromFormat, ok } from './result';
@@ -249,7 +249,10 @@ export function saveContracts(
       }
     }
 
-    const written = await attempt(path, () => adapter.writeText(path, serializeContracts(doc)));
+    // in slices: a large file is not one task of the page (NFR-21б)
+    const written = await attempt(path, async () =>
+      adapter.writeText(path, await serializeContractsSliced(doc)),
+    );
     if (!written.ok) return written;
     const stamped = await stampSchema(adapter, project, schemaId, options);
     return stamped.ok ? ok({ project: stamped.value, aside }) : stamped;

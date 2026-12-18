@@ -1,0 +1,141 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { emptyContractsFile, type ContractsFile } from '../../model/contracts';
+import { blankSchema } from '../../model/fixtures';
+import { MemoryStorage } from '../../storage/adapters/memory/memory-storage';
+import { createProject, createSchema, saveContracts } from '../../storage/projects';
+import { serializeContracts } from '../../storage/serialization';
+import type { PersistableState, PersistableStore, PersistedPart } from './persistable-store';
+import { createPersistence } from './persistence';
+
+// CT-15, criterion 3: an edit made while the sliced write of the contracts waits (the page has the thread back)
+// must not be marked saved (К-08); the snapshot written is the one the write started with.
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  delete (globalThis as { scheduler?: unknown }).scheduler;
+});
+
+const docOf = (schemaId: string, name: string, edgeCount = 5): ContractsFile => ({
+  ...emptyContractsFile(schemaId),
+  edges: Object.fromEntries(
+    Array.from({ length: edgeCount }, (_, i) => [
+      `e_${i + 1}`,
+      [{ id: `c_${i + 1}`, form: 'http', method: 'GET', path: `/${name}/${i + 1}` }],
+    ]),
+  ),
+});
+
+async function setup() {
+  const storage = new MemoryStorage();
+  const created = await createProject(storage, '/projects', 'P', { now: () => new Date(0) });
+  if (!created.ok) throw new Error('project');
+  const made = await createSchema(storage, created.value, 'S', { now: () => new Date(0) });
+  if (!made.ok) throw new Error('schema');
+  const { project, schema } = made.value;
+  const cPath = '/projects/p/schemas/s.contracts.json';
+
+  const marked: PersistedPart[] = [];
+  const markedAtWriteStart: number[] = [];
+  const listeners = new Set<(s: PersistableState, p: PersistableState) => void>();
+  let state: PersistableState = {
+    schema: blankSchema({ name: 'v0' }),
+    contracts: { kind: 'ready', doc: docOf(schema.id, 'v0') },
+    schemaDirty: false,
+    contractsDirty: true,
+    schemaEpoch: 0,
+    schemaRev: 0,
+    contractsRev: 1,
+    markSaved: (part) => {
+      marked.push(part);
+      if (part === 'contracts') set({ contractsDirty: false });
+    },
+  };
+  const set = (patch: Partial<PersistableState>) => {
+    const prev = state;
+    state = { ...state, ...patch };
+    for (const l of [...listeners]) l(state, prev);
+  };
+  const store: PersistableStore = {
+    getState: () => state,
+    subscribe: (l) => (listeners.add(l), () => listeners.delete(l)),
+  };
+  const editContracts = (name: string) =>
+    set({
+      contracts: { kind: 'ready', doc: docOf(schema.id, name) },
+      contractsDirty: true,
+      contractsRev: state.contractsRev + 1,
+    });
+  const p = createPersistence({
+    store,
+    saveSchema: () => Promise.resolve(),
+    saveContracts: async (doc) => {
+      markedAtWriteStart.push(marked.length);
+      const result = await saveContracts(storage, project, schema.id, doc, { kind: 'absent' });
+      if (!result.ok) throw new Error(result.error.code);
+    },
+    getAutosave: () => false,
+  });
+  return {
+    storage,
+    cPath,
+    p,
+    marked,
+    markedAtWriteStart,
+    editContracts,
+    get: () => state,
+    schemaId: schema.id,
+  };
+}
+
+/** Every read of the clock moves it by 10 ms: each entry of `edges` fills a slice. */
+const slowClock = (): void => {
+  let now = 0;
+  vi.spyOn(performance, 'now').mockImplementation(() => (now += 10));
+};
+
+describe('a sliced write of the contracts and the revision of the part', () => {
+  it('an edit while the page has the thread back: the first write does not mark the part, the repeated one does', async () => {
+    slowClock();
+    const { storage, cPath, p, marked, markedAtWriteStart, editContracts, schemaId } =
+      await setup();
+    const diskAfterFirstWrite: string[] = [];
+    let yields = 0;
+    (globalThis as { scheduler?: unknown }).scheduler = {
+      yield: async () => {
+        yields += 1;
+        if (yields === 2) editContracts('v1');
+        // the first write is over when the second one starts: what was on disk by then is its text
+        if (yields === 6) diskAfterFirstWrite.push(await storage.readText(cPath));
+      },
+    };
+
+    await p.save();
+
+    // two writes: the edit made during the first one is not lost, and nothing was marked between them
+    expect(markedAtWriteStart).toEqual([0, 0]);
+    expect(diskAfterFirstWrite).toEqual([serializeContracts(docOf(schemaId, 'v0'))]);
+    expect(marked).toEqual(['contracts']);
+    expect(p.status).toBe('saved');
+    expect(await storage.readText(cPath)).toBe(serializeContracts(docOf(schemaId, 'v1')));
+  });
+
+  it('no edit during the write: the part is marked saved (the guard does not fire on the normal path)', async () => {
+    slowClock();
+    const { storage, cPath, p, marked, schemaId } = await setup();
+    let yields = 0;
+    (globalThis as { scheduler?: unknown }).scheduler = {
+      yield: () => {
+        yields += 1;
+        return Promise.resolve();
+      },
+    };
+
+    await p.save();
+
+    expect(yields).toBe(5);
+    expect(marked).toEqual(['contracts']);
+    expect(p.status).toBe('saved');
+    expect(p.contractsSettled()).toBe(true);
+    expect(await storage.readText(cPath)).toBe(serializeContracts(docOf(schemaId, 'v0')));
+  });
+});

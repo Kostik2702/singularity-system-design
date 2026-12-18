@@ -229,3 +229,58 @@ export function serializeContracts(doc: ContractsFile): string {
   const file = record(CONTRACTS_FILE_KEYS, { edges: contractsByEdge });
   return `${file(doc, 0)}\n`;
 }
+
+const DEFAULT_SLICE_MS = 8;
+
+// A raw NUL cannot occur in the skeleton text otherwise: JSON.stringify escapes control characters in strings and keys.
+const EDGES_HERE = '\u0000edges\u0000';
+
+/** The next task of the page: `scheduler.yield` where there is one, a zero timeout elsewhere (WebKit of Tauri). */
+function yieldToEventLoop(): Promise<void> {
+  const scheduler = (globalThis as { scheduler?: { yield?: () => Promise<void> } }).scheduler;
+  if (typeof scheduler?.yield === 'function') return scheduler.yield();
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+/**
+ * The text of `serializeContracts`, byte for byte, with the main thread given back between the entries of `edges`
+ * once a slice has run `sliceMs` (default 8 ms; 3.2.9). The document is immutable, so an edit made while this waits
+ * does not reach the text: the writer compares the revision of the part after the write (К-08).
+ */
+export async function serializeContractsSliced(
+  doc: ContractsFile,
+  options: { sliceMs?: number; yieldToMain?: () => Promise<void> } = {},
+): Promise<string> {
+  const { sliceMs = DEFAULT_SLICE_MS, yieldToMain = yieldToEventLoop } = options;
+  const edges: unknown = doc.edges;
+  // not an object of entries: a damaged file kept as it came (`contractsByEdge`), nothing to cut into slices
+  if (typeof edges !== 'object' || edges === null || Array.isArray(edges))
+    return serializeContracts(doc);
+
+  const skeleton = record(CONTRACTS_FILE_KEYS, { edges: () => EDGES_HERE })(doc, 0);
+  const entries = edges as Record<string, unknown>;
+  const keys = byCodeUnits(definedKeys(entries));
+  let text = '{}';
+  if (keys.length > 0) {
+    // members as `emitMembers` writes them at depth 1; a finished slice is joined into `text` (a rope), so no one
+    // task copies the whole file
+    const pad = INDENT.repeat(2);
+    const entry = arrayOf(contract);
+    let joined = '';
+    let slice: string[] = [];
+    let sliceStart = performance.now();
+    for (const key of keys) {
+      slice.push(`${pad}${JSON.stringify(key)}: ${entry(entries[key], 2)}`);
+      if (performance.now() - sliceStart >= sliceMs) {
+        joined += `${joined === '' ? '' : ',\n'}${slice.join(',\n')}`;
+        slice = [];
+        await yieldToMain();
+        sliceStart = performance.now();
+      }
+    }
+    if (slice.length > 0) joined += `${joined === '' ? '' : ',\n'}${slice.join(',\n')}`;
+    text = `{\n${joined}\n${INDENT}}`;
+  }
+  const at = skeleton.indexOf(EDGES_HERE);
+  return `${skeleton.slice(0, at)}${text}${skeleton.slice(at + EDGES_HERE.length)}\n`;
+}
