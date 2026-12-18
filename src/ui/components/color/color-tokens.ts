@@ -19,6 +19,8 @@ export const COLOR_TOKENS = [
   'on-accent',
   'danger',
   'success',
+  'accent-text',
+  'success-text',
   'warning',
   'note-bg',
   'note-border',

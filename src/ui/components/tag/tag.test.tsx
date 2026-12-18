@@ -1,5 +1,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { contrastRatio } from '../../tokens/contrast';
+import { darkTokens, lightTokens, type TokenMap } from '../../tokens/read-tokens';
 import { Tag, type TagTone } from './tag';
 
 afterEach(cleanup);
@@ -18,7 +20,7 @@ describe('Tag', () => {
   it.each(tones.filter((t) => t !== 'neutral'))('тон %s красит текст токеном тона', (tone) => {
     render(<Tag tone={tone}>x</Tag>);
     const tag = screen.getByText('x');
-    expect(tag.className).toContain(`text-${tone}`);
+    expect(tag.className).toMatch(new RegExp(`text-${tone}(-text)?(\\s|$)`));
     expect(tag.className).toContain(`border-${tone}/45`);
   });
 
@@ -35,4 +37,67 @@ describe('Tag', () => {
     expect(tag.getAttribute('tabindex')).toBeNull();
     expect(tag.getAttribute('role')).toBeNull();
   });
+});
+
+// Ожидания - вычисленные коэффициенты WCAG (две цифры) для текста тона на поверхности.
+// Выбранная строка - accent 15 % над panel (list-item.tsx); в тёмной теме её не проверяем:
+// accent на ней 4,34, остаточный риск принят владельцем (SSD-489).
+const EXPECTED: Record<'light' | 'dark', Record<TagTone, Record<string, number>>> = {
+  light: {
+    neutral: { canvas: 6.3, field: 6.54, panel: 7.19, node: 7.19, selected: 5.87 },
+    success: { canvas: 4.89, field: 5.07, panel: 5.58, node: 5.58, selected: 4.55 },
+    danger: { canvas: 4.92, field: 5.11, panel: 5.62, node: 5.62, selected: 4.59 },
+    accent: { canvas: 4.87, field: 5.06, panel: 5.56, node: 5.56, selected: 4.54 },
+    warning: { canvas: 4.97, field: 5.16, panel: 5.68, node: 5.68, selected: 4.63 },
+  },
+  dark: {
+    neutral: { canvas: 7.3, field: 5.82, panel: 6.56, node: 5.56 },
+    success: { canvas: 8.21, field: 6.54, panel: 7.38, node: 6.26 },
+    danger: { canvas: 7.71, field: 6.14, panel: 6.92, node: 5.87 },
+    accent: { canvas: 6.21, field: 4.94, panel: 5.58, node: 4.73 },
+    warning: { canvas: 8.8, field: 7.01, panel: 7.91, node: 6.71 },
+  },
+};
+
+function mixOver(fg: string, bg: string, alpha: number): string {
+  const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const f = rgb(fg);
+  const b = rgb(bg);
+  return `#${f
+    .map((v, i) =>
+      Math.round(v * alpha + (b[i] as number) * (1 - alpha))
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}`;
+}
+
+describe('Tag: контраст текста тона на поверхностях', () => {
+  const themes: [keyof typeof EXPECTED, TokenMap][] = [
+    ['light', lightTokens],
+    ['dark', darkTokens],
+  ];
+  for (const [theme, tokens] of themes) {
+    for (const tone of tones) {
+      for (const [surface, expected] of Object.entries(EXPECTED[theme][tone])) {
+        it(`${theme}: ${tone} на ${surface} = ${expected}`, () => {
+          render(<Tag tone={tone}>x</Tag>);
+          const textClass = [
+            ...screen.getByText('x').className.matchAll(/(?:^|\s)text-([a-z-]+)(?=\s|$)/g),
+          ]
+            .map((m) => m[1])
+            .find((name) => name !== 'mono');
+          const fg = tokens[`--color-${textClass}`];
+          const bg =
+            surface === 'selected'
+              ? mixOver(tokens['--color-accent'] as string, tokens['--color-panel'] as string, 0.15)
+              : tokens[`--color-${surface}`];
+          if (!fg || !bg) throw new Error(`нет токена для ${tone} или ${surface}`);
+          const ratio = contrastRatio(fg, bg);
+          expect(ratio).toBeGreaterThanOrEqual(4.5);
+          expect(ratio).toBeCloseTo(expected, 2);
+        });
+      }
+    }
+  }
 });

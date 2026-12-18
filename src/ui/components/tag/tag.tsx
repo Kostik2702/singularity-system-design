@@ -9,9 +9,9 @@ export type TagProps = ComponentProps<'span'> & {
 
 const toneClass: Record<TagTone, string> = {
   neutral: 'border-border text-muted',
-  success: 'border-success/45 text-success',
+  success: 'border-success/45 text-success-text',
   danger: 'border-danger/45 text-danger',
-  accent: 'border-accent/45 text-accent',
+  accent: 'border-accent/45 text-accent-text',
   warning: 'border-warning/45 text-warning',
 };
 
