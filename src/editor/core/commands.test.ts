@@ -9,11 +9,12 @@ import {
   mergePolicy,
   type DeleteTarget,
   type EditorCommand,
+  type SchemaCommand,
 } from './commands';
 
 enablePatches();
 
-const move = (...ids: string[]): EditorCommand => ({
+const move = (...ids: string[]): SchemaCommand => ({
   type: 'moveNodes',
   moves: ids.map((id, i) => ({ id, x: 12 * (i + 1), y: 0 })),
 });
@@ -30,7 +31,7 @@ describe('mergePolicy: moveNodes', () => {
     expect(policy).not.toBeNull();
     const key = policy?.key;
     expect(mergePolicy(move('b', 'a'), { keyboard: true })?.key).toBe(key);
-    const moved: EditorCommand = {
+    const moved: SchemaCommand = {
       type: 'moveNodes',
       moves: [
         { id: 'a', x: 99, y: 99 },
@@ -54,8 +55,8 @@ describe('mergePolicy: moveNodes', () => {
   });
 
   it('is ignored by the other commands', () => {
-    const rename: EditorCommand = { type: 'renameSchema', name: 'R' };
-    const add: EditorCommand = {
+    const rename: SchemaCommand = { type: 'renameSchema', name: 'R' };
+    const add: SchemaCommand = {
       type: 'addNode',
       args: { id: 'z', type: 'service', name: 'Z', position: { x: 0, y: 0 } },
     };
@@ -64,7 +65,7 @@ describe('mergePolicy: moveNodes', () => {
   });
 });
 
-const waypoints = (id: string, ...xs: number[]): EditorCommand => ({
+const waypoints = (id: string, ...xs: number[]): SchemaCommand => ({
   type: 'setEdgeWaypoints',
   id,
   waypoints: xs.map((x) => ({ x, y: 0 })),
@@ -148,7 +149,7 @@ describe('applyCommand: setEdgeWaypoints', () => {
 
   it('records nothing for the same points: equal list, none to none, none to a missing entry', () => {
     const withPoint = produce(schema(), (d) => applyCommand(d, waypoints('e1', 1)));
-    const patches = (from: SchemaFile, command: EditorCommand) =>
+    const patches = (from: SchemaFile, command: SchemaCommand) =>
       produceWithPatches(from, (d) => applyCommand(d, command))[1];
     expect(patches(withPoint, waypoints('e1', 1))).toEqual([]);
     const cleared = produce(withPoint, (d) => applyCommand(d, waypoints('e1')));
@@ -159,7 +160,7 @@ describe('applyCommand: setEdgeWaypoints', () => {
 
   it('records a change of count, order or one coordinate', () => {
     const two = produce(schema(), (d) => applyCommand(d, waypoints('e1', 1, 2)));
-    const patches = (command: EditorCommand) =>
+    const patches = (command: SchemaCommand) =>
       produceWithPatches(two, (d) => applyCommand(d, command))[1];
     expect(patches(waypoints('e1', 1))).not.toEqual([]);
     expect(patches(waypoints('e1', 1, 2, 3))).not.toEqual([]);
@@ -172,7 +173,7 @@ describe('applyCommand: setEdgeWaypoints', () => {
     expect(() => produce(schema(), (d) => applyCommand(d, waypoints('nope', 1)))).toThrow(
       expect.objectContaining({ code: 'not_found' }) as ModelError,
     );
-    const bad: EditorCommand = {
+    const bad: SchemaCommand = {
       type: 'setEdgeWaypoints',
       id: 'e1',
       waypoints: [{ x: Number.NaN, y: 0 }],

@@ -1,5 +1,22 @@
 import { edgeWaypoints, samePoints, type SchemaFile } from '../../model';
 import {
+  addContract,
+  addContractPart,
+  attachQueueMessage,
+  duplicateContract,
+  joinQueueMessage,
+  moveContract,
+  moveContractPart,
+  removeContract,
+  removeContractPart,
+  setContractValue,
+  type Contract,
+  type ContractPath,
+  type ContractsFile,
+  type QueueRole,
+  type SchemaGraph,
+} from '../../model/contracts';
+import {
   addEdge,
   addNode,
   moveNodes,
@@ -15,10 +32,11 @@ import {
   type NodeMove,
   type NodePatch,
 } from '../../model/ops';
+import { assertContractValue } from './contract-values';
 import type { MergePolicy } from './history';
 
 /** One command per model operation; the fields repeat the operation's arguments after `draft`. */
-export type EditorCommand =
+export type SchemaCommand =
   | { type: 'addNode'; args: AddNodeArgs }
   | { type: 'updateNode'; id: string; patch: NodePatch }
   | { type: 'moveNodes'; moves: readonly NodeMove[] }
@@ -30,6 +48,86 @@ export type EditorCommand =
   | { type: 'renameSchema'; name: string }
   /** The whole new list of bend points of one edge; `[]` removes all of them. */
   | { type: 'setEdgeWaypoints'; id: string; waypoints: ReturnType<typeof edgeWaypoints> };
+
+/**
+ * One command per operation of the contracts model; the fields repeat the operation's arguments after
+ * `draft` and `graph`. It changes the contracts document and, through `syncContractCounts`, the index of
+ * the edges it touched; it is refused (`contracts_unavailable`) while the document is not `ready`.
+ */
+export type ContractCommand =
+  | { type: 'addContract'; edgeId: string; contract: Contract; after?: string }
+  | {
+      type: 'setContractValue';
+      edgeId: string;
+      contractId: string;
+      path: ContractPath;
+      /** Of the type of the key at `path`; any other is refused (`invalid_path`). */
+      value: unknown;
+    }
+  | { type: 'removeContract'; edgeId: string; contractId: string }
+  | {
+      type: 'duplicateContract';
+      edgeId: string;
+      contractId: string;
+      newId: string;
+      titleSuffix: string;
+      queueNameSuffix: string;
+    }
+  | { type: 'moveContract'; edgeId: string; contractId: string; to: number }
+  | {
+      type: 'addContractPart';
+      edgeId: string;
+      contractId: string;
+      path: ContractPath;
+      part: { id: string };
+    }
+  | {
+      type: 'removeContractPart';
+      edgeId: string;
+      contractId: string;
+      path: ContractPath;
+      partId: string;
+    }
+  | {
+      type: 'moveContractPart';
+      edgeId: string;
+      contractId: string;
+      path: ContractPath;
+      partId: string;
+      to: number;
+    }
+  | { type: 'joinQueueMessage'; edgeId: string; contractId: string }
+  | {
+      type: 'attachQueueMessage';
+      edgeId: string;
+      newId: string;
+      source: { edgeId: string; contractId: string };
+      role: QueueRole;
+    };
+
+export type EditorCommand = SchemaCommand | ContractCommand;
+
+// A record over the union: a new contract command that is not listed here does not compile (Р-04).
+const CONTRACT_COMMAND_TYPES: Record<ContractCommand['type'], true> = {
+  addContract: true,
+  setContractValue: true,
+  removeContract: true,
+  duplicateContract: true,
+  moveContract: true,
+  addContractPart: true,
+  removeContractPart: true,
+  moveContractPart: true,
+  joinQueueMessage: true,
+  attachQueueMessage: true,
+};
+
+export function isContractCommand(command: EditorCommand): command is ContractCommand {
+  return Object.hasOwn(CONTRACT_COMMAND_TYPES, command.type);
+}
+
+function unreachable(command: never): never {
+  throw new Error(`Unhandled command ${JSON.stringify(command)}`);
+}
 
 /** How a command was issued; it is not part of the command and never reaches the saved schema. */
 export interface DispatchOptions {
@@ -55,7 +153,7 @@ export interface DispatchOptions {
 }
 
 /** Immer recipe body: runs the model operation on the draft. A ModelError leaves the draft untouched. */
-export function applyCommand(draft: SchemaFile, command: EditorCommand): void {
+export function applyCommand(draft: SchemaFile, command: SchemaCommand): void {
   switch (command.type) {
     case 'addNode':
       return addNode(draft, command.args);
@@ -93,6 +191,44 @@ export function applyCommand(draft: SchemaFile, command: EditorCommand): void {
       }
       return setEdgeWaypoints(draft, command.id, command.waypoints);
     }
+    default:
+      return unreachable(command);
+  }
+}
+
+/**
+ * Immer recipe body over the draft of the contracts document; the schema is read only. A ModelError
+ * leaves the draft untouched (the operations check before the first write).
+ */
+export function applyContractCommand(
+  draft: ContractsFile,
+  graph: SchemaGraph,
+  command: ContractCommand,
+): void {
+  switch (command.type) {
+    case 'addContract':
+      return addContract(draft, graph, command);
+    case 'setContractValue':
+      assertContractValue(command.path, command.value);
+      return setContractValue(draft, graph, command);
+    case 'removeContract':
+      return removeContract(draft, graph, command);
+    case 'duplicateContract':
+      return duplicateContract(draft, graph, command);
+    case 'moveContract':
+      return moveContract(draft, graph, command);
+    case 'addContractPart':
+      return addContractPart(draft, graph, command);
+    case 'removeContractPart':
+      return removeContractPart(draft, graph, command);
+    case 'moveContractPart':
+      return moveContractPart(draft, graph, command);
+    case 'joinQueueMessage':
+      return joinQueueMessage(draft, graph, command);
+    case 'attachQueueMessage':
+      return attachQueueMessage(draft, graph, command);
+    default:
+      return unreachable(command);
   }
 }
 
@@ -127,6 +263,9 @@ export function mergePolicy(
     }
     case 'renameSchema':
       return merging(['schema', 'name']);
+    // typing into one field of one contract; another field or contract is a new entry
+    case 'setContractValue':
+      return merging(['contract', command.edgeId, command.contractId, command.path]);
     case 'moveNodes':
       return options.keyboard === true
         ? merging(['nodes', 'keyboard-move', [...new Set(command.moves.map((m) => m.id))].sort()])

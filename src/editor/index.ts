@@ -1,13 +1,20 @@
 export {
   deleteSelection,
+  type ContractCommand,
   type DeleteTarget,
   type DispatchOptions,
   type EditorCommand,
+  type SchemaCommand,
 } from './core/commands';
 export { createCommandRunner } from './core/command-runner';
+export type { DocPart, HistoryScope, PartPatches } from './core/history';
 export {
   MERGE_WINDOW_MS,
   createEditorStore,
+  scopeIn,
+  scopeOf,
+  type ContractsBlock,
+  type ContractsPhase,
   type DispatchResult,
   type EditorSelection,
   type EditorState,

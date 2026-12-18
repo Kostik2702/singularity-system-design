@@ -16,8 +16,26 @@ const field = (name: string): MergePolicy => ({
 });
 const drag = (id: string): MergePolicy => ({ key: JSON.stringify(['drag', id]), gesture: true });
 
+/** These tests predate the parts: they speak to the history through its schema part. */
 function setup(limit = 200) {
-  return createHistory({ limit, mergeWindow: WINDOW });
+  const h = createHistory({ limit, mergeWindow: WINDOW });
+  return {
+    record: (patches: ChangePatches, merge: MergePolicy | null, time: number) =>
+      h.record({ schema: patches }, merge, time, { kind: 'schema' }),
+    undo: () => h.undo()?.schema?.undo ?? null,
+    redo: () => h.redo()?.schema?.redo ?? null,
+    markSaved: () => h.markSaved('schema'),
+    reset: () => h.reset(),
+    get canUndo() {
+      return h.canUndo;
+    },
+    get canRedo() {
+      return h.canRedo;
+    },
+    get isDirty() {
+      return h.isDirty;
+    },
+  };
 }
 
 describe('history: stacks', () => {

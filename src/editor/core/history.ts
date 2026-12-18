@@ -16,6 +16,24 @@ export interface ChangePatches {
   redo: HistoryPatch[];
 }
 
+/** The two parts of the saved document: the schema file and the contracts file. */
+export type DocPart = 'schema' | 'contracts';
+
+/**
+ * The patches of one history entry by part; a schema step has only `schema`. A part is present only when
+ * the entry changes it: that is what the stamps, `isDirtyPart` and `steps` read.
+ */
+export interface PartPatches {
+  schema?: ChangePatches;
+  contracts?: ChangePatches;
+}
+
+/**
+ * What a step touches: the schema (any schema command), or the contracts of these edges. The contracts
+ * view undoes only the steps whose edges it shows (FR-84), so a schema step never looks like its own.
+ */
+export type HistoryScope = { kind: 'schema' } | { kind: 'contracts'; edges: readonly string[] };
+
 export interface HistoryOptions {
   /** Maximum number of undoable entries; the oldest is dropped first. */
   limit: number;
@@ -24,79 +42,121 @@ export interface HistoryOptions {
 }
 
 /**
- * Undo/redo stacks plus the "is the document saved" question. It knows nothing about the schema:
- * `record` takes the patches of a change that was already applied, `undo` and `redo` hand back the
- * patches the caller has to apply.
+ * Undo/redo stacks plus the "is the part saved" question for each part. It knows nothing about the
+ * documents: `record` takes the patches of a change that was already applied, `undo` and `redo` hand
+ * back the entry whose patches the caller has to apply.
  */
 export interface History {
   /** A new change: merges into the last entry when the policy allows, otherwise cuts off redo. */
-  record(patches: ChangePatches, merge: MergePolicy | null, time: number): void;
-  /** The patches that undo the last entry, or null when there is nothing to undo. Closes merging. */
-  undo(): HistoryPatch[] | null;
-  /** The patches that redo the last undone entry, or null when there is nothing to redo. */
-  redo(): HistoryPatch[] | null;
+  record(patches: PartPatches, merge: MergePolicy | null, time: number, scope: HistoryScope): void;
+  /** The last entry (apply `.undo` of each part), or null when there is nothing to undo. Closes merging. */
+  undo(): PartPatches | null;
+  /** The last undone entry (apply `.redo` of each part), or null when there is nothing to redo. */
+  redo(): PartPatches | null;
+  /** The scope of the entry `undo` would take. */
+  peekUndo(): HistoryScope | null;
+  /** The scope of the entry `redo` would take. */
+  peekRedo(): HistoryScope | null;
   /**
-   * The current state becomes the saved one. A drag gesture's entry stays open: an autosave in the
-   * middle of a drag must not split it.
+   * The current state of the part becomes its saved one. A drag gesture's entry stays open: an autosave
+   * in the middle of a drag must not split it. The other entries stop merging only when they touch `part`.
    */
-  markSaved(): void;
-  /** Forgets all entries; the current state is the saved one. */
+  markSaved(part: DocPart): void;
+  /** Forgets all entries; the current state of both parts is the saved one. */
   reset(): void;
+  /** The current stamp of the part: unequal reads mean the part changed in between (an undo returns an older one). */
+  rev(part: DocPart): number;
+  isDirtyPart(part: DocPart): boolean;
+  /** Entries (undo + redo) that touch the part. */
+  steps(part: DocPart): number;
   readonly canUndo: boolean;
   readonly canRedo: boolean;
+  /** Any part. */
   readonly isDirty: boolean;
 }
 
+const PARTS: readonly DocPart[] = ['schema', 'contracts'];
+
+type Stamps = Record<DocPart, number>;
+
 /**
- * A history entry moves the document between two states. Every state of the document has a unique
+ * A history entry moves the parts it touches between two states. Every state of a part has a unique
  * stamp (a counter, never reused), so "is the current state the saved one" is a stamp comparison.
  */
-interface Entry extends ChangePatches {
-  before: number;
-  after: number;
+interface Entry {
+  patches: PartPatches;
+  before: Partial<Stamps>;
+  after: Partial<Stamps>;
+  scope: HistoryScope;
   mergeKey: string | null;
   /** A drag gesture's entry: it stays open across `markSaved` and ignores the merge window. */
   gesture: boolean;
   time: number;
 }
 
+function mergeScope(a: HistoryScope, b: HistoryScope): HistoryScope {
+  if (a.kind !== 'contracts' || b.kind !== 'contracts') return a.kind === 'schema' ? a : b;
+  return { kind: 'contracts', edges: [...new Set([...a.edges, ...b.edges])] };
+}
+
 export function createHistory({ limit, mergeWindow }: HistoryOptions): History {
   let undoStack: Entry[] = [];
   let redoStack: Entry[] = [];
   let stampCounter = 0;
-  let current = 0;
+  const current: Stamps = { schema: 0, contracts: 0 };
   // Stamps are never reused, so a saved state that was evicted by the limit or cut off by a new
-  // change can never equal `current` again: isDirty stays true until the next markSaved.
-  let saved = 0;
+  // change can never equal `current` again: the part stays dirty until the next markSaved.
+  const saved: Stamps = { schema: 0, contracts: 0 };
   // the entry the next change may merge into; cleared by undo (and so redo needs no reset), reset
-  // and markSaved (markSaved keeps a drag gesture's entry)
+  // and markSaved of a part it touches (markSaved keeps a drag gesture's entry)
   let mergeTarget: Entry | null = null;
 
   const nextStamp = () => ++stampCounter;
+  const touched = (patches: PartPatches) => PARTS.filter((part) => patches[part] !== undefined);
 
   return {
-    record({ undo, redo }, merge, time) {
+    record(patches, merge, time, scope) {
       const target = mergeTarget;
-      const after = nextStamp();
+      const parts = touched(patches);
+      const after: Partial<Stamps> = {};
+      for (const part of parts) after[part] = nextStamp();
       if (
         target !== null &&
         merge !== null &&
         target.mergeKey === merge.key &&
         (merge.gesture || time - target.time <= mergeWindow)
       ) {
-        // the inverse of the later change runs first
-        target.undo = [...undo, ...target.undo];
-        target.redo = [...target.redo, ...redo];
-        target.after = after;
+        for (const part of parts) {
+          const added = patches[part]!;
+          const old = target.patches[part];
+          if (old === undefined) {
+            // first touched by the merge: the part was in the state it is now before this change
+            target.patches[part] = { undo: added.undo, redo: added.redo };
+            target.before[part] = current[part];
+          } else {
+            // the inverse of the later change runs first
+            old.undo = [...added.undo, ...old.undo];
+            old.redo = [...old.redo, ...added.redo];
+          }
+          target.after[part] = after[part];
+        }
+        target.scope = mergeScope(target.scope, scope);
         target.time = time;
       } else {
         // a new change cuts off the redo branch
         redoStack = [];
+        const before: Partial<Stamps> = {};
+        const own: PartPatches = {};
+        for (const part of parts) {
+          before[part] = current[part];
+          // a copy: a merge rewrites the lists of the entry, never the caller's object
+          own[part] = { undo: patches[part]!.undo, redo: patches[part]!.redo };
+        }
         const entry: Entry = {
-          undo,
-          redo,
-          before: current,
+          patches: own,
+          before,
           after,
+          scope,
           mergeKey: merge === null ? null : merge.key,
           gesture: merge !== null && merge.gesture,
           time,
@@ -107,38 +167,51 @@ export function createHistory({ limit, mergeWindow }: HistoryOptions): History {
         }
         mergeTarget = entry;
       }
-      current = after;
+      for (const part of parts) current[part] = after[part]!;
     },
 
     undo() {
       const entry = undoStack.pop();
       if (entry === undefined) return null;
       redoStack.push(entry);
-      current = entry.before;
+      for (const part of touched(entry.patches)) current[part] = entry.before[part]!;
       mergeTarget = null;
-      return entry.undo;
+      return entry.patches;
     },
 
     redo() {
       const entry = redoStack.pop();
       if (entry === undefined) return null;
       undoStack.push(entry);
-      current = entry.after;
-      return entry.redo;
+      for (const part of touched(entry.patches)) current[part] = entry.after[part]!;
+      return entry.patches;
     },
 
-    markSaved() {
-      saved = current;
-      if (mergeTarget !== null && !mergeTarget.gesture) mergeTarget = null;
+    peekUndo: () => undoStack.at(-1)?.scope ?? null,
+    peekRedo: () => redoStack.at(-1)?.scope ?? null,
+
+    markSaved(part) {
+      saved[part] = current[part];
+      if (mergeTarget !== null && !mergeTarget.gesture && mergeTarget.patches[part] !== undefined) {
+        mergeTarget = null;
+      }
     },
 
     reset() {
       undoStack = [];
       redoStack = [];
       mergeTarget = null;
-      current = nextStamp();
-      saved = current;
+      for (const part of PARTS) {
+        current[part] = nextStamp();
+        saved[part] = current[part];
+      }
     },
+
+    rev: (part) => current[part],
+    isDirtyPart: (part) => current[part] !== saved[part],
+    steps: (part) =>
+      undoStack.filter((e) => e.patches[part] !== undefined).length +
+      redoStack.filter((e) => e.patches[part] !== undefined).length,
 
     get canUndo() {
       return undoStack.length > 0;
@@ -147,7 +220,7 @@ export function createHistory({ limit, mergeWindow }: HistoryOptions): History {
       return redoStack.length > 0;
     },
     get isDirty() {
-      return current !== saved;
+      return PARTS.some((part) => current[part] !== saved[part]);
     },
   };
 }
