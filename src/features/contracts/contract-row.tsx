@@ -109,6 +109,7 @@ export function ContractRow({
             </span>
             <Marks marks={marksOf(row, edge, t)} />
           </span>
+          {/* Пробел между блоками: без него axe читает видимый текст слитно («LoginPOST /login») - SSD-555 */}{' '}
           <span aria-hidden="true" className="block">
             <Sequence
               mode="compact"
