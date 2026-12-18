@@ -1,6 +1,15 @@
-import { BaseEdge, getSmoothStepPath, useReactFlow, type EdgeProps } from '@xyflow/react';
-import { useCallback, useContext, useMemo, useState, type MouseEvent } from 'react';
+import {
+  BaseEdge,
+  getSmoothStepPath,
+  useReactFlow,
+  useReactFlowStoreApi,
+  useEdgesStore,
+  type EdgeProps,
+} from '@xyflow/react';
+import { useCallback, useContext, useEffect, useMemo, useState, type MouseEvent } from 'react';
 import { EdgeLabel } from './edge-label';
+import { labelHeightsOf, parseHeights, useLabelHeights } from './edge-label-sizes';
+import { laneAssignments, laneMembers, lanePath, type Lane } from './edge-lanes';
 import { smoothStepCorners } from './xyflow-adapter';
 import { orthogonalPath, plainPath, type PathAnchor } from './edge-path';
 import { edgeColor } from './edge-style';
@@ -15,7 +24,9 @@ import { WaypointHandles } from './waypoint-handles';
 /**
  * An edge between two nodes: the path React Flow's `smoothstep` draws, or, when the layout has bends
  * for it, the right-angled line through them (`orthogonalPath`); its name is drawn apart from the line
- * by `EdgeLabel`. The selected edge shows a handle at each bend (`WaypointHandles`) and a ghost on each leg
+ * by `EdgeLabel`. An edge without bends that shares its two nodes with other such edges, of any type
+ * and either way, runs in a lane of its own beside them (`edge-lanes.ts`), and so does its name. The
+ * selected edge shows a handle at each bend (`WaypointHandles`) and a ghost on each leg
  * (`WaypointGhosts`); a click on a ghost, or a double click on its line or its name, adds a bend there.
  */
 export function FlowEdge({
@@ -38,6 +49,20 @@ export function FlowEdge({
   const { screenToFlowPosition } = useReactFlow();
   const editable = showHandles && send !== null;
   const bends = data?.waypoints;
+  // the lane is worked out once for the set of edges (`laneAssignments` keeps its answer), not by each edge
+  const lane = useEdgesStore((state) => laneAssignments(state.edges).get(id));
+  const members = useEdgesStore((state) => {
+    laneAssignments(state.edges);
+    return laneMembers(id);
+  });
+  // the names of a group are put apart by how high each is; an edge alone reads and subscribes to nothing
+  const heights = labelHeightsOf(useReactFlowStoreApi().edgesStore);
+  const nameHeights = useLabelHeights(heights, members);
+  const hasName = (data?.label ?? '') !== '';
+  useEffect(() => {
+    if (!hasName) heights.drop(id);
+  }, [heights, id, hasName]);
+  useEffect(() => () => heights.drop(id), [heights, id]);
   const source: PathAnchor = { x: sourceX, y: sourceY, side: sourcePosition };
   const target: PathAnchor = { x: targetX, y: targetY, side: targetPosition };
   // A line that has to be looked for round the nodes takes up to a few ms, and a drag asks for one at every
@@ -58,17 +83,34 @@ export function FlowEdge({
         targetPosition,
         borderRadius: EDGE_CORNER_RADIUS,
       });
+      if (lane !== undefined) return laned(from, to, lane, d, parseHeights(nameHeights));
       return [d, x, y, smoothStepCorners(from, to)] as const;
     }
     return bent(from, to, bends, plain);
-  }, [sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition, bends, plain]);
+  }, [
+    sourceX,
+    sourceY,
+    sourcePosition,
+    targetX,
+    targetY,
+    targetPosition,
+    bends,
+    plain,
+    lane,
+    nameHeights,
+  ]);
   // the size of the box of the name, to keep the ghosts of bends from standing under it
   const [labelSize, setLabelSize] = useState<{ width: number; height: number } | null>(null);
-  const onLabelSize = useCallback((width: number, height: number) => {
-    setLabelSize((prev) =>
-      prev?.width === width && prev.height === height ? prev : { width, height },
-    );
-  }, []);
+  const onLabelSize = useCallback(
+    (width: number, height: number) => {
+      setLabelSize((prev) =>
+        prev?.width === width && prev.height === height ? prev : { width, height },
+      );
+      // the height does not depend on where the name stands, so the row of names settles at once
+      heights.set(id, height);
+    },
+    [heights, id],
+  );
   const addBendAt = (at: Point) => {
     if (send === null) return;
     const next = insertedWaypoints(source, target, bends ?? [], at);
@@ -116,6 +158,24 @@ export function FlowEdge({
       )}
     </>
   );
+}
+
+/** The line of an edge in a lane: `d` is the path it would have alone, which the middle lane of an odd group keeps. */
+function laned(
+  source: PathAnchor,
+  target: PathAnchor,
+  lane: Lane,
+  d: string,
+  nameHeights: readonly number[],
+) {
+  const { path, labelX, labelY, points } = lanePath(
+    source,
+    target,
+    lane,
+    EDGE_CORNER_RADIUS,
+    nameHeights,
+  );
+  return [path ?? d, labelX, labelY, points] as const;
 }
 
 function bent(source: PathAnchor, target: PathAnchor, bends: readonly Point[], plain: boolean) {

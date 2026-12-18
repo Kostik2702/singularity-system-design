@@ -115,6 +115,40 @@ export function plainPath(
 }
 
 /**
+ * The line `shifted`, a parallel of the line `base` an automatic edge has alone (edge-lanes.ts), drawn the
+ * way `orthogonalPath` draws its lines. It is drawn only when it breaks no rule `base` kept: it leaves and
+ * enters straight, keeps out of the bodies of the nodes, does not run over itself and has no hairpin
+ * (SSD-380) where `base` had none; otherwise `null`, and the edge keeps `base`.
+ */
+export function parallelPath(
+  source: PathAnchor,
+  target: PathAnchor,
+  base: readonly Point[],
+  shifted: readonly Point[],
+  cornerRadius = 0,
+): OrthogonalPath | null {
+  const points = simplify(shifted);
+  const was = ruleBreaks(base, source, target);
+  if (points.length < 2 || ruleBreaks(points, source, target).some((n, i) => n > was[i]!)) {
+    return null;
+  }
+  return { path: toPath(points, cornerRadius), points, ...middle(points) };
+}
+
+/** How many times the line breaks each rule of `orthogonalPath`: leaving, entering, going through a node, running over itself, hairpins. */
+function ruleBreaks(points: readonly Point[], source: PathAnchor, target: PathAnchor): number[] {
+  const n = points.length;
+  if (n < 2) return [1, 1, 0, 0, 0];
+  return [
+    heads(points[0]!, points[1]!, OUT[source.side]) ? 0 : 1,
+    heads(points[n - 2]!, points[n - 1]!, (OUT[target.side] + 2) % 4) ? 0 : 1,
+    goesThroughNode(points, source, target) ? 1 : 0,
+    runsOverItself(points) ? 1 : 0,
+    hairpins(points).length,
+  ];
+}
+
+/**
  * The plain line: two neighbouring points that share neither x nor y get a right angle between them,
  * and which way it turns is the rule:
  * - the first stretch (handle -> first bend) leaves the handle along its side: horizontal from a left
@@ -848,7 +882,7 @@ function toPath(points: readonly Point[], radius: number): string {
 }
 
 /** The point halfway along the polyline by length. */
-function middle(points: readonly Point[]): { labelX: number; labelY: number } {
+export function middle(points: readonly Point[]): { labelX: number; labelY: number } {
   let rest = polylineLength(points) / 2;
   for (let i = 1; i < points.length; i++) {
     const a = points[i - 1];
