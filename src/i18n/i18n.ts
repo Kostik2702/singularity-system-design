@@ -3,6 +3,8 @@ import { initReactI18next } from 'react-i18next';
 import en from './locales/en.json';
 import ru from './locales/ru.json';
 import uk from './locales/uk.json';
+// Только типы: сами строки пространства contracts грузит namespaces.ts отдельным чанком.
+import type contractsEn from './locales/contracts/en.json';
 import { LANGUAGES, isLanguage } from './languages';
 import type { Language } from './languages';
 
@@ -15,7 +17,7 @@ const PSEUDO_PROCESSOR = 'pseudo';
 declare module 'i18next' {
   interface CustomTypeOptions {
     defaultNS: 'translation';
-    resources: { translation: typeof en };
+    resources: { translation: typeof en; contracts: typeof contractsEn };
   }
 }
 

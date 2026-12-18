@@ -1,4 +1,5 @@
 import type { StorageAdapter } from '../storage/adapter';
+import type { StorageLogEntry } from '../storage/adapters/memory/memory-storage';
 
 /** The part of a window close request the app answers: `preventDefault()` keeps the window open. */
 export interface CloseRequest {
@@ -70,8 +71,15 @@ export const WEB_SNAPSHOT_KEY = 'ssd.web-storage.v1';
 
 /** Handle for end-to-end tests; exists only in the web build and acts on the storage the app uses. */
 export interface SsdTestHandle {
-  failNextWrite(): void;
+  /** Without an argument: the next write fails. With one: the next write whose path ends with `pathSuffix`. */
+  failNextWrite(pathSuffix?: string): void;
   setDelay(ms: number): void;
+  /** Puts a file (creating its folders) past the delay, failures, the log and the `sessionStorage` snapshot. */
+  putFile(path: string, text: string): Promise<void>;
+  /** Turns the storage operation log on; until then nothing is recorded. */
+  startLog(): void;
+  /** Returns the log since `startLog` (or the last call) and empties it; the log stays on. */
+  takeLog(): readonly StorageLogEntry[];
 }
 
 declare global {
@@ -88,8 +96,11 @@ async function createWebPlatform(): Promise<Platform> {
   );
   // One storage per page load (see `loadWebPlatform`), so the handle always acts on the app's storage.
   window.__SSD_TEST__ = {
-    failNextWrite: () => storage.failNextWrite(),
+    failNextWrite: (pathSuffix) => storage.failNextWrite(pathSuffix),
     setDelay: (ms) => storage.setDelay(ms),
+    putFile: (path, text) => storage.putFile(path, text),
+    startLog: () => storage.startLog(),
+    takeLog: () => storage.takeLog(),
   };
   return {
     kind: 'web',

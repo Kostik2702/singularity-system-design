@@ -18,6 +18,20 @@ export interface MemoryStorageOptions {
 
 const SNAPSHOT_VERSION = 1;
 
+/** One storage operation of the log (`startLog` / `takeLog`). */
+export interface StorageLogEntry {
+  op:
+    | 'readText'
+    | 'writeText'
+    | 'writeBytes'
+    | 'exists'
+    | 'list'
+    | 'mkdir'
+    | 'remove'
+    | 'removeEmptyDir';
+  path: string;
+}
+
 type SnapshotNode = { path: string; kind: 'dir' } | { path: string; kind: 'file'; data: string };
 
 function toBase64(bytes: Uint8Array): string {
@@ -39,7 +53,10 @@ function segmentsOf(path: string): string[] {
 export class MemoryStorage implements StorageAdapter {
   // Keyed by normalised path ('/a/b'); the root '/' is an implicit directory.
   private readonly nodes = new Map<string, Node>();
-  private failNext = false;
+  /** Pending injected write failure: any write, or only a path ending with `pathSuffix`. */
+  private failNext: { pathSuffix: string | undefined } | undefined;
+  /** `undefined` while the log is off: nothing is recorded and no memory grows. */
+  private log: StorageLogEntry[] | undefined;
   private delayMs: number;
 
   private readonly snapshot: MemoryStorageOptions['snapshot'];
@@ -50,9 +67,12 @@ export class MemoryStorage implements StorageAdapter {
     if (this.snapshot !== undefined) this.restore(this.snapshot);
   }
 
-  /** Test helper: the next writeText/writeBytes rejects with `io` and changes nothing. */
-  failNextWrite(): void {
-    this.failNext = true;
+  /**
+   * Test helper: the next writeText/writeBytes rejects with `io` and changes nothing. With `pathSuffix`
+   * only a write whose path ends with it fails; other writes go through and leave the failure pending.
+   */
+  failNextWrite(pathSuffix?: string): void {
+    this.failNext = { pathSuffix };
   }
 
   /** Test helper: every following operation starts executing after `ms` of timer time. */
@@ -60,7 +80,40 @@ export class MemoryStorage implements StorageAdapter {
     this.delayMs = ms;
   }
 
+  /**
+   * Test helper: puts a file (creating its folders) past the delay, the injected failure, the log and
+   * the snapshot, so a fixture too big for `sessionStorage` can still be placed.
+   */
+  async putFile(path: string, text: string): Promise<void> {
+    const key = this.key(path);
+    if (key === '/') throw new StorageError('io', 'Cannot write to the root', { path });
+    if (this.nodes.get(key)?.kind === 'dir')
+      throw new StorageError('io', `Is a directory: ${path}`, { path });
+    let ancestor = '';
+    for (const segment of segmentsOf(path).slice(0, -1)) {
+      ancestor += `/${segment}`;
+      const node = this.nodes.get(ancestor);
+      if (node?.kind === 'file')
+        throw new StorageError('not_a_directory', `Not a directory: ${ancestor}`, { path });
+      if (node === undefined) this.nodes.set(ancestor, { kind: 'dir' });
+    }
+    this.nodes.set(key, { kind: 'file', bytes: new TextEncoder().encode(text) });
+  }
+
+  /** Test helper: starts recording the operations; until then nothing is recorded. */
+  startLog(): void {
+    this.log ??= [];
+  }
+
+  /** Test helper: the operations since `startLog` (or the last call); the log is emptied and stays on. */
+  takeLog(): readonly StorageLogEntry[] {
+    const taken = this.log ?? [];
+    if (this.log !== undefined) this.log = [];
+    return taken;
+  }
+
   async readText(path: string): Promise<string> {
+    this.record('readText', path);
     await this.pause();
     const node = this.nodes.get(this.key(path));
     if (node === undefined) throw new StorageError('not_found', `No such file: ${path}`, { path });
@@ -69,24 +122,28 @@ export class MemoryStorage implements StorageAdapter {
   }
 
   async writeText(path: string, text: string): Promise<void> {
+    this.record('writeText', path);
     await this.pause();
     this.write(path, new TextEncoder().encode(text));
     this.persist();
   }
 
   async writeBytes(path: string, bytes: Uint8Array): Promise<void> {
+    this.record('writeBytes', path);
     await this.pause();
     this.write(path, bytes.slice());
     this.persist();
   }
 
   async exists(path: string): Promise<boolean> {
+    this.record('exists', path);
     await this.pause();
     const key = this.key(path);
     return key === '/' || this.nodes.has(key);
   }
 
   async list(dir: string): Promise<StorageEntry[]> {
+    this.record('list', dir);
     await this.pause();
     const key = this.key(dir);
     this.expectDir(key, dir);
@@ -101,6 +158,7 @@ export class MemoryStorage implements StorageAdapter {
   }
 
   async mkdir(dir: string): Promise<void> {
+    this.record('mkdir', dir);
     await this.pause();
     const segments = segmentsOf(dir);
     let key = '';
@@ -122,6 +180,7 @@ export class MemoryStorage implements StorageAdapter {
   }
 
   async remove(path: string): Promise<void> {
+    this.record('remove', path);
     await this.pause();
     const key = this.key(path);
     if (key === '/') throw new StorageError('io', 'Cannot remove the root', { path });
@@ -135,6 +194,7 @@ export class MemoryStorage implements StorageAdapter {
   }
 
   async removeEmptyDir(path: string): Promise<void> {
+    this.record('removeEmptyDir', path);
     await this.pause();
     // No await from here to the delete: the emptiness is checked and the directory removed in one step.
     const key = this.key(path);
@@ -203,6 +263,10 @@ export class MemoryStorage implements StorageAdapter {
     return `/${segmentsOf(path).join('/')}`;
   }
 
+  private record(op: StorageLogEntry['op'], path: string): void {
+    this.log?.push({ op, path });
+  }
+
   private async pause(): Promise<void> {
     if (this.delayMs > 0) await new Promise<void>((resolve) => setTimeout(resolve, this.delayMs));
   }
@@ -217,8 +281,11 @@ export class MemoryStorage implements StorageAdapter {
   }
 
   private write(path: string, bytes: Uint8Array): void {
-    if (this.failNext) {
-      this.failNext = false;
+    if (
+      this.failNext !== undefined &&
+      (this.failNext.pathSuffix === undefined || path.endsWith(this.failNext.pathSuffix))
+    ) {
+      this.failNext = undefined;
       throw new StorageError('io', `Injected write failure: ${path}`, { path });
     }
     const key = this.key(path);

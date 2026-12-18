@@ -129,7 +129,14 @@ module.exports = {
     },
     onlyEntryPoints(
       'model',
-      ['^src/model/index\\.ts$', '^src/model/ops/index\\.ts$', '^src/model/registry/index\\.ts$'],
+      [
+        '^src/model/index\\.ts$',
+        '^src/model/ops/index\\.ts$',
+        '^src/model/registry/index\\.ts$',
+        // Контракты: лёгкая точка входа (типы, формат, операции) и тяжёлая (Zod форм), docs/contracts/architecture.md §3.7.
+        '^src/model/contracts/index\\.ts$',
+        '^src/model/contracts/forms/index\\.ts$',
+      ],
       ['^src/model/fixtures'],
     ),
     onlyEntryPoints(
@@ -146,6 +153,7 @@ module.exports = {
     onlyEntryPoints('export', [
       '^src/export/image/index\\.ts$',
       '^src/export/markdown/index\\.ts$',
+      '^src/export/contracts/index\\.ts$',
     ]),
     onlyForTests('model-fixtures-only-for-tests', '^src/model/fixtures'),
     onlyForTests('storage-testing-only-for-tests', '^src/storage/testing/'),
@@ -176,6 +184,41 @@ module.exports = {
       from: { path: '^src/features/([^/]+)/.*\\.test\\.tsx?$' },
       allowed: ['(^|/)test-support\\.ts$'],
     }),
+    {
+      name: 'contracts-view-no-canvas',
+      severity: 'error',
+      comment:
+        'Вид контрактов не рисует лист: src/features/contracts не импортирует src/canvas (FR-123, docs/contracts/architecture.md §3.7). Статическое доказательство лёгкости вида.',
+      from: { path: '^src/features/contracts/' },
+      to: { path: '^src/canvas/' },
+    },
+    {
+      name: 'contracts-feature-lazy',
+      severity: 'error',
+      comment:
+        'Фича контрактов подключается только динамическим import() (и import type): статический импорт втянул бы её в начальный бандл (FR-125, NFR-07).',
+      from: { path: '^src/', pathNot: '^src/features/contracts/' },
+      to: {
+        path: '^src/features/contracts/',
+        dependencyTypesNot: ['dynamic-import', 'type-only'],
+      },
+    },
+    {
+      name: 'storage-light-contracts',
+      severity: 'error',
+      comment:
+        'Хранилище знает только лёгкую точку входа контрактов: src/storage не импортирует src/model/contracts/forms, иначе Zod форм попадёт в начальный бандл (docs/contracts/architecture.md §3.7).',
+      from: { path: '^src/storage/' },
+      to: { path: '^src/model/contracts/forms/' },
+    },
+    {
+      name: 'contracts-feature-no-editor',
+      severity: 'error',
+      comment:
+        'Фича контрактов не импортирует src/features/editor: типы рамки (TrailItem, ContractsFrameParts) объявлены в фиче контрактов, редактор берёт их import type; иначе no-circular сработает на паре фич.',
+      from: { path: '^src/features/contracts/' },
+      to: { path: '^src/features/editor/' },
+    },
     {
       name: 'src-not-import-tests',
       severity: 'error',

@@ -1,0 +1,62 @@
+import { describe, expect, it } from 'vitest';
+import en from './en.json';
+import ru from './ru.json';
+import uk from './uk.json';
+
+const PLURAL = /_(zero|one|two|few|many|other)$/;
+// Формы числительных те же, что в locales.test.ts: en - one/other, ru и uk - one/few/many.
+const FORMS = {
+  en: ['one', 'other'],
+  ru: ['one', 'few', 'many'],
+  uk: ['one', 'few', 'many'],
+} as const;
+
+function flatten(obj: object, prefix = ''): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(obj)) {
+    const key = prefix ? `${prefix}.${k}` : k;
+    if (v !== null && typeof v === 'object') Object.assign(out, flatten(v, key));
+    else out[key] = v;
+  }
+  return out;
+}
+
+const flat = { en: flatten(en), ru: flatten(ru), uk: flatten(uk) };
+const baseOf = (key: string) => key.replace(PLURAL, '');
+const bases = (lang: keyof typeof flat) => [...new Set(Object.keys(flat[lang]).map(baseOf))].sort();
+const formsOf = (lang: keyof typeof flat, base: string) =>
+  Object.keys(flat[lang])
+    .filter((k) => baseOf(k) === base && PLURAL.test(k))
+    .map((k) => k.slice(base.length + 1))
+    .sort();
+
+describe('пространство contracts: паритет языков', () => {
+  it('у ru и uk тот же набор ключей, что у en (формы числительных - по базовому ключу)', () => {
+    expect(bases('ru')).toEqual(bases('en'));
+    expect(bases('uk')).toEqual(bases('en'));
+  });
+
+  it('у каждого числительного ровно нужные формы языка', () => {
+    const pluralBases = new Set(
+      (['en', 'ru', 'uk'] as const).flatMap((l) =>
+        Object.keys(flat[l])
+          .filter((k) => PLURAL.test(k))
+          .map(baseOf),
+      ),
+    );
+    for (const lang of ['en', 'ru', 'uk'] as const) {
+      for (const base of pluralBases) {
+        expect(formsOf(lang, base), `${lang}: ${base}`).toEqual([...FORMS[lang]].sort());
+      }
+    }
+  });
+
+  it('нет пустых значений', () => {
+    for (const lang of ['en', 'ru', 'uk'] as const) {
+      for (const [key, value] of Object.entries(flat[lang])) {
+        expect(typeof value, `${lang}: ${key}`).toBe('string');
+        expect((value as string).trim(), `${lang}: ${key}`).not.toBe('');
+      }
+    }
+  });
+});

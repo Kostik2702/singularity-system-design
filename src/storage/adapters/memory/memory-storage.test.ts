@@ -262,3 +262,126 @@ describe('MemoryStorage snapshot', () => {
     expect(store.reads + store.writes).toBe(0);
   });
 });
+
+describe('MemoryStorage.failNextWrite(pathSuffix)', () => {
+  it('fails only a write whose path ends with the suffix and keeps the failure pending for others', async () => {
+    const storage = new MemoryStorage();
+    await storage.mkdir('/schemas');
+    storage.failNextWrite('.contracts.json');
+    await storage.writeText('/schemas/a.json', 'S');
+    expect(await storage.readText('/schemas/a.json')).toBe('S');
+    expect(await codeOf(storage.writeText('/schemas/a.contracts.json', 'C'))).toBe('io');
+    expect(await storage.exists('/schemas/a.contracts.json')).toBe(false);
+    await storage.writeText('/schemas/a.contracts.json', 'C');
+    expect(await storage.readText('/schemas/a.contracts.json')).toBe('C');
+  });
+
+  it('applies to writeBytes too', async () => {
+    const storage = new MemoryStorage();
+    storage.failNextWrite('.bin');
+    expect(await codeOf(storage.writeBytes('/x.bin', new Uint8Array([1])))).toBe('io');
+  });
+
+  it('a suffix that no write matches never fails anything', async () => {
+    const storage = new MemoryStorage();
+    storage.failNextWrite('.contracts.json');
+    await storage.writeText('/a.json', 'x');
+    await storage.writeText('/b.json', 'x');
+    expect(await storage.readText('/b.json')).toBe('x');
+  });
+});
+
+describe('MemoryStorage.putFile', () => {
+  it('creates the folders and the file', async () => {
+    const storage = new MemoryStorage();
+    await storage.putFile('/p/schemas/a.contracts.json', 'big');
+    expect(await storage.readText('/p/schemas/a.contracts.json')).toBe('big');
+    expect(await storage.list('/p')).toEqual([{ name: 'schemas', kind: 'dir' }]);
+  });
+
+  it('replaces an existing file', async () => {
+    const storage = new MemoryStorage();
+    await storage.putFile('/a.txt', 'one');
+    await storage.putFile('/a.txt', 'two');
+    expect(await storage.readText('/a.txt')).toBe('two');
+  });
+
+  it('writes no snapshot', async () => {
+    const store = new FakeStore();
+    const storage = withSnapshot(store);
+    await storage.putFile('/d/f.txt', 'x');
+    expect(store.writes).toBe(0);
+    expect(await storage.readText('/d/f.txt')).toBe('x');
+  });
+
+  it('ignores the injected failure (and leaves it pending), the delay and the log', async () => {
+    vi.useFakeTimers();
+    try {
+      const storage = new MemoryStorage({ delayMs: 500 });
+      storage.startLog();
+      storage.failNextWrite();
+      await storage.putFile('/f.txt', 'x');
+      expect(storage.takeLog()).toEqual([]);
+      const pending = codeOf(storage.writeText('/g.txt', 'y'));
+      await vi.advanceTimersByTimeAsync(500);
+      expect(await pending).toBe('io');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('refuses a path under a file, onto a folder and the root', async () => {
+    const storage = new MemoryStorage();
+    await storage.writeText('/f.txt', 'x');
+    await storage.mkdir('/d');
+    expect(await codeOf(storage.putFile('/f.txt/a', 'x'))).toBe('not_a_directory');
+    expect(await codeOf(storage.putFile('/d', 'x'))).toBe('io');
+    expect(await codeOf(storage.putFile('/', 'x'))).toBe('io');
+    expect(await storage.exists('/f.txt/a')).toBe(false);
+  });
+});
+
+describe('MemoryStorage log', () => {
+  it('records nothing before startLog', async () => {
+    const storage = new MemoryStorage();
+    await storage.writeText('/a.txt', 'x');
+    await storage.readText('/a.txt');
+    expect(storage.takeLog()).toEqual([]);
+    storage.startLog();
+    expect(storage.takeLog()).toEqual([]);
+  });
+
+  it('takeLog returns every operation with its path in order and empties the log', async () => {
+    const storage = new MemoryStorage();
+    await storage.mkdir('/d');
+    storage.startLog();
+    await storage.writeText('/d/a.txt', 'x');
+    await storage.writeBytes('/d/b.bin', new Uint8Array([1]));
+    await storage.readText('/d/a.txt');
+    await storage.exists('/d/a.txt');
+    await storage.list('/d');
+    await storage.mkdir('/e');
+    await storage.removeEmptyDir('/e');
+    await storage.remove('/d/a.txt');
+    expect(storage.takeLog()).toEqual([
+      { op: 'writeText', path: '/d/a.txt' },
+      { op: 'writeBytes', path: '/d/b.bin' },
+      { op: 'readText', path: '/d/a.txt' },
+      { op: 'exists', path: '/d/a.txt' },
+      { op: 'list', path: '/d' },
+      { op: 'mkdir', path: '/e' },
+      { op: 'removeEmptyDir', path: '/e' },
+      { op: 'remove', path: '/d/a.txt' },
+    ]);
+    expect(storage.takeLog()).toEqual([]);
+    await storage.readText('/d/b.bin');
+    expect(storage.takeLog()).toEqual([{ op: 'readText', path: '/d/b.bin' }]);
+  });
+
+  it('records a failed operation too', async () => {
+    const storage = new MemoryStorage();
+    storage.startLog();
+    await codeOf(storage.readText('/missing'));
+    expect(storage.takeLog()).toEqual([{ op: 'readText', path: '/missing' }]);
+  });
+});

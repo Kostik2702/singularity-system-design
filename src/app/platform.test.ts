@@ -275,6 +275,59 @@ describe('loadPlatform', () => {
     }
   });
 
+  describe('the test handle of the contracts epic', () => {
+    it('putFile creates the folders, writes no sessionStorage snapshot and stays out of the log', async () => {
+      window.history.replaceState(null, '', '/?storage=session');
+      const { storage } = await loadPlatform();
+      window.__SSD_TEST__!.startLog();
+      await window.__SSD_TEST__!.putFile('/projects/p/schemas/a.contracts.json', 'big');
+      expect(await storage.list('/projects/p/schemas')).toEqual([
+        { name: 'a.contracts.json', kind: 'file' },
+      ]);
+      expect(window.sessionStorage.getItem('ssd.web-storage.v1')).toBeNull();
+      // the listing above is the only logged operation: putFile left no trace
+      expect(window.__SSD_TEST__!.takeLog()).toEqual([{ op: 'list', path: '/projects/p/schemas' }]);
+    });
+
+    it('records nothing before startLog; takeLog returns the operations with paths and empties the log', async () => {
+      const { storage } = await loadPlatform();
+      await storage.mkdir('/d');
+      await storage.writeText('/d/a.txt', 'x');
+      await storage.readText('/d/a.txt');
+      expect(window.__SSD_TEST__!.takeLog()).toEqual([]);
+      window.__SSD_TEST__!.startLog();
+      await storage.readText('/d/a.txt');
+      await storage.writeText('/d/b.txt', 'y');
+      expect(window.__SSD_TEST__!.takeLog()).toEqual([
+        { op: 'readText', path: '/d/a.txt' },
+        { op: 'writeText', path: '/d/b.txt' },
+      ]);
+      expect(window.__SSD_TEST__!.takeLog()).toEqual([]);
+      await storage.exists('/d');
+      expect(window.__SSD_TEST__!.takeLog()).toEqual([{ op: 'exists', path: '/d' }]);
+    });
+
+    it("failNextWrite('.contracts.json') fails only a write with such a path end", async () => {
+      const { storage } = await loadPlatform();
+      await storage.mkdir('/schemas');
+      window.__SSD_TEST__!.failNextWrite('.contracts.json');
+      await storage.writeText('/schemas/a.json', 'S');
+      await expect(storage.writeText('/schemas/a.contracts.json', 'C')).rejects.toMatchObject({
+        code: 'io',
+      });
+      expect(await storage.readText('/schemas/a.json')).toBe('S');
+      expect(await storage.exists('/schemas/a.contracts.json')).toBe(false);
+    });
+
+    it('failNextWrite() without an argument fails the very next write, whatever its path', async () => {
+      const { storage } = await loadPlatform();
+      window.__SSD_TEST__!.failNextWrite();
+      await expect(storage.writeText('/a.json', 'S')).rejects.toMatchObject({ code: 'io' });
+      await storage.writeText('/a.json', 'S');
+      expect(await storage.readText('/a.json')).toBe('S');
+    });
+  });
+
   it('inside a Tauri window there is no test handle', async () => {
     Object.assign(window, { __TAURI_INTERNALS__: {} });
     await loadPlatform();
