@@ -38,7 +38,11 @@ export interface WorldOptions {
   /** `contractCount` per edge in S. Default e1 = 1, e2 = 2. */
   index?: Record<string, number>;
   /** What lies at the C path of Alpha before the session starts: a document, a text, or nothing (null). */
-  c?: ContractsFile | string | null | ((ids: { alpha: string; beta: string }) => ContractsFile | string);
+  c?:
+    | ContractsFile
+    | string
+    | null
+    | ((ids: { alpha: string; beta: string }) => ContractsFile | string);
   /** A second schema Beta. */
   beta?: boolean;
   /** project.json lists Beta with the C file of Alpha as its schema file (С-20). */
@@ -90,16 +94,26 @@ export async function world(options: WorldOptions = {}) {
     const betaEntry = project.manifest.schemas.find((e) => e.id === betaId)!;
     const betaText = await storage.readText(storage.join(project.dir, betaEntry.file));
     await storage.writeText(cPath, betaText);
-    const schemas = project.manifest.schemas.map((e) => (e.id === betaId ? { ...e, file: cRel } : e));
+    const schemas = project.manifest.schemas.map((e) =>
+      e.id === betaId ? { ...e, file: cRel } : e,
+    );
     project = { ...project, manifest: { ...project.manifest, schemas } };
-    await storage.writeText(storage.join(project.dir, 'project.json'), JSON.stringify(project.manifest));
+    await storage.writeText(
+      storage.join(project.dir, 'project.json'),
+      JSON.stringify(project.manifest),
+    );
   }
   const given = options.c === undefined ? (conflict ? null : docOf(alphaId)) : options.c;
   const c = typeof given === 'function' ? given({ alpha: alphaId, beta: betaId }) : given;
   if (c !== null) await storage.writeText(cPath, typeof c === 'string' ? c : serializeContracts(c));
 
   const onLeave = vi.fn();
-  const session = createProjectSession({ storage, initial: project, getAutosave: () => autosave, onLeave });
+  const session = createProjectSession({
+    storage,
+    initial: project,
+    getAutosave: () => autosave,
+    onLeave,
+  });
   session.start();
   await settleAll();
   const mark = storage.log.length;
@@ -108,7 +122,9 @@ export async function world(options: WorldOptions = {}) {
   const calls = (op?: string, match?: (path: string) => boolean) =>
     storage.log
       .slice(mark)
-      .filter((call) => (op === undefined || call.op === op) && (match === undefined || match(call.path)));
+      .filter(
+        (call) => (op === undefined || call.op === op) && (match === undefined || match(call.path)),
+      );
   const isC = (p: string) => p === cPath;
   return {
     storage,
@@ -130,7 +146,8 @@ export async function world(options: WorldOptions = {}) {
     readsOfC: () => calls('readText', isC),
     writesOfS: () => calls('writeText', (p) => p === sPath),
     /** Names in schemas/ (straight from the inner storage, not logged). */
-    names: async () => (await storage.inner.list(storage.join(project.dir, 'schemas'))).map((e) => e.name),
+    names: async () =>
+      (await storage.inner.list(storage.join(project.dir, 'schemas'))).map((e) => e.name),
     onDisk: (path = cPath) => storage.inner.readText(path),
     /** A file changed outside the app: not through the session and not in the log. */
     putOutside: (text: string, path = cPath) => storage.inner.writeText(path, text),
@@ -145,12 +162,18 @@ export async function world(options: WorldOptions = {}) {
 export type World = Awaited<ReturnType<typeof world>>;
 
 export const editTitle = (w: World, value: string, edgeId = 'e1', contractId = 'c1') =>
-  w.open().store.getState().dispatch({ type: 'setContractValue', edgeId, contractId, path: ['title'], value });
+  w
+    .open()
+    .store.getState()
+    .dispatch({ type: 'setContractValue', edgeId, contractId, path: ['title'], value });
 
 export const addContract = (w: World, edgeId: string, contract: Contract) =>
   w.open().store.getState().dispatch({ type: 'addContract', edgeId, contract });
 
 export const moveNode = (w: World, x = 5) =>
-  w.open().store.getState().dispatch({ type: 'moveNodes', moves: [{ id: 'a', x, y: 5 }] });
+  w
+    .open()
+    .store.getState()
+    .dispatch({ type: 'moveNodes', moves: [{ id: 'a', x, y: 5 }] });
 
 export const parse = (text: string) => JSON.parse(text) as Record<string, unknown>;

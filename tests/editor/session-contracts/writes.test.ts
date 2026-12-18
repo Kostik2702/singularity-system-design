@@ -162,7 +162,9 @@ describe('T9.1: the contracts phase does not change while contractsSettled() is 
     expect(w.phase().kind).toBe('ready');
     await w.open().contracts.enter();
     const phase = w.phase();
-    expect(phase.kind === 'ready' && (phase.doc.edges['e1']![0] as { title?: string }).title).toBe('Unsaved');
+    expect(phase.kind === 'ready' && (phase.doc.edges['e1']![0] as { title?: string }).title).toBe(
+      'Unsaved',
+    );
     expect(w.readsOfC()).toHaveLength(1);
   });
 });
@@ -178,7 +180,9 @@ describe('С-04 / С-05 end to end: the parts are independent', () => {
     const p = w.open().persistence;
     expect(p.status).toBe('error');
     expect(p.hasUnsavedChanges()).toBe(true);
-    const nodes = (parse(await w.onDisk(w.sPath))['layout'] as { nodes: Record<string, { x: number }> }).nodes;
+    const nodes = (
+      parse(await w.onDisk(w.sPath))['layout'] as { nodes: Record<string, { x: number }> }
+    ).nodes;
     expect(nodes['a']!.x).toBe(11);
     await p.save();
     expect(p.status).toBe('saved');
@@ -199,7 +203,9 @@ describe('С-04 / С-05 end to end: the parts are independent', () => {
     expect(edges['e1']![0]!.title).toBe('C2');
     await p.save();
     expect(p.status).toBe('saved');
-    const nodes = (parse(await w.onDisk(w.sPath))['layout'] as { nodes: Record<string, { x: number }> }).nodes;
+    const nodes = (
+      parse(await w.onDisk(w.sPath))['layout'] as { nodes: Record<string, { x: number }> }
+    ).nodes;
     expect(nodes['a']!.x).toBe(12);
   });
 });
@@ -218,6 +224,8 @@ describe('US-16 at the session level', () => {
     await settleAll();
     await w.open().contracts.enter();
     const phase = w.phase();
-    expect(phase.kind === 'ready' && (phase.doc.edges['e1']![0] as { title?: string }).title).toBe('Persisted');
+    expect(phase.kind === 'ready' && (phase.doc.edges['e1']![0] as { title?: string }).title).toBe(
+      'Persisted',
+    );
   });
 });

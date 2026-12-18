@@ -66,7 +66,11 @@ function mountStore(store: EditorStore, selection: ContractSelection = E1) {
   return { onSelectionChange };
 }
 
-function readyStore(nodes: SchemaNode[], edges: SchemaEdge[], contracts: Record<string, Contract[]>) {
+function readyStore(
+  nodes: SchemaNode[],
+  edges: SchemaEdge[],
+  contracts: Record<string, Contract[]>,
+) {
   const store = createEditorStore({
     formatVersion: 1,
     id: 'sch_r',
@@ -95,7 +99,10 @@ const e = (id: string, type: string, from: string, to: string): SchemaEdge => ({
 /** The panel of the block: the nearest ancestor of the heading that holds the text and the buttons. */
 const panelOf = (heading: HTMLElement): HTMLElement => {
   let el: HTMLElement | null = heading;
-  while (el && !(el.querySelector('[data-testid="contracts-block-text"]') && el.querySelector('button')))
+  while (
+    el &&
+    !(el.querySelector('[data-testid="contracts-block-text"]') && el.querySelector('button'))
+  )
     el = el.parentElement;
   return el!;
 };
@@ -146,7 +153,11 @@ const CASES: Record<string, BlockCase> = {
     arrange: () =>
       world({ c: ({ alpha }) => JSON.stringify({ formatVersion: 2, schemaId: alpha, edges: {} }) }),
     title: 'Контракты записаны более новой версией приложения',
-    text: (w) => ['Обновите приложение, чтобы открыть контракты этой схемы.', w.cRel, 'не изменится; схему можно править как обычно.'],
+    text: (w) => [
+      'Обновите приложение, чтобы открыть контракты этой схемы.',
+      w.cRel,
+      'не изменится; схему можно править как обычно.',
+    ],
     buttons: ['К схеме'],
   },
   io: {
@@ -174,24 +185,27 @@ const CASES: Record<string, BlockCase> = {
 };
 
 describe('blocked panels of the six reasons (ux.md §2.5) through a real session', () => {
-  it.each(Object.entries(CASES))('%s: title, text with the path, buttons, focus on the title', async (code, c) => {
-    const w = await c.arrange();
-    mountSession(w);
-    await act(async () => {
-      await w.open().contracts.enter();
-    });
-    const heading = await screen.findByRole('heading', { level: 2, name: c.title });
-    expect(heading.getAttribute('tabindex')).toBe('-1');
-    await waitFor(() => expect(document.activeElement).toBe(heading));
-    const panel = panelOf(heading);
-    const text = (panel.textContent ?? '').replace(/\s+/g, ' ');
-    for (const part of c.text(w)) expect(text).toContain(part);
-    expect(text.includes(UNCHANGED)).toBe(code !== 'newer_version');
-    expect(buttonNames(panel).sort()).toEqual([...c.buttons].sort());
-    expect(screen.queryByRole('alert')).toBeNull();
-    // the row of 3.2.6 is in the name of the case table
-    expect(c.row).toMatch(/^С-\d\d$/);
-  });
+  it.each(Object.entries(CASES))(
+    '%s: title, text with the path, buttons, focus on the title',
+    async (code, c) => {
+      const w = await c.arrange();
+      mountSession(w);
+      await act(async () => {
+        await w.open().contracts.enter();
+      });
+      const heading = await screen.findByRole('heading', { level: 2, name: c.title });
+      expect(heading.getAttribute('tabindex')).toBe('-1');
+      await waitFor(() => expect(document.activeElement).toBe(heading));
+      const panel = panelOf(heading);
+      const text = (panel.textContent ?? '').replace(/\s+/g, ' ');
+      for (const part of c.text(w)) expect(text).toContain(part);
+      expect(text.includes(UNCHANGED)).toBe(code !== 'newer_version');
+      expect(buttonNames(panel).sort()).toEqual([...c.buttons].sort());
+      expect(screen.queryByRole('alert')).toBeNull();
+      // the row of 3.2.6 is in the name of the case table
+      expect(c.row).toMatch(/^С-\d\d$/);
+    },
+  );
 
   it('С-17 retry with the same reason: the panel stays, focus on «Повторить», status says it is still not read', async () => {
     const w = await CASES['io']!.arrange();
@@ -202,10 +216,16 @@ describe('blocked panels of the six reasons (ux.md §2.5) through a real session
     });
     await user.click(await screen.findByRole('button', { name: 'Повторить' }));
     await waitFor(() =>
-      expect(screen.getByRole('status').textContent).toContain('Файл контрактов по-прежнему не прочитан'),
+      expect(screen.getByRole('status').textContent).toContain(
+        'Файл контрактов по-прежнему не прочитан',
+      ),
     );
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Повторить' })));
-    expect(screen.getByRole('heading', { level: 2, name: 'Не удалось прочитать контракты' })).toBeTruthy();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Повторить' })),
+    );
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Не удалось прочитать контракты' }),
+    ).toBeTruthy();
   });
 
   it('С-17 retry that reads: the list with focus on the first row (FR-119)', async () => {
@@ -232,13 +252,17 @@ describe('blocked panels of the six reasons (ux.md §2.5) through a real session
     });
     await user.click(await screen.findByRole('button', { name: 'Начать заново' }));
     const dialog = await screen.findByRole('dialog');
-    await waitFor(() => expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Отмена' })));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Отмена' })),
+    );
     await user.click(within(dialog).getByRole('button', { name: 'Начать заново' }));
     await waitFor(() => expect(w.phase().kind).toBe('ready'));
     const copies = (await w.names()).filter((x) => x.endsWith('.bak.json'));
     expect(copies).toHaveLength(1);
     await waitFor(() =>
-      expect(screen.getByRole('status').textContent).toContain(`Контракты начаты заново. Копия: ${copies[0]}`),
+      expect(screen.getByRole('status').textContent).toContain(
+        `Контракты начаты заново. Копия: ${copies[0]}`,
+      ),
     );
     expect(JSON.parse(await w.onDisk())['edges']).toEqual({});
   });
@@ -275,7 +299,9 @@ describe('loading (ux.md §2.5): placeholder only after 150 ms, aria-busy, then 
     await screen.findByRole('list');
     expect(busy()).toBeNull();
     expect(screen.queryByText('Загружаем контракты схемы…')).toBeNull();
-    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Открыт список: 1 контракт'));
+    await waitFor(() =>
+      expect(screen.getByRole('status').textContent).toContain('Открыт список: 1 контракт'),
+    );
     expect(screen.getAllByTestId('contracts-announcement')).toHaveLength(1);
   });
 });
@@ -300,17 +326,33 @@ const FORMS: { form: string; contract: Contract; parts: string[] }[] = [
   },
   {
     form: 'grpc',
-    contract: { id: 'c', form: 'grpc', service: 'Auth', method: 'Login', call: 'unary' } as Contract,
+    contract: {
+      id: 'c',
+      form: 'grpc',
+      service: 'Auth',
+      method: 'Login',
+      call: 'unary',
+    } as Contract,
     parts: ['Auth', 'Login'],
   },
   {
     form: 'websocket',
-    contract: { id: 'c', form: 'websocket', message: { name: 'subscribe', direction: 'forward' } } as Contract,
+    contract: {
+      id: 'c',
+      form: 'websocket',
+      message: { name: 'subscribe', direction: 'forward' },
+    } as Contract,
     parts: ['subscribe'],
   },
   {
     form: 'async',
-    contract: { id: 'c', form: 'async', name: 'OrderCreated', channel: 'orders', direction: 'forward' } as Contract,
+    contract: {
+      id: 'c',
+      form: 'async',
+      name: 'OrderCreated',
+      channel: 'orders',
+      direction: 'forward',
+    } as Contract,
     parts: ['OrderCreated'],
   },
   {
@@ -326,25 +368,32 @@ const FORMS: { form: string; contract: Contract; parts: string[] }[] = [
 ];
 
 describe('rows of the six forms, detail, chain (FR-119, FR-121)', () => {
-  it.each(FORMS)('$form: a list with one row whose accessible name carries the signature', async ({ form, contract, parts }) => {
-    const store = readyStore(TWO_SIDES, [e('e1', form, 'a', 'b')], { e1: [contract] });
-    mountStore(store);
-    const list = await screen.findByRole('list');
-    const rows = within(list).getAllByRole('listitem');
-    expect(rows).toHaveLength(1);
-    const button = within(rows[0]!).getByRole('button');
-    const name = button.getAttribute('aria-label') ?? '';
-    for (const part of parts) expect(name).toContain(part);
-    await waitFor(() => expect(document.activeElement).toBe(button));
-  });
+  it.each(FORMS)(
+    '$form: a list with one row whose accessible name carries the signature',
+    async ({ form, contract, parts }) => {
+      const store = readyStore(TWO_SIDES, [e('e1', form, 'a', 'b')], { e1: [contract] });
+      mountStore(store);
+      const list = await screen.findByRole('list');
+      const rows = within(list).getAllByRole('listitem');
+      expect(rows).toHaveLength(1);
+      const button = within(rows[0]!).getByRole('button');
+      const name = button.getAttribute('aria-label') ?? '';
+      for (const part of parts) expect(name).toContain(part);
+      await waitFor(() => expect(document.activeElement).toBe(button));
+    },
+  );
 
   it('FR-121: the http row name starts with title, signature, responses and errors (typed by hand)', async () => {
     const store = readyStore(TWO_SIDES, [e('e1', 'http', 'a', 'b')], { e1: [FORMS[0]!.contract] });
     mountStore(store);
-    const row = await screen.findByRole('button', { name: /^Выдача токена, POST \/oauth\/token, ответы 200, ошибки 400, 401/ });
+    const row = await screen.findByRole('button', {
+      name: /^Выдача токена, POST \/oauth\/token, ответы 200, ошибки 400, 401/,
+    });
     expect(row).toBeTruthy();
     // control: the same query with another status finds nothing
-    expect(screen.queryByRole('button', { name: /^Выдача токена, POST \/oauth\/token, ответы 201/ })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: /^Выдача токена, POST \/oauth\/token, ответы 201/ }),
+    ).toBeNull();
   });
 
   it('FR-119 / FR-121: a row opens the detail with focus on its heading; Esc goes back with focus on the row', async () => {
@@ -358,7 +407,9 @@ describe('rows of the six forms, detail, chain (FR-119, FR-121)', () => {
     const heading = await screen.findByRole('heading', { level: 2, name: 'Выдача токена' });
     await waitFor(() => expect(document.activeElement).toBe(heading));
     expect(screen.getByRole('article')).toBeTruthy();
-    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Открыт контракт: Выдача токена'));
+    await waitFor(() =>
+      expect(screen.getByRole('status').textContent).toContain('Открыт контракт: Выдача токена'),
+    );
     await user.keyboard('{Escape}');
     const back = await screen.findByRole('button', { name: /^Выдача токена/ });
     await waitFor(() => expect(document.activeElement).toBe(back));
@@ -367,23 +418,38 @@ describe('rows of the six forms, detail, chain (FR-119, FR-121)', () => {
   it('FR-79: a chain through a queue is read-only and its message detail opens the edge', async () => {
     const user = userEvent.setup();
     const msg = (id: string) =>
-      ({ id, form: 'async', name: 'OrderCreated', channel: 'orders', direction: 'forward' }) as Contract;
+      ({
+        id,
+        form: 'async',
+        name: 'OrderCreated',
+        channel: 'orders',
+        direction: 'forward',
+      }) as Contract;
     const store = readyStore(
       [n('s', 'service', 'Заказы'), n('q', 'queue', 'Шина'), n('t', 'service', 'Оплата')],
       [e('e1', 'async', 's', 'q'), e('e2', 'async', 'q', 't')],
       { e1: [msg('m1')], e2: [msg('m2')] },
     );
-    const { onSelectionChange } = mountStore(store, { kind: 'chain', queueId: 'q', edges: ['e1', 'e2'] });
+    const { onSelectionChange } = mountStore(store, {
+      kind: 'chain',
+      queueId: 'q',
+      edges: ['e1', 'e2'],
+    });
     const rows = within(await screen.findByRole('list')).getAllByRole('listitem');
     expect(rows.length).toBeGreaterThan(0);
     expect(screen.queryByRole('button', { name: /Добавить/ })).toBeNull();
     await user.click(within(rows[0]!).getByRole('button'));
     await user.click(await screen.findByRole('button', { name: 'Открыть на связи Заказы — Шина' }));
-    expect(onSelectionChange).toHaveBeenCalledWith(expect.objectContaining({ kind: 'edge', edgeId: 'e1' }));
+    expect(onSelectionChange).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'edge', edgeId: 'e1' }),
+    );
   });
 
   it('С-18 in the view: the index promised 5, the list shows the 3 of the file', async () => {
-    const w = await world({ index: { e1: 4, e2: 1 }, c: ({ alpha }) => docOf(alpha, { e1: [http('c1'), http('c2'), http('c3')] }) });
+    const w = await world({
+      index: { e1: 4, e2: 1 },
+      c: ({ alpha }) => docOf(alpha, { e1: [http('c1'), http('c2'), http('c3')] }),
+    });
     mountSession(w);
     await act(async () => {
       await w.open().contracts.enter();

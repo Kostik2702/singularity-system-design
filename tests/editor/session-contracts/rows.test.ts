@@ -1,16 +1,7 @@
 // SSD-476 CT-T4: rows of architecture table 3.2.6 at the session level; expected values typed from the table by hand.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { serializeContracts } from '../../../src/storage/serialization';
-import {
-  addContract,
-  docOf,
-  editTitle,
-  http,
-  moveNode,
-  parse,
-  settleAll,
-  world,
-} from './support';
+import { addContract, docOf, editTitle, http, moveNode, parse, settleAll, world } from './support';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -31,8 +22,15 @@ describe('session contracts: table 3.2.6 (CT-T4)', () => {
     // the next write of S carries the reconciled index
     moveNode(w);
     await w.open().persistence.save();
-    const edges = parse(await w.onDisk(w.sPath))['edges'] as { id: string; contractCount?: number }[];
-    expect(edges.map((e) => [e.id, e.contractCount ?? 0])).toEqual([['e1', 1], ['e2', 0], ['e3', 0]]);
+    const edges = parse(await w.onDisk(w.sPath))['edges'] as {
+      id: string;
+      contractCount?: number;
+    }[];
+    expect(edges.map((e) => [e.id, e.contractCount ?? 0])).toEqual([
+      ['e1', 1],
+      ['e2', 0],
+      ['e3', 0],
+    ]);
   });
 
   it('С-06: no C, empty index: ready empty, nothing written; the first edit creates the file', async () => {
@@ -52,7 +50,10 @@ describe('session contracts: table 3.2.6 (CT-T4)', () => {
   it('С-07: no C while the index promises 3: blocked missing with the path, nothing written, the schema works; retry reads again', async () => {
     const w = await world({ c: null });
     await w.open().contracts.enter();
-    expect(w.phase()).toEqual({ kind: 'blocked', block: { code: 'missing', path: w.cPath, expected: 3 } });
+    expect(w.phase()).toEqual({
+      kind: 'blocked',
+      block: { code: 'missing', path: w.cPath, expected: 3 },
+    });
     moveNode(w);
     await w.open().persistence.save();
     expect(w.writesOfS()).toHaveLength(1);
@@ -78,19 +79,32 @@ describe('session contracts: table 3.2.6 (CT-T4)', () => {
 
   it.each([
     ['not JSON', CORRUPT],
-    ['__proto__ key', (ids: { alpha: string }) => `{"formatVersion":1,"schemaId":"${ids.alpha}","edges":{"__proto__":[]}}`],
-    ['wrong shape', (ids: { alpha: string }) => `{"formatVersion":1,"schemaId":"${ids.alpha}","edges":[]}`],
-  ])('С-08: corrupt C (%s): blocked corrupt with the path, C never rewritten by a schema write', async (_, c) => {
-    const w = await world({ c });
-    const before = await w.onDisk();
-    await w.open().contracts.enter();
-    const phase = w.phase();
-    expect(phase.kind === 'blocked' && [phase.block.code, phase.block.path]).toEqual(['corrupt', w.cPath]);
-    moveNode(w);
-    await w.open().persistence.save();
-    expect(w.writesOfC()).toEqual([]);
-    expect(await w.onDisk()).toBe(before);
-  });
+    [
+      '__proto__ key',
+      (ids: { alpha: string }) =>
+        `{"formatVersion":1,"schemaId":"${ids.alpha}","edges":{"__proto__":[]}}`,
+    ],
+    [
+      'wrong shape',
+      (ids: { alpha: string }) => `{"formatVersion":1,"schemaId":"${ids.alpha}","edges":[]}`,
+    ],
+  ])(
+    'С-08: corrupt C (%s): blocked corrupt with the path, C never rewritten by a schema write',
+    async (_, c) => {
+      const w = await world({ c });
+      const before = await w.onDisk();
+      await w.open().contracts.enter();
+      const phase = w.phase();
+      expect(phase.kind === 'blocked' && [phase.block.code, phase.block.path]).toEqual([
+        'corrupt',
+        w.cPath,
+      ]);
+      moveNode(w);
+      await w.open().persistence.save();
+      expect(w.writesOfC()).toEqual([]);
+      expect(await w.onDisk()).toBe(before);
+    },
+  );
 
   it('С-08: start over puts the old bytes into <name>.contracts.<time>.bak.json, then an empty C; ready, no history step', async () => {
     const w = await world({ c: CORRUPT });
@@ -116,12 +130,16 @@ describe('session contracts: table 3.2.6 (CT-T4)', () => {
   });
 
   it('С-09: newer version: blocked newer_version; start over refused without a copy or a write; the schema is edited', async () => {
-    const newer = (ids: { alpha: string }) => JSON.stringify({ formatVersion: 2, schemaId: ids.alpha, edges: {} });
+    const newer = (ids: { alpha: string }) =>
+      JSON.stringify({ formatVersion: 2, schemaId: ids.alpha, edges: {} });
     const w = await world({ c: newer });
     const before = await w.onDisk();
     await w.open().contracts.enter();
     const phase = w.phase();
-    expect(phase.kind === 'blocked' && [phase.block.code, phase.block.path]).toEqual(['newer_version', w.cPath]);
+    expect(phase.kind === 'blocked' && [phase.block.code, phase.block.path]).toEqual([
+      'newer_version',
+      w.cPath,
+    ]);
     expect(await w.open().contracts.startOver()).toBeNull();
     moveNode(w);
     await w.open().persistence.save();
@@ -135,7 +153,10 @@ describe('session contracts: table 3.2.6 (CT-T4)', () => {
     const w = await world({ beta: true, c: ({ beta }) => docOf(beta) });
     const before = await w.onDisk();
     await w.open().contracts.enter();
-    expect(w.phase()).toEqual({ kind: 'blocked', block: { code: 'foreign', path: w.cPath, ownerId: w.betaId } });
+    expect(w.phase()).toEqual({
+      kind: 'blocked',
+      block: { code: 'foreign', path: w.cPath, ownerId: w.betaId },
+    });
     const result = await w.open().contracts.startOver();
     expect(await w.onDisk(result!.copy!)).toBe(before);
     expect(parse(await w.onDisk())['schemaId']).toBe(w.alphaId);
@@ -204,7 +225,10 @@ describe('session contracts: table 3.2.6 (CT-T4)', () => {
     expect(w.indexSum()).toBe(5);
     await w.open().contracts.enter();
     expect(w.indexSum()).toBe(3);
-    const counts = w.open().store.getState().schema.edges.map((e) => e.contractCount ?? 0);
+    const counts = w
+      .open()
+      .store.getState()
+      .schema.edges.map((e) => e.contractCount ?? 0);
     expect(counts).toEqual([1, 2, 0]);
   });
 
@@ -212,7 +236,10 @@ describe('session contracts: table 3.2.6 (CT-T4)', () => {
     const w = await world({ conflict: true });
     const before = await w.onDisk();
     await w.open().contracts.enter();
-    expect(w.phase()).toEqual({ kind: 'blocked', block: { code: 'conflict', path: w.cPath, ownerId: w.betaId } });
+    expect(w.phase()).toEqual({
+      kind: 'blocked',
+      block: { code: 'conflict', path: w.cPath, ownerId: w.betaId },
+    });
     expect(w.readsOfC()).toEqual([]);
     expect(await w.open().contracts.startOver()).toBeNull();
     moveNode(w);
