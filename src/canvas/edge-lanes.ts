@@ -106,6 +106,52 @@ export function laneMembers(id: string): readonly string[] | undefined {
   return seenMembers.get(id);
 }
 
+/** The part of the edges store of React Flow that the lanes read. */
+export interface EdgesSource {
+  getState(): { edges: readonly LaneInput[] };
+  subscribe(listener: (state: { edges: readonly LaneInput[] }) => void): () => void;
+}
+
+type Subscribe = (listener: () => void) => () => void;
+
+// one watch per sheet: the sheet of the picture is drawn beside the one being edited, with the same ids
+const watches = new WeakMap<object, Subscribe>();
+
+/**
+ * A `subscribe` for `useSyncExternalStore` that tells a reader only when the lanes of the sheet change.
+ * An edge that subscribed to the store of the edges itself would be asked at every change of any edge,
+ * and a drag changes them at every move, 700 times over; here one watch of the store asks once, and the
+ * readers hear of it when the lanes (`laneAssignments`) are not the ones they had.
+ */
+export function laneWatch(source: EdgesSource): Subscribe {
+  let kept = watches.get(source);
+  if (kept !== undefined) return kept;
+  const listeners = new Set<() => void>();
+  let stop: (() => void) | null = null;
+  let seen: ReadonlyMap<string, Lane> | null = null;
+  kept = (listener) => {
+    if (listeners.size === 0) {
+      seen = laneAssignments(source.getState().edges);
+      stop = source.subscribe((state) => {
+        const next = laneAssignments(state.edges);
+        if (next === seen) return;
+        seen = next;
+        for (const each of [...listeners]) each();
+      });
+    }
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+      if (listeners.size === 0) {
+        stop?.();
+        stop = null;
+      }
+    };
+  };
+  watches.set(source, kept);
+  return kept;
+}
+
 /**
  * The farthest a line is moved off the middle of a side: the end must stay on the side of its node, and
  * the nodes are `NODE_HEIGHT` high on their left and right sides. A group of more than 5 edges does not

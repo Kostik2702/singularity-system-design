@@ -14,6 +14,11 @@ export interface EdgeLabelProps {
   color: string;
   /** Told the size of the box, in the units of the sheet, when it is drawn and when it changes. */
   onSize?: (width: number, height: number) => void;
+  /**
+   * Keep watching the size after it is told at the draw and at a change of the text (default). A name
+   * nobody reads the size of is not watched: a watch on each of hundreds of names costs every frame.
+   */
+  watch?: boolean;
   /** A double click on the name: the edge takes a bend where it fell, as on the line. */
   onDoubleClick?: (event: MouseEvent) => void;
 }
@@ -26,7 +31,16 @@ export interface EdgeLabelProps {
  * line does. Assistive technology reads the name from the `aria-label` of the edge, so the name here
  * is hidden from it, not read twice.
  */
-export function EdgeLabel({ edgeId, text, x, y, color, onSize, onDoubleClick }: EdgeLabelProps) {
+export function EdgeLabel({
+  edgeId,
+  text,
+  x,
+  y,
+  color,
+  onSize,
+  watch = true,
+  onDoubleClick,
+}: EdgeLabelProps) {
   const layer = useContext(LabelLayerContext);
   const box = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -35,11 +49,11 @@ export function EdgeLabel({ edgeId, text, x, y, color, onSize, onDoubleClick }: 
     // the layout size, which the zoom of the sheet does not change
     const measure = () => onSize(el.offsetWidth, el.offsetHeight);
     measure();
-    if (typeof ResizeObserver === 'undefined') return;
+    if (!watch || typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [text, onSize]);
+  }, [text, onSize, watch]);
   if (text === '') return null;
   return (
     <EdgeLabelRenderer>

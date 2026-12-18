@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { laneAssignments, laneMembers, lanePath, LANE_LABEL_PITCH, type Lane } from './edge-lanes';
+import {
+  laneAssignments,
+  laneMembers,
+  lanePath,
+  laneWatch,
+  LANE_LABEL_PITCH,
+  type Lane,
+} from './edge-lanes';
 import { EDGE_CORNER_RADIUS, NODE_HEIGHT, NODE_WIDTH, SNAP_STEP } from './metrics';
 import { handleAnchor, nearestSides, type Point } from './geometry';
 import { smoothStepCorners } from './xyflow-adapter';
@@ -325,5 +332,65 @@ describe('laneMembers: the edges of the group of an edge (SSD-355)', () => {
     laneAssignments([edge('e1', 'a', 'b'), edge('e3', 'a', 'b')]);
     expect(laneMembers('e1')).toEqual(['e1', 'e3']);
     expect(laneMembers('e2')).toBeUndefined();
+  });
+});
+
+/** A store of the edges that tells its listeners at every change, as the store of React Flow does. */
+function edgesSource(first: In[]) {
+  let edges = first;
+  const listeners = new Set<(state: { edges: In[] }) => void>();
+  return {
+    set(next: In[]) {
+      edges = next;
+      for (const listener of [...listeners]) listener({ edges });
+    },
+    listeners,
+    getState: () => ({ edges }),
+    subscribe(listener: (state: { edges: In[] }) => void) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+}
+
+describe('laneWatch: readers hear of the lanes, not of every change of the edges (SSD-427)', () => {
+  const pair = () => [edge('e1', 'a', 'b'), edge('e2', 'a', 'b'), edge('e3', 'c', 'd')];
+
+  it('tells a reader when the lanes change, and not when the edges change in what the lanes do not read', () => {
+    const source = edgesSource(pair());
+    let told = 0;
+    laneWatch(source)(() => told++);
+    source.set(pair().map((e) => ({ ...e, data: { ...e.data, moving: true } })));
+    source.set(pair());
+    expect(told).toBe(0);
+    source.set([...pair(), edge('e4', 'c', 'd')]);
+    expect(told).toBe(1);
+    source.set([edge('e1', 'a', 'b'), edge('e2', 'a', 'b', true), edge('e3', 'c', 'd')]);
+    expect(told).toBe(2);
+  });
+
+  it('has one watch of the store for any number of readers, and drops it with the last of them', () => {
+    const source = edgesSource(pair());
+    const watch = laneWatch(source);
+    expect(laneWatch(source)).toBe(watch);
+    const stops = [watch(() => {}), watch(() => {}), watch(() => {})];
+    expect(source.listeners.size).toBe(1);
+    stops[0]!();
+    stops[1]!();
+    expect(source.listeners.size).toBe(1);
+    stops[2]!();
+    expect(source.listeners.size).toBe(0);
+    watch(() => {});
+    expect(source.listeners.size).toBe(1);
+  });
+
+  it('keeps the sheets apart: the watch of one store does not hear the other', () => {
+    const one = edgesSource(pair());
+    const other = edgesSource(pair());
+    let told = 0;
+    laneWatch(one)(() => told++);
+    expect(laneWatch(other)).not.toBe(laneWatch(one));
+    other.set([...pair(), edge('e4', 'c', 'd')]);
+    expect(told).toBe(0);
   });
 });

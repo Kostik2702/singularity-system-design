@@ -3,13 +3,20 @@ import {
   getSmoothStepPath,
   useReactFlow,
   useReactFlowStoreApi,
-  useEdgesStore,
   type EdgeProps,
 } from '@xyflow/react';
-import { useCallback, useContext, useEffect, useMemo, useState, type MouseEvent } from 'react';
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  type MouseEvent,
+} from 'react';
 import { EdgeLabel } from './edge-label';
 import { labelHeightsOf, parseHeights, useLabelHeights } from './edge-label-sizes';
-import { laneAssignments, laneMembers, lanePath, type Lane } from './edge-lanes';
+import { laneAssignments, laneMembers, lanePath, laneWatch, type Lane } from './edge-lanes';
 import { smoothStepCorners } from './xyflow-adapter';
 import { orthogonalPath, plainPath, type PathAnchor } from './edge-path';
 import { edgeColor } from './edge-style';
@@ -49,14 +56,19 @@ export function FlowEdge({
   const { screenToFlowPosition } = useReactFlow();
   const editable = showHandles && send !== null;
   const bends = data?.waypoints;
-  // the lane is worked out once for the set of edges (`laneAssignments` keeps its answer), not by each edge
-  const lane = useEdgesStore((state) => laneAssignments(state.edges).get(id));
-  const members = useEdgesStore((state) => {
-    laneAssignments(state.edges);
+  // the lane is worked out once for the set of edges (`laneAssignments` keeps its answer), not by each edge,
+  // and heard of through one watch of the store (`laneWatch`), not by a subscription to it of each edge
+  const { edgesStore } = useReactFlowStoreApi();
+  const watchLanes = laneWatch(edgesStore);
+  const lane = useSyncExternalStore(watchLanes, () =>
+    laneAssignments(edgesStore.getState().edges).get(id),
+  );
+  const members = useSyncExternalStore(watchLanes, () => {
+    laneAssignments(edgesStore.getState().edges);
     return laneMembers(id);
   });
   // the names of a group are put apart by how high each is; an edge alone reads and subscribes to nothing
-  const heights = labelHeightsOf(useReactFlowStoreApi().edgesStore);
+  const heights = labelHeightsOf(edgesStore);
   const nameHeights = useLabelHeights(heights, members);
   const hasName = (data?.label ?? '') !== '';
   useEffect(() => {
@@ -140,6 +152,7 @@ export function FlowEdge({
         y={labelY}
         color={edgeColor(selected)}
         onSize={onLabelSize}
+        watch={selected || members !== undefined}
         onDoubleClick={editable ? addBend : undefined}
       />
       {/* the ghosts first, so that a handle is over a ghost whose area of click it shares */}
