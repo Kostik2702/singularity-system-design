@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { FIELD_TYPES, ID_PREFIX, newId, type ContractPath } from '../../model';
 import { Button } from '../../ui/components/button';
 import { DataTable, type DataTableRow } from '../../ui/components/data-table';
@@ -147,14 +147,17 @@ export function PickField({
 }) {
   const ctx = useEdit();
   return (
-    <Select
-      label={label}
-      hideLabel={hideLabel}
-      options={[...options]}
-      value={str(getAt(ctx.raw, path))}
-      {...useFirst(path)}
-      onValueChange={(v) => ctx.set(path, v)}
-    />
+    <div className="flex flex-col gap-1">
+      <Select
+        label={label}
+        hideLabel={hideLabel}
+        options={[...options]}
+        value={str(getAt(ctx.raw, path))}
+        {...useFirst(path)}
+        onValueChange={(v) => ctx.set(path, v)}
+      />
+      <FieldWarnings path={path} />
+    </div>
   );
 }
 
@@ -223,6 +226,19 @@ export function FieldBlock({ path, label }: { path: ContractPath; label: string 
   const ctx = useEdit();
   const { t } = ctx;
   const fields = partsAt(ctx.raw, path);
+  const root = useRef<HTMLDivElement>(null);
+  const pendingFocus = useRef<string | null>(null);
+  // FR-101: after «Добавить поле» the focus goes to the name of the new field, once it is rendered.
+  useEffect(() => {
+    const id = pendingFocus.current;
+    if (id === null) return;
+    const input = Array.from(
+      root.current?.querySelectorAll<HTMLInputElement>('[data-field-name]') ?? [],
+    ).find((el) => el.dataset['fieldName'] === id);
+    if (input === undefined) return;
+    pendingFocus.current = null;
+    input.focus();
+  });
   const rows: DataTableRow[] = fields.map((f, i) => {
     const id = f['id'] as string;
     const at = (key: string): ContractPath => [...path, { id }, key];
@@ -236,6 +252,7 @@ export function FieldBlock({ path, label }: { path: ContractPath; label: string 
               label={t('field.name')}
               hideLabel
               className="font-mono"
+              data-field-name={id}
               value={name}
               onChange={(e) => ctx.set(at('name'), e.target.value)}
             />
@@ -286,7 +303,7 @@ export function FieldBlock({ path, label }: { path: ContractPath; label: string 
     };
   });
   return (
-    <div data-block={path.join('.')} className="flex flex-col gap-1">
+    <div ref={root} data-block={path.join('.')} className="flex flex-col gap-1">
       <h4 className="text-caption font-semibold text-muted">{label}</h4>
       {rows.length === 0 ? null : (
         <DataTable
@@ -306,9 +323,11 @@ export function FieldBlock({ path, label }: { path: ContractPath; label: string 
           size="xs"
           variant="quiet"
           aria-label={`${t('field.add')}: ${label}`}
-          onClick={() =>
-            ctx.addPart(path, { id: newId(ID_PREFIX.part), name: '', type: FIELD_TYPES[0] })
-          }
+          onClick={() => {
+            const id = newId(ID_PREFIX.part);
+            pendingFocus.current = id;
+            ctx.addPart(path, { id, name: '', type: FIELD_TYPES[0] });
+          }}
         >
           <Icon name="plus" size="xs" />
           {t('field.add')}

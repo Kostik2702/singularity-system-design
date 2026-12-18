@@ -250,6 +250,7 @@ const FORM_EDITORS: { readonly [K in ContractFormKey]: (slots: Slots) => ReactNo
           <>
             <TextField path={['channel']} label={t('form.channel')} mono />
             <TextField path={['name']} label={t('form.messageName')} mono />
+            <Direction path={['direction']} />
           </>
         ) : (
           <>

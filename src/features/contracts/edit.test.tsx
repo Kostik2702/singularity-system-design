@@ -752,3 +752,79 @@ describe('SSD-475 D2, FR-98: черновик «Имя»/«Канал» при �
     expect(screen.queryByText(/Rename the message on/)).toBeNull();
   });
 });
+
+describe('SSD-559: дефекты редактора из CT-T5', () => {
+  it('F2, S-05.1: после «Добавить поле» фокус в имени нового поля; в блоке с полями - в последнем', async () => {
+    const user = userEvent.setup();
+    const store = newStore(
+      [node('a', 'client', 'A'), node('b', 'service', 'B')],
+      [edge('e1', 'http', 'a', 'b')],
+      { e1: [http('c1', { path: '/x' })] },
+    );
+    mount(store, sel);
+    await openDetail(user);
+    await user.click(screen.getByRole('button', { name: 'Add field: Request body' }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Field')));
+    await user.click(screen.getByRole('button', { name: 'Add field: Request body' }));
+    const names = screen.getAllByLabelText('Field');
+    await waitFor(() => expect(document.activeElement).toBe(names[1]));
+  });
+
+  it('F3, S-07.4: у двух ошибок gRPC с одним статусом - «Status repeats» у обеих; у разных - нет', async () => {
+    const user = userEvent.setup();
+    const errors = (a: string, b: string) => [
+      { id: 'p1', status: a },
+      { id: 'p2', status: b },
+    ];
+    const grpc = (list: unknown) =>
+      ({
+        id: 'g1',
+        form: 'grpc',
+        service: 'S',
+        method: 'M',
+        call: 'unary',
+        errors: list,
+      }) as Contract;
+    const store = newStore(
+      [node('a', 'client', 'A'), node('b', 'service', 'B')],
+      [edge('e1', 'grpc', 'a', 'b')],
+      { e1: [grpc(errors('NOT_FOUND', 'NOT_FOUND'))] },
+    );
+    mount(store, sel);
+    await openDetail(user);
+    expect(screen.getAllByText('Status repeats')).toHaveLength(2);
+    cleanup();
+    const other = newStore(
+      [node('a', 'client', 'A'), node('b', 'service', 'B')],
+      [edge('e1', 'grpc', 'a', 'b')],
+      { e1: [grpc(errors('NOT_FOUND', 'UNKNOWN'))] },
+    );
+    mount(other, sel);
+    await openDetail(user);
+    expect(screen.queryByText('Status repeats')).toBeNull();
+  });
+
+  it('F4, S-09.2: у Async без очереди выбор направления; «против стрелки» пишет backward', async () => {
+    const user = userEvent.setup();
+    const store = newStore(
+      [node('a', 'service', 'Orders'), node('b', 'service', 'Payments')],
+      [edge('e1', 'async', 'a', 'b')],
+      { e1: [message('m1', 'RefundRequested')] },
+    );
+    mount(store, sel);
+    await openDetail(user);
+    const group = screen.getByRole('group', { name: 'Direction' });
+    expect(within(group).getByRole('radio', { name: 'Orders → Payments' })).toBeTruthy();
+    await user.click(within(group).getByRole('radio', { name: 'Payments → Orders' }));
+    expect(list(store)[0]!['direction']).toBe('backward');
+  });
+
+  it('F4: на связи с очередью выбора направления нет, остаётся роль (контроль)', async () => {
+    const user = userEvent.setup();
+    const store = queueStore([message('m1', 'A')], []);
+    mount(store, sel);
+    await openDetail(user);
+    expect(screen.queryByRole('group', { name: 'Direction' })).toBeNull();
+    expect(screen.getByRole('group', { name: /Role/ })).toBeTruthy();
+  });
+});

@@ -120,7 +120,6 @@ test.describe('история и примеры', () => {
 
 test.describe('S-04.8, S-05 поля данных', () => {
   test('S-05.1 новое поле: тип string, необязательное, фокус в имени', async ({ page }) => {
-    test.fail(true, 'SSD-478 F2: после «Add field» фокус не уходит в имя нового поля (S-05.1)');
     await openNew(page, 'http');
     await editor(page).getByRole('button', { name: 'Add field: Request body' }).click();
     const row = blockOf(editor(page), 'Request body').getByRole('row').last();
@@ -391,7 +390,6 @@ test.describe('S-07 gRPC', () => {
   });
 
   test('S-07.4 повтор статуса ошибки: у обеих «Status repeats»', async ({ page }) => {
-    test.fail(true, 'SSD-478 F3: у выбора статуса gRPC нет места для предупреждения (S-07.4)');
     await openNew(page, 'grpc');
     for (let i = 0; i < 2; i++) {
       await editor(page).getByRole('button', { name: 'Add error' }).click();
@@ -459,6 +457,16 @@ test.describe('S-08 WebSocket', () => {
   });
 });
 
+/** Связь «Payments → Orders», тип Async (предыстория S-09). */
+const PAY_WORLD = {
+  nodes: [
+    { id: 'n_pay', type: 'service', name: 'Payments', x: 40, y: 40 },
+    { id: 'n_ord', type: 'service', name: 'Orders', x: 340, y: 40 },
+  ],
+  edges: [{ id: 'e_pay', type: 'async', from: 'n_pay', to: 'n_ord' }],
+  contracts: null,
+};
+
 test.describe('S-09 Async без очереди', () => {
   test('S-09.1/S-09.2 имя и канал; направление против стрелки — строка с обратным порядком сторон', async ({
     page,
@@ -473,16 +481,25 @@ test.describe('S-09 Async без очереди', () => {
     await expect(rows(page).first()).toContainText('payments.events');
   });
 
-  test('S-09.2 направление «против стрелки» у Async без очереди', async ({ page }) => {
-    test.fail(true, 'SSD-478 F4: в редакторе Async без очереди нет выбора направления (S-09.2)');
-    await openNew(page, 'async');
+  test('S-09.2 направление «против стрелки» у Async без очереди: в детали «Orders → Payments», в файле backward', async ({
+    page,
+  }) => {
+    const { cPath } = await openWorld(page, PAY_WORLD);
+    await selectEdge(page, 'Payments', 'Orders');
+    await enterContracts(page);
+    await page.getByRole('button', { name: 'Add contract' }).click();
     await box(editor(page), 'Message name').fill('RefundRequested');
     await editor(page)
       .getByRole('group', { name: 'Direction' })
-      .first()
-      .getByRole('radio')
-      .nth(1)
-      .click({ timeout: 3000 });
+      .getByRole('radio', { name: 'Orders → Payments' })
+      .click();
+    const c = await diskC(page, cPath, (f) => f.edges['e_pay']?.[0]?.direction === 'backward');
+    expect(c.edges['e_pay']![0]!.name).toBe('RefundRequested');
+    await page.getByRole('button', { name: 'Done' }).click();
+    await expect(view(page)).toContainText('Orders → Payments: RefundRequested');
+    await expect(view(page)).not.toContainText('Payments → Orders');
+    await page.getByRole('button', { name: 'Back to list' }).click();
+    await expect(rows(page).first()).toContainText('RefundRequested');
   });
 
   test('S-09.3 повтор сообщения: у обоих «Message repeats»', async ({ page }) => {
