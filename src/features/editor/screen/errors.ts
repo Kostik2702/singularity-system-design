@@ -16,6 +16,8 @@ export type Notice =
   | { kind: 'noteEdgesDropped'; count: number }
   | { kind: 'duplicateEdge' | 'duplicateEdgeRetyped'; from: string; to: string; type: string }
   | { kind: 'settings' }
+  /** The contracts view failed to load or to draw; the screen went back to the schema. */
+  | { kind: 'viewFailed' }
   /** The contracts file appeared after it was read: its copy lies at `path` (С-21). Shown once. */
   | { kind: 'contractsAside'; path: string };
 
@@ -25,6 +27,8 @@ export function noticeText(t: TFunction, notice: Notice): string {
       return t('editor.screen.alerts.unsaved');
     case 'settings':
       return t('editor.screen.alerts.settings');
+    case 'viewFailed':
+      return t('app.error.title');
     case 'load':
       return `${t('editor.screen.alerts.load', { name: notice.name })} ${projectErrorText(t, notice.error, 'read')}`;
     case 'create':
@@ -32,12 +36,7 @@ export function noticeText(t: TFunction, notice: Notice): string {
     case 'delete':
       return `${t(`editor.screen.alerts.${notice.kind}`)} ${projectErrorText(t, notice.error, 'write')}`;
     case 'contractsAside':
-      // The key goes into the locales with the frame of the contracts view (CT-09); the English text is the wording of ux.md 2.5.
-      return t('editor.screen.alerts.contractsAside', {
-        path: notice.path,
-        defaultValue:
-          'The contracts file appeared on disk after it was read and was saved next to it as {{path}}; the contracts from the app are written.',
-      });
+      return t('editor.screen.alerts.contractsAside', { path: notice.path });
     case 'noteEdgesDropped':
       return t('editor.screen.alerts.noteEdgesDropped', { count: notice.count });
     case 'duplicateEdge':

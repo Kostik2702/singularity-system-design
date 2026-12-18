@@ -82,9 +82,10 @@ export function shortcutFor(event: KeyboardEvent): ShortcutAction | null {
 /**
  * Listens on the window while mounted; a handled key has its default action cancelled. So are the zoom
  * keys that are not handled (in a field, under a dialog): the page itself must not zoom. A native
- * undo or redo aimed at a field other than the focused one is cancelled.
+ * undo or redo aimed at a field other than the focused one is cancelled. An action without a handler is
+ * not the screen's (the contracts view has no sheet to zoom or select): its keys are left to the system.
  */
-export function useEditorShortcuts(handlers: Record<ShortcutAction, () => void>) {
+export function useEditorShortcuts(handlers: Partial<Record<ShortcutAction, () => void>>) {
   const latest = useRef(handlers);
   useEffect(() => {
     latest.current = handlers;
@@ -98,8 +99,10 @@ export function useEditorShortcuts(handlers: Record<ShortcutAction, () => void>)
           event.preventDefault();
         return;
       }
+      const handler = latest.current[action];
+      if (handler === undefined) return;
       event.preventDefault();
-      latest.current[action]();
+      handler();
     };
     // The browser's undo stack is one for the whole document, and a history step aims at the field where
     // the step was made, not at the focused one; it would move the focus there and write that field to the model.

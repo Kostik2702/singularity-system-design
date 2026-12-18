@@ -64,3 +64,52 @@ describe('EdgePanel: the hint about bends', () => {
     await setLanguage('en');
   });
 });
+
+describe('EdgePanel: the entry to the contracts', () => {
+  const nodes = [
+    { id: 'n1', type: 'client', name: 'A' },
+    { id: 'n2', type: 'service', name: 'B' },
+  ];
+  const draw = (extra: Partial<Parameters<typeof EdgePanel>[0]> = {}) =>
+    render(
+      <EdgePanel
+        schema={{ nodes, edges: [edge] }}
+        edge={edge}
+        onUpdateEdge={vi.fn()}
+        onDelete={vi.fn()}
+        onSelect={vi.fn()}
+        onResetBends={vi.fn()}
+        {...extra}
+      />,
+    );
+  const entry = {
+    kind: 'edge',
+    selection: { kind: 'edge', edgeId: 'e1' },
+    count: 2,
+  } as const;
+
+  it('the button stands right above the field "Type" and opens the edge', () => {
+    const onOpenContracts = vi.fn();
+    draw({ entry, onOpenContracts });
+    const button = screen.getByTestId('contracts-entry');
+    const type = screen.getByTestId('inspector-type');
+    expect(button.compareDocumentPosition(type) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(button.getAttribute('aria-label')).toBe('Contracts (2)');
+    button.click();
+    expect(onOpenContracts).toHaveBeenCalledWith({ kind: 'edge', edgeId: 'e1' });
+  });
+
+  it('a blocked file: "!" on the button', () => {
+    draw({ entry, onOpenContracts: vi.fn(), blocked: 'warning' });
+    expect(screen.getByTestId('contracts-entry-count').textContent).toBe('!');
+  });
+
+  it('without the entry or without the handler there is no button', () => {
+    draw({ onOpenContracts: vi.fn() });
+    expect(screen.queryByTestId('contracts-entry')).toBeNull();
+    cleanup();
+    draw({ entry });
+    expect(screen.queryByTestId('contracts-entry')).toBeNull();
+    expect(screen.getByTestId('inspector-type')).toBeTruthy();
+  });
+});

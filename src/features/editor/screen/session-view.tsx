@@ -1,30 +1,42 @@
 import {
+  lazy,
   memo,
+  Suspense,
   useCallback,
-  useMemo,
+  useEffect,
   useRef,
   useState,
   useSyncExternalStore,
   type ComponentProps,
 } from 'react';
-import { Canvas, CanvasProvider, useCanvasApi, useClearPlacement } from '../../../canvas';
-import { EditorProvider, useEditor, type EditorStore } from '../../../editor';
+import {
+  Canvas,
+  CanvasProvider,
+  useCanvasApi,
+  useClearPlacement,
+  type Viewport,
+} from '../../../canvas';
+import { EditorProvider, useEditor, type EditorState, type EditorStore } from '../../../editor';
 import { useTranslation } from '../../../i18n';
+import { selectionEdges, type ContractSelection, type SchemaFile } from '../../../model';
 import { useAppContext } from '../../app-context';
-import { ExportDialog } from '../../export';
 import { TitleBlock } from '../../sheet-stamp';
-import { Inspector, useInspectorView } from '../inspector';
+import { Inspector, useInspectorView, type EntryBlocked } from '../inspector';
 import { StatusBar } from '../status-bar';
 import { TopBar } from '../top-bar';
-import { AlertBar } from './alert-bar';
 import { EditorLayout } from './editor-layout';
-import { noticeText, saveErrorText } from './errors';
+import { ExportHost } from './export-host';
+import { FrameAlerts } from './frame-alerts';
 import { LeftColumn } from './left-column';
 import { useEditorShortcuts } from './shortcuts';
 import type { EditorSession, Session } from './use-editor-session';
 import { useSessionCommands } from './use-session-commands';
+import { ViewBoundary } from './view-boundary';
 
-const NEVER_CHANGES = () => () => {};
+// The code of the contracts view (frame, strings, view itself) is loaded at the first entry (FR-125).
+const ContractsBranch = lazy(() =>
+  import('./contracts-branch').then((module) => ({ default: module.ContractsBranch })),
+);
 
 export interface SessionViewProps {
   model: EditorSession;
@@ -37,51 +49,211 @@ export interface SessionViewProps {
 export function SessionView(props: SessionViewProps) {
   return (
     <EditorProvider key={props.session.key} store={props.session.store}>
-      <CanvasProvider>
-        <SessionContent {...props} />
-      </CanvasProvider>
+      <ViewSwitch {...props} />
     </EditorProvider>
   );
 }
 
-type InspectorPaneProps = Omit<ComponentProps<typeof Inspector>, 'schema' | 'selection'> & {
+/** Which of the two views of the open schema is shown (architecture 3.4); not a step of the history (FR-87). */
+type EditorView = { kind: 'schema' } | { kind: 'contracts'; selection: ContractSelection };
+
+interface SwitchState {
+  view: EditorView;
+  /**
+   * The sheet is still mounted, hidden, right after the contracts view was shown: taking it down is a long
+   * task (PERF500 ×4: 177 ms against the 120 ms of the entry, Р-01), and it goes to a task of its own.
+   */
+  holdSheet: boolean;
+  /** The view of the sheet at the moment of the entry: `Canvas` gets it back when the sheet is drawn again (FR-06). */
+  returnViewport: Viewport | null;
+  /** Counts the returns to the schema: each one puts the focus on the contracts button (FR-119). */
+  returns: number;
+}
+
+/** After the next paint, in a task of its own. */
+function afterPaint(run: () => void): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const frame = requestAnimationFrame(() => {
+    timer = setTimeout(run, 0);
+  });
+  return () => {
+    cancelAnimationFrame(frame);
+    clearTimeout(timer);
+  };
+}
+
+/** The code of the view: the editor's own part of it and the feature; both are one import away once loaded. */
+const loadContractsView = () =>
+  Promise.all([import('./contracts-branch'), import('../../contracts')]);
+
+/**
+ * One session, two views. The sheet and its provider live only in the schema branch; the contracts branch
+ * has none (FR-123). The state of the switch is the React state of the subtree of the session: a switch of
+ * the schema starts again from the schema view (FR-09).
+ */
+function ViewSwitch(props: SessionViewProps) {
+  const { model, session } = props;
+  const [state, setState] = useState<SwitchState>({
+    view: { kind: 'schema' },
+    holdSheet: false,
+    returnViewport: null,
+    returns: 0,
+  });
+  const { view } = state;
+  const current = useRef<EditorView>(view);
+  const entering = useRef(false);
+
+  useEffect(() => {
+    if (!state.holdSheet) return;
+    return afterPaint(() => setState((s) => ({ ...s, holdSheet: false })));
+  }, [state.holdSheet]);
+
+  const exit = useCallback(() => {
+    const was = current.current;
+    if (was.kind !== 'contracts') return;
+    current.current = { kind: 'schema' };
+    // the document is let go before the sheet takes its memory back (3.4); the selection is the one the view had
+    session.contracts.leave();
+    session.store.getState().select({ nodes: [], edges: [...selectionEdges(was.selection)] });
+    setState((s) => ({ ...s, view: { kind: 'schema' }, holdSheet: false, returns: s.returns + 1 }));
+  }, [session]);
+
+  const enter = useCallback(
+    (selection: ContractSelection, viewport: Viewport) => {
+      if (entering.current || current.current.kind === 'contracts') return;
+      entering.current = true;
+      // the read of the file goes on while the code of the view comes and the sheet goes
+      void session.contracts.enter();
+      loadContractsView().then(
+        () => {
+          entering.current = false;
+          current.current = { kind: 'contracts', selection };
+          setState((s) => ({
+            ...s,
+            view: { kind: 'contracts', selection },
+            holdSheet: true,
+            returnViewport: viewport,
+          }));
+        },
+        () => {
+          entering.current = false;
+          session.contracts.leave();
+          model.report({ kind: 'viewFailed' });
+        },
+      );
+    },
+    [session, model],
+  );
+
+  const select = useCallback((next: ContractSelection) => {
+    current.current = { kind: 'contracts', selection: next };
+    setState((s) => ({ ...s, view: { kind: 'contracts', selection: next } }));
+  }, []);
+
+  const failed = useCallback(() => {
+    exit();
+    model.report({ kind: 'viewFailed' });
+  }, [exit, model]);
+
+  return (
+    <>
+      {view.kind === 'schema' || state.holdSheet ? (
+        <div
+          hidden={view.kind !== 'schema'}
+          className={view.kind === 'schema' ? 'contents' : undefined}
+        >
+          <CanvasProvider>
+            <SchemaBranch
+              {...props}
+              active={view.kind === 'schema'}
+              initialViewport={state.returnViewport ?? undefined}
+              returns={state.returns}
+              onEnterContracts={enter}
+            />
+          </CanvasProvider>
+        </div>
+      ) : null}
+      {view.kind === 'contracts' ? (
+        <ViewBoundary onError={failed}>
+          <Suspense fallback={null}>
+            <ContractsBranch
+              {...props}
+              selection={view.selection}
+              onSelectionChange={select}
+              onExit={exit}
+            />
+          </Suspense>
+        </ViewBoundary>
+      ) : null}
+    </>
+  );
+}
+
+type InspectorPaneProps = Omit<
+  ComponentProps<typeof Inspector>,
+  'schema' | 'selection' | 'entry' | 'contractsBlocked'
+> & {
   store: EditorStore;
 };
+
+/** ux.md 2.5: "!" in `danger`, in `warning` for a file of a newer version; the number is back once the phase is not `blocked`. */
+const blockedOf = (state: EditorState): EntryBlocked =>
+  state.contracts.kind !== 'blocked'
+    ? null
+    : state.contracts.block.code === 'newer_version'
+      ? 'warning'
+      : 'danger';
 
 /**
  * The inspector follows the selection and what it shows about it, not every edit of the sheet. The
  * handlers it gets must stay the same between draws of the screen, or the memo here would be for nothing.
  */
 const InspectorPane = memo(function InspectorPane({ store, ...props }: InspectorPaneProps) {
-  const { schema, selection } = useInspectorView(store);
-  return <Inspector schema={schema} selection={selection} {...props} />;
+  const { schema, selection, entry } = useInspectorView(store);
+  const blocked = useSyncExternalStore(store.subscribe, () => blockedOf(store.getState()));
+  return (
+    <Inspector
+      schema={schema}
+      selection={selection}
+      entry={entry}
+      contractsBlocked={blocked}
+      {...props}
+    />
+  );
 });
 
-/**
- * The export dialog takes the schema to write out. It is subscribed to the schema only while it is
- * open: a closed dialog is not drawn again for every edit of the sheet.
- */
-function ExportHost({
-  open,
-  store,
-  schemaName,
-  ...props
-}: Omit<ComponentProps<typeof ExportDialog>, 'schema'> & {
-  store: EditorStore;
-  schemaName: string;
-}) {
-  const schema = useSyncExternalStore(
-    open ? store.subscribe : NEVER_CHANGES,
-    () => store.getState().schema,
-  );
-  const exportSchema = useMemo(() => ({ ...schema, name: schemaName }), [schema, schemaName]);
-  return <ExportDialog open={open} schema={exportSchema} {...props} />;
+/** FR-85: the edges a step of the contracts touched, as the user reads them. */
+function edgesLabel(schema: SchemaFile, edgeIds: readonly string[]): string {
+  const name = (id: string) => schema.nodes.find((n) => n.id === id)?.name ?? id;
+  return edgeIds
+    .flatMap((id) => schema.edges.filter((e) => e.id === id))
+    .map((e) => `${name(e.from.node)} → ${name(e.to.node)}`)
+    .join(', ');
 }
 
-function SessionContent({ model, session, autosave, onToggleAutosave }: SessionViewProps) {
+const ANNOUNCEMENT_MS = 6000;
+
+interface SchemaBranchProps extends SessionViewProps {
+  /** False while the branch is only kept for one more task under the contracts view: its keys are not its own then. */
+  active: boolean;
+  initialViewport: Viewport | undefined;
+  returns: number;
+  onEnterContracts(selection: ContractSelection, viewport: Viewport): void;
+}
+
+function SchemaBranch({
+  model,
+  session,
+  autosave,
+  onToggleAutosave,
+  active,
+  initialViewport,
+  returns,
+  onEnterContracts,
+}: SchemaBranchProps) {
   const { t } = useTranslation();
   const { openSettings } = useAppContext();
-  const { project, busy, notice, report } = model;
+  const { project, busy, report } = model;
   const { store, persistence } = session;
   // Only what the screen itself shows: the schema and the selection are read where they are used.
   const sheetName = useEditor((state) => state.schema.name);
@@ -91,8 +263,8 @@ function SessionContent({ model, session, autosave, onToggleAutosave }: SessionV
   const canRedo = useEditor((state) => state.canRedo);
   const canvas = useCanvasApi();
   const saveState = useSyncExternalStore(persistence.subscribe, () => persistence.status);
-  const saveError = useSyncExternalStore(persistence.subscribe, () => persistence.lastError);
   const [exportOpen, setExportOpen] = useState(false);
+  const [announcement, setAnnouncement] = useState<{ id: number; text: string } | null>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
   const stampRef = useRef<HTMLDListElement>(null);
   const cornerAt = useClearPlacement(sheetRef, stampRef);
@@ -112,16 +284,56 @@ function SessionContent({ model, session, autosave, onToggleAutosave }: SessionV
       edges: schema.edges.map((edge) => edge.id),
     });
   }, [store, busy]);
-  useEditorShortcuts({
-    undo: commands.undo,
-    redo: commands.redo,
-    save: commands.save,
-    selectAll,
-    zoomIn: canvas.zoomIn,
-    zoomOut: canvas.zoomOut,
-    zoomReset: canvas.zoomReset,
-    zoomFit: canvas.fitView,
+
+  // FR-85: the schema view undoes any step; one that changed contracts says so
+  const stepWithMessage = (step: 'undo' | 'redo') => {
+    const state = store.getState();
+    const scope = step === 'undo' ? state.undoScope : state.redoScope;
+    const label = scope?.kind === 'contracts' ? edgesLabel(state.schema, scope.edges) : null;
+    commands[step]();
+    if (label === null || busy) return;
+    setAnnouncement((previous) => ({
+      id: (previous?.id ?? 0) + 1,
+      text: t(step === 'undo' ? 'contracts.undone' : 'contracts.redone', { edge: label }),
+    }));
+  };
+  useEffect(() => {
+    if (announcement === null) return;
+    const timer = setTimeout(() => setAnnouncement(null), ANNOUNCEMENT_MS);
+    return () => clearTimeout(timer);
+  }, [announcement]);
+
+  useEditorShortcuts(
+    active
+      ? {
+          undo: () => stepWithMessage('undo'),
+          redo: () => stepWithMessage('redo'),
+          save: commands.save,
+          selectAll,
+          zoomIn: canvas.zoomIn,
+          zoomOut: canvas.zoomOut,
+          zoomReset: canvas.zoomReset,
+          zoomFit: canvas.fitView,
+        }
+      : {},
+  );
+
+  // The handler keeps its identity: the inspector is memoised on it.
+  const latest = useRef({ canvas, onEnterContracts });
+  useEffect(() => {
+    latest.current = { canvas, onEnterContracts };
   });
+  const openContracts = useCallback(
+    (selection: ContractSelection) =>
+      latest.current.onEnterContracts(selection, latest.current.canvas.getViewport()),
+    [],
+  );
+
+  // back from the contracts view: the button that led there takes the focus (FR-119)
+  useEffect(() => {
+    if (returns === 0) return;
+    document.querySelector<HTMLElement>('[data-testid="contracts-entry"]')?.focus();
+  }, [returns]);
 
   return (
     <EditorLayout
@@ -131,8 +343,8 @@ function SessionContent({ model, session, autosave, onToggleAutosave }: SessionV
           schemaName={schemaName}
           canUndo={canUndo}
           canRedo={canRedo}
-          onUndo={commands.undo}
-          onRedo={commands.redo}
+          onUndo={() => stepWithMessage('undo')}
+          onRedo={() => stepWithMessage('redo')}
           onSave={commands.save}
           onExport={() => setExportOpen(true)}
           onOpenSettings={openSettings}
@@ -150,18 +362,15 @@ function SessionContent({ model, session, autosave, onToggleAutosave }: SessionV
           onAdd={commands.addNode}
         />
       }
-      alerts={
-        <>
-          {notice ? (
-            <AlertBar message={noticeText(t, notice)} onDismiss={() => report(null)} />
-          ) : null}
-          {saveState === 'error' ? <AlertBar message={saveErrorText(t, saveError)} /> : null}
-        </>
-      }
+      alerts={<FrameAlerts model={model} session={session} />}
       center={
         <div ref={sheetRef} inert={busy} className="relative min-h-0 flex-1">
           <div className="absolute inset-0">
-            <Canvas onCommandRejected={commands.onCommandRejected} keepClearOf={stampRef} />
+            <Canvas
+              onCommandRejected={commands.onCommandRejected}
+              keepClearOf={stampRef}
+              initialViewport={initialViewport}
+            />
           </div>
           <TitleBlock
             ref={stampRef}
@@ -181,6 +390,7 @@ function SessionContent({ model, session, autosave, onToggleAutosave }: SessionV
           onResetBends={commands.resetBends}
           onDelete={commands.deleteTarget}
           onSelect={commands.selectTarget}
+          onOpenContracts={openContracts}
         />
       }
       rightInert={busy}
@@ -190,6 +400,7 @@ function SessionContent({ model, session, autosave, onToggleAutosave }: SessionV
             saveState={saveState}
             autosave={autosave}
             onToggleAutosave={onToggleAutosave}
+            announcement={announcement?.text}
             nodeCount={nodeCount}
             edgeCount={edgeCount}
             zoomPercent={canvas.zoomPercent}

@@ -1,9 +1,11 @@
 import { useTranslation } from '../../../i18n';
 import type { EditorSelection } from '../../../editor';
+import type { ContractSelection } from '../../../model';
 import type { EdgePatch, NodePatch } from '../../../model/ops';
 import { Button } from '../../../ui/components/button';
+import { ContractsEntry, type EntryBlocked } from './contracts-entry';
 import { EdgePanel } from './edge-panel';
-import type { InspectorSchema } from './inspector-view';
+import type { InspectorEntry, InspectorSchema } from './inspector-view';
 import { NodePanel } from './node-panel';
 import { PanelIdContext } from './panel-parts';
 
@@ -19,6 +21,11 @@ export interface InspectorProps {
   onSelect(selection: EditorSelection): void;
   /** Возвращает связь к автомаршруту (один шаг истории); кнопка есть только у связи с изломами. */
   onResetBends?(id: string): void;
+  /** Whether and how the selection opens the contracts view; without it (or without `onOpenContracts`) the panel has no contracts entry. */
+  entry?: InspectorEntry;
+  /** The contracts of the open schema are blocked in this session: "!" on the entry. */
+  contractsBlocked?: EntryBlocked;
+  onOpenContracts?(selection: ContractSelection): void;
 }
 
 const panelClass = 'flex min-w-75 flex-1 flex-col gap-3.5 border-l border-border bg-panel p-3';
@@ -31,6 +38,9 @@ export function Inspector({
   onDelete,
   onSelect,
   onResetBends,
+  entry,
+  contractsBlocked,
+  onOpenContracts,
 }: InspectorProps) {
   const { t } = useTranslation();
   const nodeCount = selection.nodes.length;
@@ -80,6 +90,9 @@ export function Inspector({
             onDelete={onDelete}
             onSelect={onSelect}
             onResetBends={onResetBends}
+            entry={entry}
+            blocked={contractsBlocked}
+            onOpenContracts={onOpenContracts}
           />
         </PanelIdContext>
       </aside>
@@ -105,6 +118,9 @@ export function Inspector({
             },
           )}
         </p>
+        {entry !== undefined && onOpenContracts !== undefined ? (
+          <ContractsEntry entry={entry} onOpen={onOpenContracts} />
+        ) : null}
         <div className="flex-1" />
         <div className="flex justify-end border-t border-border pt-3">
           <Button

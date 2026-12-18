@@ -1,0 +1,555 @@
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useEffect } from 'react';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { CanvasProps } from '../../../canvas';
+import { EditorProvider, useEditor, type EditorStore } from '../../../editor';
+import { initI18n } from '../../../i18n';
+import type { ContractsFile } from '../../../model/contracts';
+import { blankSchema } from '../../../model/fixtures';
+import { MemoryStorage } from '../../../storage/adapters/memory/memory-storage';
+import { serializeContracts } from '../../../storage/serialization';
+import {
+  contractsFileOf,
+  createProject,
+  createSchema,
+  saveSchema,
+  type Project,
+} from '../../../storage/projects';
+import { unwrap } from '../../../storage/testing/results';
+import { ScriptedStorage } from '../../../storage/testing/scripted-storage';
+import { AppContextProvider } from '../../app-context';
+import { fakeAppContext } from '../../app-context/test-support';
+import { EditorScreen } from './editor-screen';
+
+// The sheet of the test: the node and edge picks, and what `Canvas` was given each time it was drawn.
+const VIEWPORT = { x: 12, y: 34, zoom: 1.5 };
+const probe: {
+  store: EditorStore | null;
+  viewports: (CanvasProps['initialViewport'] | undefined)[];
+  /** `.react-flow` is in the document and a hidden ancestor is on it, seen at some moment. */
+  sawHeldSheet: boolean;
+} = { store: null, viewports: [], sawHeldSheet: false };
+
+vi.mock('../../../canvas', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../../../canvas')>();
+  function Canvas(props: CanvasProps) {
+    useEffect(() => {
+      probe.viewports.push(props.initialViewport);
+    }, [props.initialViewport]);
+    const select = useEditor((state) => state.select);
+    return (
+      <div data-testid="canvas" className="react-flow">
+        {['e1', 'e2', 'e3', 'e4', 'e5'].map((id) => (
+          <button
+            key={id}
+            data-testid={`pick-${id}`}
+            onClick={() => select({ nodes: [], edges: [id] })}
+          >
+            {id}
+          </button>
+        ))}
+        <button
+          data-testid="pick-e2-e3"
+          onClick={() => select({ nodes: [], edges: ['e2', 'e3'] })}
+        />
+        <button
+          data-testid="pick-e1-e4"
+          onClick={() => select({ nodes: [], edges: ['e1', 'e4'] })}
+        />
+        <button
+          data-testid="pick-e1-e2-e3"
+          onClick={() => select({ nodes: [], edges: ['e1', 'e2', 'e3'] })}
+        />
+        <button data-testid="pick-a-e1" onClick={() => select({ nodes: ['a'], edges: ['e1'] })} />
+      </div>
+    );
+  }
+  return {
+    ...original,
+    Canvas,
+    useCanvasApi: () => ({ ...original.useCanvasApi(), getViewport: () => VIEWPORT }),
+  };
+});
+vi.mock('../../../editor', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../../../editor')>();
+  return {
+    ...original,
+    EditorProvider: (props: Parameters<typeof EditorProvider>[0]) => {
+      probe.store = props.store;
+      return original.EditorProvider(props);
+    },
+  };
+});
+
+beforeAll(() => initI18n('en'));
+beforeEach(() => {
+  probe.store = null;
+  probe.viewports = [];
+  probe.sawHeldSheet = false;
+});
+afterEach(cleanup);
+
+const NOW = () => new Date(2020, 0, 2, 12);
+const http = (id: string, extra: Record<string, unknown> = {}) => ({
+  id,
+  form: 'http',
+  method: 'GET',
+  path: '/x',
+  ...extra,
+});
+
+interface Options {
+  autosave?: boolean;
+  /** What lies at the contracts path: a document, a raw text, or nothing. */
+  c?: ContractsFile | string | null;
+  schemas?: number;
+}
+
+/** A, B, Q (a queue), C; e1 http A→B with one contract, e2 and e3 async A→Q and Q→C, e4 http B→C, e5 http A→C. */
+async function open({ autosave = false, c, schemas = 1 }: Options = {}) {
+  const storage = new ScriptedStorage(new MemoryStorage());
+  let project: Project = unwrap(await createProject(storage, '/p', 'Chat', { now: NOW }));
+  const first = unwrap(await createSchema(storage, project, 'Alpha', { now: NOW }));
+  project = first.project;
+  if (schemas > 1)
+    project = unwrap(await createSchema(storage, project, 'Beta', { now: NOW })).project;
+  const alphaId = first.schema.id;
+  const schema = blankSchema({
+    id: alphaId,
+    name: 'Alpha',
+    nodes: [
+      { id: 'a', type: 'service', name: 'A' },
+      { id: 'b', type: 'service', name: 'B' },
+      { id: 'q', type: 'queue', name: 'Q' },
+      { id: 'c', type: 'service', name: 'C' },
+    ],
+    edges: [
+      {
+        id: 'e1',
+        type: 'http',
+        from: { node: 'a' },
+        to: { node: 'b' },
+        ...(c === null ? {} : { contractCount: 1 }),
+      },
+      { id: 'e2', type: 'async', from: { node: 'a' }, to: { node: 'q' } },
+      { id: 'e3', type: 'async', from: { node: 'q' }, to: { node: 'c' } },
+      { id: 'e4', type: 'http', from: { node: 'b' }, to: { node: 'c' } },
+      { id: 'e5', type: 'http', from: { node: 'a' }, to: { node: 'c' } },
+    ],
+    layout: {
+      nodes: { a: { x: 0, y: 0 }, b: { x: 100, y: 0 }, q: { x: 100, y: 100 }, c: { x: 200, y: 0 } },
+      edges: Object.fromEntries(
+        ['e1', 'e2', 'e3', 'e4', 'e5'].map((id) => [id, { waypoints: [] }]),
+      ),
+    },
+  });
+  project = unwrap(await saveSchema(storage, project, schema, { now: NOW }));
+  const cPath = storage.join(project.dir, contractsFileOf(project.manifest.schemas[0]!.file));
+  const given: ContractsFile | string | null =
+    c === undefined
+      ? ({ formatVersion: 1, schemaId: alphaId, edges: { e1: [http('c1')] } } as ContractsFile)
+      : c;
+  if (given !== null) {
+    await storage.writeText(cPath, typeof given === 'string' ? given : serializeContracts(given));
+  }
+
+  const onBack = vi.fn();
+  render(
+    <AppContextProvider
+      value={fakeAppContext({
+        storage,
+        settings: { ...fakeAppContext().settings, autosave },
+      })}
+    >
+      <EditorScreen dir={project.dir} onBack={onBack} />
+    </AppContextProvider>,
+  );
+  await screen.findByTestId('title-block');
+  const mark = storage.log.length;
+  return {
+    storage,
+    project,
+    cPath,
+    onBack,
+    user: userEvent.setup(),
+    store: () => probe.store!,
+    contractsCalls: (op?: string) =>
+      storage.log
+        .slice(mark)
+        .filter(
+          (call) => call.path.includes('.contracts.') && (op === undefined || call.op === op),
+        ),
+  };
+}
+
+const pick = (id: string) => fireEvent.click(screen.getByTestId(`pick-${id}`));
+const entry = () => screen.getByTestId('contracts-entry');
+const sheet = () => document.querySelector('.react-flow');
+/** The title of the contracts view: its h1 reads "Contracts: …". */
+const inContracts = () => screen.queryByRole('heading', { level: 1, name: /^Contracts:/ });
+
+async function enterContracts(id = 'e1') {
+  pick(id);
+  fireEvent.click(entry());
+  await waitFor(() => expect(inContracts()).not.toBeNull());
+  await waitFor(() => expect(sheet()).toBeNull());
+}
+
+const editTitle = (store: EditorStore, value = 'edited', edgeId = 'e1', contractId = 'c1') =>
+  store.getState().dispatch({
+    type: 'setContractValue',
+    edgeId,
+    contractId,
+    path: ['title'],
+    value,
+  });
+
+describe('SessionView: the entry button in the panel (criterion 2)', () => {
+  it('shows the number of the index and reads no contracts file before the entry', async () => {
+    const w = await open();
+    pick('e1');
+    expect(entry().getAttribute('aria-label')).toBe('Contracts (1)');
+    expect(within(entry()).getByTestId('contracts-entry-count').textContent).toBe('1');
+    expect(w.contractsCalls()).toEqual([]);
+    // control: the entry is what reads the file, so the filter is not looking at nothing
+    fireEvent.click(entry());
+    await waitFor(() => expect(w.contractsCalls('readText').length).toBeGreaterThan(0));
+  });
+
+  it('an edge without contracts says 0', async () => {
+    await open();
+    pick('e4');
+    expect(entry().getAttribute('aria-label')).toBe('Contracts (0)');
+    expect(within(entry()).getByTestId('contracts-entry-count').textContent).toBe('0');
+  });
+
+  it('two Async edges through one queue give the chain button with the names of both ends and the queue', async () => {
+    await open();
+    pick('e2-e3');
+    expect(entry().getAttribute('aria-label')).toBe('Contracts A ⇄ C via Q');
+    expect(screen.queryByTestId('contracts-hint')).toBeNull();
+  });
+
+  it.each([
+    ['two edges that are not a chain', 'e1-e4'],
+    ['three edges', 'e1-e2-e3'],
+    ['a node and an edge', 'a-e1'],
+  ])('%s: the hint of FR-04 and no button', async (_name, id) => {
+    await open();
+    pick(id);
+    expect(screen.getByTestId('contracts-hint').textContent).toContain('Contracts open for one');
+    expect(screen.queryByTestId('contracts-entry')).toBeNull();
+  });
+
+  it('a blocked file puts "!" on the button, after it was found out in the view', async () => {
+    await open({ c: '{ not json' });
+    await enterContracts();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(sheet()).not.toBeNull());
+    expect(entry().getAttribute('aria-label')).toBe('Contracts (1): contracts file unavailable');
+    expect(within(entry()).getByTestId('contracts-entry-count').textContent).toBe('!');
+  });
+});
+
+describe('SessionView: the two views (criterion 1)', () => {
+  it('the contracts view has no sheet; the sheet is taken down a task after the view is shown (Р-01)', async () => {
+    await open();
+    pick('e1');
+    const seen: string[] = [];
+    const observer = new MutationObserver(() => {
+      const flow = sheet();
+      if (flow === null) seen.push(inContracts() === null ? 'none' : 'view');
+      else if (flow.closest('[hidden]') !== null)
+        seen.push(inContracts() === null ? 'held' : 'view+held');
+    });
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true });
+    fireEvent.click(entry());
+    await waitFor(() => expect(sheet()).toBeNull());
+    observer.disconnect();
+    expect(inContracts()).not.toBeNull();
+    expect(document.querySelector('[data-testid="canvas"]')).toBeNull();
+    // the view was on the screen while the sheet was still there, hidden: two tasks, not one
+    expect(seen).toContain('view+held');
+    expect(seen.indexOf('view+held')).toBeLessThan(seen.lastIndexOf('view'));
+  });
+
+  it('the way back draws the sheet with the view it had and the edge selected; the contracts are let go; the button has the focus', async () => {
+    const w = await open();
+    await enterContracts();
+    expect(w.store().getState().contracts.kind).toBe('ready');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(sheet()).not.toBeNull());
+    expect(inContracts()).toBeNull();
+    expect(probe.viewports.at(-1)).toEqual(VIEWPORT);
+    expect(w.store().getState().selection).toEqual({ nodes: [], edges: ['e1'] });
+    expect(w.store().getState().contracts.kind).toBe('unloaded');
+    await waitFor(() => expect(document.activeElement).toBe(entry()));
+  });
+
+  it('entering twice at once enters once', async () => {
+    const w = await open();
+    pick('e1');
+    fireEvent.click(entry());
+    fireEvent.click(entry());
+    await waitFor(() => expect(inContracts()).not.toBeNull());
+    expect(w.contractsCalls('readText')).toHaveLength(1);
+  });
+
+  it('a chain opens the view for both edges, and the way back selects both', async () => {
+    const w = await open();
+    await enterContracts('e2-e3');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(sheet()).not.toBeNull());
+    expect(w.store().getState().selection.edges).toEqual(['e2', 'e3']);
+  });
+
+  it('the keys of the sheet are not taken in the contracts view: zoom and select all are left to the system', async () => {
+    await open();
+    await enterContracts();
+    for (const init of [
+      { key: '=', code: 'Equal', ctrlKey: true },
+      { key: 'a', code: 'KeyA', ctrlKey: true },
+    ]) {
+      const event = new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true });
+      document.body.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+    }
+  });
+
+  it('control: the same keys are the sheet’s in the schema view', async () => {
+    await open();
+    const event = new KeyboardEvent('keydown', {
+      key: 'a',
+      code: 'KeyA',
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    document.body.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+  });
+});
+
+describe('SessionView: undo and redo in the contracts view (criterion 3)', () => {
+  it('a step of the schema is not undone here: the button says so, Ctrl+Z does nothing', async () => {
+    const w = await open();
+    w.store()
+      .getState()
+      .dispatch({ type: 'moveNodes', moves: [{ id: 'a', x: 5, y: 5 }] });
+    await enterContracts();
+    const undo = screen.getByTestId('btn-undo');
+    expect(undo.getAttribute('aria-disabled')).toBe('true');
+    expect(undo.getAttribute('aria-description')).toContain('The next undo step is on the schema');
+    expect((undo as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(undo);
+    fireEvent.keyDown(document.body, { key: 'z', code: 'KeyZ', ctrlKey: true });
+    expect(w.store().getState().canUndo).toBe(true);
+    expect(w.store().getState().schema.layout.nodes['a']).toEqual({ x: 5, y: 5 });
+  });
+
+  it('a step of the selection is undone by the button and by Ctrl+Z, and redone by Ctrl+Y', async () => {
+    const w = await open();
+    await enterContracts();
+    act(() => editTitle(w.store()));
+    const undo = screen.getByTestId('btn-undo');
+    expect(undo.getAttribute('aria-disabled')).toBeNull();
+    expect(undo.getAttribute('aria-description')).toBeNull();
+    fireEvent.click(undo);
+    expect(w.store().getState().canUndo).toBe(false);
+    expect(w.store().getState().canRedo).toBe(true);
+    fireEvent.keyDown(document.body, { key: 'y', code: 'KeyY', ctrlKey: true });
+    expect(w.store().getState().canRedo).toBe(false);
+    fireEvent.keyDown(document.body, { key: 'z', code: 'KeyZ', ctrlKey: true });
+    expect(w.store().getState().canUndo).toBe(false);
+  });
+
+  it('a step on another edge is not undone from this edge’s view', async () => {
+    const w = await open();
+    await enterContracts('e4');
+    act(() => editTitle(w.store()));
+    expect(screen.getByTestId('btn-undo').getAttribute('aria-disabled')).toBe('true');
+    fireEvent.keyDown(document.body, { key: 'z', code: 'KeyZ', ctrlKey: true });
+    expect(w.store().getState().canUndo).toBe(true);
+  });
+
+  it('in the schema view the undo of a contracts step says what it undid (FR-85)', async () => {
+    const w = await open();
+    await enterContracts();
+    act(() => editTitle(w.store()));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(sheet()).not.toBeNull());
+    expect(screen.getByTestId('frame-status').textContent).toBe('');
+    fireEvent.click(screen.getByTestId('btn-undo'));
+    expect(screen.getByTestId('frame-status').textContent).toBe('Undone: contracts edit A → B');
+    fireEvent.click(screen.getByTestId('btn-redo'));
+    expect(screen.getByTestId('frame-status').textContent).toBe('Redone: contracts edit A → B');
+  });
+
+  it('in the schema view the undo of a step of the schema says nothing', async () => {
+    const w = await open();
+    act(() =>
+      w
+        .store()
+        .getState()
+        .dispatch({ type: 'moveNodes', moves: [{ id: 'a', x: 5, y: 5 }] }),
+    );
+    fireEvent.click(screen.getByTestId('btn-undo'));
+    expect(w.store().getState().canUndo).toBe(false);
+    expect(screen.getByTestId('frame-status').textContent).toBe('');
+  });
+});
+
+describe('SessionView: leaving with unsaved contracts (criterion 4)', () => {
+  const answer = (which: 'save' | 'discard' | 'cancel') =>
+    fireEvent.click(screen.getByTestId(`leave-${which}`));
+
+  it('autosave off, "to the projects": the question of the schema; "Don’t save" drops both parts', async () => {
+    const w = await open();
+    await enterContracts();
+    act(() => editTitle(w.store()));
+    fireEvent.click(screen.getByTestId('btn-back'));
+    await screen.findByTestId('leave-dialog');
+    expect(w.onBack).not.toHaveBeenCalled();
+    answer('discard');
+    await waitFor(() => expect(w.onBack).toHaveBeenCalledTimes(1));
+    expect(w.contractsCalls('writeText')).toEqual([]);
+    expect(JSON.parse(await w.storage.readText(w.cPath)).edges.e1[0].title).toBeUndefined();
+  });
+
+  it('"Save" writes the contracts and goes', async () => {
+    const w = await open();
+    await enterContracts();
+    act(() => editTitle(w.store()));
+    fireEvent.click(screen.getByTestId('btn-back'));
+    await screen.findByTestId('leave-dialog');
+    answer('save');
+    await waitFor(() => expect(w.onBack).toHaveBeenCalledTimes(1));
+    expect(JSON.parse(await w.storage.readText(w.cPath)).edges.e1[0].title).toBe('edited');
+  });
+
+  it('"Cancel" stays in the view with the edit', async () => {
+    const w = await open();
+    await enterContracts();
+    act(() => editTitle(w.store()));
+    fireEvent.click(screen.getByTestId('btn-back'));
+    await screen.findByTestId('leave-dialog');
+    answer('cancel');
+    expect(w.onBack).not.toHaveBeenCalled();
+    expect(inContracts()).not.toBeNull();
+    expect(w.store().getState().contractsDirty).toBe(true);
+  });
+
+  it('autosave on: no question, both parts are written and it goes (С-15)', async () => {
+    const w = await open({ autosave: true });
+    await enterContracts();
+    act(() => editTitle(w.store()));
+    fireEvent.click(screen.getByTestId('btn-back'));
+    await waitFor(() => expect(w.onBack).toHaveBeenCalledTimes(1));
+    expect(screen.queryByTestId('leave-dialog')).toBeNull();
+    expect(JSON.parse(await w.storage.readText(w.cPath)).edges.e1[0].title).toBe('edited');
+  });
+
+  it('an open question about nothing else: with no edit there is no question', async () => {
+    const w = await open();
+    await enterContracts();
+    fireEvent.click(screen.getByTestId('btn-back'));
+    await waitFor(() => expect(w.onBack).toHaveBeenCalledTimes(1));
+    expect(screen.queryByTestId('leave-dialog')).toBeNull();
+  });
+
+  it('a switch of the schema after a contracts edit asks the same; "Don’t save" opens the other', async () => {
+    const w = await open({ schemas: 2 });
+    await enterContracts();
+    act(() => editTitle(w.store()));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(sheet()).not.toBeNull());
+    const beta = screen
+      .getAllByTestId('schema-item')
+      .find((el) => el.textContent?.includes('Beta'))!;
+    fireEvent.click(within(beta).getAllByRole('button')[0]!);
+    await screen.findByTestId('leave-dialog');
+    answer('discard');
+    await waitFor(() =>
+      expect(
+        screen.getAllByTestId('schema-item').find((el) => el.getAttribute('data-active') === 'true')
+          ?.textContent,
+      ).toContain('Beta'),
+    );
+    expect(w.contractsCalls('writeText')).toEqual([]);
+    // the other schema starts from the schema view (FR-09)
+    expect(inContracts()).toBeNull();
+    expect(sheet()).not.toBeNull();
+  });
+});
+
+describe('SessionView: alerts of the frame (criterion 5)', () => {
+  it('a failed write of the contracts shows in the contracts view and in the schema view; the view stays', async () => {
+    const w = await open();
+    await enterContracts();
+    act(() => editTitle(w.store()));
+    w.storage.failOn(
+      'writeText',
+      (p) => p.endsWith('.contracts.json'),
+      Infinity,
+      new Error('disk full'),
+    );
+    fireEvent.click(screen.getByTestId('btn-save'));
+    const alert = await screen.findByText(/Could not save the schema's contracts\./);
+    expect(alert).toBeTruthy();
+    expect(inContracts()).not.toBeNull();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(sheet()).not.toBeNull());
+    expect(screen.getByText(/Could not save the schema's contracts\./)).toBeTruthy();
+  });
+
+  it('a failed write of the schema in the contracts view has the text of the schema', async () => {
+    const w = await open();
+    await enterContracts();
+    act(() =>
+      w
+        .store()
+        .getState()
+        .dispatch({ type: 'moveNodes', moves: [{ id: 'a', x: 5, y: 5 }] }),
+    );
+    w.storage.failOn(
+      'writeText',
+      (p) => p.includes('/schemas/') && !p.includes('.contracts.'),
+      Infinity,
+      new Error('disk full'),
+    );
+    fireEvent.click(screen.getByTestId('btn-save'));
+    expect((await screen.findByText(/Could not save the diagram\./)).textContent).toBeTruthy();
+    expect(screen.queryByText(/Could not save the schema's contracts\./)).toBeNull();
+  });
+
+  it('the message about the copy of the file that appeared comes once, in the view, with a way to close it', async () => {
+    const w = await open({ c: null });
+    await enterContracts('e4');
+    // the file appears after it was read as absent
+    await w.storage.writeText(
+      w.cPath,
+      serializeContracts({ formatVersion: 1, schemaId: 'x', edges: {} } as ContractsFile),
+    );
+    act(() =>
+      w
+        .store()
+        .getState()
+        .dispatch({
+          type: 'addContract',
+          edgeId: 'e4',
+          contract: http('n1') as never,
+        }),
+    );
+    fireEvent.click(screen.getByTestId('btn-save'));
+    const note = await screen.findByText(/The contracts file appeared on disk/);
+    expect(note.textContent).toContain('/p/chat/schemas/');
+    fireEvent.click(within(note.closest('[role="status"]') as HTMLElement).getByRole('button'));
+    expect(screen.queryByText(/The contracts file appeared on disk/)).toBeNull();
+    // a second write of the same session does not say it again
+    act(() => editTitle(w.store(), 'again', 'e4', 'n1'));
+    fireEvent.click(screen.getByTestId('btn-save'));
+    await waitFor(() => expect(w.store().getState().contractsDirty).toBe(false));
+    expect(screen.queryByText(/The contracts file appeared on disk/)).toBeNull();
+  });
+});

@@ -1,9 +1,10 @@
-import { useEffect, useRef, type KeyboardEvent } from 'react';
+import { Fragment, useEffect, useRef, type KeyboardEvent } from 'react';
 import { useTranslation } from '../../../i18n';
 import { Button } from '../../../ui/components/button';
 import { Icon } from '../../../ui/components/icon';
 import { IconButton } from '../../../ui/components/icon-button';
 import { Tooltip } from '../../../ui/components/tooltip';
+import type { TrailItem } from '../../contracts';
 import { ariaKeyShortcuts, withShortcut } from '../screen/shortcut-label';
 
 const AUTOFOCUS_GRACE_MS = 400;
@@ -13,6 +14,14 @@ interface TopBarSchemaProps {
   schemaName: string;
   canUndo: boolean;
   canRedo: boolean;
+  /**
+   * Said when the button is off only because the next step is not for this view (FR-84): the button then
+   * stays focusable (`aria-disabled`) and the tooltip says why.
+   */
+  undoHint?: string;
+  redoHint?: string;
+  /** The contracts view: the path goes on after the schema, and the schema is a link back (FR-05, FR-06). */
+  trail?: readonly TrailItem[];
   onUndo(): void;
   onRedo(): void;
   onSave(): void;
@@ -53,13 +62,16 @@ export function TopBar(props: TopBarProps) {
       event.preventDefault();
   };
   const { t } = useTranslation();
+  const trail = props.trail ?? [];
   return (
     <header className="flex min-h-11 items-center gap-3 border-b border-border bg-panel px-3 py-1 text-body text-text">
       {projectName || props.schemaName !== undefined ? (
         <h1 className="sr-only">
           {props.schemaName === undefined
             ? projectName
-            : t('editor.screen.heading', { schema: props.schemaName, project: projectName })}
+            : trail.length > 1
+              ? `${t('contracts.entryLabel')}: ${trail[1]?.label ?? ''}`
+              : t('editor.screen.heading', { schema: props.schemaName, project: projectName })}
         </h1>
       ) : null}
       <Tooltip content={t('common.backToProjects')}>
@@ -79,7 +91,7 @@ export function TopBar(props: TopBarProps) {
           <span className="sr-only">{t('common.backToProjects')}</span>
         </Button>
       </Tooltip>
-      {props.schemaName === undefined ? null : (
+      {props.schemaName === undefined ? null : trail.length === 0 ? (
         <>
           <span aria-hidden="true" className="text-faint">
             /
@@ -88,28 +100,63 @@ export function TopBar(props: TopBarProps) {
             {props.schemaName}
           </span>
         </>
+      ) : (
+        <nav aria-label={t('contracts.entryLabel')} className="flex min-w-0 items-center gap-3">
+          {trail.map((item, i) => (
+            <Fragment key={i}>
+              <span aria-hidden="true" className="text-faint">
+                /
+              </span>
+              {item.onActivate === undefined ? (
+                <span
+                  className={`min-w-0 truncate font-semibold${item.mono ? ' font-mono' : ''}`}
+                  title={item.label}
+                  aria-current={i === trail.length - 1 ? 'page' : undefined}
+                >
+                  {item.label}
+                </span>
+              ) : (
+                <Button
+                  variant="quiet"
+                  className="min-w-0 shrink! font-semibold"
+                  onClick={item.onActivate}
+                >
+                  <span className="min-w-0 truncate" title={item.label}>
+                    {item.label}
+                  </span>
+                </Button>
+              )}
+            </Fragment>
+          ))}
+        </nav>
       )}
       <div className="flex-1" />
       {props.schemaName === undefined ? null : (
         <>
-          <Tooltip content={withShortcut(t('editor.topBar.undo'), 'undo')}>
+          <Tooltip content={props.undoHint ?? withShortcut(t('editor.topBar.undo'), 'undo')}>
             <IconButton
               icon="undo"
               aria-label={t('editor.topBar.undo')}
               aria-keyshortcuts={ariaKeyShortcuts('undo')}
               data-testid="btn-undo"
-              disabled={!props.canUndo}
-              onClick={props.onUndo}
+              disabled={!props.canUndo && props.undoHint === undefined}
+              aria-disabled={props.undoHint === undefined ? undefined : true}
+              aria-description={props.undoHint}
+              className={props.undoHint === undefined ? undefined : 'cursor-not-allowed opacity-50'}
+              onClick={props.undoHint === undefined ? props.onUndo : undefined}
             />
           </Tooltip>
-          <Tooltip content={withShortcut(t('editor.topBar.redo'), 'redo')}>
+          <Tooltip content={props.redoHint ?? withShortcut(t('editor.topBar.redo'), 'redo')}>
             <IconButton
               icon="redo"
               aria-label={t('editor.topBar.redo')}
               aria-keyshortcuts={ariaKeyShortcuts('redo')}
               data-testid="btn-redo"
-              disabled={!props.canRedo}
-              onClick={props.onRedo}
+              disabled={!props.canRedo && props.redoHint === undefined}
+              aria-disabled={props.redoHint === undefined ? undefined : true}
+              aria-description={props.redoHint}
+              className={props.redoHint === undefined ? undefined : 'cursor-not-allowed opacity-50'}
+              onClick={props.redoHint === undefined ? props.onRedo : undefined}
             />
           </Tooltip>
           <Tooltip content={withShortcut(t('common.save'), 'save')}>

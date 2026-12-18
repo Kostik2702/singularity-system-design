@@ -323,3 +323,74 @@ describe('TopBar: long names', () => {
     expect(screen.getByTestId('btn-back').querySelector('span')?.className).toContain('truncate');
   });
 });
+
+describe('TopBar: путь вида контрактов (FR-05, FR-06)', () => {
+  const view = (extra: Partial<TopBarProps> = {}) => {
+    const onSchema = vi.fn();
+    const onUndo = vi.fn();
+    const onRedo = vi.fn();
+    render(
+      <TopBar
+        projectName="Чат-приложение"
+        schemaName="Обзор системы"
+        canUndo={false}
+        canRedo={false}
+        trail={[{ label: 'Обзор системы', onActivate: onSchema }, { label: 'Клиент → Сервер' }]}
+        onUndo={onUndo}
+        onRedo={onRedo}
+        onSave={vi.fn()}
+        onExport={vi.fn()}
+        onOpenSettings={vi.fn()}
+        onBack={vi.fn()}
+        {...extra}
+      />,
+    );
+    return { onSchema, onUndo, onRedo };
+  };
+
+  it('схема — ссылка назад, последнее звено — текущая страница, заголовок h1 называет выборку', () => {
+    const { onSchema } = view();
+    fireEvent.click(screen.getByRole('button', { name: 'Обзор системы' }));
+    expect(onSchema).toHaveBeenCalledTimes(1);
+    const current = screen.getByText('Клиент → Сервер');
+    expect(current.getAttribute('aria-current')).toBe('page');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
+      'Контракты: Клиент → Сервер',
+    );
+  });
+
+  it('без пути (вид схемы) заголовок и имя схемы прежние, а ссылок нет', () => {
+    view({ trail: undefined });
+    expect(screen.queryByRole('navigation')).toBeNull();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).not.toContain('Контракты');
+    expect(screen.getByText('Обзор системы')).toBeTruthy();
+  });
+
+  it('подсказка: кнопка остаётся доступной для фокуса, говорит почему, и не вызывает шаг', () => {
+    const { onUndo, onRedo } = view({ undoHint: 'Шаг на схеме', redoHint: 'Шаг на схеме' });
+    for (const [id, fn] of [
+      ['btn-undo', onUndo],
+      ['btn-redo', onRedo],
+    ] as const) {
+      const button = screen.getByTestId(id) as HTMLButtonElement;
+      expect(button.disabled).toBe(false);
+      expect(button.getAttribute('aria-disabled')).toBe('true');
+      expect(button.getAttribute('aria-description')).toBe('Шаг на схеме');
+      fireEvent.click(button);
+      expect(fn).not.toHaveBeenCalled();
+    }
+  });
+
+  it('без подсказки и без шага кнопка просто выключена, а с шагом — вызывает его', () => {
+    const { onUndo } = view();
+    const off = screen.getByTestId('btn-undo') as HTMLButtonElement;
+    expect(off.disabled).toBe(true);
+    expect(off.getAttribute('aria-disabled')).toBeNull();
+    expect(off.getAttribute('aria-description')).toBeNull();
+    cleanup();
+    const on = view({ canUndo: true });
+    fireEvent.click(screen.getByTestId('btn-undo'));
+    expect(on.onUndo).toHaveBeenCalledTimes(1);
+    expect(onUndo).not.toHaveBeenCalled();
+  });
+});

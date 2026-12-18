@@ -145,7 +145,8 @@
         "noteEdgesDropped_one": "Opening the diagram removed {{count}} edge attached to a note: notes cannot have edges.",
         "noteEdgesDropped_other": "Opening the diagram removed {{count}} edges attached to notes: notes cannot have edges.",
         "duplicateEdge": "This edge already exists: {{from}} → {{to}}, type “{{type}}”. Change the type of the existing edge before adding a second one.",
-        "duplicateEdgeRetyped": "Nodes {{from}} and {{to}} now have two identical edges of type “{{type}}”."
+        "duplicateEdgeRetyped": "Nodes {{from}} and {{to}} now have two identical edges of type “{{type}}”.",
+        "contractsAside": "The contracts file appeared on disk after the contracts were read. It has been kept next to it as {{path}}; the contracts from the app were saved."
       },
       "loadingProject": "Opening the project…",
       "heading": "Diagram “{{schema}}”, project “{{project}}”"
@@ -242,5 +243,22 @@
       "bootHint": "The app failed to start. Try again; if it keeps failing, close the app and open it again.",
       "retry": "Try again"
     }
+  },
+  "contracts": {
+    "entry": "Contracts ({{count}})",
+    "entryLabel": "Contracts",
+    "entryChain": "Contracts {{a}} ⇄ {{b}} via {{queue}}",
+    "chainNote": "Only messages one of them publishes and the other reads.",
+    "selectionChain": "{{a}} ⇄ {{b}} via {{queue}}",
+    "unavailableHint": "Contracts open for one connection or two Async connections through one queue.",
+    "entryBlocked": "Contracts ({{count}}): contracts file unavailable",
+    "undoElsewhere": "The next undo step is on the schema. Go back to the schema to undo it",
+    "undone": "Undone: contracts edit {{edge}}",
+    "redone": "Redone: contracts edit {{edge}}",
+    "escHint": {
+      "list": "Esc — back to schema",
+      "detail": "Esc — back to list"
+    },
+    "saveFailed": "Could not save the schema's contracts."
   }
 }

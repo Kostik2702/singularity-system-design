@@ -1,13 +1,15 @@
 import { useTranslation } from '../../../i18n';
 import type { EditorSelection } from '../../../editor';
+import type { ContractSelection } from '../../../model';
 import type { SchemaEdge } from '../../../model';
 import type { EdgePatch } from '../../../model/ops';
 import { EDGE_TYPES, getEdgeType } from '../../../model/registry';
 import { Button } from '../../../ui/components/button';
 import { Icon } from '../../../ui/components/icon';
 import { Select } from '../../../ui/components/select';
+import { ContractsEntry, type EntryBlocked } from './contracts-entry';
 import { AreaField, TextField, TypeFields, typeOptions } from './fields';
-import type { InspectorSchema } from './inspector-view';
+import type { InspectorEntry, InspectorSchema } from './inspector-view';
 import { otherEdgeProperties } from './other-properties';
 import { EndButton, Footer, Header, OtherProperties } from './panel-parts';
 
@@ -18,6 +20,9 @@ export function EdgePanel({
   onDelete,
   onSelect,
   onResetBends,
+  entry,
+  blocked,
+  onOpenContracts,
 }: {
   schema: InspectorSchema;
   edge: SchemaEdge;
@@ -25,6 +30,9 @@ export function EdgePanel({
   onDelete(selection: EditorSelection): void;
   onSelect(selection: EditorSelection): void;
   onResetBends?(id: string): void;
+  entry?: InspectorEntry;
+  blocked?: EntryBlocked;
+  onOpenContracts?(selection: ContractSelection): void;
 }) {
   const { t } = useTranslation();
   const def = getEdgeType(edge.type);
@@ -39,6 +47,9 @@ export function EdgePanel({
         title={edge.name ?? t('editor.inspector.edgeUnnamed')}
         caption={t('editor.inspector.selectedEdge')}
       />
+      {entry !== undefined && onOpenContracts !== undefined ? (
+        <ContractsEntry entry={entry} blocked={blocked} onOpen={onOpenContracts} />
+      ) : null}
       <Select
         label={t('editor.inspector.type')}
         data-testid="inspector-type"

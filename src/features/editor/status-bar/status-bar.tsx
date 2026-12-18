@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 import type { PersistenceStatus } from '../../../editor';
 import { useTranslation } from '../../../i18n';
 import { Button } from '../../../ui/components/button';
@@ -6,10 +6,8 @@ import { Icon } from '../../../ui/components/icon';
 import { IconButton } from '../../../ui/components/icon-button';
 import { Switch } from '../../../ui/components/switch';
 
-export interface StatusBarProps {
-  saveState: PersistenceStatus;
-  autosave: boolean;
-  onToggleAutosave(): void;
+/** The sheet: the counts of the diagram and its zoom. */
+interface SheetBar {
   nodeCount: number;
   edgeCount: number;
   zoomPercent: number;
@@ -20,6 +18,27 @@ export interface StatusBarProps {
   onZoomOut(): void;
   onFit(): void;
 }
+
+/** The contracts view: no zoom, the number of contracts of the selection and the way back (ux.md 1.1). */
+interface ContractsBar {
+  /** What stands where the counts of the sheet stand; `null` while there is nothing to count. */
+  summary: string | null;
+  escHint: string;
+}
+
+interface StatusBarBase {
+  saveState: PersistenceStatus;
+  autosave: boolean;
+  onToggleAutosave(): void;
+  /** Announcements for the screen reader, a region of their own so that the save state is not read again (FR-122). */
+  announcement?: ReactNode;
+}
+
+export type StatusBarProps = StatusBarBase &
+  (
+    | (SheetBar & { [K in keyof ContractsBar]?: undefined })
+    | (ContractsBar & { [K in keyof SheetBar]?: undefined })
+  );
 
 const saveTextKey = {
   saved: 'editor.status.saved',
@@ -33,19 +52,8 @@ function saveKey(saveState: PersistenceStatus, autosave: boolean) {
   return saveTextKey[saveState === 'dirty' && autosave ? 'saving' : saveState];
 }
 
-export function StatusBar({
-  saveState,
-  autosave,
-  onToggleAutosave,
-  nodeCount,
-  edgeCount,
-  zoomPercent,
-  canZoomIn,
-  canZoomOut,
-  onZoomIn,
-  onZoomOut,
-  onFit,
-}: StatusBarProps) {
+export function StatusBar(props: StatusBarProps) {
+  const { saveState, autosave, onToggleAutosave, announcement } = props;
   const { t } = useTranslation();
   const autosaveId = useId();
   // "Unsaved" is the one state that waits for the person: it gets a mark besides the colour
@@ -72,36 +80,49 @@ export function StatusBar({
           onCheckedChange={() => onToggleAutosave()}
         />
       </span>
-      <span data-testid="node-count">{t('count.nodes', { count: nodeCount })}</span>
-      <span data-testid="edge-count">{t('count.edges', { count: edgeCount })}</span>
-      <span data-testid="box-select-hint">{t('editor.status.boxSelectHint')}</span>
+      {props.summary === undefined ? (
+        <>
+          <span data-testid="node-count">{t('count.nodes', { count: props.nodeCount })}</span>
+          <span data-testid="edge-count">{t('count.edges', { count: props.edgeCount })}</span>
+          <span data-testid="box-select-hint">{t('editor.status.boxSelectHint')}</span>
+        </>
+      ) : (
+        <span data-testid="contracts-count">{props.summary}</span>
+      )}
       <div className="flex-1" />
-      <div className="flex items-center gap-1">
-        <IconButton
-          icon="minus"
-          size={24}
-          aria-label={t('editor.status.zoomOut')}
-          data-testid="zoom-out"
-          radius="sm"
-          disabled={!canZoomOut}
-          onClick={onZoomOut}
-        />
-        <span data-testid="zoom-level" className="min-w-10 text-center text-text">
-          {Math.round(zoomPercent)}%
-        </span>
-        <IconButton
-          icon="plus"
-          size={24}
-          aria-label={t('editor.status.zoomIn')}
-          data-testid="zoom-in"
-          radius="sm"
-          disabled={!canZoomIn}
-          onClick={onZoomIn}
-        />
-        <Button variant="quiet" size="xs" radius="sm" onClick={onFit}>
-          {t('editor.status.fitView')}
-        </Button>
-      </div>
+      <span role="status" data-testid="frame-status">
+        {announcement}
+      </span>
+      {props.summary === undefined ? (
+        <div className="flex items-center gap-1">
+          <IconButton
+            icon="minus"
+            size={24}
+            aria-label={t('editor.status.zoomOut')}
+            data-testid="zoom-out"
+            radius="sm"
+            disabled={!props.canZoomOut}
+            onClick={props.onZoomOut}
+          />
+          <span data-testid="zoom-level" className="min-w-10 text-center text-text">
+            {Math.round(props.zoomPercent)}%
+          </span>
+          <IconButton
+            icon="plus"
+            size={24}
+            aria-label={t('editor.status.zoomIn')}
+            data-testid="zoom-in"
+            radius="sm"
+            disabled={!props.canZoomIn}
+            onClick={props.onZoomIn}
+          />
+          <Button variant="quiet" size="xs" radius="sm" onClick={props.onFit}>
+            {t('editor.status.fitView')}
+          </Button>
+        </div>
+      ) : (
+        <span data-testid="esc-hint">{props.escHint}</span>
+      )}
     </footer>
   );
 }

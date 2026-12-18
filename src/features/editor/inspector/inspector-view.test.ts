@@ -204,3 +204,84 @@ describe('inspectorView: bends of the selected link', () => {
     expect(store.getState().canUndo).toBe(false);
   });
 });
+
+describe('inspectorView: the entry to the contracts (FR-01, FR-03, FR-75)', () => {
+  const graph: SchemaFile = {
+    ...schema,
+    nodes: [
+      { id: 'a', type: 'service', name: 'Orders' },
+      { id: 'b', type: 'service', name: 'Billing' },
+      { id: 'q', type: 'queue', name: 'Kafka' },
+    ],
+    edges: [
+      { id: 'ab', type: 'http', from: { node: 'a' }, to: { node: 'b' }, contractCount: 2 },
+      { id: 'aq', type: 'async', from: { node: 'a' }, to: { node: 'q' } },
+      { id: 'qb', type: 'async', from: { node: 'q' }, to: { node: 'b' } },
+    ],
+  };
+  const edges = (...ids: string[]): EditorSelection => ({ nodes: [], edges: ids });
+
+  it('nothing selected, or only nodes: no entry', () => {
+    expect(inspectorView(graph, { nodes: [], edges: [] }).entry).toEqual({ kind: 'none' });
+    expect(inspectorView(graph, node('a')).entry).toEqual({ kind: 'none' });
+  });
+
+  it('one edge: the number of the index, no document needed', () => {
+    expect(inspectorView(graph, edges('ab')).entry).toEqual({
+      kind: 'edge',
+      selection: { kind: 'edge', edgeId: 'ab' },
+      count: 2,
+    });
+    expect(inspectorView(graph, edges('aq')).entry).toMatchObject({ kind: 'edge', count: 0 });
+  });
+
+  it('two Async edges through one queue: a chain, with the names of the ends and of the queue', () => {
+    expect(inspectorView(graph, edges('qb', 'aq')).entry).toEqual({
+      kind: 'chain',
+      selection: { kind: 'chain', queueId: 'q', edges: ['aq', 'qb'] },
+      names: { a: 'Orders', b: 'Billing', queue: 'Kafka' },
+    });
+  });
+
+  it.each([
+    ['two edges that are not a chain', edges('ab', 'aq'), 'notChain'],
+    ['three edges', edges('ab', 'aq', 'qb'), 'tooMany'],
+    ['a node and an edge', { nodes: ['a'], edges: ['ab'] }, 'mixed'],
+  ] satisfies [string, EditorSelection, string][])(
+    '%s: the hint of FR-04',
+    (_name, selection, reason) => {
+      expect(inspectorView(graph, selection).entry).toMatchObject({ kind: 'hint', reason });
+    },
+  );
+
+  it('an edge that the schema does not hold is no entry', () => {
+    expect(inspectorView(graph, edges('zz')).entry).toEqual({ kind: 'none' });
+  });
+
+  it('the same entry is the same object while nothing the button shows has changed', () => {
+    const before = inspectorView(graph, edges('qb', 'aq'));
+    const renamedOther: SchemaFile = {
+      ...graph,
+      nodes: [...graph.nodes, { id: 'z', type: 'service', name: 'Z' }],
+    };
+    expect(inspectorView(renamedOther, edges('qb', 'aq'), before)).toBe(before);
+    const renamedEnd: SchemaFile = {
+      ...graph,
+      nodes: graph.nodes.map((n) => (n.id === 'a' ? { ...n, name: 'Orders 2' } : n)),
+    };
+    const after = inspectorView(renamedEnd, edges('qb', 'aq'), before);
+    expect(after.entry).not.toBe(before.entry);
+    expect(after.entry).toMatchObject({ names: { a: 'Orders 2' } });
+  });
+
+  it('the count of the index changes: a new entry', () => {
+    const before = inspectorView(graph, edges('ab'));
+    const more: SchemaFile = {
+      ...graph,
+      edges: graph.edges.map((e) => (e.id === 'ab' ? { ...e, contractCount: 3 } : e)),
+    };
+    const after = inspectorView(more, edges('ab'), before);
+    expect(after.entry).toMatchObject({ count: 3 });
+    expect(after).not.toBe(before);
+  });
+});

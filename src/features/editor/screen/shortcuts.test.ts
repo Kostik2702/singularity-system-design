@@ -601,3 +601,46 @@ describe('useEditorShortcuts: native history aimed at another field', () => {
     expect(beforeInput(fieldsUnderStoppingParent(), 'historyUndo').defaultPrevented).toBe(false);
   });
 });
+
+describe('useEditorShortcuts: the contracts view has no sheet', () => {
+  afterEach(cleanup);
+
+  const key = (init: KeyboardEventInit) => {
+    const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
+    window.dispatchEvent(event);
+    return event;
+  };
+
+  it('an action without a handler is left to the system, one with a handler is taken', () => {
+    const undo = vi.fn();
+    const save = vi.fn();
+    renderHook(() => useEditorShortcuts({ undo, save }));
+    expect(key({ key: 'a', ctrlKey: true }).defaultPrevented).toBe(false);
+    expect(key({ key: '=', code: 'Equal', ctrlKey: true }).defaultPrevented).toBe(false);
+    expect(key({ key: '-', code: 'Minus', ctrlKey: true }).defaultPrevented).toBe(false);
+    expect(key({ key: '!', code: 'Digit1', shiftKey: true }).defaultPrevented).toBe(false);
+    expect(undo).not.toHaveBeenCalled();
+    expect(key({ key: 'z', ctrlKey: true }).defaultPrevented).toBe(true);
+    expect(key({ key: 's', ctrlKey: true }).defaultPrevented).toBe(true);
+    expect(undo).toHaveBeenCalledTimes(1);
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it('with no handler at all every key is left alone', () => {
+    renderHook(() => useEditorShortcuts({}));
+    expect(key({ key: 'z', ctrlKey: true }).defaultPrevented).toBe(false);
+    expect(key({ key: 's', ctrlKey: true }).defaultPrevented).toBe(false);
+  });
+
+  it('a handler set later is used: the hook reads the latest ones', () => {
+    const first = vi.fn();
+    const second = vi.fn();
+    const { rerender } = renderHook(({ h }) => useEditorShortcuts(h), {
+      initialProps: { h: { undo: first } as Partial<Record<'undo', () => void>> },
+    });
+    rerender({ h: { undo: second } });
+    key({ key: 'z', ctrlKey: true });
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledTimes(1);
+  });
+});

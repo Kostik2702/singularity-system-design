@@ -229,3 +229,12 @@ describe('the one-time message about the copy of the contracts file (С-21)', ()
     },
   );
 });
+
+describe('the notice of a view that failed (R-07)', () => {
+  it.each(['en', 'ru', 'uk'] as const)('%s: a text of its own, no raw key', async (lang) => {
+    await setLanguage(lang);
+    const out = text({ kind: 'viewFailed' });
+    expect(out).not.toBe('');
+    expect(out).not.toMatch(/\{\{|app\.error/);
+  });
+});

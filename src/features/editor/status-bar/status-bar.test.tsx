@@ -260,3 +260,55 @@ describe('StatusBar: автосохранение и масштаб', () => {
     expect(labels.filter((s) => !/^⟦.*⟧$/.test(s ?? ''))).toEqual([]);
   });
 });
+
+describe('StatusBar: вид контрактов (ux.md 1.1)', () => {
+  const contractsView = (summary: string | null, announcement?: string) =>
+    render(
+      <StatusBar
+        saveState="saved"
+        autosave
+        onToggleAutosave={vi.fn()}
+        summary={summary}
+        escHint="Esc — назад к схеме"
+        announcement={announcement}
+      />,
+    );
+
+  it('вместо счётчиков и масштаба — число контрактов и подсказка Esc', () => {
+    contractsView('3 контракта');
+    expect(text('contracts-count')).toBe('3 контракта');
+    expect(text('esc-hint')).toBe('Esc — назад к схеме');
+    for (const id of [
+      'node-count',
+      'edge-count',
+      'box-select-hint',
+      'zoom-level',
+      'zoom-in',
+      'zoom-out',
+    ]) {
+      expect(screen.queryByTestId(id)).toBeNull();
+    }
+  });
+
+  it('пока считать нечего, число пусто, а подсказка на месте', () => {
+    contractsView(null);
+    expect(text('contracts-count')).toBe('');
+    expect(text('esc-hint')).toBe('Esc — назад к схеме');
+  });
+
+  it('объявление — в своей области, отдельной от состояния сохранения', () => {
+    contractsView('1 контракт', 'Контракт удалён');
+    const announcement = screen.getByTestId('frame-status');
+    expect(announcement.getAttribute('role')).toBe('status');
+    expect(announcement.textContent).toBe('Контракт удалён');
+    expect(screen.getByTestId('save-status').textContent).not.toContain('Контракт удалён');
+  });
+
+  it('вид схемы: область объявлений есть, числа контрактов и подсказки Esc нет', () => {
+    setup();
+    expect(screen.getByTestId('frame-status').textContent).toBe('');
+    expect(screen.queryByTestId('contracts-count')).toBeNull();
+    expect(screen.queryByTestId('esc-hint')).toBeNull();
+    expect(screen.getByTestId('zoom-level')).toBeTruthy();
+  });
+});

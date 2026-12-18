@@ -454,3 +454,36 @@ describe('Inspector: «Сбросить изломы»', () => {
     expect(screen.getByRole('button', { name: 'Скинути злами' })).toBeTruthy();
   });
 });
+
+describe('Inspector: вход в контракты для нескольких элементов (FR-04, FR-75)', () => {
+  const chain = {
+    kind: 'chain',
+    selection: { kind: 'chain', queueId: 'q', edges: ['e_in', 'e_out'] },
+    names: { a: 'Chat UI', b: 'Messages DB', queue: 'Очередь' },
+  } as const;
+
+  it('цепочка: кнопка стоит перед удалением и открывает цепочку', async () => {
+    const onOpenContracts = vi.fn();
+    setup({ nodes: [], edges: ['e_in', 'e_out'] }, { entry: chain, onOpenContracts });
+    const button = screen.getByTestId('contracts-entry');
+    const del = screen.getByTestId('inspector-delete');
+    expect(button.compareDocumentPosition(del) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await userEvent.click(button);
+    expect(onOpenContracts).toHaveBeenCalledWith(chain.selection);
+  });
+
+  it('неподходящее выделение: подсказка вместо кнопки', () => {
+    setup(
+      { nodes: ['n_srv'], edges: ['e_in'] },
+      { entry: { kind: 'hint', reason: 'mixed' }, onOpenContracts: vi.fn() },
+    );
+    expect(screen.getByTestId('contracts-hint')).toBeTruthy();
+    expect(screen.queryByTestId('contracts-entry')).toBeNull();
+  });
+
+  it('без входа или без обработчика ни кнопки, ни подсказки (прежний вид панели)', () => {
+    setup({ nodes: [], edges: ['e_in', 'e_out'] }, { entry: chain });
+    expect(screen.queryByTestId('contracts-entry')).toBeNull();
+    expect(screen.queryByTestId('contracts-hint')).toBeNull();
+  });
+});

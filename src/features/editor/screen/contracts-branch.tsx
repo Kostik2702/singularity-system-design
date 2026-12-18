@@ -1,0 +1,183 @@
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react';
+import { scopeIn, useEditor } from '../../../editor';
+import { CONTRACTS_NS, useTranslation } from '../../../i18n';
+import {
+  chainMessages,
+  contractCount,
+  queueEndOf,
+  selectionEdges,
+  type ContractSelection,
+} from '../../../model';
+import { useAppContext } from '../../app-context';
+import type { ContractsFrameParts } from '../../contracts';
+import { StatusBar } from '../status-bar';
+import { TopBar } from '../top-bar';
+import { EditorLayout } from './editor-layout';
+import { ExportHost } from './export-host';
+import { FrameAlerts } from './frame-alerts';
+import { useEditorShortcuts } from './shortcuts';
+import type { EditorSession, Session } from './use-editor-session';
+
+// The one place where the editor takes the contracts feature: by `import()` only (FR-125, NFR-07).
+const ContractsScreen = lazy(() =>
+  import('../../contracts').then((module) => ({ default: module.ContractsScreen })),
+);
+
+export interface ContractsBranchProps {
+  model: EditorSession;
+  session: Session;
+  autosave: boolean;
+  onToggleAutosave(): void;
+  selection: ContractSelection;
+  onSelectionChange(next: ContractSelection): void;
+  /** FR-06: back to the schema. */
+  onExit(): void;
+}
+
+/** The number the status bar shows: the contracts of the selection, the messages of a queue or of a chain; null while there is nothing to count. */
+function useSummary(selection: ContractSelection, ready: boolean) {
+  const { t } = useTranslation(CONTRACTS_NS, { useSuspense: false });
+  const schema = useEditor((state) => state.schema);
+  const phase = useEditor((state) => state.contracts);
+  return useMemo(() => {
+    if (phase.kind !== 'ready') return null;
+    let count: number;
+    let messages: boolean;
+    if (selection.kind === 'chain') {
+      count = chainMessages(schema, phase.doc, selection).items.length;
+      messages = true;
+    } else {
+      const edge = schema.edges.find((e) => e.id === selection.edgeId);
+      count = edge === undefined ? 0 : contractCount(edge);
+      messages = edge !== undefined && queueEndOf(schema, edge) !== null;
+    }
+    if (count === 0 || !ready) return null;
+    return t(messages ? 'messageCount' : 'count', { count });
+  }, [schema, phase, selection, ready, t]);
+}
+
+/**
+ * The contracts view inside the frame of the editor: the path, the bars, the status line without zoom and
+ * the export. The sheet is not here: this branch has no canvas and no provider of it (FR-123).
+ */
+export function ContractsBranch(props: ContractsBranchProps) {
+  const { model, session, selection, onSelectionChange, onExit } = props;
+  const { store, contracts } = session;
+  const schemas = model.project.manifest.schemas;
+  const schemaNameOf = useCallback(
+    (id: string) => schemas.find((entry) => entry.id === id)?.name,
+    [schemas],
+  );
+  const renderFrame = (parts: ContractsFrameParts): ReactNode => (
+    <ContractsFrame {...props} parts={parts} />
+  );
+  return (
+    <Suspense fallback={<ContractsFrame {...props} parts={{ trail: [], content: null }} />}>
+      <ContractsScreen
+        store={store}
+        selection={selection}
+        onSelectionChange={onSelectionChange}
+        onExit={onExit}
+        onRetry={() => void contracts.retry()}
+        onStartOver={contracts.startOver}
+        schemaNameOf={schemaNameOf}
+        renderFrame={renderFrame}
+      />
+    </Suspense>
+  );
+}
+
+function ContractsFrame({
+  model,
+  session,
+  autosave,
+  onToggleAutosave,
+  selection,
+  parts,
+}: ContractsBranchProps & { parts: ContractsFrameParts }) {
+  const { t } = useTranslation();
+  const { openSettings } = useAppContext();
+  const { project, busy } = model;
+  const { store, persistence } = session;
+  const [exportOpen, setExportOpen] = useState(false);
+  const saveState = useSyncExternalStore(persistence.subscribe, () => persistence.status);
+  const edges = selectionEdges(selection);
+  // FR-84: a step counts here only when it changes the contracts of the selection
+  const undoHere = useEditor((state) => state.canUndo && scopeIn(state.undoScope, edges));
+  const redoHere = useEditor((state) => state.canRedo && scopeIn(state.redoScope, edges));
+  const undoElsewhere = useEditor((state) => state.canUndo && !scopeIn(state.undoScope, edges));
+  const redoElsewhere = useEditor((state) => state.canRedo && !scopeIn(state.redoScope, edges));
+  const schemaName = useEditor((state) => state.schema.name);
+  const entry = project.manifest.schemas.find((e) => e.id === session.schemaId);
+  const name = entry?.name ?? schemaName;
+  const summary = useSummary(selection, parts.trail.length > 0);
+
+  const undo = () => {
+    const state = store.getState();
+    if (!busy && state.canUndo && scopeIn(state.undoScope, edges)) state.undo();
+  };
+  const redo = () => {
+    const state = store.getState();
+    if (!busy && state.canRedo && scopeIn(state.redoScope, edges)) state.redo();
+  };
+  const save = () => void persistence.save();
+  // the sheet's keys (zoom, select all) are not here: they are left to the system
+  useEditorShortcuts({ undo, redo, save });
+
+  return (
+    <EditorLayout
+      top={
+        <TopBar
+          projectName={project.manifest.name}
+          schemaName={name}
+          trail={parts.trail}
+          canUndo={undoHere}
+          canRedo={redoHere}
+          undoHint={undoElsewhere ? t('contracts.undoElsewhere') : undefined}
+          redoHint={redoElsewhere ? t('contracts.undoElsewhere') : undefined}
+          onUndo={undo}
+          onRedo={redo}
+          onSave={save}
+          onExport={() => setExportOpen(true)}
+          onOpenSettings={openSettings}
+          onBack={model.leave}
+        />
+      }
+      alerts={<FrameAlerts model={model} session={session} />}
+      center={
+        <div inert={busy} className="flex min-h-0 flex-1 flex-col">
+          {parts.content}
+        </div>
+      }
+      bottom={
+        <>
+          <StatusBar
+            saveState={saveState}
+            autosave={autosave}
+            onToggleAutosave={onToggleAutosave}
+            summary={summary}
+            escHint={t(
+              parts.trail.length > 2 ? 'contracts.escHint.detail' : 'contracts.escHint.list',
+            )}
+            announcement={parts.status}
+          />
+          <ExportHost
+            open={exportOpen}
+            onClose={() => setExportOpen(false)}
+            project={project}
+            store={store}
+            schemaName={name}
+          />
+        </>
+      }
+    />
+  );
+}

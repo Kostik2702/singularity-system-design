@@ -1,6 +1,11 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import type { EditorSelection, EditorStore } from '../../../editor';
-import type { SchemaFile, SchemaNode } from '../../../model';
+import {
+  contractEntry,
+  type ContractEntry,
+  type SchemaFile,
+  type SchemaNode,
+} from '../../../model';
 
 /**
  * The part of the schema the inspector reads: nodes and edges, and of the layout only whether the
@@ -8,10 +13,23 @@ import type { SchemaFile, SchemaNode } from '../../../model';
  */
 export type InspectorSchema = Pick<SchemaFile, 'nodes' | 'edges'> & { bends?: boolean };
 
+/**
+ * Whether the selection opens the contracts view (FR-03). The number comes from the index of the schema,
+ * the document of the contracts is not read (FR-124). A chain carries the names its button shows.
+ */
+export type InspectorEntry =
+  | Exclude<ContractEntry, { kind: 'chain' }>
+  | (Extract<ContractEntry, { kind: 'chain' }> & {
+      names: { a: string; b: string; queue: string };
+    });
+
 export interface InspectorView {
   schema: InspectorSchema;
   selection: EditorSelection;
+  entry: InspectorEntry;
 }
+
+const NO_ENTRY: InspectorEntry = { kind: 'none' };
 
 const NOTHING: InspectorSchema = { nodes: [], edges: [] };
 
@@ -71,6 +89,56 @@ function sliceOf(
   };
 }
 
+function entryOf(
+  schema: SchemaFile,
+  selection: EditorSelection,
+  previous: InspectorEntry | undefined,
+): InspectorEntry {
+  const found = contractEntry(schema, selection);
+  let next: InspectorEntry;
+  if (found.kind !== 'chain') next = found;
+  else {
+    const name = (id: string) => schema.nodes.find((n) => n.id === id)?.name ?? id;
+    const [first, second] = found.selection.edges.map((id) =>
+      schema.edges.find((e) => e.id === id),
+    );
+    const other = (edge: typeof first) =>
+      edge === undefined || edge.from.node === found.selection.queueId
+        ? edge?.to.node
+        : edge.from.node;
+    next = {
+      ...found,
+      names: {
+        a: name(other(first) ?? ''),
+        b: name(other(second) ?? ''),
+        queue: name(found.selection.queueId),
+      },
+    };
+  }
+  return previous !== undefined && sameEntry(previous, next) ? previous : next;
+}
+
+function sameEntry(a: InspectorEntry, b: InspectorEntry): boolean {
+  if (a.kind !== b.kind) return false;
+  switch (b.kind) {
+    case 'none':
+      return true;
+    case 'hint':
+      return a.kind === 'hint' && a.reason === b.reason;
+    case 'edge':
+      return a.kind === 'edge' && a.selection.edgeId === b.selection.edgeId && a.count === b.count;
+    case 'chain':
+      return (
+        a.kind === 'chain' &&
+        a.selection.queueId === b.selection.queueId &&
+        sameItems(a.selection.edges, b.selection.edges) &&
+        a.names.a === b.names.a &&
+        a.names.b === b.names.b &&
+        a.names.queue === b.names.queue
+      );
+  }
+}
+
 /**
  * The inspector's view of the editor state. Returns `previous` itself while nothing the inspector
  * shows has changed, so a caller that compares by reference sees no change for an edit elsewhere.
@@ -87,13 +155,22 @@ export function inspectorView(
       ? previous.selection
       : selection;
   const slice = sliceOf(schema, selection, previous?.schema);
+  const entry =
+    selection.edges.length === 0 ? NO_ENTRY : entryOf(schema, selection, previous?.entry);
   const sameSlice =
     previous !== undefined &&
     sameItems(previous.schema.nodes, slice.nodes) &&
     sameItems(previous.schema.edges, slice.edges) &&
     previous.schema.bends === slice.bends;
-  if (previous !== undefined && sameSlice && nextSelection === previous.selection) return previous;
-  return { schema: sameSlice ? previous.schema : slice, selection: nextSelection };
+  if (
+    previous !== undefined &&
+    sameSlice &&
+    nextSelection === previous.selection &&
+    entry === previous.entry
+  ) {
+    return previous;
+  }
+  return { schema: sameSlice ? previous.schema : slice, selection: nextSelection, entry };
 }
 
 /** A `getSnapshot` for `useSyncExternalStore`: the same object until the view of the store changes. */
