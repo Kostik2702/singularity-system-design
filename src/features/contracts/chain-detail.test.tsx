@@ -1,0 +1,393 @@
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ContractsBlock } from '../../editor';
+import { emptyContractsFile, type Contract, type ContractSelection } from '../../model';
+import { stepCaptions } from './detail-model';
+import { ContractsScreen } from './contracts-screen';
+import { edge, frame, http, mount, newStore, node, webApi } from './test-support';
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+const status = () => within(screen.getByRole('status'));
+const chainSel: ContractSelection = { kind: 'chain', queueId: 'q', edges: ['e1', 'e2'] };
+
+const message = (id: string, direction: 'forward' | 'backward', extra = {}): Contract =>
+  ({
+    id,
+    form: 'async',
+    name: 'OrderCreated',
+    channel: 'orders',
+    direction,
+    title: 'Order created',
+    ...extra,
+  }) as Contract;
+
+/** Цепочка Order Service → Orders Queue → Billing: e1 публикует, e2 (очередь → Billing) читает. */
+function chainStore(a: Contract[] = [message('m1', 'forward')], b = [message('m2', 'forward')]) {
+  return newStore(
+    [
+      node('s1', 'service', 'Order Service'),
+      node('q', 'queue', 'Orders Queue'),
+      node('s2', 'service', 'Billing'),
+    ],
+    [edge('e1', 'async', 's1', 'q'), edge('e2', 'async', 'q', 's2')],
+    { e1: a, e2: b },
+  );
+}
+
+describe('цепочка: список и «Открыть на связи» (FR-77…FR-81)', () => {
+  it('строка цепочки, шапка из трёх карточек с ролями, метка «только чтение», только общие', async () => {
+    mount(chainStore(), chainSel);
+    expect(await screen.findByText('1 message')).toBeTruthy();
+    expect(screen.getByText('Shared only: one publishes, the other reads')).toBeTruthy();
+    expect(screen.getByText('read only')).toBeTruthy();
+    const cards = [...screen.getByTestId('contracts-sides').querySelectorAll('[data-end]')];
+    expect(cards.map((c) => (c as HTMLElement).dataset['end'])).toEqual(['s1', 'q', 's2']);
+    expect(cards.map((c) => c.textContent)).toEqual([
+      expect.stringContaining('participant'),
+      expect.stringContaining('queue'),
+      expect.stringContaining('participant'),
+    ]);
+    const row = screen.getByTestId('contract-row');
+    expect(within(row).getByRole('button').getAttribute('aria-label')).toContain('Order created');
+    expect(row.textContent).toContain('OrderCreated @ orders · publishes');
+    expect(row.textContent).toContain('reads');
+    expect(screen.queryByTestId('contracts-chain-conflicts')).toBeNull();
+    expect(screen.getByRole('navigation', { name: 'trail' }).textContent).toBe(
+      'Orders / Order Service ⇄ Billing via Orders Queue',
+    );
+  });
+
+  it('деталь сообщения цепочки: три дорожки, две кнопки; «Открыть на связи» меняет выборку и открывает то же сообщение', async () => {
+    const user = userEvent.setup();
+    const onSelectionChange = vi.fn();
+    const store = chainStore();
+    const view = mount(store, chainSel, { onSelectionChange });
+    await user.click(await screen.findByRole('button', { name: /^Order created/ }));
+    const detail = screen.getByTestId('contract-detail');
+    const heads = within(detail).getAllByText(/^(Order Service|Orders Queue|Billing)$/);
+    expect(heads.map((h) => h.textContent)).toEqual(['Order Service', 'Orders Queue', 'Billing']);
+    const openers = within(detail).getAllByRole('button', { name: /^Open on connection/ });
+    expect(openers.map((b) => b.textContent)).toEqual([
+      'Open on connection Order Service — Orders Queue',
+      'Open on connection Orders Queue — Billing',
+    ]);
+    await user.click(openers[1]!);
+    expect(onSelectionChange).toHaveBeenCalledWith({ kind: 'edge', edgeId: 'e2' });
+    // родитель применил выборку одной связи: деталь открыта сразу на сообщении читателя (FR-79)
+    view.rerender(
+      <ContractsScreen
+        store={store}
+        selection={{ kind: 'edge', edgeId: 'e2' }}
+        renderFrame={frame}
+        onExit={view.onExit}
+        onRetry={view.onRetry}
+        onStartOver={view.onStartOver}
+        onSelectionChange={onSelectionChange}
+      />,
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('contracts-view').dataset['level']).toBe('detail'),
+    );
+    expect(screen.getByRole('heading', { level: 2, name: 'Order created' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Open on connection/ })).toBeNull();
+    expect(screen.getByRole('navigation', { name: 'trail' }).textContent).toBe(
+      'Orders / Orders Queue → Billing · Async / Order created',
+    );
+  });
+
+  it('пустая цепочка: пояснение и две кнопки перехода на связи', async () => {
+    const user = userEvent.setup();
+    const onSelectionChange = vi.fn();
+    mount(chainStore([], []), chainSel, { onSelectionChange });
+    expect(
+      await screen.findByText('These participants share no messages through the queue'),
+    ).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Contracts Orders Queue — Billing' }));
+    expect(onSelectionChange).toHaveBeenCalledWith({ kind: 'edge', edgeId: 'e2' });
+  });
+
+  it('FR-81: «N сообщений совпадают по имени, но описаны по-разному» с переходом на связи', async () => {
+    const user = userEvent.setup();
+    const onSelectionChange = vi.fn();
+    const payload = (n: string) => ({ payload: [{ id: 'f', name: n, type: 'string' }] });
+    mount(
+      chainStore(
+        [message('m1', 'forward', payload('a'))],
+        [message('m2', 'forward', payload('b'))],
+      ),
+      chainSel,
+      { onSelectionChange },
+    );
+    const note = await screen.findByTestId('contracts-chain-conflicts');
+    expect(note.textContent).toContain('1 message matches by name but is described differently');
+    await user.click(
+      within(note).getByRole('button', { name: 'Contracts Order Service — Orders Queue' }),
+    );
+    expect(onSelectionChange).toHaveBeenCalledWith({ kind: 'edge', edgeId: 'e1' });
+  });
+});
+
+describe('шапка сторон: роли по типам связи (FR-11)', () => {
+  const cases: [string, string, string][] = [
+    ['http', 'initiator', 'provider'],
+    ['grpc', 'initiator', 'provider'],
+    ['websocket', 'opens the connection', 'accepts the connection'],
+    ['data', 'initiator', 'storage'],
+    ['generic', 'initiator', 'provider'],
+  ];
+  it.each(cases)('%s: %s / %s', async (type, left, right) => {
+    mount(
+      newStore(
+        [node('a', 'service', 'A'), node('b', 'service', 'B')],
+        [edge('e1', type, 'a', 'b')],
+        { e1: [] },
+      ),
+      { kind: 'edge', edgeId: 'e1' },
+    );
+    const header = await screen.findByTestId('contracts-sides');
+    const cards = [...header.querySelectorAll('[data-end]')].map((c) => c.textContent ?? '');
+    expect(cards[0]).toContain(left);
+    expect(cards[1]).toContain(right);
+  });
+
+  it('связь с очередью: участник и очередь', async () => {
+    mount(
+      newStore(
+        [node('s', 'service', 'S'), node('q', 'queue', 'Q')],
+        [edge('e1', 'async', 's', 'q')],
+        { e1: [] },
+      ),
+      { kind: 'edge', edgeId: 'e1' },
+    );
+    const header = await screen.findByTestId('contracts-sides');
+    const cards = [...header.querySelectorAll('[data-end]')].map((c) => c.textContent ?? '');
+    expect(cards[0]).toContain('participant');
+    expect(cards[1]).toContain('queue');
+  });
+});
+
+describe('строка: «+N» при 11 кодах (ux.md §2.1)', () => {
+  it('в DOM первые 6 меток и пилюля «+5» с подсказкой; полный список - в доступном имени', async () => {
+    const responses = Array.from({ length: 11 }, (_, i) => ({ id: `r${i}`, status: 200 + i }));
+    const [nodes, edges] = webApi();
+    mount(newStore([...nodes], [...edges], { e1: [http('c', { title: 'Many', responses })] }), {
+      kind: 'edge',
+      edgeId: 'e1',
+    });
+    const row = await screen.findByTestId('contract-row');
+    expect(within(row).getByText('+5')).toBeTruthy();
+    expect(within(row).getByText('205')).toBeTruthy();
+    expect(within(row).queryByText('206')).toBeNull();
+    expect(within(row).getByRole('button').getAttribute('aria-label')).toContain('210');
+  });
+});
+
+describe('деталь: подписи под стрелками (ux.md §2.2)', () => {
+  const open = async (contract: Contract, type = 'http') => {
+    const user = userEvent.setup();
+    mount(
+      newStore(
+        [node('a', 'service', 'A'), node('b', 'service', 'B')],
+        [edge('e1', type, 'a', 'b')],
+        {
+          e1: [contract],
+        },
+      ),
+      { kind: 'edge', edgeId: 'e1' },
+    );
+    await user.click(within(await screen.findByTestId('contract-row')).getByRole('button'));
+    return screen.getByTestId('contract-detail');
+  };
+  const f = (name: string) => ({ id: `f-${name}`, name, type: 'string' });
+
+  it('HTTP: под запросом - имена полей тела', async () => {
+    const detail = await open(http('c', { title: 'T', body: [f('username'), f('password')] }));
+    expect(
+      within(detail).getByText('username, password', { selector: 'span.text-faint' }),
+    ).toBeTruthy();
+  });
+
+  it('HTTP: без полей тела подписи нет', async () => {
+    const detail = await open(http('c', { title: 'T' }));
+    expect(detail.querySelector('span.text-center.text-faint')).toBeNull();
+  });
+
+  it('WebSocket: «когда приходит» под стрелкой своего направления', async () => {
+    const detail = await open(
+      {
+        id: 'c',
+        form: 'websocket',
+        message: { name: 'subscribe', direction: 'forward' },
+        replies: [
+          { id: 'r1', name: 'tick', direction: 'backward', when: 'on every price change' },
+          { id: 'r2', name: 'ack', direction: 'backward', when: 'right away' },
+        ],
+      } as Contract,
+      'websocket',
+    );
+    expect(within(detail).getByText('on every price change; right away')).toBeTruthy();
+  });
+
+  it('Data: «где id»; Generic: поля входа', async () => {
+    const data = await open(
+      {
+        id: 'c',
+        form: 'data',
+        operation: 'read',
+        object: 'orders',
+        condition: [f('id')],
+      } as Contract,
+      'data',
+    );
+    expect(within(data).getByText('where id', { selector: 'span.text-faint' })).toBeTruthy();
+    cleanup();
+    const generic = await open(
+      { id: 'c', form: 'generic', operation: 'Upload', input: [f('file'), f('size')] } as Contract,
+      'generic',
+    );
+    expect(within(generic).getByText('file, size', { selector: 'span.text-faint' })).toBeTruthy();
+  });
+
+  it('больше 6 имён - первые 6 и «+N»', () => {
+    const body = Array.from({ length: 8 }, (_, i) => f(`p${i}`));
+    expect(stepCaptions(http('c', { body })).request).toEqual({
+      key: null,
+      text: 'p0, p1, p2, p3, p4, p5 +2',
+    });
+  });
+});
+
+describe('деталь: незнакомая форма - только чтение, JSON без выбора по форме', () => {
+  it('отметка, CodeBlock с исходным JSON, ни одного раздела формы', async () => {
+    const user = userEvent.setup();
+    const [nodes, edges] = webApi();
+    const raw = { id: 'x1', form: 'soap', action: 'Ping', extra: { a: 1 } } as unknown as Contract;
+    mount(newStore([...nodes], [...edges], { e1: [raw] }), { kind: 'edge', edgeId: 'e1' });
+    await user.click(within(await screen.findByTestId('contract-row')).getByRole('button'));
+    const detail = screen.getByTestId('contract-detail');
+    expect(within(detail).getAllByText('unknown form').length).toBeGreaterThan(0);
+    expect(detail.textContent).toContain('"action": "Ping"');
+    expect(detail.querySelector('[data-section]')).toBeNull();
+  });
+});
+
+describe('загрузка и блокировка: «Повторить» и «Начать заново»', () => {
+  const io: ContractsBlock = { code: 'io', path: 'schemas/a.contracts.json' };
+  const [nodes, edges] = webApi();
+  const sel = { kind: 'edge', edgeId: 'e1' } as const;
+
+  it('Retry: blocked → loading → blocked той же причиной; «по-прежнему не прочитан», фокус на «Повторить»', async () => {
+    const user = userEvent.setup();
+    const store = newStore([...nodes], [...edges], io);
+    let settle = () => {};
+    const onRetry = vi.fn(() => {
+      const token = store.getState().beginContractsLoad();
+      settle = () =>
+        act(() => {
+          store.getState().settleContractsLoad(token, { kind: 'blocked', block: { ...io } });
+        });
+    });
+    mount(store, sel, { onRetry });
+    await user.click(await screen.findByRole('button', { name: 'Try again' }));
+    expect(screen.getByRole('button', { name: 'Reading…' }).getAttribute('aria-disabled')).toBe(
+      'true',
+    );
+    expect(screen.getByTestId('contracts-view').dataset['phase']).toBe('loading');
+    settle();
+    await waitFor(() =>
+      expect(screen.getByTestId('contracts-view').dataset['phase']).toBe('blocked'),
+    );
+    await waitFor(() =>
+      expect(status().getByText('The contracts file still could not be read')).toBeTruthy(),
+    );
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Try again' })),
+    );
+    expect(screen.getAllByTestId('contracts-announcement')).toHaveLength(1);
+  });
+
+  it('Retry: blocked → loading → ready; список и фокус на первой строке', async () => {
+    const user = userEvent.setup();
+    const store = newStore([...nodes], [...edges], io);
+    let settle = () => {};
+    const onRetry = vi.fn(() => {
+      const token = store.getState().beginContractsLoad();
+      settle = () =>
+        act(() => {
+          store.getState().settleContractsLoad(token, {
+            kind: 'doc',
+            doc: {
+              ...emptyContractsFile('sch_1'),
+              edges: { e1: [http('c1', { title: 'Token' })] },
+            },
+          });
+        });
+    });
+    mount(store, sel, { onRetry });
+    await user.click(await screen.findByRole('button', { name: 'Try again' }));
+    expect(screen.getByTestId('contracts-view').dataset['phase']).toBe('loading');
+    settle();
+    await screen.findByText('1 contract');
+    await waitFor(() =>
+      expect((document.activeElement as HTMLElement).dataset['rowKey']).toBe('e1/c1'),
+    );
+    expect(screen.queryByTestId('contracts-block-text')).toBeNull();
+  });
+
+  it('«Начать заново» с копией: объявление «Копия: имя файла»; без копии - прежнее объявление', async () => {
+    const user = userEvent.setup();
+    const onStartOver = vi
+      .fn()
+      .mockResolvedValueOnce({ copy: 'schemas/a.contracts.20261218T101500Z.bak.json' })
+      .mockResolvedValueOnce({ copy: null });
+    const corrupt: ContractsBlock = {
+      code: 'corrupt',
+      path: 'schemas/a.contracts.json',
+      detail: 'line 3',
+    };
+    const store = newStore([...nodes], [...edges], corrupt);
+    mount(store, sel, { onStartOver });
+    await user.click(await screen.findByRole('button', { name: 'Start over' }));
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Start over' }),
+    );
+    await waitFor(() =>
+      expect(
+        status().getByText('Contracts started over. Copy: a.contracts.20261218T101500Z.bak.json'),
+      ).toBeTruthy(),
+    );
+    expect(screen.getAllByTestId('contracts-announcement')).toHaveLength(1);
+    cleanup();
+    const missing: ContractsBlock = {
+      code: 'missing',
+      path: 'schemas/a.contracts.json',
+      expected: 2,
+    };
+    mount(newStore([...nodes], [...edges], missing), sel, { onStartOver });
+    await user.click(await screen.findByRole('button', { name: 'Start over' }));
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Start over' }),
+    );
+    await waitFor(() => expect(status().getByText('Contracts started over')).toBeTruthy());
+  });
+
+  it.each([
+    ['foreign', 'Платежи', 'Платежи'],
+    ['conflict', undefined, 'sch_2'],
+  ] as const)(
+    '%s: имя схемы-владельца из schemaNameOf, без имени - id',
+    async (code, name, shown) => {
+      const block: ContractsBlock = { code, path: 'schemas/a.contracts.json', ownerId: 'sch_2' };
+      mount(newStore([...nodes], [...edges], block), sel, {
+        schemaNameOf: (id) => (id === 'sch_2' ? name : undefined),
+      });
+      const text = await screen.findByTestId('contracts-block-text');
+      expect(text.textContent).toContain(`“${shown}”`);
+    },
+  );
+});

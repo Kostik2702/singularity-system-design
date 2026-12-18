@@ -1,0 +1,33 @@
+import type { ReactNode } from 'react';
+import type { EditorStore } from '../../editor';
+import type { ContractSelection } from '../../model';
+
+/** Звено пути в верхней панели после проекта: текст или кнопка (`onActivate`). */
+export interface TrailItem {
+  label: string;
+  mono?: boolean;
+  onActivate?: () => void;
+}
+
+export interface ContractsFrameParts {
+  trail: readonly TrailItem[];
+  content: ReactNode;
+  /** Объявления диктору (FR-122): рамка кладёт узел в область `role="status"` строки состояния. */
+  status?: ReactNode;
+}
+
+export interface ContractsScreenProps {
+  store: EditorStore;
+  selection: ContractSelection;
+  /** FR-79: переход на другую выборку (связь цепочки). */
+  onSelectionChange(next: ContractSelection): void;
+  /** FR-06: «К схеме» и Esc со списка. */
+  onExit(): void;
+  /** Действия панели блокировки (4.5); фича контрактов не импортирует features/editor. */
+  onRetry(): void;
+  /** `null` - не вышло; `copy` - путь копии файла или `null`, если копировать было нечего (CT-14). */
+  onStartOver(): Promise<{ copy: string | null } | null>;
+  /** Имя схемы по id (блокировки `foreign` и `conflict` показывают владельца); нет имени - показывается id. */
+  schemaNameOf?(id: string): string | undefined;
+  renderFrame(parts: ContractsFrameParts): ReactNode;
+}

@@ -1,0 +1,270 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { cleanup, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { describeContract, readContract } from '../../model/contracts/forms';
+import type { Contract } from '../../model';
+import { i18n } from '../../i18n';
+import { buildListModel, trimTags } from './rows';
+import { createContractsSliceSnapshot } from './slice';
+import { edge, mount, newStore, node } from './test-support';
+import en from '../../i18n/locales/contracts/en.json';
+import ru from '../../i18n/locales/contracts/ru.json';
+import uk from '../../i18n/locales/contracts/uk.json';
+
+afterEach(cleanup);
+
+const FORMS: { type: string; contract: Contract }[] = [
+  {
+    type: 'http',
+    contract: {
+      id: 'c',
+      form: 'http',
+      method: 'POST',
+      path: '/oauth/token',
+      responses: [
+        { id: 'a', status: 200 },
+        { id: 'b', status: 401 },
+      ],
+    } as Contract,
+  },
+  {
+    type: 'grpc',
+    contract: {
+      id: 'c',
+      form: 'grpc',
+      service: 'Auth',
+      method: 'Login',
+      call: 'server-streaming',
+      request: { message: 'LoginRequest' },
+      response: { message: 'LoginReply' },
+      errors: [{ id: 'e', status: 'UNAUTHENTICATED' }],
+    } as Contract,
+  },
+  {
+    type: 'websocket',
+    contract: {
+      id: 'c',
+      form: 'websocket',
+      message: { name: 'subscribe', direction: 'forward' },
+      replies: [{ id: 'r', name: 'subscribed', direction: 'backward' }],
+    } as Contract,
+  },
+  {
+    type: 'async',
+    contract: {
+      id: 'c',
+      form: 'async',
+      name: 'OrderCreated',
+      channel: 'orders',
+      direction: 'forward',
+    } as Contract,
+  },
+  {
+    type: 'data',
+    contract: {
+      id: 'c',
+      form: 'data',
+      operation: 'read',
+      object: 'orders',
+      result: [{ id: 'f', name: 'id', type: 'string' }],
+    } as Contract,
+  },
+  {
+    type: 'generic',
+    contract: {
+      id: 'c',
+      form: 'generic',
+      operation: 'Sync',
+      errors: [{ id: 'e', code: 'E_TIMEOUT' }],
+    } as Contract,
+  },
+];
+
+function modelOf(type: string, contract: Contract) {
+  const store = newStore(
+    [node('a', 'service'), node('b', 'service')],
+    [edge('e1', type, 'a', 'b')],
+    { e1: [contract] },
+  );
+  const slice = createContractsSliceSnapshot(store, { kind: 'edge', edgeId: 'e1' })();
+  return { store, model: buildListModel(slice)! };
+}
+
+describe('строка списка: подпись, стрелки и теги совпадают с flow для каждой из шести форм', () => {
+  it.each(FORMS)('$type', ({ type, contract }) => {
+    const { model } = modelOf(type, contract);
+    const flow = describeContract(readContract(contract), type).flow!;
+    const [row] = model.rows;
+    expect(row!.steps[0]!.label).toBe(flow.request.label);
+    expect(row!.steps[0]!.dashed).toBe(flow.request.dashed);
+    expect(row!.steps.slice(1).map((s) => s.tags)).toEqual(flow.arrows.map((a) => a.tags));
+    expect(row!.steps.slice(1).map((s) => (s.from === 1 ? 'backward' : 'forward'))).toEqual(
+      flow.arrows.map((a) => a.dir),
+    );
+  });
+
+  it.each(FORMS)(
+    '$type: DOM строки показывает подпись и теги из flow',
+    async ({ type, contract }) => {
+      const { store } = modelOf(type, contract);
+      mount(store, { kind: 'edge', edgeId: 'e1' });
+      const flow = describeContract(readContract(contract), type).flow!;
+      const row = await screen.findByTestId('contract-row');
+      expect(
+        within(row).getByText(flow.request.label, { selector: 'span.font-mono' }),
+      ).toBeTruthy();
+      for (const tag of flow.arrows.flatMap((a) => a.tags)) {
+        expect(within(row).getAllByText(tag.text).length).toBeGreaterThan(0);
+      }
+    },
+  );
+
+  it('сообщение очереди: роль берётся из группы, строка - одна пунктирная стрелка', () => {
+    const { model } = (() => {
+      const store = newStore(
+        [node('s', 'service'), node('q', 'queue')],
+        [edge('e1', 'async', 's', 'q')],
+        {
+          e1: [
+            {
+              id: 'm',
+              form: 'async',
+              name: 'OrderCreated',
+              channel: 'orders',
+              direction: 'forward',
+            } as Contract,
+          ],
+        },
+      );
+      return {
+        model: buildListModel(
+          createContractsSliceSnapshot(store, { kind: 'edge', edgeId: 'e1' })(),
+        ),
+      };
+    })();
+    expect(model!.kind).toBe('queue');
+    expect(model!.groups.map((g) => g.key)).toEqual(['publishes']);
+    expect(model!.rows[0]!.steps).toHaveLength(1);
+    expect(model!.rows[0]!.steps[0]!.dashed).toBe(true);
+    expect(model!.rows[0]!.steps[0]!.label).toBe('OrderCreated @ orders');
+  });
+
+  it('больше 6 меток - первые 6 и «+N»', () => {
+    const tags = Array.from({ length: 11 }, (_, i) => ({
+      text: String(200 + i),
+      tone: 'success' as const,
+    }));
+    expect(trimTags(tags)).toEqual({ shown: tags.slice(0, 6), hidden: 5 });
+    expect(trimTags(tags.slice(0, 6)).hidden).toBe(0);
+  });
+});
+
+describe('срез выборки: мемоизация', () => {
+  it('та же ссылка при правке листа и чужих полей стора; новая - при правке контракта выборки', () => {
+    const { store } = modelOf('http', FORMS[0]!.contract);
+    const snap = createContractsSliceSnapshot(store, { kind: 'edge', edgeId: 'e1' });
+    const first = snap();
+    store.getState().dispatch({ type: 'moveNodes', moves: [{ id: 'a', x: 5, y: 5 }] } as never);
+    expect(snap()).toBe(first);
+    store.getState().dispatch({
+      type: 'setContractValue',
+      edgeId: 'e1',
+      contractId: 'c',
+      path: ['path'],
+      value: '/x',
+    });
+    expect(snap()).not.toBe(first);
+  });
+
+  it('до ready контракты и группы - null, концы есть', () => {
+    const store = newStore(
+      [node('a', 'service'), node('b', 'service')],
+      [edge('e1', 'http', 'a', 'b')],
+      'loading',
+    );
+    const slice = createContractsSliceSnapshot(store, { kind: 'edge', edgeId: 'e1' })();
+    expect(slice.edges[0]!.contracts).toBeNull();
+    expect(slice.edges[0]!.from.name).toBe('a');
+  });
+});
+
+describe('код вида: без выбора по форме, ключи переводов', () => {
+  const dir = __dirname;
+  const sources = readdirSync(dir)
+    .filter((f) => /\.tsx?$/.test(f) && !/\.test\./.test(f) && f !== 'test-support.tsx')
+    .map((f) => ({ f, text: readFileSync(join(dir, f), 'utf8') }));
+
+  it('нет выбора по форме: меток case с ключами форм нет', () => {
+    for (const { f, text } of sources) {
+      expect(text, f).not.toMatch(/case ['"](http|grpc|websocket|async|data|generic)['"]/);
+    }
+  });
+
+  it('каждый литеральный ключ t(...) есть в en.json', () => {
+    const flat = new Set<string>();
+    const walk = (o: object, p = '') => {
+      for (const [k, v] of Object.entries(o)) {
+        if (typeof v === 'object') walk(v, `${p}${k}.`);
+        else flat.add(`${p}${k}`.replace(/_(one|other)$/, ''));
+      }
+    };
+    walk(en);
+    const missing: string[] = [];
+    for (const { f, text } of sources) {
+      for (const m of text.matchAll(/\bt\(\s*'([a-zA-Z0-9_.]+)'(?!\s*,\s*\{\s*ns:)/g)) {
+        if (!flat.has(m[1]!)) missing.push(`${f}: ${m[1]}`);
+      }
+      for (const m of text.matchAll(/'((?:section|block|example|form|empty|flow)\.[a-zA-Z]+)'/g)) {
+        if (!flat.has(m[1]!)) missing.push(`${f}: ${m[1]}`);
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+});
+
+describe('счётчик: склонения для 0, 1, 2, 5, 11, 21, 22, 101 (FR-19, NFR-12)', () => {
+  const EXPECT: Record<string, string[]> = {
+    en: [
+      '0 contracts',
+      '1 contract',
+      '2 contracts',
+      '5 contracts',
+      '11 contracts',
+      '21 contracts',
+      '22 contracts',
+      '101 contracts',
+    ],
+    ru: [
+      '0 контрактов',
+      '1 контракт',
+      '2 контракта',
+      '5 контрактов',
+      '11 контрактов',
+      '21 контракт',
+      '22 контракта',
+      '101 контракт',
+    ],
+    uk: [
+      '0 контрактів',
+      '1 контракт',
+      '2 контракти',
+      '5 контрактів',
+      '11 контрактів',
+      '21 контракт',
+      '22 контракти',
+      '101 контракт',
+    ],
+  };
+  it.each(['en', 'ru', 'uk'])('%s', async (lng) => {
+    i18n.addResourceBundle('en', 'contracts', en, true, true);
+    i18n.addResourceBundle('ru', 'contracts', ru, true, true);
+    i18n.addResourceBundle('uk', 'contracts', uk, true, true);
+    await i18n.changeLanguage(lng);
+    const t = i18n.getFixedT(lng, 'contracts') as unknown as (k: string, o: object) => string;
+    expect([0, 1, 2, 5, 11, 21, 22, 101].map((count) => t('count', { count }))).toEqual(
+      EXPECT[lng],
+    );
+    await i18n.changeLanguage('en');
+  });
+});

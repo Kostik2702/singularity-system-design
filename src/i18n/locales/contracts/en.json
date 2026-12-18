@@ -1,1 +1,178 @@
-{}
+{
+  "backToSchema": "Back to schema",
+  "backToList": "Back to list",
+  "position": "{{index}} of {{total}}",
+  "prev": "Previous contract",
+  "next": "Next contract",
+  "readOnly": "read only",
+  "count_one": "{{count}} contract",
+  "count_other": "{{count}} contracts",
+  "messageCount_one": "{{count}} message",
+  "messageCount_other": "{{count}} messages",
+  "untitled": "New contract",
+  "listLabel": "Contracts of {{from}} → {{to}}",
+  "role": {
+    "initiator": "initiator",
+    "provider": "provider",
+    "storage": "storage",
+    "opens": "opens the connection",
+    "accepts": "accepts the connection",
+    "participant": "participant",
+    "queue": "queue",
+    "publishes": "publishes",
+    "reads": "reads"
+  },
+  "group": {
+    "publishes": "Publishes",
+    "reads": "Reads"
+  },
+  "otherParticipantsHidden": "Other participants of {{queue}} are not shown here",
+  "chainOnlyShared": "Shared only: one publishes, the other reads",
+  "empty": {
+    "title": "No contracts yet",
+    "http": "An HTTP contract is one request (method and path) with all its responses and errors.",
+    "grpc": "A gRPC contract is a call to a service method: request message, response and error statuses.",
+    "websocket": "A WebSocket contract is an exchange: the first message and the replies to it.",
+    "async": "An Async contract is one message or event: name, channel and payload.",
+    "data": "A Data contract is an operation on storage: what is read or written and what comes back.",
+    "generic": "A Generic contract is an operation in general form: input, output and errors."
+  },
+  "emptyChain": {
+    "title": "These participants share no messages through the queue",
+    "text": "A shared message is one that one participant publishes and the other reads."
+  },
+  "openEdge": "Contracts {{from}} — {{to}}",
+  "openOnEdge": "Open on connection {{from}} — {{to}}",
+  "section": {
+    "flow": "Interaction",
+    "responsibility": "Who is responsible for what",
+    "request": "Request",
+    "responses": "Responses",
+    "errors": "Errors",
+    "result": "Result",
+    "operation": "Operation",
+    "input": "Input",
+    "messages": "Messages",
+    "message": "Message",
+    "processingErrors": "Processing errors",
+    "consistency": "Consistency and transactions",
+    "chainOpen": "Open on a connection"
+  },
+  "responsibleRead": "{{node}} is responsible for",
+  "notDescribed": "not described",
+  "block": {
+    "pathParams": "Path parameters",
+    "query": "Query parameters",
+    "headers": "Headers",
+    "requestBody": "Request body",
+    "responseBody": "Response body",
+    "headersAndKey": "Headers and key",
+    "payload": "Payload",
+    "condition": "Condition",
+    "data": "Data",
+    "result": "Result",
+    "input": "Input",
+    "output": "Output",
+    "metadata": "Metadata",
+    "fields": "Fields"
+  },
+  "field": {
+    "name": "Field",
+    "type": "Type",
+    "required": "Req.",
+    "description": "Description",
+    "code": "Code",
+    "requiredA11y": "required"
+  },
+  "example": {
+    "request": "Request body example",
+    "response": "Response body example",
+    "message": "Message example",
+    "generic": "Example",
+    "input": "Input example",
+    "output": "Output example"
+  },
+  "copy": "Copy",
+  "form": {
+    "method": "Method",
+    "contentType": "Content type",
+    "when": "When it arrives",
+    "conditionText": "Condition",
+    "message": "Message"
+  },
+  "flowA11y": "{{from}} → {{to}}:",
+  "trail": {
+    "chain": "{{a}} ⇄ {{b}} via {{queue}}"
+  },
+  "flow": {
+    "where": "where {{fields}}",
+    "streamRequests": "stream of requests",
+    "streamResponses": "stream of responses"
+  },
+  "chainConflicts_one": "{{count}} message matches by name but is described differently",
+  "chainConflicts_other": "{{count}} messages match by name but are described differently",
+  "mark": {
+    "incomplete": "not filled in",
+    "incompleteA11y": "Contract not filled in",
+    "formMismatch": "{{form}} form, connection type {{type}}",
+    "unknownForm": "unknown form",
+    "duplicateId": "duplicate id",
+    "exampleNotJson": "example is not JSON"
+  },
+  "outcomes": {
+    "ok": "responses {{list}}",
+    "errors": "errors {{list}}",
+    "more": "{{count}} more"
+  },
+  "announce": {
+    "list_one": "List opened: {{count}} contract",
+    "list_other": "List opened: {{count}} contracts",
+    "listMessages_one": "List opened: {{count}} message",
+    "listMessages_other": "List opened: {{count}} messages",
+    "detail": "Contract opened: {{title}}",
+    "deleted": "Contract deleted",
+    "stillBlocked": "The contracts file still could not be read",
+    "startedOver": "Contracts started over",
+    "startedOverBackup": "Contracts started over. Copy: {{backup}}"
+  },
+  "loading": "Loading the schema's contracts…",
+  "blocked": {
+    "unchanged": "The schema works as before; the contracts file has not been changed.",
+    "missing": {
+      "title": "Contracts file not found",
+      "text_one": "The schema says its connections have {{count}} contract, but {{path}} does not exist. It may have been moved, deleted or not downloaded yet (sync, git).",
+      "text_other": "The schema says its connections have {{count}} contracts, but {{path}} does not exist. It may have been moved, deleted or not downloaded yet (sync, git)."
+    },
+    "corrupt": {
+      "title": "Contracts file is damaged",
+      "text": "{{path}}: {{detail}}. Fix the file or restore it from git, then select Try again.",
+      "textNoDetail": "{{path}}. Fix the file or restore it from git, then select Try again."
+    },
+    "foreign": {
+      "title": "Contracts file belongs to another schema",
+      "text": "{{path}} was written for the schema “{{owner}}”. The schema files seem to have been swapped by hand."
+    },
+    "newer_version": {
+      "title": "Contracts were saved by a newer version of the app",
+      "text": "Update the app to open this schema's contracts. {{path}} will not be changed; you can edit the schema as usual."
+    },
+    "io": {
+      "title": "Could not read the contracts",
+      "text": "Check that the file is in place and readable: {{path}}."
+    },
+    "conflict": {
+      "title": "The contracts file path is taken by another schema",
+      "text": "This schema's contracts must be in {{path}}, but that is the file of the schema “{{owner}}”. Rename the file of one of the schemas by hand — the file and its entry in project.json — and open the project again."
+    },
+    "retry": "Try again",
+    "retrying": "Reading…",
+    "startOver": "Start over"
+  },
+  "startOver": {
+    "title": "Start the contracts over?",
+    "textBackup": "The current file will be kept next to it as {{backup}}. The contracts of “{{schema}}” will start from an empty list. This cannot be undone: the old contracts will remain only in the copy.",
+    "textMissing": "There is no file, so nothing to copy. The contracts of “{{schema}}” will start from an empty list and the counts on connections will reset. If the file may still come back (sync, git), wait for it and select Try again.",
+    "confirm": "Start over",
+    "failed": "Could not start over: check that the folder is writable. File: {{path}}. The contracts file has not been changed."
+  }
+}

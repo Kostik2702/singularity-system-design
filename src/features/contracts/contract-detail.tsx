@@ -1,0 +1,287 @@
+import type { ReactNode } from 'react';
+import { getNodeType } from '../../model/registry';
+import { Button } from '../../ui/components/button';
+import { CodeBlock } from '../../ui/components/code-block';
+import { DataTable, type DataTableRow } from '../../ui/components/data-table';
+import { Icon } from '../../ui/components/icon';
+import { Sequence, type SequenceLane, type SequenceStep } from '../../ui/components/sequence';
+import { Tag } from '../../ui/components/tag';
+import { TypeTile } from '../../ui/components/type-tile';
+import { Marks, marksOf } from './marks';
+import { OutcomeTags, rowTitle, stepLabel } from './contract-row';
+import {
+  detailSections,
+  fieldName,
+  stepCaptions,
+  type Item,
+  type Section,
+  type StepCaption,
+} from './detail-model';
+import type { ListRow } from './rows';
+import type { EndInfo, SliceEdge } from './slice';
+import type { T } from './use-t';
+
+const isJson = (text: string): boolean => {
+  try {
+    JSON.parse(text);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+function FieldsTable({ item, t }: { item: Extract<Item, { kind: 'fields' }>; t: T }) {
+  const rows: DataTableRow[] = item.fields.map((f) => {
+    const name = fieldName(f.name);
+    return {
+      key: f.id,
+      depth: name.depth,
+      cells: {
+        name: (
+          <>
+            {name.parent === '' ? null : <span className="text-faint">{name.parent}</span>}
+            {name.leaf}
+          </>
+        ),
+        type: f.type,
+        required: f.required ? (
+          <span>
+            <Icon name="check" size="xs" aria-hidden="true" className="text-success" />
+            <span className="sr-only">{t('field.requiredA11y')}</span>
+          </span>
+        ) : null,
+        description: f.description ?? '',
+      },
+    };
+  });
+  return (
+    <DataTable
+      label={t(item.label)}
+      columns={[
+        { key: 'name', header: t('field.name'), mono: true },
+        { key: 'type', header: t('field.type'), mono: true, width: '110px' },
+        { key: 'required', header: t('field.required'), width: '64px' },
+        { key: 'description', header: t('field.description'), muted: true },
+      ]}
+      rows={rows}
+    />
+  );
+}
+
+function ItemView({ item, t }: { item: Item; t: T }): ReactNode {
+  switch (item.kind) {
+    case 'fields':
+      return (
+        <div className="flex flex-col gap-1">
+          <h4 className="text-caption font-semibold text-muted">{t(item.label)}</h4>
+          <FieldsTable item={item} t={t} />
+        </div>
+      );
+    case 'example':
+      return (
+        <div className="flex flex-col gap-1">
+          <CodeBlock
+            code={item.text}
+            caption={t(item.caption)}
+            label={isJson(item.text) ? 'json' : undefined}
+            copyLabel={t('copy')}
+            codeLabel={t(item.caption)}
+          />
+          {isJson(item.text) ? null : (
+            <span className="inline-flex items-center gap-1 text-caption text-warning">
+              <Icon name="warning" size="xs" aria-hidden="true" />
+              {t('mark.exampleNotJson')}
+            </span>
+          )}
+        </div>
+      );
+    case 'text':
+      return (
+        <p className="m-0 text-body">
+          <span className="text-caption text-faint">{t(item.label)}: </span>
+          {item.mono ? (
+            <Tag>{item.text}</Tag>
+          ) : (
+            <span className="whitespace-pre-wrap">{item.text}</span>
+          )}
+        </p>
+      );
+    case 'codes':
+      return (
+        <DataTable
+          label={t('field.code')}
+          columns={[
+            { key: 'code', header: t('field.code'), mono: true, width: '160px' },
+            { key: 'description', header: t('field.description'), muted: true },
+          ]}
+          rows={item.rows.map((r) => ({
+            key: r.key,
+            cells: { code: <Tag tone="danger">{r.code}</Tag>, description: r.description },
+          }))}
+        />
+      );
+    case 'outcome':
+      return (
+        <div className="flex flex-col gap-2 rounded-md border border-border p-2.5">
+          <div className="flex items-center gap-2">
+            {item.code === '' ? null : <Tag tone={item.tone}>{item.code}</Tag>}
+            <span className="text-body text-muted">{item.description}</span>
+          </div>
+          {item.items.map((inner, i) => (
+            <ItemView key={i} item={inner} t={t} />
+          ))}
+        </div>
+      );
+  }
+}
+
+function SectionView({ section, t }: { section: Section; t: T }) {
+  return (
+    <section data-section={section.key} className="flex flex-col gap-2">
+      <h3 className="text-body font-semibold text-text">{t(section.title)}</h3>
+      {section.items.map((item, i) => (
+        <ItemView key={i} item={item} t={t} />
+      ))}
+    </section>
+  );
+}
+
+function Lane({ end, role, t }: { end: EndInfo; role: string; t: T }) {
+  const def = getNodeType(end.type);
+  return (
+    <>
+      <TypeTile colorToken={def.colorToken} icon={def.icon} size="sm" />
+      <span className="max-w-full truncate text-body font-semibold text-text">{end.name}</span>
+      <span className="text-caption text-faint">{t(`role.${role}`)}</span>
+    </>
+  );
+}
+
+/** Деталь в режиме чтения (ux.md §2.2, вариант A): схема, ответственность, разделы формы; пустого не показывает (FR-23). */
+export function ContractDetail({
+  row,
+  edge,
+  lanes,
+  onOpenOnEdge,
+  t,
+}: {
+  row: ListRow;
+  edge: SliceEdge;
+  /** Дорожки схемы: стороны связи или участник - очередь - участник. */
+  lanes: readonly { end: EndInfo; role: string }[];
+  /** Цепочка: переходы «Открыть на связи …» (FR-79). */
+  onOpenOnEdge?: readonly { key: string; label: string; open: () => void }[];
+  t: T;
+}) {
+  const { description } = row;
+  const title = rowTitle(row, t);
+  const signature = description.flow?.request.label ?? description.signature;
+  const contract = row.read.known ? row.read.contract : null;
+  const sequenceLanes: SequenceLane[] = lanes.map((l) => ({
+    key: l.end.id,
+    head: <Lane end={l.end} role={l.role} t={t} />,
+  }));
+  const captions = contract === null ? null : stepCaptions(contract);
+  const captionText = (c: StepCaption | null | undefined): string | undefined =>
+    c == null ? undefined : c.key === null ? c.text : t(c.key, { fields: c.text });
+  const steps: SequenceStep[] = row.steps.map((step) => {
+    const from = lanes[step.from]!.end;
+    const to = lanes[step.to]!.end;
+    const forward = step.from < step.to;
+    const streamCaption = step.stream
+      ? t(step.key === 'request' || forward ? 'flow.streamRequests' : 'flow.streamResponses')
+      : undefined;
+    const caption =
+      streamCaption ??
+      captionText(
+        step.key === 'request'
+          ? captions?.request
+          : forward
+            ? captions?.forward
+            : captions?.backward,
+      );
+    return {
+      key: step.key,
+      from: step.from,
+      to: step.to,
+      dashed: step.dashed,
+      srLabel: t('flowA11y', { from: from.name, to: to.name }),
+      caption,
+      label:
+        step.tags.length > 0 ? (
+          <OutcomeTags step={step} all t={t} />
+        ) : (
+          <span>{stepLabel(step, t)}</span>
+        ),
+    };
+  });
+  const responsibility = contract?.responsibility;
+  const sides = [
+    { end: edge.from, text: responsibility?.from },
+    { end: edge.to, text: responsibility?.to },
+  ];
+  const described = sides.some((s) => (s.text ?? '').trim() !== '');
+  return (
+    <article data-testid="contract-detail" data-editing="false" className="flex flex-col gap-4">
+      <header className="flex flex-col gap-1">
+        <h2 data-focus="detail" tabIndex={-1} className="text-title text-text outline-none">
+          {title}
+        </h2>
+        <div className="flex flex-wrap items-center gap-2 text-caption text-muted">
+          {signature !== '' && signature !== title ? (
+            <span className="font-mono text-mono">{signature}</span>
+          ) : null}
+          <Marks marks={marksOf(row, edge, t)} />
+        </div>
+        {contract?.description !== undefined && contract.description.trim() !== '' ? (
+          <p className="m-0 text-body whitespace-pre-wrap text-muted">{contract.description}</p>
+        ) : null}
+      </header>
+      {description.flow === null ? (
+        <CodeBlock
+          code={JSON.stringify(row.read.known ? row.read.contract : row.read.raw, null, 2) ?? ''}
+          caption={description.signature === '' ? title : description.signature}
+          label="json"
+          copyLabel={t('copy')}
+        />
+      ) : (
+        <section className="flex flex-col gap-2">
+          <h3 className="sr-only">{t('section.flow')}</h3>
+          <Sequence mode="full" label={t('section.flow')} lanes={sequenceLanes} steps={steps} />
+        </section>
+      )}
+      {described ? (
+        <section data-section="responsibility" className="flex flex-col gap-2">
+          <h3 className="text-body font-semibold text-text">{t('section.responsibility')}</h3>
+          <div className="grid grid-cols-2 gap-4">
+            {sides.map((side) => (
+              <div key={side.end.id} className="flex flex-col gap-0.5">
+                <span className="text-caption font-semibold text-muted">
+                  {t('responsibleRead', { node: side.end.name })}
+                </span>
+                {(side.text ?? '').trim() === '' ? (
+                  <span className="text-body text-faint">{t('notDescribed')}</span>
+                ) : (
+                  <span className="text-body whitespace-pre-wrap">{side.text}</span>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
+      {contract === null
+        ? null
+        : detailSections(contract).map((s) => <SectionView key={s.key} section={s} t={t} />)}
+      {onOpenOnEdge === undefined ? null : (
+        <section data-section="chain-open" className="flex flex-wrap gap-2">
+          <h3 className="sr-only">{t('section.chainOpen')}</h3>
+          {onOpenOnEdge.map((go) => (
+            <Button key={go.key} onClick={go.open}>
+              {go.label}
+            </Button>
+          ))}
+        </section>
+      )}
+    </article>
+  );
+}

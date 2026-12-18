@@ -1,7 +1,6 @@
 /**
  * Точка входа фичи контрактов. Подключается только динамическим `import()` (правило
- * `contracts-feature-lazy`); настоящий вид - CT-10.
+ * `contracts-feature-lazy`); `import type` рамке редактора разрешён.
  */
-export function ContractsScreen(): null {
-  return null;
-}
+export { ContractsScreen } from './contracts-screen';
+export type { ContractsFrameParts, ContractsScreenProps, TrailItem } from './types';

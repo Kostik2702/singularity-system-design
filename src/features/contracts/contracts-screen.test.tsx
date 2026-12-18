@@ -1,0 +1,277 @@
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ContractsBlock } from '../../editor';
+import type { Contract } from '../../model';
+import { PLACEHOLDER_DELAY_MS } from './loading-placeholder';
+import { http, mount, newStore, webApi } from './test-support';
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+const [nodes, edges] = webApi();
+const sel = { kind: 'edge', edgeId: 'e1' } as const;
+const two = (): Record<string, Contract[]> => ({
+  e1: [
+    http('c1', {
+      title: 'Token',
+      responses: [
+        { id: 'r1', status: 200 },
+        { id: 'r2', status: 401 },
+      ],
+    }),
+    http('c2', { title: 'Refresh' }),
+  ],
+});
+const status = () => within(screen.getByRole('status'));
+
+describe('вид контрактов: уровни, Esc, фокус, объявления', () => {
+  it('список: счётчик, строки с доступным именем, первая строка в фокусе, одно объявление', async () => {
+    const view = mount(newStore([...nodes], [...edges], two()), sel);
+    expect(await screen.findByText('2 contracts')).toBeTruthy();
+    const rows = screen.getAllByTestId('contract-row');
+    expect(rows.map((r) => r.dataset['contractId'])).toEqual(['c1', 'c2']);
+    expect(within(rows[0]!).getByRole('button').getAttribute('aria-label')).toBe(
+      'Token, POST /oauth/token, responses 200, errors 401',
+    );
+    await waitFor(() => expect(within(rows[0]!).getByRole('button')).toBe(document.activeElement));
+    expect(screen.getByTestId('contracts-view').dataset['level']).toBe('list');
+    await screen.findByTestId('contracts-announcement');
+    expect(screen.getAllByTestId('contracts-announcement')).toHaveLength(1);
+    expect(status().getByText('List opened: 2 contracts')).toBeTruthy();
+    view.unmount();
+  });
+
+  it('строка открывает деталь (фокус на заголовок), Esc ведёт к списку на ту же строку, Esc в списке - onExit', async () => {
+    const user = userEvent.setup();
+    const view = mount(newStore([...nodes], [...edges], two()), sel);
+    await user.click(await screen.findByRole('button', { name: /^Refresh/ }));
+    const detail = screen.getByTestId('contract-detail');
+    expect(detail.dataset['editing']).toBe('false');
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { level: 2, name: 'Refresh' })).toBe(
+        document.activeElement,
+      ),
+    );
+    expect(status().getByText('Contract opened: Refresh')).toBeTruthy();
+    await user.keyboard('{Escape}');
+    expect(screen.getByTestId('contracts-view').dataset['level']).toBe('list');
+    expect(view.onExit).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect((document.activeElement as HTMLElement).dataset['rowKey']).toBe('e1/c2'),
+    );
+    await user.keyboard('{Escape}');
+    expect(view.onExit).toHaveBeenCalledTimes(1);
+  });
+
+  it('Esc в поле ввода и при открытом выпадающем списке не уводит (S-03.5, S-19.2)', async () => {
+    const user = userEvent.setup();
+    const view = mount(newStore([...nodes], [...edges], two()), sel);
+    await user.click(await screen.findByRole('button', { name: /^Token/ }));
+    const input = document.createElement('input');
+    document.body.append(input);
+    input.focus();
+    await user.keyboard('{Escape}');
+    expect(screen.getByTestId('contracts-view').dataset['level']).toBe('detail');
+    input.remove();
+    const list = document.createElement('div');
+    list.setAttribute('role', 'listbox');
+    document.body.append(list);
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(screen.getByTestId('contracts-view').dataset['level']).toBe('detail');
+    list.remove();
+    expect(view.onExit).not.toHaveBeenCalled();
+  });
+
+  it('соседний контракт и позиция; на краях кнопка недоступна', async () => {
+    const user = userEvent.setup();
+    mount(newStore([...nodes], [...edges], two()), sel);
+    await user.click(await screen.findByRole('button', { name: /^Token/ }));
+    expect(screen.getByText('1 of 2')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Previous contract' })).toHaveProperty(
+      'disabled',
+      true,
+    );
+    await user.click(screen.getByRole('button', { name: 'Next contract' }));
+    expect(screen.getByRole('heading', { level: 2, name: 'Refresh' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Next contract' })).toHaveProperty('disabled', true);
+  });
+
+  it('исчезнувший контракт закрывает деталь: список и одно объявление «Contract deleted» (FR-27)', async () => {
+    const user = userEvent.setup();
+    const store = newStore([...nodes], [...edges], two());
+    mount(store, sel);
+    await user.click(await screen.findByRole('button', { name: /^Refresh/ }));
+    act(() => {
+      store.getState().dispatch({ type: 'removeContract', edgeId: 'e1', contractId: 'c2' });
+    });
+    await waitFor(() => expect(screen.getByTestId('contracts-view').dataset['level']).toBe('list'));
+    expect(screen.getAllByTestId('contracts-announcement')).toHaveLength(1);
+    expect(status().getByText('Contract deleted')).toBeTruthy();
+  });
+
+  it('пустая выборка: пояснение для типа связи и ни одной кнопки «Добавить»', async () => {
+    mount(newStore([...nodes], [...edges], { e1: [] }), sel);
+    expect(await screen.findByText('No contracts yet')).toBeTruthy();
+    expect(screen.getByText(/An HTTP contract is one request/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Add/ })).toBeNull();
+  });
+
+  it('пустая выборка: фокус на пустом состоянии, не на body (FR-119)', async () => {
+    mount(newStore([...nodes], [...edges], { e1: [] }), sel);
+    await screen.findByText('No contracts yet');
+    await waitFor(() => expect(document.activeElement?.getAttribute('data-focus')).toBe('empty'));
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
+  it('50 контрактов и деталь с 50 полями - не больше 2500 элементов DOM (NFR-02)', async () => {
+    const many = Array.from({ length: 50 }, (_, i) =>
+      http(`c${i}`, {
+        title: `T${i}`,
+        responses: [
+          { id: `r${i}`, status: 200 },
+          { id: `q${i}`, status: 404 },
+        ],
+      }),
+    );
+    const view = mount(newStore([...nodes], [...edges], { e1: many }), sel);
+    await screen.findByText('50 contracts');
+    expect(view.container.querySelectorAll('*').length).toBeLessThanOrEqual(2500);
+    view.unmount();
+    const fields = Array.from({ length: 50 }, (_, i) => ({
+      id: `f${i}`,
+      name: `field${i}`,
+      type: 'string',
+    }));
+    const detail = mount(
+      newStore([...nodes], [...edges], { e1: [http('big', { title: 'Big', body: fields })] }),
+      sel,
+    );
+    await userEvent.setup().click(await screen.findByRole('button', { name: /^Big/ }));
+    expect(screen.getAllByRole('row').length).toBeGreaterThan(50);
+    expect(detail.container.querySelectorAll('*').length).toBeLessThanOrEqual(2500);
+  });
+});
+
+describe('вид контрактов: загрузка и блокировка', () => {
+  it('loading: путь, «К схеме» и шапка сторон сразу, плейсхолдер - не раньше 150 мс, списка нет', async () => {
+    vi.useFakeTimers();
+    const view = mount(newStore([...nodes], [...edges], 'loading'), sel);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(screen.getByRole('navigation', { name: 'trail' }).textContent).toBe(
+      'Orders / Web App → API · HTTP',
+    );
+    expect(screen.getByRole('button', { name: 'Back to schema' })).toBe(document.activeElement);
+    expect(screen.getByTestId('contracts-sides').textContent).toContain('Web App');
+    expect(screen.getByTestId('contracts-sides').textContent).toContain('API');
+    expect(screen.queryByTestId('contracts-placeholder')).toBeNull();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(PLACEHOLDER_DELAY_MS - 1);
+    });
+    expect(screen.queryByTestId('contracts-placeholder')).toBeNull();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    expect(screen.getByTestId('contracts-placeholder')).toBeTruthy();
+    expect(screen.queryAllByTestId('contract-row')).toHaveLength(0);
+    expect(view.container.querySelector('[aria-busy="true"]')).not.toBeNull();
+    expect(screen.getByTestId('contracts-view').dataset['phase']).toBe('loading');
+  });
+
+  const blocks: Record<string, ContractsBlock> = {
+    missing: { code: 'missing', path: 'schemas/a.contracts.json', expected: 12 },
+    corrupt: {
+      code: 'corrupt',
+      path: 'schemas/a.contracts.json',
+      detail: 'invalid JSON on line 12',
+    },
+    foreign: { code: 'foreign', path: 'schemas/a.contracts.json', ownerId: 'sch_2' },
+    newer_version: { code: 'newer_version', path: 'schemas/a.contracts.json' },
+    io: { code: 'io', path: 'schemas/a.contracts.json' },
+    conflict: { code: 'conflict', path: 'schemas/a.contracts.json', ownerId: 'sch_2' },
+  };
+  /** Набор кнопок по ux.md §2.5, независимо от таблицы в коде. */
+  const UX_ACTIONS: Record<string, { retry: boolean; startOver: boolean }> = {
+    missing: { retry: true, startOver: true },
+    corrupt: { retry: true, startOver: true },
+    foreign: { retry: false, startOver: true },
+    newer_version: { retry: false, startOver: false },
+    io: { retry: true, startOver: false },
+    conflict: { retry: false, startOver: false },
+  };
+  it.each(Object.entries(blocks))(
+    'blocked/%s: панель с путём, свой набор кнопок, фокус на заголовке',
+    async (code, block) => {
+      mount(newStore([...nodes], [...edges], block), sel);
+      const panel = await screen.findByTestId('contracts-block-text');
+      expect(panel.textContent).toContain('schemas/a.contracts.json');
+      expect(screen.getByTestId('contracts-view').dataset['phase']).toBe('blocked');
+      const actions = UX_ACTIONS[block.code]!;
+      expect(screen.queryByRole('button', { name: 'Try again' }) !== null).toBe(actions.retry);
+      expect(screen.queryByRole('button', { name: 'Start over' }) !== null).toBe(actions.startOver);
+      expect(screen.getAllByRole('button', { name: 'Back to schema' }).length).toBeGreaterThan(0);
+      // Фокус ставит эффект после фиксации, а findBy возвращается по мутации DOM раньше него.
+      await waitFor(() => {
+        const heading = document.activeElement as HTMLElement;
+        expect(heading.tagName).toBe('H2');
+        expect(heading.dataset['focus']).toBe('panel');
+      });
+      expect(code).toBe(block.code);
+    },
+  );
+
+  const UNCHANGED = 'The schema works as before; the contracts file has not been changed.';
+  it.each(Object.keys(blocks))(
+    'blocked/%s: строка «схема работает как прежде» - кроме newer_version',
+    async (code) => {
+      mount(newStore([...nodes], [...edges], blocks[code]!), sel);
+      const text = (await screen.findByTestId('contracts-block-text')).textContent ?? '';
+      expect(text.includes(UNCHANGED)).toBe(code !== 'newer_version');
+    },
+  );
+
+  it.each([
+    [1, 'connections have 1 contract, but'],
+    [12, 'connections have 12 contracts, but'],
+  ])('blocked/missing: число контрактов в тексте - %s', async (expected, fragment) => {
+    mount(
+      newStore([...nodes], [...edges], {
+        code: 'missing',
+        path: 'schemas/a.contracts.json',
+        expected,
+      }),
+      sel,
+    );
+    const text = (await screen.findByTestId('contracts-block-text')).textContent ?? '';
+    expect(text).toContain(fragment);
+  });
+
+  it('«Начать заново»: диалог подтверждения, успех - объявление; сбой - строка ошибки и фокус на кнопке', async () => {
+    const user = userEvent.setup();
+    const onStartOver = vi.fn().mockResolvedValueOnce(null).mockResolvedValueOnce({ copy: null });
+    mount(newStore([...nodes], [...edges], blocks['corrupt']!), sel, { onStartOver });
+    await user.click(await screen.findByRole('button', { name: 'Start over' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/\.bak\.json/)).toBeTruthy();
+    await user.click(within(dialog).getByRole('button', { name: 'Start over' }));
+    await waitFor(() => expect(screen.getByText(/Could not start over/)).toBeTruthy());
+    expect(onStartOver).toHaveBeenCalledTimes(1);
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Start over' })),
+    );
+  });
+
+  it('«Повторить»: onRetry, кнопка «Reading…» и aria-disabled', async () => {
+    const user = userEvent.setup();
+    const onRetry = vi.fn();
+    mount(newStore([...nodes], [...edges], blocks['io']!), sel, { onRetry });
+    await user.click(await screen.findByRole('button', { name: 'Try again' }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+    const busy = screen.getByRole('button', { name: 'Reading…' });
+    expect(busy.getAttribute('aria-disabled')).toBe('true');
+  });
+});

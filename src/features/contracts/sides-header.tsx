@@ -1,0 +1,75 @@
+import { getEdgeType, getNodeType } from '../../model/registry';
+import { TypeTile } from '../../ui/components/type-tile';
+import type { EndInfo, SliceEdge } from './slice';
+import { rolesOf } from './roles';
+import type { T } from './use-t';
+
+function NodeCard({ end, role, t }: { end: EndInfo; role: string; t: T }) {
+  const def = getNodeType(end.type);
+  return (
+    <div
+      data-end={end.id}
+      className="flex min-w-0 max-w-48 flex-1 items-center gap-2 rounded-md border border-border bg-node px-2 py-1.5"
+    >
+      <TypeTile colorToken={def.colorToken} icon={def.icon} size="md" />
+      <div className="min-w-0">
+        <div className="truncate text-body font-semibold text-text" title={end.name}>
+          {end.name}
+        </div>
+        <div className="truncate text-caption text-faint">
+          {def.label} · {t(`role.${role}`)}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const lineClass = (dashed: boolean, both: boolean) =>
+  `relative h-0 w-full border-t-[1.5px] border-edge ${dashed ? 'border-dashed' : ''} after:absolute after:top-[-6px] after:right-[-1px] after:border-y-[5px] after:border-y-transparent after:border-l-[8px] after:border-l-edge after:content-[''] ${both ? "before:absolute before:top-[-6px] before:left-[-1px] before:border-y-[5px] before:border-y-transparent before:border-r-[8px] before:border-r-edge before:content-['']" : ''}`;
+
+function Link({ edge, label }: { edge: SliceEdge; label: string }) {
+  const def = getEdgeType(edge.type);
+  return (
+    <div aria-hidden="true" className="flex min-w-16 flex-1 flex-col items-center gap-1 px-1">
+      <span className="max-w-full truncate text-caption text-muted">{label}</span>
+      <span className={lineClass(def.line === 'dashed', def.arrows === 'both')} />
+    </div>
+  );
+}
+
+/** Шапка сторон (ux.md §1.1 п. 3): строится из схемы, без файла контрактов (К-10); цепочка - три карточки. */
+export function SidesHeader({
+  edges,
+  queue,
+  t,
+}: {
+  edges: readonly SliceEdge[];
+  queue: { id: string; name: string } | null;
+  t: T;
+}) {
+  const first = edges[0];
+  if (first === undefined) return null;
+  const second = edges[1];
+  if (second !== undefined && queue !== null) {
+    const side = (e: SliceEdge) => (e.from.id === queue.id ? e.to : e.from);
+    const q: EndInfo = { id: queue.id, name: queue.name, type: 'queue' };
+    return (
+      <div data-testid="contracts-sides" className="flex items-center gap-1">
+        <NodeCard end={side(first)} role="participant" t={t} />
+        <Link edge={first} label={getEdgeType(first.type).label} />
+        <NodeCard end={q} role="queue" t={t} />
+        <Link edge={second} label={getEdgeType(second.type).label} />
+        <NodeCard end={side(second)} role="participant" t={t} />
+      </div>
+    );
+  }
+  const [fromRole, toRole] = rolesOf(first);
+  const typeLabel = getEdgeType(first.type).label;
+  return (
+    <div data-testid="contracts-sides" className="flex items-center gap-1">
+      <NodeCard end={first.from} role={fromRole} t={t} />
+      <Link edge={first} label={first.name === '' ? typeLabel : `${typeLabel} · ${first.name}`} />
+      <NodeCard end={first.to} role={toRole} t={t} />
+    </div>
+  );
+}

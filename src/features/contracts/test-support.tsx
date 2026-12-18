@@ -1,0 +1,91 @@
+import { render } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { vi } from 'vitest';
+import { createEditorStore, type ContractsBlock, type EditorStore } from '../../editor';
+import { initI18n } from '../../i18n';
+import type { ContractSelection, SchemaEdge, SchemaNode, Contract } from '../../model';
+import { emptyContractsFile } from '../../model';
+import { ContractsScreen } from './contracts-screen';
+import type { ContractsFrameParts } from './types';
+
+export const node = (id: string, type: string, name = id): SchemaNode => ({ id, type, name });
+export const edge = (id: string, type: string, from: string, to: string): SchemaEdge => ({
+  id,
+  type,
+  from: { node: from },
+  to: { node: to },
+});
+
+export function newStore(
+  nodes: SchemaNode[],
+  edges: SchemaEdge[],
+  contracts: Record<string, Contract[]> | 'unloaded' | 'loading' | ContractsBlock,
+): EditorStore {
+  const store = createEditorStore({
+    formatVersion: 1,
+    id: 'sch_1',
+    kind: 'architecture',
+    name: 'Orders',
+    nodes,
+    edges,
+    layout: { nodes: {}, edges: {} },
+  });
+  if (contracts === 'unloaded') return store;
+  const token = store.getState().beginContractsLoad();
+  if (contracts === 'loading') return store;
+  if ('code' in contracts && typeof contracts.code === 'string') {
+    store
+      .getState()
+      .settleContractsLoad(token, { kind: 'blocked', block: contracts as ContractsBlock });
+    return store;
+  }
+  store.getState().settleContractsLoad(token, {
+    kind: 'doc',
+    doc: { ...emptyContractsFile('sch_1'), edges: contracts as Record<string, Contract[]> },
+  });
+  return store;
+}
+
+export const webApi = () =>
+  [
+    [node('web', 'client', 'Web App'), node('api', 'service', 'API')],
+    [edge('e1', 'http', 'web', 'api')],
+  ] as const;
+
+export const http = (id: string, extra: Record<string, unknown> = {}): Contract =>
+  ({ id, form: 'http', method: 'POST', path: '/oauth/token', ...extra }) as Contract;
+
+/** Рамка теста: путь, область status и содержимое. */
+export const frame = ({ trail, content, status }: ContractsFrameParts): ReactNode => (
+  <div>
+    <nav aria-label="trail">{trail.map((t) => t.label).join(' / ')}</nav>
+    <div role="status">{status}</div>
+    {content}
+  </div>
+);
+
+export function mount(
+  store: EditorStore,
+  selection: ContractSelection,
+  overrides: Partial<{
+    onExit: () => void;
+    onRetry: () => void;
+    onStartOver: () => Promise<{ copy: string | null } | null>;
+    schemaNameOf: (id: string) => string | undefined;
+    onSelectionChange: (s: ContractSelection) => void;
+  }> = {},
+) {
+  initI18n('en');
+  Element.prototype.scrollIntoView = vi.fn();
+  const props = {
+    onExit: vi.fn(),
+    onRetry: vi.fn(),
+    onStartOver: vi.fn(() => Promise.resolve({ copy: null })),
+    onSelectionChange: vi.fn(),
+    ...overrides,
+  };
+  const view = render(
+    <ContractsScreen store={store} selection={selection} renderFrame={frame} {...props} />,
+  );
+  return { ...view, ...props };
+}

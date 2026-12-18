@@ -1,0 +1,248 @@
+import {
+  chainMessages,
+  emptyContractsFile,
+  queueRole,
+  type ChainItem,
+  type ContractsFile,
+  type QueueRole,
+} from '../../model';
+import {
+  describeContract,
+  readEdgeContracts,
+  type ContractDescription,
+  type ContractFlow,
+  type ContractRead,
+  type FlowTag,
+} from '../../model/contracts/forms';
+import type { ContractsSlice, EndInfo, SliceEdge } from './slice';
+
+/** ux.md §2.1: больше 6 меток в одной стрелке - первые 6 и «+N». */
+export const MAX_TAGS = 6;
+
+export interface RowStep {
+  key: string;
+  /** Индексы дорожек строки. */
+  from: number;
+  to: number;
+  /** Подпись над стрелкой (запрос); у стрелки исходов пусто. */
+  label: string;
+  dashed: boolean;
+  stream: boolean;
+  /** Роль очереди на стрелке цепочки: к подписи добавляется «публикует» / «читает». */
+  role: QueueRole | null;
+  tags: readonly FlowTag[];
+}
+
+export interface ListRow {
+  /** Уникален в списке (в цепочке - по связи и контракту публикатора). */
+  key: string;
+  contractId: string;
+  edgeId: string;
+  read: ContractRead;
+  description: ContractDescription;
+  duplicateId: boolean;
+  /** Имена дорожек строки: две стороны или участник - очередь - участник. */
+  lanes: readonly EndInfo[];
+  steps: readonly RowStep[];
+  /** Для сообщения очереди: роль на этой связи. */
+  role: QueueRole | null;
+  /** Цепочка: копия-читатель на другой связи (переход «Открыть на связи», FR-79). */
+  peer: { edgeId: string; contractId: string } | null;
+}
+
+export type GroupKey = 'all' | 'publishes' | 'reads' | 'other';
+
+export interface ListGroup {
+  key: GroupKey;
+  rows: readonly ListRow[];
+}
+
+export interface ListModel {
+  kind: 'edge' | 'queue' | 'chain';
+  lanes: readonly EndInfo[];
+  groups: readonly ListGroup[];
+  /** Строки в порядке показа. */
+  rows: readonly ListRow[];
+  /** Для цепочки: сообщения с тем же ключом и разным содержимым (FR-81). */
+  conflicts: number;
+}
+
+const readCache = new WeakMap<readonly unknown[], readonly ContractRead[]>();
+
+/** Чтение записей связи; записи неизменяемы, поэтому результат живёт, пока жив сам массив. */
+export function readEdge(edge: SliceEdge): readonly ContractRead[] {
+  const records = edge.contracts;
+  if (records === null) return [];
+  let reads = readCache.get(records);
+  if (reads === undefined) {
+    reads = readEdgeContracts(
+      { ...emptyContractsFile(''), edges: { [edge.id]: records } },
+      edge.id,
+    );
+    readCache.set(records, reads);
+  }
+  return reads;
+}
+
+export function contractIdOf(read: ContractRead, index: number): string {
+  const raw = read.known ? read.contract : read.raw;
+  const id = typeof raw === 'object' && raw !== null ? (raw as { id?: unknown }).id : undefined;
+  return typeof id === 'string' && id !== '' ? id : `#${index}`;
+}
+
+/** Стрелки строки по `flow`: запрос и до двух стрелок исходов; без `switch` по формам (К-03). */
+export function flowSteps(flow: ContractFlow | null): RowStep[] {
+  if (flow === null) return [];
+  const at = (dir: 'forward' | 'backward') =>
+    dir === 'forward' ? ([0, 1] as const) : ([1, 0] as const);
+  const [rf, rt] = at(flow.request.dir);
+  const steps: RowStep[] = [
+    {
+      key: 'request',
+      from: rf,
+      to: rt,
+      label: flow.request.label,
+      dashed: flow.request.dashed,
+      stream: flow.request.stream,
+      role: null,
+      tags: [],
+    },
+  ];
+  flow.arrows.forEach((arrow, i) => {
+    const [from, to] = at(arrow.dir);
+    steps.push({
+      key: `outcome-${i}`,
+      from,
+      to,
+      label: '',
+      dashed: false,
+      stream: arrow.stream,
+      role: null,
+      tags: arrow.tags,
+    });
+  });
+  return steps;
+}
+
+export function trimTags(tags: readonly FlowTag[]): { shown: readonly FlowTag[]; hidden: number } {
+  return tags.length > MAX_TAGS
+    ? { shown: tags.slice(0, MAX_TAGS), hidden: tags.length - MAX_TAGS }
+    : { shown: tags, hidden: 0 };
+}
+
+function edgeRow(
+  edge: SliceEdge,
+  read: ContractRead,
+  index: number,
+  role: QueueRole | null,
+): ListRow {
+  const description = describeContract(read, edge.type);
+  const contractId = contractIdOf(read, index);
+  return {
+    key: `${edge.id}/${contractId}`,
+    contractId,
+    edgeId: edge.id,
+    read,
+    description,
+    duplicateId: !read.known && read.reason === 'duplicate_id',
+    lanes: [edge.from, edge.to],
+    steps: flowSteps(description.flow),
+    role,
+    peer: null,
+  };
+}
+
+/** Сообщение цепочки: три дорожки и две пунктирные стрелки через очередь, подпись и роль «публикует» на первой, «читает» на второй. */
+function chainRow(
+  slice: ContractsSlice,
+  item: ChainItem,
+  lanes: readonly EndInfo[],
+): ListRow | null {
+  const [first, second] = slice.edges;
+  const pubEdge = slice.edges.find((e) => e.id === item.publisher.edgeId);
+  if (first === undefined || second === undefined || pubEdge === undefined) return null;
+  const reads = readEdge(pubEdge);
+  const index = reads.findIndex((r, i) => contractIdOf(r, i) === item.publisher.contractId);
+  const read = reads[index];
+  if (read === undefined) return null;
+  const description = describeContract(read, pubEdge.type);
+  const onFirst = pubEdge.id === first.id;
+  const label = description.flow?.request.label ?? description.signature;
+  const [a, b, c] = onFirst ? ([0, 1, 2] as const) : ([2, 1, 0] as const);
+  const step = (key: string, from: number, to: number, text: string, role: QueueRole): RowStep => ({
+    key,
+    from,
+    to,
+    label: text,
+    dashed: true,
+    stream: false,
+    role,
+    tags: [],
+  });
+  return {
+    key: `${pubEdge.id}/${item.publisher.contractId}`,
+    contractId: item.publisher.contractId,
+    edgeId: pubEdge.id,
+    read,
+    description,
+    duplicateId: !read.known && read.reason === 'duplicate_id',
+    lanes,
+    steps: [step('publish', a, b, label, 'publishes'), step('read', b, c, '', 'reads')],
+    role: 'publishes',
+    peer: { edgeId: item.reader.edgeId, contractId: item.reader.contractId },
+  };
+}
+
+/** Участник цепочки - конец связи, который не очередь. */
+export function participantOf(edge: SliceEdge, queueId: string): EndInfo {
+  return edge.from.id === queueId ? edge.to : edge.from;
+}
+
+const GROUPS: readonly GroupKey[] = ['publishes', 'reads', 'other'];
+
+/** Строки выборки в порядке показа; `null`, пока контракты не в памяти или связи схемы уже нет. */
+export function buildListModel(slice: ContractsSlice): ListModel | null {
+  const first = slice.edges[0];
+  if (first === undefined || slice.edges.some((e) => e.contracts === null)) return null;
+  if (slice.selection.kind === 'chain') {
+    const second = slice.edges[1];
+    if (second === undefined || slice.queue === null) return null;
+    const queueEnd: EndInfo = {
+      id: slice.queue.id,
+      name: slice.queue.name,
+      type: 'queue',
+    };
+    const lanes = [participantOf(first, queueEnd.id), queueEnd, participantOf(second, queueEnd.id)];
+    const doc: ContractsFile = {
+      ...emptyContractsFile(''),
+      edges: Object.fromEntries(slice.edges.map((e) => [e.id, e.contracts ?? []])),
+    };
+    const { items, conflicts } = chainMessages(slice.graph, doc, slice.selection);
+    const rows = items.flatMap((item) => chainRow(slice, item, lanes) ?? []);
+    return { kind: 'chain', lanes, groups: [{ key: 'all', rows }], rows, conflicts };
+  }
+  const reads = readEdge(first);
+  const roleOf = (contractId: string): QueueRole | null => {
+    const copy = slice.queue?.groups
+      ?.flatMap((g) => g.copies)
+      .find((c) => c.edgeId === first.id && c.contractId === contractId);
+    return copy?.role ?? null;
+  };
+  const rows = reads.map((read, i) => {
+    const id = contractIdOf(read, i);
+    const role =
+      first.queueEnd !== null && read.known && read.contract.form === 'async'
+        ? queueRole(read.contract.direction, first.queueEnd)
+        : roleOf(id);
+    return edgeRow(first, read, i, role);
+  });
+  const lanes = [first.from, first.to];
+  if (first.queueEnd === null) {
+    return { kind: 'edge', lanes, groups: [{ key: 'all', rows }], rows, conflicts: 0 };
+  }
+  const groups = GROUPS.map((key) => ({
+    key,
+    rows: rows.filter((r) => (r.role ?? 'other') === key),
+  })).filter((g) => g.rows.length > 0);
+  return { kind: 'queue', lanes, groups, rows: groups.flatMap((g) => g.rows), conflicts: 0 };
+}
