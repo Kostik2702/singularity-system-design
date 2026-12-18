@@ -18,6 +18,7 @@ import {
 import type { UnsavedWork } from '../../app-context';
 import { ProjectOpError, type Notice } from './errors';
 import { createProjectWriteQueue } from './project-write-queue';
+import { createSessionContracts, type SessionContracts } from './session-contracts';
 
 /** One open schema: its own editor state (and so its own history) and its own saving. */
 export interface Session {
@@ -26,6 +27,8 @@ export interface Session {
   schemaId: string;
   store: EditorStore;
   persistence: Persistence;
+  /** The contracts of this schema: nothing of them is read or written until `enter` (NFR-23). */
+  contracts: SessionContracts;
 }
 
 /** The three answers of the question asked before the open schema is left with changes that would be lost. */
@@ -281,16 +284,24 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
     const store = freezable(createEditorStore(schema));
     keyCounter += 1;
     const key = keyCounter;
-    return {
-      key,
-      schemaId: schema.id,
+    // `persistence` needs the write of the contracts, and the contracts need `persistence.contractsSettled`
+    // (read at the time of a `leave`, long after `persistence` is made)
+    const parts = createSessionContracts({
+      storage,
+      queue,
       store,
-      persistence: createPersistence({
-        store,
-        save: writeSchema,
-        getAutosave: () => !discarded.has(key) && callbacks.getAutosave(),
-      }),
-    };
+      schemaId: schema.id,
+      contractsSettled: () => persistence.contractsSettled(),
+      isCurrent: () => state.session?.key === key,
+      onAside: (path) => setState({ notice: { kind: 'contractsAside', path } }),
+    });
+    const persistence = createPersistence({
+      store,
+      saveSchema: writeSchema,
+      saveContracts: parts.write,
+      getAutosave: () => !discarded.has(key) && callbacks.getAutosave(),
+    });
+    return { key, schemaId: schema.id, store, persistence, contracts: parts.contracts };
   };
 
   const install = (next: Session | null) => {

@@ -2,7 +2,8 @@ import type { TFunction } from 'i18next';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { i18n, initI18n, setLanguage } from '../../../i18n';
 import { ModelError } from '../../../model/ops';
-import { noticeText, ProjectOpError, saveErrorText } from './errors';
+import type { Project, ProjectError } from '../../../storage/projects';
+import { contractsBlockOf, noticeText, ProjectOpError, saveErrorText } from './errors';
 
 const rejected = (code: ConstructorParameters<typeof ModelError>[0]) =>
   ({ kind: 'rejected', error: new ModelError(code, 'x') }) as const;
@@ -156,4 +157,75 @@ describe('no repeated "failed" in a notice, any language', () => {
       );
     }
   });
+});
+
+describe('contractsBlockOf: every error of loadContracts is one reason of a block (3.2.9, К-17)', () => {
+  const PATH = '/p/schemas/a.contracts.json';
+  const project = {
+    dir: '/p',
+    manifest: {
+      schemas: [
+        { id: 'sch_a', name: 'Alpha', file: 'schemas/a.json' },
+        { id: 'sch_pay', name: 'Payments', file: 'schemas/a.contracts.json' },
+      ],
+    },
+  } as unknown as Project;
+  const block = (error: ProjectError) => contractsBlockOf(error, project);
+
+  it('contracts_path_conflict: conflict, the owner by id', () => {
+    expect(block({ code: 'contracts_path_conflict', path: PATH, ownerName: 'Payments' })).toEqual({
+      code: 'conflict',
+      path: PATH,
+      ownerId: 'sch_pay',
+    });
+  });
+
+  it('corrupt carries the first error of the format; without one it has no detail', () => {
+    const formatErrors = [
+      { code: 'invalid_json', message: 'first' },
+      { code: 'invalid_json', message: 'second' },
+    ] as ProjectError['formatErrors'];
+    expect(block({ code: 'corrupt', path: PATH, formatErrors })).toEqual({
+      code: 'corrupt',
+      path: PATH,
+      detail: 'first',
+    });
+    expect(block({ code: 'corrupt', path: PATH })).toEqual({ code: 'corrupt', path: PATH });
+  });
+
+  it('newer_version', () => {
+    expect(block({ code: 'newer_version', path: PATH })).toEqual({
+      code: 'newer_version',
+      path: PATH,
+    });
+  });
+
+  it.each(['schema_not_found', 'unsafe_path'] as const)(
+    '%s is io with the code in detail',
+    (code) => {
+      expect(block({ code, path: '/p' })).toEqual({ code: 'io', path: '/p', detail: code });
+    },
+  );
+
+  it.each(['io', 'not_found', 'invalid_name', 'schema_mismatch'] as const)(
+    '%s is io without a detail',
+    (code) => {
+      expect(block({ code, path: PATH })).toEqual({ code: 'io', path: PATH });
+    },
+  );
+});
+
+describe('the one-time message about the copy of the contracts file (С-21)', () => {
+  it.each(['en', 'ru', 'uk'] as const)(
+    '%s: carries the path of the copy, no raw key or placeholder',
+    async (lang) => {
+      await setLanguage(lang);
+      const out = text({
+        kind: 'contractsAside',
+        path: '/p/schemas/a.contracts.20261218T102030Z.bak.json',
+      });
+      expect(out).toContain('/p/schemas/a.contracts.20261218T102030Z.bak.json');
+      expect(out).not.toMatch(/\{\{|editor\.screen/);
+    },
+  );
 });

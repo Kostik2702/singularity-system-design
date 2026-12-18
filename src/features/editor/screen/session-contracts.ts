@@ -1,0 +1,223 @@
+import type { EditorState, EditorStore } from '../../../editor';
+import { contractCount, type ContractsFile } from '../../../model/contracts';
+import type { StorageAdapter } from '../../../storage/adapter';
+import {
+  contractsFileOf,
+  loadContracts,
+  saveContracts,
+  setAsideContracts,
+  type ContractsBase,
+  type Project,
+  type ProjectResult,
+} from '../../../storage/projects';
+import { contractsBlockOf, ProjectOpError } from './errors';
+import type { ProjectWriteQueue } from './project-write-queue';
+
+/** The contracts of the open schema as the session lends them to the screen: read only when asked for (NFR-23). */
+export interface SessionContracts {
+  /** Entering the view: unloaded | blocked → loading → ready | blocked. While loading — the same load. */
+  enter(): Promise<void>;
+  /**
+   * Back to the schema: while loading the load is cancelled (С-22); when ready the document is released,
+   * but only if `persistence.contractsSettled()`: the store does not see a write that has not finished, and
+   * a release over it would leave the disk with a state that was undone since. A held document stays until
+   * the next `leave` that finds the part settled, or until the end of the session.
+   */
+  leave(): void;
+  /** Reads again after a block. */
+  retry(): Promise<void>;
+  /**
+   * "Start over" for a blocked phase: the copy of the present file and an empty one are written through the
+   * queue of the project, then the phase is `ready` with an empty document (outside the history). The result
+   * is `{ copy }`, the path of the copy of the file that was there (`null` when there was none). `null` when
+   * it was refused (the session is gone, another start is running, the phase is not blocked) or failed: the
+   * phase and the disk are as they were.
+   */
+  startOver(): Promise<{ copy: string | null } | null>;
+  /**
+   * The document of the store when it is `ready` (with unsaved edits, as the schema), else a read around the
+   * store. A file that is not usable is an error with its path: `corrupt`, `newer_version`, `io`,
+   * `contracts_path_conflict`; a file of another live schema is `schema_mismatch` (`schemaId` is its owner);
+   * a file that is absent while the index promises contracts is `not_found`. No file and no promise: `null`.
+   */
+  readForExport(): Promise<ProjectResult<ContractsFile | null>>;
+}
+
+/** The file `saveContracts` writes last; an error with its path means C itself was written. */
+const MANIFEST_FILE = 'project.json';
+
+export interface SessionContractsOptions {
+  storage: StorageAdapter;
+  queue: ProjectWriteQueue;
+  store: EditorStore;
+  schemaId: string;
+  /** `persistence.contractsSettled()` of the persistence that is built with `write` of this object. */
+  contractsSettled: () => boolean;
+  /** False once the session is gone (another schema was opened, the project was left): a late result is dropped (С-16). */
+  isCurrent: () => boolean;
+  /** The path of the copy that the first write of C made (С-21). */
+  onAside: (path: string) => void;
+}
+
+export interface SessionContractsParts {
+  contracts: SessionContracts;
+  /** The write of the contracts part for the persistence: through the queue of the project, with the base of the write. */
+  write: (doc: ContractsFile) => Promise<void>;
+}
+
+export function createSessionContracts(options: SessionContractsOptions): SessionContractsParts {
+  const { storage, queue, store, schemaId, contractsSettled, isCurrent, onAside } = options;
+
+  /** What lay on disk when the document was loaded; `ours` after a write of it (3.2.5, item 3). */
+  let base: ContractsBase = { kind: 'ours' };
+  /** The token of the load that may still settle; null when none runs or it was cancelled. */
+  let active: number | null = null;
+  let loading: Promise<void> | null = null;
+  /** "Start over" is writing: nothing else starts a load meanwhile. */
+  let starting = false;
+  /** Between `enter` and `leave`: a document that arrives after the user went back is not installed. */
+  let inView = false;
+
+  const pathOf = (project: Project): string => {
+    const entry = project.manifest.schemas.find((e) => e.id === schemaId);
+    return storage.join(project.dir, contractsFileOf(entry?.file ?? ''));
+  };
+  const indexed = (): number =>
+    store.getState().schema.edges.reduce((sum, edge) => sum + contractCount(edge), 0);
+
+  const load = async (token: number): Promise<void> => {
+    const project = queue.project();
+    const settle = (result: Parameters<EditorState['settleContractsLoad']>[1]) =>
+      store.getState().settleContractsLoad(token, result);
+    let result: Awaited<ReturnType<typeof loadContracts>>;
+    try {
+      result = await loadContracts(storage, project, schemaId);
+    } catch {
+      // a phase left in `loading` could not be retried
+      result = { ok: false, error: { code: 'io', path: pathOf(project) } };
+    }
+    // the session is gone, or the user went back and the load was cancelled: nothing of it reaches the store
+    if (!isCurrent() || active !== token) return;
+    if (!result.ok) {
+      settle({ kind: 'blocked', block: contractsBlockOf(result.error, project) });
+      return;
+    }
+    const loaded = result.value;
+    const path = pathOf(project);
+    switch (loaded.kind) {
+      case 'ours':
+        base = { kind: 'ours' };
+        settle({ kind: 'doc', doc: loaded.doc });
+        return;
+      case 'foreign':
+        settle({ kind: 'blocked', block: { code: 'foreign', path, ownerId: loaded.ownerId } });
+        return;
+      case 'leftover':
+        // the file of a deleted schema is read as absent; the first write replaces it
+        base = loaded;
+        settle({ kind: 'absent', path });
+        return;
+      case 'absent':
+        base = { kind: 'absent' };
+        settle({ kind: 'absent', path });
+        return;
+    }
+  };
+
+  const begin = (): Promise<void> => {
+    const token = store.getState().beginContractsLoad();
+    active = token;
+    const run: Promise<void> = load(token).finally(() => {
+      if (loading === run) loading = null;
+      if (active === token) active = null;
+    });
+    loading = run;
+    return run;
+  };
+
+  const enter = (): Promise<void> => {
+    inView = true;
+    if (!isCurrent() || starting) return Promise.resolve();
+    const { kind } = store.getState().contracts;
+    if (kind === 'loading') return loading ?? Promise.resolve();
+    if (kind === 'ready') return Promise.resolve();
+    return begin();
+  };
+
+  const leave = (): void => {
+    inView = false;
+    if (!isCurrent()) return;
+    const { kind } = store.getState().contracts;
+    if (kind === 'loading') {
+      active = null;
+      loading = null;
+      store.getState().cancelContractsLoad();
+    } else if (kind === 'ready' && contractsSettled()) {
+      store.getState().releaseContracts();
+    }
+  };
+
+  const startOver = async (): Promise<{ copy: string | null } | null> => {
+    if (!isCurrent() || starting) return null;
+    const phase = store.getState().contracts;
+    if (phase.kind !== 'blocked') return null;
+    starting = true;
+    try {
+      const result = await queue.change(
+        (current) => setAsideContracts(storage, current, schemaId),
+        (value) => value.project,
+      );
+      if (!result.ok) return null;
+      base = { kind: 'ours' };
+      const { aside, doc } = result.value;
+      if (isCurrent()) {
+        // a file that appeared after the read is copied also when the block was "not found" (С-21)
+        if (aside !== null && phase.block.code === 'missing') onAside(aside);
+        // the user went back meanwhile: the disk is right, the next entry reads it
+        if (inView && store.getState().contracts.kind === 'blocked') {
+          const token = store.getState().beginContractsLoad();
+          store.getState().settleContractsLoad(token, { kind: 'doc', doc });
+        }
+      }
+      return { copy: aside };
+    } finally {
+      starting = false;
+    }
+  };
+
+  const readForExport = async (): Promise<ProjectResult<ContractsFile | null>> => {
+    const phase = store.getState().contracts;
+    if (phase.kind === 'ready') return { ok: true, value: phase.doc };
+    const project = queue.project();
+    const result = await loadContracts(storage, project, schemaId);
+    if (!result.ok) return result;
+    const loaded = result.value;
+    const path = pathOf(project);
+    if (loaded.kind === 'ours') return { ok: true, value: loaded.doc };
+    if (loaded.kind === 'foreign')
+      return { ok: false, error: { code: 'schema_mismatch', path, schemaId: loaded.ownerId } };
+    return indexed() > 0
+      ? { ok: false, error: { code: 'not_found', path } }
+      : { ok: true, value: null };
+  };
+
+  const write = async (doc: ContractsFile): Promise<void> => {
+    const result = await queue.change(
+      (current) => saveContracts(storage, current, schemaId, doc, base),
+      (value) => value.project,
+    );
+    if (!result.ok) {
+      // C was written and only the stamp in `project.json` failed: the file is ours, a repeat must not copy it
+      if (result.error.path === storage.join(queue.project().dir, MANIFEST_FILE))
+        base = { kind: 'ours' };
+      throw new ProjectOpError(result.error);
+    }
+    base = { kind: 'ours' };
+    if (result.value.aside !== null && isCurrent()) onAside(result.value.aside);
+  };
+
+  return {
+    contracts: { enter, leave, retry: enter, startOver, readForExport },
+    write,
+  };
+}

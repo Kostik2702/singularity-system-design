@@ -1,0 +1,756 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ContractsFile } from '../../../model/contracts';
+import { blankSchema } from '../../../model/fixtures';
+import type { SchemaFile } from '../../../model';
+import { MemoryStorage } from '../../../storage/adapters/memory/memory-storage';
+import { serializeContracts } from '../../../storage/serialization';
+import {
+  contractsFileOf,
+  createProject,
+  createSchema,
+  loadContracts,
+  saveSchema,
+  type Project,
+} from '../../../storage/projects';
+import { unwrap } from '../../../storage/testing/results';
+import { ScriptedStorage } from '../../../storage/testing/scripted-storage';
+import { ProjectOpError } from './errors';
+import { createProjectSession } from './project-session';
+
+afterEach(() => vi.restoreAllMocks());
+
+const NOW = () => new Date(2020, 0, 2, 12);
+
+/** Lets every promise that can settle without outside help settle. */
+const settleAll = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+const http = (id: string, extra: Record<string, unknown> = {}) => ({
+  id,
+  form: 'http',
+  method: 'GET',
+  path: '/x',
+  ...extra,
+});
+
+/** `e1` carries one contract and `e2` two (the index); `e3` none. */
+const DOC = (schemaId: string, edges?: Record<string, unknown[]>): ContractsFile =>
+  ({
+    formatVersion: 1,
+    schemaId,
+    edges: edges ?? { e1: [http('c1')], e2: [http('c2'), http('c3')] },
+  }) as ContractsFile;
+
+interface Options {
+  autosave?: boolean;
+  /** `contractCount` per edge in the file of the schema. Default: e1 = 1, e2 = 2. */
+  index?: Record<string, number>;
+  /** What lies at the contracts path before the session starts: a document, a raw text, or nothing. */
+  c?: ContractsFile | string | null | ((ids: { alpha: string; beta: string }) => ContractsFile);
+  /** The owner of the contracts file (an id the project does not know) — a leftover. */
+  second?: boolean;
+  /** `project.json` lists Beta with the file of the contracts of Alpha: the path of C is taken (С-20). */
+  conflict?: boolean;
+}
+
+/** The index of an edge: a count of 0 is no key. */
+const counted = (count: number | undefined) =>
+  count === undefined || count === 0 ? {} : { contractCount: count };
+
+async function world(options: Options = {}) {
+  const { autosave = false, index = { e1: 1, e2: 2 }, second = false, conflict = false } = options;
+  const storage = new ScriptedStorage(new MemoryStorage());
+  let project: Project = unwrap(await createProject(storage, '/p', 'Chat', { now: NOW }));
+  const first = unwrap(await createSchema(storage, project, 'Alpha', { now: NOW }));
+  project = first.project;
+  const alphaId = first.schema.id;
+  let betaId = '';
+  if (second || conflict) {
+    const next = unwrap(await createSchema(storage, project, 'Beta', { now: NOW }));
+    project = next.project;
+    betaId = next.schema.id;
+  }
+  const schema: SchemaFile = blankSchema({
+    id: alphaId,
+    name: 'Alpha',
+    nodes: [
+      { id: 'a', type: 'client', name: 'A' },
+      { id: 'b', type: 'service', name: 'B' },
+      { id: 'c', type: 'db', name: 'C' },
+    ],
+    edges: [
+      { id: 'e1', type: 'http', from: { node: 'a' }, to: { node: 'b' }, ...counted(index.e1) },
+      { id: 'e2', type: 'http', from: { node: 'b' }, to: { node: 'c' }, ...counted(index.e2) },
+      { id: 'e3', type: 'http', from: { node: 'a' }, to: { node: 'c' } },
+    ],
+    layout: {
+      nodes: { a: { x: 0, y: 0 }, b: { x: 100, y: 0 }, c: { x: 200, y: 0 } },
+      edges: { e1: { waypoints: [] }, e2: { waypoints: [] }, e3: { waypoints: [] } },
+    },
+  });
+  project = unwrap(await saveSchema(storage, project, schema, { now: NOW }));
+  if (conflict) {
+    const entries = project.manifest.schemas.map((entry) =>
+      entry.id === betaId
+        ? { ...entry, file: contractsFileOf(project.manifest.schemas[0]!.file) }
+        : entry,
+    );
+    project = { ...project, manifest: { ...project.manifest, schemas: entries } };
+    await storage.writeText(
+      storage.join(project.dir, 'project.json'),
+      JSON.stringify(project.manifest),
+    );
+  }
+  const cPath = storage.join(project.dir, contractsFileOf(project.manifest.schemas[0]!.file));
+  const given = options.c === undefined ? DOC(alphaId) : options.c;
+  const c = typeof given === 'function' ? given({ alpha: alphaId, beta: betaId }) : given;
+  if (c !== null) {
+    await storage.writeText(cPath, typeof c === 'string' ? c : serializeContracts(c));
+  }
+
+  const onLeave = vi.fn();
+  const session = createProjectSession({
+    storage,
+    initial: project,
+    getAutosave: () => autosave,
+    onLeave,
+  });
+  session.start();
+  await settleAll();
+  const open = () => session.getSnapshot().session!;
+  // what the test arranged is not what the session did
+  const mark = storage.log.length;
+  const calls = (op: string, suffix: string) =>
+    storage.log.slice(mark).filter((call) => call.op === op && call.path.endsWith(suffix));
+  const fileNames = async () =>
+    (await storage.list(storage.join(project.dir, 'schemas'))).map((entry) => entry.name);
+  return {
+    storage,
+    session,
+    project,
+    onLeave,
+    alphaId,
+    betaId,
+    cPath,
+    open,
+    phase: () => open().store.getState().contracts,
+    calls,
+    fileNames,
+    /** The text at the contracts path now. */
+    onDisk: () => storage.readText(cPath),
+  };
+}
+
+type World = Awaited<ReturnType<typeof world>>;
+
+const editTitle = (w: World, value: string) =>
+  w
+    .open()
+    .store.getState()
+    .dispatch({
+      type: 'setContractValue',
+      edgeId: 'e1',
+      contractId: 'c1',
+      path: ['title'],
+      value,
+    });
+
+const moveNode = (w: World) =>
+  w
+    .open()
+    .store.getState()
+    .dispatch({
+      type: 'moveNodes',
+      moves: [{ id: 'a', x: 5, y: 5 }],
+    });
+
+describe('a session that does not enter the contracts (NFR-23)', () => {
+  it('moving nodes, deleting and undoing an edge with contracts and saving touch no *.contracts.json', async () => {
+    const w = await world({ autosave: true });
+    const mark = w.storage.log.length;
+    const { store, persistence } = w.open();
+    moveNode(w);
+    store.getState().dispatch({ type: 'removeEdges', ids: ['e1'] });
+    store.getState().undo();
+    store.getState().dispatch({ type: 'removeEdges', ids: ['e2'] });
+    await persistence.save();
+    await w.session.unsavedWork.flush();
+    const log = w.storage.log.slice(mark);
+    // control: the log does see the schema file written, so the filter is not looking at nothing
+    expect(log.some((call) => call.op === 'writeText' && call.path.endsWith('/alpha.json'))).toBe(
+      true,
+    );
+    expect(log.filter((call) => call.path.includes('.contracts.'))).toEqual([]);
+    expect(w.phase().kind).toBe('unloaded');
+  });
+
+  it('control: entering is what reads the file', async () => {
+    const w = await world();
+    await w.open().contracts.enter();
+    expect(w.calls('readText', '.contracts.json')).toHaveLength(1);
+  });
+});
+
+describe('enter and leave', () => {
+  it('enter when ready reads nothing', async () => {
+    const w = await world();
+    const { contracts } = w.open();
+    await contracts.enter();
+    expect(w.phase().kind).toBe('ready');
+    await contracts.enter();
+    expect(w.calls('readText', '.contracts.json')).toHaveLength(1);
+  });
+
+  it('two enters while loading are one read and one promise', async () => {
+    const w = await world();
+    const held = w.storage.hold('readText', (path) => path.endsWith('.contracts.json'));
+    const { contracts } = w.open();
+    const first = contracts.enter();
+    const second = contracts.enter();
+    await held.reached;
+    expect(w.phase().kind).toBe('loading');
+    held.release();
+    await Promise.all([first, second]);
+    expect(first).toBe(second);
+    expect(w.calls('readText', '.contracts.json')).toHaveLength(1);
+    expect(w.phase().kind).toBe('ready');
+  });
+
+  it('leave while loading: phase unloaded, the late result never reaches the store (С-22)', async () => {
+    const w = await world();
+    const held = w.storage.hold('readText', (path) => path.endsWith('.contracts.json'));
+    const { contracts, store } = w.open();
+    const entering = contracts.enter();
+    await held.reached;
+    contracts.leave();
+    expect(w.phase().kind).toBe('unloaded');
+    held.release();
+    await entering;
+    await settleAll();
+    expect(w.phase().kind).toBe('unloaded');
+    // a new entry starts a new read
+    await contracts.enter();
+    expect(w.calls('readText', '.contracts.json')).toHaveLength(2);
+    expect(store.getState().contracts.kind).toBe('ready');
+  });
+
+  it('the result of a session that went away is dropped (С-16)', async () => {
+    const w = await world({ second: true });
+    const held = w.storage.hold('readText', (path) => path.endsWith('.contracts.json'));
+    const old = w.open();
+    const entering = old.contracts.enter();
+    await held.reached;
+    w.session.select(w.betaId);
+    await settleAll();
+    expect(w.open().key).not.toBe(old.key);
+    held.release();
+    await entering;
+    await settleAll();
+    expect(old.store.getState().contracts.kind).toBe('loading');
+    expect(w.phase().kind).toBe('unloaded');
+    // a stale handle starts nothing
+    const reads = w.calls('readText', '.contracts.json').length;
+    await old.contracts.enter();
+    expect(w.calls('readText', '.contracts.json')).toHaveLength(reads);
+  });
+
+  it('the late result of a cancelled load does not change the base of the write (С-22)', async () => {
+    const w = await world({ c: null, index: { e1: 0, e2: 0 } });
+    const held = w.storage.hold('readText', (path) => path.endsWith('.contracts.json'));
+    const { contracts, persistence, store } = w.open();
+    const first = contracts.enter();
+    await held.reached;
+    contracts.leave();
+    // the second entry finds no file: the base is `absent`
+    await contracts.enter();
+    // a file appears; the first read, which is still parked, will see it as the file of this schema
+    const planted = serializeContracts(DOC(w.alphaId, { e3: [http('z')] }));
+    await w.storage.writeText(w.cPath, planted);
+    held.release();
+    await first;
+    await settleAll();
+    store.getState().dispatch({ type: 'addContract', edgeId: 'e1', contract: http('n1') as never });
+    await persistence.save();
+    // the base is still `absent`: the file that appeared is copied before it is replaced
+    const copies = (await w.fileNames()).filter((name) => name.endsWith('.bak.json'));
+    expect(copies).toHaveLength(1);
+    expect(await w.storage.readText(w.storage.join(w.project.dir, 'schemas', copies[0]!))).toBe(
+      planted,
+    );
+  });
+
+  it('leave when ready without edits releases the document', async () => {
+    const w = await world();
+    const { contracts } = w.open();
+    await contracts.enter();
+    contracts.leave();
+    expect(w.phase().kind).toBe('unloaded');
+  });
+
+  it('leave keeps the document with a step of the contracts, saved or not', async () => {
+    const w = await world();
+    const { contracts, persistence } = w.open();
+    await contracts.enter();
+    expect(editTitle(w, 'T')).toEqual({ ok: true });
+    contracts.leave();
+    expect(w.phase().kind).toBe('ready');
+    await persistence.save();
+    expect(persistence.contractsSettled()).toBe(true);
+    contracts.leave();
+    // saved, but the step can still be undone from the schema view: held
+    expect(w.phase().kind).toBe('ready');
+  });
+
+  it('leave keeps the document while its write runs, although the store would release it (F1 of SSD-512)', async () => {
+    const w = await world();
+    const original = await w.onDisk();
+    const { contracts, persistence, store } = w.open();
+    await contracts.enter();
+    editTitle(w, 'T');
+    const held = w.storage.hold('writeText', (path) => path.endsWith('.contracts.json'));
+    const saving = persistence.save();
+    await held.reached;
+    // back to the saved state during the write, then a step of the schema cuts the redo: no step of the
+    // contracts is left and the part is clean for the store, while the disk is about to hold the edit
+    store.getState().undo();
+    moveNode(w);
+    expect(persistence.contractsSettled()).toBe(false);
+    contracts.leave();
+    expect(w.phase().kind).toBe('ready');
+    held.release();
+    await saving;
+    await persistence.save();
+    expect(persistence.contractsSettled()).toBe(true);
+    // the disk was brought back to what the memory holds
+    expect(JSON.parse(await w.onDisk())).toEqual(JSON.parse(original));
+    contracts.leave();
+    expect(w.phase().kind).toBe('unloaded');
+  });
+});
+
+describe('the reasons of a block (3.2.9, К-17)', () => {
+  const expectNoWrite = (w: World) => expect(w.calls('writeText', '.contracts.json')).toEqual([]);
+
+  it('conflict: the path is the file of another schema; its id is the owner', async () => {
+    const w = await world({ conflict: true, c: null });
+    await w.open().contracts.enter();
+    expect(w.phase()).toEqual({
+      kind: 'blocked',
+      block: { code: 'conflict', path: w.cPath, ownerId: w.betaId },
+    });
+    expectNoWrite(w);
+  });
+
+  it('corrupt: the first error of the format is the detail', async () => {
+    const w = await world({ c: 'not json' });
+    await w.open().contracts.enter();
+    const phase = w.phase();
+    expect(phase.kind).toBe('blocked');
+    if (phase.kind !== 'blocked') return;
+    expect(phase.block).toMatchObject({ code: 'corrupt', path: w.cPath });
+    expect((phase.block as { detail?: string }).detail).toEqual(expect.any(String));
+    expectNoWrite(w);
+  });
+
+  it('newer_version', async () => {
+    const w = await world({ c: JSON.stringify({ ...DOC('x'), formatVersion: 99 }) });
+    await w.open().contracts.enter();
+    expect(w.phase()).toEqual({
+      kind: 'blocked',
+      block: { code: 'newer_version', path: w.cPath },
+    });
+    expectNoWrite(w);
+  });
+
+  it('io: a failed read', async () => {
+    const w = await world();
+    w.storage.failOn('readText', (path) => path.endsWith('.contracts.json'));
+    await w.open().contracts.enter();
+    expect(w.phase()).toEqual({ kind: 'blocked', block: { code: 'io', path: w.cPath } });
+    expectNoWrite(w);
+  });
+
+  it('foreign: the file of another live schema', async () => {
+    const w = await world({ second: true, c: ({ beta }) => DOC(beta) });
+    await w.open().contracts.enter();
+    expect(w.phase()).toEqual({
+      kind: 'blocked',
+      block: { code: 'foreign', path: w.cPath, ownerId: w.betaId },
+    });
+    expectNoWrite(w);
+  });
+
+  it('missing: no file while the index promises contracts (С-07)', async () => {
+    const w = await world({ c: null });
+    await w.open().contracts.enter();
+    expect(w.phase()).toEqual({
+      kind: 'blocked',
+      block: { code: 'missing', path: w.cPath, expected: 3 },
+    });
+    expectNoWrite(w);
+  });
+
+  it('retry reads again and gets ready once the file is back', async () => {
+    const w = await world({ c: 'not json' });
+    const { contracts } = w.open();
+    await contracts.enter();
+    expect(w.phase().kind).toBe('blocked');
+    await w.storage.writeText(w.cPath, serializeContracts(DOC(w.alphaId)));
+    await contracts.retry();
+    expect(w.phase().kind).toBe('ready');
+    expect(w.calls('readText', '.contracts.json')).toHaveLength(2);
+  });
+});
+
+describe('startOver', () => {
+  it('copy and an empty file through the queue; ready with an empty document, the index in 0, no step', async () => {
+    const w = await world({ c: 'not json' });
+    const { contracts, store } = w.open();
+    await contracts.enter();
+    const stamped = w.session.getSnapshot().project.manifest.schemas[0]!.updatedAt;
+    const started = await contracts.startOver();
+    const state = store.getState();
+    expect(state.contracts).toEqual({ kind: 'ready', doc: DOC(w.alphaId, {}) });
+    expect(state.schema.edges.map((edge) => edge.contractCount ?? 0)).toEqual([0, 0, 0]);
+    expect(state.canUndo).toBe(false);
+    expect(state.isDirty).toBe(false);
+    const names = await w.fileNames();
+    const copy = names.filter((name) => name.endsWith('.bak.json'));
+    expect(copy).toHaveLength(1);
+    // the caller gets the path of the copy
+    expect(started).toEqual({ copy: w.storage.join(w.project.dir, 'schemas', copy[0]!) });
+    expect(await w.storage.readText(w.storage.join(w.project.dir, 'schemas', copy[0]!))).toBe(
+      'not json',
+    );
+    expect(JSON.parse(await w.onDisk())).toMatchObject({ schemaId: w.alphaId, edges: {} });
+    // went through the queue of the project: its value is the one the screen shows
+    expect(w.session.getSnapshot().project.manifest.schemas[0]!.updatedAt).not.toBe(stamped);
+    // no message: the dialog already named the copy
+    expect(w.session.getSnapshot().notice).toBeNull();
+  });
+
+  it('after it the base is ours: the first edit makes no copy of the file just written', async () => {
+    const w = await world({ c: null });
+    const { contracts, persistence, store } = w.open();
+    await contracts.enter();
+    expect(w.phase()).toMatchObject({ kind: 'blocked', block: { code: 'missing' } });
+    // nothing was on disk: no copy
+    expect(await contracts.startOver()).toEqual({ copy: null });
+    expect(w.session.getSnapshot().notice).toBeNull();
+    store.getState().dispatch({ type: 'addContract', edgeId: 'e1', contract: http('n1') as never });
+    await persistence.save();
+    expect(persistence.lastError).toBeNull();
+    expect((await w.fileNames()).filter((name) => name.endsWith('.bak.json'))).toEqual([]);
+    expect(JSON.parse(await w.onDisk()).edges).toHaveProperty('e1');
+  });
+
+  it('a failed copy: the phase and the file are as they were, null', async () => {
+    const w = await world({ c: 'not json' });
+    const { contracts } = w.open();
+    await contracts.enter();
+    const before = w.phase();
+    w.storage.failOn('writeText', (path) => path.endsWith('.bak.json'));
+    expect(await contracts.startOver()).toBeNull();
+    expect(w.phase()).toBe(before);
+    expect(await w.onDisk()).toBe('not json');
+    expect(await w.fileNames()).not.toContainEqual(expect.stringMatching(/\.bak\.json$/));
+  });
+
+  it('refused outside a block, and for a path taken by a schema', async () => {
+    const w = await world();
+    const { contracts } = w.open();
+    expect(await contracts.startOver()).toBeNull();
+    await contracts.enter();
+    expect(await contracts.startOver()).toBeNull();
+    const taken = await world({ conflict: true, c: null });
+    await taken.open().contracts.enter();
+    expect(await taken.open().contracts.startOver()).toBeNull();
+    expect(taken.phase().kind).toBe('blocked');
+  });
+
+  it('for "not found" with a file that appeared: the copy is made and the frame is told once (С-21)', async () => {
+    const w = await world({ c: null });
+    const { contracts } = w.open();
+    await contracts.enter();
+    expect(w.phase()).toMatchObject({ kind: 'blocked', block: { code: 'missing' } });
+    await w.storage.writeText(w.cPath, serializeContracts(DOC(w.alphaId)));
+    const started = await contracts.startOver();
+    const notice = w.session.getSnapshot().notice;
+    expect(notice).toMatchObject({ kind: 'contractsAside' });
+    const copy = (await w.fileNames()).filter((name) => name.endsWith('.bak.json'));
+    expect(copy).toHaveLength(1);
+    expect(notice).toEqual({
+      kind: 'contractsAside',
+      path: w.storage.join(w.project.dir, 'schemas', copy[0]!),
+    });
+    expect(started).toEqual({ copy: w.storage.join(w.project.dir, 'schemas', copy[0]!) });
+  });
+
+  it('the user went back meanwhile: the disk is written, the store is not changed, the next entry reads it', async () => {
+    const w = await world({ c: 'not json' });
+    const { contracts } = w.open();
+    await contracts.enter();
+    const held = w.storage.hold('writeText', (path) => path.endsWith('.contracts.json'));
+    const starting = contracts.startOver();
+    await held.reached;
+    contracts.leave();
+    held.release();
+    expect(await starting).toEqual({ copy: expect.stringMatching(/\.bak\.json$/) });
+    expect(w.phase().kind).toBe('blocked');
+    await contracts.enter();
+    expect(w.phase()).toEqual({ kind: 'ready', doc: DOC(w.alphaId, {}) });
+  });
+
+  it('while it writes, enter and retry start no read', async () => {
+    const w = await world({ c: 'not json' });
+    const { contracts } = w.open();
+    await contracts.enter();
+    const reads = w.calls('readText', '.contracts.json').length;
+    const held = w.storage.hold('writeText', (path) => path.endsWith('.contracts.json'));
+    const starting = contracts.startOver();
+    await held.reached;
+    await contracts.enter();
+    await contracts.retry();
+    expect(await contracts.startOver()).toBeNull();
+    held.release();
+    expect(await starting).toEqual({ copy: expect.stringMatching(/\.bak\.json$/) });
+    // the one read of the copy step of `setAsideContracts`, none of a load
+    expect(w.calls('readText', '.contracts.json')).toHaveLength(reads + 1);
+    expect(w.phase().kind).toBe('ready');
+  });
+});
+
+describe('the first write of the contracts (С-21)', () => {
+  const noIndex = { e1: 0, e2: 0 };
+
+  it('base absent, the file appeared: a copy next to it, the path once, then the base is ours', async () => {
+    const w = await world({ c: null, index: noIndex });
+    const { contracts, persistence } = w.open();
+    await contracts.enter();
+    expect(w.phase().kind).toBe('ready');
+    const planted = serializeContracts(DOC(w.alphaId, { e3: [http('z')] }));
+    await w.storage.writeText(w.cPath, planted);
+    w.open()
+      .store.getState()
+      .dispatch({ type: 'addContract', edgeId: 'e1', contract: http('n1') as never });
+    await persistence.save();
+    const copies = (await w.fileNames()).filter((name) => name.endsWith('.bak.json'));
+    expect(copies).toHaveLength(1);
+    expect(await w.storage.readText(w.storage.join(w.project.dir, 'schemas', copies[0]!))).toBe(
+      planted,
+    );
+    expect(JSON.parse(await w.onDisk()).edges).toHaveProperty('e1');
+    expect(w.session.getSnapshot().notice).toEqual({
+      kind: 'contractsAside',
+      path: w.storage.join(w.project.dir, 'schemas', copies[0]!),
+    });
+    // after a good write the base is ours: another edit makes no copy and no message
+    w.session.report(null);
+    w.open()
+      .store.getState()
+      .dispatch({ type: 'addContract', edgeId: 'e1', contract: http('n2') as never });
+    await persistence.save();
+    expect((await w.fileNames()).filter((name) => name.endsWith('.bak.json'))).toHaveLength(1);
+    expect(w.session.getSnapshot().notice).toBeNull();
+  });
+
+  it('base leftover of a deleted schema: replaced without a copy, no message', async () => {
+    const w = await world({ index: noIndex, c: DOC('sch_deleted', { e1: [http('old')] }) });
+    const { contracts, persistence } = w.open();
+    await contracts.enter();
+    expect(w.phase()).toEqual({ kind: 'ready', doc: DOC(w.alphaId, {}) });
+    w.open()
+      .store.getState()
+      .dispatch({ type: 'addContract', edgeId: 'e1', contract: http('n1') as never });
+    await persistence.save();
+    expect((await w.fileNames()).filter((name) => name.endsWith('.bak.json'))).toEqual([]);
+    expect(JSON.parse(await w.onDisk()).schemaId).toBe(w.alphaId);
+    expect(w.session.getSnapshot().notice).toBeNull();
+  });
+
+  it('the file was written and only project.json failed: the repeat makes no copy of our own file', async () => {
+    const w = await world({ c: null, index: noIndex });
+    const { contracts, persistence } = w.open();
+    await contracts.enter();
+    w.open()
+      .store.getState()
+      .dispatch({ type: 'addContract', edgeId: 'e1', contract: http('n1') as never });
+    // the manifest is written first by the schema part (the index changed), then by the stamp of C: fail the second
+    let manifestWrites = 0;
+    const original = w.storage.writeText.bind(w.storage);
+    vi.spyOn(w.storage, 'writeText').mockImplementation(async (path, text) => {
+      if (path.endsWith('/project.json')) {
+        manifestWrites += 1;
+        if (manifestWrites === 2) throw new Error('boom');
+      }
+      return original(path, text);
+    });
+    await persistence.save();
+    expect(persistence.lastError).toBeInstanceOf(ProjectOpError);
+    expect(JSON.parse(await w.onDisk()).edges).toHaveProperty('e1');
+    await persistence.save();
+    expect(persistence.lastError).toBeNull();
+    expect((await w.fileNames()).filter((name) => name.endsWith('.bak.json'))).toEqual([]);
+  });
+
+  it('a failed copy: C is not written, the error is the error of the write, the edit stays in memory', async () => {
+    const w = await world({ c: null, index: noIndex });
+    const { contracts, persistence, store } = w.open();
+    await contracts.enter();
+    const planted = serializeContracts(DOC(w.alphaId, { e3: [http('z')] }));
+    await w.storage.writeText(w.cPath, planted);
+    store.getState().dispatch({ type: 'addContract', edgeId: 'e1', contract: http('n1') as never });
+    w.storage.failOn('writeText', (path) => path.endsWith('.bak.json'));
+    await persistence.save();
+    expect(persistence.lastError).toBeInstanceOf(ProjectOpError);
+    expect(await w.onDisk()).toBe(planted);
+    expect(store.getState().contractsDirty).toBe(true);
+  });
+});
+
+describe('both parts at leaving and closing (С-15)', () => {
+  it('unsavedWork and the question see an unsaved contracts part alone', async () => {
+    const w = await world();
+    await w.open().contracts.enter();
+    editTitle(w, 'T');
+    expect(w.open().store.getState().schemaDirty).toBe(false);
+    expect(w.session.unsavedWork.hasUnsavedChanges()).toBe(true);
+    w.session.leave();
+    expect(w.session.getSnapshot().leaveQuestion).not.toBeNull();
+    expect(w.onLeave).not.toHaveBeenCalled();
+  });
+
+  it('"Save" writes the contracts part, then leaves', async () => {
+    const w = await world();
+    await w.open().contracts.enter();
+    const stamped = w.session.getSnapshot().project.manifest.schemas[0]!.updatedAt;
+    editTitle(w, 'Saved title');
+    w.session.leave();
+    w.session.answerLeave('save');
+    await settleAll();
+    expect(w.onLeave).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(await w.onDisk()).edges.e1[0].title).toBe('Saved title');
+    // the write went through the queue of the project: the stamp of `project.json` is its value now
+    expect(w.session.getSnapshot().project.manifest.schemas[0]!.updatedAt).not.toBe(stamped);
+  });
+
+  it('"Don\'t save" drops both parts: nothing is written, nothing counts as unsaved', async () => {
+    const w = await world();
+    const before = await w.onDisk();
+    await w.open().contracts.enter();
+    editTitle(w, 'T');
+    moveNode(w);
+    const schemaWrites = w.calls('writeText', '/alpha.json').length;
+    w.session.leave();
+    w.session.answerLeave('discard');
+    await settleAll();
+    await w.session.unsavedWork.flush();
+    expect(w.onLeave).toHaveBeenCalledTimes(1);
+    expect(await w.onDisk()).toBe(before);
+    expect(w.calls('writeText', '/alpha.json')).toHaveLength(schemaWrites);
+    expect(w.session.unsavedWork.hasUnsavedChanges()).toBe(false);
+  });
+
+  it('the close of the window writes the contracts with autosave on', async () => {
+    const w = await world({ autosave: true });
+    await w.open().contracts.enter();
+    editTitle(w, 'Closed');
+    await w.session.unsavedWork.flush();
+    expect(w.session.unsavedWork.hasUnsavedChanges()).toBe(false);
+    expect(JSON.parse(await w.onDisk()).edges.e1[0].title).toBe('Closed');
+  });
+
+  it('dispose writes the contracts part as well (the final flush of the session)', async () => {
+    const w = await world({ autosave: true });
+    await w.open().contracts.enter();
+    editTitle(w, 'Disposed');
+    w.session.dispose();
+    await settleAll();
+    expect(JSON.parse(await w.onDisk()).edges.e1[0].title).toBe('Disposed');
+  });
+});
+
+describe('entering right after Ctrl+S while S is written (К-08)', () => {
+  it('no "Unsaved" and no second write of S', async () => {
+    // the document holds two contracts for e1 while the index says one: the load changes the index of the schema
+    const w = await world({
+      c: ({ alpha }) => DOC(alpha, { e1: [http('c1'), http('c9')], e2: [http('c2'), http('c3')] }),
+    });
+    const { persistence, contracts, store } = w.open();
+    moveNode(w);
+    const held = w.storage.hold('writeText', (path) => path.endsWith('/alpha.json'));
+    const saving = persistence.save();
+    await held.reached;
+    const entering = contracts.enter();
+    await settleAll();
+    held.release();
+    await Promise.all([saving, entering]);
+    expect(store.getState().contracts.kind).toBe('ready');
+    expect(store.getState().schema.edges[0]!.contractCount).toBe(2);
+    expect(persistence.status).toBe('saved');
+    expect(persistence.hasUnsavedChanges()).toBe(false);
+    expect(w.session.unsavedWork.hasUnsavedChanges()).toBe(false);
+    await persistence.save();
+    expect(w.calls('writeText', '/alpha.json')).toHaveLength(1);
+    expect(w.calls('writeText', '.contracts.json')).toEqual([]);
+  });
+});
+
+describe('readForExport', () => {
+  it('ready: the document of the store, with its unsaved edits, no read', async () => {
+    const w = await world();
+    const { contracts } = w.open();
+    await contracts.enter();
+    editTitle(w, 'Draft');
+    const reads = w.calls('readText', '.contracts.json').length;
+    const result = await contracts.readForExport();
+    expect(result.ok && result.value).toBe((w.phase() as { doc: ContractsFile }).doc);
+    expect(w.calls('readText', '.contracts.json')).toHaveLength(reads);
+  });
+
+  it('not loaded: reads around the store and leaves the phase alone', async () => {
+    const w = await world();
+    const result = await w.open().contracts.readForExport();
+    expect(result).toEqual({ ok: true, value: DOC(w.alphaId) });
+    expect(w.phase().kind).toBe('unloaded');
+  });
+
+  it('no file and no promise: null; no file while the index promises: not_found with the path', async () => {
+    const none = await world({ c: null, index: { e1: 0, e2: 0 } });
+    expect(await none.open().contracts.readForExport()).toEqual({ ok: true, value: null });
+    const promised = await world({ c: null });
+    expect(await promised.open().contracts.readForExport()).toEqual({
+      ok: false,
+      error: { code: 'not_found', path: promised.cPath },
+    });
+  });
+
+  it('the blocking outcomes are errors with the path', async () => {
+    const corrupt = await world({ c: 'not json' });
+    const bad = await corrupt.open().contracts.readForExport();
+    expect(!bad.ok && bad.error).toMatchObject({ code: 'corrupt', path: corrupt.cPath });
+    const newer = await world({ c: JSON.stringify({ ...DOC('x'), formatVersion: 99 }) });
+    const tooNew = await newer.open().contracts.readForExport();
+    expect(!tooNew.ok && tooNew.error).toMatchObject({ code: 'newer_version', path: newer.cPath });
+    const taken = await world({ conflict: true, c: null });
+    const conflict = await taken.open().contracts.readForExport();
+    expect(!conflict.ok && conflict.error).toMatchObject({
+      code: 'contracts_path_conflict',
+      path: taken.cPath,
+    });
+    const foreign = await world({ second: true, c: ({ beta }) => DOC(beta) });
+    const other = await foreign.open().contracts.readForExport();
+    expect(!other.ok && other.error).toMatchObject({
+      code: 'schema_mismatch',
+      path: foreign.cPath,
+      schemaId: foreign.betaId,
+    });
+  });
+});
+
+describe('the fixture', () => {
+  it('control: the file the tests plant is a document of this schema for `loadContracts`', async () => {
+    const w = await world();
+    const loaded = unwrap(await loadContracts(w.storage, w.project, w.alphaId));
+    expect(loaded.kind).toBe('ours');
+  });
+});

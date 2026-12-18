@@ -125,6 +125,13 @@ async function setup() {
       dispose: () => {},
       close: async () => {},
     } as unknown as Session['persistence'],
+    contracts: {
+      enter: async () => {},
+      leave: () => {},
+      retry: async () => {},
+      startOver: async () => null,
+      readForExport: async () => ({ ok: true, value: null }),
+    },
   };
   const model = {
     project,
