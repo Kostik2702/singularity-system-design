@@ -1,0 +1,54 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { MemoryStorage } from '../adapters/memory/memory-storage';
+import { unwrap } from '../testing/results';
+
+// NFR-07: `./contracts` (reading and writing the contracts file) is not part of the first load. The factory runs
+// when the module is evaluated for the first time, so the counter says whether anything imported it.
+const evaluated = vi.hoisted(() => ({ count: 0 }));
+vi.mock('./contracts', async (importOriginal) => {
+  evaluated.count += 1;
+  return importOriginal<typeof import('./contracts')>();
+});
+
+const ROOT = '/projects';
+const at = { now: () => new Date('2026-01-01T00:00:00.000Z') };
+
+beforeEach(() => {
+  evaluated.count = 0;
+});
+
+describe('the storage of contracts is loaded on the first call', () => {
+  it('the project operations never load it, openProject included (the sweep of orphans is in contracts-sweep)', async () => {
+    const { createProject, createSchema, deleteSchema, openProject, renameSchema, saveSchema } =
+      await import('./index');
+    const storage = new MemoryStorage();
+    const created = unwrap(await createProject(storage, ROOT, 'Chat', at));
+    const made = unwrap(await createSchema(storage, created, 'A', at));
+    await storage.writeText(`${created.dir}/schemas/gone.contracts.json`, '{}');
+    unwrap(await saveSchema(storage, made.project, made.schema, at));
+    unwrap(await renameSchema(storage, made.project, made.schema.id, 'B', at));
+    const opened = unwrap(await openProject(storage, created.dir));
+    unwrap(await deleteSchema(storage, opened, made.schema.id, at));
+
+    expect((await storage.list(`${created.dir}/schemas`)).map((entry) => entry.name)).toEqual([]);
+    expect(evaluated.count).toBe(0);
+  });
+
+  it('loadContracts, saveContracts and setAsideContracts load it, once', async () => {
+    const { createProject, createSchema, loadContracts, saveContracts, setAsideContracts } =
+      await import('./index');
+    const storage = new MemoryStorage();
+    const created = unwrap(await createProject(storage, ROOT, 'Chat', at));
+    const made = unwrap(await createSchema(storage, created, 'A', at));
+    const id = made.schema.id;
+    expect(evaluated.count).toBe(0);
+
+    expect(unwrap(await loadContracts(storage, made.project, id))).toEqual({ kind: 'absent' });
+    expect(evaluated.count).toBe(1);
+
+    const doc = { formatVersion: 1, schemaId: id, edges: {} } as never;
+    unwrap(await saveContracts(storage, made.project, id, doc, { kind: 'absent' }, at));
+    unwrap(await setAsideContracts(storage, made.project, id, at));
+    expect(evaluated.count).toBe(1);
+  });
+});

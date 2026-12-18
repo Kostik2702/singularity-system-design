@@ -2,7 +2,7 @@ import { ID_PREFIX, PROJECT_FORMAT_VERSION, emptySchema, newId } from '../../mod
 import type { SchemaFile } from '../../model';
 import type { StorageAdapter } from '../adapter';
 import { parseSchemaFile, serializeSchema } from '../serialization';
-import { freeSchemaStem, removeContractsOf, removeOrphanContracts } from './contracts';
+import { freeSchemaStem, removeContractsOf, removeOrphanContracts } from './contracts-sweep';
 import { removeLeftoverTempFiles } from './leftovers';
 import { manifestPath, readProject, timestamp, touched, writeManifest } from './manifest';
 import { cleanName, lowerNames, slugify, uniqueName } from './naming';

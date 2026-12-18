@@ -84,7 +84,11 @@ function afterPaint(run: () => void): () => void {
 
 /** The code of the view: the editor's own part of it and the feature; both are one import away once loaded. */
 const loadContractsView = () =>
-  Promise.all([import('./contracts-branch'), import('../../contracts')]);
+  Promise.all([
+    import('./contracts-branch'),
+    import('../../contracts'),
+    import('./session-contracts'),
+  ]);
 
 /**
  * One session, two views. The sheet and its provider live only in the schema branch; the contracts branch
@@ -123,7 +127,8 @@ function ViewSwitch(props: SessionViewProps) {
       if (entering.current || current.current.kind === 'contracts') return;
       entering.current = true;
       // the read of the file goes on while the code of the view comes and the sheet goes
-      void session.contracts.enter();
+      // a failed chunk of the session part fails `loadContractsView` too, which reports it
+      session.contracts.enter().catch(() => undefined);
       loadContractsView().then(
         () => {
           entering.current = false;

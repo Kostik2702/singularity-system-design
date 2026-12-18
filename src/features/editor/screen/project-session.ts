@@ -18,7 +18,8 @@ import {
 import type { UnsavedWork } from '../../app-context';
 import { ProjectOpError, type Notice } from './errors';
 import { createProjectWriteQueue } from './project-write-queue';
-import { createSessionContracts, type SessionContracts } from './session-contracts';
+import { createLazySessionContracts } from './lazy-session-contracts';
+import type { SessionContracts } from './session-contracts';
 
 /** One open schema: its own editor state (and so its own history) and its own saving. */
 export interface Session {
@@ -286,7 +287,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
     const key = keyCounter;
     // `persistence` needs the write of the contracts, and the contracts need `persistence.contractsSettled`
     // (read at the time of a `leave`, long after `persistence` is made)
-    const parts = createSessionContracts({
+    const parts = createLazySessionContracts({
       storage,
       queue,
       store,

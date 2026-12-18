@@ -1,0 +1,135 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { ContractsFile } from '../../../model/contracts';
+import type { SchemaFile } from '../../../model';
+import { blankSchema } from '../../../model/fixtures';
+import { MemoryStorage } from '../../../storage/adapters/memory/memory-storage';
+import { serializeContracts } from '../../../storage/serialization';
+import {
+  contractsFileOf,
+  createProject,
+  createSchema,
+  saveSchema,
+  type Project,
+} from '../../../storage/projects';
+import { unwrap } from '../../../storage/testing/results';
+import { ScriptedStorage } from '../../../storage/testing/scripted-storage';
+import { createProjectSession } from './project-session';
+
+// The order in which operations that start in ONE task reach the queue of the project is part of its contract:
+// the lazy part of the session must not put a step of its own before the queueing. Real session, real queue,
+// real storage; the journal of the storage is what is compared.
+
+const NOW = () => new Date(2020, 0, 2, 12);
+const settleAll = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+const http = (id: string) => ({ id, form: 'http', method: 'GET', path: '/x' });
+
+async function world(options: { c?: ContractsFile | string } = {}) {
+  const storage = new ScriptedStorage(new MemoryStorage());
+  let project: Project = unwrap(await createProject(storage, '/p', 'Chat', { now: NOW }));
+  const first = unwrap(await createSchema(storage, project, 'Alpha', { now: NOW }));
+  project = first.project;
+  const second = unwrap(await createSchema(storage, project, 'Beta', { now: NOW }));
+  project = second.project;
+  const alphaId = first.schema.id;
+  const schema: SchemaFile = blankSchema({
+    id: alphaId,
+    name: 'Alpha',
+    nodes: [
+      { id: 'a', type: 'client', name: 'A' },
+      { id: 'b', type: 'service', name: 'B' },
+    ],
+    edges: [{ id: 'e1', type: 'http', from: { node: 'a' }, to: { node: 'b' }, contractCount: 1 }],
+    layout: {
+      nodes: { a: { x: 0, y: 0 }, b: { x: 100, y: 0 } },
+      edges: { e1: { waypoints: [] } },
+    },
+  });
+  project = unwrap(await saveSchema(storage, project, schema, { now: NOW }));
+  const entry = project.manifest.schemas[0]!;
+  const cPath = storage.join(project.dir, contractsFileOf(entry.file));
+  const sPath = storage.join(project.dir, entry.file);
+  const given: ContractsFile | string = options.c ?? {
+    formatVersion: 1,
+    schemaId: alphaId,
+    edges: { e1: [http('c1')] },
+  };
+  await storage.writeText(cPath, typeof given === 'string' ? given : serializeContracts(given));
+
+  const session = createProjectSession({
+    storage,
+    initial: project,
+    getAutosave: () => false,
+    onLeave: vi.fn(),
+  });
+  session.start();
+  await settleAll();
+  const open = () => session.getSnapshot().session!;
+  const mark = storage.log.length;
+  return {
+    session,
+    open,
+    alphaId,
+    betaId: second.schema.id,
+    cPath,
+    sPath,
+    /** What the storage did since the session opened, as `op path`. */
+    journal: () => storage.log.slice(mark).map((call) => `${call.op} ${call.path}`),
+  };
+}
+
+const editTitle = (w: Awaited<ReturnType<typeof world>>) =>
+  w
+    .open()
+    .store.getState()
+    .dispatch({
+      type: 'setContractValue',
+      edgeId: 'e1',
+      contractId: 'c1',
+      path: ['title'],
+      value: 'Race',
+    });
+
+describe('the lazy part of the session keeps the order of the project queue', () => {
+  it('save of a dirty C, then rename in the same task: C is written before the renamed schema', async () => {
+    const w = await world();
+    await w.open().contracts.enter();
+    editTitle(w);
+    const before = w.journal().length;
+    await Promise.all([w.open().persistence.save(), w.session.rename(w.alphaId, 'Renamed')]);
+    const log = w.journal().slice(before);
+    const written = log.findIndex((line) => line === `writeText ${w.cPath}`);
+    const schemaWritten = log.findIndex((line) => line === `writeText ${w.sPath}`);
+    expect(written).toBeGreaterThanOrEqual(0);
+    expect(schemaWritten).toBeGreaterThanOrEqual(0);
+    expect(written).toBeLessThan(schemaWritten);
+  });
+
+  it('save of a dirty C, then delete of another schema in the same task: C is written first', async () => {
+    const w = await world();
+    await w.open().contracts.enter();
+    editTitle(w);
+    const before = w.journal().length;
+    await Promise.all([w.open().persistence.save(), w.session.remove(w.betaId)]);
+    const log = w.journal().slice(before);
+    const written = log.findIndex((line) => line === `writeText ${w.cPath}`);
+    const removed = log.findIndex((line) => line.startsWith('remove '));
+    expect(written).toBeGreaterThanOrEqual(0);
+    expect(removed).toBeGreaterThanOrEqual(0);
+    expect(written).toBeLessThan(removed);
+  });
+
+  it('start over of a blocked C, then rename in the same task: the copy and the empty C go first', async () => {
+    const w = await world({ c: 'not json' });
+    await w.open().contracts.enter();
+    expect(w.open().store.getState().contracts.kind).toBe('blocked');
+    const before = w.journal().length;
+    await Promise.all([w.open().contracts.startOver(), w.session.rename(w.alphaId, 'Renamed')]);
+    const log = w.journal().slice(before);
+    const written = log.findIndex((line) => line === `writeText ${w.cPath}`);
+    const schemaWritten = log.findIndex((line) => line === `writeText ${w.sPath}`);
+    expect(written).toBeGreaterThanOrEqual(0);
+    expect(schemaWritten).toBeGreaterThanOrEqual(0);
+    expect(written).toBeLessThan(schemaWritten);
+  });
+});

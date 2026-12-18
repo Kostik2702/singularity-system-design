@@ -1,12 +1,6 @@
-export {
-  contractsFileOf,
-  isReservedContractsName,
-  loadContracts,
-  saveContracts,
-  setAsideContracts,
-  type ContractsBase,
-  type ContractsLoad,
-} from './contracts';
+export { contractsFileOf, isReservedContractsName } from './contracts-sweep';
+export { loadContracts, saveContracts, setAsideContracts } from './contracts-lazy';
+export type { ContractsBase, ContractsLoad } from './contracts';
 export {
   createProject,
   createSchema,
