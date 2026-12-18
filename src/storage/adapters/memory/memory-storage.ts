@@ -134,15 +134,13 @@ export class MemoryStorage implements StorageAdapter {
   async writeText(path: string, text: string): Promise<void> {
     this.record('writeText', path);
     await this.pause();
-    this.write(path, new TextEncoder().encode(text));
-    this.persist();
+    this.commit(path, () => this.write(path, new TextEncoder().encode(text)));
   }
 
   async writeBytes(path: string, bytes: Uint8Array): Promise<void> {
     this.record('writeBytes', path);
     await this.pause();
-    this.write(path, bytes.slice());
-    this.persist();
+    this.commit(path, () => this.write(path, bytes.slice()));
   }
 
   async exists(path: string): Promise<boolean> {
@@ -171,22 +169,23 @@ export class MemoryStorage implements StorageAdapter {
     this.record('mkdir', dir);
     await this.pause();
     const segments = segmentsOf(dir);
-    let key = '';
-    segments.forEach((segment, index) => {
-      key += `/${segment}`;
-      const node = this.nodes.get(key);
-      if (node === undefined) {
-        this.nodes.set(key, { kind: 'dir' });
-      } else if (node.kind === 'file') {
-        const isTarget = index === segments.length - 1;
-        throw new StorageError(
-          isTarget ? 'already_exists' : 'not_a_directory',
-          isTarget ? `A file already exists at ${dir}` : `Not a directory: ${key}`,
-          { path: dir },
-        );
-      }
+    this.commit(dir, () => {
+      let key = '';
+      segments.forEach((segment, index) => {
+        key += `/${segment}`;
+        const node = this.nodes.get(key);
+        if (node === undefined) {
+          this.nodes.set(key, { kind: 'dir' });
+        } else if (node.kind === 'file') {
+          const isTarget = index === segments.length - 1;
+          throw new StorageError(
+            isTarget ? 'already_exists' : 'not_a_directory',
+            isTarget ? `A file already exists at ${dir}` : `Not a directory: ${key}`,
+            { path: dir },
+          );
+        }
+      });
     });
-    this.persist();
   }
 
   async remove(path: string): Promise<void> {
@@ -197,10 +196,11 @@ export class MemoryStorage implements StorageAdapter {
     if (!this.nodes.has(key))
       throw new StorageError('not_found', `No such path: ${path}`, { path });
     const prefix = `${key}/`;
-    for (const nodeKey of [...this.nodes.keys()]) {
-      if (nodeKey === key || nodeKey.startsWith(prefix)) this.nodes.delete(nodeKey);
-    }
-    this.persist();
+    this.commit(path, () => {
+      for (const nodeKey of [...this.nodes.keys()]) {
+        if (nodeKey === key || nodeKey.startsWith(prefix)) this.nodes.delete(nodeKey);
+      }
+    });
   }
 
   async removeEmptyDir(path: string): Promise<void> {
@@ -218,8 +218,7 @@ export class MemoryStorage implements StorageAdapter {
       if (nodeKey.startsWith(prefix))
         throw new StorageError('not_empty', `Directory is not empty: ${path}`, { path });
     }
-    this.nodes.delete(key);
-    this.persist();
+    this.commit(path, () => this.nodes.delete(key));
   }
 
   join(...parts: string[]): string {
@@ -253,26 +252,48 @@ export class MemoryStorage implements StorageAdapter {
     }
   }
 
-  private persist(): void {
-    if (this.snapshot === undefined) return;
+  /**
+   * Runs `mutate` and, with a snapshot, writes the snapshot; a snapshot that is not written (over the limit, or
+   * `setItem` threw) takes the change back and rejects with `io`, as a failed write to disk does: the caller never
+   * sees a success the next page load would not show. Without a snapshot it is just `mutate`.
+   */
+  private commit(path: string, mutate: () => void): void {
+    const { snapshot } = this;
+    if (snapshot === undefined) {
+      mutate();
+      return;
+    }
+    const before = new Map(this.nodes);
+    mutate();
+    try {
+      this.persist(snapshot, path);
+    } catch (error) {
+      this.nodes.clear();
+      for (const [key, node] of before) this.nodes.set(key, node);
+      throw error;
+    }
+  }
+
+  private persist(
+    { store, key }: NonNullable<MemoryStorageOptions['snapshot']>,
+    path: string,
+  ): void {
     // Over the limit the old snapshot stays as it is, exactly as after a `setItem` that threw.
-    if (this.estimateSnapshotChars() > SNAPSHOT_MAX_CHARS) return;
+    if (this.estimateSnapshotChars() > SNAPSHOT_MAX_CHARS)
+      throw new StorageError('io', `Session snapshot is too large to save: ${path}`, { path });
     const nodes: SnapshotNode[] = [];
-    for (const [path, node] of this.nodes) {
+    for (const [nodePath, node] of this.nodes) {
       if (node.kind === 'dir') {
-        nodes.push({ path, kind: 'dir' });
+        nodes.push({ path: nodePath, kind: 'dir' });
       } else {
         node.encoded ??= toBase64(node.bytes);
-        nodes.push({ path, kind: 'file', data: node.encoded });
+        nodes.push({ path: nodePath, kind: 'file', data: node.encoded });
       }
     }
     try {
-      this.snapshot.store.setItem(
-        this.snapshot.key,
-        JSON.stringify({ version: SNAPSHOT_VERSION, nodes }),
-      );
-    } catch {
-      // Quota exceeded: the in-memory write already succeeded and stays the source of truth.
+      store.setItem(key, JSON.stringify({ version: SNAPSHOT_VERSION, nodes }));
+    } catch (cause) {
+      throw new StorageError('io', `Session snapshot was not saved: ${path}`, { path, cause });
     }
   }
 
