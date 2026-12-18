@@ -1,0 +1,372 @@
+// SSD-497 re-check 1 (tester, T-full): cases for the lead's decisions (A)-(G) of the SSD-465 return.
+// Expectations come from the decisions in the SSD-465 feed, architecture 3.2.2 / 3.2.5 / 3.2.6 and hand-computed
+// names; never from the code under test. NFC/NFD cases run on the real disk (NodeFsAdapter, macOS APFS).
+import { promises as fs } from 'node:fs';
+import path from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { StorageAdapter } from '../../../src/storage/adapter';
+import {
+  createSchema,
+  createProject,
+  deleteSchema,
+  loadContracts,
+  openProject,
+  saveContracts,
+  setAsideContracts,
+} from '../../../src/storage/projects';
+import type { Project } from '../../../src/storage/projects';
+import { ScriptedStorage } from '../../../src/storage/testing/scripted-storage';
+import { createBackend, type Backend } from '../support';
+
+const T0 = '2026-01-01T00:00:00.000Z';
+const T1 = '2026-12-18T10:20:30.456Z';
+const STAMP = '20261218T102030Z'; // hand-computed from T1 (3.2.2)
+const at = (iso: string) => ({ now: () => new Date(iso) });
+const NFC = 'café';
+const NFD = 'café';
+
+function ok<T>(r: { ok: true; value: T } | { ok: false; error: unknown }): T {
+  if (!r.ok) throw new Error(`expected ok, got ${JSON.stringify(r.error)}`);
+  return r.value;
+}
+function err(r: { ok: boolean }): { code: string; path?: string; schemaId?: string } {
+  if (r.ok) throw new Error(`expected error, got ${JSON.stringify(r)}`);
+  return (r as unknown as { error: { code: string; path?: string; schemaId?: string } }).error;
+}
+const cText = (schemaId: string, tag = '') =>
+  `{\n  "formatVersion": 1,\n  "schemaId": ${JSON.stringify(schemaId)},\n  "edges": {\n    "e_1": [\n      {\n        "id": "c_1",\n        "form": "http",\n        "method": "GET",\n        "path": "/x${tag}"\n      }\n    ]\n  }\n}\n`;
+const docOf = (schemaId: string, tag = 'n') =>
+  ({
+    formatVersion: 1,
+    schemaId,
+    edges: { e_1: [{ id: 'c_1', form: 'http', method: 'GET', path: `/x${tag}` }] },
+  }) as never;
+
+interface World {
+  a: StorageAdapter;
+  st: ScriptedStorage;
+  dir: string;
+  schemas: string;
+}
+const worlds: Backend[] = [];
+afterEach(async () => {
+  for (const b of worlds.splice(0)) await b.cleanup();
+});
+async function world(kind: 'memory' | 'disk'): Promise<World> {
+  let st!: ScriptedStorage;
+  const b = await createBackend(kind, (s) => (st = new ScriptedStorage(s)));
+  worlds.push(b);
+  const p = ok(await createProject(b.adapter, b.root, 'Proj', at(T0)));
+  return { a: b.adapter, st, dir: p.dir, schemas: b.adapter.join(p.dir, 'schemas') };
+}
+const pjPath = (w: World) => w.a.join(w.dir, 'project.json');
+/** Schemas made through the product, then their `file` fields rewritten by hand (a person or an agent). */
+async function projectWith(w: World, files: string[]): Promise<Project> {
+  let p = ok(await openProject(w.a, w.dir));
+  for (let i = 0; i < files.length; i++)
+    p = ok(await createSchema(w.a, p, `S${i}`, at(T0))).project;
+  const m = JSON.parse(await w.a.readText(pjPath(w)));
+  for (let i = 0; i < files.length; i++) {
+    const old = m.schemas[i].file as string;
+    const text = await w.a.readText(w.a.join(w.dir, old));
+    await w.a.remove(w.a.join(w.dir, old));
+    m.schemas[i].file = files[i];
+    const segs = files[i]!.split('/');
+    if (segs.length > 2) await w.a.mkdir(w.a.join(w.dir, ...segs.slice(0, -1)));
+    await w.a.writeText(w.a.join(w.dir, ...segs), text);
+  }
+  await w.a.writeText(pjPath(w), JSON.stringify(m, null, 2) + '\n');
+  return ok(await openProject(w.a, w.dir));
+}
+const names = async (w: World, dir = w.schemas) => (await w.a.list(dir)).map((e) => e.name).sort();
+const has = async (w: World, name: string) =>
+  (await names(w)).some(
+    (n) => n.normalize('NFC').toLowerCase() === name.normalize('NFC').toLowerCase(),
+  );
+const put = (w: World, name: string, text: string) =>
+  w.a.writeText(w.a.join(w.schemas, name), text);
+const raw = (w: World, name: string) => fs.writeFile(path.join(w.schemas, name), '');
+
+// ---------- (A) deleteSchema: a path held by a live schema (its file or its contractsFileOf) is never removed ----------
+for (const kind of ['memory', 'disk'] as const) {
+  describe(`[${kind}] (A) deleteSchema`, () => {
+    it('RA1 entries a.json + a: C belongs to "a" (no .json); deleting a.json keeps it', async () => {
+      const w = await world(kind);
+      const p = await projectWith(w, ['schemas/a.json', 'schemas/a']);
+      const live = p.manifest.schemas[1]!.id;
+      await put(w, 'a.contracts.json', cText(live));
+      expect(ok(await loadContracts(w.a, p, live)).kind).toBe('ours');
+      const after = ok(await deleteSchema(w.a, p, p.manifest.schemas[0]!.id, at(T1)));
+      expect(await names(w)).toEqual(['a', 'a.contracts.json']);
+      expect(ok(await loadContracts(w.a, after, live)).kind).toBe('ours');
+    });
+    it('RA1b entries a.json + a: C belongs to a.json; deleting "a" keeps it', async () => {
+      const w = await world(kind);
+      const p = await projectWith(w, ['schemas/a.json', 'schemas/a']);
+      const live = p.manifest.schemas[0]!.id;
+      await put(w, 'a.contracts.json', cText(live));
+      const after = ok(await deleteSchema(w.a, p, p.manifest.schemas[1]!.id, at(T1)));
+      expect(await names(w)).toEqual(['a.contracts.json', 'a.json']);
+      expect(ok(await loadContracts(w.a, after, live)).kind).toBe('ours');
+    });
+    it('RA4 control: the only schema a.json, its C is removed with it', async () => {
+      const w = await world(kind);
+      const p = await projectWith(w, ['schemas/a.json']);
+      await put(w, 'a.contracts.json', cText(p.manifest.schemas[0]!.id));
+      ok(await deleteSchema(w.a, p, p.manifest.schemas[0]!.id, at(T1)));
+      expect(await names(w)).toEqual([]);
+    });
+    it('RA5 control: a neighbour "b" that does not share the path does not keep a.contracts.json', async () => {
+      const w = await world(kind);
+      const p = await projectWith(w, ['schemas/a.json', 'schemas/b']);
+      await put(w, 'a.contracts.json', cText(p.manifest.schemas[0]!.id));
+      await put(w, 'b.contracts.json', cText(p.manifest.schemas[1]!.id));
+      ok(await deleteSchema(w.a, p, p.manifest.schemas[0]!.id, at(T1)));
+      expect(await names(w)).toEqual(['b', 'b.contracts.json']);
+    });
+  });
+}
+
+describe('[disk APFS] (A/E) deleteSchema by the NFC + case key', () => {
+  it('RA2 entries "schemas/A" + "schemas/a.json": deleting a.json keeps A.contracts.json (same file)', async () => {
+    const w = await world('disk');
+    const p = await projectWith(w, ['schemas/a.json', 'schemas/A']);
+    const live = p.manifest.schemas[1]!.id;
+    await put(w, 'A.contracts.json', cText(live));
+    const after = ok(await deleteSchema(w.a, p, p.manifest.schemas[0]!.id, at(T1)));
+    expect(await has(w, 'a.contracts.json')).toBe(true);
+    expect(ok(await loadContracts(w.a, after, live)).kind).toBe('ours');
+  });
+  it('RA3 entries café.json (NFC) + café (NFD): deleting the NFC one keeps the C of the NFD one', async () => {
+    const w = await world('disk');
+    const p = await projectWith(w, [`schemas/${NFC}.json`, `schemas/${NFD}`]);
+    const live = p.manifest.schemas[1]!.id;
+    await fs.writeFile(path.join(w.schemas, `${NFD}.contracts.json`), cText(live));
+    expect(ok(await loadContracts(w.a, p, live)).kind).toBe('ours');
+    const after = ok(await deleteSchema(w.a, p, p.manifest.schemas[0]!.id, at(T1)));
+    expect(await has(w, `${NFC}.contracts.json`)).toBe(true);
+    expect(ok(await loadContracts(w.a, after, live)).kind).toBe('ours');
+  });
+  it('RA3c control: café.json alone (NFC entry, NFD-named C on disk) — deletion removes its C', async () => {
+    const w = await world('disk');
+    const p = await projectWith(w, [`schemas/${NFC}.json`]);
+    await fs.writeFile(
+      path.join(w.schemas, `${NFD}.contracts.json`),
+      cText(p.manifest.schemas[0]!.id),
+    );
+    ok(await deleteSchema(w.a, p, p.manifest.schemas[0]!.id, at(T1)));
+    expect(await names(w)).toEqual([]);
+  });
+});
+
+// ---------- (E) cleanup at open by the NFC + case key ----------
+describe('[disk APFS] (E) openProject cleanup', () => {
+  it('RE2 entry NFD, C stored NFC: survives open', async () => {
+    const w = await world('disk');
+    const p = await projectWith(w, [`schemas/${NFD}.json`]);
+    const id = p.manifest.schemas[0]!.id;
+    await fs.writeFile(path.join(w.schemas, `${NFC}.contracts.json`), cText(id));
+    expect(ok(await loadContracts(w.a, p, id)).kind).toBe('ours');
+    const reopened = ok(await openProject(w.a, w.dir));
+    expect(ok(await loadContracts(w.a, reopened, id)).kind).toBe('ours');
+  });
+  it('RE3 control: C of a gone non-ASCII schema (no entry, no S) is removed', async () => {
+    const w = await world('disk');
+    await projectWith(w, ['schemas/keep.json']);
+    await fs.writeFile(path.join(w.schemas, `${NFD}.contracts.json`), cText('sch_gone'));
+    ok(await openProject(w.a, w.dir));
+    expect(await has(w, `${NFC}.contracts.json`)).toBe(false);
+    expect(await names(w)).toEqual(['keep.json']);
+  });
+  it('RE4 condition 4: S file "café.json" on disk in NFD (no entry), C named NFC -> kept', async () => {
+    const w = await world('disk');
+    await projectWith(w, ['schemas/keep.json']);
+    await raw(w, `${NFD}.json`);
+    await fs.writeFile(path.join(w.schemas, `${NFC}.contracts.json`), cText('sch_x'));
+    ok(await openProject(w.a, w.dir));
+    expect(await has(w, `${NFC}.contracts.json`)).toBe(true);
+  });
+  it('RE5 condition 4 by entry: entry points at "schemas/café.json" (NFD) while C is NFC "café.contracts.json" of another id -> kept', async () => {
+    const w = await world('disk');
+    await projectWith(w, [`schemas/${NFD}.json`]);
+    // the S file was written under NFD; remove nothing; C belongs to someone else -> still not removed (condition 2/3/4)
+    await fs.writeFile(path.join(w.schemas, `${NFC}.contracts.json`), cText('sch_other'));
+    ok(await openProject(w.a, w.dir));
+    expect(await has(w, `${NFC}.contracts.json`)).toBe(true);
+  });
+});
+
+// ---------- (D) createSchema never hands out a name whose C is the C of an entry ----------
+for (const kind of ['memory', 'disk'] as const) {
+  describe(`[${kind}] (D) createSchema`, () => {
+    for (const entry of ['schemas/orders', 'schemas/ORDERS', 'schemas/Orders.json']) {
+      it(`RD1 entry "${entry}": new "Orders" does not get orders.json`, async () => {
+        const w = await world(kind);
+        let p = await projectWith(w, [entry]);
+        p = ok(await createSchema(w.a, p, 'Orders', at(T1))).project;
+        const file = p.manifest.schemas[1]!.file;
+        expect(file.toLowerCase()).not.toBe('schemas/orders.json');
+        expect(file).toMatch(/^schemas\/orders-\d+\.json$/);
+      });
+    }
+    it('RD4 control: entry "schemas/other" -> new "Orders" gets schemas/orders.json', async () => {
+      const w = await world(kind);
+      let p = await projectWith(w, ['schemas/other']);
+      p = ok(await createSchema(w.a, p, 'Orders', at(T1))).project;
+      expect(p.manifest.schemas[1]!.file).toBe('schemas/orders.json');
+    });
+  });
+}
+
+// ---------- nested entry no longer reserves the top-level name: no loss of C ----------
+for (const kind of ['memory', 'disk'] as const) {
+  describe(`[${kind}] nested entry "schemas/sub/orders" vs new top-level "orders.json"`, () => {
+    it('RN1 both C live side by side through save, open, delete of either', async () => {
+      const w = await world(kind);
+      let p = await projectWith(w, ['schemas/sub/orders']);
+      const nested = p.manifest.schemas[0]!.id;
+      await w.a.writeText(w.a.join(w.schemas, 'sub', 'orders.contracts.json'), cText(nested, 'N'));
+      p = ok(await createSchema(w.a, p, 'Orders', at(T1))).project;
+      const top = p.manifest.schemas[1]!;
+      expect(top.file).toBe('schemas/orders.json');
+      ok(await saveContracts(w.a, p, top.id, docOf(top.id, 'T'), { kind: 'absent' }, at(T1)));
+      p = ok(await openProject(w.a, w.dir));
+      const ln = ok(await loadContracts(w.a, p, nested));
+      const lt = ok(await loadContracts(w.a, p, top.id));
+      expect([ln.kind, lt.kind]).toEqual(['ours', 'ours']);
+      expect(
+        (ln as unknown as { doc: { edges: { e_1: { path: string }[] } } }).doc.edges.e_1[0]!.path,
+      ).toBe('/xN');
+      // delete the top one: the nested C stays
+      const p2 = ok(await deleteSchema(w.a, p, top.id, at(T1)));
+      expect(ok(await loadContracts(w.a, p2, nested)).kind).toBe('ours');
+    });
+    it('RN2 delete the nested one: the top-level C stays', async () => {
+      const w = await world(kind);
+      let p = await projectWith(w, ['schemas/sub/orders']);
+      const nested = p.manifest.schemas[0]!.id;
+      p = ok(await createSchema(w.a, p, 'Orders', at(T1))).project;
+      const top = p.manifest.schemas[1]!.id;
+      p = ok(await saveContracts(w.a, p, top, docOf(top), { kind: 'absent' }, at(T1))).project;
+      ok(await deleteSchema(w.a, p, nested, at(T1)));
+      p = ok(await openProject(w.a, w.dir));
+      expect(ok(await loadContracts(w.a, p, top)).kind).toBe('ours');
+    });
+  });
+}
+
+// ---------- (B) schema_mismatch before any read or write ----------
+describe('(B) saveContracts schema_mismatch', () => {
+  for (const base of [
+    { kind: 'ours' },
+    { kind: 'absent' },
+    { kind: 'leftover', ownerId: 'sch_gone' },
+  ] as const) {
+    it(`RB1 base ${base.kind}: refused, the adapter log is empty, bytes unchanged`, async () => {
+      const w = await world('memory');
+      const p = await projectWith(w, ['schemas/a.json', 'schemas/b.json']);
+      const [a, b] = [p.manifest.schemas[0]!.id, p.manifest.schemas[1]!.id];
+      await put(w, 'a.contracts.json', cText(a));
+      const pj = await w.a.readText(pjPath(w));
+      w.st.log.length = 0;
+      const r = await saveContracts(w.a, p, a, docOf(b), base, at(T1));
+      const e = err(r);
+      expect(e.code).toBe('schema_mismatch');
+      expect(w.st.log).toEqual([]);
+      expect(await w.a.readText(w.a.join(w.schemas, 'a.contracts.json'))).toBe(cText(a));
+      expect(await w.a.readText(pjPath(w))).toBe(pj);
+      expect(await names(w)).toEqual(['a.contracts.json', 'a.json', 'b.json']);
+    });
+  }
+  it('RB2 control: the same document with the right id is written', async () => {
+    const w = await world('memory');
+    const p = await projectWith(w, ['schemas/a.json']);
+    const a = p.manifest.schemas[0]!.id;
+    w.st.log.length = 0;
+    ok(await saveContracts(w.a, p, a, docOf(a), { kind: 'ours' }, at(T1)));
+    expect(w.st.log.some((c) => c.op === 'writeText' && c.path.endsWith('a.contracts.json'))).toBe(
+      true,
+    );
+  });
+});
+
+// ---------- (C/F) newer version that appeared: refused; own version: copy + write (С-21) ----------
+describe('(C/F) saveContracts with a file that appeared', () => {
+  const newer = (id: string) => `{"formatVersion":2,"schemaId":${JSON.stringify(id)},"edges":{}}`;
+  async function setup() {
+    const w = await world('memory');
+    const p = await projectWith(w, ['schemas/a.json', 'schemas/b.json']);
+    return { w, p, a: p.manifest.schemas[0]!.id, b: p.manifest.schemas[1]!.id };
+  }
+  const cases = [
+    ['RC1 absent', { kind: 'absent' }, (a: string) => newer(a)],
+    [
+      'RC2 leftover (other owner)',
+      { kind: 'leftover', ownerId: 'sch_gone' },
+      (a: string) => newer(a),
+    ],
+    [
+      'RC2b leftover of the SAME owner in a newer version',
+      { kind: 'leftover', ownerId: 'sch_gone' },
+      () => newer('sch_gone'),
+    ],
+    [
+      'RC4 newer with an unknown body',
+      { kind: 'absent' },
+      () => '{"formatVersion":3,"whatever":[1,2]}',
+    ],
+  ] as const;
+  for (const [label, base, text] of cases) {
+    it(`${label}: newer_version, no copy, no write, project.json unchanged`, async () => {
+      const { w, p, a } = await setup();
+      const t = text(a);
+      await put(w, 'a.contracts.json', t);
+      const pj = await w.a.readText(pjPath(w));
+      const before = await names(w);
+      w.st.log.length = 0;
+      const e = err(await saveContracts(w.a, p, a, docOf(a), base, at(T1)));
+      expect(e.code).toBe('newer_version');
+      expect(w.st.log.filter((c) => c.op === 'writeText')).toEqual([]);
+      expect(await w.a.readText(w.a.join(w.schemas, 'a.contracts.json'))).toBe(t);
+      expect(await w.a.readText(pjPath(w))).toBe(pj);
+      expect(await names(w)).toEqual(before);
+    });
+  }
+  it('RC3 control: absent base, an own-version file of another live schema appeared -> copy (-free name) + write', async () => {
+    const { w, p, a, b } = await setup();
+    await put(w, 'a.contracts.json', cText(b, 'B'));
+    const r = ok(await saveContracts(w.a, p, a, docOf(a), { kind: 'absent' }, at(T1)));
+    expect(r.aside).toBe(w.a.join(w.schemas, `a.contracts.${STAMP}.bak.json`));
+    expect(await w.a.readText(r.aside!)).toBe(cText(b, 'B'));
+    expect(ok(await loadContracts(w.a, r.project, a)).kind).toBe('ours');
+  });
+  it('RC5 boundary formatVersion 1 with the same owner as leftover -> written without a copy', async () => {
+    const { w, p, a } = await setup();
+    await put(w, 'a.contracts.json', cText('sch_gone'));
+    const r = ok(
+      await saveContracts(w.a, p, a, docOf(a), { kind: 'leftover', ownerId: 'sch_gone' }, at(T1)),
+    );
+    expect(r.aside).toBeNull();
+    expect(ok(await loadContracts(w.a, r.project, a)).kind).toBe('ours');
+  });
+  it('RC6 setAsideContracts still refuses a newer file (no copy, no write)', async () => {
+    const { w, p, a } = await setup();
+    await put(w, 'a.contracts.json', newer(a));
+    const before = await names(w);
+    expect(err(await setAsideContracts(w.a, p, a, at(T1))).code).toBe('newer_version');
+    expect(await names(w)).toEqual(before);
+  });
+});
+
+// ---------- (G) the first suffixed copy name is -2 ----------
+describe('(G) copy names', () => {
+  it('RG1 saveContracts: base name taken (only it) -> exactly -2', async () => {
+    const w = await world('memory');
+    const p = await projectWith(w, ['schemas/a.json']);
+    const a = p.manifest.schemas[0]!.id;
+    await put(w, `a.contracts.${STAMP}.bak.json`, 'old');
+    await put(w, 'a.contracts.json', '{broken');
+    const r = ok(await saveContracts(w.a, p, a, docOf(a), { kind: 'absent' }, at(T1)));
+    expect(r.aside).toBe(w.a.join(w.schemas, `a.contracts.${STAMP}-2.bak.json`));
+  });
+});

@@ -1,0 +1,124 @@
+// SSD-497 (tester, T-full): independent cases for CT-06 (SSD-465). Expectations come from epic-plan ## CT-06,
+// architecture 3.2.2 / 3.2.5 / 3.2.6 / 7.6 and hand-computed names; never from the code under test.
+import { promises as fs } from 'node:fs';
+import path from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { StorageAdapter } from '../../../src/storage/adapter';
+import {
+  createProject,
+  createSchema,
+  deleteSchema,
+  loadContracts,
+  openProject,
+} from '../../../src/storage/projects';
+import type { Project } from '../../../src/storage/projects';
+import { createBackend, type Backend } from '../support';
+
+const T0 = '2026-01-01T00:00:00.000Z';
+const T1 = '2026-12-18T10:20:30.456Z';
+const at = (iso: string) => ({ now: () => new Date(iso) });
+
+function ok<T>(r: { ok: true; value: T } | { ok: false; error: unknown }): T {
+  if (!r.ok) throw new Error(`expected ok, got ${JSON.stringify(r.error)}`);
+  return r.value;
+}
+const cText = (schemaId: string, extra = '') =>
+  `{\n  "formatVersion": 1,\n  "schemaId": ${JSON.stringify(schemaId)},\n  "edges": {\n    "e_1": [\n      {\n        "id": "c_1",\n        "form": "http",\n        "method": "GET",\n        "path": "/x${extra}"\n      }\n    ]\n  }\n}\n`;
+
+interface World {
+  b: Backend;
+  a: StorageAdapter;
+  dir: string;
+  schemas: string;
+}
+const worlds: Backend[] = [];
+afterEach(async () => {
+  for (const b of worlds.splice(0)) await b.cleanup();
+});
+
+async function world(
+  kind: 'memory' | 'disk',
+  wrap?: (s: StorageAdapter) => StorageAdapter,
+): Promise<World> {
+  const b = await createBackend(kind, wrap);
+  worlds.push(b);
+  const p = ok(await createProject(b.adapter, b.root, 'Proj', at(T0)));
+  return { b, a: b.adapter, dir: p.dir, schemas: b.adapter.join(p.dir, 'schemas') };
+}
+
+async function manifest(
+  w: World,
+): Promise<{ schemas: Array<Record<string, unknown>> } & Record<string, unknown>> {
+  return JSON.parse(await w.a.readText(w.a.join(w.dir, 'project.json')));
+}
+async function writeManifestRaw(w: World, m: unknown): Promise<void> {
+  await w.a.writeText(w.a.join(w.dir, 'project.json'), JSON.stringify(m, null, 2) + '\n');
+}
+/** Adds schemas through the product, then rewrites their `file` fields by hand (as a person or agent would). */
+async function projectWith(
+  w: World,
+  files: string[],
+  writeS: boolean[] = files.map(() => true),
+): Promise<Project> {
+  let p = ok(await openProject(w.a, w.dir));
+  for (let i = 0; i < files.length; i++)
+    p = ok(await createSchema(w.a, p, `S${i}`, at(T0))).project;
+  const m = await manifest(w);
+  for (let i = 0; i < files.length; i++) {
+    const old = m.schemas[i]!.file as string;
+    const text = await w.a.readText(w.a.join(w.dir, old));
+    await w.a.remove(w.a.join(w.dir, old));
+    m.schemas[i]!.file = files[i];
+    if (writeS[i]) {
+      const segs = files[i]!.split('/');
+      if (segs.length > 2) await w.a.mkdir(w.a.join(w.dir, ...segs.slice(0, -1)));
+      await w.a.writeText(w.a.join(w.dir, ...segs), text);
+    }
+  }
+  await writeManifestRaw(w, m);
+  return ok(await openProject(w.a, w.dir));
+}
+const names = async (w: World, dir = w.schemas) => (await w.a.list(dir)).map((e) => e.name).sort();
+const put = (w: World, name: string, text: string) =>
+  w.a.writeText(w.a.join(w.schemas, name), text);
+
+for (const kind of ['memory', 'disk'] as const) {
+  describe(`[${kind}] witness K8.5`, () => {
+    it('K8.5 Q: deleting entry "schemas/foo" must not remove the C that is also contractsFileOf of live "schemas/foo.json"', async () => {
+      const w = await world(kind);
+      const p = await projectWith(w, ['schemas/foo', 'schemas/foo.json']);
+      const liveId = p.manifest.schemas[1]!.id;
+      await put(w, 'foo.contracts.json', cText(liveId));
+      const before = ok(await loadContracts(w.a, p, liveId));
+      expect(before.kind).toBe('ours');
+      const after = ok(await deleteSchema(w.a, p, p.manifest.schemas[0]!.id, at(T1)));
+      // openProject keeps this file (condition c); deleteSchema should not be less careful than the cleanup
+      expect((await names(w)).includes('foo.contracts.json')).toBe(true);
+      expect(ok(await loadContracts(w.a, after, liveId)).kind).toBe('ours');
+    });
+  });
+}
+
+describe('witness K7.5', () => {
+  it('K7.5 Q: entry "schemas/orders" (no .json) has C orders.contracts.json; a new "Orders" must not share it', async () => {
+    const w = await world('memory');
+    let p = await projectWith(w, ['schemas/orders']);
+    p = ok(await createSchema(w.a, p, 'Orders', at(T1))).project;
+    expect(p.manifest.schemas[1]!.file).not.toBe('schemas/orders.json');
+  });
+});
+
+describe('K6.8 Unicode normalisation on the real disk (macOS APFS)', () => {
+  it('entry "schemas/café.json" (NFC); C stored with an NFD name is the same file for the reader and must survive open', async () => {
+    const w = await world('disk');
+    const nfc = 'café';
+    const nfd = 'café';
+    const p = await projectWith(w, [`schemas/${nfc}.json`]);
+    const id = p.manifest.schemas[0]!.id;
+    await fs.writeFile(path.join(w.schemas, `${nfd}.contracts.json`), cText(id));
+    const before = ok(await loadContracts(w.a, p, id));
+    ok(await openProject(w.a, w.dir));
+    const after = ok(await loadContracts(w.a, p, id));
+    expect(after.kind).toBe(before.kind);
+  });
+});
