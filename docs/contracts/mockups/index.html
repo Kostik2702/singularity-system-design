@@ -32,6 +32,8 @@
         --on-accent: #0e1622;
         --danger: #ff8f8f;
         --success: #45c8b8;
+        --success-text: #45c8b8;
+        --accent-text: #5b9dff;
         --warning: #e8b33a;
         --n-client: #b39dff;
         --n-service: #45c8b8;
@@ -59,6 +61,8 @@
         --on-accent: #ffffff;
         --danger: #c62828;
         --success: #0c7f72;
+        --success-text: #0b7569;
+        --accent-text: #1c63d3;
         --warning: #8f5c00;
         --n-client: #6d4fd6;
         --n-service: #0e8f80;
@@ -824,7 +828,7 @@
         white-space: nowrap;
       }
       .tag.ok {
-        color: var(--success);
+        color: var(--success-text);
         border-color: color-mix(in srgb, var(--success) 45%, transparent);
       }
       .tag.err {
@@ -832,7 +836,7 @@
         border-color: color-mix(in srgb, var(--danger) 45%, transparent);
       }
       .tag.acc {
-        color: var(--accent);
+        color: var(--accent-text);
         border-color: color-mix(in srgb, var(--accent) 45%, transparent);
       }
       .empty {

@@ -21,7 +21,7 @@
 
 1. Тест-кейсы выводятся из критериев тикета и спецификации.
 2. Эталонные файлы в `tests/fixtures` пишутся руками по спецификации, а не получаются запуском кода.
-3. Формат проверяется вторым, независимым способом: файлы валидируются сгенерированной JSON Schema через Ajv, отдельно от проверки на Zod.
+3. Формат проверяется вторым, независимым способом: файлы валидируются сгенерированной JSON Schema через Ajv, отдельно от проверки на Zod. `schema/contracts.schema.json` строгая (решение владельца 18.12.2026): незнакомая форма контракта отвергается внешним валидатором; схема описывает текущую версию формата.
 4. Снимки (snapshot) без явных утверждений о содержимом не считаются тестом.
 5. Тест, который проверяет только то, что функцию вызвали, не считается тестом поведения.
 
@@ -31,19 +31,24 @@
 
 Элементы находятся по роли и видимому тексту. Там, где этого мало, код обязан ставить атрибуты:
 
-| Атрибут `data-testid`                                                                        | Где              |
-| -------------------------------------------------------------------------------------------- | ---------------- |
-| `projects-list`, `project-row`, `create-project`                                             | экран проектов   |
-| `schema-list`, `schema-item`, `create-schema`                                                | левая панель     |
-| `palette-item` + `data-node-type`                                                            | палитра узлов    |
-| `canvas`                                                                                     | лист             |
-| `canvas-node` + `data-node-id`, `data-node-type`, `data-selected`                            | узел на листе    |
-| `canvas-edge` + `data-edge-id`, `data-edge-type`                                             | связь на листе   |
-| `title-block`                                                                                | штамп            |
-| `inspector`, `inspector-name`, `inspector-type`, `inspector-description`, `inspector-delete` | панель свойств   |
-| `btn-undo`, `btn-redo`, `btn-save`, `btn-export`                                             | верхняя панель   |
-| `save-status` + `data-state` (`saved`, `dirty`, `saving`, `error`)                           | строка состояния |
-| `autosave-switch`, `node-count`, `edge-count`, `zoom-level`                                  | строка состояния |
+| Атрибут `data-testid`                                                                                        | Где                                       |
+| ------------------------------------------------------------------------------------------------------------ | ----------------------------------------- |
+| `projects-list`, `project-row`, `create-project`                                                             | экран проектов                            |
+| `schema-list`, `schema-item`, `create-schema`                                                                | левая панель                              |
+| `palette-item` + `data-node-type`                                                                            | палитра узлов                             |
+| `canvas`                                                                                                     | лист                                      |
+| `canvas-node` + `data-node-id`, `data-node-type`, `data-selected`                                            | узел на листе                             |
+| `canvas-edge` + `data-edge-id`, `data-edge-type`                                                             | связь на листе                            |
+| `title-block`                                                                                                | штамп                                     |
+| `inspector`, `inspector-name`, `inspector-type`, `inspector-description`, `inspector-delete`                 | панель свойств                            |
+| `btn-undo`, `btn-redo`, `btn-save`, `btn-export`                                                             | верхняя панель                            |
+| `save-status` + `data-state` (`saved`, `dirty`, `saving`, `error`)                                           | строка состояния                          |
+| `autosave-switch`, `node-count`, `edge-count`, `zoom-level`                                                  | строка состояния                          |
+| `contracts-entry` + `data-count`, `data-blocked`                                                             | кнопка входа в контракты (CT-09)          |
+| `contracts-view` + `data-level` (`list`, `detail`), `data-phase` (`unloaded`, `loading`, `ready`, `blocked`) | вид контрактов (CT-10)                    |
+| `contract-row` + `data-contract-id`, `contracts-placeholder`                                                 | список и заглушка вида контрактов (CT-10) |
+| `contracts-block` + `data-reason`                                                                            | панель блокировки вида контрактов (CT-10) |
+| `contract-detail` + `data-editing`                                                                           | деталь контракта (CT-10, CT-11)           |
 
 ## 5. Планы по этапам
 
