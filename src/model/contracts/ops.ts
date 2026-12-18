@@ -1,0 +1,483 @@
+import { current, isDraft, type Draft } from 'immer';
+import { isReservedId } from '../ids';
+import { ModelError } from '../ops/errors';
+import type { SchemaEdge } from '../schema/format';
+import type { ContractsFile } from './file';
+import {
+  directionFor,
+  isNamed,
+  isOwnKey,
+  isRecord,
+  memberOf,
+  queueEndOf,
+  queueGroupOf,
+  queueMembers,
+  sharedContent,
+  type QueueRole,
+} from './queue';
+import { requirementOf } from './required';
+import type { SchemaGraph } from './selection';
+import type { Contract } from './types';
+
+// Every operation is an Immer recipe body over the draft of the contracts document: `produce(doc, (d) => op(d, graph, args))`.
+// The schema (`graph`) is read only. All checks run before the first write, so a ModelError leaves the draft
+// untouched. A plain object works too (the tests of rejections use it). Ids come from the caller.
+//
+// A message of a queue exists as copies (3.1): a change of its shared content, of its name or of its channel is
+// written to every copy of the group found BEFORE the change (Р-03), inside the same recipe.
+
+/** Шаг пути: имя ключа, индекс или часть по id. */
+export type ContractPath = readonly (string | number | { id: string })[];
+
+type Raw = Record<string, unknown>;
+type Doc = Draft<ContractsFile>;
+type Container = Raw | unknown[];
+interface Link {
+  container: Container;
+  key: string | number;
+}
+
+const FORBIDDEN_KEYS: ReadonlySet<string> = new Set(['__proto__', 'constructor', 'prototype']);
+
+const plain = <T>(value: T): T => (isDraft(value) ? (current(value as Draft<T>) as T) : value);
+
+const clone = <T>(value: T): T =>
+  typeof value === 'object' && value !== null ? structuredClone(plain(value)) : value;
+
+const write = (link: Link, value: unknown): void => {
+  (link.container as Record<string | number, unknown>)[link.key] = value;
+};
+
+function assertEdge(graph: SchemaGraph, edgeId: string): SchemaEdge {
+  const edge = graph.edges.find((e) => e.id === edgeId);
+  if (edge === undefined) throw new ModelError('not_found', `Edge "${edgeId}" not found`);
+  if (isReservedId(edgeId)) throw new ModelError('invalid_id', `Id "${edgeId}" is not allowed`);
+  return edge;
+}
+
+const listOf = (doc: Doc, edgeId: string): unknown[] | undefined =>
+  Object.hasOwn(doc.edges, edgeId) ? (doc.edges[edgeId] as unknown[]) : undefined;
+
+interface Found {
+  list: unknown[];
+  index: number;
+  raw: Raw;
+  link: Link;
+}
+
+function findContract(doc: Doc, edgeId: string, contractId: string): Found {
+  const list = listOf(doc, edgeId);
+  const index = list?.findIndex((c) => isRecord(c) && c['id'] === contractId) ?? -1;
+  if (list === undefined || index < 0) {
+    throw new ModelError(
+      'contract_not_found',
+      `Contract "${contractId}" not found on edge "${edgeId}"`,
+    );
+  }
+  return { list, index, raw: list[index] as Raw, link: { container: list, key: index } };
+}
+
+function assertNewId(taken: readonly unknown[], id: unknown, what: string): void {
+  if (typeof id !== 'string' || id === '' || isReservedId(id)) {
+    throw new ModelError('invalid_id', `Id of the ${what} is not allowed`);
+  }
+  if (taken.some((c) => isRecord(c) && c['id'] === id)) {
+    throw new ModelError('duplicate_id', `Id "${id}" is already taken`);
+  }
+}
+
+function assertIndex(to: unknown, length: number): asserts to is number {
+  if (typeof to !== 'number' || !Number.isInteger(to) || to < 0 || to >= length) {
+    throw new ModelError('invalid_position', `Position ${String(to)} is outside 0…${length - 1}`);
+  }
+}
+
+const invalidPath = (why: string): ModelError => new ModelError('invalid_path', why);
+
+/** A group of copies: an Async message on an edge with exactly one Queue end. */
+const isQueueMember = (graph: SchemaGraph, edge: SchemaEdge, raw: unknown): boolean =>
+  memberOf(edge, queueEndOf(graph, edge), raw) !== null;
+
+type Walk =
+  { found: true; node: unknown; link: Link } | { found: false; holder: Raw; creates: string[] };
+
+/**
+ * Follows `steps` from a contract. A key that does not exist yet ends the walk with the keys to create (all
+ * the steps after it must be keys too). Anything that cannot be followed is `invalid_path`; a part id that is
+ * not there is `part_not_found`.
+ */
+function walk(root: Raw, rootLink: Link, steps: ContractPath): Walk {
+  let node: unknown = root;
+  let link = rootLink;
+  for (let i = 0; i < steps.length; i++) {
+    const step = steps[i]!;
+    if (typeof step === 'string') {
+      if (!isRecord(node)) throw invalidPath(`"${step}" is not a key of a list or a text`);
+      if (FORBIDDEN_KEYS.has(step)) throw invalidPath(`The key "${step}" is not allowed`);
+      if (!Object.hasOwn(node, step)) {
+        const rest = steps.slice(i + 1);
+        for (const r of rest) {
+          if (typeof r !== 'string' || FORBIDDEN_KEYS.has(r)) {
+            throw typeof r === 'object'
+              ? new ModelError('part_not_found', `Part "${r.id}" is not there`)
+              : invalidPath('A missing block has no items to step into');
+          }
+        }
+        return { found: false, holder: node, creates: [step, ...(rest as string[])] };
+      }
+      link = { container: node, key: step };
+      node = node[step];
+    } else if (typeof step === 'number') {
+      if (!Array.isArray(node) || !Number.isInteger(step) || step < 0 || step >= node.length) {
+        throw invalidPath(`Index ${step} is not an item of the list`);
+      }
+      link = { container: node, key: step };
+      node = node[step];
+    } else {
+      if (!Array.isArray(node)) throw invalidPath('A part id is looked up in a list');
+      const at = node.findIndex((p) => isRecord(p) && p['id'] === step.id);
+      if (at < 0) throw new ModelError('part_not_found', `Part "${step.id}" is not there`);
+      link = { container: node, key: at };
+      node = node[at];
+    }
+  }
+  return { found: true, node, link };
+}
+
+/** Roots to write to: the contract itself, or every copy of its group when the key is shared content (Р-03). */
+function affectedRoots(
+  doc: Doc,
+  graph: SchemaGraph,
+  edgeId: string,
+  contractId: string,
+  topKey: string,
+): Found[] {
+  const own = findContract(doc, edgeId, contractId);
+  const shared = !isOwnKey(topKey) || topKey === 'name' || topKey === 'channel';
+  if (!shared) return [own];
+  const group = queueGroupOf(graph, plain(doc) as ContractsFile, edgeId, contractId);
+  if (group === null || group.copies.length < 2) return [own];
+  const roots = group.copies.map((c) => findContract(doc, c.edgeId, c.contractId));
+  return roots.filter((r, i) => roots.findIndex((o) => o.raw === r.raw) === i);
+}
+
+function assertRootPath(path: ContractPath): string {
+  const first = path[0];
+  if (typeof first !== 'string') throw invalidPath('A path starts with a key of the contract');
+  return first;
+}
+
+/** Adds a contract to an edge: at the end, or right after `after` (a contract id). */
+export function addContract(
+  file: ContractsFile,
+  graph: SchemaGraph,
+  a: { edgeId: string; contract: Contract; after?: string },
+): void {
+  const draft = file as Doc;
+  assertEdge(graph, a.edgeId);
+  const list = listOf(draft, a.edgeId);
+  assertNewId(list ?? [], a.contract.id, 'contract');
+  let at = list?.length ?? 0;
+  if (a.after !== undefined) {
+    const after = list?.findIndex((c) => isRecord(c) && c['id'] === a.after) ?? -1;
+    if (after < 0) {
+      throw new ModelError('contract_not_found', `Contract "${a.after}" not found on the edge`);
+    }
+    at = after + 1;
+  }
+  const added = clone(a.contract);
+  if (list === undefined) draft.edges[a.edgeId] = [added];
+  else list.splice(at, 0, added);
+}
+
+/**
+ * Sets the value at a path inside a contract. `''` or `undefined` removes an optional key (А-06: the text is not
+ * trimmed); a required key of the form or of a part (`required.ts`) keeps `''`, so the contract stays readable;
+ * a required key that takes no text (a direction, the first message of a WebSocket) cannot be cleared: `invalid_path`.
+ * The last step is a key, and not `id`; `form` of the contract is never written. A block or an object on the way
+ * that does not exist yet is created. Shared content, name and channel of a queue message go to the whole group.
+ */
+export function setContractValue(
+  file: ContractsFile,
+  graph: SchemaGraph,
+  a: { edgeId: string; contractId: string; path: ContractPath; value: unknown },
+): void {
+  const draft = file as Doc;
+  assertEdge(graph, a.edgeId);
+  const top = assertRootPath(a.path);
+  const key = a.path[a.path.length - 1];
+  if (typeof key !== 'string' || key === 'id' || FORBIDDEN_KEYS.has(key)) {
+    throw invalidPath('The last step of the path is a key other than "id"');
+  }
+  if (a.path.length === 1 && key === 'form') throw invalidPath('The form of a contract is not set');
+  const form = findContract(draft, a.edgeId, a.contractId).raw['form'];
+  const parent = a.path.slice(0, -1);
+  const blank = a.value === undefined || a.value === '';
+  const requirement = blank ? requirementOf(form, parent, key) : null;
+  if (requirement === 'other') throw invalidPath(`The required key "${key}" cannot be cleared`);
+  const required = requirement === 'text';
+  const remove = blank && !required;
+  const value = required ? '' : a.value;
+  const writes = affectedRoots(draft, graph, a.edgeId, a.contractId, top).map((r) => {
+    const w = walk(r.raw, r.link, parent);
+    if (w.found) {
+      const node = w.node;
+      if (!isRecord(node)) throw invalidPath('The value is set inside an object');
+      if (remove) {
+        if (!Object.hasOwn(node, key)) return () => {};
+        // The object is replaced by a copy without the key: the reverse patch then restores the order of the keys.
+        return () => {
+          write(w.link, Object.fromEntries(Object.entries(plain(node)).filter(([k]) => k !== key)));
+        };
+      }
+      return () => {
+        node[key] = clone(value);
+      };
+    }
+    if (remove) return () => {};
+    return () => {
+      let cur = w.holder;
+      for (const k of w.creates) {
+        cur[k] = {};
+        cur = cur[k] as Raw;
+      }
+      cur[key] = clone(value);
+    };
+  });
+  for (const w of writes) w();
+}
+
+/** Removes the contract from the edge; the key of the edge goes with the last one. A message of a queue loses only this copy (FR-73). */
+export function removeContract(
+  file: ContractsFile,
+  graph: SchemaGraph,
+  a: { edgeId: string; contractId: string },
+): void {
+  const draft = file as Doc;
+  assertEdge(graph, a.edgeId);
+  const { list, index } = findContract(draft, a.edgeId, a.contractId);
+  if (list.length === 1) delete draft.edges[a.edgeId];
+  else list.splice(index, 1);
+}
+
+/**
+ * A copy right after the source with a new id (FR-126). The title becomes `<title> <titleSuffix>` (no title, no
+ * change; S-21.2); a message of a queue also gets `<name><queueNameSuffix>`, a new message of the queue (FR-127).
+ */
+export function duplicateContract(
+  file: ContractsFile,
+  graph: SchemaGraph,
+  a: {
+    edgeId: string;
+    contractId: string;
+    newId: string;
+    titleSuffix: string;
+    queueNameSuffix: string;
+  },
+): void {
+  const draft = file as Doc;
+  const edge = assertEdge(graph, a.edgeId);
+  const { list, index, raw } = findContract(draft, a.edgeId, a.contractId);
+  assertNewId(list, a.newId, 'copy');
+  const copy = structuredClone(plain(raw));
+  copy['id'] = a.newId;
+  const title = copy['title'];
+  if (typeof title === 'string' && title !== '') copy['title'] = `${title} ${a.titleSuffix}`;
+  if (isQueueMember(graph, edge, copy)) {
+    const name = copy['name'];
+    // A message without a name is in no group: the copy needs no suffix to stay out of the group of the source.
+    if (typeof name === 'string' && isNamed(name)) copy['name'] = `${name}${a.queueNameSuffix}`;
+  }
+  list.splice(index + 1, 0, copy);
+}
+
+/** Moves the contract to the index `to` of the list of its edge (FR-128). */
+export function moveContract(
+  file: ContractsFile,
+  graph: SchemaGraph,
+  a: { edgeId: string; contractId: string; to: number },
+): void {
+  const draft = file as Doc;
+  assertEdge(graph, a.edgeId);
+  const { list, index } = findContract(draft, a.edgeId, a.contractId);
+  assertIndex(a.to, list.length);
+  if (a.to === index) return;
+  const [item] = list.splice(index, 1);
+  list.splice(a.to, 0, item);
+}
+
+/** Where a part operation writes: the list at the end of the path of one contract. */
+type ListTarget = { list: unknown[] } | { holder: Raw; creates: string[] };
+
+function listTarget(r: Found, path: ContractPath): ListTarget {
+  const w = walk(r.raw, r.link, path);
+  if (!w.found) return { holder: w.holder, creates: w.creates };
+  if (!Array.isArray(w.node)) throw invalidPath('The path does not lead to a list of parts');
+  return { list: w.node };
+}
+
+function partRoots(
+  draft: Doc,
+  graph: SchemaGraph,
+  a: { edgeId: string; contractId: string; path: ContractPath },
+): { targets: ListTarget[] } {
+  assertEdge(graph, a.edgeId);
+  const top = assertRootPath(a.path);
+  const roots = affectedRoots(draft, graph, a.edgeId, a.contractId, top);
+  return { targets: roots.map((r) => listTarget(r, a.path)) };
+}
+
+const partIndex = (list: readonly unknown[], partId: string): number =>
+  list.findIndex((p) => isRecord(p) && p['id'] === partId);
+
+/** Adds a part (a field, a response, an error, a reply) at the end of the list at the path; a missing list is created. */
+export function addContractPart(
+  file: ContractsFile,
+  graph: SchemaGraph,
+  a: { edgeId: string; contractId: string; path: ContractPath; part: { id: string } },
+): void {
+  const draft = file as Doc;
+  const { targets } = partRoots(draft, graph, a);
+  const writes = targets.map((t) => {
+    if ('list' in t) assertNewId(t.list, a.part.id, 'part');
+    else assertNewId([], a.part.id, 'part');
+    return () => {
+      if ('list' in t) {
+        t.list.push(clone(a.part));
+        return;
+      }
+      let cur = t.holder;
+      for (const k of t.creates.slice(0, -1)) {
+        cur[k] = {};
+        cur = cur[k] as Raw;
+      }
+      cur[t.creates[t.creates.length - 1]!] = [clone(a.part)];
+    };
+  });
+  for (const w of writes) w();
+}
+
+/** Removes the part with the id from the list at the path (FR-33). */
+export function removeContractPart(
+  file: ContractsFile,
+  graph: SchemaGraph,
+  a: { edgeId: string; contractId: string; path: ContractPath; partId: string },
+): void {
+  const draft = file as Doc;
+  const { targets } = partRoots(draft, graph, a);
+  const writes = targets.map((t) => {
+    const at = 'list' in t ? partIndex(t.list, a.partId) : -1;
+    if (!('list' in t) || at < 0) {
+      throw new ModelError('part_not_found', `Part "${a.partId}" is not there`);
+    }
+    return () => {
+      t.list.splice(at, 1);
+    };
+  });
+  for (const w of writes) w();
+}
+
+/** Moves the part with the id to the index `to` of its list (FR-40). */
+export function moveContractPart(
+  file: ContractsFile,
+  graph: SchemaGraph,
+  a: { edgeId: string; contractId: string; path: ContractPath; partId: string; to: number },
+): void {
+  const draft = file as Doc;
+  const { targets } = partRoots(draft, graph, a);
+  const writes = targets.map((t) => {
+    const at = 'list' in t ? partIndex(t.list, a.partId) : -1;
+    if (!('list' in t) || at < 0) {
+      throw new ModelError('part_not_found', `Part "${a.partId}" is not there`);
+    }
+    assertIndex(a.to, t.list.length);
+    return () => {
+      if (a.to === at) return;
+      const [part] = t.list.splice(at, 1);
+      t.list.splice(a.to, 0, part);
+    };
+  });
+  for (const w of writes) w();
+}
+
+/** Content that counts as nothing: no value, a blank text, an empty list or object (FR-71 «без собственного содержимого»). */
+function isBlank(value: unknown): boolean {
+  if (value === undefined || value === null) return true;
+  if (typeof value === 'string') return value.trim() === '';
+  if (Array.isArray(value)) return value.length === 0;
+  return isRecord(value) && Object.values(value).every(isBlank);
+}
+
+/**
+ * FR-71: a message of a queue without content of its own takes the content of an existing message of the queue
+ * with the same channel and name (the first copy that has any). Nothing happens when the message has content of
+ * its own (the warning stays, nothing is overwritten), when there is no such message, when the message has no
+ * name (it is in no group), or when the contract is not a message of a queue.
+ */
+export function joinQueueMessage(
+  file: ContractsFile,
+  graph: SchemaGraph,
+  a: { edgeId: string; contractId: string },
+): void {
+  const draft = file as Doc;
+  const edge = assertEdge(graph, a.edgeId);
+  const found = findContract(draft, a.edgeId, a.contractId);
+  const doc = plain(draft) as ContractsFile;
+  const mine = memberOf(edge, queueEndOf(graph, edge), plain(found.raw));
+  if (mine === null || !isNamed(mine.name)) return;
+  if (!Object.values(sharedContent(mine.raw)).every(isBlank)) return;
+  const queueId = mine.queueEnd === 'from' ? edge.from.node : edge.to.node;
+  const source = queueMembers(graph, doc, queueId).find(
+    (m) =>
+      m.channel === mine.channel &&
+      m.name === mine.name &&
+      !(m.copy.edgeId === a.edgeId && m.copy.contractId === a.contractId) &&
+      !Object.values(sharedContent(m.raw)).every(isBlank),
+  );
+  if (source === undefined) return;
+  const own = Object.entries(mine.raw).filter(([k]) => isOwnKey(k));
+  write(found.link, { ...Object.fromEntries(own), ...clone(sharedContent(source.raw)) });
+}
+
+/**
+ * FR-72: a new message on the edge with the content of an existing message of the same queue, written on the
+ * edge `source.edgeId` (another edge of the queue). The role gives the direction by the arrow of the edge; the
+ * responsibility is left empty (it is the participant's own).
+ */
+export function attachQueueMessage(
+  file: ContractsFile,
+  graph: SchemaGraph,
+  a: {
+    edgeId: string;
+    newId: string;
+    source: { edgeId: string; contractId: string };
+    role: QueueRole;
+  },
+): void {
+  const draft = file as Doc;
+  const edge = assertEdge(graph, a.edgeId);
+  const queueEnd = queueEndOf(graph, edge);
+  if (queueEnd === null) {
+    throw new ModelError('not_found', `Edge "${a.edgeId}" does not have exactly one Queue end`);
+  }
+  const queueId = queueEnd === 'from' ? edge.from.node : edge.to.node;
+  const sourceEdge = assertEdge(graph, a.source.edgeId);
+  const found = findContract(draft, a.source.edgeId, a.source.contractId);
+  const source = memberOf(sourceEdge, queueEndOf(graph, sourceEdge), plain(found.raw));
+  const sourceQueue = source?.queueEnd === 'from' ? sourceEdge.from.node : sourceEdge.to.node;
+  // A message without a name shares nothing with anyone: there is no message to attach to.
+  if (source === null || sourceQueue !== queueId || !isNamed(source.name)) {
+    throw new ModelError(
+      'contract_not_found',
+      `Contract "${a.source.contractId}" is not a message of the queue "${queueId}"`,
+    );
+  }
+  const list = listOf(draft, a.edgeId);
+  assertNewId(list ?? [], a.newId, 'message');
+  const created: Raw = { id: a.newId, form: 'async', name: source.name };
+  if (typeof source.raw['channel'] === 'string') created['channel'] = source.raw['channel'];
+  created['direction'] = directionFor(a.role, queueEnd);
+  Object.assign(created, clone(sharedContent(source.raw)));
+  if (list === undefined) draft.edges[a.edgeId] = [created];
+  else list.push(created);
+}

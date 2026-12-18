@@ -1,0 +1,1162 @@
+import { applyPatches, enablePatches, produceWithPatches, type Draft } from 'immer';
+import { describe, expect, it } from 'vitest';
+import { ModelError, type ModelErrorCode } from '../ops/errors';
+import type { SchemaEdge, SchemaNode } from '../schema/format';
+import { emptyContractsFile, type ContractsFile } from './file';
+import {
+  addContract,
+  addContractPart,
+  attachQueueMessage,
+  duplicateContract,
+  joinQueueMessage,
+  moveContract,
+  moveContractPart,
+  removeContract,
+  removeContractPart,
+  setContractValue,
+} from './ops';
+import { queueMessages } from './queue';
+import type { SchemaGraph } from './selection';
+import type { Contract } from './types';
+
+enablePatches();
+
+const node = (id: string, type: string): SchemaNode => ({ id, type, name: id });
+const edge = (id: string, type: string, from: string, to: string): SchemaEdge => ({
+  id,
+  type,
+  from: { node: from },
+  to: { node: to },
+});
+
+function deepFreeze<T>(value: T): T {
+  if (typeof value === 'object' && value !== null && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    for (const v of Object.values(value)) deepFreeze(v);
+  }
+  return value;
+}
+
+/** Frozen: an operation that wrote to the schema would throw. */
+const graph: SchemaGraph = deepFreeze({
+  nodes: [
+    node('order', 'service'),
+    node('billing', 'service'),
+    node('pay', 'service'),
+    node('orders', 'queue'),
+    node('audit', 'queue'),
+  ],
+  edges: [
+    edge('out', 'async', 'order', 'orders'),
+    edge('in', 'async', 'orders', 'billing'),
+    edge('pay', 'http', 'pay', 'orders'),
+    edge('elsewhere', 'async', 'order', 'audit'),
+    edge('plain', 'async', 'order', 'billing'),
+    edge('web', 'http', 'order', 'billing'),
+  ],
+});
+
+type Doc = Draft<ContractsFile>;
+type Op = (d: Doc) => void;
+
+const field = (id: string, name = id) => ({ id, name, type: 'string' });
+const msg = (id: string, name: string, direction: string, extra: Record<string, unknown> = {}) => ({
+  id,
+  form: 'async',
+  name,
+  direction,
+  ...extra,
+});
+const http = (id: string, extra: Record<string, unknown> = {}) => ({
+  id,
+  form: 'http',
+  method: 'GET',
+  path: '/x',
+  ...extra,
+});
+const docOf = (edges: Record<string, unknown[]>): ContractsFile =>
+  deepFreeze({ ...emptyContractsFile('sch_1'), edges });
+
+/** The text the writer would produce for the edges: `edges` by id in code units, as the serializer writes them (3.2.3). */
+const fileText = (doc: ContractsFile): string =>
+  JSON.stringify({
+    ...doc,
+    edges: Object.fromEntries(Object.entries(doc.edges).sort(([a], [b]) => (a < b ? -1 : 1))),
+  });
+
+/**
+ * Runs the recipe and checks the reverse patches against the source byte for byte and the forward patches against
+ * the result. Byte for byte means `JSON.stringify` of the document; the one exception is the key of an edge that goes
+ * with its last contract: Immer puts it back at the end of `edges`, whose order the writer does not keep, so there the
+ * text is compared in the order of the file.
+ */
+function run(doc: ContractsFile, op: Op) {
+  const [next, patches, inverse] = produceWithPatches(doc, op);
+  const back = applyPatches(next, inverse);
+  expect(fileText(back)).toBe(fileText(doc));
+  if (Object.keys(next.edges).length >= Object.keys(doc.edges).length) {
+    expect(JSON.stringify(back)).toBe(JSON.stringify(doc));
+  }
+  expect(JSON.stringify(applyPatches(doc, patches))).toBe(JSON.stringify(next));
+  return next;
+}
+
+/** The error is a ModelError with the code, raised before the first write: in a recipe and on a plain object. */
+function expectRejected(doc: ContractsFile, code: ModelErrorCode, op: Op) {
+  const before = JSON.stringify(doc);
+  let caught: unknown;
+  try {
+    produceWithPatches(doc, op);
+  } catch (e) {
+    caught = e;
+  }
+  expect(caught).toBeInstanceOf(ModelError);
+  expect((caught as ModelError).code).toBe(code);
+  const plain = structuredClone(doc) as Doc;
+  expect(() => op(plain)).toThrow(ModelError);
+  expect(JSON.stringify(plain)).toBe(before);
+  expect(JSON.stringify(doc)).toBe(before);
+}
+
+const list = (doc: ContractsFile, edgeId: string) => doc.edges[edgeId] as Record<string, unknown>[];
+const idsOf = (doc: ContractsFile, edgeId: string) => list(doc, edgeId).map((c) => c['id']);
+
+describe('addContract', () => {
+  const doc = docOf({ web: [http('a'), http('b')] });
+  const added = http('n') as unknown as Contract;
+
+  it('appends to the list; the first contract of an edge creates its key', () => {
+    expect(
+      idsOf(
+        run(doc, (d) => addContract(d, graph, { edgeId: 'web', contract: added })),
+        'web',
+      ),
+    ).toEqual(['a', 'b', 'n']);
+    const first = run(doc, (d) => addContract(d, graph, { edgeId: 'plain', contract: added }));
+    expect(idsOf(first, 'plain')).toEqual(['n']);
+  });
+
+  it('after a contract: right behind it', () => {
+    const next = run(doc, (d) =>
+      addContract(d, graph, { edgeId: 'web', contract: added, after: 'a' }),
+    );
+    expect(idsOf(next, 'web')).toEqual(['a', 'n', 'b']);
+  });
+
+  it('stores a copy: the object of the caller stays as it is', () => {
+    const mine = http('n');
+    run(doc, (d) =>
+      addContract(d, graph, { edgeId: 'web', contract: mine as unknown as Contract }),
+    );
+    expect(Object.isFrozen(mine)).toBe(false);
+  });
+
+  it('rejects an unknown edge, an unknown "after", a taken, empty and reserved id', () => {
+    expectRejected(doc, 'not_found', (d) =>
+      addContract(d, graph, { edgeId: 'ghost', contract: added }),
+    );
+    expectRejected(doc, 'contract_not_found', (d) =>
+      addContract(d, graph, { edgeId: 'web', contract: added, after: 'zz' }),
+    );
+    expectRejected(doc, 'duplicate_id', (d) =>
+      addContract(d, graph, { edgeId: 'web', contract: http('a') as unknown as Contract }),
+    );
+    for (const id of ['', '__proto__', 'constructor']) {
+      expectRejected(doc, 'invalid_id', (d) =>
+        addContract(d, graph, { edgeId: 'web', contract: http(id) as unknown as Contract }),
+      );
+    }
+  });
+
+  it('the same id on another edge is fine', () => {
+    const next = run(doc, (d) =>
+      addContract(d, graph, { edgeId: 'plain', contract: http('a') as unknown as Contract }),
+    );
+    expect(idsOf(next, 'plain')).toEqual(['a']);
+  });
+});
+
+describe('setContractValue', () => {
+  const doc = docOf({
+    web: [
+      http('a', {
+        title: 'Old',
+        description: 'd',
+        body: [field('f1'), field('f2')],
+        responses: [{ id: 'r1', status: 200, headers: [field('h1')] }],
+      }),
+    ],
+  });
+  const set = (path: (string | number | { id: string })[], value: unknown, d: Doc) =>
+    setContractValue(d, graph, { edgeId: 'web', contractId: 'a', path, value });
+
+  it('replaces and adds a value, nothing is trimmed (А-06)', () => {
+    const next = run(doc, (d) => set(['title'], '  New \n', d));
+    expect(list(next, 'web')[0]!['title']).toBe('  New \n');
+    const added = run(doc, (d) => set(['example'], '{"a": 1}\n\n', d));
+    expect(list(added, 'web')[0]!['example']).toBe('{"a": 1}\n\n');
+  });
+
+  it('an empty string and undefined remove the key; the order of the other keys stays (reverse patch is exact)', () => {
+    for (const value of ['', undefined]) {
+      const next = run(doc, (d) => set(['title'], value, d));
+      expect(Object.keys(list(next, 'web')[0]!)).not.toContain('title');
+    }
+  });
+
+  it('a required key of the form keeps an empty text instead of losing the key (7.4)', () => {
+    const doc2 = docOf({ web: [http('a', { body: [field('f1')] })] });
+    for (const value of ['', undefined]) {
+      const path = run(doc2, (d) => set(['path'], value, d));
+      expect(list(path, 'web')[0]).toEqual(http('a', { path: '', body: [field('f1')] }));
+      expect(Object.keys(list(path, 'web')[0]!)).toEqual(Object.keys(list(doc2, 'web')[0]!));
+      const part = run(doc2, (d) => set(['body', { id: 'f1' }, 'name'], value, d));
+      expect((list(part, 'web')[0]!['body'] as unknown[])[0]).toEqual({
+        id: 'f1',
+        name: '',
+        type: 'string',
+      });
+    }
+    const method = run(doc2, (d) => set(['method'], '', d));
+    expect(list(method, 'web')[0]!['method']).toBe('');
+  });
+
+  it('a required key that is not there yet is written as an empty text; a key the form does not know is removed', () => {
+    const noPath = docOf({ web: [{ id: 'a', form: 'http', method: 'GET' }] });
+    expect(
+      list(
+        run(noPath, (d) => set(['path'], '', d)),
+        'web',
+      )[0],
+    ).toEqual({
+      id: 'a',
+      form: 'http',
+      method: 'GET',
+      path: '',
+    });
+    const extra = docOf({ web: [http('a', { 'x-extra': 'v', body: [field('f1')] })] });
+    expect(
+      Object.keys(
+        list(
+          run(extra, (d) => set(['x-extra'], '', d)),
+          'web',
+        )[0]!,
+      ),
+    ).not.toContain('x-extra');
+    const unknownForm = docOf({ web: [{ id: 'a', form: 'future', name: 'n' }] });
+    expect(
+      Object.keys(
+        list(
+          run(unknownForm, (d) => set(['name'], '', d)),
+          'web',
+        )[0]!,
+      ),
+    ).toEqual(['id', 'form']);
+  });
+
+  it('a required key that takes no text cannot be cleared: invalid_path, nothing is written', () => {
+    const doc3 = docOf({
+      out: [msg('a', 'M', 'forward')],
+      web: [{ id: 'w', form: 'websocket', message: { name: 'ping', direction: 'forward' } }],
+    });
+    for (const value of ['', undefined]) {
+      expectRejected(doc3, 'invalid_path', (d) =>
+        setContractValue(d, graph, { edgeId: 'out', contractId: 'a', path: ['direction'], value }),
+      );
+      expectRejected(doc3, 'invalid_path', (d) =>
+        setContractValue(d, graph, { edgeId: 'web', contractId: 'w', path: ['message'], value }),
+      );
+      expectRejected(doc3, 'invalid_path', (d) =>
+        setContractValue(d, graph, {
+          edgeId: 'web',
+          contractId: 'w',
+          path: ['message', 'direction'],
+          value,
+        }),
+      );
+    }
+    const set3 = run(doc3, (d) =>
+      setContractValue(d, graph, {
+        edgeId: 'out',
+        contractId: 'a',
+        path: ['direction'],
+        value: 'backward',
+      }),
+    );
+    expect(list(set3, 'out')[0]!['direction']).toBe('backward');
+  });
+
+  it('the form of a contract and the id are never written; "form" deeper in a contract is a key like any other', () => {
+    for (const value of ['async', '', undefined, 'http']) {
+      expectRejected(doc, 'invalid_path', (d) => set(['form'], value, d));
+      expectRejected(doc, 'invalid_path', (d) => set(['id'], value, d));
+      expectRejected(doc, 'invalid_path', (d) => set(['body', { id: 'f1' }, 'id'], value, d));
+    }
+    const deeper = run(doc, (d) => set(['body', { id: 'f1' }, 'form'], 'x', d));
+    expect((list(deeper, 'web')[0]!['body'] as { form?: string }[])[0]!.form).toBe('x');
+  });
+
+  it('removing a key that is not there is not a change', () => {
+    const [next, patches] = produceWithPatches(doc, (d) => set(['example'], '', d));
+    expect(patches).toEqual([]);
+    expect(next).toBe(doc);
+    const [, deep] = produceWithPatches(doc, (d) => set(['responsibility', 'from'], '', d));
+    expect(deep).toEqual([]);
+  });
+
+  it('a part by id and by index; the value of a part', () => {
+    const next = run(doc, (d) => set(['body', { id: 'f2' }, 'name'], 'renamed', d));
+    expect((list(next, 'web')[0]!['body'] as { name: string }[])[1]!.name).toBe('renamed');
+    const byIndex = run(doc, (d) => set(['body', 0, 'description'], 'x', d));
+    expect((list(byIndex, 'web')[0]!['body'] as { description: string }[])[0]!.description).toBe(
+      'x',
+    );
+    const deep = run(doc, (d) =>
+      set(['responses', { id: 'r1' }, 'headers', { id: 'h1' }, 'required'], true, d),
+    );
+    expect(JSON.stringify(deep)).toContain('"required":true');
+  });
+
+  it('removes a key of a part and of a nested part, exactly reversible', () => {
+    run(doc, (d) => set(['responses', { id: 'r1' }, 'status'], '', d));
+    run(doc, (d) => set(['responses', { id: 'r1' }, 'headers', { id: 'h1' }, 'name'], '', d));
+  });
+
+  it('creates the object on the way when it does not exist yet', () => {
+    const next = run(doc, (d) => set(['responsibility', 'from'], 'sends', d));
+    expect(list(next, 'web')[0]!['responsibility']).toEqual({ from: 'sends' });
+    const grpc = docOf({
+      web: [{ id: 'g', form: 'grpc', service: 's', method: 'm', call: 'unary' }],
+    });
+    const next2 = run(grpc, (d) =>
+      setContractValue(d, graph, {
+        edgeId: 'web',
+        contractId: 'g',
+        path: ['request', 'message'],
+        value: 'Req',
+      }),
+    );
+    expect(list(next2, 'web')[0]!['request']).toEqual({ message: 'Req' });
+  });
+
+  it('sets an object or a list as a value, copied', () => {
+    const value = [field('n1')];
+    const next = run(doc, (d) => set(['query'], value, d));
+    expect(list(next, 'web')[0]!['query']).toEqual(value);
+    expect(list(next, 'web')[0]!['query']).not.toBe(value);
+  });
+
+  it('rejects a path that does not lead anywhere before writing', () => {
+    expectRejected(doc, 'invalid_path', (d) => set([], 'x', d));
+    expectRejected(doc, 'invalid_path', (d) => set([0], 'x', d));
+    expectRejected(doc, 'invalid_path', (d) => set([{ id: 'f1' }], 'x', d));
+    expectRejected(doc, 'invalid_path', (d) => set(['id'], 'other', d));
+    expectRejected(doc, 'invalid_path', (d) => set(['body', { id: 'f1' }, 'id'], 'other', d));
+    expectRejected(doc, 'invalid_path', (d) => set(['__proto__', 'x'], 'v', d));
+    expectRejected(doc, 'invalid_path', (d) => set(['constructor'], 'v', d));
+    expectRejected(doc, 'invalid_path', (d) => set(['title', 'x'], 'v', d));
+    expectRejected(doc, 'invalid_path', (d) => set(['body', 'x'], 'v', d));
+    expectRejected(doc, 'invalid_path', (d) => set(['body', 5, 'name'], 'v', d));
+    expectRejected(doc, 'invalid_path', (d) => set(['body', 1.5, 'name'], 'v', d));
+    expectRejected(doc, 'invalid_path', (d) => set(['title', 0], 'v', d));
+    expectRejected(doc, 'invalid_path', (d) => set(['nothing', 0, 'x'], 'v', d));
+    expectRejected(doc, 'invalid_path', (d) => set(['body', 0, 'name', 'x'], 'v', d));
+  });
+
+  it('rejects a part that is not there, a contract that is not there, an edge that is not there', () => {
+    expectRejected(doc, 'part_not_found', (d) => set(['body', { id: 'zz' }, 'name'], 'v', d));
+    expectRejected(doc, 'part_not_found', (d) => set(['nothing', { id: 'zz' }, 'name'], 'v', d));
+    expectRejected(doc, 'contract_not_found', (d) =>
+      setContractValue(d, graph, { edgeId: 'web', contractId: 'zz', path: ['title'], value: 'v' }),
+    );
+    expectRejected(doc, 'contract_not_found', (d) =>
+      setContractValue(d, graph, { edgeId: 'plain', contractId: 'a', path: ['title'], value: 'v' }),
+    );
+    expectRejected(doc, 'not_found', (d) =>
+      setContractValue(d, graph, { edgeId: 'ghost', contractId: 'a', path: ['title'], value: 'v' }),
+    );
+  });
+});
+
+describe('removeContract', () => {
+  it('removes one contract and keeps the others in order', () => {
+    const doc = docOf({ web: [http('a'), http('b'), http('c')] });
+    expect(
+      idsOf(
+        run(doc, (d) => removeContract(d, graph, { edgeId: 'web', contractId: 'b' })),
+        'web',
+      ),
+    ).toEqual(['a', 'c']);
+  });
+
+  it('the last contract takes the key of the edge with it', () => {
+    const doc = docOf({ web: [http('a')], plain: [msg('m', 'M', 'forward')] });
+    const [next, , inverse] = produceWithPatches(doc, (d) =>
+      removeContract(d, graph, { edgeId: 'web', contractId: 'a' }),
+    );
+    expect(Object.keys(next.edges)).toEqual(['plain']);
+    expect(applyPatches(next, inverse)).toEqual(doc);
+  });
+
+  it('rejects what is not there', () => {
+    const doc = docOf({ web: [http('a')] });
+    expectRejected(doc, 'contract_not_found', (d) =>
+      removeContract(d, graph, { edgeId: 'web', contractId: 'zz' }),
+    );
+    expectRejected(doc, 'contract_not_found', (d) =>
+      removeContract(d, graph, { edgeId: 'plain', contractId: 'a' }),
+    );
+    expectRejected(doc, 'not_found', (d) =>
+      removeContract(d, graph, { edgeId: 'ghost', contractId: 'a' }),
+    );
+  });
+});
+
+describe('duplicateContract (FR-126, FR-127)', () => {
+  const dup = (edgeId: string, contractId: string, d: Doc) =>
+    duplicateContract(d, graph, {
+      edgeId,
+      contractId,
+      newId: 'copy',
+      titleSuffix: '(копия)',
+      queueNameSuffix: 'Copy',
+    });
+
+  it('stands right after the source with "<title> (копия)" and the content of the source', () => {
+    const source = http('a', { title: 'Выдача токена', body: [field('f1')], example: ' x\n' });
+    const doc = docOf({ web: [source, http('b', { title: 'Профиль' })] });
+    const next = run(doc, (d) => dup('web', 'a', d));
+    expect(idsOf(next, 'web')).toEqual(['a', 'copy', 'b']);
+    expect(list(next, 'web')[1]).toEqual({ ...source, id: 'copy', title: 'Выдача токена (копия)' });
+    expect(list(next, 'web')[0]).toEqual(source);
+  });
+
+  it('without a title the copy has none (S-21.2)', () => {
+    const doc = docOf({ web: [http('a'), http('b', { title: '' })] });
+    expect(
+      list(
+        run(doc, (d) => dup('web', 'a', d)),
+        'web',
+      )[1],
+    ).toEqual({ ...http('a'), id: 'copy' });
+    expect(
+      list(
+        run(doc, (d) => dup('web', 'b', d)),
+        'web',
+      )[2],
+    ).toEqual({ ...http('b', { title: '' }), id: 'copy' });
+  });
+
+  it('a message of a queue gets a new name; the copy is a message of its own (FR-127)', () => {
+    const doc = docOf({
+      out: [msg('a', 'OrderCreated', 'forward', { title: 'T', channel: 'c' })],
+      in: [msg('b', 'OrderCreated', 'forward', { title: 'T', channel: 'c' })],
+    });
+    const next = run(doc, (d) => dup('out', 'a', d));
+    expect(list(next, 'out')[1]).toMatchObject({
+      id: 'copy',
+      name: 'OrderCreatedCopy',
+      title: 'T (копия)',
+      channel: 'c',
+    });
+    const groups = queueMessages(graph, next, 'orders');
+    expect(groups.map((g) => [g.key.name, g.copies.length])).toEqual([
+      ['OrderCreated', 2],
+      ['OrderCreatedCopy', 1],
+    ]);
+  });
+
+  it('a message without a name stays without one (it is in no group, so no suffix is needed); a message of a plain edge keeps its name', () => {
+    const noName = docOf({
+      out: [{ id: 'a', form: 'async', direction: 'forward' }, msg('b', '  ', 'forward')],
+    });
+    const next = run(noName, (d) => dup('out', 'a', d));
+    expect(list(next, 'out')[1]).toEqual({ id: 'copy', form: 'async', direction: 'forward' });
+    const blank = run(noName, (d) => dup('out', 'b', d));
+    expect(list(blank, 'out')[2]!['name']).toBe('  ');
+    const plain = docOf({ plain: [msg('a', 'M', 'forward')] });
+    expect(
+      list(
+        run(plain, (d) => dup('plain', 'a', d)),
+        'plain',
+      )[1]!['name'],
+    ).toBe('M');
+  });
+
+  it('rejects a taken id, a bad id, what is not there', () => {
+    const doc = docOf({ web: [http('a'), http('copy')] });
+    expectRejected(doc, 'duplicate_id', (d) => dup('web', 'a', d));
+    expectRejected(doc, 'invalid_id', (d) =>
+      duplicateContract(d, graph, {
+        edgeId: 'web',
+        contractId: 'a',
+        newId: '',
+        titleSuffix: '',
+        queueNameSuffix: '',
+      }),
+    );
+    expectRejected(doc, 'contract_not_found', (d) => dup('web', 'zz', d));
+    expectRejected(doc, 'not_found', (d) => dup('ghost', 'a', d));
+  });
+});
+
+describe('moveContract (FR-128)', () => {
+  const doc = docOf({ web: [http('a'), http('b'), http('c')] });
+  const move = (id: string, to: number, d: Doc) =>
+    moveContract(d, graph, { edgeId: 'web', contractId: id, to });
+
+  it('moves down, up and to both ends', () => {
+    expect(
+      idsOf(
+        run(doc, (d) => move('a', 2, d)),
+        'web',
+      ),
+    ).toEqual(['b', 'c', 'a']);
+    expect(
+      idsOf(
+        run(doc, (d) => move('c', 0, d)),
+        'web',
+      ),
+    ).toEqual(['c', 'a', 'b']);
+    expect(
+      idsOf(
+        run(doc, (d) => move('b', 1, d)),
+        'web',
+      ),
+    ).toEqual(['a', 'b', 'c']);
+  });
+
+  it('the same place is not a change', () => {
+    const [next, patches] = produceWithPatches(doc, (d) => move('b', 1, d));
+    expect(patches).toEqual([]);
+    expect(next).toBe(doc);
+  });
+
+  it('rejects a place outside the list and what is not there', () => {
+    for (const to of [-1, 3, 0.5, NaN]) {
+      expectRejected(doc, 'invalid_position', (d) => move('a', to, d));
+    }
+    expectRejected(doc, 'contract_not_found', (d) => move('zz', 0, d));
+  });
+});
+
+describe('parts: addContractPart, removeContractPart, moveContractPart (FR-33, FR-40)', () => {
+  const doc = docOf({
+    web: [
+      http('a', {
+        body: [field('f1'), field('f2'), field('f3')],
+        responses: [{ id: 'r1', status: 200 }],
+      }),
+    ],
+  });
+  const at = (path: (string | number | { id: string })[]) => ({
+    edgeId: 'web',
+    contractId: 'a',
+    path,
+  });
+
+  it('adds at the end of a list; a list that does not exist is created', () => {
+    const next = run(doc, (d) => addContractPart(d, graph, { ...at(['body']), part: field('f4') }));
+    expect((list(next, 'web')[0]!['body'] as { id: string }[]).map((p) => p.id)).toEqual([
+      'f1',
+      'f2',
+      'f3',
+      'f4',
+    ]);
+    const created = run(doc, (d) =>
+      addContractPart(d, graph, { ...at(['query']), part: field('q1') }),
+    );
+    expect(list(created, 'web')[0]!['query']).toEqual([field('q1')]);
+    const nested = run(doc, (d) =>
+      addContractPart(d, graph, {
+        ...at(['responses', { id: 'r1' }, 'headers']),
+        part: field('h1'),
+      }),
+    );
+    expect(JSON.stringify(nested)).toContain('"headers":[{"id":"h1"');
+  });
+
+  it('removes a part by id; the last one leaves an empty list', () => {
+    const next = run(doc, (d) => removeContractPart(d, graph, { ...at(['body']), partId: 'f2' }));
+    expect((list(next, 'web')[0]!['body'] as { id: string }[]).map((p) => p.id)).toEqual([
+      'f1',
+      'f3',
+    ]);
+    const last = run(doc, (d) =>
+      removeContractPart(d, graph, { ...at(['responses']), partId: 'r1' }),
+    );
+    expect(list(last, 'web')[0]!['responses']).toEqual([]);
+  });
+
+  it('moves a part to an index of its list', () => {
+    const next = run(doc, (d) =>
+      moveContractPart(d, graph, { ...at(['body']), partId: 'f1', to: 2 }),
+    );
+    expect((list(next, 'web')[0]!['body'] as { id: string }[]).map((p) => p.id)).toEqual([
+      'f2',
+      'f3',
+      'f1',
+    ]);
+    const [same, patches] = produceWithPatches(doc, (d) =>
+      moveContractPart(d, graph, { ...at(['body']), partId: 'f2', to: 1 }),
+    );
+    expect(patches).toEqual([]);
+    expect(same).toBe(doc);
+  });
+
+  it('rejects: a taken or bad id, a path that is no list, a part or a place that is not there', () => {
+    expectRejected(doc, 'duplicate_id', (d) =>
+      addContractPart(d, graph, { ...at(['body']), part: field('f2') }),
+    );
+    expectRejected(doc, 'invalid_id', (d) =>
+      addContractPart(d, graph, { ...at(['body']), part: { id: '' } }),
+    );
+    expectRejected(doc, 'invalid_path', (d) =>
+      addContractPart(d, graph, { ...at([]), part: field('x') }),
+    );
+    expectRejected(doc, 'invalid_path', (d) =>
+      addContractPart(d, graph, { ...at(['method']), part: field('x') }),
+    );
+    expectRejected(doc, 'invalid_path', (d) =>
+      addContractPart(d, graph, { ...at(['body', 0]), part: field('x') }),
+    );
+    expectRejected(doc, 'invalid_path', (d) =>
+      addContractPart(d, graph, { ...at([0]), part: field('x') }),
+    );
+    expectRejected(doc, 'part_not_found', (d) =>
+      addContractPart(d, graph, { ...at(['responses', { id: 'zz' }, 'body']), part: field('x') }),
+    );
+    expectRejected(doc, 'part_not_found', (d) =>
+      removeContractPart(d, graph, { ...at(['body']), partId: 'zz' }),
+    );
+    expectRejected(doc, 'part_not_found', (d) =>
+      removeContractPart(d, graph, { ...at(['query']), partId: 'f1' }),
+    );
+    expectRejected(doc, 'part_not_found', (d) =>
+      moveContractPart(d, graph, { ...at(['body']), partId: 'zz', to: 0 }),
+    );
+    expectRejected(doc, 'invalid_position', (d) =>
+      moveContractPart(d, graph, { ...at(['body']), partId: 'f1', to: 3 }),
+    );
+    expectRejected(doc, 'contract_not_found', (d) =>
+      addContractPart(d, graph, {
+        edgeId: 'web',
+        contractId: 'zz',
+        path: ['body'],
+        part: field('x'),
+      }),
+    );
+  });
+});
+
+describe('a message of a queue: the group is written as one (ОВ-01, FR-70, FR-74, Р-03)', () => {
+  const shared = { title: 'Created', description: 'd', payload: [field('p1'), field('p2')] };
+  const copies = () =>
+    docOf({
+      out: [msg('a', 'OrderCreated', 'forward', { channel: 'orders', ...shared })],
+      in: [
+        msg('b', 'OrderCreated', 'forward', {
+          channel: 'orders',
+          responsibility: { to: 'billing' },
+          ...shared,
+        }),
+      ],
+      pay: [msg('c', 'OrderCreated', 'forward', { channel: 'orders', ...shared })],
+      elsewhere: [msg('x', 'OrderCreated', 'forward', { channel: 'orders', ...shared })],
+    });
+  const set = (
+    path: (string | number | { id: string })[],
+    value: unknown,
+    d: Doc,
+    edgeId = 'out',
+    contractId = 'a',
+  ) => setContractValue(d, graph, { edgeId, contractId, path, value });
+  const field0 = (doc: ContractsFile, edgeId: string, key: string) => list(doc, edgeId)[0]![key];
+
+  it('the description edited on one edge arrives on the others of the queue, not on another queue (Gherkin)', () => {
+    const next = run(copies(), (d) => set(['description'], 'new text', d));
+    for (const e of ['out', 'in', 'pay']) expect(field0(next, e, 'description')).toBe('new text');
+    expect(field0(next, 'elsewhere', 'description')).toBe('d');
+    expect(queueMessages(graph, next, 'orders')).toHaveLength(1);
+  });
+
+  it('a deleted key, a part of a block and a block are written to the group', () => {
+    const cleared = run(copies(), (d) => set(['description'], '', d, 'in', 'b'));
+    for (const e of ['out', 'in', 'pay'])
+      expect(Object.keys(list(cleared, e)[0]!)).not.toContain('description');
+    const part = run(copies(), (d) =>
+      set(['payload', { id: 'p2' }, 'name'], 'renamed', d, 'pay', 'c'),
+    );
+    for (const e of ['out', 'in', 'pay'])
+      expect(JSON.stringify(field0(part, e, 'payload'))).toContain('renamed');
+    const created = run(copies(), (d) => set(['headers'], [field('h')], d));
+    for (const e of ['out', 'in', 'pay'])
+      expect(field0(created, e, 'headers')).toEqual([field('h')]);
+    expect(queueMessages(graph, created, 'orders')).toHaveLength(1);
+  });
+
+  it('parts added, removed and moved are written to the group', () => {
+    const added = run(copies(), (d) =>
+      addContractPart(d, graph, {
+        edgeId: 'in',
+        contractId: 'b',
+        path: ['payload'],
+        part: field('p3'),
+      }),
+    );
+    const removed = run(copies(), (d) =>
+      removeContractPart(d, graph, {
+        edgeId: 'pay',
+        contractId: 'c',
+        path: ['payload'],
+        partId: 'p1',
+      }),
+    );
+    const moved = run(copies(), (d) =>
+      moveContractPart(d, graph, {
+        edgeId: 'out',
+        contractId: 'a',
+        path: ['payload'],
+        partId: 'p1',
+        to: 1,
+      }),
+    );
+    for (const [doc, ids] of [
+      [added, ['p1', 'p2', 'p3']],
+      [removed, ['p2']],
+      [moved, ['p2', 'p1']],
+    ] as const) {
+      for (const e of ['out', 'in', 'pay']) {
+        expect((field0(doc, e, 'payload') as { id: string }[]).map((p) => p.id)).toEqual(ids);
+      }
+      expect(field0(doc, 'elsewhere', 'payload')).toHaveLength(2);
+    }
+  });
+
+  it('a rename changes the name and the channel on every edge of the queue (FR-74)', () => {
+    const renamed = run(copies(), (d) => set(['name'], 'OrderPlaced', d, 'in', 'b'));
+    for (const e of ['out', 'in', 'pay']) expect(field0(renamed, e, 'name')).toBe('OrderPlaced');
+    expect(field0(renamed, 'elsewhere', 'name')).toBe('OrderCreated');
+    const channel = run(copies(), (d) => set(['channel'], 'sales', d));
+    for (const e of ['out', 'in', 'pay']) expect(field0(channel, e, 'channel')).toBe('sales');
+    const noChannel = run(copies(), (d) => set(['channel'], '', d));
+    for (const e of ['out', 'in', 'pay'])
+      expect(Object.keys(list(noChannel, e)[0]!)).not.toContain('channel');
+    expect(queueMessages(graph, renamed, 'orders').map((g) => g.copies.length)).toEqual([3]);
+  });
+
+  it("what is the participant's own stays on the edge: direction, responsibility, form, title is not own", () => {
+    const next = run(copies(), (d) => set(['direction'], 'backward', d));
+    expect(field0(next, 'out', 'direction')).toBe('backward');
+    expect(field0(next, 'in', 'direction')).toBe('forward');
+    const resp = run(copies(), (d) => set(['responsibility', 'from'], 'sender', d));
+    expect(field0(resp, 'in', 'responsibility')).toEqual({ to: 'billing' });
+    expect(field0(resp, 'out', 'responsibility')).toEqual({ from: 'sender' });
+  });
+
+  it('a copy with other content is another message: it is not touched', () => {
+    const doc = copies();
+    const diverged = {
+      ...doc,
+      edges: {
+        ...doc.edges,
+        pay: [msg('c', 'OrderCreated', 'forward', { channel: 'orders', title: 'Other' })],
+      },
+    };
+    const next = run(deepFreeze(diverged), (d) => set(['description'], 'new text', d));
+    expect(field0(next, 'pay', 'description')).toBeUndefined();
+    expect(field0(next, 'in', 'description')).toBe('new text');
+  });
+
+  it('a message of an edge without a queue and a contract of another form are single', () => {
+    const doc = docOf({
+      plain: [msg('a', 'M', 'forward', { description: 'x' })],
+      out: [msg('b', 'M', 'forward', { description: 'x' })],
+    });
+    const next = run(doc, (d) => set(['description'], 'y', d, 'plain', 'a'));
+    expect(field0(next, 'out', 'description')).toBe('x');
+  });
+
+  it('an error in the group stops before the first write (a copy that does not have the part)', () => {
+    const doc = copies();
+    const odd = { ...doc, edges: { ...doc.edges } };
+    // Same key and content up to the block, so the group has three copies but the path is valid on each;
+    // a path that breaks on every copy must reject without a write
+    expectRejected(deepFreeze(odd), 'part_not_found', (d) =>
+      set(['payload', { id: 'zz' }, 'name'], 'v', d),
+    );
+    expectRejected(deepFreeze(odd), 'invalid_position', (d) =>
+      moveContractPart(d, graph, {
+        edgeId: 'out',
+        contractId: 'a',
+        path: ['payload'],
+        partId: 'p1',
+        to: 5,
+      }),
+    );
+  });
+
+  it('FR-73: removing a copy takes only the participation; the content stays', () => {
+    const next = run(copies(), (d) => removeContract(d, graph, { edgeId: 'out', contractId: 'a' }));
+    expect(next.edges['out']).toBeUndefined();
+    expect(list(next, 'in')[0]).toEqual(list(copies(), 'in')[0]);
+    const groups = queueMessages(graph, next, 'orders');
+    expect(groups[0]!.copies.map((c) => c.edgeId)).toEqual(['in', 'pay']);
+  });
+});
+
+describe('a message of a queue without a name is edited on its own (owner decision)', () => {
+  const set = (
+    path: (string | number | { id: string })[],
+    value: unknown,
+    d: Doc,
+    edgeId: string,
+    contractId: string,
+  ) => setContractValue(d, graph, { edgeId, contractId, path, value });
+  const m = (id: string, name: string | undefined, extra: Record<string, unknown> = {}) => ({
+    id,
+    form: 'async',
+    ...(name === undefined ? {} : { name }),
+    direction: 'forward',
+    channel: 'c',
+    description: 'same',
+    ...extra,
+  });
+  const descriptions = (doc: ContractsFile) =>
+    ['out', 'in', 'pay'].map((e) => list(doc, e)[0]!['description']);
+
+  it.each([[''], ['   '], [undefined]])(
+    'name %j: an edit of the content, of a block or of a part does not reach the others',
+    (name) => {
+      const doc = docOf({
+        out: [m('a', name, { payload: [field('p1')] })],
+        in: [m('b', name, { payload: [field('p1')] })],
+        pay: [m('c', name, { payload: [field('p1')] })],
+      });
+      expect(descriptions(run(doc, (d) => set(['description'], 'new', d, 'out', 'a')))).toEqual([
+        'new',
+        'same',
+        'same',
+      ]);
+      const part = run(doc, (d) => set(['payload', { id: 'p1' }, 'name'], 'x', d, 'in', 'b'));
+      expect(JSON.stringify(list(part, 'out')[0])).not.toContain('"x"');
+      expect(JSON.stringify(list(part, 'in')[0])).toContain('"x"');
+      const added = run(doc, (d) =>
+        addContractPart(d, graph, {
+          edgeId: 'pay',
+          contractId: 'c',
+          path: ['payload'],
+          part: field('p2'),
+        }),
+      );
+      expect(list(added, 'out')[0]!['payload']).toHaveLength(1);
+      expect(list(added, 'pay')[0]!['payload']).toHaveLength(2);
+      const removed = run(doc, (d) =>
+        removeContractPart(d, graph, {
+          edgeId: 'out',
+          contractId: 'a',
+          path: ['payload'],
+          partId: 'p1',
+        }),
+      );
+      expect(list(removed, 'in')[0]!['payload']).toHaveLength(1);
+      // and the message is still in the slice of its edge: a group of one copy
+      expect(queueMessages(graph, removed, 'orders').flatMap((g) => g.copies)).toHaveLength(3);
+    },
+  );
+
+  it('giving the name applies to this copy only; the group appears when the names meet', () => {
+    const doc = docOf({ out: [m('a', '')], in: [m('b', '')], pay: [m('c', '')] });
+    const first = run(doc, (d) => set(['name'], 'Order', d, 'out', 'a'));
+    expect(['out', 'in', 'pay'].map((e) => list(first, e)[0]!['name'])).toEqual(['Order', '', '']);
+    const second = run(first, (d) => set(['name'], 'Order', d, 'in', 'b'));
+    expect(queueMessages(graph, second, 'orders').map((g) => g.copies.length)).toEqual([1, 2]);
+    expect(descriptions(run(second, (d) => set(['description'], 'new', d, 'out', 'a')))).toEqual([
+      'new',
+      'new',
+      'same',
+    ]);
+  });
+
+  it('a blank name does not take part in the rename of a group, and a rename does not collect it', () => {
+    const doc = docOf({
+      out: [m('a', 'Order')],
+      in: [m('b', 'Order')],
+      pay: [m('c', '')],
+    });
+    const next = run(doc, (d) => set(['name'], 'Placed', d, 'out', 'a'));
+    expect(['out', 'in', 'pay'].map((e) => list(next, e)[0]!['name'])).toEqual([
+      'Placed',
+      'Placed',
+      '',
+    ]);
+    const channel = run(doc, (d) => set(['channel'], 'sales', d, 'out', 'a'));
+    expect(['out', 'in', 'pay'].map((e) => list(channel, e)[0]!['channel'])).toEqual([
+      'sales',
+      'sales',
+      'c',
+    ]);
+  });
+
+  it('clearing the name of a group is written to the group (FR-74); the copies are then apart, each one a group of one', () => {
+    const doc = docOf({ out: [m('a', 'Order')], in: [m('b', 'Order')] });
+    const next = run(doc, (d) => set(['name'], '', d, 'out', 'a'));
+    expect(list(next, 'out')[0]!['name']).toBe('');
+    expect(list(next, 'in')[0]!['name']).toBe('');
+    expect(queueMessages(graph, next, 'orders').map((g) => g.copies.length)).toEqual([1, 1]);
+  });
+
+  it('an empty channel with a name is a group as before', () => {
+    const doc = docOf({
+      out: [m('a', 'Order', { channel: '' })],
+      in: [m('b', 'Order', { channel: '' })],
+    });
+    const next = run(doc, (d) => set(['description'], 'new', d, 'out', 'a'));
+    expect(list(next, 'in')[0]!['description']).toBe('new');
+  });
+
+  it('FR-71: a message without a name does not join anything, even when another message without a name has content', () => {
+    const doc = docOf({
+      out: [m('a', 'Order', { title: 'T', payload: [field('p1')] })],
+      in: [m('b', '', { description: undefined })],
+      pay: [m('c', undefined, { description: 'filled' })],
+    });
+    for (const [edgeId, contractId] of [
+      ['in', 'b'],
+      ['pay', 'c'],
+    ] as const) {
+      const [next, patches] = produceWithPatches(doc, (d) =>
+        joinQueueMessage(d, graph, { edgeId, contractId }),
+      );
+      expect(patches).toEqual([]);
+      expect(next).toBe(doc);
+    }
+  });
+
+  it('FR-72: a message without a name cannot be attached to; nothing is written', () => {
+    const doc = docOf({ out: [m('a', '  ')], in: [m('b', undefined)] });
+    for (const source of [
+      { edgeId: 'out', contractId: 'a' },
+      { edgeId: 'in', contractId: 'b' },
+    ]) {
+      expectRejected(doc, 'contract_not_found', (d) =>
+        attachQueueMessage(d, graph, { edgeId: 'pay', newId: 'n', source, role: 'publishes' }),
+      );
+    }
+  });
+
+  it('the rename of one of two groups with the same key and another content does not touch the other group', () => {
+    const doc = docOf({
+      out: [m('a', 'Order', { description: 'one' })],
+      in: [m('b', 'Order', { description: 'one' })],
+      pay: [m('c', 'Order', { description: 'two' })],
+    });
+    expect(queueMessages(graph, doc, 'orders').every((g) => g.conflict)).toBe(true);
+    const renamed = run(doc, (d) => set(['name'], 'Placed', d, 'out', 'a'));
+    expect(['out', 'in', 'pay'].map((e) => list(renamed, e)[0]!['name'])).toEqual([
+      'Placed',
+      'Placed',
+      'Order',
+    ]);
+    const channel = run(doc, (d) => set(['channel'], 'sales', d, 'pay', 'c'));
+    expect(['out', 'in', 'pay'].map((e) => list(channel, e)[0]!['channel'])).toEqual([
+      'c',
+      'c',
+      'sales',
+    ]);
+    // an edit of the content stays inside the group too
+    const edited = run(doc, (d) => set(['description'], 'new', d, 'out', 'a'));
+    expect(descriptions(edited)).toEqual(['new', 'new', 'two']);
+  });
+});
+
+describe('joinQueueMessage (FR-71)', () => {
+  const content = { title: 'T', payload: [field('p1')] };
+  const existing = msg('a', 'M', 'forward', { channel: 'c', ...content });
+
+  it('a message with nothing of its own takes the content of the existing one', () => {
+    const doc = docOf({
+      out: [existing],
+      in: [msg('b', 'M', 'backward', { channel: 'c', responsibility: { to: 'billing' } })],
+    });
+    const next = run(doc, (d) => joinQueueMessage(d, graph, { edgeId: 'in', contractId: 'b' }));
+    expect(list(next, 'in')[0]).toEqual({
+      ...msg('b', 'M', 'backward', { channel: 'c', responsibility: { to: 'billing' } }),
+      ...content,
+    });
+    expect(list(next, 'out')[0]).toEqual(existing);
+    expect(queueMessages(graph, next, 'orders')).toHaveLength(1);
+  });
+
+  it('blank values count as nothing; they are replaced', () => {
+    const doc = docOf({
+      out: [existing],
+      in: [msg('b', 'M', 'backward', { channel: 'c', description: '', payload: [], example: ' ' })],
+    });
+    const next = run(doc, (d) => joinQueueMessage(d, graph, { edgeId: 'in', contractId: 'b' }));
+    expect(list(next, 'in')[0]).toEqual({
+      ...msg('b', 'M', 'backward', { channel: 'c' }),
+      ...content,
+    });
+  });
+
+  it('a message with content of its own is left alone: nothing is overwritten', () => {
+    const doc = docOf({
+      out: [existing],
+      in: [msg('b', 'M', 'backward', { channel: 'c', description: 'mine' })],
+    });
+    const [next, patches] = produceWithPatches(doc, (d) =>
+      joinQueueMessage(d, graph, { edgeId: 'in', contractId: 'b' }),
+    );
+    expect(patches).toEqual([]);
+    expect(next).toBe(doc);
+  });
+
+  it('nothing happens without a match: another channel or name, a blank match, another queue, no queue, another form', () => {
+    const noop = (doc: ContractsFile, edgeId: string, contractId: string) => {
+      const [next, patches] = produceWithPatches(doc, (d) =>
+        joinQueueMessage(d, graph, { edgeId, contractId }),
+      );
+      expect(patches).toEqual([]);
+      expect(next).toBe(doc);
+    };
+    noop(
+      docOf({ out: [existing], in: [msg('b', 'M', 'backward', { channel: 'other' })] }),
+      'in',
+      'b',
+    );
+    noop(docOf({ out: [existing], in: [msg('b', 'N', 'backward', { channel: 'c' })] }), 'in', 'b');
+    noop(docOf({ out: [msg('a', 'M', 'forward')], in: [msg('b', 'M', 'backward')] }), 'in', 'b');
+    noop(
+      docOf({ elsewhere: [existing], in: [msg('b', 'M', 'backward', { channel: 'c' })] }),
+      'in',
+      'b',
+    );
+    noop(
+      docOf({
+        plain: [
+          msg('a', 'M', 'forward', { channel: 'c', ...content }),
+          msg('b', 'M', 'forward', { channel: 'c' }),
+        ],
+      }),
+      'plain',
+      'b',
+    );
+    noop(docOf({ out: [existing, http('h')] }), 'out', 'h');
+  });
+
+  it('rejects what is not there', () => {
+    const doc = docOf({ out: [existing] });
+    expectRejected(doc, 'contract_not_found', (d) =>
+      joinQueueMessage(d, graph, { edgeId: 'out', contractId: 'zz' }),
+    );
+    expectRejected(doc, 'not_found', (d) =>
+      joinQueueMessage(d, graph, { edgeId: 'ghost', contractId: 'a' }),
+    );
+  });
+});
+
+describe('attachQueueMessage (FR-72)', () => {
+  const content = { title: 'T', payload: [field('p1')], example: 'e' };
+  const source = msg('a', 'M', 'forward', {
+    channel: 'c',
+    responsibility: { from: 'x' },
+    ...content,
+  });
+  const doc = () => docOf({ out: [source], pay: [msg('z', 'Z', 'forward')] });
+  const attach = (edgeId: string, role: 'publishes' | 'reads', d: Doc, newId = 'n') =>
+    attachQueueMessage(d, graph, {
+      edgeId,
+      newId,
+      source: { edgeId: 'out', contractId: 'a' },
+      role,
+    });
+
+  it('a new message with the content of the chosen one; the direction comes from the role and the arrow', () => {
+    const reads = run(doc(), (d) => attach('in', 'reads', d));
+    expect(list(reads, 'in')[0]).toEqual({
+      id: 'n',
+      form: 'async',
+      name: 'M',
+      channel: 'c',
+      direction: 'forward',
+      ...content,
+    });
+    const publishes = run(doc(), (d) => attach('in', 'publishes', d));
+    expect(list(publishes, 'in')[0]!['direction']).toBe('backward');
+    const toQueue = run(doc(), (d) => attach('pay', 'publishes', d));
+    expect(list(toQueue, 'pay')!.map((c) => c['id'])).toEqual(['z', 'n']);
+    expect(list(toQueue, 'pay')[1]!['direction']).toBe('forward');
+    expect(
+      queueMessages(graph, reads, 'orders').find((g) => g.key.name === 'M')!.copies,
+    ).toHaveLength(2);
+  });
+
+  it('a message without a channel stays without one; the content is a copy, not shared', () => {
+    const d1 = docOf({ out: [msg('a', 'M', 'forward', content)] });
+    const next = run(d1, (d) => attach('in', 'reads', d));
+    expect(Object.keys(list(next, 'in')[0]!)).not.toContain('channel');
+    expect(list(next, 'in')[0]!['payload']).not.toBe(list(next, 'out')[0]!['payload']);
+  });
+
+  it('rejects: an edge without exactly one queue end, a message of another queue, a taken id, what is not there', () => {
+    expectRejected(doc(), 'not_found', (d) => attach('plain', 'reads', d));
+    expectRejected(doc(), 'not_found', (d) => attach('ghost', 'reads', d));
+    expectRejected(doc(), 'contract_not_found', (d) =>
+      attachQueueMessage(d, graph, {
+        edgeId: 'elsewhere',
+        newId: 'n',
+        source: { edgeId: 'out', contractId: 'a' },
+        role: 'reads',
+      }),
+    );
+    expectRejected(doc(), 'contract_not_found', (d) =>
+      attachQueueMessage(d, graph, {
+        edgeId: 'in',
+        newId: 'n',
+        source: { edgeId: 'out', contractId: 'zz' },
+        role: 'reads',
+      }),
+    );
+    expectRejected(doc(), 'contract_not_found', (d) =>
+      attachQueueMessage(d, graph, {
+        edgeId: 'in',
+        newId: 'n',
+        source: { edgeId: 'plain', contractId: 'a' },
+        role: 'reads',
+      }),
+    );
+    expectRejected(doc(), 'duplicate_id', (d) => attach('pay', 'reads', d, 'z'));
+    expectRejected(doc(), 'invalid_id', (d) => attach('in', 'reads', d, ''));
+    expectRejected(doc(), 'not_found', (d) =>
+      attachQueueMessage(d, graph, {
+        edgeId: 'in',
+        newId: 'n',
+        source: { edgeId: 'ghost', contractId: 'a' },
+        role: 'reads',
+      }),
+    );
+  });
+});
+
+describe('the schema is read only', () => {
+  it('no operation writes to the graph (it is frozen above; a write would throw)', () => {
+    const doc = docOf({
+      out: [msg('a', 'M', 'forward', { title: 't' })],
+      in: [msg('b', 'M', 'forward', { title: 't' })],
+    });
+    run(doc, (d) =>
+      setContractValue(d, graph, { edgeId: 'out', contractId: 'a', path: ['title'], value: 'u' }),
+    );
+    run(doc, (d) =>
+      duplicateContract(d, graph, {
+        edgeId: 'out',
+        contractId: 'a',
+        newId: 'n',
+        titleSuffix: 's',
+        queueNameSuffix: 'c',
+      }),
+    );
+    expect(Object.isFrozen(graph.edges[0])).toBe(true);
+  });
+});

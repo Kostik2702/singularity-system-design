@@ -1,0 +1,158 @@
+import { describe, expect, it } from 'vitest';
+import type { SchemaEdge, SchemaNode } from '../schema/format';
+import { contractEntry, selectionEdges, type SchemaGraph } from './selection';
+
+const node = (id: string, type: string): SchemaNode => ({ id, type, name: id });
+const edge = (id: string, type: string, from: string, to: string, count?: number): SchemaEdge => ({
+  id,
+  type,
+  from: { node: from },
+  to: { node: to },
+  ...(count === undefined ? {} : { contractCount: count }),
+});
+
+/** Order and Billing (services), Orders and Audit (queues), a note, a database. */
+const graph: SchemaGraph = {
+  nodes: [
+    node('order', 'service'),
+    node('billing', 'service'),
+    node('orders', 'queue'),
+    node('audit', 'queue'),
+    node('note', 'note'),
+    node('db', 'database'),
+  ],
+  edges: [
+    edge('pub', 'async', 'order', 'orders', 3),
+    edge('http', 'http', 'order', 'billing'),
+    edge('read', 'async', 'orders', 'billing', 1),
+    edge('pub2', 'async', 'order', 'orders'),
+    edge('other', 'async', 'order', 'audit'),
+    edge('loop', 'async', 'order', 'order'),
+    edge('qq', 'async', 'orders', 'audit'),
+    edge('gen', 'generic', 'order', 'db', 2),
+    edge('unknown', 'mystery', 'billing', 'db'),
+    edge('qloop', 'async', 'orders', 'orders'),
+    edge('audit-out', 'async', 'audit', 'billing'),
+    edge('db-pub', 'async', 'db', 'orders'),
+  ],
+};
+
+const pick = (nodes: string[], edges: string[]) => contractEntry(graph, { nodes, edges });
+
+describe('contractEntry: the table of FR-03', () => {
+  it('nothing selected: no entry and no hint', () => {
+    expect(pick([], [])).toEqual({ kind: 'none' });
+  });
+
+  it('one node of any type, a queue and a note included: no entry and no hint (FR-04)', () => {
+    for (const id of ['order', 'orders', 'note', 'db']) {
+      expect(pick([id], []), id).toEqual({ kind: 'none' });
+    }
+  });
+
+  it('several nodes and no edge: no hint either (FR-04 asks for one only with an edge)', () => {
+    expect(pick(['order', 'billing'], [])).toEqual({ kind: 'none' });
+  });
+
+  it('one edge: the entry of the edge with the number from the index', () => {
+    expect(pick([], ['pub'])).toEqual({
+      kind: 'edge',
+      selection: { kind: 'edge', edgeId: 'pub' },
+      count: 3,
+    });
+  });
+
+  it('one edge without an index reads zero; a type from a newer file and a self-loop are edges too (FR-01)', () => {
+    expect(pick([], ['http'])).toMatchObject({ kind: 'edge', count: 0 });
+    expect(pick([], ['unknown'])).toMatchObject({ kind: 'edge', count: 0 });
+    expect(pick([], ['loop'])).toMatchObject({ kind: 'edge', count: 0 });
+    expect(pick([], ['gen'])).toMatchObject({ kind: 'edge', count: 2 });
+  });
+
+  it('two edges that form a chain through a queue: the entry of the chain, the earlier edge first', () => {
+    const expected = {
+      kind: 'chain',
+      selection: { kind: 'chain', queueId: 'orders', edges: ['pub', 'read'] },
+    };
+    expect(pick([], ['pub', 'read'])).toEqual(expected);
+    expect(pick([], ['read', 'pub'])).toEqual(expected);
+  });
+
+  it('two edges that are not a chain: no entry, a hint', () => {
+    expect(pick([], ['pub', 'http'])).toMatchObject({ kind: 'hint', reason: 'notChain' });
+  });
+
+  it('three and more edges: a hint', () => {
+    expect(pick([], ['pub', 'read', 'http'])).toEqual({ kind: 'hint', reason: 'tooMany' });
+    expect(pick([], ['pub', 'read', 'http', 'gen'])).toEqual({ kind: 'hint', reason: 'tooMany' });
+  });
+
+  it('nodes and edges together: a hint, whatever the number of edges', () => {
+    expect(pick(['order'], ['pub'])).toEqual({ kind: 'hint', reason: 'mixed' });
+    expect(pick(['order', 'billing'], ['pub', 'read'])).toEqual({ kind: 'hint', reason: 'mixed' });
+    expect(pick(['order'], ['pub', 'read', 'http'])).toEqual({ kind: 'hint', reason: 'mixed' });
+  });
+
+  it('the same edge twice is one edge; an edge the schema does not hold is no selection', () => {
+    expect(pick([], ['pub', 'pub'])).toMatchObject({ kind: 'edge', count: 3 });
+    expect(pick([], ['gone'])).toEqual({ kind: 'none' });
+    expect(pick([], ['pub', 'gone'])).toEqual({ kind: 'none' });
+  });
+});
+
+describe('contractEntry: the refusals of FR-76', () => {
+  const refusal = (a: string, b: string) => {
+    const entry = pick([], [a, b]);
+    return entry.kind === 'hint' ? entry : entry.kind;
+  };
+  const hint = (r: string) => ({ kind: 'hint', reason: 'notChain', refusal: r });
+
+  it('at least one edge is not Async', () => {
+    expect(refusal('pub', 'http')).toEqual(hint('notAsync'));
+    expect(refusal('gen', 'unknown')).toEqual(hint('notAsync'));
+  });
+
+  it('no common end', () => {
+    expect(refusal('read', 'other')).toEqual(hint('noCommonEnd'));
+  });
+
+  it('the common end is not a queue', () => {
+    expect(refusal('pub', 'audit-out')).toEqual(hint('noCommonEnd'));
+    expect(refusal('pub', 'other')).toEqual(hint('commonNotQueue'));
+  });
+
+  it('the other ends are one node: two edges of one service with one queue', () => {
+    expect(refusal('pub', 'pub2')).toEqual(hint('sameParticipant'));
+  });
+
+  it('the other end is a queue too', () => {
+    expect(refusal('pub', 'qq')).toEqual(hint('otherIsQueue'));
+  });
+
+  it('one of the edges is a node to itself', () => {
+    expect(refusal('loop', 'pub')).toEqual(hint('selfLoop'));
+    expect(refusal('pub', 'qloop')).toEqual(hint('selfLoop'));
+  });
+
+  it('the earlier named reason wins when several apply', () => {
+    expect(refusal('loop', 'http')).toEqual(hint('notAsync'));
+  });
+
+  it('a chain through the other end of a queue edge: direction and order of selection do not matter (FR-75)', () => {
+    const entry = pick([], ['db-pub', 'read']);
+    expect(entry).toEqual({
+      kind: 'chain',
+      selection: { kind: 'chain', queueId: 'orders', edges: ['read', 'db-pub'] },
+    });
+  });
+});
+
+describe('selectionEdges (FR-06, FR-82)', () => {
+  it('an edge gives itself, a chain gives both edges in the order of the selection', () => {
+    expect(selectionEdges({ kind: 'edge', edgeId: 'pub' })).toEqual(['pub']);
+    expect(selectionEdges({ kind: 'chain', queueId: 'orders', edges: ['pub', 'read'] })).toEqual([
+      'pub',
+      'read',
+    ]);
+  });
+});

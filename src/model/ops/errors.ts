@@ -6,7 +6,11 @@ export type ModelErrorCode =
   | 'invalid_position'
   | 'invalid_id'
   | 'note_edge'
-  | 'duplicate_edge';
+  | 'duplicate_edge'
+  | 'contract_not_found'
+  | 'part_not_found'
+  | 'invalid_path'
+  | 'contracts_unavailable';
 
 /** Thrown by an operation before it writes anything to the draft. */
 export class ModelError extends Error {
