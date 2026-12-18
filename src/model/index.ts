@@ -1,4 +1,4 @@
-export * from './contracts';
+export * from './contracts/light';
 export { ID_PREFIX, newId } from './ids';
 export { edgeWaypoints, nodePosition, samePoints } from './layout';
 export { dropNoteEdges } from './schema/drop-note-edges';

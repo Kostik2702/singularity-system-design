@@ -1,21 +1,11 @@
 import { edgeWaypoints, samePoints, type SchemaFile } from '../../model';
-import {
-  addContract,
-  addContractPart,
-  attachQueueMessage,
-  duplicateContract,
-  joinQueueMessage,
-  moveContract,
-  moveContractPart,
-  removeContract,
-  removeContractPart,
-  setContractValue,
-  type Contract,
-  type ContractPath,
-  type ContractsFile,
-  type QueueRole,
-  type SchemaGraph,
-} from '../../model/contracts';
+import type {
+  Contract,
+  ContractPath,
+  ContractsFile,
+  QueueRole,
+  SchemaGraph,
+} from '../../model/contracts/light';
 import {
   addEdge,
   addNode,
@@ -26,13 +16,13 @@ import {
   setEdgeWaypoints,
   updateEdge,
   updateNode,
+  ModelError,
   type AddEdgeArgs,
   type AddNodeArgs,
   type EdgePatch,
   type NodeMove,
   type NodePatch,
 } from '../../model/ops';
-import { assertContractValue, assertContractValueType } from './contract-values';
 import type { MergePolicy } from './history';
 
 /** One command per model operation; the fields repeat the operation's arguments after `draft`. */
@@ -196,57 +186,31 @@ export function applyCommand(draft: SchemaFile, command: SchemaCommand): void {
   }
 }
 
+/** The body of the contract commands: the chunk of the contracts registers it (`./contract-commands`). */
+type ContractApplier = (draft: ContractsFile, graph: SchemaGraph, command: ContractCommand) => void;
+let contractApplier: ContractApplier | null = null;
+
+/**
+ * The operations of the contracts model are not in the first load (NFR-07): the lazy chunk that makes the
+ * document `ready` registers them when it is evaluated, so no command reaches an empty registry.
+ */
+export function registerContractCommands(applier: ContractApplier): void {
+  contractApplier = applier;
+}
+
 /**
  * Immer recipe body over the draft of the contracts document; the schema is read only. A ModelError
- * leaves the draft untouched (the operations check before the first write).
+ * leaves the draft untouched (the operations check before the first write); an empty registry is one too.
  */
 export function applyContractCommand(
   draft: ContractsFile,
   graph: SchemaGraph,
   command: ContractCommand,
 ): void {
-  switch (command.type) {
-    case 'addContract':
-      return addContract(draft, graph, command);
-    case 'setContractValue':
-      checkContractValue(draft, command);
-      return setContractValue(draft, graph, command);
-    case 'removeContract':
-      return removeContract(draft, graph, command);
-    case 'duplicateContract':
-      return duplicateContract(draft, graph, command);
-    case 'moveContract':
-      return moveContract(draft, graph, command);
-    case 'addContractPart':
-      return addContractPart(draft, graph, command);
-    case 'removeContractPart':
-      return removeContractPart(draft, graph, command);
-    case 'moveContractPart':
-      return moveContractPart(draft, graph, command);
-    case 'joinQueueMessage':
-      return joinQueueMessage(draft, graph, command);
-    case 'attachQueueMessage':
-      return attachQueueMessage(draft, graph, command);
-    default:
-      return unreachable(command);
+  if (contractApplier === null) {
+    throw new ModelError('contracts_unavailable', 'The contract commands are not loaded');
   }
-}
-
-/**
- * The contents of a list or an object are judged by the form of the contract the path points into; a contract
- * that is not found (or an edge that is no own key of the document) keeps the check of the type alone, and the
- * operation refuses with its own code. Own keys only: an edge named like a key of `Object.prototype` is not found.
- */
-function checkContractValue(
-  draft: ContractsFile,
-  command: Extract<ContractCommand, { type: 'setContractValue' }>,
-): void {
-  const list = Object.hasOwn(draft.edges, command.edgeId)
-    ? (draft.edges[command.edgeId] as { id?: unknown; form?: string }[])
-    : undefined;
-  const contract = list?.find((c) => c.id === command.contractId);
-  if (contract === undefined) assertContractValueType(command.path, command.value);
-  else assertContractValue(command.path, command.value, contract.form);
+  contractApplier(draft, graph, command);
 }
 
 /** The only patch key that carries a value, or null when there are none or several. */

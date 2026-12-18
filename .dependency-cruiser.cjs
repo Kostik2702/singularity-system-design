@@ -133,8 +133,10 @@ module.exports = {
         '^src/model/index\\.ts$',
         '^src/model/ops/index\\.ts$',
         '^src/model/registry/index\\.ts$',
-        // Контракты: лёгкая точка входа (типы, формат, операции) и тяжёлая (Zod форм), docs/contracts/architecture.md §3.7.
+        // Контракты: лёгкая точка входа первой загрузки (light), полная (index: плюс операции, очередь, цепочка,
+        // обязательность - для ленивых частей и тестов) и тяжёлая (Zod форм), docs/contracts/architecture.md §3.7.
         '^src/model/contracts/index\\.ts$',
+        '^src/model/contracts/light\\.ts$',
         '^src/model/contracts/forms/index\\.ts$',
       ],
       ['^src/model/fixtures'],
@@ -191,6 +193,28 @@ module.exports = {
         'Вид контрактов не рисует лист: src/features/contracts не импортирует src/canvas (FR-123, docs/contracts/architecture.md §3.7). Статическое доказательство лёгкости вида.',
       from: { path: '^src/features/contracts/' },
       to: { path: '^src/canvas/' },
+    },
+    {
+      name: 'contracts-lazy-part-not-in-first-load',
+      severity: 'error',
+      comment:
+        'Операции, очередь, цепочка и обязательность контрактов (src/model/contracts/{index,ops,queue,chain,required}.ts) берут только ленивые части: фича и экспорт контрактов, чанки сессии контрактов и тесты. Без `sideEffects: false` любое статическое ребро из начального бандла втягивает их в index (NFR-07, SSD-553, SSD-554): начальная загрузка берёт src/model/contracts/light.ts.',
+      from: {
+        path: '^src/',
+        pathNot: [
+          '^src/model/contracts/',
+          '^src/features/contracts/',
+          '^src/export/contracts/',
+          '^src/features/editor/screen/(session-contracts|contracts-branch)\\.',
+          '^src/editor/core/contract-commands\\.ts$',
+          '\\.test\\.tsx?$',
+          '(^|/)test-support\\.tsx?$',
+        ],
+      },
+      to: {
+        path: '^src/model/contracts/(index|ops|queue|chain|required)\\.ts$',
+        dependencyTypesNot: ['type-only'],
+      },
     },
     {
       name: 'contracts-feature-lazy',

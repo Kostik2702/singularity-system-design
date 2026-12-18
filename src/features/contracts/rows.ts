@@ -5,7 +5,7 @@ import {
   type ChainItem,
   type ContractsFile,
   type QueueRole,
-} from '../../model';
+} from '../../model/contracts';
 import {
   describeContract,
   readEdgeContracts,

@@ -8,7 +8,7 @@ import {
   type EdgeEndKey,
   type QueueMessageGroup,
   type SchemaGraph,
-} from '../../model';
+} from '../../model/contracts';
 
 export interface EndInfo {
   id: string;

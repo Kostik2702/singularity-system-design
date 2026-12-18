@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { directionFor, queueRole, type ContractPath, type QueueRole } from '../../model';
+import { directionFor, queueRole, type ContractPath, type QueueRole } from '../../model/contracts';
 import { Button } from '../../ui/components/button';
 import { Input } from '../../ui/components/input';
 import { Notice } from '../../ui/components/notice';

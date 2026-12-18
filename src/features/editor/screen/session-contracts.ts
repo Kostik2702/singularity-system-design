@@ -1,3 +1,5 @@
+// First, so the contract commands of the store are registered before the document of this chunk can be `ready`.
+import '../../../editor/core/contract-commands';
 import type { EditorState, EditorStore } from '../../../editor';
 import { contractCount, type ContractsFile } from '../../../model/contracts';
 import type { StorageAdapter } from '../../../storage/adapter';

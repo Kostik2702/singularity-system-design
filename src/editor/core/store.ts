@@ -7,7 +7,7 @@ import {
   emptyContractsFile,
   syncContractCounts,
   type ContractsFile,
-} from '../../model/contracts';
+} from '../../model/contracts/light';
 import { ModelError } from '../../model/ops';
 import {
   applyCommand,

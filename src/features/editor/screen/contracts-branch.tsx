@@ -15,7 +15,7 @@ import {
   queueEndOf,
   selectionEdges,
   type ContractSelection,
-} from '../../../model';
+} from '../../../model/contracts';
 import { useAppContext } from '../../app-context';
 import type { ContractsFrameParts } from '../../contracts';
 import { StatusBar } from '../status-bar';

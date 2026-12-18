@@ -1,15 +1,13 @@
 import { useState } from 'react';
 import type { ContractCommand, EditorStore } from '../../editor';
+import { ID_PREFIX, formOfEdgeType, newId } from '../../model';
 import {
-  ID_PREFIX,
   duplicateMessageIds,
-  formOfEdgeType,
-  newId,
   queueRole,
   usageCount,
   type ContractPath,
   type QueueMessageGroup,
-} from '../../model';
+} from '../../model/contracts';
 import { CONTRACT_FORMS } from '../../model/contracts/forms';
 import type { EditCtx } from './edit-context';
 import { firstControlKey } from './contract-editor';
