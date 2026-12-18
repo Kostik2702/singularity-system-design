@@ -184,12 +184,22 @@ function removeTree(path: string): void {
   }
 }
 
+/** `misspells` of remove_entry.rs: `emptyOnly` in another spelling (ASCII case, `_` and `-` ignored), not the exact one. */
+function misspellsEmptyOnly(keyName: string): boolean {
+  const plain = (text: string) =>
+    text.replace(/[_-]/g, '').replace(/[A-Z]/g, (c) => c.toLowerCase());
+  return keyName !== 'emptyOnly' && plain(keyName) === plain('emptyOnly');
+}
+
 export const ipc = {
   invoke: vi.fn(
     async (command: string, args?: unknown, options?: { headers?: Record<string, string> }) => {
       if (command === 'remove_entry') {
         const path = (args as { path?: unknown } | undefined)?.path;
         if (typeof path !== 'string') throw new Error('remove_entry: a path is required');
+        if (Object.keys(args as object).some((k) => misspellsEmptyOnly(k))) {
+          throw 'emptyOnly must be spelled exactly emptyOnly';
+        }
         checkInjected('remove_entry', path);
         if ((args as { emptyOnly?: unknown }).emptyOnly === true) removeEmptyDir(path);
         else removeTree(path);
