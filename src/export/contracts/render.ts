@@ -1,0 +1,266 @@
+import {
+  contractsOf,
+  queueMessages,
+  type Contract,
+  type ContractsFile,
+  type EdgeEndKey,
+  type QueueCopy,
+  type QueueMessageGroup,
+  type QueueRole,
+} from '../../model/contracts';
+import { describeContract, readContract, readEdgeContracts } from '../../model/contracts/forms';
+import type { ContractDescription } from '../../model/contracts/forms';
+import type { ContractRead } from '../../model/contracts/forms';
+import { getEdgeType } from '../../model/registry';
+import type { SchemaEdge, SchemaFile } from '../../model';
+import type { ContractsMarkdownLabels } from './labels';
+import { caption, formParts, text, type Blocks, type PartsContext } from './parts';
+import { anchorId, codeSpan, inline, sentence } from './text';
+
+/** Renders the section «Контракты» of a schema spec (FR-102…FR-107). */
+export interface ContractsMarkdownRenderer {
+  /**
+   * Blocks of the section (the heading first), or an empty array when no edge of the schema has contracts.
+   * `names` are the display names of the nodes, already escaped. Records of `doc` for edges that are not
+   * in the schema are not read (FR-89).
+   */
+  render(
+    schema: SchemaFile,
+    doc: ContractsFile,
+    names: ReadonlyMap<string, string>,
+  ): readonly (readonly string[])[];
+}
+
+interface Member {
+  queueId: string;
+  n: number;
+  group: QueueMessageGroup;
+  copy: QueueCopy;
+}
+
+const keyOf = (edgeId: string, contractId: string): string => `${edgeId}\u0000${contractId}`;
+
+const idOf = (raw: unknown): string | undefined =>
+  typeof raw === 'object' && raw !== null && typeof (raw as { id?: unknown }).id === 'string'
+    ? (raw as { id: string }).id
+    : undefined;
+
+const mark = (value: string): string => ` (${value})`;
+
+export function createContractsMarkdown(
+  labels: ContractsMarkdownLabels,
+): ContractsMarkdownRenderer {
+  function marks(d: ContractDescription, form: string): string {
+    if (d.flags.unknownForm) return mark(labels.unknownForm);
+    const mismatch = d.flags.formMismatch ? mark(`${labels.formMismatch} ${formName(form)}`) : '';
+    return `${mismatch}${d.flags.incomplete ? mark(labels.incomplete) : ''}`;
+  }
+
+  const formName = (form: string): string =>
+    (labels.forms as Readonly<Record<string, string | undefined>>)[form] ?? inline(form);
+
+  function endRole(c: Contract, end: EdgeEndKey): string {
+    if (c.form === 'websocket')
+      return end === 'from' ? labels.opensConnection : labels.acceptsConnection;
+    if (c.form === 'async') {
+      return (c.direction === 'forward') === (end === 'from') ? labels.sender : labels.receiver;
+    }
+    return end === 'from' ? labels.initiator : labels.provider;
+  }
+
+  function responsibility(
+    ctx: PartsContext,
+    c: Contract,
+    roleOf: (end: EdgeEndKey) => string,
+  ): Blocks {
+    const out: Blocks = [];
+    for (const end of ['from', 'to'] as const) {
+      const value = c.responsibility?.[end];
+      if (value === undefined) continue;
+      const head = `${labels.responsibility}: ${ctx.endNames[end]} (${roleOf(end)})`;
+      out.push(...text(head, value));
+    }
+    return out;
+  }
+
+  function nameOf(names: ReadonlyMap<string, string>, id: string): string {
+    return names.get(id) ?? inline(id);
+  }
+
+  /** A contract of an edge: heading with marks, signature, sides, text parts and the parts of its form. */
+  function contract(read: ContractRead, edge: SchemaEdge, ctx: PartsContext): Blocks {
+    const d = describeContract(read, edge.type);
+    const form = read.known ? read.contract.form : '';
+    const heading = `#### ${inline(d.title ?? labels.untitled)}${marks(d, form)}`;
+    if (!read.known) return [[heading]];
+    const c = read.contract;
+    const signature =
+      d.signature !== '' && d.signature !== d.title
+        ? [[`**${labels.signature}:** ${codeSpan(d.signature)}`]]
+        : [];
+    const parties: Blocks = [
+      caption(labels.parties),
+      [
+        `- ${ctx.endNames.from} (${endRole(c, 'from')})`,
+        `- ${ctx.endNames.to} (${endRole(c, 'to')})`,
+      ],
+    ];
+    return [
+      [heading],
+      ...signature,
+      ...parties,
+      ...text(labels.description, c.description),
+      ...responsibility(ctx, c, (end) => endRole(c, end)),
+      ...formParts(ctx, c),
+    ];
+  }
+
+  /** The line of a queue message on its edge: the role and a link to the description in the queue subsection. */
+  function messageLine(read: ContractRead, edge: SchemaEdge, member: Member): string {
+    const d = describeContract(read, edge.type);
+    let shown = inline(labels.unnamedMessage);
+    if (read.known && read.contract.form === 'async') {
+      const name = codeSpan(read.contract.name);
+      const channel = codeSpan(read.contract.channel ?? '');
+      if (name !== '') shown = channel === '' ? name : `${name} @ ${channel}`;
+    }
+    const role = member.copy.role === 'publishes' ? labels.publishes : labels.reads;
+    return `- ${role} [${shown}](#${anchorId(member.queueId, member.n)})${marks(d, read.known ? read.contract.form : '')}`;
+  }
+
+  function queueRoleLabel(role: QueueRole): string {
+    return role === 'publishes' ? labels.publishes : labels.reads;
+  }
+
+  function edgeSection(
+    edge: SchemaEdge,
+    doc: ContractsFile,
+    names: ReadonlyMap<string, string>,
+    members: ReadonlyMap<string, Member>,
+  ): Blocks {
+    const raws = contractsOf(doc, edge.id);
+    if (raws.length === 0) return [];
+    const reads = readEdgeContracts(doc, edge.id);
+    const def = getEdgeType(edge.type);
+    const arrow = def.arrows === 'both' ? '↔' : '→';
+    const name = inline(edge.name ?? '');
+    const head = `${nameOf(names, edge.from.node)} ${arrow} ${nameOf(names, edge.to.node)}, ${inline(def.label)}`;
+    const ctx: PartsContext = {
+      labels,
+      endNames: { from: nameOf(names, edge.from.node), to: nameOf(names, edge.to.node) },
+    };
+    const blocks: Blocks = [[`### ${name ? `${head}: ${sentence(name)}` : `${head}.`}`]];
+    let list: string[] = [];
+    const flush = (): void => {
+      if (list.length > 0) blocks.push(list);
+      list = [];
+    };
+    reads.forEach((read, i) => {
+      const id = idOf(raws[i]);
+      const member = id === undefined ? undefined : members.get(keyOf(edge.id, id));
+      if (member === undefined) {
+        flush();
+        blocks.push(...contract(read, edge, ctx));
+        return;
+      }
+      list.push(messageLine(read, edge, member));
+      if (!read.known) return;
+      const own = responsibility(ctx, read.contract, (end) =>
+        (end === 'from') === (edge.from.node === member.copy.participantId)
+          ? queueRoleLabel(member.copy.role)
+          : labels.queueEnd,
+      );
+      if (own.length > 0) {
+        flush();
+        blocks.push(...own);
+      }
+    });
+    flush();
+    return blocks;
+  }
+
+  function sampleOf(doc: ContractsFile, group: QueueMessageGroup): ContractRead | null {
+    const raw = contractsOf(doc, group.sample.edgeId).find(
+      (r) => idOf(r) === group.sample.contractId,
+    );
+    return raw === undefined ? null : readContract(raw);
+  }
+
+  function queueSection(
+    schema: SchemaFile,
+    doc: ContractsFile,
+    names: ReadonlyMap<string, string>,
+    queueId: string,
+    groups: readonly QueueMessageGroup[],
+  ): Blocks {
+    const blocks: Blocks = [[`### ${labels.queue} ${nameOf(names, queueId)}`]];
+    groups.forEach((group, i) => {
+      const read = sampleOf(doc, group);
+      const edgeType = schema.edges.find((e) => e.id === group.sample.edgeId)?.type ?? '';
+      const d = read === null ? null : describeContract(read, edgeType);
+      const title = d === null ? labels.unnamedMessage : (d.title ?? labels.untitled);
+      const flags =
+        d === null
+          ? ''
+          : d.flags.unknownForm
+            ? mark(labels.unknownForm)
+            : d.flags.incomplete
+              ? mark(labels.incomplete)
+              : '';
+      const conflict = group.conflict ? mark(labels.conflict) : '';
+      blocks.push([
+        `#### <a id="${anchorId(queueId, i + 1)}"></a>${inline(title)}${flags}${conflict}`,
+      ]);
+      if (d !== null && d.signature !== '' && d.signature !== d.title) {
+        blocks.push([`**${labels.signature}:** ${codeSpan(d.signature)}`]);
+      }
+      const people = (role: QueueRole): string =>
+        [
+          ...new Set(
+            group.copies.filter((c) => c.role === role).map((c) => nameOf(names, c.participantId)),
+          ),
+        ].join(', ');
+      for (const [role, heading] of [
+        ['publishes', labels.publishers],
+        ['reads', labels.readers],
+      ] as const) {
+        const list = people(role);
+        if (list !== '') blocks.push([`**${heading}:** ${list}`]);
+      }
+      if (read !== null && read.known && read.contract.form === 'async') {
+        const c = read.contract;
+        const edge = schema.edges.find((e) => e.id === group.sample.edgeId);
+        const ctx: PartsContext = {
+          labels,
+          endNames: edge
+            ? { from: nameOf(names, edge.from.node), to: nameOf(names, edge.to.node) }
+            : { from: '', to: '' },
+        };
+        blocks.push(...text(labels.description, c.description), ...formParts(ctx, c));
+      }
+    });
+    return blocks;
+  }
+
+  return {
+    render(schema, doc, names) {
+      const queueIds = schema.nodes.filter((n) => n.type === 'queue').map((n) => n.id);
+      // One queueMessages per queue; group sizes come from it, never from a call per copy.
+      const byQueue = new Map(queueIds.map((id) => [id, queueMessages(schema, doc, id)] as const));
+      const members = new Map<string, Member>();
+      for (const [queueId, groups] of byQueue) {
+        groups.forEach((group, i) => {
+          for (const copy of group.copies) {
+            members.set(keyOf(copy.edgeId, copy.contractId), { queueId, n: i + 1, group, copy });
+          }
+        });
+      }
+      const body: Blocks = [];
+      for (const edge of schema.edges) body.push(...edgeSection(edge, doc, names, members));
+      for (const [queueId, groups] of byQueue) {
+        if (groups.length > 0) body.push(...queueSection(schema, doc, names, queueId, groups));
+      }
+      return body.length === 0 ? [] : [[`## ${labels.section}`], ...body];
+    },
+  };
+}

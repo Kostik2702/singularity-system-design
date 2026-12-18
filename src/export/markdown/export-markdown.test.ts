@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { ProjectFile, SchemaEdge, SchemaFile, SchemaNode } from '../../model';
+import { emptyContractsFile, type ContractsFile } from '../../model/contracts';
 import { blankSchema } from '../../model/fixtures';
+import { createContractsMarkdown } from '../contracts';
+import { RU_LABELS } from '../contracts/labels.fixture';
 import {
   exportProjectIndexMarkdown,
   exportSchemaMarkdown,
@@ -354,5 +357,68 @@ describe('exportSchemaMarkdown: layout is not meaning', () => {
       edges: bent.edges.map((e, i) => (i === 0 ? { ...e, name: 'other' } : e)),
     };
     expect(exportSchemaMarkdown(renamed, LABELS)).not.toBe(exportSchemaMarkdown(bent, LABELS));
+  });
+});
+
+describe('exportSchemaMarkdown: contracts (FR-102, FR-110)', () => {
+  const renderer = createContractsMarkdown(RU_LABELS);
+  const withContracts = (edges: ContractsFile['edges']): ContractsFile => ({
+    ...emptyContractsFile(CHAT.id),
+    edges,
+  });
+  const firstEdge = CHAT.edges[0]!;
+  const doc = withContracts({
+    [firstEdge.id]: [{ id: 'c1', form: 'http', method: 'GET', path: '/ping' }],
+  });
+
+  it('S-17.2: an empty document and no third parameter give the same bytes', () => {
+    const plain = exportSchemaMarkdown(CHAT, LABELS);
+    expect(plain).toBe(CHAT_EXPECTED);
+    expect(exportSchemaMarkdown(CHAT, LABELS, { doc: emptyContractsFile(CHAT.id), renderer })).toBe(
+      plain,
+    );
+    expect(
+      exportSchemaMarkdown(CHAT, LABELS, { doc: withContracts({ e_gone: [] }), renderer }),
+    ).toBe(plain);
+  });
+
+  it('the section stands after the edges and before the notes', () => {
+    const noted = schema(
+      'Обзор',
+      [node('n_a', 'service', 'A'), node('n_b', 'service', 'B'), node('n_n', 'note', 'Заметка')],
+      [edge('e_1', 'http', 'n_a', 'n_b')],
+    );
+    const out = exportSchemaMarkdown(noted, LABELS, {
+      doc: withContracts({ e_1: [{ id: 'c1', form: 'http', method: 'GET', path: '/ping' }] }),
+      renderer,
+    });
+    const at = (heading: string): number => out.indexOf(`## ${heading}`);
+    expect(at('Связи')).toBeGreaterThan(-1);
+    expect(at('Связи')).toBeLessThan(at('Контракты'));
+    expect(at('Контракты')).toBeLessThan(at('Заметки'));
+  });
+
+  it('a record of an edge that is not in the schema is not exported', () => {
+    expect(
+      exportSchemaMarkdown(CHAT, LABELS, {
+        doc: withContracts({ e_gone: [{ id: 'c1', form: 'http', method: 'GET', path: '/x' }] }),
+        renderer,
+      }),
+    ).not.toContain('/x');
+  });
+
+  it('two exports of one model give the same bytes', () => {
+    const a = exportSchemaMarkdown(CHAT, LABELS, { doc, renderer });
+    expect(a).toContain('## Контракты');
+    expect(exportSchemaMarkdown(CHAT, LABELS, { doc, renderer })).toBe(a);
+  });
+
+  it('a document without a renderer is a programmer error', () => {
+    expect(() => exportSchemaMarkdown(CHAT, LABELS, { doc } as never)).toThrow(
+      /both the document and the renderer/,
+    );
+    expect(() => exportSchemaMarkdown(CHAT, LABELS, { renderer } as never)).toThrow(
+      /both the document and the renderer/,
+    );
   });
 });

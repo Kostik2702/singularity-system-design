@@ -1,0 +1,305 @@
+import { describe, expect, it } from 'vitest';
+import type { SchemaEdge, SchemaNode } from '../../model';
+import { emptyContractsFile, type ContractsFile } from '../../model/contracts';
+import { blankSchema } from '../../model/fixtures';
+import { RU_LABELS } from './labels.fixture';
+import { createContractsMarkdown } from './render';
+
+const renderer = createContractsMarkdown(RU_LABELS);
+const node = (id: string, type: string, name: string): SchemaNode => ({ id, type, name });
+const edge = (id: string, type: string, from: string, to: string, name?: string): SchemaEdge => ({
+  id,
+  type,
+  from: { node: from },
+  to: { node: to },
+  ...(name === undefined ? {} : { name }),
+});
+
+const NODES = [
+  node('n_web', 'client', 'Web App'),
+  node('n_auth', 'service', 'Auth Service'),
+  node('n_q', 'queue', 'Orders Queue'),
+  node('n_order', 'service', 'Order Service'),
+  node('n_inv', 'service', 'Inventory'),
+  node('n_bill', 'service', 'Billing'),
+  node('n_ana', 'service', 'Analytics'),
+  node('n_aud', 'service', 'Audit'),
+];
+
+const NAMES = new Map(NODES.map((n) => [n.id, n.name] as const));
+
+const doc = (edges: Record<string, unknown[]>): ContractsFile => ({
+  ...emptyContractsFile('s'),
+  edges,
+});
+
+/** Blocks as the exporter joins them. */
+const text = (blocks: readonly (readonly string[])[]): string =>
+  blocks.map((b) => b.join('\n')).join('\n\n');
+
+const run = (
+  schemaEdges: SchemaEdge[],
+  edges: Record<string, unknown[]>,
+  extra: SchemaNode[] = [],
+) =>
+  text(
+    renderer.render(
+      blankSchema({ nodes: [...NODES, ...extra], edges: schemaEdges }),
+      doc(edges),
+      new Map([...NODES, ...extra].map((n) => [n.id, n.name] as const)),
+    ),
+  );
+
+const LOGIN = edge('e_login', 'http', 'n_web', 'n_auth', 'Вход');
+const TOKEN = {
+  id: 'c1',
+  form: 'http',
+  title: 'Выдача токена',
+  method: 'POST',
+  path: '/oauth/token',
+  description: 'Первая строка\nвторая строка\n\nНовый абзац',
+  responsibility: { from: 'Не хранит пароль', to: 'Ограничивает попытки' },
+  body: [{ id: 'f1', name: 'user', type: 'string', required: true, description: 'a | b *c*' }],
+  responses: [
+    { id: 'r1', status: 200, example: '{"token":"x"}' },
+    { id: 'r2', status: 401, description: 'Неверный пароль' },
+  ],
+};
+
+describe('createContractsMarkdown', () => {
+  it('S-17.1: the section, the edge heading, the contract, the field table and a json example', () => {
+    const out = run([LOGIN], { e_login: [TOKEN] });
+    expect(out).toContain('## Контракты\n\n### Web App → Auth Service, HTTP: Вход.');
+    expect(out).toContain('#### Выдача токена');
+    expect(out).toContain('**Подпись:** `POST /oauth/token`');
+    expect(out).toContain('| Поле | Тип | Обязательное | Описание |');
+    expect(out).toContain('| user | string | да | a \\| b \\*c\\* |');
+    expect(out).toContain('```json\n{"token":"x"}\n```');
+    expect(out).toContain('**Ответ 401**\n\nНеверный пароль');
+  });
+
+  it('FR-105: paragraphs and line breaks survive, the sides and their responsibility are named', () => {
+    const out = run([LOGIN], { e_login: [TOKEN] });
+    expect(out).toContain('- Web App (инициатор)\n- Auth Service (поставщик)');
+    expect(out).toContain('Первая строка\\\nвторая строка\n\nНовый абзац');
+    expect(out).toContain('**Ответственность: Web App (инициатор)**\n\nНе хранит пароль');
+  });
+
+  it('S-17.3 and S-17.4: the fence is longer than the backticks of the example; a non-JSON example has no label', () => {
+    const out = run([LOGIN], {
+      e_login: [
+        { id: 'c1', form: 'http', method: 'GET', path: '/a', example: 'x\n```\ny' },
+        { id: 'c2', form: 'http', method: 'GET', path: '/b', example: '<login user="a"/>' },
+      ],
+    });
+    expect(out).toContain('````\nx\n```\ny\n````');
+    expect(out).toContain('```\n<login user="a"/>\n```');
+  });
+
+  it('a pipe in a user text never adds a column to a row', () => {
+    const out = run([LOGIN], {
+      e_login: [
+        {
+          id: 'c1',
+          form: 'http',
+          method: 'GET',
+          path: '/a',
+          query: [{ id: 'f', name: 'a|b', type: 'x|y', description: 'p | q\nr' }],
+        },
+      ],
+    });
+    const row = out.split('\n').find((l) => l.startsWith('| a'))!;
+    expect(row.replace(/\\\|/g, '').split('|').length).toBe(6);
+    expect(row).toContain('p \\| q<br>r');
+  });
+
+  it('S-17.8: marks for another form and for an empty required part', () => {
+    const grpcEdge = edge('e_g', 'grpc', 'n_web', 'n_auth');
+    const out = run([grpcEdge], {
+      e_g: [
+        { id: 'c1', form: 'http', method: 'GET', path: '/a' },
+        { id: 'c2', form: 'grpc', service: 'Auth', method: '', call: 'unary' },
+      ],
+    });
+    expect(out).toContain('#### GET /a (форма HTTP)');
+    expect(out).toContain('#### Auth (не заполнен)');
+    expect(out).not.toContain('#### GET /a (форма HTTP) (не заполнен)');
+  });
+
+  it('an unknown form is a heading with a mark and nothing else', () => {
+    const out = run([LOGIN], { e_login: [{ id: 'c1', form: 'soap', title: 'Старый' }] });
+    expect(out).toContain('#### Старый (незнакомая форма)');
+  });
+
+  it('S-17.2/FR-89: no contracts or only orphans give no section', () => {
+    expect(renderer.render(blankSchema({ nodes: NODES, edges: [LOGIN] }), doc({}), NAMES)).toEqual(
+      [],
+    );
+    expect(
+      renderer.render(
+        blankSchema({ nodes: NODES, edges: [LOGIN] }),
+        doc({ e_gone: [TOKEN] }),
+        NAMES,
+      ),
+    ).toEqual([]);
+    expect(run([LOGIN], { e_gone: [TOKEN], e_login: [] })).toBe('');
+  });
+
+  it('S-17.5: sub-sections follow the order of the edges of the schema, not of the records', () => {
+    const second = edge('e_2', 'http', 'n_auth', 'n_web');
+    const body = (id: string) => [{ id, form: 'http', method: 'GET', path: `/${id}` }];
+    const out = run([LOGIN, second], { e_2: body('b'), e_login: body('a') });
+    expect(out.indexOf('Web App → Auth Service')).toBeLessThan(
+      out.indexOf('Auth Service → Web App'),
+    );
+  });
+
+  it('the six forms render every filled part and no empty heading', () => {
+    const out = run(
+      [
+        edge('e_ws', 'websocket', 'n_web', 'n_auth'),
+        edge('e_db', 'database', 'n_web', 'n_auth'),
+        edge('e_gen', 'custom', 'n_web', 'n_auth'),
+        edge('e_rpc', 'grpc', 'n_web', 'n_auth'),
+      ],
+      {
+        e_ws: [
+          {
+            id: 'w',
+            form: 'websocket',
+            path: '/ws',
+            message: {
+              name: 'ping',
+              direction: 'forward',
+              fields: [{ id: 'f', name: 'n', type: 'int' }],
+            },
+            replies: [{ id: 'r', name: 'pong', direction: 'backward', when: 'сразу' }],
+            errors: [{ id: 'x', code: '4001', description: 'bad' }],
+          },
+        ],
+        e_db: [
+          {
+            id: 'd',
+            form: 'data',
+            operation: 'read',
+            object: 'users',
+            conditionText: 'по id',
+            consistency: 'сильная',
+          },
+        ],
+        e_gen: [{ id: 'g', form: 'generic', operation: 'op', inputExample: 'in', output: [] }],
+        e_rpc: [
+          {
+            id: 'p',
+            form: 'grpc',
+            service: 'S',
+            method: 'M',
+            call: 'unary',
+            request: { message: 'Req', fields: [{ id: 'f', name: 'a', type: 'int' }] },
+            errors: [{ id: 'e', status: 'NOT_FOUND', description: 'нет' }],
+          },
+        ],
+      },
+    );
+    expect(out).toContain('`ping` — Web App → Auth Service');
+    expect(out).toContain('`pong` — Auth Service → Web App');
+    expect(out).toContain('**Когда приходит**\n\nсразу');
+    expect(out).toContain('| 4001 | bad |');
+    expect(out).toContain('**Согласованность**\n\nсильная');
+    expect(out).toContain('**Пример входа**\n\n```\nin\n```');
+    expect(out).not.toContain('**Выход**');
+    expect(out).toContain('| NOT\\_FOUND | нет |');
+    expect(out).toContain('`Req`');
+  });
+
+  it('two renders of one model give the same bytes', () => {
+    const edges = { e_login: [TOKEN] };
+    expect(run([LOGIN], edges)).toBe(run([LOGIN], edges));
+  });
+});
+
+describe('queues (FR-106)', () => {
+  const pub = (id: string, extra: Record<string, unknown> = {}) => ({
+    id,
+    form: 'async',
+    name: 'OrderCreated',
+    channel: 'orders',
+    direction: 'forward',
+    payload: [{ id: 'f', name: 'orderId', type: 'string', required: true }],
+    ...extra,
+  });
+  const rd = (id: string, extra: Record<string, unknown> = {}) =>
+    pub(id, { direction: 'forward', ...extra });
+  const EDGES = [
+    edge('e_o', 'async', 'n_order', 'n_q'),
+    edge('e_i', 'async', 'n_inv', 'n_q'),
+    edge('e_b', 'async', 'n_q', 'n_bill'),
+    edge('e_a', 'async', 'n_q', 'n_ana'),
+    edge('e_u', 'async', 'n_q', 'n_aud'),
+  ];
+  const DOC = {
+    e_o: [pub('a')],
+    e_i: [pub('b')],
+    e_b: [rd('c', { direction: 'forward' })],
+    e_a: [rd('d')],
+    e_u: [rd('e', { responsibility: { to: 'Пишет журнал' } })],
+  };
+
+  it('S-17.5: a message is described once with all five names; edges link to it', () => {
+    const out = run(EDGES, DOC);
+    expect(out.match(/#### <a id="msg-n_q-1"><\/a>/g)).toHaveLength(1);
+    expect(out).toContain('### Очередь Orders Queue');
+    expect(out).toContain('#### <a id="msg-n_q-1"></a>OrderCreated @ orders');
+    expect(out).toContain('**Публикуют:** Order Service, Inventory');
+    expect(out).toContain('**Читают:** Billing, Analytics, Audit');
+    expect(out.match(/orderId/g)).toHaveLength(1);
+    expect(out).toContain('- публикует [`OrderCreated` @ `orders`](#msg-n_q-1)');
+    expect(out).toContain('- читает [`OrderCreated` @ `orders`](#msg-n_q-1)');
+    expect(out).toContain('**Ответственность: Audit (читает)**\n\nПишет журнал');
+  });
+
+  it('a key with other content is a separate group with a mark and its own anchor', () => {
+    const out = run(EDGES, { ...DOC, e_i: [pub('b', { payload: [] })] });
+    expect(out).toContain(
+      'msg-n_q-1"></a>OrderCreated @ orders (то же имя и канал, другое содержимое)',
+    );
+    expect(out).toContain(
+      'msg-n_q-2"></a>OrderCreated @ orders (то же имя и канал, другое содержимое)',
+    );
+    expect(out).toContain('(#msg-n_q-2)');
+  });
+
+  it('a message without a name is a group of its own, marked incomplete, and not merged', () => {
+    const out = run(EDGES, {
+      e_o: [pub('a', { name: '' })],
+      e_i: [pub('b', { name: '  ' })],
+    });
+    expect(out).toContain('(#msg-n_q-1)');
+    expect(out).toContain('(#msg-n_q-2)');
+    expect(out).toContain('Сообщение без имени](#msg-n_q-1) (не заполнен)');
+    expect(out.match(/<a id="msg-n_q-\d"><\/a>/g)).toHaveLength(2);
+  });
+
+  it('a queue without messages has no sub-section, a queue edge to a non-queue keeps normal contracts', () => {
+    const out = run(EDGES, { e_o: [{ id: 'h', form: 'http', method: 'GET', path: '/x' }] });
+    expect(out).not.toContain('### Очередь');
+    expect(out).toContain('#### GET /x (форма HTTP)');
+  });
+
+  it('queue sub-sections follow the order of the nodes of the schema', () => {
+    const q2 = node('n_q2', 'queue', 'Alpha Queue');
+    const e2 = edge('e_q2', 'async', 'n_order', 'n_q2');
+    const out = run([...EDGES, e2], { ...DOC, e_q2: [pub('z', { name: 'Other' })] }, [q2]);
+    expect(out.indexOf('### Очередь Orders Queue')).toBeLessThan(
+      out.indexOf('### Очередь Alpha Queue'),
+    );
+  });
+
+  it('a hostile node id stays inside the anchor attribute', () => {
+    const q = node('q"><x', 'queue', 'Weird');
+    const e = edge('e_w', 'async', 'n_order', 'q"><x');
+    const out = run([e], { e_w: [pub('a')] }, [q]);
+    expect(out).not.toContain('"><x');
+    expect(out).toMatch(/<a id="msg-q\.22\..*-1"><\/a>/);
+  });
+});

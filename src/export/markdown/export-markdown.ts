@@ -5,7 +5,9 @@ import type {
   SchemaFile,
   SchemaNode,
 } from '../../model';
+import type { ContractsFile } from '../../model/contracts';
 import { getEdgeType, getNodeType } from '../../model/registry';
+import type { ContractsMarkdownRenderer } from '../contracts';
 
 /**
  * Ready-made strings in the interface language. The module adds no natural-language words of its own:
@@ -109,8 +111,27 @@ function join(blocks: readonly (readonly string[])[]): string {
     .join('\n\n')}\n`;
 }
 
-/** Markdown spec of one schema: title, nodes, edges, notes. Empty sections are skipped. */
-export function exportSchemaMarkdown(schema: SchemaFile, labels: MarkdownLabels): string {
+/** Contracts of the schema and the renderer that turns them into the section «Контракты» (loaded lazily by the caller). */
+export interface ContractsExport {
+  readonly doc: ContractsFile;
+  readonly renderer: ContractsMarkdownRenderer;
+}
+
+/**
+ * Markdown spec of one schema: title, nodes, edges, contracts, notes. Empty sections are skipped; without
+ * `contracts`, or when no edge of the schema has any, the text is the same as before the contracts existed.
+ */
+export function exportSchemaMarkdown(
+  schema: SchemaFile,
+  labels: MarkdownLabels,
+  contracts?: ContractsExport,
+): string {
+  if (
+    contracts !== undefined &&
+    (contracts.doc === undefined || contracts.renderer === undefined)
+  ) {
+    throw new Error('exportSchemaMarkdown: contracts need both the document and the renderer');
+  }
   const names = new Map(schema.nodes.map((n) => [n.id, displayName(n.name, n.id)] as const));
   const isNote = (n: SchemaNode): boolean => !getNodeType(n.type).semantic;
   const nodes = schema.nodes.filter((n) => !isNote(n)).map((n) => nodeLine(n, true, labels));
@@ -120,6 +141,7 @@ export function exportSchemaMarkdown(schema: SchemaFile, labels: MarkdownLabels)
     [`# ${displayName(schema.name, schema.id)}`],
     section(labels.nodes, nodes),
     section(labels.edges, edges),
+    ...(contracts?.renderer.render(schema, contracts.doc, names) ?? []),
     section(labels.notes, notes),
   ]);
 }

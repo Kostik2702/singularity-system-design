@@ -4,4 +4,4 @@ export {
   schemaFileStem,
   schemaMarkdownFileName,
 } from './export-markdown';
-export type { MarkdownLabels } from './export-markdown';
+export type { ContractsExport, MarkdownLabels } from './export-markdown';
