@@ -40,7 +40,8 @@ const reservedIdIssue = (path: string, id: string): ModelIssue<ModelErrorCode> =
 // property; the whole raw file is walked (own keys only, iteratively: nesting depth is not ours to limit).
 const RESERVED_KEY = '__proto__';
 
-function reservedKeyIssues(input: unknown): ModelIssue<ModelErrorCode>[] {
+/** Shared with the contracts file: its parser forbids the same key for the same reason. */
+export function reservedKeyIssues(input: unknown): ModelIssue<ModelErrorCode>[] {
   const issues: ModelIssue<ModelErrorCode>[] = [];
   const stack: { value: unknown; path: PropertyKey[] }[] = [{ value: input, path: [] }];
   while (stack.length > 0) {
@@ -73,12 +74,29 @@ export function formatPath(path: readonly PropertyKey[]): string {
   return out;
 }
 
-function structuralErrors(error: z.ZodError): ModelIssue<ModelErrorCode>[] {
+export function structuralErrors(error: z.ZodError): ModelIssue<ModelErrorCode>[] {
   return error.issues.map((i) => ({
     code: 'invalid_shape',
     path: formatPath(i.path),
     message: i.message,
   }));
+}
+
+// An invalid `contractCount` is read as absent: the schema leaves the key with an `undefined` value,
+// and the parsed edge must look like one that never had it.
+function withoutBadContractCount(file: SchemaFile): SchemaFile {
+  const bad = (e: SchemaFile['edges'][number]) =>
+    'contractCount' in e && e.contractCount === undefined;
+  if (!file.edges.some(bad)) return file;
+  return {
+    ...file,
+    edges: file.edges.map((e) => {
+      if (!bad(e)) return e;
+      const rest: Partial<typeof e> = { ...e };
+      delete rest.contractCount;
+      return rest as typeof e;
+    }),
+  };
 }
 
 /** Validates the structure only; integrity checks (unique ids, edge ends, layout) are in parseSchemaFile. */
@@ -88,7 +106,7 @@ export function parseSchemaFile(input: unknown): ParseResult<SchemaFile> {
   if (!parsed.success) {
     return { ok: false, errors: [...keyIssues, ...structuralErrors(parsed.error)] };
   }
-  const file = parsed.data;
+  const file = withoutBadContractCount(parsed.data);
 
   const errors: ModelIssue<ModelErrorCode>[] = [...keyIssues];
   const owners = new Map<string, string>();

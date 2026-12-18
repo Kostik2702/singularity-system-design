@@ -1,0 +1,157 @@
+import { describe, expect, it } from 'vitest';
+import { emptyContractsFile, type ContractsFile } from './file';
+import { readContract, readEdgeContracts } from './read';
+
+const http = (extra: Record<string, unknown> = {}) => ({
+  id: 'c_1',
+  form: 'http',
+  method: 'POST',
+  path: '/oauth/token',
+  ...extra,
+});
+
+describe('readContract', () => {
+  it('reads a contract of a known form into its type, keeping unknown keys at every level', () => {
+    const raw = http({
+      futureKey: { a: 1 },
+      body: [{ id: 'p_1', name: 'login', type: 'string', required: true, futureField: [1] }],
+      responses: [{ id: 'r_1', status: 200, futureResp: true }],
+    });
+    const read = readContract(raw);
+    expect(read.known).toBe(true);
+    if (read.known) {
+      expect(read.contract).toStrictEqual(raw);
+      expect(read.contract).toMatchObject({ futureKey: { a: 1 } });
+    }
+  });
+
+  it.each([
+    ['http', http()],
+    ['grpc', { id: 'c', form: 'grpc', service: 'S', method: 'M', call: 'unary' }],
+    ['websocket', { id: 'c', form: 'websocket', message: { name: 'm', direction: 'forward' } }],
+    ['async', { id: 'c', form: 'async', name: 'n', direction: 'backward' }],
+    ['data', { id: 'c', form: 'data', operation: 'read', object: 'o' }],
+    ['generic', { id: 'c', form: 'generic', operation: 'op' }],
+  ])('reads the minimal %s contract', (form, raw) => {
+    const read = readContract(raw);
+    expect(read.known && read.contract.form).toBe(form);
+  });
+
+  it('keeps a value of an enumeration that this version does not know (3.1)', () => {
+    const read = readContract(http({ method: 'PROPFIND' }));
+    expect(read.known && read.contract).toMatchObject({ method: 'PROPFIND' });
+    const grpc = readContract({
+      id: 'c',
+      form: 'grpc',
+      service: 'S',
+      method: 'M',
+      call: 'future-call',
+    });
+    expect(grpc.known).toBe(true);
+  });
+
+  it('gives a contract of an unknown form back as the very same object (FR-95)', () => {
+    const raw = { id: 'c_9', form: 'graphql', query: 'x', nested: { a: [1] } };
+    const read = readContract(raw);
+    expect(read).toEqual({ known: false, raw, reason: 'unknown_form' });
+    expect(read.known === false && read.raw).toBe(raw);
+  });
+
+  it('gives a damaged contract back as the very same object, with the reason "invalid"', () => {
+    const damaged = [
+      http({ method: 7 }), // wrong type
+      { id: 'c', form: 'http', method: 'GET' }, // required part missing
+      http({ id: '' }),
+      http({ body: [{ id: 'p', name: 'x' }] }), // field without a type
+      { id: 'c', form: 'websocket', message: { name: 'm', direction: 'sideways' } },
+      { id: 'c', form: 'websocket' },
+      { form: 'generic', operation: 'x' }, // no id
+      { id: 'c', operation: 'x' }, // no form
+      { id: 'c', form: 7 },
+    ];
+    for (const raw of damaged) {
+      const read = readContract(raw);
+      expect(read, JSON.stringify(raw)).toEqual({ known: false, raw, reason: 'invalid' });
+      expect(read.known === false && read.raw).toBe(raw);
+    }
+  });
+
+  it('does not take keys of Object.prototype for forms', () => {
+    for (const form of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
+      const raw = { id: 'c', form };
+      expect(readContract(raw), form).toEqual({ known: false, raw, reason: 'unknown_form' });
+    }
+  });
+
+  it('gives what is not an object back as it is, "invalid"', () => {
+    for (const raw of [null, undefined, 'text', 7, true, [], [http()]]) {
+      const read = readContract(raw);
+      expect(read.known).toBe(false);
+      expect(read.known === false && read.reason).toBe('invalid');
+      expect(read.known === false && read.raw).toBe(raw);
+    }
+  });
+
+  it('does not change the object it reads', () => {
+    const raw = http({ responses: [{ id: 'r', status: 200 }] });
+    const before = JSON.stringify(raw);
+    readContract(raw);
+    expect(JSON.stringify(raw)).toBe(before);
+  });
+});
+
+describe('readEdgeContracts', () => {
+  const doc = (list: unknown[]): ContractsFile => ({
+    ...emptyContractsFile('sch_a'),
+    edges: { e_1: list },
+  });
+
+  it('reads all contracts of the edge in the order of the file', () => {
+    const a = http({ id: 'c_a' });
+    const b = { id: 'c_b', form: 'future' };
+    const c = http({ id: 'c_c', method: 1 });
+    const reads = readEdgeContracts(doc([a, b, c]), 'e_1');
+    expect(reads.map((r) => (r.known ? 'known' : r.reason))).toEqual([
+      'known',
+      'unknown_form',
+      'invalid',
+    ]);
+    expect(reads[1]).toMatchObject({ raw: b });
+    expect(reads[2]).toMatchObject({ raw: c });
+  });
+
+  it('gives an empty list for an edge without contracts', () => {
+    expect(readEdgeContracts(doc([]), 'e_1')).toEqual([]);
+    expect(readEdgeContracts(doc([http()]), 'e_other')).toEqual([]);
+  });
+
+  it('marks the second and later contract with a repeated id as duplicate_id, the first stays', () => {
+    const first = http({ id: 'c_1' });
+    const second = http({ id: 'c_1', path: '/other' });
+    const third = { id: 'c_1', form: 'future' };
+    const reads = readEdgeContracts(doc([first, second, http({ id: 'c_2' }), third]), 'e_1');
+    expect(reads.map((r) => (r.known ? 'known' : r.reason))).toEqual([
+      'known',
+      'duplicate_id',
+      'known',
+      'duplicate_id',
+    ]);
+    // the duplicate is handed back as the very object of the file, so it is written back unchanged
+    expect(reads[1]).toEqual({ known: false, raw: second, reason: 'duplicate_id' });
+    expect(reads[1]!.known === false && reads[1]!.raw).toBe(second);
+  });
+
+  it('does not count ids across edges', () => {
+    const file: ContractsFile = {
+      ...emptyContractsFile('sch_a'),
+      edges: { e_1: [http({ id: 'c_1' })], e_2: [http({ id: 'c_1' })] },
+    };
+    expect(readEdgeContracts(file, 'e_1')[0]!.known).toBe(true);
+    expect(readEdgeContracts(file, 'e_2')[0]!.known).toBe(true);
+  });
+
+  it('does not stumble over entries that are not objects, nor treat them as an id owner', () => {
+    const reads = readEdgeContracts(doc([null, 'x', http({ id: 'c_1' })]), 'e_1');
+    expect(reads.map((r) => r.known)).toEqual([false, false, true]);
+  });
+});

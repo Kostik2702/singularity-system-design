@@ -12,6 +12,8 @@ export const ID_PREFIX = {
   node: 'n',
   edge: 'e',
   gesture: 'g',
+  contract: 'c',
+  part: 'p',
 } as const;
 
 // z.record silently drops a "__proto__" key, so a layout entry under that id would be lost on load.

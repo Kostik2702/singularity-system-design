@@ -52,6 +52,8 @@ describe('ID_PREFIX', () => {
       node: 'n',
       edge: 'e',
       gesture: 'g',
+      contract: 'c',
+      part: 'p',
     });
   });
 

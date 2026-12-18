@@ -1,0 +1,59 @@
+import { z } from 'zod';
+import type { MessageDirection, WebSocketContract } from '../types';
+import type { ContractFormDef } from './def';
+import { CodeItemSchema, commonShape, WsMessageSchema, WsReplySchema } from './parts';
+import { blocksWarnings, errorCodes, mergeArrows, missingOf, nonBlank, tag } from './shared';
+
+export const WebSocketContractSchema = z.looseObject({
+  ...commonShape('websocket'),
+  path: z.string().optional(),
+  message: WsMessageSchema,
+  replies: z.array(WsReplySchema).optional(),
+  errors: z.array(CodeItemSchema).optional(),
+});
+
+const opposite = (dir: MessageDirection): MessageDirection =>
+  dir === 'forward' ? 'backward' : 'forward';
+
+const replyNames = (c: WebSocketContract): string[] =>
+  nonBlank((c.replies ?? []).map((r) => r.name.trim()));
+
+export const webSocketForm: ContractFormDef<WebSocketContract> = {
+  key: 'websocket',
+  schema: WebSocketContractSchema,
+  create: (ctx) => ({
+    id: ctx.newId(),
+    form: 'websocket',
+    message: { name: '', direction: 'forward' },
+  }),
+  signature: (c) => c.message.name.trim(),
+  outcomes: (c) => ({ ok: replyNames(c), errors: errorCodes(c.errors) }),
+  flow(c) {
+    // Each reply goes its own way; errors go against the initial message (4.2).
+    const replies = (c.replies ?? []).flatMap((r) =>
+      r.name.trim() === ''
+        ? []
+        : [{ dir: r.direction, stream: false, tags: [tag(r.name.trim(), 'success')] }],
+    );
+    const errors = errorCodes(c.errors).map((code) => tag(code, 'danger'));
+    return {
+      request: {
+        label: c.message.name.trim(),
+        dir: c.message.direction,
+        dashed: false,
+        stream: false,
+      },
+      arrows: mergeArrows(
+        [...replies, { dir: opposite(c.message.direction), stream: false, tags: errors }],
+        c.message.direction,
+      ),
+    };
+  },
+  missing: (c) => missingOf([['message', c.message.name]]),
+  warnings: (c) =>
+    blocksWarnings([
+      [['message', 'fields'], c.message.fields],
+      ...(c.replies ?? []).map((r) => [['replies', { id: r.id }, 'fields'], r.fields] as const),
+    ]),
+  examples: (c) => nonBlank([c.message.example, ...(c.replies ?? []).map((r) => r.example)]),
+};

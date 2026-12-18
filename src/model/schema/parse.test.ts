@@ -425,3 +425,62 @@ describe('reserved key "__proto__"', () => {
     expect(parseProjectFile(JSON.parse(text)).ok).toBe(true);
   });
 });
+
+describe('contractCount, the index of the contracts of an edge', () => {
+  const withCount = (value: unknown) => {
+    const f = specExample();
+    Object.assign(f.edges[0]!, { contractCount: value });
+    return f;
+  };
+  const edgeOf = (r: ReturnType<typeof parseSchemaFile>) => {
+    if (!r.ok) throw new Error('expected parse to succeed');
+    return r.data.edges[0]!;
+  };
+
+  it('a file without the index parses into the very same object as before (strictly: no new key)', () => {
+    const r = parseSchemaFile(specExample());
+    expect(r).toStrictEqual({ ok: true, data: specExample(), warnings: [] });
+    expect('contractCount' in edgeOf(r)).toBe(false);
+  });
+
+  it('keeps a valid index', () => {
+    for (const value of [1, 2, 3500]) {
+      const r = parseSchemaFile(withCount(value));
+      expect(r).toStrictEqual({ ok: true, data: withCount(value), warnings: [] });
+      expect(edgeOf(r).contractCount).toBe(value);
+    }
+  });
+
+  it.each([0, -1, 1.5, '3', null, true, [], {}, 2 ** 60, -0].map((v) => [v]))(
+    'reads %j as an absent index, without an error or a warning, and without the key',
+    (value) => {
+      const r = parseSchemaFile(withCount(value));
+      expect(r).toStrictEqual({ ok: true, data: specExample(), warnings: [] });
+      expect('contractCount' in edgeOf(r)).toBe(false);
+    },
+  );
+
+  it('corrects the bad index of one edge only, the other edges and keys stay as they were', () => {
+    const f = specExample();
+    f.edges.push({
+      id: 'e_two',
+      type: 'http',
+      from: { node: 'n_ui' },
+      to: { node: 'n_srv' },
+      contractCount: 4,
+      futureKey: 'x',
+    } as unknown as (typeof f.edges)[number]);
+    Object.assign(f.edges[0]!, { contractCount: 0 });
+    f.layout.edges = { ...f.layout.edges, e_two: { waypoints: [] } } as typeof f.layout.edges;
+    const r = parseSchemaFile(f);
+    if (!r.ok) throw new Error('expected parse to succeed');
+    expect(r.data.edges[0]).toStrictEqual(specExample().edges[0]);
+    expect(r.data.edges[1]).toMatchObject({ contractCount: 4, futureKey: 'x' });
+  });
+
+  it('does not change the object it was given', () => {
+    const f = withCount(0);
+    parseSchemaFile(f);
+    expect(f.edges[0]).toHaveProperty('contractCount', 0);
+  });
+});

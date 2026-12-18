@@ -35,4 +35,20 @@ describe('known keys of the format', () => {
   ] as const)('%s tuple equals Object.keys(shape)', (_name, keys, schema) => {
     expect([...keys]).toEqual(Object.keys(schema.shape));
   });
+
+  // 0.1.0 keeps `contractCount` as an unknown key and writes it right after `props`: the index goes last,
+  // so a schema written by the new version and saved by 0.1.0 keeps its bytes.
+  it('contractCount is the last key of an edge', () => {
+    expect(EDGE_KEYS.at(-1)).toBe('contractCount');
+    expect(Object.keys(EdgeSchema.shape).at(-1)).toBe('contractCount');
+    expect(EDGE_KEYS.slice(0, -1)).toEqual([
+      'id',
+      'type',
+      'from',
+      'to',
+      'name',
+      'description',
+      'props',
+    ]);
+  });
 });

@@ -45,6 +45,11 @@ export const EdgeSchema = z.looseObject({
   name: z.string().optional(),
   description: z.string().optional(),
   props: Props.optional(),
+  // Index of the edge's contracts (the contracts file keeps the truth). An invalid value reads as absent.
+  contractCount: z.int().min(1).optional().catch(undefined).meta({
+    description:
+      'Number of contracts of the edge, an integer >= 1; written only when there are any. An index of the contracts file. Any other value is read as absent.',
+  }),
 });
 
 export const SchemaFileSchema = z.looseObject({
@@ -83,7 +88,16 @@ export const EDGE_LAYOUT_KEYS = ['waypoints'] as const;
 export const LAYOUT_KEYS = ['nodes', 'edges'] as const;
 export const NODE_KEYS = ['id', 'type', 'name', 'description', 'props'] as const;
 export const EDGE_END_KEYS = ['node', 'port'] as const;
-export const EDGE_KEYS = ['id', 'type', 'from', 'to', 'name', 'description', 'props'] as const;
+export const EDGE_KEYS = [
+  'id',
+  'type',
+  'from',
+  'to',
+  'name',
+  'description',
+  'props',
+  'contractCount',
+] as const;
 export const SCHEMA_FILE_KEYS = [
   'formatVersion',
   'id',

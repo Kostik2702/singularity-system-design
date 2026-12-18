@@ -1,0 +1,93 @@
+import type { CodeItem, ContractField, MessageDirection } from '../types';
+import type { ContractFlow, ContractWarning, FlowTag, FlowTone, MissingPart } from './def';
+
+type Arrow = ContractFlow['arrows'][number];
+
+export const isBlank = (s: string | undefined): boolean => s === undefined || s.trim() === '';
+
+/** Texts that are not blank, as written (a free-text example keeps its whitespace, FR-29). */
+export const nonBlank = (values: readonly (string | undefined)[]): string[] =>
+  values.filter((v): v is string => v !== undefined && v.trim() !== '');
+
+/** Keys of the required parts that are blank. */
+export function missingOf(parts: readonly [MissingPart, string | undefined][]): MissingPart[] {
+  return parts.filter(([, value]) => isBlank(value)).map(([key]) => key);
+}
+
+/** Non-blank names of a field block, as written. */
+export const fieldNames = (block: readonly ContractField[] | undefined): string[] =>
+  nonBlank((block ?? []).map((f) => f.name.trim()));
+
+/**
+ * Order of codes: numbers (by value) first, then the rest by code units. The sort is stable,
+ * so equal codes stay in the order they were added.
+ */
+export function compareCodes(a: string, b: string): number {
+  const na = /^\d+/.exec(a);
+  const nb = /^\d+/.exec(b);
+  if (na && nb) {
+    const diff = Number(na[0]) - Number(nb[0]);
+    if (diff !== 0) return diff;
+  } else if (na) return -1;
+  else if (nb) return 1;
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/** The first non-blank name of a field block: the one success tag of a row (the full list is for the detail). */
+export const firstFieldName = (block: readonly ContractField[] | undefined): string[] =>
+  fieldNames(block).slice(0, 1);
+
+/** Codes of an error list, blank ones left out, ascending. */
+export const errorCodes = (items: readonly CodeItem[] | undefined): string[] =>
+  nonBlank((items ?? []).map((e) => e.code?.trim())).sort(compareCodes);
+
+export const tag = (text: string, tone: FlowTone): FlowTag => ({ text, tone });
+
+/**
+ * One arrow per direction, the direction of the request first; the stream mark is kept if any part has it.
+ * An arrow with neither tags nor a stream mark is dropped; a stream arrow stays without tags (FR-52).
+ */
+export function mergeArrows(
+  parts: readonly { dir: MessageDirection; stream: boolean; tags: readonly FlowTag[] }[],
+  requestDir: MessageDirection = 'forward',
+): Arrow[] {
+  const out: Arrow[] = [];
+  const dirs: MessageDirection[] =
+    requestDir === 'forward' ? ['forward', 'backward'] : ['backward', 'forward'];
+  for (const dir of dirs) {
+    const same = parts.filter((p) => p.dir === dir);
+    const tags = same.flatMap((p) => p.tags);
+    const stream = same.some((p) => p.stream);
+    if (tags.length > 0 || stream) out.push({ dir, stream, tags });
+  }
+  return out;
+}
+
+/**
+ * FR-39: two fields of one block with the same name (trimmed, case-sensitive) get "name repeats" on both
+ * rows; a field with an empty name gets "field without a name".
+ */
+export function fieldWarnings(
+  block: readonly ContractField[] | undefined,
+  base: ContractWarning['path'],
+): ContractWarning[] {
+  if (!block) return [];
+  const counts = new Map<string, number>();
+  for (const f of block) {
+    const name = f.name.trim();
+    if (name !== '') counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
+  const out: ContractWarning[] = [];
+  for (const f of block) {
+    const name = f.name.trim();
+    const path = [...base, { id: f.id }, 'name'];
+    if (name === '') out.push({ code: 'field_no_name', path });
+    else if (counts.get(name)! > 1) out.push({ code: 'duplicate_field', path, params: { name } });
+  }
+  return out;
+}
+
+/** The same for several blocks: `[[path, block], …]`. */
+export const blocksWarnings = (
+  blocks: readonly (readonly [ContractWarning['path'], readonly ContractField[] | undefined])[],
+): ContractWarning[] => blocks.flatMap(([path, block]) => fieldWarnings(block, path));
