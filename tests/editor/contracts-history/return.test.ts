@@ -1,0 +1,631 @@
+// SSD-511 re-check, moved by SSD-473 (CT-T3): items 1-3 of return 1 of SSD-467. The W-Q3 witness of SSD-518
+// (fork 3: a list/object value the strict schema rejects passes the store) is red by design and is not carried over.
+// Expectations come from return1.md, 3.5/7.4, the Zod forms (second implementation) and contracts.schema.json.
+import { produce } from 'immer';
+import { describe, expect, it } from 'vitest';
+import type { SchemaFile } from '../../../src/model';
+import { setContractValue, type ContractsFile } from '../../../src/model/contracts';
+import { readContract } from '../../../src/model/contracts/read';
+import type { ContractCommand, EditorCommand } from '../../../src/editor/core/commands';
+import { createEditorStore, type EditorStore } from '../../../src/editor/core/store';
+import { DEFAULT_COUNTS, doc, field, http, schema } from './support';
+
+type Step = string | number | { id: string };
+
+const docOf = (store: EditorStore): ContractsFile => {
+  const p = store.getState().contracts;
+  if (p.kind !== 'ready') throw new Error(`phase ${p.kind}`);
+  return p.doc;
+};
+const ok = (store: EditorStore, cmd: EditorCommand) => {
+  const r = store.getState().dispatch(cmd);
+  if (!r.ok) throw r.error;
+};
+const set = (
+  edgeId: string,
+  contractId: string,
+  path: Step[],
+  value: unknown,
+): ContractCommand => ({
+  type: 'setContractValue',
+  edgeId,
+  contractId,
+  path,
+  value,
+});
+const countOf = (s: SchemaFile, id: string) => s.edges.find((e) => e.id === id)?.contractCount ?? 0;
+const lenOf = (d: ContractsFile, id: string) => (d.edges[id] ?? []).length;
+const pos = (store: EditorStore) => {
+  const s = store.getState();
+  return [s.schemaRev, s.contractsRev, s.canUndo, s.canRedo, s.schemaDirty, s.contractsDirty];
+};
+
+const F = (id: string) => ({ id, name: id, type: 'string', required: true, description: 'd' });
+const codes = (id: string) => [{ id, code: 'C', description: 'd' }];
+/** One complete contract of each form (checked against the Zod form first). */
+const SAMPLES: Record<string, Record<string, unknown>> = {
+  http: {
+    id: 'h',
+    form: 'http',
+    title: 't',
+    description: 'd',
+    responsibility: { from: 'a', to: 'b' },
+    method: 'GET',
+    path: '/x',
+    pathParams: [F('pp')],
+    query: [F('q')],
+    headers: [F('hd')],
+    contentType: 'json',
+    body: [F('b')],
+    example: 'e',
+    responses: [
+      {
+        id: 'r1',
+        status: 200,
+        description: 'ok',
+        headers: [F('rh')],
+        body: [F('rb')],
+        example: 'e',
+      },
+    ],
+  },
+  grpc: {
+    id: 'g',
+    form: 'grpc',
+    title: 't',
+    service: 'S',
+    method: 'M',
+    call: 'unary',
+    metadata: [F('m')],
+    request: { message: 'Req', fields: [F('rq')], example: 'e' },
+    response: { message: 'Res', fields: [F('rs')], example: 'e' },
+    errors: [{ id: 'ge', status: 'NOT_FOUND', description: 'd' }],
+  },
+  websocket: {
+    id: 'w',
+    form: 'websocket',
+    path: '/ws',
+    message: { name: 'M', direction: 'forward', fields: [F('wf')], example: 'e' },
+    replies: [
+      { id: 'rp', name: 'R', direction: 'backward', when: 'w', fields: [F('rf')], example: 'e' },
+    ],
+    errors: codes('we'),
+  },
+  async: {
+    id: 'a',
+    form: 'async',
+    name: 'N',
+    channel: 'ch',
+    direction: 'forward',
+    headers: [F('ah')],
+    payload: [F('ap')],
+    example: 'e',
+    errors: codes('ae'),
+  },
+  data: {
+    id: 'd',
+    form: 'data',
+    operation: 'read',
+    object: 'o',
+    condition: [F('dc')],
+    conditionText: 't',
+    data: [F('dd')],
+    result: [F('dr')],
+    example: 'e',
+    errors: codes('de'),
+    consistency: 'strong',
+  },
+  generic: {
+    id: 'x',
+    form: 'generic',
+    operation: 'op',
+    input: [F('gi')],
+    inputExample: 'e',
+    output: [F('go')],
+    outputExample: 'e',
+    errors: codes('xe'),
+  },
+};
+
+/** Every key path present in a sample (a part of a list is stepped into by its id). */
+function pathsOf(node: Record<string, unknown>, prefix: Step[] = []): Step[][] {
+  const out: Step[][] = [];
+  for (const [k, v] of Object.entries(node)) {
+    if (prefix.length === 0 && (k === 'id' || k === 'form')) continue;
+    if (k === 'id') continue;
+    const p = [...prefix, k];
+    out.push(p);
+    if (Array.isArray(v)) {
+      for (const item of v)
+        out.push(
+          ...pathsOf(item as Record<string, unknown>, [...p, { id: (item as { id: string }).id }]),
+        );
+    } else if (typeof v === 'object' && v !== null) {
+      out.push(...pathsOf(v as Record<string, unknown>, p));
+    }
+  }
+  return out;
+}
+
+function sampleDoc(form: string): ContractsFile {
+  return {
+    formatVersion: 1,
+    schemaId: 'sch_1',
+    edges: { ...doc().edges, plain: [structuredClone(SAMPLES[form])] },
+  } as unknown as ContractsFile;
+}
+
+function loadedWith(d: ContractsFile, s: SchemaFile = schema()) {
+  let t = 1_000_000;
+  const store = createEditorStore(s, { now: () => (t += 10_000) });
+  const token = store.getState().beginContractsLoad();
+  store.getState().settleContractsLoad(token, { kind: 'doc', doc: d });
+  return store;
+}
+
+const PALETTE: unknown[] = [
+  'txt',
+  true,
+  false,
+  0,
+  200,
+  1.5,
+  -1,
+  NaN,
+  Infinity,
+  'forward',
+  'backward',
+  [],
+  [{}],
+  [F('zz')],
+  {},
+  { a: 1 },
+  null,
+];
+
+describe('R1 return item 1: a value of the wrong type is refused without a trace', () => {
+  const CASES: { kind: string; form: string; path: Step[]; bad: unknown[] }[] = [
+    { kind: 'text (form key)', form: 'http', path: ['path'], bad: [42, true, null, ['x'], {}] },
+    { kind: 'text (common key)', form: 'http', path: ['title'], bad: [7, false] },
+    {
+      kind: 'text (field)',
+      form: 'http',
+      path: ['pathParams', { id: 'pp' }, 'name'],
+      bad: [false, 3],
+    },
+    { kind: 'text (field, index step)', form: 'http', path: ['pathParams', 0, 'type'], bad: [1] },
+    {
+      kind: 'text (nested field)',
+      form: 'http',
+      path: ['responses', { id: 'r1' }, 'headers', { id: 'rh' }, 'type'],
+      bad: [1, null],
+    },
+    {
+      kind: 'text (grpc error status)',
+      form: 'grpc',
+      path: ['errors', { id: 'ge' }, 'status'],
+      bad: [404],
+    },
+    { kind: 'text (grpc part message)', form: 'grpc', path: ['request', 'message'], bad: [true] },
+    {
+      kind: 'boolean',
+      form: 'http',
+      path: ['pathParams', { id: 'pp' }, 'required'],
+      bad: ['true', 1, null, 'false'],
+    },
+    {
+      kind: 'number',
+      form: 'http',
+      path: ['responses', { id: 'r1' }, 'status'],
+      bad: ['200', NaN, Infinity, -Infinity, null, true],
+    },
+    {
+      kind: 'direction',
+      form: 'async',
+      path: ['direction'],
+      bad: ['up', 'Forward', 1, null, true],
+    },
+    {
+      kind: 'direction (ws message)',
+      form: 'websocket',
+      path: ['message', 'direction'],
+      bad: ['sideways'],
+    },
+    {
+      kind: 'direction (ws reply)',
+      form: 'websocket',
+      path: ['replies', { id: 'rp' }, 'direction'],
+      bad: [0],
+    },
+    { kind: 'list', form: 'http', path: ['pathParams'], bad: ['x', {}, 1, null, true] },
+    { kind: 'list (errors)', form: 'grpc', path: ['errors'], bad: [{ id: 'z' }] },
+    { kind: 'object', form: 'http', path: ['responsibility'], bad: ['x', [], null, 3] },
+    { kind: 'object (ws message)', form: 'websocket', path: ['message'], bad: [[], 'M'] },
+    { kind: 'object (grpc request)', form: 'grpc', path: ['request'], bad: ['Req'] },
+  ];
+  for (const c of CASES) {
+    for (const value of c.bad) {
+      it(`${c.kind} ${JSON.stringify(c.path)} <- ${String(value)}: invalid_path, nothing published, no step`, () => {
+        const store = loadedWith(sampleDoc(c.form));
+        const id = SAMPLES[c.form]!['id'] as string;
+        // a real step before: the refusal must not add a phantom one on top of it
+        ok(store, set('plain', id, ['description'], 'before'));
+        const before = store.getState();
+        const p0 = pos(store);
+        const r = store.getState().dispatch(set('plain', id, c.path, value));
+        expect(r.ok).toBe(false);
+        expect(r.ok ? null : r.error.code).toBe('invalid_path');
+        expect(store.getState()).toBe(before); // no publish at all
+        expect(pos(store)).toEqual(p0);
+        store.getState().undo();
+        expect((docOf(store).edges.plain![0] as Record<string, unknown>)['description']).toBe(
+          (SAMPLES[c.form]! as Record<string, unknown>)['description'],
+        );
+        expect(store.getState().canUndo).toBe(false);
+        // the next right command works
+        ok(store, set('plain', id, ['description'], 'after'));
+        expect(store.getState().canUndo).toBe(true);
+      });
+    }
+  }
+});
+
+describe('R2 return item 1: right values pass as before', () => {
+  const RIGHT: { name: string; form: string; path: Step[]; value: unknown; expect: unknown }[] = [
+    { name: 'text', form: 'http', path: ['path'], value: '/z', expect: '/z' },
+    { name: "'' required text keeps ''", form: 'http', path: ['path'], value: '', expect: '' },
+    {
+      name: "'' optional text removes",
+      form: 'http',
+      path: ['title'],
+      value: '',
+      expect: undefined,
+    },
+    {
+      name: 'undefined optional removes',
+      form: 'http',
+      path: ['example'],
+      value: undefined,
+      expect: undefined,
+    },
+    {
+      name: "'' field name (required in a part) keeps ''",
+      form: 'http',
+      path: ['pathParams', { id: 'pp' }, 'name'],
+      value: '',
+      expect: '',
+    },
+    {
+      name: 'boolean false',
+      form: 'http',
+      path: ['pathParams', { id: 'pp' }, 'required'],
+      value: false,
+      expect: false,
+    },
+    {
+      name: 'number 0',
+      form: 'http',
+      path: ['responses', { id: 'r1' }, 'status'],
+      value: 0,
+      expect: 0,
+    },
+    {
+      name: 'number 1.5',
+      form: 'http',
+      path: ['responses', { id: 'r1' }, 'status'],
+      value: 1.5,
+      expect: 1.5,
+    },
+    {
+      name: 'direction backward',
+      form: 'async',
+      path: ['direction'],
+      value: 'backward',
+      expect: 'backward',
+    },
+    { name: 'list []', form: 'http', path: ['query'], value: [], expect: [] },
+    {
+      name: 'object',
+      form: 'http',
+      path: ['responsibility'],
+      value: { from: 'z' },
+      expect: { from: 'z' },
+    },
+    {
+      name: 'enumeration as any text (method)',
+      form: 'http',
+      path: ['method'],
+      value: 'BREW',
+      expect: 'BREW',
+    },
+    { name: 'key outside the table', form: 'http', path: ['x-new'], value: 5, expect: 5 },
+    {
+      name: 'grpc error status text',
+      form: 'grpc',
+      path: ['errors', { id: 'ge' }, 'status'],
+      value: 'OK',
+      expect: 'OK',
+    },
+  ];
+  for (const c of RIGHT) {
+    it(`${c.name}: one step, value lands, undo returns it`, () => {
+      const store = loadedWith(sampleDoc(c.form));
+      const id = SAMPLES[c.form]!['id'] as string;
+      const d0 = docOf(store);
+      const r = store.getState().dispatch(set('plain', id, c.path, c.value));
+      expect(r.ok).toBe(true);
+      let node: unknown = docOf(store).edges.plain![0];
+      for (const step of c.path) {
+        if (node === undefined) break;
+        if (typeof step === 'object')
+          node = (node as { id: string }[]).find((p) => p.id === step.id);
+        else node = (node as Record<string | number, unknown>)[step];
+      }
+      expect(node).toEqual(c.expect);
+      expect(store.getState().contractsDirty).toBe(true);
+      store.getState().undo();
+      expect(docOf(store)).toEqual(d0);
+      expect(store.getState().canUndo).toBe(false);
+    });
+  }
+});
+
+describe('R3 return item 1 against the Zod forms (second implementation), every key x a palette', () => {
+  it('no false refusal; every accepted value the form rejects is a list/object (fork 3)', () => {
+    const falseRefusals: string[] = [];
+    const leaks: string[] = [];
+    let accepted = 0;
+    let refused = 0;
+    for (const form of Object.keys(SAMPLES)) {
+      expect(readContract(SAMPLES[form]).known, form).toBe(true);
+      const id = SAMPLES[form]!['id'] as string;
+      for (const path of pathsOf(SAMPLES[form]!)) {
+        for (const value of PALETTE) {
+          const where = `${form} ${JSON.stringify(path)} <- ${JSON.stringify(value) ?? String(value)}`;
+          const d = sampleDoc(form);
+          // the model alone (no type check): what the form would say after the write
+          let modelThrows = false;
+          let zodOk = false;
+          try {
+            const next = produce(d, (draft) =>
+              setContractValue(draft as ContractsFile, schema(), {
+                edgeId: 'plain',
+                contractId: id,
+                path,
+                value,
+              }),
+            );
+            zodOk = readContract(next.edges.plain![0]).known;
+          } catch {
+            modelThrows = true;
+          }
+          const store = loadedWith(sampleDoc(form));
+          const r = store.getState().dispatch(set('plain', id, path, value));
+          if (r.ok) {
+            accepted++;
+            const after = readContract(docOf(store).edges.plain![0]).known;
+            if (!after) leaks.push(where);
+          } else {
+            refused++;
+            if (!modelThrows && zodOk) falseRefusals.push(where);
+          }
+        }
+      }
+    }
+    expect(accepted).toBeGreaterThan(200);
+    expect(refused).toBeGreaterThan(200);
+    expect(falseRefusals).toEqual([]);
+    // scalar leaks would mean the type table is wrong; list/object contents are the declared fork 3
+    const scalarLeaks = leaks.filter((l) => !/<- [[{]/.test(l));
+    expect(scalarLeaks).toEqual([]);
+  });
+});
+
+describe('R4 return item 2: walk throws outside ready, and only for a step of the contracts', () => {
+  for (const phase of ['unloaded', 'loading', 'blocked'] as const) {
+    it(`undo of a contract step with the contracts ${phase} throws; nothing is published`, () => {
+      const store = loadedWith(doc());
+      ok(store, set('web', 'h1', ['path'], '/z'));
+      const contracts =
+        phase === 'blocked'
+          ? { kind: 'blocked' as const, block: { kind: 'corrupt' } as never }
+          : phase === 'loading'
+            ? { kind: 'loading' as const, token: 1 }
+            : { kind: 'unloaded' as const };
+      store.setState({ contracts: contracts as never });
+      const before = store.getState();
+      expect(() => store.getState().undo()).toThrow(
+        new RegExp(`cannot be applied: the contracts are ${phase}`),
+      );
+      expect(store.getState().schema).toBe(before.schema);
+      expect(store.getState().contracts).toBe(before.contracts);
+    });
+  }
+  it('redo of a contract step with the contracts unloaded throws', () => {
+    const store = loadedWith(doc());
+    ok(store, set('web', 'h1', ['path'], '/z'));
+    store.getState().undo();
+    store.setState({ contracts: { kind: 'unloaded' } });
+    expect(() => store.getState().redo()).toThrow(/the contracts are unloaded/);
+  });
+  it('negative: a schema-only step undoes fine while unloaded (no throw)', () => {
+    const store = createEditorStore(schema());
+    ok(store, { type: 'renameSchema', name: 'Other' });
+    expect(() => store.getState().undo()).not.toThrow();
+    expect(store.getState().schema.name).toBe(schema().name);
+  });
+  it('negative: a contract step undoes fine while ready (no throw)', () => {
+    const store = loadedWith(doc());
+    ok(store, set('web', 'h1', ['path'], '/z'));
+    expect(() => store.getState().undo()).not.toThrow();
+    expect((docOf(store).edges.web![0] as { path: string }).path).toBe('/x');
+  });
+});
+
+describe('R5 return item 3 (С-18): an undo/redo in ready brings an edge back with the index of C, outside the history', () => {
+  /** The same sequence on a schema whose index for `web` is `webCount`. */
+  function run(webCount: number, d: ContractsFile = doc()) {
+    const store = createEditorStore(schema({ ...DEFAULT_COUNTS, web: webCount }));
+    ok(store, { type: 'removeEdges', ids: ['web'] });
+    const t = store.getState().beginContractsLoad();
+    store.getState().settleContractsLoad(t, { kind: 'doc', doc: d });
+    return store;
+  }
+  it('K7.6: stale 5, C holds 2 -> after undo in ready the index is 2; positions equal those of a store with a right index', () => {
+    const stale = run(5);
+    const right = run(2);
+    const d = docOf(stale);
+    stale.getState().undo();
+    right.getState().undo();
+    expect(lenOf(docOf(stale), 'web')).toBe(2);
+    expect(countOf(stale.getState().schema, 'web')).toBe(2);
+    expect(docOf(stale)).toBe(d);
+    expect(pos(stale)).toEqual(pos(right));
+    expect(stale.getState().schema).toEqual(right.getState().schema);
+    // redo removes it again, undo brings it back reconciled again
+    stale.getState().redo();
+    expect(stale.getState().schema.edges.some((e) => e.id === 'web')).toBe(false);
+    stale.getState().undo();
+    expect(countOf(stale.getState().schema, 'web')).toBe(2);
+    expect(pos(stale)).toEqual(pos(right));
+  });
+  it('stale 9 (review probe), C holds 2 -> 2', () => {
+    const store = run(9);
+    store.getState().undo();
+    expect(countOf(store.getState().schema, 'web')).toBe(2);
+  });
+  it('stale 3, C holds none for web -> no contractCount after undo', () => {
+    const d = doc();
+    delete (d.edges as Record<string, unknown>).web;
+    const store = run(3, d);
+    store.getState().undo();
+    const web = store.getState().schema.edges.find((e) => e.id === 'web')!;
+    expect(web).toBeDefined();
+    expect('contractCount' in web).toBe(false);
+  });
+  it('redo of an added edge whose record C kept (added and undone in the session) -> index of C', () => {
+    const store = createEditorStore(schema());
+    ok(store, {
+      type: 'addEdge',
+      args: { id: 'fresh', type: 'http', from: 'order', to: 'billing' },
+    });
+    store.getState().undo();
+    const disk = doc();
+    (disk.edges as Record<string, unknown[]>).fresh = [http('f1'), http('f2'), http('f3')];
+    const t = store.getState().beginContractsLoad();
+    store.getState().settleContractsLoad(t, { kind: 'doc', doc: disk });
+    const p0 = pos(store);
+    store.getState().redo();
+    expect(countOf(store.getState().schema, 'fresh')).toBe(3);
+    // outside the history: the same positions as a plain redo would give
+    const p1 = pos(store);
+    expect([p1[2], p1[3]]).toEqual([true, false]);
+    expect(p1[1]).toBe(p0[1]); // contractsRev unchanged by a schema-only step
+  });
+  it('unloaded: undo returns the stale index (no document), the next load reconciles it', () => {
+    const store = createEditorStore(schema({ ...DEFAULT_COUNTS, web: 5 }));
+    ok(store, { type: 'removeEdges', ids: ['web'] });
+    store.getState().undo();
+    expect(countOf(store.getState().schema, 'web')).toBe(5);
+    const t = store.getState().beginContractsLoad();
+    store.getState().settleContractsLoad(t, { kind: 'doc', doc: doc() });
+    expect(countOf(store.getState().schema, 'web')).toBe(2);
+  });
+  it('a contract step after the reconciled undo is recorded and undone normally (index follows C)', () => {
+    const store = run(5);
+    store.getState().undo();
+    ok(store, { type: 'removeContract', edgeId: 'web', contractId: 'h1' });
+    expect(countOf(store.getState().schema, 'web')).toBe(1);
+    store.getState().undo();
+    expect(countOf(store.getState().schema, 'web')).toBe(2);
+    expect(lenOf(docOf(store), 'web')).toBe(2);
+    // the reconciled undo of the removal is not a record: the redo of it was cut by the new step
+    expect([store.getState().canUndo, store.getState().canRedo]).toEqual([false, true]);
+    expect(() => {
+      while (store.getState().canRedo) store.getState().redo();
+    }).not.toThrow();
+    expect(countOf(store.getState().schema, 'web')).toBe(1);
+  });
+});
+
+describe('E5 prototype keys at the store level (catalog 5)', () => {
+  it('__proto__ / constructor / prototype as the last key: refused, nothing published, no pollution', () => {
+    for (const key of ['__proto__', 'constructor', 'prototype']) {
+      const store = loadedWith(doc());
+      const before = store.getState();
+      const r = store.getState().dispatch(set('web', 'h1', [key], { polluted: true }));
+      expect(r.ok, key).toBe(false);
+      expect(store.getState()).toBe(before);
+      expect(({} as Record<string, unknown>)['polluted']).toBeUndefined();
+    }
+  });
+  it('toString as a key outside the table: written as an own key (looseObject), no crash', () => {
+    const store = loadedWith(doc());
+    const r = store.getState().dispatch(set('web', 'h1', ['toString'], 'x'));
+    expect(r.ok).toBe(true);
+    expect(Object.hasOwn(docOf(store).edges.web![0] as object, 'toString')).toBe(true);
+  });
+  it('settle drops orphan records keyed __proto__ / constructor from a parsed file; no pollution', () => {
+    const disk = JSON.parse(
+      JSON.stringify(doc()).replace(
+        '"edges":{',
+        '"edges":{"__proto__":[{"id":"z","form":"http","method":"GET","path":"/p","polluted":1}],"constructor":[{"id":"y","form":"http","method":"GET","path":"/c"}],',
+      ),
+    ) as ContractsFile;
+    expect(Object.hasOwn(disk.edges, '__proto__')).toBe(true); // control: the specimen is present
+    const store = loadedWith(disk);
+    const d = docOf(store);
+    expect(Object.hasOwn(d.edges, '__proto__')).toBe(false);
+    expect(Object.hasOwn(d.edges, 'constructor')).toBe(false);
+    expect(Object.keys(d.edges).sort()).toEqual(['in', 'out', 'pay', 'plain', 'web']);
+    expect(({} as Record<string, unknown>)['polluted']).toBeUndefined();
+  });
+});
+
+describe('fixture sanity', () => {
+  it('field helper unchanged', () =>
+    expect(field('a')).toEqual({ id: 'a', name: 'a', type: 'string' }));
+});
+
+describe("R2b '' on a key that takes no text goes to the model (clearing), not to the type check", () => {
+  const CASES: { name: string; form: string; path: Step[]; ok: boolean }[] = [
+    {
+      name: 'optional flag of a field: removed',
+      form: 'http',
+      path: ['pathParams', { id: 'pp' }, 'required'],
+      ok: true,
+    },
+    {
+      name: 'optional status of a response: removed',
+      form: 'http',
+      path: ['responses', { id: 'r1' }, 'status'],
+      ok: true,
+    },
+    { name: 'optional block of fields: removed', form: 'http', path: ['query'], ok: true },
+    { name: 'optional object: removed', form: 'http', path: ['responsibility'], ok: true },
+    {
+      name: 'required direction of an async message: the model refuses',
+      form: 'async',
+      path: ['direction'],
+      ok: false,
+    },
+  ];
+  for (const c of CASES) {
+    it(c.name, () => {
+      const store = loadedWith(sampleDoc(c.form));
+      const id = SAMPLES[c.form]!['id'] as string;
+      const r = store.getState().dispatch(set('plain', id, c.path, ''));
+      expect(r.ok).toBe(c.ok);
+      if (c.ok) {
+        const parent = c.path.slice(0, -1);
+        let node: unknown = docOf(store).edges.plain![0];
+        for (const step of parent) {
+          if (typeof step === 'object')
+            node = (node as { id: string }[]).find((p) => p.id === step.id);
+          else node = (node as Record<string | number, unknown>)[step];
+        }
+        expect(Object.hasOwn(node as object, c.path[c.path.length - 1] as string)).toBe(false);
+      }
+    });
+  }
+});

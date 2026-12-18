@@ -1,0 +1,185 @@
+// SSD-517 tester (T517-P), moved by SSD-473 (CT-T3) per the lead's note SSD-517 F2.
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { emptyContractsFile, type ContractsFile } from '../../../src/model/contracts';
+import { blankSchema } from '../../../src/model/fixtures';
+import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
+import { createProject, createSchema, saveContracts } from '../../../src/storage/projects';
+import { serializeContracts } from '../../../src/storage/serialization';
+import type {
+  PersistableState,
+  PersistableStore,
+  PersistedPart,
+} from '../../../src/editor/persistence/persistable-store';
+import { createPersistence } from '../../../src/editor/persistence/persistence';
+
+// SSD-517 criterion 3, own scenarios: an edit while the sliced write waits between slices is never marked saved.
+// Oracle: the revision rule of CT-13 (К-08) — "saved" only for the revision the write started with.
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  delete (globalThis as { scheduler?: unknown }).scheduler;
+});
+
+const docOf = (schemaId: string, tag: string, n = 6): ContractsFile => ({
+  ...emptyContractsFile(schemaId),
+  edges: Object.fromEntries(
+    Array.from({ length: n }, (_, i) => [
+      `e_${i}`,
+      [{ id: `c_${i}`, form: 'http', path: `/${tag}/${i}` }],
+    ]),
+  ),
+});
+
+async function setup() {
+  const storage = new MemoryStorage();
+  const made = await createProject(storage, '/projects', 'P', { now: () => new Date(0) });
+  if (!made.ok) throw new Error('project');
+  const s = await createSchema(storage, made.value, 'S', { now: () => new Date(0) });
+  if (!s.ok) throw new Error('schema');
+  const { project, schema } = s.value;
+  const cPath = '/projects/p/schemas/s.contracts.json';
+  const marked: { part: PersistedPart; rev: number }[] = [];
+  const listeners = new Set<(s: PersistableState, p: PersistableState) => void>();
+  let state: PersistableState = {
+    schema: blankSchema({ name: 'v0' }),
+    contracts: { kind: 'ready', doc: docOf(schema.id, 'v0') },
+    schemaDirty: false,
+    contractsDirty: true,
+    schemaEpoch: 0,
+    schemaRev: 0,
+    contractsRev: 1,
+    markSaved: (part) => {
+      marked.push({ part, rev: state.contractsRev });
+      if (part === 'contracts') set({ contractsDirty: false });
+    },
+  };
+  const set = (patch: Partial<PersistableState>) => {
+    const prev = state;
+    state = { ...state, ...patch };
+    for (const l of [...listeners]) l(state, prev);
+  };
+  const store: PersistableStore = {
+    getState: () => state,
+    subscribe: (l) => (listeners.add(l), () => listeners.delete(l)),
+  };
+  const edit = (tag: string) =>
+    set({
+      contracts: { kind: 'ready', doc: docOf(schema.id, tag) },
+      contractsDirty: true,
+      contractsRev: state.contractsRev + 1,
+    });
+  const written: string[] = [];
+  const p = createPersistence({
+    store,
+    saveSchema: () => Promise.resolve(),
+    saveContracts: async (doc) => {
+      const r = await saveContracts(storage, project, schema.id, doc, { kind: 'absent' });
+      if (!r.ok) throw new Error(r.error.code);
+      written.push(await storage.readText(cPath));
+    },
+    getAutosave: () => false,
+  });
+  // every status the UI would see, with the revision and the disk text at that moment
+  const seen: { status: string; rev: number; dirty: boolean }[] = [];
+  p.subscribe(() =>
+    seen.push({ status: p.status, rev: state.contractsRev, dirty: state.contractsDirty }),
+  );
+  return {
+    storage,
+    cPath,
+    p,
+    marked,
+    edit,
+    get: () => state,
+    schemaId: schema.id,
+    written,
+    seen,
+    set,
+  };
+}
+
+const everyEntryFillsASlice = (): void => {
+  let now = 0;
+  vi.spyOn(performance, 'now').mockImplementation(() => (now += 10));
+};
+
+const onYield = (f: (n: number) => void | Promise<void>) => {
+  let n = 0;
+  (globalThis as { scheduler?: unknown }).scheduler = { yield: async () => f(++n) };
+};
+
+describe('T517-P edit during a sliced write', () => {
+  for (const k of [1, 3, 6]) {
+    it(`T517-P1.${k} an edit at yield ${k} of 6: no "saved" for the old revision; the final disk is the edit`, async () => {
+      everyEntryFillsASlice();
+      const { p, marked, edit, schemaId, written, seen, storage, cPath } = await setup();
+      onYield((n) => {
+        if (n === k) edit('v1');
+      });
+      await p.save();
+      expect(written[0]).toBe(serializeContracts(docOf(schemaId, 'v0')));
+      expect(marked).toEqual([{ part: 'contracts', rev: 2 }]);
+      // never "saved" while the store held rev 2 but the disk only rev 1
+      expect(seen.filter((s) => s.status === 'saved').every((s) => !s.dirty)).toBe(true);
+      expect(written).toHaveLength(2);
+      expect(await storage.readText(cPath)).toBe(serializeContracts(docOf(schemaId, 'v1')));
+      expect(p.status).toBe('saved');
+    });
+  }
+
+  it('T517-P2 several edits during one write (yields 1, 2, 5): one more write with the last one, marked once', async () => {
+    everyEntryFillsASlice();
+    const { p, marked, edit, schemaId, written, storage, cPath } = await setup();
+    onYield((n) => {
+      if (n === 1) edit('v1');
+      if (n === 2) edit('v2');
+      if (n === 5) edit('v3');
+    });
+    await p.save();
+    expect(marked).toEqual([{ part: 'contracts', rev: 4 }]);
+    expect(written[0]).toBe(serializeContracts(docOf(schemaId, 'v0')));
+    expect(written.at(-1)).toBe(serializeContracts(docOf(schemaId, 'v3')));
+    expect(await storage.readText(cPath)).toBe(serializeContracts(docOf(schemaId, 'v3')));
+  });
+
+  it('T517-P3 the write fails after a yield and an edit: error, nothing marked, disk unchanged', async () => {
+    everyEntryFillsASlice();
+    const { p, marked, edit, storage, cPath } = await setup();
+    const read = () => storage.readText(cPath).catch((e: Error) => `ABSENT ${e.message}`);
+    const before = await read();
+    expect(before).toMatch(/^ABSENT/);
+    onYield((n) => {
+      if (n === 2) edit('v1');
+      if (n === 3) throw new Error('yield failed');
+    });
+    await p.save();
+    expect(marked).toEqual([]);
+    expect(p.status).toBe('error');
+    expect(p.lastError).not.toBeNull();
+    expect(await read()).toBe(before);
+    expect(p.contractsSettled()).toBe(false);
+  });
+
+  it('T517-P4 undo back to the saved content during the write (a new revision): not marked for the old one', async () => {
+    everyEntryFillsASlice();
+    const { p, marked, edit, schemaId, written } = await setup();
+    onYield((n) => {
+      if (n === 2) edit('v1');
+      if (n === 4) edit('v0'); // undo: same text as the snapshot, but another revision
+    });
+    await p.save();
+    expect(marked).toEqual([{ part: 'contracts', rev: 3 }]);
+    expect(written.every((t) => t === serializeContracts(docOf(schemaId, 'v0')))).toBe(true);
+    expect(p.status).toBe('saved');
+  });
+
+  it('T517-P5 control: no edit -> one write, marked for rev 1, status saved', async () => {
+    everyEntryFillsASlice();
+    const { p, marked, written } = await setup();
+    onYield(() => {});
+    await p.save();
+    expect(marked).toEqual([{ part: 'contracts', rev: 1 }]);
+    expect(written).toHaveLength(1);
+    expect(p.status).toBe('saved');
+  });
+});
