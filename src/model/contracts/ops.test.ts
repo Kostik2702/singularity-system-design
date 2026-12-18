@@ -805,6 +805,285 @@ describe('a message of a queue: the group is written as one (ОВ-01, FR-70, FR-
   });
 });
 
+describe('a message of a queue whose copies have other part ids (SSD-526)', () => {
+  // The same data on three edges; every copy has ids of its own for its parts. They are one group.
+  const parts = (tag: string) => [
+    { id: `${tag}1`, name: 'id', type: 'string', required: true },
+    { id: `${tag}2`, name: 'total', type: 'number' },
+    { id: `${tag}3`, name: 'at', type: 'string' },
+  ];
+  const copies = () =>
+    docOf({
+      out: [
+        msg('a', 'M', 'forward', {
+          channel: 'c',
+          title: 'T',
+          payload: parts('a'),
+          headers: parts('ha'),
+        }),
+      ],
+      in: [
+        msg('b', 'M', 'forward', {
+          channel: 'c',
+          title: 'T',
+          payload: parts('b'),
+          headers: parts('hb'),
+        }),
+      ],
+      pay: [
+        msg('c', 'M', 'forward', {
+          channel: 'c',
+          title: 'T',
+          payload: parts('c'),
+          headers: parts('hc'),
+        }),
+      ],
+      elsewhere: [
+        msg('x', 'M', 'forward', {
+          channel: 'c',
+          title: 'T',
+          payload: parts('x'),
+          headers: parts('hx'),
+        }),
+      ],
+    });
+  const set = (
+    path: (string | number | { id: string })[],
+    value: unknown,
+    d: Doc,
+    edgeId = 'out',
+    contractId = 'a',
+  ) => setContractValue(d, graph, { edgeId, contractId, path, value });
+  const at = (doc: ContractsFile, edgeId: string, key: string, i: number) =>
+    (list(doc, edgeId)[0]![key] as Record<string, unknown>[])[i]!;
+  const group = (doc: ContractsFile) => queueMessages(graph, doc, 'orders');
+
+  it('the copies are one group, one conflict-free message on three edges', () => {
+    const groups = group(copies());
+    expect(groups.map((g) => [g.copies.length, g.conflict])).toEqual([[3, false]]);
+  });
+
+  it('a part is found by id in the copy that is edited and the edit goes to the same position of every copy', () => {
+    for (const [edgeId, contractId, tag] of [
+      ['out', 'a', 'a'],
+      ['in', 'b', 'b'],
+      ['pay', 'c', 'c'],
+    ] as const) {
+      const next = run(copies(), (d) =>
+        set(['payload', { id: `${tag}2` }, 'name'], 'sum', d, edgeId, contractId),
+      );
+      for (const e of ['out', 'in', 'pay']) {
+        expect(at(next, e, 'payload', 1)['name']).toBe('sum');
+        expect(at(next, e, 'payload', 0)['name']).toBe('id');
+      }
+      expect(at(next, 'elsewhere', 'payload', 1)['name']).toBe('total');
+      // every copy keeps its own ids
+      expect(at(next, 'in', 'payload', 1)['id']).toBe('b2');
+      expect(at(next, 'out', 'payload', 1)['id']).toBe('a2');
+      expect(group(next).map((g) => [g.copies.length, g.conflict])).toEqual([[3, false]]);
+    }
+  });
+
+  it('a key of a part is created in every copy, and removed from every copy', () => {
+    const described = run(copies(), (d) =>
+      set(['payload', { id: 'b3' }, 'description'], 'when', d, 'in', 'b'),
+    );
+    for (const e of ['out', 'in', 'pay'])
+      expect(at(described, e, 'payload', 2)['description']).toBe('when');
+    expect(Object.keys(at(described, 'elsewhere', 'payload', 2))).not.toContain('description');
+    const cleared = run(described, (d) =>
+      set(['payload', { id: 'c3' }, 'description'], '', d, 'pay', 'c'),
+    );
+    for (const e of ['out', 'in', 'pay'])
+      expect(Object.keys(at(cleared, e, 'payload', 2))).not.toContain('description');
+    expect(group(cleared)).toHaveLength(1);
+  });
+
+  it('a part removed in one copy is removed in every copy, by position', () => {
+    const next = run(copies(), (d) =>
+      removeContractPart(d, graph, {
+        edgeId: 'pay',
+        contractId: 'c',
+        path: ['payload'],
+        partId: 'c2',
+      }),
+    );
+    for (const e of ['out', 'in', 'pay']) {
+      expect(list(next, e)[0]!['payload']).toHaveLength(2);
+      expect(at(next, e, 'payload', 1)['name']).toBe('at');
+    }
+    expect(at(next, 'in', 'payload', 1)['id']).toBe('b3');
+    expect(list(next, 'elsewhere')[0]!['payload']).toHaveLength(3);
+    expect(group(next).map((g) => [g.copies.length, g.conflict])).toEqual([[3, false]]);
+  });
+
+  it('a part moved in one copy is moved in every copy', () => {
+    const next = run(copies(), (d) =>
+      moveContractPart(d, graph, {
+        edgeId: 'in',
+        contractId: 'b',
+        path: ['headers'],
+        partId: 'hb1',
+        to: 2,
+      }),
+    );
+    for (const e of ['out', 'in', 'pay']) {
+      expect((list(next, e)[0]!['headers'] as { name: string }[]).map((p) => p.name)).toEqual([
+        'total',
+        'at',
+        'id',
+      ]);
+    }
+    expect((list(next, 'out')[0]!['headers'] as { id: string }[]).map((p) => p.id)).toEqual([
+      'ha2',
+      'ha3',
+      'ha1',
+    ]);
+    expect(group(next)).toHaveLength(1);
+  });
+
+  it('a part added in one copy arrives in every copy with the same id and the group stays one', () => {
+    const next = run(copies(), (d) =>
+      addContractPart(d, graph, {
+        edgeId: 'out',
+        contractId: 'a',
+        path: ['payload'],
+        part: field('new', 'extra'),
+      }),
+    );
+    for (const e of ['out', 'in', 'pay']) expect(at(next, e, 'payload', 3)['id']).toBe('new');
+    expect(list(next, 'elsewhere')[0]!['payload']).toHaveLength(3);
+    expect(group(next).map((g) => g.copies.length)).toEqual([3]);
+  });
+
+  it('a path with several part ids goes through every copy by positions (a list inside a part)', () => {
+    const nested = (tag: string) => [
+      { id: `${tag}r`, status: 200, headers: [{ id: `${tag}h`, name: 'h', type: 'string' }] },
+    ];
+    const doc = docOf({
+      out: [msg('a', 'M', 'forward', { replies: nested('a') })],
+      in: [msg('b', 'M', 'forward', { replies: nested('b') })],
+    });
+    const next = run(doc, (d) =>
+      set(['replies', { id: 'br' }, 'headers', { id: 'bh' }, 'name'], 'X-Id', d, 'in', 'b'),
+    );
+    const got = (e: string) =>
+      (
+        (list(next, e)[0]!['replies'] as Record<string, unknown>[])[0]!['headers'] as {
+          name: string;
+        }[]
+      )[0]!.name;
+    expect([got('out'), got('in')]).toEqual(['X-Id', 'X-Id']);
+    const added = run(doc, (d) =>
+      addContractPart(d, graph, {
+        edgeId: 'out',
+        contractId: 'a',
+        path: ['replies', { id: 'ar' }, 'headers'],
+        part: field('n'),
+      }),
+    );
+    for (const e of ['out', 'in'])
+      expect(
+        (list(added, e)[0]!['replies'] as Record<string, unknown>[])[0]!['headers'] as unknown[],
+      ).toHaveLength(2);
+  });
+
+  it('an id that is not in the edited copy is part_not_found, whatever the other copies have; nothing is written', () => {
+    // 'a2' is the id of the OTHER copy: only the copy that is edited counts
+    expectRejected(deepFreeze(copies()), 'part_not_found', (d) =>
+      set(['payload', { id: 'a2' }, 'name'], 'v', d, 'in', 'b'),
+    );
+    expectRejected(deepFreeze(copies()), 'part_not_found', (d) =>
+      removeContractPart(d, graph, {
+        edgeId: 'in',
+        contractId: 'b',
+        path: ['payload'],
+        partId: 'a1',
+      }),
+    );
+    expectRejected(deepFreeze(copies()), 'part_not_found', (d) =>
+      moveContractPart(d, graph, {
+        edgeId: 'in',
+        contractId: 'b',
+        path: ['payload'],
+        partId: 'zz',
+        to: 0,
+      }),
+    );
+    expectRejected(deepFreeze(copies()), 'part_not_found', (d) =>
+      set(['nothing', { id: 'a2' }, 'name'], 'v', d, 'in', 'b'),
+    );
+  });
+
+  it('the codes of the rejections are the old ones: position, path, id', () => {
+    expectRejected(deepFreeze(copies()), 'invalid_position', (d) =>
+      moveContractPart(d, graph, {
+        edgeId: 'in',
+        contractId: 'b',
+        path: ['payload'],
+        partId: 'b1',
+        to: 9,
+      }),
+    );
+    expectRejected(deepFreeze(copies()), 'invalid_path', (d) =>
+      set(['title', { id: 'x' }, 'name'], 'v', d, 'in', 'b'),
+    );
+    expectRejected(deepFreeze(copies()), 'duplicate_id', (d) =>
+      addContractPart(d, graph, {
+        edgeId: 'out',
+        contractId: 'a',
+        path: ['payload'],
+        part: field('a2', 'n'),
+      }),
+    );
+  });
+
+  it('copies that differ in data are not one group: the edit stays on its group', () => {
+    const doc = copies();
+    // `required: false` is not a missing key: this copy is a message of its own
+    const diverged = deepFreeze({
+      ...doc,
+      edges: {
+        ...doc.edges,
+        pay: [
+          msg('c', 'M', 'forward', {
+            channel: 'c',
+            title: 'T',
+            payload: parts('c').map((p, i) => (i === 1 ? { ...p, required: false } : p)),
+            headers: parts('hc'),
+          }),
+        ],
+      },
+    });
+    expect(group(diverged).map((g) => [g.copies.length, g.conflict])).toEqual([
+      [2, true],
+      [1, true],
+    ]);
+    const next = run(diverged, (d) => set(['payload', { id: 'a1' }, 'name'], 'k', d));
+    expect(at(next, 'in', 'payload', 0)['name']).toBe('k');
+    expect(at(next, 'pay', 'payload', 0)['name']).toBe('id');
+  });
+
+  it('a message without a name stays alone, with equal data and other part ids', () => {
+    const doc = docOf({
+      out: [msg('a', '', 'forward', { payload: parts('a') })],
+      in: [msg('b', '', 'forward', { payload: parts('b') })],
+    });
+    expect(group(doc).map((g) => g.copies.length)).toEqual([1, 1]);
+    const next = run(doc, (d) => set(['payload', { id: 'a1' }, 'name'], 'k', d));
+    expect(at(next, 'out', 'payload', 0)['name']).toBe('k');
+    expect(at(next, 'in', 'payload', 0)['name']).toBe('id');
+  });
+
+  it('one step of history: the reverse patches restore every copy byte for byte', () => {
+    // `run` checks the undo byte for byte; here also: one produce gives one set of patches for the whole group
+    const [, patches] = produceWithPatches(copies(), (d) =>
+      set(['payload', { id: 'a2' }, 'name'], 's', d),
+    );
+    expect(new Set(patches.map((p) => p.path[1]))).toEqual(new Set(['out', 'in', 'pay']));
+  });
+});
+
 describe('a message of a queue without a name is edited on its own (owner decision)', () => {
   const set = (
     path: (string | number | { id: string })[],

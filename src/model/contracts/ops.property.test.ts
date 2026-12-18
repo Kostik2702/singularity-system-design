@@ -62,7 +62,7 @@ function generate(seed: number): Case {
       ? {
           title: `T ${name}`,
           description: 'shared',
-          payload: [{ id: `fix-${name}`, name: 'id', type: 'string' }],
+          payload: [{ id: next('p'), name: 'id', type: 'string' }],
         }
       : { title: next('T'), ...(chance(r, 0.5) ? { payload: [field(), field()] } : {}) };
   };
@@ -100,6 +100,22 @@ function generate(seed: number): Case {
     docEdges[e.id] = chance(r, 0.1)
       ? []
       : Array.from({ length: 1 + int(r, 4) }, () => (chance(r, 0.6) ? message() : other()));
+  }
+  // The same message written by hand on another edge: equal data, other ids of the parts (SSD-526)
+  for (const e of edges) {
+    for (const m of asRecords(docEdges[e.id])) {
+      if (m['form'] !== 'async' || !Array.isArray(m['payload']) || !chance(r, 0.9)) continue;
+      const queues = [e.from.node, e.to.node].filter((n) => n.startsWith('q'));
+      const near = edges.filter((x) => queues.some((q) => x.from.node === q || x.to.node === q));
+      if (near.length === 0) continue;
+      const to = pick(r, near).id;
+      const sibling = {
+        ...structuredClone(m),
+        id: next('c'),
+        payload: (m['payload'] as Record<string, unknown>[]).map((p) => ({ ...p, id: next('p') })),
+      };
+      docEdges[to] = [...(docEdges[to] ?? []), sibling];
+    }
   }
   if (chance(r, 0.5)) docEdges['orphan'] = [message()];
   return {
@@ -416,6 +432,41 @@ function expectInScope(
   }
 }
 
+/** The data of a message without ids of the parts and without own keys, written here and not taken from the model. */
+function dataOf(value: unknown, inArray = false): unknown {
+  if (Array.isArray(value)) return value.map((v) => dataOf(v, true));
+  if (typeof value !== 'object' || value === null) return value;
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([k, v]) => v !== undefined && !(inArray && k === 'id'))
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .map(([k, v]) => [k, dataOf(v)]),
+  );
+}
+const OWN = new Set(['id', 'form', 'direction', 'responsibility', 'channel', 'name']);
+const sharedData = (raw: Record<string, unknown>) =>
+  JSON.stringify(dataOf(Object.fromEntries(Object.entries(raw).filter(([k]) => !OWN.has(k)))));
+
+/** Part ids of the copies of a group that differ from each other: the generator must produce such groups. */
+function groupsWithOtherIds(g: SchemaGraph, doc: ContractsFile): number {
+  let n = 0;
+  for (const q of queueIds(g)) {
+    const members = queueMembers(g, doc, q);
+    for (const grp of queueMessages(g, doc, q)) {
+      const texts = new Set(
+        grp.copies.map((cp) =>
+          JSON.stringify(
+            members.find((m) => m.copy.edgeId === cp.edgeId && m.copy.contractId === cp.contractId)!
+              .raw['payload'] ?? null,
+          ),
+        ),
+      );
+      if (texts.size > 1) n += 1;
+    }
+  }
+  return n;
+}
+
 const queueIds = (g: SchemaGraph) => g.nodes.filter((n) => n.type === 'queue').map((n) => n.id);
 
 /** Every copy is in exactly one group; the copies of a group have one key and equal shared content. */
@@ -435,6 +486,8 @@ function expectGroupsSound(g: SchemaGraph, doc: ContractsFile) {
       for (const m of ms) {
         expect([m.channel, m.name]).toEqual([grp.key.channel, grp.key.name]);
         expect(sameContent(m.raw, ms[0]!.raw)).toBe(true);
+        // the invariant of SSD-526, checked by a comparison that is not the model's: equal data without part ids
+        expect(sharedData(m.raw)).toBe(sharedData(ms[0]!.raw));
       }
       // a message without a name is in no group with others
       if (!isNamed(grp.key.name)) expect(grp.copies).toHaveLength(1);
@@ -503,6 +556,7 @@ describe('a random sequence of operations keeps the data sound', () => {
       let reachedGroups = 0;
       let unnamed = 0;
       let groupEdits = 0;
+      let otherIds = 0;
       let guard = 0;
       while (done < 500 && guard++ < 5000) {
         const s = step(pick(r, KINDS), c, doc, r);
@@ -534,6 +588,7 @@ describe('a random sequence of operations keeps the data sound', () => {
             expect(homes.size).toBe(named ? 1 : before.copies.length);
           }
         }
+        otherIds += groupsWithOtherIds(c.graph, doc);
         reachedGroups += groupsBefore.filter((g) => g.copies.length > 1).length;
         unnamed += groupsBefore.filter((g) => !isNamed(g.key.name)).length;
         if (
@@ -564,6 +619,8 @@ describe('a random sequence of operations keeps the data sound', () => {
       // the controls of the scope check and of the rule for a message without a name: both happened
       expect(unnamed).toBeGreaterThan(20);
       expect(groupEdits).toBeGreaterThan(5);
+      // the control of SSD-526: the sequence did meet groups whose copies have other ids of the parts
+      expect(otherIds).toBeGreaterThan(20);
     });
   }
 

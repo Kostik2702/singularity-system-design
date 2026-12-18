@@ -86,19 +86,27 @@ export function compareCodePoints(a: string, b: string): number {
   return Math.sign(a.length - i - (b.length - j));
 }
 
-/** A text that does not depend on the order of the keys of objects; the order of arrays counts. */
-function canonical(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
+/**
+ * A text that does not depend on the order of the keys of objects; the order of arrays counts. The key `id` of
+ * an item of an array (the id of a part) is left out: it names a part inside one copy and says nothing about the
+ * data (SSD-526, owner decision). Everything else is compared as data: `required: false` is not a missing key,
+ * an empty list is not a missing block, a text is exact.
+ */
+function canonical(value: unknown, inArray = false): string {
+  if (Array.isArray(value)) return `[${value.map((v) => canonical(v, true)).join(',')}]`;
   if (isRecord(value)) {
     const keys = Object.keys(value)
-      .filter((k) => value[k] !== undefined)
+      .filter((k) => value[k] !== undefined && !(inArray && k === 'id'))
       .sort();
     return `{${keys.map((k) => `${JSON.stringify(k)}:${canonical(value[k])}`).join(',')}}`;
   }
   return JSON.stringify(value) ?? 'undefined';
 }
 
-/** The shared content of a message: every key but the own ones (FR-70). */
+/**
+ * The shared content of a message: every key but the own ones (FR-70). The copies of one group have equal content
+ * apart from the ids of the parts, so the i-th part of one copy is the i-th part of every other.
+ */
 export function sharedContent(raw: Raw): Raw {
   return Object.fromEntries(Object.entries(raw).filter(([k]) => !OWN.has(k)));
 }

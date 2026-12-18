@@ -24,7 +24,9 @@ import type { Contract } from './types';
 // untouched. A plain object works too (the tests of rejections use it). Ids come from the caller.
 //
 // A message of a queue exists as copies (3.1): a change of its shared content, of its name or of its channel is
-// written to every copy of the group found BEFORE the change (Р-03), inside the same recipe.
+// written to every copy of the group found BEFORE the change (Р-03), inside the same recipe. The copies of a group
+// are equal in data, but the ids of their parts may differ (SSD-526): a part is found by id in the copy that is
+// edited, and the other copies get the change at the same position of the list.
 
 /** Шаг пути: имя ключа, индекс или часть по id. */
 export type ContractPath = readonly (string | number | { id: string })[];
@@ -144,6 +146,29 @@ function walk(root: Raw, rootLink: Link, steps: ContractPath): Walk {
   return { found: true, node, link };
 }
 
+const partIndex = (list: readonly unknown[], partId: string): number =>
+  list.findIndex((p) => isRecord(p) && p['id'] === partId);
+
+/**
+ * The path with every part id turned into the index of the part in `own`, the copy that is edited. The copies of
+ * a group have equal lists apart from the ids, so the indexes lead to the same part in each of them. Errors are
+ * the ones of `walk`: an id that is not there is `part_not_found`, an id step outside a list is `invalid_path`.
+ */
+function indexPath(own: Found, path: ContractPath): (string | number)[] {
+  const out: (string | number)[] = [];
+  for (const step of path) {
+    if (typeof step === 'object') {
+      const w = walk(own.raw, own.link, out);
+      if (!w.found) throw new ModelError('part_not_found', `Part "${step.id}" is not there`);
+      if (!Array.isArray(w.node)) throw invalidPath('A part id is looked up in a list');
+      const at = partIndex(w.node, step.id);
+      if (at < 0) throw new ModelError('part_not_found', `Part "${step.id}" is not there`);
+      out.push(at);
+    } else out.push(step);
+  }
+  return out;
+}
+
 /** Roots to write to: the contract itself, or every copy of its group when the key is shared content (Р-03). */
 function affectedRoots(
   doc: Doc,
@@ -218,8 +243,9 @@ export function setContractValue(
   const required = requirement === 'text';
   const remove = blank && !required;
   const value = required ? '' : a.value;
+  const at = indexPath(findContract(draft, a.edgeId, a.contractId), parent);
   const writes = affectedRoots(draft, graph, a.edgeId, a.contractId, top).map((r) => {
-    const w = walk(r.raw, r.link, parent);
+    const w = walk(r.raw, r.link, at);
     if (w.found) {
       const node = w.node;
       if (!isRecord(node)) throw invalidPath('The value is set inside an object');
@@ -316,19 +342,32 @@ function listTarget(r: Found, path: ContractPath): ListTarget {
   return { list: w.node };
 }
 
+/** `own` is the list of the copy that is edited; `targets` are the lists of every copy of the group (own included). */
 function partRoots(
   draft: Doc,
   graph: SchemaGraph,
   a: { edgeId: string; contractId: string; path: ContractPath },
-): { targets: ListTarget[] } {
+): { own: ListTarget; targets: ListTarget[] } {
   assertEdge(graph, a.edgeId);
   const top = assertRootPath(a.path);
   const roots = affectedRoots(draft, graph, a.edgeId, a.contractId, top);
-  return { targets: roots.map((r) => listTarget(r, a.path)) };
+  const mine = findContract(draft, a.edgeId, a.contractId);
+  const at = indexPath(mine, a.path);
+  return { own: listTarget(mine, at), targets: roots.map((r) => listTarget(r, at)) };
 }
 
-const partIndex = (list: readonly unknown[], partId: string): number =>
-  list.findIndex((p) => isRecord(p) && p['id'] === partId);
+/** The position of a part in the list of the copy that is edited; the other copies of the group get the same one. */
+function ownPartAt(own: ListTarget, partId: string): number {
+  const at = 'list' in own ? partIndex(own.list, partId) : -1;
+  if (at < 0) throw new ModelError('part_not_found', `Part "${partId}" is not there`);
+  return at;
+}
+
+function listAt(t: ListTarget, at: number): unknown[] {
+  if (!('list' in t) || at >= t.list.length)
+    throw invalidPath(`Index ${at} is not an item of the list`);
+  return t.list;
+}
 
 /** Adds a part (a field, a response, an error, a reply) at the end of the list at the path; a missing list is created. */
 export function addContractPart(
@@ -364,14 +403,12 @@ export function removeContractPart(
   a: { edgeId: string; contractId: string; path: ContractPath; partId: string },
 ): void {
   const draft = file as Doc;
-  const { targets } = partRoots(draft, graph, a);
+  const { own, targets } = partRoots(draft, graph, a);
+  const at = ownPartAt(own, a.partId);
   const writes = targets.map((t) => {
-    const at = 'list' in t ? partIndex(t.list, a.partId) : -1;
-    if (!('list' in t) || at < 0) {
-      throw new ModelError('part_not_found', `Part "${a.partId}" is not there`);
-    }
+    const list = listAt(t, at);
     return () => {
-      t.list.splice(at, 1);
+      list.splice(at, 1);
     };
   });
   for (const w of writes) w();
@@ -384,17 +421,15 @@ export function moveContractPart(
   a: { edgeId: string; contractId: string; path: ContractPath; partId: string; to: number },
 ): void {
   const draft = file as Doc;
-  const { targets } = partRoots(draft, graph, a);
+  const { own, targets } = partRoots(draft, graph, a);
+  const at = ownPartAt(own, a.partId);
   const writes = targets.map((t) => {
-    const at = 'list' in t ? partIndex(t.list, a.partId) : -1;
-    if (!('list' in t) || at < 0) {
-      throw new ModelError('part_not_found', `Part "${a.partId}" is not there`);
-    }
-    assertIndex(a.to, t.list.length);
+    const list = listAt(t, at);
+    assertIndex(a.to, list.length);
     return () => {
       if (a.to === at) return;
-      const [part] = t.list.splice(at, 1);
-      t.list.splice(a.to, 0, part);
+      const [part] = list.splice(at, 1);
+      list.splice(a.to, 0, part);
     };
   });
   for (const w of writes) w();

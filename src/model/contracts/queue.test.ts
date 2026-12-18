@@ -215,6 +215,117 @@ describe('queueMessages', () => {
     expect(compareCodePoints('a', 'ab')).toBe(-1);
   });
 
+  describe('the ids of the parts are not content (SSD-526)', () => {
+    const field = (id: string, extra: Record<string, unknown> = {}) => ({
+      id,
+      name: 'total',
+      type: 'number',
+      ...extra,
+    });
+    const two = (a: Record<string, unknown>, b: Record<string, unknown>) =>
+      queueMessages(
+        graph,
+        docOf({ out: [msg('c1', 'M', 'forward', a)], in: [msg('c2', 'M', 'forward', b)] }),
+        'orders',
+      );
+
+    it.each(['payload', 'headers', 'errors'])(
+      'copies with other ids of the parts of %s are one group, without a conflict',
+      (block) => {
+        const groups = two(
+          { [block]: [field('p_a'), field('p_b', { name: 'x' })] },
+          { [block]: [field('q_a'), field('q_b', { name: 'x' })] },
+        );
+        expect(groups.map((g) => [g.copies.length, g.conflict])).toEqual([[2, false]]);
+      },
+    );
+
+    it('usageCount and queueGroupOf see both copies', () => {
+      const doc = docOf({
+        out: [msg('c1', 'M', 'forward', { payload: [field('p_a')] })],
+        in: [msg('c2', 'M', 'forward', { payload: [field('q_a')] })],
+      });
+      expect(usageCount(graph, doc, 'out', 'c1')).toBe(2);
+      expect(queueGroupOf(graph, doc, 'in', 'c2')!.copies).toHaveLength(2);
+    });
+
+    it('ids inside nested lists of parts do not count either', () => {
+      const reply = (id: string, h: string) => [{ id, status: 200, headers: [field(h)] }];
+      const groups = two({ replies: reply('r1', 'h1') }, { replies: reply('r2', 'h2') });
+      expect(groups.map((g) => [g.copies.length, g.conflict])).toEqual([[2, false]]);
+    });
+
+    const base = () => ({ payload: [field('p'), field('p2', { name: 'x' })], description: 'd' });
+    it.each([
+      [
+        'a name of a field',
+        { ...base(), payload: [field('a', { name: 'sum' }), field('b', { name: 'x' })] },
+      ],
+      [
+        'a type of a field',
+        { ...base(), payload: [field('a', { type: 'string' }), field('b', { name: 'x' })] },
+      ],
+      ['the order of the parts', { ...base(), payload: [field('b', { name: 'x' }), field('a')] }],
+      [
+        'one part more',
+        { ...base(), payload: [field('a'), field('b', { name: 'x' }), field('c')] },
+      ],
+      ['the text, exactly (a trailing space)', { ...base(), description: 'd ' }],
+      [
+        'required: false against no key',
+        { ...base(), payload: [field('a', { required: false }), field('b', { name: 'x' })] },
+      ],
+      ['an empty list against no block', { ...base(), headers: [] }],
+    ])('%s is another content: two groups, both a conflict', (_what, other) => {
+      const groups = two(base(), other);
+      expect(groups.map((g) => [g.copies.length, g.conflict])).toEqual([
+        [1, true],
+        [1, true],
+      ]);
+    });
+
+    it('a key named id elsewhere than in an item of a list is still content', () => {
+      const groups = two(
+        { description: 'a', extra: { id: 'x' } },
+        { description: 'a', extra: { id: 'y' } },
+      );
+      expect(groups.map((g) => [g.copies.length, g.conflict])).toEqual([
+        [1, true],
+        [1, true],
+      ]);
+    });
+
+    it('a message without a name stays a group of one copy, whatever the ids', () => {
+      const unnamed = (id: string, p: string) => ({
+        id,
+        form: 'async',
+        direction: 'forward',
+        payload: [field(p)],
+      });
+      const doc = docOf({ out: [unnamed('m1', 'p_a')], in: [unnamed('m2', 'p_b')] });
+      const groups = queueMessages(graph, doc, 'orders');
+      expect(groups.map((g) => [g.copies.length, g.conflict])).toEqual([
+        [1, false],
+        [1, false],
+      ]);
+    });
+
+    it('3500 messages in 5 keys with ids of their own make 5 groups of 700', () => {
+      const edges: Record<string, unknown[]> = { out: [], in: [] };
+      for (let i = 0; i < 3500; i++) {
+        edges[i % 2 === 0 ? 'out' : 'in']!.push(
+          msg(`c${i}`, `M${i % 5}`, 'forward', {
+            payload: [field(`p${i}_1`), field(`p${i}_2`, { name: 'x' })],
+          }),
+        );
+      }
+      const groups = queueMessages(graph, docOf(edges), 'orders');
+      expect(groups.map((g) => [g.copies.length, g.conflict])).toEqual(
+        Array.from({ length: 5 }, () => [700, false]),
+      );
+    });
+  });
+
   describe('a message without a name belongs to no group (owner decision)', () => {
     const blank = (id: string, extra: Record<string, unknown> = {}) => ({
       id,

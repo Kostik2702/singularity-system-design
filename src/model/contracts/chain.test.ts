@@ -163,6 +163,37 @@ describe('chainMessages (FR-77, FR-78, FR-81)', () => {
     expect(result.conflicts).toBe(2);
   });
 
+  it('FR-81: other ids of the parts are no conflict; another data is', () => {
+    const part = (id: string, extra: Record<string, unknown> = {}) => ({
+      id,
+      name: 'total',
+      type: 'number',
+      ...extra,
+    });
+    const doc = docOf({
+      out: [
+        msg('p1', 'SameData', 'forward', { payload: [part('a1'), part('a2', { name: 'x' })] }),
+        msg('p2', 'Required', 'forward', { payload: [part('a3', { required: false })] }),
+        msg('p3', 'Empty', 'forward', { payload: [part('a4')] }),
+      ],
+      in: [
+        msg('r1', 'SameData', 'forward', { payload: [part('b1'), part('b2', { name: 'x' })] }),
+        msg('r2', 'Required', 'forward', { payload: [part('b3')] }),
+        msg('r3', 'Empty', 'forward', { payload: [part('b4')], headers: [] }),
+      ],
+    });
+    const result = chainMessages(graph, doc, chain);
+    expect(result.items).toHaveLength(3);
+    expect(result.conflicts).toBe(2);
+    expect(
+      chainMessages(
+        graph,
+        { ...doc, edges: { out: [doc.edges['out']![0]], in: [doc.edges['in']![0]] } },
+        chain,
+      ).conflicts,
+    ).toBe(0);
+  });
+
   it('messages without a name are not matched, so they make no item and no conflict', () => {
     const doc = docOf({
       out: [msg('p1', '', 'forward'), msg('p2', '  ', 'forward', { description: 'x' })],
