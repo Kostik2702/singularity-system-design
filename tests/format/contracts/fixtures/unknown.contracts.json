@@ -1,0 +1,12 @@
+{
+  "formatVersion": 1,
+  "schemaId": "sch_future",
+  "edges": {
+    "e_1": [
+      { "id": "c_soap", "form": "soap", "action": "Get", "future": [1, { "a": null }] },
+      { "id": "c_h", "form": "http", "method": "SEARCH", "path": "/x", "newKey": { "k": 1 } }
+    ],
+    "constructor": [{ "id": "c_k", "form": "generic", "operation": "Call" }]
+  },
+  "futureTop": { "a": [1, 2] }
+}

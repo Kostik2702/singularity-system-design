@@ -1,0 +1,131 @@
+{
+  "formatVersion": 1,
+  "schemaId": "sch_chatfl",
+  "edges": {
+    "e_http": [
+      {
+        "id": "c_login",
+        "form": "http",
+        "title": "Вход",
+        "description": "Выдача токена",
+        "responsibility": { "from": "Клиент шлёт логин", "to": "Шлюз проверяет пароль" },
+        "method": "POST",
+        "path": "/oauth/token",
+        "pathParams": [],
+        "query": [{ "id": "p_q", "name": "scope", "type": "string" }],
+        "headers": [{ "id": "p_h", "name": "X-Trace", "type": "string", "required": false }],
+        "contentType": "application/json",
+        "body": [
+          { "id": "p_l", "name": "login", "type": "string", "required": true },
+          {
+            "id": "p_p",
+            "name": "password",
+            "type": "string",
+            "required": true,
+            "description": "Пароль"
+          }
+        ],
+        "example": "{\"login\":\"a\",\"password\":\"b\"}",
+        "responses": [
+          {
+            "id": "r_ok",
+            "status": 200,
+            "description": "Токен",
+            "body": [{ "id": "p_t", "name": "token", "type": "string" }],
+            "example": "{\"token\":\"x\"}"
+          },
+          { "id": "r_bad", "status": 401, "description": "Неверный пароль" }
+        ]
+      },
+      { "id": "c_ping", "form": "http", "method": "GET", "path": "/ping" }
+    ],
+    "e_ws": [
+      {
+        "id": "c_ws",
+        "form": "websocket",
+        "path": "/ws",
+        "message": {
+          "name": "chat.send",
+          "direction": "forward",
+          "fields": [{ "id": "p_m", "name": "text", "type": "string" }],
+          "example": "{\"text\":\"hi\"}"
+        },
+        "replies": [
+          {
+            "id": "w_1",
+            "name": "chat.ack",
+            "direction": "backward",
+            "when": "после записи",
+            "fields": [],
+            "example": "{}"
+          }
+        ],
+        "errors": [{ "id": "k_1", "code": "4401", "description": "Нет прав" }]
+      }
+    ],
+    "e_grpc": [
+      {
+        "id": "c_grpc",
+        "form": "grpc",
+        "service": "auth.v1.Auth",
+        "method": "Login",
+        "call": "unary",
+        "metadata": [{ "id": "p_md", "name": "authorization", "type": "string" }],
+        "request": {
+          "message": "LoginRequest",
+          "fields": [{ "id": "p_a", "name": "login", "type": "string" }],
+          "example": "{}"
+        },
+        "response": {
+          "message": "LoginReply",
+          "fields": [{ "id": "p_b", "name": "token", "type": "string" }],
+          "example": "{}"
+        },
+        "errors": [
+          { "id": "g_1", "status": "UNAUTHENTICATED", "description": "Нет токена" },
+          { "id": "g_2", "status": "INTERNAL" }
+        ]
+      }
+    ],
+    "e_async": [
+      {
+        "id": "c_async",
+        "form": "async",
+        "name": "MessageSent",
+        "channel": "chat.events",
+        "direction": "forward",
+        "headers": [{ "id": "p_ah", "name": "trace", "type": "string" }],
+        "payload": [{ "id": "p_ap", "name": "id", "type": "integer", "required": true }],
+        "example": "{\"id\":1}",
+        "errors": [{ "id": "k_a", "code": "DLQ" }]
+      }
+    ],
+    "e_data": [
+      {
+        "id": "c_data",
+        "form": "data",
+        "operation": "read",
+        "object": "orders",
+        "condition": [{ "id": "p_c", "name": "user_id", "type": "integer" }],
+        "conditionText": "заказы за 30 дней",
+        "data": [],
+        "result": [{ "id": "p_r", "name": "total", "type": "number" }],
+        "example": "{}",
+        "errors": [{ "id": "k_d", "code": "404" }],
+        "consistency": "чтение с реплики"
+      }
+    ],
+    "e_generic": [
+      {
+        "id": "c_gen",
+        "form": "generic",
+        "operation": "Upload",
+        "input": [{ "id": "p_gi", "name": "file", "type": "any" }],
+        "inputExample": "...",
+        "output": [{ "id": "p_go", "name": "ok", "type": "boolean" }],
+        "outputExample": "true",
+        "errors": [{ "id": "k_g", "code": "E_SIZE", "description": "Слишком большой" }]
+      }
+    ]
+  }
+}
