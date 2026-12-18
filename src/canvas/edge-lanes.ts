@@ -35,6 +35,18 @@ let seenEdges: readonly LaneInput[] | null = null;
 let seenLanes: ReadonlyMap<string, Lane> = new Map();
 let seenMembers: ReadonlyMap<string, readonly string[]> = new Map();
 
+/** Lets go of what the lanes kept: the sheet that built it is gone, and the next one builds its own. */
+export function releaseLaneCache(): void {
+  seenEdges = null;
+  seenLanes = new Map();
+  seenMembers = new Map();
+}
+
+/** How many edges the kept lanes and groups hold; 0 once the cache is released. */
+export function laneCacheSize(): number {
+  return (seenEdges?.length ?? 0) + seenLanes.size + seenMembers.size;
+}
+
 /** Whether two edges are the same for the lanes: the edges of the sheet are never changed in place. */
 const sameForLanes = (a: LaneInput, b: LaneInput) =>
   a === b ||

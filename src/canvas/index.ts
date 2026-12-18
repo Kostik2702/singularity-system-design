@@ -1,5 +1,5 @@
 export { Canvas, type CanvasProps } from './canvas';
-export { CanvasProvider, useCanvasApi, type CanvasApi } from './canvas-api';
+export { CanvasProvider, useCanvasApi, type CanvasApi, type Viewport } from './canvas-api';
 export { isOverlayOpen } from './delete-keys';
 export {
   layoutPosition,

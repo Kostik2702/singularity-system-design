@@ -13,7 +13,8 @@ import {
 import { useEffect, useRef, type RefObject } from 'react';
 import { useTranslation } from '../i18n';
 import type { ModelError } from '../model/ops';
-import { CanvasProvider, useHasCanvasProvider } from './canvas-api';
+import { CanvasProvider, useHasCanvasProvider, type Viewport } from './canvas-api';
+import { releaseLaneCache } from './edge-lanes';
 import { FlowEdge } from './flow-edge';
 import { FLOW_EDGE_TYPE, LOOP_EDGE_TYPE } from './flow-edges';
 import { FLOW_NODE_TYPE } from './flow-nodes';
@@ -66,6 +67,8 @@ export interface CanvasProps {
    * it is neither under that element nor partly outside the sheet.
    */
   keepClearOf?: RefObject<Element | null>;
+  /** The view the sheet opens with; with it the view is not fitted to the nodes. */
+  initialViewport?: Viewport;
 }
 
 /**
@@ -136,6 +139,7 @@ function Sheet({
   handles = true,
   onSettled,
   keepClearOf,
+  initialViewport,
 }: CanvasProps) {
   const { t } = useTranslation();
   const {
@@ -152,8 +156,9 @@ function Sheet({
     onBeforeDelete,
     onDragOver,
     onDrop,
-  } = useSheetController(onCommandRejected, keepClearOf);
+  } = useSheetController(onCommandRejected, keepClearOf, initialViewport);
   const panHint = usePanHint();
+  useEffect(() => releaseLaneCache, []);
 
   return (
     <SheetContextProvider handles={handles} sendWaypoints={sendWaypoints} labelLayer={labelLayer}>
@@ -185,6 +190,7 @@ function Sheet({
         onMove={panHint.onMove}
         onSelectionStart={panHint.onBoxSelect}
         snapGrid={SNAP_GRID}
+        defaultViewport={initialViewport}
         fitView={fitOnOpen}
         fitViewOptions={FIT_VIEW_OPTIONS}
       >

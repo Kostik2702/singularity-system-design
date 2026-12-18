@@ -26,6 +26,7 @@ import type { CommandDeps } from './command-deps';
 import { handleDelete } from './delete';
 import { isOverlayOpen } from './delete-keys';
 import { labelLayer as labelLayerOf } from './edge-style';
+import type { Viewport } from './canvas-api';
 import { createFlowEdges } from './flow-edges';
 import { createFlowNodes, type SchemaFlowNode } from './flow-nodes';
 import { NO_DRAG, type Point } from './geometry';
@@ -70,6 +71,7 @@ export function focusAfterRemoval(element: Element, index: number, count: number
 export function useSheetController(
   onCommandRejected: (error: ModelError) => void,
   keepClearOf?: RefObject<Element | null>,
+  initialViewport?: Viewport,
 ) {
   const { t } = useTranslation();
   const schema = useEditor((state) => state.schema);
@@ -79,8 +81,8 @@ export function useSheetController(
   const { screenToFlowPosition } = useReactFlow();
   // React Flow keeps `fitView` queued until the first node is measured, so on an empty sheet it
   // would fit the view around the first node dropped and move it away from the pointer. A sheet
-  // is built per opened schema, so the choice is made once, when it opens.
-  const [fitOnOpen] = useState(() => schema.nodes.length > 0);
+  // is built per opened schema, so the choice is made once, when it opens. A given view is kept as it is.
+  const [fitOnOpen] = useState(() => schema.nodes.length > 0 && initialViewport === undefined);
   const [dragged, setDragged] = useState<ReadonlyMap<string, Point>>(NO_DRAG);
   // The handler tells a key press from the end of a drag by whether a stream came before, so it
   // must read the held positions as of the last change, not as of the last render. That is why this
