@@ -88,15 +88,26 @@ const KINDS: ReadonlyMap<string, ValueKind> = new Map<string, ValueKind>([
   ['response', 'object'],
 ]);
 
-/** The kind of the value the key at the path holds, or null for a key the table does not know (or a path that is no key). */
-export function valueKindOf(path: ContractPath): ValueKind | null {
+/** The key of the table at the path (without the steps of a list), or null for a path that is no key. */
+function keyOf(path: ContractPath): string | null {
   if (typeof path[path.length - 1] !== 'string') return null;
-  const key = path.filter((step): step is string => typeof step === 'string').join('.');
-  return KINDS.get(key) ?? null;
+  return path.filter((step): step is string => typeof step === 'string').join('.');
 }
 
-const isPlainObject = (value: unknown): boolean =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
+/** The kind of the value the key at the path holds, or null for a key the table does not know (or a path that is no key). */
+export function valueKindOf(path: ContractPath): ValueKind | null {
+  const key = keyOf(path);
+  return key === null ? null : (KINDS.get(key) ?? null);
+}
+
+/** A plain object: its prototype is `Object.prototype` or none, and it inherits no enumerable key (the file keeps only own keys). */
+const isPlainObject = (value: unknown): value is Record<string, unknown> => {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  const proto: unknown = Object.getPrototypeOf(value);
+  if (proto !== Object.prototype && proto !== null) return false;
+  for (const key in value) if (!Object.hasOwn(value, key)) return false;
+  return true;
+};
 
 function fits(kind: ValueKind, value: unknown): boolean {
   switch (kind) {
@@ -115,13 +126,122 @@ function fits(kind: ValueKind, value: unknown): boolean {
   }
 }
 
+type Check = (value: unknown) => boolean;
+
+const isText: Check = (value) => fits('text', value);
+const isFlag: Check = (value) => fits('boolean', value);
+const isNumber: Check = (value) => fits('number', value);
+const isDirection: Check = (value) => fits('direction', value);
+const isId: Check = (value) => typeof value === 'string' && value !== '';
+/** Every index is visited, a hole too: the form reads a hole as `undefined`, which no item is. */
+const listOf =
+  (item: Check): Check =>
+  (value) => {
+    if (!Array.isArray(value)) return false;
+    for (let i = 0; i < value.length; i += 1) if (!item(value[i])) return false;
+    return true;
+  };
+
+/**
+ * An object of the forms: the keys it names are checked, a key it does not name is let through (the objects of the
+ * format are loose: the keys of a newer version survive). A key that is not in `optional` must be there.
+ */
+function shape(keys: Record<string, Check>, optional: readonly string[] = []): Check {
+  return (value) =>
+    isPlainObject(value) &&
+    Object.entries(keys).every(([key, check]) =>
+      value[key] === undefined ? optional.includes(key) : check(value[key]),
+    );
+}
+
+const FIELD = shape(
+  { id: isId, name: isText, type: isText, required: isFlag, description: isText },
+  ['required', 'description'],
+);
+const FIELDS = listOf(FIELD);
+const GRPC_PART = (keys: Record<string, Check>) =>
+  shape({ ...keys, fields: FIELDS, example: isText }, [...Object.keys(keys), 'fields', 'example']);
+const GRPC_ERRORS = listOf(
+  shape({ id: isId, status: isText, description: isText }, ['description']),
+);
+const CODE_ITEM = shape({ id: isId, code: isText, description: isText }, ['code', 'description']);
+
+/**
+ * The shape of the items of a list or of the fields of an object, by the key of the table. `errors` is a list of
+ * code items in four forms and of gRPC errors, which also need a status, in one: the path does not say which, so
+ * the form of the contract is passed (`GRPC_ERRORS`); without it an item without a status passes.
+ */
+const CONTENT: ReadonlyMap<string, Check> = new Map<string, Check>([
+  ...FIELD_BLOCKS.map((block): [string, Check] => [block, FIELDS]),
+  [
+    'responses',
+    listOf(
+      shape(
+        {
+          id: isId,
+          status: isNumber,
+          description: isText,
+          headers: FIELDS,
+          body: FIELDS,
+          example: isText,
+        },
+        ['status', 'description', 'headers', 'body', 'example'],
+      ),
+    ),
+  ],
+  [
+    'replies',
+    listOf(
+      shape(
+        {
+          id: isId,
+          name: isText,
+          direction: isDirection,
+          when: isText,
+          fields: FIELDS,
+          example: isText,
+        },
+        ['when', 'fields', 'example'],
+      ),
+    ),
+  ],
+  ['errors', listOf(CODE_ITEM)],
+  ['responsibility', shape({ from: isText, to: isText }, ['from', 'to'])],
+  [
+    'message',
+    shape({ name: isText, direction: isDirection, fields: FIELDS, example: isText }, [
+      'fields',
+      'example',
+    ]),
+  ],
+  ['request', GRPC_PART({ message: isText })],
+  ['response', GRPC_PART({ message: isText })],
+]);
+
 /**
  * `setContractValue` takes only a value of the type of its key (7.4): a text, a flag, a number, a direction, a
- * list or an object by the key. `''` and `undefined` clear a key and are the model's to judge. The contents of a
- * list or an object are not checked here: the strict schema of the form reads them. Throws `invalid_path`, as the
- * model does for a path it cannot follow, so the command is refused before anything is written.
+ * list or an object by the key; the items of a list and the fields of an object must be what the form reads (a
+ * field block of fields, and so on), as the strict schema of the form reads them. `''` and `undefined` clear a
+ * key and are the model's to judge. Throws `invalid_path`, as the model does for a path it cannot follow, so the
+ * command is refused before anything is written. `form` is the form of the contract the path points into, when
+ * it is known: the same key of two forms may hold different items.
  */
-export function assertContractValue(path: ContractPath, value: unknown): void {
+export function assertContractValue(path: ContractPath, value: unknown, form?: string): void {
+  assertContractValueType(path, value);
+  const kind = valueKindOf(path);
+  if (value === undefined || value === '' || (kind !== 'list' && kind !== 'object')) return;
+  const key = keyOf(path)!;
+  const content = key === 'errors' && form === 'grpc' ? GRPC_ERRORS : CONTENT.get(key);
+  if (content?.(value) === false) {
+    throw new ModelError(
+      'invalid_path',
+      `The key "${String(path[path.length - 1])}" takes ${kind === 'list' ? 'items' : 'fields'} that the form reads`,
+    );
+  }
+}
+
+/** Only the type of the value by its key, for a contract that is not found: the contents are the form's to judge. */
+export function assertContractValueType(path: ContractPath, value: unknown): void {
   if (value === undefined || value === '') return;
   const kind = valueKindOf(path);
   if (kind !== null && !fits(kind, value)) {

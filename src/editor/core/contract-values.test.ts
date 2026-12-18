@@ -3,11 +3,13 @@ import {
   CONTRACT_FORM_WRITE_KEYS,
   CONTRACT_PART_KEYS,
   emptyContractsFile,
+  type ContractFormKey,
   type ContractPath,
 } from '../../model/contracts';
+import { CONTRACT_FORMS } from '../../model/contracts/forms';
 import { ModelError } from '../../model/ops';
 import type { EditorCommand } from './commands';
-import { assertContractValue, valueKindOf } from './contract-values';
+import { assertContractValue, assertContractValueType, valueKindOf } from './contract-values';
 import type { EditorStore } from './store';
 import { field, http, msg, readyDoc, readyStore } from './test-support';
 
@@ -279,5 +281,536 @@ describe('the store refuses a value of the wrong type (S3, the decision of CT-05
       (c) => (c as { id: string }).id === contractId,
     );
     expect(read(contract as unknown as Record<string, unknown>)).toEqual(expected);
+  });
+});
+
+describe('the contents of a list and of an object (SSD-518)', () => {
+  const FIELD_OK = { id: 'f1', name: 'n', type: 'string' };
+  // The values of the witness of the tester (W-Q3) and their kin: each is a list or an object the form cannot read.
+  const BAD_LISTS: [string, unknown][] = [
+    ['an empty item', [{}]],
+    ['numbers', [1, 2]],
+    ['a text item', ['q']],
+    ['a null item', [null]],
+    ['a list in a list', [[]]],
+    ['an item without a type', [{ id: 'f1', name: 'n' }]],
+    ['an item without a name', [{ id: 'f1', type: 'string' }]],
+    ['an item without an id', [{ name: 'n', type: 'string' }]],
+    ['an item with an empty id', [{ id: '', name: 'n', type: 'string' }]],
+    ['an item with a number id', [{ id: 1, name: 'n', type: 'string' }]],
+    ['a number name', [{ id: 'f1', name: 1, type: 'string' }]],
+    ['a null type', [{ id: 'f1', name: 'n', type: null }]],
+    ['a text flag', [{ ...FIELD_OK, required: 'yes' }]],
+    ['a number description', [{ ...FIELD_OK, description: 7 }]],
+    ['a good item and a bad one', [FIELD_OK, {}]],
+  ];
+  const BAD_OBJECTS: [string, unknown][] = [
+    ['a number in from', { from: 1 }],
+    ['a list in to', { to: ['a'] }],
+    ['null in from', { from: null }],
+    ['a good key and a bad one', { from: 'a', to: false }],
+  ];
+  const BAD_KEYS: [string, ContractPath, unknown][] = [
+    ...['pathParams', 'query', 'headers', 'body'].flatMap((key) =>
+      BAD_LISTS.map(([name, value]): [string, ContractPath, unknown] => [
+        `${key} <- ${name}`,
+        [key],
+        value,
+      ]),
+    ),
+    ...BAD_OBJECTS.map(([name, value]): [string, ContractPath, unknown] => [
+      `responsibility <- ${name}`,
+      ['responsibility'],
+      value,
+    ]),
+    ['responses <- an item without an id', ['responses'], [{ status: 200 }]],
+    ['responses <- a text code', ['responses'], [{ id: 'r', status: '200' }]],
+    ['responses <- a bad block of fields', ['responses'], [{ id: 'r', body: [{}] }]],
+    ['replies <- an item without a direction', ['replies'], [{ id: 'r', name: 'n' }]],
+    ['replies <- a wrong direction', ['replies'], [{ id: 'r', name: 'n', direction: 'up' }]],
+    ['errors <- an item without an id', ['errors'], [{ code: '404' }]],
+    ['errors <- a number code', ['errors'], [{ id: 'e', code: 404 }]],
+    ['message <- without a name', ['message'], { direction: 'forward' }],
+    ['message <- a wrong direction', ['message'], { name: 'n', direction: 'up' }],
+    ['request <- a number message', ['request'], { message: 1 }],
+    ['response <- a bad block of fields', ['response'], { fields: [{}] }],
+    ['a nested block <- a bad item', ['responses', part, 'headers'], [{}]],
+    ['a nested block of a message <- a bad item', ['message', 'fields'], [1]],
+  ];
+
+  it('the witness has at least 30 cases', () => {
+    expect(BAD_KEYS.length).toBeGreaterThanOrEqual(30);
+  });
+
+  it.each(BAD_KEYS)('refuses %s (invalid_path)', (_name, path, value) => {
+    expect(() => assertContractValue(path, value)).toThrow(ModelError);
+    try {
+      assertContractValue(path, value);
+    } catch (error) {
+      expect((error as ModelError).code).toBe('invalid_path');
+    }
+  });
+
+  it.each([
+    [['pathParams'], [FIELD_OK]],
+    [['query'], [FIELD_OK, { ...FIELD_OK, id: 'f2', required: false, description: 'd' }]],
+    [['body'], [{ ...FIELD_OK, 'x-newer': { any: 1 } }]],
+    [['responsibility'], { from: 'a', to: 'b' }],
+    [['responsibility'], {}],
+    [['responsibility'], { to: 'b', 'x-newer': 1 }],
+    [['responses'], [{ id: 'r' }]],
+    [['responses'], [{ id: 'r', status: 200, headers: [FIELD_OK], body: [], example: '{}' }]],
+    [['replies'], [{ id: 'r', name: 'n', direction: 'backward', when: 'w', fields: [FIELD_OK] }]],
+    [['errors'], [{ id: 'e', code: '404', description: 'd' }]],
+    [['errors'], [{ id: 'e', status: 'NOT_FOUND' }]],
+    [['message'], { name: 'n', direction: 'forward' }],
+    [['request'], {}],
+    [['request'], { message: 'M', fields: [FIELD_OK], example: '{}' }],
+    [['responses', part, 'body'], [FIELD_OK]],
+  ] satisfies [ContractPath, unknown][])('lets %j = %j through', (path, value) => {
+    expect(() => assertContractValue(path, value)).not.toThrow();
+  });
+
+  it('a list or an object of a blank value is not judged here: clearing is the model’s', () => {
+    expect(() => assertContractValue(['query'], '')).not.toThrow();
+    expect(() => assertContractValue(['responsibility'], undefined)).not.toThrow();
+  });
+});
+
+describe('the table against the Zod forms of the contracts (no false refusal, no false pass)', () => {
+  const F = { id: 'f1', name: 'n', type: 'string' };
+  const BASE: Record<ContractFormKey, Record<string, unknown>> = {
+    http: {
+      id: 'c',
+      form: 'http',
+      method: 'GET',
+      path: '/x',
+      responses: [{ id: 'r1', status: 200 }],
+    },
+    websocket: {
+      id: 'c',
+      form: 'websocket',
+      message: { name: 'm', direction: 'forward' },
+      replies: [{ id: 'p1', name: 'n', direction: 'forward' }],
+    },
+    grpc: {
+      id: 'c',
+      form: 'grpc',
+      service: 's',
+      method: 'm',
+      call: 'unary',
+      request: {},
+      response: {},
+    },
+    async: { id: 'c', form: 'async', name: 'n', direction: 'forward' },
+    data: { id: 'c', form: 'data', operation: 'read', object: 'o' },
+    generic: { id: 'c', form: 'generic', operation: 'o' },
+  };
+  const FIELD_BLOCKS_OF: Record<ContractFormKey, ContractPath[]> = {
+    http: [
+      ['pathParams'],
+      ['query'],
+      ['headers'],
+      ['body'],
+      ['responses', { id: 'r1' }, 'headers'],
+      ['responses', { id: 'r1' }, 'body'],
+    ],
+    websocket: [
+      ['message', 'fields'],
+      ['replies', { id: 'p1' }, 'fields'],
+    ],
+    grpc: [['metadata'], ['request', 'fields'], ['response', 'fields']],
+    async: [['headers'], ['payload']],
+    data: [['condition'], ['data'], ['result']],
+    generic: [['input'], ['output']],
+  };
+  /** The lists and objects that are not blocks of fields, by form. */
+  const OTHER: Record<ContractFormKey, ContractPath[]> = {
+    http: [['responses']],
+    websocket: [['message'], ['replies'], ['errors']],
+    grpc: [['request'], ['response'], ['errors']],
+    async: [['errors']],
+    data: [['errors']],
+    generic: [['errors']],
+  };
+
+  const BAD_FIELDS: unknown[] = [
+    {},
+    1,
+    'x',
+    null,
+    true,
+    [],
+    [{}],
+    [1],
+    ['x'],
+    [null],
+    [[]],
+    [{ id: 'f1', name: 'n' }],
+    [{ id: 'f1', type: 't' }],
+    [{ name: 'n', type: 't' }],
+    [{ id: '', name: 'n', type: 't' }],
+    [{ id: 1, name: 'n', type: 't' }],
+    [{ id: 'f1', name: 1, type: 't' }],
+    [{ id: 'f1', name: 'n', type: 1 }],
+    [{ ...F, required: 'yes' }],
+    [{ ...F, required: null }],
+    [{ ...F, description: 1 }],
+    [{ ...F, description: ['d'] }],
+    [{ ...F, extra: 1 }],
+    [F, {}],
+    [F, 1],
+    [F, { ...F, id: 'f2' }],
+    [{ ...F, required: true, description: 'd' }],
+    [{ ...F, required: undefined }],
+  ];
+  const PARTS = {
+    responses: [
+      { id: 'r' },
+      { id: 'r', status: 200 },
+      { id: 'r', status: '200' },
+      { id: 'r', status: Number.NaN },
+      { status: 200 },
+      { id: '' },
+      { id: 'r', description: 1 },
+      { id: 'r', headers: [F] },
+      { id: 'r', headers: [{}] },
+      { id: 'r', body: 'x' },
+      { id: 'r', example: 1 },
+      { id: 'r', extra: 1 },
+    ],
+    replies: [
+      { id: 'r', name: 'n', direction: 'forward' },
+      { id: 'r', name: 'n', direction: 'up' },
+      { id: 'r', name: 'n' },
+      { id: 'r', direction: 'forward' },
+      { name: 'n', direction: 'forward' },
+      { id: 'r', name: 'n', direction: 'backward', when: 1 },
+      { id: 'r', name: 'n', direction: 'backward', when: 'w', fields: [F], example: 'e' },
+      { id: 'r', name: 'n', direction: 'backward', fields: [{}] },
+    ],
+    errors: [
+      { id: 'e' },
+      { id: 'e', code: '404' },
+      { id: 'e', code: 404 },
+      { id: 'e', status: 'NOT_FOUND' },
+      { id: 'e', status: 5 },
+      { id: 'e', description: 'd' },
+      { id: 'e', description: 1 },
+      { code: '404' },
+      { id: '', code: '404' },
+      { id: 'e', code: '404', status: 'X', description: 'd' },
+      { id: 'e', extra: [] },
+    ],
+  };
+  const OBJECTS = {
+    responsibility: [
+      {},
+      { from: 'a' },
+      { to: 'b' },
+      { from: 1 },
+      { to: null },
+      { from: 'a', to: 'b', x: 1 },
+      { from: ['a'] },
+    ],
+    message: [
+      { name: 'n', direction: 'forward' },
+      { name: 'n', direction: 'sideways' },
+      { name: 'n' },
+      { direction: 'forward' },
+      { name: 1, direction: 'forward' },
+      { name: 'n', direction: 'forward', fields: [F], example: 'e' },
+      { name: 'n', direction: 'forward', fields: [{}] },
+      { name: 'n', direction: 'forward', example: 1 },
+    ],
+    part: [
+      {},
+      { message: 'M' },
+      { message: 1 },
+      { fields: [F] },
+      { fields: [{}] },
+      { fields: 'x' },
+      { example: 'e' },
+      { example: 1 },
+      { message: 'M', fields: [F], example: 'e', extra: 1 },
+    ],
+  };
+
+  const place = (base: Record<string, unknown>, path: ContractPath, value: unknown) => {
+    const doc = structuredClone(base);
+    let node: Record<string, unknown> = doc;
+    path.slice(0, -1).forEach((step) => {
+      node = (
+        typeof step === 'string'
+          ? node[step]
+          : typeof step === 'number'
+            ? node[step]
+            : (node as unknown as { id: string }[]).find((item) => item.id === step.id)
+      ) as Record<string, unknown>;
+    });
+    node[path[path.length - 1] as string] = value;
+    return doc;
+  };
+  const zodSays = (form: ContractFormKey, path: ContractPath, value: unknown) =>
+    CONTRACT_FORMS[form].schema.safeParse(place(BASE[form], path, value)).success;
+  const tableSays = (path: ContractPath, value: unknown, form: ContractFormKey) => {
+    try {
+      assertContractValue(path, value, form);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  let compared = 0;
+  const cases: [string, ContractFormKey, ContractPath, unknown][] = [];
+  for (const form of Object.keys(BASE) as ContractFormKey[]) {
+    for (const path of FIELD_BLOCKS_OF[form]) {
+      for (const value of [...BAD_FIELDS, [F]]) cases.push(['block', form, path, value]);
+    }
+    cases.push(
+      ...BAD_FIELDS.map((v): [string, ContractFormKey, ContractPath, unknown] => [
+        'x',
+        form,
+        ['responsibility'],
+        v,
+      ]),
+    );
+    for (const value of OBJECTS.responsibility)
+      cases.push(['object', form, ['responsibility'], value]);
+    for (const path of OTHER[form]) {
+      const key = path[path.length - 1] as
+        'responses' | 'replies' | 'errors' | 'message' | 'request' | 'response';
+      const values =
+        key === 'message'
+          ? OBJECTS.message
+          : key === 'request' || key === 'response'
+            ? OBJECTS.part
+            : [
+                ...(PARTS[key] as unknown[]).flatMap((item): unknown[][] => [[item], [item, item]]),
+                [],
+              ];
+      for (const value of [...values, ...BAD_FIELDS.slice(0, 6)])
+        cases.push(['other', form, path, value]);
+    }
+  }
+
+  it('every list and object of every form is covered (the cases are not an empty loop)', () => {
+    expect(cases.length).toBeGreaterThanOrEqual(900);
+    const covered = new Set(
+      cases.map(
+        ([, form, path]) =>
+          `${form}:${path.map((s) => (typeof s === 'string' ? s : '#')).join('.')}`,
+      ),
+    );
+    // a control: the nested block of a response and the object of gRPC are among them
+    expect(covered.has('http:responses.#.body')).toBe(true);
+    expect(covered.has('grpc:request')).toBe(true);
+  });
+
+  it('the verdict of the table is the verdict of the form, case by case', () => {
+    const differ: string[] = [];
+    let accepted = 0;
+    for (const [, form, path, value] of cases) {
+      const zod = zodSays(form, path, value);
+      const table = tableSays(path, value, form);
+      compared += 1;
+      if (zod) accepted += 1;
+      if (zod !== table) {
+        differ.push(
+          `${form} ${JSON.stringify(path)} <- ${JSON.stringify(value) ?? String(value)}: zod ${zod}, table ${table}`,
+        );
+      }
+    }
+    expect(differ).toEqual([]);
+    expect(compared).toBe(cases.length);
+    // both verdicts occur: neither a table that refuses everything nor one that passes everything agrees by luck
+    expect(accepted).toBeGreaterThan(100);
+    expect(compared - accepted).toBeGreaterThan(300);
+  });
+});
+
+describe('errors by the form of the contract', () => {
+  it('a gRPC error needs a status, the code items of the other forms do not', () => {
+    const item = [{ id: 'e' }];
+    expect(() => assertContractValue(['errors'], item, 'grpc')).toThrow(ModelError);
+    for (const form of ['websocket', 'async', 'data', 'generic', undefined]) {
+      expect(() => assertContractValue(['errors'], item, form)).not.toThrow();
+    }
+    expect(() => assertContractValue(['errors'], [{ id: 'e', status: 'X' }], 'grpc')).not.toThrow();
+    expect(() => assertContractValue(['errors'], [{ id: 'e', status: 5 }], 'grpc')).toThrow(
+      ModelError,
+    );
+  });
+});
+
+describe('the store refuses a list or an object the form cannot read (SSD-518)', () => {
+  const doc = () => ({
+    ...emptyContractsFile('sch_1'),
+    edges: { web: [http('h1', { body: [field('f1')], responses: [{ id: 'r1', status: 200 }] })] },
+  });
+  const dispatchSet = (store: EditorStore, path: ContractPath, value: unknown) =>
+    store.getState().dispatch({
+      type: 'setContractValue',
+      edgeId: 'web',
+      contractId: 'h1',
+      path,
+      value,
+    });
+
+  it.each([
+    ['pathParams', ['pathParams'], [{}]],
+    ['query', ['query'], [1, 2]],
+    ['responsibility', ['responsibility'], { from: 1 }],
+    ['a nested block', ['responses', { id: 'r1' }, 'body'], [{ id: 'f' }]],
+    ['responses', ['responses'], [{ status: 200 }]],
+  ] satisfies [string, ContractPath, unknown][])(
+    '%s: invalid_path, the very same state, no step, no revision',
+    (_name, path, value) => {
+      const { store } = readyStore(doc());
+      const state = store.getState();
+      const result = dispatchSet(store, path, value);
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.error.code).toBe('invalid_path');
+      expect(store.getState()).toBe(state);
+      expect(store.getState().canUndo).toBe(false);
+      expect(store.getState().contractsDirty).toBe(false);
+    },
+  );
+
+  it('negative: a right list lands as one step', () => {
+    const { store } = readyStore(doc());
+    expect(dispatchSet(store, ['pathParams'], [field('p1')]).ok).toBe(true);
+    expect((readyDoc(store).edges['web']![0] as { pathParams: unknown[] }).pathParams).toHaveLength(
+      1,
+    );
+    expect(store.getState().canUndo).toBe(true);
+  });
+
+  it('errors of a gRPC contract: an item without a status is refused through the store, the same value passes for async', () => {
+    const grpc = { id: 'g1', form: 'grpc', service: 's', method: 'm', call: 'unary' };
+    const both = {
+      ...emptyContractsFile('sch_1'),
+      edges: { web: [grpc as never], out: [msg('a', 'N', 'forward')] },
+    };
+    const { store } = readyStore(both);
+    const state = store.getState();
+    const bad = store.getState().dispatch({
+      type: 'setContractValue',
+      edgeId: 'web',
+      contractId: 'g1',
+      path: ['errors'],
+      value: [{ id: 'e' }],
+    });
+    expect(bad.ok).toBe(false);
+    if (!bad.ok) expect(bad.error.code).toBe('invalid_path');
+    expect(store.getState()).toBe(state);
+    expect(store.getState().canUndo).toBe(false);
+    const good = store.getState().dispatch({
+      type: 'setContractValue',
+      edgeId: 'out',
+      contractId: 'a',
+      path: ['errors'],
+      value: [{ id: 'e' }],
+    });
+    expect(good.ok).toBe(true);
+  });
+});
+
+describe('Return 2: holes, inherited keys, edges named like Object.prototype keys, contracts that are not found', () => {
+  const F1 = { id: 'f1', name: 'n', type: 'string' };
+  const holes = [F1, F1];
+  delete (holes as unknown[])[0];
+  const inherited = { __proto__: { id: 'p', name: 'n', type: 't' } } as unknown;
+  const own = (extra: object) => Object.assign(Object.create(null) as object, extra);
+  const set = (edgeId: string, contractId: string, path: ContractPath, value: unknown) => ({
+    type: 'setContractValue' as const,
+    edgeId,
+    contractId,
+    path,
+    value,
+  });
+  const run = (edgeId: string, contractId: string, path: ContractPath, value: unknown) => {
+    const { store } = readyStore({
+      ...emptyContractsFile('sch_1'),
+      edges: { web: [http('h1', { body: [field('f1')] })] },
+    });
+    const state = store.getState();
+    const result = store.getState().dispatch(set(edgeId, contractId, path, value));
+    return { result, same: store.getState() === state };
+  };
+
+  it.each([
+    ['a hole first', ['query'], holes],
+    ['only holes', ['query'], new Array(1)],
+    ['a hole in a nested block', ['responses'], [{ id: 'r', body: new Array(2) }]],
+    ['an item with an inherited key (the prototype is not plain)', ['query'], [inherited]],
+    [
+      'an object with a prototype that is not plain',
+      ['responsibility'],
+      Object.create({ from: 'a' }),
+    ],
+    [
+      'an item of a class instance',
+      ['query'],
+      [
+        new (class X {
+          id = 'f';
+          name = 'n';
+          type = 't';
+        })(),
+      ],
+    ],
+  ] satisfies [string, ContractPath, unknown][])(
+    '%s: invalid_path through the store, nothing published',
+    (_n, path, value) => {
+      const { result, same } = run('web', 'h1', path, value);
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.error.code).toBe('invalid_path');
+      expect(same).toBe(true);
+    },
+  );
+
+  it('negative: an object with no prototype and own keys passes', () => {
+    expect(run('web', 'h1', ['responsibility'], own({ from: 'a' })).result.ok).toBe(true);
+    expect(run('web', 'h1', ['query'], [own(F1)]).result.ok).toBe(true);
+  });
+
+  it.each(['constructor', '__proto__', 'toString', 'hasOwnProperty', 'valueOf'])(
+    'an edge named "%s" is refused with the code of the operation, never thrown',
+    (edgeId) => {
+      for (const [path, value] of [
+        [['title'], 'x'],
+        [['title'], 0],
+        [['query'], [{}]],
+        [['query'], [F1]],
+      ] satisfies [ContractPath, unknown][]) {
+        const { result, same } = run(edgeId, 'h1', path, value);
+        expect(result.ok).toBe(false);
+        expect(same).toBe(true);
+      }
+      const code = (id: string) => {
+        const { result } = run(id, 'h1', ['query'], [{}]);
+        return result.ok ? null : result.error.code;
+      };
+      expect(code(edgeId)).toBe(code('nope'));
+    },
+  );
+
+  it('a contract or an edge that is not found keeps the code of the operation for contents, the type check as before', () => {
+    const missing = [
+      ['plain', 'h1'],
+      ['nope', 'h1'],
+      ['web', 'nope'],
+    ];
+    for (const [edgeId, contractId] of missing) {
+      const content = run(edgeId!, contractId!, ['pathParams'], [{}]);
+      expect(content.result.ok).toBe(false);
+      if (!content.result.ok) expect(content.result.error.code).not.toBe('invalid_path');
+      const kind = run(edgeId!, contractId!, ['title'], 0);
+      if (!kind.result.ok) expect(kind.result.error.code).toBe('invalid_path');
+    }
+    expect(() => assertContractValueType(['pathParams'], [{}])).not.toThrow();
+    expect(() => assertContractValueType(['pathParams'], 'x')).toThrow(ModelError);
   });
 });

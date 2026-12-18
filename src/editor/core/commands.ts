@@ -32,7 +32,7 @@ import {
   type NodeMove,
   type NodePatch,
 } from '../../model/ops';
-import { assertContractValue } from './contract-values';
+import { assertContractValue, assertContractValueType } from './contract-values';
 import type { MergePolicy } from './history';
 
 /** One command per model operation; the fields repeat the operation's arguments after `draft`. */
@@ -209,7 +209,7 @@ export function applyContractCommand(
     case 'addContract':
       return addContract(draft, graph, command);
     case 'setContractValue':
-      assertContractValue(command.path, command.value);
+      checkContractValue(draft, command);
       return setContractValue(draft, graph, command);
     case 'removeContract':
       return removeContract(draft, graph, command);
@@ -230,6 +230,23 @@ export function applyContractCommand(
     default:
       return unreachable(command);
   }
+}
+
+/**
+ * The contents of a list or an object are judged by the form of the contract the path points into; a contract
+ * that is not found (or an edge that is no own key of the document) keeps the check of the type alone, and the
+ * operation refuses with its own code. Own keys only: an edge named like a key of `Object.prototype` is not found.
+ */
+function checkContractValue(
+  draft: ContractsFile,
+  command: Extract<ContractCommand, { type: 'setContractValue' }>,
+): void {
+  const list = Object.hasOwn(draft.edges, command.edgeId)
+    ? (draft.edges[command.edgeId] as { id?: unknown; form?: string }[])
+    : undefined;
+  const contract = list?.find((c) => c.id === command.contractId);
+  if (contract === undefined) assertContractValueType(command.path, command.value);
+  else assertContractValue(command.path, command.value, contract.form);
 }
 
 /** The only patch key that carries a value, or null when there are none or several. */
