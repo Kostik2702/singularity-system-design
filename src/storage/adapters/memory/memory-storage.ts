@@ -2,7 +2,8 @@ import { compareCodeUnits, joinPath } from '../../adapter';
 import type { StorageAdapter, StorageEntry } from '../../adapter';
 import { StorageError } from '../../errors';
 
-type Node = { kind: 'dir' } | { kind: 'file'; bytes: Uint8Array };
+/** `encoded` is the base64 of `bytes`: filled by the first snapshot that needs it; a rewrite makes a new node. */
+type Node = { kind: 'dir' } | { kind: 'file'; bytes: Uint8Array; encoded?: string };
 
 /** The part of `sessionStorage` the snapshot needs; passed in so this layer never touches globals. */
 export interface SnapshotStore {
@@ -17,6 +18,15 @@ export interface MemoryStorageOptions {
 }
 
 const SNAPSHOT_VERSION = 1;
+
+/**
+ * A snapshot estimated above this many characters is not even encoded. No browser keeps more than this
+ * in `sessionStorage` (Chrome and Safari about 5 M characters), so `setItem` would only throw after the
+ * whole storage had been encoded: with a 14 MB file that was a 1.6 s task on every write.
+ */
+const SNAPSHOT_MAX_CHARS = 10 * 1024 * 1024;
+const SNAPSHOT_ENVELOPE_CHARS = 40;
+const SNAPSHOT_NODE_CHARS = 40;
 
 /** One storage operation of the log (`startLog` / `takeLog`). */
 export interface StorageLogEntry {
@@ -229,7 +239,11 @@ export class MemoryStorage implements StorageAdapter {
         if (typeof item.path !== 'string') return;
         if (item.kind === 'dir') restored.set(item.path, { kind: 'dir' });
         else if (item.kind === 'file' && typeof item.data === 'string')
-          restored.set(item.path, { kind: 'file', bytes: fromBase64(item.data) });
+          restored.set(item.path, {
+            kind: 'file',
+            bytes: fromBase64(item.data),
+            encoded: item.data,
+          });
         else return;
       }
       for (const [path, node] of restored) this.nodes.set(path, node);
@@ -241,13 +255,16 @@ export class MemoryStorage implements StorageAdapter {
 
   private persist(): void {
     if (this.snapshot === undefined) return;
+    // Over the limit the old snapshot stays as it is, exactly as after a `setItem` that threw.
+    if (this.estimateSnapshotChars() > SNAPSHOT_MAX_CHARS) return;
     const nodes: SnapshotNode[] = [];
     for (const [path, node] of this.nodes) {
-      nodes.push(
-        node.kind === 'dir'
-          ? { path, kind: 'dir' }
-          : { path, kind: 'file', data: toBase64(node.bytes) },
-      );
+      if (node.kind === 'dir') {
+        nodes.push({ path, kind: 'dir' });
+      } else {
+        node.encoded ??= toBase64(node.bytes);
+        nodes.push({ path, kind: 'file', data: node.encoded });
+      }
     }
     try {
       this.snapshot.store.setItem(
@@ -257,6 +274,15 @@ export class MemoryStorage implements StorageAdapter {
     } catch {
       // Quota exceeded: the in-memory write already succeeded and stays the source of truth.
     }
+  }
+
+  private estimateSnapshotChars(): number {
+    let chars = SNAPSHOT_ENVELOPE_CHARS;
+    for (const [path, node] of this.nodes) {
+      chars += path.length + SNAPSHOT_NODE_CHARS;
+      if (node.kind === 'file') chars += Math.ceil(node.bytes.length / 3) * 4;
+    }
+    return chars;
   }
 
   private key(path: string): string {

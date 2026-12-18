@@ -263,6 +263,140 @@ describe('MemoryStorage snapshot', () => {
   });
 });
 
+describe('MemoryStorage snapshot cost and limits', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('writes the snapshot in the documented shape (version 1, base64 per file)', async () => {
+    const store = new FakeStore();
+    const storage = withSnapshot(store);
+    await storage.mkdir('/d');
+    await storage.writeText('/d/f', 'hi');
+    expect(store.items.get(KEY)).toBe(
+      '{"version":1,"nodes":[{"path":"/d","kind":"dir"},{"path":"/d/f","kind":"file","data":"aGk="}]}',
+    );
+  });
+
+  it('encodes only the file that changed, not every file on each write', async () => {
+    const encode = vi.spyOn(globalThis, 'btoa');
+    const store = new FakeStore();
+    const storage = withSnapshot(store);
+    await storage.writeText('/a.txt', 'a');
+    await storage.writeText('/b.txt', 'b');
+    await storage.mkdir('/d');
+    await storage.writeText('/c.txt', 'c');
+    expect(encode).toHaveBeenCalledTimes(3);
+  });
+
+  it('a rewritten file is encoded again, so the snapshot never keeps the old content', async () => {
+    const store = new FakeStore();
+    const storage = withSnapshot(store);
+    await storage.writeText('/f.txt', 'old');
+    await storage.writeText('/f.txt', 'new');
+    await storage.writeBytes('/g.bin', new Uint8Array([1]));
+    await storage.writeBytes('/g.bin', new Uint8Array([2]));
+    const restored = withSnapshot(store);
+    expect(await restored.readText('/f.txt')).toBe('new');
+    expect(await restored.readText('/g.bin')).toBe('\u0002');
+  });
+
+  it('files restored from a snapshot are not encoded again by the first write', async () => {
+    const store = new FakeStore();
+    const first = withSnapshot(store);
+    await first.writeText('/a.txt', 'a');
+    await first.writeText('/b.txt', 'b');
+    const encode = vi.spyOn(globalThis, 'btoa');
+    const second = withSnapshot(store);
+    await second.writeText('/c.txt', 'c');
+    expect(encode).toHaveBeenCalledTimes(1);
+    const third = withSnapshot(store);
+    expect(await third.readText('/a.txt')).toBe('a');
+    expect(await third.readText('/b.txt')).toBe('b');
+    expect(await third.readText('/c.txt')).toBe('c');
+  });
+
+  it('a reload right after a write restores every file byte for byte', async () => {
+    const store = new FakeStore();
+    const storage = withSnapshot(store);
+    const all = Uint8Array.from({ length: 256 }, (_, i) => i);
+    await storage.mkdir('/p/empty');
+    await storage.writeBytes('/p/all.bin', all);
+    await storage.writeText('/p/t.txt', 'héllo — 日本語');
+    await storage.writeBytes('/p/big.bin', new Uint8Array(300_000).fill(7));
+    // No await between the write and the "reload": the snapshot is complete when the write resolves.
+    const reloaded = withSnapshot(store);
+    expect(await reloaded.list('/p')).toEqual([
+      { name: 'all.bin', kind: 'file' },
+      { name: 'big.bin', kind: 'file' },
+      { name: 'empty', kind: 'dir' },
+      { name: 't.txt', kind: 'file' },
+    ]);
+    expect(await reloaded.readText('/p/t.txt')).toBe('héllo — 日本語');
+    expect(await reloaded.readText('/p/all.bin')).toBe(new TextDecoder().decode(all));
+    expect(await reloaded.readText('/p/big.bin')).toBe('\u0007'.repeat(300_000));
+  });
+
+  it('a snapshot over the size limit is neither encoded nor stored, and the old one stays whole', async () => {
+    const store = new FakeStore();
+    const storage = withSnapshot(store);
+    await storage.writeText('/small.txt', 'small');
+    const before = store.items.get(KEY);
+    const writesBefore = store.writes;
+    await storage.putFile('/zz/c.json', 'x'.repeat(14_000_000));
+    const encode = vi.spyOn(globalThis, 'btoa');
+    await storage.writeText('/next.txt', 'next');
+    expect(encode).not.toHaveBeenCalled();
+    expect(store.writes).toBe(writesBefore);
+    expect(store.items.get(KEY)).toBe(before);
+    expect(await storage.readText('/next.txt')).toBe('next');
+    expect(await withSnapshot(store).exists('/next.txt')).toBe(false);
+  });
+
+  it('storing resumes once the big file is gone', async () => {
+    const store = new FakeStore();
+    const storage = withSnapshot(store);
+    await storage.putFile('/zz/c.json', 'x'.repeat(14_000_000));
+    await storage.writeText('/a.txt', 'a');
+    expect(store.writes).toBe(0);
+    await storage.remove('/zz');
+    expect(store.writes).toBe(1);
+    const restored = withSnapshot(store);
+    expect(await restored.readText('/a.txt')).toBe('a');
+    expect(await restored.exists('/zz/c.json')).toBe(false);
+  });
+
+  it('a store that refuses the snapshot keeps the previous one whole, and later writes catch up', async () => {
+    const store = new FakeStore();
+    const storage = withSnapshot(store);
+    await storage.writeText('/a.txt', 'a');
+    const before = store.items.get(KEY);
+    store.throwOnSet = true;
+    await storage.writeText('/b.txt', 'b');
+    await storage.writeText('/a.txt', 'a2');
+    expect(store.items.get(KEY)).toBe(before);
+    expect(await withSnapshot(store).readText('/a.txt')).toBe('a');
+    store.throwOnSet = false;
+    await storage.writeText('/c.txt', 'c');
+    const restored = withSnapshot(store);
+    expect(await restored.readText('/a.txt')).toBe('a2');
+    expect(await restored.readText('/b.txt')).toBe('b');
+    expect(await restored.readText('/c.txt')).toBe('c');
+  });
+
+  it('a failed write encodes nothing and leaves the snapshot as it was', async () => {
+    const store = new FakeStore();
+    const storage = withSnapshot(store);
+    await storage.writeText('/a.txt', 'a');
+    const before = store.items.get(KEY);
+    const encode = vi.spyOn(globalThis, 'btoa');
+    storage.failNextWrite('.json');
+    await expect(storage.writeText('/x.json', 'x')).rejects.toBeInstanceOf(StorageError);
+    expect(encode).not.toHaveBeenCalled();
+    expect(store.items.get(KEY)).toBe(before);
+  });
+});
+
 describe('MemoryStorage.failNextWrite(pathSuffix)', () => {
   it('fails only a write whose path ends with the suffix and keeps the failure pending for others', async () => {
     const storage = new MemoryStorage();
