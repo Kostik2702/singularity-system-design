@@ -80,8 +80,14 @@ export function codeBlock(example: string): string[] | null {
   return [`${fence}${isJson(body) ? 'json' : ''}`, body, fence];
 }
 
-/** Characters outside this set are written as `.<hex>`: one id for the attribute and the link, always the same bytes. */
-export function anchorId(queueId: string, n: number): string {
-  const safe = queueId.replace(/[^A-Za-z0-9_-]/gu, (c) => `.${c.codePointAt(0)!.toString(16)}.`);
-  return `msg-${safe}-${n}`;
+const anchorPart = (id: string): string =>
+  id.replace(/[^A-Za-z0-9_-]/gu, (c) => `.${c.codePointAt(0)!.toString(16)}.`);
+
+/**
+ * Anchor of a queue message group: the queue and the contract id of the group's first copy, so it does not shift
+ * when other groups of the queue merge, split or appear. Characters outside the safe set are written as
+ * `.<hex>`: one id for the attribute and the link, always the same bytes.
+ */
+export function anchorId(queueId: string, contractId: string): string {
+  return `msg-${anchorPart(queueId)}-${anchorPart(contractId)}`;
 }

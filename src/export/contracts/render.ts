@@ -33,7 +33,7 @@ export interface ContractsMarkdownRenderer {
 
 interface Member {
   queueId: string;
-  n: number;
+  anchor: string;
   group: QueueMessageGroup;
   copy: QueueCopy;
 }
@@ -125,7 +125,7 @@ export function createContractsMarkdown(
       if (name !== '') shown = channel === '' ? name : `${name} @ ${channel}`;
     }
     const role = member.copy.role === 'publishes' ? labels.publishes : labels.reads;
-    return `- ${role} [${shown}](#${anchorId(member.queueId, member.n)})${marks(d, read.known ? read.contract.form : '')}`;
+    return `- ${role} [${shown}](#${member.anchor})${marks(d, read.known ? read.contract.form : '')}`;
   }
 
   function queueRoleLabel(role: QueueRole): string {
@@ -192,13 +192,15 @@ export function createContractsMarkdown(
     names: ReadonlyMap<string, string>,
     queueId: string,
     groups: readonly QueueMessageGroup[],
+    anchors: ReadonlyMap<QueueMessageGroup, string>,
   ): Blocks {
     const blocks: Blocks = [[`### ${labels.queue} ${nameOf(names, queueId)}`]];
-    groups.forEach((group, i) => {
+    for (const group of groups) {
       const read = sampleOf(doc, group);
       const edgeType = schema.edges.find((e) => e.id === group.sample.edgeId)?.type ?? '';
       const d = read === null ? null : describeContract(read, edgeType);
-      const title = d === null ? labels.unnamedMessage : (d.title ?? labels.untitled);
+      const unnamed = group.key.name.trim() === '';
+      const title = d === null || unnamed ? labels.unnamedMessage : (d.title ?? labels.untitled);
       const flags =
         d === null
           ? ''
@@ -208,10 +210,8 @@ export function createContractsMarkdown(
               ? mark(labels.incomplete)
               : '';
       const conflict = group.conflict ? mark(labels.conflict) : '';
-      blocks.push([
-        `#### <a id="${anchorId(queueId, i + 1)}"></a>${inline(title)}${flags}${conflict}`,
-      ]);
-      if (d !== null && d.signature !== '' && d.signature !== d.title) {
+      blocks.push([`#### <a id="${anchors.get(group)}"></a>${inline(title)}${flags}${conflict}`]);
+      if (d !== null && d.signature !== '' && d.signature !== title) {
         blocks.push([`**${labels.signature}:** ${codeSpan(d.signature)}`]);
       }
       const people = (role: QueueRole): string =>
@@ -238,7 +238,7 @@ export function createContractsMarkdown(
         };
         blocks.push(...text(labels.description, c.description), ...formParts(ctx, c));
       }
-    });
+    }
     return blocks;
   }
 
@@ -248,17 +248,26 @@ export function createContractsMarkdown(
       // One queueMessages per queue; group sizes come from it, never from a call per copy.
       const byQueue = new Map(queueIds.map((id) => [id, queueMessages(schema, doc, id)] as const));
       const members = new Map<string, Member>();
+      // Document order; a repeated anchor (an id joined through '-', a duplicate contract id) gets -2, -3, ...
+      const used = new Set<string>();
+      const anchors = new Map<QueueMessageGroup, string>();
       for (const [queueId, groups] of byQueue) {
-        groups.forEach((group, i) => {
+        for (const group of groups) {
+          const base = anchorId(queueId, group.sample.contractId);
+          let anchor = base;
+          for (let k = 2; used.has(anchor); k++) anchor = `${base}-${k}`;
+          used.add(anchor);
+          anchors.set(group, anchor);
           for (const copy of group.copies) {
-            members.set(keyOf(copy.edgeId, copy.contractId), { queueId, n: i + 1, group, copy });
+            members.set(keyOf(copy.edgeId, copy.contractId), { queueId, anchor, group, copy });
           }
-        });
+        }
       }
       const body: Blocks = [];
       for (const edge of schema.edges) body.push(...edgeSection(edge, doc, names, members));
       for (const [queueId, groups] of byQueue) {
-        if (groups.length > 0) body.push(...queueSection(schema, doc, names, queueId, groups));
+        if (groups.length > 0)
+          body.push(...queueSection(schema, doc, names, queueId, groups, anchors));
       }
       return body.length === 0 ? [] : [[`## ${labels.section}`], ...body];
     },

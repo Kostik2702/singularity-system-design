@@ -247,26 +247,26 @@ describe('queues (FR-106)', () => {
 
   it('S-17.5: a message is described once with all five names; edges link to it', () => {
     const out = run(EDGES, DOC);
-    expect(out.match(/#### <a id="msg-n_q-1"><\/a>/g)).toHaveLength(1);
+    expect(out.match(/#### <a id="msg-n_q-a"><\/a>/g)).toHaveLength(1);
     expect(out).toContain('### Очередь Orders Queue');
-    expect(out).toContain('#### <a id="msg-n_q-1"></a>OrderCreated @ orders');
+    expect(out).toContain('#### <a id="msg-n_q-a"></a>OrderCreated @ orders');
     expect(out).toContain('**Публикуют:** Order Service, Inventory');
     expect(out).toContain('**Читают:** Billing, Analytics, Audit');
     expect(out.match(/orderId/g)).toHaveLength(1);
-    expect(out).toContain('- публикует [`OrderCreated` @ `orders`](#msg-n_q-1)');
-    expect(out).toContain('- читает [`OrderCreated` @ `orders`](#msg-n_q-1)');
+    expect(out).toContain('- публикует [`OrderCreated` @ `orders`](#msg-n_q-a)');
+    expect(out).toContain('- читает [`OrderCreated` @ `orders`](#msg-n_q-a)');
     expect(out).toContain('**Ответственность: Audit (читает)**\n\nПишет журнал');
   });
 
   it('a key with other content is a separate group with a mark and its own anchor', () => {
     const out = run(EDGES, { ...DOC, e_i: [pub('b', { payload: [] })] });
     expect(out).toContain(
-      'msg-n_q-1"></a>OrderCreated @ orders (то же имя и канал, другое содержимое)',
+      'msg-n_q-a"></a>OrderCreated @ orders (то же имя и канал, другое содержимое)',
     );
     expect(out).toContain(
-      'msg-n_q-2"></a>OrderCreated @ orders (то же имя и канал, другое содержимое)',
+      'msg-n_q-b"></a>OrderCreated @ orders (то же имя и канал, другое содержимое)',
     );
-    expect(out).toContain('(#msg-n_q-2)');
+    expect(out).toContain('(#msg-n_q-b)');
   });
 
   it('a message without a name is a group of its own, marked incomplete, and not merged', () => {
@@ -274,10 +274,10 @@ describe('queues (FR-106)', () => {
       e_o: [pub('a', { name: '' })],
       e_i: [pub('b', { name: '  ' })],
     });
-    expect(out).toContain('(#msg-n_q-1)');
-    expect(out).toContain('(#msg-n_q-2)');
-    expect(out).toContain('Сообщение без имени](#msg-n_q-1) (не заполнен)');
-    expect(out.match(/<a id="msg-n_q-\d"><\/a>/g)).toHaveLength(2);
+    expect(out).toContain('(#msg-n_q-a)');
+    expect(out).toContain('(#msg-n_q-b)');
+    expect(out).toContain('Сообщение без имени](#msg-n_q-a) (не заполнен)');
+    expect(out.match(/<a id="msg-n_q-[ab]"><\/a>/g)).toHaveLength(2);
   });
 
   it('a queue without messages has no sub-section, a queue edge to a non-queue keeps normal contracts', () => {
@@ -300,6 +300,89 @@ describe('queues (FR-106)', () => {
     const e = edge('e_w', 'async', 'n_order', 'q"><x');
     const out = run([e], { e_w: [pub('a')] }, [q]);
     expect(out).not.toContain('"><x');
-    expect(out).toMatch(/<a id="msg-q\.22\..*-1"><\/a>/);
+    expect(out).toMatch(/<a id="msg-q\.22\..*-a"><\/a>/);
+  });
+
+  const anchors = (out: string): string[] =>
+    [...out.matchAll(/<a id="(msg-[^"]*)"><\/a>/g)].map((m) => m[1]!);
+
+  it('SSD-533: the anchor of a group does not move when other groups of the queue merge, split or appear', () => {
+    const other = (id: string, name: string, extra: Record<string, unknown> = {}) =>
+      pub(id, { name, ...extra });
+    const E = [...EDGES, edge('e_x', 'async', 'n_order', 'n_q')];
+    const before = run(E, { e_o: [pub('a')], e_x: [other('x1', 'Zzz')] });
+    expect(anchors(before)).toEqual(['msg-n_q-a', 'msg-n_q-x1']);
+    // 'OrderCreated' on e_i with other content: a new group of the same key; 'Aaa' appears before in the sort order
+    const split = run(E, {
+      e_o: [pub('a')],
+      e_i: [pub('b', { payload: [] })],
+      e_x: [other('x1', 'Zzz'), other('y1', 'Aaa')],
+    });
+    expect(anchors(split)).toEqual(
+      expect.arrayContaining(['msg-n_q-a', 'msg-n_q-x1', 'msg-n_q-b', 'msg-n_q-y1']),
+    );
+    // the split group merges back with the first one: the others stay
+    const merged = run(E, { e_o: [pub('a')], e_i: [pub('b')], e_x: [other('x1', 'Zzz')] });
+    expect(anchors(merged)).toEqual(['msg-n_q-a', 'msg-n_q-x1']);
+    expect(merged).toContain('Публикуют:** Order Service, Inventory');
+  });
+
+  it('SSD-533: anchors are unique in the document and every link leads to the anchor of its group', () => {
+    const q2 = node('n_q2', 'queue', 'Alpha Queue');
+    const e2 = edge('e_q2', 'async', 'n_order', 'n_q2');
+    const out = run(
+      [...EDGES, e2],
+      {
+        ...DOC,
+        e_i: [pub('b', { payload: [] })],
+        e_q2: [pub('a2'), pub('q2n', { name: '' })],
+      },
+      [q2],
+    );
+    const ids = anchors(out);
+    expect(ids.length).toBeGreaterThanOrEqual(4);
+    expect(new Set(ids).size).toBe(ids.length);
+    const links = [...out.matchAll(/\]\(#(msg-[^)]*)\)/g)].map((m) => m[1]!);
+    expect(links.length).toBeGreaterThan(0);
+    for (const link of links) expect(ids).toContain(link);
+    expect(out).toContain('[`OrderCreated` @ `orders`](#msg-n_q2-a2)');
+  });
+
+  it('SSD-533: an unnamed message is titled by the label in the subsection and in the link; the channel is a line', () => {
+    const out = run(EDGES, { e_o: [pub('a', { name: '' })] });
+    expect(out).toContain('#### <a id="msg-n_q-a"></a>Сообщение без имени (не заполнен)');
+    expect(out).toContain('- публикует [Сообщение без имени](#msg-n_q-a) (не заполнен)');
+    expect(out).toContain('**Подпись:** `@ orders`');
+  });
+
+  it('SSD-533: no contracts, no anchors', () => {
+    expect(run(EDGES, {})).toBe('');
+  });
+
+  it('SSD-533: an anchor that repeats (ids joined through a hyphen) gets -2; every link leads to its own heading', () => {
+    const qa = node('a-b', 'queue', 'QA');
+    const qb = node('a', 'queue', 'QB');
+    const out = run(
+      [edge('e_1', 'async', 'n_order', 'a-b'), edge('e_2', 'async', 'n_order', 'a')],
+      { e_1: [pub('c', { name: 'One' })], e_2: [pub('b-c', { name: 'Two' })] },
+      [qa, qb],
+    );
+    expect(anchors(out)).toEqual(['msg-a-b-c', 'msg-a-b-c-2']);
+    expect(out).toContain('[`One` @ `orders`](#msg-a-b-c)');
+    expect(out).toContain('[`Two` @ `orders`](#msg-a-b-c-2)');
+    expect(out).toContain('<a id="msg-a-b-c"></a>One @ orders');
+    expect(out).toContain('<a id="msg-a-b-c-2"></a>Two @ orders');
+  });
+
+  it('SSD-533: a duplicate contract id on two edges of one queue gives distinct anchors in document order', () => {
+    const out = run(EDGES, { e_o: [pub('d', { name: 'One' })], e_i: [pub('d', { name: 'Two' })] });
+    expect(anchors(out)).toEqual(['msg-n_q-d', 'msg-n_q-d-2']);
+    expect(out).toContain('[`One` @ `orders`](#msg-n_q-d)');
+    expect(out).toContain('[`Two` @ `orders`](#msg-n_q-d-2)');
+    expect(out).toContain('<a id="msg-n_q-d-2"></a>Two @ orders');
+  });
+
+  it('SSD-533: without collisions the anchors have no suffix', () => {
+    expect(anchors(run(EDGES, DOC))).toEqual(['msg-n_q-a']);
   });
 });

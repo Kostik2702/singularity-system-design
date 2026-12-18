@@ -41,7 +41,7 @@ describe('text helpers', () => {
   });
 
   it('an anchor id keeps plain ids and encodes the rest', () => {
-    expect(anchorId('n_q1', 2)).toBe('msg-n_q1-2');
-    expect(anchorId('a b"<', 1)).toBe('msg-a.20.b.22..3c.-1');
+    expect(anchorId('n_q1', 'c_2')).toBe('msg-n_q1-c_2');
+    expect(anchorId('a b"<', 'c 1')).toBe('msg-a.20.b.22..3c.-c.20.1');
   });
 });
