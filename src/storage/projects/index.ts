@@ -1,4 +1,13 @@
 export {
+  contractsFileOf,
+  isReservedContractsName,
+  loadContracts,
+  saveContracts,
+  setAsideContracts,
+  type ContractsBase,
+  type ContractsLoad,
+} from './contracts';
+export {
   createProject,
   createSchema,
   deleteSchema,
@@ -11,6 +20,7 @@ export {
 export { trackProjectWrite } from './write-queue';
 export type {
   ClockOptions,
+  ContractsErrorCode,
   Project,
   ProjectError,
   ProjectErrorCode,

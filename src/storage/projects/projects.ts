@@ -2,6 +2,7 @@ import { ID_PREFIX, PROJECT_FORMAT_VERSION, emptySchema, newId } from '../../mod
 import type { SchemaFile } from '../../model';
 import type { StorageAdapter } from '../adapter';
 import { parseSchemaFile, serializeSchema } from '../serialization';
+import { freeSchemaStem, removeContractsOf, removeOrphanContracts } from './contracts';
 import { removeLeftoverTempFiles } from './leftovers';
 import { manifestPath, readProject, timestamp, touched, writeManifest } from './manifest';
 import { cleanName, lowerNames, slugify, uniqueName } from './naming';
@@ -30,6 +31,7 @@ export async function openProject(
   if (opened.ok) {
     await removeLeftoverTempFiles(adapter, dir);
     await removeLeftoverTempFiles(adapter, adapter.join(dir, SCHEMAS_DIR));
+    await removeOrphanContracts(adapter, opened.value);
   }
   return opened;
 }
@@ -196,10 +198,8 @@ export function createSchema(
     });
     if (!onDisk.ok) return onDisk;
 
-    const taken = lowerNames(onDisk.value);
-    for (const entry of project.manifest.schemas)
-      taken.add(entry.file.split('/').pop()?.toLowerCase() ?? '');
-    const stem = uniqueName(slugify(title, 'schema'), SCHEMA_EXTENSION, taken);
+    // a new schema takes no name whose contracts file is held by another schema or lies on disk (3.2.2)
+    const stem = freeSchemaStem(slugify(title, 'schema'), onDisk.value, project.manifest.schemas);
     const file = `${SCHEMAS_DIR}/${stem}${SCHEMA_EXTENSION}`;
 
     const usedIds = new Set(project.manifest.schemas.map((entry) => entry.id));
@@ -266,8 +266,9 @@ export function renameSchema(
 }
 
 /**
- * Drops the schema from `project.json`, then deletes its file. `project.json` goes first: a file left behind
- * (the removal is best effort) is harmless, an entry without a file is not.
+ * Drops the schema from `project.json`, then deletes its file and its contracts file. `project.json` goes first: a file
+ * left behind (the removals are best effort and independent) is harmless, an entry without a file is not; a contracts
+ * file left behind is removed by the next `openProject`.
  */
 export function deleteSchema(
   adapter: StorageAdapter,
@@ -289,6 +290,7 @@ export function deleteSchema(
     );
     if (!saved.ok) return saved;
     await attempt(path, () => adapter.remove(path));
+    await removeContractsOf(adapter, saved.value, project.manifest.schemas[index]!.file);
     return saved;
   });
 }

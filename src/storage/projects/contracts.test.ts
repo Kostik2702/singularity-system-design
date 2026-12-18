@@ -1,0 +1,779 @@
+import { describe, expect, it } from 'vitest';
+import { emptySchema } from '../../model';
+import type { ContractsFile, SchemaFile } from '../../model';
+import { MemoryStorage } from '../adapters/memory/memory-storage';
+import type { StorageAdapter } from '../adapter';
+import { serializeContracts, serializeSchema } from '../serialization';
+import { unwrap } from '../testing/results';
+import { ScriptedStorage } from '../testing/scripted-storage';
+import {
+  contractsFileOf,
+  isReservedContractsName,
+  loadContracts,
+  saveContracts,
+  setAsideContracts,
+} from './contracts';
+import { createProject, createSchema, loadSchema, openProject, saveSchema } from './projects';
+import type { Project, ProjectResult } from './types';
+
+const ROOT = '/projects';
+const DIR = '/projects/chat-app';
+const SCHEMAS = `${DIR}/schemas`;
+const T0 = '2026-01-01T00:00:00.000Z';
+const T1 = '2026-12-18T10:20:30.456Z';
+const STAMP = '20261218T102030Z';
+const at = (iso: string): { now: () => Date } => ({ now: () => new Date(iso) });
+
+const scripted = (): ScriptedStorage<MemoryStorage> => new ScriptedStorage(new MemoryStorage());
+
+interface Fixture {
+  storage: ScriptedStorage<MemoryStorage>;
+  project: Project;
+  schema: SchemaFile;
+  /** Path of the contracts file of `schema`. */
+  cPath: string;
+}
+
+/** A project with one schema "Orders" (file `schemas/orders.json`). */
+async function setup(): Promise<Fixture> {
+  const storage = scripted();
+  const created = unwrap(await createProject(storage, ROOT, 'Chat App', at(T0)));
+  const { project, schema } = unwrap(await createSchema(storage, created, 'Orders', at(T0)));
+  expect(project.manifest.schemas[0]!.file).toBe('schemas/orders.json');
+  storage.log.length = 0;
+  return { storage, project, schema, cPath: `${SCHEMAS}/orders.contracts.json` };
+}
+
+const docOf = (schemaId: string, edges: Record<string, unknown[]> = {}): ContractsFile => ({
+  formatVersion: 1,
+  schemaId,
+  edges: { e_1: [{ id: 'c_1', form: 'http', method: 'GET', path: '/a' }], ...edges },
+});
+
+const textOf = (doc: ContractsFile): string => serializeContracts(doc);
+
+const put = (storage: StorageAdapter, path: string, text: string): Promise<void> =>
+  storage.writeText(path, text);
+
+const names = async (storage: StorageAdapter, dir = SCHEMAS): Promise<string[]> =>
+  (await storage.list(dir)).map((entry) => entry.name);
+
+const withSchemas = (project: Project, schemas: Project['manifest']['schemas']): Project => ({
+  ...project,
+  manifest: { ...project.manifest, schemas },
+});
+
+function errorOf(result: ProjectResult<unknown>) {
+  if (result.ok) throw new Error(`expected an error, got ${JSON.stringify(result.value)}`);
+  return result.error;
+}
+
+/** Operations that touched a path of the contracts files (any file of `schemas/` named like one). */
+const touchedContracts = (storage: ScriptedStorage): string[] =>
+  storage.log.filter((call) => /\.contracts[.\w-]*\.json$/i.test(call.path)).map((c) => c.op);
+
+describe('contractsFileOf', () => {
+  it.each([
+    ['schemas/a.json', 'schemas/a.contracts.json'],
+    ['schemas/a.b.json', 'schemas/a.b.contracts.json'],
+    ['schemas/a', 'schemas/a.contracts.json'],
+    ['schemas/a.JSON', 'schemas/a.JSON.contracts.json'],
+    ['schemas/a.contracts.json', 'schemas/a.contracts.contracts.json'],
+    ['schemas/.json', 'schemas/.contracts.json'],
+  ])('%s -> %s', (file, expected) => {
+    expect(contractsFileOf(file)).toBe(expected);
+  });
+});
+
+describe('isReservedContractsName', () => {
+  it.each([
+    'a.contracts.json',
+    '.contracts.json',
+    'a.b.contracts.json',
+    'a.contracts.20261218T102030Z.bak.json',
+    'a.contracts.20261218T102030Z-2.bak.json',
+    'a.contracts.20261218T102030Z-13.bak.json',
+  ])('%s is reserved', (name) => {
+    expect(isReservedContractsName(name)).toBe(true);
+  });
+
+  it.each([
+    'a.json',
+    'a.contracts',
+    'a.contracts.json.bak',
+    'a.contracts.bak.json',
+    'a.contracts.2026121T102030Z.bak.json',
+    'a.contracts.20261218T102030.bak.json',
+    'a.contracts.20261218T102030Z-.bak.json',
+    'contracts.json',
+    '.a.contracts.json.k3j9.tmp',
+  ])('%s is not reserved', (name) => {
+    expect(isReservedContractsName(name)).toBe(false);
+  });
+});
+
+describe('loadContracts', () => {
+  it('ours: the file of the schema with its own id', async () => {
+    const { storage, project, schema, cPath } = await setup();
+    const doc = docOf(schema.id);
+    await put(storage, cPath, textOf(doc));
+    expect(unwrap(await loadContracts(storage, project, schema.id))).toEqual({ kind: 'ours', doc });
+  });
+
+  it('absent: no file; nothing is written', async () => {
+    const { storage, project, schema } = await setup();
+    expect(unwrap(await loadContracts(storage, project, schema.id))).toEqual({ kind: 'absent' });
+    expect(storage.log.filter((c) => c.op !== 'readText' && c.op !== 'exists')).toEqual([]);
+  });
+
+  it('absent: the schemas folder itself is missing', async () => {
+    const { storage, project, schema } = await setup();
+    await storage.remove(SCHEMAS);
+    expect(unwrap(await loadContracts(storage, project, schema.id))).toEqual({ kind: 'absent' });
+  });
+
+  it('leftover: the file of a schema that is not in the project (С-12)', async () => {
+    const { storage, project, schema, cPath } = await setup();
+    await put(storage, cPath, textOf(docOf('sch_gone')));
+    expect(unwrap(await loadContracts(storage, project, schema.id))).toEqual({
+      kind: 'leftover',
+      ownerId: 'sch_gone',
+    });
+  });
+
+  it('foreign: the file of another live schema of the project (С-13)', async () => {
+    const { storage, project, schema, cPath } = await setup();
+    const second = unwrap(await createSchema(storage, project, 'Billing', at(T0)));
+    await put(storage, cPath, textOf(docOf(second.schema.id)));
+    expect(unwrap(await loadContracts(storage, second.project, schema.id))).toEqual({
+      kind: 'foreign',
+      ownerId: second.schema.id,
+    });
+  });
+
+  describe('corrupt (С-08): the error carries the path and the file stays as it is', () => {
+    const cases: [string, string][] = [
+      ['not JSON', '{не json'],
+      ['an empty file', ''],
+      ['the wrong shape', '{"formatVersion":1,"schemaId":"x"}'],
+      ['a root that is not an object', '[1,2]'],
+      ['the reserved key', '{"formatVersion":1,"schemaId":"x","edges":{"__proto__":[]}}'],
+      ['contracts that are not a list', '{"formatVersion":1,"schemaId":"x","edges":{"e":{}}}'],
+      [
+        'a file of another kind: a schema',
+        serializeSchema(emptySchema({ id: 'sch_x', name: 'N', kind: 'architecture' })),
+      ],
+      [
+        'a file of another kind: project.json',
+        '{"formatVersion":1,"id":"prj_1","name":"P","schemas":[]}',
+      ],
+    ];
+    it.each(cases)('%s', async (_name, text) => {
+      const { storage, project, schema, cPath } = await setup();
+      await put(storage, cPath, text);
+      storage.log.length = 0;
+      const error = errorOf(await loadContracts(storage, project, schema.id));
+      expect(error.code).toBe('corrupt');
+      expect(error.path).toBe(cPath);
+      expect(error.formatErrors?.length).toBeGreaterThan(0);
+      expect(await storage.readText(cPath)).toBe(text);
+      expect(storage.log.filter((c) => c.op === 'writeText' || c.op === 'remove')).toEqual([]);
+    });
+  });
+
+  it('newer_version: a file of version 2 is reported and left alone (С-09)', async () => {
+    const { storage, project, schema, cPath } = await setup();
+    const text = '{"formatVersion":2,"schemaId":"x","edges":{},"somethingNew":true}';
+    await put(storage, cPath, text);
+    const error = errorOf(await loadContracts(storage, project, schema.id));
+    expect(error).toMatchObject({ code: 'newer_version', path: cPath });
+    expect(await storage.readText(cPath)).toBe(text);
+  });
+
+  it('io: a read that fails, and a folder where the file should be', async () => {
+    const { storage, project, schema, cPath } = await setup();
+    await put(storage, cPath, textOf(docOf(schema.id)));
+    storage.failOn('readText', cPath);
+    expect(errorOf(await loadContracts(storage, project, schema.id))).toMatchObject({
+      code: 'io',
+      path: cPath,
+      storageCode: 'io',
+    });
+    await storage.remove(cPath);
+    await storage.mkdir(cPath);
+    expect(errorOf(await loadContracts(storage, project, schema.id))).toMatchObject({
+      code: 'io',
+      path: cPath,
+    });
+  });
+
+  it('schema_not_found and unsafe_path come from the schema entry, as for loadSchema', async () => {
+    const { storage, project } = await setup();
+    expect(errorOf(await loadContracts(storage, project, 'sch_nope')).code).toBe(
+      'schema_not_found',
+    );
+    const bad = withSchemas(project, [{ id: 'sch_bad', file: '../x.json', name: 'Bad' }]);
+    expect(errorOf(await loadContracts(storage, bad, 'sch_bad')).code).toBe('unsafe_path');
+  });
+
+  describe('contracts_path_conflict (С-20): no read and no write', () => {
+    it.each(['schemas/orders.contracts.json', 'schemas/Orders.Contracts.JSON'])(
+      'another schema has the file %s',
+      async (otherFile) => {
+        const { storage, project, schema, cPath } = await setup();
+        const crowded = withSchemas(project, [
+          ...project.manifest.schemas,
+          { id: 'sch_other', file: otherFile, name: 'Other' },
+        ]);
+        await put(storage, cPath, textOf(docOf('sch_other')));
+        storage.log.length = 0;
+        const error = errorOf(await loadContracts(storage, crowded, schema.id));
+        expect(error).toMatchObject({
+          code: 'contracts_path_conflict',
+          path: cPath,
+          ownerName: 'Other',
+        });
+        expect(storage.log).toEqual([]);
+      },
+    );
+
+    it('another schema has the file named with the other Unicode form (NFD against NFC)', async () => {
+      const { storage, project } = await setup();
+      const crowded = withSchemas(project, [
+        { id: 'sch_a', file: 'schemas/caf\u00e9.json', name: 'A' },
+        { id: 'sch_b', file: 'schemas/cafe\u0301.contracts.json', name: 'B' },
+      ]);
+      storage.log.length = 0;
+      expect(errorOf(await loadContracts(storage, crowded, 'sch_a'))).toMatchObject({
+        code: 'contracts_path_conflict',
+        ownerName: 'B',
+      });
+      expect(storage.log).toEqual([]);
+    });
+
+    it.each([
+      ['stra\u00dfe', 'strasse'],
+      ['strasse', 'stra\u00dfe'],
+      ['\u017fx', 'sx'],
+      ['sx', '\u017fx'],
+      ['stra\u1e9ee', 'stra\u00dfe'],
+      ['stra\u00dfe', 'stra\u1e9ee'],
+      ['stra\u1e9ee', 'strasse'],
+      ['strasse', 'stra\u1e9ee'],
+      ['\u0390', '\u03aa\u0301'],
+      ['\u03aa\u0301', '\u0390'],
+      ['stra\u1e9e\u0301e', 'stra\u00df\u0301e'],
+      ['stra\u00df\u0301e', 'stra\u1e9e\u0301e'],
+    ])(
+      'another schema has the file named with the APFS fold: %s against %s',
+      async (own, other) => {
+        const { storage, project } = await setup();
+        const crowded = withSchemas(project, [
+          { id: 'sch_a', file: `schemas/${own}.json`, name: 'A' },
+          { id: 'sch_b', file: `schemas/${other}.contracts.json`, name: 'B' },
+        ]);
+        storage.log.length = 0;
+        expect(errorOf(await loadContracts(storage, crowded, 'sch_a'))).toMatchObject({
+          code: 'contracts_path_conflict',
+          ownerName: 'B',
+        });
+        expect(storage.log).toEqual([]);
+      },
+    );
+
+    it('the three functions refuse the same way, before the first storage call', async () => {
+      const { storage, project, schema, cPath } = await setup();
+      const crowded = withSchemas(project, [
+        ...project.manifest.schemas,
+        { id: 'sch_other', file: 'schemas/orders.contracts.json', name: 'Other' },
+      ]);
+      const before = await storage.readText(`${DIR}/project.json`);
+      storage.log.length = 0;
+      for (const result of [
+        await loadContracts(storage, crowded, schema.id),
+        await saveContracts(storage, crowded, schema.id, docOf(schema.id), { kind: 'absent' }),
+        await saveContracts(storage, crowded, schema.id, docOf(schema.id), { kind: 'ours' }),
+        await setAsideContracts(storage, crowded, schema.id),
+      ]) {
+        expect(errorOf(result)).toMatchObject({
+          code: 'contracts_path_conflict',
+          ownerName: 'Other',
+        });
+      }
+      expect(storage.log).toEqual([]);
+      expect(await storage.exists(cPath)).toBe(false);
+      expect(await storage.readText(`${DIR}/project.json`)).toBe(before);
+    });
+  });
+
+  it('waits for the writes of the project started before it (С-16)', async () => {
+    const { storage, project, schema, cPath } = await setup();
+    await put(storage, cPath, textOf(docOf(schema.id)));
+    const held = storage.hold('writeText', cPath);
+    const next = docOf(schema.id, { e_2: [{ id: 'c_2', form: 'generic', operation: 'op' }] });
+    const saving = saveContracts(storage, project, schema.id, next, { kind: 'ours' });
+    await held.reached;
+    storage.log.length = 0;
+    const loading = loadContracts(storage, project, schema.id);
+    // a macrotask turn runs every step that is not parked: the read could have started by now, and it has not
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(storage.log.filter((c) => c.op === 'readText' && c.path === cPath)).toEqual([]);
+    held.release();
+    unwrap(await saving);
+    expect(unwrap(await loading)).toEqual({ kind: 'ours', doc: next });
+    expect(storage.log.filter((c) => c.op === 'readText' && c.path === cPath)).toHaveLength(1);
+  });
+});
+
+describe('saveContracts', () => {
+  it('base ours: writes the file and the two updatedAt, no copy, the schema file untouched', async () => {
+    const { storage, project, schema, cPath } = await setup();
+    const schemaBefore = await storage.readText(`${SCHEMAS}/orders.json`);
+    const doc = docOf(schema.id);
+    const saved = unwrap(
+      await saveContracts(storage, project, schema.id, doc, { kind: 'ours' }, at(T1)),
+    );
+    expect(saved.aside).toBeNull();
+    expect(await storage.readText(cPath)).toBe(textOf(doc));
+    expect(saved.project.manifest.updatedAt).toBe(T1);
+    expect(saved.project.manifest.schemas[0]).toMatchObject({
+      id: schema.id,
+      name: 'Orders',
+      updatedAt: T1,
+    });
+    expect(unwrap(await openProject(storage, DIR))).toEqual(saved.project);
+    expect(await names(storage)).toEqual(['orders.contracts.json', 'orders.json']);
+    expect(await storage.readText(`${SCHEMAS}/orders.json`)).toBe(schemaBefore);
+    expect(storage.log.filter((c) => c.op === 'writeText').map((c) => c.path)).toEqual([
+      cPath,
+      `${DIR}/project.json`,
+    ]);
+  });
+
+  it('a second save with the base ours that the caller keeps never copies', async () => {
+    const { storage, project, schema, cPath } = await setup();
+    const first = unwrap(
+      await saveContracts(
+        storage,
+        project,
+        schema.id,
+        docOf(schema.id),
+        { kind: 'absent' },
+        at(T1),
+      ),
+    );
+    expect(first.aside).toBeNull();
+    const next = docOf(schema.id, { e_2: [{ id: 'c_2', form: 'generic', operation: 'op' }] });
+    const second = unwrap(
+      await saveContracts(storage, first.project, schema.id, next, { kind: 'ours' }, at(T1)),
+    );
+    expect(second.aside).toBeNull();
+    expect(await names(storage)).toEqual(['orders.contracts.json', 'orders.json']);
+    expect(await storage.readText(cPath)).toBe(textOf(next));
+  });
+
+  it('base absent and still no file: writes without a copy', async () => {
+    const { storage, project, schema, cPath } = await setup();
+    const saved = unwrap(
+      await saveContracts(
+        storage,
+        project,
+        schema.id,
+        docOf(schema.id),
+        { kind: 'absent' },
+        at(T1),
+      ),
+    );
+    expect(saved.aside).toBeNull();
+    expect(await names(storage)).toEqual(['orders.contracts.json', 'orders.json']);
+    expect(await storage.exists(cPath)).toBe(true);
+  });
+
+  it('base absent, the file appeared: it goes to a copy first, then ours is written (С-21)', async () => {
+    const { storage, project, schema, cPath } = await setup();
+    const appeared = 'text from git pull\n';
+    await put(storage, cPath, appeared);
+    storage.log.length = 0;
+    const doc = docOf(schema.id);
+    const saved = unwrap(
+      await saveContracts(storage, project, schema.id, doc, { kind: 'absent' }, at(T1)),
+    );
+    const copy = `${SCHEMAS}/orders.contracts.${STAMP}.bak.json`;
+    expect(saved.aside).toBe(copy);
+    expect(await storage.readText(copy)).toBe(appeared);
+    expect(await storage.readText(cPath)).toBe(textOf(doc));
+    expect(isReservedContractsName('orders.contracts.20261218T102030Z.bak.json')).toBe(true);
+    const writes = storage.log.filter((c) => c.op === 'writeText').map((c) => c.path);
+    expect(writes).toEqual([copy, cPath, `${DIR}/project.json`]);
+  });
+
+  it.each([
+    ['not JSON', '{не json'],
+    ['the file of another live schema', '{"formatVersion":1,"schemaId":"sch_other","edges":{}}'],
+    ['a plain empty file', ''],
+  ])(
+    'base absent, the file that appeared is %s: kept byte for byte in the copy, never lost',
+    async (_n, text) => {
+      const { storage, project, schema, cPath } = await setup();
+      await put(storage, cPath, text);
+      const saved = unwrap(
+        await saveContracts(
+          storage,
+          project,
+          schema.id,
+          docOf(schema.id),
+          { kind: 'absent' },
+          at(T1),
+        ),
+      );
+      expect(saved.aside).not.toBeNull();
+      expect(await storage.readText(saved.aside!)).toBe(text);
+    },
+  );
+
+  it('base leftover: the same remnant is replaced without a copy (FR-94)', async () => {
+    const { storage, project, schema, cPath } = await setup();
+    await put(storage, cPath, textOf(docOf('sch_gone')));
+    const saved = unwrap(
+      await saveContracts(
+        storage,
+        project,
+        schema.id,
+        docOf(schema.id),
+        { kind: 'leftover', ownerId: 'sch_gone' },
+        at(T1),
+      ),
+    );
+    expect(saved.aside).toBeNull();
+    expect(await names(storage)).toEqual(['orders.contracts.json', 'orders.json']);
+  });
+
+  it.each([
+    ['another remnant', textOf(docOf('sch_other_gone'))],
+    ['a file of our own schema', textOf(docOf('SELF'))],
+    ['damaged text', '{не json'],
+  ])('base leftover, the owner changed to %s: copied first (С-21)', async (_n, text) => {
+    const { storage, project, schema, cPath } = await setup();
+    const now = text.replace('SELF', schema.id);
+    await put(storage, cPath, now);
+    const saved = unwrap(
+      await saveContracts(
+        storage,
+        project,
+        schema.id,
+        docOf(schema.id),
+        { kind: 'leftover', ownerId: 'sch_gone' },
+        at(T1),
+      ),
+    );
+    expect(saved.aside).toBe(`${SCHEMAS}/orders.contracts.${STAMP}.bak.json`);
+    expect(await storage.readText(saved.aside!)).toBe(now);
+  });
+
+  it('base leftover and the file is gone by now: nothing to keep, written without a copy', async () => {
+    const { storage, project, schema } = await setup();
+    const saved = unwrap(
+      await saveContracts(
+        storage,
+        project,
+        schema.id,
+        docOf(schema.id),
+        { kind: 'leftover', ownerId: 'sch_gone' },
+        at(T1),
+      ),
+    );
+    expect(saved.aside).toBeNull();
+  });
+
+  it.each([
+    ['absent', { kind: 'absent' }],
+    ['leftover', { kind: 'leftover', ownerId: 'sch_gone' }],
+  ] as const)(
+    'base %s, a file of a NEWER version appeared: refused, no copy, no write (С-09 over С-21)',
+    async (_n, base) => {
+      const { storage, project, schema, cPath } = await setup();
+      const newer = '{"formatVersion":2,"schemaId":"sch_gone","edges":{}}';
+      await put(storage, cPath, newer);
+      const manifest = await storage.readText(`${DIR}/project.json`);
+      storage.log.length = 0;
+      const error = errorOf(
+        await saveContracts(storage, project, schema.id, docOf(schema.id), base, at(T1)),
+      );
+      expect(error).toMatchObject({ code: 'newer_version', path: cPath });
+      expect(storage.log.filter((c) => c.op !== 'readText')).toEqual([]);
+      expect(await storage.readText(cPath)).toBe(newer);
+      expect(await names(storage)).toEqual(['orders.contracts.json', 'orders.json']);
+      expect(await storage.readText(`${DIR}/project.json`)).toBe(manifest);
+    },
+  );
+
+  it('base ours: a file of a newer version is not looked at, the write goes through (no read)', async () => {
+    const { storage, project, schema, cPath } = await setup();
+    await put(storage, cPath, '{"formatVersion":2,"schemaId":"x","edges":{}}');
+    storage.log.length = 0;
+    unwrap(
+      await saveContracts(storage, project, schema.id, docOf(schema.id), { kind: 'ours' }, at(T1)),
+    );
+    expect(storage.log.filter((c) => c.op === 'readText' && c.path === cPath)).toEqual([]);
+  });
+
+  it.each([
+    ['ours', { kind: 'ours' }],
+    ['absent', { kind: 'absent' }],
+    ['leftover', { kind: 'leftover', ownerId: 'sch_gone' }],
+  ] as const)(
+    'base %s, the document is of another schema: refused before any read or write (schema_mismatch)',
+    async (_n, base) => {
+      const { storage, project, schema, cPath } = await setup();
+      const before = textOf(docOf(schema.id));
+      await put(storage, cPath, before);
+      const manifest = await storage.readText(`${DIR}/project.json`);
+      storage.log.length = 0;
+      const error = errorOf(
+        await saveContracts(storage, project, schema.id, docOf('sch_gone'), base, at(T1)),
+      );
+      expect(error).toMatchObject({ code: 'schema_mismatch', path: cPath, schemaId: 'sch_gone' });
+      expect(storage.log).toEqual([]);
+      expect(await storage.readText(cPath)).toBe(before);
+      expect(await storage.readText(`${DIR}/project.json`)).toBe(manifest);
+    },
+  );
+
+  it('a failed copy: the file is not written, the error is returned, nothing else changes (С-21)', async () => {
+    const { storage, project, schema, cPath } = await setup();
+    const appeared = 'appeared\n';
+    await put(storage, cPath, appeared);
+    const manifest = await storage.readText(`${DIR}/project.json`);
+    storage.failOn('writeText', (path) => path.endsWith('.bak.json'));
+    const error = errorOf(
+      await saveContracts(
+        storage,
+        project,
+        schema.id,
+        docOf(schema.id),
+        { kind: 'absent' },
+        at(T1),
+      ),
+    );
+    expect(error.code).toBe('io');
+    expect(await storage.readText(cPath)).toBe(appeared);
+    expect(await names(storage)).toEqual(['orders.contracts.json', 'orders.json']);
+    expect(await storage.readText(`${DIR}/project.json`)).toBe(manifest);
+  });
+
+  it('a failed write of the file: the error is returned, the old text stands', async () => {
+    const { storage, project, schema, cPath } = await setup();
+    const old = textOf(docOf(schema.id));
+    await put(storage, cPath, old);
+    const manifest = await storage.readText(`${DIR}/project.json`);
+    storage.failOn('writeText', cPath);
+    const error = errorOf(
+      await saveContracts(
+        storage,
+        project,
+        schema.id,
+        docOf(schema.id, { e_2: [] }),
+        { kind: 'ours' },
+        at(T1),
+      ),
+    );
+    expect(error).toMatchObject({ code: 'io', path: cPath });
+    expect(await storage.readText(cPath)).toBe(old);
+    expect(await storage.readText(`${DIR}/project.json`)).toBe(manifest);
+  });
+
+  it('a failed read of the disk with a base other than ours: error, nothing written', async () => {
+    const { storage, project, schema, cPath } = await setup();
+    await put(storage, cPath, 'x');
+    storage.failOn('readText', cPath);
+    expect(
+      errorOf(
+        await saveContracts(storage, project, schema.id, docOf(schema.id), { kind: 'absent' }),
+      ).code,
+    ).toBe('io');
+    expect(await storage.readText(cPath)).toBe('x');
+    expect(await names(storage)).toEqual(['orders.contracts.json', 'orders.json']);
+  });
+
+  it('when project.json fails after the file was written, the file stands and the error is returned', async () => {
+    const { storage, project, schema, cPath } = await setup();
+    storage.failOn('writeText', `${DIR}/project.json`);
+    const doc = docOf(schema.id);
+    const error = errorOf(
+      await saveContracts(storage, project, schema.id, doc, { kind: 'ours' }, at(T1)),
+    );
+    expect(error.code).toBe('io');
+    expect(await storage.readText(cPath)).toBe(textOf(doc));
+  });
+
+  it('saving the sheet does not write the contracts file, saving the contracts does not write the sheet', async () => {
+    const { storage, project, schema, cPath } = await setup();
+    const doc = docOf(schema.id);
+    const saved = unwrap(
+      await saveContracts(storage, project, schema.id, doc, { kind: 'ours' }, at(T1)),
+    );
+    const contractsBytes = await storage.readText(cPath);
+    storage.log.length = 0;
+
+    const sheet = unwrap(await loadSchema(storage, saved.project, schema.id));
+    unwrap(await saveSchema(storage, saved.project, { ...sheet, name: 'Renamed' }, at(T1)));
+    expect(touchedContracts(storage)).toEqual([]);
+    expect(await storage.readText(cPath)).toBe(contractsBytes);
+
+    storage.log.length = 0;
+    unwrap(await saveContracts(storage, saved.project, schema.id, doc, { kind: 'ours' }, at(T1)));
+    expect(storage.log.filter((c) => c.op === 'writeText').map((c) => c.path)).not.toContain(
+      `${SCHEMAS}/orders.json`,
+    );
+  });
+
+  it('copy names: the first clash gives exactly -2, not -3', async () => {
+    const { storage, project, schema, cPath } = await setup();
+    const base = `${SCHEMAS}/orders.contracts.${STAMP}`;
+    await put(storage, `${base}.bak.json`, 'first');
+    await put(storage, cPath, 'appeared');
+    const saved = unwrap(
+      await saveContracts(
+        storage,
+        project,
+        schema.id,
+        docOf(schema.id),
+        { kind: 'absent' },
+        at(T1),
+      ),
+    );
+    expect(saved.aside).toBe(`${base}-2.bak.json`);
+    expect(await storage.readText(`${base}-2.bak.json`)).toBe('appeared');
+  });
+
+  it('copy names: -2, -3 on a clash, without case', async () => {
+    const { storage, project, schema, cPath } = await setup();
+    const base = `orders.contracts.${STAMP}`;
+    await put(storage, `${SCHEMAS}/${base}.bak.json`, 'first');
+    await put(storage, `${SCHEMAS}/ORDERS.CONTRACTS.${STAMP}-2.BAK.JSON`, 'second');
+    await put(storage, cPath, 'appeared');
+    const saved = unwrap(
+      await saveContracts(
+        storage,
+        project,
+        schema.id,
+        docOf(schema.id),
+        { kind: 'absent' },
+        at(T1),
+      ),
+    );
+    expect(saved.aside).toBe(`${SCHEMAS}/${base}-3.bak.json`);
+    expect(await storage.readText(`${SCHEMAS}/${base}.bak.json`)).toBe('first');
+  });
+
+  it('the copy lies next to a schema in a subfolder of schemas/', async () => {
+    const { storage, project, schema } = await setup();
+    await storage.mkdir(`${SCHEMAS}/sub`);
+    const deep = withSchemas(project, [
+      { id: schema.id, file: 'schemas/sub/orders.json', name: 'Orders' },
+    ]);
+    await put(storage, `${SCHEMAS}/sub/orders.contracts.json`, 'appeared');
+    const saved = unwrap(
+      await saveContracts(storage, deep, schema.id, docOf(schema.id), { kind: 'absent' }, at(T1)),
+    );
+    expect(saved.aside).toBe(`${SCHEMAS}/sub/orders.contracts.${STAMP}.bak.json`);
+  });
+});
+
+describe('setAsideContracts', () => {
+  it('copies the present file next to it, then writes an empty one', async () => {
+    const { storage, project, schema, cPath } = await setup();
+    const damaged = '{не json';
+    await put(storage, cPath, damaged);
+    storage.log.length = 0;
+    const result = unwrap(await setAsideContracts(storage, project, schema.id, at(T1)));
+    const copy = `${SCHEMAS}/orders.contracts.${STAMP}.bak.json`;
+    expect(result.aside).toBe(copy);
+    expect(result.doc).toEqual({ formatVersion: 1, schemaId: schema.id, edges: {} });
+    expect(await storage.readText(copy)).toBe(damaged);
+    expect(await storage.readText(cPath)).toBe(textOf(result.doc));
+    expect(result.project.manifest.updatedAt).toBe(T1);
+    expect(storage.log.filter((c) => c.op === 'writeText').map((c) => c.path)).toEqual([
+      copy,
+      cPath,
+      `${DIR}/project.json`,
+    ]);
+    expect(unwrap(await loadContracts(storage, result.project, schema.id))).toEqual({
+      kind: 'ours',
+      doc: result.doc,
+    });
+  });
+
+  it('with no file there is no copy, the empty file is written', async () => {
+    const { storage, project, schema } = await setup();
+    const result = unwrap(await setAsideContracts(storage, project, schema.id, at(T1)));
+    expect(result.aside).toBeNull();
+    expect(await names(storage)).toEqual(['orders.contracts.json', 'orders.json']);
+  });
+
+  it('the file of another live schema is copied and replaced by our empty one (С-13)', async () => {
+    const { storage, project, schema, cPath } = await setup();
+    const foreign = textOf(docOf('sch_other'));
+    const crowded = withSchemas(project, [
+      ...project.manifest.schemas,
+      { id: 'sch_other', file: 'schemas/other.json', name: 'Other' },
+    ]);
+    await put(storage, cPath, foreign);
+    const result = unwrap(await setAsideContracts(storage, crowded, schema.id, at(T1)));
+    expect(await storage.readText(result.aside!)).toBe(foreign);
+    expect(await storage.readText(cPath)).toBe(textOf(result.doc));
+  });
+
+  it('the first clash of a name gives exactly -2, not -3', async () => {
+    const { storage, project, schema, cPath } = await setup();
+    const base = `${SCHEMAS}/orders.contracts.${STAMP}`;
+    await put(storage, `${base}.bak.json`, 'one');
+    await put(storage, cPath, 'two');
+    const result = unwrap(await setAsideContracts(storage, project, schema.id, at(T1)));
+    expect(result.aside).toBe(`${base}-2.bak.json`);
+    expect(await storage.readText(`${base}-2.bak.json`)).toBe('two');
+  });
+
+  it('the name does not clash with an existing copy: -2, -3', async () => {
+    const { storage, project, schema, cPath } = await setup();
+    const base = `${SCHEMAS}/orders.contracts.${STAMP}`;
+    await put(storage, `${base}.bak.json`, 'one');
+    await put(storage, `${base}-2.bak.json`, 'two');
+    await put(storage, cPath, 'three');
+    const result = unwrap(await setAsideContracts(storage, project, schema.id, at(T1)));
+    expect(result.aside).toBe(`${base}-3.bak.json`);
+    expect(await storage.readText(`${base}.bak.json`)).toBe('one');
+    expect(await storage.readText(`${base}-2.bak.json`)).toBe('two');
+    expect(await storage.readText(result.aside!)).toBe('three');
+  });
+
+  it('a failed copy changes nothing on disk (С-08)', async () => {
+    const { storage, project, schema, cPath } = await setup();
+    await put(storage, cPath, '{не json');
+    const manifest = await storage.readText(`${DIR}/project.json`);
+    storage.failOn('writeText', (path) => path.endsWith('.bak.json'));
+    expect(errorOf(await setAsideContracts(storage, project, schema.id, at(T1))).code).toBe('io');
+    expect(await storage.readText(cPath)).toBe('{не json');
+    expect(await names(storage)).toEqual(['orders.contracts.json', 'orders.json']);
+    expect(await storage.readText(`${DIR}/project.json`)).toBe(manifest);
+  });
+
+  it('a file of a newer version is refused: no copy, no empty file (С-09)', async () => {
+    const { storage, project, schema, cPath } = await setup();
+    const newer = '{"formatVersion":2,"schemaId":"x","edges":{}}';
+    await put(storage, cPath, newer);
+    const error = errorOf(await setAsideContracts(storage, project, schema.id, at(T1)));
+    expect(error).toMatchObject({ code: 'newer_version', path: cPath });
+    expect(await storage.readText(cPath)).toBe(newer);
+    expect(await names(storage)).toEqual(['orders.contracts.json', 'orders.json']);
+  });
+
+  it('when the empty file cannot be written the copy is already there and the old text stands', async () => {
+    const { storage, project, schema, cPath } = await setup();
+    await put(storage, cPath, 'old');
+    storage.failOn('writeText', cPath);
+    expect(errorOf(await setAsideContracts(storage, project, schema.id, at(T1))).code).toBe('io');
+    expect(await storage.readText(cPath)).toBe('old');
+    expect(await names(storage)).toContain(`orders.contracts.${STAMP}.bak.json`);
+  });
+});

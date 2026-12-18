@@ -1,3 +1,3 @@
-export { parseProjectFile, parseSchemaFile } from './parse';
-export { serializeProject, serializeSchema } from './serialize';
+export { parseContractsFile, parseProjectFile, parseSchemaFile } from './parse';
+export { serializeContracts, serializeProject, serializeSchema } from './serialize';
 export type { FormatError, FormatErrorCode, FormatResult } from './types';

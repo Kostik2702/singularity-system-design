@@ -1,6 +1,8 @@
 import {
+  parseContractsFile as parseContractsModel,
   parseProjectFile as parseProjectModel,
   parseSchemaFile as parseSchemaModel,
+  type ContractsFile,
   type ModelErrorCode,
   type ModelIssue,
   type ParseResult,
@@ -8,6 +10,8 @@ import {
   type SchemaFile,
 } from '../../model';
 import {
+  CONTRACTS_FORMAT_VERSION,
+  CONTRACTS_MIGRATIONS,
   PROJECT_FORMAT_VERSION,
   PROJECT_MIGRATIONS,
   SCHEMA_FORMAT_VERSION,
@@ -107,4 +111,15 @@ export function parseProjectFile(
   migrations: MigrationTable = PROJECT_MIGRATIONS,
 ): FormatResult<ProjectFile> {
   return readFile(text, migrations, PROJECT_FORMAT_VERSION, parseProjectModel);
+}
+
+/**
+ * Text of a contracts file -> model: the envelope only (JSON, shape, version, migrations, `__proto__`); a contract
+ * is checked later, when it is shown, so one broken contract never blocks the file.
+ */
+export function parseContractsFile(
+  text: string,
+  migrations: MigrationTable = CONTRACTS_MIGRATIONS,
+): FormatResult<ContractsFile> {
+  return readFile(text, migrations, CONTRACTS_FORMAT_VERSION, parseContractsModel);
 }

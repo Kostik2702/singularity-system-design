@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CONTRACTS_FORMAT_VERSION,
+  CONTRACTS_MIGRATIONS,
   PROJECT_FORMAT_VERSION,
   PROJECT_MIGRATIONS,
   SCHEMA_FORMAT_VERSION,
@@ -14,6 +16,18 @@ describe('migrateToCurrent', () => {
     expect(PROJECT_FORMAT_VERSION).toBe(1);
     expect(Object.keys(SCHEMA_MIGRATIONS)).toEqual([]);
     expect(Object.keys(PROJECT_MIGRATIONS)).toEqual([]);
+  });
+
+  it('the contracts file has a version and an empty table of its own', () => {
+    expect(CONTRACTS_FORMAT_VERSION).toBe(1);
+    expect(Object.keys(CONTRACTS_MIGRATIONS)).toEqual([]);
+    expect(CONTRACTS_MIGRATIONS).not.toBe(SCHEMA_MIGRATIONS);
+    expect(
+      migrateToCurrent({ formatVersion: 2 }, 2, CONTRACTS_MIGRATIONS, CONTRACTS_FORMAT_VERSION),
+    ).toMatchObject({
+      ok: false,
+      code: 'newer_version',
+    });
   });
 
   it('the current version passes through unchanged and needs no step', () => {

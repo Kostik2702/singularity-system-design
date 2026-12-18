@@ -19,6 +19,12 @@ export interface Project {
  * | `invalid_name`     | the name is empty after trimming                                            |
  * | `schema_not_found` | no schema with this id in the project (`schemaId`)                          |
  * | `unsafe_path`      | the manifest names a schema file outside `schemas/` (`..`, absolute, `.`)   |
+ *
+ * The contracts functions (`contracts.ts`) add `contracts_path_conflict`: the path of the schema's contracts file is
+ * the file of a schema of `project.json` (`path`, `ownerName`); nothing is read or written. It is kept apart from
+ * `ProjectErrorCode` so the code tables of the consumers of the schema operations stay as they are. `saveContracts`
+ * adds `schema_mismatch`: `doc.schemaId` is not the schema the call is for (`path` is the contracts file, `schemaId` the
+ * id in the document); nothing is read or written.
  */
 export type ProjectErrorCode =
   | 'not_found'
@@ -29,16 +35,20 @@ export type ProjectErrorCode =
   | 'schema_not_found'
   | 'unsafe_path';
 
+export type ContractsErrorCode = 'contracts_path_conflict' | 'schema_mismatch';
+
 export interface ProjectError {
-  code: ProjectErrorCode;
+  code: ProjectErrorCode | ContractsErrorCode;
   /** The file or folder the failure is about; the project folder for `invalid_name` and `schema_not_found`. */
   path: string;
   /** For `corrupt` and `newer_version`: what the format check reported. */
   formatErrors?: FormatError[];
   /** For `io`: the code of the underlying `StorageError`. */
   storageCode?: StorageErrorCode;
-  /** For `schema_not_found`. */
+  /** For `schema_not_found`; for `schema_mismatch` the id found in the document. */
   schemaId?: string;
+  /** For `contracts_path_conflict`: the name of the schema whose file the contracts path is. */
+  ownerName?: string;
 }
 
 export type ProjectResult<T> = { ok: true; value: T } | { ok: false; error: ProjectError };
