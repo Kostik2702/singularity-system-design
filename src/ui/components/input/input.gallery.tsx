@@ -18,6 +18,16 @@ const gallery: GalleryDefinition = {
       name: 'disabled',
       render: () => <Input label="Name" defaultValue="Chat Server" disabled />,
     },
+    {
+      name: 'hideLabel',
+      render: () => <Input label="Field name" hideLabel defaultValue="username" />,
+    },
+    {
+      name: 'hideLabel / focus',
+      render: () => (
+        <Input label="Field name" hideLabel defaultValue="username" data-preview-focus />
+      ),
+    },
   ],
 };
 

@@ -46,21 +46,26 @@ const stateful = [
 ];
 
 describe('галереи компонентов', () => {
-  it('найдены все четырнадцать файлов галереи', () => {
+  it('найдены все девятнадцать файлов галереи', () => {
     expect(
       entries.map(([path]) => path.split('/').pop()?.replace('.gallery.tsx', '')).sort(),
     ).toEqual([
       'button',
+      'code-block',
       'color',
+      'data-table',
       'dialog',
       'icon',
       'icon-button',
       'input',
       'list-item',
+      'notice',
       'radio-card',
       'segmented',
       'select',
+      'sequence',
       'switch',
+      'tag',
       'textarea',
       'tooltip',
       'typography',
@@ -110,9 +115,11 @@ describe('галереи компонентов', () => {
     },
   );
 
-  it('без состояний только Color, Icon и Typography: список stateful не сужается молча', () => {
+  it('без состояний только Color, Icon, Typography и компоненты без интерактива: список stateful не сужается молча', () => {
     const titles = entries.map(([, mod]) => mod.default.title);
-    expect(titles.filter((t) => !stateful.includes(t))).toEqual(['Color', 'Icon', 'Typography']);
+    expect(titles.filter((t) => !stateful.includes(t)).sort()).toEqual(
+      ['CodeBlock', 'Color', 'DataTable', 'Icon', 'Notice', 'Sequence', 'Tag', 'Typography'].sort(),
+    );
     expect(titles.filter((t) => stateful.includes(t))).toHaveLength(stateful.length);
   });
 });
@@ -143,7 +150,7 @@ describe('страница галереи', () => {
     expect(screen.queryByRole('listbox')).toBeNull();
     // остальные примеры отрисованы сразу: страница не скрыта и не заблокирована
     expect(container.closest('[aria-hidden="true"]')).toBeNull();
-    expect(screen.getAllByRole('combobox').length).toBe(5);
+    expect(screen.getAllByRole('combobox').length).toBe(6);
 
     const show = item.querySelector<HTMLElement>('[data-gallery-show="Select / open (list)"]');
     if (!show) throw new Error('кнопка показа не найдена');

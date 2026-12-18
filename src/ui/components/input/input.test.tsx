@@ -80,4 +80,19 @@ describe('Input', () => {
     for (const token of focusRing.split(' '))
       expect(el.classList.contains(token), token).toBe(true);
   });
+
+  it('hideLabel: поле находится по подписи, подпись остаётся label и скрыта (sr-only)', () => {
+    render(<Input label="Имя поля" hideLabel />);
+    const field = screen.getByLabelText('Имя поля');
+    expect(field.tagName).toBe('INPUT');
+    const label = screen.getByText('Имя поля');
+    expect(label.tagName).toBe('LABEL');
+    expect(label.className).toContain('sr-only');
+    expect(label.className).not.toContain('text-muted');
+  });
+
+  it('без hideLabel подпись видима: нет sr-only', () => {
+    render(<Input label="Имя поля" />);
+    expect(screen.getByText('Имя поля').className).not.toContain('sr-only');
+  });
 });

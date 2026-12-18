@@ -87,4 +87,20 @@ describe('ListItem', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Send' }));
     expect(onSubmit).toHaveBeenCalledTimes(1);
   });
+
+  it('size md по умолчанию фиксирует высоту, auto снимает её и растёт по содержимому', () => {
+    render(
+      <>
+        <ListItem>Fixed</ListItem>
+        <ListItem size="auto">Grows</ListItem>
+      </>,
+    );
+    const fixed = screen.getByRole('button', { name: 'Fixed' });
+    const auto = screen.getByRole('button', { name: 'Grows' });
+    expect(fixed.className).toContain('h-control-md');
+    expect(auto.className).not.toMatch(/(^| )h-control-md/);
+    expect(auto.className).toContain('min-h-control-md');
+    for (const token of focusRing.split(' '))
+      expect(auto.classList.contains(token), token).toBe(true);
+  });
 });

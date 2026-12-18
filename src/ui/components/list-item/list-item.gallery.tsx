@@ -40,4 +40,48 @@ const gallery: GalleryDefinition = {
   ]),
 };
 
+const multiline = (
+  <span className="flex flex-col gap-0.5">
+    <span>Login</span>
+    <span className="text-caption text-muted">POST /login → 200, 401</span>
+    <span className="text-caption text-muted">Auth service → Web client</span>
+  </span>
+);
+
+gallery.examples.push(
+  { name: 'auto / normal', render: () => <ListItem size="auto">{multiline}</ListItem> },
+  {
+    name: 'auto / hover',
+    render: () => (
+      <ListItem size="auto" data-preview-hover>
+        {multiline}
+      </ListItem>
+    ),
+  },
+  {
+    name: 'auto / focus',
+    render: () => (
+      <ListItem size="auto" data-preview-focus>
+        {multiline}
+      </ListItem>
+    ),
+  },
+  {
+    name: 'auto / disabled',
+    render: () => (
+      <ListItem size="auto" disabled>
+        {multiline}
+      </ListItem>
+    ),
+  },
+  {
+    name: 'auto / selected',
+    render: () => (
+      <ListItem size="auto" selected>
+        {multiline}
+      </ListItem>
+    ),
+  },
+);
+
 export default gallery;

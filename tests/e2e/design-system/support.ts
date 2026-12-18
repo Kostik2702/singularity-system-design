@@ -22,6 +22,11 @@ export const COMPONENTS = [
   'Tooltip',
   'Typography',
   'Color',
+  'Tag',
+  'DataTable',
+  'CodeBlock',
+  'Sequence',
+  'Notice',
 ] as const;
 
 /** data-gallery-item имеет вид «Компонент / пример»; « / » отличает Icon от IconButton. */

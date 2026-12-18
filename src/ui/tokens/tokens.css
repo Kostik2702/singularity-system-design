@@ -33,6 +33,7 @@
   --color-on-accent: #0e1622;
   --color-danger: #ff8f8f;
   --color-success: #45c8b8;
+  --color-warning: #e8b33a;
 
   /* Заметка */
   --color-note-bg: #3a3626;
@@ -106,6 +107,7 @@
   --color-on-accent: #ffffff;
   --color-danger: #c62828;
   --color-success: #0c7f72;
+  --color-warning: #8f5c00;
 
   --color-note-bg: #fff6c7;
   --color-note-border: #d9c76a;

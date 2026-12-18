@@ -18,20 +18,21 @@ describe('tokens: the same keys in both themes', () => {
   });
 
   // Явный перечень вместо числа: потеря или добавление токена видно по имени.
-  // Поверхности и линии 8, текст 3, акцент и опасность 4, успех 1, заметка 3, цвета типов узлов 7 = 26.
+  // Поверхности и линии 8, текст 3, акцент и опасность 4, успех 1, предупреждение 1, заметка 3, цвета типов узлов 7 = 27.
   const expectedColorKeys = [
     ...['canvas', 'panel', 'field', 'node', 'border', 'grid', 'edge', 'scrim'],
     ...['text', 'muted', 'faint'],
     ...['accent', 'accent-hover', 'on-accent', 'danger'],
     ['success'],
+    ['warning'],
     ...['note-bg', 'note-border', 'note-text'],
     ...['client', 'service', 'database', 'cache', 'queue', 'gateway', 'external'].map(
       (type) => `node-${type}`,
     ),
   ].map((name) => `--color-${name}`);
 
-  it('the colour set is exactly the listed 26 tokens (guards against silent loss)', () => {
-    expect(expectedColorKeys).toHaveLength(26);
+  it('the colour set is exactly the listed 27 tokens (guards against silent loss)', () => {
+    expect(expectedColorKeys).toHaveLength(27);
     expect(colorKeys(darkTokens).sort()).toEqual([...expectedColorKeys].sort());
   });
 
@@ -86,10 +87,34 @@ describe('tokens: contrast of the remaining pairs used by components', () => {
         expect(ratio('success', s)).toBeGreaterThanOrEqual(3);
       });
     }
+    for (const s of ['canvas', 'panel']) {
+      it(`${name}: warning text on ${s} is at least 4.5:1`, () => {
+        expect(ratio('warning', s)).toBeGreaterThanOrEqual(4.5);
+      });
+      // Значок и граница предупреждения - не текст: порог 3:1 (WCAG 1.4.11).
+      it(`${name}: warning icon and border on ${s} are at least 3:1`, () => {
+        expect(ratio('warning', s)).toBeGreaterThanOrEqual(3);
+      });
+    }
     it(`${name}: note text on note background is at least 4.5:1`, () => {
       expect(ratio('note-text', 'note-bg')).toBeGreaterThanOrEqual(4.5);
     });
   }
+});
+
+describe('tokens: new contract components use tokens only', () => {
+  const files = [
+    'tag/tag.tsx',
+    'data-table/data-table.tsx',
+    'code-block/code-block.tsx',
+    'sequence/sequence.tsx',
+    'notice/notice.tsx',
+  ];
+  it.each(files)('%s: no hex or rgb() colour literals', (file) => {
+    const source = readUiFile(`../components/${file}`);
+    expect(source.length).toBeGreaterThan(0);
+    expect(source).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(/);
+  });
 });
 
 describe('tokens: sizes and text', () => {

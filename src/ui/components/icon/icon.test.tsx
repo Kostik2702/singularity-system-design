@@ -26,6 +26,13 @@ const expected = [
   'close',
   'edit',
   'trash',
+  'chevron-right',
+  'chevron-left',
+  'copy',
+  'warning',
+  'info',
+  'contracts',
+  'incomplete',
 ];
 
 afterEach(cleanup);
@@ -76,5 +83,20 @@ describe('Icon', () => {
     const { container } = render(<Icon name="check" size="xs" className="text-success" />);
     const svg = container.querySelector('svg');
     expect(svg?.getAttribute('class')).toBe('size-3 shrink-0 text-success');
+  });
+
+  it('incomplete рисуется пунктиром, остальные сплошной линией', () => {
+    const { container } = render(
+      <>
+        <Icon name="incomplete" />
+        <Icon name="warning" />
+      </>,
+    );
+    expect(
+      container.querySelector('[data-icon="incomplete"] path')?.getAttribute('stroke-dasharray'),
+    ).toBe('2.2 2.2');
+    expect(
+      container.querySelector('[data-icon="warning"] path')?.getAttribute('stroke-dasharray'),
+    ).toBeNull();
   });
 });

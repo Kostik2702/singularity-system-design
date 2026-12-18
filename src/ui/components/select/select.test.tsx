@@ -147,4 +147,18 @@ describe('Select layout', () => {
     expect(cls).toContain('w-55');
     expect(cls).toContain('max-w-full');
   });
+
+  it('hideLabel: триггер находится по подписи, подпись скрыта, раскладка «слева» не ломается', () => {
+    render(<Select label="Тип" options={options} labelPlacement="start" hideLabel />);
+    expect(screen.getByLabelText('Тип').getAttribute('role')).toBe('combobox');
+    const label = screen.getByText('Тип');
+    expect(label.tagName).toBe('LABEL');
+    expect(label.className).toContain('sr-only');
+    expect(label.parentElement?.className).not.toContain('grid');
+  });
+
+  it('без hideLabel подпись видима', () => {
+    render(<Select label="Тип" options={options} />);
+    expect(screen.getByText('Тип').className).not.toContain('sr-only');
+  });
 });

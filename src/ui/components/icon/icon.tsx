@@ -55,6 +55,16 @@ const paths = {
     'M6.5 7v4',
     'M9.5 7v4',
   ],
+  'chevron-right': ['M6 4l4 4-4 4'],
+  'chevron-left': ['M10 4L6 8l4 4'],
+  copy: [
+    'M5.5 5.5h7a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1z',
+    'M2.5 10.5v-7a1 1 0 0 1 1-1h7',
+  ],
+  warning: ['M8 2l6.5 11.5h-13z', 'M8 6.5v3', 'M8 11.6v.1'],
+  info: ['M8 1.75a6.25 6.25 0 1 0 0 12.5 6.25 6.25 0 0 0 0-12.5z', 'M8 7.25v4', 'M8 4.9v.1'],
+  contracts: ['M2.5 4.5h7', 'M2.5 8h11', 'M2.5 11.5h7', 'M11.5 2.5l2 2-2 2', 'M6.5 9.5l-2 2 2 2'],
+  incomplete: ['M8 2.25a5.75 5.75 0 1 0 0 11.5 5.75 5.75 0 0 0 0-11.5z'],
 } as const;
 
 export type IconName = keyof typeof paths;
@@ -88,7 +98,7 @@ export function Icon({ name, size = 'sm', className, ...rest }: IconProps) {
       className={cx(sizeClass[size], 'shrink-0', className)}
     >
       {paths[name].map((d) => (
-        <path key={d} d={d} />
+        <path key={d} d={d} strokeDasharray={name === 'incomplete' ? '2.2 2.2' : undefined} />
       ))}
     </svg>
   );
