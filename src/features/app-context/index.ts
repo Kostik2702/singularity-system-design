@@ -14,6 +14,10 @@ export interface AppPlatform {
 
 /** Несохранённая работа экрана: то, что нужно защите закрытия окна. */
 export interface UnsavedWork {
+  /**
+   * True while something is not saved. The call also puts the drafts of a queue message with a single group
+   * into the document (FR-98); the drafts of a group of more than one stay with the field they are typed in.
+   */
   hasUnsavedChanges(): boolean;
   /** Error of the last failed write; null when the last write passed or nothing was written. */
   lastError(): Error | null;
