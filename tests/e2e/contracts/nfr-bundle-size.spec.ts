@@ -1,0 +1,167 @@
+// SSD-610 (CT-T7c): NFR-07 — начальный чанк и запуск (architecture.md §5.1, §5.3 «Бандл»; requirements.md §6).
+// Сборка дерева, в котором лежит эта спека (`vite build --outDir` в каталог прогона, не в dist/), и сборка базы до эпика
+// `cab63e5` из `git archive` (не checkout: дерево репозитория не трогается) в каталоге прогона. Зависимости у обеих —
+// node_modules этого дерева: package.json и package-lock.json между cab63e5 и HEAD отличаются только строкой
+// скрипта check:size. Размер gzip берётся из отчёта самой сборки, как в scripts/check-index-size.mjs (1 КБ = 1000 Б).
+// Запуск: обе сборки отдаются странице перехватом запросов (без сервера и порта), холодный старт до кнопки
+// «Создать проект» (окно со списком проектов) по очереди база/после, медианы.
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, symlinkSync } from 'node:fs';
+import { basename, extname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { expect, test, type Browser } from '@playwright/test';
+import { median, pooledMedian } from './support/nfr';
+
+const ROOT = fileURLToPath(new URL('../../..', import.meta.url));
+/** Откуда брать базу `git archive`: по умолчанию это же дерево; частная копия без .git задаёт репозиторий. */
+const GIT_DIR = process.env.NFR_GIT_DIR ?? ROOT;
+const BEFORE_EPIC = 'cab63e5';
+const BUDGET_KB = 10;
+/** Порог index из scripts/check-index-size.mjs (решение владельца 19.12.2026, SSD-589). */
+const INDEX_LIMIT_KB = 328.57;
+const STARTUP = 1.03;
+const RUNS = 9;
+
+type Built = { dir: string; entry: string; rawKb: number; gzipKb: number };
+
+const workDir = () => join(test.info().project.outputDir, 'nfr-bundle');
+
+function build(src: string, out: string): Built {
+  const vite = join(src, 'node_modules', 'vite', 'bin', 'vite.js');
+  const r = spawnSync(process.execPath, [vite, 'build', '--outDir', out, '--emptyOutDir'], {
+    cwd: src,
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+    env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0' },
+  });
+  if (r.status !== 0) throw new Error(`vite build в ${src}: ${r.status}\n${r.stderr}`);
+  const html = readFileSync(join(out, 'index.html'), 'utf8');
+  const src0 = /<script\b[^>]*\btype="module"[^>]*\bsrc="([^"]+)"/.exec(html)?.[1];
+  if (src0 === undefined) throw new Error('в index.html нет <script type="module" src>');
+  const entry = basename(src0);
+  const line = r.stdout.split('\n').find((l) => l.includes(`/${entry} `));
+  const m = line?.match(/([\d,.]+) kB\s*│\s*gzip:\s*([\d,.]+) kB/);
+  if (!m) throw new Error(`в отчёте сборки нет строки ${entry}`);
+  return {
+    dir: out,
+    entry,
+    rawKb: Number(m[1]!.replaceAll(',', '')),
+    gzipKb: Number(m[2]!.replaceAll(',', '')),
+  };
+}
+
+const builds = new Map<string, Built>();
+/** Сборка ревизии `rev` из git archive (или этого дерева, rev = 'tree'); одна на прогон. */
+function built(rev: string): Built {
+  const known = builds.get(rev);
+  if (known) return known;
+  let src = ROOT;
+  if (rev !== 'tree') {
+    src = join(workDir(), `src-${rev}`);
+    if (!existsSync(join(src, 'package.json'))) {
+      mkdirSync(src, { recursive: true });
+      const r = spawnSync('bash', [
+        '-c',
+        `git -C "${GIT_DIR}" archive "${rev}" | tar -x -C "${src}"`,
+      ]);
+      if (r.status !== 0) throw new Error(`git archive ${rev}: ${String(r.stderr)}`);
+      symlinkSync(join(ROOT, 'node_modules'), join(src, 'node_modules'));
+    }
+  }
+  const b = build(src, join(workDir(), `dist-${rev}`));
+  console.log(`NFR-07 ${rev}: ${b.entry} raw=${b.rawKb} gzip=${b.gzipKb}`);
+  builds.set(rev, b);
+  return b;
+}
+
+test.describe.configure({ mode: 'serial' });
+
+test('NFR-07 gzip начального чанка: после эпика − до эпика (cab63e5) ≤ 10 КБ', () => {
+  test.setTimeout(600_000);
+  const before = built(BEFORE_EPIC);
+  const after = built('tree');
+  const diff = after.gzipKb - before.gzipKb;
+  console.log(
+    `NFR-07 index gzip before=${before.gzipKb} after=${after.gzipKb} diff=${diff.toFixed(2)}`,
+  );
+  expect(before.gzipKb).toBeGreaterThan(100);
+  expect(diff, 'NFR-07: прирост gzip index к cab63e5, КБ').toBeLessThanOrEqual(BUDGET_KB);
+});
+
+test('NFR-07 gzip index ≤ 328,57 КБ (порог check:size)', () => {
+  test.setTimeout(600_000);
+  const script = readFileSync(join(ROOT, 'scripts', 'check-index-size.mjs'), 'utf8');
+  expect(Number(/LIMIT_GZIP_KB = ([\d.]+)/.exec(script)?.[1])).toBe(INDEX_LIMIT_KB);
+  const after = built('tree');
+  expect(after.gzipKb, 'NFR-07: gzip index, КБ').toBeLessThanOrEqual(INDEX_LIMIT_KB);
+});
+
+const TYPES: Record<string, string> = {
+  '.html': 'text/html',
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  '.woff2': 'font/woff2',
+  '.woff': 'font/woff',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.json': 'application/json',
+};
+
+/** Холодный старт сборки `b` в новом контексте: мс от начала навигации до кнопки «Создать проект». */
+async function coldStart(browser: Browser, b: Built): Promise<number> {
+  const context = await browser.newContext({ locale: 'en-US' });
+  await context.route('http://nfr07.test/**', async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const file = join(b.dir, path === '/' ? 'index.html' : path);
+    if (!existsSync(file)) return route.fulfill({ status: 404, body: '' });
+    return route.fulfill({
+      status: 200,
+      contentType: TYPES[extname(file)] ?? 'application/octet-stream',
+      body: readFileSync(file),
+    });
+  });
+  const page = await context.newPage();
+  await page.goto('http://nfr07.test/');
+  await page.getByTestId('create-project').waitFor({ state: 'visible' });
+  const ms = await page.evaluate(() => performance.now());
+  await context.close();
+  return ms;
+}
+
+test('NFR-07 запуск после эпика ≤ 103 % запуска до эпика (холодный старт в Chromium)', async ({
+  browser,
+}) => {
+  test.setTimeout(600_000);
+  const before = built(BEFORE_EPIC);
+  const after = built('tree');
+  const series = async () => {
+    const a: number[] = [];
+    const b: number[] = [];
+    await coldStart(browser, before);
+    await coldStart(browser, after);
+    for (let k = 0; k < RUNS; k++) {
+      a.push(await coldStart(browser, before));
+      b.push(await coldStart(browser, after));
+    }
+    return { a, b };
+  };
+  const first = await series();
+  console.log(
+    `NFR-07 startup series=1 before=[${first.a.map(Math.round).join(', ')}] after=[${first.b.map(Math.round).join(', ')}] median ${Math.round(median(first.a))} / ${Math.round(median(first.b))}`,
+  );
+  if (median(first.b) <= STARTUP * median(first.a)) {
+    expect(median(first.b), 'NFR-07: холодный старт').toBeLessThanOrEqual(
+      STARTUP * median(first.a),
+    );
+    return;
+  }
+  const second = await series();
+  const a = [...first.a, ...second.a];
+  const b = [...first.b, ...second.b];
+  console.log(
+    `NFR-07 startup series=2 before=[${second.a.map(Math.round).join(', ')}] after=[${second.b.map(Math.round).join(', ')}] pooled ${Math.round(pooledMedian(a))} / ${Math.round(pooledMedian(b))}`,
+  );
+  expect(pooledMedian(b), 'NFR-07: холодный старт, две серии').toBeLessThanOrEqual(
+    STARTUP * pooledMedian(a),
+  );
+});
