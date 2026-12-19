@@ -4,6 +4,19 @@
 import { expect, type Page } from '@playwright/test';
 import { openEmptySheet, replaceEmptySheet, tid } from '../../editor/support';
 
+// Тип тестовой ручки хранилища (зеркало SsdTestHandle из src/app/platform.ts; e2e не импортирует src).
+declare global {
+  interface Window {
+    __SSD_TEST__?: {
+      failNextWrite(pathSuffix?: string): void;
+      setDelay(ms: number): void;
+      putFile(path: string, text: string): Promise<void>;
+      startLog(): void;
+      takeLog(): readonly { op: string; path: string }[];
+    };
+  }
+}
+
 export interface WNode {
   id: string;
   type: string;

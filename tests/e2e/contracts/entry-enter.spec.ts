@@ -42,7 +42,7 @@ test.describe('вход из панели', () => {
     ).toHaveText('Overview');
   });
 
-  const TYPES: [string, string][] = [
+  const TYPES: [string, string, string?][] = [
     ['HTTP', 'e_http'],
     ['WebSocket', 'e_websocket', 'websocket'],
     ['gRPC', 'e_grpc', 'grpc'],
