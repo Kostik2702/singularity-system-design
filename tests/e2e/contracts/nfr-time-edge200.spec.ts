@@ -1,7 +1,9 @@
 // SSD-609 (CT-T7b): пороги времени на одной длинной связи EDGE200 (200 контрактов, у первого 50 полей тела и пример
 // 1000 строк; tests/fixtures/performance/generate-contracts.ts) — NFR-06 (ввод) и NFR-09 (прокрутка), architecture.md
 // §5.1, методика §5.3, требования NFR-06/NFR-09 (requirements.md, таблица НФТ): busy на одно нажатие в поле описания
-// и в поле имени блока из 50 полей — медиана ≤ 16 мс, 95-й процентиль ≤ 50 мс, ни одной задачи > 100 мс за 50 нажатий;
+// и в поле имени блока из 50 полей — медиана ≤ 16 мс для описания и ≤ 22 мс для имени поля (решение владельца
+// 2026-12-20, лента SSD-446: браузерная раскладка и живая подпись шага, SSD-634/637/640), 95-й процентиль ≤ 50 мс,
+// ни одной задачи > 100 мс за 50 нажатий;
 // прокрутка списка сверху вниз колесом за ≈ 2 с — 0 задач > 50 мс. Калибровка ×4; пороги растягиваются на stretch.
 import { expect, test, type CDPSession, type Locator, type Page } from '@playwright/test';
 import {
@@ -24,7 +26,7 @@ test.use({ locale: 'en-US', actionTimeout: 30_000, navigationTimeout: 30_000 });
 const CONTRACTS = 200;
 const PRESSES = 50;
 const WARM_PRESSES = 5;
-const LIMIT = { median: 16, p95: 50, task06: 100, task09: 50 } as const;
+const LIMIT = { median: 16, medianField: 22, p95: 50, task06: 100, task09: 50 } as const;
 
 let CDP: CDPSession;
 let MACHINE: Machine;
@@ -60,11 +62,17 @@ async function editBig(page: Page): Promise<void> {
   ).toBeGreaterThanOrEqual(50);
 }
 
-const FIELDS: [string, (page: Page) => Locator][] = [
-  ['описание', (page) => editor(page).getByRole('textbox', { name: 'Behavior', exact: true })],
+/** Поле ввода: подпись для названия теста, где его искать и порог медианы busy нажатия (мс). */
+const FIELDS: [string, (page: Page) => Locator, number][] = [
+  [
+    'описание',
+    (page) => editor(page).getByRole('textbox', { name: 'Behavior', exact: true }),
+    LIMIT.median,
+  ],
   [
     'имя поля в блоке из 50 полей',
     (page) => editor(page).getByRole('textbox', { name: 'Field', exact: true }).first(),
+    LIMIT.medianField,
   ],
 ];
 
@@ -107,8 +115,10 @@ test.beforeEach(async ({ page }) => {
   MACHINE = await calibrateClean(page, CDP, { label: 'NFR-EDGE200' });
 });
 
-for (const [label, fieldOf] of FIELDS) {
-  test(`NFR-06 ввод на EDGE200 (${label}): busy нажатия, медиана ≤ 16 мс`, async ({ page }) => {
+for (const [label, fieldOf, medianLimit] of FIELDS) {
+  test(`NFR-06 ввод на EDGE200 (${label}): busy нажатия, медиана ≤ ${medianLimit} мс`, async ({
+    page,
+  }) => {
     await editBig(page);
     await verdict({
       page,
@@ -116,7 +126,7 @@ for (const [label, fieldOf] of FIELDS) {
       machine: MACHINE,
       name: `typing-median ${label}`,
       label: 'NFR-06',
-      limit: LIMIT.median,
+      limit: medianLimit,
       what: `NFR-06 busy нажатия (${label}), медиана, мс`,
       series: async (n) => {
         const { busy, longs } = await typing(
