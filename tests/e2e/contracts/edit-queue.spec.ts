@@ -171,10 +171,12 @@ test.describe('общее содержимое сообщения', () => {
       .getByRole('row')
       .last();
     await row.getByRole('textbox', { name: 'Field', exact: true }).fill('total');
+    // Д-06 (SSD-578): текст сообщения очереди вносится при уходе из поля
+    await page.keyboard.press('Tab');
     const c = await diskC(
       page,
       cPath,
-      (f) => (f.edges.e_oq?.[0]?.payload as Rec[] | undefined)?.length === 2,
+      (f) => (f.edges.e_oq?.[0]?.payload as Rec[] | undefined)?.[1]?.name === 'total',
     );
     expect((c.edges.e_oq![0]!.payload as Rec[]).map((x) => x.name)).toEqual(['orderId', 'total']);
     expect((c.edges.e_qb![0]!.payload as Rec[]).map((x) => x.name)).toEqual(['orderId', 'total']);

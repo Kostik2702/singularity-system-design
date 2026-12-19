@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { FIELD_TYPES, ID_PREFIX, newId, type ContractPath } from '../../model';
 import { Button } from '../../ui/components/button';
 import { DataTable, type DataTableRow } from '../../ui/components/data-table';
@@ -10,6 +10,7 @@ import { SegmentedControl } from '../../ui/components/segmented';
 import { Select } from '../../ui/components/select';
 import { Switch } from '../../ui/components/switch';
 import { Textarea } from '../../ui/components/textarea';
+import { registerDraftFlusher } from './draft-flush';
 import { useEdit } from './edit-context';
 import { getAt, isJsonText, partsAt, pathKey, str, type Raw } from './edit-support';
 
@@ -49,6 +50,71 @@ export function FieldWarnings({ path }: { path: ContractPath }): ReactNode {
   );
 }
 
+interface TextDraft {
+  draft: string;
+  value: string;
+  deferred: boolean;
+  commit: (text: string) => void;
+}
+
+function flushTextDraft(ref: { current: TextDraft }): void {
+  const now = ref.current;
+  if (!now.deferred || now.draft === now.value) return;
+  now.commit(now.draft);
+}
+
+/**
+ * Текст поля контракта. Сообщение очереди (`deferred`): набранное живёт в черновике и уходит в модель одной командой
+ * при уходе с поля, а при исчезновении поля и Ctrl+S - через черновые сбрасыватели (FR-98): совпадение содержимого
+ * копий проверяется при уходе, не на каждое нажатие (FR-71, Д-06). Остальные контракты пишут на каждое нажатие.
+ */
+function useFieldText(value: string, deferred: boolean, commit: (text: string) => void) {
+  const [draft, setDraft] = useState(value);
+  const [seen, setSeen] = useState(value);
+  if (value !== seen) {
+    // значение в модели изменилось не здесь (отмена, правка группы): черновик следует за ним
+    setSeen(value);
+    setDraft(value);
+  }
+  const latest = useRef<TextDraft>({ draft, value, deferred, commit });
+  useEffect(() => {
+    latest.current = { draft, value, deferred, commit };
+  });
+  useEffect(() => {
+    const flush = () => flushTextDraft(latest);
+    const unregister = registerDraftFlusher(flush);
+    return () => {
+      unregister();
+      flush();
+    };
+  }, []);
+  return {
+    value: deferred ? draft : value,
+    onChange: (text: string) => (deferred ? setDraft(text) : commit(text)),
+    onBlur: () => flushTextDraft(latest),
+  };
+}
+
+/** Однострочное поле ячейки блока полей: текст по правилам `useFieldText`. */
+function DraftInput({
+  value,
+  onCommit,
+  ...rest
+}: Omit<ComponentProps<typeof Input>, 'value' | 'onChange' | 'onBlur'> & {
+  value: string;
+  onCommit: (text: string) => void;
+}) {
+  const text = useFieldText(value, useEdit().queue !== null, onCommit);
+  return (
+    <Input
+      {...rest}
+      value={text.value}
+      onChange={(e) => text.onChange(e.target.value)}
+      onBlur={text.onBlur}
+    />
+  );
+}
+
 function useFirst(path: ContractPath): { 'data-focus'?: string } {
   const { firstKey } = useEdit();
   return pathKey(path) === firstKey ? { 'data-focus': 'field' } : {};
@@ -70,21 +136,23 @@ export function TextField({
   const ctx = useEdit();
   const raw = getAt(ctx.raw, path);
   const value = numeric ? (typeof raw === 'number' ? String(raw) : '') : str(raw);
+  const field = useFieldText(value, !numeric && ctx.queue !== null, (text) => ctx.set(path, text));
   return (
     <div className="flex flex-col gap-1">
       <Input
         label={label}
         hideLabel={hideLabel}
-        value={value}
+        value={field.value}
         className={mono ? 'font-mono' : undefined}
         {...(numeric ? { inputMode: 'numeric' as const } : {})}
         {...useFirst(path)}
         onChange={(e) => {
           const text = e.target.value;
-          if (!numeric) return ctx.set(path, text);
+          if (!numeric) return field.onChange(text);
           const digits = text.replace(/\D/g, '');
           ctx.set(path, digits === '' ? undefined : Number(digits));
         }}
+        onBlur={field.onBlur}
       />
       <FieldWarnings path={path} />
     </div>
@@ -103,15 +171,19 @@ export function AreaField({
   rows?: number;
 }) {
   const ctx = useEdit();
+  const field = useFieldText(str(getAt(ctx.raw, path)), ctx.queue !== null, (text) =>
+    ctx.set(path, text),
+  );
   return (
     <div className="flex flex-col gap-1">
       <Textarea
         label={label}
-        value={str(getAt(ctx.raw, path))}
+        value={field.value}
         className={mono ? 'font-mono' : undefined}
         {...(rows === undefined ? {} : { rows })}
         {...useFirst(path)}
-        onChange={(e) => ctx.set(path, e.target.value)}
+        onChange={(e) => field.onChange(e.target.value)}
+        onBlur={field.onBlur}
       />
       <FieldWarnings path={path} />
     </div>
@@ -248,13 +320,13 @@ export function FieldBlock({ path, label }: { path: ContractPath; label: string 
       cells: {
         name: (
           <div className="flex flex-col gap-1">
-            <Input
+            <DraftInput
               label={t('field.name')}
               hideLabel
               className="font-mono"
               data-field-name={id}
               value={name}
-              onChange={(e) => ctx.set(at('name'), e.target.value)}
+              onCommit={(text) => ctx.set(at('name'), text)}
             />
             <FieldWarnings path={at('name')} />
           </div>
@@ -277,11 +349,11 @@ export function FieldBlock({ path, label }: { path: ContractPath; label: string 
           />
         ),
         description: (
-          <Input
+          <DraftInput
             label={t('field.description')}
             hideLabel
             value={str(f['description'])}
-            onChange={(e) => ctx.set(at('description'), e.target.value)}
+            onCommit={(text) => ctx.set(at('description'), text)}
           />
         ),
         actions: (
