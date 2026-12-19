@@ -228,6 +228,62 @@ describe('SSD-608: генератор пар S+C', () => {
     120_000,
   );
 
+  // Числа берутся из сгенерированного C (разбор текста файла), а не из констант генератора (SSD-613, NFR-10).
+  it('EDGE200: большой контракт — 20 ответов, 50 полей тела, пример ≥ 1000 строк и ≥ 100 КБ; остальные обычные', () => {
+    const doc = JSON.parse(buildFixture('EDGE200').contracts!) as {
+      edges: Record<
+        string,
+        Array<{
+          id: string;
+          form: string;
+          body: Array<{ id: string }>;
+          example: string;
+          responses: Array<{ id: string; status: number; description: string }>;
+        }>
+      >;
+    };
+    const list = doc.edges['e_000']!;
+    expect(list).toHaveLength(200);
+    const [big, ...rest] = list;
+    expect(big!.form).toBe('http');
+    expect(big!.responses).toHaveLength(20);
+    expect(new Set(big!.responses.map((r) => r.status)).size).toBe(20);
+    expect(new Set(big!.responses.map((r) => r.description)).size).toBe(20);
+    expect(new Set(big!.responses.map((r) => r.id)).size).toBe(20);
+    for (const r of big!.responses) {
+      expect(Number.isInteger(r.status) && r.status >= 100 && r.status <= 599, r.id).toBe(true);
+    }
+    expect(big!.body).toHaveLength(50);
+    expect(big!.example.split('\n').length).toBeGreaterThanOrEqual(1000);
+    expect(Buffer.byteLength(big!.example)).toBeGreaterThanOrEqual(100 * 1024);
+    // остальные 199 — как в PERF500-C
+    expect(rest).toHaveLength(199);
+    for (const c of rest) {
+      expect(c.responses, c.id).toHaveLength(2);
+      expect(c.body, c.id).toHaveLength(10);
+      expect(c.example.split('\n'), c.id).toHaveLength(20);
+    }
+    // контроль: считаем тем же способом, что и у обычного контракта в PERF500-C1 — там цифры малые
+    const small = (JSON.parse(buildFixture('PERF500-C1').contracts!) as typeof doc).edges[
+      'e_000'
+    ]![0]!;
+    expect(small.responses).toHaveLength(2);
+    expect(Buffer.byteLength(small.example)).toBeLessThan(100 * 1024);
+  });
+
+  // Остальные фикстуры не менялись: суммы S и C сняты до правки SSD-613 (generate-contracts.ts на d117252/e099b87).
+  it.each([
+    ['PERF500', '370742ce5bf6', null],
+    ['PERF500-C', 'a6c21d200651', 'c05b4821a4c1'],
+    ['PERF500-C1', '1422c132054c', 'f557a75e33d4'],
+    ['HEAVY1', 'c3026a70e9b3', 'e3870cde1ba1'],
+    ['EDGE200', '6985189e508c', null],
+  ] as const)('%s: S (и C, кроме EDGE200) байт в байт прежние', (name, schemaSha, contractsSha) => {
+    const p = buildFixture(name);
+    expect(sha256(p.schema).slice(0, 12)).toBe(schemaSha);
+    if (contractsSha !== null) expect(sha256(p.contracts!).slice(0, 12)).toBe(contractsSha);
+  });
+
   it('каталог вывода по умолчанию — в .gitignore', () => {
     const { contractsPath } = fixturePaths('PERF500-C', DEFAULT_OUT_DIR);
     const out = execFileSync('git', ['check-ignore', contractsPath], { encoding: 'utf8' });

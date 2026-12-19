@@ -4,7 +4,8 @@
 //   PERF500     — эталон без контрактов (S байт в байт как файл эталона, C нет): база сравнения тех же замеров;
 //   PERF500-C   — у каждой из 700 связей индекс 5 и 5 контрактов формы её типа, 10 полей, пример 20 строк;
 //   PERF500-C1  — индекс и 5 таких контрактов только у связи HOT_EDGE (NFR-03а);
-//   EDGE200     — связь HOT_EDGE (HTTP): 200 контрактов, у первого 50 полей тела и пример 1000 строк (NFR-06, NFR-09);
+//   EDGE200     — связь HOT_EDGE (HTTP): 200 контрактов, у первого («большого») 50 полей тела, 20 ответов и пример
+//                 1000 строк ≥ 100 КБ (NFR-06, NFR-09, объём NFR-10; SSD-613), у остальных обычный размер;
 //   HEAVY1      — связь HOT_EDGE: 500 контрактов по 10 полей, пример 20 строк (неделимая задача записи, SSD-517 F4).
 // C пишется каноническим текстом продукта (порядок ключей форм, отступ 2, LF, перевод строки в конце): тест
 // генератора сверяет его с `serializeContracts`. S — текст эталона со вставленным индексом (последний ключ связи).
@@ -34,6 +35,11 @@ export const EXAMPLE_LINES = 20;
 export const EDGE200_CONTRACTS = 200;
 export const EDGE200_BIG_FIELDS = 50;
 export const EDGE200_BIG_EXAMPLE_LINES = 1000;
+export const EDGE200_BIG_RESPONSES = 20;
+/** Слов в значении строки примера большого контракта: подобрано так, чтобы пример вышел за 100 КБ (NFR-10). */
+export const EDGE200_BIG_EXAMPLE_TOKENS = 16;
+/** Ответов у обычного контракта HTTP. */
+export const RESPONSES_PER_CONTRACT = 2;
 export const HEAVY1_CONTRACTS = 500;
 
 type Spec = {
@@ -41,8 +47,11 @@ type Spec = {
   /** Число контрактов связи; 0 — у связи ни контрактов, ни индекса. */
   count: (edgeId: string) => number;
   /** Размер k-го контракта связи. */
-  size: (edgeId: string, k: number) => { fields: number; lines: number };
+  size: (edgeId: string, k: number) => Size;
 };
+
+/** Размер контракта; `responses` и `tokens` необязательны (обычный контракт: 2 ответа, 3 слова в строке примера). */
+type Size = { fields: number; lines: number; responses?: number; tokens?: number };
 
 const usual = () => ({ fields: FIELDS_PER_CONTRACT, lines: EXAMPLE_LINES });
 const only = (n: number) => (edgeId: string) => (edgeId === HOT_EDGE ? n : 0);
@@ -54,7 +63,14 @@ const SPECS: Record<Exclude<FixtureName, 'PERF500'>, Spec> = {
     seed: 0x5eed0200,
     count: only(EDGE200_CONTRACTS),
     size: (_, k) =>
-      k === 0 ? { fields: EDGE200_BIG_FIELDS, lines: EDGE200_BIG_EXAMPLE_LINES } : usual(),
+      k === 0
+        ? {
+            fields: EDGE200_BIG_FIELDS,
+            lines: EDGE200_BIG_EXAMPLE_LINES,
+            responses: EDGE200_BIG_RESPONSES,
+            tokens: EDGE200_BIG_EXAMPLE_TOKENS,
+          }
+        : usual(),
   },
   HEAVY1: { seed: 0x5eed0500, count: only(HEAVY1_CONTRACTS), size: usual },
 };
@@ -118,12 +134,12 @@ function randOf(seed: number): Rand {
 }
 
 /** Пример: ровно `lines` строк (объект JSON), без перевода строки в конце. */
-function example(r: Rand, lines: number): string {
+function example(r: Rand, lines: number, tokens = 3): string {
   if (lines < 3) return Array.from({ length: lines }, () => r.token()).join('\n');
   const inner = Array.from(
     { length: lines - 2 },
     (_, l) =>
-      `  "${r.pick(WORDS)}_${l}": "${r.token()}-${r.token()}-${r.token()}"${l < lines - 3 ? ',' : ''}`,
+      `  "${r.pick(WORDS)}_${l}": "${Array.from({ length: tokens }, () => r.token()).join('-')}"${l < lines - 3 ? ',' : ''}`,
   );
   return ['{', ...inner, '}'].join('\n');
 }
@@ -139,17 +155,33 @@ function fields(r: Rand, prefix: string, n: number) {
   }));
 }
 
+/** Коды ответов большого контракта: все различны (продукт отвергает повтор) и в 100…599. */
+const STATUSES = [
+  200, 201, 202, 204, 301, 304, 400, 401, 403, 404, 409, 410, 422, 429, 500, 501, 502, 503, 504,
+  505,
+] as const;
+
+/** `n` ответов с различными кодами и описаниями (n ≤ числа кодов); описания зависят от семени. */
+function manyResponses(r: Rand, id: string, res: string, n: number) {
+  if (n > STATUSES.length) throw new Error(`ответов не больше ${STATUSES.length}`);
+  return Array.from({ length: n }, (_, i) => ({
+    id: `r${id.slice(1)}_${i}`,
+    status: STATUSES[i]!,
+    description: `The ${res} ${r.pick(WORDS)} answer ${i} ${r.token()}`,
+  }));
+}
+
 /**
  * Контракт формы `form` (тип связи эталона; все шесть — формы CT-01). Ключи — в порядке записи продукта: общие
  * (id, form, title, description), затем ключи формы в порядке её схемы. «10 полей» — главный список формы
  * (тело HTTP, поля сообщения WebSocket, поля запроса gRPC, полезная нагрузка async, данные data, вход generic),
  * «пример» — пример того же списка.
  */
-function contract(r: Rand, form: string, id: string, size: { fields: number; lines: number }) {
+function contract(r: Rand, form: string, id: string, size: Size) {
   const res = r.pick(WORDS);
   const head = { id, form, title: `${res} ${r.token()}`, description: `Works with the ${res}` };
   const list = fields(r, `f${id.slice(1)}`, size.fields);
-  const text = example(r, size.lines);
+  const text = example(r, size.lines, size.tokens);
   switch (form) {
     case 'http':
       return {
@@ -159,10 +191,17 @@ function contract(r: Rand, form: string, id: string, size: { fields: number; lin
         contentType: 'application/json',
         body: list,
         example: text,
-        responses: [
-          { id: `r${id.slice(1)}_0`, status: 200, description: `The ${res} was accepted` },
-          { id: `r${id.slice(1)}_1`, status: 422, description: 'The request body was rejected' },
-        ],
+        responses:
+          size.responses === undefined || size.responses === RESPONSES_PER_CONTRACT
+            ? [
+                { id: `r${id.slice(1)}_0`, status: 200, description: `The ${res} was accepted` },
+                {
+                  id: `r${id.slice(1)}_1`,
+                  status: 422,
+                  description: 'The request body was rejected',
+                },
+              ]
+            : manyResponses(r, id, res, size.responses),
       };
     case 'websocket':
       return {
