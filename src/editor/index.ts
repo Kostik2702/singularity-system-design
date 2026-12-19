@@ -14,6 +14,7 @@ export {
   scopeIn,
   scopeOf,
   type ContractsBlock,
+  type CorruptReason,
   type ContractsPhase,
   type DispatchResult,
   type EditorSelection,

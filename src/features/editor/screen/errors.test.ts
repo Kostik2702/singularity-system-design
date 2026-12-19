@@ -180,17 +180,45 @@ describe('contractsBlockOf: every error of loadContracts is one reason of a bloc
     });
   });
 
-  it('corrupt carries the first error of the format; without one it has no detail', () => {
+  it('corrupt carries a code of the first error, never the message of the engine', () => {
     const formatErrors = [
-      { code: 'invalid_json', message: 'first' },
-      { code: 'invalid_json', message: 'second' },
+      { code: 'invalid_json', line: 7, message: 'Unexpected token } in JSON at position 41' },
+      { code: 'invalid_json', line: 9, message: 'second' },
     ] as ProjectError['formatErrors'];
     expect(block({ code: 'corrupt', path: PATH, formatErrors })).toEqual({
       code: 'corrupt',
       path: PATH,
-      detail: 'first',
+      reason: { kind: 'json', line: 7 },
     });
     expect(block({ code: 'corrupt', path: PATH })).toEqual({ code: 'corrupt', path: PATH });
+  });
+
+  it('corrupt: a wrong shape carries the place; the root has its own mark', () => {
+    const at = (path: string | undefined) =>
+      block({
+        code: 'corrupt',
+        path: PATH,
+        formatErrors: [{ code: 'invalid_shape', path, message: 'File root must be a JSON object' }],
+      });
+    expect(at('formatVersion')).toEqual({
+      code: 'corrupt',
+      path: PATH,
+      reason: { kind: 'shape', at: 'formatVersion' },
+    });
+    expect(at('')).toEqual({ code: 'corrupt', path: PATH, reason: { kind: 'shape', at: '' } });
+    expect(at(undefined)).toEqual({
+      code: 'corrupt',
+      path: PATH,
+      reason: { kind: 'shape', at: '' },
+    });
+  });
+
+  it('corrupt: invalid JSON without a line has no detail', () => {
+    const formatErrors = [{ code: 'invalid_json', message: 'raw' }] as ProjectError['formatErrors'];
+    expect(block({ code: 'corrupt', path: PATH, formatErrors })).toEqual({
+      code: 'corrupt',
+      path: PATH,
+    });
   });
 
   it('newer_version', () => {

@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ContractsFile } from '../../../model/contracts';
+import type { CorruptReason } from '../../../editor';
 import { blankSchema } from '../../../model/fixtures';
 import type { SchemaFile } from '../../../model';
 import { MemoryStorage } from '../../../storage/adapters/memory/memory-storage';
+import { StorageError } from '../../../storage/errors';
 import { serializeContracts } from '../../../storage/serialization';
 import {
   contractsFileOf,
@@ -490,14 +492,15 @@ describe('the reasons of a block (3.2.9, К-17)', () => {
     expectNoWrite(w);
   });
 
-  it('corrupt: the first error of the format is the detail', async () => {
+  it('corrupt: the first error of the format is the reason', async () => {
     const w = await world({ c: 'not json' });
     await w.open().contracts.enter();
     const phase = w.phase();
     expect(phase.kind).toBe('blocked');
     if (phase.kind !== 'blocked') return;
     expect(phase.block).toMatchObject({ code: 'corrupt', path: w.cPath });
-    expect((phase.block as { detail?: string }).detail).toEqual(expect.any(String));
+    const reason: CorruptReason = { kind: 'json', line: 1 };
+    expect(phase.block).toMatchObject({ reason });
     expectNoWrite(w);
   });
 
@@ -635,6 +638,50 @@ describe('startOver', () => {
     expect(started).toEqual({ copy: w.storage.join(w.project.dir, 'schemas', copy[0]!) });
   });
 
+  it('only the stamp failed: the disk is changed, so it is done by the disk: ready, empty, the copy named, the next edit makes no copy (R1-2)', async () => {
+    const w = await world({ c: 'not json' });
+    const { contracts, persistence, store } = w.open();
+    await contracts.enter();
+    w.storage.failOn('writeText', (path) => path.endsWith('/project.json'));
+    const started = await contracts.startOver();
+    const copies = (await w.fileNames()).filter((name) => name.endsWith('.bak.json'));
+    expect(copies).toHaveLength(1);
+    const copy = w.storage.join(w.project.dir, 'schemas', copies[0]!);
+    expect(started).toEqual({ copy });
+    expect(await w.storage.readText(copy)).toBe('not json');
+    expect(JSON.parse(await w.onDisk())).toMatchObject({ schemaId: w.alphaId, edges: {} });
+    expect(store.getState().contracts).toEqual({ kind: 'ready', doc: DOC(w.alphaId, {}) });
+    store.getState().dispatch({ type: 'addContract', edgeId: 'e1', contract: http('n1') as never });
+    await persistence.save();
+    expect(persistence.lastError).toBeNull();
+    expect((await w.fileNames()).filter((name) => name.endsWith('.bak.json'))).toEqual(copies);
+  });
+
+  it('only the stamp failed on "not found" with a file that appeared: the copy is named and the frame is told (R1-2, С-21)', async () => {
+    const w = await world({ c: null });
+    const { contracts } = w.open();
+    await contracts.enter();
+    await w.storage.writeText(w.cPath, serializeContracts(DOC(w.alphaId)));
+    w.storage.failOn('writeText', (path) => path.endsWith('/project.json'));
+    const started = await contracts.startOver();
+    const copies = (await w.fileNames()).filter((name) => name.endsWith('.bak.json'));
+    const copy = w.storage.join(w.project.dir, 'schemas', copies[0]!);
+    expect(started).toEqual({ copy });
+    expect(w.session.getSnapshot().notice).toEqual({ kind: 'contractsAside', path: copy });
+    expect(w.phase()).toEqual({ kind: 'ready', doc: DOC(w.alphaId, {}) });
+  });
+
+  it('the empty file failed after the copy: null and the phase stays blocked (R1-2)', async () => {
+    const w = await world({ c: 'not json' });
+    const { contracts } = w.open();
+    await contracts.enter();
+    const before = w.phase();
+    w.storage.failOn('writeText', w.cPath);
+    expect(await contracts.startOver()).toBeNull();
+    expect(w.phase()).toBe(before);
+    expect(await w.onDisk()).toBe('not json');
+  });
+
   it('the user went back meanwhile: the disk is written, the store is not changed, the next entry reads it', async () => {
     const w = await world({ c: 'not json' });
     const { contracts } = w.open();
@@ -741,6 +788,70 @@ describe('the first write of the contracts (С-21)', () => {
     await persistence.save();
     expect(persistence.lastError).toBeNull();
     expect((await w.fileNames()).filter((name) => name.endsWith('.bak.json'))).toEqual([]);
+  });
+
+  /** Fails the stamp of C (the second write of `project.json`: the first is the index of the schema part). */
+  const failStamp = (w: World, error?: Error) => {
+    let manifestWrites = 0;
+    const original = w.storage.writeText.bind(w.storage);
+    vi.spyOn(w.storage, 'writeText').mockImplementation(async (path, text) => {
+      if (path.endsWith('/project.json')) {
+        manifestWrites += 1;
+        if (manifestWrites === 2) throw error ?? new Error('boom');
+      }
+      return original(path, text);
+    });
+  };
+
+  it('a file appeared and only the stamp failed: the copy is told at once and the repeat keeps it, no second copy (R1-2)', async () => {
+    const w = await world({ c: null, index: noIndex });
+    const { contracts, persistence, store } = w.open();
+    await contracts.enter();
+    const planted = serializeContracts(DOC(w.alphaId, { e3: [http('z')] }));
+    await w.storage.writeText(w.cPath, planted);
+    store.getState().dispatch({ type: 'addContract', edgeId: 'e1', contract: http('n1') as never });
+    failStamp(w);
+    await persistence.save();
+    expect(persistence.lastError).toBeInstanceOf(ProjectOpError);
+    const copies = (await w.fileNames()).filter((name) => name.endsWith('.bak.json'));
+    expect(copies).toHaveLength(1);
+    const copy = w.storage.join(w.project.dir, 'schemas', copies[0]!);
+    expect(await w.storage.readText(copy)).toBe(planted);
+    expect(w.session.getSnapshot().notice).toEqual({ kind: 'contractsAside', path: copy });
+    expect(JSON.parse(await w.onDisk()).edges).toHaveProperty('e1');
+    await persistence.save();
+    expect(persistence.lastError).toBeNull();
+    expect((await w.fileNames()).filter((name) => name.endsWith('.bak.json'))).toEqual(copies);
+    expect(w.session.getSnapshot().notice).toEqual({ kind: 'contractsAside', path: copy });
+  });
+
+  it('the stamp error names the folder, not project.json: C still counts as written, the repeat makes no copy (R1-2)', async () => {
+    const w = await world({ c: null, index: noIndex });
+    const { contracts, persistence, store } = w.open();
+    await contracts.enter();
+    store.getState().dispatch({ type: 'addContract', edgeId: 'e1', contract: http('n1') as never });
+    failStamp(w, new StorageError('io', 'boom', { path: w.project.dir }));
+    await persistence.save();
+    expect(persistence.lastError).toBeInstanceOf(ProjectOpError);
+    await persistence.save();
+    expect(persistence.lastError).toBeNull();
+    expect((await w.fileNames()).filter((name) => name.endsWith('.bak.json'))).toEqual([]);
+    expect(w.session.getSnapshot().notice).toBeNull();
+  });
+
+  it('the file failed after the copy: the base stays, the repeat copies once more and tells (the message is not lost)', async () => {
+    const w = await world({ c: null, index: noIndex });
+    const { contracts, persistence, store } = w.open();
+    await contracts.enter();
+    await w.storage.writeText(w.cPath, serializeContracts(DOC(w.alphaId, { e3: [http('z')] })));
+    store.getState().dispatch({ type: 'addContract', edgeId: 'e1', contract: http('n1') as never });
+    w.storage.failOn('writeText', w.cPath);
+    await persistence.save();
+    expect(persistence.lastError).toBeInstanceOf(ProjectOpError);
+    expect(w.session.getSnapshot().notice).toBeNull();
+    await persistence.save();
+    expect(persistence.lastError).toBeNull();
+    expect(w.session.getSnapshot().notice).toMatchObject({ kind: 'contractsAside' });
   });
 
   it('a failed copy: C is not written, the error is the error of the write, the edit stays in memory', async () => {

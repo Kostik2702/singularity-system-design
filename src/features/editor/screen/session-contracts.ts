@@ -1,7 +1,7 @@
 // First, so the contract commands of the store are registered before the document of this chunk can be `ready`.
 import '../../../editor/core/contract-commands';
 import type { EditorState, EditorStore } from '../../../editor';
-import { contractCount, type ContractsFile } from '../../../model/contracts';
+import { contractCount, emptyContractsFile, type ContractsFile } from '../../../model/contracts';
 import type { StorageAdapter } from '../../../storage/adapter';
 import {
   contractsFileOf,
@@ -34,8 +34,10 @@ export interface SessionContracts {
    * "Start over" for a blocked phase: the copy of the present file and an empty one are written through the
    * queue of the project, then the phase is `ready` with an empty document (outside the history). The result
    * is `{ copy }`, the path of the copy of the file that was there (`null` when there was none). `null` when
-   * it was refused (the session is gone, another start is running, the phase is not blocked) or failed: the
-   * phase and the disk are as they were.
+   * it was refused (the session is gone, another start is running, the phase is not blocked) or failed before
+   * the empty file was written: the phase and the disk are as they were. When only the stamp in `project.json`
+   * failed, the disk is already changed (the empty file and the copy lie there): the start counts as done and
+   * the stamp is made by the next write of the project.
    */
   startOver(): Promise<{ copy: string | null } | null>;
   /**
@@ -47,8 +49,7 @@ export interface SessionContracts {
   readForExport(): Promise<ProjectResult<ContractsFile | null>>;
 }
 
-/** The file `saveContracts` writes last; an error with its path means C itself was written. */
-const MANIFEST_FILE = 'project.json';
+type WriteFailure = Extract<Awaited<ReturnType<typeof saveContracts>>, { ok: false }>;
 
 export interface SessionContractsOptions {
   storage: StorageAdapter;
@@ -199,13 +200,28 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
     if (phase.kind !== 'blocked') return null;
     starting = true;
     try {
+      // the queue hands back a plain `ProjectResult`: what the write knows beyond the error is kept here
+      const seen: { failure?: WriteFailure } = {};
       const result = await queue.change(
-        (current) => setAsideContracts(storage, current, schemaId),
+        async (current) => {
+          const outcome = await setAsideContracts(storage, current, schemaId);
+          if (!outcome.ok) seen.failure = outcome;
+          return outcome;
+        },
         (value) => value.project,
       );
-      if (!result.ok) return null;
+      let aside: string | null;
+      let doc: ContractsFile;
+      if (result.ok) {
+        ({ aside, doc } = result.value);
+      } else if (seen.failure?.written) {
+        // only the stamp failed: the disk holds the empty file and the copy, the phase follows the disk
+        ({ aside } = seen.failure);
+        doc = emptyContractsFile(schemaId);
+      } else {
+        return null;
+      }
       base = { kind: 'ours' };
-      const { aside, doc } = result.value;
       if (isCurrent()) {
         // a file that appeared after the read is copied also when the block was "not found" (С-21)
         if (aside !== null && phase.block.code === 'missing') onAside(aside);
@@ -238,14 +254,22 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
   };
 
   const write = async (doc: ContractsFile): Promise<void> => {
+    const seen: { failure?: WriteFailure } = {};
     const result = await queue.change(
-      (current) => saveContracts(storage, current, schemaId, doc, base),
+      async (current) => {
+        const outcome = await saveContracts(storage, current, schemaId, doc, base);
+        if (!outcome.ok) seen.failure = outcome;
+        return outcome;
+      },
       (value) => value.project,
     );
     if (!result.ok) {
-      // C was written and only the stamp in `project.json` failed: the file is ours, a repeat must not copy it
-      if (result.error.path === storage.join(queue.project().dir, MANIFEST_FILE))
+      // C was written and only the stamp in `project.json` failed: the file is ours, a repeat must not copy it,
+      // and the copy made before it is told now, because the repeat will not make one
+      if (seen.failure?.written) {
         base = { kind: 'ours' };
+        if (seen.failure.aside !== null && isCurrent()) onAside(seen.failure.aside);
+      }
       throw new ProjectOpError(result.error);
     }
     base = { kind: 'ours' };

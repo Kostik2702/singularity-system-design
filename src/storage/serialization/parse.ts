@@ -33,6 +33,122 @@ const fromModelIssue = (issue: ModelIssue<ModelErrorCode>): FormatError => ({
   message: issue.message,
 });
 
+class JsonErrorAt {
+  constructor(readonly offset: number) {}
+}
+
+/**
+ * Offset of the first character that breaks JSON syntax (the text length when the text ends too early), or null when
+ * the text is valid. Engines word and locate JSON errors differently (V8 gives a position, WebKit often none), so the
+ * line shown to the user is computed here, not read out of `Error.message`.
+ */
+function jsonErrorOffset(text: string): number | null {
+  let i = 0;
+  const fail = (at: number): never => {
+    throw new JsonErrorAt(at);
+  };
+  const skip = (): void => {
+    while (text[i] === ' ' || text[i] === '\t' || text[i] === '\n' || text[i] === '\r') i++;
+  };
+  const digits = (): void => {
+    if (!(text[i]! >= '0' && text[i]! <= '9')) fail(i);
+    while (text[i]! >= '0' && text[i]! <= '9') i++;
+  };
+  const string = (): void => {
+    i++;
+    for (;;) {
+      const c = text[i];
+      if (c === undefined || c < ' ') fail(i);
+      if (c === '"') {
+        i++;
+        return;
+      }
+      if (c === '\\') {
+        const e = text[i + 1];
+        if (e === 'u') {
+          for (let k = 2; k < 6; k++) if (!/[0-9a-fA-F]/.test(text[i + k] ?? '')) fail(i + k);
+          i += 6;
+        } else if (e !== undefined && '"\\/bfnrt'.includes(e)) i += 2;
+        else fail(i + 1);
+      } else i++;
+    }
+  };
+  const number = (): void => {
+    if (text[i] === '-') i++;
+    if (text[i] === '0') i++;
+    else digits();
+    if (text[i] === '.') {
+      i++;
+      digits();
+    }
+    if (text[i] === 'e' || text[i] === 'E') {
+      i++;
+      if (text[i] === '+' || text[i] === '-') i++;
+      digits();
+    }
+  };
+  const literal = (word: string): void => {
+    for (const ch of word) {
+      if (text[i] !== ch) fail(i);
+      i++;
+    }
+  };
+  const value = (): void => {
+    skip();
+    const c = text[i];
+    if (c === '{') {
+      i++;
+      skip();
+      if (text[i] === '}') return void i++;
+      for (;;) {
+        skip();
+        if (text[i] !== '"') fail(i);
+        string();
+        skip();
+        if (text[i] !== ':') fail(i);
+        i++;
+        value();
+        skip();
+        if (text[i] === ',') i++;
+        else if (text[i] === '}') return void i++;
+        else fail(i);
+      }
+    } else if (c === '[') {
+      i++;
+      skip();
+      if (text[i] === ']') return void i++;
+      for (;;) {
+        value();
+        skip();
+        if (text[i] === ',') i++;
+        else if (text[i] === ']') return void i++;
+        else fail(i);
+      }
+    } else if (c === '"') string();
+    else if (c === '-' || (c !== undefined && c >= '0' && c <= '9')) number();
+    else if (c === 't') literal('true');
+    else if (c === 'f') literal('false');
+    else if (c === 'n') literal('null');
+    else fail(i);
+  };
+  try {
+    value();
+    skip();
+    if (i < text.length) fail(i);
+    return null;
+  } catch (error) {
+    if (error instanceof JsonErrorAt) return error.offset;
+    return null;
+  }
+}
+
+/** 1-based line of `offset`; lines are split by `\n`, so CRLF is one break. */
+const lineAt = (text: string, offset: number): number => {
+  let line = 1;
+  for (let k = 0; k < offset && k < text.length; k++) if (text[k] === '\n') line++;
+  return line;
+};
+
 /**
  * Text -> raw object at the current format version. Order is fixed: JSON, root shape,
  * formatVersion, migrations; the model runs only after that, because it accepts version 1 only.
@@ -43,12 +159,15 @@ function readRaw(
   target: number,
 ): { ok: true; raw: RawFile } | { ok: false; errors: FormatError[] } {
   let json: unknown;
+  const body = text.startsWith('\uFEFF') ? text.slice(1) : text;
   try {
     // Windows Notepad saves UTF-8 with a BOM; exactly one leading mark is dropped, anything else is invalid JSON.
-    json = JSON.parse(text.startsWith('\uFEFF') ? text.slice(1) : text);
+    json = JSON.parse(body);
   } catch (error) {
+    const offset = jsonErrorOffset(body);
     return fail({
       code: 'invalid_json',
+      ...(offset === null ? {} : { line: lineAt(body, offset) }),
       message: error instanceof Error ? error.message : 'Invalid JSON',
     });
   }

@@ -607,6 +607,99 @@ describe('saveContracts', () => {
     expect(await storage.readText(cPath)).toBe(textOf(doc));
   });
 
+  it('only the stamp failed, the file appeared meanwhile: written is true and the copy is told (R1-2, С-21)', async () => {
+    const { storage, project, schema, cPath } = await setup();
+    const appeared = textOf(docOf(schema.id, { e_9: [] }));
+    await put(storage, cPath, appeared);
+    storage.failOn('writeText', `${DIR}/project.json`);
+    const doc = docOf(schema.id);
+    const failure = await saveContracts(
+      storage,
+      project,
+      schema.id,
+      doc,
+      { kind: 'absent' },
+      at(T1),
+    );
+    expect(failure).toMatchObject({
+      ok: false,
+      error: { code: 'io', path: `${DIR}/project.json` },
+      written: true,
+      aside: `${SCHEMAS}/orders.contracts.${STAMP}.bak.json`,
+    });
+    expect(await storage.readText(cPath)).toBe(textOf(doc));
+    expect(await storage.readText(`${SCHEMAS}/orders.contracts.${STAMP}.bak.json`)).toBe(appeared);
+  });
+
+  it('only the stamp failed, the base is ours: written is true and there is no copy (R1-2)', async () => {
+    const { storage, project, schema } = await setup();
+    storage.failOn('writeText', `${DIR}/project.json`);
+    const failure = await saveContracts(
+      storage,
+      project,
+      schema.id,
+      docOf(schema.id),
+      { kind: 'ours' },
+      at(T1),
+    );
+    expect(failure).toMatchObject({ ok: false, written: true, aside: null });
+  });
+
+  it('a failure before the file was written is not written: no copy, or the copy that lies already (R1-2)', async () => {
+    const { storage, project, schema, cPath } = await setup();
+    const doc = docOf(schema.id);
+    // the file itself fails with the base ours
+    storage.failOn('writeText', cPath);
+    expect(
+      await saveContracts(storage, project, schema.id, doc, { kind: 'ours' }, at(T1)),
+    ).toMatchObject({ ok: false, written: false, aside: null });
+    // the copy fails: nothing was written
+    await put(storage, cPath, 'old');
+    storage.failOn('writeBytes', (path) => path.endsWith('.bak.json'));
+    expect(
+      await saveContracts(storage, project, schema.id, doc, { kind: 'absent' }, at(T1)),
+    ).toMatchObject({ ok: false, written: false, aside: null });
+    expect(await storage.readText(cPath)).toBe('old');
+  });
+
+  it('the copy was made and the file itself failed: written is false, the copy is named (R1-2)', async () => {
+    const { storage, project, schema, cPath } = await setup();
+    await put(storage, cPath, 'old');
+    storage.failOn('writeText', cPath);
+    const failure = await saveContracts(
+      storage,
+      project,
+      schema.id,
+      docOf(schema.id),
+      { kind: 'absent' },
+      at(T1),
+    );
+    expect(failure).toMatchObject({
+      ok: false,
+      written: false,
+      aside: `${SCHEMAS}/orders.contracts.${STAMP}.bak.json`,
+    });
+    expect(await storage.readText(cPath)).toBe('old');
+  });
+
+  it('a success carries no written flag and the copy, as before (R1-2)', async () => {
+    const { storage, project, schema, cPath } = await setup();
+    await put(storage, cPath, 'old');
+    const saved = await saveContracts(
+      storage,
+      project,
+      schema.id,
+      docOf(schema.id),
+      { kind: 'absent' },
+      at(T1),
+    );
+    expect(saved).toMatchObject({
+      ok: true,
+      value: { aside: `${SCHEMAS}/orders.contracts.${STAMP}.bak.json` },
+    });
+    expect(saved).not.toHaveProperty('written');
+  });
+
   it('saving the sheet does not write the contracts file, saving the contracts does not write the sheet', async () => {
     const { storage, project, schema, cPath } = await setup();
     const doc = docOf(schema.id);
@@ -776,6 +869,57 @@ describe('setAsideContracts', () => {
     expect(errorOf(await setAsideContracts(storage, project, schema.id, at(T1))).code).toBe('io');
     expect(await storage.readText(cPath)).toBe('old');
     expect(await names(storage)).toContain(`orders.contracts.${STAMP}.bak.json`);
+  });
+
+  it('only the stamp failed: written is true, the empty file and the copy lie there (R1-2)', async () => {
+    const { storage, project, schema, cPath } = await setup();
+    await put(storage, cPath, '{не json');
+    storage.failOn('writeText', `${DIR}/project.json`);
+    const failure = await setAsideContracts(storage, project, schema.id, at(T1));
+    expect(failure).toMatchObject({
+      ok: false,
+      error: { code: 'io', path: `${DIR}/project.json` },
+      written: true,
+      aside: `${SCHEMAS}/orders.contracts.${STAMP}.bak.json`,
+    });
+    expect(await storage.readText(`${SCHEMAS}/orders.contracts.${STAMP}.bak.json`)).toBe(
+      '{не json',
+    );
+    expect(JSON.parse(await storage.readText(cPath))).toMatchObject({
+      schemaId: schema.id,
+      edges: {},
+    });
+  });
+
+  it('only the stamp failed and there was no file: written is true, no copy (R1-2)', async () => {
+    const { storage, project, schema } = await setup();
+    storage.failOn('writeText', `${DIR}/project.json`);
+    expect(await setAsideContracts(storage, project, schema.id, at(T1))).toMatchObject({
+      ok: false,
+      written: true,
+      aside: null,
+    });
+  });
+
+  it('a failure before the empty file is not written; after a copy it names the copy (R1-2)', async () => {
+    const { storage, project, schema, cPath } = await setup();
+    await put(storage, cPath, 'old');
+    storage.failOn('writeBytes', (path) => path.endsWith('.bak.json'));
+    expect(await setAsideContracts(storage, project, schema.id, at(T1))).toMatchObject({
+      ok: false,
+      written: false,
+      aside: null,
+    });
+    const second = await setup();
+    await put(second.storage, second.cPath, 'old');
+    second.storage.failOn('writeText', second.cPath);
+    expect(
+      await setAsideContracts(second.storage, second.project, second.schema.id, at(T1)),
+    ).toMatchObject({
+      ok: false,
+      written: false,
+      aside: `${SCHEMAS}/orders.contracts.${STAMP}.bak.json`,
+    });
   });
 });
 

@@ -189,7 +189,7 @@ describe('вид контрактов: загрузка и блокировка'
     corrupt: {
       code: 'corrupt',
       path: 'schemas/a.contracts.json',
-      detail: 'invalid JSON on line 12',
+      reason: { kind: 'json', line: 12 },
     },
     foreign: { code: 'foreign', path: 'schemas/a.contracts.json', ownerId: 'sch_2' },
     newer_version: { code: 'newer_version', path: 'schemas/a.contracts.json' },

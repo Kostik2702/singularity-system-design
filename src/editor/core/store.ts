@@ -37,9 +37,14 @@ export type { EditorSelection };
 
 export type DispatchResult = { ok: true } | { ok: false; error: ModelError };
 
+/** What is wrong with a damaged contracts file: invalid JSON (line) or a wrong shape (place; empty for the root). */
+export type CorruptReason = { kind: 'json'; line: number } | { kind: 'shape'; at: string };
+
 /** Why the contracts document could not be used; `io` also carries `schema_not_found` and `unsafe_path` in `detail`. */
 export type ContractsBlock =
-  | { code: 'corrupt' | 'newer_version' | 'io'; path: string; detail?: string }
+  | { code: 'newer_version' | 'io'; path: string; detail?: string }
+  /** `reason` is absent when the format error gives nothing the panel could name. */
+  | { code: 'corrupt'; path: string; reason?: CorruptReason }
   | { code: 'foreign'; path: string; ownerId: string }
   | { code: 'missing'; path: string; expected: number }
   /** The path of the contracts file is taken by the file of another schema. */

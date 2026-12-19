@@ -312,7 +312,7 @@ describe('listProjects', () => {
         error: {
           code: 'corrupt',
           path: '/projects/b/project.json',
-          formatErrors: [{ code: 'invalid_json', message: expect.any(String) }],
+          formatErrors: [{ code: 'invalid_json', line: 1, message: expect.any(String) }],
         },
       },
     ]);

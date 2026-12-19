@@ -348,7 +348,7 @@ describe('загрузка и блокировка: «Повторить» и «
     const corrupt: ContractsBlock = {
       code: 'corrupt',
       path: 'schemas/a.contracts.json',
-      detail: 'line 3',
+      reason: { kind: 'json', line: 3 },
     };
     const store = newStore([...nodes], [...edges], corrupt);
     mount(store, sel, { onStartOver });

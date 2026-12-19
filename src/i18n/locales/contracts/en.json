@@ -170,6 +170,11 @@
       "text": "{{path}}: {{detail}}. Fix the file or restore it from git, then select Try again.",
       "textNoDetail": "{{path}}. Fix the file or restore it from git, then select Try again."
     },
+    "detail": {
+      "json": "invalid JSON on line {{line}}",
+      "shape": "the file does not look like a contracts file ({{at}})",
+      "shapeRoot": "the file does not look like a contracts file"
+    },
     "foreign": {
       "title": "Contracts file belongs to another schema",
       "text": "{{path}} was written for the schema “{{owner}}”. The schema files seem to have been swapped by hand."

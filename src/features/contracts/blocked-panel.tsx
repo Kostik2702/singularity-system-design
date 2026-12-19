@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import type { ContractsBlock } from '../../editor';
+import type { ContractsBlock, CorruptReason } from '../../editor';
 import { Button } from '../../ui/components/button';
 import { Dialog, DialogClose } from '../../ui/components/dialog';
 import { Notice } from '../../ui/components/notice';
@@ -44,6 +44,15 @@ export function backupNameOf(path: string, now: Date): string {
   return `${stem}.contracts.${stamp}.bak.json`;
 }
 
+/** Переведённая причина повреждения; без причины - undefined. Корень файла - текст без скобок. */
+function corruptReasonText(reason: CorruptReason | undefined, t: T): string | undefined {
+  if (reason === undefined) return undefined;
+  if (reason.kind === 'json') return t('blocked.detail.json', { line: reason.line });
+  return reason.at === ''
+    ? t('blocked.detail.shapeRoot')
+    : t('blocked.detail.shape', { at: reason.at });
+}
+
 export function BlockedPanel({
   block,
   schemaName,
@@ -74,8 +83,9 @@ export function BlockedPanel({
   if (block.code === 'foreign' || block.code === 'conflict')
     params['owner'] = ownerName ?? block.ownerId;
   if (block.code === 'corrupt') {
-    if (block.detail === undefined || block.detail === '') key = 'blocked.corrupt.textNoDetail';
-    else params['detail'] = block.detail;
+    const detail = corruptReasonText(block.reason, t);
+    if (detail === undefined) key = 'blocked.corrupt.textNoDetail';
+    else params['detail'] = detail;
   }
   const body = withPath(t(key, params), block.path);
   const backup = backupNameOf(block.path, new Date());

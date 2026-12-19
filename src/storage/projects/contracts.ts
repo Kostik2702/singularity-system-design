@@ -29,6 +29,34 @@ export type ContractsLoad =
   /** The file of another live schema of the project: not touched. */
   | { kind: 'foreign'; ownerId: string };
 
+/**
+ * A write of the contracts that did not finish. `written`: the contracts file itself already lies on disk and only
+ * the stamp in `project.json` failed, so the caller's base is `ours` and the file is not to be copied again.
+ * `aside`: the path of the copy made before the failure, null when none was made.
+ */
+export interface ContractsWriteFailure {
+  ok: false;
+  error: ProjectError;
+  written: boolean;
+  aside: string | null;
+}
+
+export type ContractsWriteResult<T> = { ok: true; value: T } | ContractsWriteFailure;
+
+type Saved = ContractsWriteResult<{ project: Project; aside: string | null }>;
+type SetAside = ContractsWriteResult<{
+  project: Project;
+  aside: string | null;
+  doc: ContractsFile;
+}>;
+
+const notWritten = (error: ProjectError, aside: string | null = null): ContractsWriteFailure => ({
+  ok: false,
+  error,
+  written: false,
+  aside,
+});
+
 /** The schema whose file is this path. */
 function ownerOfPath(project: Project, file: string): string | undefined {
   const wanted = pathKey(file);
@@ -188,7 +216,8 @@ function newerVersion(
  * (`leftover`) is copied next to the contracts file first (`aside` is the copy's path), and when the copy fails
  * nothing is written and the error is returned (3.2.5 item 3, С-21). A file of a newer version that appeared is
  * not copied over and not replaced: `newer_version` (С-09 outranks С-21). After a successful write the caller's
- * base is `ours`.
+ * base is `ours`. When only the stamp in `project.json` fails, the result is a failure with `written: true` and
+ * the `aside` that was made: the file and the copy lie on disk, the caller's base is `ours` and the copy is told.
  */
 export function saveContracts(
   adapter: StorageAdapter,
@@ -197,30 +226,30 @@ export function saveContracts(
   doc: ContractsFile,
   base: ContractsBase,
   options?: ClockOptions,
-): Promise<ProjectResult<{ project: Project; aside: string | null }>> {
-  return enqueueWrite(adapter, project.dir, async () => {
+): Promise<Saved> {
+  return enqueueWrite<Saved>(adapter, project.dir, async () => {
     const place = placeOf(adapter, project, schemaId);
-    if (!place.ok) return place;
+    if (!place.ok) return notWritten(place.error);
     const { file, path } = place.value;
     // another schema's document under this schema's path would replace its contracts
     if (doc.schemaId !== schemaId)
-      return fail({ code: 'schema_mismatch', path, schemaId: doc.schemaId });
+      return notWritten({ code: 'schema_mismatch', path, schemaId: doc.schemaId });
 
     let aside: string | null = null;
     if (base.kind !== 'ours') {
       const current = await readFileIfPresent(adapter, path);
-      if (!current.ok) return current;
+      if (!current.ok) return notWritten(current.error);
       const onDisk = current.value;
       if (onDisk !== null) {
         const parsed = parseContractsFile(onDisk.text);
         const newer = newerVersion(parsed, path);
-        if (newer !== null) return fail(newer);
+        if (newer !== null) return notWritten(newer);
         // a `leftover` of the same owner was read as absent and is the remnant of a deleted schema (FR-94)
         const known =
           base.kind === 'leftover' && parsed.ok && parsed.data.schemaId === base.ownerId;
         if (!known) {
           const copied = await writeAside(adapter, project, file, onDisk.bytes, options);
-          if (!copied.ok) return copied;
+          if (!copied.ok) return notWritten(copied.error);
           aside = copied.value;
         }
       }
@@ -230,43 +259,49 @@ export function saveContracts(
     const written = await attempt(path, async () =>
       adapter.writeText(path, await serializeContractsSliced(doc)),
     );
-    if (!written.ok) return written;
+    if (!written.ok) return notWritten(written.error, aside);
     const stamped = await stampSchema(adapter, project, schemaId, options);
-    return stamped.ok ? ok({ project: stamped.value, aside }) : stamped;
+    return stamped.ok
+      ? { ok: true, value: { project: stamped.value, aside } }
+      : { ok: false, error: stamped.error, written: true, aside };
   });
 }
 
 /**
  * "Start over": a copy of the present contracts file next to it (if there is one; name per 3.2.2, never over an
  * existing file), then an empty one. When the copy fails nothing on disk changes. A file of a newer version is
- * refused (`newer_version`): it is never replaced (С-09), not even after a copy.
+ * refused (`newer_version`): it is never replaced (С-09), not even after a copy. When only the stamp in
+ * `project.json` fails, the result is a failure with `written: true` and the `aside`: the empty file and the copy
+ * lie on disk, so "the disk is as it was" does not hold.
  */
 export function setAsideContracts(
   adapter: StorageAdapter,
   project: Project,
   schemaId: string,
   options?: ClockOptions,
-): Promise<ProjectResult<{ project: Project; aside: string | null; doc: ContractsFile }>> {
-  return enqueueWrite(adapter, project.dir, async () => {
+): Promise<SetAside> {
+  return enqueueWrite<SetAside>(adapter, project.dir, async () => {
     const place = placeOf(adapter, project, schemaId);
-    if (!place.ok) return place;
+    if (!place.ok) return notWritten(place.error);
     const { file, path } = place.value;
 
     const current = await readFileIfPresent(adapter, path);
-    if (!current.ok) return current;
+    if (!current.ok) return notWritten(current.error);
     let aside: string | null = null;
     if (current.value !== null) {
       const newer = newerVersion(parseContractsFile(current.value.text), path);
-      if (newer !== null) return fail(newer);
+      if (newer !== null) return notWritten(newer);
       const copied = await writeAside(adapter, project, file, current.value.bytes, options);
-      if (!copied.ok) return copied;
+      if (!copied.ok) return notWritten(copied.error);
       aside = copied.value;
     }
 
     const doc = emptyContractsFile(schemaId);
     const written = await attempt(path, () => adapter.writeText(path, serializeContracts(doc)));
-    if (!written.ok) return written;
+    if (!written.ok) return notWritten(written.error, aside);
     const stamped = await stampSchema(adapter, project, schemaId, options);
-    return stamped.ok ? ok({ project: stamped.value, aside, doc }) : stamped;
+    return stamped.ok
+      ? { ok: true, value: { project: stamped.value, aside, doc } }
+      : { ok: false, error: stamped.error, written: true, aside };
   });
 }

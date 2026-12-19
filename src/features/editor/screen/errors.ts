@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import type { ContractsBlock } from '../../../editor';
+import type { ContractsBlock, CorruptReason } from '../../../editor';
 import type { ModelError } from '../../../model/ops';
 import type { Project, ProjectError } from '../../../storage/projects';
 import { errorReason, ProjectOpError, projectErrorText } from '../../app-context';
@@ -64,6 +64,15 @@ export function saveErrorText(t: TFunction, error: Error | null): string {
   return `${t('editor.screen.alerts.save')}${reason === '' ? '' : ` ${reason}`}`;
 }
 
+/** The reason of a damaged file as data for the panel to translate; the engine's `message` never goes into it. */
+function corruptReasonOf(
+  first: NonNullable<ProjectError['formatErrors']>[number],
+): CorruptReason | undefined {
+  if (first.code === 'invalid_json')
+    return first.line === undefined ? undefined : { kind: 'json', line: first.line };
+  return { kind: 'shape', at: first.path ?? '' };
+}
+
 /**
  * The reason the contracts view is blocked for a failed `loadContracts` (3.2.9, К-17). `schema_not_found` and
  * `unsafe_path` are `io` with the code in `detail`; so is every other failure that is not a format one.
@@ -77,9 +86,10 @@ export function contractsBlockOf(error: ProjectError, project: Project): Contrac
     }
     case 'corrupt': {
       const first = error.formatErrors?.[0];
-      return first === undefined
+      const reason = first === undefined ? undefined : corruptReasonOf(first);
+      return reason === undefined
         ? { code: 'corrupt', path: error.path }
-        : { code: 'corrupt', path: error.path, detail: first.message };
+        : { code: 'corrupt', path: error.path, reason };
     }
     case 'newer_version':
       return { code: 'newer_version', path: error.path };
