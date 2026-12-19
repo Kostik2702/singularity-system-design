@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { sampleSchema } from '../../canvas/fixtures';
-import type { ProjectFile } from '../../model';
+import type { ProjectFile, SchemaEdge, SchemaFile } from '../../model';
+import { contractsFileOf, createProject, createSchema, saveSchema } from '../../storage/projects';
 import { MemoryStorage } from '../../storage/adapters/memory/memory-storage';
 import { runExport, type ExportFormat, type SheetRenderer } from './export-files';
 
@@ -72,5 +73,143 @@ describe('the names of the exported files', () => {
       }),
     );
     expect(new Set(stems).size).toBe(1);
+  });
+});
+
+// NFR-08: every `import()` is a task boundary; the export of a schema without contracts crosses none. The factory
+// of a mock runs when the module is evaluated for the first time, so a counter of 0 means nothing was imported.
+const contractEdge: SchemaEdge = {
+  id: 'e1',
+  type: 'http',
+  from: { node: 'n_a' },
+  to: { node: 'n_b' },
+  contractCount: 1,
+};
+
+describe('the contracts modules of the Markdown export (NFR-08)', () => {
+  const loads = { renderer: 0, labels: 0, namespace: 0 };
+
+  afterEach(() => {
+    vi.doUnmock('../../export/contracts');
+    vi.doUnmock('./contracts-labels');
+    vi.doUnmock('../../i18n');
+    vi.resetModules();
+  });
+
+  /** A fresh registry with the counting mocks; returns the `runExport` that uses them. */
+  async function freshRunExport() {
+    vi.resetModules();
+    loads.renderer = loads.labels = loads.namespace = 0;
+    vi.doMock('../../export/contracts', async (original) => {
+      loads.renderer += 1;
+      return original();
+    });
+    vi.doMock('./contracts-labels', async (original) => {
+      loads.labels += 1;
+      return original();
+    });
+    vi.doMock('../../i18n', async (original) => {
+      const actual = await original<typeof import('../../i18n')>();
+      return {
+        ...actual,
+        ensureContractsNamespace: () => {
+          loads.namespace += 1;
+          return actual.ensureContractsNamespace();
+        },
+      };
+    });
+    return (await import('./export-files')).runExport;
+  }
+
+  async function exportWith(value: unknown) {
+    const run = await freshRunExport();
+    const storage = new MemoryStorage();
+    const schema = sampleSchema();
+    schema.id = 'sch_1';
+    const written = await run({
+      storage,
+      project: { dir: '/p', manifest: manifest(['schemas/chat.json']) },
+      schema,
+      scope: 'currentDiagram',
+      format: 'markdown',
+      folder: '/out',
+      labels: LABELS,
+      renderer,
+      readContracts: async () => ({ ok: true, value: value as never }),
+    });
+    return storage.readText(written[0]!);
+  }
+
+  it('no document (not_found of the file) loads no module of contracts', async () => {
+    await exportWith(null);
+    expect(loads).toEqual({ renderer: 0, labels: 0, namespace: 0 });
+  });
+
+  it('an empty document loads none either, and gives the same bytes as no document', async () => {
+    const bare = await exportWith(null);
+    const emptied = await exportWith({ formatVersion: 1, schemaId: 'sch_1', edges: { e_x: [] } });
+    expect(loads).toEqual({ renderer: 0, labels: 0, namespace: 0 });
+    expect(emptied).toBe(bare);
+  });
+
+  it('a document with a contract loads them once each', async () => {
+    const contract = { id: 'c', title: 'T' };
+    await exportWith({ formatVersion: 1, schemaId: 'sch_1', edges: { e_x: [contract] } });
+    expect(loads).toEqual({ renderer: 1, labels: 1, namespace: 1 });
+  });
+
+  it('a whole project: two schemas with contracts load them once in all, the one without none', async () => {
+    const storage = new MemoryStorage();
+    const created = await createProject(storage, '/projects', 'Shop');
+    if (!created.ok) throw new Error('createProject');
+    let project = created.value;
+    const schemas: SchemaFile[] = [];
+    for (const [name, edges] of [
+      ['Alpha', [contractEdge]],
+      ['Bare', []],
+      ['Gamma', [contractEdge]],
+    ] as const) {
+      const added = await createSchema(storage, project, name);
+      if (!added.ok) throw new Error('createSchema');
+      const onDisk: SchemaFile = {
+        ...added.value.schema,
+        nodes: [
+          { id: 'n_a', type: 'client', name: `${name} client` },
+          { id: 'n_b', type: 'service', name: `${name} service` },
+        ],
+        edges: [...edges],
+        layout: { nodes: { n_a: { x: 0, y: 0 }, n_b: { x: 200, y: 0 } }, edges: {} },
+      };
+      const saved = await saveSchema(storage, added.value.project, onDisk);
+      if (!saved.ok) throw new Error('saveSchema');
+      project = saved.value;
+      schemas.push(onDisk);
+    }
+    const files = project.manifest.schemas.map((e) => e.file);
+    for (const i of [0, 2]) {
+      const doc = {
+        formatVersion: 1,
+        schemaId: schemas[i]!.id,
+        edges: { e1: [{ id: 'c1', form: 'http', title: `T${i}`, method: 'POST', path: '/o' }] },
+      };
+      await storage.putFile(`${project.dir}/${contractsFileOf(files[i]!)}`, JSON.stringify(doc));
+    }
+    const run = await freshRunExport();
+    const common = {
+      storage,
+      project,
+      scope: 'wholeProject' as const,
+      format: 'markdown' as const,
+      labels: LABELS,
+      renderer,
+    };
+    const written = await run({ ...common, schema: schemas[1]!, folder: '/out' });
+    expect(loads).toEqual({ renderer: 1, labels: 1, namespace: 1 });
+    expect(await storage.readText(written[0]!)).toContain('T0');
+    expect(await storage.readText(written[2]!)).toContain('T2');
+
+    // the same project without any contracts file: the bytes of the bare schema do not change
+    const bare = await storage.readText(written[1]!);
+    expect(bare).not.toContain('T0');
   });
 });

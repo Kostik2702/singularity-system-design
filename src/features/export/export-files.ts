@@ -1,3 +1,4 @@
+import type { ContractsMarkdownRenderer } from '../../export/contracts';
 import {
   exportProjectIndexMarkdown,
   exportSchemaMarkdown,
@@ -182,9 +183,12 @@ async function contractsOrFail(
   } catch (cause) {
     // a chunk of the storage that does not come is an error of the read, like any other
     const path = storage.join(project.dir, contractsFileOf(entry.file));
+    await ensureContractsNamespace();
     throw new ExportError('read', path, cause, { reason: 'io', schemaName });
   }
   if (result.ok) return result.value;
+  // the dialog words a failed read in the `contracts` namespace, which the export no longer loads up front
+  await ensureContractsNamespace();
   throw new ExportError('read', result.error.path, undefined, {
     reason: readFailureOf(result.error.code),
     schemaName,
@@ -228,6 +232,10 @@ function folderWriter(storage: StorageAdapter, folder: string) {
   };
 }
 
+/** A document with no contract at all renders to the same bytes as no document (S-17.2). */
+const hasContracts = (doc: ContractsFile): boolean =>
+  Object.values(doc.edges).some((list) => list.length > 0);
+
 /**
  * Markdown, one schema at a time (3.6): the schema, then its contracts, the text is rendered, both are let go,
  * then the next one. A whole-project export holds one foreign schema with its contracts and the finished texts,
@@ -235,17 +243,29 @@ function folderWriter(storage: StorageAdapter, folder: string) {
  */
 async function exportMarkdown(request: ExportRequest): Promise<string[]> {
   const { storage, project, schema, scope, folder, labels, readContracts } = request;
-  // the renderer and the strings come before the first read: a failed read is worded in them
-  const [{ createContractsMarkdown }, { contractsMarkdownLabels }] = await Promise.all([
-    import('../../export/contracts'),
-    import('./contracts-labels'),
-    ensureContractsNamespace(),
-  ]);
-  const renderer = createContractsMarkdown(contractsMarkdownLabels());
   const texts: { name: string; text: string }[] = [];
 
-  const render = (entry: ProjectSchemaEntry, from: SchemaFile, doc: ContractsFile | null) => {
-    const text = exportSchemaMarkdown(from, labels, doc === null ? undefined : { doc, renderer });
+  // Each `import()` is a task boundary and the export of a schema without contracts must not cross it (NFR-08):
+  // the renderer and its strings come only with a document that has something to render.
+  let renderer: ContractsMarkdownRenderer | undefined;
+  const rendererOnce = async (): Promise<ContractsMarkdownRenderer> => {
+    if (renderer === undefined) {
+      const [{ createContractsMarkdown }, { contractsMarkdownLabels }] = await Promise.all([
+        import('../../export/contracts'),
+        import('./contracts-labels'),
+        ensureContractsNamespace(),
+      ]);
+      renderer = createContractsMarkdown(contractsMarkdownLabels());
+    }
+    return renderer;
+  };
+
+  const render = async (entry: ProjectSchemaEntry, from: SchemaFile, doc: ContractsFile | null) => {
+    const text = exportSchemaMarkdown(
+      from,
+      labels,
+      doc !== null && hasContracts(doc) ? { doc, renderer: await rendererOnce() } : undefined,
+    );
     texts.push({ name: exportFileName(entry, 'markdown'), text });
   };
   const renderCurrent = async (entry: ProjectSchemaEntry) => {
@@ -253,7 +273,7 @@ async function exportMarkdown(request: ExportRequest): Promise<string[]> {
       readContracts === undefined
         ? null
         : await contractsOrFail(readContracts, storage, project, entry, schema.name);
-    render(entry, schema, doc);
+    await render(entry, schema, doc);
   };
 
   if (scope === 'currentDiagram') {
@@ -274,7 +294,7 @@ async function exportMarkdown(request: ExportRequest): Promise<string[]> {
         entry,
         entry.name.trim() || schemaFileStem(entry),
       );
-      render(entry, loaded.value, doc);
+      await render(entry, loaded.value, doc);
     }
     const index = exportProjectIndexMarkdown(project.manifest, labels);
     texts.push({ name: 'index.md', text: index });
