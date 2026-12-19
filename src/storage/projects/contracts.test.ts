@@ -6,6 +6,7 @@ import type { StorageAdapter } from '../adapter';
 import { serializeContracts, serializeSchema } from '../serialization';
 import { unwrap } from '../testing/results';
 import { ScriptedStorage } from '../testing/scripted-storage';
+import { asideName, isAsideTailKey, pathKey } from './contracts-sweep';
 import {
   contractsFileOf,
   isReservedContractsName,
@@ -93,6 +94,10 @@ describe('isReservedContractsName', () => {
     'a.contracts.20261218T102030Z.bak.json',
     'a.contracts.20261218T102030Z-2.bak.json',
     'a.contracts.20261218T102030Z-13.bak.json',
+    'a.contracts.20261218t102030z.bak.json',
+    'a.contracts.contracts.20261218T102030Z.bak.json',
+    'A.CONTRACTS.20261218T102030Z-2.BAK.JSON',
+    'a.contracts.20261218T102030Z.Bak.Json',
   ])('%s is reserved', (name) => {
     expect(isReservedContractsName(name)).toBe(true);
   });
@@ -105,10 +110,44 @@ describe('isReservedContractsName', () => {
     'a.contracts.2026121T102030Z.bak.json',
     'a.contracts.20261218T102030.bak.json',
     'a.contracts.20261218T102030Z-.bak.json',
+    'a.contracts.20261218t102030.BAK.JSON',
+    'a.contracts.20261218T102030Z-.BAK.JSON',
+    'a.contracts.20261218T102030Z-2-3.bak.json',
+    'a.contracts.20261218T102030Z-0.bak.json',
+    'a.contracts.20261218T102030Z-01.bak.json',
+    'a.contracts.20261218T102030Z-1.bak.json',
+    'a.contracts.20261218T102030Z-02.bak.json',
+    'a.contracts.20261218T102030Z--2.bak.json',
     'contracts.json',
     '.a.contracts.json.k3j9.tmp',
   ])('%s is not reserved', (name) => {
     expect(isReservedContractsName(name)).toBe(false);
+  });
+});
+
+describe('the one rule of the copy name (contracts-sweep)', () => {
+  it('asideName writes <stem>.<stamp>[-n].bak.json: no number for the first, -n from 2', () => {
+    expect(asideName('a.contracts', STAMP, 1)).toBe(`a.contracts.${STAMP}.bak.json`);
+    expect(asideName('a.contracts', STAMP, 2)).toBe(`a.contracts.${STAMP}-2.bak.json`);
+    expect(asideName('a.contracts', STAMP, 13)).toBe(`a.contracts.${STAMP}-13.bak.json`);
+  });
+
+  it.each([1, 2, 3, 10, 123])('a name asideName makes (n = %i) is a copy, in any case', (n) => {
+    const name = asideName('a.contracts', STAMP, n);
+    expect(isAsideTailKey(pathKey(name).slice('a.contracts.'.length))).toBe(true);
+    expect(isReservedContractsName(name)).toBe(true);
+    expect(isReservedContractsName(name.toUpperCase())).toBe(true);
+    expect(isReservedContractsName(name.toLowerCase())).toBe(true);
+  });
+
+  it.each([
+    '',
+    '.bak.json',
+    '20261218T102030Z.bak',
+    '2026121T102030Z.bak.json',
+    'x20261218t102030z.bak.json',
+  ])('isAsideTailKey rejects %j', (tail) => {
+    expect(isAsideTailKey(tail)).toBe(false);
   });
 });
 
@@ -1181,6 +1220,13 @@ describe('reuseAside is accepted only for a copy of the contracts file of this s
       `${SCHEMAS}/orders.contracts.${STAMP}.bak.json.txt`,
     ],
     ['a clash number that is not a number', `${SCHEMAS}/orders.contracts.${STAMP}-x.bak.json`],
+    ['two clash numbers (-2-3)', `${SCHEMAS}/orders.contracts.${STAMP}-2-3.bak.json`],
+    ['clash number 0', `${SCHEMAS}/orders.contracts.${STAMP}-0.bak.json`],
+    ['a clash number with a leading zero', `${SCHEMAS}/orders.contracts.${STAMP}-01.bak.json`],
+    [
+      'clash number 1 (freeAsidePath never makes it)',
+      `${SCHEMAS}/orders.contracts.${STAMP}-1.bak.json`,
+    ],
   ];
 
   describe.each(refused)('saveContracts: %s', (_title, reuse) => {

@@ -6,7 +6,9 @@ import { timestamp, touched, writeManifest } from './manifest';
 import { attempt, fail, fromFormat, ok } from './result';
 import {
   SCHEMA_EXTENSION,
+  asideName,
   contractsFileOf,
+  isAsideTailKey,
   isReservedContractsName,
   pathKey,
 } from './contracts-sweep';
@@ -159,10 +161,6 @@ export async function loadContracts(
 /** `20261218T102030Z` from an ISO instant. */
 const compactStamp = (iso: string): string => iso.replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
 
-const ASIDE_EXTENSION = '.bak.json';
-// the stamp as `compactStamp` writes it and the `-n` of a clash; compared on `pathKey` of the name, which is lower case
-const ASIDE_TAIL = /^\d{8}t\d{6}z(-\d+)?\.bak\.json$/;
-
 /** Where the copies of the contracts file `file` lie (the folder of the file) and the stem of their names. */
 function asideTarget(
   adapter: StorageAdapter,
@@ -179,7 +177,7 @@ function asideTarget(
 
 /**
  * Whether `path` is a copy of the contracts file `file`: in its folder and named `<stem>.<stamp>[-n].bak.json`
- * (the names `freeAsidePath` makes), compared without case as `pathKey` does. The one rule of the name's format.
+ * (the names `freeAsidePath` makes, by the rule of `asideName`), compared without case as `pathKey` does.
  */
 function isAsideOf(adapter: StorageAdapter, project: Project, file: string, path: string): boolean {
   const { dir, stem } = asideTarget(adapter, project, file);
@@ -187,7 +185,7 @@ function isAsideOf(adapter: StorageAdapter, project: Project, file: string, path
   if (adapter.join(dir, name) !== path) return false;
   const prefix = pathKey(`${stem}.`);
   const key = pathKey(name);
-  return key.startsWith(prefix) && ASIDE_TAIL.test(key.slice(prefix.length));
+  return key.startsWith(prefix) && isAsideTailKey(key.slice(prefix.length));
 }
 
 /** Path of a copy next to the contracts file that does not exist yet: `-2`, `-3`, ... on a clash (without case). */
@@ -203,7 +201,7 @@ async function freeAsidePath(
   const taken = new Set(listed.value.map((entry) => pathKey(entry.name)));
   const stamp = compactStamp(timestamp(options));
   for (let n = 1; ; n += 1) {
-    const candidate = `${stem}.${stamp}${n === 1 ? '' : `-${n}`}${ASIDE_EXTENSION}`;
+    const candidate = asideName(stem, stamp, n);
     if (!taken.has(pathKey(candidate))) return ok(adapter.join(dir, candidate));
   }
 }

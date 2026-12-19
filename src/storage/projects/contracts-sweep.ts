@@ -12,8 +12,24 @@ import type { Project } from './types';
 
 export const SCHEMA_EXTENSION = '.json';
 export const CONTRACTS_SUFFIX = '.contracts.json';
-// `<base>.contracts.<YYYYMMDDTHHmmssZ>[-<n>].bak.json`: the copy "Start over" and the first write of an unseen file leave.
-const ASIDE_NAME = /\.contracts\.\d{8}T\d{6}Z(-\d+)?\.bak\.json$/;
+const ASIDE_EXTENSION = '.bak.json';
+// What follows `<stem>.` in the name of a copy: the stamp as `compactStamp` writes it, the `-n` of a clash (one number,
+// n >= 2 without a leading zero, as `asideName` builds it) and the extension. Matched on `pathKey` of the name, which is lower case.
+const ASIDE_TAIL = new RegExp(
+  `^\\d{8}t\\d{6}z(-(?:[2-9]|[1-9]\\d+))?${ASIDE_EXTENSION.replace(/\./g, '\\.')}$`,
+);
+const CONTRACTS_INFIX = '.contracts.';
+
+/**
+ * The one rule of the name of a copy of a contracts file, `<stem>.<stamp>[-n].bak.json` (the copy "Start over" and the
+ * first write of an unseen file leave): this builds it (`n` = 1 is the first try, no number; a clash counts from 2),
+ * `isAsideTailKey` recognises it for `isAsideOf` and `isReservedContractsName`. `stamp` is `YYYYMMDDTHHmmssZ`.
+ */
+export const asideName = (stem: string, stamp: string, n: number): string =>
+  `${stem}.${stamp}${n === 1 ? '' : `-${n}`}${ASIDE_EXTENSION}`;
+
+/** Whether `tailKey` (the part of `pathKey(name)` after `<stem>.`) is the stamp, the clash number and the extension. */
+export const isAsideTailKey = (tailKey: string): boolean => ASIDE_TAIL.test(tailKey);
 
 /** 'schemas/a.json' -> 'schemas/a.contracts.json'; a file name without `.json` gets `.contracts.json` appended. */
 export function contractsFileOf(schemaFile: string): string {
@@ -23,9 +39,16 @@ export function contractsFileOf(schemaFile: string): string {
   return `${stem}${CONTRACTS_SUFFIX}`;
 }
 
-/** The name is kept for a contracts file: `*.contracts.json` or a copy `*.contracts.<YYYYMMDDTHHmmssZ>[-n].bak.json`. */
+/**
+ * The name is kept for a contracts file: `*.contracts.json` or a copy `*.contracts.<stamp>[-n].bak.json`. A copy is
+ * recognised without case, as `pathKey` compares names: a new schema errs to the side of avoiding more. Only the
+ * keeping of a name uses this; the cleanup at open removes `*.contracts.json` alone and never a copy.
+ */
 export function isReservedContractsName(fileName: string): boolean {
-  return fileName.endsWith(CONTRACTS_SUFFIX) || ASIDE_NAME.test(fileName);
+  if (fileName.endsWith(CONTRACTS_SUFFIX)) return true;
+  const key = pathKey(fileName);
+  const at = key.lastIndexOf(CONTRACTS_INFIX);
+  return at >= 0 && isAsideTailKey(key.slice(at + CONTRACTS_INFIX.length));
 }
 
 /**

@@ -63,6 +63,17 @@ describe('openProject removes the contracts files of deleted schemas (С-14)', (
     expect(await names(storage)).toEqual([...bak].sort());
   });
 
+  it('keeps the copies .bak.json in another case too: the sweep removes no more than before', async () => {
+    const storage = new MemoryStorage();
+    const bak = [
+      'a.contracts.20261218t102030z.bak.json',
+      'A.CONTRACTS.20261218T102030Z-2.BAK.JSON',
+    ];
+    await projectWith(storage, [], [...bak, 'a.contracts.json']);
+    unwrap(await openProject(storage, DIR));
+    expect(await names(storage)).toEqual([...bak].sort());
+  });
+
   it('keeps a name that does not end in exactly .contracts.json', async () => {
     const storage = new MemoryStorage();
     const kept = ['a.contracts.JSON', 'a.contracts.json.old', 'contracts.json'];
