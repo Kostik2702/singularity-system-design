@@ -45,8 +45,9 @@ export type ContractsWriteResult<T> = { ok: true; value: T } | ContractsWriteFai
 
 /**
  * `reuseAside`: the copy that an earlier write of C made and then failed (`written: false`, `aside`). It is kept
- * instead of making another copy of the same file, when its bytes are the bytes of the file that lies there now;
- * a file that changed since gets a copy of its own, as before.
+ * instead of making another copy of the same file, when it is a copy of the contracts file of this schema (in its
+ * folder, named `<stem>.<stamp>[-n].bak.json`, case aside) and its bytes are the bytes of the file that lies there
+ * now; a file that changed since, and any other path, gets a copy of its own, as before.
  */
 export interface ContractsWriteOptions extends ClockOptions {
   reuseAside?: string | null;
@@ -158,6 +159,37 @@ export async function loadContracts(
 /** `20261218T102030Z` from an ISO instant. */
 const compactStamp = (iso: string): string => iso.replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
 
+const ASIDE_EXTENSION = '.bak.json';
+// the stamp as `compactStamp` writes it and the `-n` of a clash; compared on `pathKey` of the name, which is lower case
+const ASIDE_TAIL = /^\d{8}t\d{6}z(-\d+)?\.bak\.json$/;
+
+/** Where the copies of the contracts file `file` lie (the folder of the file) and the stem of their names. */
+function asideTarget(
+  adapter: StorageAdapter,
+  project: Project,
+  file: string,
+): { dir: string; stem: string } {
+  const segments = file.split('/');
+  const name = segments.pop()!;
+  return {
+    dir: adapter.join(project.dir, ...segments),
+    stem: name.slice(0, -SCHEMA_EXTENSION.length),
+  };
+}
+
+/**
+ * Whether `path` is a copy of the contracts file `file`: in its folder and named `<stem>.<stamp>[-n].bak.json`
+ * (the names `freeAsidePath` makes), compared without case as `pathKey` does. The one rule of the name's format.
+ */
+function isAsideOf(adapter: StorageAdapter, project: Project, file: string, path: string): boolean {
+  const { dir, stem } = asideTarget(adapter, project, file);
+  const name = path.slice(path.lastIndexOf('/') + 1);
+  if (adapter.join(dir, name) !== path) return false;
+  const prefix = pathKey(`${stem}.`);
+  const key = pathKey(name);
+  return key.startsWith(prefix) && ASIDE_TAIL.test(key.slice(prefix.length));
+}
+
 /** Path of a copy next to the contracts file that does not exist yet: `-2`, `-3`, ... on a clash (without case). */
 async function freeAsidePath(
   adapter: StorageAdapter,
@@ -165,16 +197,13 @@ async function freeAsidePath(
   file: string,
   options: ClockOptions | undefined,
 ): Promise<ProjectResult<string>> {
-  const segments = file.split('/');
-  const name = segments.pop()!;
-  const dir = adapter.join(project.dir, ...segments);
+  const { dir, stem } = asideTarget(adapter, project, file);
   const listed = await attempt(dir, () => adapter.list(dir));
   if (!listed.ok) return listed;
   const taken = new Set(listed.value.map((entry) => pathKey(entry.name)));
-  const stem = name.slice(0, -SCHEMA_EXTENSION.length);
   const stamp = compactStamp(timestamp(options));
   for (let n = 1; ; n += 1) {
-    const candidate = `${stem}.${stamp}${n === 1 ? '' : `-${n}`}.bak.json`;
+    const candidate = `${stem}.${stamp}${n === 1 ? '' : `-${n}`}${ASIDE_EXTENSION}`;
     if (!taken.has(pathKey(candidate))) return ok(adapter.join(dir, candidate));
   }
 }
@@ -193,7 +222,8 @@ async function holdsBytes(
 
 /**
  * Copies `bytes` (as read, parsed or not) to a free copy name; the copy is the only thing this does. The path
- * `reuse` names is returned as it is, nothing is written, when it already holds these very bytes.
+ * `reuse` names is returned as it is, nothing is written, when it is a copy of this file (`isAsideOf`) that already
+ * holds these very bytes; any other path is neither read nor written.
  */
 async function writeAside(
   adapter: StorageAdapter,
@@ -203,7 +233,12 @@ async function writeAside(
   options: ContractsWriteOptions | undefined,
 ): Promise<ProjectResult<string>> {
   const reuse = options?.reuseAside;
-  if (reuse && (await holdsBytes(adapter, reuse, bytes))) return ok(reuse);
+  if (
+    reuse &&
+    isAsideOf(adapter, project, file, reuse) &&
+    (await holdsBytes(adapter, reuse, bytes))
+  )
+    return ok(reuse);
   const asidePath = await freeAsidePath(adapter, project, file, options);
   if (!asidePath.ok) return asidePath;
   const written = await attempt(asidePath.value, () => adapter.writeBytes(asidePath.value, bytes));

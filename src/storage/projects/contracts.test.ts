@@ -1138,3 +1138,168 @@ describe('a copy of a file that is not clean UTF-8 is byte for byte (R1-1)', () 
     expect(await names(storage)).toEqual(['orders.contracts.json', 'orders.json']);
   });
 });
+
+// SSD-602: reuseAside is a copy of THIS schema's contracts file, not any path that holds the same bytes
+describe('reuseAside is accepted only for a copy of the contracts file of this schema (SSD-602)', () => {
+  const bytesOf = (text: string): Uint8Array => new TextEncoder().encode(text);
+  const own = `${SCHEMAS}/orders.contracts.${STAMP}.bak.json`;
+  const fresh = `${SCHEMAS}/orders.contracts.20261218T102045Z.bak.json`;
+  const T2 = '2026-12-18T10:20:45.000Z';
+  const later = (reuseAside: string) => ({ now: () => new Date(T2), reuseAside });
+
+  const mkdirs = async (storage: StorageAdapter, dir: string): Promise<void> => {
+    if (dir !== SCHEMAS) await storage.mkdir(dir);
+  };
+
+  /** The project with a broken C ('old') and a file at `reuse` that holds the very same bytes. */
+  async function withLookalike(reuse: string) {
+    const fixture = await setup();
+    await put(fixture.storage, fixture.cPath, 'old');
+    await mkdirs(fixture.storage, reuse.slice(0, reuse.lastIndexOf('/')));
+    await fixture.storage.writeBytes(reuse, bytesOf('old'));
+    fixture.storage.log.length = 0;
+    return fixture;
+  }
+
+  const refused: Array<[string, string]> = [
+    [
+      'a folder other than the one of the file (the project folder)',
+      `${DIR}/orders.contracts.${STAMP}.bak.json`,
+    ],
+    ['a folder below the one of the file', `${SCHEMAS}/sub/orders.contracts.${STAMP}.bak.json`],
+    ['the copy of another schema of the project', `${SCHEMAS}/billing.contracts.${STAMP}.bak.json`],
+    [
+      'the copy of a file whose stem only starts like ours',
+      `${SCHEMAS}/orders-old.contracts.${STAMP}.bak.json`,
+    ],
+    ['a name that is not a copy name (notes.json)', `${SCHEMAS}/notes.json`],
+    ['a copy name without the stamp', `${SCHEMAS}/orders.contracts.bak.json`],
+    ['something in front of the stamp', `${SCHEMAS}/orders.contracts.x${STAMP}.bak.json`],
+    ['a stamp of the wrong shape', `${SCHEMAS}/orders.contracts.2026-12-18.bak.json`],
+    [
+      'a copy name with something after the extension',
+      `${SCHEMAS}/orders.contracts.${STAMP}.bak.json.txt`,
+    ],
+    ['a clash number that is not a number', `${SCHEMAS}/orders.contracts.${STAMP}-x.bak.json`],
+  ];
+
+  describe.each(refused)('saveContracts: %s', (_title, reuse) => {
+    it('is not read and not written: a copy of its own', async () => {
+      const { storage, project, schema } = await withLookalike(reuse);
+      const saved = await saveContracts(
+        storage,
+        project,
+        schema.id,
+        docOf(schema.id),
+        { kind: 'absent' },
+        later(reuse),
+      );
+      expect(saved).toMatchObject({ ok: true, value: { aside: fresh } });
+      expect(await storage.readText(fresh)).toBe('old');
+      expect(storage.log.filter((call) => call.path === reuse)).toEqual([]);
+      expect(await storage.readText(reuse)).toBe('old');
+    });
+  });
+
+  describe.each(refused)('setAsideContracts: %s', (_title, reuse) => {
+    it('is not read and not written: a copy of its own', async () => {
+      const { storage, project, schema } = await withLookalike(reuse);
+      const done = await setAsideContracts(storage, project, schema.id, later(reuse));
+      expect(done).toMatchObject({ ok: true, value: { aside: fresh } });
+      expect(await storage.readText(fresh)).toBe('old');
+      expect(storage.log.filter((call) => call.path === reuse)).toEqual([]);
+    });
+  });
+
+  it('a lookalike in the project folder after a real failure: the failed copy of C is not mistaken for it', async () => {
+    const { storage, project, schema, cPath } = await setup();
+    await put(storage, cPath, 'old');
+    storage.failOn('writeText', cPath);
+    const failed = await saveContracts(
+      storage,
+      project,
+      schema.id,
+      docOf(schema.id),
+      { kind: 'absent' },
+      at(T1),
+    );
+    expect(failed).toMatchObject({ ok: false, written: false, aside: own });
+    const saved = await saveContracts(
+      storage,
+      project,
+      schema.id,
+      docOf(schema.id),
+      { kind: 'absent' },
+      later(own),
+    );
+    expect(saved).toMatchObject({ ok: true, value: { aside: own } });
+    expect(await names(storage)).toContain(`orders.contracts.${STAMP}.bak.json`);
+    expect(
+      (await names(storage)).filter((name) => name.toLowerCase().endsWith('.bak.json')),
+    ).toHaveLength(1);
+  });
+
+  it.each([
+    ['upper case', `${SCHEMAS}/ORDERS.CONTRACTS.${STAMP}.BAK.JSON`],
+    ['a clash number', `${SCHEMAS}/orders.contracts.${STAMP}-2.bak.json`],
+    ['the stamp in lower case', `${SCHEMAS}/orders.contracts.${STAMP.toLowerCase()}.bak.json`],
+  ])('a copy of this file is accepted: %s', async (_title, reuse) => {
+    const { storage, project, schema } = await withLookalike(reuse);
+    const saved = await saveContracts(
+      storage,
+      project,
+      schema.id,
+      docOf(schema.id),
+      { kind: 'absent' },
+      later(reuse),
+    );
+    expect(saved).toMatchObject({ ok: true, value: { aside: reuse } });
+    expect(
+      (await names(storage)).filter((name) => name.toLowerCase().endsWith('.bak.json')),
+    ).toHaveLength(1);
+  });
+
+  it('setAsideContracts accepts the copy of this file as before', async () => {
+    const { storage, project, schema } = await withLookalike(own);
+    const done = await setAsideContracts(storage, project, schema.id, later(own));
+    expect(done).toMatchObject({ ok: true, value: { aside: own } });
+    expect(
+      (await names(storage)).filter((name) => name.toLowerCase().endsWith('.bak.json')),
+    ).toEqual([`orders.contracts.${STAMP}.bak.json`]);
+  });
+
+  it('a schema in a nested folder: its copy next to its file is accepted, the one in schemas/ is not', async () => {
+    const { storage, project, schema } = await setup();
+    const nested = withSchemas(project, [
+      { ...project.manifest.schemas[0]!, file: 'schemas/sub/orders.json' },
+    ]);
+    const nestedC = `${SCHEMAS}/sub/orders.contracts.json`;
+    const nestedCopy = `${SCHEMAS}/sub/orders.contracts.${STAMP}.bak.json`;
+    await storage.mkdir(`${SCHEMAS}/sub`);
+    await put(storage, nestedC, 'old');
+    await storage.writeBytes(nestedCopy, bytesOf('old'));
+    await storage.writeBytes(own, bytesOf('old'));
+    const wrong = await saveContracts(
+      storage,
+      nested,
+      schema.id,
+      docOf(schema.id),
+      { kind: 'absent' },
+      later(own),
+    );
+    expect(wrong).toMatchObject({
+      ok: true,
+      value: { aside: `${SCHEMAS}/sub/orders.contracts.20261218T102045Z.bak.json` },
+    });
+    await put(storage, nestedC, 'old');
+    const right = await saveContracts(
+      storage,
+      nested,
+      schema.id,
+      docOf(schema.id),
+      { kind: 'absent' },
+      later(nestedCopy),
+    );
+    expect(right).toMatchObject({ ok: true, value: { aside: nestedCopy } });
+  });
+});

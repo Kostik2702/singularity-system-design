@@ -1,0 +1,267 @@
+// SSD-603 (tester, T-full), check of SSD-602: `reuseAside` is kept only when it is a copy of THIS schema's contracts
+// file — in the folder of that file, named `<stem>.<YYYYMMDDTHHMMSSZ>[-n].bak.json` (without case) — and holds the
+// same bytes; any other path is neither read nor written and a copy of its own is made. Boundaries from the
+// criteria: the project folder, a neighbour folder, `..` and `//` in the path, the copy of another schema with the
+// same bytes, a nested schema, the name's case (accepted) and the folder's case, `-2` / `-10`, a stamp of 13 and 15
+// digits, lookalike names. On MemoryStorage and on the real file system (NodeFsAdapter in a temp folder). Oracles:
+// the criteria; files and bytes read past the product (storage.inner), calls on the reuse path from storage.log.
+import { promises as fs } from 'node:fs';
+import os from 'node:os';
+import nodePath from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { StorageAdapter } from '../../../src/storage/adapter';
+import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
+import {
+  contractsFileOf,
+  createProject,
+  createSchema,
+  isReservedContractsName,
+  saveContracts,
+  setAsideContracts,
+  type Project,
+} from '../../../src/storage/projects';
+import { serializeContracts } from '../../../src/storage/serialization';
+import { unwrap } from '../../../src/storage/testing/results';
+import { ScriptedStorage } from '../../../src/storage/testing/scripted-storage';
+import { NodeFsAdapter } from '../../storage/node-fs-adapter';
+import { docOf, http } from '../../editor/session-contracts/support';
+
+const BAK = /\.bak\.json$/i;
+// a stamp no clock of this file makes (the writes run at 2020-01-02 12:0x local time)
+const OLD = '20190101T000000Z';
+const at = (min: number) => () => new Date(2020, 0, 2, 12, min);
+const temps: string[] = [];
+
+afterEach(async () => {
+  for (const dir of temps.splice(0)) await fs.rm(dir, { recursive: true, force: true });
+});
+
+type Backend = 'memory' | 'disk';
+
+async function world(kind: Backend) {
+  let inner: StorageAdapter = new MemoryStorage();
+  let root = '';
+  if (kind === 'disk') {
+    root = await fs.mkdtemp(nodePath.join(os.tmpdir(), 'ssd603-'));
+    temps.push(root);
+    inner = new NodeFsAdapter();
+  }
+  const storage = new ScriptedStorage(inner);
+  let project: Project = unwrap(await createProject(storage, `${root}/p`, 'Chat', { now: at(0) }));
+  const alpha = unwrap(await createSchema(storage, project, 'Alpha', { now: at(0) }));
+  project = alpha.project;
+  const beta = unwrap(await createSchema(storage, project, 'Beta', { now: at(0) }));
+  project = beta.project;
+  const alphaFile = project.manifest.schemas.find((s) => s.id === alpha.schema.id)!.file;
+  const betaFile = project.manifest.schemas.find((s) => s.id === beta.schema.id)!.file;
+  const schemasDir = storage.join(project.dir, 'schemas');
+  const cPath = storage.join(project.dir, contractsFileOf(alphaFile));
+  // `<stem>` of the copies of Alpha's C and of Beta's C, as the criteria define it (the name of C without `.json`)
+  const stemOf = (file: string) =>
+    contractsFileOf(file).split('/').pop()!.slice(0, -'.json'.length);
+  const alphaStem = stemOf(alphaFile);
+  const betaStem = stemOf(betaFile);
+  // an unseen C (no base): any write of it sets it aside first
+  const C = serializeContracts(docOf(alpha.schema.id, { e1: [http('z')] }));
+  await storage.inner.writeText(cPath, C);
+  const baks = async (dir = schemasDir) =>
+    (await storage.inner.list(dir))
+      .map((e) => e.name)
+      .filter((n) => BAK.test(n))
+      .sort();
+  /** A file at `path` that holds the very bytes of C now. */
+  const lookalike = async (path: string) => {
+    await storage.inner.mkdir(path.slice(0, path.lastIndexOf('/')));
+    await storage.inner.writeText(path, C);
+  };
+  const callsOn = (path: string) => storage.log.filter((call) => call.path === path);
+  const save = (reuseAside: string | null, min = 5) =>
+    saveContracts(
+      storage,
+      project,
+      alpha.schema.id,
+      docOf(alpha.schema.id, { e1: [http('n1')] }),
+      { kind: 'absent' },
+      { now: at(min), reuseAside },
+    );
+  const setAside = (reuseAside: string | null, min = 5) =>
+    setAsideContracts(storage, project, alpha.schema.id, { now: at(min), reuseAside });
+  return {
+    storage,
+    project,
+    schemasDir,
+    cPath,
+    alphaStem,
+    betaStem,
+    C,
+    baks,
+    lookalike,
+    callsOn,
+    save,
+    setAside,
+  };
+}
+
+type World = Awaited<ReturnType<typeof world>>;
+const asideOf = (r: unknown): string | null =>
+  (r as { ok: boolean; value?: { aside: string | null } }).value?.aside ?? null;
+
+for (const kind of ['memory', 'disk'] as const) {
+  describe(`[${kind}] reuseAside is a copy of this schema's C (SSD-602 crit. 1)`, () => {
+    // ---- accepted: the path is kept, nothing new is written -------------------------------------------------
+    const accepted: Array<[string, (w: World) => string]> = [
+      ['AC1 own copy', (w) => `${w.schemasDir}/${w.alphaStem}.${OLD}.bak.json`],
+      ['AC2 own copy -2', (w) => `${w.schemasDir}/${w.alphaStem}.${OLD}-2.bak.json`],
+      ['AC3 own copy -10', (w) => `${w.schemasDir}/${w.alphaStem}.${OLD}-10.bak.json`],
+      [
+        'AC4 own copy, the name in upper case',
+        (w) => `${w.schemasDir}/${`${w.alphaStem}.${OLD}.bak.json`.toUpperCase()}`,
+      ],
+      [
+        'AC5 own copy, the stem in mixed case',
+        (w) =>
+          `${w.schemasDir}/${w.alphaStem[0]!.toUpperCase()}${w.alphaStem.slice(1)}.${OLD}.bak.json`,
+      ],
+    ];
+    for (const [title, pathOf] of accepted) {
+      it(`${title}: saveContracts and setAsideContracts keep it, one copy`, async () => {
+        for (const op of ['save', 'setAside'] as const) {
+          const w = await world(kind);
+          const reuse = pathOf(w);
+          await w.lookalike(reuse);
+          const r = await w[op](reuse);
+          expect(r.ok).toBe(true);
+          expect(asideOf(r)).toBe(reuse);
+          expect(await w.baks()).toEqual([reuse.split('/').pop()]);
+          expect(await w.storage.inner.readText(reuse)).toBe(w.C);
+          expect(w.callsOn(reuse).filter((c) => c.op !== 'readBytes')).toEqual([]);
+        }
+      });
+    }
+
+    // ---- refused: a copy of its own, the reuse path neither read nor written -------------------------------
+    const refused: Array<[string, (w: World) => string]> = [
+      ['RF1 the project folder (RU6)', (w) => `${w.project.dir}/${w.alphaStem}.${OLD}.bak.json`],
+      ['RF2 a neighbour folder', (w) => `${w.project.dir}/other/${w.alphaStem}.${OLD}.bak.json`],
+      ['RF3 a folder below', (w) => `${w.schemasDir}/sub/${w.alphaStem}.${OLD}.bak.json`],
+      ['RF4 `..` that leads out', (w) => `${w.schemasDir}/../${w.alphaStem}.${OLD}.bak.json`],
+      [
+        'RF5 the copy of another schema (Beta)',
+        (w) => `${w.schemasDir}/${w.betaStem}.${OLD}.bak.json`,
+      ],
+      ['RF6 notes.json in the same folder', (w) => `${w.schemasDir}/notes.json`],
+      [
+        'RF7 a 13-digit stamp',
+        (w) => `${w.schemasDir}/${w.alphaStem}.${OLD.replace('T', '')}.bak.json`,
+      ],
+      [
+        'RF8 a 15-digit stamp',
+        (w) => `${w.schemasDir}/${w.alphaStem}.${OLD.replace('T000000', 'T0000000')}.bak.json`,
+      ],
+      ['RF9 an empty clash number', (w) => `${w.schemasDir}/${w.alphaStem}.${OLD}-.bak.json`],
+      [
+        'RF10 a stem that only ends like ours',
+        (w) => `${w.schemasDir}/x${w.alphaStem}.${OLD}.bak.json`,
+      ],
+      ['RF11 the contracts file C itself', (w) => w.cPath],
+      ['RF12 a relative path', (w) => `schemas/${w.alphaStem}.${OLD}.bak.json`],
+    ];
+    for (const [title, pathOf] of refused) {
+      it(`${title}: refused by saveContracts and setAsideContracts`, async () => {
+        for (const op of ['save', 'setAside'] as const) {
+          const w = await world(kind);
+          const reuse = pathOf(w);
+          const isC = reuse === w.cPath;
+          if (!isC && !reuse.startsWith('schemas/')) await w.lookalike(reuse);
+          w.storage.log.length = 0;
+          const r = await w[op](reuse);
+          expect(r.ok).toBe(true);
+          const aside = asideOf(r)!;
+          expect(aside).not.toBe(reuse);
+          expect(aside.startsWith(`${w.schemasDir}/${w.alphaStem}.`)).toBe(true);
+          expect(await w.storage.inner.readText(aside)).toBe(w.C);
+          expect(w.callsOn(reuse).filter(() => !isC)).toEqual([]);
+          if (!isC && !reuse.startsWith('schemas/'))
+            expect(await w.storage.inner.readText(reuse)).toBe(w.C);
+        }
+      });
+    }
+
+    it('RF13 `//` and `/x/..` that point at the own copy: refused, a second copy, the first untouched', async () => {
+      for (const form of ['//', '/x/../'] as const) {
+        const w = await world(kind);
+        const name = `${w.alphaStem}.${OLD}.bak.json`;
+        await w.lookalike(`${w.schemasDir}/${name}`);
+        await w.storage.inner.mkdir(`${w.schemasDir}/x`);
+        const reuse = `${w.schemasDir}${form}${name}`;
+        w.storage.log.length = 0;
+        const r = await w.save(reuse);
+        expect(asideOf(r)).not.toBe(reuse);
+        expect(await w.baks()).toHaveLength(2);
+        expect(w.callsOn(reuse)).toEqual([]);
+        expect(await w.storage.inner.readText(`${w.schemasDir}/${name}`)).toBe(w.C);
+      }
+    });
+
+    it('RF14 the folder in another case: refused (a second copy, the first untouched — no loss)', async () => {
+      const w = await world(kind);
+      const name = `${w.alphaStem}.${OLD}.bak.json`;
+      await w.lookalike(`${w.schemasDir}/${name}`);
+      const reuse = `${w.project.dir}/SCHEMAS/${name}`;
+      w.storage.log.length = 0;
+      const r = await w.save(reuse);
+      expect(r.ok).toBe(true);
+      expect(asideOf(r)).not.toBe(reuse);
+      expect(await w.baks()).toHaveLength(2);
+      expect(w.callsOn(reuse)).toEqual([]);
+      expect(await w.storage.inner.readText(`${w.schemasDir}/${name}`)).toBe(w.C);
+    });
+
+    it('RF15 idempotent refusal: two repeats with the copy of Beta, two own copies, Beta untouched', async () => {
+      const w = await world(kind);
+      const beta = `${w.schemasDir}/${w.betaStem}.${OLD}.bak.json`;
+      await w.lookalike(beta);
+      const first = asideOf(await w.setAside(beta, 5));
+      await w.storage.inner.writeText(w.cPath, w.C);
+      const second = asideOf(await w.setAside(beta, 5));
+      expect(first).not.toBe(second);
+      expect([first, second].every((p) => p!.includes(`/${w.alphaStem}.`))).toBe(true);
+      expect(w.callsOn(beta)).toEqual([]);
+      expect(await w.storage.inner.readText(beta)).toBe(w.C);
+    });
+
+    it('RF16 own copy, other bytes: refused as before (regression)', async () => {
+      const w = await world(kind);
+      const own = `${w.schemasDir}/${w.alphaStem}.${OLD}.bak.json`;
+      await w.storage.inner.writeText(own, `${w.C} `);
+      const r = await w.save(own);
+      expect(asideOf(r)).not.toBe(own);
+      expect(await w.storage.inner.readText(own)).toBe(`${w.C} `);
+    });
+  });
+}
+
+// The rule of the copy name lives in three places (freeAsidePath, ASIDE_TAIL, contracts-sweep ASIDE_NAME). For the
+// names freeAsidePath can make (stamp as compactStamp writes it, -n with n >= 2) they must agree: reuse keeps the
+// name and the sweep keeps it reserved.
+describe('C1 the name rule of reuse and of the sweep agree on the names freeAsidePath makes', () => {
+  for (const tail of ['', '-2', '-10', '-123']) {
+    it(`C1 ${tail || 'no clash number'}`, async () => {
+      const w = await world('memory');
+      const name = `${w.alphaStem}.${OLD}${tail}.bak.json`;
+      await w.lookalike(`${w.schemasDir}/${name}`);
+      expect(asideOf(await w.save(`${w.schemasDir}/${name}`))).toBe(`${w.schemasDir}/${name}`);
+      expect(isReservedContractsName(name)).toBe(true);
+    });
+  }
+  it('C1 a real copy made by a failed write is kept on the repeat and reserved for the sweep', async () => {
+    const w = await world('memory');
+    w.storage.failOn('writeText', (p) => p === w.cPath, 1);
+    const failed = await w.save(null, 1);
+    const made = (failed as { aside: string | null }).aside!;
+    expect(made).toBeTruthy();
+    expect(isReservedContractsName(made.split('/').pop()!)).toBe(true);
+    expect(asideOf(await w.save(made, 2))).toBe(made);
+    expect(await w.baks()).toHaveLength(1);
+  });
+});
