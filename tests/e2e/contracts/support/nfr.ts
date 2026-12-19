@@ -101,6 +101,10 @@ export async function calibrateClean(
     const cleanCdp = await clean.context().newCDPSession(clean);
     const machine = await calibrate(clean, cleanCdp, options);
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: machine.applied });
+    // отдельная строка: по журналу видно, что калибровка шла на чистой странице (SSD-609, находка SSD-629)
+    console.log(
+      `calibration clean label=${options.label ?? 'NFR'} ref=${Math.round(machine.referenceMs)} chosen=${machine.chosen.toFixed(2)} applied=${machine.applied}`,
+    );
     return machine;
   } finally {
     await clean.close();

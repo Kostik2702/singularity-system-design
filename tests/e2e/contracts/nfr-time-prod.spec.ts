@@ -1,0 +1,113 @@
+// SSD-609 (CT-T7b): NFR-21б — автосохранение правки контракта на PERF500-C, production-сборка веба
+// (playwright.nfr-prod.config.ts: vite build + vite preview, порт 1489; в dev не замеряется — решение владельца 18.12.2026).
+// Оператор — решение владельца 19.12.2026 (лента SSD-480/SSD-609): самая длинная задача за окно записи, p95 по ≥ 20
+// прогонам ≤ 50 мс (×4); busy окна — медиана ≤ 300 мс; максимум печатается для сведения. Окно записи — от правки
+// («Saving», data-state=dirty) до «Saved» плюс два кадра. Журнал ручки: пишется C, файл схемы S — нет.
+// HEAVY1 (500 контрактов на одной связи, SSD-517 F4) — тот же замер без порога: владелец его не задал, только числа.
+import { expect, test, type Page } from '@playwright/test';
+import {
+  WARMUP,
+  calibrateClean,
+  median,
+  measure,
+  openCdp,
+  putPair,
+  takeLog,
+  type FixtureName,
+} from './support/nfr';
+import { box, editor, rows, saveStatus, saved } from '../../fixtures/contracts/two-files';
+import { tid } from '../editor/support';
+
+test.use({ locale: 'en-US', actionTimeout: 30_000, navigationTimeout: 30_000 });
+
+/** Прогонов записи в серии (оператор владельца: ≥ 20). */
+const RUNS_21B = 20;
+const LIMIT = { longest: 50, busy: 300 } as const;
+
+test.beforeEach(() => {
+  // основной playwright.config.ts (dev-сервер) тоже видит этот файл: там замер не годится, вердикт — только в prod
+  test.skip(
+    test.info().project.name !== 'nfr-prod',
+    'NFR-21б — только на production-сборке: npx playwright test -c playwright.nfr-prod.config.ts',
+  );
+  test.setTimeout(900_000);
+});
+
+/** p95 по ближайшему рангу: ceil(0,95·n)-е значение по возрастанию (при n = 20 — 19-е). */
+const p95 = (xs: number[]): number => {
+  const s = [...xs].sort((a, b) => a - b);
+  return s[Math.max(Math.ceil(0.95 * s.length) - 1, 0)] ?? 0;
+};
+
+type Runs = { longest: number[]; busy: number[]; wall: number[]; stretch: number };
+
+/**
+ * `RUNS_21B` записей правки контракта (поле «Behavior» первого контракта связи e_000) после прогрева: самая длинная
+ * задача, busy и стена окна записи каждой; в каждом прогоне журнал — записан C, не записан S.
+ */
+async function writeRuns(page: Page, fixture: FixtureName, count: number): Promise<Runs> {
+  const placed = await putPair(page, fixture);
+  expect(
+    await page.evaluate(() => document.querySelector('script[src*="/@vite/client"]') === null),
+    'страница из production-сборки (нет клиента dev-сервера Vite)',
+  ).toBe(true);
+  await saved(page);
+  await page.locator('[data-testid=canvas-node][data-node-id="n_000"]').dispatchEvent('click');
+  await page.locator('[data-testid=inspector-edge-row][data-edge-id="e_000"]').click();
+  await expect(tid(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
+  await tid(page, 'contracts-entry').click();
+  await expect(tid(page, 'contracts-placeholder')).toHaveCount(0);
+  await expect(rows(page)).toHaveCount(count);
+  await rows(page).first().locator('[data-row-key]').click();
+  await page.getByRole('button', { name: 'Edit' }).click();
+  const cdp = await openCdp(page);
+  const machine = await calibrateClean(page, cdp, { label: 'NFR-21b' });
+  const out: Runs = { longest: [], busy: [], wall: [], stretch: machine.stretch };
+  for (let k = 0; k < WARMUP + RUNS_21B; k++) {
+    await takeLog(page);
+    await box(editor(page), 'Behavior').fill(`NFR-21b ${fixture} run ${k}`);
+    await expect(saveStatus(page)).toHaveAttribute('data-state', 'dirty');
+    const s = await measure(page, cdp, () => saved(page));
+    const writes = (await takeLog(page)).filter((e) => e.op === 'writeText').map((e) => e.path);
+    expect(writes, `NFR-21б ${fixture}: записан файл контрактов`).toContain(placed.contractsPath);
+    expect(writes, `NFR-21б ${fixture}: файл схемы не пишется`).not.toContain(placed.schemaPath);
+    console.log(
+      `NFR-21b ${fixture} k=${k}${k < WARMUP ? ' warm' : ''} longest=${Math.round(s.longest)} busy=${Math.round(s.busy)} wall=${s.ms} longs=${JSON.stringify(s.longs.map(Math.round))} writes=${JSON.stringify(writes)}`,
+    );
+    if (k < WARMUP) continue;
+    out.longest.push(s.longest);
+    out.busy.push(s.busy);
+    out.wall.push(s.ms);
+  }
+  console.log(
+    `NFR-21b ${fixture} summary longest=${JSON.stringify(out.longest.map(Math.round))} p95=${Math.round(p95(out.longest))} max=${Math.round(Math.max(...out.longest))} busy=${JSON.stringify(out.busy.map(Math.round))} median=${Math.round(median(out.busy))} max=${Math.round(Math.max(...out.busy))} stretch=${machine.stretch.toFixed(2)}`,
+  );
+  return out;
+}
+
+test('NFR-21б правка контракта на PERF500-C (prod): самая длинная задача за окно записи, p95 по 20 прогонам ≤ 50 мс', async ({
+  page,
+}) => {
+  const r = await writeRuns(page, 'PERF500-C', 5);
+  expect(r.longest.length).toBeGreaterThanOrEqual(20);
+  expect(p95(r.longest), 'NFR-21б p95 самой длинной задачи, мс').toBeLessThanOrEqual(
+    LIMIT.longest * r.stretch,
+  );
+});
+
+test('NFR-21б правка контракта на PERF500-C (prod): busy окна записи, медиана по 20 прогонам ≤ 300 мс', async ({
+  page,
+}) => {
+  const r = await writeRuns(page, 'PERF500-C', 5);
+  expect(r.busy.length).toBeGreaterThanOrEqual(20);
+  expect(median(r.busy), 'NFR-21б busy окна записи, медиана, мс').toBeLessThanOrEqual(
+    LIMIT.busy * r.stretch,
+  );
+});
+
+test('NFR-21б замер HEAVY1 (500 контрактов на одной связи, prod): числа без порога, пишется только C', async ({
+  page,
+}) => {
+  const r = await writeRuns(page, 'HEAVY1', 500);
+  expect(r.longest.length).toBeGreaterThanOrEqual(20);
+});

@@ -1,0 +1,321 @@
+// SSD-609 (CT-T7b): пороги времени переходов вида контрактов, NFR-04 (architecture.md §5.1 «Под Б», методика §5.3) на
+// PERF500-C (tests/fixtures/performance/generate-contracts.ts). Мера перехода — от нажатия до элемента цели на экране
+// плюс два кадра rAF (в странице: `timeTo`; Node-сторона с опросом expect даёт ступени 100 мс), калибровка ×4, прогрев плюс медиана пяти, вторая серия при выходе за порог (`verdict`).
+// Вход с чтением и без чтения — отдельные серии; какая из них идёт, подтверждает журнал ручки хранилища (чтение C есть /
+// чтения C нет) в каждом замере. Цепочка меряется при удержанном документе (как «повторный вход», вопрос в отчёте SSD-609).
+import { expect, test, type CDPSession, type Page } from '@playwright/test';
+import {
+  busyMs,
+  calibrateClean,
+  openCdp,
+  putPair,
+  runSeries,
+  startLongTasks,
+  stopLongTasks,
+  takeLog,
+  verdict,
+  type Machine,
+  type Placed,
+} from './support/nfr';
+import { box, editor, rows, saved } from '../../fixtures/contracts/two-files';
+import { edges, nodes, tid } from '../editor/support';
+
+/** Цель перехода: селекторы с числом элементов (null — хотя бы один) и селекторы, которых быть не должно. */
+type Target = { all: [string, number | null][]; none?: string[] };
+
+/**
+ * Переход «нажатие → элемент цели на экране + два кадра» (§5.3), меряется В СТРАНИЦЕ: отсчёт — событие click
+ * (перехват на document), конец — первый кадр, в котором цель в DOM, плюс два rAF. Так в число не входят
+ * проверки действия Playwright и шаг опроса `expect` (100–1000 мс). busy и длинные задачи — за то же окно (CDP).
+ */
+async function timeTo(
+  page: Page,
+  cdp: CDPSession,
+  target: Target,
+  trigger: () => Promise<void>,
+): Promise<{ ms: number; busy: number; longest: number }> {
+  await page.evaluate((t) => {
+    const w = window as unknown as { __nfrDone?: Promise<number> };
+    const ok = () =>
+      t.all.every(([sel, n]) => {
+        const k = document.querySelectorAll(sel).length;
+        return n === null ? k > 0 : k === n;
+      }) && (t.none ?? []).every((sel) => document.querySelector(sel) === null);
+    w.__nfrDone = new Promise<number>((resolve) => {
+      const start = () => {
+        const t0 = performance.now();
+        const tick = () => {
+          if (ok())
+            requestAnimationFrame(() =>
+              requestAnimationFrame(() => resolve(performance.now() - t0)),
+            );
+          else requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      };
+      document.addEventListener('click', start, { capture: true, once: true });
+    });
+  }, target);
+  await startLongTasks(page);
+  const b0 = await busyMs(cdp);
+  await trigger();
+  const ms = await page.evaluate(
+    () => (window as unknown as { __nfrDone: Promise<number> }).__nfrDone,
+  );
+  const busy = (await busyMs(cdp)) - b0;
+  const longs = await stopLongTasks(page, 'keep');
+  return { ms: Math.round(ms), busy, longest: longs.length === 0 ? 0 : Math.max(...longs) };
+}
+
+test.use({ locale: 'en-US', actionTimeout: 30_000, navigationTimeout: 30_000 });
+
+const NODES = 500;
+const EDGES = 700;
+/** Связь e_000 (n_000 → n_001, HTTP): 5 контрактов в PERF500-C. */
+const EDGE = { node: 'n_000', edge: 'e_000', rows: 5 };
+/** Цепочка через очередь n_046: e_045 (n_046 → n_047) и e_501 (n_021 → n_046), обе Async (big-500-700.schema.json). */
+const CHAIN = { queue: 'n_046', first: 'e_045', second: 'e_501' };
+
+/** Пороги NFR-04 «Под Б», мс при ×4. */
+const LIMIT = { read: 400, noRead: 200, detail: 100, back: 100, chain: 200 } as const;
+
+/** Узел вне видимой части листа выделяется событием click (React Flow слушает click на узле), связь — строкой панели. */
+async function selectEdge(page: Page, node: string, edge: string): Promise<void> {
+  await page.locator(`[data-testid=canvas-node][data-node-id="${node}"]`).dispatchEvent('click');
+  await page.locator(`[data-testid=inspector-edge-row][data-edge-id="${edge}"]`).click();
+  await expect(tid(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
+}
+
+/** Две связи цепочки: первая — строкой панели узла-очереди, вторая — щелчком при зажатом Shift (multiSelectionKeyCode). */
+async function selectChain(page: Page): Promise<void> {
+  await selectEdge(page, CHAIN.queue, CHAIN.first);
+  await page.keyboard.down('Shift');
+  await page
+    .locator(`[data-testid=canvas-edge][data-edge-id="${CHAIN.second}"]`)
+    .dispatchEvent('click');
+  await page.keyboard.up('Shift');
+  await expect(page.locator('[data-testid=canvas-edge][data-selected=true]')).toHaveCount(2);
+}
+
+/** Вид контрактов показан полностью: нет плейсхолдера загрузки, строк выборки `count`. */
+async function viewReady(page: Page, count: number): Promise<void> {
+  await expect(tid(page, 'contracts-view')).toBeVisible();
+  await expect(tid(page, 'contracts-placeholder')).toHaveCount(0);
+  await expect(rows(page)).toHaveCount(count);
+}
+
+async function backToSchema(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Back to schema' }).click();
+  await expect(nodes(page)).toHaveCount(NODES, { timeout: 30_000 });
+  await expect(edges(page)).toHaveCount(EDGES, { timeout: 30_000 });
+}
+
+const readsOfC = (placed: Placed, log: { op: string; path: string }[]): number =>
+  log.filter((e) => e.op === 'readText' && e.path === placed.contractsPath).length;
+
+/** Правка контракта, удерживающая документ (§5.3: «без чтения» предваряется правкой); после записи — к схеме. */
+async function holdDocument(page: Page): Promise<void> {
+  await selectEdge(page, EDGE.node, EDGE.edge);
+  await tid(page, 'contracts-entry').click();
+  await viewReady(page, EDGE.rows);
+  await rows(page).first().locator('[data-row-key]').click();
+  await page.getByRole('button', { name: 'Edit' }).click();
+  await box(editor(page), 'Behavior').fill('NFR-04 held');
+  await saved(page);
+  await page.getByRole('button', { name: 'Done' }).click();
+  await page.getByRole('button', { name: 'Back to list' }).click();
+  await expect(rows(page)).toHaveCount(5);
+  await backToSchema(page);
+}
+
+let PLACED: Placed;
+let CDP: CDPSession;
+let MACHINE: Machine;
+
+test.beforeEach(async ({ page }) => {
+  // абсолютный порог: вердикт только на production-сборке (решение владельца, лента SSD-609 18:37)
+  test.skip(
+    test.info().project.name !== 'nfr-prod',
+    'абсолютный порог — только на production-сборке: npx playwright test -c playwright.nfr-prod.config.ts',
+  );
+  test.setTimeout(600_000);
+  PLACED = await putPair(page, 'PERF500-C');
+  await saved(page);
+  CDP = await openCdp(page);
+  MACHINE = await calibrateClean(page, CDP, { label: 'NFR-04' });
+});
+
+function print(name: string, n: number, warm: number[], values: number[]): number[] {
+  console.log(
+    `NFR-04 ${name} series=${n} warm=${JSON.stringify(warm)} values=${JSON.stringify(values)}`,
+  );
+  return values;
+}
+
+const VIEW: Target = {
+  all: [
+    ['[data-testid=contracts-view]', null],
+    ['[data-testid=contract-row]', EDGE.rows],
+  ],
+  none: ['[data-testid=contracts-placeholder]'],
+};
+const DETAIL: Target = { all: [['[data-testid=contract-detail]', null]] };
+const LIST: Target = {
+  all: [['[data-testid=contract-row]', EDGE.rows]],
+  none: ['[data-testid=contract-detail]'],
+};
+const CHAIN_VIEW: Target = {
+  all: [
+    ['[data-testid=contracts-view]', null],
+    ['[data-testid=contracts-sides]', null],
+  ],
+  none: ['[data-testid=contracts-placeholder]'],
+};
+
+const entry = (page: Page) => tid(page, 'contracts-entry').click();
+
+test('NFR-04 вход с чтением файла C (первый за сессию схемы или после отпускания) ≤ 400 мс на PERF500-C', async ({
+  page,
+}) => {
+  const series = async (n: number) => {
+    const { warm, values } = await runSeries(async () => {
+      await selectEdge(page, EDGE.node, EDGE.edge);
+      await takeLog(page);
+      const s = await timeTo(page, CDP, VIEW, () => entry(page));
+      await viewReady(page, EDGE.rows);
+      expect(readsOfC(PLACED, await takeLog(page)), 'вход читает файл C').toBeGreaterThan(0);
+      // без правок возврат отпускает C: следующий вход снова с чтением
+      await backToSchema(page);
+      return s.ms;
+    });
+    return print('read', n, warm, values);
+  };
+  await verdict({
+    page,
+    cdp: CDP,
+    machine: MACHINE,
+    name: 'read',
+    label: 'NFR-04',
+    limit: LIMIT.read,
+    what: 'NFR-04 вход с чтением, медиана, мс',
+    series,
+  });
+});
+
+test('NFR-04 вход без чтения файла (документ удержан правкой) ≤ 200 мс на PERF500-C', async ({
+  page,
+}) => {
+  await holdDocument(page);
+  const series = async (n: number) => {
+    const { warm, values } = await runSeries(async () => {
+      await selectEdge(page, EDGE.node, EDGE.edge);
+      await takeLog(page);
+      const s = await timeTo(page, CDP, VIEW, () => entry(page));
+      await viewReady(page, EDGE.rows);
+      expect(readsOfC(PLACED, await takeLog(page)), 'вход без чтения C').toBe(0);
+      await backToSchema(page);
+      return s.ms;
+    });
+    return print('no-read', n, warm, values);
+  };
+  await verdict({
+    page,
+    cdp: CDP,
+    machine: MACHINE,
+    name: 'no-read',
+    label: 'NFR-04',
+    limit: LIMIT.noRead,
+    what: 'NFR-04 вход без чтения, медиана, мс',
+    series,
+  });
+});
+
+test('NFR-04 деталь контракта ≤ 100 мс на PERF500-C', async ({ page }) => {
+  await selectEdge(page, EDGE.node, EDGE.edge);
+  await entry(page);
+  await viewReady(page, EDGE.rows);
+  const series = async (n: number) => {
+    const { warm, values } = await runSeries(async (k) => {
+      const s = await timeTo(page, CDP, DETAIL, () =>
+        rows(page)
+          .nth(k % EDGE.rows)
+          .locator('[data-row-key]')
+          .click(),
+      );
+      await expect(tid(page, 'contract-detail')).toBeVisible();
+      await page.getByRole('button', { name: 'Back to list' }).click();
+      await expect(rows(page)).toHaveCount(EDGE.rows);
+      return s.ms;
+    });
+    return print('detail', n, warm, values);
+  };
+  await verdict({
+    page,
+    cdp: CDP,
+    machine: MACHINE,
+    name: 'detail',
+    label: 'NFR-04',
+    limit: LIMIT.detail,
+    what: 'NFR-04 деталь, медиана, мс',
+    series,
+  });
+});
+
+test('NFR-04 деталь → список ≤ 100 мс на PERF500-C', async ({ page }) => {
+  await selectEdge(page, EDGE.node, EDGE.edge);
+  await entry(page);
+  await viewReady(page, EDGE.rows);
+  const series = async (n: number) => {
+    const { warm, values } = await runSeries(async (k) => {
+      await rows(page)
+        .nth(k % EDGE.rows)
+        .locator('[data-row-key]')
+        .click();
+      await expect(tid(page, 'contract-detail')).toBeVisible();
+      const s = await timeTo(page, CDP, LIST, () =>
+        page.getByRole('button', { name: 'Back to list' }).click(),
+      );
+      await expect(rows(page)).toHaveCount(EDGE.rows);
+      return s.ms;
+    });
+    return print('back-to-list', n, warm, values);
+  };
+  await verdict({
+    page,
+    cdp: CDP,
+    machine: MACHINE,
+    name: 'back-to-list',
+    label: 'NFR-04',
+    limit: LIMIT.back,
+    what: 'NFR-04 деталь → список, медиана, мс',
+    series,
+  });
+});
+
+test('NFR-04 вход в цепочку через очередь ≤ 200 мс на PERF500-C (документ удержан)', async ({
+  page,
+}) => {
+  await holdDocument(page);
+  const series = async (n: number) => {
+    const { warm, values } = await runSeries(async () => {
+      await selectChain(page);
+      await takeLog(page);
+      const s = await timeTo(page, CDP, CHAIN_VIEW, () => entry(page));
+      await expect(tid(page, 'contracts-sides')).toBeVisible();
+      expect(readsOfC(PLACED, await takeLog(page)), 'вход в цепочку без чтения C').toBe(0);
+      await backToSchema(page);
+      return s.ms;
+    });
+    return print('chain', n, warm, values);
+  };
+  await verdict({
+    page,
+    cdp: CDP,
+    machine: MACHINE,
+    name: 'chain',
+    label: 'NFR-04',
+    limit: LIMIT.chain,
+    what: 'NFR-04 цепочка, медиана, мс',
+    series,
+  });
+});
