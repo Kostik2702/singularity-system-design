@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
-import { useTranslation } from '../../i18n';
+import { CONTRACTS_NS, useTranslation } from '../../i18n';
 import type { SchemaFile } from '../../model';
-import type { Project } from '../../storage/projects';
+import type { ContractsFile } from '../../model/contracts';
+import type { Project, ProjectResult } from '../../storage/projects';
 import { Button } from '../../ui/components/button';
 import { Dialog } from '../../ui/components/dialog';
 import { Icon } from '../../ui/components/icon';
@@ -25,6 +26,8 @@ export interface ExportDialogProps {
   schema: SchemaFile;
   /** Draws a schema as a picture. Default: the real sheet drawn off screen; tests pass their own. */
   renderer?: SheetRenderer;
+  /** Markdown: the contracts of `schema` from the session (`Session.contracts.readForExport`); see `runExport`. */
+  readContracts?: () => Promise<ProjectResult<ContractsFile | null>>;
 }
 
 const SCOPES: ExportScope[] = ['currentDiagram', 'wholeProject'];
@@ -38,6 +41,7 @@ export function ExportDialog({
   project,
   schema,
   renderer = domSheetRenderer,
+  readContracts,
 }: ExportDialogProps) {
   const { t } = useTranslation();
   const { storage, platform, settings, updateSettings } = useAppContext();
@@ -88,7 +92,17 @@ export function ExportDialog({
     setError(null);
     try {
       setFiles(
-        await runExport({ storage, project, schema, scope, format, folder, labels, renderer }),
+        await runExport({
+          storage,
+          project,
+          schema,
+          scope,
+          format,
+          folder,
+          labels,
+          renderer,
+          readContracts,
+        }),
       );
     } catch (cause) {
       setError(cause);
@@ -105,6 +119,14 @@ export function ExportDialog({
   };
 
   const failure = (cause: unknown): string => {
+    if (cause instanceof ExportError && cause.contracts !== undefined) {
+      const blocked = t('exportBlocked', {
+        ns: CONTRACTS_NS,
+        schema: cause.contracts.schemaName,
+        path: cause.path,
+      });
+      return `${t('export.result.failure')} ${blocked}`;
+    }
     if (cause instanceof ExportError && cause.kind !== 'render') {
       return `${t('export.result.failure')} ${failedPathText(t, cause.kind, cause.path)}`;
     }

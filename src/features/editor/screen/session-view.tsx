@@ -421,6 +421,7 @@ function SchemaBranch({
             project={project}
             store={store}
             schemaName={schemaName}
+            readContracts={session.contracts.readForExport}
           />
         </>
       }

@@ -175,6 +175,7 @@ function ContractsFrame({
             project={project}
             store={store}
             schemaName={name}
+            readContracts={session.contracts.readForExport}
           />
         </>
       }

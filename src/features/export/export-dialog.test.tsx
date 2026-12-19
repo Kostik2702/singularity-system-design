@@ -1,3 +1,4 @@
+import type { ComponentProps } from 'react';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -99,6 +100,7 @@ interface Options {
   empty?: boolean;
   /** Which project of a shared storage; the default makes a new storage and a new project. */
   name?: string;
+  readContracts?: ComponentProps<typeof ExportDialog>['readContracts'];
 }
 
 async function setup({
@@ -106,6 +108,7 @@ async function setup({
   renderer = fakeRenderer,
   empty = false,
   name = 'Chat',
+  readContracts,
 }: Options = {}) {
   const storage = new MemoryStorage();
   await storage.mkdir('/cfg');
@@ -117,7 +120,14 @@ async function setup({
   const value = await appContext(storage, pick);
   render(
     <AppContextProvider value={value}>
-      <ExportDialog open onClose={onClose} project={project} schema={schema} renderer={renderer} />
+      <ExportDialog
+        open
+        onClose={onClose}
+        project={project}
+        schema={schema}
+        renderer={renderer}
+        readContracts={readContracts}
+      />
     </AppContextProvider>,
   );
   return {
@@ -488,6 +498,62 @@ describe('ExportDialog', () => {
       expect(listed()).toEqual([`${stems(project)[0]}.md`]);
       expect(screen.queryByTestId('export-error')).toBeNull();
     });
+  });
+});
+
+describe('ExportDialog and the contracts', () => {
+  const path = '/projects/chat/schemas/overview.contracts.json';
+
+  it('S-17.11: an unreadable file of contracts is an error with the schema and the path, and no file', async () => {
+    const readContracts = vi.fn(async () => ({
+      ok: false as const,
+      error: { code: 'corrupt' as const, path },
+    }));
+    const { storage, user, onClose, dir } = await setup({ readContracts });
+    await user.click(screen.getByTestId('export-run'));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe(
+      `Export failed. The contracts of “Overview” could not be read: ${path}. Open this schema's contracts to see why.`,
+    );
+    expect(await storage.exists(dir)).toBe(false);
+    expect(screen.queryByTestId('export-success')).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('S-17.14: pictures are made though the file of contracts is unreadable, and it is not asked for', async () => {
+    const readContracts = vi.fn(async () => ({
+      ok: false as const,
+      error: { code: 'corrupt' as const, path },
+    }));
+    const { user } = await setup({ readContracts });
+    await user.click(screen.getByTestId('export-format-png'));
+    await user.click(screen.getByTestId('export-run'));
+    await screen.findByTestId('export-success');
+    expect(screen.queryByTestId('export-error')).toBeNull();
+    expect(readContracts).not.toHaveBeenCalled();
+  });
+
+  it('writes the section of the contracts the session lends, in the language of the interface', async () => {
+    const readContracts = vi.fn(async () => ({
+      ok: true as const,
+      value: {
+        formatVersion: 1 as const,
+        schemaId: 'x',
+        edges: {
+          [sampleSchema().edges[0]?.id ?? '']: [
+            { id: 'c1', form: 'generic', title: 'Open title', description: 'text' },
+          ],
+        },
+      },
+    }));
+    const { storage, user, dir } = await setup({ readContracts });
+    await user.click(screen.getByTestId('export-run'));
+    await screen.findByTestId('export-success');
+    expect(readContracts).toHaveBeenCalledTimes(1);
+    const text = await storage.readText(`${dir}/overview.md`);
+    expect(text).toContain('## Contracts');
+    expect(text).toContain('Open title');
   });
 });
 
