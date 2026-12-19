@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StorageError } from '../../errors';
 import { codeOf } from '../../testing/results';
 import { describeStorageContract } from '../contract';
+import { SLICED_ABOVE_CHARS } from '../encode-sliced';
 import { MemoryStorage } from './memory-storage';
 
 describeStorageContract('MemoryStorage', async () => {
@@ -646,5 +647,87 @@ describe('MemoryStorage log', () => {
     storage.startLog();
     await codeOf(storage.readText('/missing'));
     expect(storage.takeLog()).toEqual([{ op: 'readText', path: '/missing' }]);
+  });
+});
+
+describe('MemoryStorage: a long text (NFR-21b)', () => {
+  // 12 Mi characters of 2 and 3 bytes: the encoding of it is longer than one slice (ASCII alone is too quick)
+  const long = 'я€'.repeat(6 << 20);
+
+  /** True when a timer of the page ran while `write` was pending: the main thread was given back in between. */
+  async function threadGivenBack(write: () => Promise<void>): Promise<boolean> {
+    let done = false;
+    let ran = false;
+    setTimeout(() => {
+      ran = !done;
+    }, 0);
+    await write();
+    done = true;
+    return ran;
+  }
+
+  it('gives the main thread back while a long text is encoded, never for a short one', async () => {
+    const storage = new MemoryStorage();
+    expect(await threadGivenBack(() => storage.writeText('/long.txt', long))).toBe(true);
+    const short = 'x'.repeat(SLICED_ABOVE_CHARS);
+    expect(await threadGivenBack(() => storage.writeText('/short.txt', short))).toBe(false);
+    expect(await storage.readText('/long.txt')).toBe(long);
+    expect(await storage.readText('/short.txt')).toBe(short);
+  });
+
+  it('two writes of one path, the long one first: the second stays on the disk', async () => {
+    const storage = new MemoryStorage();
+    await Promise.all([storage.writeText('/f.txt', long), storage.writeText('/f.txt', 'second')]);
+    expect(await storage.readText('/f.txt')).toBe('second');
+  });
+
+  it('the short one first, the long one second: the long one stays', async () => {
+    const storage = new MemoryStorage();
+    await Promise.all([storage.writeText('/f.txt', 'first'), storage.writeText('/f.txt', long)]);
+    expect(await storage.readText('/f.txt')).toBe(long);
+  });
+
+  it('a write of another path does not wait for the long one', async () => {
+    const storage = new MemoryStorage();
+    const slow = storage.writeText('/a.txt', long);
+    await storage.writeText('/b.txt', 'quick');
+    expect(await storage.exists('/a.txt')).toBe(false);
+    await slow;
+    expect(await storage.exists('/a.txt')).toBe(true);
+  });
+
+  it('the log keeps one writeText per call, in the order of the calls', async () => {
+    const storage = new MemoryStorage();
+    storage.startLog();
+    await Promise.all([storage.writeText('/f.txt', long), storage.writeText('/f.txt', 'second')]);
+    expect(storage.takeLog()).toEqual([
+      { op: 'writeText', path: '/f.txt' },
+      { op: 'writeText', path: '/f.txt' },
+    ]);
+  });
+
+  it('with a delay the order is the same', async () => {
+    const storage = new MemoryStorage({ delayMs: 5 });
+    await Promise.all([storage.writeText('/f.txt', long), storage.writeText('/f.txt', 'second')]);
+    expect(await storage.readText('/f.txt')).toBe('second');
+  });
+
+  it('a failure after a long text: the file stays as it was, the caller sees io, the next write goes through', async () => {
+    const storage = new MemoryStorage();
+    await storage.writeText('/f.txt', 'old');
+    storage.failNextWrite('/f.txt');
+    const failed = codeOf(storage.writeText('/f.txt', long));
+    const next = storage.writeText('/f.txt', 'next');
+    expect(await failed).toBe('io');
+    await next;
+    expect(await storage.readText('/f.txt')).toBe('next');
+  });
+
+  it('a failure alone leaves the old content', async () => {
+    const storage = new MemoryStorage();
+    await storage.writeText('/f.txt', 'old');
+    storage.failNextWrite();
+    expect(await codeOf(storage.writeText('/f.txt', long))).toBe('io');
+    expect(await storage.readText('/f.txt')).toBe('old');
   });
 });

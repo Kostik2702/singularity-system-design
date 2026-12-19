@@ -1,6 +1,7 @@
 import { compareCodeUnits, joinPath } from '../../adapter';
 import type { StorageAdapter, StorageEntry } from '../../adapter';
 import { StorageError } from '../../errors';
+import { SLICED_ABOVE_CHARS, encodeTextSliced, orderedByKey } from '../encode-sliced';
 
 /** `encoded` is the base64 of `bytes`: filled by the first snapshot that needs it; a rewrite makes a new node. */
 type Node = { kind: 'dir' } | { kind: 'file'; bytes: Uint8Array; encoded?: string };
@@ -69,6 +70,8 @@ export class MemoryStorage implements StorageAdapter {
   /** `undefined` while the log is off: nothing is recorded and no memory grows. */
   private log: StorageLogEntry[] | undefined;
   private delayMs: number;
+  /** Text writes of one path land in the order of the calls, though a long text takes longer to encode. */
+  private readonly textWrites = orderedByKey();
 
   private readonly snapshot: MemoryStorageOptions['snapshot'];
 
@@ -144,7 +147,14 @@ export class MemoryStorage implements StorageAdapter {
   async writeText(path: string, text: string): Promise<void> {
     this.record('writeText', path);
     await this.pause();
-    this.commit(path, () => this.write(path, new TextEncoder().encode(text)));
+    await this.textWrites(this.key(path), async () => {
+      // a long text is encoded in slices (NFR-21b); a short one in the same turn as the commit
+      const bytes =
+        text.length > SLICED_ABOVE_CHARS
+          ? await encodeTextSliced(text)
+          : new TextEncoder().encode(text);
+      this.commit(path, () => this.write(path, bytes));
+    });
   }
 
   async writeBytes(path: string, bytes: Uint8Array): Promise<void> {

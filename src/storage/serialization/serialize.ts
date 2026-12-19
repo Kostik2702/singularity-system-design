@@ -236,7 +236,7 @@ const DEFAULT_SLICE_MS = 8;
 const EDGES_HERE = '\u0000edges\u0000';
 
 /** The next task of the page: `scheduler.yield` where there is one, a zero timeout elsewhere (WebKit of Tauri). */
-function yieldToEventLoop(): Promise<void> {
+export function yieldToEventLoop(): Promise<void> {
   const scheduler = (globalThis as { scheduler?: { yield?: () => Promise<void> } }).scheduler;
   if (typeof scheduler?.yield === 'function') return scheduler.yield();
   return new Promise((resolve) => setTimeout(resolve, 0));

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { StorageError } from '../../errors';
 import { codeOf } from '../../testing/results';
 import { describeStorageContract } from '../contract';
+import { SLICED_ABOVE_CHARS } from '../encode-sliced';
 import { fake, fsModule, ipc } from './fake-plugin-fs';
 import { createTauriStorage } from './tauri-storage';
 
@@ -389,5 +390,88 @@ describe('tauri storage: atomic write', () => {
     await storage.writeText('/work/a.txt', 'new');
     expect(await storage.readText('/work/a.txt')).toBe('new');
     expect(fake.names('/work')).toEqual(['a.txt']);
+  });
+});
+
+describe('tauri storage: a long text (NFR-21b)', () => {
+  const storage = createTauriStorage();
+  // 12 Mi characters of 2 and 3 bytes: the encoding of it is longer than one slice (ASCII alone is too quick)
+  const long = 'я€'.repeat(6 << 20);
+
+  beforeEach(() => fake.reset());
+
+  /** True when a timer of the page ran while `write` was pending: the main thread was given back in between. */
+  async function threadGivenBack(write: () => Promise<void>): Promise<boolean> {
+    let done = false;
+    let ran = false;
+    setTimeout(() => {
+      ran = !done;
+    }, 0);
+    await write();
+    done = true;
+    return ran;
+  }
+
+  it('gives the main thread back while a long text is encoded, never for a short one', async () => {
+    expect(await threadGivenBack(() => storage.writeText('/work/long.txt', long))).toBe(true);
+    const short = 'x'.repeat(SLICED_ABOVE_CHARS);
+    expect(await threadGivenBack(() => storage.writeText('/work/short.txt', short))).toBe(false);
+    expect(await storage.readText('/work/long.txt')).toBe(long);
+    expect(await storage.readText('/work/short.txt')).toBe(short);
+  });
+
+  it('the bytes handed to the command are those of TextEncoder', async () => {
+    const text = 'я'.repeat(SLICED_ABOVE_CHARS) + '😀€a';
+    await storage.writeText('/work/f.txt', text);
+    const sent = ipc.invoke.mock.calls.find(([command]) => command === 'write_file_atomic')?.[1];
+    const expected = new TextEncoder().encode(text);
+    expect(ArrayBuffer.isView(sent)).toBe(true);
+    const bytes = sent as Uint8Array;
+    expect(bytes.length).toBe(expected.length);
+    expect(bytes.every((byte, i) => byte === expected[i])).toBe(true);
+  });
+
+  it('two writes of one path, the long one first: the second stays on the disk', async () => {
+    await Promise.all([
+      storage.writeText('/work/f.txt', long),
+      storage.writeText('/work/f.txt', 'second'),
+    ]);
+    expect(await storage.readText('/work/f.txt')).toBe('second');
+  });
+
+  it('the short one first, the long one second: the long one stays', async () => {
+    await Promise.all([
+      storage.writeText('/work/f.txt', 'first'),
+      storage.writeText('/work/f.txt', long),
+    ]);
+    expect(await storage.readText('/work/f.txt')).toBe(long);
+  });
+
+  it('the commands go one after another: the second starts after the first has ended', async () => {
+    const spans: string[] = [];
+    ipc.invoke.mockImplementationOnce(async () => {
+      spans.push('first:start');
+      await new Promise<void>((resolve) => setTimeout(resolve, 20));
+      spans.push('first:end');
+    });
+    ipc.invoke.mockImplementationOnce(async () => {
+      spans.push('second:start');
+    });
+    await Promise.all([
+      storage.writeText('/work/f.txt', long),
+      storage.writeText('/work/f.txt', 'second'),
+    ]);
+    expect(spans).toEqual(['first:start', 'first:end', 'second:start']);
+  });
+
+  it('a failed command after a long text: the file stays as it was, the caller sees io, the next write is not held', async () => {
+    await storage.writeText('/work/f.txt', 'old');
+    const cause = fake.failOn('write_file_atomic', (path) => path === '/work/f.txt');
+    const failed = errorOf(storage.writeText('/work/f.txt', long));
+    const next = errorOf(storage.writeText('/work/f.txt', 'next'));
+    expect(await failed).toMatchObject({ code: 'io', cause });
+    expect(await next).toMatchObject({ code: 'io', cause });
+    expect(await storage.readText('/work/f.txt')).toBe('old');
+    expect(fake.names('/work')).toEqual(['f.txt']);
   });
 });

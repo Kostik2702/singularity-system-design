@@ -10,6 +10,7 @@ import {
 import { compareCodeUnits, joinPath } from '../../adapter';
 import type { StorageAdapter, StorageEntry } from '../../adapter';
 import { StorageError } from '../../errors';
+import { SLICED_ABOVE_CHARS, encodeTextSliced, orderedByKey } from '../encode-sliced';
 
 // Nothing in this module touches a Tauri API at load time: every plugin call is inside a function.
 
@@ -150,6 +151,8 @@ async function removeEmptyEntry(path: string): Promise<void> {
 }
 
 export function createTauriStorage(): StorageAdapter {
+  // Text writes of one path go one after another in the order of the calls, though a long text takes longer to encode.
+  const textWrites = orderedByKey();
   return {
     async readText(path) {
       const kind = await kindOf(path);
@@ -166,7 +169,12 @@ export function createTauriStorage(): StorageAdapter {
     },
 
     writeText(path, text) {
-      return atomicWrite(path, encoder.encode(text));
+      return textWrites(path, async () => {
+        // a long text is encoded in slices (NFR-21b); a short one in the same turn, as before
+        const bytes =
+          text.length > SLICED_ABOVE_CHARS ? await encodeTextSliced(text) : encoder.encode(text);
+        await atomicWrite(path, bytes);
+      });
     },
 
     writeBytes(path, bytes) {
