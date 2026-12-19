@@ -118,6 +118,8 @@ B (saveContracts, base absent, файл появился): ok=false, aside из 
 
 ### R1-5. Ссылки на строки кода в таблице 3.2.6 и 3.2.4 устарели — S4
 
+> **Исправлено в SSD-582.** Ссылки на номера строк в таблице 3.2.6 и в 3.2.4 заменены именами функций и файлов (`unsavedWork`, `leave`, `saveAll`, `prune`, `removeLeftoverTempFiles`, `dropNoteEdges`).
+
 - С-15: `project-session.ts:327-329, 468-504, 546-552`. Сейчас `unsavedWork` — `:493-534`, `saved`/`saveAll` — `:346-347`, `leave` — `:548-558`.
 - 3.2.4: `project-session.ts:308-311` (`dropNoteEdges`). Сейчас `:326-330`.
 - С-10: `parse.ts:123-145`. Сейчас prune — примерно `:141-150`.
@@ -126,6 +128,8 @@ B (saveContracts, base absent, файл появился): ok=false, aside из 
 Тикет — docs P3. Можно отдать в CT-A и SSD-575-подобную сводку.
 
 ### R1-Q1. Имя схемы в S берётся из `project.json` (вопрос из ленты SSD-481) — Q, не дефект
+
+> **Исправлено в SSD-582.** Одна фраза про имя схемы из `project.json` добавлена в `docs/concept-and-poc-plan.md` §6.
 
 Код: `src/features/editor/screen/project-session.ts:245-253`:
 
@@ -175,6 +179,8 @@ const named = entry === undefined ? schema : { ...schema, name: entry.name };
 - Тикет: в тот же, что R2-2: правило `contracts-feature-allowed-imports` (editor, model, ui, i18n). P3.
 
 ### R2-4. FR-98: черновик группы > 1 вносится в документ до вопроса, поэтому «Отмена» или «Остаться» стирает набранное при открытом окне — Q (расширяет SSD-568 Q1)
+
+> **Уточнено и исправлено (SSD-582; код — SSD-587, коммит 1d08a63).** Причина в находке названа неверно: на bb44f7a `flush('leave')` группы > 1 ничего не писал в документ (`queue-fields.tsx:77-82` того коммита), текст терялся через фокус: диалог закрытия забирал фокус, поле уходило с фокуса, открывалось «Переименовать?», а «Отмена» засчитывалась как клик мимо, то есть «Вернуть» (SSD-590 Q1). Решение владельца 19.12.2026: «Вернуть» только после подтверждения закрытия; охранник удерживает черновик через `holdDrafts` / `releaseDrafts` (FR-98).
 
 - `src/features/editor/screen/project-session.ts:498` и `:506` — `flushDrafts?.();` в `hasUnsavedChanges()` и в `flush()`. `src/app/close-guard.ts:140-145` — `decide` сначала вызывает `current?.flush()`, вопрос задаёт позже. `src/features/contracts/draft-flush.ts:33` — `beforeunload` в фазе перехвата: `flushContractDrafts('leave')`.
 - Сценарий (Tauri, автосохранение выключено, есть несохранённые правки). В поле «Имя» сообщения очереди с группой из 2 копий набрано «OrderCreatedX», поле не теряло фокус. Пользователь закрывает окно. `flush` срабатывает раньше вопроса, и черновик уходит по правилу «Вернуть». В диалоге пользователь жмёт «Отмена»: окно остаётся, набранного текста нет. В вебе то же самое с «Остаться на странице».
@@ -242,6 +248,8 @@ const named = entry === undefined ? schema : { ...schema, name: entry.name };
 
 ### R3-2. FR-126 в requirements.md расходится с кодом и тестом, а «открытый вопрос» основан на неверном чтении кода — S3
 
+> **Исправлено в SSD-582 (документ; код — SSD-575, коммит 6727742).** FR-126 приведён к коду: деталь копии открывается в правке и из строки списка (решение владельца SSD-548, вариант A), пометка «открыто» снята.
+
 - `docs/contracts/requirements.md:1970` (правка SSD-575): «из строки списка список остаётся, фокус — на строке копии (так сделано в коде …; открыто…)».
 - Код делает другое. `src/features/contracts/contracts-screen.tsx:303-309`: `duplicateRow` вызывает `open({ … level: 'detail', rowKey: …, editing: r.read.known })`. Комментарий там же: «деталь копии открывается в режиме правки и из строки списка, и из детали». Строка списка вызывает тот же `duplicateRow` (`:323`).
 - Тест это закрепляет. `src/features/contracts/edit.test.tsx:548`: «из строки списка: … деталь копии в режиме правки, фокус на заголовке детали». То же в e2e: `tests/e2e/contracts/edit-view.spec.ts:127`.
@@ -272,6 +280,8 @@ const named = entry === undefined ? schema : { ...schema, name: entry.name };
 - Тикет: «ux §5 ↔ пакеты: chainEditHint, copied (+ имя кнопки копирования), имена ключей newer_version/contractsAside». owns: `src/features/contracts/*`, `src/ui/components/code-block/*`, `docs/contracts/ux.md`. Приоритет P3.
 
 ### R3-5. Атрибуты из контракта тестов test-plan §4 не реализованы — S3
+
+> **Исправлено в SSD-581 / SSD-582.** `docs/test-plan.md` §4 приведён к коду: `contracts-entry` + `contracts-entry-count`, `contracts-block-text`; атрибуты `data-count`, `data-blocked`, `data-reason` убраны.
 
 - `docs/test-plan.md:47`: `contracts-entry` + `data-count`, `data-blocked`. `:50`: `contracts-block` + `data-reason`.
 - Поиск `grep -rn "data-(count|blocked)|data-reason" src` пуст. Контроль в том же прогоне находит `data-level`/`data-phase` в `contracts-screen.tsx:484-485` и `data-contract-id` в `contract-row.tsx:130`.

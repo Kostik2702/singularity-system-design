@@ -44,10 +44,10 @@
 | `btn-undo`, `btn-redo`, `btn-save`, `btn-export`                                                             | верхняя панель                            |
 | `save-status` + `data-state` (`saved`, `dirty`, `saving`, `error`)                                           | строка состояния                          |
 | `autosave-switch`, `node-count`, `edge-count`, `zoom-level`                                                  | строка состояния                          |
-| `contracts-entry` + `data-count`, `data-blocked`                                                             | кнопка входа в контракты (CT-09)          |
+| `contracts-entry`, `contracts-entry-count` (пилюля: число или «!» при блокировке)                            | кнопка входа в контракты (CT-09)          |
 | `contracts-view` + `data-level` (`list`, `detail`), `data-phase` (`unloaded`, `loading`, `ready`, `blocked`) | вид контрактов (CT-10)                    |
 | `contract-row` + `data-contract-id`, `contracts-placeholder`                                                 | список и заглушка вида контрактов (CT-10) |
-| `contracts-block` + `data-reason`                                                                            | панель блокировки вида контрактов (CT-10) |
+| `contracts-block-text` (причина, строка «файл не изменён», ошибка «Начать заново»)                           | панель блокировки вида контрактов (CT-10) |
 | `contract-detail` + `data-editing`                                                                           | деталь контракта (CT-10, CT-11)           |
 
 ## 5. Планы по этапам
