@@ -38,7 +38,7 @@ test.describe('список', () => {
     await expect(view(page).getByTestId('contracts-count')).toHaveText('2 contracts');
     await expect(rows(page)).toHaveCount(2);
     await expect(rowTarget(page, 0)).toHaveAccessibleName('Login, POST /login');
-    await expect(rowTarget(page, 1)).toHaveAccessibleName('GET /me');
+    await expect(rowTarget(page, 1)).toHaveAccessibleName('GET /me, GET /me');
     // негатив: строки нет для несуществующего контракта (с контролем выше)
     await expect(page.getByRole('button', { name: 'DELETE /nothing' })).toHaveCount(0);
   });
@@ -189,12 +189,6 @@ for (const scheme of ['light', 'dark'] as const) {
       test(`S-18.1 axe: ${level} в ${scheme} теме — 0 нарушений serious и critical`, async ({
         page,
       }) => {
-        // НАХОДКА SSD-478 F1 (S3): axe serious label-content-name-mismatch на кнопках строк списка (aria-label
-        // «Login, POST /login» не содержит видимого текста как есть). Пока не исправлено — ожидаемо красный.
-        test.fail(
-          level === 'list',
-          'SSD-478 F1, SSD-556: label-content-name-mismatch на строках списка (владелец решает формат имени)',
-        );
         await openWorld(page, AUTH_WORLD);
         await setTheme(page, scheme);
         await selectEdge(page, 'Web App', 'Auth Service');

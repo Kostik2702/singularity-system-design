@@ -12,20 +12,40 @@ export function rowTitle(row: ListRow, t: T): string {
   return row.description.title ?? t('untitled');
 }
 
-/** Доступное имя строки (FR-121): заголовок, подпись, исходы и отметки; подпись не повторяет заголовок. */
+/**
+ * Видимый текст строки в видимом порядке: заголовок, тексты отметок, затем стрелки (подпись с ролью
+ * или метки исходов с «+N»). Из тех же данных, что рисуют строку; имя кнопки начинается с него (WCAG 2.5.3).
+ */
+export function rowVisibleParts(row: ListRow, edge: SliceEdge, t: T): string[] {
+  const parts = [rowTitle(row, t)];
+  for (const mark of marksOf(row, edge, t)) parts.push(mark.text);
+  for (const step of row.steps) {
+    if (step.tags.length > 0) {
+      const { shown, hidden } = trimTags(step.tags);
+      for (const tag of shown) parts.push(tag.text);
+      if (hidden > 0) parts.push(`+${hidden}`);
+    } else {
+      parts.push(stepLabel(step, t));
+    }
+  }
+  return parts.filter((part) => part !== '');
+}
+
+/**
+ * Доступное имя строки (FR-121): видимый текст подряд, затем пояснения, которых на экране нет:
+ * полные списки ответов и ошибок и длинные подписи отметок.
+ */
 export function rowAccessibleName(row: ListRow, edge: SliceEdge, t: T): string {
   const { description } = row;
-  const title = rowTitle(row, t);
-  const parts = [title];
-  const signature = description.flow?.request.label ?? description.signature;
-  if (signature !== '' && signature !== title) parts.push(signature);
+  const parts = rowVisibleParts(row, edge, t);
+  if (row.steps.length === 0 && description.signature !== '') parts.push(description.signature);
   if (description.outcomes.ok.length > 0) {
     parts.push(t('outcomes.ok', { list: description.outcomes.ok.join(', ') }));
   }
   if (description.outcomes.errors.length > 0) {
     parts.push(t('outcomes.errors', { list: description.outcomes.errors.join(', ') }));
   }
-  for (const mark of marksOf(row, edge, t)) parts.push(mark.a11y);
+  for (const mark of marksOf(row, edge, t)) if (mark.a11y !== mark.text) parts.push(mark.a11y);
   return parts.join(', ');
 }
 
@@ -41,27 +61,35 @@ export function OutcomeTags({ step, all, t }: { step: RowStep; all?: boolean; t:
   return (
     <span className="inline-flex items-center gap-1.5">
       {shown.map((tag, i) => (
-        <Tag key={`${tag.text}-${i}`} tone={tag.tone}>
-          {tag.text}
-        </Tag>
+        // Пробел между метками: без него видимый текст слипается («200401») - SSD-556
+        <Fragment key={`${tag.text}-${i}`}>
+          {i > 0 ? ' ' : null}
+          <Tag tone={tag.tone}>{tag.text}</Tag>
+        </Fragment>
       ))}
-      {hidden > 0 ? <Tag title={t('outcomes.more', { count: hidden })}>{`+${hidden}`}</Tag> : null}
+      {hidden > 0 ? (
+        <>
+          {' '}
+          <Tag title={t('outcomes.more', { count: hidden })}>{`+${hidden}`}</Tag>
+        </>
+      ) : null}
     </span>
   );
 }
 
 export function sequenceSteps(row: ListRow, t: T, all: boolean): SequenceStep[] {
-  return row.steps.map((step) => ({
+  return row.steps.map((step, i) => ({
     key: step.key,
     from: step.from,
     to: step.to,
     dashed: step.dashed,
-    label:
-      step.tags.length > 0 ? (
-        <OutcomeTags step={step} all={all} t={t} />
-      ) : (
-        <Fragment>{stepLabel(step, t)}</Fragment>
-      ),
+    // Пробел между шагами: без него подписи слипаются («publishesreads», «/login200») - SSD-556
+    label: (
+      <Fragment>
+        {i > 0 ? ' ' : null}
+        {step.tags.length > 0 ? <OutcomeTags step={step} all={all} t={t} /> : stepLabel(step, t)}
+      </Fragment>
+    ),
   }));
 }
 

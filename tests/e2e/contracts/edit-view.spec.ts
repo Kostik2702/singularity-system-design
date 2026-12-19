@@ -138,7 +138,7 @@ test.describe('дубль и порядок', () => {
   test('S-22.1 перемещение вниз меняет порядок в списке и в файле', async ({ page }) => {
     const cPath = await openAuth(page);
     await rows(page).first().getByRole('button', { name: 'Move down' }).click();
-    await expect(rowTarget(page, 0)).toHaveAccessibleName('GET /me');
+    await expect(rowTarget(page, 0)).toHaveAccessibleName('GET /me, GET /me');
     const c = await diskC(page, cPath, (f) => f.edges.e_web_auth?.[0]?.id === 'c2');
     expect(c.edges.e_web_auth!.map((x) => x.id)).toEqual(['c2', 'c1']);
   });

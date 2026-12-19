@@ -34,7 +34,7 @@ describe('вид контрактов: уровни, Esc, фокус, объяв
     const rows = screen.getAllByTestId('contract-row');
     expect(rows.map((r) => r.dataset['contractId'])).toEqual(['c1', 'c2']);
     expect(rowButton(rows[0]!).getAttribute('aria-label')).toBe(
-      'Token, POST /oauth/token, responses 200, errors 401',
+      'Token, POST /oauth/token, 200, 401, responses 200, errors 401',
     );
     await waitFor(() => expect(rowButton(rows[0]!)).toBe(document.activeElement));
     expect(screen.getByTestId('contracts-view').dataset['level']).toBe('list');

@@ -334,7 +334,7 @@ const FORMS: { form: string; contract: Contract; parts: string[] }[] = [
         { id: 'r3', status: 401 },
       ],
     } as Contract,
-    parts: ['Выдача токена, POST /oauth/token, ответы 200, ошибки 400, 401'],
+    parts: ['Выдача токена, POST /oauth/token, 200, 400, 401, ответы 200, ошибки 400, 401'],
   },
   {
     form: 'grpc',
@@ -395,16 +395,40 @@ describe('rows of the six forms, detail, chain (FR-119, FR-121)', () => {
     },
   );
 
-  it('FR-121: the http row name starts with title, signature, responses and errors (typed by hand)', async () => {
+  it('FR-121: the http row name is the visible text in a row (title, signature, status tags), then the full responses and errors (typed by hand)', async () => {
     const store = readyStore(TWO_SIDES, [e('e1', 'http', 'a', 'b')], { e1: [FORMS[0]!.contract] });
     mountStore(store);
     const row = await screen.findByRole('button', {
-      name: /^Выдача токена, POST \/oauth\/token, ответы 200, ошибки 400, 401/,
+      name: /^Выдача токена, POST \/oauth\/token, 200, 400, 401, ответы 200, ошибки 400, 401$/,
     });
     expect(row).toBeTruthy();
     // control: the same query with another status finds nothing
     expect(
-      screen.queryByRole('button', { name: /^Выдача токена, POST \/oauth\/token, ответы 201/ }),
+      screen.queryByRole('button', {
+        name: /^Выдача токена, POST \/oauth\/token, 200, 400, 401, ответы 201/,
+      }),
+    ).toBeNull();
+  });
+
+  it('FR-121: more than six status tags - the name carries the visible «+N» after the shown tags, then the full lists', async () => {
+    const statuses = [200, 201, 202, 203, 204, 205, 400, 401];
+    const store = readyStore(TWO_SIDES, [e('e1', 'http', 'a', 'b')], {
+      e1: [
+        {
+          ...FORMS[0]!.contract,
+          responses: statuses.map((status, i) => ({ id: `r${i}`, status })),
+        } as Contract,
+      ],
+    });
+    mountStore(store);
+    await screen.findByRole('button', {
+      name: /^Выдача токена, POST \/oauth\/token, 200, 201, 202, 203, 204, 205, \+2, ответы 200, 201, 202, 203, 204, 205, ошибки 400, 401$/,
+    });
+    // control: without «+2» (the old shape) the same query finds nothing
+    expect(
+      screen.queryByRole('button', {
+        name: /^Выдача токена, POST \/oauth\/token, 200, 201, 202, 203, 204, 205, ответы/,
+      }),
     ).toBeNull();
   });
 

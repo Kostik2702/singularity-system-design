@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { getEdgeType } from '../../model/registry';
 import { Icon } from '../../ui/components/icon';
 import type { ListRow } from './rows';
@@ -48,16 +49,19 @@ export function Marks({ marks }: { marks: readonly MarkText[] }) {
   return (
     <>
       {marks.map((mark) => (
-        <span
-          key={mark.key}
-          title={mark.a11y}
-          data-mark={mark.key}
-          className={`inline-flex shrink-0 items-center gap-1 text-caption whitespace-nowrap ${mark.tone === 'warning' ? 'text-warning' : 'text-faint'}`}
-        >
-          {mark.icon ? <Icon name={mark.icon} size="xs" aria-hidden="true" /> : null}
-          <span aria-hidden={mark.a11y === mark.text ? undefined : 'true'}>{mark.text}</span>
-          {mark.a11y === mark.text ? null : <span className="sr-only">{mark.a11y}</span>}
-        </span>
+        // Пробел перед отметкой: без него видимый текст слипается с заголовком («Пустойunknown form»), SSD-556
+        <Fragment key={mark.key}>
+          {' '}
+          <span
+            title={mark.a11y}
+            data-mark={mark.key}
+            className={`inline-flex shrink-0 items-center gap-1 text-caption whitespace-nowrap ${mark.tone === 'warning' ? 'text-warning' : 'text-faint'}`}
+          >
+            {mark.icon ? <Icon name={mark.icon} size="xs" aria-hidden="true" /> : null}
+            <span aria-hidden={mark.a11y === mark.text ? undefined : 'true'}>{mark.text}</span>
+            {mark.a11y === mark.text ? null : <span className="sr-only">{mark.a11y}</span>}
+          </span>
+        </Fragment>
       ))}
     </>
   );
