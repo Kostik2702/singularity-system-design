@@ -19,13 +19,30 @@ export interface ContractDescription {
   warnings: readonly ContractWarning[];
 }
 
-const isJson = (text: string): boolean => {
+const parses = (text: string): boolean => {
   try {
     JSON.parse(text);
     return true;
   } catch {
     return false;
   }
+};
+
+// The row of the list is described again on every keystroke of the form, while a big example does not change
+// with it: the verdict on a long text is kept by the text itself (a map compares strings by content), the
+// oldest one leaves first. A short text is parsed again, which costs less than keeping it.
+const LONG_EXAMPLE = 1024;
+const KEPT_VERDICTS = 16;
+const verdicts = new Map<string, boolean>();
+
+const isJson = (text: string): boolean => {
+  if (text.length < LONG_EXAMPLE) return parses(text);
+  const known = verdicts.get(text);
+  if (known !== undefined) return known;
+  const verdict = parses(text);
+  if (verdicts.size >= KEPT_VERDICTS) verdicts.delete(verdicts.keys().next().value as string);
+  verdicts.set(text, verdict);
+  return verdict;
 };
 
 const nonBlankString = (v: unknown): string | null =>

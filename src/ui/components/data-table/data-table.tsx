@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { memo, type ReactNode } from 'react';
 import { cx, focusRing } from '../styles';
 
 export type DataTableColumn = {
@@ -34,6 +34,59 @@ export type DataTableProps = {
 const BASE_STEPS = 2.5;
 const DEPTH_STEPS = 4;
 
+const sameColumn = (a: DataTableColumn, b: DataTableColumn): boolean =>
+  a.key === b.key &&
+  a.header === b.header &&
+  a.headerHidden === b.headerHidden &&
+  a.width === b.width &&
+  a.mono === b.mono &&
+  a.muted === b.muted;
+
+/** Столбцы приходят новым массивом на каждую отрисовку таблицы: равными считаются по содержимому. */
+const sameColumns = (a: DataTableColumn[], b: DataTableColumn[]): boolean =>
+  a === b || (a.length === b.length && a.every((column, i) => sameColumn(column, b[i]!)));
+
+/** Ячейки равны, когда те же узлы по ссылке: вызывающий отдаёт прежние элементы там, где данные не менялись. */
+const sameCells = (a: DataTableRow['cells'], b: DataTableRow['cells']): boolean => {
+  if (a === b) return true;
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((key) => Object.is(a[key], b[key]));
+};
+
+/** Строка таблицы: перерисовывается, только если изменились её данные или столбцы (нажатие в одной строке не трогает остальные). */
+const DataTableRowView = memo(
+  function DataTableRowView({ row, columns }: { row: DataTableRow; columns: DataTableColumn[] }) {
+    return (
+      <tr className="border-b border-border last:border-b-0">
+        {columns.map((column, index) => (
+          <td
+            key={column.key}
+            style={
+              index === 0 && row.depth
+                ? {
+                    paddingInlineStart: `calc(var(--spacing) * ${BASE_STEPS + row.depth * DEPTH_STEPS})`,
+                  }
+                : undefined
+            }
+            className={cx(
+              'px-2.5 py-1.5 align-top',
+              column.mono && 'font-mono text-mono',
+              column.muted && 'text-muted',
+            )}
+          >
+            {row.cells[column.key]}
+          </td>
+        ))}
+      </tr>
+    );
+  },
+  (a, b) =>
+    a.row.key === b.row.key &&
+    a.row.depth === b.row.depth &&
+    sameCells(a.row.cells, b.row.cells) &&
+    sameColumns(a.columns, b.columns),
+);
+
 /**
  * Таблица с заголовками колонок в обёртке с горизонтальной прокруткой. Обёртка получает фокус
  * (tabIndex=0), чтобы прокручивать её с клавиатуры. Тексты приходят пропсами.
@@ -67,27 +120,7 @@ export function DataTable({ label, columns, rows, className }: DataTableProps) {
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={row.key} className="border-b border-border last:border-b-0">
-              {columns.map((column, index) => (
-                <td
-                  key={column.key}
-                  style={
-                    index === 0 && row.depth
-                      ? {
-                          paddingInlineStart: `calc(var(--spacing) * ${BASE_STEPS + row.depth * DEPTH_STEPS})`,
-                        }
-                      : undefined
-                  }
-                  className={cx(
-                    'px-2.5 py-1.5 align-top',
-                    column.mono && 'font-mono text-mono',
-                    column.muted && 'text-muted',
-                  )}
-                >
-                  {row.cells[column.key]}
-                </td>
-              ))}
-            </tr>
+            <DataTableRowView key={row.key} row={row} columns={columns} />
           ))}
         </tbody>
       </table>

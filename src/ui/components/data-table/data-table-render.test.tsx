@@ -1,0 +1,131 @@
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DataTable, type DataTableColumn, type DataTableRow } from './data-table';
+
+/**
+ * Перепись отрисовок по дереву fiber: подставной хук devtools видит каждый коммит и считает компоненты по имени,
+ * у которых в этом коммите была работа. Хук ставится до загрузки react-dom, поэтому он в `vi.hoisted`.
+ * Функция с `memo` даёт два fiber (обёртка и сама функция): число отрисовок строки считается по ним обоим.
+ */
+const census = vi.hoisted(() => {
+  const state = { on: false, counts: new Map<string, number>() };
+  interface Fiber {
+    tag: number;
+    flags: number;
+    child: Fiber | null;
+    sibling: Fiber | null;
+    alternate: Fiber | null;
+    type: unknown;
+    elementType: unknown;
+  }
+  const COMPONENT_TAGS = new Set([0, 1, 11, 14, 15]);
+  const PERFORMED_WORK = 1;
+  const walk = (first: Fiber | null, fresh: boolean): void => {
+    for (let fiber = first; fiber !== null; fiber = fiber.sibling) {
+      const previous = fiber.alternate;
+      const mounted = fresh || previous === null;
+      if (COMPONENT_TAGS.has(fiber.tag) && (mounted || (fiber.flags & PERFORMED_WORK) !== 0)) {
+        const type = (fiber.elementType ?? fiber.type) as {
+          name?: string;
+          type?: { name?: string };
+        } | null;
+        const name = type?.name || type?.type?.name || '(anon)';
+        state.counts.set(name, (state.counts.get(name) ?? 0) + 1);
+      }
+      if (!mounted && previous !== null && fiber.child === previous.child) continue;
+      walk(fiber.child, mounted);
+    }
+  };
+  (globalThis as Record<string, unknown>)['__REACT_DEVTOOLS_GLOBAL_HOOK__'] = {
+    supportsFiber: true,
+    renderers: new Map(),
+    checkDCE() {},
+    inject: () => 1,
+    onScheduleFiberRoot() {},
+    onCommitFiberUnmount() {},
+    onPostCommitFiberRoot() {},
+    onCommitFiberRoot(_id: number, root: { current: Fiber }) {
+      if (state.on) walk(root.current.child, false);
+    },
+  };
+  return state;
+});
+
+afterEach(cleanup);
+
+const ROWS = 50;
+const columns = (): DataTableColumn[] => [
+  { key: 'a', header: 'Field' },
+  { key: 'b', header: 'Type', width: '120px' },
+];
+
+/** Узлы ячеек строки: пока строка не менялась, они те же элементы, как у вызывающего, что держит их между отрисовками. */
+const cellsOf = (n: number, label = `v${n}`): DataTableRow['cells'] => ({
+  a: <span data-testid={`a${n}`}>{label}</span>,
+  b: `t${n}`,
+});
+
+const rendersOfRows = () => census.counts.get('DataTableRowView') ?? 0;
+
+function update(rerender: () => void) {
+  census.counts.clear();
+  census.on = true;
+  rerender();
+  census.on = false;
+}
+
+describe('DataTable: перерисовка строк (NFR-06)', () => {
+  it('правка ячеек одной строки из пятидесяти перерисовывает одну строку', () => {
+    const cells = Array.from({ length: ROWS }, (_, n) => cellsOf(n));
+    const build = (): DataTableRow[] => cells.map((c, n) => ({ key: `r${n}`, cells: c }));
+    const { rerender } = render(<DataTable label="Fields" columns={columns()} rows={build()} />);
+    expect(screen.getAllByRole('row')).toHaveLength(ROWS + 1);
+
+    cells[7] = cellsOf(7, 'edited');
+    update(() => rerender(<DataTable label="Fields" columns={columns()} rows={build()} />));
+
+    expect(rendersOfRows()).toBeLessThanOrEqual(2); // одна строка = два fiber
+    expect(rendersOfRows()).toBeGreaterThan(0);
+    expect(screen.getByTestId('a7').textContent).toBe('edited');
+    expect(screen.getByTestId('a8').textContent).toBe('v8');
+  });
+
+  it('новые узлы ячеек или другие столбцы перерисовывают строки: поведение прежнее', () => {
+    const rows = (suffix: string): DataTableRow[] =>
+      Array.from({ length: 5 }, (_, n) => ({ key: `r${n}`, cells: cellsOf(n, `${suffix}${n}`) }));
+    const { rerender } = render(<DataTable label="Fields" columns={columns()} rows={rows('x')} />);
+
+    update(() => rerender(<DataTable label="Fields" columns={columns()} rows={rows('y')} />));
+    expect(rendersOfRows()).toBeGreaterThanOrEqual(10);
+    expect(screen.getByTestId('a3').textContent).toBe('y3');
+
+    const wider = [
+      { key: 'a', header: 'Field' },
+      { key: 'b', header: 'Type', width: '200px' },
+    ];
+    const same = rows('y');
+    const { rerender: again } = render(<DataTable label="L" columns={columns()} rows={same} />);
+    update(() => again(<DataTable label="L" columns={wider} rows={same} />));
+    expect(rendersOfRows()).toBeGreaterThanOrEqual(10);
+  });
+
+  it('смена глубины и ключа строки доходит до разметки', () => {
+    const shared = cellsOf(1);
+    const { rerender } = render(
+      <DataTable label="L" columns={columns()} rows={[{ key: 'k', cells: shared }]} />,
+    );
+    expect(screen.getAllByRole('cell')[0]?.getAttribute('style')).toBeNull();
+    rerender(
+      <DataTable label="L" columns={columns()} rows={[{ key: 'k', depth: 2, cells: shared }]} />,
+    );
+    expect(screen.getAllByRole('cell')[0]?.getAttribute('style')).toContain('10.5');
+  });
+
+  it('строки без изменений не перерисовываются, пока таблица получает те же данные (контроль счётчика)', () => {
+    const cells = Array.from({ length: 3 }, (_, n) => cellsOf(n));
+    const rows: DataTableRow[] = cells.map((c, n) => ({ key: `r${n}`, cells: c }));
+    const { rerender } = render(<DataTable label="L" columns={columns()} rows={rows} />);
+    update(() => rerender(<DataTable label="L" columns={columns()} rows={[...rows]} />));
+    expect(rendersOfRows()).toBe(0);
+  });
+});

@@ -1,3 +1,4 @@
+import { isDraft, original } from 'immer';
 import type { SchemaFile } from '../schema/format';
 import { contractsOf, type ContractsFile } from './file';
 
@@ -12,8 +13,13 @@ export function syncContractCounts(
   edgeIds?: readonly string[],
 ): void {
   const only = edgeIds === undefined ? null : new Set(edgeIds);
-  for (const edge of draft.edges) {
-    if (only !== null && !only.has(edge.id)) continue;
+  // A listed edge is looked up in the array the recipe started from: reading an id through the draft makes a
+  // proxy for every edge of the schema, and one edited contract needs one. The recipe starts on a fresh draft.
+  const edges = draft.edges;
+  const ids = only !== null && isDraft(edges) ? (original(edges) ?? edges) : edges;
+  for (let i = 0; i < edges.length; i += 1) {
+    if (only !== null && !only.has(ids[i]!.id)) continue;
+    const edge = edges[i]!;
     const n = contractsOf(contracts, edge.id).length;
     if (n === 0) {
       if ('contractCount' in edge) delete edge.contractCount;

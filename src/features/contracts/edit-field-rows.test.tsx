@@ -1,0 +1,77 @@
+import { cleanup, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it } from 'vitest';
+import { edge, http, mount, newStore, node, rowButton } from './test-support';
+
+afterEach(cleanup);
+
+/** Блок полей из трёх строк: ячейки строки берутся из памяти, пока её входы те же (NFR-06), и обновляются при смене любого входа. */
+async function openThree() {
+  const user = userEvent.setup();
+  const store = newStore(
+    [node('a', 'client', 'A'), node('b', 'service', 'B')],
+    [edge('e1', 'http', 'a', 'b')],
+    {
+      e1: [
+        http('c1', {
+          title: 'one',
+          body: ['x', 'y', 'z'].map((name, i) => ({ id: `p_${i}`, name, type: 'string' })),
+        }),
+      ],
+    },
+  );
+  mount(store, { kind: 'edge', edgeId: 'e1' });
+  await user.click(rowButton((await screen.findAllByTestId('contract-row'))[0]!));
+  await user.click(await screen.findByRole('button', { name: 'Edit' }));
+  return user;
+}
+
+const bodyRows = () => screen.getAllByRole('row').slice(1);
+const nameOf = (row: HTMLElement) =>
+  (within(row).getByRole('textbox', { name: 'Field' }) as HTMLInputElement).value;
+const enabled = (row: HTMLElement, name: string) =>
+  (within(row).getByRole('button', { name }) as HTMLButtonElement).disabled === false;
+
+describe('блок полей: строки после перестановки и удаления', () => {
+  it('кнопки порядка строки следуют её месту: первая без «Выше», последняя без «Ниже»', async () => {
+    const user = await openThree();
+    expect(bodyRows().map(nameOf)).toEqual(['x', 'y', 'z']);
+    expect([enabled(bodyRows()[0]!, 'Move up'), enabled(bodyRows()[0]!, 'Move down')]).toEqual([
+      false,
+      true,
+    ]);
+
+    await user.click(within(bodyRows()[0]!).getByRole('button', { name: 'Move down' }));
+
+    expect(bodyRows().map(nameOf)).toEqual(['y', 'x', 'z']);
+    expect([enabled(bodyRows()[0]!, 'Move up'), enabled(bodyRows()[0]!, 'Move down')]).toEqual([
+      false,
+      true,
+    ]);
+    expect([enabled(bodyRows()[1]!, 'Move up'), enabled(bodyRows()[1]!, 'Move down')]).toEqual([
+      true,
+      true,
+    ]);
+    expect([enabled(bodyRows()[2]!, 'Move up'), enabled(bodyRows()[2]!, 'Move down')]).toEqual([
+      true,
+      false,
+    ]);
+  });
+
+  it('удаление последней строки оставляет предпоследней без «Ниже»', async () => {
+    const user = await openThree();
+    expect(enabled(bodyRows()[1]!, 'Move down')).toBe(true);
+    await user.click(within(bodyRows()[2]!).getByRole('button', { name: /Delete field/ }));
+    expect(bodyRows().map(nameOf)).toEqual(['x', 'y']);
+    expect(enabled(bodyRows()[1]!, 'Move down')).toBe(false);
+  });
+
+  it('набор в имени меняет подпись удаления своей строки и не трогает остальные', async () => {
+    const user = await openThree();
+    await user.type(within(bodyRows()[1]!).getByRole('textbox', { name: 'Field' }), '2');
+    expect(nameOf(bodyRows()[1]!)).toBe('y2');
+    expect(within(bodyRows()[1]!).getByRole('button', { name: /y2/ })).toBeTruthy();
+    expect(within(bodyRows()[0]!).getByRole('button', { name: /x/ })).toBeTruthy();
+    expect(within(bodyRows()[2]!).getByRole('button', { name: /z/ })).toBeTruthy();
+  });
+});

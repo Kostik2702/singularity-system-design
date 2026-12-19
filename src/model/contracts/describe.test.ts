@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { describeContract } from './describe';
 import { readContract } from './read';
 
@@ -247,5 +247,51 @@ describe('describeContract: warnings', () => {
     const before = JSON.stringify(read);
     expect(describeContract(read, 'http')).toEqual(describeContract(read, 'http'));
     expect(JSON.stringify(read)).toBe(before);
+  });
+});
+
+describe('describeContract: the verdict on a long example is kept (NFR-06)', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  const long = (n: number) => JSON.stringify({ n, rows: Array.from({ length: 600 }, (_, i) => i) });
+  const parsesOf = (spy: { mock: { calls: unknown[][] } }, text: string) =>
+    spy.mock.calls.filter(([arg]) => arg === text).length;
+
+  it('an unchanged long example is parsed once, the answer is the same every time', () => {
+    const text = long(1);
+    expect(text.length).toBeGreaterThan(1024);
+    const spy = vi.spyOn(JSON, 'parse');
+    const first = describeRaw(http({ example: text }));
+    const again = describeRaw(http({ example: text }));
+    const equalCopy = describeRaw(http({ example: `${text}`.slice(0) }));
+    expect(parsesOf(spy, text)).toBe(1);
+    expect(first.flags.exampleNotJson).toBe(false);
+    expect(again).toEqual(first);
+    expect(equalCopy).toEqual(first);
+  });
+
+  it('a changed example is parsed again and its own verdict shows', () => {
+    const text = long(2);
+    const broken = `${text.slice(0, -1)},`;
+    const spy = vi.spyOn(JSON, 'parse');
+    expect(describeRaw(http({ example: text })).flags.exampleNotJson).toBe(false);
+    expect(describeRaw(http({ example: broken })).flags.exampleNotJson).toBe(true);
+    expect(describeRaw(http({ example: broken })).flags.exampleNotJson).toBe(true);
+    expect(describeRaw(http({ example: text })).flags.exampleNotJson).toBe(false);
+    expect(parsesOf(spy, text)).toBe(1);
+    expect(parsesOf(spy, broken)).toBe(1);
+  });
+
+  it('a short example is always parsed afresh; the oldest long verdict leaves after sixteen others', () => {
+    const spy = vi.spyOn(JSON, 'parse');
+    describeRaw(http({ example: '{"a": 1}' }));
+    describeRaw(http({ example: '{"a": 1}' }));
+    expect(parsesOf(spy, '{"a": 1}')).toBe(2);
+
+    const first = long(100);
+    describeRaw(http({ example: first }));
+    for (let i = 101; i <= 116; i += 1) describeRaw(http({ example: long(i) }));
+    describeRaw(http({ example: first }));
+    expect(parsesOf(spy, first)).toBe(2);
   });
 });

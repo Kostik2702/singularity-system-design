@@ -1,5 +1,5 @@
 import { enablePatches, produce, produceWithPatches } from 'immer';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { abcSchema } from '../fixtures';
 import type { SchemaFile } from '../schema/format';
 import { syncContractCounts } from './counts';
@@ -59,5 +59,66 @@ describe('syncContractCounts', () => {
     syncContractCounts(schema, doc);
     expect(counts(schema)).toEqual([undefined, undefined, 1]);
     expect(doc).toEqual(before);
+  });
+
+  describe('the listed edges only (NFR-06)', () => {
+    const EDGES = 500;
+    const big = (): { schema: SchemaFile; doc: ContractsFile } => {
+      const schema = abcSchema();
+      schema.edges = Array.from({ length: EDGES }, (_, i) => ({
+        id: `e_${i}`,
+        type: 'http',
+        from: { node: 'a' },
+        to: { node: 'b' },
+        ...(i % 3 === 0 ? {} : { contractCount: (i % 4) + 1 }),
+      })) as SchemaFile['edges'];
+      const edges: Record<string, unknown[]> = {};
+      for (const edge of schema.edges) {
+        if (edge.contractCount !== undefined) {
+          edges[edge.id] = Array.from({ length: edge.contractCount }, () => ({}));
+        }
+      }
+      return { schema, doc: docOf(edges) };
+    };
+
+    it('after one edited contract the result equals the full recount, byte for byte', () => {
+      for (const [id, list] of [
+        ['e_7', [{}, {}, {}, {}, {}]],
+        ['e_9', []],
+        ['e_12', [{}]],
+        ['e_0', [{}, {}]],
+      ] as const) {
+        const { schema, doc } = big();
+        const edited = { ...doc, edges: { ...doc.edges, [id]: [...list] } };
+        if (list.length === 0) delete edited.edges[id];
+        const partial = produce(schema, (d) => syncContractCounts(d, edited, [id]));
+        const full = produce(schema, (d) => syncContractCounts(d, edited));
+        expect(JSON.stringify(partial)).toBe(JSON.stringify(full));
+        expect(partial.edges.filter((e, i) => e !== schema.edges[i]).length).toBeLessThanOrEqual(1);
+      }
+    });
+
+    it('does not open a draft for the edges that are not listed', () => {
+      const { schema, doc } = big();
+      const edited = { ...doc, edges: { ...doc.edges, e_7: [{}, {}, {}, {}, {}, {}, {}] } };
+      const proxies = vi.spyOn(Proxy, 'revocable');
+      const next = produce(schema, (d) => syncContractCounts(d, edited, ['e_7']));
+      const opened = proxies.mock.calls.length;
+      proxies.mockRestore();
+      expect(next.edges[7]!.contractCount).toBe(7);
+      expect(opened).toBeLessThanOrEqual(4);
+      const proxiesAll = vi.spyOn(Proxy, 'revocable');
+      produce(schema, (d) => syncContractCounts(d, edited));
+      expect(proxiesAll.mock.calls.length).toBeGreaterThan(EDGES);
+      proxiesAll.mockRestore();
+    });
+
+    it('on a plain object the listed edges are found the same way', () => {
+      const { schema, doc } = big();
+      const edited = { ...doc, edges: { ...doc.edges, e_8: [{}, {}] } };
+      syncContractCounts(schema, edited, ['e_8', 'ghost']);
+      expect(schema.edges[8]!.contractCount).toBe(2);
+      expect(schema.edges[7]!.contractCount).toBe((7 % 4) + 1);
+    });
   });
 });

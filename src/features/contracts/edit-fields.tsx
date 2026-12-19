@@ -610,42 +610,55 @@ const FieldBlockView = memoByValue(function FieldBlockView({
     pendingFocus.current = null;
     input.focus();
   });
-  const rows: DataTableRow[] = fields.map((f, i) => ({
-    key: f.id,
-    cells: {
-      name: (
-        <NameCell
-          path={path}
-          id={f.id}
-          name={f.name}
-          deferred={deferred}
-          warnings={warningsAt(warnings, cellPath(path, f.id, 'name'))}
-          commands={commands}
-        />
-      ),
-      type: <TypeCell path={path} id={f.id} type={f.type} commands={commands} />,
-      required: <RequiredCell path={path} id={f.id} required={f.required} commands={commands} />,
-      description: (
-        <DescriptionCell
-          path={path}
-          id={f.id}
-          description={f.description}
-          deferred={deferred}
-          commands={commands}
-        />
-      ),
-      actions: (
-        <ActionsCell
-          path={path}
-          id={f.id}
-          name={f.name}
-          index={i}
-          total={fields.length}
-          commands={commands}
-        />
-      ),
-    },
-  }));
+  // Ячейки строки остаются теми же элементами, пока её входы те же по значению: таблица пропускает такую строку целиком.
+  const kept = useRef(new Map<string, { inputs: unknown[]; cells: DataTableRow['cells'] }>());
+  const nextKept = new Map<string, { inputs: unknown[]; cells: DataTableRow['cells'] }>();
+  const rows: DataTableRow[] = fields.map((f, i) => {
+    const nameWarnings = warningsAt(warnings, cellPath(path, f.id, 'name'));
+    const inputs = [f, i, fields.length, deferred, nameWarnings, path, commands];
+    const hit = kept.current.get(f.id);
+    const cells =
+      hit !== undefined && sameValue(hit.inputs, inputs)
+        ? hit.cells
+        : {
+            name: (
+              <NameCell
+                path={path}
+                id={f.id}
+                name={f.name}
+                deferred={deferred}
+                warnings={nameWarnings}
+                commands={commands}
+              />
+            ),
+            type: <TypeCell path={path} id={f.id} type={f.type} commands={commands} />,
+            required: (
+              <RequiredCell path={path} id={f.id} required={f.required} commands={commands} />
+            ),
+            description: (
+              <DescriptionCell
+                path={path}
+                id={f.id}
+                description={f.description}
+                deferred={deferred}
+                commands={commands}
+              />
+            ),
+            actions: (
+              <ActionsCell
+                path={path}
+                id={f.id}
+                name={f.name}
+                index={i}
+                total={fields.length}
+                commands={commands}
+              />
+            ),
+          };
+    nextKept.set(f.id, { inputs, cells });
+    return { key: f.id, cells };
+  });
+  kept.current = nextKept;
   return (
     <div ref={root} data-block={path.join('.')} className="flex flex-col gap-1">
       <h4 className="text-caption font-semibold text-muted">{label}</h4>

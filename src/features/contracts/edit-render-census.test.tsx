@@ -135,6 +135,7 @@ describe('нажатие в поле большого контракта пер�
     const run = press(behavior, 'typed');
 
     expect(run.count('AreaField')).toBe(1);
+    expect(run.count('DataTableRowView')).toBe(0);
     for (const name of SHELLS) expect(run.count(name), name).toBe(0);
     expect(run.count('TextField')).toBe(0);
     expect(run.total).toBeLessThanOrEqual(25);
@@ -151,6 +152,9 @@ describe('нажатие в поле большого контракта пер�
     const run = press(name, 'typed');
 
     expect(run.count('FieldBlock')).toBe(1);
+    // 50 строк блока: перерисовывается строка с правимым полем (две записи на memo), остальные 49 - нет
+    expect(run.count('DataTableRowView')).toBeLessThanOrEqual(2);
+    expect(run.count('DataTableRowView')).toBeGreaterThan(0);
     for (const shell of SHELLS.filter((n) => n !== 'FieldBlock')) {
       expect(run.count(shell), shell).toBe(0);
     }
