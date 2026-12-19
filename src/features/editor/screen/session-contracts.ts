@@ -22,8 +22,10 @@ export interface SessionContracts {
   /**
    * Back to the schema: while loading the load is cancelled (С-22); when ready the document is released,
    * but only if `persistence.contractsSettled()`: the store does not see a write that has not finished, and
-   * a release over it would leave the disk with a state that was undone since. A held document stays until
-   * the next `leave` that finds the part settled, or until the end of the session.
+   * a release over it would leave the disk with a state that was undone since. A leave that finds the part
+   * unsettled arms the release for the moment it settles (the write ended well, NFR-22b), unless the user
+   * entered again meanwhile; a write that failed leaves the document held and the arming standing. What the
+   * store itself refuses to release (a step of the contracts is left) stays until the next `leave`.
    */
   leave(): void;
   /** Reads again after a block. */
@@ -79,6 +81,9 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
   let starting = false;
   /** Between `enter` and `leave`: a document that arrives after the user went back is not installed. */
   let inView = false;
+  /** A `leave` found the document unsettled: release it as soon as the store says the part is settled. */
+  let releaseWhenSettled = false;
+  let unwatch: (() => void) | null = null;
 
   const pathOf = (project: Project): string => {
     const entry = project.manifest.schemas.find((e) => e.id === schemaId);
@@ -137,8 +142,36 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
     return run;
   };
 
+  const disarm = () => {
+    releaseWhenSettled = false;
+    unwatch?.();
+    unwatch = null;
+  };
+
+  /** The part may have just settled; asked after the writer finished its own bookkeeping of the write. */
+  const releaseIfSettled = () => {
+    if (!releaseWhenSettled) return;
+    const { kind } = store.getState().contracts;
+    if (!isCurrent() || kind !== 'ready') {
+      disarm();
+      return;
+    }
+    if (!contractsSettled()) return;
+    // refused when a step of the contracts is left: held until the next `leave`, as at an ordinary one
+    store.getState().releaseContracts();
+    disarm();
+  };
+
+  const arm = () => {
+    releaseWhenSettled = true;
+    // Asked from a microtask, not inside the notification: the writer marks the part saved in that very
+    // `set`, and a release nested in it would hand the listeners that follow a state that is already old.
+    unwatch ??= store.subscribe(() => queueMicrotask(releaseIfSettled));
+  };
+
   const enter = (): Promise<void> => {
     inView = true;
+    disarm();
     if (!isCurrent() || starting) return Promise.resolve();
     const { kind } = store.getState().contracts;
     if (kind === 'loading') return loading ?? Promise.resolve();
@@ -154,8 +187,9 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
       active = null;
       loading = null;
       store.getState().cancelContractsLoad();
-    } else if (kind === 'ready' && contractsSettled()) {
-      store.getState().releaseContracts();
+    } else if (kind === 'ready') {
+      if (contractsSettled()) store.getState().releaseContracts();
+      else arm();
     }
   };
 

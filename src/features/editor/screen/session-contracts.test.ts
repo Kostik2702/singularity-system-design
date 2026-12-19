@@ -327,6 +327,156 @@ describe('enter and leave', () => {
   });
 });
 
+describe('the release after a write that the leave found running (NFR-22b, SSD-530)', () => {
+  /**
+   * The document is `ready`, no step of the contracts is left (the store would release it), and the part is
+   * unsaved: the edit was saved, undone, and a step of the schema cut the redo. The write of the undone
+   * state is parked at the disk.
+   */
+  async function writing(options: Options = {}) {
+    const w = await world(options);
+    const original = await w.onDisk();
+    const { contracts, persistence, store } = w.open();
+    await contracts.enter();
+    editTitle(w, 'T');
+    await persistence.save();
+    store.getState().undo();
+    moveNode(w);
+    expect(store.getState().contractsDirty).toBe(true);
+    const held = w.storage.hold('writeText', (path) => path.endsWith('.contracts.json'));
+    const saving = persistence.save();
+    await held.reached;
+    expect(persistence.contractsSettled()).toBe(false);
+    return { w, original, contracts, persistence, store, held, saving };
+  }
+
+  it('the leave during the write, then its success: the document is released without another leave', async () => {
+    const { w, original, contracts, held, saving } = await writing();
+    contracts.leave();
+    expect(w.phase().kind).toBe('ready');
+    held.release();
+    await saving;
+    await settleAll();
+    expect(w.phase().kind).toBe('unloaded');
+    expect(JSON.parse(await w.onDisk())).toEqual(JSON.parse(original));
+  });
+
+  it('a change of the schema while the write runs does not cancel the release', async () => {
+    const { w, contracts, store, held, saving } = await writing();
+    contracts.leave();
+    store.getState().dispatch({ type: 'moveNodes', moves: [{ id: 'b', x: 9, y: 9 }] });
+    await settleAll();
+    expect(w.phase().kind).toBe('ready');
+    held.release();
+    await saving;
+    await settleAll();
+    expect(w.phase().kind).toBe('unloaded');
+  });
+
+  it('what is released is on disk: the read for the export sees it', async () => {
+    const { w, original, contracts, held, saving } = await writing();
+    contracts.leave();
+    held.release();
+    await saving;
+    await settleAll();
+    expect(w.phase().kind).toBe('unloaded');
+    expect(await contracts.readForExport()).toEqual({ ok: true, value: JSON.parse(original) });
+  });
+
+  it('control: the write that ends while the user is in the view releases nothing', async () => {
+    const { w, held, saving } = await writing();
+    held.release();
+    await saving;
+    await settleAll();
+    expect(w.phase().kind).toBe('ready');
+  });
+
+  it('the entry before the end of the write: the document is not released, nor re-read', async () => {
+    const { w, contracts, held, saving } = await writing();
+    const reads = w.calls('readText', '.contracts.json').length;
+    contracts.leave();
+    await contracts.enter();
+    held.release();
+    await saving;
+    await settleAll();
+    expect(w.phase().kind).toBe('ready');
+    expect(w.calls('readText', '.contracts.json')).toHaveLength(reads);
+    // the next leave finds the part settled: the ordinary release
+    contracts.leave();
+    expect(w.phase().kind).toBe('unloaded');
+  });
+
+  it('the write fails: the document stays with its edits; the repeat that succeeds releases it', async () => {
+    const { w, original, contracts, persistence, store, held, saving } = await writing();
+    contracts.leave();
+    held.fail();
+    await saving.catch(() => undefined);
+    await settleAll();
+    expect(w.phase().kind).toBe('ready');
+    expect(store.getState().contractsDirty).toBe(true);
+    expect(persistence.contractsSettled()).toBe(false);
+    await persistence.save();
+    await settleAll();
+    expect(w.phase().kind).toBe('unloaded');
+    expect(JSON.parse(await w.onDisk())).toEqual(JSON.parse(original));
+  });
+
+  it('a step of the contracts that is left: the store holds the document, as at an ordinary leave', async () => {
+    const w = await world();
+    const { contracts, persistence } = w.open();
+    await contracts.enter();
+    editTitle(w, 'T');
+    const held = w.storage.hold('writeText', (path) => path.endsWith('.contracts.json'));
+    const saving = persistence.save();
+    await held.reached;
+    contracts.leave();
+    held.release();
+    await saving;
+    await settleAll();
+    expect(persistence.contractsSettled()).toBe(true);
+    expect(w.phase().kind).toBe('ready');
+  });
+
+  it('an edit made after the leave, before the end of the write: kept, and written by the next write', async () => {
+    const { w, contracts, persistence, held, saving } = await writing();
+    contracts.leave();
+    // from the schema view: the contracts part changes again, and this change is a step the store keeps
+    editTitle(w, 'U');
+    held.release();
+    await saving;
+    await settleAll();
+    expect(w.phase().kind).toBe('ready');
+    await persistence.save();
+    await settleAll();
+    expect(persistence.contractsSettled()).toBe(true);
+    expect(w.phase().kind).toBe('ready');
+    expect(JSON.parse(await w.onDisk()).edges.e1[0].title).toBe('U');
+  });
+
+  it('a session that went away while the release was armed: what settles in its store is not released (С-16)', async () => {
+    const w = await world({ second: true });
+    const { contracts, persistence, store } = w.open();
+    await contracts.enter();
+    editTitle(w, 'T');
+    await persistence.save();
+    store.getState().undo();
+    moveNode(w);
+    // unsaved and without a step of the contracts: the leave arms the release
+    contracts.leave();
+    expect(w.phase().kind).toBe('ready');
+    const old = w.open();
+    w.session.select(w.betaId);
+    w.session.answerLeave('discard');
+    await settleAll();
+    // control: the other schema is the open one
+    expect(w.open().key).not.toBe(old.key);
+    store.getState().markSaved('contracts');
+    await settleAll();
+    expect(persistence.contractsSettled()).toBe(true);
+    expect(old.store.getState().contracts.kind).toBe('ready');
+  });
+});
+
 describe('the reasons of a block (3.2.9, К-17)', () => {
   const expectNoWrite = (w: World) => expect(w.calls('writeText', '.contracts.json')).toEqual([]);
 
