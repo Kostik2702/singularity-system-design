@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, test, type Browser, type CDPSession, type Page } from '@playwright/test';
 import { nodes, openEmptySheet, replaceEmptySheet, tid } from '../editor/support';
 import {
-  calibrate,
+  calibrateClean,
   measure,
   median,
   openCdp,
@@ -89,7 +89,7 @@ test('NFR-08 экспорт Markdown всего проекта PERF500-C ≤ 2 �
   test.setTimeout(900_000);
   const placed = await putPair(page, 'PERF500-C');
   const cdp = await openCdp(page);
-  const machine = await calibrate(page, cdp, { label: 'NFR-08' });
+  const machine = await calibrateClean(page, cdp, { label: 'NFR-08' });
   await takeLog(page);
   const seen: number[][] = [];
   await verdict({
@@ -182,7 +182,7 @@ test('NFR-08 экспорт схемы без контрактов (PERF500) ≤
   test.setTimeout(900_000);
   const old = await openBuild(browser, dist(V010));
   const now = await openBuild(browser, dist('tree'));
-  const machine = await calibrate(old.page, old.cdp, { label: 'NFR-08-010' });
+  const machine = await calibrateClean(old.page, old.cdp, { label: 'NFR-08-010' });
   await now.cdp.send('Emulation.setCPUThrottlingRate', { rate: machine.applied });
   const series = async () => {
     const a: number[] = [];
