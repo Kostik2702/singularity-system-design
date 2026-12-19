@@ -1956,3 +1956,45 @@ describe('the question before the open schema is left', () => {
     });
   });
 });
+
+describe('the draft of the contracts view (SSD-552)', () => {
+  /** Any change of the document stands for the committed draft. */
+  const commit = (session: ProjectSession) =>
+    opened(session)
+      .store.getState()
+      .dispatch({
+        type: 'addNode',
+        args: { id: 'typed', type: 'cache', name: 'typed', position: { x: 0, y: 0 } },
+      });
+  it('hasUnsavedChanges and flush put the draft into the document first; a draft that changes nothing leaves it clean', async () => {
+    const { session, ids, nodesOnDisk, requestClose } = await setup({ autosave: true });
+    expect(session.unsavedWork.hasUnsavedChanges()).toBe(false);
+
+    const none = vi.fn();
+    session.unsavedWork.setDraftFlusher(none);
+    expect(session.unsavedWork.hasUnsavedChanges()).toBe(false);
+    expect(none).toHaveBeenCalledTimes(1);
+
+    session.unsavedWork.setDraftFlusher(() => commit(session));
+    const close = requestClose();
+    await close.result;
+    expect(await nodesOnDisk(ids[0]!)).toEqual(['typed']);
+    expect(session.unsavedWork.hasUnsavedChanges()).toBe(false);
+  });
+
+  it('without autosave the put draft counts as unsaved at the first question', async () => {
+    const { session } = await setup({ autosave: false });
+    session.unsavedWork.setDraftFlusher(() => commit(session));
+    expect(session.unsavedWork.hasUnsavedChanges()).toBe(true);
+  });
+
+  it('a hook that was taken off is not called any more', async () => {
+    const { session, requestClose } = await setup({ autosave: false });
+    const flusher = vi.fn();
+    session.unsavedWork.setDraftFlusher(flusher);
+    session.unsavedWork.setDraftFlusher(null);
+    session.unsavedWork.hasUnsavedChanges();
+    await requestClose().result;
+    expect(flusher).not.toHaveBeenCalled();
+  });
+});

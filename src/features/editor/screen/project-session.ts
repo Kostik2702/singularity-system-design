@@ -83,6 +83,12 @@ export interface ProjectSessionCommands {
   unsavedWork: UnsavedWork & {
     /** The latest failure of create / rename / delete: a new object each time, null before the first. */
     operationError(): Error | null;
+    /**
+     * The contracts view hands over how to put the half-typed name or channel of a queue message into the
+     * document (FR-98): the window is going away. null when the view is gone. The editor cannot import the
+     * contracts feature statically (NFR-07), so the view brings it.
+     */
+    setDraftFlusher(flush: (() => void) | null): void;
   };
 }
 
@@ -477,8 +483,19 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
       }, reject);
     });
 
+  /**
+   * The guard of the window (`beforeunload` on the window, Tauri's close request) asks before the draft of the
+   * contracts view reacts to the same event, so it is put into the document first, by whichever question
+   * comes first: group 1 is fixed, group > 1 goes away as "Revert" (SSD-552).
+   */
+  let flushDrafts: (() => void) | null = null;
+
   const unsavedWork: ProjectSessionCommands['unsavedWork'] = {
+    setDraftFlusher: (flush) => {
+      flushDrafts = flush;
+    },
     hasUnsavedChanges: () => {
+      flushDrafts?.();
       const current = state.session;
       return (
         current !== null && !discarded.has(current.key) && current.persistence.hasUnsavedChanges()
@@ -486,6 +503,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
     },
     lastError: () => state.session?.persistence.lastError ?? null,
     flush: async () => {
+      flushDrafts?.();
       // A question about leaving must not wait for an answer here: the guard of the window asks its own.
       // The second look is for a question the running operation opened (a quiet save that failed).
       answerLeave('cancel');

@@ -2,6 +2,7 @@ import {
   lazy,
   Suspense,
   useCallback,
+  useEffect,
   useMemo,
   useState,
   useSyncExternalStore,
@@ -71,6 +72,20 @@ function useSummary(selection: ContractSelection, ready: boolean) {
 export function ContractsBranch(props: ContractsBranchProps) {
   const { model, session, selection, onSelectionChange, onExit } = props;
   const { store, contracts } = session;
+  const { unsavedWork } = model;
+  // The window is going away while a name or channel of a queue message is half typed (FR-98): the guard of the
+  // window puts the draft into the document first. The feature is taken by `import()` like above (it is in the
+  // cache by now), and the hook lives as long as the view does.
+  useEffect(() => {
+    let mounted = true;
+    void import('../../contracts').then((module) => {
+      if (mounted) unsavedWork.setDraftFlusher(() => module.flushContractDrafts('leave'));
+    });
+    return () => {
+      mounted = false;
+      unsavedWork.setDraftFlusher(null);
+    };
+  }, [unsavedWork]);
   const schemas = model.project.manifest.schemas;
   const schemaNameOf = useCallback(
     (id: string) => schemas.find((entry) => entry.id === id)?.name,
