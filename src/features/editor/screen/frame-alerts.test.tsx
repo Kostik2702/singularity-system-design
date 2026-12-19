@@ -47,6 +47,14 @@ describe('FrameAlerts', () => {
     expect(report).toHaveBeenCalledWith(null);
   });
 
+  it('the message about "Start over" is the same warning bar with the path, and closes', () => {
+    const { report } = setup({ kind: 'contractsStartedOver', path: '/p/a.contracts.bak.json' });
+    expect(screen.getByRole('status').textContent).toContain('/p/a.contracts.bak.json');
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(report).toHaveBeenCalledWith(null);
+  });
+
   it('any other notice is an alert bar', () => {
     setup({ kind: 'viewFailed' });
     expect(screen.getByRole('alert')).toBeTruthy();

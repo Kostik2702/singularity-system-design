@@ -339,18 +339,18 @@ describe('загрузка и блокировка: «Повторить» и «
     expect(screen.queryByTestId('contracts-block-text')).toBeNull();
   });
 
-  it('«Начать заново» с копией: объявление «Копия: имя файла»; без копии - прежнее объявление', async () => {
+  it('«Начать заново»: объявление с именем копии - только у «не найден» (полоса С-21 там тоже есть); у повреждённого - без имени (SSD-598)', async () => {
     const user = userEvent.setup();
     const onStartOver = vi
       .fn()
       .mockResolvedValueOnce({ copy: 'schemas/a.contracts.20261218T101500Z.bak.json' })
-      .mockResolvedValueOnce({ copy: null });
-    const corrupt: ContractsBlock = {
-      code: 'corrupt',
+      .mockResolvedValueOnce({ copy: 'schemas/a.contracts.20261218T101500Z.bak.json' });
+    const missing: ContractsBlock = {
+      code: 'missing',
       path: 'schemas/a.contracts.json',
-      reason: { kind: 'json', line: 3 },
+      expected: 2,
     };
-    const store = newStore([...nodes], [...edges], corrupt);
+    const store = newStore([...nodes], [...edges], missing);
     mount(store, sel, { onStartOver });
     await user.click(await screen.findByRole('button', { name: 'Start over' }));
     await user.click(
@@ -363,12 +363,12 @@ describe('загрузка и блокировка: «Повторить» и «
     );
     expect(screen.getAllByTestId('contracts-announcement')).toHaveLength(1);
     cleanup();
-    const missing: ContractsBlock = {
-      code: 'missing',
+    const corrupt: ContractsBlock = {
+      code: 'corrupt',
       path: 'schemas/a.contracts.json',
-      expected: 2,
+      reason: { kind: 'json', line: 3 },
     };
-    mount(newStore([...nodes], [...edges], missing), sel, { onStartOver });
+    mount(newStore([...nodes], [...edges], corrupt), sel, { onStartOver });
     await user.click(await screen.findByRole('button', { name: 'Start over' }));
     await user.click(
       within(await screen.findByRole('dialog')).getByRole('button', { name: 'Start over' }),

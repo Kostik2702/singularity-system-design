@@ -26,7 +26,7 @@ export function FrameAlerts({ model, session }: { model: EditorSession; session:
   }
   return (
     <>
-      {notice?.kind === 'contractsAside' ? (
+      {notice?.kind === 'contractsAside' || notice?.kind === 'contractsStartedOver' ? (
         <Notice
           view="bar"
           tone="warning"

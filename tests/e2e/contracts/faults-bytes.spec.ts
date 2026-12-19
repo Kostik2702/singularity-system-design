@@ -107,7 +107,10 @@ for (const [name, bytes] of [
     const { cPath } = await openWithBytes(page, [...bytes]);
     await btn(page, 'Start over').click();
     const dlg = page.getByRole('dialog');
-    await expect(dlg).toContainText(/kept next to it as \S+\.contracts\.\d{8}T\d{6}Z\.bak\.json/);
+    await expect(dlg).toContainText(
+      'kept next to it as a .bak.json copy; its name will appear after the write',
+    );
+    await expect(dlg).not.toContainText(/\d{8}T\d{6}Z/);
     await dlg.getByRole('button', { name: 'Start over', exact: true }).click();
     await expect(btn(page, 'Add contract')).toBeVisible();
     await expect(rows(page)).toHaveCount(0);

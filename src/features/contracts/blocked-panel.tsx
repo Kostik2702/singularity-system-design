@@ -34,16 +34,6 @@ function withPath(text: string, path: string): ReactNode {
   ));
 }
 
-const pad = (n: number) => String(n).padStart(2, '0');
-
-/** Имя копии для диалога: `<имя>.contracts.<YYYYMMDDTHHmmssZ>.bak.json`; точное время задаёт запись. */
-export function backupNameOf(path: string, now: Date): string {
-  const file = path.split('/').pop() ?? path;
-  const stem = file.replace(/\.contracts\.json$/, '');
-  const stamp = `${now.getUTCFullYear()}${pad(now.getUTCMonth() + 1)}${pad(now.getUTCDate())}T${pad(now.getUTCHours())}${pad(now.getUTCMinutes())}${pad(now.getUTCSeconds())}Z`;
-  return `${stem}.contracts.${stamp}.bak.json`;
-}
-
 /** Переведённая причина повреждения; без причины - undefined. Корень файла - текст без скобок. */
 function corruptReasonText(reason: CorruptReason | undefined, t: T): string | undefined {
   if (reason === undefined) return undefined;
@@ -88,7 +78,6 @@ export function BlockedPanel({
     else params['detail'] = detail;
   }
   const body = withPath(t(key, params), block.path);
-  const backup = backupNameOf(block.path, new Date());
   return (
     <Notice
       view="panel"
@@ -129,7 +118,7 @@ export function BlockedPanel({
               title={t('startOver.title')}
               description={t(
                 actions.startOver === 'copy' ? 'startOver.textBackup' : 'startOver.textMissing',
-                { backup, schema: schemaName },
+                { schema: schemaName },
               )}
               actions={
                 <>

@@ -60,8 +60,11 @@ export interface SessionContractsOptions {
   contractsSettled: () => boolean;
   /** False once the session is gone (another schema was opened, the project was left): a late result is dropped (С-16). */
   isCurrent: () => boolean;
-  /** The path of the copy that the first write of C made (С-21). */
-  onAside: (path: string) => void;
+  /**
+   * The path of the copy that was made: by the first write of C over a file that appeared (`appeared`), or by
+   * "Start over" of a corrupt or foreign file (`startedOver`) (С-21).
+   */
+  onAside: (path: string, cause: 'appeared' | 'startedOver') => void;
 }
 
 export interface SessionContractsParts {
@@ -232,8 +235,10 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
       base = { kind: 'ours' };
       pendingAside = null;
       if (isCurrent()) {
-        // a file that appeared after the read is copied also when the block was "not found" (С-21)
-        if (aside !== null && phase.block.code === 'missing') onAside(aside);
+        // a file that appeared after the read is copied also when the block was "not found"; the dialog of a
+        // corrupt or foreign file does not name the copy, so its path is told here, once (С-21)
+        if (aside !== null)
+          onAside(aside, phase.block.code === 'missing' ? 'appeared' : 'startedOver');
         // the user went back meanwhile: the disk is right, the next entry reads it
         if (inView && store.getState().contracts.kind === 'blocked') {
           const token = store.getState().beginContractsLoad();
@@ -280,7 +285,7 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
       if (seen.failure?.written) {
         base = { kind: 'ours' };
         pendingAside = null;
-        if (seen.failure.aside !== null && isCurrent()) onAside(seen.failure.aside);
+        if (seen.failure.aside !== null && isCurrent()) onAside(seen.failure.aside, 'appeared');
       } else if (seen.failure?.aside) {
         pendingAside = seen.failure.aside;
       }
@@ -288,7 +293,7 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
     }
     base = { kind: 'ours' };
     pendingAside = null;
-    if (result.value.aside !== null && isCurrent()) onAside(result.value.aside);
+    if (result.value.aside !== null && isCurrent()) onAside(result.value.aside, 'appeared');
   };
 
   return {

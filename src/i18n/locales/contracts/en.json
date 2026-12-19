@@ -197,7 +197,7 @@
   },
   "startOver": {
     "title": "Start the contracts over?",
-    "textBackup": "The current file will be kept next to it as {{backup}}. The contracts of “{{schema}}” will start from an empty list. This cannot be undone: the old contracts will remain only in the copy.",
+    "textBackup": "The current file will be kept next to it as a .bak.json copy; its name will appear after the write. The contracts of “{{schema}}” will start from an empty list. This cannot be undone: the old contracts will remain only in the copy.",
     "textMissing": "There is no file, so nothing to copy. The contracts of “{{schema}}” will start from an empty list and the counts on connections will reset. If the file may still come back (sync, git), wait for it and select Try again.",
     "confirm": "Start over",
     "failed": "Could not start over: check that the folder is writable. File: {{path}}. The contracts file has not been changed."

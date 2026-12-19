@@ -258,6 +258,20 @@ describe('the one-time message about the copy of the contracts file (С-21)', ()
   );
 });
 
+describe('the one-time message about "Start over" of a corrupt or foreign file (С-21)', () => {
+  it.each(['en', 'ru', 'uk'] as const)(
+    '%s: the path of the copy, no raw key or placeholder',
+    async (lang) => {
+      await setLanguage(lang);
+      const path = '/p/schemas/a.contracts.20261218T102030Z.bak.json';
+      const out = text({ kind: 'contractsStartedOver', path });
+      expect(out).toContain(path);
+      expect(out).not.toMatch(/\{\{|editor\.screen/);
+      expect(out).not.toBe(text({ kind: 'contractsAside', path }));
+    },
+  );
+});
+
 describe('the notice of a view that failed (R-07)', () => {
   it.each(['en', 'ru', 'uk'] as const)('%s: a text of its own, no raw key', async (lang) => {
     await setLanguage(lang);

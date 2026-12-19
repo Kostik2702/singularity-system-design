@@ -19,7 +19,9 @@ export type Notice =
   /** The contracts view failed to load or to draw; the screen went back to the schema. */
   | { kind: 'viewFailed' }
   /** The contracts file appeared after it was read: its copy lies at `path` (С-21). Shown once. */
-  | { kind: 'contractsAside'; path: string };
+  | { kind: 'contractsAside'; path: string }
+  /** "Start over" of a corrupt or foreign file made its copy at `path` (С-21). Shown once. */
+  | { kind: 'contractsStartedOver'; path: string };
 
 export function noticeText(t: TFunction, notice: Notice): string {
   switch (notice.kind) {
@@ -37,6 +39,8 @@ export function noticeText(t: TFunction, notice: Notice): string {
       return `${t(`editor.screen.alerts.${notice.kind}`)} ${projectErrorText(t, notice.error, 'write')}`;
     case 'contractsAside':
       return t('editor.screen.alerts.contractsAside', { path: notice.path });
+    case 'contractsStartedOver':
+      return t('editor.screen.alerts.contractsStartedOver', { path: notice.path });
     case 'noteEdgesDropped':
       return t('editor.screen.alerts.noteEdgesDropped', { count: notice.count });
     case 'duplicateEdge':

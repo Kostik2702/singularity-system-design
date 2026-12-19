@@ -577,8 +577,24 @@ describe('startOver', () => {
     expect(JSON.parse(await w.onDisk())).toMatchObject({ schemaId: w.alphaId, edges: {} });
     // went through the queue of the project: its value is the one the screen shows
     expect(w.session.getSnapshot().project.manifest.schemas[0]!.updatedAt).not.toBe(stamped);
-    // no message: the dialog already named the copy
-    expect(w.session.getSnapshot().notice).toBeNull();
+    // the dialog did not name the copy: the frame tells its path once, the one that was written (С-21)
+    expect(w.session.getSnapshot().notice).toEqual({
+      kind: 'contractsStartedOver',
+      path: started!.copy,
+    });
+  });
+
+  it('a file of another schema: the same message with the path of the copy (С-21)', async () => {
+    const w = await world({ second: true, c: ({ beta }) => DOC(beta) });
+    const { contracts } = w.open();
+    await contracts.enter();
+    expect(w.phase()).toMatchObject({ kind: 'blocked', block: { code: 'foreign' } });
+    const started = await contracts.startOver();
+    expect(started!.copy).toMatch(/\.bak\.json$/);
+    expect(w.session.getSnapshot().notice).toEqual({
+      kind: 'contractsStartedOver',
+      path: started!.copy,
+    });
   });
 
   it('after it the base is ours: the first edit makes no copy of the file just written', async () => {
@@ -648,6 +664,7 @@ describe('startOver', () => {
     expect(copies).toHaveLength(1);
     const copy = w.storage.join(w.project.dir, 'schemas', copies[0]!);
     expect(started).toEqual({ copy });
+    expect(w.session.getSnapshot().notice).toEqual({ kind: 'contractsStartedOver', path: copy });
     expect(await w.storage.readText(copy)).toBe('not json');
     expect(JSON.parse(await w.onDisk())).toMatchObject({ schemaId: w.alphaId, edges: {} });
     expect(store.getState().contracts).toEqual({ kind: 'ready', doc: DOC(w.alphaId, {}) });
@@ -680,6 +697,8 @@ describe('startOver', () => {
     expect(await contracts.startOver()).toBeNull();
     expect(w.phase()).toBe(before);
     expect(await w.onDisk()).toBe('not json');
+    // nothing was written: no message
+    expect(w.session.getSnapshot().notice).toBeNull();
   });
 
   it('the empty file failed after the copy twice, then passed: one copy, the one the caller gets (SSD-597)', async () => {
@@ -689,10 +708,12 @@ describe('startOver', () => {
     w.storage.failOn('writeText', w.cPath, 2);
     expect(await contracts.startOver()).toBeNull();
     expect(await contracts.startOver()).toBeNull();
+    expect(w.session.getSnapshot().notice).toBeNull();
     const copies = (await w.fileNames()).filter((name) => name.endsWith('.bak.json'));
     expect(copies).toHaveLength(1);
     const copy = w.storage.join(w.project.dir, 'schemas', copies[0]!);
     expect(await contracts.startOver()).toEqual({ copy });
+    expect(w.session.getSnapshot().notice).toEqual({ kind: 'contractsStartedOver', path: copy });
     expect((await w.fileNames()).filter((name) => name.endsWith('.bak.json'))).toEqual(copies);
     expect(await w.storage.readText(copy)).toBe('not json');
     expect(w.phase()).toEqual({ kind: 'ready', doc: DOC(w.alphaId, {}) });

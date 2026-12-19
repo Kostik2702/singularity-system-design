@@ -3,6 +3,7 @@
 // ограничением числа циклов записи), SSD-551 (сбой загрузки модуля хранения контрактов → «Не удалось прочитать»).
 // Ожидания — из сценариев requirements.md US-16 и таблицы 3.2.6 architecture.md, тексты — словарь contracts (en).
 // «Файл не изменён» доказывается журналом ручки (ни одной записи по пути C) и байтами C в снимке хранилища.
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { tid } from '../editor/support';
 import { enterContracts, fileText, openWorld, selectEdge, type World } from './support/world';
@@ -145,7 +146,10 @@ test('S-16.12 / С-08 «Start over» с копией: копия байт в б�
   await enterAuth(page);
   await btn(page, 'Start over').click();
   const dlg = page.getByRole('dialog');
-  await expect(dlg).toContainText(/kept next to it as \S+\.contracts\.\d{8}T\d{6}Z\.bak\.json/);
+  await expect(dlg).toContainText(
+    'kept next to it as a .bak.json copy; its name will appear after the write',
+  );
+  await expect(dlg).not.toContainText(/\d{8}T\d{6}Z/);
   await expect(dlg).toContainText('start from an empty list');
   await dlg.getByRole('button', { name: 'Start over', exact: true }).click();
   await expect(btn(page, 'Add contract')).toBeVisible();
@@ -506,4 +510,175 @@ test.describe('С-05 / С-04 сбой одной из двух записей: �
     const c = await diskC(page, cPath, () => true);
     expect(c.edges.e_web_auth?.[0]?.description).toBe('abc');
   });
+});
+
+// SSD-604 (check of SSD-598): «Start over» on a damaged/foreign C — the dialog names no copy, after the write a one-off
+// С-21 bar (role=status) names the copy actually written; the announcement carries no name.
+const barOf = (page: Page) => page.locator('[role=status]').filter({ hasText: /\.bak\.json/ });
+const announcement = (page: Page) => tid(page, 'contracts-announcement');
+const confirmStartOver = async (page: Page, start: RegExp, confirm: RegExp) => {
+  await page.getByRole('button', { name: start }).first().click();
+  await page.getByRole('dialog').getByRole('button', { name: confirm }).click();
+};
+const seriousAxe = async (page: Page) => {
+  const res = await new AxeBuilder({ page }).analyze();
+  return res.violations
+    .filter((v) => v.impact === 'serious' || v.impact === 'critical')
+    .map((v) => v.id);
+};
+
+const SO = {
+  en: [
+    'en-US',
+    /^Start over$/,
+    /kept next to it as a \.bak\.json copy; its name will appear after the write\./,
+    /^Contracts started over$/,
+    /^Dismiss$/,
+    'Contracts started over. The previous file has been kept next to it as ',
+    /Add contract/,
+  ],
+  ru: [
+    'ru-RU',
+    /^Начать заново$/,
+    /Текущий файл сохранится рядом копией \.bak\.json — её имя появится после записи\. Контракты схемы «.+» начнутся с пустого списка\. Отменить это нельзя: прежние контракты останутся только в копии\./,
+    /^Контракты начаты заново$/,
+    /^Закрыть$/,
+    'Контракты начаты заново. Прежний файл сохранён рядом как ',
+    /Добавить контракт/,
+  ],
+  uk: [
+    'uk-UA',
+    /^Почати заново$/,
+    /Поточний файл збережеться поруч копією \.bak\.json — її ім’я з’явиться після запису\./,
+    /^Контракти почато заново$/,
+    /^Закрити$/,
+    'Контракти почато заново. Попередній файл збережено поруч як ',
+    /Додати контракт/,
+  ],
+} as const;
+for (const [lang, [locale, startRe, dlgRe, annRe, closeRe, barPrefix]] of Object.entries(SO)) {
+  test.describe(`SSD-598 corrupt ${lang}`, () => {
+    test.use({ locale });
+    test(`dialog without name, bar with the real copy, announcement without name, focus, close, axe`, async ({
+      page,
+    }) => {
+      const { cPath } = await openCorrupt(page);
+      await enterAuth(page);
+      await page.getByRole('button', { name: startRe }).first().click();
+      const dlg = page.getByRole('dialog');
+      await expect(dlg).toContainText(dlgRe);
+      await expect(dlg).not.toContainText(/\d{8}T\d{6}Z/);
+      await expect(dlg).not.toContainText(cPath.split('/').pop()!.replace('.contracts.json', ''));
+      expect(await seriousAxe(page)).toEqual([]);
+      await dlg.getByRole('button', { name: startRe }).click();
+      const bar = barOf(page);
+      await expect(bar).toHaveCount(1);
+      const baks = await diskPaths(page, BAK);
+      expect(baks).toHaveLength(1);
+      expect(await fileText(page, baks[0]!)).toBe(CORRUPT);
+      await expect(bar).toHaveText(`${barPrefix}${baks[0]!}.`);
+      await expect(bar).toContainText(baks[0]!);
+      await expect(announcement(page)).toHaveText(annRe);
+      await expect(announcement(page)).not.toContainText('.bak.json');
+      // focus does not move to the bar
+      expect(
+        await page.evaluate(() => document.activeElement?.closest('[role=status]') !== null),
+      ).toBe(false);
+      expect(await seriousAxe(page)).toEqual([]);
+      await bar.getByRole('button', { name: closeRe }).click();
+      await expect(barOf(page)).toHaveCount(0);
+      // control: the same query finds the bar of the same shape when present is proven above (count 1)
+      expect((await diskC(page, cPath, () => true)).edges).toEqual({});
+    });
+  });
+}
+
+test('SSD-598 foreign: dialog without name, bar names the copy, announcement without name', async ({
+  page,
+}) => {
+  const { cPath } = await openWorld(page, { ...tokenWorld(), contracts: null });
+  await moveAndSaveSchema(page, sPathOf(cPath));
+  await addSchemaEntry(page, 'schemas/payments.json');
+  await reopenChat(page);
+  const raw = JSON.stringify({ formatVersion: 1, schemaId: 'sch_payments', edges: {} });
+  await put(page, cPath, raw);
+  await enterAuth(page);
+  await expect(
+    page.getByRole('heading', { name: 'Contracts file belongs to another schema' }),
+  ).toBeVisible();
+  await btn(page, 'Start over').click();
+  const dlg = page.getByRole('dialog');
+  await expect(dlg).toContainText('its name will appear after the write');
+  await expect(dlg).not.toContainText(/\d{8}T\d{6}Z/);
+  await dlg.getByRole('button', { name: 'Start over', exact: true }).click();
+  await expect(btn(page, 'Add contract')).toBeVisible();
+  const baks = await diskPaths(page, BAK);
+  expect(baks).toHaveLength(1);
+  expect(await fileText(page, baks[0]!)).toBe(raw);
+  await expect(barOf(page)).toContainText(
+    `Contracts started over. The previous file has been kept next to it as ${baks[0]!}.`,
+  );
+  await expect(announcement(page)).toHaveText('Contracts started over');
+});
+
+test('SSD-598 written:true (stamp fails): the bar with the copy is shown, no error', async ({
+  page,
+}) => {
+  const { cPath } = await openCorrupt(page);
+  await enterAuth(page);
+  await page.evaluate(() => window.__SSD_TEST__!.failNextWrite('project.json'));
+  await confirmStartOver(page, /^Start over$/, /^Start over$/);
+  await expect(btn(page, 'Add contract')).toBeVisible();
+  await expect(page.getByText(/Could not start over/)).toHaveCount(0);
+  const baks = await diskPaths(page, BAK);
+  expect(baks).toHaveLength(1);
+  await expect(barOf(page)).toContainText(baks[0]!);
+  expect((await diskC(page, cPath, () => true)).edges).toEqual({});
+});
+
+test('SSD-598 written:false (C write fails): no bar; the repeat — the bar names the single copy', async ({
+  page,
+}) => {
+  await openCorrupt(page);
+  await enterAuth(page);
+  await page.evaluate(() => window.__SSD_TEST__!.failNextWrite('.contracts.json'));
+  await confirmStartOver(page, /^Start over$/, /^Start over$/);
+  await expect(page.getByText(/Could not start over/)).toBeVisible();
+  const baks = await diskPaths(page, BAK);
+  expect(baks).toHaveLength(1);
+  // control: this query finds a bar once it is there (below)
+  await expect(barOf(page)).toHaveCount(0);
+  await expect(page.getByText(/Contracts started over/)).toHaveCount(0);
+  await confirmStartOver(page, /^Start over$/, /^Start over$/);
+  await expect(btn(page, 'Add contract')).toBeVisible();
+  expect(await diskPaths(page, BAK)).toEqual(baks);
+  await expect(barOf(page)).toHaveCount(1);
+  await expect(barOf(page)).toContainText(baks[0]!);
+});
+
+test('SSD-598 missing without a file: no bar, announcement without a copy; missing with an appeared file: the old С-21 bar', async ({
+  page,
+}) => {
+  const { cPath } = await openWorld(page, promised());
+  await enterAuth(page);
+  await btn(page, 'Start over').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Start over', exact: true }).click();
+  await expect(btn(page, 'Add contract')).toBeVisible();
+  await expect(announcement(page)).toHaveText('Contracts started over');
+  await expect(barOf(page)).toHaveCount(0);
+  expect(await diskPaths(page, BAK)).toEqual([]);
+  void cPath;
+});
+
+test('SSD-598 missing with an appeared file: the old С-21 bar (kind contractsAside)', async ({
+  page,
+}) => {
+  const { cPath } = await openWorld(page, promised());
+  await enterAuth(page);
+  await put(page, cPath, '{"formatVersion":1,"schemaId":"x","edges":{}}');
+  await btn(page, 'Start over').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Start over', exact: true }).click();
+  await expect(page.getByText(/appeared on disk after the contracts were read/)).toBeVisible();
+  await expect(page.getByText(/Contracts started over\. The previous file/)).toHaveCount(0);
+  expect((await diskPaths(page, BAK)).length).toBe(1);
 });

@@ -92,7 +92,11 @@ test('SSD-597 A: «Start over» fails at the empty C after the copy; the repeat 
   expect((await diskC(page, cPath, () => true)).edges).toEqual({});
   expect(await bakPaths(page)).toEqual(baks);
   expect(await diskText(page, baks[0]!, (t) => t !== null)).toBe(BROKEN);
+  // owner's decision 2026-12-19 (SSD-598): the announcement carries no name; the С-21 bar names the single copy
+  await expect(page.getByText('Contracts started over', { exact: true })).toHaveCount(1);
   await expect(
-    page.getByText(`Contracts started over. Copy: ${baks[0]!.split('/').pop()}`),
+    page.getByText(
+      `Contracts started over. The previous file has been kept next to it as ${baks[0]!}.`,
+    ),
   ).toHaveCount(1);
 });

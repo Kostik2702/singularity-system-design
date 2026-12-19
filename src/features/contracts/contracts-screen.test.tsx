@@ -259,6 +259,9 @@ describe('вид контрактов: загрузка и блокировка'
     await user.click(await screen.findByRole('button', { name: 'Start over' }));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText(/\.bak\.json/)).toBeTruthy();
+    // the name is made by the write: the dialog cannot promise it
+    expect(dialog.textContent).toContain('its name will appear after the write');
+    expect(dialog.textContent).not.toMatch(/\d{8}T\d{6}Z/);
     await user.click(within(dialog).getByRole('button', { name: 'Start over' }));
     await waitFor(() => expect(screen.getByText(/Could not start over/)).toBeTruthy());
     expect(onStartOver).toHaveBeenCalledTimes(1);
@@ -266,6 +269,24 @@ describe('вид контрактов: загрузка и блокировка'
       expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Start over' })),
     );
   });
+
+  it.each(['corrupt', 'missing'] as const)(
+    'the announcement after «Начать заново» of %s names the copy only for the block that told the frame its path twice',
+    async (code) => {
+      const user = userEvent.setup();
+      const onStartOver = vi
+        .fn()
+        .mockResolvedValue({ copy: '/p/schemas/a.contracts.20261218T102030Z.bak.json' });
+      mount(newStore([...nodes], [...edges], blocks[code]!), sel, { onStartOver });
+      await user.click(await screen.findByRole('button', { name: 'Start over' }));
+      const dialog = await screen.findByRole('dialog');
+      await user.click(within(dialog).getByRole('button', { name: 'Start over' }));
+      const said = (await screen.findByTestId('contracts-announcement')).textContent ?? '';
+      expect(said).toContain('Contracts started over');
+      if (code === 'corrupt') expect(said).not.toContain('.bak.json');
+      else expect(said).toContain('a.contracts.20261218T102030Z.bak.json');
+    },
+  );
 
   it('«Повторить»: onRetry, кнопка «Reading…» и aria-disabled', async () => {
     const user = userEvent.setup();

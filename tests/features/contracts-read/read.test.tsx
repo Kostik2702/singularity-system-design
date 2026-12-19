@@ -272,9 +272,7 @@ describe('blocked panels of the six reasons (ux.md §2.5) through a real session
     const copies = (await w.names()).filter((x) => x.endsWith('.bak.json'));
     expect(copies).toHaveLength(1);
     await waitFor(() =>
-      expect(screen.getByRole('status').textContent).toContain(
-        `Контракты начаты заново. Копия: ${copies[0]}`,
-      ),
+      expect(screen.getByRole('status').textContent).toContain('Контракты начаты заново'),
     );
     expect(JSON.parse(await w.onDisk())['edges']).toEqual({});
   });
