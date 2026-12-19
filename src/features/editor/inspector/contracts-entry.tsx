@@ -34,21 +34,31 @@ export function ContractsEntry({ entry, blocked = null, onOpen }: ContractsEntry
   }
   if (entry.kind === 'chain') {
     const { a, b, queue } = entry.names;
+    const chainLabel =
+      blocked === null
+        ? t('contracts.entryChain', { a, b, queue })
+        : t('contracts.entryChainBlocked', { a, b, queue });
     return (
       <div className="flex flex-col gap-1.5">
         <Button
           data-testid="contracts-entry"
-          aria-label={t('contracts.entryChain', { a, b, queue })}
+          aria-label={chainLabel}
+          title={blocked === null ? undefined : chainLabel}
           className="h-auto w-full justify-start py-2 text-left"
           onClick={() => onOpen(entry.selection)}
         >
           <Icon name="contracts" />
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="font-medium">{t('contracts.entryLabel')}</span>
+            <span className="font-medium">{t('contracts.entryLabel')}</span>{' '}
             <span aria-hidden="true" className="truncate text-caption text-muted">
               {t('contracts.selectionChain', { a, b, queue })}
             </span>
           </span>
+          {blocked !== null && (
+            <Tag aria-hidden="true" data-testid="contracts-entry-count" tone={blocked}>
+              !
+            </Tag>
+          )}
           <Icon name="chevron-right" />
         </Button>
         <p className="text-caption text-muted">{t('contracts.chainNote')}</p>

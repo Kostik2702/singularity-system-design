@@ -70,6 +70,38 @@ describe('ContractsEntry', () => {
     expect(onOpen).toHaveBeenCalledWith({ kind: 'chain', queueId: 'q', edges: ['e2', 'e3'] });
   });
 
+  it.each([
+    ['danger', 'danger'],
+    ['warning', 'warning'],
+  ] as const)(
+    'blocked %s chain: "!" pill, the name says why, title is the name',
+    (blocked, tone) => {
+      render(<ContractsEntry entry={chain} blocked={blocked} onOpen={vi.fn()} />);
+      const button = screen.getByTestId('contracts-entry');
+      const name = 'Contracts Orders ⇄ Billing via Kafka: contracts file unavailable';
+      expect(button.getAttribute('aria-label')).toBe(name);
+      expect(button.getAttribute('title')).toBe(name);
+      expect(count().textContent).toBe('!');
+      expect(count().getAttribute('aria-hidden')).toBe('true');
+      expect(count().className).toContain(tone);
+    },
+  );
+
+  it('not blocked chain: no pill, no title, the plain name', () => {
+    render(<ContractsEntry entry={chain} blocked={null} onOpen={vi.fn()} />);
+    const button = screen.getByTestId('contracts-entry');
+    expect(button.getAttribute('aria-label')).toBe('Contracts Orders ⇄ Billing via Kafka');
+    expect(button.hasAttribute('title')).toBe(false);
+    expect(screen.queryByTestId('contracts-entry-count')).toBeNull();
+  });
+
+  it('a blocked chain still opens the chain', () => {
+    const onOpen = vi.fn();
+    render(<ContractsEntry entry={chain} blocked="danger" onOpen={onOpen} />);
+    fireEvent.click(screen.getByTestId('contracts-entry'));
+    expect(onOpen).toHaveBeenCalledWith({ kind: 'chain', queueId: 'q', edges: ['e2', 'e3'] });
+  });
+
   it('a selection that cannot open the view gets the hint and no button (FR-04)', () => {
     render(<ContractsEntry entry={{ kind: 'hint', reason: 'tooMany' }} onOpen={vi.fn()} />);
     expect(screen.getByTestId('contracts-hint').textContent).toContain('Contracts open for one');

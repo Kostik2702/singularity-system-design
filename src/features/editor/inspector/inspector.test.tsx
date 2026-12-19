@@ -119,6 +119,27 @@ describe('Inspector: три состояния выделения', () => {
     expect(onDelete).toHaveBeenCalledWith({ nodes: ['n_srv', 'n_ui'], edges: ['e_in'] });
   });
 
+  it('несколько связей цепочки при блокировке контрактов: «!», имя с пометкой и title', () => {
+    setup(
+      { nodes: [], edges: ['e_in', 'e_out'] },
+      {
+        contractsBlocked: 'danger',
+        onOpenContracts: vi.fn(),
+        entry: {
+          kind: 'chain',
+          selection: { kind: 'chain', queueId: 'q', edges: ['e_in', 'e_out'] },
+          names: { a: 'A', b: 'B', queue: 'Q' },
+        },
+      },
+    );
+    const button = screen.getByTestId('contracts-entry');
+    expect(button.getAttribute('aria-label')).toBe(
+      'Контракты A ⇄ B через Q: файл контрактов недоступен',
+    );
+    expect(button.getAttribute('title')).toBe(button.getAttribute('aria-label'));
+    expect(screen.getByTestId('contracts-entry-count').textContent).toBe('!');
+  });
+
   it('узел и связь вместе - это «несколько», а не одна панель', () => {
     setup({ nodes: ['n_srv'], edges: ['e_in'] });
     expect(mode()).toBe('multiple');

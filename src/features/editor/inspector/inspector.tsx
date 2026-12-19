@@ -119,7 +119,7 @@ export function Inspector({
           )}
         </p>
         {entry !== undefined && onOpenContracts !== undefined ? (
-          <ContractsEntry entry={entry} onOpen={onOpenContracts} />
+          <ContractsEntry entry={entry} blocked={contractsBlocked} onOpen={onOpenContracts} />
         ) : null}
         <div className="flex-1" />
         <div className="flex justify-end border-t border-border pt-3">

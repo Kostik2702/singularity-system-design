@@ -252,6 +252,7 @@
     "selectionChain": "{{a}} ⇄ {{b}} via {{queue}}",
     "unavailableHint": "Contracts open for one connection or two Async connections through one queue.",
     "entryBlocked": "Contracts ({{count}}): contracts file unavailable",
+    "entryChainBlocked": "Contracts {{a}} ⇄ {{b}} via {{queue}}: contracts file unavailable",
     "undoElsewhere": "The next undo step is on the schema. Go back to the schema to undo it",
     "undone": "Undone: contracts edit {{edge}}",
     "redone": "Redone: contracts edit {{edge}}",
