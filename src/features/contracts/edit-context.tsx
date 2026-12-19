@@ -17,9 +17,26 @@ export interface QueueInfo {
   joined: boolean;
 }
 
-/** Всё, что нужно полям правки одного контракта; команды уходят в стор через `run` экрана. */
-export interface EditCtx {
+/** Команды правки одного контракта; команды уходят в стор через `run` экрана. */
+export interface EditCommands {
+  set(path: ContractPath, value: unknown): void;
+  addPart(path: ContractPath, part: { id: string } & Raw): void;
+  removePart(path: ContractPath, partId: string): void;
+  movePart(path: ContractPath, partId: string, to: number): void;
+  /** Имя или канал сообщения очереди: одна команда, затем проверка совпадения (FR-71, Н-2 B). */
+  fixMessage(path: ContractPath, value: string): void;
+}
+
+/**
+ * Стабильная часть контекста правки: перевод и команды. Ссылка не меняется от нажатия к нажатию - только со сменой
+ * контракта, связи или языка, - поэтому ячейки под `memo` не перерисовываются от набора в соседнем поле.
+ */
+export interface EditCommandsCtx extends EditCommands {
   t: T;
+}
+
+/** Данные правки контракта: меняются с каждой правкой, читают их только оболочки полей. */
+export interface EditData {
   edge: SliceEdge;
   contractId: string;
   raw: Raw;
@@ -29,18 +46,26 @@ export interface EditCtx {
   queue: QueueInfo | null;
   /** Сообщение с тем же именем, каналом и направлением уже есть на связи (FR-61). */
   duplicateMessage: boolean;
-  set(path: ContractPath, value: unknown): void;
-  addPart(path: ContractPath, part: { id: string } & Raw): void;
-  removePart(path: ContractPath, partId: string): void;
-  movePart(path: ContractPath, partId: string, to: number): void;
-  /** Имя или канал сообщения очереди: одна команда, затем проверка совпадения (FR-71, Н-2 B). */
-  fixMessage(path: ContractPath, value: string): void;
 }
 
-export const EditContext = createContext<EditCtx | null>(null);
+export type EditCtx = EditCommandsCtx & EditData;
 
-export function useEdit(): EditCtx {
-  const ctx = useContext(EditContext);
-  if (ctx === null) throw new Error('Поля правки живут внутри EditContext');
+export const EditCommandsContext = createContext<EditCommandsCtx | null>(null);
+export const EditDataContext = createContext<EditData | null>(null);
+
+export function useEditCommands(): EditCommandsCtx {
+  const ctx = useContext(EditCommandsContext);
+  if (ctx === null) throw new Error('Поля правки живут внутри EditCommandsContext');
   return ctx;
+}
+
+export function useEditData(): EditData {
+  const data = useContext(EditDataContext);
+  if (data === null) throw new Error('Поля правки живут внутри EditDataContext');
+  return data;
+}
+
+/** Обе части сразу: для полей, которым нужны и данные, и команды (очередь). */
+export function useEdit(): EditCtx {
+  return { ...useEditCommands(), ...useEditData() };
 }

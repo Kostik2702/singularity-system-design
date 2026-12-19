@@ -236,6 +236,31 @@ export function participantOf(edge: SliceEdge, queueId: string): EndInfo {
 
 const GROUPS: readonly GroupKey[] = ['publishes', 'reads', 'other'];
 
+interface EdgeEntry {
+  read: ContractRead;
+  index: number;
+  contractId: string;
+  role: QueueRole | null;
+}
+
+/** Записи связи с ролью очереди, без описаний: чтение берётся из кэша записей, так что обход всей связи дёшев. */
+function edgeEntries(slice: ContractsSlice, first: SliceEdge): EdgeEntry[] {
+  const roleOf = (contractId: string): QueueRole | null => {
+    const copy = slice.queue?.groups
+      ?.flatMap((g) => g.copies)
+      .find((c) => c.edgeId === first.id && c.contractId === contractId);
+    return copy?.role ?? null;
+  };
+  return readEdge(first).map((read, index) => {
+    const contractId = contractIdOf(read, index);
+    const role =
+      first.queueEnd !== null && read.known && read.contract.form === 'async'
+        ? queueRole(read.contract.direction, first.queueEnd)
+        : roleOf(contractId);
+    return { read, index, contractId, role };
+  });
+}
+
 /** Строки выборки в порядке показа; `null`, пока контракты не в памяти или связи схемы уже нет. */
 export function buildListModel(slice: ContractsSlice): ListModel | null {
   const first = slice.edges[0];
@@ -257,21 +282,8 @@ export function buildListModel(slice: ContractsSlice): ListModel | null {
     const rows = items.flatMap((item) => chainRow(slice, item, lanes) ?? []);
     return { kind: 'chain', lanes, groups: [{ key: 'all', rows }], rows, conflicts };
   }
-  const reads = readEdge(first);
-  const roleOf = (contractId: string): QueueRole | null => {
-    const copy = slice.queue?.groups
-      ?.flatMap((g) => g.copies)
-      .find((c) => c.edgeId === first.id && c.contractId === contractId);
-    return copy?.role ?? null;
-  };
-  const rows = reads.map((read, i) => {
-    const id = contractIdOf(read, i);
-    const role =
-      first.queueEnd !== null && read.known && read.contract.form === 'async'
-        ? queueRole(read.contract.direction, first.queueEnd)
-        : roleOf(id);
-    return edgeRow(first, read, i, role);
-  });
+  const entries = edgeEntries(slice, first);
+  const rows = entries.map((e) => edgeRow(first, e.read, e.index, e.role));
   const lanes = [first.from, first.to];
   if (first.queueEnd === null) {
     return { kind: 'edge', lanes, groups: [{ key: 'all', rows }], rows, conflicts: 0 };
@@ -281,6 +293,44 @@ export function buildListModel(slice: ContractsSlice): ListModel | null {
     rows: rows.filter((r) => (r.role ?? 'other') === key),
   })).filter((g) => g.rows.length > 0);
   return { kind: 'queue', lanes, groups, rows: groups.flatMap((g) => g.rows), conflicts: 0 };
+}
+
+export interface DetailModel {
+  kind: ListModel['kind'];
+  /** Ключи всех строк выборки в порядке показа: положение открытой строки и соседи. */
+  keys: readonly string[];
+  /** Открытая строка; `undefined`, если её уже нет. */
+  row: ListRow | undefined;
+}
+
+/**
+ * Модель детали: одна строка и порядок ключей. Список из описаний всех записей на детали не строится - на каждое
+ * нажатие в большом контракте это стоило бы описания сотен соседей (NFR-06). Цепочка только читается и список строит.
+ */
+export function buildDetailModel(slice: ContractsSlice, rowKey: string): DetailModel | null {
+  const first = slice.edges[0];
+  if (first === undefined || slice.edges.some((e) => e.contracts === null)) return null;
+  if (slice.selection.kind === 'chain') {
+    const model = buildListModel(slice);
+    if (model === null) return null;
+    return {
+      kind: model.kind,
+      keys: model.rows.map((r) => r.key),
+      row: model.rows.find((r) => r.key === rowKey),
+    };
+  }
+  const entries = edgeEntries(slice, first);
+  const keyOf = (e: EdgeEntry) => `${first.id}/${e.contractId}`;
+  const shown =
+    first.queueEnd === null
+      ? entries
+      : GROUPS.flatMap((key) => entries.filter((e) => (e.role ?? 'other') === key));
+  const hit = entries.find((e) => keyOf(e) === rowKey);
+  return {
+    kind: first.queueEnd === null ? 'edge' : 'queue',
+    keys: shown.map(keyOf),
+    row: hit === undefined ? undefined : edgeRow(first, hit.read, hit.index, hit.role),
+  };
 }
 
 /** FR-129: строки, в заголовке или подписи которых есть текст (без учёта регистра); порядок и группы прежние. */

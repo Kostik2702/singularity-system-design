@@ -17,15 +17,20 @@ import { IconButton } from '../../ui/components/icon-button';
 import { Tag } from '../../ui/components/tag';
 import { BlockedPanel } from './blocked-panel';
 import { ContractDetail } from './contract-detail';
-import { ContractEditor } from './contract-editor';
+import { EditorHost } from './contract-editor';
 import { useDraftFlushTriggers } from './draft-flush';
 import { rowTitle, type RowActions } from './contract-row';
 import { ContractList } from './contract-list';
-import { EditContext } from './edit-context';
 import { PickDialog } from './pick-dialog';
 import { LoadingPlaceholder } from './loading-placeholder';
 import { rolesOf } from './roles';
-import { buildListModel, filterModel, type ListGroup, type ListRow } from './rows';
+import {
+  buildDetailModel,
+  buildListModel,
+  filterModel,
+  type ListGroup,
+  type ListRow,
+} from './rows';
 import { SidesHeader } from './sides-header';
 import {
   selectionKey,
@@ -121,7 +126,6 @@ function LoadedScreen({
   const schemaName = useSchemaName(store);
   const { announcement, announce, dismiss } = useAnnouncer();
   useDraftFlushTriggers();
-  const model = useMemo(() => buildListModel(slice), [slice]);
   const edit = useEditActions(store, slice, t, announce);
   const [picking, setPicking] = useState(false);
   const [filterState, setFilterState] = useState<{ key: string; text: string }>({
@@ -134,13 +138,21 @@ function LoadedScreen({
   const [nav, setNav] = useState<Nav>({ key: selKey, level: 'list', rowKey: null, editing: false });
   const current: Nav =
     nav.key === selKey ? nav : { key: selKey, level: 'list', rowKey: null, editing: false };
-  const row =
-    current.level === 'detail' && model !== null
-      ? model.rows.find((r) => r.key === current.rowKey)
-      : undefined;
+  // Список строится на уровне списка, на детали - только открытая строка и порядок ключей: набор в поле большого
+  // контракта не описывает заново сотни соседей (NFR-06).
+  const atList = current.level === 'list';
+  const listing = useMemo(() => (atList ? buildListModel(slice) : null), [slice, atList]);
+  const detail = useMemo(
+    () => (atList ? null : buildDetailModel(slice, current.rowKey ?? '')),
+    [slice, atList, current.rowKey],
+  );
+  const loaded = listing !== null || detail !== null;
+  const kind = listing?.kind ?? detail?.kind;
+  const total = listing?.rows.length ?? detail?.keys.length ?? 0;
+  const row = detail?.row;
   const level: Level = row === undefined ? 'list' : 'detail';
   const vanished =
-    current.level === 'detail' && phase === 'ready' && model !== null && row === undefined;
+    current.level === 'detail' && phase === 'ready' && detail !== null && row === undefined;
   const [deletedCount, setDeletedCount] = useState(0);
   if (vanished) {
     // FR-27: открытый контракт исчез; сброс уровня и сигнал объявлению - в самой отрисовке, до фиксации.
@@ -207,15 +219,14 @@ function LoadedScreen({
   }, [deletedCount, announce, t]);
 
   const entered = useEffectEvent(() => {
-    if (phase !== 'ready' || model === null) return;
+    if (phase !== 'ready' || !loaded) return;
     if (skipList.current) {
       skipList.current = false;
       return;
     }
     if (row !== undefined) announce(t('announce.detail', { title: rowTitle(row, t) }));
     else {
-      const count = model.rows.length;
-      announce(t(model.kind === 'edge' ? 'announce.list' : 'announce.listMessages', { count }));
+      announce(t(kind === 'edge' ? 'announce.list' : 'announce.listMessages', { count: total }));
     }
   });
   useEffect(() => {
@@ -264,7 +275,7 @@ function LoadedScreen({
     open({ key: selKey, level: 'detail', rowKey: r.key, editing: false });
   const openEdge = (edgeId: string) => onSelectionChange({ kind: 'edge', edgeId });
 
-  const canEdit = phase === 'ready' && model !== null && slice.selection.kind === 'edge';
+  const canEdit = phase === 'ready' && loaded && slice.selection.kind === 'edge';
   const addLabel = t(first?.queueEnd == null ? 'add' : 'addMessage');
   const openNew = (edgeId: string, contractId: string) => {
     open({ key: selKey, level: 'detail', rowKey: `${edgeId}/${contractId}`, editing: true });
@@ -286,7 +297,7 @@ function LoadedScreen({
     if (id !== null) openNew(first.id, id);
   };
   const neighbourOf = (r: ListRow): Target => {
-    const rows = model?.rows ?? [];
+    const rows = listing?.rows ?? [];
     const at = rows.indexOf(r);
     const next = rows[at + 1] ?? rows[at - 1];
     return next === undefined ? { k: 'first' } : { k: 'row', key: next.key };
@@ -327,9 +338,9 @@ function LoadedScreen({
     };
   };
   const visible =
-    model !== null && canEdit && filter.trim() !== ''
-      ? filterModel(model, filter, t('untitled'))
-      : model;
+    listing !== null && canEdit && filter.trim() !== ''
+      ? filterModel(listing, filter, t('untitled'))
+      : listing;
 
   const doRetry = () => {
     setStartFailed(false);
@@ -363,11 +374,11 @@ function LoadedScreen({
     if (row !== undefined) trail.push({ label: rowTitle(row, t) });
   }
 
-  const index = model !== null && row !== undefined ? model.rows.indexOf(row) : -1;
+  const index = detail !== null && row !== undefined ? detail.keys.indexOf(row.key) : -1;
   const step = (delta: number) => {
-    const next = model?.rows[index + delta];
-    if (next !== undefined) {
-      open({ key: selKey, level: 'detail', rowKey: next.key, editing: current.editing });
+    const nextKey = detail?.keys[index + delta];
+    if (nextKey !== undefined) {
+      open({ key: selKey, level: 'detail', rowKey: nextKey, editing: current.editing });
     }
   };
 
@@ -394,15 +405,14 @@ function LoadedScreen({
       );
     }
     if (phase !== 'ready') return <LoadingPlaceholder t={t} />;
-    if (model === null || first === undefined) return null;
+    if (!loaded || first === undefined) return null;
     if (row !== undefined) {
       const edge = rowEdge(row)!;
-      const roles =
-        model.kind === 'chain' ? ['participant', 'queue', 'participant'] : [...rolesOf(edge)];
+      const roles = kind === 'chain' ? ['participant', 'queue', 'participant'] : [...rolesOf(edge)];
       const peerEdge =
         row.peer === null ? null : slice.edges.find((e) => e.id === row.peer!.edgeId);
       const openOnEdge =
-        model.kind === 'chain' && slice.queue !== null
+        kind === 'chain' && slice.queue !== null
           ? slice.edges.map((e) => {
               const other = e.from.id === slice.queue!.id ? e.to : e.from;
               const target = e.id === row.edgeId ? row.contractId : (row.peer?.contractId ?? '');
@@ -425,32 +435,34 @@ function LoadedScreen({
             })
           : undefined;
       void peerEdge;
-      const ctx = current.editing && canEdit ? edit.ctxFor(row, edge) : null;
+      const data = current.editing && canEdit ? edit.dataFor(row, edge) : null;
       return (
         <ContractDetail
           row={row}
           edge={edge}
           lanes={row.lanes.map((end, i) => ({ end, role: roles[i] ?? 'participant' }))}
           onOpenOnEdge={openOnEdge}
-          {...(ctx === null
+          {...(data === null
             ? {}
             : {
                 editor: (
-                  <EditContext.Provider value={ctx}>
-                    <ContractEditor
-                      form={ctx.raw['form'] as ContractFormKey}
-                      missing={row.description.missing}
-                    />
-                  </EditContext.Provider>
+                  <EditorHost
+                    data={data}
+                    commandsFor={edit.commandsFor}
+                    t={t}
+                    form={data.raw['form'] as ContractFormKey}
+                    missing={row.description.missing}
+                  />
                 ),
               })}
           t={t}
         />
       );
     }
+    if (listing === null) return null;
     return (
       <ContractList
-        model={visible ?? model}
+        model={visible ?? listing}
         edges={slice.edges}
         queueName={slice.queue?.name ?? ''}
         t={t}
@@ -465,7 +477,7 @@ function LoadedScreen({
                 onDeleteRow: removeRow,
                 filter,
                 onFilter: (text: string) => setFilterState({ key: selKey, text }),
-                total: model.rows.length,
+                total,
               },
             }
           : {})}
@@ -486,11 +498,11 @@ function LoadedScreen({
           t={t}
           readOnly={slice.selection.kind === 'chain'}
           edit={
-            canEdit && model.rows.length >= 0
+            canEdit
               ? {
                   addLabel,
                   onAdd: addNew,
-                  showAdd: model.rows.length > 0,
+                  showAdd: total > 0,
                   editable: row !== undefined && row.read.known && !row.duplicateId,
                   hasRow: row !== undefined && !row.duplicateId,
                   editing: current.editing,
@@ -500,11 +512,7 @@ function LoadedScreen({
                 }
               : undefined
           }
-          position={
-            model !== null && row !== undefined
-              ? { index: index + 1, total: model.rows.length }
-              : null
-          }
+          position={row !== undefined ? { index: index + 1, total } : null}
           onBack={back}
           onPrev={() => step(-1)}
           onNext={() => step(1)}

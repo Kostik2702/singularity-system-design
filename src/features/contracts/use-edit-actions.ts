@@ -1,15 +1,15 @@
-import { useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import type { ContractCommand, EditorStore } from '../../editor';
 import { ID_PREFIX, formOfEdgeType, newId } from '../../model';
 import {
   duplicateMessageIds,
   queueRole,
   usageCount,
-  type ContractPath,
+  type EdgeEndKey,
   type QueueMessageGroup,
 } from '../../model/contracts';
 import { CONTRACT_FORMS } from '../../model/contracts/forms';
-import type { EditCtx } from './edit-context';
+import type { EditCommands, EditData } from './edit-context';
 import { firstControlKey } from './contract-editor';
 import type { Raw } from './edit-support';
 import type { ListRow } from './rows';
@@ -18,8 +18,10 @@ import type { AnnouncementAction } from './use-announcer';
 import type { T } from './use-t';
 
 export interface EditActions {
-  /** Контекст полей правки для строки; `null`, если контракт читается не по своей форме. */
-  ctxFor(row: ListRow, edge: SliceEdge): EditCtx | null;
+  /** Данные полей правки для строки; `null`, если контракт читается не по своей форме. */
+  dataFor(row: ListRow, edge: SliceEdge): EditData | null;
+  /** Команды правки контракта; ссылка стабильна, пока тот же контракт, и читает самые свежие замыкания экрана. */
+  commandsFor(edgeId: string, contractId: string): EditCommands;
   addContract(edge: SliceEdge): string | null;
   addMessage(edge: SliceEdge, source: { edgeId: string; contractId: string } | null): string | null;
   duplicate(edge: SliceEdge, contractId: string): string | null;
@@ -57,7 +59,11 @@ export function useEditActions(
   const announceMerged = (grew: number) => announce(t('queue.merged', { count: grew }), undo());
 
   /** Команда над сообщением очереди; рост группы - слияние (SSD-532). */
-  const runCounting = (command: ContractCommand, edge: SliceEdge, contractId: string): boolean => {
+  const runCounting = (
+    command: ContractCommand,
+    edge: { id: string; queueEnd: EdgeEndKey | null },
+    contractId: string,
+  ): boolean => {
     const counting = edge.queueEnd !== null;
     const before = counting ? sizeOf(edge.id, contractId) : 0;
     if (!run(command)) return false;
@@ -78,8 +84,57 @@ export function useEditActions(
     return doc === null ? null : duplicateMessageIds(doc, edgeId);
   };
 
+  // Команды живут дольше одной отрисовки (поля держат их в ячейках под `memo` и в сбрасывателях черновиков),
+  // поэтому берут замыкания последней фиксации, а не той отрисовки, в которой созданы.
+  const api = { run, runCounting, sizeOf, docOf, announce, announceMerged, t, setJoinedId, slice };
+  const latest = useRef(api);
+  useLayoutEffect(() => {
+    latest.current = api;
+  });
+  const commandsFor = useCallback((edgeId: string, contractId: string): EditCommands => {
+    const ids = { edgeId, contractId };
+    const edgeNow = () => ({
+      id: edgeId,
+      queueEnd: latest.current.slice.edges.find((e) => e.id === edgeId)?.queueEnd ?? null,
+    });
+    return {
+      set: (path, value) => {
+        latest.current.runCounting(
+          { type: 'setContractValue', ...ids, path, value },
+          edgeNow(),
+          contractId,
+        );
+      },
+      addPart: (path, part) => {
+        latest.current.run({ type: 'addContractPart', ...ids, path, part });
+      },
+      removePart: (path, partId) => {
+        latest.current.run({ type: 'removeContractPart', ...ids, path, partId });
+      },
+      movePart: (path, partId, to) => {
+        latest.current.run({ type: 'moveContractPart', ...ids, path, partId, to });
+      },
+      fixMessage: (path, value) => {
+        const now = latest.current;
+        now.setJoinedId(null);
+        const before = now.sizeOf(edgeId, contractId);
+        if (!now.run({ type: 'setContractValue', ...ids, path, value })) return;
+        const afterSet = now.docOf();
+        if (!now.run({ type: 'joinQueueMessage', ...ids })) return;
+        if (now.docOf() !== afterSet) {
+          now.setJoinedId(contractId);
+          now.announce(now.t('queue.joined'));
+          return;
+        }
+        const after = now.sizeOf(edgeId, contractId);
+        if (after > before && before > 0) now.announceMerged(after - before);
+      },
+    };
+  }, []);
+
   return {
-    ctxFor(row, edge) {
+    commandsFor,
+    dataFor(row, edge) {
       if (!row.read.known || row.duplicateId) return null;
       const raw = row.read.contract as unknown as Raw;
       const contractId = row.contractId;
@@ -91,9 +146,7 @@ export function useEditActions(
             ) ?? null);
       const end = edge.queueEnd;
       const participant = end === 'from' ? edge.to : edge.from;
-      const ids = { edgeId: edge.id, contractId };
       return {
-        t,
         edge,
         contractId,
         raw,
@@ -111,32 +164,6 @@ export function useEditActions(
                 participant: participant.name,
                 joined: joinedId === contractId,
               },
-        set: (path: ContractPath, value: unknown) => {
-          runCounting({ type: 'setContractValue', ...ids, path, value }, edge, contractId);
-        },
-        addPart: (path, part) => {
-          run({ type: 'addContractPart', ...ids, path, part });
-        },
-        removePart: (path, partId) => {
-          run({ type: 'removeContractPart', ...ids, path, partId });
-        },
-        movePart: (path, partId, to) => {
-          run({ type: 'moveContractPart', ...ids, path, partId, to });
-        },
-        fixMessage: (path, value) => {
-          setJoinedId(null);
-          const before = sizeOf(edge.id, contractId);
-          if (!run({ type: 'setContractValue', ...ids, path, value })) return;
-          const afterSet = docOf();
-          if (!run({ type: 'joinQueueMessage', ...ids })) return;
-          if (docOf() !== afterSet) {
-            setJoinedId(contractId);
-            announce(t('queue.joined'));
-            return;
-          }
-          const after = sizeOf(edge.id, contractId);
-          if (after > before && before > 0) announceMerged(after - before);
-        },
       };
     },
     addContract(edge) {

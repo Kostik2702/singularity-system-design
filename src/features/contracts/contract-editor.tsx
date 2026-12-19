@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { memo, useMemo, type ReactNode } from 'react';
 import {
   DATA_OPERATIONS,
   GRPC_CALLS,
@@ -8,7 +8,14 @@ import {
   type ContractPath,
 } from '../../model';
 import { Notice } from '../../ui/components/notice';
-import { useEdit } from './edit-context';
+import {
+  EditCommandsContext,
+  EditDataContext,
+  useEditCommands,
+  useEditData,
+  type EditCommands,
+  type EditData,
+} from './edit-context';
 import {
   AreaField,
   ExampleField,
@@ -23,6 +30,7 @@ import {
 import { getAt, str, type Raw } from './edit-support';
 import { CommitField, QueueNotices, RoleField } from './queue-fields';
 import { rolesOf } from './roles';
+import type { T } from './use-t';
 
 /** Обязательные поля формы по порядку: первое пустое получает фокус при создании (ux.md §1.4). */
 export const REQUIRED_CONTROLS: { readonly [K in ContractFormKey]: readonly ContractPath[] } = {
@@ -52,7 +60,8 @@ export function firstControlKey(form: ContractFormKey, raw: Raw): string {
 }
 
 function Common() {
-  const { t, edge } = useEdit();
+  const { edge } = useEditData();
+  const { t } = useEditCommands();
   const [fromRole, toRole] = rolesOf(edge);
   const nodes = [
     { node: edge.from.name, key: 'from', role: fromRole },
@@ -84,7 +93,7 @@ const Section = ({ title, children }: { title: string; children: ReactNode }) =>
 );
 
 function CodeCards({ path }: { path: ContractPath }) {
-  const { t } = useEdit();
+  const { t } = useEditCommands();
   return (
     <PartCards
       path={path}
@@ -104,7 +113,8 @@ function CodeCards({ path }: { path: ContractPath }) {
 }
 
 function Direction({ path }: { path: ContractPath }) {
-  const { t, edge } = useEdit();
+  const { edge } = useEditData();
+  const { t } = useEditCommands();
   return (
     <SegField
       path={path}
@@ -122,7 +132,7 @@ type Slots = { common: ReactNode };
 
 const FORM_EDITORS: { readonly [K in ContractFormKey]: (slots: Slots) => ReactNode } = {
   http: function Http({ common }: Slots) {
-    const { t } = useEdit();
+    const { t } = useEditCommands();
     return (
       <>
         <PickField path={['method']} label={t('form.method')} options={rawOptions(HTTP_METHODS)} />
@@ -159,7 +169,7 @@ const FORM_EDITORS: { readonly [K in ContractFormKey]: (slots: Slots) => ReactNo
     );
   },
   grpc: function Grpc({ common }: Slots) {
-    const { t } = useEdit();
+    const { t } = useEditCommands();
     return (
       <>
         <TextField path={['service']} label={t('form.service')} mono />
@@ -201,7 +211,8 @@ const FORM_EDITORS: { readonly [K in ContractFormKey]: (slots: Slots) => ReactNo
     );
   },
   websocket: function WebSocket({ common }: Slots) {
-    const { t, raw } = useEdit();
+    const { raw } = useEditData();
+    const { t } = useEditCommands();
     const first = getAt(raw, ['message', 'direction']) === 'backward' ? 'forward' : 'backward';
     return (
       <>
@@ -237,7 +248,8 @@ const FORM_EDITORS: { readonly [K in ContractFormKey]: (slots: Slots) => ReactNo
     );
   },
   async: function Async({ common }: Slots) {
-    const { t, queue, duplicateMessage } = useEdit();
+    const { queue, duplicateMessage } = useEditData();
+    const { t } = useEditCommands();
     return (
       <>
         <QueueNotices />
@@ -272,7 +284,7 @@ const FORM_EDITORS: { readonly [K in ContractFormKey]: (slots: Slots) => ReactNo
     );
   },
   data: function Data({ common }: Slots) {
-    const { t } = useEdit();
+    const { t } = useEditCommands();
     return (
       <>
         <SegField
@@ -301,7 +313,7 @@ const FORM_EDITORS: { readonly [K in ContractFormKey]: (slots: Slots) => ReactNo
     );
   },
   generic: function Generic({ common }: Slots) {
-    const { t } = useEdit();
+    const { t } = useEditCommands();
     return (
       <>
         <TextField path={['operation']} label={t('form.operationName')} mono />
@@ -323,24 +335,60 @@ const FORM_EDITORS: { readonly [K in ContractFormKey]: (slots: Slots) => ReactNo
 };
 
 /** Режим правки детали (ux.md §2.3): общие поля, ответственность сторон и разделы формы контракта. */
-export function ContractEditor({
+export const ContractEditor = memo(
+  function ContractEditor({
+    form,
+    missing,
+  }: {
+    form: ContractFormKey;
+    missing: readonly string[];
+  }) {
+    const { t } = useEditCommands();
+    const Form = FORM_EDITORS[form];
+    const what = missing.map((m) => t(MISSING_LABELS[form][m] ?? m).toLowerCase()).join(', ');
+    return (
+      <div data-testid="contract-editor" className="flex flex-col gap-4">
+        {missing.length === 0 ? null : (
+          <Notice view="inline" tone="neutral">
+            {t('incompleteNote', { what })}
+          </Notice>
+        )}
+        <Form common={<Common />} />
+      </div>
+    );
+  },
+  // `missing` приходит новым массивом из описания на каждое нажатие; от его состава зависит только заметка вверху
+  (a, b) => a.form === b.form && a.missing.join('\n') === b.missing.join('\n'),
+);
+
+/**
+ * Контекст правки контракта: команды и перевод стабильны, пока тот же контракт и язык (NFR-06), данные - новые на
+ * каждую правку; форма читает их только в оболочках полей, поэтому сама от нажатия не перерисовывается.
+ */
+export function EditorHost({
+  data,
+  commandsFor,
+  t,
   form,
   missing,
 }: {
+  data: EditData;
+  commandsFor: (edgeId: string, contractId: string) => EditCommands;
+  t: T;
   form: ContractFormKey;
   missing: readonly string[];
 }) {
-  const { t } = useEdit();
-  const Form = FORM_EDITORS[form];
-  const what = missing.map((m) => t(MISSING_LABELS[form][m] ?? m).toLowerCase()).join(', ');
+  const edgeId = data.edge.id;
+  const { contractId } = data;
+  const commands = useMemo(
+    () => ({ ...commandsFor(edgeId, contractId), t }),
+    [commandsFor, edgeId, contractId, t],
+  );
   return (
-    <div data-testid="contract-editor" className="flex flex-col gap-4">
-      {missing.length === 0 ? null : (
-        <Notice view="inline" tone="neutral">
-          {t('incompleteNote', { what })}
-        </Notice>
-      )}
-      <Form common={<Common />} />
-    </div>
+    <EditCommandsContext.Provider value={commands}>
+      <EditDataContext.Provider value={data}>
+        <ContractEditor form={form} missing={missing} />
+      </EditDataContext.Provider>
+    </EditCommandsContext.Provider>
   );
 }

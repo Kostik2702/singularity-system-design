@@ -155,3 +155,57 @@ describe('readEdgeContracts', () => {
     expect(reads.map((r) => r.known)).toEqual([false, false, true]);
   });
 });
+
+describe('read cache by record (NFR-06)', () => {
+  const doc = (list: unknown[]): ContractsFile => ({
+    ...emptyContractsFile('sch_a'),
+    edges: { e_1: list },
+  });
+
+  it('returns the very same result for the same record and a new one for a changed record', () => {
+    const record = http({ id: 'c_1' });
+    const first = readContract(record);
+    expect(readContract(record)).toBe(first);
+    const edited = { ...record, path: '/changed' };
+    const next = readContract(edited);
+    expect(next).not.toBe(first);
+    expect(next.known && next.contract.form === 'http' && next.contract.path).toBe('/changed');
+    // the old record still reads as before
+    expect(first.known && first.contract.form === 'http' && first.contract.path).toBe(
+      '/oauth/token',
+    );
+  });
+
+  it('keeps the results of unknown and damaged records too, as the very object of the file', () => {
+    const future = { id: 'c_1', form: 'future' };
+    const damaged = { id: 'c_2', form: 'http', method: 'NOPE' };
+    expect(readContract(future)).toBe(readContract(future));
+    expect(readContract(damaged)).toBe(readContract(damaged));
+    const read = readContract(damaged);
+    expect(!read.known && read.raw).toBe(damaged);
+  });
+
+  it('does not cache a value that is not an object: such a read stays correct for every call', () => {
+    expect(readContract(null)).toEqual({ known: false, raw: null, reason: 'invalid' });
+    expect(readContract('x')).toEqual({ known: false, raw: 'x', reason: 'invalid' });
+    expect(readContract([])).toEqual({ known: false, raw: [], reason: 'invalid' });
+  });
+
+  it('rereads only the changed record of an edge when one of 200 is edited', () => {
+    const records = Array.from({ length: 200 }, (_, i) => http({ id: `c_${i}` }));
+    const before = readEdgeContracts(doc(records), 'e_1');
+    const edited = records.map((r, i) => (i === 120 ? { ...r, path: '/edited' } : r));
+    const after = readEdgeContracts(doc(edited), 'e_1');
+    const changed = after.flatMap((r, i) => (r !== before[i] ? [i] : []));
+    expect(changed).toEqual([120]);
+  });
+
+  it('does not let the cache hide a repeated id: it is decided on the list, not on the record', () => {
+    const one = http({ id: 'c_1' });
+    expect(readEdgeContracts(doc([one]), 'e_1')[0]!.known).toBe(true);
+    const twice = readEdgeContracts(doc([one, one]), 'e_1');
+    expect(twice.map((r) => (r.known ? 'known' : r.reason))).toEqual(['known', 'duplicate_id']);
+    // the record read once as a duplicate reads as known again when it stands alone
+    expect(readEdgeContracts(doc([one]), 'e_1')[0]!.known).toBe(true);
+  });
+});

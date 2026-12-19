@@ -1,5 +1,15 @@
-import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import {
+  memo,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentProps,
+  type FunctionComponent,
+  type ReactNode,
+} from 'react';
 import { FIELD_TYPES, ID_PREFIX, newId, type ContractPath } from '../../model';
+import type { ContractWarning } from '../../model/contracts/forms';
 import { Button } from '../../ui/components/button';
 import { DataTable, type DataTableRow } from '../../ui/components/data-table';
 import { Icon } from '../../ui/components/icon';
@@ -11,8 +21,9 @@ import { Select } from '../../ui/components/select';
 import { Switch } from '../../ui/components/switch';
 import { Textarea } from '../../ui/components/textarea';
 import { registerDraftFlusher } from './draft-flush';
-import { useEdit } from './edit-context';
+import { useEditCommands, useEditData, type EditCommandsCtx } from './edit-context';
 import { getAt, isJsonText, partsAt, pathKey, str, type Raw } from './edit-support';
+import type { T } from './use-t';
 
 const WARN_KEYS: Readonly<Record<string, string>> = {
   path_no_slash: 'warn.pathSlash',
@@ -23,15 +34,37 @@ const WARN_KEYS: Readonly<Record<string, string>> = {
   field_no_name: 'warn.unnamedField',
 };
 
-/** Проверки модели под своим полем: предупреждения, ничего не блокируют (FR-34, ОВ-16). */
-export function FieldWarnings({ path }: { path: ContractPath }): ReactNode {
-  const { warnings, t } = useEdit();
+/** Свойства, которые сравниваются только по ссылке: они стабильны, а объект с функциями по JSON сравнивать нельзя. */
+const BY_REFERENCE: ReadonlySet<string> = new Set(['commands']);
+
+function sameProp(key: string, a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (BY_REFERENCE.has(key) || typeof a !== 'object' || typeof b !== 'object') return false;
+  if (a === null || b === null) return false;
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+/**
+ * `memo` с равенством по значению: пути, предупреждения и строки блока строятся заново на каждую отрисовку
+ * родителя (разбор модели даёт новые объекты), а содержимое у них прежнее.
+ */
+function memoByValue<P extends object>(Component: FunctionComponent<P>) {
+  return memo(Component, (a, b) => {
+    const keys = Object.keys(a) as (keyof P & string)[];
+    return keys.length === Object.keys(b).length && keys.every((k) => sameProp(k, a[k], b[k]));
+  });
+}
+
+const warningsAt = (warnings: readonly ContractWarning[], path: ContractPath) => {
   const key = pathKey(path);
-  const here = warnings.filter((w) => pathKey(w.path as ContractPath) === key);
-  if (here.length === 0) return null;
+  return warnings.filter((w) => pathKey(w.path as ContractPath) === key);
+};
+
+function WarningNotices({ warnings, t }: { warnings: readonly ContractWarning[]; t: T }) {
+  if (warnings.length === 0) return null;
   return (
     <>
-      {here.map((w, i) => {
+      {warnings.map((w, i) => {
         const base = WARN_KEYS[w.code];
         const name = typeof w.params?.['name'] === 'string' ? w.params['name'] : null;
         const text =
@@ -48,6 +81,13 @@ export function FieldWarnings({ path }: { path: ContractPath }): ReactNode {
       })}
     </>
   );
+}
+
+/** Проверки модели под своим полем: предупреждения, ничего не блокируют (FR-34, ОВ-16). */
+export function FieldWarnings({ path }: { path: ContractPath }): ReactNode {
+  const { warnings } = useEditData();
+  const { t } = useEditCommands();
+  return <WarningNotices warnings={warningsAt(warnings, path)} t={t} />;
 }
 
 interface TextDraft {
@@ -98,13 +138,15 @@ function useFieldText(value: string, deferred: boolean, commit: (text: string) =
 /** Однострочное поле ячейки блока полей: текст по правилам `useFieldText`. */
 function DraftInput({
   value,
+  deferred,
   onCommit,
   ...rest
 }: Omit<ComponentProps<typeof Input>, 'value' | 'onChange' | 'onBlur'> & {
   value: string;
+  deferred: boolean;
   onCommit: (text: string) => void;
 }) {
-  const text = useFieldText(value, useEdit().queue !== null, onCommit);
+  const text = useFieldText(value, deferred, onCommit);
   return (
     <Input
       {...rest}
@@ -115,10 +157,61 @@ function DraftInput({
   );
 }
 
-function useFirst(path: ContractPath): { 'data-focus'?: string } {
-  const { firstKey } = useEdit();
-  return pathKey(path) === firstKey ? { 'data-focus': 'field' } : {};
+const firstProps = (first: boolean): { 'data-focus'?: string } =>
+  first ? { 'data-focus': 'field' } : {};
+
+/**
+ * Поля формы - оболочка и вид. Оболочка читает данные правки (они новые на каждое нажатие) и отдаёт виду значения;
+ * вид под `memo` перерисовывается, только если изменилось его значение, предупреждение или команды.
+ */
+interface FieldViewProps {
+  path: ContractPath;
+  label: string;
+  value: string;
+  first: boolean;
+  warnings: readonly ContractWarning[];
+  commands: EditCommandsCtx;
 }
+
+const TextFieldView = memoByValue(function TextFieldView({
+  path,
+  label,
+  mono,
+  hideLabel,
+  numeric,
+  deferred,
+  value,
+  first,
+  warnings,
+  commands,
+}: FieldViewProps & {
+  mono: boolean | undefined;
+  hideLabel: boolean | undefined;
+  numeric: boolean | undefined;
+  deferred: boolean;
+}) {
+  const field = useFieldText(value, deferred, (text) => commands.set(path, text));
+  return (
+    <div className="flex flex-col gap-1">
+      <Input
+        label={label}
+        hideLabel={hideLabel}
+        value={field.value}
+        className={mono ? 'font-mono' : undefined}
+        {...(numeric ? { inputMode: 'numeric' as const } : {})}
+        {...firstProps(first)}
+        onChange={(e) => {
+          const text = e.target.value;
+          if (!numeric) return field.onChange(text);
+          const digits = text.replace(/\D/g, '');
+          commands.set(path, digits === '' ? undefined : Number(digits));
+        }}
+        onBlur={field.onBlur}
+      />
+      <WarningNotices warnings={warnings} t={commands.t} />
+    </div>
+  );
+});
 
 export function TextField({
   path,
@@ -133,31 +226,56 @@ export function TextField({
   hideLabel?: boolean;
   numeric?: boolean;
 }) {
-  const ctx = useEdit();
-  const raw = getAt(ctx.raw, path);
-  const value = numeric ? (typeof raw === 'number' ? String(raw) : '') : str(raw);
-  const field = useFieldText(value, !numeric && ctx.queue !== null, (text) => ctx.set(path, text));
+  const { raw, queue, firstKey, warnings } = useEditData();
+  const commands = useEditCommands();
+  const at = getAt(raw, path);
   return (
-    <div className="flex flex-col gap-1">
-      <Input
-        label={label}
-        hideLabel={hideLabel}
-        value={field.value}
-        className={mono ? 'font-mono' : undefined}
-        {...(numeric ? { inputMode: 'numeric' as const } : {})}
-        {...useFirst(path)}
-        onChange={(e) => {
-          const text = e.target.value;
-          if (!numeric) return field.onChange(text);
-          const digits = text.replace(/\D/g, '');
-          ctx.set(path, digits === '' ? undefined : Number(digits));
-        }}
-        onBlur={field.onBlur}
-      />
-      <FieldWarnings path={path} />
-    </div>
+    <TextFieldView
+      path={path}
+      label={label}
+      mono={mono}
+      hideLabel={hideLabel}
+      numeric={numeric}
+      deferred={!numeric && queue !== null}
+      value={numeric ? (typeof at === 'number' ? String(at) : '') : str(at)}
+      first={pathKey(path) === firstKey}
+      warnings={warningsAt(warnings, path)}
+      commands={commands}
+    />
   );
 }
+
+const AreaFieldView = memoByValue(function AreaFieldView({
+  path,
+  label,
+  mono,
+  rows,
+  deferred,
+  value,
+  first,
+  warnings,
+  commands,
+}: FieldViewProps & {
+  mono: boolean | undefined;
+  rows: number | undefined;
+  deferred: boolean;
+}) {
+  const field = useFieldText(value, deferred, (text) => commands.set(path, text));
+  return (
+    <div className="flex flex-col gap-1">
+      <Textarea
+        label={label}
+        value={field.value}
+        className={mono ? 'font-mono' : undefined}
+        {...(rows === undefined ? {} : { rows })}
+        {...firstProps(first)}
+        onChange={(e) => field.onChange(e.target.value)}
+        onBlur={field.onBlur}
+      />
+      <WarningNotices warnings={warnings} t={commands.t} />
+    </div>
+  );
+});
 
 export function AreaField({
   path,
@@ -170,41 +288,67 @@ export function AreaField({
   mono?: boolean;
   rows?: number;
 }) {
-  const ctx = useEdit();
-  const field = useFieldText(str(getAt(ctx.raw, path)), ctx.queue !== null, (text) =>
-    ctx.set(path, text),
-  );
+  const { raw, queue, firstKey, warnings } = useEditData();
+  const commands = useEditCommands();
   return (
-    <div className="flex flex-col gap-1">
-      <Textarea
-        label={label}
-        value={field.value}
-        className={mono ? 'font-mono' : undefined}
-        {...(rows === undefined ? {} : { rows })}
-        {...useFirst(path)}
-        onChange={(e) => field.onChange(e.target.value)}
-        onBlur={field.onBlur}
-      />
-      <FieldWarnings path={path} />
-    </div>
+    <AreaFieldView
+      path={path}
+      label={label}
+      mono={mono}
+      rows={rows}
+      deferred={queue !== null}
+      value={str(getAt(raw, path))}
+      first={pathKey(path) === firstKey}
+      warnings={warningsAt(warnings, path)}
+      commands={commands}
+    />
   );
 }
 
 /** Пример: текст как введён; предупреждение «пример - не JSON» не блокирует (FR-16). */
 export function ExampleField({ path, label }: { path: ContractPath; label: string }) {
-  const ctx = useEdit();
-  const text = str(getAt(ctx.raw, path));
+  const { raw } = useEditData();
+  const { t } = useEditCommands();
+  const text = str(getAt(raw, path));
+  const notJson = useMemo(() => text.trim() !== '' && !isJsonText(text), [text]);
   return (
     <div className="flex flex-col gap-1">
       <AreaField path={path} label={label} mono rows={4} />
-      {text.trim() !== '' && !isJsonText(text) ? (
+      {notJson ? (
         <Notice view="inline" tone="warning">
-          {ctx.t('warn.notJson')}
+          {t('warn.notJson')}
         </Notice>
       ) : null}
     </div>
   );
 }
+
+type Options = readonly { value: string; label: string }[];
+
+const PickFieldView = memoByValue(function PickFieldView({
+  path,
+  label,
+  options,
+  hideLabel,
+  value,
+  first,
+  warnings,
+  commands,
+}: FieldViewProps & { options: Options; hideLabel: boolean | undefined }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <Select
+        label={label}
+        hideLabel={hideLabel}
+        options={[...options]}
+        value={value}
+        {...firstProps(first)}
+        onValueChange={(v) => commands.set(path, v)}
+      />
+      <WarningNotices warnings={warnings} t={commands.t} />
+    </div>
+  );
+});
 
 export function PickField({
   path,
@@ -214,35 +358,33 @@ export function PickField({
 }: {
   path: ContractPath;
   label: string;
-  options: readonly { value: string; label: string }[];
+  options: Options;
   hideLabel?: boolean;
 }) {
-  const ctx = useEdit();
+  const { raw, firstKey, warnings } = useEditData();
+  const commands = useEditCommands();
   return (
-    <div className="flex flex-col gap-1">
-      <Select
-        label={label}
-        hideLabel={hideLabel}
-        options={[...options]}
-        value={str(getAt(ctx.raw, path))}
-        {...useFirst(path)}
-        onValueChange={(v) => ctx.set(path, v)}
-      />
-      <FieldWarnings path={path} />
-    </div>
+    <PickFieldView
+      path={path}
+      label={label}
+      options={options}
+      hideLabel={hideLabel}
+      value={str(getAt(raw, path))}
+      first={pathKey(path) === firstKey}
+      warnings={warningsAt(warnings, path)}
+      commands={commands}
+    />
   );
 }
 
-export function SegField({
+const SegFieldView = memoByValue(function SegFieldView({
   path,
   label,
   options,
-}: {
-  path: ContractPath;
-  label: string;
-  options: readonly { value: string; label: string }[];
-}) {
-  const ctx = useEdit();
+  value,
+  first,
+  commands,
+}: Omit<FieldViewProps, 'warnings'> & { options: Options }) {
   return (
     <div role="group" aria-label={label} className="flex flex-col gap-1">
       <span aria-hidden="true" className="text-caption text-muted">
@@ -251,11 +393,34 @@ export function SegField({
       <SegmentedControl
         aria-label={label}
         options={[...options]}
-        value={str(getAt(ctx.raw, path))}
-        {...useFirst(path)}
-        onValueChange={(v) => ctx.set(path, v)}
+        value={value}
+        {...firstProps(first)}
+        onValueChange={(v) => commands.set(path, v)}
       />
     </div>
+  );
+});
+
+export function SegField({
+  path,
+  label,
+  options,
+}: {
+  path: ContractPath;
+  label: string;
+  options: Options;
+}) {
+  const { raw, firstKey } = useEditData();
+  const commands = useEditCommands();
+  return (
+    <SegFieldView
+      path={path}
+      label={label}
+      options={options}
+      value={str(getAt(raw, path))}
+      first={pathKey(path) === firstKey}
+      commands={commands}
+    />
   );
 }
 
@@ -265,13 +430,14 @@ const rawOptions = (values: readonly string[]) => values.map((v) => ({ value: v,
 function MoveButtons({
   index,
   total,
+  t,
   onMove,
 }: {
   index: number;
   total: number;
+  t: T;
   onMove: (to: number) => void;
 }) {
-  const { t } = useEdit();
   return (
     <>
       <IconButton
@@ -293,11 +459,148 @@ function MoveButtons({
   );
 }
 
-/** Блок полей: таблица правки с подписями колонок, скрытыми у ячеек, и «Добавить поле» (ux.md §2.3, п. 4). */
-export function FieldBlock({ path, label }: { path: ContractPath; label: string }) {
-  const ctx = useEdit();
-  const { t } = ctx;
-  const fields = partsAt(ctx.raw, path);
+interface FieldRowData {
+  id: string;
+  name: string;
+  type: string;
+  required: boolean;
+  description: string;
+}
+
+/** Ячейки строки блока полей: каждая под `memo`, так что набор в одной строке не трогает остальные (NFR-06). */
+interface CellProps {
+  path: ContractPath;
+  id: string;
+  commands: EditCommandsCtx;
+}
+const cellPath = (path: ContractPath, id: string, key: string): ContractPath => [
+  ...path,
+  { id },
+  key,
+];
+
+const NameCell = memoByValue(function NameCell({
+  path,
+  id,
+  name,
+  deferred,
+  warnings,
+  commands,
+}: CellProps & { name: string; deferred: boolean; warnings: readonly ContractWarning[] }) {
+  const { t } = commands;
+  return (
+    <div className="flex flex-col gap-1">
+      <DraftInput
+        label={t('field.name')}
+        hideLabel
+        className="font-mono"
+        data-field-name={id}
+        value={name}
+        deferred={deferred}
+        onCommit={(text) => commands.set(cellPath(path, id, 'name'), text)}
+      />
+      <WarningNotices warnings={warnings} t={t} />
+    </div>
+  );
+});
+
+const TypeCell = memoByValue(function TypeCell({
+  path,
+  id,
+  type,
+  commands,
+}: CellProps & { type: string }) {
+  return (
+    <Select
+      label={commands.t('field.type')}
+      hideLabel
+      options={rawOptions(FIELD_TYPES)}
+      value={type}
+      onValueChange={(v) => commands.set(cellPath(path, id, 'type'), v)}
+    />
+  );
+});
+
+const RequiredCell = memoByValue(function RequiredCell({
+  path,
+  id,
+  required,
+  commands,
+}: CellProps & { required: boolean }) {
+  return (
+    <Switch
+      size="sm"
+      aria-label={commands.t('field.required')}
+      checked={required}
+      onCheckedChange={(on) => commands.set(cellPath(path, id, 'required'), on ? true : undefined)}
+    />
+  );
+});
+
+const DescriptionCell = memoByValue(function DescriptionCell({
+  path,
+  id,
+  description,
+  deferred,
+  commands,
+}: CellProps & { description: string; deferred: boolean }) {
+  return (
+    <DraftInput
+      label={commands.t('field.description')}
+      hideLabel
+      value={description}
+      deferred={deferred}
+      onCommit={(text) => commands.set(cellPath(path, id, 'description'), text)}
+    />
+  );
+});
+
+const ActionsCell = memoByValue(function ActionsCell({
+  path,
+  id,
+  name,
+  index,
+  total,
+  commands,
+}: CellProps & { name: string; index: number; total: number }) {
+  const { t } = commands;
+  return (
+    <div className="flex items-center gap-0.5">
+      <MoveButtons
+        index={index}
+        total={total}
+        t={t}
+        onMove={(to) => commands.movePart(path, id, to)}
+      />
+      <IconButton
+        icon="trash"
+        size={24}
+        aria-label={t('field.delete', { name })}
+        onClick={() => commands.removePart(path, id)}
+      />
+    </div>
+  );
+});
+
+const FieldBlockView = memoByValue(function FieldBlockView({
+  path: blockPath,
+  label,
+  fields,
+  deferred,
+  warnings,
+  commands,
+}: {
+  path: ContractPath;
+  label: string;
+  fields: readonly FieldRowData[];
+  deferred: boolean;
+  warnings: readonly ContractWarning[];
+  commands: EditCommandsCtx;
+}) {
+  const { t } = commands;
+  // путь приходит новым массивом на каждую отрисовку родителя: ячейкам отдаём один и тот же, пока он тот же по значению
+  const pathJson = pathKey(blockPath);
+  const path = useMemo(() => JSON.parse(pathJson) as ContractPath, [pathJson]);
   const root = useRef<HTMLDivElement>(null);
   const pendingFocus = useRef<string | null>(null);
   // FR-101: after «Добавить поле» the focus goes to the name of the new field, once it is rendered.
@@ -311,69 +614,42 @@ export function FieldBlock({ path, label }: { path: ContractPath; label: string 
     pendingFocus.current = null;
     input.focus();
   });
-  const rows: DataTableRow[] = fields.map((f, i) => {
-    const id = f['id'] as string;
-    const at = (key: string): ContractPath => [...path, { id }, key];
-    const name = str(f['name']);
-    return {
-      key: id,
-      cells: {
-        name: (
-          <div className="flex flex-col gap-1">
-            <DraftInput
-              label={t('field.name')}
-              hideLabel
-              className="font-mono"
-              data-field-name={id}
-              value={name}
-              onCommit={(text) => ctx.set(at('name'), text)}
-            />
-            <FieldWarnings path={at('name')} />
-          </div>
-        ),
-        type: (
-          <Select
-            label={t('field.type')}
-            hideLabel
-            options={rawOptions(FIELD_TYPES)}
-            value={str(f['type'])}
-            onValueChange={(v) => ctx.set(at('type'), v)}
-          />
-        ),
-        required: (
-          <Switch
-            size="sm"
-            aria-label={t('field.required')}
-            checked={f['required'] === true}
-            onCheckedChange={(on) => ctx.set(at('required'), on ? true : undefined)}
-          />
-        ),
-        description: (
-          <DraftInput
-            label={t('field.description')}
-            hideLabel
-            value={str(f['description'])}
-            onCommit={(text) => ctx.set(at('description'), text)}
-          />
-        ),
-        actions: (
-          <div className="flex items-center gap-0.5">
-            <MoveButtons
-              index={i}
-              total={fields.length}
-              onMove={(to) => ctx.movePart(path, id, to)}
-            />
-            <IconButton
-              icon="trash"
-              size={24}
-              aria-label={t('field.delete', { name })}
-              onClick={() => ctx.removePart(path, id)}
-            />
-          </div>
-        ),
-      },
-    };
-  });
+  const rows: DataTableRow[] = fields.map((f, i) => ({
+    key: f.id,
+    cells: {
+      name: (
+        <NameCell
+          path={path}
+          id={f.id}
+          name={f.name}
+          deferred={deferred}
+          warnings={warningsAt(warnings, cellPath(path, f.id, 'name'))}
+          commands={commands}
+        />
+      ),
+      type: <TypeCell path={path} id={f.id} type={f.type} commands={commands} />,
+      required: <RequiredCell path={path} id={f.id} required={f.required} commands={commands} />,
+      description: (
+        <DescriptionCell
+          path={path}
+          id={f.id}
+          description={f.description}
+          deferred={deferred}
+          commands={commands}
+        />
+      ),
+      actions: (
+        <ActionsCell
+          path={path}
+          id={f.id}
+          name={f.name}
+          index={i}
+          total={fields.length}
+          commands={commands}
+        />
+      ),
+    },
+  }));
   return (
     <div ref={root} data-block={path.join('.')} className="flex flex-col gap-1">
       <h4 className="text-caption font-semibold text-muted">{label}</h4>
@@ -398,7 +674,7 @@ export function FieldBlock({ path, label }: { path: ContractPath; label: string 
           onClick={() => {
             const id = newId(ID_PREFIX.part);
             pendingFocus.current = id;
-            ctx.addPart(path, { id, name: '', type: FIELD_TYPES[0] });
+            commands.addPart(path, { id, name: '', type: FIELD_TYPES[0] });
           }}
         >
           <Icon name="plus" size="xs" />
@@ -406,6 +682,30 @@ export function FieldBlock({ path, label }: { path: ContractPath; label: string 
         </Button>
       </div>
     </div>
+  );
+});
+
+/** Блок полей: таблица правки с подписями колонок, скрытыми у ячеек, и «Добавить поле» (ux.md §2.3, п. 4). */
+export function FieldBlock({ path, label }: { path: ContractPath; label: string }) {
+  const { raw, queue, warnings } = useEditData();
+  const commands = useEditCommands();
+  const fields = partsAt(raw, path).map((f): FieldRowData => ({
+    id: f['id'] as string,
+    name: str(f['name']),
+    type: str(f['type']),
+    required: f['required'] === true,
+    description: str(f['description']),
+  }));
+  const own = pathKey(path).slice(0, -1);
+  return (
+    <FieldBlockView
+      path={path}
+      label={label}
+      fields={fields}
+      deferred={queue !== null}
+      warnings={warnings.filter((w) => pathKey(w.path as ContractPath).startsWith(own))}
+      commands={commands}
+    />
   );
 }
 
@@ -425,9 +725,10 @@ export function PartCards({
   make: (existing: readonly Raw[]) => { id: string } & Raw;
   children: (part: Raw, at: (key: string) => ContractPath) => ReactNode;
 }) {
-  const ctx = useEdit();
-  const { t } = ctx;
-  const parts = partsAt(ctx.raw, path);
+  const { raw } = useEditData();
+  const commands = useEditCommands();
+  const { t } = commands;
+  const parts = partsAt(raw, path);
   return (
     <div data-parts={path.join('.')} className="flex flex-col gap-2">
       {parts.map((part, i) => {
@@ -446,13 +747,14 @@ export function PartCards({
               <MoveButtons
                 index={i}
                 total={parts.length}
-                onMove={(to) => ctx.movePart(path, id, to)}
+                t={t}
+                onMove={(to) => commands.movePart(path, id, to)}
               />
               <IconButton
                 icon="trash"
                 size={24}
                 aria-label={`${t(deleteKey)}: ${t(titleKey, { n: i + 1 })}`}
-                onClick={() => ctx.removePart(path, id)}
+                onClick={() => commands.removePart(path, id)}
               />
             </div>
             {children(part, (key) => [...path, { id }, key])}
@@ -460,7 +762,7 @@ export function PartCards({
         );
       })}
       <div>
-        <Button size="xs" variant="quiet" onClick={() => ctx.addPart(path, make(parts))}>
+        <Button size="xs" variant="quiet" onClick={() => commands.addPart(path, make(parts))}>
           <Icon name="plus" size="xs" />
           {t(addKey)}
         </Button>
