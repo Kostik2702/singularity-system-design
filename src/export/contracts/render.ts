@@ -11,7 +11,7 @@ import {
 import { describeContract, readContract, readEdgeContracts } from '../../model/contracts/forms';
 import type { ContractDescription } from '../../model/contracts/forms';
 import type { ContractRead } from '../../model/contracts/forms';
-import { getEdgeType } from '../../model/registry';
+import { edgeArrow, getEdgeType } from '../../model/registry';
 import type { SchemaEdge, SchemaFile } from '../../model';
 import type { ContractsMarkdownLabels } from './labels';
 import { caption, formParts, text, type Blocks, type PartsContext } from './parts';
@@ -142,7 +142,7 @@ export function createContractsMarkdown(
     if (raws.length === 0) return [];
     const reads = readEdgeContracts(doc, edge.id);
     const def = getEdgeType(edge.type);
-    const arrow = def.arrows === 'both' ? '↔' : '→';
+    const arrow = edgeArrow(edge.type);
     const name = inline(edge.name ?? '');
     const head = `${nameOf(names, edge.from.node)} ${arrow} ${nameOf(names, edge.to.node)}, ${inline(def.label)}`;
     const ctx: PartsContext = {

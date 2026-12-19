@@ -93,6 +93,11 @@ export function getNodeType(key: string): NodeTypeDef {
   });
 }
 
+/** Стрелка связи в тексте: «↔» для двусторонних типов, «→» для остальных. */
+export function edgeArrow(key: string): '↔' | '→' {
+  return getEdgeType(key).arrows === 'both' ? '↔' : '→';
+}
+
 /** Описание типа связи; незнакомый ключ даёт вид generic с label, равным ключу. */
 export function getEdgeType(key: string): EdgeTypeDef {
   if (isEdgeTypeKey(key)) return EDGE_DEFS[key];

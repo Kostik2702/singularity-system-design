@@ -6,7 +6,7 @@ import type {
   SchemaNode,
 } from '../../model';
 import type { ContractsFile } from '../../model/contracts';
-import { getEdgeType, getNodeType } from '../../model/registry';
+import { edgeArrow, getEdgeType, getNodeType } from '../../model/registry';
 import type { ContractsMarkdownRenderer } from '../contracts';
 
 /**
@@ -90,7 +90,7 @@ function edgeLine(
 ): string {
   const def = getEdgeType(edge.type);
   const nodeName = (id: string): string => names.get(id) ?? inline(id);
-  const arrow = def.arrows === 'both' ? '↔' : '→';
+  const arrow = edgeArrow(edge.type);
   const name = inline(edge.name ?? '');
   const description = inline(edge.description ?? '');
   const props = propSentences(edge.props, def.fields, labels);

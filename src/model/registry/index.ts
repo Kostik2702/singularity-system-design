@@ -14,6 +14,7 @@ export {
 export {
   EDGE_TYPES,
   NODE_TYPES,
+  edgeArrow,
   getEdgeType,
   getNodeType,
   isEdgeTypeKey,

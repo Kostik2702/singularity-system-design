@@ -6,6 +6,7 @@ import {
   ICON_NAMES,
   NODE_TYPES,
   NODE_TYPE_KEYS,
+  edgeArrow,
   getEdgeType,
   getNodeType,
   isEdgeTypeKey,
@@ -220,5 +221,19 @@ describe('immutability', () => {
     expect(() => (n.label = 'x')).toThrow();
     // @ts-expect-error readonly array has no push
     expect(() => n.fields.push(n.fields[0])).toThrow();
+  });
+});
+
+describe('edgeArrow', () => {
+  it('picks the arrow by the type registry for every type', () => {
+    for (const def of EDGE_TYPES) {
+      expect(edgeArrow(def.key)).toBe(def.arrows === 'both' ? '↔' : '→');
+    }
+    expect(edgeArrow('websocket')).toBe('↔');
+    expect(edgeArrow('http')).toBe('→');
+  });
+
+  it('gives the generic arrow for an unknown key', () => {
+    expect(edgeArrow('no-such-type')).toBe('→');
   });
 });
