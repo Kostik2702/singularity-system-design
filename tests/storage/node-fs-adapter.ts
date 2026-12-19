@@ -60,7 +60,8 @@ export class NodeFsAdapter implements StorageAdapter {
 
   async readText(path: string): Promise<string> {
     try {
-      return await fs.readFile(path, 'utf8');
+      // Как TextDecoder по умолчанию (Tauri и память): ровно один ведущий BOM снимается.
+      return new TextDecoder().decode(await fs.readFile(path));
     } catch (error) {
       const code = errno(error);
       if (code === 'ENOENT' || code === 'ENOTDIR') throw fail('not_found', path, error);

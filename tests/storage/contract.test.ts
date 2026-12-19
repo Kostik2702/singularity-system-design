@@ -27,6 +27,28 @@ describeStorageContract('node fs on a temporary directory', async () => {
   return { adapter: backend.adapter, root: backend.root, cleanup: () => backend.cleanup() };
 });
 
+// SSD-586: ведущий BOM читается одинаково на памяти и на диске (как TextDecoder в Tauri).
+describe.each(BACKENDS)('BOM при чтении, $name', ({ create }) => {
+  const BOM = [0xef, 0xbb, 0xbf];
+  const cases: [string, number[], string, number[]][] = [
+    ['один BOM + текст', [...BOM, 0x7b, 0x7d], '{}', [...BOM, 0x7b, 0x7d]],
+    ['два BOM подряд: снят ровно один', [...BOM, ...BOM, 0x41], '\uFEFFA', [...BOM, ...BOM, 0x41]],
+    ['только BOM', BOM, '', BOM],
+    ['без BOM (контроль)', [0x7b, 0x7d], '{}', [0x7b, 0x7d]],
+  ];
+  it.each(cases)('%s: readText без U+FEFF, readBytes с BOM', async (_n, bytes, text, kept) => {
+    const backend = await create();
+    try {
+      const file = backend.adapter.join(backend.root, 'bom.json');
+      await backend.adapter.writeBytes(file, new Uint8Array(bytes));
+      expect(await backend.adapter.readText(file)).toBe(text);
+      expect([...(await backend.adapter.readBytes(file))]).toEqual(kept);
+    } finally {
+      await backend.cleanup();
+    }
+  });
+});
+
 describe.each(BACKENDS)('атомарность записи, $name', ({ create }) => {
   it('отказ записи поверх существующего файла: прежний текст цел, временных файлов нет, код io', async () => {
     const backend = await create();
