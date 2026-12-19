@@ -1,0 +1,332 @@
+// Генератор пар фикстур НФТ контрактов (SSD-608, CT-T7a; architecture.md §5.2): файл схемы S с индексом
+// `contractCount` и файл контрактов C в окончательном формате CT-01 (`src/model/contracts/types.ts`), из эталона
+// PERF500 `big-500-700.schema.json`:
+//   PERF500     — эталон без контрактов (S байт в байт как файл эталона, C нет): база сравнения тех же замеров;
+//   PERF500-C   — у каждой из 700 связей индекс 5 и 5 контрактов формы её типа, 10 полей, пример 20 строк;
+//   PERF500-C1  — индекс и 5 таких контрактов только у связи HOT_EDGE (NFR-03а);
+//   EDGE200     — связь HOT_EDGE (HTTP): 200 контрактов, у первого 50 полей тела и пример 1000 строк (NFR-06, NFR-09);
+//   HEAVY1      — связь HOT_EDGE: 500 контрактов по 10 полей, пример 20 строк (неделимая задача записи, SSD-517 F4).
+// C пишется каноническим текстом продукта (порядок ключей форм, отступ 2, LF, перевод строки в конце): тест
+// генератора сверяет его с `serializeContracts`. S — текст эталона со вставленным индексом (последний ключ связи).
+// Детерминирован: зерно у каждой фикстуры своё и фиксировано, ни дат, ни Math.random. Из src ничего не берёт.
+// В git не попадает: файлы пишутся в test-results/ (каталог в .gitignore). Из спеки — buildFixture (в памяти) или
+// writeFixture (файлы). Из командной строки: npx tsx tests/fixtures/performance/generate-contracts.ts [каталог].
+import { createHash } from 'node:crypto';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+// Путь от файла модуля: под vitest с jsdom `new URL(x, import.meta.url)` разрешается от адреса документа (http:).
+const BIG_FILE = join(dirname(fileURLToPath(import.meta.url)), 'big-500-700.schema.json');
+
+export const FIXTURES = ['PERF500', 'PERF500-C', 'PERF500-C1', 'EDGE200', 'HEAVY1'] as const;
+export type FixtureName = (typeof FIXTURES)[number];
+
+/** Связь одиночных фикстур (C1, EDGE200, HEAVY1): первая связь эталона, тип http, «Link 000» n_000 → n_001. */
+export const HOT_EDGE = 'e_000';
+/** Id схемы в файлах по умолчанию (как в эталоне); подкладка в приложение подставляет id созданной схемы. */
+export const DEFAULT_SCHEMA_ID = 'sch_big500';
+export const DEFAULT_OUT_DIR = 'test-results/contracts-nfr';
+
+export const CONTRACTS_PER_EDGE = 5;
+export const FIELDS_PER_CONTRACT = 10;
+export const EXAMPLE_LINES = 20;
+export const EDGE200_CONTRACTS = 200;
+export const EDGE200_BIG_FIELDS = 50;
+export const EDGE200_BIG_EXAMPLE_LINES = 1000;
+export const HEAVY1_CONTRACTS = 500;
+
+type Spec = {
+  seed: number;
+  /** Число контрактов связи; 0 — у связи ни контрактов, ни индекса. */
+  count: (edgeId: string) => number;
+  /** Размер k-го контракта связи. */
+  size: (edgeId: string, k: number) => { fields: number; lines: number };
+};
+
+const usual = () => ({ fields: FIELDS_PER_CONTRACT, lines: EXAMPLE_LINES });
+const only = (n: number) => (edgeId: string) => (edgeId === HOT_EDGE ? n : 0);
+
+const SPECS: Record<Exclude<FixtureName, 'PERF500'>, Spec> = {
+  'PERF500-C': { seed: 0x5eed0608, count: () => CONTRACTS_PER_EDGE, size: usual },
+  'PERF500-C1': { seed: 0x5eed0c01, count: only(CONTRACTS_PER_EDGE), size: usual },
+  EDGE200: {
+    seed: 0x5eed0200,
+    count: only(EDGE200_CONTRACTS),
+    size: (_, k) =>
+      k === 0 ? { fields: EDGE200_BIG_FIELDS, lines: EDGE200_BIG_EXAMPLE_LINES } : usual(),
+  },
+  HEAVY1: { seed: 0x5eed0500, count: only(HEAVY1_CONTRACTS), size: usual },
+};
+
+/** mulberry32: маленький детерминированный генератор с семенем. */
+function rng(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const;
+const TYPES = ['string', 'integer', 'number', 'boolean', 'object', 'array', 'string'] as const;
+const WORDS = [
+  'account',
+  'balance',
+  'checkout',
+  'currency',
+  'customer',
+  'delivery',
+  'invoice',
+  'inventory',
+  'session',
+  'shipment',
+  'subscription',
+  'tenant',
+  'token',
+  'warehouse',
+] as const;
+
+type Sheet = {
+  id: string;
+  edges: Array<{ id: string; type: string; from: { node: string }; to: { node: string } }>;
+  nodes: Array<{ id: string; name: string }>;
+  [key: string]: unknown;
+};
+
+/** Текст эталона PERF500 без изменений. */
+export function perf500Text(): string {
+  return readFileSync(BIG_FILE, 'utf8');
+}
+
+type Rand = {
+  pick: <T>(xs: readonly T[]) => T;
+  token: () => string;
+  chance: (p: number) => boolean;
+};
+
+function randOf(seed: number): Rand {
+  const next = rng(seed);
+  return {
+    pick: (xs) => xs[Math.floor(next() * xs.length)]!,
+    token: () => Math.floor(next() * 0x7fffffff).toString(36),
+    chance: (p) => next() < p,
+  };
+}
+
+/** Пример: ровно `lines` строк (объект JSON), без перевода строки в конце. */
+function example(r: Rand, lines: number): string {
+  if (lines < 3) return Array.from({ length: lines }, () => r.token()).join('\n');
+  const inner = Array.from(
+    { length: lines - 2 },
+    (_, l) =>
+      `  "${r.pick(WORDS)}_${l}": "${r.token()}-${r.token()}-${r.token()}"${l < lines - 3 ? ',' : ''}`,
+  );
+  return ['{', ...inner, '}'].join('\n');
+}
+
+/** Поля в порядке записи продукта: id, name, type, required, description. */
+function fields(r: Rand, prefix: string, n: number) {
+  return Array.from({ length: n }, (_, f) => ({
+    id: `${prefix}_${f}`,
+    name: `${r.pick(WORDS)}_${f}`,
+    type: r.pick(TYPES),
+    required: r.chance(0.6),
+    description: `The ${r.pick(WORDS)} of the ${r.pick(WORDS)} ${r.token()}`,
+  }));
+}
+
+/**
+ * Контракт формы `form` (тип связи эталона; все шесть — формы CT-01). Ключи — в порядке записи продукта: общие
+ * (id, form, title, description), затем ключи формы в порядке её схемы. «10 полей» — главный список формы
+ * (тело HTTP, поля сообщения WebSocket, поля запроса gRPC, полезная нагрузка async, данные data, вход generic),
+ * «пример» — пример того же списка.
+ */
+function contract(r: Rand, form: string, id: string, size: { fields: number; lines: number }) {
+  const res = r.pick(WORDS);
+  const head = { id, form, title: `${res} ${r.token()}`, description: `Works with the ${res}` };
+  const list = fields(r, `f${id.slice(1)}`, size.fields);
+  const text = example(r, size.lines);
+  switch (form) {
+    case 'http':
+      return {
+        ...head,
+        method: r.pick(METHODS),
+        path: `/api/v1/${res}/{id}/${r.pick(WORDS)}`,
+        contentType: 'application/json',
+        body: list,
+        example: text,
+        responses: [
+          { id: `r${id.slice(1)}_0`, status: 200, description: `The ${res} was accepted` },
+          { id: `r${id.slice(1)}_1`, status: 422, description: 'The request body was rejected' },
+        ],
+      };
+    case 'websocket':
+      return {
+        ...head,
+        path: `/ws/${res}`,
+        message: { name: `${res}.update`, direction: 'forward', fields: list, example: text },
+      };
+    case 'grpc':
+      return {
+        ...head,
+        service: `${res}.v1.${res[0]!.toUpperCase()}${res.slice(1)}Service`,
+        method: `Get${r.token()}`,
+        call: 'unary',
+        request: { message: `${res}Request`, fields: list, example: text },
+        response: { message: `${res}Reply` },
+      };
+    case 'async':
+      return {
+        ...head,
+        name: `${res}.changed`,
+        channel: `${res}-events`,
+        direction: 'forward',
+        payload: list,
+        example: text,
+      };
+    case 'data':
+      return { ...head, operation: 'read', object: `${res}s`, data: list, example: text };
+    default:
+      return { ...head, operation: `sync ${res}`, input: list, inputExample: text };
+  }
+}
+
+/** Текст эталона с другим id схемы (строка `"id"` верхнего уровня — третья строка файла). */
+function withId(text: string, schemaId: string): string {
+  const line = `  "id": ${JSON.stringify(DEFAULT_SCHEMA_ID)},\n`;
+  if (!text.includes(line)) throw new Error('эталон: нет строки id схемы');
+  return text.replace(line, `  "id": ${JSON.stringify(schemaId)},\n`);
+}
+
+/**
+ * Вставляет индекс `contractCount` последним ключом связей прямо в текст эталона (форматирование эталона
+ * сохраняется: S отличается от PERF500 только вставками, и замеры «PERF500-C против PERF500» сравнивают один текст).
+ * Связь в эталоне — одной строкой `    { "id": "e_…", … }` или блоком с `      "id": "e_…",` и закрывающей `    }`.
+ */
+function withIndex(text: string, counts: Readonly<Record<string, number>>): string {
+  const lines = text.split('\n');
+  const out: string[] = [];
+  let inEdges = false;
+  let open: string | null = null;
+  for (const line of lines) {
+    if (line === '  "edges": [') inEdges = true;
+    else if (inEdges && line.startsWith('  ]')) inEdges = false;
+    const one = inEdges ? /^ {4}\{ "id": "(e_\d+)", .* \}(,?)$/.exec(line) : null;
+    const head = inEdges ? /^ {6}"id": "(e_\d+)",$/.exec(line) : null;
+    if (one !== null && counts[one[1]!] !== undefined) {
+      const tail = one[2]!;
+      const body = line.slice(0, line.length - tail.length - 2);
+      out.push(`${body}, "contractCount": ${counts[one[1]!]} }${tail}`);
+      continue;
+    }
+    if (head !== null) open = head[1]!;
+    if (open !== null && /^ {4}\}(,?)$/.test(line)) {
+      if (counts[open] !== undefined) {
+        out[out.length - 1] += ',';
+        out.push(`      "contractCount": ${counts[open]}`);
+      }
+      open = null;
+    }
+    out.push(line);
+  }
+  return out.join('\n');
+}
+
+export type Pair = {
+  name: FixtureName;
+  /** Файл схемы: текст эталона с `contractCount` последним ключом у связей с контрактами. */
+  schema: string;
+  /** Файл контрактов, канонический текст продукта; null — файла нет (PERF500). */
+  contracts: string | null;
+  /** Число контрактов у каждой связи, у которой они есть. */
+  counts: Readonly<Record<string, number>>;
+  contractTotal: number;
+  /** Связь одиночных фикстур и имена её узлов (для выбора на листе). */
+  hot: { edgeId: string; from: string; to: string };
+  /** Размер C одной строкой (JSON.stringify без отступов), байт — мера «контракты одной строкой» НФТ-03б/22в. */
+  compactBytes: number;
+};
+
+/** Пара фикстуры `name` в памяти. `schemaId` — id схемы в S и в C (по умолчанию как в эталоне). */
+export function buildFixture(name: FixtureName, schemaId: string = DEFAULT_SCHEMA_ID): Pair {
+  const sheet = JSON.parse(perf500Text()) as Sheet;
+  const hotEdge = sheet.edges.find((e) => e.id === HOT_EDGE)!;
+  const nameOf = (id: string) => sheet.nodes.find((n) => n.id === id)!.name;
+  const hot = { edgeId: HOT_EDGE, from: nameOf(hotEdge.from.node), to: nameOf(hotEdge.to.node) };
+  if (name === 'PERF500') {
+    const schema = withId(perf500Text(), schemaId);
+    return { name, schema, contracts: null, counts: {}, contractTotal: 0, hot, compactBytes: 0 };
+  }
+  const spec = SPECS[name];
+  const r = randOf(spec.seed);
+  const edges: Record<string, unknown[]> = {};
+  const counts: Record<string, number> = {};
+  let total = 0;
+  // эталон уже упорядочен по id (e_000…e_699): порядок ключей edges совпадает с порядком записи продукта
+  for (const edge of [...sheet.edges].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))) {
+    const n = spec.count(edge.id);
+    if (n === 0) continue;
+    const tail = edge.id.slice(2);
+    edges[edge.id] = Array.from({ length: n }, (_, k) =>
+      contract(r, edge.type, `c_${tail}_${k}`, spec.size(edge.id, k)),
+    );
+    counts[edge.id] = n;
+    total += n;
+  }
+  const doc = { formatVersion: 1, schemaId, edges };
+  return {
+    name,
+    schema: withIndex(withId(perf500Text(), schemaId), counts),
+    contracts: `${JSON.stringify(doc, null, 2)}\n`,
+    counts,
+    contractTotal: total,
+    hot,
+    compactBytes: Buffer.byteLength(JSON.stringify(doc)),
+  };
+}
+
+export const sha256 = (text: string): string => createHash('sha256').update(text).digest('hex');
+
+/** Файл фикстуры в каталоге: `<имя>.schema.json` и `<имя>.contracts.json` (имя строчными). */
+export function fixturePaths(name: FixtureName, outDir: string = DEFAULT_OUT_DIR) {
+  const stem = name.toLowerCase();
+  return {
+    schemaPath: join(outDir, `${stem}.schema.json`),
+    contractsPath: join(outDir, `${stem}.contracts.json`),
+  };
+}
+
+/** Пишет пару в каталог (по умолчанию test-results/contracts-nfr) и возвращает пути, суммы и размеры. */
+export function writeFixture(name: FixtureName, outDir: string = DEFAULT_OUT_DIR) {
+  const pair = buildFixture(name);
+  const { schemaPath, contractsPath } = fixturePaths(name, outDir);
+  mkdirSync(outDir, { recursive: true });
+  writeFileSync(schemaPath, pair.schema);
+  if (pair.contracts !== null) writeFileSync(contractsPath, pair.contracts);
+  return {
+    name,
+    schemaPath,
+    contractsPath: pair.contracts === null ? null : contractsPath,
+    schemaSha: sha256(pair.schema),
+    contractsSha: pair.contracts === null ? null : sha256(pair.contracts),
+    schemaBytes: Buffer.byteLength(pair.schema),
+    contractsBytes: pair.contracts === null ? 0 : Buffer.byteLength(pair.contracts),
+    compactBytes: pair.compactBytes,
+    contractTotal: pair.contractTotal,
+  };
+}
+
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const dir = process.argv[2] ?? DEFAULT_OUT_DIR;
+  console.log(
+    JSON.stringify(
+      FIXTURES.map((name) => writeFixture(name, dir)),
+      null,
+      2,
+    ),
+  );
+}

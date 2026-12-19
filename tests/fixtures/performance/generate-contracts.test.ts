@@ -1,0 +1,236 @@
+// SSD-608 (CT-T7a): генератор пар фикстур НФТ. Ожидания — из architecture.md §5.2 и тикета (числа выписаны здесь
+// руками, не взяты из генератора); формат C проверяет код продукта: loadContracts (оболочка), readEdgeContracts
+// (форма каждого контракта), serializeContracts (канонический текст), syncContractCounts (индекс S против C).
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
+import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
+import {
+  createProject,
+  createSchema,
+  loadContracts,
+  loadSchema,
+  openProject,
+} from '../../../src/storage/projects';
+import { serializeContracts } from '../../../src/storage/serialization/serialize';
+import { contractsOf, formOfEdgeType, syncContractCounts } from '../../../src/model/contracts';
+import { readEdgeContracts } from '../../../src/model/contracts/forms';
+import type { SchemaFile } from '../../../src/model/schema/format';
+import {
+  buildFixture,
+  DEFAULT_OUT_DIR,
+  FIXTURES,
+  fixturePaths,
+  perf500Text,
+  sha256,
+  writeFixture,
+  type FixtureName,
+} from './generate-contracts';
+
+const NOW = { now: () => new Date('2026-12-19T12:00:00.000Z') };
+
+/** Ожидаемые объёмы (§5.2, тикет SSD-608): число связей с контрактами, контрактов у каждой, размеры. */
+const EXPECTED: Record<
+  Exclude<FixtureName, 'PERF500'>,
+  { edges: number; perEdge: number; total: number; big?: { fields: number; lines: number } }
+> = {
+  'PERF500-C': { edges: 700, perEdge: 5, total: 3500 },
+  'PERF500-C1': { edges: 1, perEdge: 5, total: 5 },
+  EDGE200: { edges: 1, perEdge: 200, total: 200, big: { fields: 50, lines: 1000 } },
+  HEAVY1: { edges: 1, perEdge: 500, total: 500 },
+};
+
+type AnyContract = Record<string, unknown> & { id: string; form: string };
+type List = Array<{ id: string; name: string; type: string }>;
+
+/** Главный список полей и пример формы — своя таблица теста, по types.ts, независимо от генератора. */
+function mainOf(c: AnyContract): { list: List; example: string } {
+  const at = (o: unknown, k: string) => (o as Record<string, unknown>)[k];
+  switch (c.form) {
+    case 'http':
+      return { list: c['body'] as List, example: c['example'] as string };
+    case 'websocket':
+      return {
+        list: at(c['message'], 'fields') as List,
+        example: at(c['message'], 'example') as string,
+      };
+    case 'grpc':
+      return {
+        list: at(c['request'], 'fields') as List,
+        example: at(c['request'], 'example') as string,
+      };
+    case 'async':
+      return { list: c['payload'] as List, example: c['example'] as string };
+    case 'data':
+      return { list: c['data'] as List, example: c['example'] as string };
+    case 'generic':
+      return { list: c['input'] as List, example: c['inputExample'] as string };
+    default:
+      throw new Error(`форма ${c.form}`);
+  }
+}
+
+/** Подкладывает пару в свежий проект хранилища продукта и читает её кодом продукта. */
+async function loadThroughProduct(name: FixtureName) {
+  const storage = new MemoryStorage();
+  const created = await createProject(storage, '/projects', 'Big', NOW);
+  if (!created.ok) throw new Error(JSON.stringify(created.error));
+  const withSchema = await createSchema(storage, created.value, 'Overview', NOW);
+  if (!withSchema.ok) throw new Error(JSON.stringify(withSchema.error));
+  const id = withSchema.value.schema.id;
+  const entry = withSchema.value.project.manifest.schemas.find((s) => s.id === id)!;
+  const pair = buildFixture(name, id);
+  const sPath = storage.join(created.value.dir, entry.file);
+  await storage.writeText(sPath, pair.schema);
+  if (pair.contracts !== null)
+    await storage.writeText(sPath.replace(/\.json$/, '.contracts.json'), pair.contracts);
+  const project = await openProject(storage, created.value.dir);
+  if (!project.ok) throw new Error(JSON.stringify(project.error));
+  const schema = await loadSchema(storage, project.value, id);
+  const contracts = await loadContracts(storage, project.value, id);
+  return { pair, id, schema, contracts };
+}
+
+const dirs: string[] = [];
+afterAll(() => {
+  for (const d of dirs) rmSync(d, { recursive: true, force: true });
+});
+const sizes: string[] = [];
+afterAll(() => console.log(`SSD608 sizes\n${sizes.join('\n')}`));
+
+describe('SSD-608: генератор пар S+C', () => {
+  it.each(FIXTURES)('%s: две генерации байт в байт равны (в памяти и на диске)', (name) => {
+    // суммы, а не строки: diff двух разных строк по 12 МБ вешает раннер (подсадка P4, SSD-608)
+    const a = buildFixture(name);
+    const b = buildFixture(name);
+    expect(sha256(b.schema)).toBe(sha256(a.schema));
+    expect(b.contracts === null ? null : sha256(b.contracts)).toBe(
+      a.contracts === null ? null : sha256(a.contracts),
+    );
+    const d1 = mkdtempSync(join(tmpdir(), 'ssd608-a-'));
+    const d2 = mkdtempSync(join(tmpdir(), 'ssd608-b-'));
+    dirs.push(d1, d2);
+    const w1 = writeFixture(name, d1);
+    const w2 = writeFixture(name, d2);
+    const fileSha = (path: string) => sha256(readFileSync(path, 'utf8'));
+    expect(fileSha(w2.schemaPath)).toBe(fileSha(w1.schemaPath));
+    expect(w2.schemaSha).toBe(w1.schemaSha);
+    expect(w2.contractsSha).toBe(w1.contractsSha);
+    // контроль: сумма — от файла на диске и от того, что в памяти, а не от пустого
+    expect(fileSha(w1.schemaPath)).toBe(w1.schemaSha);
+    expect(w1.schemaSha).toBe(sha256(a.schema));
+    if (w1.contractsPath !== null) {
+      expect(fileSha(w2.contractsPath!)).toBe(fileSha(w1.contractsPath));
+      expect(fileSha(w1.contractsPath)).toBe(w1.contractsSha);
+      expect(w1.contractsSha).toBe(sha256(a.contracts!));
+    }
+    sizes.push(
+      `${name}: S ${w1.schemaBytes} B, C ${w1.contractsBytes} B (одной строкой ${w1.compactBytes} B), контрактов ${w1.contractTotal}, sha S ${w1.schemaSha.slice(0, 12)} C ${w1.contractsSha?.slice(0, 12) ?? '-'}`,
+    );
+  });
+
+  it('контроль детерминизма: другой id схемы и другая фикстура дают другие байты', () => {
+    const c = (name: FixtureName, id?: string) => sha256(buildFixture(name, id).contracts!);
+    expect(c('PERF500-C1', 'sch_other')).not.toBe(c('PERF500-C1'));
+    expect(c('PERF500-C1')).not.toBe(c('HEAVY1'));
+  });
+
+  it('PERF500 — эталон байт в байт, без индекса и без C', () => {
+    const p = buildFixture('PERF500');
+    expect(p.schema).toBe(perf500Text());
+    expect(p.contracts).toBeNull();
+    expect(p.schema).not.toContain('contractCount');
+  });
+
+  it.each(Object.keys(EXPECTED) as Exclude<FixtureName, 'PERF500'>[])(
+    '%s: загрузка продуктом, формы по типам связей, индекс согласован, объёмы §5.2',
+    async (name) => {
+      const want = EXPECTED[name];
+      const { pair, id, schema, contracts } = await loadThroughProduct(name);
+      expect(schema.ok, JSON.stringify(!schema.ok && schema.error)).toBe(true);
+      expect(contracts.ok, JSON.stringify(!contracts.ok && contracts.error)).toBe(true);
+      if (!schema.ok || !contracts.ok || contracts.value.kind !== 'ours') {
+        throw new Error(`C прочитан как ${JSON.stringify(contracts)}`);
+      }
+      const doc = contracts.value.doc;
+      const sheet: SchemaFile = schema.value;
+      expect(doc.schemaId).toBe(id);
+      // канонический текст: продукт записал бы ровно эти байты
+      expect(sha256(serializeContracts(doc))).toBe(sha256(pair.contracts!));
+
+      // индекс S против C — сверкой продукта: на согласованной паре она ничего не меняет
+      const synced = structuredClone(sheet);
+      syncContractCounts(synced, doc);
+      expect(synced).toEqual(sheet);
+      // и руками: связь с контрактами — индекс равен длине списка, без контрактов — нет ни ключа, ни записи в C
+      const withIndex = sheet.edges.filter((e) => 'contractCount' in e);
+      expect(withIndex).toHaveLength(want.edges);
+      expect(Object.keys(doc.edges)).toHaveLength(want.edges);
+      for (const e of sheet.edges) {
+        const n = contractsOf(doc, e.id).length;
+        expect(e.contractCount ?? 0, e.id).toBe(n);
+      }
+
+      // формы и объёмы
+      let total = 0;
+      let big = 0;
+      const formsSeen = new Set<string>();
+      for (const e of withIndex) {
+        const reads = readEdgeContracts(doc, e.id);
+        expect(reads).toHaveLength(want.perEdge);
+        for (const [k, r] of reads.entries()) {
+          expect(r.known, `${e.id}[${k}] ${JSON.stringify(!r.known && r.reason)}`).toBe(true);
+          const c = (r as unknown as { contract: AnyContract }).contract;
+          expect(c.form, `${e.id} типа ${e.type}`).toBe(formOfEdgeType(e.type));
+          formsSeen.add(c.form);
+          const { list, example } = mainOf(c);
+          const isBig = want.big !== undefined && k === 0;
+          if (isBig) big++;
+          expect(list, `${e.id}[${k}] полей`).toHaveLength(isBig ? want.big!.fields : 10);
+          expect(example.split('\n'), `${e.id}[${k}] строк примера`).toHaveLength(
+            isBig ? want.big!.lines : 20,
+          );
+          expect(new Set(list.map((f) => f.id)).size).toBe(list.length);
+          total++;
+        }
+      }
+      expect(total).toBe(want.total);
+      expect(pair.contractTotal).toBe(want.total);
+      expect(big).toBe(want.big === undefined ? 0 : 1);
+      if (name === 'PERF500-C') {
+        expect([...formsSeen].sort()).toEqual([
+          'async',
+          'data',
+          'generic',
+          'grpc',
+          'http',
+          'websocket',
+        ]);
+      } else {
+        expect([...formsSeen]).toEqual(['http']); // одиночная связь — HTTP (EDGE200 по §5.2)
+        expect(withIndex[0]!.id).toBe(pair.hot.edgeId);
+      }
+
+      // всё, кроме индекса и id схемы, — эталон без изменений
+      const source = JSON.parse(perf500Text()) as SchemaFile;
+      const stripped = JSON.parse(pair.schema) as SchemaFile;
+      for (const e of stripped.edges) delete e.contractCount;
+      expect({ ...stripped, id: source.id }).toEqual(source);
+      // и байты: без вставок индекса и с прежним id это ровно текст эталона
+      const bare = pair.schema
+        .replace(/,\n {6}"contractCount": \d+\n/g, '\n')
+        .replace(/, "contractCount": \d+ \}/g, ' }')
+        .replace(`"id": ${JSON.stringify(id)},`, '"id": "sch_big500",');
+      expect(sha256(bare)).toBe(sha256(perf500Text()));
+    },
+    120_000,
+  );
+
+  it('каталог вывода по умолчанию — в .gitignore', () => {
+    const { contractsPath } = fixturePaths('PERF500-C', DEFAULT_OUT_DIR);
+    const out = execFileSync('git', ['check-ignore', contractsPath], { encoding: 'utf8' });
+    expect(out.trim()).toBe(contractsPath);
+  });
+});

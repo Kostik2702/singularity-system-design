@@ -1,0 +1,254 @@
+// SSD-608 (CT-T7a): помощники замеров НФТ контрактов для nfr-*.spec.ts (SSD-609 — время, SSD-610 — память, ленивость,
+// бандл, экспорт). Методика — architecture.md §5.3; калибровка и медианы — общие с PERF500
+// (tests/fixtures/performance/measure.ts). Пара S+C подкладывается тестовой ручкой `window.__SSD_TEST__.putFile`
+// в хранилище в памяти БЕЗ `?storage=session` (снимок C больше квоты не пишется, лента SSD-480, SSD-504).
+import { expect, test, type CDPSession, type Page } from '@playwright/test';
+import type { StorageLogEntry } from '../../../../src/storage/adapters/memory/memory-storage';
+import {
+  buildFixture,
+  type FixtureName,
+  type Pair,
+} from '../../../fixtures/performance/generate-contracts';
+import {
+  busyMs,
+  calibrate,
+  median,
+  pooledMedian,
+  settle,
+  startLongTasks,
+  stopLongTasks,
+  type Machine,
+} from '../../../fixtures/performance/measure';
+import { edges, nodes, tid } from '../../editor/support';
+
+export * from '../../../fixtures/performance/measure';
+export { buildFixture, FIXTURES, HOT_EDGE } from '../../../fixtures/performance/generate-contracts';
+export type { FixtureName, Pair } from '../../../fixtures/performance/generate-contracts';
+
+/** Прогревочных замеров перед серией и замеров в серии (§5.3: прогрев плюс медиана пяти). */
+export const WARMUP = 1;
+export const SAMPLES = 5;
+
+/** CDP-сессия страницы с включённым `Performance` (нужно `busyMs`, `heapBytes`). */
+export async function openCdp(page: Page): Promise<CDPSession> {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Performance.enable');
+  return cdp;
+}
+
+/** Итог одного замера `measure`. */
+export type Sample = {
+  /** от начала действия до двух кадров после его конца, мс */
+  ms: number;
+  /** сумма TaskDuration за то же окно, мс */
+  busy: number;
+  /** длительности длинных задач (≥ 50 мс) окна, включая не отданные наблюдателю */
+  longs: number[];
+  /** самая длинная задача окна, мс; 0 — задач ≥ 50 мс не было */
+  longest: number;
+};
+
+/**
+ * Один замер действия `act`: время до двух кадров после него (`settle`), busy (TaskDuration CDP) и длинные задачи
+ * окна. Самая длинная задача видна только от 50 мс (Long Tasks API); меньше — `longest` 0.
+ */
+export async function measure(
+  page: Page,
+  cdp: CDPSession,
+  act: () => Promise<void>,
+): Promise<Sample> {
+  await startLongTasks(page);
+  const b0 = await busyMs(cdp);
+  const t0 = Date.now();
+  await act();
+  await settle(page);
+  const ms = Date.now() - t0;
+  const busy = (await busyMs(cdp)) - b0;
+  const longs = await stopLongTasks(page, 'keep');
+  return { ms, busy, longs, longest: longs.length === 0 ? 0 : Math.max(...longs) };
+}
+
+/**
+ * Серия: `WARMUP` прогревочных и `samples` замеров `one(k)` (k — номер замера с 0, прогрев включительно);
+ * возвращает прогрев отдельно, `values` — без него.
+ */
+export async function runSeries<T>(
+  one: (k: number) => Promise<T>,
+  samples: number = SAMPLES,
+): Promise<{ warm: T[]; values: T[] }> {
+  const all: T[] = [];
+  for (let k = 0; k < WARMUP + samples; k++) all.push(await one(k));
+  return { warm: all.slice(0, WARMUP), values: all.slice(WARMUP) };
+}
+
+/**
+ * Вердикт по порогу с второй серией (§5.3, коммит b6bd58b; как `busyVerdict` PERF500): медиана первой серии
+ * ниже `limit × stretch` — проверка пройдена; иначе повторная калибровка, вторая серия и вердикт по объединённой
+ * медиане (`pooledMedian`) против порога, растянутого на больший stretch. `series(n)` возвращает числа серии n
+ * (1 или 2) без прогрева. Печатает строку `<label> <name> verdict …`. Возвращает последнюю калибровку и серии.
+ */
+export async function verdict(options: {
+  page: Page;
+  cdp: CDPSession;
+  machine: Machine;
+  name: string;
+  limit: number;
+  what: string;
+  series: (n: number) => Promise<number[]>;
+  label?: string;
+}): Promise<{ machine: Machine; first: number[]; second: number[] | null; value: number }> {
+  const { page, cdp, name, limit, what, series } = options;
+  const label = options.label ?? 'NFR';
+  const t0 = Date.now();
+  const first = await series(1);
+  const stretch1 = options.machine.stretch;
+  if (median(first) < limit * stretch1) {
+    console.log(
+      `${label} ${name} verdict series=1 median=${median(first)} limit=${Math.round(limit * stretch1)}`,
+    );
+    expect(median(first), what).toBeLessThan(limit * stretch1);
+    return { machine: options.machine, first, second: null, value: median(first) };
+  }
+  test.info().setTimeout(test.info().timeout + 2 * (Date.now() - t0) + 30_000);
+  const machine = await calibrate(page, cdp, { label });
+  const second = await series(2);
+  const all = [...first, ...second];
+  const stretch = Math.max(stretch1, machine.stretch);
+  console.log(
+    `${label} ${name} verdict series=2 median1=${median(first)} median2=${median(second)} pooled=${pooledMedian(all)} limit=${Math.round(limit * stretch)}`,
+  );
+  expect(pooledMedian(all), `${what}, две серии`).toBeLessThan(limit * stretch);
+  return { machine, first, second, value: pooledMedian(all) };
+}
+
+/**
+ * Ждёт установления (§5.3 «нет задач 500 мс»): окно `windowMs`, за которое busy вырос не больше `epsilonMs`.
+ * Не дождался за `timeoutMs` — ошибка (замер в неустановившейся странице не годится).
+ */
+export async function waitQuiet(
+  cdp: CDPSession,
+  options: { windowMs?: number; epsilonMs?: number; timeoutMs?: number } = {},
+): Promise<void> {
+  const windowMs = options.windowMs ?? 500;
+  const epsilon = options.epsilonMs ?? 10;
+  const deadline = Date.now() + (options.timeoutMs ?? 30_000);
+  for (;;) {
+    const b0 = await busyMs(cdp);
+    await new Promise((done) => setTimeout(done, windowMs));
+    if ((await busyMs(cdp)) - b0 <= epsilon) return;
+    if (Date.now() > deadline)
+      throw new Error(`страница не установилась за ${options.timeoutMs ?? 30_000} мс`);
+  }
+}
+
+/**
+ * Куча (§5.3): установление (`waitQuiet`), `HeapProfiler.collectGarbage` дважды, затем `JSHeapUsedSize`, байт.
+ */
+export async function heapBytes(cdp: CDPSession): Promise<number> {
+  await waitQuiet(cdp);
+  await cdp.send('HeapProfiler.collectGarbage');
+  await cdp.send('HeapProfiler.collectGarbage');
+  const { metrics } = await cdp.send('Performance.getMetrics');
+  const used = metrics.find((m) => m.name === 'JSHeapUsedSize');
+  if (used === undefined) throw new Error('нет JSHeapUsedSize: Performance.enable не вызван?');
+  return used.value;
+}
+
+/**
+ * Минимум кучи из `n` замеров (оператор NFR-22а, n ≥ 16 — решение владельца). `between(k)` вызывается перед
+ * k-м замером (k с 0): например, перезагрузка или возврат в состояние. Возвращает минимум и все замеры, байт.
+ */
+export async function minHeap(
+  cdp: CDPSession,
+  n: number,
+  between?: (k: number) => Promise<void>,
+): Promise<{ min: number; all: number[] }> {
+  const all: number[] = [];
+  for (let k = 0; k < n; k++) {
+    if (between !== undefined) await between(k);
+    all.push(await heapBytes(cdp));
+  }
+  return { min: Math.min(...all), all };
+}
+
+/** Счётчики DOM после двух сборок мусора (`Memory.getDOMCounters`): документы, узлы, слушатели. */
+export async function domCounters(
+  cdp: CDPSession,
+): Promise<{ documents: number; nodes: number; jsEventListeners: number }> {
+  await cdp.send('HeapProfiler.collectGarbage');
+  await cdp.send('HeapProfiler.collectGarbage');
+  const { documents, nodes, jsEventListeners } = await cdp.send('Memory.getDOMCounters');
+  return { documents, nodes, jsEventListeners };
+}
+
+/** Включает журнал хранилища ручки (`startLog`); до вызова журнал не ведётся. */
+export async function startLog(page: Page): Promise<void> {
+  await page.evaluate(() => window.__SSD_TEST__!.startLog());
+}
+
+/** Журнал хранилища с `startLog` или прошлого `takeLog` (журнал очищается и остаётся включённым). */
+export async function takeLog(page: Page): Promise<StorageLogEntry[]> {
+  return page.evaluate(() => [...window.__SSD_TEST__!.takeLog()]);
+}
+
+/** Итог `putPair`: id созданной схемы и пути файлов в хранилище приложения. */
+export type Placed = {
+  pair: Pair;
+  schemaId: string;
+  schemaPath: string;
+  contractsPath: string;
+  /** журнал хранилища за повторное открытие проекта (после подкладки файлов) */
+  openLog: StorageLogEntry[];
+};
+
+/**
+ * Открывает приложение на хранилище в памяти (адрес `/`, без `?storage=session`), создаёт интерфейсом проект
+ * `project` с одной схемой, кладёт поверх её файла S фикстуры (id — созданной схемы) и рядом C (у PERF500 C нет),
+ * и открывает проект заново: схема читается с диска (C при открытии не читается), лист показан полностью.
+ * Журнал ручки после вызова включён и пуст (путь схемы берётся из него); журнал повторного открытия — `openLog`. Генерация PERF500-C — около секунды.
+ */
+export async function putPair(
+  page: Page,
+  fixture: FixtureName,
+  options: { project?: string; viewport?: { width: number; height: number } } = {},
+): Promise<Placed> {
+  const project = options.project ?? 'Big';
+  await page.setViewportSize(options.viewport ?? { width: 1440, height: 900 });
+  await page.goto('/');
+  // ручка появляется, когда платформа веба создана (асинхронно после загрузки)
+  await page.waitForFunction(() => window.__SSD_TEST__ !== undefined);
+  await startLog(page);
+  await tid(page, 'create-project').click();
+  await page.getByRole('dialog').locator('input').fill(project);
+  await page.keyboard.press('Enter');
+  await expect(tid(page, 'editor-no-sheet')).toHaveAttribute('data-kind', 'empty');
+  await tid(page, 'create-first-schema').click();
+  await expect(tid(page, 'title-block')).toBeVisible();
+  const schemaId = await tid(page, 'schema-item').first().getAttribute('data-schema-id');
+  if (schemaId === null) throw new Error('нет data-schema-id у схемы');
+  const written = (await takeLog(page)).filter(
+    (e) =>
+      e.op === 'writeText' &&
+      /\/schemas\/[^/]+\.json$/.test(e.path) &&
+      !e.path.endsWith('.contracts.json'),
+  );
+  if (written.length !== 1) throw new Error(`запись файла схемы: ${JSON.stringify(written)}`);
+  const schemaPath = written[0]!.path;
+  const contractsPath = schemaPath.replace(/\.json$/, '.contracts.json');
+  const pair = buildFixture(fixture, schemaId);
+  await page.evaluate(
+    async ([s, sText, c, cText]) => {
+      await window.__SSD_TEST__!.putFile(s!, sText!);
+      if (cText !== null) await window.__SSD_TEST__!.putFile(c!, cText);
+    },
+    [schemaPath, pair.schema, contractsPath, pair.contracts] as const,
+  );
+  await tid(page, 'btn-back').click();
+  await tid(page, 'project-row').filter({ hasText: project }).click();
+  await expect(tid(page, 'title-block')).toBeVisible();
+  const sheet = JSON.parse(pair.schema) as { nodes: unknown[]; edges: unknown[] };
+  await expect(nodes(page)).toHaveCount(sheet.nodes.length, { timeout: 30_000 });
+  await expect(edges(page)).toHaveCount(sheet.edges.length, { timeout: 30_000 });
+  const openLog = await takeLog(page);
+  return { pair, schemaId, schemaPath, contractsPath, openLog };
+}

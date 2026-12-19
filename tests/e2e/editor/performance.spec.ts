@@ -9,6 +9,18 @@ import {
   replaceEmptySheet,
   tid,
 } from './support';
+import {
+  busyMs,
+  calibrate,
+  median,
+  pooledMedian,
+  settle,
+  simSlowdown,
+  startLongTasks,
+  stopLongTasks,
+  sum,
+  type Machine,
+} from '../../fixtures/performance/measure';
 
 test.use({ locale: 'en-US' });
 
@@ -146,11 +158,6 @@ const SAMPLES = 5;
 const WARMUP = 1;
 const RUNS = WARMUP + SAMPLES;
 
-const median = (xs: number[]): number => {
-  const s = [...xs].sort((a, b) => a - b);
-  return s[Math.floor(s.length / 2)] ?? 0;
-};
-
 /**
  * Эталон подкладывается как файл схемы в снимок хранилища (так же устроено сохранение проекта):
  * проект и первая схема создаются интерфейсом, затем файл схемы заменяется эталоном, страница
@@ -165,35 +172,6 @@ async function openBigSheet(page: Page, file: URL = BIG_FILE): Promise<void> {
   await expect(tid(page, 'title-block')).toBeVisible();
   await expect(nodes(page)).toHaveCount(BIG_NODES, { timeout: 30_000 });
   await expect(edges(page)).toHaveCount(BIG_EDGES, { timeout: 30_000 });
-}
-
-/** Ждёт, пока браузер отрисует результат предыдущего действия: два кадра подряд. */
-const settle = (page: Page): Promise<void> =>
-  page.evaluate(
-    () =>
-      new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
-  );
-
-/** Длинные задачи главного потока (дольше 50 мс) копятся в странице, пока идёт замер. */
-async function startLongTasks(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    const w = window as unknown as { __long: number[]; __obs?: PerformanceObserver };
-    w.__long = [];
-    w.__obs?.disconnect();
-    w.__obs = new PerformanceObserver((list) => {
-      for (const e of list.getEntries()) w.__long.push(e.duration);
-    });
-    w.__obs.observe({ type: 'longtask', buffered: false });
-  });
-}
-
-async function stopLongTasks(page: Page): Promise<number[]> {
-  return page.evaluate(() => {
-    const w = window as unknown as { __long: number[]; __obs?: PerformanceObserver };
-    w.__obs?.takeRecords();
-    w.__obs?.disconnect();
-    return w.__long;
-  });
 }
 
 const timed = async (page: Page, act: () => Promise<void>): Promise<number> => {
@@ -249,18 +227,9 @@ async function viewportZoom(page: Page): Promise<number> {
   });
 }
 
-const sum = (xs: number[]): number => xs.reduce((a, b) => a + b, 0);
-
 // ---------------------------------------------------------------------------------------------
 // Калибровка скорости машины
 // ---------------------------------------------------------------------------------------------
-
-/** Замедление CPU, при котором сняты пороги (машина разработчика). */
-const TARGET_RATE = 4;
-/** Время эталона на машине разработчика без замедления, мс (медиана пяти замеров). */
-const REFERENCE_MS = 87;
-/** Выше этого замедления CPU не поднимаем: на очень быстрой машине замер просто получится легче. */
-const MAX_RATE = 12;
 
 // Главная мера всех трёх проверок: суммарное время задач главного потока страницы за серию
 // (CDP Performance, TaskDuration). Она растёт линейно со скоростью CPU, поэтому после калибровки
@@ -279,88 +248,8 @@ const MAX_RATE = 12;
 const BUSY_LIMIT = { drag: 1500, select: 350, type: 800 } as const;
 
 /** Имитация более медленной машины: замедление CPU, включённое ещё до калибровки. */
-const SIM = Number(process.env.PERF_SIM_SLOWDOWN ?? 1);
-if (!Number.isFinite(SIM) || SIM < 1) throw new Error('PERF_SIM_SLOWDOWN: число не меньше 1');
-
-type Machine = {
-  /** время эталона на этой машине (с имитацией, если она включена), мс */
-  referenceMs: number;
-  /** выбранное по эталону замедление CPU */
-  chosen: number;
-  /** замедление CPU, выставленное в браузере: имитация x выбранное */
-  applied: number;
-  /** во сколько раз пороги по времени растянуты: машина медленнее, чем можно скомпенсировать */
-  stretch: number;
-};
-
-/**
- * Эталон скорости: синхронная работа страницы (чистый JS и DOM с раскладкой), около 85 мс на
- * машине разработчика. Выполняется в странице, функция самодостаточна.
- */
-function speedProbe(): number {
-  const t0 = performance.now();
-  let acc = 0;
-  for (let round = 0; round < 5; round++) {
-    const items: { id: number; name: string; x: number; y: number; tags: string[] }[] = [];
-    for (let i = 0; i < 12000; i++)
-      items.push({
-        id: i,
-        name: `node-${(i * 7919) % 10007}`,
-        x: (i * 31) % 997,
-        y: (i * 17) % 991,
-        tags: ['a', 'b', String(i % 13)],
-      });
-    items.sort((a, b) => a.x - b.x || a.name.localeCompare(b.name));
-    const copy = JSON.parse(JSON.stringify(items.slice(0, 4000))) as typeof items;
-    for (const it of copy) acc += it.tags.join('|').length + it.name.length;
-    const box = document.createElement('div');
-    box.style.cssText = 'position:fixed;left:-5000px;top:0;width:900px;contain:layout;';
-    document.body.appendChild(box);
-    const els: HTMLElement[] = [];
-    for (let i = 0; i < 400; i++) {
-      const el = document.createElement('div');
-      el.style.cssText = `position:absolute;left:${(i % 20) * 40}px;top:${Math.floor(i / 20) * 24}px;padding:2px;border:1px solid #888;`;
-      el.textContent = `Service ${i} ${acc % 7}`;
-      box.appendChild(el);
-      els.push(el);
-    }
-    for (let r = 0; r < 120; r++) {
-      const el = els[(r * 37) % els.length]!;
-      el.style.width = `${30 + (r % 9)}px`;
-      acc += el.getBoundingClientRect().width;
-    }
-    box.remove();
-  }
-  return performance.now() - t0 + (acc < 0 ? 1 : 0);
-}
-
-/**
- * Измеряет скорость машины и выбирает замедление CPU так, чтобы эффективная скорость была как у
- * машины разработчика при замедлении x4: на медленной машине замедление меньше, на быстрой больше.
- */
-async function calibrate(page: Page, cdp: CDPSession): Promise<Machine> {
-  await cdp.send('Emulation.setCPUThrottlingRate', { rate: SIM });
-  await page.evaluate(speedProbe);
-  const runs: number[] = [];
-  for (let i = 0; i < 5; i++) runs.push(await page.evaluate(speedProbe));
-  const referenceMs = median(runs);
-  const chosen = Math.min(Math.max((TARGET_RATE * REFERENCE_MS) / referenceMs, 1), MAX_RATE);
-  const applied = SIM * chosen;
-  await cdp.send('Emulation.setCPUThrottlingRate', { rate: applied });
-  // эталон медленнее цели даже без замедления (chosen = 1): растягиваем пороги на этот остаток
-  const stretch = Math.max((chosen * referenceMs) / (TARGET_RATE * REFERENCE_MS), 1);
-  console.log(
-    `PERF500 calibration runs=${JSON.stringify(runs.map((r) => Math.round(r)))} min=${Math.round(Math.min(...runs))}`,
-  );
-  return { referenceMs, chosen, applied, stretch };
-}
-
-/** Суммарное время задач главного потока страницы, мс (CDP Performance). */
-async function busyMs(cdp: CDPSession): Promise<number> {
-  const { metrics } = await cdp.send('Performance.getMetrics');
-  const task = metrics.find((m) => m.name === 'TaskDuration');
-  return (task?.value ?? 0) * 1000;
-}
+const SIM = simSlowdown();
+const CALIBRATION = { sim: SIM, label: 'PERF500' } as const;
 
 /**
  * Печатает все числа замера; возвращает сводку для проверок. Все массивы по одному элементу на
@@ -395,13 +284,6 @@ function report(
   return { medians, maxima, longSum, longCount, busy: busyRounded };
 }
 
-/** Медиана объединённых серий: при чётном числе замеров — среднее двух средних значений. */
-function pooledMedian(xs: number[]): number {
-  const s = [...xs].sort((a, b) => a - b);
-  const h = Math.floor(s.length / 2);
-  return s.length % 2 === 0 ? (s[h - 1]! + s[h]!) / 2 : s[h]!;
-}
-
 // Последовательная выборка (SSD-437). Серия из пяти замеров на CI шумит сильнее, чем позволяет
 // запас: SSD-440, 21 попытка CI, здоровая медиана выделения 264 мс на медленных раннерах (эталон от
 // 190 мс, замедление около 1,35) и 301 на быстрых (около 2,2), внутри одной машины 186-399 при
@@ -429,7 +311,7 @@ async function busyVerdict(
   // вторая серия идёт столько же, сколько первая (при поломке кэша — минуты): время теста растёт на
   // её двойную длительность, чтобы вердикт выносила проверка, а не тайм-аут
   test.info().setTimeout(test.info().timeout + 2 * (Date.now() - t0) + 30_000);
-  MACHINE = await calibrate(page, CDP);
+  MACHINE = await calibrate(page, CDP, CALIBRATION);
   const second = await series(2);
   const all = [...first, ...second];
   const stretch = Math.max(stretch1, MACHINE.stretch);
@@ -457,7 +339,7 @@ for (const variant of VARIANTS) {
       MIDDLE = await visibleNodes(page, RUNS);
       CDP = await page.context().newCDPSession(page);
       await CDP.send('Performance.enable');
-      MACHINE = await calibrate(page, CDP);
+      MACHINE = await calibrate(page, CDP, CALIBRATION);
       ZOOM = await viewportZoom(page);
     });
 
