@@ -1,4 +1,4 @@
-import { Fragment, useId } from 'react';
+import { Fragment, memo, useId } from 'react';
 import { IconButton } from '../../ui/components/icon-button';
 import { Sequence, type SequenceStep } from '../../ui/components/sequence';
 import { Tag } from '../../ui/components/tag';
@@ -6,6 +6,7 @@ import { ListItem } from '../../ui/components/list-item';
 import { rowWarningTexts } from './detail-model';
 import { Marks, rowMarks } from './marks';
 import { rowSides, trimTags, type ListRow, type RowStep } from './rows';
+import { sameValue } from './same-value';
 import type { SliceEdge } from './slice';
 import type { T } from './use-t';
 
@@ -62,7 +63,15 @@ export function stepLabel(step: RowStep, t: T): string {
 }
 
 /** Метки исходов одной стрелки: первые 6 и «+N» (ux.md §2.1); полный список - в доступном имени. */
-export function OutcomeTags({ step, all, t }: { step: RowStep; all?: boolean; t: T }) {
+export const OutcomeTags = memo(function OutcomeTags({
+  step,
+  all,
+  t,
+}: {
+  step: RowStep;
+  all?: boolean;
+  t: T;
+}) {
   const { shown, hidden } = all ? { shown: step.tags, hidden: 0 } : trimTags(step.tags);
   return (
     <span className="inline-flex items-center gap-1.5">
@@ -81,7 +90,7 @@ export function OutcomeTags({ step, all, t }: { step: RowStep; all?: boolean; t:
       ) : null}
     </span>
   );
-}
+}, sameValue);
 
 export function sequenceSteps(row: ListRow, t: T, all: boolean): SequenceStep[] {
   return row.steps.map((step, i) => ({

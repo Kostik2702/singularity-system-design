@@ -1,7 +1,8 @@
-import { Fragment } from 'react';
+import { Fragment, memo } from 'react';
 import { getEdgeType } from '../../model/registry';
 import { Icon } from '../../ui/components/icon';
 import type { ListRow } from './rows';
+import { sameValue } from './same-value';
 import type { SliceEdge } from './slice';
 import type { T } from './use-t';
 
@@ -56,7 +57,7 @@ export function rowMarks(row: ListRow, edge: SliceEdge, t: T): MarkText[] {
   return out;
 }
 
-export function Marks({ marks }: { marks: readonly MarkText[] }) {
+export const Marks = memo(function Marks({ marks }: { marks: readonly MarkText[] }) {
   return (
     <>
       {marks.map((mark) => (
@@ -76,4 +77,4 @@ export function Marks({ marks }: { marks: readonly MarkText[] }) {
       ))}
     </>
   );
-}
+}, sameValue);

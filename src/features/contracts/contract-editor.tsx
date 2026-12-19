@@ -1,4 +1,4 @@
-import { memo, useMemo, type ReactNode } from 'react';
+import { memo, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   DATA_OPERATIONS,
   GRPC_CALLS,
@@ -11,8 +11,9 @@ import { Notice } from '../../ui/components/notice';
 import {
   EditCommandsContext,
   EditDataContext,
+  createEditDataSource,
   useEditCommands,
-  useEditData,
+  useEditSelect,
   type EditCommands,
   type EditData,
 } from './edit-context';
@@ -60,13 +61,14 @@ export function firstControlKey(form: ContractFormKey, raw: Raw): string {
 }
 
 function Common() {
-  const { edge } = useEditData();
+  const nodes = useEditSelect((d) => {
+    const [fromRole, toRole] = rolesOf(d.edge);
+    return [
+      { node: d.edge.from.name, key: 'from', role: fromRole },
+      { node: d.edge.to.name, key: 'to', role: toRole },
+    ];
+  });
   const { t } = useEditCommands();
-  const [fromRole, toRole] = rolesOf(edge);
-  const nodes = [
-    { node: edge.from.name, key: 'from', role: fromRole },
-    { node: edge.to.name, key: 'to', role: toRole },
-  ];
   return (
     <>
       <TextField path={['title']} label={t('form.title')} />
@@ -102,7 +104,7 @@ function CodeCards({ path }: { path: ContractPath }) {
       addKey="addError"
       make={() => ({ id: newPartId() })}
     >
-      {(_part, at) => (
+      {(at) => (
         <>
           <TextField path={at('code')} label={t('field.code')} mono />
           <TextField path={at('description')} label={t('field.description')} />
@@ -113,15 +115,15 @@ function CodeCards({ path }: { path: ContractPath }) {
 }
 
 function Direction({ path }: { path: ContractPath }) {
-  const { edge } = useEditData();
+  const names = useEditSelect((d) => ({ from: d.edge.from.name, to: d.edge.to.name }));
   const { t } = useEditCommands();
   return (
     <SegField
       path={path}
       label={t('form.direction')}
       options={[
-        { value: 'forward', label: `${edge.from.name} → ${edge.to.name}` },
-        { value: 'backward', label: `${edge.to.name} → ${edge.from.name}` },
+        { value: 'forward', label: `${names.from} → ${names.to}` },
+        { value: 'backward', label: `${names.to} → ${names.from}` },
       ]}
     />
   );
@@ -154,7 +156,7 @@ const FORM_EDITORS: { readonly [K in ContractFormKey]: (slots: Slots) => ReactNo
             addKey="addResponse"
             make={() => ({ id: newPartId() })}
           >
-            {(_part, at) => (
+            {(at) => (
               <>
                 <TextField path={at('status')} label={t('field.code')} mono numeric />
                 <TextField path={at('description')} label={t('field.description')} />
@@ -195,7 +197,7 @@ const FORM_EDITORS: { readonly [K in ContractFormKey]: (slots: Slots) => ReactNo
             addKey="addError"
             make={() => ({ id: newPartId(), status: 'UNKNOWN' })}
           >
-            {(_part, at) => (
+            {(at) => (
               <>
                 <PickField
                   path={at('status')}
@@ -211,9 +213,10 @@ const FORM_EDITORS: { readonly [K in ContractFormKey]: (slots: Slots) => ReactNo
     );
   },
   websocket: function WebSocket({ common }: Slots) {
-    const { raw } = useEditData();
+    const first = useEditSelect((d) =>
+      getAt(d.raw, ['message', 'direction']) === 'backward' ? 'forward' : 'backward',
+    );
     const { t } = useEditCommands();
-    const first = getAt(raw, ['message', 'direction']) === 'backward' ? 'forward' : 'backward';
     return (
       <>
         <TextField path={['path']} label={t('form.wsPath')} mono />
@@ -230,7 +233,7 @@ const FORM_EDITORS: { readonly [K in ContractFormKey]: (slots: Slots) => ReactNo
             addKey="addReply"
             make={() => ({ id: newPartId(), name: '', direction: first })}
           >
-            {(_part, at) => (
+            {(at) => (
               <>
                 <TextField path={at('name')} label={t('form.messageName')} mono />
                 <Direction path={at('direction')} />
@@ -248,7 +251,8 @@ const FORM_EDITORS: { readonly [K in ContractFormKey]: (slots: Slots) => ReactNo
     );
   },
   async: function Async({ common }: Slots) {
-    const { queue, duplicateMessage } = useEditData();
+    const queued = useEditSelect((d) => d.queue !== null);
+    const duplicateMessage = useEditSelect((d) => d.duplicateMessage);
     const { t } = useEditCommands();
     return (
       <>
@@ -258,7 +262,7 @@ const FORM_EDITORS: { readonly [K in ContractFormKey]: (slots: Slots) => ReactNo
             {t('warn.duplicateMessage')}
           </Notice>
         ) : null}
-        {queue === null ? (
+        {!queued ? (
           <>
             <TextField path={['channel']} label={t('form.channel')} mono />
             <TextField path={['name']} label={t('form.messageName')} mono />
@@ -384,9 +388,16 @@ export function EditorHost({
     () => ({ ...commandsFor(edgeId, contractId), t }),
     [commandsFor, edgeId, contractId, t],
   );
+  const [source] = useState(() => createEditDataSource(data));
+  // новые данные видны читающим уже в этом проходе (поле ввода получает значение вместе с нажатием), подписчикам
+  // сообщается после коммита: перерисовываются только те, чей срез изменился
+  source.put(data);
+  useLayoutEffect(() => {
+    source.notify();
+  }, [source, data]);
   return (
     <EditCommandsContext.Provider value={commands}>
-      <EditDataContext.Provider value={data}>
+      <EditDataContext.Provider value={source}>
         <ContractEditor form={form} missing={missing} />
       </EditDataContext.Provider>
     </EditCommandsContext.Provider>

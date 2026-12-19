@@ -168,13 +168,15 @@ describe('набор в большом контракте не перерисо�
     expect(renders.input).toBe(0);
   });
 
-  it('добавление поля перерисовывает строки только там, где поменялись их свойства; фокус у нового поля', async () => {
+  it('добавление поля: имена прежних строк не перерисовываются, у имени новой строки фокус', async () => {
     const { user, store } = await openBig();
+    resetCounts();
     await user.click(screen.getByRole('button', { name: 'Add field: Request body' }));
 
     const body = list(store)[0]!['body'] as { id: string }[];
     expect(body).toHaveLength(ROWS + 1);
     const created = body[ROWS]!.id;
+    expect([...renders.nameInputs.keys()]).toEqual([created]);
     expect(document.activeElement).toBe(nameInput(ROWS));
     expect(document.activeElement?.getAttribute('data-field-name')).toBe(created);
   });
@@ -192,6 +194,24 @@ describe('набор в большом контракте не перерисо�
       ['p_1', 'moved'],
       ['p_0', 'field0'],
     ]);
+  });
+});
+
+describe('ввод идёт в том же проходе, что и правка', () => {
+  it('набор в середину текста поля не уводит курсор в конец ни в поле формы, ни в ячейке блока', async () => {
+    const { user } = await openBig();
+    const behavior = screen.getByLabelText<HTMLTextAreaElement>('Behavior');
+    await user.type(behavior, 'ad');
+    await user.keyboard('{ArrowLeft}bc');
+    expect(behavior.value).toBe('abcd');
+    expect(behavior.selectionStart).toBe(3);
+
+    const cell = nameInput(2);
+    await user.clear(cell);
+    await user.type(cell, 'ad');
+    await user.keyboard('{ArrowLeft}bc');
+    expect(nameInput(2).value).toBe('abcd');
+    expect(nameInput(2).selectionStart).toBe(3);
   });
 });
 

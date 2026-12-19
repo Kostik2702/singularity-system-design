@@ -1,7 +1,8 @@
-import { createContext, useContext } from 'react';
+import { createContext, useContext, useRef, useSyncExternalStore } from 'react';
 import type { ContractPath, EdgeEndKey } from '../../model';
 import type { ContractWarning } from '../../model/contracts/forms';
 import type { Raw } from './edit-support';
+import { sameValue } from './same-value';
 import type { SliceEdge } from './slice';
 import type { T } from './use-t';
 
@@ -35,7 +36,7 @@ export interface EditCommandsCtx extends EditCommands {
   t: T;
 }
 
-/** Данные правки контракта: меняются с каждой правкой, читают их только оболочки полей. */
+/** Данные правки контракта: меняются с каждой правкой; поле берёт из них только свой срез (`useEditSelect`). */
 export interface EditData {
   edge: SliceEdge;
   contractId: string;
@@ -48,10 +49,42 @@ export interface EditData {
   duplicateMessage: boolean;
 }
 
+/** Читающая сторона хранилища данных правки: поля подписываются на свой срез, а не на весь объект (NFR-06). */
+export interface EditDataStore {
+  get(): EditData;
+  subscribe(listener: () => void): () => void;
+}
+
+/** Пишущая сторона у хозяина формы: `put` - при отрисовке (читающие в том же проходе видят новое), `notify` - после коммита. */
+export interface EditDataSource extends EditDataStore {
+  put(data: EditData): void;
+  notify(): void;
+}
+
+export function createEditDataSource(initial: EditData): EditDataSource {
+  let data = initial;
+  const listeners = new Set<() => void>();
+  return {
+    get: () => data,
+    put: (next) => {
+      data = next;
+    },
+    notify: () => {
+      for (const listener of [...listeners]) listener();
+    },
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+}
+
 export type EditCtx = EditCommandsCtx & EditData;
 
 export const EditCommandsContext = createContext<EditCommandsCtx | null>(null);
-export const EditDataContext = createContext<EditData | null>(null);
+export const EditDataContext = createContext<EditDataStore | null>(null);
 
 export function useEditCommands(): EditCommandsCtx {
   const ctx = useContext(EditCommandsContext);
@@ -59,10 +92,40 @@ export function useEditCommands(): EditCommandsCtx {
   return ctx;
 }
 
+function useDataStore(): EditDataStore {
+  const store = useContext(EditDataContext);
+  if (store === null) throw new Error('Поля правки живут внутри EditDataContext');
+  return store;
+}
+
+/** Все данные правки: перерисовка на каждую правку. Для полей с общим состоянием (очередь); остальным - `useEditSelect`. */
 export function useEditData(): EditData {
-  const data = useContext(EditDataContext);
-  if (data === null) throw new Error('Поля правки живут внутри EditDataContext');
-  return data;
+  const store = useDataStore();
+  return useSyncExternalStore(store.subscribe, store.get);
+}
+
+/**
+ * Срез данных правки: компонент перерисовывается, только когда срез изменился по содержимому (`sameValue`).
+ * Значение приходит в том же проходе, что и правка (поле ввода не теряет положение курсора).
+ */
+export function useEditSelect<S>(select: (data: EditData) => S): S {
+  const store = useDataStore();
+  const last = useRef<{ data: EditData; select: typeof select; value: S } | null>(null);
+  const snapshot = (): S => {
+    const data = store.get();
+    const prev = last.current;
+    if (prev !== null && prev.data === data && prev.select === select) return prev.value;
+    const next = select(data);
+    const value = prev !== null && sameValue(prev.value, next) ? prev.value : next;
+    last.current = { data, select, value };
+    return value;
+  };
+  return useSyncExternalStore(store.subscribe, snapshot);
+}
+
+/** Текущие данные для обработчиков событий: без подписки, перерисовки не вызывает. */
+export function useEditGet(): () => EditData {
+  return useDataStore().get;
 }
 
 /** Обе части сразу: для полей, которым нужны и данные, и команды (очередь). */

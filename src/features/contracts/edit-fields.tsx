@@ -21,8 +21,9 @@ import { Select } from '../../ui/components/select';
 import { Switch } from '../../ui/components/switch';
 import { Textarea } from '../../ui/components/textarea';
 import { registerDraftFlusher } from './draft-flush';
-import { useEditCommands, useEditData, type EditCommandsCtx } from './edit-context';
+import { useEditCommands, useEditGet, useEditSelect, type EditCommandsCtx } from './edit-context';
 import { getAt, isJsonText, partsAt, pathKey, str, type Raw } from './edit-support';
+import { sameValue } from './same-value';
 import type { T } from './use-t';
 
 const WARN_KEYS: Readonly<Record<string, string>> = {
@@ -34,28 +35,18 @@ const WARN_KEYS: Readonly<Record<string, string>> = {
   field_no_name: 'warn.unnamedField',
 };
 
-/** Свойства, которые сравниваются только по ссылке: они стабильны, а объект с функциями по JSON сравнивать нельзя. */
-const BY_REFERENCE: ReadonlySet<string> = new Set(['commands']);
-
-function sameProp(key: string, a: unknown, b: unknown): boolean {
-  if (Object.is(a, b)) return true;
-  if (BY_REFERENCE.has(key) || typeof a !== 'object' || typeof b !== 'object') return false;
-  if (a === null || b === null) return false;
-  return JSON.stringify(a) === JSON.stringify(b);
-}
-
 /**
  * `memo` с равенством по значению: пути, предупреждения и строки блока строятся заново на каждую отрисовку
- * родителя (разбор модели даёт новые объекты), а содержимое у них прежнее.
+ * родителя (разбор модели даёт новые объекты), а содержимое у них прежнее. Функции и команды - по ссылке.
  */
 function memoByValue<P extends object>(Component: FunctionComponent<P>) {
-  return memo(Component, (a, b) => {
-    const keys = Object.keys(a) as (keyof P & string)[];
-    return keys.length === Object.keys(b).length && keys.every((k) => sameProp(k, a[k], b[k]));
-  });
+  return memo(Component, sameValue);
 }
 
+const NO_WARNINGS: readonly ContractWarning[] = [];
+
 const warningsAt = (warnings: readonly ContractWarning[], path: ContractPath) => {
+  if (warnings.length === 0) return NO_WARNINGS;
   const key = pathKey(path);
   return warnings.filter((w) => pathKey(w.path as ContractPath) === key);
 };
@@ -85,9 +76,9 @@ function WarningNotices({ warnings, t }: { warnings: readonly ContractWarning[];
 
 /** Проверки модели под своим полем: предупреждения, ничего не блокируют (FR-34, ОВ-16). */
 export function FieldWarnings({ path }: { path: ContractPath }): ReactNode {
-  const { warnings } = useEditData();
+  const warnings = useEditSelect((d) => warningsAt(d.warnings, path));
   const { t } = useEditCommands();
-  return <WarningNotices warnings={warningsAt(warnings, path)} t={t} />;
+  return <WarningNotices warnings={warnings} t={t} />;
 }
 
 interface TextDraft {
@@ -226,9 +217,17 @@ export function TextField({
   hideLabel?: boolean;
   numeric?: boolean;
 }) {
-  const { raw, queue, firstKey, warnings } = useEditData();
+  const key = pathKey(path);
   const commands = useEditCommands();
-  const at = getAt(raw, path);
+  const view = useEditSelect((d) => {
+    const at = getAt(d.raw, path);
+    return {
+      deferred: !numeric && d.queue !== null,
+      value: numeric ? (typeof at === 'number' ? String(at) : '') : str(at),
+      first: key === d.firstKey,
+      warnings: warningsAt(d.warnings, path),
+    };
+  });
   return (
     <TextFieldView
       path={path}
@@ -236,11 +235,8 @@ export function TextField({
       mono={mono}
       hideLabel={hideLabel}
       numeric={numeric}
-      deferred={!numeric && queue !== null}
-      value={numeric ? (typeof at === 'number' ? String(at) : '') : str(at)}
-      first={pathKey(path) === firstKey}
-      warnings={warningsAt(warnings, path)}
       commands={commands}
+      {...view}
     />
   );
 }
@@ -288,28 +284,30 @@ export function AreaField({
   mono?: boolean;
   rows?: number;
 }) {
-  const { raw, queue, firstKey, warnings } = useEditData();
+  const key = pathKey(path);
   const commands = useEditCommands();
+  const view = useEditSelect((d) => ({
+    deferred: d.queue !== null,
+    value: str(getAt(d.raw, path)),
+    first: key === d.firstKey,
+    warnings: warningsAt(d.warnings, path),
+  }));
   return (
     <AreaFieldView
       path={path}
       label={label}
       mono={mono}
       rows={rows}
-      deferred={queue !== null}
-      value={str(getAt(raw, path))}
-      first={pathKey(path) === firstKey}
-      warnings={warningsAt(warnings, path)}
       commands={commands}
+      {...view}
     />
   );
 }
 
 /** Пример: текст как введён; предупреждение «пример - не JSON» не блокирует (FR-16). */
 export function ExampleField({ path, label }: { path: ContractPath; label: string }) {
-  const { raw } = useEditData();
+  const text = useEditSelect((d) => str(getAt(d.raw, path)));
   const { t } = useEditCommands();
-  const text = str(getAt(raw, path));
   const notJson = useMemo(() => text.trim() !== '' && !isJsonText(text), [text]);
   return (
     <div className="flex flex-col gap-1">
@@ -361,18 +359,21 @@ export function PickField({
   options: Options;
   hideLabel?: boolean;
 }) {
-  const { raw, firstKey, warnings } = useEditData();
+  const key = pathKey(path);
   const commands = useEditCommands();
+  const view = useEditSelect((d) => ({
+    value: str(getAt(d.raw, path)),
+    first: key === d.firstKey,
+    warnings: warningsAt(d.warnings, path),
+  }));
   return (
     <PickFieldView
       path={path}
       label={label}
       options={options}
       hideLabel={hideLabel}
-      value={str(getAt(raw, path))}
-      first={pathKey(path) === firstKey}
-      warnings={warningsAt(warnings, path)}
       commands={commands}
+      {...view}
     />
   );
 }
@@ -410,18 +411,13 @@ export function SegField({
   label: string;
   options: Options;
 }) {
-  const { raw, firstKey } = useEditData();
+  const key = pathKey(path);
   const commands = useEditCommands();
-  return (
-    <SegFieldView
-      path={path}
-      label={label}
-      options={options}
-      value={str(getAt(raw, path))}
-      first={pathKey(path) === firstKey}
-      commands={commands}
-    />
-  );
+  const view = useEditSelect((d) => ({
+    value: str(getAt(d.raw, path)),
+    first: key === d.firstKey,
+  }));
+  return <SegFieldView path={path} label={label} options={options} commands={commands} {...view} />;
 }
 
 const rawOptions = (values: readonly string[]) => values.map((v) => ({ value: v, label: v }));
@@ -687,26 +683,23 @@ const FieldBlockView = memoByValue(function FieldBlockView({
 
 /** Блок полей: таблица правки с подписями колонок, скрытыми у ячеек, и «Добавить поле» (ux.md §2.3, п. 4). */
 export function FieldBlock({ path, label }: { path: ContractPath; label: string }) {
-  const { raw, queue, warnings } = useEditData();
-  const commands = useEditCommands();
-  const fields = partsAt(raw, path).map((f): FieldRowData => ({
-    id: f['id'] as string,
-    name: str(f['name']),
-    type: str(f['type']),
-    required: f['required'] === true,
-    description: str(f['description']),
-  }));
   const own = pathKey(path).slice(0, -1);
-  return (
-    <FieldBlockView
-      path={path}
-      label={label}
-      fields={fields}
-      deferred={queue !== null}
-      warnings={warnings.filter((w) => pathKey(w.path as ContractPath).startsWith(own))}
-      commands={commands}
-    />
-  );
+  const commands = useEditCommands();
+  const view = useEditSelect((d) => ({
+    fields: partsAt(d.raw, path).map((f): FieldRowData => ({
+      id: f['id'] as string,
+      name: str(f['name']),
+      type: str(f['type']),
+      required: f['required'] === true,
+      description: str(f['description']),
+    })),
+    deferred: d.queue !== null,
+    warnings:
+      d.warnings.length === 0
+        ? NO_WARNINGS
+        : d.warnings.filter((w) => pathKey(w.path as ContractPath).startsWith(own)),
+  }));
+  return <FieldBlockView path={path} label={label} commands={commands} {...view} />;
 }
 
 /** Повторяемые части (ответы, ошибки, ответные сообщения): карточки с рамкой, порядок, удаление, «Добавить» (ux.md §2.3, п. 5). */
@@ -723,46 +716,48 @@ export function PartCards({
   deleteKey: string;
   addKey: string;
   make: (existing: readonly Raw[]) => { id: string } & Raw;
-  children: (part: Raw, at: (key: string) => ContractPath) => ReactNode;
+  children: (at: (key: string) => ContractPath) => ReactNode;
 }) {
-  const { raw } = useEditData();
+  // карточки зависят только от состава списка: набор в поле части карточки не трогает
+  const ids = useEditSelect((d) => partsAt(d.raw, path).map((part) => part['id'] as string));
+  const current = useEditGet();
   const commands = useEditCommands();
   const { t } = commands;
-  const parts = partsAt(raw, path);
   return (
     <div data-parts={path.join('.')} className="flex flex-col gap-2">
-      {parts.map((part, i) => {
-        const id = part['id'] as string;
-        return (
-          <div
-            key={id}
-            role="group"
-            aria-label={t(titleKey, { n: i + 1 })}
-            className="flex flex-col gap-2 rounded-md border border-border p-2.5"
-          >
-            <div className="flex items-center gap-1">
-              <span className="flex-1 text-caption font-semibold text-muted">
-                {t(titleKey, { n: i + 1 })}
-              </span>
-              <MoveButtons
-                index={i}
-                total={parts.length}
-                t={t}
-                onMove={(to) => commands.movePart(path, id, to)}
-              />
-              <IconButton
-                icon="trash"
-                size={24}
-                aria-label={`${t(deleteKey)}: ${t(titleKey, { n: i + 1 })}`}
-                onClick={() => commands.removePart(path, id)}
-              />
-            </div>
-            {children(part, (key) => [...path, { id }, key])}
+      {ids.map((id, i) => (
+        <div
+          key={id}
+          role="group"
+          aria-label={t(titleKey, { n: i + 1 })}
+          className="flex flex-col gap-2 rounded-md border border-border p-2.5"
+        >
+          <div className="flex items-center gap-1">
+            <span className="flex-1 text-caption font-semibold text-muted">
+              {t(titleKey, { n: i + 1 })}
+            </span>
+            <MoveButtons
+              index={i}
+              total={ids.length}
+              t={t}
+              onMove={(to) => commands.movePart(path, id, to)}
+            />
+            <IconButton
+              icon="trash"
+              size={24}
+              aria-label={`${t(deleteKey)}: ${t(titleKey, { n: i + 1 })}`}
+              onClick={() => commands.removePart(path, id)}
+            />
           </div>
-        );
-      })}
+          {children((key) => [...path, { id }, key])}
+        </div>
+      ))}
       <div>
-        <Button size="xs" variant="quiet" onClick={() => commands.addPart(path, make(parts))}>
+        <Button
+          size="xs"
+          variant="quiet"
+          onClick={() => commands.addPart(path, make(partsAt(current().raw, path)))}
+        >
           <Icon name="plus" size="xs" />
           {t(addKey)}
         </Button>

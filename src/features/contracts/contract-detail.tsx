@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { memo, type ReactNode } from 'react';
 import { getNodeType } from '../../model/registry';
 import { Button } from '../../ui/components/button';
 import { CodeBlock } from '../../ui/components/code-block';
@@ -20,6 +20,7 @@ import {
   type StepCaption,
 } from './detail-model';
 import type { ListRow } from './rows';
+import { sameValue } from './same-value';
 import type { EndInfo, SliceEdge } from './slice';
 import type { T } from './use-t';
 
@@ -148,7 +149,7 @@ function SectionView({ section, t }: { section: Section; t: T }) {
   );
 }
 
-function Lane({ end, role, t }: { end: EndInfo; role: string; t: T }) {
+const Lane = memo(function Lane({ end, role, t }: { end: EndInfo; role: string; t: T }) {
   const def = getNodeType(end.type);
   return (
     <>
@@ -157,7 +158,7 @@ function Lane({ end, role, t }: { end: EndInfo; role: string; t: T }) {
       <span className="text-caption text-faint">{t(`role.${role}`)}</span>
     </>
   );
-}
+}, sameValue);
 
 /** Деталь в режиме чтения (ux.md §2.2, вариант A): схема, ответственность, разделы формы; пустого не показывает (FR-23). */
 export function ContractDetail({
