@@ -475,3 +475,116 @@ describe('tauri storage: a long text (NFR-21b)', () => {
     expect(fake.names('/work')).toEqual(['f.txt']);
   });
 });
+
+describe('tauri storage: the changes of one path go in the order of the calls (SSD-618)', () => {
+  const storage = createTauriStorage();
+  // 1 Mi characters and a little more: longer than the threshold of the sliced encoding, so the write is pending
+  const long = 'я€'.repeat((1 << 19) + 1000);
+  const bytesOf = (text: string): Uint8Array => new TextEncoder().encode(text);
+
+  beforeEach(() => fake.reset());
+
+  it('a long writeText, then writeBytes of the same path: the bytes stay', async () => {
+    await Promise.all([
+      storage.writeText('/work/c.json', long),
+      storage.writeBytes('/work/c.json', bytesOf('bytes')),
+    ]);
+    expect(await storage.readText('/work/c.json')).toBe('bytes');
+  });
+
+  it('a long writeText, then remove: the file is gone', async () => {
+    await storage.writeText('/work/c.json', 'old');
+    await Promise.all([storage.writeText('/work/c.json', long), storage.remove('/work/c.json')]);
+    expect(await storage.exists('/work/c.json')).toBe(false);
+  });
+
+  it('write, remove, write again, all without await: the last one stays', async () => {
+    await Promise.all([
+      storage.writeText('/work/c.json', long),
+      storage.remove('/work/c.json'),
+      storage.writeBytes('/work/c.json', bytesOf('last')),
+    ]);
+    expect(await storage.readText('/work/c.json')).toBe('last');
+  });
+
+  it('a long writeText, then mkdir of the same path: refused, the file was there first', async () => {
+    const [, made] = await Promise.all([
+      storage.writeText('/work/c.json', long),
+      codeOf(storage.mkdir('/work/c.json')),
+    ]);
+    expect(made).toBe('already_exists');
+    expect(await storage.readText('/work/c.json')).toBe(long);
+  });
+
+  it('removeEmptyDir waits for the changes called before it', async () => {
+    const [, removed] = await Promise.all([
+      storage.writeText('/work/c.json', long),
+      codeOf(storage.removeEmptyDir('/work/c.json')),
+    ]);
+    expect(removed).toBe('not_a_directory');
+    expect(await storage.readText('/work/c.json')).toBe(long);
+  });
+
+  it('a double slash is the same path: the second call waits for the first', async () => {
+    await Promise.all([
+      storage.writeText('/work//c.json', long),
+      storage.writeBytes('/work/c.json', bytesOf('bytes')),
+    ]);
+    expect(await storage.readText('/work/c.json')).toBe('bytes');
+    await Promise.all([
+      storage.writeText('/work/c.json', long),
+      storage.writeBytes('/work//c.json', bytesOf('again')),
+    ]);
+    expect(await storage.readText('/work/c.json')).toBe('again');
+  });
+
+  it('a trailing slash is the same path: the remove waits for the long write', async () => {
+    await Promise.all([storage.writeText('/work/c.json', long), storage.remove('/work/c.json/')]);
+    expect(await storage.exists('/work/c.json')).toBe(false);
+  });
+
+  it('paths that only look alike are not held back by each other', async () => {
+    const order: string[] = [];
+    const slow = storage.writeText('/work/a.json', long).then(() => order.push('a'));
+    const quick = storage.writeBytes('/work/ab.json', bytesOf('q')).then(() => order.push('ab'));
+    await Promise.all([slow, quick]);
+    expect(order).toEqual(['ab', 'a']);
+  });
+
+  it('the bytes are copied at the call: a buffer the caller reuses after it does not change the write', async () => {
+    const behind = bytesOf('abc');
+    const pending = storage.writeText('/work/d.bin', long);
+    const write = storage.writeBytes('/work/d.bin', behind);
+    behind.fill(0);
+    await Promise.all([pending, write]);
+    expect(await storage.readText('/work/d.bin')).toBe('abc');
+  });
+
+  it('a read of the path waits for the long write called before it', async () => {
+    const write = storage.writeText('/work/c.json', long);
+    expect(await storage.readText('/work/c.json')).toBe(long);
+    await write;
+    const second = storage.writeText('/work/c.json', long + 'x');
+    expect(await storage.exists('/work/c.json')).toBe(true);
+    expect((await storage.readBytes('/work/c.json')).length).toBe(bytesOf(long + 'x').length);
+    await second;
+  });
+
+  it('a failed long write does not hold the changes after it: remove and write go through', async () => {
+    await storage.writeText('/work/c.json', 'old');
+    const cause = fake.failOn('write_file_atomic', (path) => path === '/work/c.json');
+    const failed = errorOf(storage.writeText('/work/c.json', long));
+    const removed = storage.remove('/work/c.json');
+    expect(await failed).toMatchObject({ code: 'io', cause });
+    await removed;
+    expect(await storage.exists('/work/c.json')).toBe(false);
+  });
+
+  it('a failed change of any kind does not hold the next one', async () => {
+    const missing = codeOf(storage.remove('/work/none'));
+    const made = storage.writeText('/work/none', 'x');
+    expect(await missing).toBe('not_found');
+    await made;
+    expect(await storage.readText('/work/none')).toBe('x');
+  });
+});

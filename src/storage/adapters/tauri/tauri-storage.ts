@@ -10,7 +10,7 @@ import {
 import { compareCodeUnits, joinPath } from '../../adapter';
 import type { StorageAdapter, StorageEntry } from '../../adapter';
 import { StorageError } from '../../errors';
-import { SLICED_ABOVE_CHARS, encodeTextSliced, orderedByKey } from '../encode-sliced';
+import { SLICED_ABOVE_CHARS, encodeTextSliced, orderedByKey, pathKey } from '../encode-sliced';
 
 // Nothing in this module touches a Tauri API at load time: every plugin call is inside a function.
 
@@ -151,10 +151,18 @@ async function removeEmptyEntry(path: string): Promise<void> {
 }
 
 export function createTauriStorage(): StorageAdapter {
-  // Text writes of one path go one after another in the order of the calls, though a long text takes longer to encode.
-  const textWrites = orderedByKey();
+  // Every change of one path goes one after another in the order of the calls, though a long text takes longer to
+  // encode; a read of the path waits for the changes called before it. The key is the normalised path, as in memory.
+  const ordered = orderedByKey();
+  const changing = <T>(path: string, task: () => Promise<T>): Promise<T> =>
+    ordered(pathKey(path), task);
+  const afterChanges = async (path: string): Promise<void> => {
+    const pending = ordered.settled(pathKey(path));
+    if (pending !== undefined) await pending;
+  };
   return {
     async readText(path) {
+      await afterChanges(path);
       const kind = await kindOf(path);
       if (kind === null) throw new StorageError('not_found', `No such file: ${path}`, { path });
       if (kind === 'dir') throw new StorageError('io', `Is a directory: ${path}`, { path });
@@ -162,6 +170,7 @@ export function createTauriStorage(): StorageAdapter {
     },
 
     async readBytes(path) {
+      await afterChanges(path);
       const kind = await kindOf(path);
       if (kind === null) throw new StorageError('not_found', `No such file: ${path}`, { path });
       if (kind === 'dir') throw new StorageError('io', `Is a directory: ${path}`, { path });
@@ -169,7 +178,7 @@ export function createTauriStorage(): StorageAdapter {
     },
 
     writeText(path, text) {
-      return textWrites(path, async () => {
+      return changing(path, async () => {
         // a long text is encoded in slices (NFR-21b); a short one in the same turn, as before
         const bytes =
           text.length > SLICED_ABOVE_CHARS ? await encodeTextSliced(text) : encoder.encode(text);
@@ -178,11 +187,14 @@ export function createTauriStorage(): StorageAdapter {
     },
 
     writeBytes(path, bytes) {
-      // Copied now: the caller may reuse its buffer while the checks before the write are awaited.
-      return atomicWrite(path, bytes.slice());
+      // Copied now: the caller may reuse its buffer while the checks before the write, or an earlier change of the
+      // path, are awaited.
+      const copy = bytes.slice();
+      return changing(path, () => atomicWrite(path, copy));
     },
 
     async exists(path) {
+      await afterChanges(path);
       try {
         return await fsExists(path);
       } catch {
@@ -191,6 +203,7 @@ export function createTauriStorage(): StorageAdapter {
     },
 
     async list(dir) {
+      await afterChanges(dir);
       const kind = await kindOf(dir);
       if (kind === null)
         throw new StorageError('not_found', `No such directory: ${dir}`, { path: dir });
@@ -205,25 +218,34 @@ export function createTauriStorage(): StorageAdapter {
       return result.sort((a, b) => compareCodeUnits(a.name, b.name));
     },
 
-    async mkdir(dir) {
-      const kind = await kindOf(dir);
-      if (kind === 'dir') return;
-      if (kind === 'file') {
-        throw new StorageError('already_exists', `A file already exists at ${dir}`, { path: dir });
-      }
-      if ((await nearestAncestorKind(dir)) === 'file') {
-        throw new StorageError('not_a_directory', `An ancestor is a file: ${dir}`, { path: dir });
-      }
-      await wrapIo(dir, 'Mkdir', () => fsMkdir(dir, { recursive: true }));
+    mkdir(dir) {
+      return changing(dir, async () => {
+        const kind = await kindOf(dir);
+        if (kind === 'dir') return;
+        if (kind === 'file') {
+          throw new StorageError('already_exists', `A file already exists at ${dir}`, {
+            path: dir,
+          });
+        }
+        if ((await nearestAncestorKind(dir)) === 'file') {
+          throw new StorageError('not_a_directory', `An ancestor is a file: ${dir}`, { path: dir });
+        }
+        await wrapIo(dir, 'Mkdir', () => fsMkdir(dir, { recursive: true }));
+      });
     },
 
-    async remove(path) {
-      const kind = await kindOf(path);
-      if (kind === null) throw new StorageError('not_found', `No such path: ${path}`, { path });
-      await wrapIo(path, 'Remove', () => removeEntry(path));
+    remove(path) {
+      return changing(path, async () => {
+        const kind = await kindOf(path);
+        if (kind === null) throw new StorageError('not_found', `No such path: ${path}`, { path });
+        await wrapIo(path, 'Remove', () => removeEntry(path));
+      });
     },
 
     async removeEmptyDir(path) {
+      // Waits for the changes called before it but does not join the chain: the command is where it races with other
+      // writers of the folder (the race tests do their own `remove` / `writeText` of this path from inside it).
+      await afterChanges(path);
       const kind = await kindOf(path);
       if (kind === null) throw new StorageError('not_found', `No such path: ${path}`, { path });
       if (kind === 'file') {

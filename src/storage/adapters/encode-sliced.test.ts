@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SLICED_ABOVE_CHARS, encodeTextSliced, orderedByKey } from './encode-sliced';
+import { SLICED_ABOVE_CHARS, encodeTextSliced, orderedByKey, pathKey } from './encode-sliced';
 
 const reference = (text: string): Uint8Array => new TextEncoder().encode(text);
 
@@ -141,20 +141,38 @@ describe('encodeTextSliced: giving the main thread back', () => {
     expect(yieldToMain).not.toHaveBeenCalled();
   });
 
-  it('the work between two returns of the thread is a slice and a piece, not the text (12 MB)', async () => {
-    const text = 'a'.repeat(6 << 20) + 'я'.repeat(3 << 20) + '漢'.repeat(3 << 20);
+  it('the time between two returns of the thread is a slice and a piece, not the text', async () => {
+    // fake time: every call of the clock is 1 ms, so the check is the same on any machine and under any load
+    const now = steppedClock(1);
     const sliceMs = 8;
-    const longest = { ms: 0 };
-    let since = performance.now();
+    const text = 'a'.repeat(1000) + 'я'.repeat(1000) + '€'.repeat(1000);
+    let since = now();
+    let longest = 0;
+    let given = 0;
     const yieldToMain = async () => {
-      longest.ms = Math.max(longest.ms, performance.now() - since);
-      await new Promise<void>((resolve) => setTimeout(resolve, 0));
-      since = performance.now();
+      longest = Math.max(longest, now() - since);
+      given += 1;
+      since = now();
     };
-    const bytes = await encodeTextSliced(text, { yieldToMain, sliceMs });
-    longest.ms = Math.max(longest.ms, performance.now() - since);
-    expect(bytes.length).toBe(reference(text).length);
-    expect(longest.ms).toBeLessThan(sliceMs + 10);
+    const bytes = await encodeTextSliced(text, {
+      chunkChars: 10,
+      slicedAboveChars: 0,
+      yieldToMain,
+      sliceMs,
+    });
+    longest = Math.max(longest, now() - since);
+    expectSameBytes(bytes, text);
+    expect(given).toBeGreaterThan(3000 / 10 / 8);
+    expect(longest).toBeLessThanOrEqual(sliceMs + 2);
+  });
+
+  it('the threshold is 1 Mi characters: at 1048576 the text is encoded at once, one more is cut', async () => {
+    steppedClock(1000);
+    const yieldToMain = vi.fn(noYield);
+    await encodeTextSliced('a'.repeat(1048576), { yieldToMain });
+    expect(yieldToMain).not.toHaveBeenCalled();
+    await encodeTextSliced('a'.repeat(1048577), { yieldToMain });
+    expect(yieldToMain).toHaveBeenCalled();
   });
 });
 
@@ -204,5 +222,58 @@ describe('orderedByKey', () => {
     const next = ordered('k', async () => 'fine');
     await expect(failed).rejects.toThrow('boom');
     await expect(next).resolves.toBe('fine');
+  });
+});
+
+describe('orderedByKey: settled', () => {
+  it('is undefined for an idle key and never makes the caller wait for it', () => {
+    const ordered = orderedByKey();
+    expect(ordered.settled('k')).toBeUndefined();
+  });
+
+  it('resolves after the tasks called before it, failed or not, and not for a task called after', async () => {
+    const ordered = orderedByKey();
+    const log: string[] = [];
+    const failing = ordered('k', async () => {
+      await new Promise<void>((resolve) => setTimeout(resolve, 10));
+      log.push('failing');
+      throw new Error('boom');
+    });
+    void failing.catch(() => undefined);
+    const waiting = ordered.settled('k')?.then(() => log.push('settled'));
+    const later = ordered('k', async () => {
+      await new Promise<void>((resolve) => setTimeout(resolve, 10));
+      log.push('later');
+    });
+    await waiting;
+    expect(log).toEqual(['failing', 'settled']);
+    await later;
+  });
+
+  it('is undefined again once the chain has run out', async () => {
+    const ordered = orderedByKey();
+    await ordered('k', async () => undefined);
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    expect(ordered.settled('k')).toBeUndefined();
+  });
+});
+
+describe('pathKey', () => {
+  it.each([
+    ['/a/b', '/a/b'],
+    ['//a//b', '/a/b'],
+    ['/a/b/', '/a/b'],
+    ['a/b', '/a/b'],
+    ['/', '/'],
+    ['', '/'],
+    ['//', '/'],
+    ['C:/a//b/', '/C:/a/b'],
+  ])('%j is %j', (path, key) => {
+    expect(pathKey(path)).toBe(key);
+  });
+
+  it('keeps a name that differs only in case or by a dot apart', () => {
+    expect(pathKey('/a/B')).not.toBe(pathKey('/a/b'));
+    expect(pathKey('/a/b.')).not.toBe(pathKey('/a/b'));
   });
 });

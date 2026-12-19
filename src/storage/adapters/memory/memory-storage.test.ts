@@ -691,7 +691,8 @@ describe('MemoryStorage: a long text (NFR-21b)', () => {
     const storage = new MemoryStorage();
     const slow = storage.writeText('/a.txt', long);
     await storage.writeText('/b.txt', 'quick');
-    expect(await storage.exists('/a.txt')).toBe(false);
+    // `list` of the folder: a read of '/a.txt' itself would wait for the write
+    expect((await storage.list('/')).map((entry) => entry.name)).toEqual(['b.txt']);
     await slow;
     expect(await storage.exists('/a.txt')).toBe(true);
   });
@@ -729,5 +730,171 @@ describe('MemoryStorage: a long text (NFR-21b)', () => {
     storage.failNextWrite();
     expect(await codeOf(storage.writeText('/f.txt', long))).toBe('io');
     expect(await storage.readText('/f.txt')).toBe('old');
+  });
+});
+
+describe('MemoryStorage: the changes of one path go in the order of the calls (SSD-618)', () => {
+  // 1 Mi characters and a little more: longer than the threshold of the sliced encoding, so the write is pending
+  const long = 'я€'.repeat((1 << 19) + 1000);
+  const bytesOf = (text: string): Uint8Array => new TextEncoder().encode(text);
+
+  async function newStorage(options?: { delayMs?: number }): Promise<MemoryStorage> {
+    const storage = new MemoryStorage(options);
+    await storage.mkdir('/w');
+    return storage;
+  }
+
+  it('a long writeText, then writeBytes of the same path: the bytes stay', async () => {
+    const storage = await newStorage();
+    await Promise.all([
+      storage.writeText('/w/c.json', long),
+      storage.writeBytes('/w/c.json', bytesOf('bytes')),
+    ]);
+    expect(await storage.readText('/w/c.json')).toBe('bytes');
+  });
+
+  it('a long writeText, then remove: the file is gone', async () => {
+    const storage = await newStorage();
+    await storage.writeText('/w/c.json', 'old');
+    await Promise.all([storage.writeText('/w/c.json', long), storage.remove('/w/c.json')]);
+    expect(await storage.exists('/w/c.json')).toBe(false);
+  });
+
+  it('remove right after a long writeText of a new file: the write was first, so the file is gone', async () => {
+    const storage = await newStorage();
+    const write = storage.writeText('/w/new.json', long);
+    await storage.remove('/w/new.json');
+    await write;
+    expect(await storage.exists('/w/new.json')).toBe(false);
+  });
+
+  it('write, remove, write again, all without await: the last one stays', async () => {
+    const storage = await newStorage();
+    await Promise.all([
+      storage.writeText('/w/c.json', long),
+      storage.remove('/w/c.json'),
+      storage.writeBytes('/w/c.json', bytesOf('last')),
+    ]);
+    expect(await storage.readText('/w/c.json')).toBe('last');
+  });
+
+  it('a long writeText, then mkdir of the same path: refused, the file was there first', async () => {
+    const storage = await newStorage();
+    const [, made] = await Promise.all([
+      storage.writeText('/w/c.json', long),
+      codeOf(storage.mkdir('/w/c.json')),
+    ]);
+    expect(made).toBe('already_exists');
+    expect(await storage.readText('/w/c.json')).toBe(long);
+  });
+
+  it('a long writeText, then removeEmptyDir of the same path: it is a file by then', async () => {
+    const storage = await newStorage();
+    const [, removed] = await Promise.all([
+      storage.writeText('/w/c.json', long),
+      codeOf(storage.removeEmptyDir('/w/c.json')),
+    ]);
+    expect(removed).toBe('not_a_directory');
+    expect(await storage.readText('/w/c.json')).toBe(long);
+  });
+
+  it('other spellings of the path are the same path: a double and a trailing slash', async () => {
+    const storage = await newStorage();
+    await Promise.all([
+      storage.writeText('//w//c.json', long),
+      storage.writeBytes('/w/c.json/', bytesOf('bytes')),
+    ]);
+    expect(await storage.readText('/w/c.json')).toBe('bytes');
+  });
+
+  it('the bytes are copied at the call: a buffer the caller reuses after it does not change the write', async () => {
+    const storage = await newStorage();
+    const behind = bytesOf('abc');
+    const pending = storage.writeText('/w/d.bin', long);
+    const write = storage.writeBytes('/w/d.bin', behind);
+    behind.fill(0);
+    await Promise.all([pending, write]);
+    expect(await storage.readText('/w/d.bin')).toBe('abc');
+  });
+
+  it('a read of the path waits for the long write called before it; a read of another path does not', async () => {
+    const storage = await newStorage();
+    await storage.writeText('/w/other.txt', 'other');
+    const write = storage.writeText('/w/c.json', long);
+    expect(await storage.readText('/w/other.txt')).toBe('other');
+    expect(await storage.readText('/w/c.json')).toBe(long);
+    await write;
+    const second = storage.writeText('/w/c.json', long + 'x');
+    expect(await storage.exists('/w/c.json')).toBe(true);
+    expect((await storage.readBytes('/w/c.json')).length).toBe(bytesOf(long + 'x').length);
+    await second;
+  });
+
+  it('a failed long write does not hold the changes after it: remove and write go through', async () => {
+    const storage = await newStorage();
+    await storage.writeText('/w/c.json', 'old');
+    storage.failNextWrite('/w/c.json');
+    const failed = codeOf(storage.writeText('/w/c.json', long));
+    const removed = storage.remove('/w/c.json');
+    const rewritten = storage.writeBytes('/w/c.json', bytesOf('after'));
+    expect(await failed).toBe('io');
+    await Promise.all([removed, rewritten]);
+    expect(await storage.readText('/w/c.json')).toBe('after');
+  });
+
+  it('a failed change of any kind does not hold the next one', async () => {
+    const storage = await newStorage();
+    const missing = codeOf(storage.remove('/w/none'));
+    const made = storage.writeText('/w/none', 'x');
+    const emptyOf = codeOf(storage.removeEmptyDir('/w/none'));
+    expect(await missing).toBe('not_found');
+    await made;
+    expect(await emptyOf).toBe('not_a_directory');
+    expect(await storage.readText('/w/none')).toBe('x');
+  });
+
+  it('the log keeps one entry per call, in the order of the calls', async () => {
+    const storage = await newStorage();
+    storage.startLog();
+    await Promise.all([
+      storage.writeText('/w/c.json', long),
+      storage.writeBytes('/w/c.json', bytesOf('b')),
+      storage.remove('/w/c.json'),
+    ]);
+    expect(storage.takeLog()).toEqual([
+      { op: 'writeText', path: '/w/c.json' },
+      { op: 'writeBytes', path: '/w/c.json' },
+      { op: 'remove', path: '/w/c.json' },
+    ]);
+  });
+
+  it('with a delay the order is the same', async () => {
+    // 12 Mi characters: the encoding is slower than the delay, so the long write really is still pending
+    const huge = 'я€'.repeat(6 << 20);
+    const storage = await newStorage({ delayMs: 5 });
+    await Promise.all([
+      storage.writeText('/w/c.json', huge),
+      storage.writeBytes('/w/c.json', bytesOf('bytes')),
+    ]);
+    expect(await storage.readText('/w/c.json')).toBe('bytes');
+    await Promise.all([storage.writeText('/w/c.json', huge), storage.remove('/w/c.json')]);
+    expect(await storage.exists('/w/c.json')).toBe(false);
+  });
+
+  it('with a snapshot a failed commit takes back its change only and the chain goes on', async () => {
+    const values = new Map<string, string>();
+    const store = {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => void values.set(key, value),
+    };
+    const storage = new MemoryStorage({ snapshot: { store, key: 's' } });
+    await storage.mkdir('/w');
+    const big = bytesOf('z'.repeat(8 * 1024 * 1024));
+    const refused = codeOf(storage.writeBytes('/w/big.bin', big));
+    const next = storage.writeBytes('/w/small.bin', bytesOf('s'));
+    expect(await refused).toBe('io');
+    await next;
+    expect(await storage.exists('/w/big.bin')).toBe(false);
+    expect(await storage.readText('/w/small.bin')).toBe('s');
   });
 });

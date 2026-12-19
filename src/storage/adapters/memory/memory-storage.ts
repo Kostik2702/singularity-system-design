@@ -70,8 +70,11 @@ export class MemoryStorage implements StorageAdapter {
   /** `undefined` while the log is off: nothing is recorded and no memory grows. */
   private log: StorageLogEntry[] | undefined;
   private delayMs: number;
-  /** Text writes of one path land in the order of the calls, though a long text takes longer to encode. */
-  private readonly textWrites = orderedByKey();
+  /**
+   * Every change of one path lands in the order of the calls, though a long text takes longer to encode; a read of the
+   * path waits for the changes called before it, as it did when every change was done in the turn of its call.
+   */
+  private readonly ordered = orderedByKey();
 
   private readonly snapshot: MemoryStorageOptions['snapshot'];
 
@@ -129,6 +132,7 @@ export class MemoryStorage implements StorageAdapter {
   async readText(path: string): Promise<string> {
     this.record('readText', path);
     await this.pause();
+    await this.afterChanges(path);
     const node = this.nodes.get(this.key(path));
     if (node === undefined) throw new StorageError('not_found', `No such file: ${path}`, { path });
     if (node.kind === 'dir') throw new StorageError('io', `Is a directory: ${path}`, { path });
@@ -138,6 +142,7 @@ export class MemoryStorage implements StorageAdapter {
   async readBytes(path: string): Promise<Uint8Array> {
     this.record('readBytes', path);
     await this.pause();
+    await this.afterChanges(path);
     const node = this.nodes.get(this.key(path));
     if (node === undefined) throw new StorageError('not_found', `No such file: ${path}`, { path });
     if (node.kind === 'dir') throw new StorageError('io', `Is a directory: ${path}`, { path });
@@ -147,7 +152,7 @@ export class MemoryStorage implements StorageAdapter {
   async writeText(path: string, text: string): Promise<void> {
     this.record('writeText', path);
     await this.pause();
-    await this.textWrites(this.key(path), async () => {
+    await this.ordered(this.key(path), async () => {
       // a long text is encoded in slices (NFR-21b); a short one in the same turn as the commit
       const bytes =
         text.length > SLICED_ABOVE_CHARS
@@ -159,13 +164,18 @@ export class MemoryStorage implements StorageAdapter {
 
   async writeBytes(path: string, bytes: Uint8Array): Promise<void> {
     this.record('writeBytes', path);
+    // Copied now: the caller may reuse its buffer while an earlier change of the path is still pending.
+    const copy = bytes.slice();
     await this.pause();
-    this.commit(path, () => this.write(path, bytes.slice()));
+    await this.ordered(this.key(path), async () => {
+      this.commit(path, () => this.write(path, copy));
+    });
   }
 
   async exists(path: string): Promise<boolean> {
     this.record('exists', path);
     await this.pause();
+    await this.afterChanges(path);
     const key = this.key(path);
     return key === '/' || this.nodes.has(key);
   }
@@ -173,6 +183,7 @@ export class MemoryStorage implements StorageAdapter {
   async list(dir: string): Promise<StorageEntry[]> {
     this.record('list', dir);
     await this.pause();
+    await this.afterChanges(dir);
     const key = this.key(dir);
     this.expectDir(key, dir);
     const prefix = key === '/' ? '/' : `${key}/`;
@@ -188,22 +199,24 @@ export class MemoryStorage implements StorageAdapter {
   async mkdir(dir: string): Promise<void> {
     this.record('mkdir', dir);
     await this.pause();
-    const segments = segmentsOf(dir);
-    this.commit(dir, () => {
-      let key = '';
-      segments.forEach((segment, index) => {
-        key += `/${segment}`;
-        const node = this.nodes.get(key);
-        if (node === undefined) {
-          this.nodes.set(key, { kind: 'dir' });
-        } else if (node.kind === 'file') {
-          const isTarget = index === segments.length - 1;
-          throw new StorageError(
-            isTarget ? 'already_exists' : 'not_a_directory',
-            isTarget ? `A file already exists at ${dir}` : `Not a directory: ${key}`,
-            { path: dir },
-          );
-        }
+    await this.ordered(this.key(dir), async () => {
+      const segments = segmentsOf(dir);
+      this.commit(dir, () => {
+        let key = '';
+        segments.forEach((segment, index) => {
+          key += `/${segment}`;
+          const node = this.nodes.get(key);
+          if (node === undefined) {
+            this.nodes.set(key, { kind: 'dir' });
+          } else if (node.kind === 'file') {
+            const isTarget = index === segments.length - 1;
+            throw new StorageError(
+              isTarget ? 'already_exists' : 'not_a_directory',
+              isTarget ? `A file already exists at ${dir}` : `Not a directory: ${key}`,
+              { path: dir },
+            );
+          }
+        });
       });
     });
   }
@@ -211,34 +224,39 @@ export class MemoryStorage implements StorageAdapter {
   async remove(path: string): Promise<void> {
     this.record('remove', path);
     await this.pause();
-    const key = this.key(path);
-    if (key === '/') throw new StorageError('io', 'Cannot remove the root', { path });
-    if (!this.nodes.has(key))
-      throw new StorageError('not_found', `No such path: ${path}`, { path });
-    const prefix = `${key}/`;
-    this.commit(path, () => {
-      for (const nodeKey of [...this.nodes.keys()]) {
-        if (nodeKey === key || nodeKey.startsWith(prefix)) this.nodes.delete(nodeKey);
-      }
+    await this.ordered(this.key(path), async () => {
+      const key = this.key(path);
+      if (key === '/') throw new StorageError('io', 'Cannot remove the root', { path });
+      if (!this.nodes.has(key))
+        throw new StorageError('not_found', `No such path: ${path}`, { path });
+      const prefix = `${key}/`;
+      this.commit(path, () => {
+        for (const nodeKey of [...this.nodes.keys()]) {
+          if (nodeKey === key || nodeKey.startsWith(prefix)) this.nodes.delete(nodeKey);
+        }
+      });
     });
   }
 
   async removeEmptyDir(path: string): Promise<void> {
     this.record('removeEmptyDir', path);
     await this.pause();
-    // No await from here to the delete: the emptiness is checked and the directory removed in one step.
-    const key = this.key(path);
-    if (key === '/') throw new StorageError('io', 'Cannot remove the root', { path });
-    const node = this.nodes.get(key);
-    if (node === undefined) throw new StorageError('not_found', `No such path: ${path}`, { path });
-    if (node.kind === 'file')
-      throw new StorageError('not_a_directory', `Not a directory: ${path}`, { path });
-    const prefix = `${key}/`;
-    for (const nodeKey of this.nodes.keys()) {
-      if (nodeKey.startsWith(prefix))
-        throw new StorageError('not_empty', `Directory is not empty: ${path}`, { path });
-    }
-    this.commit(path, () => this.nodes.delete(key));
+    await this.ordered(this.key(path), async () => {
+      // No await from here to the delete: the emptiness is checked and the directory removed in one step.
+      const key = this.key(path);
+      if (key === '/') throw new StorageError('io', 'Cannot remove the root', { path });
+      const node = this.nodes.get(key);
+      if (node === undefined)
+        throw new StorageError('not_found', `No such path: ${path}`, { path });
+      if (node.kind === 'file')
+        throw new StorageError('not_a_directory', `Not a directory: ${path}`, { path });
+      const prefix = `${key}/`;
+      for (const nodeKey of this.nodes.keys()) {
+        if (nodeKey.startsWith(prefix))
+          throw new StorageError('not_empty', `Directory is not empty: ${path}`, { path });
+      }
+      this.commit(path, () => this.nodes.delete(key));
+    });
   }
 
   join(...parts: string[]): string {
@@ -328,6 +346,12 @@ export class MemoryStorage implements StorageAdapter {
 
   private key(path: string): string {
     return `/${segmentsOf(path).join('/')}`;
+  }
+
+  /** Waits for the changes of this path called before now; nothing is awaited (not even a turn) when none is pending. */
+  private async afterChanges(path: string): Promise<void> {
+    const pending = this.ordered.settled(this.key(path));
+    if (pending !== undefined) await pending;
   }
 
   private record(op: StorageLogEntry['op'], path: string): void {

@@ -77,14 +77,34 @@ export async function encodeTextSliced(
   return bytes;
 }
 
+export interface OrderedByKey {
+  <T>(key: string, task: () => Promise<T>): Promise<T>;
+  /**
+   * Resolves (never rejects) when every task of the key called before now has finished, failed or not; `undefined`
+   * when the key is idle, so a caller can skip the wait and keep its turn.
+   */
+  settled(key: string): Promise<void> | undefined;
+}
+
+/**
+ * The key of a path for `orderedByKey`: the segments between the slashes, so `//a//b/` and `/a/b` are one key. Only
+ * ever too coarse (two paths one key means they wait for each other), never too fine for the spellings of one path.
+ */
+export function pathKey(path: string): string {
+  return `/${path
+    .split('/')
+    .filter((segment) => segment !== '')
+    .join('/')}`;
+}
+
 /**
  * Runs the tasks of one key one after another, in the order of the calls, whatever the time each takes: a long write
  * that is still being encoded must not land after a short one begun later. The first task of an idle key starts at
  * once, in the same turn. A failed task does not stop the next one.
  */
-export function orderedByKey(): <T>(key: string, task: () => Promise<T>) => Promise<T> {
+export function orderedByKey(): OrderedByKey {
   const tails = new Map<string, Promise<void>>();
-  return (key, task) => {
+  const ordered = <T>(key: string, task: () => Promise<T>): Promise<T> => {
     const previous = tails.get(key);
     const run = previous === undefined ? task() : previous.then(task);
     const tail = run.then(
@@ -97,4 +117,5 @@ export function orderedByKey(): <T>(key: string, task: () => Promise<T>) => Prom
     });
     return run;
   };
+  return Object.assign(ordered, { settled: (key: string) => tails.get(key) });
 }
