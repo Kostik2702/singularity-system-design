@@ -1,0 +1,83 @@
+// SSD-479 CT-T6, группа «сбои»: строка 3.2.6 С-08 — ключ `__proto__` в файле контрактов (каталог дефектов
+// docs/test-plan.md §7.2 «ключи прототипа»): файл повреждён, прототип объектов страницы не загрязнён, файл не
+// перезаписан правкой листа (критерий 5). Ключ `constructor` — обычная сирота (С-10): ничего не видно, уходит с первой записью C.
+// Ожидания — из таблицы 3.2.6 architecture.md и словаря contracts (en), не из кода.
+import { expect, test, type Page } from '@playwright/test';
+import { tid } from '../editor/support';
+import { fileText, http, openWorld, type World } from './support/world';
+import {
+  enterAuth,
+  moveAndSaveSchema,
+  schemaIdOf,
+  startLog,
+  takeLog,
+  writesTo,
+} from '../../fixtures/contracts/states';
+import {
+  blurField,
+  diskC,
+  editor,
+  rows,
+  sPathOf,
+  TOKEN,
+  tokenWorld,
+} from '../../fixtures/contracts/two-files';
+
+test.use({ locale: 'en-US' });
+
+const counted = (raw: string): World => ({
+  ...tokenWorld(),
+  edges: tokenWorld().edges.map((e) => (e.id === 'e_web_auth' ? { ...e, count: 1 } : e)),
+  rawC: raw,
+});
+/** Прототип объектов страницы чист: ни свойств контракта, ни подмены. */
+const prototypeClean = (page: Page) =>
+  page.evaluate(() => {
+    const probe = {} as Record<string, unknown>;
+    return {
+      own: Object.getOwnPropertyNames(Object.prototype).length,
+      proto: Object.getPrototypeOf(probe) === Object.prototype,
+      leaked: ['id', 'form', 'path', 'title', 'method', '0'].filter((k) => k in probe),
+      ctor: probe.constructor === Object,
+    };
+  });
+
+test('С-08 ключ __proto__ в edges: «Contracts file is damaged», прототип не загрязнён, правка листа C не пишет', async ({
+  page,
+}) => {
+  const raw = `{"formatVersion":1,"schemaId":"x","edges":{"__proto__":[${JSON.stringify(TOKEN)}]}}`;
+  const { cPath } = await openWorld(page, counted(raw));
+  const before = await prototypeClean(page);
+  // C положен putFile и попадёт в снимок с первой записью приложения: ожидаемые байты — те, что положил openWorld
+  const c0 = raw.replace('"schemaId":"x"', `"schemaId":"${await schemaIdOf(page, cPath)}"`);
+  await enterAuth(page);
+  await expect(page.getByRole('heading', { name: 'Contracts file is damaged' })).toBeVisible();
+  await expect(tid(page, 'contracts-block-text')).toContainText(cPath.split('/').pop()!);
+  await expect(rows(page)).toHaveCount(0);
+  expect(await prototypeClean(page)).toEqual(before);
+  expect(before).toEqual({ own: before.own, proto: true, leaked: [], ctor: true });
+  await page.getByRole('button', { name: 'Back to schema' }).first().click();
+  await startLog(page);
+  await moveAndSaveSchema(page, sPathOf(cPath));
+  expect(writesTo(await takeLog(page), cPath)).toEqual([]);
+  expect(await fileText(page, cPath)).toBe(c0);
+});
+
+test('С-08 / С-10 ключ constructor в edges — сирота: список живой связи цел, прототип чист, первая запись C его убирает', async ({
+  page,
+}) => {
+  const ghost = http('c_ghost', { title: 'Ghost call' });
+  const raw = `{"formatVersion":1,"schemaId":"x","edges":{"e_web_auth":[${JSON.stringify(TOKEN)}],"constructor":[${JSON.stringify(ghost)}]}}`;
+  const { cPath } = await openWorld(page, counted(raw));
+  await enterAuth(page);
+  await expect(rows(page)).toHaveCount(1);
+  await expect(rows(page).first()).toContainText('Issue token');
+  await expect(page.getByText('Ghost call')).toHaveCount(0);
+  expect((await prototypeClean(page)).leaked).toEqual([]);
+  await page.getByRole('button', { name: 'Add contract' }).click();
+  await expect(editor(page)).toBeVisible();
+  await blurField(page);
+  const after = await diskC(page, cPath, (f) => f.edges.e_web_auth?.length === 2);
+  expect(Object.keys(after.edges)).toEqual(['e_web_auth']);
+  expect(await prototypeClean(page)).toMatchObject({ proto: true, leaked: [], ctor: true });
+});

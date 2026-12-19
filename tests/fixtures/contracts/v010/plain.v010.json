@@ -1,0 +1,69 @@
+{
+  "formatVersion": 1,
+  "id": "sch_v010",
+  "kind": "architecture",
+  "name": "Diagram 1",
+  "nodes": [
+    {
+      "id": "n_web",
+      "type": "client",
+      "name": "Web App"
+    },
+    {
+      "id": "n_auth",
+      "type": "service",
+      "name": "Auth Service"
+    },
+    {
+      "id": "n_bill",
+      "type": "service",
+      "name": "Billing"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e_web_auth",
+      "type": "http",
+      "from": {
+        "node": "n_web"
+      },
+      "to": {
+        "node": "n_auth"
+      }
+    },
+    {
+      "id": "e_auth_bill",
+      "type": "http",
+      "from": {
+        "node": "n_auth"
+      },
+      "to": {
+        "node": "n_bill"
+      }
+    }
+  ],
+  "layout": {
+    "nodes": {
+      "n_web": {
+        "x": 120,
+        "y": 120
+      },
+      "n_auth": {
+        "x": 480,
+        "y": 120
+      },
+      "n_bill": {
+        "x": 480,
+        "y": 360
+      }
+    },
+    "edges": {
+      "e_web_auth": {
+        "waypoints": []
+      },
+      "e_auth_bill": {
+        "waypoints": []
+      }
+    }
+  }
+}
