@@ -682,6 +682,112 @@ describe('saveContracts', () => {
     expect(await storage.readText(cPath)).toBe('old');
   });
 
+  describe('the repeat after a failed file reuses the copy that lies already (SSD-597)', () => {
+    const T2 = '2026-12-18T10:20:45.000Z';
+    const copies = async (storage: StorageAdapter) =>
+      (await names(storage)).filter((name) => name.endsWith('.bak.json'));
+
+    it('failed file, failed file, success: one copy, the same path in every result', async () => {
+      const { storage, project, schema, cPath } = await setup();
+      const doc = docOf(schema.id);
+      await put(storage, cPath, 'old');
+      const copy = `${SCHEMAS}/orders.contracts.${STAMP}.bak.json`;
+      storage.failOn('writeText', cPath);
+      const first = await saveContracts(
+        storage,
+        project,
+        schema.id,
+        doc,
+        { kind: 'absent' },
+        at(T1),
+      );
+      expect(first).toMatchObject({ ok: false, written: false, aside: copy });
+      // later by the clock: another copy would get another name
+      storage.failOn('writeText', cPath);
+      const second = await saveContracts(
+        storage,
+        project,
+        schema.id,
+        doc,
+        { kind: 'absent' },
+        { now: () => new Date(T2), reuseAside: copy },
+      );
+      expect(second).toMatchObject({ ok: false, written: false, aside: copy });
+      const third = await saveContracts(
+        storage,
+        project,
+        schema.id,
+        doc,
+        { kind: 'absent' },
+        { now: () => new Date(T2), reuseAside: copy },
+      );
+      expect(third).toMatchObject({ ok: true, value: { aside: copy } });
+      expect(await copies(storage)).toEqual([`orders.contracts.${STAMP}.bak.json`]);
+      expect(await storage.readText(copy)).toBe('old');
+      expect(await storage.readText(cPath)).toBe(textOf(doc));
+    });
+
+    it('the file changed between the attempts: a copy of its own, the old one stays', async () => {
+      const { storage, project, schema, cPath } = await setup();
+      const doc = docOf(schema.id);
+      await put(storage, cPath, 'old');
+      const first = `${SCHEMAS}/orders.contracts.${STAMP}.bak.json`;
+      storage.failOn('writeText', cPath);
+      await saveContracts(storage, project, schema.id, doc, { kind: 'absent' }, at(T1));
+      // the same length, so a comparison of lengths alone would call it the same file
+      await put(storage, cPath, 'olt');
+      const saved = await saveContracts(
+        storage,
+        project,
+        schema.id,
+        doc,
+        { kind: 'absent' },
+        { now: () => new Date(T2), reuseAside: first },
+      );
+      const second = `${SCHEMAS}/orders.contracts.20261218T102045Z.bak.json`;
+      expect(saved).toMatchObject({ ok: true, value: { aside: second } });
+      expect(await storage.readText(first)).toBe('old');
+      expect(await storage.readText(second)).toBe('olt');
+      expect(await copies(storage)).toHaveLength(2);
+    });
+
+    it('the copy is gone or cannot be read: a new copy, as before', async () => {
+      const { storage, project, schema, cPath } = await setup();
+      await put(storage, cPath, 'old');
+      const gone = `${SCHEMAS}/orders.contracts.20200101T000000Z.bak.json`;
+      const saved = await saveContracts(
+        storage,
+        project,
+        schema.id,
+        docOf(schema.id),
+        { kind: 'absent' },
+        { ...at(T1), reuseAside: gone },
+      );
+      expect(saved).toMatchObject({
+        ok: true,
+        value: { aside: `${SCHEMAS}/orders.contracts.${STAMP}.bak.json` },
+      });
+      expect(await copies(storage)).toEqual([`orders.contracts.${STAMP}.bak.json`]);
+    });
+
+    it('a reuseAside without a copy to make (base ours) changes nothing', async () => {
+      const { storage, project, schema, cPath } = await setup();
+      await put(storage, cPath, 'old');
+      const kept = `${SCHEMAS}/orders.contracts.${STAMP}.bak.json`;
+      await storage.writeBytes(kept, new TextEncoder().encode('old'));
+      const saved = await saveContracts(
+        storage,
+        project,
+        schema.id,
+        docOf(schema.id),
+        { kind: 'ours' },
+        { ...at(T1), reuseAside: kept },
+      );
+      expect(saved).toMatchObject({ ok: true, value: { aside: null } });
+      expect(await copies(storage)).toEqual([`orders.contracts.${STAMP}.bak.json`]);
+    });
+  });
+
   it('a success carries no written flag and the copy, as before (R1-2)', async () => {
     const { storage, project, schema, cPath } = await setup();
     await put(storage, cPath, 'old');
@@ -898,6 +1004,52 @@ describe('setAsideContracts', () => {
       ok: false,
       written: true,
       aside: null,
+    });
+  });
+
+  describe('the repeat after a failed empty file reuses the copy that lies already (SSD-597)', () => {
+    const T2 = '2026-12-18T10:20:45.000Z';
+    const copies = async (storage: StorageAdapter) =>
+      (await names(storage)).filter((name) => name.endsWith('.bak.json'));
+
+    it('failed file, failed file, success: one copy, the empty file written at last', async () => {
+      const { storage, project, schema, cPath } = await setup();
+      await put(storage, cPath, 'broken');
+      const copy = `${SCHEMAS}/orders.contracts.${STAMP}.bak.json`;
+      storage.failOn('writeText', cPath);
+      expect(await setAsideContracts(storage, project, schema.id, at(T1))).toMatchObject({
+        ok: false,
+        written: false,
+        aside: copy,
+      });
+      storage.failOn('writeText', cPath);
+      const again = { now: () => new Date(T2), reuseAside: copy };
+      expect(await setAsideContracts(storage, project, schema.id, again)).toMatchObject({
+        ok: false,
+        written: false,
+        aside: copy,
+      });
+      const done = await setAsideContracts(storage, project, schema.id, again);
+      expect(done).toMatchObject({ ok: true, value: { aside: copy } });
+      expect(await copies(storage)).toEqual([`orders.contracts.${STAMP}.bak.json`]);
+      expect(await storage.readText(copy)).toBe('broken');
+    });
+
+    it('the file changed between the attempts: a copy of its own, the old one stays', async () => {
+      const { storage, project, schema, cPath } = await setup();
+      await put(storage, cPath, 'broken');
+      const first = `${SCHEMAS}/orders.contracts.${STAMP}.bak.json`;
+      storage.failOn('writeText', cPath);
+      await setAsideContracts(storage, project, schema.id, at(T1));
+      await put(storage, cPath, 'brokeN');
+      const done = await setAsideContracts(storage, project, schema.id, {
+        now: () => new Date(T2),
+        reuseAside: first,
+      });
+      const second = `${SCHEMAS}/orders.contracts.20261218T102045Z.bak.json`;
+      expect(done).toMatchObject({ ok: true, value: { aside: second } });
+      expect(await storage.readText(first)).toBe('broken');
+      expect(await storage.readText(second)).toBe('brokeN');
     });
   });
 

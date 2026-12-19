@@ -682,6 +682,35 @@ describe('startOver', () => {
     expect(await w.onDisk()).toBe('not json');
   });
 
+  it('the empty file failed after the copy twice, then passed: one copy, the one the caller gets (SSD-597)', async () => {
+    const w = await world({ c: 'not json' });
+    const { contracts } = w.open();
+    await contracts.enter();
+    w.storage.failOn('writeText', w.cPath, 2);
+    expect(await contracts.startOver()).toBeNull();
+    expect(await contracts.startOver()).toBeNull();
+    const copies = (await w.fileNames()).filter((name) => name.endsWith('.bak.json'));
+    expect(copies).toHaveLength(1);
+    const copy = w.storage.join(w.project.dir, 'schemas', copies[0]!);
+    expect(await contracts.startOver()).toEqual({ copy });
+    expect((await w.fileNames()).filter((name) => name.endsWith('.bak.json'))).toEqual(copies);
+    expect(await w.storage.readText(copy)).toBe('not json');
+    expect(w.phase()).toEqual({ kind: 'ready', doc: DOC(w.alphaId, {}) });
+  });
+
+  it('the file changed between the failed start and the repeat: a copy of the new bytes too (SSD-597)', async () => {
+    const w = await world({ c: 'not json' });
+    const { contracts } = w.open();
+    await contracts.enter();
+    w.storage.failOn('writeText', w.cPath);
+    expect(await contracts.startOver()).toBeNull();
+    await w.storage.writeText(w.cPath, 'not json either');
+    const started = await contracts.startOver();
+    const copies = (await w.fileNames()).filter((name) => name.endsWith('.bak.json'));
+    expect(copies).toHaveLength(2);
+    expect(await w.storage.readText(started!.copy!)).toBe('not json either');
+  });
+
   it('the user went back meanwhile: the disk is written, the store is not changed, the next entry reads it', async () => {
     const w = await world({ c: 'not json' });
     const { contracts } = w.open();
@@ -839,7 +868,54 @@ describe('the first write of the contracts (С-21)', () => {
     expect(w.session.getSnapshot().notice).toBeNull();
   });
 
-  it('the file failed after the copy: the base stays, the repeat copies once more and tells (the message is not lost)', async () => {
+  it('the file failed after the copy: the base stays, the repeat keeps that copy and tells its path (the message is not lost)', async () => {
+    const w = await world({ c: null, index: noIndex });
+    const { contracts, persistence, store } = w.open();
+    await contracts.enter();
+    const planted = serializeContracts(DOC(w.alphaId, { e3: [http('z')] }));
+    await w.storage.writeText(w.cPath, planted);
+    store.getState().dispatch({ type: 'addContract', edgeId: 'e1', contract: http('n1') as never });
+    w.storage.failOn('writeText', w.cPath);
+    await persistence.save();
+    expect(persistence.lastError).toBeInstanceOf(ProjectOpError);
+    expect(w.session.getSnapshot().notice).toBeNull();
+    const copies = (await w.fileNames()).filter((name) => name.endsWith('.bak.json'));
+    expect(copies).toHaveLength(1);
+    await persistence.save();
+    expect(persistence.lastError).toBeNull();
+    expect((await w.fileNames()).filter((name) => name.endsWith('.bak.json'))).toEqual(copies);
+    expect(w.session.getSnapshot().notice).toEqual({
+      kind: 'contractsAside',
+      path: w.storage.join(w.project.dir, 'schemas', copies[0]!),
+    });
+  });
+
+  it('the file failed after the copy twice, then passed: one copy, named once the write passes (SSD-597)', async () => {
+    const w = await world({ c: null, index: noIndex });
+    const { contracts, persistence, store } = w.open();
+    await contracts.enter();
+    const planted = serializeContracts(DOC(w.alphaId, { e3: [http('z')] }));
+    await w.storage.writeText(w.cPath, planted);
+    store.getState().dispatch({ type: 'addContract', edgeId: 'e1', contract: http('n1') as never });
+    w.storage.failOn('writeText', w.cPath, 2);
+    await persistence.save();
+    await persistence.save();
+    expect(persistence.lastError).toBeInstanceOf(ProjectOpError);
+    expect(w.session.getSnapshot().notice).toBeNull();
+    await persistence.save();
+    expect(persistence.lastError).toBeNull();
+    const copies = (await w.fileNames()).filter((name) => name.endsWith('.bak.json'));
+    expect(copies).toHaveLength(1);
+    const copy = w.storage.join(w.project.dir, 'schemas', copies[0]!);
+    expect(await w.storage.readText(copy)).toBe(planted);
+    expect(w.session.getSnapshot().notice).toEqual({ kind: 'contractsAside', path: copy });
+    // after the good write the base is ours and nothing is remembered: no more copies
+    store.getState().dispatch({ type: 'addContract', edgeId: 'e1', contract: http('n2') as never });
+    await persistence.save();
+    expect((await w.fileNames()).filter((name) => name.endsWith('.bak.json'))).toEqual(copies);
+  });
+
+  it('the file changed between the failed write and the repeat: a copy of the new bytes too, the notice names the last (SSD-597)', async () => {
     const w = await world({ c: null, index: noIndex });
     const { contracts, persistence, store } = w.open();
     await contracts.enter();
@@ -847,11 +923,20 @@ describe('the first write of the contracts (С-21)', () => {
     store.getState().dispatch({ type: 'addContract', edgeId: 'e1', contract: http('n1') as never });
     w.storage.failOn('writeText', w.cPath);
     await persistence.save();
-    expect(persistence.lastError).toBeInstanceOf(ProjectOpError);
-    expect(w.session.getSnapshot().notice).toBeNull();
+    const changed = serializeContracts(DOC(w.alphaId, { e3: [http('y')] }));
+    await w.storage.writeText(w.cPath, changed);
     await persistence.save();
     expect(persistence.lastError).toBeNull();
-    expect(w.session.getSnapshot().notice).toMatchObject({ kind: 'contractsAside' });
+    const copies = (await w.fileNames()).filter((name) => name.endsWith('.bak.json'));
+    expect(copies).toHaveLength(2);
+    const texts = await Promise.all(
+      copies.map((name) => w.storage.readText(w.storage.join(w.project.dir, 'schemas', name))),
+    );
+    expect(texts).toContain(changed);
+    const notice = w.session.getSnapshot().notice;
+    expect(notice).toMatchObject({ kind: 'contractsAside' });
+    const named = (notice as { path: string }).path;
+    expect(await w.storage.readText(named)).toBe(changed);
   });
 
   it('a failed copy: C is not written, the error is the error of the write, the edit stays in memory', async () => {

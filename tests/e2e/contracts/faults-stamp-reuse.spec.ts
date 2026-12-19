@@ -1,0 +1,98 @@
+// SSD-601 (tester, T-full), check of SSD-597 through the window: the write of C itself fails after the copy (the
+// web storage's failNextWrite('.contracts.json'); the copy is a write of a `.bak.json` and is not hit). Owner's
+// decision 2026-12-19: the repeat makes no second copy of the same content, and the С-21 bar names that single copy
+// when the write passes. Case B: a C appeared after the read, Ctrl+S fails, Ctrl+S again passes. Case A: «Start over»
+// on a damaged C fails, «Start over» again passes. Oracles: the criteria and the web storage snapshot.
+import { expect, test, type Page } from '@playwright/test';
+import { enterContracts, openWorld, selectEdge } from './support/world';
+import {
+  diskC,
+  diskText,
+  rows,
+  saved,
+  sPathOf,
+  tokenWorld,
+} from '../../fixtures/contracts/two-files';
+
+test.use({ locale: 'en-US' });
+
+const KEY = 'ssd.web-storage.v1';
+// every copy, with or without the -N suffix of a clash
+const BAK = /\.bak\.json$/;
+const BROKEN = '{"formatVersion": 1, "edges": "oops"}';
+const btn = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const asideBar = (page: Page) => page.getByText(/appeared on disk after the contracts were read/);
+
+async function bakPaths(page: Page): Promise<string[]> {
+  const all = await page.evaluate((key) => {
+    const snap = JSON.parse(window.sessionStorage.getItem(key) ?? '{"nodes":[]}') as {
+      nodes: { path: string; kind: string }[];
+    };
+    return snap.nodes.filter((n) => n.kind === 'file').map((n) => n.path);
+  }, KEY);
+  return all.filter((p) => BAK.test(p)).sort();
+}
+
+test('SSD-597 B: C fails after the copy — no bar, one copy; the repeat saves, the bar names that one copy', async ({
+  page,
+}) => {
+  const { cPath } = await openWorld(page, { ...tokenWorld(), contracts: null });
+  const sw = page.locator('[data-testid=autosave-switch]:visible').first();
+  if ((await sw.getAttribute('aria-checked')) === 'true') await sw.click();
+  await expect(sw).toHaveAttribute('aria-checked', 'false');
+  await selectEdge(page, 'Web App', 'Auth Service');
+  await enterContracts(page);
+  await expect(btn(page, 'Add contract')).toBeVisible();
+  const s = await diskText(page, sPathOf(cPath), (t) => t !== null);
+  const appeared = JSON.stringify({
+    formatVersion: 1,
+    schemaId: (JSON.parse(s!) as { id: string }).id,
+    edges: { e_web_auth: [{ id: 'c_sync', form: 'http', method: 'DELETE', path: '/sync' }] },
+  });
+  await page.evaluate(([p, t]) => window.__SSD_TEST__!.putFile(p!, t!), [cPath, appeared] as const);
+  await btn(page, 'Add contract').click();
+  await page.getByRole('textbox', { name: 'Path', exact: true }).fill('/me');
+  await page.evaluate(() => window.__SSD_TEST__!.failNextWrite('.contracts.json'));
+  await page.keyboard.press('ControlOrMeta+s');
+  await expect(page.getByText(/Could not save the schema's contracts/)).toBeVisible();
+  // C is as it appeared, the copy lies next to it, and the bar waits for the write that passes
+  expect(await diskText(page, cPath, (t) => t !== null)).toBe(appeared);
+  const baks = await bakPaths(page);
+  expect(baks).toHaveLength(1);
+  expect(await diskText(page, baks[0]!, (t) => t !== null)).toBe(appeared);
+  await expect(asideBar(page)).toHaveCount(0);
+  // the repeat
+  await page.keyboard.press('ControlOrMeta+s');
+  await saved(page);
+  await diskC(page, cPath, (c) => c.edges.e_web_auth?.some((x) => x.path === '/me') ?? false);
+  expect(await bakPaths(page)).toEqual(baks);
+  await expect(asideBar(page)).toBeVisible();
+  await expect(asideBar(page)).toContainText(baks[0]!);
+});
+
+test('SSD-597 A: «Start over» fails at the empty C after the copy; the repeat passes — one copy, the message names it', async ({
+  page,
+}) => {
+  const { cPath } = await openWorld(page, { ...tokenWorld(), rawC: BROKEN });
+  await selectEdge(page, 'Web App', 'Auth Service');
+  await enterContracts(page);
+  await expect(page.getByRole('heading', { name: 'Contracts file is damaged' })).toBeVisible();
+  await page.evaluate(() => window.__SSD_TEST__!.failNextWrite('.contracts.json'));
+  await btn(page, 'Start over').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Start over', exact: true }).click();
+  await expect(page.getByText(/Could not start over/)).toBeVisible();
+  expect(await diskText(page, cPath, (t) => t !== null)).toBe(BROKEN);
+  const baks = await bakPaths(page);
+  expect(baks).toHaveLength(1);
+  // the repeat
+  await btn(page, 'Start over').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Start over', exact: true }).click();
+  await expect(btn(page, 'Add contract')).toBeVisible();
+  await expect(rows(page)).toHaveCount(0);
+  expect((await diskC(page, cPath, () => true)).edges).toEqual({});
+  expect(await bakPaths(page)).toEqual(baks);
+  expect(await diskText(page, baks[0]!, (t) => t !== null)).toBe(BROKEN);
+  await expect(
+    page.getByText(`Contracts started over. Copy: ${baks[0]!.split('/').pop()}`),
+  ).toHaveCount(1);
+});

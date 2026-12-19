@@ -43,6 +43,15 @@ export interface ContractsWriteFailure {
 
 export type ContractsWriteResult<T> = { ok: true; value: T } | ContractsWriteFailure;
 
+/**
+ * `reuseAside`: the copy that an earlier write of C made and then failed (`written: false`, `aside`). It is kept
+ * instead of making another copy of the same file, when its bytes are the bytes of the file that lies there now;
+ * a file that changed since gets a copy of its own, as before.
+ */
+export interface ContractsWriteOptions extends ClockOptions {
+  reuseAside?: string | null;
+}
+
 type Saved = ContractsWriteResult<{ project: Project; aside: string | null }>;
 type SetAside = ContractsWriteResult<{
   project: Project;
@@ -170,14 +179,31 @@ async function freeAsidePath(
   }
 }
 
-/** Copies `bytes` (as read, parsed or not) to a free copy name; the copy is the only thing this does. */
+/** Whether the file at `path` is there and holds exactly `bytes`; a file that cannot be read is not the same. */
+async function holdsBytes(
+  adapter: StorageAdapter,
+  path: string,
+  bytes: Uint8Array,
+): Promise<boolean> {
+  const read = await attempt(path, () => adapter.readBytes(path));
+  return (
+    read.ok && read.value.length === bytes.length && read.value.every((b, i) => b === bytes[i])
+  );
+}
+
+/**
+ * Copies `bytes` (as read, parsed or not) to a free copy name; the copy is the only thing this does. The path
+ * `reuse` names is returned as it is, nothing is written, when it already holds these very bytes.
+ */
 async function writeAside(
   adapter: StorageAdapter,
   project: Project,
   file: string,
   bytes: Uint8Array,
-  options: ClockOptions | undefined,
+  options: ContractsWriteOptions | undefined,
 ): Promise<ProjectResult<string>> {
+  const reuse = options?.reuseAside;
+  if (reuse && (await holdsBytes(adapter, reuse, bytes))) return ok(reuse);
   const asidePath = await freeAsidePath(adapter, project, file, options);
   if (!asidePath.ok) return asidePath;
   const written = await attempt(asidePath.value, () => adapter.writeBytes(asidePath.value, bytes));
@@ -218,6 +244,8 @@ function newerVersion(
  * not copied over and not replaced: `newer_version` (С-09 outranks С-21). After a successful write the caller's
  * base is `ours`. When only the stamp in `project.json` fails, the result is a failure with `written: true` and
  * the `aside` that was made: the file and the copy lie on disk, the caller's base is `ours` and the copy is told.
+ * When the file itself fails after the copy (`written: false`, `aside`), the caller passes that `aside` back as
+ * `options.reuseAside` on the repeat: the copy is not made twice (see `ContractsWriteOptions`).
  */
 export function saveContracts(
   adapter: StorageAdapter,
@@ -225,7 +253,7 @@ export function saveContracts(
   schemaId: string,
   doc: ContractsFile,
   base: ContractsBase,
-  options?: ClockOptions,
+  options?: ContractsWriteOptions,
 ): Promise<Saved> {
   return enqueueWrite<Saved>(adapter, project.dir, async () => {
     const place = placeOf(adapter, project, schemaId);
@@ -272,13 +300,14 @@ export function saveContracts(
  * existing file), then an empty one. When the copy fails nothing on disk changes. A file of a newer version is
  * refused (`newer_version`): it is never replaced (С-09), not even after a copy. When only the stamp in
  * `project.json` fails, the result is a failure with `written: true` and the `aside`: the empty file and the copy
- * lie on disk, so "the disk is as it was" does not hold.
+ * lie on disk, so "the disk is as it was" does not hold. A repeat after a failed empty file may pass the `aside`
+ * back as `options.reuseAside`: the copy is not made twice (see `ContractsWriteOptions`).
  */
 export function setAsideContracts(
   adapter: StorageAdapter,
   project: Project,
   schemaId: string,
-  options?: ClockOptions,
+  options?: ContractsWriteOptions,
 ): Promise<SetAside> {
   return enqueueWrite<SetAside>(adapter, project.dir, async () => {
     const place = placeOf(adapter, project, schemaId);

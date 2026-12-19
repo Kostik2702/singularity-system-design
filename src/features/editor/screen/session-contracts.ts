@@ -85,6 +85,11 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
   /** A `leave` found the document unsettled: release it as soon as the store says the part is settled. */
   let releaseWhenSettled = false;
   let unwatch: (() => void) | null = null;
+  /**
+   * The copy made by a write of C (or "Start over") that then failed before C itself was written: the repeat
+   * reuses it instead of making another (the owner's decision 2026-12-19); the message waits for the write that passes.
+   */
+  let pendingAside: string | null = null;
 
   const pathOf = (project: Project): string => {
     const entry = project.manifest.schemas.find((e) => e.id === schemaId);
@@ -204,7 +209,9 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
       const seen: { failure?: WriteFailure } = {};
       const result = await queue.change(
         async (current) => {
-          const outcome = await setAsideContracts(storage, current, schemaId);
+          const outcome = await setAsideContracts(storage, current, schemaId, {
+            reuseAside: pendingAside,
+          });
           if (!outcome.ok) seen.failure = outcome;
           return outcome;
         },
@@ -219,9 +226,11 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
         ({ aside } = seen.failure);
         doc = emptyContractsFile(schemaId);
       } else {
+        if (seen.failure?.aside) pendingAside = seen.failure.aside;
         return null;
       }
       base = { kind: 'ours' };
+      pendingAside = null;
       if (isCurrent()) {
         // a file that appeared after the read is copied also when the block was "not found" (С-21)
         if (aside !== null && phase.block.code === 'missing') onAside(aside);
@@ -257,7 +266,9 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
     const seen: { failure?: WriteFailure } = {};
     const result = await queue.change(
       async (current) => {
-        const outcome = await saveContracts(storage, current, schemaId, doc, base);
+        const outcome = await saveContracts(storage, current, schemaId, doc, base, {
+          reuseAside: pendingAside,
+        });
         if (!outcome.ok) seen.failure = outcome;
         return outcome;
       },
@@ -268,11 +279,15 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
       // and the copy made before it is told now, because the repeat will not make one
       if (seen.failure?.written) {
         base = { kind: 'ours' };
+        pendingAside = null;
         if (seen.failure.aside !== null && isCurrent()) onAside(seen.failure.aside);
+      } else if (seen.failure?.aside) {
+        pendingAside = seen.failure.aside;
       }
       throw new ProjectOpError(result.error);
     }
     base = { kind: 'ours' };
+    pendingAside = null;
     if (result.value.aside !== null && isCurrent()) onAside(result.value.aside);
   };
 
