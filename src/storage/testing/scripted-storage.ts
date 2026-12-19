@@ -3,6 +3,7 @@ import { StorageError } from '../errors';
 
 export type StorageOp =
   | 'readText'
+  | 'readBytes'
   | 'writeText'
   | 'writeBytes'
   | 'exists'
@@ -93,6 +94,10 @@ export class ScriptedStorage<I extends StorageAdapter = StorageAdapter> implemen
 
   readText(path: string): Promise<string> {
     return this.run('readText', path, () => this.inner.readText(path));
+  }
+
+  readBytes(path: string): Promise<Uint8Array> {
+    return this.run('readBytes', path, () => this.inner.readBytes(path));
   }
 
   writeText(path: string, text: string): Promise<void> {

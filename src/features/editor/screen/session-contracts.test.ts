@@ -598,7 +598,7 @@ describe('startOver', () => {
     const { contracts } = w.open();
     await contracts.enter();
     const before = w.phase();
-    w.storage.failOn('writeText', (path) => path.endsWith('.bak.json'));
+    w.storage.failOn('writeBytes', (path) => path.endsWith('.bak.json'));
     expect(await contracts.startOver()).toBeNull();
     expect(w.phase()).toBe(before);
     expect(await w.onDisk()).toBe('not json');
@@ -663,8 +663,9 @@ describe('startOver', () => {
     expect(await contracts.startOver()).toBeNull();
     held.release();
     expect(await starting).toEqual({ copy: expect.stringMatching(/\.bak\.json$/) });
-    // the one read of the copy step of `setAsideContracts`, none of a load
-    expect(w.calls('readText', '.contracts.json')).toHaveLength(reads + 1);
+    // the one read of the copy step of `setAsideContracts` (bytes), none of a load (text)
+    expect(w.calls('readBytes', '.contracts.json')).toHaveLength(1);
+    expect(w.calls('readText', '.contracts.json')).toHaveLength(reads);
     expect(w.phase().kind).toBe('ready');
   });
 });
@@ -749,7 +750,7 @@ describe('the first write of the contracts (С-21)', () => {
     const planted = serializeContracts(DOC(w.alphaId, { e3: [http('z')] }));
     await w.storage.writeText(w.cPath, planted);
     store.getState().dispatch({ type: 'addContract', edgeId: 'e1', contract: http('n1') as never });
-    w.storage.failOn('writeText', (path) => path.endsWith('.bak.json'));
+    w.storage.failOn('writeBytes', (path) => path.endsWith('.bak.json'));
     await persistence.save();
     expect(persistence.lastError).toBeInstanceOf(ProjectOpError);
     expect(await w.onDisk()).toBe(planted);

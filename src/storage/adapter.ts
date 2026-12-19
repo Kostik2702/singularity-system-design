@@ -16,6 +16,12 @@ export interface StorageAdapter {
   readText(path: string): Promise<string>;
 
   /**
+   * Reads a file as it is on disk: no decoding, so a leading BOM, a legacy encoding and arbitrary bytes come back
+   * exactly. The same errors as `readText`; the caller owns the returned array.
+   */
+  readBytes(path: string): Promise<Uint8Array>;
+
+  /**
    * Atomic: after the call, or after a failure, the file holds either the whole
    * new text or its previous content (or does not exist if it did not before).
    * Creates or overwrites the file. Does NOT create missing parent directories.

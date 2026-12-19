@@ -70,6 +70,25 @@ async function readIfPresent(
   return read.error.code === 'not_found' ? ok(null) : read;
 }
 
+/** What lay on disk: the bytes (what a copy is made of) and the text the adapters would give for them. */
+interface DiskFile {
+  bytes: Uint8Array;
+  text: string;
+}
+
+/**
+ * The file as bytes, or null when it is not there. The text is decoded the way `readText` does it (a leading BOM
+ * dropped, bad sequences replaced), so parsing sees what it always saw; a copy is made of the bytes, never of the text.
+ */
+async function readFileIfPresent(
+  adapter: StorageAdapter,
+  path: string,
+): Promise<ProjectResult<DiskFile | null>> {
+  const read = await attempt(path, () => adapter.readBytes(path));
+  if (!read.ok) return read.error.code === 'not_found' ? ok(null) : read;
+  return ok({ bytes: read.value, text: new TextDecoder().decode(read.value) });
+}
+
 /**
  * Reads the contracts file of the schema.
  *
@@ -123,17 +142,17 @@ async function freeAsidePath(
   }
 }
 
-/** Copies `text` (the bytes read, parsed or not) to a free copy name; the copy is the only thing this does. */
+/** Copies `bytes` (as read, parsed or not) to a free copy name; the copy is the only thing this does. */
 async function writeAside(
   adapter: StorageAdapter,
   project: Project,
   file: string,
-  text: string,
+  bytes: Uint8Array,
   options: ClockOptions | undefined,
 ): Promise<ProjectResult<string>> {
   const asidePath = await freeAsidePath(adapter, project, file, options);
   if (!asidePath.ok) return asidePath;
-  const written = await attempt(asidePath.value, () => adapter.writeText(asidePath.value, text));
+  const written = await attempt(asidePath.value, () => adapter.writeBytes(asidePath.value, bytes));
   return written.ok ? ok(asidePath.value) : written;
 }
 
@@ -189,18 +208,18 @@ export function saveContracts(
 
     let aside: string | null = null;
     if (base.kind !== 'ours') {
-      const current = await readIfPresent(adapter, path);
+      const current = await readFileIfPresent(adapter, path);
       if (!current.ok) return current;
-      const text = current.value;
-      if (text !== null) {
-        const parsed = parseContractsFile(text);
+      const onDisk = current.value;
+      if (onDisk !== null) {
+        const parsed = parseContractsFile(onDisk.text);
         const newer = newerVersion(parsed, path);
         if (newer !== null) return fail(newer);
         // a `leftover` of the same owner was read as absent and is the remnant of a deleted schema (FR-94)
         const known =
           base.kind === 'leftover' && parsed.ok && parsed.data.schemaId === base.ownerId;
         if (!known) {
-          const copied = await writeAside(adapter, project, file, text, options);
+          const copied = await writeAside(adapter, project, file, onDisk.bytes, options);
           if (!copied.ok) return copied;
           aside = copied.value;
         }
@@ -233,13 +252,13 @@ export function setAsideContracts(
     if (!place.ok) return place;
     const { file, path } = place.value;
 
-    const current = await readIfPresent(adapter, path);
+    const current = await readFileIfPresent(adapter, path);
     if (!current.ok) return current;
     let aside: string | null = null;
     if (current.value !== null) {
-      const newer = newerVersion(parseContractsFile(current.value), path);
+      const newer = newerVersion(parseContractsFile(current.value.text), path);
       if (newer !== null) return fail(newer);
-      const copied = await writeAside(adapter, project, file, current.value, options);
+      const copied = await writeAside(adapter, project, file, current.value.bytes, options);
       if (!copied.ok) return copied;
       aside = copied.value;
     }

@@ -246,6 +246,8 @@ for (const kind of ['memory', 'disk'] as const) {
       await putRaw(w, w.cA, '{broken');
       const pj = await readRaw(w, w.st.join(w.dir, 'project.json'));
       w.st.failOn('writeText', (path) => path.endsWith('.bak.json'));
+      // the copy is written as bytes since SSD-577 (R1-1); either write of the copy fails
+      w.st.failOn('writeBytes', (path) => path.endsWith('.bak.json'));
       expect(err(await setAsideContracts(w.st, w.p, w.idA, at(T1))).code).toBeTruthy();
       expect(await readRaw(w, w.cA)).toBe('{broken');
       expect(await namesIn(w)).toEqual(['a.contracts.json', 'a.json']);
@@ -268,7 +270,7 @@ for (const kind of ['memory', 'disk'] as const) {
           'newer_version',
         );
       expect(err(await setAsideContracts(w.st, w.p, w.idA, at(T1))).code).toBe('newer_version');
-      expect(callsOn(w, w.cA, mark).filter((c) => c.op !== 'readText')).toEqual([]);
+      expect(callsOn(w, w.cA, mark).filter((c) => !/^read/.test(c.op))).toEqual([]);
       expect(await readRaw(w, w.cA)).toBe(newer);
       expect(await namesIn(w)).toEqual(['a.contracts.json', 'a.json']);
     });
@@ -422,7 +424,7 @@ for (const kind of ['memory', 'disk'] as const) {
       const p = ok(await openProject(w.st, w.dir));
       expect(await namesIn(w)).toEqual(before);
       expect(before).toEqual(['a.contracts.json', 'a.json']);
-      expect(callsOn(w, w.cA, mark).filter((c) => c.op !== 'readText')).toEqual([]);
+      expect(callsOn(w, w.cA, mark).filter((c) => !/^read/.test(c.op))).toEqual([]);
       const idHolder = p.manifest.schemas[1]!.id;
       ok(await loadSchema(w.st, p, w.idA));
       ok(await loadSchema(w.st, p, idHolder));
@@ -498,6 +500,8 @@ for (const kind of ['memory', 'disk'] as const) {
         await putRaw(w, w.cA, there);
         const pj = await readRaw(w, w.st.join(w.dir, 'project.json'));
         w.st.failOn('writeText', (path) => path.endsWith('.bak.json'));
+        // the copy is written as bytes since SSD-577 (R1-1); either write of the copy fails
+        w.st.failOn('writeBytes', (path) => path.endsWith('.bak.json'));
         const r = (await act(w)) as { ok: boolean };
         expect(r.ok).toBe(false);
         expect(await readRaw(w, w.cA)).toBe(there);

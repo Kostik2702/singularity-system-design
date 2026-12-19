@@ -37,6 +37,17 @@ describe('tauri storage: plugin calls', () => {
     expect(fsModule.readTextFile).toHaveBeenCalledExactlyOnceWith('/work/a.txt');
   });
 
+  it('readBytes checks the path, then reads the raw bytes with readFile (never readTextFile)', async () => {
+    await storage.writeBytes('/work/a.bin', new Uint8Array([0xef, 0xbb, 0xbf, 0xff, 0x00]));
+    fsModule.exists.mockClear();
+    ipc.invoke.mockClear();
+    expect([...(await storage.readBytes('/work/a.bin'))]).toEqual([0xef, 0xbb, 0xbf, 0xff, 0x00]);
+    expect(fsModule.exists).toHaveBeenCalledWith('/work/a.bin');
+    expect(fsModule.readFile).toHaveBeenCalledExactlyOnceWith('/work/a.bin');
+    expect(fsModule.readTextFile).not.toHaveBeenCalled();
+    expect(ipc.invoke).not.toHaveBeenCalled();
+  });
+
   it('writeText sends the UTF-8 bytes and the encoded path to write_file_atomic, nothing else writes', async () => {
     await storage.writeText('/work/ü.txt', 'hi ü');
     expect(ipc.invoke).toHaveBeenCalledTimes(1);
@@ -209,6 +220,15 @@ describe('tauri storage: plugin errors become StorageError', () => {
     await storage.writeText('/work/a.txt', 'x');
     const cause = fake.failOn('readTextFile');
     const error = await errorOf(storage.readText('/work/a.txt'));
+    expect(error.code).toBe('io');
+    expect(error.cause).toBe(cause);
+    expect(error.path).toBe('/work/a.txt');
+  });
+
+  it('a failing readFile in readBytes is io with the error as cause and the path', async () => {
+    await storage.writeText('/work/a.txt', 'x');
+    const cause = fake.failOn('readFile');
+    const error = await errorOf(storage.readBytes('/work/a.txt'));
     expect(error.code).toBe('io');
     expect(error.cause).toBe(cause);
     expect(error.path).toBe('/work/a.txt');

@@ -425,6 +425,8 @@ describe('K4 saveContracts base and copy (С-21)', () => {
     await inner.writeText(cA, cText(idA, '-x'));
     const pj = await inner.readText('/w/p/project.json');
     st.failOn('writeText', (target: string) => target.endsWith('.bak.json'));
+    // the copy is written as bytes since SSD-577 (R1-1); either write of the copy fails
+    st.failOn('writeBytes', (target: string) => target.endsWith('.bak.json'));
     const r = await saveContracts(st, p, idA, doc(idA), { kind: 'absent' }, at(T1));
     expect(r.ok).toBe(false);
     expect(await inner.readText(cA)).toBe(cText(idA, '-x'));
@@ -498,6 +500,8 @@ describe('K5 setAsideContracts', () => {
     const before = (await inner.list('/w/p/schemas')).map((e) => e.name).sort();
     const pj = await inner.readText('/w/p/project.json');
     st.failOn('writeText', (t: string) => t.endsWith('.bak.json'));
+    // the copy is written as bytes since SSD-577 (R1-1); either write of the copy fails
+    st.failOn('writeBytes', (t: string) => t.endsWith('.bak.json'));
     expect((await setAsideContracts(st, p, id, at(T1))).ok).toBe(false);
     expect(await inner.readText(cA)).toBe('{broken');
     expect(await inner.readText('/w/p/project.json')).toBe(pj);

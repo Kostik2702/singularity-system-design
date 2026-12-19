@@ -1,0 +1,169 @@
+// SSD-584 (tester, T-full), check of SSD-577 / review-epic R1-1 through the window: a damaged contracts file that is
+// not clean UTF-8 (cp1251, a BOM, binary with NUL) → «Start over» → the .bak.json copy is the file's bytes, byte for
+// byte (requirements.md:1469 crit. 7), and C is empty; a failed copy leaves C byte for byte as it was; the С-21 copy
+// keeps a BOM (requirements.md:1471). The bytes are placed into the storage snapshot of the web build (the «disk» the
+// app reads at load) and read back from it as base64, past the app; oracles are hand-written byte arrays.
+import { expect, test, type Page } from '@playwright/test';
+import { tid } from '../editor/support';
+import { enterContracts, openWorld, selectEdge, type World } from './support/world';
+import {
+  diskC,
+  diskText,
+  rows,
+  saved,
+  sPathOf,
+  tokenWorld,
+} from '../../fixtures/contracts/two-files';
+
+test.use({ locale: 'en-US' });
+
+const KEY = 'ssd.web-storage.v1';
+const BAK = /\.contracts\.\d{8}T\d{6}Z\.bak\.json$/;
+const ascii = (s: string) => [...s].map((c) => c.charCodeAt(0));
+const btn = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const panel = (page: Page) => tid(page, 'contracts-block-text');
+
+// «Привет» in cp1251 by the code page: П=CF р=F0 и=E8 в=E2 е=E5 т=F2
+const CP1251 = [
+  ...ascii('{"formatVersion": 1, "edges": "'),
+  0xcf,
+  0xf0,
+  0xe8,
+  0xe2,
+  0xe5,
+  0xf2,
+  ...ascii('"}'),
+];
+const BOM_BROKEN = [0xef, 0xbb, 0xbf, ...ascii('{ broken')];
+const BINARY = [
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0xff, 0x00, 0xc3, 0x28, 0x00, 0x80, 0xfe,
+];
+
+/** Schema with a contract by its index and no C (C is placed as bytes afterwards). */
+const promised = (): World => ({
+  ...tokenWorld(),
+  edges: tokenWorld().edges.map((e) => (e.id === 'e_web_auth' ? { ...e, count: 2 } : e)),
+  contracts: null,
+});
+
+/** Bytes of a storage file from the snapshot (null: no such file). */
+function bytesOf(page: Page, path: string): Promise<number[] | null> {
+  return page.evaluate(
+    ([key, p]) => {
+      const snap = JSON.parse(window.sessionStorage.getItem(key!) ?? '{"nodes":[]}') as {
+        nodes: { path: string; data?: string }[];
+      };
+      const item = snap.nodes.find((n) => n.path === p);
+      return item?.data === undefined ? null : [...atob(item.data)].map((c) => c.charCodeAt(0));
+    },
+    [KEY, path] as const,
+  );
+}
+
+async function bakPaths(page: Page): Promise<string[]> {
+  const all = await page.evaluate((key) => {
+    const snap = JSON.parse(window.sessionStorage.getItem(key) ?? '{"nodes":[]}') as {
+      nodes: { path: string; kind: string }[];
+    };
+    return snap.nodes.filter((n) => n.kind === 'file').map((n) => n.path);
+  }, KEY);
+  return all.filter((p) => BAK.test(p));
+}
+
+/** Opens the world, puts `bytes` on the place of C in the snapshot, reloads, opens the project and the contracts. */
+async function openWithBytes(page: Page, bytes: number[]): Promise<{ cPath: string }> {
+  const { cPath } = await openWorld(page, promised());
+  await page.evaluate(
+    ([key, p, b]) => {
+      const snap = JSON.parse(window.sessionStorage.getItem(key as string)!) as {
+        nodes: { path: string; kind: string; data?: string }[];
+      };
+      const data = btoa(String.fromCharCode(...(b as number[])));
+      snap.nodes = snap.nodes.filter((n) => n.path !== p);
+      snap.nodes.push({ path: p as string, kind: 'file', data });
+      window.sessionStorage.setItem(key as string, JSON.stringify(snap));
+    },
+    [KEY, cPath, bytes] as const,
+  );
+  await page.reload();
+  await tid(page, 'project-row').filter({ hasText: 'Chat' }).click();
+  await expect(tid(page, 'title-block')).toBeVisible();
+  // control: the bytes are on the «disk» exactly as placed, before the app reads them
+  expect(await bytesOf(page, cPath)).toEqual(bytes);
+  await selectEdge(page, 'Web App', 'Auth Service');
+  await enterContracts(page);
+  await expect(page.getByRole('heading', { name: 'Contracts file is damaged' })).toBeVisible();
+  return { cPath };
+}
+
+for (const [name, bytes] of [
+  ['cp1251', CP1251],
+  ['UTF-8 with a BOM, not JSON', BOM_BROKEN],
+  ['binary with NUL and invalid UTF-8', BINARY],
+] as const) {
+  test(`R1-1 «Start over» on a damaged C (${name}): the copy is byte for byte, C empty, list empty`, async ({
+    page,
+  }) => {
+    const { cPath } = await openWithBytes(page, [...bytes]);
+    await btn(page, 'Start over').click();
+    const dlg = page.getByRole('dialog');
+    await expect(dlg).toContainText(/kept next to it as \S+\.contracts\.\d{8}T\d{6}Z\.bak\.json/);
+    await dlg.getByRole('button', { name: 'Start over', exact: true }).click();
+    await expect(btn(page, 'Add contract')).toBeVisible();
+    await expect(rows(page)).toHaveCount(0);
+    const baks = await bakPaths(page);
+    expect(baks).toHaveLength(1);
+    expect(await bytesOf(page, baks[0]!)).toEqual([...bytes]);
+    const c = await diskC(page, cPath, () => true);
+    expect(c.edges).toEqual({});
+  });
+}
+
+test('R1-1 «Start over» with a failed copy: error shown, C byte for byte as before, no copy', async ({
+  page,
+}) => {
+  const { cPath } = await openWithBytes(page, CP1251);
+  await page.evaluate(() => window.__SSD_TEST__!.failNextWrite('.bak.json'));
+  await btn(page, 'Start over').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Start over', exact: true }).click();
+  await expect(panel(page)).toContainText('Could not start over');
+  await expect(page.getByRole('heading', { name: 'Contracts file is damaged' })).toBeVisible();
+  expect(await bytesOf(page, cPath)).toEqual(CP1251);
+  expect(await bakPaths(page)).toEqual([]);
+});
+
+test('R1-1 С-21: a C with a BOM appeared after the read — the copy keeps the BOM, C from the app', async ({
+  page,
+}) => {
+  const { cPath } = await openWorld(page, { ...tokenWorld(), contracts: null });
+  const sw = page.locator('[data-testid=autosave-switch]:visible').first();
+  if ((await sw.getAttribute('aria-checked')) !== 'true') await sw.click();
+  await expect(sw).toHaveAttribute('aria-checked', 'true');
+  await selectEdge(page, 'Web App', 'Auth Service');
+  await enterContracts(page);
+  await expect(btn(page, 'Add contract')).toBeVisible();
+  const s = await diskText(page, sPathOf(cPath), (t) => t !== null);
+  const appeared = JSON.stringify({
+    formatVersion: 1,
+    schemaId: (JSON.parse(s!) as { id: string }).id,
+    edges: { e_web_auth: [{ id: 'c_sync', form: 'http', method: 'DELETE', path: '/sync' }] },
+  });
+  await page.evaluate(([p, t]) => window.__SSD_TEST__!.putFile(p!, t!), [
+    cPath,
+    '﻿' + appeared,
+  ] as const);
+  // putFile goes past the snapshot, so the placed bytes are not readable here; TextEncoder gives EF BB BF for U+FEFF
+  await btn(page, 'Add contract').click();
+  await page.getByRole('textbox', { name: 'Path', exact: true }).fill('/me');
+  await diskC(page, cPath, (c) => c.edges.e_web_auth?.[0]?.path === '/me');
+  await saved(page);
+  await expect(page.getByText(/appeared on disk after the contracts were read/)).toBeVisible();
+  const baks = await bakPaths(page);
+  expect(baks).toHaveLength(1);
+  expect(await bytesOf(page, baks[0]!)).toEqual([
+    0xef,
+    0xbb,
+    0xbf,
+    ...new TextEncoder().encode(appeared),
+  ]);
+});

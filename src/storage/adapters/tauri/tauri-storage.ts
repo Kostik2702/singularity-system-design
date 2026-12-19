@@ -3,6 +3,7 @@ import {
   exists as fsExists,
   mkdir as fsMkdir,
   readDir,
+  readFile,
   readTextFile,
   stat,
 } from '@tauri-apps/plugin-fs';
@@ -155,6 +156,13 @@ export function createTauriStorage(): StorageAdapter {
       if (kind === null) throw new StorageError('not_found', `No such file: ${path}`, { path });
       if (kind === 'dir') throw new StorageError('io', `Is a directory: ${path}`, { path });
       return wrapIo(path, 'Read', () => readTextFile(path));
+    },
+
+    async readBytes(path) {
+      const kind = await kindOf(path);
+      if (kind === null) throw new StorageError('not_found', `No such file: ${path}`, { path });
+      if (kind === 'dir') throw new StorageError('io', `Is a directory: ${path}`, { path });
+      return wrapIo(path, 'Read', () => readFile(path));
     },
 
     writeText(path, text) {

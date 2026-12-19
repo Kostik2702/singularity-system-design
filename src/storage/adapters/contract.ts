@@ -99,6 +99,43 @@ export function describeStorageContract(name: string, factory: StorageContractFa
       });
     });
 
+    describe('readBytes', () => {
+      const samples: [string, number[]][] = [
+        ['plain UTF-8', [0x68, 0x69, 0xd0, 0x9f]],
+        ['UTF-8 with a BOM, kept', [0xef, 0xbb, 0xbf, 0x7b, 0x7d]],
+        ['cp1251 text, not UTF-8', [0xcf, 0xf0, 0xe8, 0xe2, 0xe5, 0xf2]],
+        ['invalid UTF-8 with NUL', [0x89, 0x50, 0x4e, 0x47, 0xff, 0x00, 0xc3, 0x28]],
+        ['empty', []],
+      ];
+
+      it.each(samples)('returns the bytes exactly as written: %s', async (_name, values) => {
+        const file = at('b.bin');
+        await adapter.writeBytes(file, new Uint8Array(values));
+        expect([...(await adapter.readBytes(file))]).toEqual(values);
+      });
+
+      it('returns the UTF-8 bytes of what writeText wrote', async () => {
+        const file = at('t.txt');
+        await adapter.writeText(file, 'Привіт 😀');
+        expect([...(await adapter.readBytes(file))]).toEqual([
+          ...new TextEncoder().encode('Привіт 😀'),
+        ]);
+      });
+
+      it('hands out its own copy: changing the returned array changes nothing on disk', async () => {
+        const file = at('b.bin');
+        await adapter.writeBytes(file, new Uint8Array([1, 2]));
+        (await adapter.readBytes(file))[0] = 9;
+        expect([...(await adapter.readBytes(file))]).toEqual([1, 2]);
+      });
+
+      it('fails with not_found for a missing file and with io for a directory', async () => {
+        await expectCode(adapter.readBytes(at('missing.bin')), 'not_found');
+        await adapter.mkdir(at('d'));
+        await expectCode(adapter.readBytes(at('d')), 'io');
+      });
+    });
+
     describe('writeBytes', () => {
       it('stores the bytes: UTF-8 bytes read back as text, empty bytes read back as ""', async () => {
         const file = at('b.bin');

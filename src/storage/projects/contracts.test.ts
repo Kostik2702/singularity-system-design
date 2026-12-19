@@ -403,8 +403,9 @@ describe('saveContracts', () => {
     expect(await storage.readText(copy)).toBe(appeared);
     expect(await storage.readText(cPath)).toBe(textOf(doc));
     expect(isReservedContractsName('orders.contracts.20261218T102030Z.bak.json')).toBe(true);
-    const writes = storage.log.filter((c) => c.op === 'writeText').map((c) => c.path);
+    const writes = storage.log.filter((c) => c.op.startsWith('write')).map((c) => c.path);
     expect(writes).toEqual([copy, cPath, `${DIR}/project.json`]);
+    expect(storage.log.find((c) => c.path === copy)?.op).toBe('writeBytes');
   });
 
   it.each([
@@ -500,7 +501,7 @@ describe('saveContracts', () => {
         await saveContracts(storage, project, schema.id, docOf(schema.id), base, at(T1)),
       );
       expect(error).toMatchObject({ code: 'newer_version', path: cPath });
-      expect(storage.log.filter((c) => c.op !== 'readText')).toEqual([]);
+      expect(storage.log.filter((c) => c.op !== 'readBytes')).toEqual([]);
       expect(await storage.readText(cPath)).toBe(newer);
       expect(await names(storage)).toEqual(['orders.contracts.json', 'orders.json']);
       expect(await storage.readText(`${DIR}/project.json`)).toBe(manifest);
@@ -544,7 +545,7 @@ describe('saveContracts', () => {
     const appeared = 'appeared\n';
     await put(storage, cPath, appeared);
     const manifest = await storage.readText(`${DIR}/project.json`);
-    storage.failOn('writeText', (path) => path.endsWith('.bak.json'));
+    storage.failOn('writeBytes', (path) => path.endsWith('.bak.json'));
     const error = errorOf(
       await saveContracts(
         storage,
@@ -585,7 +586,7 @@ describe('saveContracts', () => {
   it('a failed read of the disk with a base other than ours: error, nothing written', async () => {
     const { storage, project, schema, cPath } = await setup();
     await put(storage, cPath, 'x');
-    storage.failOn('readText', cPath);
+    storage.failOn('readBytes', cPath);
     expect(
       errorOf(
         await saveContracts(storage, project, schema.id, docOf(schema.id), { kind: 'absent' }),
@@ -693,7 +694,7 @@ describe('setAsideContracts', () => {
     expect(await storage.readText(copy)).toBe(damaged);
     expect(await storage.readText(cPath)).toBe(textOf(result.doc));
     expect(result.project.manifest.updatedAt).toBe(T1);
-    expect(storage.log.filter((c) => c.op === 'writeText').map((c) => c.path)).toEqual([
+    expect(storage.log.filter((c) => c.op.startsWith('write')).map((c) => c.path)).toEqual([
       copy,
       cPath,
       `${DIR}/project.json`,
@@ -751,7 +752,7 @@ describe('setAsideContracts', () => {
     const { storage, project, schema, cPath } = await setup();
     await put(storage, cPath, '{не json');
     const manifest = await storage.readText(`${DIR}/project.json`);
-    storage.failOn('writeText', (path) => path.endsWith('.bak.json'));
+    storage.failOn('writeBytes', (path) => path.endsWith('.bak.json'));
     expect(errorOf(await setAsideContracts(storage, project, schema.id, at(T1))).code).toBe('io');
     expect(await storage.readText(cPath)).toBe('{не json');
     expect(await names(storage)).toEqual(['orders.contracts.json', 'orders.json']);
@@ -775,5 +776,69 @@ describe('setAsideContracts', () => {
     expect(errorOf(await setAsideContracts(storage, project, schema.id, at(T1))).code).toBe('io');
     expect(await storage.readText(cPath)).toBe('old');
     expect(await names(storage)).toContain(`orders.contracts.${STAMP}.bak.json`);
+  });
+});
+
+// R1-1: a copy is the bytes that lay on disk, not a re-encoded text
+describe('a copy of a file that is not clean UTF-8 is byte for byte (R1-1)', () => {
+  const utf8 = (text: string): number[] => [...new TextEncoder().encode(text)];
+  const cases: [string, number[]][] = [
+    ['UTF-8', utf8('{"a":"Привіт"}')],
+    ['UTF-8 with a BOM, broken JSON', [0xef, 0xbb, 0xbf, ...utf8('{ broken')]],
+    [
+      'cp1251 JSON',
+      [0x7b, 0x22, 0x61, 0x22, 0x3a, 0x22, 0xcf, 0xf0, 0xe8, 0xe2, 0xe5, 0xf2, 0x22, 0x7d],
+    ],
+    [
+      'binary with invalid UTF-8 and NUL',
+      [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0xff, 0x00],
+    ],
+  ];
+  const copyOf = async (storage: StorageAdapter): Promise<string> => {
+    const copies = (await names(storage)).filter((name) => name.endsWith('.bak.json'));
+    expect(copies).toHaveLength(1);
+    return `${SCHEMAS}/${copies[0]}`;
+  };
+
+  it.each(cases)('"Start over": %s', async (_name, bytes) => {
+    const { storage, project, schema, cPath } = await setup();
+    await storage.writeBytes(cPath, new Uint8Array(bytes));
+    const result = unwrap(await setAsideContracts(storage, project, schema.id, at(T1)));
+    expect([...(await storage.readBytes(await copyOf(storage)))]).toEqual(bytes);
+    expect(await storage.readText(cPath)).toBe(textOf(result.doc));
+  });
+
+  it.each(cases)(
+    'a file that appeared under a base other than ours (С-21): %s',
+    async (_name, bytes) => {
+      const { storage, project, schema, cPath } = await setup();
+      await storage.writeBytes(cPath, new Uint8Array(bytes));
+      const doc = docOf(schema.id);
+      unwrap(await saveContracts(storage, project, schema.id, doc, { kind: 'absent' }, at(T1)));
+      expect([...(await storage.readBytes(await copyOf(storage)))]).toEqual(bytes);
+      expect(await storage.readText(cPath)).toBe(textOf(doc));
+    },
+  );
+
+  it('a valid file with a BOM is copied with the BOM', async () => {
+    const { storage, project, schema, cPath } = await setup();
+    const bytes = [0xef, 0xbb, 0xbf, ...utf8(textOf(docOf(schema.id)))];
+    await storage.writeBytes(cPath, new Uint8Array(bytes));
+    unwrap(await setAsideContracts(storage, project, schema.id, at(T1)));
+    expect([...(await storage.readBytes(await copyOf(storage)))]).toEqual(bytes);
+  });
+
+  it.each(cases)('a failed copy leaves the original bytes untouched: %s', async (_name, bytes) => {
+    const { storage, project, schema, cPath } = await setup();
+    await storage.writeBytes(cPath, new Uint8Array(bytes));
+    storage.failOn('writeBytes', (path) => path.endsWith('.bak.json'), 2);
+    expect(errorOf(await setAsideContracts(storage, project, schema.id, at(T1))).code).toBe('io');
+    expect(
+      errorOf(
+        await saveContracts(storage, project, schema.id, docOf(schema.id), { kind: 'absent' }),
+      ).code,
+    ).toBe('io');
+    expect([...(await storage.readBytes(cPath))]).toEqual(bytes);
+    expect(await names(storage)).toEqual(['orders.contracts.json', 'orders.json']);
   });
 });

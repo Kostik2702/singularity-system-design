@@ -68,6 +68,17 @@ export class NodeFsAdapter implements StorageAdapter {
     }
   }
 
+  /** Байты файла как они лежат на диске, без декодирования; ошибки — как у readText (каталог — EISDIR → io). */
+  async readBytes(path: string): Promise<Uint8Array> {
+    try {
+      return new Uint8Array(await fs.readFile(path));
+    } catch (error) {
+      const code = errno(error);
+      if (code === 'ENOENT' || code === 'ENOTDIR') throw fail('not_found', path, error);
+      throw fail('io', path, error);
+    }
+  }
+
   async writeText(path: string, text: string): Promise<void> {
     await this.atomicWrite(path, Buffer.from(text, 'utf8'));
   }

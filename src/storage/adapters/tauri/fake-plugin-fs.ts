@@ -4,7 +4,7 @@ import { vi } from 'vitest';
 // index.d.ts and the Rust fs semantics it wraps (not verified on a real disk):
 // - exists() resolves false for a missing path and for a path below a file; it does not reject.
 // - stat() rejects for a missing path (and below a file); it follows symlinks.
-// - readDir / readTextFile reject for a missing path or the wrong kind.
+// - readDir / readTextFile / readFile reject for a missing path or the wrong kind.
 // - writeFile / writeTextFile create the file (create defaults to true), never the parent; they reject
 //   when the parent is missing or not a directory, or when the target is a directory.
 // - rename replaces an existing non-directory target and rejects when the source is missing.
@@ -119,6 +119,13 @@ export const fsModule = {
     if (node === undefined) throw enoent(path);
     if (node.kind === 'dir') throw new Error(`Is a directory (os error 21): ${path}`);
     return decoder.decode(node.bytes);
+  }),
+  readFile: vi.fn(async (path: string) => {
+    checkInjected('readFile', path);
+    const node = lookup(path);
+    if (node === undefined) throw enoent(path);
+    if (node.kind === 'dir') throw new Error(`Is a directory (os error 21): ${path}`);
+    return node.bytes.slice();
   }),
   writeTextFile: vi.fn(async (path: string, data: string) => {
     put(path, encoder.encode(data), 'writeTextFile');

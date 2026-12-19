@@ -32,6 +32,7 @@ const SNAPSHOT_NODE_CHARS = 40;
 export interface StorageLogEntry {
   op:
     | 'readText'
+    | 'readBytes'
     | 'writeText'
     | 'writeBytes'
     | 'exists'
@@ -129,6 +130,15 @@ export class MemoryStorage implements StorageAdapter {
     if (node === undefined) throw new StorageError('not_found', `No such file: ${path}`, { path });
     if (node.kind === 'dir') throw new StorageError('io', `Is a directory: ${path}`, { path });
     return new TextDecoder().decode(node.bytes);
+  }
+
+  async readBytes(path: string): Promise<Uint8Array> {
+    this.record('readBytes', path);
+    await this.pause();
+    const node = this.nodes.get(this.key(path));
+    if (node === undefined) throw new StorageError('not_found', `No such file: ${path}`, { path });
+    if (node.kind === 'dir') throw new StorageError('io', `Is a directory: ${path}`, { path });
+    return node.bytes.slice();
   }
 
   async writeText(path: string, text: string): Promise<void> {
