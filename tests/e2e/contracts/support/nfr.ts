@@ -81,11 +81,41 @@ export async function runSeries<T>(
   return { warm: all.slice(0, WARMUP), values: all.slice(WARMUP) };
 }
 
+/** Допуск различия замедлений двух серий, при котором их медианы можно объединять (SSD-620). */
+export const POOL_TOLERANCE = 0.05;
+
+/**
+ * Повторная калибровка на ЧИСТОЙ странице того же браузерного контекста (SSD-620): проба на странице с открытым
+ * тяжёлым видом медленнее (114–129 мс против 87–91, SSD-619) и занижает замедление. Новая страница `about:blank`,
+ * своя CDP-сессия, `calibrate` на ней, затем выбранное замедление выставляется основной странице (`cdp`);
+ * чистая страница закрывается. Возвращает `Machine` с `applied`, уже применённым к `cdp`.
+ */
+export async function calibrateClean(
+  page: Page,
+  cdp: CDPSession,
+  options: { label?: string } = {},
+): Promise<Machine> {
+  const clean = await page.context().newPage();
+  try {
+    await clean.goto('about:blank');
+    const cleanCdp = await clean.context().newCDPSession(clean);
+    const machine = await calibrate(clean, cleanCdp, options);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: machine.applied });
+    return machine;
+  } finally {
+    await clean.close();
+    await page.bringToFront();
+  }
+}
+
 /**
  * Вердикт по порогу с второй серией (§5.3, коммит b6bd58b; как `busyVerdict` PERF500): медиана первой серии
- * ниже `limit × stretch` — проверка пройдена; иначе повторная калибровка, вторая серия и вердикт по объединённой
- * медиане (`pooledMedian`) против порога, растянутого на больший stretch. `series(n)` возвращает числа серии n
- * (1 или 2) без прогрева. Печатает строку `<label> <name> verdict …`. Возвращает последнюю калибровку и серии.
+ * не больше `limit × stretch` — проверка пройдена (порог включительно, SSD-609 S4); иначе повторная калибровка
+ * на чистой странице (`calibrateClean`) и вторая серия. Если замедления (`chosen`) обеих калибровок различаются не
+ * больше чем на `POOL_TOLERANCE`, вердикт — по объединённой медиане (`pooledMedian`) против порога с большим
+ * stretch; иначе серии на одной шкале не сравнить, и вердикт — по второй серии одной против её порога
+ * (первая на своём пороге уже не прошла). `series(n)` возвращает числа серии n (1 или 2) без прогрева.
+ * Печатает строку `<label> <name> verdict …`. Возвращает последнюю калибровку и серии.
  */
 export async function verdict(options: {
   page: Page;
@@ -102,23 +132,30 @@ export async function verdict(options: {
   const t0 = Date.now();
   const first = await series(1);
   const stretch1 = options.machine.stretch;
-  if (median(first) < limit * stretch1) {
+  if (median(first) <= limit * stretch1) {
     console.log(
       `${label} ${name} verdict series=1 median=${median(first)} limit=${Math.round(limit * stretch1)}`,
     );
-    expect(median(first), what).toBeLessThan(limit * stretch1);
+    expect(median(first), what).toBeLessThanOrEqual(limit * stretch1);
     return { machine: options.machine, first, second: null, value: median(first) };
   }
   test.info().setTimeout(test.info().timeout + 2 * (Date.now() - t0) + 30_000);
-  const machine = await calibrate(page, cdp, { label });
+  const machine = await calibrateClean(page, cdp, { label });
   const second = await series(2);
   const all = [...first, ...second];
-  const stretch = Math.max(stretch1, machine.stretch);
+  const comparable = Math.abs(machine.chosen / options.machine.chosen - 1) <= POOL_TOLERANCE;
+  const stretch = comparable ? Math.max(stretch1, machine.stretch) : machine.stretch;
+  const value = comparable ? pooledMedian(all) : median(second);
   console.log(
     `${label} ${name} verdict series=2 median1=${median(first)} median2=${median(second)} pooled=${pooledMedian(all)} limit=${Math.round(limit * stretch)}`,
   );
-  expect(pooledMedian(all), `${what}, две серии`).toBeLessThan(limit * stretch);
-  return { machine, first, second, value: pooledMedian(all) };
+  console.log(
+    `${label} ${name} recalibration chosen1=${options.machine.chosen.toFixed(2)} chosen2=${machine.chosen.toFixed(2)} mode=${comparable ? 'pooled' : 'second-only'}`,
+  );
+  expect(value, comparable ? `${what}, две серии` : `${what}, вторая серия`).toBeLessThanOrEqual(
+    limit * stretch,
+  );
+  return { machine, first, second, value };
 }
 
 /**
