@@ -289,6 +289,55 @@ describe('loadPlatform', () => {
       expect(window.__SSD_TEST__!.takeLog()).toEqual([{ op: 'list', path: '/projects/p/schemas' }]);
     });
 
+    // SSD-585: the bytes of a cp1251 file are not UTF-8; putFile cannot place them and skips the snapshot.
+    const CP1251 = new Uint8Array([
+      0x7b, 0x22, 0xcf, 0xf0, 0xe8, 0xe2, 0xe5, 0xf2, 0x22, 0x3a, 0x31, 0x7d,
+    ]);
+
+    it('putBytes places the bytes unchanged: readBytes returns them, readText decodes them as the window does', async () => {
+      const { storage } = await loadPlatform();
+      await window.__SSD_TEST__!.putBytes('/projects/p/schemas/a.contracts.json', CP1251);
+      expect(await storage.readBytes('/projects/p/schemas/a.contracts.json')).toEqual(CP1251);
+      expect(await storage.readText('/projects/p/schemas/a.contracts.json')).toBe(
+        new TextDecoder().decode(CP1251),
+      );
+      expect(await storage.readText('/projects/p/schemas/a.contracts.json')).toContain('\uFFFD');
+      expect(await storage.list('/projects/p/schemas')).toEqual([
+        { name: 'a.contracts.json', kind: 'file' },
+      ]);
+    });
+
+    it('putBytes goes through the sessionStorage snapshot: the next page load reads the same bytes', async () => {
+      window.history.replaceState(null, '', '/?storage=session');
+      await loadPlatform();
+      await window.__SSD_TEST__!.putBytes(
+        '/projects/p/c.bin',
+        new Uint8Array([0xef, 0xbb, 0xbf, 0, 0xff, 0x80]),
+      );
+      expect(window.sessionStorage.getItem('ssd.web-storage.v1')).not.toBeNull();
+      const reloaded = await freshModules();
+      const { storage } = await reloaded.loadPlatform();
+      expect(await storage.readBytes('/projects/p/c.bin')).toEqual(
+        new Uint8Array([0xef, 0xbb, 0xbf, 0, 0xff, 0x80]),
+      );
+    });
+
+    it('putBytes replaces a file, takes a copy of the bytes, and refuses a folder or a file in the way', async () => {
+      const { storage } = await loadPlatform();
+      const bytes = new Uint8Array([1, 2, 3]);
+      await window.__SSD_TEST__!.putBytes('/d/a.bin', bytes);
+      bytes[0] = 9;
+      expect(await storage.readBytes('/d/a.bin')).toEqual(new Uint8Array([1, 2, 3]));
+      await window.__SSD_TEST__!.putBytes('/d/a.bin', new Uint8Array([]));
+      expect(await storage.readBytes('/d/a.bin')).toEqual(new Uint8Array([]));
+      await expect(window.__SSD_TEST__!.putBytes('/d', bytes)).rejects.toMatchObject({
+        code: 'io',
+      });
+      await expect(window.__SSD_TEST__!.putBytes('/d/a.bin/b.bin', bytes)).rejects.toMatchObject({
+        code: 'already_exists',
+      });
+    });
+
     it('records nothing before startLog; takeLog returns the operations with paths and empties the log', async () => {
       const { storage } = await loadPlatform();
       await storage.mkdir('/d');

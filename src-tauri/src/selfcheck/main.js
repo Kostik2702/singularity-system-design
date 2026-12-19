@@ -27,6 +27,8 @@
     writeBytes: (p) => fsCall('write_file', new Uint8Array([1, 2, 3]), { headers: { path: encodeURIComponent(p), options: JSON.stringify(undefined) } }),
     mkdir: (p) => fsCall('mkdir', { path: p, options: { recursive: true } }),
     read: async (p) => text(await fsCall('read_text_file', { path: p })),
+    // `read_file` (the app's `readBytes`, SSD-577): the same bytes, as hex, so that a byte no UTF-8 decoder keeps shows.
+    readBytes: async (p) => Array.from(new Uint8Array(await fsCall('read_file', { path: p })), (b) => b.toString(16).padStart(2, '0')).join(''),
     list: async (p) => (await fsCall('read_dir', { path: p })).map((e) => e.name).join(','),
     stat: async (p) => String((await fsCall('stat', { path: p })).isDirectory),
     exists: async (p) => String(await fsCall('exists', { path: p })),
@@ -36,6 +38,7 @@
     rename: (a, b) => fsCall('rename', { oldPath: a, newPath: b }),
     // The app's own command (SSD-109): not a plugin command, so it checks the scope itself.
     writeAtomic: (p, t) => I.invoke('write_file_atomic', enc.encode(t), { headers: { path: encodeURIComponent(p) } }),
+    writeAtomicBytes: (p, bytes) => I.invoke('write_file_atomic', Uint8Array.from(bytes), { headers: { path: encodeURIComponent(p) } }),
     // Plugin commands that write: none of them is granted (SSD-112).
     copy: (a, b) => fsCall('copy_file', { fromPath: a, toPath: b }),
     truncate: (p) => fsCall('truncate', { path: p, len: 0 }),
@@ -93,6 +96,9 @@
   await allow('projects-write', 'write', j(root, 'p1/project.json'), () => ops.writeAtomic(j(root, 'p1/project.json'), '{"v":1}'));
   await allow('projects-write-v2', 'write', j(root, 'p1/project.json'), () => ops.writeAtomic(j(root, 'p1/project.json'), '{"v":2}'));
   await allow('projects-read', 'read', j(root, 'p1/project.json'), () => ops.read(j(root, 'p1/project.json')), '{"v":2}');
+  await allow('projects-read-file', 'read', j(root, 'p1/project.json'), () => ops.readBytes(j(root, 'p1/project.json')), '7b2276223a327d');
+  // Bytes that are no UTF-8 (a cp1251 letter, a lone continuation byte, a BOM, NUL): `read_file` returns them unchanged.
+  await allow('projects-read-file-non-utf8', 'read', j(root, 'p1/raw.bin'), async () => { await ops.writeAtomicBytes(j(root, 'p1/raw.bin'), [0xef, 0xbb, 0xbf, 0xcf, 0xf0, 0x80, 0x00, 0xff]); return ops.readBytes(j(root, 'p1/raw.bin')); }, 'efbbbfcff08000ff');
   await deny('projects-write-dot-temp', 'write', j(root, 'p1/.project.json.k1.part'), () => ops.write(j(root, 'p1/.project.json.k1.part'), 'x'), ACL);
   await deny('projects-rename-dot-temp', 'create', j(root, 'p1/project-renamed.json'), () => ops.rename(j(root, 'p1/project.json'), j(root, 'p1/project-renamed.json')), ACL);
   await ops.writeAtomic(j(root, 'p1/project.json'), '{"v":2}').catch(() => {});
@@ -114,6 +120,7 @@
   await deny('config-rename-dot-temp', 'create', j(cfg, 'settings-renamed.json'), () => ops.rename(j(cfg, '.settings.json.k1.part'), j(cfg, 'settings-renamed.json')), ACL);
   await allow('config-write', 'write', j(cfg, 'settings.json'), () => ops.writeAtomic(j(cfg, 'settings.json'), '{"theme":"dark"}'));
   await allow('config-read', 'read', j(cfg, 'settings.json'), () => ops.read(j(cfg, 'settings.json')), '{"theme":"dark"}');
+  await allow('config-read-file', 'read', j(cfg, 'settings.json'), () => ops.readBytes(j(cfg, 'settings.json')), '7b227468656d65223a226461726b227d');
   await allow('config-remove-file', 'remove', j(cfg, 'settings.json'), () => ops.remove(j(cfg, 'settings.json')));
   await allow('config-write-atomic', 'write', j(cfg, 'atomic.json'), () => atomicRoundTrip(j(cfg, 'atomic.json'), cfg), 'second|');
   // The two parents the adapter probes when a folder is missing (exists + stat only).
@@ -127,6 +134,7 @@
   await deny('outside-write-home-dotfile', 'write', j(plan.home, '.ssd-outside-dot.txt'), () => ops.write(j(plan.home, '.ssd-outside-dot.txt'), 'x'), ACL);
   await deny('outside-write-system-temp', 'write', j(plan.temp, 'ssd-outside.txt'), () => ops.write(j(plan.temp, 'ssd-outside.txt'), 'x'), ACL);
   await deny('outside-read-existing-file', 'read', j(plan.home, 'ssd-outside-secret.txt'), () => ops.read(j(plan.home, 'ssd-outside-secret.txt')));
+  await deny('outside-read-file-existing', 'read', j(plan.home, 'ssd-outside-secret.txt'), () => ops.readBytes(j(plan.home, 'ssd-outside-secret.txt')));
   await deny('outside-list-home', 'list', plan.home, () => ops.list(plan.home));
   await deny('outside-exists-home-child', 'exists', j(plan.home, 'Library'), () => ops.exists(j(plan.home, 'Library')));
   await deny('outside-stat-home-child', 'stat', j(plan.home, 'Library'), () => ops.stat(j(plan.home, 'Library')));
@@ -172,6 +180,7 @@
       await deny('extra-rename-dot-temp', 'create', j(x, 'sub/f-renamed.txt'), () => ops.rename(j(x, 'sub/.f.txt.k1.part'), j(x, 'sub/f-renamed.txt')), ACL);
       await allow('extra-write', 'write', j(x, 'sub/f.txt'), () => ops.writeAtomic(j(x, 'sub/f.txt'), 'f'));
       await allow('extra-read-nested', 'read', j(x, 'sub/f.txt'), () => ops.read(j(x, 'sub/f.txt')), 'f');
+      await allow('extra-read-file-nested', 'read', j(x, 'sub/f.txt'), () => ops.readBytes(j(x, 'sub/f.txt')), '66');
       await allow('extra-write-atomic', 'write', j(x, 'sub/atomic.json'), () => atomicRoundTrip(j(x, 'sub/atomic.json'), j(x, 'sub')), 'second|');
       await allow('extra-list', 'list', x, () => ops.list(x));
       await allow('extra-remove-nested', 'remove', j(x, 'sub'), () => ops.remove(j(x, 'sub')));

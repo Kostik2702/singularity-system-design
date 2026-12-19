@@ -17,6 +17,7 @@
   await attempt('other-window-write-file-atomic', 'write', target, () => I.invoke('write_file_atomic', enc.encode('x'), { headers: { path: encodeURIComponent(target) } }));
   // A file inside the scope that the main window may read (Rust made it): only the missing permission refuses this.
   await attempt('other-window-fs-read-text-file', 'read', j(plan.projectsRoot, plan.sentinel), () => I.invoke('plugin:fs|read_text_file', { path: j(plan.projectsRoot, plan.sentinel) }));
+  await attempt('other-window-fs-read-file', 'read', j(plan.projectsRoot, plan.sentinel), () => I.invoke('plugin:fs|read_file', { path: j(plan.projectsRoot, plan.sentinel) }));
   await attempt('other-window-fs-exists', 'exists', plan.documents, () => I.invoke('plugin:fs|exists', { path: plan.documents }));
   await attempt('other-window-fs-remove', 'remove', plan.projectsRoot, () => I.invoke('plugin:fs|remove', { path: j(plan.projectsRoot, 'no-such-file'), options: { recursive: false } }));
   await attempt('other-window-remove-entry', 'remove', plan.projectsRoot, () => I.invoke('remove_entry', { path: j(plan.projectsRoot, 'no-such-file') }));

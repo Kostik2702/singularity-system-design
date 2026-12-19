@@ -76,6 +76,12 @@ export interface SsdTestHandle {
   setDelay(ms: number): void;
   /** Puts a file (creating its folders) past the delay, failures, the log and the `sessionStorage` snapshot. */
   putFile(path: string, text: string): Promise<void>;
+  /**
+   * Puts raw bytes (creating the folders) the way the app itself writes: through the `sessionStorage`
+   * snapshot, so they survive a reload under `?storage=session`, and `readBytes` and `readText` both read
+   * them. Unlike `putFile` it is not past the delay, the log or a pending `failNextWrite`: call it first.
+   */
+  putBytes(path: string, bytes: Uint8Array): Promise<void>;
   /** Turns the storage operation log on; until then nothing is recorded. */
   startLog(): void;
   /** Returns the log since `startLog` (or the last call) and empties it; the log stays on. */
@@ -99,6 +105,11 @@ async function createWebPlatform(): Promise<Platform> {
     failNextWrite: (pathSuffix) => storage.failNextWrite(pathSuffix),
     setDelay: (ms) => storage.setDelay(ms),
     putFile: (path, text) => storage.putFile(path, text),
+    putBytes: async (path, bytes) => {
+      const parent = path.slice(0, path.lastIndexOf('/'));
+      if (parent !== '') await storage.mkdir(parent);
+      await storage.writeBytes(path, bytes);
+    },
     startLog: () => storage.startLog(),
     takeLog: () => storage.takeLog(),
   };
