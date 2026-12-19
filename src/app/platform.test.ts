@@ -338,6 +338,13 @@ describe('loadPlatform', () => {
       });
     });
 
+    it('putBytes at a path without a slash makes no parent folder (the root is the parent)', async () => {
+      const { storage } = await loadPlatform();
+      await window.__SSD_TEST__!.putBytes('ab', new Uint8Array([1]));
+      expect(await storage.readBytes('ab')).toEqual(new Uint8Array([1]));
+      expect(await storage.exists('a')).toBe(false);
+    });
+
     it('records nothing before startLog; takeLog returns the operations with paths and empties the log', async () => {
       const { storage } = await loadPlatform();
       await storage.mkdir('/d');

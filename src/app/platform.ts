@@ -106,7 +106,9 @@ async function createWebPlatform(): Promise<Platform> {
     setDelay: (ms) => storage.setDelay(ms),
     putFile: (path, text) => storage.putFile(path, text),
     putBytes: async (path, bytes) => {
-      const parent = path.slice(0, path.lastIndexOf('/'));
+      const slash = path.lastIndexOf('/');
+      // No '/' → the path is a root-level name; slice(0, -1) would cut its last character into a bogus parent.
+      const parent = slash < 0 ? '' : path.slice(0, slash);
       if (parent !== '') await storage.mkdir(parent);
       await storage.writeBytes(path, bytes);
     },
