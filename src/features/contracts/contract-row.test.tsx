@@ -1,4 +1,4 @@
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Contract } from '../../model';
 import { edge, mount, newStore, node, rowButton } from './test-support';
@@ -137,5 +137,138 @@ describe('формат имени: видимое подряд, затем по�
     expect(button.getAttribute('aria-label')).toBe(
       'StockReserved @ stock, StockReserved @ stock · publishes, reads',
     );
+  });
+});
+
+const ASYNC_BACKWARD = {
+  id: 'm1',
+  form: 'async',
+  name: 'RefundRequested',
+  channel: 'refunds',
+  direction: 'backward',
+} as Contract;
+
+describe('стороны текстом под заголовком (S-09.1, S-09.2, SSD-563)', () => {
+  it('Async без очереди, против стрелки: «B → A» на экране и в имени, между заголовком и подписью', async () => {
+    const { name, visible } = await nameOf(ASYNC_BACKWARD, 'async');
+    expect(visible.replace(/\s+/g, ' ').trim()).toBe(
+      'RefundRequested @ refunds b → a RefundRequested @ refunds',
+    );
+    expect(name).toBe('RefundRequested @ refunds, b → a, RefundRequested @ refunds');
+  });
+
+  it('Async по стрелке: «A → B»', async () => {
+    const { name } = await nameOf({ ...ASYNC_BACKWARD, direction: 'forward' } as Contract, 'async');
+    expect(name).toContain('a → b');
+  });
+
+  it('WebSocket: те же стороны', async () => {
+    const { name } = await nameOf(
+      {
+        id: 'w1',
+        form: 'websocket',
+        title: 'Rates',
+        path: '/ws/rates',
+        message: { name: 'Subscribe', direction: 'forward' },
+      } as Contract,
+      'websocket',
+    );
+    expect(name).toContain('a → b');
+  });
+
+  it('HTTP: сторон в строке нет (негатив)', async () => {
+    const { visible } = await nameOf(HTTP_TITLED);
+    expect(visible).not.toContain('→');
+  });
+});
+
+describe('счётчик предупреждений в строке (ux.md §2.4, SSD-563)', () => {
+  const DUP = {
+    ...HTTP_TITLED,
+    responses: [
+      { id: 'r1', status: 200 },
+      { id: 'r2', status: 200 },
+    ],
+  } as Contract;
+
+  it('два предупреждения: счётчик в ряду отметок, тексты — в конце имени', async () => {
+    const { name, visible } = await nameOf(DUP);
+    expect(visible.replace(/\s+/g, ' ').trim()).toBe(
+      'Выдача токена 2 warnings POST /oauth/token 200 200',
+    );
+    expect(name).toBe(
+      'Выдача токена, 2 warnings, POST /oauth/token, 200, 200, responses 200, 200, Status repeats, Status repeats',
+    );
+  });
+
+  it('одно предупреждение — единственное число', async () => {
+    const { name } = await nameOf({ ...HTTP_TITLED, path: 'login' } as Contract);
+    expect(name).toContain('1 warning,');
+  });
+
+  it('без предупреждений счётчика нет (негатив)', async () => {
+    const { visible } = await nameOf(HTTP_TITLED);
+    expect(visible).not.toContain('warning');
+  });
+});
+
+describe('деталь: предупреждения списком, только чтение (ux.md §2.4, SSD-563)', () => {
+  it('два предупреждения — два Notice над разделами; без предупреждений секции нет', async () => {
+    const dup = {
+      ...HTTP_TITLED,
+      responses: [
+        { id: 'r1', status: 200 },
+        { id: 'r2', status: 200 },
+      ],
+    } as Contract;
+    fireEvent.click(await buttonOf(dup));
+    const section = (await screen.findByTestId('contract-detail')).querySelector(
+      '[data-section="warnings"]',
+    );
+    expect(section).not.toBeNull();
+    expect(within(section as HTMLElement).getAllByText('Status repeats')).toHaveLength(2);
+    cleanup();
+    fireEvent.click(await buttonOf(HTTP_TITLED));
+    const detail = await screen.findByTestId('contract-detail');
+    expect(detail.querySelector('[data-section="warnings"]')).toBeNull();
+  });
+});
+
+describe('повтор сообщения Async (FR-61, S-09.3): счётчик и деталь (SSD-563)', () => {
+  const MSG = {
+    id: 'm1',
+    form: 'async',
+    name: 'PaymentSucceeded',
+    channel: 'payments.events',
+    direction: 'forward',
+  } as Contract;
+
+  it('оба повтора: счётчик «1 warning» в строке и «Message repeats» в детали', async () => {
+    const store = newStore(
+      [node('a', 'service'), node('b', 'service')],
+      [edge('e1', 'async', 'a', 'b')],
+      { e1: [MSG, { ...MSG, id: 'm2' } as Contract] },
+    );
+    mount(store, { kind: 'edge', edgeId: 'e1' });
+    const buttons = (await screen.findAllByTestId('contract-row')).map(rowButton);
+    for (const b of buttons) {
+      expect(visibleText(b)).toContain('1 warning');
+      expect(b.getAttribute('aria-label')).toContain('Message repeats');
+    }
+    fireEvent.click(buttons[0]!);
+    const detail = await screen.findByTestId('contract-detail');
+    expect(within(detail).getByText('Message repeats')).toBeTruthy();
+  });
+
+  it('разные имена — повтора нет (негатив)', async () => {
+    const store = newStore(
+      [node('a', 'service'), node('b', 'service')],
+      [edge('e1', 'async', 'a', 'b')],
+      { e1: [MSG, { ...MSG, id: 'm2', name: 'Other' } as Contract] },
+    );
+    mount(store, { kind: 'edge', edgeId: 'e1' });
+    for (const row of await screen.findAllByTestId('contract-row')) {
+      expect(visibleText(rowButton(row))).not.toContain('warning');
+    }
   });
 });

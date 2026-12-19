@@ -268,3 +268,23 @@ describe('счётчик: склонения для 0, 1, 2, 5, 11, 21, 22, 101 
     await i18n.changeLanguage('en');
   });
 });
+
+describe('счётчик предупреждений: склонения (SSD-563)', () => {
+  const EXPECT: Record<string, string[]> = {
+    en: ['1 warning', '2 warnings', '5 warnings'],
+    ru: ['1 предупреждение', '2 предупреждения', '5 предупреждений', '21 предупреждение'],
+    uk: ['1 попередження', '2 попередження', '5 попереджень', '21 попередження'],
+  };
+  const COUNTS = [1, 2, 5, 21];
+  it.each(['en', 'ru', 'uk'])('%s', async (lng) => {
+    i18n.addResourceBundle('en', 'contracts', en, true, true);
+    i18n.addResourceBundle('ru', 'contracts', ru, true, true);
+    i18n.addResourceBundle('uk', 'contracts', uk, true, true);
+    await i18n.changeLanguage(lng);
+    const t = i18n.getFixedT(lng, 'contracts') as unknown as (k: string, o: object) => string;
+    expect(
+      COUNTS.slice(0, EXPECT[lng]!.length).map((count) => t('warningCount', { count })),
+    ).toEqual(EXPECT[lng]);
+    await i18n.changeLanguage('en');
+  });
+});

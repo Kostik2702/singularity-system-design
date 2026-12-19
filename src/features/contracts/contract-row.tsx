@@ -3,8 +3,9 @@ import { IconButton } from '../../ui/components/icon-button';
 import { Sequence, type SequenceStep } from '../../ui/components/sequence';
 import { Tag } from '../../ui/components/tag';
 import { ListItem } from '../../ui/components/list-item';
-import { Marks, marksOf } from './marks';
-import { trimTags, type ListRow, type RowStep } from './rows';
+import { rowWarningTexts } from './detail-model';
+import { Marks, rowMarks } from './marks';
+import { rowSides, trimTags, type ListRow, type RowStep } from './rows';
 import type { SliceEdge } from './slice';
 import type { T } from './use-t';
 
@@ -12,13 +13,17 @@ export function rowTitle(row: ListRow, t: T): string {
   return row.description.title ?? t('untitled');
 }
 
+const sidesText = (sides: { from: string; to: string }): string => `${sides.from} → ${sides.to}`;
+
 /**
- * Видимый текст строки в видимом порядке: заголовок, тексты отметок, затем стрелки (подпись с ролью
+ * Видимый текст строки в видимом порядке: заголовок, тексты отметок (с счётчиком предупреждений), стороны, затем стрелки (подпись с ролью
  * или метки исходов с «+N»). Из тех же данных, что рисуют строку; имя кнопки начинается с него (WCAG 2.5.3).
  */
 export function rowVisibleParts(row: ListRow, edge: SliceEdge, t: T): string[] {
   const parts = [rowTitle(row, t)];
-  for (const mark of marksOf(row, edge, t)) parts.push(mark.text);
+  for (const mark of rowMarks(row, edge, t)) parts.push(mark.text);
+  const sides = rowSides(row);
+  if (sides !== null) parts.push(sidesText(sides));
   for (const step of row.steps) {
     if (step.tags.length > 0) {
       const { shown, hidden } = trimTags(step.tags);
@@ -45,7 +50,8 @@ export function rowAccessibleName(row: ListRow, edge: SliceEdge, t: T): string {
   if (description.outcomes.errors.length > 0) {
     parts.push(t('outcomes.errors', { list: description.outcomes.errors.join(', ') }));
   }
-  for (const mark of marksOf(row, edge, t)) if (mark.a11y !== mark.text) parts.push(mark.a11y);
+  for (const mark of rowMarks(row, edge, t)) if (mark.a11y !== mark.text) parts.push(mark.a11y);
+  parts.push(...rowWarningTexts(row, t));
   return parts.join(', ');
 }
 
@@ -116,6 +122,7 @@ export function ContractRow({
   actions?: RowActions;
 }) {
   const title = rowTitle(row, t);
+  const sides = rowSides(row);
   const titleId = useId();
   return (
     <li
@@ -135,9 +142,16 @@ export function ContractRow({
             <span id={titleId} className="min-w-0 truncate font-semibold text-text">
               {title}
             </span>
-            <Marks marks={marksOf(row, edge, t)} />
+            <Marks marks={rowMarks(row, edge, t)} />
           </span>
-          {/* Пробел между блоками: без него axe читает видимый текст слитно («LoginPOST /login») - SSD-555 */}{' '}
+          {/* Пробел между блоками: без него axe читает видимый текст слитно («LoginPOST /login») - SSD-555; стороны - SSD-563 */}{' '}
+          {sides === null ? null : (
+            <>
+              <span className="truncate text-caption text-muted" title={sidesText(sides)}>
+                {sidesText(sides)}
+              </span>{' '}
+            </>
+          )}
           <span aria-hidden="true" className="block">
             <Sequence
               mode="compact"

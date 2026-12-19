@@ -45,6 +45,17 @@ export function marksOf(row: ListRow, edge: SliceEdge, t: T): MarkText[] {
   return out;
 }
 
+/** Отметки строки списка: отметки контракта и счётчик предупреждений (ux.md §2.4; тексты - в детали). */
+export function rowMarks(row: ListRow, edge: SliceEdge, t: T): MarkText[] {
+  const out = marksOf(row, edge, t);
+  const count = row.description.warnings.length + (row.duplicateMessage ? 1 : 0);
+  if (count > 0) {
+    const text = t('warningCount', { count });
+    out.push({ key: 'warnings', text, a11y: text, tone: 'warning', icon: 'warning' });
+  }
+  return out;
+}
+
 export function Marks({ marks }: { marks: readonly MarkText[] }) {
   return (
     <>

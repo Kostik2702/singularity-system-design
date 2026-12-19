@@ -46,6 +46,7 @@
   "openEdge": "Контракты {{from}} — {{to}}",
   "openOnEdge": "Открыть на связи {{from}} — {{to}}",
   "section": {
+    "warnings": "Предупреждения",
     "flow": "Ход взаимодействия",
     "responsibility": "Кто за что отвечает",
     "request": "Запрос",
@@ -133,6 +134,9 @@
   "chainConflicts_one": "{{count}} сообщение совпадает по имени, но описано по-разному",
   "chainConflicts_few": "{{count}} сообщения совпадают по имени, но описаны по-разному",
   "chainConflicts_many": "{{count}} сообщений совпадают по имени, но описаны по-разному",
+  "warningCount_one": "{{count}} предупреждение",
+  "warningCount_few": "{{count}} предупреждения",
+  "warningCount_many": "{{count}} предупреждений",
   "mark": {
     "incomplete": "не заполнен",
     "incompleteA11y": "Контракт не заполнен",

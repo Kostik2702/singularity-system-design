@@ -1,5 +1,7 @@
 import type { Contract, ContractField, ContractFormKey } from '../../model';
-import type { FlowTone } from '../../model/contracts/forms';
+import type { ContractWarning, FlowTone } from '../../model/contracts/forms';
+import type { ListRow } from './rows';
+import type { T } from './use-t';
 
 /** Часть детали как данные: порядок и состав разделов формы; без `switch` по форме - таблица `BUILDERS`. */
 export type Item =
@@ -225,4 +227,27 @@ export function fieldName(name: string): { depth: number; parent: string; leaf: 
   return at < 0
     ? { depth: 0, parent: '', leaf: name }
     : { depth, parent: name.slice(0, at + 1), leaf: name.slice(at + 1) };
+}
+
+const WARN_KEYS: Readonly<Record<string, string>> = {
+  path_no_slash: 'warn.pathSlash',
+  path_param_undeclared: 'warn.paramUndescribed',
+  status_range: 'warn.codeRange',
+  duplicate_status: 'warn.duplicateStatus',
+  duplicate_field: 'warn.duplicateName',
+  field_no_name: 'warn.unnamedField',
+};
+
+/** Текст предупреждения модели: тот же, что под полем в правке (ux.md §2.4); неизвестный код - как есть. */
+export function warningText(w: ContractWarning, t: T): string {
+  const base = WARN_KEYS[w.code];
+  if (base === undefined) return w.code;
+  const name = typeof w.params?.['name'] === 'string' ? w.params['name'] : null;
+  return w.code === 'duplicate_field' && name !== null ? `${t(base)}: ${name}` : t(base, w.params);
+}
+
+/** Тексты предупреждений контракта для строки и детали: проверки формы и повтор сообщения (FR-61); `queue_conflict` не входит (ux.md §2.4). */
+export function rowWarningTexts(row: ListRow, t: T): string[] {
+  const texts = row.description.warnings.map((w) => warningText(w, t));
+  return row.duplicateMessage ? [...texts, t('warn.duplicateMessage')] : texts;
 }

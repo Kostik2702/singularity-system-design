@@ -4,6 +4,7 @@ import { Button } from '../../ui/components/button';
 import { CodeBlock } from '../../ui/components/code-block';
 import { DataTable, type DataTableRow } from '../../ui/components/data-table';
 import { Icon } from '../../ui/components/icon';
+import { Notice } from '../../ui/components/notice';
 import { Sequence, type SequenceLane, type SequenceStep } from '../../ui/components/sequence';
 import { Tag } from '../../ui/components/tag';
 import { TypeTile } from '../../ui/components/type-tile';
@@ -13,6 +14,7 @@ import {
   detailSections,
   fieldName,
   stepCaptions,
+  rowWarningTexts,
   type Item,
   type Section,
   type StepCaption,
@@ -177,6 +179,7 @@ export function ContractDetail({
   t: T;
 }) {
   const { description } = row;
+  const warningTexts = rowWarningTexts(row, t);
   const title = rowTitle(row, t);
   const signature = description.flow?.request.label ?? description.signature;
   const contract = row.read.known ? row.read.contract : null;
@@ -259,6 +262,16 @@ export function ContractDetail({
           <Sequence mode="full" label={t('section.flow')} lanes={sequenceLanes} steps={steps} />
         </section>
       )}
+      {editor === undefined && warningTexts.length > 0 ? (
+        <section data-section="warnings" className="flex flex-col gap-2">
+          <h3 className="sr-only">{t('section.warnings')}</h3>
+          {warningTexts.map((text, i) => (
+            <Notice key={`${i}-${text}`} view="inline" tone="warning">
+              {text}
+            </Notice>
+          ))}
+        </section>
+      ) : null}
       {editor !== undefined ? editor : null}
       {editor === undefined && described ? (
         <section data-section="responsibility" className="flex flex-col gap-2">

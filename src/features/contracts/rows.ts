@@ -1,11 +1,13 @@
 import {
   chainMessages,
+  duplicateMessageIds,
   emptyContractsFile,
   queueRole,
   type ChainItem,
   type ContractsFile,
   type QueueRole,
 } from '../../model/contracts';
+import type { ContractFormKey } from '../../model';
 import {
   describeContract,
   readEdgeContracts,
@@ -41,6 +43,8 @@ export interface ListRow {
   read: ContractRead;
   description: ContractDescription;
   duplicateId: boolean;
+  /** FR-61: у связи есть другое сообщение с тем же именем, каналом и направлением. */
+  duplicateMessage: boolean;
   /** Имена дорожек строки: две стороны или участник - очередь - участник. */
   lanes: readonly EndInfo[];
   steps: readonly RowStep[];
@@ -124,10 +128,40 @@ export function flowSteps(flow: ContractFlow | null): RowStep[] {
   return steps;
 }
 
+/** Формы, у которых строка показывает «откуда → куда» текстом (S-09.1, S-09.2); у HTTP и gRPC стороны очевидны из схемы. */
+const SIDES_FORMS: ReadonlySet<ContractFormKey> = new Set(['async', 'websocket']);
+
+/** Стороны запроса по направлению стрелки: «Orders → Payments»; `null` - у формы сторон нет, строка цепочки или имя узла пусто. */
+export function rowSides(row: ListRow): { from: string; to: string } | null {
+  const step = row.steps[0];
+  if (!row.read.known || !SIDES_FORMS.has(row.read.contract.form) || step?.key !== 'request') {
+    return null;
+  }
+  const from = row.lanes[step.from]?.name ?? '';
+  const to = row.lanes[step.to]?.name ?? '';
+  return from === '' || to === '' ? null : { from, to };
+}
+
 export function trimTags(tags: readonly FlowTag[]): { shown: readonly FlowTag[]; hidden: number } {
   return tags.length > MAX_TAGS
     ? { shown: tags.slice(0, MAX_TAGS), hidden: tags.length - MAX_TAGS }
     : { shown: tags, hidden: 0 };
+}
+
+/** Идентификаторы повторяющихся сообщений связи (FR-61); записи неизменяемы - результат живёт с массивом. */
+const duplicateCache = new WeakMap<readonly unknown[], ReadonlySet<string>>();
+function duplicatesOf(edge: SliceEdge): ReadonlySet<string> {
+  const records = edge.contracts;
+  if (records === null) return new Set();
+  let ids = duplicateCache.get(records);
+  if (ids === undefined) {
+    ids = duplicateMessageIds(
+      { ...emptyContractsFile(''), edges: { [edge.id]: records } },
+      edge.id,
+    );
+    duplicateCache.set(records, ids);
+  }
+  return ids;
 }
 
 function edgeRow(
@@ -145,6 +179,7 @@ function edgeRow(
     read,
     description,
     duplicateId: !read.known && read.reason === 'duplicate_id',
+    duplicateMessage: duplicatesOf(edge).has(contractId),
     lanes: [edge.from, edge.to],
     steps: flowSteps(description.flow),
     role,
@@ -186,6 +221,7 @@ function chainRow(
     read,
     description,
     duplicateId: !read.known && read.reason === 'duplicate_id',
+    duplicateMessage: duplicatesOf(pubEdge).has(item.publisher.contractId),
     lanes,
     steps: [step('publish', a, b, label, 'publishes'), step('read', b, c, '', 'reads')],
     role: 'publishes',

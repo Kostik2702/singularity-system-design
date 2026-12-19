@@ -44,6 +44,7 @@
   "openEdge": "Contracts {{from}} — {{to}}",
   "openOnEdge": "Open on connection {{from}} — {{to}}",
   "section": {
+    "warnings": "Warnings",
     "flow": "Interaction",
     "responsibility": "Who is responsible for what",
     "request": "Request",
@@ -130,6 +131,8 @@
   },
   "chainConflicts_one": "{{count}} message matches by name but is described differently",
   "chainConflicts_other": "{{count}} messages match by name but are described differently",
+  "warningCount_one": "{{count}} warning",
+  "warningCount_other": "{{count}} warnings",
   "mark": {
     "incomplete": "not filled in",
     "incompleteA11y": "Contract not filled in",
