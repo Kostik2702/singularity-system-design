@@ -6,7 +6,7 @@ import { Notice } from '../../ui/components/notice';
 import { SegmentedControl } from '../../ui/components/segmented';
 import { useEdit } from './edit-context';
 import { FieldWarnings } from './edit-fields';
-import { registerDraftFlusher, type DraftFlushReason } from './draft-flush';
+import { draftsHeld, registerDraftFlusher, type DraftFlushReason } from './draft-flush';
 import { getAt, pathKey, str } from './edit-support';
 
 /**
@@ -87,10 +87,11 @@ export function CommitField({
     };
   }, []);
 
-  // Клик мимо при открытом вопросе - «Вернуть»; переход при этом выполняется.
+  // Клик мимо при открытом вопросе - «Вернуть»; переход при этом выполняется. Не при вопросе о закрытии окна.
   useEffect(() => {
     if (!asking) return;
     const outside = (event: Event) => {
+      if (draftsHeld()) return;
       if (event.target instanceof Node && boxRef.current?.contains(event.target)) return;
       setDraft(current);
       setAsking(false);
@@ -128,7 +129,7 @@ export function CommitField({
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={onKeyDown}
         onBlur={() => {
-          if (!asking) leave();
+          if (!asking && !(groupSize > 1 && draftsHeld())) leave();
         }}
       />
       {groupSize > 1 && !asking ? (

@@ -3,11 +3,23 @@ import { useEffect } from 'react';
 /**
  * Черновик «Имя»/«Канал» сообщения очереди (Н-2 B, FR-98), когда поле уходит без blur:
  * `save` - Ctrl/Cmd+S (уход с поля без перехода: группа 1 - фиксация, группа больше 1 - вопрос «Переименовать?»);
- * `leave` - закрытие окна (переход: группа 1 - фиксация, группа больше 1 - «Вернуть»).
+ * `leave` - закрытие окна (переход: группа 1 - фиксация, группа больше 1 - в документ не попадает, «Вернуть»).
  */
 export type DraftFlushReason = 'save' | 'leave';
 
+/** `hold` / `release` - окно спрашивает о закрытии: пока вопрос открыт, черновик группы больше 1 остаётся в поле. */
+export type DraftFlushRequest = DraftFlushReason | 'hold' | 'release';
+
 const flushers = new Set<(reason: DraftFlushReason) => void>();
+let held = false;
+
+/**
+ * Вопрос о закрытии окна забирает фокус у поля: без этого уход с поля открыл бы «Переименовать?», а клик по
+ * «Отмена» вернул бы набранное (FR-98: набранное при группе больше 1 пропадает только вместе с закрытым окном).
+ */
+export function draftsHeld(): boolean {
+  return held;
+}
 
 export function registerDraftFlusher(flush: (reason: DraftFlushReason) => void): () => void {
   flushers.add(flush);
@@ -16,7 +28,11 @@ export function registerDraftFlusher(flush: (reason: DraftFlushReason) => void):
   };
 }
 
-export function flushContractDrafts(reason: DraftFlushReason): void {
+export function flushContractDrafts(reason: DraftFlushRequest): void {
+  if (reason === 'hold' || reason === 'release') {
+    held = reason === 'hold';
+    return;
+  }
   for (const flush of [...flushers]) flush(reason);
 }
 

@@ -78,11 +78,15 @@ export function ContractsBranch(props: ContractsBranchProps) {
   // cache by now), and the hook lives as long as the view does.
   useEffect(() => {
     let mounted = true;
+    let release: (() => void) | null = null;
     void import('../../contracts').then((module) => {
-      if (mounted) unsavedWork.setDraftFlusher(() => module.flushContractDrafts('leave'));
+      release = () => module.flushContractDrafts('release');
+      if (mounted) unsavedWork.setDraftFlusher((request) => module.flushContractDrafts(request));
     });
     return () => {
       mounted = false;
+      // a hold that the unmounted view can no longer be released from would stay on for the next one
+      release?.();
       unsavedWork.setDraftFlusher(null);
     };
   }, [unsavedWork]);

@@ -132,6 +132,17 @@ export function createCloseGuard({
 
   const decide = async (request: CloseRequest): Promise<void> => {
     const asked = getWork();
+    // Before anything that may move the focus. Let go again unless the window is going: "Cancel" keeps the
+    // text in the field, and the discard of a group > 1 draft is the window going away with it.
+    asked?.holdDrafts?.();
+    try {
+      await decideHeld(request, asked);
+    } finally {
+      if (asked !== null && !frozenWork.has(asked)) asked.releaseDrafts?.();
+    }
+  };
+
+  const decideHeld = async (request: CloseRequest, asked: UnsavedWork | null): Promise<void> => {
     const failedBefore = asked?.operationError?.() ?? null;
     // Queued writes first: closing between the two writes of a rename, or before the last settings
     // write, loses work even when nothing is unsaved. Asked after the wait: the screen may have changed.
@@ -230,7 +241,10 @@ export function createCloseGuard({
     onCloseFailed() {
       const frozen = [...frozenWork];
       frozenWork.clear();
-      for (const work of frozen) work.unfreeze();
+      for (const work of frozen) {
+        work.unfreeze();
+        work.releaseDrafts?.();
+      }
     },
   };
 }

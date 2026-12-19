@@ -917,3 +917,73 @@ describe('close guard: the window did not close after the decision', () => {
     expect(() => none.guard.onCloseFailed()).not.toThrow();
   });
 });
+
+describe('close guard: the draft of a field while the question is open (FR-98, SSD-587)', () => {
+  /** The work of the session: it keeps the order of the calls that concern the draft. */
+  function makeDraftWork(opts: { dirty?: boolean } = {}) {
+    const work = makeWork(opts);
+    const calls: string[] = [];
+    return Object.assign(work, {
+      calls,
+      holdDrafts: vi.fn(() => void calls.push('hold')),
+      releaseDrafts: vi.fn(() => void calls.push('release')),
+      flush: vi.fn(async () => void calls.push('flush')),
+    });
+  }
+
+  it('holds the drafts before the first flush, and "Cancel" lets them go: the text stays in the field', async () => {
+    const work = makeDraftWork();
+    const { guard, request } = setup(work, false);
+    const { event, done } = request();
+    await tick();
+    expect(guard.getState().open).toBe(true);
+    expect(work.calls).toEqual(['hold', 'flush']);
+    guard.answer('cancel');
+    await done;
+    expect(event.preventDefault).toHaveBeenCalled();
+    expect(work.calls).toEqual(['hold', 'flush', 'release']);
+  });
+
+  it('a confirmed close ("Close without saving", "Save") keeps the hold: the draft goes with the window', async () => {
+    for (const answer of ['discard', 'save'] as const) {
+      const work = makeDraftWork();
+      const { guard, request } = setup(work, false);
+      const { event, done } = request();
+      await tick();
+      guard.answer(answer);
+      await done;
+      expect(event.preventDefault).not.toHaveBeenCalled();
+      expect(work.releaseDrafts).not.toHaveBeenCalled();
+      expect(work.freeze).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('nothing else unsaved: the window closes without a question and without letting the draft go', async () => {
+    const work = makeDraftWork({ dirty: false });
+    const { guard, request } = setup(work, false);
+    const { event, done } = request();
+    await done;
+    expect(guard.getState().open).toBe(false);
+    expect(event.preventDefault).not.toHaveBeenCalled();
+    expect(work.calls).toEqual(['hold', 'flush']);
+  });
+
+  it('the platform could not close the window: the drafts are let go with the freeze', async () => {
+    const work = makeDraftWork({ dirty: false });
+    const { guard, request } = setup(work, false);
+    await request().done;
+    guard.onCloseFailed();
+    expect(work.unfreeze).toHaveBeenCalledTimes(1);
+    expect(work.calls).toEqual(['hold', 'flush', 'release']);
+  });
+
+  it('work without the draft hooks (any other screen) is asked as before', async () => {
+    const work = makeWork();
+    const { guard, request } = setup(work, false);
+    const { done } = request();
+    await tick();
+    guard.answer('cancel');
+    await done;
+    expect(guard.getState().open).toBe(false);
+  });
+});

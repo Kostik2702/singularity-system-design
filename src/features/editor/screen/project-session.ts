@@ -33,6 +33,9 @@ export interface Session {
 }
 
 /** The three answers of the question asked before the open schema is left with changes that would be lost. */
+/** What the window asks of the draft of the contracts view: put it in (`leave`), keep it in its field while the guard asks (`hold`), let go (`release`). */
+export type DraftRequest = 'leave' | 'hold' | 'release';
+
 export type LeaveAnswer = 'save' | 'discard' | 'cancel';
 
 export interface LeaveQuestion {
@@ -88,7 +91,13 @@ export interface ProjectSessionCommands {
      * document (FR-98): the window is going away. null when the view is gone. The editor cannot import the
      * contracts feature statically (NFR-07), so the view brings it.
      */
-    setDraftFlusher(flush: (() => void) | null): void;
+    setDraftFlusher(flush: ((request: DraftRequest) => void) | null): void;
+    /**
+     * The guard of the window is deciding: a half-typed name of a group > 1 stays in its field until the answer
+     * (FR-98); `releaseDrafts` after a "Cancel". Optional for the guard, which calls them when present.
+     */
+    holdDrafts(): void;
+    releaseDrafts(): void;
   };
 }
 
@@ -486,16 +495,19 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
   /**
    * The guard of the window (`beforeunload` on the window, Tauri's close request) asks before the draft of the
    * contracts view reacts to the same event, so it is put into the document first, by whichever question
-   * comes first: group 1 is fixed, group > 1 goes away as "Revert" (SSD-552).
+   * comes first: group 1 is fixed, group > 1 is not put in (it goes away with the window, as "Revert") and stays in its
+   * field while the guard asks, so that "Cancel" keeps it (SSD-552, SSD-587).
    */
-  let flushDrafts: (() => void) | null = null;
+  let flushDrafts: ((request: DraftRequest) => void) | null = null;
 
   const unsavedWork: ProjectSessionCommands['unsavedWork'] = {
     setDraftFlusher: (flush) => {
       flushDrafts = flush;
     },
+    holdDrafts: () => flushDrafts?.('hold'),
+    releaseDrafts: () => flushDrafts?.('release'),
     hasUnsavedChanges: () => {
-      flushDrafts?.();
+      flushDrafts?.('leave');
       const current = state.session;
       return (
         current !== null && !discarded.has(current.key) && current.persistence.hasUnsavedChanges()
@@ -503,7 +515,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
     },
     lastError: () => state.session?.persistence.lastError ?? null,
     flush: async () => {
-      flushDrafts?.();
+      flushDrafts?.('leave');
       // A question about leaving must not wait for an answer here: the guard of the window asks its own.
       // The second look is for a question the running operation opened (a quiet save that failed).
       answerLeave('cancel');

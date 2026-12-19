@@ -35,6 +35,13 @@ export interface UnsavedWork {
   freeze(): void;
   /** Takes `freeze` back: the window was decided to close and did not (SSD-326). */
   unfreeze(): void;
+  /**
+   * The guard of the window starts to decide: a half-typed text that asks before it commits stays in its field
+   * until the answer (FR-98, SSD-587). Optional: work without such fields does not declare it.
+   */
+  holdDrafts?(): void;
+  /** Lets the drafts go after a "Cancel" (or a failed close); not called when the window goes. */
+  releaseDrafts?(): void;
 }
 
 /** Built by src/app; screens only read it. */

@@ -1988,6 +1988,26 @@ describe('the draft of the contracts view (SSD-552)', () => {
     expect(session.unsavedWork.hasUnsavedChanges()).toBe(true);
   });
 
+  it('the guard holds and lets go of the draft through the same hook; questions and flushes ask for "leave"', async () => {
+    const { session, requestClose } = await setup({ autosave: false });
+    const flusher = vi.fn();
+    session.unsavedWork.setDraftFlusher(flusher);
+    session.unsavedWork.holdDrafts();
+    expect(flusher).toHaveBeenLastCalledWith('hold');
+    session.unsavedWork.hasUnsavedChanges();
+    expect(flusher).toHaveBeenLastCalledWith('leave');
+    await session.unsavedWork.flush();
+    expect(flusher).toHaveBeenLastCalledWith('leave');
+    session.unsavedWork.releaseDrafts();
+    expect(flusher).toHaveBeenLastCalledWith('release');
+    session.unsavedWork.setDraftFlusher(null);
+    flusher.mockClear();
+    session.unsavedWork.holdDrafts();
+    session.unsavedWork.releaseDrafts();
+    await requestClose().result;
+    expect(flusher).not.toHaveBeenCalled();
+  });
+
   it('a hook that was taken off is not called any more', async () => {
     const { session, requestClose } = await setup({ autosave: false });
     const flusher = vi.fn();
