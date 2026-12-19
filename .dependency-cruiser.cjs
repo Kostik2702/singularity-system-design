@@ -217,6 +217,20 @@ module.exports = {
       },
     },
     {
+      name: 'contracts-export-lazy',
+      severity: 'error',
+      comment:
+        'Рендер Markdown контрактов (src/export/contracts) подключается только динамическим import() (и import type): он берёт полный баррель model/contracts, а правило contracts-lazy-part-not-in-first-load изнутри export/contracts его не видит - статический импорт из начальной загрузки держал lint:deps зелёным при index 324-328 КБ gzip (NFR-07, SSD-562). Размер index проверяет npm run check:size.',
+      from: {
+        path: '^src/',
+        pathNot: ['^src/export/contracts/', '\\.test\\.tsx?$', '(^|/)test-support\\.tsx?$'],
+      },
+      to: {
+        path: '^src/export/contracts/',
+        dependencyTypesNot: ['dynamic-import', 'type-only'],
+      },
+    },
+    {
       name: 'contracts-feature-lazy',
       severity: 'error',
       comment:

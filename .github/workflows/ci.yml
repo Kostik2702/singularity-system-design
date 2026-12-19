@@ -41,6 +41,9 @@ jobs:
       - name: Dependency rules
         run: npm run lint:deps
 
+      - name: Index bundle size
+        run: npm run check:size
+
       - name: Unit tests
         run: npm test
 
