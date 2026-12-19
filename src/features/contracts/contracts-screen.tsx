@@ -338,15 +338,9 @@ function LoadedScreen({
   };
   const doStartOver = async () => {
     setStartFailed(false);
-    // the store leaves the block when it is done: what the block was is taken before
-    const code = block?.code;
     const done = await onStartOver();
     if (done !== null) {
-      announce(
-        done.copy === null || code !== 'missing'
-          ? t('announce.startedOver')
-          : t('announce.startedOverBackup', { backup: done.copy.split('/').pop() }),
-      );
+      announce(t('announce.startedOver'));
       requestFocus({ k: 'first' });
     } else {
       setStartFailed(true);

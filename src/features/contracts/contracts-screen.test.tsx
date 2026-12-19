@@ -271,7 +271,7 @@ describe('вид контрактов: загрузка и блокировка'
   });
 
   it.each(['corrupt', 'missing'] as const)(
-    'the announcement after «Начать заново» of %s names the copy only for the block that told the frame its path twice',
+    'the announcement after «Начать заново» of %s never names the copy (the С-21 strip does)',
     async (code) => {
       const user = userEvent.setup();
       const onStartOver = vi
@@ -283,8 +283,7 @@ describe('вид контрактов: загрузка и блокировка'
       await user.click(within(dialog).getByRole('button', { name: 'Start over' }));
       const said = (await screen.findByTestId('contracts-announcement')).textContent ?? '';
       expect(said).toContain('Contracts started over');
-      if (code === 'corrupt') expect(said).not.toContain('.bak.json');
-      else expect(said).toContain('a.contracts.20261218T102030Z.bak.json');
+      expect(said).not.toContain('.bak.json');
     },
   );
 

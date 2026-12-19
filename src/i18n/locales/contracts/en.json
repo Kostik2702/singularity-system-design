@@ -154,8 +154,7 @@
     "detail": "Contract opened: {{title}}",
     "deleted": "Contract deleted",
     "stillBlocked": "The contracts file still could not be read",
-    "startedOver": "Contracts started over",
-    "startedOverBackup": "Contracts started over. Copy: {{backup}}"
+    "startedOver": "Contracts started over"
   },
   "loading": "Loading the schema's contracts…",
   "blocked": {

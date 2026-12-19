@@ -339,7 +339,7 @@ describe('загрузка и блокировка: «Повторить» и «
     expect(screen.queryByTestId('contracts-block-text')).toBeNull();
   });
 
-  it('«Начать заново»: объявление с именем копии - только у «не найден» (полоса С-21 там тоже есть); у повреждённого - без имени (SSD-598)', async () => {
+  it('«Начать заново»: объявление никогда не называет копию (её называет полоса С-21) - ни у «не найден», ни у повреждённого (SSD-605)', async () => {
     const user = userEvent.setup();
     const onStartOver = vi
       .fn()
@@ -356,11 +356,8 @@ describe('загрузка и блокировка: «Повторить» и «
     await user.click(
       within(await screen.findByRole('dialog')).getByRole('button', { name: 'Start over' }),
     );
-    await waitFor(() =>
-      expect(
-        status().getByText('Contracts started over. Copy: a.contracts.20261218T101500Z.bak.json'),
-      ).toBeTruthy(),
-    );
+    await waitFor(() => expect(status().getByText('Contracts started over')).toBeTruthy());
+    expect(screen.queryByText(/Copy:/)).toBeNull();
     expect(screen.getAllByTestId('contracts-announcement')).toHaveLength(1);
     cleanup();
     const corrupt: ContractsBlock = {
