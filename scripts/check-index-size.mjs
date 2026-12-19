@@ -1,6 +1,6 @@
 /* global process, console */
 // Проверка размера входного чанка index (NFR-07, docs/contracts/requirements.md:2072).
-// Порог 319,95 КБ gzip: решение P3c (SSD-554) - бюджет начальной загрузки; 1 КБ = 1000 байт, как в отчёте vite.
+// NFR-07 (решение владельца 2026-12-19, SSD-589): index после эпика контрактов (318,57) + 10 КБ запаса на рост poc; 1 КБ = 1000 байт, как в отчёте vite.
 // Запускает `vite build`, вход находит по dist/index.html (<script type="module" src=...>), не по маске
 // имени, и берёт gzip из отчёта самой сборки: бюджет и замеры тестеров заданы в этих числах, а
 // zlib.gzipSync даёт другое (315,58 против 318,54 на HEAD 6c81170) - сборка считает иначе.
@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const LIMIT_GZIP_KB = 319.95;
+const LIMIT_GZIP_KB = 328.57;
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const fail = (code, text) => {
