@@ -40,7 +40,7 @@ vi.mock('../../../canvas', async (importOriginal) => {
     const select = useEditor((state) => state.select);
     return (
       <div data-testid="canvas" className="react-flow">
-        {['e1', 'e2', 'e3', 'e4', 'e5'].map((id) => (
+        {['e1', 'e2', 'e3', 'e4', 'e5', 'e6'].map((id) => (
           <button
             key={id}
             data-testid={`pick-${id}`}
@@ -136,6 +136,7 @@ async function open({ autosave = false, c, schemas = 1 }: Options = {}) {
       { id: 'e3', type: 'async', from: { node: 'q' }, to: { node: 'c' } },
       { id: 'e4', type: 'http', from: { node: 'b' }, to: { node: 'c' } },
       { id: 'e5', type: 'http', from: { node: 'a' }, to: { node: 'c' } },
+      { id: 'e6', type: 'websocket', from: { node: 'b' }, to: { node: 'a' } },
     ],
     layout: {
       nodes: { a: { x: 0, y: 0 }, b: { x: 100, y: 0 }, q: { x: 100, y: 100 }, c: { x: 200, y: 0 } },
@@ -148,7 +149,14 @@ async function open({ autosave = false, c, schemas = 1 }: Options = {}) {
   const cPath = storage.join(project.dir, contractsFileOf(project.manifest.schemas[0]!.file));
   const given: ContractsFile | string | null =
     c === undefined
-      ? ({ formatVersion: 1, schemaId: alphaId, edges: { e1: [http('c1')] } } as ContractsFile)
+      ? ({
+          formatVersion: 1,
+          schemaId: alphaId,
+          edges: {
+            e1: [http('c1')],
+            e6: [{ id: 'w1', form: 'websocket', message: { name: 'ping', direction: 'forward' } }],
+          },
+        } as ContractsFile)
       : c;
   if (given !== null) {
     await storage.writeText(cPath, typeof given === 'string' ? given : serializeContracts(given));
@@ -384,6 +392,29 @@ describe('SessionView: undo and redo in the contracts view (criterion 3)', () =>
     expect(screen.getByTestId('frame-status').textContent).toBe('Undone: contracts edit A → B');
     fireEvent.click(screen.getByTestId('btn-redo'));
     expect(screen.getByTestId('frame-status').textContent).toBe('Redone: contracts edit A → B');
+  });
+
+  it('the message of a WebSocket edge reads with the two-way arrow, as the path of FR-05 does (FR-85)', async () => {
+    const w = await open();
+    await enterContracts('e6');
+    act(() =>
+      w
+        .store()
+        .getState()
+        .dispatch({
+          type: 'setContractValue',
+          edgeId: 'e6',
+          contractId: 'w1',
+          path: ['message', 'name'],
+          value: 'pong',
+        }),
+    );
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(sheet()).not.toBeNull());
+    fireEvent.click(screen.getByTestId('btn-undo'));
+    expect(screen.getByTestId('frame-status').textContent).toBe('Undone: contracts edit B ↔ A');
+    fireEvent.click(screen.getByTestId('btn-redo'));
+    expect(screen.getByTestId('frame-status').textContent).toBe('Redone: contracts edit B ↔ A');
   });
 
   it('in the schema view the undo of a step of the schema says nothing', async () => {

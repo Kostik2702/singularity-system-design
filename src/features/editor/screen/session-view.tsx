@@ -19,6 +19,7 @@ import {
 import { EditorProvider, useEditor, type EditorState, type EditorStore } from '../../../editor';
 import { useTranslation } from '../../../i18n';
 import { selectionEdges, type ContractSelection, type SchemaFile } from '../../../model';
+import { getEdgeType } from '../../../model/registry';
 import { useAppContext } from '../../app-context';
 import { TitleBlock } from '../../sheet-stamp';
 import { Inspector, useInspectorView, type EntryBlocked } from '../inspector';
@@ -232,7 +233,10 @@ function edgesLabel(schema: SchemaFile, edgeIds: readonly string[]): string {
   const name = (id: string) => schema.nodes.find((n) => n.id === id)?.name ?? id;
   return edgeIds
     .flatMap((id) => schema.edges.filter((e) => e.id === id))
-    .map((e) => `${name(e.from.node)} → ${name(e.to.node)}`)
+    .map(
+      (e) =>
+        `${name(e.from.node)} ${getEdgeType(e.type).arrows === 'both' ? '↔' : '→'} ${name(e.to.node)}`,
+    )
     .join(', ');
 }
 
