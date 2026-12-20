@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SchemaFile } from '../../model';
 import { blankSchema } from '../../model/fixtures';
 import { createEditorStore, type EditorStore } from '../core/store';
+import type { PersistableState, PersistableStore } from './persistable-store';
 import { AUTOSAVE_DELAY_MS, createPersistence, type PersistenceStatus } from './persistence';
 
 // the editor store has no contracts document loaded here: this part is never written
@@ -697,9 +698,55 @@ describe('undo to the saved state', () => {
     await tick(10_000);
     // the requirement: the disk holds the document and the state is "saved"
     expect(stub.calls.at(-1)!.schema.name).toBe('v1');
+    // the written document equals the current one (another reference: the undo made a new object)
+    expect(stub.calls.at(-1)!.schema).toEqual(store.getState().schema);
     expect(p.status).toBe('saved');
     expect(p.hasUnsavedChanges()).toBe(false);
     // the real store tells the two equal states apart by revision: no extra write
+    expect(stub.names()).toEqual(['v1']);
+  });
+
+  it('a new revision of the same schema reference restarts the quiet period', async () => {
+    // a store the test drives by hand: the schema reference stays, only the revision moves
+    let state: PersistableState = {
+      schema: base(),
+      contracts: { kind: 'unloaded' },
+      schemaDirty: false,
+      contractsDirty: false,
+      schemaEpoch: 0,
+      schemaRev: 0,
+      contractsRev: 0,
+      markSaved: () => {},
+    };
+    const listeners = new Set<(s: PersistableState, prev: PersistableState) => void>();
+    const set = (patch: Partial<PersistableState>) => {
+      const prev = state;
+      state = { ...state, ...patch };
+      for (const l of [...listeners]) l(state, prev);
+    };
+    const store: PersistableStore = {
+      getState: () => state,
+      subscribe: (l) => {
+        listeners.add(l);
+        return () => listeners.delete(l);
+      },
+    };
+    const stub = saveStub();
+    createPersistence({
+      store,
+      saveSchema: stub.save,
+      saveContracts: noContracts,
+      getAutosave: () => true,
+    });
+    set({ schema: { ...state.schema, name: 'v1' }, schemaRev: 1, schemaDirty: true });
+    await tick(600);
+    // the same reference, the next revision: the quiet period starts over at 600 ms
+    set({ schemaRev: 2 });
+    await tick(399);
+    expect(stub.save).not.toHaveBeenCalled();
+    await tick(600); // 999 ms after the revision: still quiet
+    expect(stub.save).not.toHaveBeenCalled();
+    await tick(1);
     expect(stub.names()).toEqual(['v1']);
   });
 
