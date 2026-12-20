@@ -283,6 +283,16 @@ function overlay(settings: Settings, note: LoadNote): Settings {
   return out;
 }
 
+/** A plain `obj[key] = v` would turn a key named `__proto__` into a prototype swap and lose it. */
+function setOwn(target: Record<string, unknown>, key: string, value: unknown): void {
+  Object.defineProperty(target, key, {
+    value,
+    enumerable: true,
+    writable: true,
+    configurable: true,
+  });
+}
+
 /** After a failed read: look at the file again and keep what the user has not changed since. */
 async function mergeWithFile(
   adapter: StorageAdapter,
@@ -294,13 +304,13 @@ async function mergeWithFile(
   if (fresh.status !== 'ok' || fresh.note === undefined) return settings;
   const merged: Record<string, unknown> = { ...fresh.settings };
   for (const key of Object.keys(settings)) {
-    if (!isKnownKey(key)) merged[key] = settings[key];
+    if (!isKnownKey(key)) setOwn(merged, key, settings[key]);
   }
   for (const key of VALUE_KEYS) {
     if (note.owned.has(key) || !sameValue(settings[key], DEFAULT_SETTINGS[key])) {
       note.owned.add(key);
       if (settings[key] === undefined) delete merged[key];
-      else merged[key] = settings[key];
+      else setOwn(merged, key, settings[key]);
     }
   }
   fresh.note.owned = note.owned;

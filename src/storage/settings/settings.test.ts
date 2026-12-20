@@ -444,4 +444,25 @@ describe('saveSettings keeps what this build could not use', () => {
     await saveSettings(storage, PATH, { ...settings, theme: 'light' });
     expect(await fileOf(storage)).toMatchObject({ theme: 'light', projectsRoot: null });
   });
+
+  it('own keys named __proto__ and constructor survive a merge after a failed read', async () => {
+    const storage = flakyRead();
+    await storage.mkdir('/cfg');
+    await storage.writeText(PATH, JSON.stringify({ formatVersion: 1, projectsRoot: '/work' }));
+    storage.failOn('readText');
+    const { settings } = await loadSettings(storage, PATH);
+    // JSON.parse makes `__proto__` an own key, as an in-memory value from a parsed file would be.
+    const odd = JSON.parse('{ "__proto__": { "x": 1 }, "constructor": "c" }') as Record<
+      string,
+      unknown
+    >;
+    await saveSettings(storage, PATH, { ...settings, ...odd, theme: 'light' } as Settings);
+    const written = await storage.readText(PATH);
+    const parsed = JSON.parse(written) as Record<string, unknown>;
+    expect(Object.hasOwn(parsed, '__proto__')).toBe(true);
+    expect(parsed['__proto__']).toEqual({ x: 1 });
+    expect(parsed['constructor']).toBe('c');
+    expect(parsed).toMatchObject({ theme: 'light', projectsRoot: '/work' });
+    expect(Object.getPrototypeOf(parsed)).toBe(Object.prototype);
+  });
 });
