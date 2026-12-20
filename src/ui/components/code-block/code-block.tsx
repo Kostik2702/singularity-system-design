@@ -20,7 +20,7 @@ export type CodeBlockProps = {
   copiedLabel?: string;
   /** Отклик об отказе буфера обмена; без него отказ молчит. */
   copyFailedLabel?: string;
-  /** Доступное имя прокручиваемой области кода; по умолчанию не задано. */
+  /** Доступное имя прокручиваемой области кода; по умолчанию не задано. Задано - pre получает role=region (aria-label на generic запрещён ARIA 1.2); не задано - роли нет. */
   codeLabel?: string;
   className?: string;
 };
@@ -108,6 +108,7 @@ export function CodeBlock({
       </figcaption>
       <pre
         tabIndex={0}
+        role={codeLabel ? 'region' : undefined}
         aria-label={codeLabel}
         className="m-0 max-h-65 overflow-auto bg-panel p-2.5 font-mono text-mono leading-normal text-text outline-accent outline-offset-[-2px] focus-visible:outline-2"
       >

@@ -103,7 +103,23 @@ function useNamespace(): boolean {
 /** Вид контрактов (7.6): ленивая точка входа; строки читаются после загрузки пространства `contracts`. */
 export function ContractsScreen(props: ContractsScreenProps): ReactElement {
   const ready = useNamespace();
-  if (!ready) return <>{props.renderFrame({ trail: [], level: 'list', content: null })}</>;
+  // Без текста: ключ `contracts.loading` лежит в ещё не загруженном пространстве, а первые 150 мс место пустое (ux.md:208).
+  if (!ready)
+    return (
+      <>
+        {props.renderFrame({
+          trail: [],
+          level: 'list',
+          content: (
+            <div
+              data-testid="contracts-pending"
+              aria-busy="true"
+              className="min-h-0 flex-1 bg-canvas"
+            />
+          ),
+        })}
+      </>
+    );
   return <LoadedScreen {...props} />;
 }
 

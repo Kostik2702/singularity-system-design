@@ -184,6 +184,20 @@ describe('вид контрактов: загрузка и блокировка'
     expect(screen.getByTestId('contracts-view').dataset['phase']).toBe('loading');
   });
 
+  it('пространство переводов ещё не загружено: в рамке пустой контейнер aria-busy, ни текста, ни плейсхолдера', async () => {
+    const view = mount(newStore([...nodes], [...edges], 'loading'), sel);
+    // первый синхронный кадр: пространство `contracts` ещё не пришло
+    const pending = screen.getByTestId('contracts-pending');
+    expect(pending.getAttribute('aria-busy')).toBe('true');
+    expect(pending.textContent).toBe('');
+    expect(screen.queryByTestId('contracts-placeholder')).toBeNull();
+    expect(screen.queryByTestId('contracts-view')).toBeNull();
+    // после загрузки пространства прежний вид: контейнер фазы вместо пустого
+    await screen.findByTestId('contracts-view');
+    expect(screen.queryByTestId('contracts-pending')).toBeNull();
+    expect(view.container.querySelector('[aria-busy="true"]')).not.toBeNull();
+  });
+
   const blocks: Record<string, ContractsBlock> = {
     missing: { code: 'missing', path: 'schemas/a.contracts.json', expected: 12 },
     corrupt: {

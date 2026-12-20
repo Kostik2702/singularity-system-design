@@ -22,11 +22,19 @@ describe('CodeBlock', () => {
 
   it('pre в порядке табуляции и с ограничением высоты', () => {
     render(<CodeBlock caption="Body" code="x" codeLabel="Body code" />);
-    const pre = screen.getByLabelText('Body code');
+    const pre = screen.getByRole('region', { name: 'Body code' });
     expect(pre.tagName).toBe('PRE');
     expect(pre.tabIndex).toBe(0);
     expect(pre.className).toContain('max-h-65');
     expect(pre.className).toContain('overflow-auto');
+  });
+
+  it('без codeLabel pre не получает role=region и aria-label', () => {
+    render(<CodeBlock caption="Body" code="x" />);
+    expect(screen.queryByRole('region')).toBeNull();
+    const pre = document.querySelector('pre');
+    expect(pre?.hasAttribute('role')).toBe(false);
+    expect(pre?.hasAttribute('aria-label')).toBe(false);
   });
 
   it('кнопка копирования отдаёт текст обработчику', async () => {

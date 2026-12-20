@@ -103,7 +103,23 @@ export function ContractsBranch(props: ContractsBranchProps) {
   );
   return (
     <Suspense
-      fallback={<ContractsFrame {...props} parts={{ trail: [], level: 'list', content: null }} />}
+      fallback={
+        <ContractsFrame
+          {...props}
+          parts={{
+            trail: [],
+            level: 'list',
+            // the same empty busy region as the screen gives before its namespace is loaded; the feature cannot be imported here statically
+            content: (
+              <div
+                data-testid="contracts-pending"
+                aria-busy="true"
+                className="min-h-0 flex-1 bg-canvas"
+              />
+            ),
+          }}
+        />
+      }
     >
       <ContractsScreen
         store={store}
