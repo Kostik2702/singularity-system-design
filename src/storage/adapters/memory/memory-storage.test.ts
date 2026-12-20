@@ -807,6 +807,39 @@ describe('MemoryStorage: the changes of one path go in the order of the calls (S
     expect(await storage.readText('/w/c.json')).toBe('bytes');
   });
 
+  it('mkdir and removeEmptyDir with a double or trailing slash work on the normalised key, as for /work/p', async () => {
+    const storage = new MemoryStorage();
+    await storage.mkdir('/work//p');
+    await storage.mkdir('/work/p/');
+    expect((await storage.list('/work')).map((entry) => entry.name)).toEqual(['p']);
+    await storage.removeEmptyDir('/work/p/');
+    expect(await storage.exists('/work/p')).toBe(false);
+    await storage.mkdir('/work/p');
+    await storage.removeEmptyDir('/work//p');
+    expect(await storage.exists('/work/p')).toBe(false);
+  });
+
+  it('mkdir and removeEmptyDir queue behind a long write of the same path spelled with extra slashes', async () => {
+    const storage = await newStorage();
+    const [, made] = await Promise.all([
+      storage.writeText('/w/c.json', long),
+      codeOf(storage.mkdir('/w//c.json/')),
+    ]);
+    expect(made).toBe('already_exists');
+    const [, removed] = await Promise.all([
+      storage.writeText('/w/d.json', long),
+      codeOf(storage.removeEmptyDir('/w//d.json/')),
+    ]);
+    expect(removed).toBe('not_a_directory');
+  });
+
+  it('a read called right after a short write, without awaiting it, sees the new content', async () => {
+    const storage = await newStorage();
+    const write = storage.writeText('/w/s.txt', 'new');
+    expect(await storage.readText('/w/s.txt')).toBe('new');
+    await write;
+  });
+
   it('the bytes are copied at the call: a buffer the caller reuses after it does not change the write', async () => {
     const storage = await newStorage();
     const behind = bytesOf('abc');

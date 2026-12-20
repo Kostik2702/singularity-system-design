@@ -129,6 +129,11 @@ export class MemoryStorage implements StorageAdapter {
     return taken;
   }
 
+  /**
+   * Read guarantee (the same for `exists`, `readBytes`, `list`): a read called after a change of the same path was
+   * called sees that change, whether or not the caller awaited the change. A read with no change pending may lag
+   * by a microtask, so it is no proof that nothing was called before it.
+   */
   async readText(path: string): Promise<string> {
     this.record('readText', path);
     await this.pause();
@@ -172,6 +177,7 @@ export class MemoryStorage implements StorageAdapter {
     });
   }
 
+  /** Same read guarantee as `readText`: it sees a change called before it, awaited or not. */
   async exists(path: string): Promise<boolean> {
     this.record('exists', path);
     await this.pause();
@@ -348,7 +354,7 @@ export class MemoryStorage implements StorageAdapter {
     return `/${segmentsOf(path).join('/')}`;
   }
 
-  /** Waits for the changes of this path called before now; nothing is awaited (not even a turn) when none is pending. */
+  /** Waits for the changes of this path called before now; with none pending it awaits nothing itself (the read still takes its own microtasks). */
   private async afterChanges(path: string): Promise<void> {
     const pending = this.ordered.settled(this.key(path));
     if (pending !== undefined) await pending;

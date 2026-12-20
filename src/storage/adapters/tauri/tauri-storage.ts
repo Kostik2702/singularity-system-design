@@ -156,6 +156,8 @@ export function createTauriStorage(): StorageAdapter {
   const ordered = orderedByKey();
   const changing = <T>(path: string, task: () => Promise<T>): Promise<T> =>
     ordered(pathKey(path), task);
+  // Read guarantee (readText, readBytes, exists, list, fileId): a read called after a change of the same path was
+  // called sees that change, awaited or not; a read with no change pending may lag by a microtask.
   const afterChanges = async (path: string): Promise<void> => {
     const pending = ordered.settled(pathKey(path));
     if (pending !== undefined) await pending;

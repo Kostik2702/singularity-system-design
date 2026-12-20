@@ -543,6 +543,30 @@ describe('tauri storage: the changes of one path go in the order of the calls (S
     expect(await storage.exists('/work/c.json')).toBe(false);
   });
 
+  it('mkdir and removeEmptyDir with a double or trailing slash work on the normalised key, as for /work/p', async () => {
+    await storage.mkdir('/work//p');
+    await storage.mkdir('/work/p/');
+    expect(fake.names('/work')).toEqual(['p']);
+    await storage.removeEmptyDir('/work/p/');
+    expect(fake.names('/work')).toEqual([]);
+    await storage.mkdir('/work/p');
+    await storage.removeEmptyDir('/work//p');
+    expect(fake.names('/work')).toEqual([]);
+  });
+
+  it('mkdir and removeEmptyDir queue behind a long write of the same path spelled with extra slashes', async () => {
+    const [, made] = await Promise.all([
+      storage.writeText('/work/c.json', long),
+      codeOf(storage.mkdir('/work//c.json/')),
+    ]);
+    expect(made).toBe('already_exists');
+    const [, removed] = await Promise.all([
+      storage.writeText('/work/d.json', long),
+      codeOf(storage.removeEmptyDir('/work//d.json/')),
+    ]);
+    expect(removed).toBe('not_a_directory');
+  });
+
   it('paths that only look alike are not held back by each other', async () => {
     const order: string[] = [];
     const slow = storage.writeText('/work/a.json', long).then(() => order.push('a'));
