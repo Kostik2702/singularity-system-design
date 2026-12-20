@@ -1091,3 +1091,136 @@ describe('SSD-659: «Вверх»/«Вниз» переставляет стро
     expect(shape(store)).toEqual(['c2', 'c1']);
   });
 });
+
+describe('SSD-659 (тестер SSD-671): индекс соседа без id - его позиция в массиве связи', () => {
+  const store3 = (records: unknown[]) =>
+    newStore(
+      [node('a', 'client', 'A'), node('b', 'service', 'B')],
+      [edge('e1', 'http', 'a', 'b')],
+      { e1: records as Contract[] },
+    );
+  const shape = (s: EditorStore) =>
+    list(s).map((c) => (c === null || typeof c !== 'object' ? c : (c['id'] ?? 'obj-no-id')));
+  const press = async (
+    user: ReturnType<typeof userEvent.setup>,
+    at: number,
+    name: 'Move up' | 'Move down',
+  ) => {
+    const rows = await screen.findAllByTestId('contract-row');
+    await user.click(within(rows[at]!).getByRole('button', { name }));
+  };
+
+  it('T1 [c1,null,null,c2]: Up c2 дважды -> [c1,null,c2,null] -> [c1,c2,null,null]', async () => {
+    const user = userEvent.setup();
+    const store = store3([http('c1'), null, null, http('c2')]);
+    mount(store, sel);
+    await press(user, 3, 'Move up');
+    expect(shape(store)).toEqual(['c1', null, 'c2', null]);
+    await press(user, 2, 'Move up');
+    expect(shape(store)).toEqual(['c1', 'c2', null, null]);
+  });
+
+  it('T2 [c1,7,"s",bare,c2]: Up c2 x3, Down x1 - порядок и данные строк без id целы', async () => {
+    const user = userEvent.setup();
+    const bare = { form: 'http', method: 'GET', path: '/noid' };
+    const store = store3([http('c1'), 7, 's', bare, http('c2')]);
+    mount(store, sel);
+    await press(user, 4, 'Move up');
+    expect(shape(store)).toEqual(['c1', 7, 's', 'c2', 'obj-no-id']);
+    await press(user, 3, 'Move up');
+    expect(shape(store)).toEqual(['c1', 7, 'c2', 's', 'obj-no-id']);
+    await press(user, 2, 'Move up');
+    expect(shape(store)).toEqual(['c1', 'c2', 7, 's', 'obj-no-id']);
+    await press(user, 1, 'Move down');
+    expect(shape(store)).toEqual(['c1', 7, 'c2', 's', 'obj-no-id']);
+    expect(list(store)[4]).toEqual(bare);
+  });
+
+  it('T3 одна команда на нажатие: Undo возвращает байт-в-байт, Redo повторяет', async () => {
+    const user = userEvent.setup();
+    const store = store3([http('c1'), 0, http('c2')]);
+    mount(store, sel);
+    const before = JSON.stringify(docOf(store));
+    await press(user, 2, 'Move up');
+    const after = JSON.stringify(docOf(store));
+    expect(shape(store)).toEqual(['c1', 'c2', 0]);
+    act(() => store.getState().undo());
+    expect(JSON.stringify(docOf(store))).toBe(before);
+    expect(store.getState().canUndo).toBe(false);
+    act(() => store.getState().redo());
+    expect(JSON.stringify(docOf(store))).toBe(after);
+  });
+
+  it('T4 сосед с настоящим id "#2" идёт по ветке id: [null,#2,c1] Up c1 -> [null,c1,#2]', async () => {
+    const user = userEvent.setup();
+    const store = store3([null, http('#2'), http('c1')]);
+    mount(store, sel);
+    await press(user, 2, 'Move up');
+    expect(shape(store)).toEqual([null, 'c1', '#2']);
+  });
+
+  it('T5 сосед с настоящим id "#0": [c1,#0,null] Down c1 -> [#0,c1,null]', async () => {
+    const user = userEvent.setup();
+    const store = store3([http('c1'), http('#0'), null]);
+    mount(store, sel);
+    await press(user, 0, 'Move down');
+    expect(shape(store)).toEqual(['#0', 'c1', null]);
+  });
+
+  it('T6 после удаления индексы пересчитаны: [c1,null,c2,null,c3] Delete c1, Up c3 -> [null,c2,c3,null]', async () => {
+    const user = userEvent.setup();
+    const store = store3([http('c1'), null, http('c2'), null, http('c3')]);
+    mount(store, sel);
+    const rows = await screen.findAllByTestId('contract-row');
+    await user.click(within(rows[0]!).getByRole('button', { name: 'Delete contract' }));
+    expect(shape(store)).toEqual([null, 'c2', null, 'c3']);
+    await press(user, 3, 'Move up');
+    expect(shape(store)).toEqual([null, 'c2', 'c3', null]);
+  });
+
+  it('T7 [c1,null]: Down c1 -> [null,c1]; у c1 теперь только Up', async () => {
+    const user = userEvent.setup();
+    const store = store3([http('c1'), null]);
+    mount(store, sel);
+    await press(user, 0, 'Move down');
+    expect(shape(store)).toEqual([null, 'c1']);
+    const rows = await screen.findAllByTestId('contract-row');
+    const down = within(rows[1]!).getByRole('button', { name: 'Move down' }) as HTMLButtonElement;
+    const up = within(rows[1]!).getByRole('button', { name: 'Move up' }) as HTMLButtonElement;
+    expect(down.disabled).toBe(true);
+    expect(up.disabled).toBe(false);
+  });
+
+  it('N1 у строк без id нет кнопок Up/Down (контроль - у строки с id есть), данные не меняются', async () => {
+    const store = store3([null, 0, { form: 'http', path: '/x' }, http('c1')]);
+    mount(store, sel);
+    const rows = await screen.findAllByTestId('contract-row');
+    for (const i of [0, 1, 2])
+      for (const name of ['Move up', 'Move down'])
+        expect(within(rows[i]!).queryAllByRole('button', { name })).toHaveLength(0);
+    expect(within(rows[3]!).queryAllByRole('button', { name: 'Move up' })).toHaveLength(1);
+    expect(store.getState().canUndo).toBe(false);
+  });
+
+  it('Q1 очередь, группы не подряд [x1(soap), m1, null]: Down на x1 в группе «прочее» -> [m1,null,x1]', async () => {
+    const user = userEvent.setup();
+    const store = queueStore(
+      [
+        { id: 'x1', form: 'soap', title: 'Old' } as unknown as Contract,
+        message('m1', 'm1'),
+        null as never,
+      ],
+      [],
+    );
+    mount(store, sel);
+    const rows = await screen.findAllByTestId('contract-row');
+    const ix = rows.findIndex(
+      (r) =>
+        within(r).queryAllByRole('button', { name: 'Move down' }).length > 0 &&
+        r.textContent?.includes('Old'),
+    );
+    expect(ix).toBeGreaterThanOrEqual(0);
+    await user.click(within(rows[ix]!).getByRole('button', { name: 'Move down' }));
+    expect(shape(store)).toEqual(['m1', null, 'x1']);
+  });
+});
