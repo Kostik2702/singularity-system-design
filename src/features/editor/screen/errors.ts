@@ -21,7 +21,13 @@ export type Notice =
   /** The contracts file appeared after it was read: its copy lies at `path` (С-21). Shown once. */
   | { kind: 'contractsAside'; path: string }
   /** "Start over" of a corrupt or foreign file made its copy at `path` (С-21). Shown once. */
-  | { kind: 'contractsStartedOver'; path: string };
+  | { kind: 'contractsStartedOver'; path: string }
+  /** The reversal of an edge was refused: the contracts file at `path` could not be read (FR-138). */
+  | { kind: 'reverseBlocked'; path: string }
+  /** The reversal was refused: the contracts file was written by a newer version of the app. */
+  | { kind: 'reverseNewerVersion' }
+  /** The reversal was refused: the edge has a contract of a form this version does not know. */
+  | { kind: 'reverseUnknownForm' };
 
 export function noticeText(t: TFunction, notice: Notice): string {
   switch (notice.kind) {
@@ -41,6 +47,12 @@ export function noticeText(t: TFunction, notice: Notice): string {
       return t('editor.screen.alerts.contractsAside', { path: notice.path });
     case 'contractsStartedOver':
       return t('editor.screen.alerts.contractsStartedOver', { path: notice.path });
+    case 'reverseBlocked':
+      return t('editor.screen.alerts.reverseBlocked', { path: notice.path });
+    case 'reverseNewerVersion':
+      return t('editor.screen.alerts.reverseNewerVersion');
+    case 'reverseUnknownForm':
+      return t('editor.screen.alerts.reverseUnknownForm');
     case 'noteEdgesDropped':
       return t('editor.screen.alerts.noteEdgesDropped', { count: notice.count });
     case 'duplicateEdge':

@@ -21,6 +21,10 @@ export interface InspectorProps {
   onSelect(selection: EditorSelection): void;
   /** Возвращает связь к автомаршруту (один шаг истории); кнопка есть только у связи с изломами. */
   onResetBends?(id: string): void;
+  /**
+   * Разворачивает связь (один шаг истории). Возвращает промис, пока читаются контракты; без обработчика кнопки нет.
+   */
+  onReverseEdge?(id: string): Promise<void> | undefined;
   /** Whether and how the selection opens the contracts view; without it (or without `onOpenContracts`) the panel has no contracts entry. */
   entry?: InspectorEntry;
   /** The contracts of the open schema are blocked in this session: "!" on the entry. */
@@ -38,6 +42,7 @@ export function Inspector({
   onDelete,
   onSelect,
   onResetBends,
+  onReverseEdge,
   entry,
   contractsBlocked,
   onOpenContracts,
@@ -90,6 +95,7 @@ export function Inspector({
             onDelete={onDelete}
             onSelect={onSelect}
             onResetBends={onResetBends}
+            onReverseEdge={onReverseEdge}
             entry={entry}
             blocked={contractsBlocked}
             onOpenContracts={onOpenContracts}

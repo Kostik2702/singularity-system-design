@@ -1,4 +1,5 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { initI18n, setLanguage } from '../../../i18n';
 import type { SchemaEdge } from '../../../model';
@@ -111,5 +112,99 @@ describe('EdgePanel: the entry to the contracts', () => {
     draw({ entry });
     expect(screen.queryByTestId('contracts-entry')).toBeNull();
     expect(screen.getByTestId('inspector-type')).toBeTruthy();
+  });
+});
+
+describe('EdgePanel: the button "Reverse"', () => {
+  const nodes = [
+    { id: 'n1', type: 'client', name: 'A' },
+    { id: 'n2', type: 'service', name: 'B' },
+  ];
+  const loop: SchemaEdge = { id: 'e2', type: 'http', from: { node: 'n1' }, to: { node: 'n1' } };
+  const draw = (
+    extra: Partial<Parameters<typeof EdgePanel>[0]> = {},
+    shown: SchemaEdge = edge,
+    bends = true,
+  ) =>
+    render(
+      <EdgePanel
+        schema={{ nodes, edges: [shown], bends }}
+        edge={shown}
+        onUpdateEdge={vi.fn()}
+        onDelete={vi.fn()}
+        onSelect={vi.fn()}
+        onResetBends={vi.fn()}
+        {...extra}
+      />,
+    );
+  const button = () => screen.getByTestId('inspector-reverse');
+
+  it('is not there without a handler', () => {
+    draw();
+    expect(screen.queryByTestId('inspector-reverse')).toBeNull();
+  });
+
+  it('stands after "To" and before "Reset bends"; a click asks for the reversal of the edge', () => {
+    const onReverseEdge = vi.fn(() => undefined);
+    draw({ onReverseEdge });
+    expect(button().textContent).toBe('⇄ Reverse');
+    const following = Node.DOCUMENT_POSITION_FOLLOWING;
+    expect(
+      screen.getByTestId('inspector-to').compareDocumentPosition(button()) & following,
+    ).toBeTruthy();
+    expect(
+      button().compareDocumentPosition(screen.getByTestId('inspector-reset-bends')) & following,
+    ).toBeTruthy();
+    expect(button().getAttribute('aria-disabled')).toBeNull();
+    expect(button().getAttribute('aria-describedby')).toBeNull();
+    button().click();
+    expect(onReverseEdge).toHaveBeenCalledExactlyOnceWith('e1');
+  });
+
+  it('is written in Russian too', async () => {
+    await setLanguage('ru');
+    draw({ onReverseEdge: vi.fn() });
+    expect(button().textContent).toBe('⇄ Развернуть');
+    await setLanguage('en');
+  });
+
+  it('a loop: aria-disabled and not disabled, described by the hint, reached by Tab, a click does nothing', async () => {
+    const onReverseEdge = vi.fn();
+    draw({ onReverseEdge }, loop);
+    expect(button().getAttribute('aria-disabled')).toBe('true');
+    expect(button().hasAttribute('disabled')).toBe(false);
+    const hint = document.getElementById(button().getAttribute('aria-describedby') ?? '');
+    expect(hint?.textContent).toBe('A loop cannot be reversed: both ends are the same node.');
+    const user = userEvent.setup();
+    for (let i = 0; i < 20 && document.activeElement !== button(); i += 1) await user.tab();
+    expect(document.activeElement).toBe(button());
+    await user.click(button());
+    await user.keyboard('{Enter}');
+    expect(onReverseEdge).not.toHaveBeenCalled();
+  });
+
+  it('while the contracts are read: aria-busy and aria-disabled, no new text, a second click is ignored', async () => {
+    let finish: () => void = () => {};
+    const pending = new Promise<void>((resolve) => (finish = resolve));
+    const onReverseEdge = vi.fn(() => pending);
+    draw({ onReverseEdge });
+    await act(async () => button().click());
+    expect(button().getAttribute('aria-busy')).toBe('true');
+    expect(button().getAttribute('aria-disabled')).toBe('true');
+    expect(button().hasAttribute('disabled')).toBe(false);
+    expect(button().textContent).toBe('⇄ Reverse');
+    await act(async () => button().click());
+    expect(onReverseEdge).toHaveBeenCalledTimes(1);
+    await act(async () => finish());
+    expect(button().getAttribute('aria-busy')).toBeNull();
+    expect(button().getAttribute('aria-disabled')).toBeNull();
+    await act(async () => button().click());
+    expect(onReverseEdge).toHaveBeenCalledTimes(2);
+  });
+
+  it('a step done at once (nothing to wait for) never shows the busy state', async () => {
+    draw({ onReverseEdge: vi.fn(() => undefined) });
+    await act(async () => button().click());
+    expect(button().getAttribute('aria-busy')).toBeNull();
   });
 });

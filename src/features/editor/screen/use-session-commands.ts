@@ -1,13 +1,16 @@
-import { useCallback, useMemo, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, type RefObject } from 'react';
 import { DuplicateEdgeError, duplicateOfEdge, type CanvasApi, type Point } from '../../../canvas';
 import {
   createCommandRunner,
   deleteSelection,
   useEditor,
+  type ContractsPhase,
   type EditorSelection,
+  type EditorState,
 } from '../../../editor';
-import type { EdgePatch, ModelError, NodePatch } from '../../../model/ops';
+import { ModelError, type EdgePatch, type NodePatch } from '../../../model/ops';
 import { addNodeCommand } from './add-node';
+import type { Notice } from './errors';
 import type { EditorSession, Session } from './use-editor-session';
 
 export interface SessionCommandsInput {
@@ -90,6 +93,55 @@ export function useSessionCommands({
     },
     [send, store, report],
   );
+  // A second click while the contracts are read changes nothing; a result after the sheet is gone is not told.
+  const reversing = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  /**
+   * The reversal of an edge (FR-138). The store does not believe the index: whatever the edge says, a phase of the
+   * contracts that is not `ready` is read first (3.5). Settled at once (undefined) when the document is held, else
+   * a promise for the time of the read.
+   */
+  const reverseEdge = useCallback(
+    (id: string): Promise<void> | undefined => {
+      if (reversing.current) return undefined;
+      const step = (phase: ContractsPhase) => {
+        const refusal = reversalRefusal(store.getState().dispatch, phase, id);
+        if (refusal !== null) {
+          report(refusal);
+          return;
+        }
+        const twin = duplicateOfEdge(store.getState().schema, id);
+        if (twin !== null) report({ kind: 'duplicateEdgeRetyped', ...twin });
+      };
+      const phase = store.getState().contracts;
+      if (phase.kind === 'ready') {
+        step(phase);
+        return undefined;
+      }
+      reversing.current = true;
+      return session.contracts
+        .withContracts(step)
+        .then((done) => {
+          // no result: the chunk of the contracts did not come, or the session is gone and the notice would be a stranger's
+          if (done === null && mounted.current) {
+            report({
+              kind: 'rejected',
+              error: new ModelError('contracts_unavailable', 'The contracts are not loaded'),
+            });
+          }
+        })
+        .finally(() => {
+          reversing.current = false;
+        });
+    },
+    [store, session.contracts, report],
+  );
   const resetBends = useCallback(
     (id: string) => void send({ type: 'setEdgeWaypoints', id, waypoints: [] }),
     [send],
@@ -111,8 +163,27 @@ export function useSessionCommands({
     addNode,
     updateNode,
     updateEdge,
+    reverseEdge,
     resetBends,
     deleteTarget,
     selectTarget,
   };
+}
+
+/** Why the reversal of the edge `id` did not happen, as a notice; null when it did. A refusal changes nothing. */
+function reversalRefusal(
+  dispatch: EditorState['dispatch'],
+  phase: ContractsPhase,
+  id: string,
+): Notice | null {
+  if (phase.kind === 'blocked') {
+    return phase.block.code === 'newer_version'
+      ? { kind: 'reverseNewerVersion' }
+      : { kind: 'reverseBlocked', path: phase.block.path };
+  }
+  const result = dispatch({ type: 'reverseEdge', id });
+  if (result.ok) return null;
+  return result.error.code === 'unknown_form'
+    ? { kind: 'reverseUnknownForm' }
+    : { kind: 'rejected', error: result.error };
 }

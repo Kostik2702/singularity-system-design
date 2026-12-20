@@ -1,3 +1,4 @@
+import { useId, useState } from 'react';
 import { useTranslation } from '../../../i18n';
 import type { EditorSelection } from '../../../editor';
 import type { ContractSelection } from '../../../model';
@@ -20,6 +21,7 @@ export function EdgePanel({
   onDelete,
   onSelect,
   onResetBends,
+  onReverseEdge,
   entry,
   blocked,
   onOpenContracts,
@@ -30,12 +32,24 @@ export function EdgePanel({
   onDelete(selection: EditorSelection): void;
   onSelect(selection: EditorSelection): void;
   onResetBends?(id: string): void;
+  /** Undefined: the step is done; a promise: the contracts are being read, the button waits for it. */
+  onReverseEdge?(id: string): Promise<void> | undefined;
   entry?: InspectorEntry;
   blocked?: EntryBlocked;
   onOpenContracts?(selection: ContractSelection): void;
 }) {
   const { t } = useTranslation();
   const def = getEdgeType(edge.type);
+  const loop = edge.from.node === edge.to.node;
+  const [reversing, setReversing] = useState(false);
+  const loopHintId = useId();
+  const reverse = () => {
+    if (loop || reversing) return;
+    const pending = onReverseEdge?.(edge.id);
+    if (pending === undefined) return;
+    setReversing(true);
+    void pending.finally(() => setReversing(false));
+  };
   return (
     <>
       <Header
@@ -94,6 +108,30 @@ export function EdgePanel({
         nodeId={edge.to.node}
         onSelect={onSelect}
       />
+      {onReverseEdge ? (
+        <>
+          {/* aria-disabled and not disabled: a button that cannot act still takes the focus and is read out */}
+          <Button
+            data-testid="inspector-reverse"
+            aria-disabled={loop || reversing ? true : undefined}
+            aria-busy={reversing ? true : undefined}
+            aria-describedby={loop ? loopHintId : undefined}
+            className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+            onClick={reverse}
+          >
+            {t('editor.inspector.reverseEdge')}
+          </Button>
+          {loop ? (
+            <p
+              id={loopHintId}
+              data-testid="inspector-reverse-loop"
+              className="text-caption text-muted"
+            >
+              {t('editor.inspector.reverseLoop')}
+            </p>
+          ) : null}
+        </>
+      ) : null}
       {schema.bends === true && onResetBends ? (
         <Button data-testid="inspector-reset-bends" onClick={() => onResetBends(edge.id)}>
           {t('editor.inspector.resetBends')}

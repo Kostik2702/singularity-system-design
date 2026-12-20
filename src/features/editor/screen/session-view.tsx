@@ -404,6 +404,7 @@ function SchemaBranch({
           onUpdateNode={commands.updateNode}
           onUpdateEdge={commands.updateEdge}
           onResetBends={commands.resetBends}
+          onReverseEdge={commands.reverseEdge}
           onDelete={commands.deleteTarget}
           onSelect={commands.selectTarget}
           onOpenContracts={openContracts}
