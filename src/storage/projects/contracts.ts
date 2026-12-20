@@ -2,7 +2,7 @@ import { emptyContractsFile } from '../../model';
 import type { ContractsFile } from '../../model';
 import type { StorageAdapter } from '../adapter';
 import { parseContractsFile, serializeContracts, serializeContractsSliced } from '../serialization';
-import { timestamp, touched, writeManifest } from './manifest';
+import { timestamp, touched, withDiskEntries, writeManifest } from './manifest';
 import { attempt, fail, fromFormat, ok } from './result';
 import {
   SCHEMA_EXTENSION,
@@ -129,6 +129,26 @@ function placeOf(
     });
   }
   return ok({ file, path });
+}
+
+/**
+ * The place of C for a write, once `placeOf` passed on the manifest in memory. That manifest can lag behind
+ * `project.json`: an entry another writer added since the project was read may hold the very path of C. So the entries
+ * added on disk are counted too and the place is worked out again (a merge only adds entries, so a conflict found in
+ * memory stands whatever the disk holds, and is refused earlier, before anything is read). The project in memory is not
+ * changed here (`writeManifest` merges it). A `project.json` that cannot be read or parsed is not counted: the check
+ * goes by the memory, as `writeManifest` does.
+ */
+async function placeWithDiskEntries(
+  adapter: StorageAdapter,
+  project: Project,
+  schemaId: string,
+  inMemory: Place,
+): Promise<ProjectResult<Place>> {
+  const manifest = await withDiskEntries(adapter, project.dir, project.manifest);
+  return manifest === project.manifest
+    ? ok(inMemory)
+    : placeOf(adapter, { ...project, manifest }, schemaId);
 }
 
 /** The text of a file, or null when it is not there. */
@@ -301,7 +321,9 @@ function newerVersion(
 /**
  * Writes the contracts file of the schema, then `updatedAt` of the schema and of the project in `project.json`.
  * All under the project's write queue. The contracts path is checked first (`contracts_path_conflict`), then the
- * document (`schema_mismatch` when `doc.schemaId` is not `schemaId`): no read, no write. With a base other than
+ * document (`schema_mismatch` when `doc.schemaId` is not `schemaId`): no read, no write. Only then `project.json` is
+ * read for the entries added on disk since the project was read, and the path is checked against them too
+ * (`placeWithDiskEntries`; the project in memory is not changed). With a base other than
  * `ours` the disk is compared with the base before the write: a file that appeared (`absent`) or changed owner
  * (`leftover`) is copied next to the contracts file first (`aside` is the copy's path), and when the copy fails
  * nothing is written and the error is returned (3.2.5 item 3, С-21). A file of a newer version that appeared is
@@ -320,12 +342,18 @@ export function saveContracts(
   options?: ContractsWriteOptions,
 ): Promise<Saved> {
   return enqueueWrite<Saved>(adapter, project.dir, async () => {
-    const place = placeOf(adapter, project, schemaId);
-    if (!place.ok) return notWritten(place.error);
-    const { file, path } = place.value;
+    const inMemory = placeOf(adapter, project, schemaId);
+    if (!inMemory.ok) return notWritten(inMemory.error);
     // another schema's document under this schema's path would replace its contracts
     if (doc.schemaId !== schemaId)
-      return notWritten({ code: 'schema_mismatch', path, schemaId: doc.schemaId });
+      return notWritten({
+        code: 'schema_mismatch',
+        path: inMemory.value.path,
+        schemaId: doc.schemaId,
+      });
+    const place = await placeWithDiskEntries(adapter, project, schemaId, inMemory.value);
+    if (!place.ok) return notWritten(place.error);
+    const { file, path } = place.value;
 
     let aside: string | null = null;
     if (base.kind !== 'ours') {
@@ -374,7 +402,9 @@ export function setAsideContracts(
   options?: ContractsWriteOptions,
 ): Promise<SetAside> {
   return enqueueWrite<SetAside>(adapter, project.dir, async () => {
-    const place = placeOf(adapter, project, schemaId);
+    const inMemory = placeOf(adapter, project, schemaId);
+    if (!inMemory.ok) return notWritten(inMemory.error);
+    const place = await placeWithDiskEntries(adapter, project, schemaId, inMemory.value);
     if (!place.ok) return notWritten(place.error);
     const { file, path } = place.value;
 

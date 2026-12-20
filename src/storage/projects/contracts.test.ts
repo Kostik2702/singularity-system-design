@@ -56,6 +56,10 @@ const textOf = (doc: ContractsFile): string => serializeContracts(doc);
 const put = (storage: StorageAdapter, path: string, text: string): Promise<void> =>
   storage.writeText(path, text);
 
+/** The check of a write against the entries on disk reads `project.json` (SSD-678); the rest of the log is what a test looks at. */
+const withoutManifestRead = (storage: ScriptedStorage): ScriptedStorage['log'] =>
+  storage.log.filter((c) => !(c.op === 'readText' && c.path === `${DIR}/project.json`));
+
 const names = async (storage: StorageAdapter, dir = SCHEMAS): Promise<string[]> =>
   (await storage.list(dir)).map((entry) => entry.name);
 
@@ -642,7 +646,7 @@ describe('saveContracts', () => {
         await saveContracts(storage, project, schema.id, docOf(schema.id), base, at(T1)),
       );
       expect(error).toMatchObject({ code: 'newer_version', path: cPath });
-      expect(storage.log.filter((c) => c.op !== 'readBytes')).toEqual([]);
+      expect(withoutManifestRead(storage).filter((c) => c.op !== 'readBytes')).toEqual([]);
       expect(await storage.readText(cPath)).toBe(newer);
       expect(await names(storage)).toEqual(['orders.contracts.json', 'orders.json']);
       expect(await storage.readText(`${DIR}/project.json`)).toBe(manifest);
@@ -1449,5 +1453,104 @@ describe('reuseAside is accepted only for a copy of the contracts file of this s
       later(nestedCopy),
     );
     expect(right).toMatchObject({ ok: true, value: { aside: nestedCopy } });
+  });
+});
+
+describe('a write of C counts the entries another writer added to project.json (SSD-678)', () => {
+  const MANIFEST = `${DIR}/project.json`;
+
+  /** The entry `entry` appears in `project.json` on disk, while `project` in memory does not know it. */
+  async function addOnDisk(
+    storage: StorageAdapter,
+    entry: { id: string; file: string; name: string },
+  ): Promise<string> {
+    const manifest = JSON.parse(await storage.readText(MANIFEST)) as { schemas: unknown[] };
+    manifest.schemas.push(entry);
+    await storage.writeText(MANIFEST, JSON.stringify(manifest));
+    return storage.readText(MANIFEST);
+  }
+
+  const attempts = {
+    'saveContracts, base ours': (f: Fixture) =>
+      saveContracts(f.storage, f.project, f.schema.id, docOf(f.schema.id, { e_2: [] }), {
+        kind: 'ours',
+      }),
+    'saveContracts, base absent': (f: Fixture) =>
+      saveContracts(f.storage, f.project, f.schema.id, docOf(f.schema.id), { kind: 'absent' }),
+    setAsideContracts: (f: Fixture) => setAsideContracts(f.storage, f.project, f.schema.id),
+  };
+
+  describe.each([
+    ['schemas/orders.contracts.json', undefined],
+    ['schemas/Orders.Contracts.JSON', undefined],
+    ['schemas/orders', 'contracts'],
+  ] as const)('the added entry has the file %s', (file, clash) => {
+    it.each(Object.entries(attempts))(
+      '%s: refused at the first call, the files stay as they are',
+      async (_name, run) => {
+        const fixture = await setup();
+        const { storage, cPath } = fixture;
+        const cBytes = textOf(docOf(fixture.schema.id));
+        await put(storage, cPath, cBytes);
+        const manifestBefore = await addOnDisk(storage, { id: 'sch_ext', file, name: 'Ext' });
+        const memoryBefore = JSON.stringify(fixture.project);
+        storage.log.length = 0;
+
+        const result = await run(fixture);
+
+        const error = errorOf(result as ProjectResult<unknown> & { ok: false });
+        expect(error).toMatchObject({
+          code: 'contracts_path_conflict',
+          path: cPath,
+          ownerName: 'Ext',
+          ownerId: 'sch_ext',
+        });
+        if (clash === undefined) expect(error).not.toHaveProperty('clash');
+        else expect(error).toHaveProperty('clash', clash);
+        expect(result).toMatchObject({ ok: false, written: false, aside: null });
+        expect(storage.log.filter((c) => c.op !== 'readText')).toEqual([]);
+        expect(await storage.readText(cPath)).toBe(cBytes);
+        expect(await storage.readText(MANIFEST)).toBe(manifestBefore);
+        expect(await names(storage)).toEqual(['orders.contracts.json', 'orders.json']);
+        expect(JSON.stringify(fixture.project)).toBe(memoryBefore);
+      },
+    );
+  });
+
+  it('control: an added entry of another path does not stop the write, and the stamp brings it in', async () => {
+    const fixture = await setup();
+    const { storage, project, schema, cPath } = fixture;
+    await addOnDisk(storage, { id: 'sch_ext', file: 'schemas/ext.json', name: 'Ext' });
+    const doc = docOf(schema.id, { e_2: [] });
+    const saved = unwrap(await saveContracts(storage, project, schema.id, doc, { kind: 'absent' }));
+    expect(await storage.readText(cPath)).toBe(textOf(doc));
+    expect(saved.project.manifest.schemas.map((s) => s.id)).toEqual([schema.id, 'sch_ext']);
+  });
+
+  it('control: no outside change, the write passes as before', async () => {
+    const { storage, project, schema, cPath } = await setup();
+    const doc = docOf(schema.id);
+    unwrap(await saveContracts(storage, project, schema.id, doc, { kind: 'absent' }));
+    expect(await storage.readText(cPath)).toBe(textOf(doc));
+  });
+
+  it.each(['{не json', '', '{"formatVersion":1,"id":"prj_1","name":"P"}'])(
+    'a project.json on disk that cannot be read as a manifest (%j): the check goes by the memory, the write passes',
+    async (garbage) => {
+      const { storage, project, schema, cPath } = await setup();
+      await storage.writeText(MANIFEST, garbage);
+      const doc = docOf(schema.id);
+      unwrap(await saveContracts(storage, project, schema.id, doc, { kind: 'absent' }));
+      expect(await storage.readText(cPath)).toBe(textOf(doc));
+    },
+  );
+
+  it('a project.json that fails to read: the check goes by the memory, the write passes', async () => {
+    const { storage, project, schema, cPath } = await setup();
+    storage.failOn('readText', MANIFEST);
+    const doc = docOf(schema.id);
+    const saved = await saveContracts(storage, project, schema.id, doc, { kind: 'absent' });
+    expect(saved.ok || saved.written).toBe(true);
+    expect(await storage.readText(cPath)).toBe(textOf(doc));
   });
 });
