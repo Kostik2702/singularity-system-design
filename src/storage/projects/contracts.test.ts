@@ -1515,7 +1515,7 @@ describe('a write of C counts the entries another writer added to project.json (
           expect(error).toHaveProperty('ownerFile', file);
         }
         expect(result).toMatchObject({ ok: false, written: false, aside: null });
-        expect(storage.log.filter((c) => c.op !== 'readText')).toEqual([]);
+        expect(withoutManifestRead(storage)).toEqual([]);
         expect(await storage.readText(cPath)).toBe(cBytes);
         expect(await storage.readText(MANIFEST)).toBe(manifestBefore);
         expect(await names(storage)).toEqual(['orders.contracts.json', 'orders.json']);
