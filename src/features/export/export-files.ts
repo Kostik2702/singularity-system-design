@@ -51,13 +51,13 @@ export type ContractsReadFailure =
  * folder or a file in it; `render`: the picture.
  */
 export class ExportError extends Error {
-  readonly kind: 'read' | 'write' | 'render';
+  readonly kind: 'read' | 'write' | 'render' | 'load';
   readonly path: string;
   /** Only for `read`: the contracts file of this schema was not read; the dialog words it by reason and name. */
   readonly contracts?: { reason: ContractsReadFailure; schemaName: string };
 
   constructor(
-    kind: 'read' | 'write' | 'render',
+    kind: 'read' | 'write' | 'render' | 'load',
     path: string,
     cause?: unknown,
     contracts?: { reason: ContractsReadFailure; schemaName: string },
@@ -169,6 +169,15 @@ async function readContractsOf(
   return promised ? { ok: false, error: { code: 'not_found', path } } : { ok: true, value: null };
 }
 
+/** Loads the strings of the contracts view; a chunk that does not come is an `ExportError` of kind `load`. */
+async function contractsNamespaceOrFail(path: string): Promise<void> {
+  try {
+    await ensureContractsNamespace();
+  } catch (cause) {
+    throw new ExportError('load', path, cause);
+  }
+}
+
 /** The contracts of the schema, or the `ExportError` that says which file was not read and why (В-6). */
 async function contractsOrFail(
   read: () => Promise<ProjectResult<ContractsFile | null>>,
@@ -183,12 +192,12 @@ async function contractsOrFail(
   } catch (cause) {
     // a chunk of the storage that does not come is an error of the read, like any other
     const path = storage.join(project.dir, contractsFileOf(entry.file));
-    await ensureContractsNamespace();
+    await contractsNamespaceOrFail(path);
     throw new ExportError('read', path, cause, { reason: 'io', schemaName });
   }
   if (result.ok) return result.value;
   // the dialog words a failed read in the `contracts` namespace, which the export no longer loads up front
-  await ensureContractsNamespace();
+  await contractsNamespaceOrFail(result.error.path);
   throw new ExportError('read', result.error.path, undefined, {
     reason: readFailureOf(result.error.code),
     schemaName,
@@ -250,12 +259,18 @@ async function exportMarkdown(request: ExportRequest): Promise<string[]> {
   let renderer: ContractsMarkdownRenderer | undefined;
   const rendererOnce = async (): Promise<ContractsMarkdownRenderer> => {
     if (renderer === undefined) {
-      const [{ createContractsMarkdown }, { contractsMarkdownLabels }] = await Promise.all([
-        import('../../export/contracts'),
-        import('./contracts-labels'),
-        ensureContractsNamespace(),
-      ]);
-      renderer = createContractsMarkdown(contractsMarkdownLabels());
+      let loaded;
+      try {
+        loaded = await Promise.all([
+          import('../../export/contracts'),
+          import('./contracts-labels'),
+          ensureContractsNamespace(),
+        ]);
+      } catch (cause) {
+        // nothing is cached on a failure, so the next export tries the chunks again
+        throw new ExportError('load', folder, cause);
+      }
+      renderer = loaded[0].createContractsMarkdown(loaded[1].contractsMarkdownLabels());
     }
     return renderer;
   };

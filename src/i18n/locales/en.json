@@ -204,7 +204,8 @@
     "run": "Export",
     "result": {
       "success": "Export complete: {{path}}",
-      "failure": "Export failed."
+      "failure": "Export failed.",
+      "loadFailed": "Part of the app needed to write the contracts did not load. No files were written. Try again; if it keeps failing, close the app and open it again."
     },
     "markdown": {
       "nodes": "Nodes",

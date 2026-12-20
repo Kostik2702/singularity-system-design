@@ -1,5 +1,8 @@
 import { useState, type ReactNode } from 'react';
+import type { TFunction } from 'i18next';
+import { projectErrorText } from '../app-context';
 import type { ContractsBlock, CorruptReason } from '../../editor';
+import type { ProjectError } from '../../storage/projects';
 import { Button } from '../../ui/components/button';
 import { Dialog, DialogClose } from '../../ui/components/dialog';
 import { Notice } from '../../ui/components/notice';
@@ -34,6 +37,11 @@ function withPath(text: string, path: string): ReactNode {
   ));
 }
 
+/** Тексты ошибок проекта лежат в основном пространстве, а не в `contracts`. */
+const mainT = (t: T): TFunction =>
+  ((key: string, options?: Record<string, unknown>) =>
+    t(key, { ...options, ns: 'translation' })) as unknown as TFunction;
+
 /** Переведённая причина повреждения; без причины - undefined. Корень файла - текст без скобок. */
 function corruptReasonText(reason: CorruptReason | undefined, t: T): string | undefined {
   if (reason === undefined) return undefined;
@@ -49,6 +57,7 @@ export function BlockedPanel({
   ownerName,
   retrying,
   startFailed,
+  startRefusal,
   t,
   onRetry,
   onStartOver,
@@ -60,6 +69,8 @@ export function BlockedPanel({
   ownerName: string | undefined;
   retrying: boolean;
   startFailed: boolean;
+  /** Отказ «Начать заново» из-за нечитаемого project.json: вместо общей фразы - его причина (SSD-715). */
+  startRefusal?: ProjectError | null;
   t: T;
   onRetry: () => void;
   onStartOver: () => Promise<void>;
@@ -157,7 +168,12 @@ export function BlockedPanel({
         {block.code === 'newer_version' ? null : <p className="m-0">{t('blocked.unchanged')}</p>}
         {startFailed ? (
           <Notice view="inline" tone="danger">
-            {withPath(t('startOver.failed', { path: SENTINEL }), block.path)}
+            {startRefusal != null
+              ? withPath(
+                  projectErrorText(mainT(t), { ...startRefusal, path: SENTINEL }, 'write'),
+                  startRefusal.path,
+                )
+              : withPath(t('startOver.failed', { path: SENTINEL }), block.path)}
           </Notice>
         ) : null}
       </div>

@@ -35,7 +35,8 @@ export interface SessionContracts {
    * queue of the project, then the phase is `ready` with an empty document (outside the history). The result
    * is `{ copy }`, the path of the copy of the file that was there (`null` when there was none). `null` when
    * it was refused (the session is gone, another start is running, the phase is not blocked) or failed before
-   * the empty file was written: the phase and the disk are as they were. When only the stamp in `project.json`
+   * the empty file was written: the phase and the disk are as they were. A refusal because `project.json` is
+   * unreadable (`manifest_unreadable`) rejects with a `ProjectOpError` carrying it. When only the stamp in `project.json`
    * failed, the disk is already changed (the empty file and the copy lie there): the start counts as done and
    * the stamp is made by the next write of the project.
    */
@@ -230,6 +231,9 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
         doc = emptyContractsFile(schemaId);
       } else {
         if (seen.failure?.aside) pendingAside = seen.failure.aside;
+        // an unreadable project.json is not "the folder is not writable": the screen tells the reason (SSD-715)
+        if (seen.failure?.error.code === 'manifest_unreadable')
+          throw new ProjectOpError(seen.failure.error);
         return null;
       }
       base = { kind: 'ours' };

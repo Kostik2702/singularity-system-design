@@ -14,9 +14,22 @@ import { fakeAppContext, fakeUpdateSettings } from '../app-context/test-support'
 import type { SheetJob, SheetRenderer } from './export-files';
 import { ExportDialog } from './index';
 
+const nsFailure = vi.hoisted(() => ({ on: false }));
+vi.mock('../../i18n', async (original) => {
+  const actual = await original<typeof import('../../i18n')>();
+  return {
+    ...actual,
+    ensureContractsNamespace: () =>
+      nsFailure.on ? Promise.reject(new Error('chunk')) : actual.ensureContractsNamespace(),
+  };
+});
+
 const ROOT = '/projects';
 
-beforeEach(() => initI18n('en'));
+beforeEach(() => {
+  nsFailure.on = false;
+  return initI18n('en');
+});
 afterEach(cleanup);
 
 const fakeRenderer: SheetRenderer = {
@@ -571,5 +584,68 @@ describe('ExportDialog layout', () => {
     expect(path.parentElement).toBe(row);
     expect(button.parentElement).toBe(row);
     expect(path.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
+describe('ExportDialog when a part of the app does not load (SSD-566)', () => {
+  const withContract = async () => ({
+    ok: true as const,
+    value: {
+      formatVersion: 1 as const,
+      schemaId: 'x',
+      edges: {
+        [sampleSchema().edges[0]?.id ?? '']: [{ id: 'c1', form: 'generic' as const, title: 'T' }],
+      },
+    },
+  });
+  const unreadable = async () => ({
+    ok: false as const,
+    error: { code: 'corrupt' as const, path: '/p/x.contracts.json' },
+  });
+
+  const TEXT = {
+    en: 'Export failed. Part of the app needed to write the contracts did not load. No files were written. Try again; if it keeps failing, close the app and open it again.',
+    ru: 'Не удалось выполнить экспорт. Не загрузилась часть приложения, нужная для записи контрактов. Файлы не записаны. Попробуйте ещё раз; если не получится, закройте приложение и откройте его снова.',
+    uk: 'Не вдалося виконати експорт. Не завантажилася частина застосунку, потрібна для запису контрактів. Файли не записано. Спробуйте ще раз; якщо не вийде, закрийте застосунок і відкрийте його знову.',
+  } as const;
+
+  it.each(['en', 'ru', 'uk'] as const)(
+    'a strings chunk that fails while rendering says so in %s, writes nothing, and a retry succeeds',
+    async (lng) => {
+      await initI18n(lng);
+      nsFailure.on = true;
+      const { storage, user, dir, onClose } = await setup({ readContracts: withContract });
+      await user.click(screen.getByTestId('export-run'));
+      expect((await screen.findByTestId('export-error')).textContent).toBe(TEXT[lng]);
+      expect(await storage.exists(dir)).toBe(false);
+      expect(onClose).not.toHaveBeenCalled();
+
+      nsFailure.on = false;
+      await user.click(screen.getByTestId('export-run'));
+      await screen.findByTestId('export-success');
+      expect(screen.queryByTestId('export-error')).toBeNull();
+    },
+  );
+
+  it('a strings chunk that fails while wording a read failure gives the same text', async () => {
+    nsFailure.on = true;
+    const { storage, user, dir } = await setup({ readContracts: unreadable });
+    await user.click(screen.getByTestId('export-run'));
+    expect((await screen.findByTestId('export-error')).textContent).toBe(TEXT.en);
+    expect(await storage.exists(dir)).toBe(false);
+  });
+
+  it('a drawing failure stays the bare failure text', async () => {
+    nsFailure.on = true;
+    const renderer: SheetRenderer = {
+      png: async () => {
+        throw new Error('boom');
+      },
+      svg: async () => '',
+    };
+    const { user } = await setup({ renderer });
+    await user.click(screen.getByTestId('export-format-png'));
+    await user.click(screen.getByTestId('export-run'));
+    expect((await screen.findByTestId('export-error')).textContent).toBe('Export failed.');
   });
 });

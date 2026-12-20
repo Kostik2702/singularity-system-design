@@ -205,3 +205,41 @@ describe.each([
     expect(showConflict(SHARED, false).text).toContain('sch_b');
   });
 });
+
+describe('SSD-715: строка сбоя «Начать заново»', () => {
+  const panel = (startRefusal?: { code: 'manifest_unreadable'; reason: 'io'; path: string }) => {
+    const t = ((key: string, options?: Record<string, unknown>) =>
+      i18n.t(key, { ns: 'contracts', ...options } as never)) as unknown as T;
+    const block = { code: 'corrupt', path: 'schemas/a.contracts.json' } as ContractsBlock;
+    return render(
+      <BlockedPanel
+        block={block}
+        schemaName="A"
+        ownerName={undefined}
+        retrying={false}
+        startFailed
+        startRefusal={startRefusal}
+        t={t}
+        onRetry={vi.fn()}
+        onStartOver={vi.fn()}
+        onExit={vi.fn()}
+      />,
+    ).container.textContent;
+  };
+
+  it('отказ project.json: текст причины с путём, без «Could not start over»', async () => {
+    await setLanguage('en');
+    const text = panel({ code: 'manifest_unreadable', reason: 'io', path: 'p/project.json' });
+    expect(text).toContain(
+      'project.json could not be read, so it was not overwritten. Your changes are still open in the app. Check that the file is in place and readable, then save again. File: p/project.json',
+    );
+    expect(text).not.toContain('Could not start over');
+  });
+
+  it('без отказа project.json: прежняя фраза с путём файла контрактов', async () => {
+    await setLanguage('en');
+    expect(panel()).toContain(
+      'Could not start over: check that the folder is writable. File: schemas/a.contracts.json. The contracts file has not been changed.',
+    );
+  });
+});

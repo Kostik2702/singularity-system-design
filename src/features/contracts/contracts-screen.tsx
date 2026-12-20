@@ -7,7 +7,9 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
+import { ProjectOpError } from '../app-context';
 import type { ContractsBlock } from '../../editor';
+import type { ProjectError } from '../../storage/projects';
 import { ensureContractsNamespace } from '../../i18n';
 import type { ContractFormKey } from '../../model';
 import { getEdgeType } from '../../model/registry';
@@ -180,6 +182,7 @@ function LoadedScreen({
 
   const [retryFrom, setRetryFrom] = useState<{ block: ContractsBlock | null } | null>(null);
   const [startFailed, setStartFailed] = useState(false);
+  const [startRefusal, setStartRefusal] = useState<ProjectError | null>(null);
   const [lastBlock, setLastBlock] = useState<ContractsBlock | null>(block);
   if (block !== null && block !== lastBlock) setLastBlock(block);
   const retrying =
@@ -373,7 +376,17 @@ function LoadedScreen({
   };
   const doStartOver = async () => {
     setStartFailed(false);
-    const done = await onStartOver();
+    setStartRefusal(null);
+    let done: Awaited<ReturnType<typeof onStartOver>>;
+    try {
+      done = await onStartOver();
+    } catch (error) {
+      // project.json is unreadable: the refusal's own text instead of "check the folder" (SSD-715)
+      if (!(error instanceof ProjectOpError) || error.projectError.code !== 'manifest_unreadable')
+        throw error;
+      setStartRefusal(error.projectError);
+      done = null;
+    }
     if (done !== null) {
       announce(t('announce.startedOver'));
       requestFocus({ k: 'first' });
@@ -421,6 +434,7 @@ function LoadedScreen({
           }
           retrying={retrying}
           startFailed={startFailed}
+          startRefusal={startRefusal}
           t={t}
           onRetry={doRetry}
           onStartOver={doStartOver}

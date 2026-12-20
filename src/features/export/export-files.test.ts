@@ -225,3 +225,52 @@ describe('the contracts modules of the Markdown export (NFR-08)', () => {
     expect(await storage.readText(other[1]!)).toBe(reference);
   });
 });
+
+describe('a chunk of the contracts export that does not load (SSD-566)', () => {
+  afterEach(() => {
+    vi.doUnmock('./contracts-labels');
+    vi.resetModules();
+  });
+
+  it('is an ExportError of kind load, writes nothing, and the next export loads again', async () => {
+    vi.resetModules();
+    let failing = true;
+    vi.doMock('./contracts-labels', async (original) => {
+      if (failing) throw new Error('chunk failed');
+      return original();
+    });
+    const { runExport: run, ExportError } = await import('./export-files');
+    const storage = new MemoryStorage();
+    const schema = sampleSchema();
+    schema.id = 'sch_1';
+    const request = {
+      storage,
+      project: { dir: '/p', manifest: manifest(['schemas/chat.json']) },
+      schema,
+      scope: 'currentDiagram' as const,
+      format: 'markdown' as const,
+      folder: '/out',
+      labels: LABELS,
+      renderer,
+      readContracts: async () => ({
+        ok: true as const,
+        value: {
+          formatVersion: 1 as const,
+          schemaId: 'sch_1',
+          edges: {
+            [schema.edges[0]?.id ?? '']: [{ id: 'c', form: 'generic' as const, title: 'T' }],
+          },
+        },
+      }),
+    };
+    const failure = await run(request).catch((e: unknown) => e);
+    expect(failure).toBeInstanceOf(ExportError);
+    expect((failure as InstanceType<typeof ExportError>).kind).toBe('load');
+    expect(await storage.exists('/out')).toBe(false);
+
+    failing = false;
+    const written = await run(request);
+    expect(written).toHaveLength(1);
+    expect(await storage.readText(written[0]!)).toContain('## Contracts');
+  });
+});

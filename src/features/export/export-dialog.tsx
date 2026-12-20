@@ -127,7 +127,10 @@ export function ExportDialog({
       });
       return `${t('export.result.failure')} ${blocked}`;
     }
-    if (cause instanceof ExportError && cause.kind !== 'render') {
+    if (cause instanceof ExportError && cause.kind === 'load') {
+      return `${t('export.result.failure')} ${t('export.result.loadFailed')}`;
+    }
+    if (cause instanceof ExportError && cause.kind !== 'render' && cause.kind !== 'load') {
       return `${t('export.result.failure')} ${failedPathText(t, cause.kind, cause.path)}`;
     }
     return t('export.result.failure');

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ContractsBlock } from '../../editor';
 import type { Contract } from '../../model';
+import { ProjectOpError } from '../app-context';
 import { http, mount, newStore, rowButton, webApi } from './test-support';
 
 afterEach(() => {
@@ -282,6 +283,82 @@ describe('вид контрактов: загрузка и блокировка'
     await waitFor(() =>
       expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Start over' })),
     );
+  });
+
+  // SSD-715: тексты - литералами из холста/локалей, не из кода
+  const MANIFEST = 'project.json';
+  const refusal = (reason: 'corrupt' | 'newer_version' | 'io') =>
+    new ProjectOpError({ code: 'manifest_unreadable', reason, path: MANIFEST });
+  const START: Record<'en' | 'ru' | 'uk', { open: string; confirm: string }> = {
+    en: { open: 'Start over', confirm: 'Start over' },
+    ru: { open: 'Начать заново', confirm: 'Начать заново' },
+    uk: { open: 'Почати заново', confirm: 'Почати заново' },
+  };
+  const TEXTS: [string, 'en' | 'ru' | 'uk', 'corrupt' | 'newer_version' | 'io', string][] = [
+    [
+      'ru corrupt',
+      'ru',
+      'corrupt',
+      'Файл project.json не читается (возможно, его изменили вне приложения), поэтому его не перезаписали. Ваши правки остаются открытыми в приложении. Исправьте или восстановите файл, например из git или копии синхронизации, и сохраните ещё раз. Файл: project.json',
+    ],
+    [
+      'ru newer_version',
+      'ru',
+      'newer_version',
+      'Файл project.json сохранён более новой версией приложения, поэтому его не перезаписали. Ваши правки остаются открытыми в приложении. Обновите приложение и сохраните ещё раз. Файл: project.json',
+    ],
+    [
+      'ru io',
+      'ru',
+      'io',
+      'Не удалось прочитать project.json, поэтому его не перезаписали. Ваши правки остаются открытыми в приложении. Проверьте, что файл на месте и доступен для чтения, и сохраните ещё раз. Файл: project.json',
+    ],
+    [
+      'en corrupt',
+      'en',
+      'corrupt',
+      'project.json cannot be read (it may have been changed outside the app), so it was not overwritten. Your changes are still open in the app. Fix or restore the file, for example from git or a sync copy, then save again. File: project.json',
+    ],
+    [
+      'uk newer_version',
+      'uk',
+      'newer_version',
+      'Файл project.json збережено новішою версією застосунку, тому його не перезаписано. Ваші зміни залишаються відкритими в застосунку. Оновіть застосунок і збережіть ще раз. Файл: project.json',
+    ],
+  ];
+  it.each(TEXTS)(
+    'SSD-715: отказ «Начать заново» из-за нечитаемого project.json (%s) - его текст вместо «проверьте папку»',
+    async (_name, lang, reason, text) => {
+      const user = userEvent.setup();
+      const onStartOver = vi.fn().mockRejectedValue(refusal(reason));
+      mount(newStore([...nodes], [...edges], blocks['corrupt']!), sel, { onStartOver, lang });
+      await user.click(await screen.findByRole('button', { name: START[lang].open }));
+      const dialog = await screen.findByRole('dialog');
+      await user.click(within(dialog).getByRole('button', { name: START[lang].confirm }));
+      await waitFor(() => expect(onStartOver).toHaveBeenCalledTimes(1));
+      const panel = await screen.findByTestId('contracts-block-text');
+      await waitFor(() => expect(panel.textContent).toContain(text));
+      expect(panel.textContent).not.toMatch(
+        /Could not start over|Не удалось начать заново|Не вдалося почати/,
+      );
+      expect([...panel.querySelectorAll('code')].at(-1)?.textContent).toBe(MANIFEST);
+    },
+  );
+
+  it('SSD-715: любая другая причина отказа - прежний текст «Could not start over», с путём файла контрактов', async () => {
+    const user = userEvent.setup();
+    const onStartOver = vi.fn().mockResolvedValue(null);
+    mount(newStore([...nodes], [...edges], blocks['corrupt']!), sel, { onStartOver });
+    await user.click(await screen.findByRole('button', { name: 'Start over' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Start over' }));
+    const panel = await screen.findByTestId('contracts-block-text');
+    await waitFor(() =>
+      expect(panel.textContent).toContain(
+        'Could not start over: check that the folder is writable. File: schemas/a.contracts.json. The contracts file has not been changed.',
+      ),
+    );
+    expect(panel.textContent).not.toContain('project.json');
   });
 
   it.each(['corrupt', 'missing'] as const)(
