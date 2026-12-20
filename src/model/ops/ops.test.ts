@@ -14,7 +14,7 @@ import {
   setEdgeWaypoints,
   updateEdge,
   updateNode,
-  type ModelErrorCode,
+  type ModelOpErrorCode,
 } from './index';
 
 const base = (): SchemaFile => {
@@ -28,7 +28,7 @@ const base = (): SchemaFile => {
 type Op = (d: SchemaFile) => void;
 
 /** Runs the op on a plain object: it must throw ModelError with `code` and leave the object deep-equal to its copy. */
-function expectRejected(code: ModelErrorCode, op: Op, source: SchemaFile = base()) {
+function expectRejected(code: ModelOpErrorCode, op: Op, source: SchemaFile = base()) {
   const before = structuredClone(source);
   let caught: unknown;
   try {

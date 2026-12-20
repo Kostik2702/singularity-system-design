@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { abcSchema } from '../fixtures';
 import type { SchemaFile } from '../schema/format';
 import { parseSchemaFile } from '../schema/parse';
-import { ModelError, addEdge, updateNode, type ModelErrorCode } from './index';
+import { ModelError, addEdge, updateNode, type ModelOpErrorCode } from './index';
 
 /** a, b, c of `abcSchema` and a note `nt`; `l1` is a loop on b, e2 has a bend point. */
 function withNote(): SchemaFile {
@@ -15,7 +15,7 @@ function withNote(): SchemaFile {
   return schema;
 }
 
-function expectRejected(code: ModelErrorCode, op: (d: SchemaFile) => void) {
+function expectRejected(code: ModelOpErrorCode, op: (d: SchemaFile) => void) {
   const source = withNote();
   const before = structuredClone(source);
   let caught: unknown;

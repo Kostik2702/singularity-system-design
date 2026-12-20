@@ -1,4 +1,4 @@
-export { ModelError, type ModelErrorCode } from './errors';
+export { ModelError, type ModelOpErrorCode } from './errors';
 export {
   addEdge,
   addNode,

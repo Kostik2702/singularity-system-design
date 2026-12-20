@@ -11,7 +11,7 @@ import {
   moveNodes,
   removeEdges,
   removeNodes,
-  type ModelErrorCode,
+  type ModelOpErrorCode,
 } from '../../src/model/ops';
 import { parseSchemaFile, serializeSchema } from '../../src/storage/serialization';
 import { ajvText, mustParseSchema, readFixture, selfLoopEdgeIds, sub, type Doc } from './support';
@@ -32,7 +32,7 @@ function expectConsistent(schema: SchemaFile): void {
   expect(Object.keys(schema.layout.edges).sort()).toEqual([...edgeIds].sort());
 }
 
-function codeOf(fn: () => unknown): ModelErrorCode {
+function codeOf(fn: () => unknown): ModelOpErrorCode {
   try {
     fn();
   } catch (e) {

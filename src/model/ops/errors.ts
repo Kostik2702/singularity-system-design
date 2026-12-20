@@ -1,4 +1,4 @@
-export type ModelErrorCode =
+export type ModelOpErrorCode =
   | 'empty_name'
   | 'unknown_node'
   | 'duplicate_id'
@@ -14,9 +14,9 @@ export type ModelErrorCode =
 
 /** Thrown by an operation before it writes anything to the draft. */
 export class ModelError extends Error {
-  readonly code: ModelErrorCode;
+  readonly code: ModelOpErrorCode;
 
-  constructor(code: ModelErrorCode, message: string) {
+  constructor(code: ModelOpErrorCode, message: string) {
     super(message);
     this.name = 'ModelError';
     this.code = code;

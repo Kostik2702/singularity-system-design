@@ -1,6 +1,6 @@
 import { applyPatches, enablePatches, produceWithPatches, type Draft } from 'immer';
 import { describe, expect, it } from 'vitest';
-import { ModelError, type ModelErrorCode } from '../ops/errors';
+import { ModelError, type ModelOpErrorCode } from '../ops/errors';
 import type { SchemaEdge, SchemaNode } from '../schema/format';
 import { emptyContractsFile, type ContractsFile } from './file';
 import {
@@ -102,7 +102,7 @@ function run(doc: ContractsFile, op: Op) {
 }
 
 /** The error is a ModelError with the code, raised before the first write: in a recipe and on a plain object. */
-function expectRejected(doc: ContractsFile, code: ModelErrorCode, op: Op) {
+function expectRejected(doc: ContractsFile, code: ModelOpErrorCode, op: Op) {
   const before = JSON.stringify(doc);
   let caught: unknown;
   try {
