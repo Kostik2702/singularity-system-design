@@ -90,12 +90,23 @@ const raw = (w: World, name: string) => fs.writeFile(path.join(w.schemas, name),
 // ---------- (A) deleteSchema: a path held by a live schema (its file or its contractsFileOf) is never removed ----------
 for (const kind of ['memory', 'disk'] as const) {
   describe(`[${kind}] (A) deleteSchema`, () => {
-    it('RA1 entries a.json + a: C belongs to "a" (no .json); deleting a.json keeps it', async () => {
+    it('RA1 entries a.json + a: C belongs to "a" (no .json); both refused while paired (SSD-509), deleting a.json keeps it', async () => {
       const w = await world(kind);
       const p = await projectWith(w, ['schemas/a.json', 'schemas/a']);
+      const dead = p.manifest.schemas[0]!.id;
       const live = p.manifest.schemas[1]!.id;
       await put(w, 'a.contracts.json', cText(live));
-      expect(ok(await loadContracts(w.a, p, live)).kind).toBe('ours');
+      // SSD-509: two entries share one C, so neither reads it; the deletion below is built without loading by the pair
+      for (const [own, other] of [
+        [live, dead],
+        [dead, live],
+      ] as const) {
+        expect(err(await loadContracts(w.a, p, own))).toMatchObject({
+          code: 'contracts_path_conflict',
+          ownerId: other,
+          clash: 'contracts',
+        });
+      }
       const after = ok(await deleteSchema(w.a, p, p.manifest.schemas[0]!.id, at(T1)));
       expect(await names(w)).toEqual(['a', 'a.contracts.json']);
       expect(ok(await loadContracts(w.a, after, live)).kind).toBe('ours');
@@ -137,12 +148,23 @@ describe('[disk APFS] (A/E) deleteSchema by the NFC + case key', () => {
     expect(await has(w, 'a.contracts.json')).toBe(true);
     expect(ok(await loadContracts(w.a, after, live)).kind).toBe('ours');
   });
-  it('RA3 entries café.json (NFC) + café (NFD): deleting the NFC one keeps the C of the NFD one', async () => {
+  it('RA3 entries café.json (NFC) + café (NFD): both refused while paired (SSD-509), deleting the NFC one keeps the C of the NFD one', async () => {
     const w = await world('disk');
     const p = await projectWith(w, [`schemas/${NFC}.json`, `schemas/${NFD}`]);
+    const dead = p.manifest.schemas[0]!.id;
     const live = p.manifest.schemas[1]!.id;
     await fs.writeFile(path.join(w.schemas, `${NFD}.contracts.json`), cText(live));
-    expect(ok(await loadContracts(w.a, p, live)).kind).toBe('ours');
+    // SSD-509: one C for the NFC and the NFD entry, so neither reads it
+    for (const [own, other] of [
+      [live, dead],
+      [dead, live],
+    ] as const) {
+      expect(err(await loadContracts(w.a, p, own))).toMatchObject({
+        code: 'contracts_path_conflict',
+        ownerId: other,
+        clash: 'contracts',
+      });
+    }
     const after = ok(await deleteSchema(w.a, p, p.manifest.schemas[0]!.id, at(T1)));
     expect(await has(w, `${NFC}.contracts.json`)).toBe(true);
     expect(ok(await loadContracts(w.a, after, live)).kind).toBe('ours');

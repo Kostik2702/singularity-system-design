@@ -360,6 +360,93 @@ describe('loadContracts', () => {
     });
   });
 
+  describe('contracts_path_conflict, two entries with one contracts file (SSD-509): both refused', () => {
+    it.each([
+      ['schemas/a.json', 'schemas/a', 'a.contracts.json'],
+      ['schemas/straße.json', 'schemas/strasse.json', 'strasse.contracts.json'],
+    ])('entries %s and %s', async (fileA, fileB, cName) => {
+      const { storage, project } = await setup();
+      const crowded = withSchemas(project, [
+        { id: 'sch_a', file: fileA, name: 'A' },
+        { id: 'sch_b', file: fileB, name: 'B' },
+      ]);
+      // the two files are one on the disk of the folder, whichever way the names are written
+      expect(pathKey(contractsFileOf(fileA))).toBe(pathKey(contractsFileOf(fileB)));
+      const path = `${SCHEMAS}/${cName}`;
+      const bytes = textOf(docOf('sch_a'));
+      await put(storage, path, bytes);
+      const manifest = await storage.readText(`${DIR}/project.json`);
+      storage.log.length = 0;
+
+      for (const [own, other, ownName] of [
+        ['sch_a', 'sch_b', 'B'],
+        ['sch_b', 'sch_a', 'A'],
+      ] as const) {
+        const refused = [
+          await loadContracts(storage, crowded, own),
+          await saveContracts(storage, crowded, own, docOf(own), { kind: 'ours' }),
+          await saveContracts(storage, crowded, own, docOf(own), { kind: 'absent' }),
+          await setAsideContracts(storage, crowded, own),
+        ];
+        for (const result of refused) {
+          expect(errorOf(result)).toMatchObject({
+            code: 'contracts_path_conflict',
+            ownerName: ownName,
+            ownerId: other,
+            clash: 'contracts',
+          });
+        }
+      }
+      expect(storage.log).toEqual([]);
+      expect(await storage.readText(path)).toBe(bytes);
+      expect((await names(storage)).filter((n) => n.includes('contracts'))).toEqual([cName]);
+      expect(await storage.readText(`${DIR}/project.json`)).toBe(manifest);
+    });
+
+    it('the refusal does not depend on the order of the entries', async () => {
+      const { storage, project } = await setup();
+      const entries = [
+        { id: 'sch_a', file: 'schemas/a.json', name: 'A' },
+        { id: 'sch_b', file: 'schemas/a', name: 'B' },
+      ];
+      for (const order of [entries, [...entries].reverse()]) {
+        const crowded = withSchemas(project, order);
+        expect(errorOf(await loadContracts(storage, crowded, 'sch_a'))).toMatchObject({
+          ownerId: 'sch_b',
+        });
+        expect(errorOf(await loadContracts(storage, crowded, 'sch_b'))).toMatchObject({
+          ownerId: 'sch_a',
+        });
+      }
+    });
+
+    it('the clash with the schema file of another entry has no `clash` field', async () => {
+      const { storage, project, schema } = await setup();
+      const crowded = withSchemas(project, [
+        ...project.manifest.schemas,
+        { id: 'sch_other', file: 'schemas/orders.contracts.json', name: 'Other' },
+      ]);
+      const error = errorOf(await loadContracts(storage, crowded, schema.id));
+      expect(error.ownerId).toBe('sch_other');
+      expect(error).not.toHaveProperty('clash');
+    });
+
+    it('an entry without a pair reads and writes as before', async () => {
+      const { storage, project } = await setup();
+      const crowded = withSchemas(project, [
+        { id: 'sch_a', file: 'schemas/a.json', name: 'A' },
+        { id: 'sch_b', file: 'schemas/b.json', name: 'B' },
+      ]);
+      const path = `${SCHEMAS}/a.contracts.json`;
+      await put(storage, path, textOf(docOf('sch_a')));
+      expect(unwrap(await loadContracts(storage, crowded, 'sch_a')).kind).toBe('ours');
+      expect(unwrap(await loadContracts(storage, crowded, 'sch_b')).kind).toBe('absent');
+      const doc = docOf('sch_a', { e_2: [] });
+      unwrap(await saveContracts(storage, crowded, 'sch_a', doc, { kind: 'ours' }));
+      expect(await storage.readText(path)).toBe(textOf(doc));
+    });
+  });
+
   it('waits for the writes of the project started before it (С-16)', async () => {
     const { storage, project, schema, cPath } = await setup();
     await put(storage, cPath, textOf(docOf(schema.id)));

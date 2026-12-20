@@ -51,6 +51,8 @@ export interface ProjectError {
   ownerName?: string;
   /** For `contracts_path_conflict`: the id of that schema (names of schemas are not unique in a project). */
   ownerId?: string;
+  /** For `contracts_path_conflict`: 'contracts' when the owner's own contracts file is this one (two entries, one C). */
+  clash?: 'contracts';
 }
 
 export type ProjectResult<T> = { ok: true; value: T } | { ok: false; error: ProjectError };

@@ -87,10 +87,22 @@ for (const kind of ['memory', 'disk'] as const) {
     it('K8.5 Q: deleting entry "schemas/foo" must not remove the C that is also contractsFileOf of live "schemas/foo.json"', async () => {
       const w = await world(kind);
       const p = await projectWith(w, ['schemas/foo', 'schemas/foo.json']);
+      const deadId = p.manifest.schemas[0]!.id;
       const liveId = p.manifest.schemas[1]!.id;
       await put(w, 'foo.contracts.json', cText(liveId));
-      const before = ok(await loadContracts(w.a, p, liveId));
-      expect(before.kind).toBe('ours');
+      // SSD-509: "foo" and "foo.json" share one C, so neither reads it while both are listed
+      for (const [own, other] of [
+        [liveId, deadId],
+        [deadId, liveId],
+      ] as const) {
+        const refused = await loadContracts(w.a, p, own);
+        expect(refused.ok).toBe(false);
+        expect(!refused.ok && refused.error).toMatchObject({
+          code: 'contracts_path_conflict',
+          ownerId: other,
+          clash: 'contracts',
+        });
+      }
       const after = ok(await deleteSchema(w.a, p, p.manifest.schemas[0]!.id, at(T1)));
       // openProject keeps this file (condition c); deleteSchema should not be less careful than the cleanup
       expect((await names(w)).includes('foo.contracts.json')).toBe(true);

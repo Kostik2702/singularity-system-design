@@ -75,6 +75,18 @@ function ownerOfPath(project: Project, file: string): { id: string; name: string
   return project.manifest.schemas.find((entry) => pathKey(entry.file) === wanted);
 }
 
+/** Another entry of `project.json` whose contracts file is this path. */
+function twinOfContracts(
+  project: Project,
+  schemaId: string,
+  file: string,
+): { id: string; name: string } | undefined {
+  const wanted = pathKey(file);
+  return project.manifest.schemas.find(
+    (entry) => entry.id !== schemaId && pathKey(contractsFileOf(entry.file)) === wanted,
+  );
+}
+
 interface Place {
   /** Path of the contracts file relative to the project folder, '/' separated. */
   file: string;
@@ -82,8 +94,9 @@ interface Place {
 }
 
 /**
- * Where the contracts file of the schema is. A path that is the file of a schema of `project.json` is refused
- * before anything is read or written (3.2.2): it is never read as contracts and never overwritten.
+ * Where the contracts file of the schema is. A path that is the file of a schema of `project.json`, or the contracts
+ * file of another entry (`clash: 'contracts'`), is refused before anything is read or written (3.2.2): it is never
+ * read as contracts and never overwritten.
  */
 function placeOf(
   adapter: StorageAdapter,
@@ -102,6 +115,17 @@ function placeOf(
       path,
       ownerName: owner.name,
       ownerId: owner.id,
+    });
+  }
+  // two entries whose contracts files are one file: neither reads nor writes it, whatever the order of the entries
+  const twin = twinOfContracts(project, schemaId, file);
+  if (twin !== undefined) {
+    return fail({
+      code: 'contracts_path_conflict',
+      path,
+      ownerName: twin.name,
+      ownerId: twin.id,
+      clash: 'contracts',
     });
   }
   return ok({ file, path });
