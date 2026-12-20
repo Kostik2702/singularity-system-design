@@ -99,6 +99,7 @@
   },
   "copy": "Copy",
   "copied": "Copied",
+  "copyNamed": "Copy: {{label}}",
   "copyFailed": "Couldn't copy",
   "form": {
     "method": "Method",

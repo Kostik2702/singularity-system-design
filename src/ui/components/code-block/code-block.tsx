@@ -12,6 +12,8 @@ export type CodeBlockProps = {
   label?: ReactNode;
   /** Подпись кнопки копирования; без неё кнопки нет. */
   copyLabel?: string;
+  /** Готовое доступное имя кнопки копирования (различает несколько блоков); на время отклика снимается, имя = текст отклика. */
+  copyName?: string;
   /** Копирование: по умолчанию в буфер обмена, свой обработчик получает текст примера. */
   onCopy?: (code: string) => void;
   /** Отклик об успешном копировании в буфер (~2 с вместо кнопки); без него отклика нет. */
@@ -47,6 +49,7 @@ export function CodeBlock({
   caption,
   label,
   copyLabel,
+  copyName,
   onCopy,
   copiedLabel,
   copyFailedLabel,
@@ -92,7 +95,12 @@ export function CodeBlock({
         <span className="flex-1" />
         {copyLabel ? (
           <span aria-live="polite" className="inline-flex">
-            <Button variant="quiet" size="xs" onClick={copy}>
+            <Button
+              variant="quiet"
+              size="xs"
+              onClick={copy}
+              aria-label={feedback === null ? copyName : undefined}
+            >
               {message ?? copyLabel}
             </Button>
           </span>

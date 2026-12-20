@@ -71,7 +71,58 @@ function FieldsTable({ item, t }: { item: Extract<Item, { kind: 'fields' }>; t: 
   );
 }
 
-function ItemView({ item, t }: { item: Item; t: T }): ReactNode {
+type CopyNames = ReadonlyMap<Item, string>;
+
+/**
+ * Подписи кнопок копирования примеров в порядке показа: «<подпись>[, <код исхода>]». Совпавшие на карточке
+ * (в том числе с сырым JSON, ключ `raw`) получают порядковый номер « (1)», « (2)» в порядке показа, пропуская уже занятые итоговые имена; уникальные не меняются.
+ */
+function copyLabels(
+  sections: readonly Section[],
+  raw: string | null,
+  t: T,
+): { names: CopyNames; raw: string | null } {
+  const entries: { key: Item | null; label: string }[] = [];
+  if (raw !== null) entries.push({ key: null, label: raw });
+  for (const section of sections) {
+    for (const item of section.items) {
+      if (item.kind === 'example') entries.push({ key: item, label: t(item.caption) });
+      if (item.kind !== 'outcome') continue;
+      for (const inner of item.items) {
+        if (inner.kind !== 'example') continue;
+        const caption = t(inner.caption);
+        entries.push({
+          key: inner,
+          label: item.code === '' ? caption : `${caption}, ${item.code}`,
+        });
+      }
+    }
+  }
+  // Подписи нормализуются как в accname (trim + схлопывание пробелов): иначе «Ack» и «Ack » дали бы одно имя у читалки.
+  for (const e of entries) e.label = e.label.trim().replace(/\s+/g, ' ');
+  const total = new Map<string, number>();
+  for (const e of entries) total.set(e.label, (total.get(e.label) ?? 0) + 1);
+  const taken = new Set(entries.filter((e) => total.get(e.label) === 1).map((e) => e.label));
+  const next = new Map<string, number>();
+  const names = new Map<Item, string>();
+  let rawName: string | null = null;
+  for (const e of entries) {
+    let label = e.label;
+    if (total.get(e.label)! > 1) {
+      // Номер пропускает занятые итоговые имена: буквальная подпись «Ack (1)» не должна совпасть с номерным «Ack (1)».
+      let n = next.get(e.label) ?? 1;
+      while (taken.has(`${e.label} (${n})`)) n++;
+      label = `${e.label} (${n})`;
+      taken.add(label);
+      next.set(e.label, n + 1);
+    }
+    if (e.key === null) rawName = label;
+    else names.set(e.key, label);
+  }
+  return { names, raw: rawName };
+}
+
+function ItemView({ item, t, names }: { item: Item; t: T; names: CopyNames }): ReactNode {
   switch (item.kind) {
     case 'fields':
       return (
@@ -88,6 +139,7 @@ function ItemView({ item, t }: { item: Item; t: T }): ReactNode {
             caption={t(item.caption)}
             label={isJson(item.text) ? 'json' : undefined}
             copyLabel={t('copy')}
+            copyName={t('copyNamed', { label: names.get(item) ?? '' })}
             copiedLabel={t('copied')}
             copyFailedLabel={t('copyFailed')}
             codeLabel={t(item.caption)}
@@ -133,19 +185,19 @@ function ItemView({ item, t }: { item: Item; t: T }): ReactNode {
             <span className="text-body text-muted">{item.description}</span>
           </div>
           {item.items.map((inner, i) => (
-            <ItemView key={i} item={inner} t={t} />
+            <ItemView key={i} item={inner} t={t} names={names} />
           ))}
         </div>
       );
   }
 }
 
-function SectionView({ section, t }: { section: Section; t: T }) {
+function SectionView({ section, t, names }: { section: Section; t: T; names: CopyNames }) {
   return (
     <section data-section={section.key} className="flex flex-col gap-2">
       <h3 className="text-body font-semibold text-text">{t(section.title)}</h3>
       {section.items.map((item, i) => (
-        <ItemView key={i} item={item} t={t} />
+        <ItemView key={i} item={item} t={t} names={names} />
       ))}
     </section>
   );
@@ -186,6 +238,9 @@ export function ContractDetail({
   const title = rowTitle(row, t);
   const signature = description.flow?.request.label ?? description.signature;
   const contract = row.read.known ? row.read.contract : null;
+  const sections = editor !== undefined || contract === null ? [] : detailSections(contract);
+  const rawCaption = description.signature === '' ? title : description.signature;
+  const copy = copyLabels(sections, description.flow === null ? rawCaption : null, t);
   const sequenceLanes: SequenceLane[] = lanes.map((l) => ({
     key: l.end.id,
     head: <Lane end={l.end} role={l.role} t={t} />,
@@ -255,9 +310,10 @@ export function ContractDetail({
       {description.flow === null ? (
         <CodeBlock
           code={JSON.stringify(row.read.known ? row.read.contract : row.read.raw, null, 2) ?? ''}
-          caption={description.signature === '' ? title : description.signature}
+          caption={rawCaption}
           label="json"
           copyLabel={t('copy')}
+          copyName={t('copyNamed', { label: copy.raw ?? rawCaption })}
           copiedLabel={t('copied')}
           copyFailedLabel={t('copyFailed')}
         />
@@ -297,9 +353,9 @@ export function ContractDetail({
           </div>
         </section>
       ) : null}
-      {editor !== undefined || contract === null
-        ? null
-        : detailSections(contract).map((s) => <SectionView key={s.key} section={s} t={t} />)}
+      {sections.map((s) => (
+        <SectionView key={s.key} section={s} t={t} names={copy.names} />
+      ))}
       {onOpenOnEdge === undefined ? null : (
         <section data-section="chain-open" className="flex flex-wrap gap-2">
           <h3 className="sr-only">{t('section.chainOpen')}</h3>

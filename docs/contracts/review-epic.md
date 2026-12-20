@@ -268,13 +268,13 @@ const named = entry === undefined ? schema : { ...schema, name: entry.name };
 
 ### R3-4. Тексты ux §5 не реализованы, и ключи в документе расходятся с кодом — S4
 
-> **Закрыто SSD-695** (chainEditHint, copied/copyFailed, warn.duplicateCode по пути `responses`; тексты ux §5 приведены к фактическим ключам). Не входило в SSD-695: одинаковые имена кнопок «Copy» (WCAG 2.4.6) и расхождения имён `newer_version`/`contractsAside`/апостроф uk.
+> **Закрыто SSD-695** (chainEditHint, copied/copyFailed, warn.duplicateCode по пути `responses`; тексты ux §5 приведены к фактическим ключам). Одинаковые имена кнопок «Copy» (WCAG 2.4.6) — **закрыто SSD-701** (`copyName` у `CodeBlock`, ключ `contracts.copyNamed`, у примеров ответов — с кодом). Не входило в SSD-695: расхождения имён `newer_version`/`contractsAside`/апостроф uk.
 
 Сверка таблицы ux §5 (120 строк) с пакетами en/ru/uk скриптом `r3-ux5.mjs` / `r3-ux5-lang.mjs`: тексты совпадают побайтно, кроме перечисленного.
 
 - `contracts.chainEditHint` (`ux.md:350`) в коде отсутствует. Вид цепочки показывает только метку `readOnly` (`contracts-screen.tsx:619`), без «Править сообщение — на одной из связей».
 - `contracts.copied` (`ux.md:366`) отсутствует. У `CodeBlock` нет отклика «Скопировано», сбой буфера обмена проглатывается (`src/ui/components/code-block/code-block.tsx:23`: `.catch(() => {})`).
-  - Доступность: в одной детали несколько кнопок с одинаковым именем «Copy» (`contract-detail.tsx:89`, `copyLabel={t('copy')}`) без указания примера. Это WCAG 2.4.6: лучше «Копировать: <подпись>».
+  - Доступность (закрыто SSD-701): в одной детали несколько кнопок с одинаковым именем «Copy» (`contract-detail.tsx:89`, `copyLabel={t('copy')}`) без указания примера. Это WCAG 2.4.6: лучше «Копировать: <подпись>».
 - Имена ключей в документе отличаются от кода:
   - `blocked.newerVersion.*` в документе (`ux.md:415-416`) и `blocked.newer_version.*` в коде;
   - `contracts.appearedSaved` с `{{backup}}` в документе (`ux.md:421`) и `editor.screen.alerts.contractsAside` с `{{path}}` в коде;

@@ -128,6 +128,38 @@ describe('CodeBlock', () => {
       expect(error).not.toHaveBeenCalled();
     });
 
+    it('copyName: имя кнопки задано, на время отклика равно его тексту и возвращается после таймера', async () => {
+      vi.useFakeTimers();
+      vi.stubGlobal('navigator', {
+        clipboard: { writeText: vi.fn().mockResolvedValue(undefined) },
+      });
+      render(<CodeBlock caption="Body" code="payload" copyName="Copy: Body" {...labels} />);
+      expect(screen.getByRole('button', { name: 'Copy: Body' }).textContent).toBe('Copy');
+      await press();
+      const button = screen.getByRole('button');
+      expect(button.hasAttribute('aria-label')).toBe(false);
+      expect(button.textContent).toBe('Copied');
+      expect(screen.getByRole('button', { name: 'Copied' })).toBe(button);
+      act(() => vi.advanceTimersByTime(2000));
+      expect(screen.getByRole('button', { name: 'Copy: Body' }).textContent).toBe('Copy');
+    });
+
+    it('copyName: имя снимается и на отказ буфера', async () => {
+      vi.useFakeTimers();
+      vi.stubGlobal('navigator', {
+        clipboard: { writeText: vi.fn().mockRejectedValue(new Error('denied')) },
+      });
+      render(<CodeBlock caption="Body" code="payload" copyName="Copy: Body" {...labels} />);
+      await press();
+      expect(screen.getByRole('button', { name: "Couldn't copy" })).toBeTruthy();
+    });
+
+    it('без copyName имя кнопки прежнее - её текст', () => {
+      render(<CodeBlock caption="Body" code="payload" {...labels} />);
+      expect(screen.getByRole('button').hasAttribute('aria-label')).toBe(false);
+      expect(screen.getByRole('button', { name: 'Copy' })).toBeTruthy();
+    });
+
     it('без подписей отклика кнопка остаётся «Copy», отказ не падает', async () => {
       vi.useFakeTimers();
       vi.stubGlobal('navigator', {
