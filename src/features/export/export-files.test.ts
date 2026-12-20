@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { sampleSchema } from '../../canvas/fixtures';
+import { exportSchemaMarkdown } from '../../export/markdown';
 import type { ProjectFile, SchemaEdge, SchemaFile } from '../../model';
 import { contractsFileOf, createProject, createSchema, saveSchema } from '../../storage/projects';
 import { MemoryStorage } from '../../storage/adapters/memory/memory-storage';
@@ -166,7 +167,7 @@ describe('the contracts modules of the Markdown export (NFR-08)', () => {
     const schemas: SchemaFile[] = [];
     for (const [name, edges] of [
       ['Alpha', [contractEdge]],
-      ['Bare', []],
+      ['Bare', [{ ...contractEdge, contractCount: undefined }]], // an edge with no contract: foreign ones would show on it
       ['Gamma', [contractEdge]],
     ] as const) {
       const added = await createSchema(storage, project, name);
@@ -208,8 +209,19 @@ describe('the contracts modules of the Markdown export (NFR-08)', () => {
     expect(await storage.readText(written[0]!)).toContain('T0');
     expect(await storage.readText(written[2]!)).toContain('T2');
 
-    // the same project without any contracts file: the bytes of the bare schema do not change
+    // the bytes of the bare schema do not change: the reference is the Markdown of the same schema rendered
+    // without any contracts (the sheet function itself, not the export), as the project without a contracts file gives
+    const reference = exportSchemaMarkdown(schemas[1]!, LABELS);
     const bare = await storage.readText(written[1]!);
+    expect(bare).toBe(reference);
     expect(bare).not.toContain('T0');
+
+    // the same when the bare schema is read from disk (another one is open), not lent by the session; its contracts
+    // file is an empty document, since a missing file reads as `io` here (`resetModules` gives the storage errors
+    // a second class that the memory adapter, imported before it, does not throw)
+    const emptyDoc = { formatVersion: 1, schemaId: schemas[1]!.id, edges: {} };
+    await storage.putFile(`${project.dir}/${contractsFileOf(files[1]!)}`, JSON.stringify(emptyDoc));
+    const other = await run({ ...common, schema: schemas[0]!, folder: '/out-open-alpha' });
+    expect(await storage.readText(other[1]!)).toBe(reference);
   });
 });
