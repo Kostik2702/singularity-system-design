@@ -220,4 +220,44 @@ describe('имена кнопок копирования на карточке �
     ]);
     unique(names);
   });
+
+  it('табуляция и перевод строки внутри подписи сводятся к пробелу: «Ack\\tx», «Ack x», «Ack\\nx» — (1)–(3)', async () => {
+    const names = await copyNames('websocket', {
+      id: 'w1',
+      form: 'websocket',
+      message: { name: 'Hello', direction: 'forward', example: '{"h":1}' },
+      replies: [
+        { id: 'p1', name: 'Ack\tx', direction: 'backward', example: '{"a":1}' },
+        { id: 'p2', name: 'Ack x', direction: 'backward', example: '{"a":2}' },
+        { id: 'p3', name: 'Ack\nx', direction: 'backward', example: '{"a":3}' },
+      ],
+    } as Contract);
+    expect(names).toEqual([
+      'Copy: Message example, Hello',
+      'Copy: Message example, Ack x (1)',
+      'Copy: Message example, Ack x (2)',
+      'Copy: Message example, Ack x (3)',
+    ]);
+    unique(names);
+  });
+
+  it('«Ack\\t (1)» (после сведения пробелов — «Ack (1)») занимает номер: два «Ack» получают (2) и (3)', async () => {
+    const names = await copyNames('websocket', {
+      id: 'w1',
+      form: 'websocket',
+      message: { name: 'Hello', direction: 'forward', example: '{"h":1}' },
+      replies: [
+        { id: 'p1', name: 'Ack', direction: 'backward', example: '{"a":1}' },
+        { id: 'p2', name: 'Ack', direction: 'backward', example: '{"a":2}' },
+        { id: 'p3', name: 'Ack\t (1)', direction: 'backward', example: '{"a":3}' },
+      ],
+    } as Contract);
+    expect(names).toEqual([
+      'Copy: Message example, Hello',
+      'Copy: Message example, Ack (2)',
+      'Copy: Message example, Ack (3)',
+      'Copy: Message example, Ack (1)',
+    ]);
+    unique(names);
+  });
 });
