@@ -14,12 +14,13 @@ import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-stora
 import { unwrap } from '../../../src/storage/testing/results';
 import { ScriptedStorage } from '../../../src/storage/testing/scripted-storage';
 import { createProjectSession } from '../../../src/features/editor/screen/project-session';
-import { buildPerf500C } from '../../fixtures/performance/generate-contracts-s0';
+import { buildFixture } from '../../fixtures/performance/generate-contracts';
 import { settleAll } from './support';
 
 const NOW = () => new Date(2020, 0, 2, 12);
 const isContractsFile = (p: string) => p.endsWith('.contracts.json');
-const PERF500 = buildPerf500C();
+const PERF500_PAIR = buildFixture('PERF500-C');
+const PERF500 = { schema: PERF500_PAIR.schema, contracts: PERF500_PAIR.contracts! };
 
 async function perf500World() {
   const storage = new ScriptedStorage(new MemoryStorage());
