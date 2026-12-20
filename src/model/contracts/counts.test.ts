@@ -61,6 +61,38 @@ describe('syncContractCounts', () => {
     expect(doc).toEqual(before);
   });
 
+  describe('the recipe changed the list of edges before the call', () => {
+    const idsOf = (s: SchemaFile) => s.edges.map((e) => e.id);
+    const doc = docOf({ e1: [{}], e2: [{}, {}], e3: [{}, {}, {}] });
+
+    it('a deleted edge: no crash, the count lands on the right edge', () => {
+      const next = produce(abcSchema(), (d) => {
+        d.edges.splice(0, 1);
+        syncContractCounts(d, doc, ['e3']);
+      });
+      expect(idsOf(next)).toEqual(['e2', 'e3']);
+      expect(counts(next)).toEqual([undefined, 3]);
+    });
+
+    it('an inserted edge: the count lands on the right edge', () => {
+      const next = produce(abcSchema(), (d) => {
+        d.edges.unshift({ id: 'e0', type: 'http', from: { node: 'a' }, to: { node: 'b' } });
+        syncContractCounts(d, doc, ['e3']);
+      });
+      expect(idsOf(next)).toEqual(['e0', 'e1', 'e2', 'e3']);
+      expect(counts(next)).toEqual([undefined, undefined, undefined, 3]);
+    });
+
+    it('a reordered list: the count lands on the right edge', () => {
+      const next = produce(abcSchema(), (d) => {
+        d.edges.reverse();
+        syncContractCounts(d, doc, ['e1']);
+      });
+      expect(idsOf(next)).toEqual(['e3', 'e2', 'e1']);
+      expect(counts(next)).toEqual([undefined, undefined, 1]);
+    });
+  });
+
   describe('the listed edges only (NFR-06)', () => {
     const EDGES = 500;
     const big = (): { schema: SchemaFile; doc: ContractsFile } => {
@@ -96,6 +128,16 @@ describe('syncContractCounts', () => {
         expect(JSON.stringify(partial)).toBe(JSON.stringify(full));
         expect(partial.edges.filter((e, i) => e !== schema.edges[i]).length).toBeLessThanOrEqual(1);
       }
+    });
+
+    it('the last edge is not skipped when it is the listed one', () => {
+      const { schema, doc } = big();
+      const last = `e_${EDGES - 1}`;
+      const edited = { ...doc, edges: { ...doc.edges, [last]: [{}, {}, {}, {}, {}] } };
+      const partial = produce(schema, (d) => syncContractCounts(d, edited, [last]));
+      const full = produce(schema, (d) => syncContractCounts(d, edited));
+      expect(partial.edges[EDGES - 1]!.contractCount).toBe(5);
+      expect(JSON.stringify(partial)).toBe(JSON.stringify(full));
     });
 
     it('does not open a draft for the edges that are not listed', () => {
