@@ -63,7 +63,9 @@ function checkContractValue(
   const list = Object.hasOwn(draft.edges, command.edgeId)
     ? (draft.edges[command.edgeId] as { id?: unknown; form?: string }[])
     : undefined;
-  const contract = list?.find((c) => c.id === command.contractId);
+  const contract = list?.find(
+    (c) => typeof c === 'object' && c !== null && c.id === command.contractId,
+  );
   if (contract === undefined) assertContractValueType(command.path, command.value);
   else assertContractValue(command.path, command.value, contract.form);
 }

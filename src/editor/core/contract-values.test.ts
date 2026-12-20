@@ -814,3 +814,49 @@ describe('Return 2: holes, inherited keys, edges named like Object.prototype key
     expect(() => assertContractValueType(['pathParams'], 'x')).toThrow(ModelError);
   });
 });
+
+describe('SSD-529: a null or a non-object where a contract stands (the file layer lets any element through)', () => {
+  const dispatch = (edge: unknown, contractId: string) => {
+    const { store } = readyStore({
+      ...emptyContractsFile('sch_1'),
+      edges: { web: edge as never },
+    });
+    const state = store.getState();
+    const result = store.getState().dispatch({
+      type: 'setContractValue',
+      edgeId: 'web',
+      contractId,
+      path: ['title'],
+      value: 'x',
+    });
+    return { result, same: store.getState() === state };
+  };
+
+  const code = (edge: unknown) => {
+    const { result } = dispatch(edge, 'h1');
+    return result.ok ? null : result.error.code;
+  };
+
+  it.each([
+    ['only null', [null]],
+    ['a number and a string', [0, 'x']],
+  ] as [string, unknown][])(
+    '%s: a refusal by code, as for a contract not found, nothing published',
+    (_n, edge) => {
+      const { result, same } = dispatch(edge, 'h1');
+      expect(result.ok).toBe(false);
+      expect(code(edge)).toBe(code([http('h2', {})]));
+      expect(code(edge)).toBe('contract_not_found');
+      expect(same).toBe(true);
+    },
+  );
+
+  it('a null before the target is skipped, a null after it does not matter: the contract is found', () => {
+    expect(dispatch([null, http('h1', {})], 'h1').result.ok).toBe(true);
+    expect(dispatch([http('h1', {}), null], 'h1').result.ok).toBe(true);
+  });
+
+  it('negative: a clean list still accepts the write', () => {
+    expect(dispatch([http('h1', {})], 'h1').result.ok).toBe(true);
+  });
+});
