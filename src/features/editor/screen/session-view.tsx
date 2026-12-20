@@ -295,12 +295,22 @@ function SchemaBranch({
   const stepWithMessage = (step: 'undo' | 'redo') => {
     const state = store.getState();
     const scope = step === 'undo' ? state.undoScope : state.redoScope;
-    const label = scope?.kind === 'contracts' ? edgesLabel(state.schema, scope.edges) : null;
     commands[step]();
-    if (label === null || busy) return;
+    if (scope?.kind !== 'contracts' && scope?.kind !== 'reversal') return;
+    if (busy) return;
+    // after the step: a reversal reads as the edge now is, "back to A → B" after an undo, "now B → A" after a redo
+    const label = edgesLabel(store.getState().schema, scope.edges);
+    const key =
+      scope.kind === 'reversal'
+        ? step === 'undo'
+          ? 'contracts.reverseUndone'
+          : 'contracts.reverseRedone'
+        : step === 'undo'
+          ? 'contracts.undone'
+          : 'contracts.redone';
     setAnnouncement((previous) => ({
       id: (previous?.id ?? 0) + 1,
-      text: t(step === 'undo' ? 'contracts.undone' : 'contracts.redone', { edge: label }),
+      text: t(key, { edge: label }),
     }));
   };
   useEffect(() => {

@@ -70,6 +70,8 @@
       "deleteNode": "Delete node",
       "deleteEdge": "Delete edge",
       "resetBends": "Reset bends",
+      "reverseEdge": "⇄ Reverse",
+      "reverseLoop": "A loop cannot be reversed: both ends are the same node.",
       "nothingSelected": "Nothing selected",
       "direction": {
         "outgoing": "outgoing",
@@ -154,7 +156,10 @@
         "duplicateEdge": "This edge already exists: {{from}} → {{to}}, type “{{type}}”. Change the type of the existing edge before adding a second one.",
         "duplicateEdgeRetyped": "Nodes {{from}} and {{to}} now have two identical edges of type “{{type}}”.",
         "contractsAside": "The contracts file appeared on disk after the contracts were read. It has been kept next to it as {{path}}; the contracts from the app were saved.",
-        "contractsStartedOver": "Contracts started over. The previous file has been kept next to it as {{path}}."
+        "contractsStartedOver": "Contracts started over. The previous file has been kept next to it as {{path}}.",
+        "reverseBlocked": "The edge was not reversed: the contracts file {{path}} could not be read. Open Contracts of this edge to see why.",
+        "reverseNewerVersion": "The edge was not reversed: the contracts were written by a newer version of the app. Update the app.",
+        "reverseUnknownForm": "The edge was not reversed: it has contracts of an unknown kind from a newer version of the app."
       },
       "loadingProject": "Opening the project…",
       "heading": "Diagram “{{schema}}”, project “{{project}}”"
@@ -273,6 +278,8 @@
     "undoElsewhere": "The next undo step is on the schema. Go back to the schema to undo it",
     "undone": "Undone: contracts edit {{edge}}",
     "redone": "Redone: contracts edit {{edge}}",
+    "reverseUndone": "Undone: edge reversal, back to {{edge}}",
+    "reverseRedone": "Redone: edge reversal, now {{edge}}",
     "escHint": {
       "list": "Esc — back to schema",
       "detail": "Esc — back to list"
