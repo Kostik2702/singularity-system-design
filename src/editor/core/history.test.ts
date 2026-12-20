@@ -366,3 +366,123 @@ describe('store schemaEpoch', () => {
     expect(state.selection).toEqual({ nodes: [], edges: [] });
   });
 });
+
+describe('history: linked (reversal) entries', () => {
+  const both = { schema: change(1), contracts: change(2) };
+  const reversal = { kind: 'reversal', edges: ['e'] } as const;
+  const plain = { kind: 'schema' } as const;
+
+  function linked(limit = 200) {
+    const h = createHistory({ limit, mergeWindow: WINDOW });
+    return {
+      h,
+      reverse: (time = 0) => h.record(both, null, time, reversal),
+      edit: (time = 0) => h.record({ schema: change(3) }, null, time, plain),
+      saveBoth: () => {
+        h.markSaved('schema');
+        h.markSaved('contracts');
+      },
+    };
+  }
+
+  it('nothing is linked in a history without a reversal', () => {
+    const { h, edit } = linked();
+    edit();
+    expect([h.linkedSince('schema'), h.linkedSince('contracts'), h.linkedHalfSaved()]).toEqual([
+      false,
+      false,
+      false,
+    ]);
+  });
+
+  it('a reversal is linked for both parts until each part is saved', () => {
+    const { h, reverse } = linked();
+    reverse();
+    expect([h.linkedSince('schema'), h.linkedSince('contracts')]).toEqual([true, true]);
+    h.markSaved('schema');
+    expect([h.linkedSince('schema'), h.linkedSince('contracts')]).toEqual([false, true]);
+    h.markSaved('contracts');
+    expect(h.linkedSince('contracts')).toBe(false);
+  });
+
+  it('an undo to the saved state clears it, an undo past the saved one raises it, a redo returns', () => {
+    const { h, reverse, saveBoth } = linked();
+    reverse();
+    h.undo();
+    expect(h.linkedSince('schema')).toBe(false);
+    h.redo();
+    expect(h.linkedSince('schema')).toBe(true);
+    saveBoth();
+    expect(h.linkedSince('schema')).toBe(false);
+    h.undo();
+    expect([h.linkedSince('schema'), h.linkedSince('contracts')]).toEqual([true, true]);
+  });
+
+  it('a step after the saved reversal is not linked', () => {
+    const { h, reverse, edit, saveBoth } = linked();
+    reverse();
+    saveBoth();
+    edit();
+    expect(h.linkedSince('schema')).toBe(false);
+  });
+
+  it('is told by the entry, not by the stack: an evicted reversal still counts until the part is saved', () => {
+    const { h, reverse, edit, saveBoth } = linked(2);
+    reverse();
+    edit();
+    edit();
+    edit();
+    expect(h.linkedSince('schema')).toBe(true);
+    saveBoth();
+    expect(h.linkedSince('schema')).toBe(false);
+  });
+
+  it('is told by the entry, not by the stack: a reversal cut off by a new change still counts', () => {
+    const { h, reverse, edit } = linked();
+    reverse();
+    h.markSaved('contracts');
+    h.undo();
+    edit();
+    expect(h.linkedSince('contracts')).toBe(true);
+    expect(h.linkedHalfSaved()).toBe(true);
+    h.markSaved('contracts');
+    expect([h.linkedSince('contracts'), h.linkedHalfSaved()]).toEqual([false, false]);
+  });
+
+  it('half saved: the contracts after the step, the schema before it; both saved or undone is not', () => {
+    const { h, reverse } = linked();
+    reverse();
+    h.markSaved('contracts');
+    expect(h.linkedHalfSaved()).toBe(true);
+    h.markSaved('schema');
+    expect(h.linkedHalfSaved()).toBe(false);
+  });
+
+  it('half saved: the schema alone saved after the step is not it', () => {
+    const { h, reverse } = linked();
+    reverse();
+    h.markSaved('schema');
+    expect(h.linkedHalfSaved()).toBe(false);
+  });
+
+  it('reset forgets both', () => {
+    const { h, reverse } = linked();
+    reverse();
+    h.markSaved('contracts');
+    h.reset();
+    expect([h.linkedSince('schema'), h.linkedSince('contracts'), h.linkedHalfSaved()]).toEqual([
+      false,
+      false,
+      false,
+    ]);
+  });
+
+  it('a reversal (no merge policy) neither takes the entry before it nor is taken by the one after it', () => {
+    const h = createHistory({ limit: 200, mergeWindow: WINDOW });
+    h.record({ schema: change(1) }, field('x'), 0, plain);
+    h.record(both, null, 1, reversal);
+    h.record({ schema: change(3) }, field('x'), 2, plain);
+    expect(h.steps('schema')).toBe(3);
+    expect(h.steps('contracts')).toBe(1);
+  });
+});

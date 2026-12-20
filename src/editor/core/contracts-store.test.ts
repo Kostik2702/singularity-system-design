@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { abcSchema, blankSchema } from '../../model/fixtures';
 import { emptyContractsFile, type ContractPath, type ContractsFile } from '../../model/contracts';
 import { ModelError } from '../../model/ops';
@@ -1065,5 +1065,33 @@ describe('the store is what persistence reads (7.6)', () => {
     store.setState({ schema: { ...before.schema } });
     expect(store.getState().schemaRev).toBe(before.schemaRev);
     expect(store.getState().schemaDirty).toBe(false);
+  });
+});
+
+describe('the reversal of an edge needs the chunk of the contracts too (NFR-07)', () => {
+  it('without the registered body the step is refused as unavailable, with nothing applied; after the registration it runs', async () => {
+    // a fresh module graph starts as the first load of the app does: no contract operations registered
+    vi.resetModules();
+    const support = await import('./test-support');
+    const { store } = support.readyStore();
+    const before = store.getState();
+
+    const refused = store.getState().dispatch({ type: 'reverseEdge', id: 'in' });
+    expect(refused.ok).toBe(false);
+    if (!refused.ok) expect(refused.error.code).toBe('contracts_unavailable');
+    expect(store.getState().schema).toBe(before.schema);
+    expect(store.getState().canUndo).toBe(false);
+
+    await import('./contract-commands');
+    expect(store.getState().dispatch({ type: 'reverseEdge', id: 'in' })).toEqual({ ok: true });
+    expect(store.getState().undoScope).toEqual({ kind: 'reversal', edges: ['in'] });
+  });
+
+  it('a reversal in the history does not make the schema commands touch the contracts (CT-07 control)', () => {
+    const { store } = readyStore();
+    run(store, { type: 'reverseEdge', id: 'in' });
+    const doc = readyDoc(store);
+    run(store, { type: 'renameSchema', name: 'R' });
+    expect(readyDoc(store)).toBe(doc);
   });
 });

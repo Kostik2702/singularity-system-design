@@ -29,10 +29,14 @@ export interface PartPatches {
 }
 
 /**
- * What a step touches: the schema (any schema command), or the contracts of these edges. The contracts
- * view undoes only the steps whose edges it shows (FR-84), so a schema step never looks like its own.
+ * What a step touches: the schema (any schema command), the contracts of these edges, or both at once — the
+ * reversal of an edge with records in the contracts, the linked step. The contracts view undoes only the steps
+ * whose edges it shows (FR-84), so a schema step never looks like its own, and a reversal is never its own (Q3).
  */
-export type HistoryScope = { kind: 'schema' } | { kind: 'contracts'; edges: readonly string[] };
+export type HistoryScope =
+  | { kind: 'schema' }
+  | { kind: 'contracts'; edges: readonly string[] }
+  | { kind: 'reversal'; edges: readonly string[] };
 
 export interface HistoryOptions {
   /** Maximum number of undoable entries; the oldest is dropped first. */
@@ -69,6 +73,13 @@ export interface History {
   isDirtyPart(part: DocPart): boolean;
   /** Entries (undo + redo) that touch the part. */
   steps(part: DocPart): number;
+  /**
+   * A reversal step lies between the saved state of the part and its current one (3.2.5 п. 5): the writer writes
+   * the contracts first then. Read from the positions: undoing the step back to the saved state clears it.
+   */
+  linkedSince(part: DocPart): boolean;
+  /** The saved state of the contracts has a reversal step that the saved state of the schema has not (С-27). */
+  linkedHalfSaved(): boolean;
   readonly canUndo: boolean;
   readonly canRedo: boolean;
   /** Any part. */
@@ -84,6 +95,8 @@ type Stamps = Record<DocPart, number>;
  * stamp (a counter, never reused), so "is the current state the saved one" is a stamp comparison.
  */
 interface Entry {
+  /** Never reused: tells the linked entries apart in the sets of the applied ones. */
+  id: number;
   patches: PartPatches;
   before: Partial<Stamps>;
   after: Partial<Stamps>;
@@ -110,6 +123,12 @@ export function createHistory({ limit, mergeWindow }: HistoryOptions): History {
   // the entry the next change may merge into; cleared by undo (and so redo needs no reset), reset
   // and markSaved of a part it touches (markSaved keeps a drag gesture's entry)
   let mergeTarget: Entry | null = null;
+  let entryCounter = 0;
+  // The linked (reversal) entries that are applied now, and the ones that were applied when each part was
+  // last saved. An entry is identified, not located: a position in the stacks would be lost with an entry the
+  // limit evicted or a new change cut off, and the disk still holds what it did.
+  const applied = new Set<number>();
+  const savedApplied: Record<DocPart, Set<number>> = { schema: new Set(), contracts: new Set() };
 
   const nextStamp = () => ++stampCounter;
   const touched = (patches: PartPatches) => PARTS.filter((part) => patches[part] !== undefined);
@@ -153,6 +172,7 @@ export function createHistory({ limit, mergeWindow }: HistoryOptions): History {
           own[part] = { undo: patches[part]!.undo, redo: patches[part]!.redo };
         }
         const entry: Entry = {
+          id: ++entryCounter,
           patches: own,
           before,
           after,
@@ -162,6 +182,7 @@ export function createHistory({ limit, mergeWindow }: HistoryOptions): History {
           time,
         };
         undoStack.push(entry);
+        if (scope.kind === 'reversal') applied.add(entry.id);
         if (undoStack.length > limit) {
           undoStack.shift();
         }
@@ -174,6 +195,7 @@ export function createHistory({ limit, mergeWindow }: HistoryOptions): History {
       const entry = undoStack.pop();
       if (entry === undefined) return null;
       redoStack.push(entry);
+      applied.delete(entry.id);
       for (const part of touched(entry.patches)) current[part] = entry.before[part]!;
       mergeTarget = null;
       return entry.patches;
@@ -183,6 +205,7 @@ export function createHistory({ limit, mergeWindow }: HistoryOptions): History {
       const entry = redoStack.pop();
       if (entry === undefined) return null;
       undoStack.push(entry);
+      if (entry.scope.kind === 'reversal') applied.add(entry.id);
       for (const part of touched(entry.patches)) current[part] = entry.after[part]!;
       return entry.patches;
     },
@@ -192,6 +215,7 @@ export function createHistory({ limit, mergeWindow }: HistoryOptions): History {
 
     markSaved(part) {
       saved[part] = current[part];
+      savedApplied[part] = new Set(applied);
       if (mergeTarget !== null && !mergeTarget.gesture && mergeTarget.patches[part] !== undefined) {
         mergeTarget = null;
       }
@@ -201,9 +225,11 @@ export function createHistory({ limit, mergeWindow }: HistoryOptions): History {
       undoStack = [];
       redoStack = [];
       mergeTarget = null;
+      applied.clear();
       for (const part of PARTS) {
         current[part] = nextStamp();
         saved[part] = current[part];
+        savedApplied[part] = new Set();
       }
     },
 
@@ -212,6 +238,12 @@ export function createHistory({ limit, mergeWindow }: HistoryOptions): History {
     steps: (part) =>
       undoStack.filter((e) => e.patches[part] !== undefined).length +
       redoStack.filter((e) => e.patches[part] !== undefined).length,
+
+    linkedSince: (part) =>
+      [...applied, ...savedApplied[part]].some(
+        (id) => applied.has(id) !== savedApplied[part].has(id),
+      ),
+    linkedHalfSaved: () => [...savedApplied.contracts].some((id) => !savedApplied.schema.has(id)),
 
     get canUndo() {
       return undoStack.length > 0;

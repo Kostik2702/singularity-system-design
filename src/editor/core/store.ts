@@ -12,12 +12,16 @@ import { ModelError } from '../../model/ops';
 import {
   applyCommand,
   applyContractCommand,
+  applyContractReversal,
+  applyLinkedSchema,
   isContractCommand,
+  isLinkedCommand,
   mergePolicy,
   type ContractCommand,
   type DispatchOptions,
   type EditorCommand,
   type EditorSelection,
+  type LinkedCommand,
   type SchemaCommand,
 } from './commands';
 import { createHistory, type DocPart, type HistoryScope, type PartPatches } from './history';
@@ -70,14 +74,25 @@ function editedEdges(patches: readonly Patch[]): string[] {
   return [...edges];
 }
 
-/** The scope of a step: the edges of the contracts patches for a contract command, the schema otherwise. */
+/**
+ * The scope of a step: the edges of the contracts patches for a contract command, the schema otherwise. A linked
+ * command is a reversal when it changed the contracts too, and a step of the schema alone when the edge has no
+ * records in the document (the edge it names is the only one a reversal touches).
+ */
 export function scopeOf(command: EditorCommand, contractsRedo: readonly Patch[]): HistoryScope {
-  return isContractCommand(command)
-    ? { kind: 'contracts', edges: editedEdges(contractsRedo) }
-    : { kind: 'schema' };
+  if (isContractCommand(command)) {
+    return { kind: 'contracts', edges: editedEdges(contractsRedo) };
+  }
+  if (isLinkedCommand(command) && contractsRedo.length > 0) {
+    return { kind: 'reversal', edges: [command.id] };
+  }
+  return { kind: 'schema' };
 }
 
-/** FR-84: the step may be undone in the contracts view of these edges (any one of them for a chain). */
+/**
+ * FR-84: the step may be undone in the contracts view of these edges (any one of them for a chain). A reversal
+ * never is, for any edge: it is undone in the schema view only (Q3).
+ */
 export function scopeIn(scope: HistoryScope | null, edgeIds: readonly string[]): boolean {
   return (
     scope !== null && scope.kind === 'contracts' && scope.edges.some((id) => edgeIds.includes(id))
@@ -96,6 +111,14 @@ export interface EditorState {
   isDirty: boolean;
   schemaDirty: boolean;
   contractsDirty: boolean;
+  /**
+   * A reversal step lies between the saved and the current state of the schema or of the contracts: the writer
+   * writes the contracts first and the schema only after that succeeds (С-23). Read from the history positions,
+   * so it does not outlive the save and an undo back to the saved state clears it.
+   */
+  linkedUnsaved: boolean;
+  /** The saved state of the contracts is after a reversal step and that of the schema before it (С-27). */
+  linkedHalfSaved: boolean;
   /** What the last step of the history touches (what `undo` would undo); null when there is none. */
   undoScope: HistoryScope | null;
   redoScope: HistoryScope | null;
@@ -221,6 +244,8 @@ export function createEditorStore(
     isDirty: history.isDirty,
     schemaDirty: history.isDirtyPart('schema'),
     contractsDirty: history.isDirtyPart('contracts'),
+    linkedUnsaved: history.linkedSince('schema') || history.linkedSince('contracts'),
+    linkedHalfSaved: history.linkedHalfSaved(),
     undoScope: history.peekUndo(),
     redoScope: history.peekRedo(),
     schemaRev: history.rev('schema'),
@@ -318,6 +343,51 @@ export function createEditorStore(
       return { ok: true };
     };
 
+    /**
+     * A step of both documents: the schema first, then the contracts over the new schema, both computed before
+     * either is published, so a refusal of either leaves everything as it was. The index is not read: the
+     * contracts that are not `ready` are refused whatever the edge's `contractCount` says (Q5). An edge with
+     * no records in the document is a step of the schema alone.
+     */
+    const dispatchLinked = (command: LinkedCommand): DispatchResult => {
+      const { schema: baseSchema, contracts: phase } = get();
+      if (phase.kind !== 'ready') {
+        return {
+          ok: false,
+          error: new ModelError('contracts_unavailable', 'The contracts are not loaded'),
+        };
+      }
+      let nextSchema: SchemaFile;
+      let redoSchema: Patch[];
+      let undoSchema: Patch[];
+      let nextDoc: ContractsFile;
+      let redoDoc: Patch[];
+      let undoDoc: Patch[];
+      try {
+        [nextSchema, redoSchema, undoSchema] = produceWithPatches(baseSchema, (draft) =>
+          applyLinkedSchema(draft, command),
+        );
+        [nextDoc, redoDoc, undoDoc] = produceWithPatches(phase.doc, (draft) =>
+          applyContractReversal(draft, nextSchema, command),
+        );
+      } catch (error) {
+        if (error instanceof ModelError) return { ok: false, error };
+        throw error;
+      }
+      const parts: PartPatches = {};
+      if (redoSchema.length > 0) {
+        parts.schema = { undo: packPatches(undoSchema), redo: packPatches(redoSchema) };
+      }
+      if (redoDoc.length > 0) parts.contracts = { undo: undoDoc, redo: redoDoc };
+      if (parts.schema === undefined && parts.contracts === undefined) return { ok: true };
+      history.record(parts, null, now(), scopeOf(command, redoDoc));
+      publish({
+        ...(parts.schema === undefined ? {} : { schema: nextSchema }),
+        ...(parts.contracts === undefined ? {} : { contracts: { kind: 'ready', doc: nextDoc } }),
+      });
+      return { ok: true };
+    };
+
     /** Applies one side (`undo` or `redo`) of a history entry to the parts it touches. */
     const walk = (entry: PartPatches | null, side: 'undo' | 'redo') => {
       if (entry === null) return;
@@ -355,7 +425,9 @@ export function createEditorStore(
       dispatch: (command, options) =>
         isContractCommand(command)
           ? dispatchContract(command, options)
-          : dispatchSchema(command, options),
+          : isLinkedCommand(command)
+            ? dispatchLinked(command)
+            : dispatchSchema(command, options),
 
       undo: () => walk(history.undo(), 'undo'),
 
@@ -425,8 +497,9 @@ export function createEditorStore(
 
       markSaved: (part = 'schema') => {
         history.markSaved(part);
-        const { isDirty, schemaDirty, contractsDirty } = positions();
-        set({ isDirty, schemaDirty, contractsDirty });
+        const { isDirty, schemaDirty, contractsDirty, linkedUnsaved, linkedHalfSaved } =
+          positions();
+        set({ isDirty, schemaDirty, contractsDirty, linkedUnsaved, linkedHalfSaved });
       },
 
       replaceSchema: (nextSchema) => {

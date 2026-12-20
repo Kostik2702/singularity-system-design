@@ -13,6 +13,7 @@ import {
   removeEdges,
   removeNodes,
   renameSchema,
+  reverseEdge,
   setEdgeWaypoints,
   updateEdge,
   updateNode,
@@ -95,7 +96,15 @@ export type ContractCommand =
       role: QueueRole;
     };
 
-export type EditorCommand = SchemaCommand | ContractCommand;
+/**
+ * One command that changes the schema and the contracts in one step (the reversal of an edge, FR-138). Not a
+ * `SchemaCommand`: those never touch the contracts document (CT-07). It never merges (`mergePolicy` is null).
+ * It is refused (`contracts_unavailable`) while the document is not `ready`, whatever the index of the edge says;
+ * an edge with no records in the document makes a step of the schema alone.
+ */
+export type LinkedCommand = { type: 'reverseEdge'; id: string };
+
+export type EditorCommand = SchemaCommand | ContractCommand | LinkedCommand;
 
 // A record over the union: a new contract command that is not listed here does not compile (Р-04).
 const CONTRACT_COMMAND_TYPES: Record<ContractCommand['type'], true> = {
@@ -113,6 +122,10 @@ const CONTRACT_COMMAND_TYPES: Record<ContractCommand['type'], true> = {
 
 export function isContractCommand(command: EditorCommand): command is ContractCommand {
   return Object.hasOwn(CONTRACT_COMMAND_TYPES, command.type);
+}
+
+export function isLinkedCommand(command: EditorCommand): command is LinkedCommand {
+  return command.type === 'reverseEdge';
 }
 
 function unreachable(command: never): never {
@@ -211,6 +224,35 @@ export function applyContractCommand(
     throw new ModelError('contracts_unavailable', 'The contract commands are not loaded');
   }
   contractApplier(draft, graph, command);
+}
+
+/** The body of the contracts half of a linked step: the chunk of the contracts registers it too. */
+type ContractReversalApplier = (draft: ContractsFile, graph: SchemaGraph, edgeId: string) => void;
+let contractReversal: ContractReversalApplier | null = null;
+
+export function registerContractReversal(applier: ContractReversalApplier): void {
+  contractReversal = applier;
+}
+
+/** The schema half of a linked step. A ModelError leaves the draft untouched. */
+export function applyLinkedSchema(draft: SchemaFile, command: LinkedCommand): void {
+  reverseEdge(draft, command.id);
+}
+
+/**
+ * The contracts half of a linked step, over the draft of the document and the schema AFTER the schema half. A
+ * ModelError leaves the draft untouched (the operation checks every contract before the first write); an empty
+ * registry is one too.
+ */
+export function applyContractReversal(
+  draft: ContractsFile,
+  graph: SchemaGraph,
+  command: LinkedCommand,
+): void {
+  if (contractReversal === null) {
+    throw new ModelError('contracts_unavailable', 'The contract commands are not loaded');
+  }
+  contractReversal(draft, graph, command.id);
 }
 
 /** The only patch key that carries a value, or null when there are none or several. */

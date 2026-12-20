@@ -8,11 +8,16 @@ import {
   moveContractPart,
   removeContract,
   removeContractPart,
+  reverseEdgeContracts,
   setContractValue,
   type ContractsFile,
   type SchemaGraph,
 } from '../../model/contracts';
-import { registerContractCommands, type ContractCommand } from './commands';
+import {
+  registerContractCommands,
+  registerContractReversal,
+  type ContractCommand,
+} from './commands';
 import { assertContractValue, assertContractValueType } from './contract-values';
 
 function unreachable(command: never): never {
@@ -72,3 +77,4 @@ function checkContractValue(
 
 // Registration is the effect of loading this module: the contracts chunk of the session imports it first.
 registerContractCommands(applyContractCommandBody);
+registerContractReversal((draft, graph, edgeId) => reverseEdgeContracts(draft, graph, { edgeId }));
