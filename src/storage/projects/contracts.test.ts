@@ -460,14 +460,26 @@ describe('loadContracts', () => {
     const next = docOf(schema.id, { e_2: [{ id: 'c_2', form: 'generic', operation: 'op' }] });
     const saving = saveContracts(storage, project, schema.id, next, { kind: 'ours' });
     await held.reached;
+    // the read must start after the write has ended: both are seen at the inner storage, in the order they reach it
+    const inner = storage.inner;
+    const innerWrite = inner.writeText.bind(inner);
+    const innerRead = inner.readText.bind(inner);
+    let writeDone = false;
+    let writeDoneAtRead: boolean | null = null;
+    inner.writeText = async (path, text) => {
+      await innerWrite(path, text);
+      if (path === cPath) writeDone = true;
+    };
+    inner.readText = (path) => {
+      if (path === cPath) writeDoneAtRead = writeDone;
+      return innerRead(path);
+    };
     storage.log.length = 0;
     const loading = loadContracts(storage, project, schema.id);
-    // a macrotask turn runs every step that is not parked: the read could have started by now, and it has not
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(storage.log.filter((c) => c.op === 'readText' && c.path === cPath)).toEqual([]);
     held.release();
     unwrap(await saving);
     expect(unwrap(await loading)).toEqual({ kind: 'ours', doc: next });
+    expect(writeDoneAtRead).toBe(true);
     expect(storage.log.filter((c) => c.op === 'readText' && c.path === cPath)).toHaveLength(1);
   });
 });

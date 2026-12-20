@@ -396,7 +396,7 @@ function expectInScope(
   after: ContractsFile,
   patches: Patch[],
   s: Step,
-) {
+): boolean {
   const group =
     s.target === undefined
       ? null
@@ -421,7 +421,7 @@ function expectInScope(
     if (allowed.has(id)) continue;
     expect(afterEdges[id]).toBe(beforeEdges[id]);
   }
-  if (s.target === undefined) return;
+  if (s.target === undefined) return false;
   for (const id of allowed) {
     const was = (beforeEdges[id] ?? []) as { id?: string }[];
     const now = (afterEdges[id] ?? []) as unknown[];
@@ -430,6 +430,7 @@ function expectInScope(
       if (!members.has(`${id}/${raw.id}`)) expect(now[i]).toEqual(raw);
     });
   }
+  return true;
 }
 
 /** The data of a message without ids of the parts and without own keys, written here and not taken from the model. */
@@ -538,6 +539,8 @@ describe('the reverse patches of every operation restore the document byte for b
   });
 });
 
+const SCOPE_SHARE = 0.3;
+
 describe('a random sequence of operations keeps the data sound', () => {
   for (const seed of [11, 22, 33, 44]) {
     it(`seed ${seed}: 500 operations`, () => {
@@ -556,6 +559,7 @@ describe('a random sequence of operations keeps the data sound', () => {
       let reachedGroups = 0;
       let unnamed = 0;
       let groupEdits = 0;
+      let scopeDeep = 0;
       let otherIds = 0;
       let guard = 0;
       while (done < 500 && guard++ < 5000) {
@@ -564,7 +568,7 @@ describe('a random sequence of operations keeps the data sound', () => {
         const groupsBefore = queueIds(c.graph).flatMap((q) => queueMessages(c.graph, doc, q));
         const [next, patches, inverse] = produceWithPatches(doc, s.run);
         expectUndoExact(doc, next, inverse, patches);
-        expectInScope(c, doc, next, patches, s);
+        if (expectInScope(c, doc, next, patches, s)) scopeDeep += 1;
         expectGroupsSound(c.graph, next);
 
         // Р-03: copies that were one message are still one message after an edit of shared content, a name or a
@@ -621,6 +625,12 @@ describe('a random sequence of operations keeps the data sound', () => {
       expect(groupEdits).toBeGreaterThan(5);
       // the control of SSD-526: the sequence did meet groups whose copies have other ids of the parts
       expect(otherIds).toBeGreaterThan(20);
+      // the control of the early return in expectInScope: steps without a target are legal, but the per-contract
+      // check of the target must have run in a real share of the steps
+      expect(
+        scopeDeep,
+        `the per-contract scope check ran in ${scopeDeep} of ${done} steps`,
+      ).toBeGreaterThanOrEqual(done * SCOPE_SHARE);
     });
   }
 
