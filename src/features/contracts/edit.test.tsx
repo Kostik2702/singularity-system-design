@@ -710,6 +710,96 @@ describe('SSD-654: у контракта без id в файле нет и «В�
   });
 });
 
+describe('SSD-665: строка без id и контракт с id «#N» - разные строки (ключ, Delete, стрелки)', () => {
+  const hashStore = (records: unknown[]) =>
+    newStore(
+      [node('a', 'client', 'A'), node('b', 'service', 'B')],
+      [edge('e1', 'http', 'a', 'b')],
+      { e1: records as Contract[] },
+    );
+  const keysOnScreen = () =>
+    [...document.querySelectorAll<HTMLElement>('[data-row-key]')].map((e) => e.dataset['rowKey']);
+
+  it('[null, {id:"#0"}]: data-row-key двух строк разные', async () => {
+    mount(hashStore([null, http('#0', { title: 'Hash' })]), sel);
+    await screen.findAllByTestId('contract-row');
+    const keys = keysOnScreen();
+    expect(keys).toHaveLength(2);
+    expect(new Set(keys).size).toBe(2);
+  });
+
+  it('[{id:"#1"}, 0, {id:"#1x"}]: ключи на экране уникальны', async () => {
+    mount(hashStore([http('#1'), 0, http('#1x')]), sel);
+    await screen.findAllByTestId('contract-row');
+    expect(new Set(keysOnScreen()).size).toBe(3);
+  });
+
+  for (const key of ['{Delete}', '{Backspace}']) {
+    it(`${key} на строке «#0» после строки null: удаляет её одной командой, Undo возвращает`, async () => {
+      const user = userEvent.setup();
+      const store = hashStore([null, http('#0', { title: 'Hash' }), http('c1', { title: 'One' })]);
+      mount(store, sel);
+      const rows = await screen.findAllByTestId('contract-row');
+      const before = JSON.stringify(docOf(store));
+      rowButton(rows[1]!).focus();
+      await user.keyboard(key);
+      expect(list(store).map((c) => (c as { id?: unknown } | null)?.id)).toEqual([undefined, 'c1']);
+      expect(list(store)[0]).toBeNull();
+      expect(store.getState().canUndo).toBe(true);
+      act(() => store.getState().undo());
+      expect(JSON.stringify(docOf(store))).toBe(before);
+      expect(store.getState().canUndo).toBe(false);
+    });
+  }
+
+  it('Delete на строке null рядом с контрактом «#0»: ничего (защита removeRow - строка без id не публикует команду)', async () => {
+    const user = userEvent.setup();
+    const store = hashStore([null, http('#0', { title: 'Hash' }), http('c1', { title: 'One' })]);
+    mount(store, sel);
+    const rows = await screen.findAllByTestId('contract-row');
+    const before = JSON.stringify(docOf(store));
+    rowButton(rows[0]!).focus();
+    await user.keyboard('{Delete}{Backspace}');
+    expect(JSON.stringify(docOf(store))).toBe(before);
+    expect(store.getState().canUndo).toBe(false);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getAllByTestId('contract-row')).toHaveLength(3);
+  });
+
+  it('после удаления «#0» фокус переходит на соседнюю строку (восстановление по ключу находит одну)', async () => {
+    const user = userEvent.setup();
+    const store = hashStore([null, http('#0', { title: 'Hash' }), http('c1', { title: 'One' })]);
+    mount(store, sel);
+    const rows = await screen.findAllByTestId('contract-row');
+    rowButton(rows[1]!).focus();
+    await user.keyboard('{Delete}');
+    await waitFor(() =>
+      expect(document.activeElement).toBe(rowButton(screen.getAllByTestId('contract-row')[1]!)),
+    );
+  });
+
+  it('«Вверх»/«Вниз» на строках с id «#N» работают в пределах строк с id', async () => {
+    const user = userEvent.setup();
+    const store = hashStore([http('#0', { title: 'Zero' }), http('#1', { title: 'One' })]);
+    mount(store, sel);
+    const rows = await screen.findAllByTestId('contract-row');
+    await user.click(within(rows[0]!).getByRole('button', { name: 'Move down' }));
+    expect(list(store).map((c) => c['id'])).toEqual(['#1', '#0']);
+    await user.click(
+      within(screen.getAllByTestId('contract-row')[1]!).getByRole('button', { name: 'Move up' }),
+    );
+    expect(list(store).map((c) => c['id'])).toEqual(['#0', '#1']);
+  });
+
+  it('деталь строки «#0» после строки null открывает именно её', async () => {
+    const user = userEvent.setup();
+    mount(hashStore([null, http('#0', { title: 'Hash' })]), sel);
+    const rows = await screen.findAllByTestId('contract-row');
+    await user.click(rowButton(rows[1]!));
+    expect((await screen.findByTestId('contract-detail')).textContent).toContain('Hash');
+  });
+});
+
 describe('SSD-475 D2, FR-98: черновик «Имя»/«Канал» при исчезновении поля без blur', () => {
   const same = { title: 'Created' };
   const nameField = () => screen.getByLabelText('Message name') as HTMLInputElement;

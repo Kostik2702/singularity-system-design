@@ -324,8 +324,9 @@ function LoadedScreen({
   const moveRow = (r: ListRow, group: ListGroup, delta: -1 | 1) => {
     const edge = rowEdge(r)!;
     const neighbour = group.rows[group.rows.indexOf(r) + delta];
+    if (neighbour === undefined || !hasOwnId(neighbour.read)) return;
     const to = edge.contracts?.findIndex(
-      (c) => (c as { id?: unknown } | null)?.id === neighbour?.contractId,
+      (c) => (c as { id?: unknown } | null)?.id === neighbour.contractId,
     );
     if (to !== undefined && to >= 0) edit.move(edge, r.contractId, to);
   };

@@ -160,6 +160,46 @@ describe('строка списка: подпись, стрелки и теги 
   });
 });
 
+describe('SSD-665: ключ строки уникален, синтетический ключ строки без id не пересекается с id контрактов', () => {
+  const keysOf = (records: unknown[], edgeId = 'e1') => {
+    const store = newStore(
+      [node('a', 'client'), node('b', 'service')],
+      [edge(edgeId, 'http', 'a', 'b')],
+      { [edgeId]: records as Contract[] },
+    );
+    const model = buildListModel(createContractsSliceSnapshot(store, { kind: 'edge', edgeId })())!;
+    return model.rows.map((r) => r.key);
+  };
+  const http = (id: string) => ({ id, form: 'http', method: 'GET', path: `/${id}` });
+
+  it('[null, {id:"#0"}]: два разных ключа', () => {
+    const keys = keysOf([null, http('#0')]);
+    expect(keys).toHaveLength(2);
+    expect(new Set(keys).size).toBe(2);
+  });
+
+  it('[{id:"#1"}, 0, {id:"#1x"}]: ключи уникальны, ключ строки с id остаётся «связь/id»', () => {
+    const keys = keysOf([http('#1'), 0, http('#1x')]);
+    expect(new Set(keys).size).toBe(3);
+    expect(keys[0]).toBe('e1/#1');
+    expect(keys[2]).toBe('e1/#1x');
+  });
+
+  it('несколько строк без id и любые id вида «#N», «#N…», «/…»: ключи уникальны', () => {
+    const ids = ['#0', '#1', '#2', '#3', '#0x', '/#0', '#', ''];
+    const keys = keysOf([null, 0, 'x', { form: 'http' }, ...ids.map((id) => http(id))]);
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it('ключ строки без id не начинается с «связь/», даже если id связи содержит «#» или «/»', () => {
+    for (const edgeId of ['e1', 'e#1', 'e/1', 'e1/#0']) {
+      const [noId, own] = keysOf([null, http('#0')], edgeId) as [string, string];
+      expect(noId.startsWith(`${edgeId}/`)).toBe(false);
+      expect(own).toBe(`${edgeId}/#0`);
+    }
+  });
+});
+
 describe('срез выборки: мемоизация', () => {
   it('та же ссылка при правке листа и чужих полей стора; новая - при правке контракта выборки', () => {
     const { store } = modelOf('http', FORMS[0]!.contract);

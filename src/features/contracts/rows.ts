@@ -101,6 +101,16 @@ export function hasOwnId(read: ContractRead): boolean {
   return typeof id === 'string' && id !== '';
 }
 
+/**
+ * Ключ строки списка одной связи. У строки с id - `связь/id`; у строки без id (id контракта для неё только синтетический
+ * `#N`, который может совпасть с настоящим id другой строки) - `связь#индекс`: в позиции после id связи там «#», а у
+ * строки с id всегда «/», поэтому два ключа одной связи не совпадут при любых id. Строки без id бывают только в списке
+ * одной связи (цепочка строится из сообщений с id), так что сравнение ключей разных связей не нужно.
+ */
+export function rowKeyOf(edgeId: string, read: ContractRead, index: number): string {
+  return hasOwnId(read) ? `${edgeId}/${contractIdOf(read, index)}` : `${edgeId}#${index}`;
+}
+
 /** Стрелки строки по `flow`: запрос и до двух стрелок исходов; без `switch` по формам (К-03). */
 export function flowSteps(flow: ContractFlow | null): RowStep[] {
   if (flow === null) return [];
@@ -180,13 +190,13 @@ function edgeRow(
   const description = describeContract(read, edge.type);
   const contractId = contractIdOf(read, index);
   return {
-    key: `${edge.id}/${contractId}`,
+    key: rowKeyOf(edge.id, read, index),
     contractId,
     edgeId: edge.id,
     read,
     description,
     duplicateId: !read.known && read.reason === 'duplicate_id',
-    duplicateMessage: duplicatesOf(edge).has(contractId),
+    duplicateMessage: hasOwnId(read) && duplicatesOf(edge).has(contractId),
     lanes: [edge.from, edge.to],
     steps: flowSteps(description.flow),
     role,
@@ -204,7 +214,9 @@ function chainRow(
   const pubEdge = slice.edges.find((e) => e.id === item.publisher.edgeId);
   if (first === undefined || second === undefined || pubEdge === undefined) return null;
   const reads = readEdge(pubEdge);
-  const index = reads.findIndex((r, i) => contractIdOf(r, i) === item.publisher.contractId);
+  const index = reads.findIndex(
+    (r, i) => hasOwnId(r) && contractIdOf(r, i) === item.publisher.contractId,
+  );
   const read = reads[index];
   if (read === undefined) return null;
   const description = describeContract(read, pubEdge.type);
@@ -246,6 +258,7 @@ const GROUPS: readonly GroupKey[] = ['publishes', 'reads', 'other'];
 interface EdgeEntry {
   read: ContractRead;
   index: number;
+  key: string;
   contractId: string;
   role: QueueRole | null;
 }
@@ -263,8 +276,10 @@ function edgeEntries(slice: ContractsSlice, first: SliceEdge): EdgeEntry[] {
     const role =
       first.queueEnd !== null && read.known && read.contract.form === 'async'
         ? queueRole(read.contract.direction, first.queueEnd)
-        : roleOf(contractId);
-    return { read, index, contractId, role };
+        : hasOwnId(read)
+          ? roleOf(contractId)
+          : null;
+    return { read, index, key: rowKeyOf(first.id, read, index), contractId, role };
   });
 }
 
@@ -327,7 +342,7 @@ export function buildDetailModel(slice: ContractsSlice, rowKey: string): DetailM
     };
   }
   const entries = edgeEntries(slice, first);
-  const keyOf = (e: EdgeEntry) => `${first.id}/${e.contractId}`;
+  const keyOf = (e: EdgeEntry) => e.key;
   const shown =
     first.queueEnd === null
       ? entries
