@@ -1,3 +1,4 @@
+import type { ContractsPhase } from '../../../editor';
 import type { ContractsFile } from '../../../model/contracts';
 import { contractsFileOf, type ProjectResult } from '../../../storage/projects';
 import type {
@@ -54,6 +55,21 @@ export function createLazySessionContracts(
   const withParts = <T>(run: (parts: SessionContractsParts) => Promise<T>): Promise<T> =>
     loaded ? run(loaded) : load().then(run);
 
+  /**
+   * The loader of a command from the schema view (`SessionContracts.withContracts`). Only a chunk that does
+   * not come gives `null`: an exception of `run` or of the part is not swallowed, and there is no entry to
+   * cancel, so a `leave` meanwhile changes nothing here.
+   */
+  const withContracts = async <T>(run: (phase: ContractsPhase) => T): Promise<T | null> => {
+    let parts: SessionContractsParts;
+    try {
+      parts = loaded ?? (await load());
+    } catch {
+      return null;
+    }
+    return parts.contracts.withContracts(run);
+  };
+
   /** The path `session-contracts` names for an `io` block: the contracts file of the schema. */
   const contractsPath = (): string => {
     const { storage, queue, schemaId } = options;
@@ -77,6 +93,7 @@ export function createLazySessionContracts(
         ok: false as const,
         error: { code: 'io' as const, path: contractsPath() },
       })),
+    withContracts,
   };
 
   return { contracts, write: (doc) => withParts((parts) => parts.write(doc)) };

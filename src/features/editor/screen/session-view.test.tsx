@@ -131,6 +131,7 @@ async function setup() {
       retry: async () => {},
       startOver: async () => null,
       readForExport: async () => ({ ok: true, value: null }),
+      withContracts: async () => null,
     },
   };
   const model = {

@@ -1,6 +1,6 @@
 // First, so the contract commands of the store are registered before the document of this chunk can be `ready`.
 import '../../../editor/core/contract-commands';
-import type { EditorState, EditorStore } from '../../../editor';
+import type { ContractsPhase, EditorState, EditorStore } from '../../../editor';
 import { contractCount, emptyContractsFile, type ContractsFile } from '../../../model/contracts';
 import type { StorageAdapter } from '../../../storage/adapter';
 import {
@@ -48,6 +48,18 @@ export interface SessionContracts {
    * a file that is absent while the index promises contracts is `not_found`. No file and no promise: `null`.
    */
   readForExport(): Promise<ProjectResult<ContractsFile | null>>;
+  /**
+   * The loader of a command from the schema view (the reversal of an edge, 3.5): the same load as `enter`
+   * (`beginContractsLoad`; a load that runs is joined, there is no second read; a `blocked` phase is read
+   * again), but `inView` is not set. `run` is called synchronously once the load has ended, with the phase it
+   * ended in (`ready` or `blocked`). After it, while the view is not entered: a document with no step of the
+   * contracts is released when `persistence.contractsSettled()` and the release is armed when it is not,
+   * as at `leave`; the store itself refuses to release a document that a step of the contracts is left in (FR-134).
+   * A `leave` while the loader waits does not cancel the load (only the load of the entry is cancelled, С-22).
+   * `null`: no result — the session is gone or the load was dropped, a "Start over" is writing, or the chunk
+   * of this part did not come (not an exception).
+   */
+  withContracts<T>(run: (phase: ContractsPhase) => T): Promise<T | null>;
 }
 
 type WriteFailure = Extract<Awaited<ReturnType<typeof saveContracts>>, { ok: false }>;
@@ -86,6 +98,8 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
   let starting = false;
   /** Between `enter` and `leave`: a document that arrives after the user went back is not installed. */
   let inView = false;
+  /** `withContracts` calls that wait for the load or are running: `leave` does not cancel a load they wait on. */
+  let loaders = 0;
   /** A `leave` found the document unsettled: release it as soon as the store says the part is settled. */
   let releaseWhenSettled = false;
   let unwatch: (() => void) | null = null;
@@ -194,12 +208,35 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
     if (!isCurrent()) return;
     const { kind } = store.getState().contracts;
     if (kind === 'loading') {
+      // the load is also the one of a loader that joined it: it ends and the loader decides what to release
+      if (loaders > 0) return;
       active = null;
       loading = null;
       store.getState().cancelContractsLoad();
     } else if (kind === 'ready') {
       if (contractsSettled()) store.getState().releaseContracts();
       else arm();
+    }
+  };
+
+  const withContracts = async <T>(run: (phase: ContractsPhase) => T): Promise<T | null> => {
+    if (!isCurrent() || starting) return null;
+    loaders += 1;
+    try {
+      const { kind } = store.getState().contracts;
+      if (kind === 'loading') await (loading ?? Promise.resolve());
+      else if (kind !== 'ready') await begin();
+      // the session is gone (its late result never reached the store), or the load was dropped
+      if (!isCurrent()) return null;
+      const phase = store.getState().contracts;
+      if (phase.kind !== 'ready' && phase.kind !== 'blocked') return null;
+      return run(phase);
+    } finally {
+      loaders -= 1;
+      if (loaders === 0 && !inView && isCurrent() && store.getState().contracts.kind === 'ready') {
+        if (contractsSettled()) store.getState().releaseContracts();
+        else arm();
+      }
     }
   };
 
@@ -301,7 +338,7 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
   };
 
   return {
-    contracts: { enter, leave, retry: enter, startOver, readForExport },
+    contracts: { enter, leave, retry: enter, startOver, readForExport, withContracts },
     write,
   };
 }
