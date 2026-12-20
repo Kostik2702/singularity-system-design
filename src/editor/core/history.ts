@@ -75,7 +75,7 @@ export interface History {
    * an undo to the older state makes the part dirty and the next save writes it back; the part stays dirty until
    * `markSaved` (the stamp in `project.json` is repeated). Without it the dirty positions do not move.
    */
-  markLinkedWritten(part: DocPart, mark: ReadonlySet<number>, written?: number): void;
+  markLinkedWritten(part: DocPart, mark: ReadonlySet<number>, recordFailed?: boolean): void;
   /** Forgets all entries; the current state of both parts is the saved one. */
   reset(): void;
   /** The current stamp of the part: unequal reads mean the part changed in between (an undo returns an older one). */
@@ -142,7 +142,8 @@ export function createHistory({ limit, mergeWindow }: HistoryOptions): History {
   // limit evicted or a new change cut off, and the disk still holds what it did.
   const applied = new Set<number>();
   const savedApplied: Record<DocPart, Set<number>> = { schema: new Set(), contracts: new Set() };
-  // the file of the saved state is on disk but its record is not (`markLinkedWritten` with `written`): still dirty
+  // the file of the part is on disk but its record is not (`markLinkedWritten` with `recordFailed`): the part stays
+  // dirty until `markSaved`, whatever an undo or redo does to the position
   const unrecorded: Record<DocPart, boolean> = { schema: false, contracts: false };
 
   const nextStamp = () => ++stampCounter;
@@ -238,12 +239,9 @@ export function createHistory({ limit, mergeWindow }: HistoryOptions): History {
     },
 
     linkedMark: () => new Set(applied),
-    markLinkedWritten(part, mark, written) {
+    markLinkedWritten(part, mark, recordFailed) {
       savedApplied[part] = new Set(mark);
-      if (written !== undefined) {
-        saved[part] = written;
-        unrecorded[part] = true;
-      }
+      if (recordFailed === true) unrecorded[part] = true;
     },
 
     reset() {

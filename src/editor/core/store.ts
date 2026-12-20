@@ -166,11 +166,11 @@ export interface EditorState {
   /**
    * The disk of the part holds the reversal steps of `mark` while the part is not marked saved (the part changed during
    * the write, or only the stamp of `project.json` failed after the file was written): moves `linkedUnsaved` and
-   * `linkedHalfSaved` to what the disk holds (С-27); the dirty flags do not move. With `written` (the revision of the
-   * state whose file is on disk) the part also counts as written for the dirty flags: an undo to an older state
-   * makes it dirty, and it stays dirty until `markSaved`.
+   * `linkedHalfSaved` to what the disk holds (С-27); the dirty flags do not move. With `recordFailed` (the file is on
+   * disk, only its record failed) the part is held dirty by the `unrecorded` flag until `markSaved`, whatever an undo
+   * does to the position.
    */
-  markLinkedWritten: (part: DocPart, mark: ReadonlySet<number>, written?: number) => void;
+  markLinkedWritten: (part: DocPart, mark: ReadonlySet<number>, recordFailed?: boolean) => void;
   /**
    * Replaces the schema and resets history, selection and the dirty flags; the contracts document goes with
    * the old schema: the phase becomes `unloaded` and a late result of a load is skipped.
@@ -514,8 +514,8 @@ export function createEditorStore(
 
       linkedMark: () => history.linkedMark(),
 
-      markLinkedWritten: (part, mark, written) => {
-        history.markLinkedWritten(part, mark, written);
+      markLinkedWritten: (part, mark, recordFailed) => {
+        history.markLinkedWritten(part, mark, recordFailed);
         const { isDirty, schemaDirty, contractsDirty, linkedUnsaved, linkedHalfSaved } =
           positions();
         set({ isDirty, schemaDirty, contractsDirty, linkedUnsaved, linkedHalfSaved });

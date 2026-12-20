@@ -24,17 +24,24 @@ export interface PersistableState {
    * contracts first and writes the schema only after the contracts were written. Absent reads as false.
    */
   linkedUnsaved?: boolean;
-  /** The contracts of a linked step are on disk and the schema is not; not read by the writer, the session reads it. */
+  /**
+   * The saved reversal steps of the schema and of the contracts differ in either direction (SSD-743: a step of the
+   * contracts on disk and not of the schema, or the mirror one); not read by the writer, the session reads it.
+   */
   linkedHalfSaved?: boolean;
   /**
    * The reversal steps applied now, and the move of the linked positions of a part to such a mark. The writer
    * takes the mark before a write and gives it back when the file is on disk but the part cannot be marked saved
    * (it changed during the write, or the write failed after the file was written): the store then still knows what
-   * the disk holds (`linkedHalfSaved`). `written` is the revision of the state whose file is on disk when only its
-   * record failed: the part then follows the disk (an undo makes it dirty). Absent: nothing linked.
+   * the disk holds (`linkedHalfSaved`). `recordFailed` is true when only the record of the written file failed: the
+   * part stays dirty until `markSaved`. Absent: nothing linked.
    */
   linkedMark?: () => ReadonlySet<number>;
-  markLinkedWritten?: (part: PersistedPart, mark: ReadonlySet<number>, written?: number) => void;
+  markLinkedWritten?: (
+    part: PersistedPart,
+    mark: ReadonlySet<number>,
+    recordFailed?: boolean,
+  ) => void;
   /** Own literal for the part, so that saving does not depend on the types of the editor core. */
   markSaved: (part: PersistedPart) => void;
 }

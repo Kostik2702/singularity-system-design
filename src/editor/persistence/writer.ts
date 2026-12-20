@@ -99,12 +99,12 @@ export function createWriter({ store, saveSchema, saveContracts }: WriterOptions
       await (async () => saveContracts(doc))();
     } catch (error) {
       // the file is on disk and only the stamp failed: the part stays unsaved (the next cycle repeats the stamp),
-      // but the store has to know what the disk holds: the reversal steps and the state, so that an undo to an
-      // older state makes the part dirty and the next save writes it back (С-27). Not for a schema replaced meanwhile.
+      // but the store has to know what the disk holds (the reversal steps) and keep the part dirty, so that the next
+      // save writes it back (С-27). Not for a schema replaced meanwhile.
       if (isContractsWritten(error) && mark !== undefined) {
         const now = store.getState();
         if (now.schemaEpoch === epoch && now.contracts.kind === 'ready') {
-          now.markLinkedWritten?.('contracts', mark, rev);
+          now.markLinkedWritten?.('contracts', mark, true);
         }
       }
       return asError(error);
