@@ -175,11 +175,27 @@ export async function chooseTheme(page: Page, lang: Lang, theme: Theme | 'system
 export const themeAttr = (page: Page): Promise<string | null> =>
   page.evaluate(() => document.documentElement.getAttribute('data-theme'));
 
-/** Фактический цвет фона корневого элемента приложения: тема видна глазом, а не только атрибутом. */
+/**
+ * Фактический цвет фона корня экрана: тема видна глазом, а не только атрибутом.
+ * Корень экрана не обязан быть прямым потомком #root: в редакторе над ним стоит обёртка
+ * `display: contents` без своего фона. Поэтому обход вглубь от #root берёт первый
+ * показанный элемент с непрозрачным фоном и не опирается на firstElementChild.
+ */
 export const appBackground = (page: Page): Promise<string> =>
   page.evaluate(() => {
-    const el = document.querySelector('#root')?.firstElementChild ?? document.body;
-    return getComputedStyle(el).backgroundColor;
+    const isOpaque = (c: string): boolean => c !== 'transparent' && !/^rgba\(.*,\s*0\)$/.test(c);
+    const find = (el: Element): string | null => {
+      const cs = getComputedStyle(el);
+      if (cs.display === 'none') return null;
+      if (isOpaque(cs.backgroundColor)) return cs.backgroundColor;
+      for (const child of Array.from(el.children)) {
+        const found = find(child);
+        if (found) return found;
+      }
+      return null;
+    };
+    const root = document.querySelector('#root');
+    return (root && find(root)) ?? getComputedStyle(document.body).backgroundColor;
   });
 
 export async function expectTheme(page: Page, theme: Theme): Promise<void> {
