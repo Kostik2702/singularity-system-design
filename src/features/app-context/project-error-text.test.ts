@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { i18n, initI18n, setLanguage } from '../../i18n';
 import type { ProjectErrorCode } from '../../storage/projects';
 import {
@@ -121,9 +121,21 @@ describe('contracts codes', () => {
     ).toBe(`errors.contractsSchemaMismatch|${PATH}|undefined`);
   });
 
+  it.each(['read', 'write'] as const)(
+    'contracts_path_conflict with an empty ownerName uses the no-owner text, phase %s',
+    (phase) => {
+      expect(
+        projectErrorText(to, { code: 'contracts_path_conflict', path: PATH, ownerName: '' }, phase),
+      ).toBe(`errors.contractsPathConflictNoOwner|${PATH}|undefined`);
+    },
+  );
+
+  // Runs after the test, also when it fails halfway; the canary below sees a language left behind.
+  afterEach(() => setLanguage('en'));
+
   it('real texts: en and ru, not the folder advice, no placeholders left', () => {
     initI18n('en');
-    try {
+    {
       const conflict = {
         code: 'contracts_path_conflict',
         path: PATH2,
@@ -144,16 +156,22 @@ describe('contracts codes', () => {
       expect(projectErrorText(i18n.t as TFunction, mismatch, 'write')).toBe(
         `Файл ${PATH2} записан для другой схемы. Похоже, файлы схем переставили вручную.`,
       );
-      const noOwner = { code: 'contracts_path_conflict', path: PATH2 } as const;
-      for (const lang of ['en', 'ru', 'uk'] as const) {
-        setLanguage(lang);
-        const out = projectErrorText(i18n.t as TFunction, noOwner, 'write');
-        expect(out, lang).toContain(PATH2);
-        expect(out, lang).not.toMatch(/[«»“”]|undefined|\{\{/);
+      for (const noOwner of [
+        { code: 'contracts_path_conflict', path: PATH2 },
+        { code: 'contracts_path_conflict', path: PATH2, ownerName: '' },
+      ] as const) {
+        for (const lang of ['en', 'ru', 'uk'] as const) {
+          setLanguage(lang);
+          const out = projectErrorText(i18n.t as TFunction, noOwner, 'write');
+          expect(out, lang).toContain(PATH2);
+          expect(out, lang).not.toMatch(/[«»“”]|undefined|\{\{/);
+        }
       }
-    } finally {
-      setLanguage('en');
     }
+  });
+
+  it('the language is back to en after the real texts test', () => {
+    expect(i18n.language).toBe('en');
   });
 });
 
