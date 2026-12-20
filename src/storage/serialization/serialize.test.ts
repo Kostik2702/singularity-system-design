@@ -763,24 +763,80 @@ describe('arrays are walked by index, as JSON.stringify does (own Symbol.iterato
     });
     return items;
   };
+  const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
   const doc = {
-    version: 1,
+    formatVersion: 1,
+    schemaId: 's',
     edges: {
       e1: withIterator([
-        { form: 'generic', extra: { list: withIterator([1, 'two', { k: withIterator([3]) }]) } },
-        { form: 'generic' },
+        { form: 'zz', x: withIterator([1, 'two', withIterator([3])]) },
+        { form: 'zz' },
       ]),
     },
   } as unknown as ContractsFile;
+  // Hand-written bytes, not derived from the serializer under test.
+  const EXPECTED = String.raw`{
+  "formatVersion": 1,
+  "schemaId": "s",
+  "edges": {
+    "e1": [
+      {
+        "form": "zz",
+        "x": [
+          1,
+          "two",
+          [
+            3
+          ]
+        ]
+      },
+      {
+        "form": "zz"
+      }
+    ]
+  }
+}
+`;
 
-  it('serializeContracts: parsed text equals JSON.stringify of the same value', () => {
-    const text = serializeContracts(doc);
-    expect(JSON.parse(text)).toEqual(JSON.parse(JSON.stringify(doc)));
-    expect(text).not.toContain('from-iterator');
+  it('serializeContracts: exact bytes', () => {
+    expect(serializeContracts(doc)).toBe(EXPECTED);
   });
 
-  it('serializeContractsSliced: same bytes as serializeContracts', async () => {
+  it('serializeContractsSliced: exact bytes', async () => {
     const text = await serializeContractsSliced(doc, { sliceMs: 0, yieldToMain: async () => {} });
-    expect(text).toBe(serializeContracts(doc));
+    expect(text).toBe(EXPECTED);
+  });
+
+  it('serializeSchema: nodes, edges and waypoints with an own iterator = bytes of the plain clone', () => {
+    const schema = {
+      formatVersion: 1,
+      id: 's',
+      name: 'n',
+      nodes: withIterator([
+        { id: 'a', type: 'service', name: 'A' },
+        { id: 'b', type: 'service', name: 'B' },
+      ]),
+      edges: withIterator([{ id: 'e', from: { node: 'a' }, to: { node: 'b' } }]),
+      layout: {
+        nodes: { a: { x: 1, y: 2 }, b: { x: 3, y: 4 } },
+        edges: { e: { waypoints: withIterator([{ x: 5, y: 6 }]) } },
+      },
+    } as unknown as SchemaFile;
+    const text = serializeSchema(schema);
+    expect(text).not.toContain('from-iterator');
+    expect(text).toBe(serializeSchema(clone(schema)));
+    expect(JSON.parse(text).nodes).toHaveLength(2);
+  });
+
+  it('serializeProject: schemas with an own iterator = bytes of the plain clone', () => {
+    const project = {
+      formatVersion: 1,
+      name: 'p',
+      schemas: withIterator([{ id: 's', file: 's.json', name: 'S' }]),
+    } as unknown as ProjectFile;
+    const text = serializeProject(project);
+    expect(text).not.toContain('from-iterator');
+    expect(text).toBe(serializeProject(clone(project)));
+    expect(JSON.parse(text).schemas).toHaveLength(1);
   });
 });
