@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import type { ProjectFile, SchemaFile } from '../../model';
-import { parseProjectFile, parseSchemaFile, serializeProject, serializeSchema } from './index';
+import type { ContractsFile, ProjectFile, SchemaFile } from '../../model';
+import {
+  parseProjectFile,
+  parseSchemaFile,
+  serializeContracts,
+  serializeContractsSliced,
+  serializeProject,
+  serializeSchema,
+} from './index';
 
 // Expected texts below are written by hand from docs/concept-and-poc-plan.md §6 (key order
 // of the contract) and the ticket: 2-space indent, LF, trailing newline, known keys first,
@@ -700,5 +707,49 @@ describe('unknown fields named like Object.prototype members', () => {
     const written = serializeProject(first.data);
     expect(written).toBe(text);
     expect(() => JSON.parse(written)).not.toThrow();
+  });
+});
+
+describe('sparse arrays are written as JSON.stringify does (hole -> null)', () => {
+  const sparse = (...parts: [number, unknown][]): unknown[] => {
+    const a: unknown[] = [];
+    for (const [i, v] of parts) a[i] = v;
+    return a;
+  };
+  const trailing = (): unknown[] => {
+    const a: unknown[] = [1];
+    a.length = 3;
+    return a;
+  };
+  const doc = {
+    version: 1,
+    edges: {
+      e1: [
+        {
+          form: 'http',
+          method: 'GET',
+          extra: { list: sparse([1, 'x'], [3, 'y']) },
+          pathParams: sparse([1, { name: 'id' }]),
+          responses: trailing(),
+        },
+        { form: 'unknown', nested: { deep: [sparse([2, 1])] } },
+      ],
+      e2: sparse([0, { form: 'generic' }], [2, { form: 'generic' }]),
+      e3: trailing(),
+      e4: sparse([2, { form: 'async', payload: [undefined, sparse([1, { name: 'a' }])] }]),
+    },
+  } as unknown as ContractsFile;
+
+  it('serializeContracts: parseable, deeply equal to JSON.stringify', () => {
+    const text = serializeContracts(doc);
+    expect(() => JSON.parse(text)).not.toThrow();
+    expect(JSON.parse(text)).toEqual(JSON.parse(JSON.stringify(doc)));
+    expect(text).not.toMatch(/,\s*,|\[\s*,|,\s*\]/);
+  });
+
+  it('serializeContractsSliced: same bytes as serializeContracts', async () => {
+    const text = await serializeContractsSliced(doc, { sliceMs: 0, yieldToMain: async () => {} });
+    expect(text).toBe(serializeContracts(doc));
+    expect(JSON.parse(text)).toEqual(JSON.parse(JSON.stringify(doc)));
   });
 });

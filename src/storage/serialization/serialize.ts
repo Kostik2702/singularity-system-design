@@ -59,7 +59,8 @@ const emitAny: Emit = (value, depth) => {
 function emitArray(items: readonly unknown[], depth: number, emitItem: Emit): string {
   if (items.length === 0) return '[]';
   const pad = INDENT.repeat(depth + 1);
-  const lines = items.map((item) => `${pad}${emitItem(item, depth + 1)}`);
+  // Array.from visits holes of a sparse array as undefined (-> null, as JSON.stringify); map would skip them and join would write "[a,,b]".
+  const lines = Array.from(items, (item) => `${pad}${emitItem(item, depth + 1)}`);
   return `[\n${lines.join(',\n')}\n${INDENT.repeat(depth)}]`;
 }
 
