@@ -66,6 +66,16 @@ export interface History {
    * in the middle of a drag must not split it. The other entries stop merging only when they touch `part`.
    */
   markSaved(part: DocPart): void;
+  /** The reversal steps applied now: what a write that starts now puts on disk (with `markLinkedWritten`). */
+  linkedMark(): ReadonlySet<number>;
+  /**
+   * The disk of the part holds the reversal steps of `mark` although the part was not marked saved (it changed during the
+   * write, or the write failed after the file was written): the linked positions move. With `written` (the stamp of the
+   * state whose file is on disk, the write failed only after it) the saved position moves to that state too, so that
+   * an undo to the older state makes the part dirty and the next save writes it back; the part stays dirty until
+   * `markSaved` (the stamp in `project.json` is repeated). Without it the dirty positions do not move.
+   */
+  markLinkedWritten(part: DocPart, mark: ReadonlySet<number>, written?: number): void;
   /** Forgets all entries; the current state of both parts is the saved one. */
   reset(): void;
   /** The current stamp of the part: unequal reads mean the part changed in between (an undo returns an older one). */
@@ -129,6 +139,8 @@ export function createHistory({ limit, mergeWindow }: HistoryOptions): History {
   // limit evicted or a new change cut off, and the disk still holds what it did.
   const applied = new Set<number>();
   const savedApplied: Record<DocPart, Set<number>> = { schema: new Set(), contracts: new Set() };
+  // the file of the saved state is on disk but its record is not (`markLinkedWritten` with `written`): still dirty
+  const unrecorded: Record<DocPart, boolean> = { schema: false, contracts: false };
 
   const nextStamp = () => ++stampCounter;
   const touched = (patches: PartPatches) => PARTS.filter((part) => patches[part] !== undefined);
@@ -216,8 +228,18 @@ export function createHistory({ limit, mergeWindow }: HistoryOptions): History {
     markSaved(part) {
       saved[part] = current[part];
       savedApplied[part] = new Set(applied);
+      unrecorded[part] = false;
       if (mergeTarget !== null && !mergeTarget.gesture && mergeTarget.patches[part] !== undefined) {
         mergeTarget = null;
+      }
+    },
+
+    linkedMark: () => new Set(applied),
+    markLinkedWritten(part, mark, written) {
+      savedApplied[part] = new Set(mark);
+      if (written !== undefined) {
+        saved[part] = written;
+        unrecorded[part] = true;
       }
     },
 
@@ -230,11 +252,12 @@ export function createHistory({ limit, mergeWindow }: HistoryOptions): History {
         current[part] = nextStamp();
         saved[part] = current[part];
         savedApplied[part] = new Set();
+        unrecorded[part] = false;
       }
     },
 
     rev: (part) => current[part],
-    isDirtyPart: (part) => current[part] !== saved[part],
+    isDirtyPart: (part) => current[part] !== saved[part] || unrecorded[part],
     steps: (part) =>
       undoStack.filter((e) => e.patches[part] !== undefined).length +
       redoStack.filter((e) => e.patches[part] !== undefined).length,
@@ -252,7 +275,7 @@ export function createHistory({ limit, mergeWindow }: HistoryOptions): History {
       return redoStack.length > 0;
     },
     get isDirty() {
-      return PARTS.some((part) => current[part] !== saved[part]);
+      return PARTS.some((part) => current[part] !== saved[part] || unrecorded[part]);
     },
   };
 }

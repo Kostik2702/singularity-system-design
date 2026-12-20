@@ -23,7 +23,8 @@ export interface Writer {
   readonly diskStale: boolean;
   /**
    * Runs one cycle: writes the schema when it is unsaved, then the contracts when they are. A failed
-   * part does not stop the other. `afterWrite` runs when the cycle has ended and its outcome is
+   * part does not stop the other. With `linkedUnsaved` (a reversal not saved yet) the contracts go first
+   * and the schema only after they were written. `afterWrite` runs when the cycle has ended and its outcome is
    * recorded, before the promise of `inFlight` resolves: it may start the next cycle.
    */
   start(afterWrite: (ok: boolean) => void): void;
@@ -43,6 +44,12 @@ export interface PartsWriter extends Writer {
 
 const asError = (error: unknown): Error =>
   error instanceof Error ? error : new Error(String(error));
+
+/** `saveContracts` rejected after the contracts file was written (only the stamp in `project.json` failed). */
+const isContractsWritten = (error: unknown): boolean =>
+  typeof error === 'object' &&
+  error !== null &&
+  (error as { contractsWritten?: unknown }).contractsWritten === true;
 
 export function createWriter({ store, saveSchema, saveContracts }: WriterOptions): PartsWriter {
   let lastError: Error | null = null;
@@ -64,6 +71,7 @@ export function createWriter({ store, saveSchema, saveContracts }: WriterOptions
     const snapshot = before.schema;
     // a write started for the old schema must not make the loaded one look unsaved
     const { schemaEpoch: epoch, schemaRev: rev } = before;
+    const mark = before.linkedMark?.();
     try {
       // the wrapper turns a synchronous throw of `saveSchema` into a rejection
       await (async () => saveSchema(snapshot))();
@@ -74,6 +82,7 @@ export function createWriter({ store, saveSchema, saveContracts }: WriterOptions
     const sameEpoch = after.schemaEpoch === epoch;
     staleSchema = sameEpoch && after.schemaRev !== rev;
     if (sameEpoch && after.schemaRev === rev) after.markSaved('schema');
+    else if (sameEpoch && mark !== undefined) after.markLinkedWritten?.('schema', mark);
     return null;
   };
 
@@ -83,10 +92,21 @@ export function createWriter({ store, saveSchema, saveContracts }: WriterOptions
     if (before.contracts.kind !== 'ready') return null;
     const doc = before.contracts.doc;
     const rev = before.contractsRev;
+    const epoch = before.schemaEpoch;
+    const mark = before.linkedMark?.();
     contractsWriting = true;
     try {
       await (async () => saveContracts(doc))();
     } catch (error) {
+      // the file is on disk and only the stamp failed: the part stays unsaved (the next cycle repeats the stamp),
+      // but the store has to know what the disk holds: the reversal steps and the state, so that an undo to an
+      // older state makes the part dirty and the next save writes it back (С-27). Not for a schema replaced meanwhile.
+      if (isContractsWritten(error) && mark !== undefined) {
+        const now = store.getState();
+        if (now.schemaEpoch === epoch && now.contracts.kind === 'ready') {
+          now.markLinkedWritten?.('contracts', mark, rev);
+        }
+      }
       return asError(error);
     } finally {
       contractsWriting = false;
@@ -96,27 +116,31 @@ export function createWriter({ store, saveSchema, saveContracts }: WriterOptions
     const loaded = after.contracts.kind === 'ready';
     staleContracts = loaded && after.contractsRev !== rev;
     if (loaded && after.contractsRev === rev) after.markSaved('contracts');
+    else if (loaded && mark !== undefined) after.markLinkedWritten?.('contracts', mark);
     return null;
   };
 
   const start = (afterWrite: (ok: boolean) => void) => {
     inFlight = (async () => {
       const failures: Error[] = [];
-      // `start` is called when something is unsaved; a caller that insists on a clean store gets the schema written
-      if (schemaUnsaved() || !contractsUnsaved()) {
-        const failure = await writeSchema();
-        if (failure !== null) {
-          failures.push(failure);
-          lastError = failure;
-        }
-      }
-      // decided after the schema write: contracts edited during it go in the same cycle
-      if (contractsUnsaved()) {
-        const failure = await writeContracts();
-        if (failure !== null) {
-          failures.push(failure);
-          lastError = failure;
-        }
+      const record = (failure: Error | null) => {
+        if (failure === null) return;
+        failures.push(failure);
+        lastError = failure;
+      };
+      const linkedUnsaved = () => store.getState().linkedUnsaved === true;
+      if (linkedUnsaved() && contractsUnsaved()) {
+        // a linked step (a reversal) changed both parts: the schema goes only after the contracts of it are on disk
+        record(await writeContracts());
+        // a contracts edit during the write leaves the disk stale: the next cycle writes the contracts again, then the schema
+        if (failures.length === 0 && !staleContracts && schemaUnsaved())
+          record(await writeSchema());
+      } else {
+        // `start` is called when something is unsaved; a caller that insists on a clean store gets the schema written
+        if (schemaUnsaved() || !contractsUnsaved()) record(await writeSchema());
+        // decided after the schema write: contracts edited during it go in the same cycle, unless a linked step appeared
+        // during it: that cycle began without it, and the next one writes the contracts first
+        if (contractsUnsaved() && !linkedUnsaved()) record(await writeContracts());
       }
       inFlight = null;
       const ok = failures.length === 0;

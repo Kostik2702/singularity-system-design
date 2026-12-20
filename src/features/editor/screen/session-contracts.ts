@@ -330,7 +330,10 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
       } else if (seen.failure?.aside) {
         pendingAside = seen.failure.aside;
       }
-      throw new ProjectOpError(result.error);
+      // the writer reads the mark: the bytes of C are on disk, the stamp is repeated by the next cycle
+      throw Object.assign(new ProjectOpError(result.error), {
+        contractsWritten: seen.failure?.written === true,
+      });
     }
     base = { kind: 'ours' };
     pendingAside = null;

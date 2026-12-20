@@ -902,6 +902,8 @@ describe('the first write of the contracts (С-21)', () => {
     });
     await persistence.save();
     expect(persistence.lastError).toBeInstanceOf(ProjectOpError);
+    // the writer reads this mark: the bytes of C are on disk (linked step, С-27)
+    expect(persistence.lastError).toMatchObject({ contractsWritten: true });
     expect(JSON.parse(await w.onDisk()).edges).toHaveProperty('e1');
     await persistence.save();
     expect(persistence.lastError).toBeNull();
@@ -967,6 +969,7 @@ describe('the first write of the contracts (С-21)', () => {
     w.storage.failOn('writeText', w.cPath);
     await persistence.save();
     expect(persistence.lastError).toBeInstanceOf(ProjectOpError);
+    expect(persistence.lastError).toMatchObject({ contractsWritten: false });
     expect(w.session.getSnapshot().notice).toBeNull();
     const copies = (await w.fileNames()).filter((name) => name.endsWith('.bak.json'));
     expect(copies).toHaveLength(1);

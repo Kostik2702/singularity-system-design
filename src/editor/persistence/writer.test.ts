@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { SchemaFile } from '../../model';
 import { blankSchema } from '../../model/fixtures';
 import { createEditorStore } from '../core/store';
+import type { PersistableStore } from './persistable-store';
 import { createWriter } from './writer';
 
 // the editor store has no contracts document loaded here: this part is never written
@@ -150,5 +151,23 @@ describe('writer', () => {
     expect(stale.writer.diskStale).toBe(true);
     stale.writer.forgetStale();
     expect(stale.writer.diskStale).toBe(false);
+  });
+
+  it('linkedUnsaved over contracts that are not loaded: the schema is written (nothing of the contracts is a part)', async () => {
+    const { store, saveSpy, afterWrite } = setup();
+    rename(store, 'v1');
+    const saveContracts = vi.fn(noContracts);
+    const linked: PersistableStore = {
+      getState: () => ({ ...store.getState(), linkedUnsaved: true }),
+      subscribe: store.subscribe,
+    };
+    const writer = createWriter({ store: linked, saveSchema: saveSpy, saveContracts });
+
+    writer.start(afterWrite);
+    await expect(writer.inFlight).resolves.toBe(true);
+
+    expect(saveSpy).toHaveBeenCalledTimes(1);
+    expect(saveContracts).not.toHaveBeenCalled();
+    expect(store.getState().isDirty).toBe(false);
   });
 });
