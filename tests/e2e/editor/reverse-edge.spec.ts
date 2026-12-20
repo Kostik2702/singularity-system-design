@@ -1,0 +1,366 @@
+// SSD-734 (452-T7b): разворот связи «⇄ Развернуть» в реальном браузере (FR-138, FR-84, FR-85, US-15 кр. 5–7,
+// S-15.11…S-15.18). Миры кладутся в хранилище приложения (тестовая ручка), всё остальное — через интерфейс.
+// Ожидания — из требований docs/contracts/requirements.md и макета, не из кода; тексты — локаль en.
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { tid } from './support';
+import {
+  chooseTheme,
+  closeSettings,
+  expectTheme,
+  openSettings,
+  type Theme,
+} from '../projects/support';
+import { expectState, setAutosave } from '../save/support';
+import {
+  AUTH_WORLD as BASE_WORLD,
+  clickEdge,
+  enterContracts,
+  fileText,
+  http,
+  openWorld,
+  selectEdge,
+  type World,
+} from '../contracts/support/world';
+
+test.use({ locale: 'en-US' });
+
+const UNDO_ELSEWHERE = 'The next undo step is on the schema. Go back to the schema to undo it';
+const UNDONE = 'Undone: edge reversal, back to Web App → Auth Service';
+const REDONE = 'Redone: edge reversal, now Auth Service → Web App';
+
+// У контрактов есть ответственность «от/к»: разворот меняет и файл контрактов, шаг истории — «разворот» (FR-85).
+// Без неё C не меняется, шаг только схемы и сообщения нет (см. R6).
+const RESP = { responsibility: { from: 'web sends', to: 'auth checks' } };
+const AUTH_WORLD: World = {
+  ...BASE_WORLD,
+  contracts: {
+    e_web_auth: [
+      http('c1', { method: 'POST', path: '/login', ...RESP }),
+      http('c2', { method: 'GET', path: '/me', ...RESP }),
+    ],
+  },
+};
+
+const reverseBtn = (page: Page): Locator => tid(page, 'inspector-reverse');
+const edgeEl = (page: Page, id: string): Locator =>
+  page.locator(`[data-testid=canvas-edge][data-edge-id="${id}"]`);
+const status = (page: Page, text: string): Locator =>
+  page.getByRole('status').filter({ hasText: text });
+// видимая кнопка: лист со своей верхней панелью может оставаться в DOM скрытым
+const undoBtn = (page: Page): Locator => page.locator('[data-testid=btn-undo]:visible');
+
+/** Связь Web App → Auth Service с двумя контрактами (AUTH_WORLD): выделена, панель связи открыта. */
+async function openAuthEdge(page: Page): Promise<string> {
+  const { cPath } = await openWorld(page, AUTH_WORLD);
+  await selectEdge(page, 'Web App', 'Auth Service');
+  await expect(tid(page, 'contracts-entry')).toHaveAccessibleName('Contracts (2)');
+  return cPath;
+}
+
+/** Направление связи в панели: «Откуда» и «Куда» (имена узлов в двух кнопках панели). */
+async function expectEnds(page: Page, from: string, to: string): Promise<void> {
+  await expect(tid(page, 'inspector-from')).toContainText(from);
+  await expect(tid(page, 'inspector-to')).toContainText(to);
+}
+
+// две связи между одной парой узлов в разные стороны: разворот первой повторяет вторую
+const TWIN_WORLD: World = {
+  nodes: [
+    { id: 'n_web', type: 'client', name: 'Web App', x: 120, y: 120 },
+    { id: 'n_auth', type: 'service', name: 'Auth Service', x: 520, y: 120 },
+  ],
+  edges: [
+    { id: 'e_fwd', type: 'http', from: 'n_web', to: 'n_auth' },
+    { id: 'e_back', type: 'http', from: 'n_auth', to: 'n_web' },
+  ],
+  contracts: { e_fwd: [http('c1', { path: '/login' })] },
+};
+
+const LOOP_WORLD: World = {
+  nodes: [
+    { id: 'n_web', type: 'client', name: 'Web App', x: 120, y: 120 },
+    { id: 'n_auth', type: 'service', name: 'Auth Service', x: 520, y: 200 },
+  ],
+  edges: [
+    { id: 'e_web_auth', type: 'http', from: 'n_web', to: 'n_auth' },
+    { id: 'e_loop', type: 'generic', from: 'n_auth', to: 'n_auth' },
+  ],
+};
+
+test.describe('SSD-734: разворот связи', () => {
+  test('R1: «⇄ Reverse» — B → A на листе и в панели, контрактов столько же, «Unsaved», выделение на связи', async ({
+    page,
+  }) => {
+    await openAuthEdge(page);
+    await setAutosave(page, false);
+    await expectState(page, 'saved');
+    await expectEnds(page, 'Web App', 'Auth Service');
+    await expect(edgeEl(page, 'e_web_auth')).toHaveAttribute(
+      'aria-label',
+      'Edge from Web App to Auth Service',
+    );
+    await expect(reverseBtn(page)).toHaveText('⇄ Reverse');
+    await reverseBtn(page).click();
+    await expectEnds(page, 'Auth Service', 'Web App');
+    await expect(edgeEl(page, 'e_web_auth')).toHaveAttribute(
+      'aria-label',
+      'Edge from Auth Service to Web App',
+    );
+    await expect(tid(page, 'contracts-entry')).toHaveAccessibleName('Contracts (2)');
+    await expectState(page, 'dirty');
+    await expect(tid(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
+    await expect(edgeEl(page, 'e_web_auth')).toHaveAttribute('data-selected', 'true');
+    // негатив: чужая связь не тронута
+    await expect(edgeEl(page, 'e_auth_bill')).toHaveAttribute(
+      'aria-label',
+      'Edge from Auth Service to Billing',
+    );
+  });
+
+  test('R2: отмена в виде схемы — «Undone: …, back to A → B», повтор — «Redone: …, now B → A»', async ({
+    page,
+  }) => {
+    await openAuthEdge(page);
+    await reverseBtn(page).click();
+    await expect(edgeEl(page, 'e_web_auth')).toHaveAttribute(
+      'aria-label',
+      'Edge from Auth Service to Web App',
+    );
+    // сообщения разворота ещё нет: оно только у отмены и повтора
+    await expect(status(page, 'Undone')).toHaveCount(0);
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(edgeEl(page, 'e_web_auth')).toHaveAttribute(
+      'aria-label',
+      'Edge from Web App to Auth Service',
+    );
+    await expect(status(page, UNDONE)).toHaveCount(1);
+    await expect(status(page, 'Redone')).toHaveCount(0);
+    await expect(tid(page, 'contracts-entry')).toHaveAccessibleName('Contracts (2)');
+    await page.keyboard.press('ControlOrMeta+Shift+z');
+    await expect(edgeEl(page, 'e_web_auth')).toHaveAttribute(
+      'aria-label',
+      'Edge from Auth Service to Web App',
+    );
+    await expect(status(page, REDONE)).toHaveCount(1);
+    await expect(tid(page, 'contracts-entry')).toHaveAccessibleName('Contracts (2)');
+  });
+
+  test('R3: вид контрактов этой связи после разворота — отмена недоступна, подсказка FR-84; на схеме шаг цел', async ({
+    page,
+  }) => {
+    await openAuthEdge(page);
+    await reverseBtn(page).click();
+    await expectEnds(page, 'Auth Service', 'Web App');
+    await enterContracts(page);
+    await expect(undoBtn(page)).toHaveAttribute('aria-disabled', 'true');
+    await expect(undoBtn(page)).toHaveAccessibleDescription(UNDO_ELSEWHERE);
+    await page.keyboard.press('ControlOrMeta+z');
+    await undoBtn(page).click({ force: true });
+    await page.getByRole('button', { name: 'Back to schema' }).click();
+    await expect(tid(page, 'canvas')).toBeVisible();
+    // отмена из вида контрактов направление не вернула
+    await expect(edgeEl(page, 'e_web_auth')).toHaveAttribute(
+      'aria-label',
+      'Edge from Auth Service to Web App',
+    );
+    // контроль: на схеме тот же шаг отменяется
+    await expect(undoBtn(page)).not.toHaveAttribute('aria-disabled', 'true');
+    await undoBtn(page).click();
+    await expect(edgeEl(page, 'e_web_auth')).toHaveAttribute(
+      'aria-label',
+      'Edge from Web App to Auth Service',
+    );
+  });
+
+  test('R4: петля — кнопка aria-disabled, фокус Tab доходит, подсказка через aria-describedby, Enter/Space ничего не меняют', async ({
+    page,
+  }) => {
+    await openWorld(page, LOOP_WORLD);
+    await selectEdge(page, 'Auth Service', 'Auth Service');
+    const hint = 'A loop cannot be reversed: both ends are the same node.';
+    await expect(reverseBtn(page)).toHaveAttribute('aria-disabled', 'true');
+    await expect(reverseBtn(page)).toHaveAccessibleDescription(hint);
+    await expect(tid(page, 'inspector-reverse-loop')).toHaveText(hint);
+    let reached = false;
+    for (let i = 0; i < 60 && !reached; i += 1) {
+      await page.keyboard.press('Tab');
+      reached = await reverseBtn(page).evaluate((el) => el === document.activeElement);
+    }
+    expect(reached, 'Tab дошёл до кнопки').toBe(true);
+    const before = await tid(page, 'canvas-edge').evaluateAll((els) =>
+      els.map((el) => el.getAttribute('aria-label')),
+    );
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Space');
+    await page.keyboard.press('ControlOrMeta+z'); // шага разворота нет: отменять нечего, кроме загрузки мира
+    await expectEnds(page, 'Auth Service', 'Auth Service');
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    expect(
+      await tid(page, 'canvas-edge').evaluateAll((els) =>
+        els.map((el) => el.getAttribute('aria-label')),
+      ),
+    ).toEqual(before);
+    // контроль: у обычной связи кнопка не aria-disabled
+    await clickEdge(page, 'e_web_auth');
+    await expect(tid(page, 'inspector-reverse-loop')).toHaveCount(0);
+    await expect(reverseBtn(page)).not.toHaveAttribute('aria-disabled', 'true');
+  });
+
+  test('R5: двойник — разворот даёт связь, совпадающую с обратной: сообщение, обе связи остаются', async ({
+    page,
+  }) => {
+    await openWorld(page, TWIN_WORLD);
+    await clickEdge(page, 'e_fwd');
+    await expect(tid(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
+    await expectEnds(page, 'Web App', 'Auth Service');
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    await reverseBtn(page).click();
+    await expectEnds(page, 'Auth Service', 'Web App');
+    await expect(page.getByRole('alert')).toContainText(
+      'now have two identical edges of type “HTTP”',
+    );
+    await expect(tid(page, 'canvas-edge')).toHaveCount(2);
+  });
+
+  test('R6: связь без контрактов — разворот работает, отмена без сообщения', async ({ page }) => {
+    await openWorld(page, AUTH_WORLD);
+    await selectEdge(page, 'Auth Service', 'Billing');
+    await expect(tid(page, 'contracts-entry')).toHaveAccessibleName('Contracts (0)');
+    await reverseBtn(page).click();
+    await expect(edgeEl(page, 'e_auth_bill')).toHaveAttribute(
+      'aria-label',
+      'Edge from Billing to Auth Service',
+    );
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(edgeEl(page, 'e_auth_bill')).toHaveAttribute(
+      'aria-label',
+      'Edge from Auth Service to Billing',
+    );
+    await expect(status(page, 'Undone')).toHaveCount(0);
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    // контроль: тот же запрос видит сообщение у связи с контрактами, у которых есть ответственность
+    await selectEdge(page, 'Web App', 'Auth Service');
+    await reverseBtn(page).click();
+    await expect(edgeEl(page, 'e_web_auth')).toHaveAttribute(
+      'aria-label',
+      'Edge from Auth Service to Web App',
+    );
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(status(page, UNDONE)).toHaveCount(1);
+  });
+
+  test('R9: под окном настроек Ctrl/Cmd+Z не отменяет разворот; после закрытия отмена работает', async ({
+    page,
+  }) => {
+    await openAuthEdge(page);
+    await reverseBtn(page).click();
+    await expectEnds(page, 'Auth Service', 'Web App');
+    await openSettings(page, 'en');
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(edgeEl(page, 'e_web_auth')).toHaveAttribute(
+      'aria-label',
+      'Edge from Auth Service to Web App',
+    );
+    await closeSettings(page);
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(edgeEl(page, 'e_web_auth')).toHaveAttribute(
+      'aria-label',
+      'Edge from Web App to Auth Service',
+    );
+  });
+
+  test('R10: отмена по event.code при русской раскладке (key «я», code KeyZ)', async ({ page }) => {
+    await openAuthEdge(page);
+    await reverseBtn(page).click();
+    await expectEnds(page, 'Auth Service', 'Web App');
+    await page.evaluate(() =>
+      document.activeElement?.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'я',
+          code: 'KeyZ',
+          ctrlKey: true,
+          metaKey: true,
+          bubbles: true,
+        }),
+      ),
+    );
+    await expect(edgeEl(page, 'e_web_auth')).toHaveAttribute(
+      'aria-label',
+      'Edge from Web App to Auth Service',
+    );
+  });
+
+  for (const theme of ['light', 'dark'] as const satisfies readonly Theme[]) {
+    for (const kind of ['обычная', 'петля'] as const) {
+      test(`R7: axe, панель связи с кнопкой (${kind}), тема ${theme}: нет нарушений`, async ({
+        page,
+      }) => {
+        if (kind === 'обычная') await openAuthEdge(page);
+        else {
+          await openWorld(page, LOOP_WORLD);
+          await selectEdge(page, 'Auth Service', 'Auth Service');
+        }
+        await openSettings(page, 'en');
+        await chooseTheme(page, 'en', theme);
+        await expectTheme(page, theme);
+        await closeSettings(page);
+        await expect(reverseBtn(page)).toBeVisible();
+        // кнопка «Контракты (N)» (SSD-452/CT-тикеты, не разворот) на базе даёт label-content-name-mismatch: вне зоны, в отчёте
+        const result = await new AxeBuilder({ page })
+          .include('[data-testid=inspector]')
+          .exclude('[data-testid=contracts-entry]')
+          .analyze();
+        expect(result.violations.map((v) => [v.id, v.nodes.map((n) => n.target)])).toEqual([]);
+        // контроль: правила видели саму кнопку
+        const seen = [...result.passes, ...result.incomplete].flatMap((r) =>
+          r.nodes.map((n) => n.html),
+        );
+        expect(seen.some((html) => html.includes('inspector-reverse"'))).toBe(true);
+      });
+    }
+  }
+
+  test('R8: после сохранения и повторного открытия схема развёрнута (файл и лист)', async ({
+    page,
+  }) => {
+    const cPath = await openAuthEdge(page);
+    await setAutosave(page, true);
+    await reverseBtn(page).click();
+    await expect(edgeEl(page, 'e_web_auth')).toHaveAttribute(
+      'aria-label',
+      'Edge from Auth Service to Web App',
+    );
+    await expectState(page, 'saved');
+    const sPath = cPath.replace(/\.contracts\.json$/, '.json');
+    await expect
+      .poll(async () => {
+        const doc = JSON.parse((await fileText(page, sPath)) ?? '{"edges":[]}') as {
+          edges: { id: string; from: { node: string } }[];
+        };
+        return doc.edges.find((e) => e.id === 'e_web_auth')?.from.node;
+      })
+      .toBe('n_auth');
+    // файл контрактов повернулся вместе со связью: ответственность «от» и «к» поменялась местами
+    await expect
+      .poll(async () => {
+        const doc = JSON.parse((await fileText(page, cPath)) ?? '{"edges":{}}') as {
+          edges: Record<string, { id: string; responsibility?: { from?: string; to?: string } }[]>;
+        };
+        return doc.edges['e_web_auth']?.map((c) => c.responsibility);
+      })
+      .toEqual([
+        { from: 'auth checks', to: 'web sends' },
+        { from: 'auth checks', to: 'web sends' },
+      ]);
+    await page.reload();
+    await tid(page, 'project-row').filter({ hasText: 'Chat' }).click();
+    await expect(tid(page, 'title-block')).toBeVisible();
+    await expect(edgeEl(page, 'e_web_auth')).toHaveAttribute(
+      'aria-label',
+      'Edge from Auth Service to Web App',
+    );
+    await selectEdge(page, 'Auth Service', 'Web App');
+    await expect(tid(page, 'contracts-entry')).toHaveAccessibleName('Contracts (2)');
+  });
+});
