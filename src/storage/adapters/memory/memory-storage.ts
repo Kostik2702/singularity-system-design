@@ -77,6 +77,11 @@ export class MemoryStorage implements StorageAdapter {
   private readonly ordered = orderedByKey();
 
   private readonly snapshot: MemoryStorageOptions['snapshot'];
+  /**
+   * The estimate at which `setItem` last threw. While the estimate stays at or above it the store would refuse
+   * again, so the state is not encoded at all (an encode of a multi-megabyte state is tens of ms per write).
+   */
+  private refusedAtChars: { chars: number; cause: unknown } | undefined;
 
   constructor(options: MemoryStorageOptions = {}) {
     this.delayMs = options.delayMs ?? 0;
@@ -323,8 +328,14 @@ export class MemoryStorage implements StorageAdapter {
     path: string,
   ): void {
     // Over the limit the old snapshot stays as it is, exactly as after a `setItem` that threw.
-    if (this.estimateSnapshotChars() > SNAPSHOT_MAX_CHARS)
+    const estimate = this.estimateSnapshotChars();
+    if (estimate > SNAPSHOT_MAX_CHARS)
       throw new StorageError('io', `Session snapshot is too large to save: ${path}`, { path });
+    if (this.refusedAtChars !== undefined && estimate >= this.refusedAtChars.chars)
+      throw new StorageError('io', `Session snapshot was not saved: ${path}`, {
+        path,
+        cause: this.refusedAtChars.cause,
+      });
     const nodes: SnapshotNode[] = [];
     for (const [nodePath, node] of this.nodes) {
       if (node.kind === 'dir') {
@@ -336,7 +347,9 @@ export class MemoryStorage implements StorageAdapter {
     }
     try {
       store.setItem(key, JSON.stringify({ version: SNAPSHOT_VERSION, nodes }));
+      this.refusedAtChars = undefined;
     } catch (cause) {
+      this.refusedAtChars = { chars: estimate, cause };
       throw new StorageError('io', `Session snapshot was not saved: ${path}`, { path, cause });
     }
   }

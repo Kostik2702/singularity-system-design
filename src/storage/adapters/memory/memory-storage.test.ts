@@ -328,6 +328,140 @@ describe('MemoryStorage snapshot cost and limits', () => {
     expect(await reloaded.readText('/p/big.bin')).toBe('\u0007'.repeat(300_000));
   });
 
+  describe('the estimate and the limit', () => {
+    const LIMIT = 10 * 1024 * 1024;
+    // Hand count: 40 envelope + per node (path length + 40) + 4 * ceil(bytes / 3) per file.
+    //   '/d' 42, '/d/a.bin' (1 byte) 8 + 40 + 4 = 52, '/b' (3k bytes) 2 + 40 + 4k  ->  176 + 4k.
+    // 176 + 4k = 10 Mi at k = 2 621 396.
+    const AT_LIMIT_BYTES = 3 * ((LIMIT - 176) / 4);
+
+    async function layout(store: FakeStore): Promise<MemoryStorage> {
+      const storage = withSnapshot(store);
+      await storage.mkdir('/d');
+      await storage.writeBytes('/d/a.bin', new Uint8Array([1]));
+      return storage;
+    }
+
+    it('a state estimated at exactly 10 Mi characters is written', async () => {
+      expect(Number.isInteger(AT_LIMIT_BYTES)).toBe(true);
+      const store = new FakeStore();
+      const storage = await layout(store);
+      const writes = store.writes;
+      await storage.writeBytes('/b', new Uint8Array(AT_LIMIT_BYTES));
+      expect(store.writes).toBe(writes + 1);
+      expect((await withSnapshot(store).readBytes('/b')).length).toBe(AT_LIMIT_BYTES);
+    });
+
+    it('the same estimate with fewer bytes (the last base64 group is rounded up) is written too', async () => {
+      const store = new FakeStore();
+      const storage = await layout(store);
+      const writes = store.writes;
+      await storage.writeBytes('/b', new Uint8Array(AT_LIMIT_BYTES - 2));
+      expect(store.writes).toBe(writes + 1);
+    });
+
+    it('one byte more (estimate 10 Mi + 4) is refused with io: memory, snapshot and store stay as they were', async () => {
+      const store = new FakeStore();
+      const storage = await layout(store);
+      const snapshotBefore = store.items.get(KEY);
+      const writes = store.writes;
+      const failure = await storage.writeBytes('/b', new Uint8Array(AT_LIMIT_BYTES + 1)).then(
+        () => undefined,
+        (error: unknown) => error,
+      );
+      expect(failure).toBeInstanceOf(StorageError);
+      expect(failure).toMatchObject({ code: 'io' });
+      expect(await storage.exists('/b')).toBe(false);
+      expect(store.items.get(KEY)).toBe(snapshotBefore);
+      expect(store.writes).toBe(writes);
+    });
+
+    it('putFile over a file whose base64 is cached counts and writes the new content', async () => {
+      const store = new FakeStore();
+      const storage = withSnapshot(store);
+      await storage.writeText('/f.txt', 'old');
+      await storage.putFile('/f.txt', 'new-content');
+      await storage.writeText('/g.txt', 'g');
+      const restored = withSnapshot(store);
+      expect(await restored.readText('/f.txt')).toBe('new-content');
+      expect(await restored.readText('/g.txt')).toBe('g');
+    });
+
+    it('putFile over a small cached file with a huge text puts the estimate over the limit', async () => {
+      const store = new FakeStore();
+      const storage = withSnapshot(store);
+      await storage.writeText('/f.txt', 'small');
+      await storage.putFile('/f.txt', 'x'.repeat(AT_LIMIT_BYTES + 300));
+      const writes = store.writes;
+      await expect(storage.writeText('/g.txt', 'g')).rejects.toMatchObject({ code: 'io' });
+      expect(store.writes).toBe(writes);
+    });
+  });
+
+  describe('after setItem threw', () => {
+    async function openRefusing() {
+      const store = new FakeStore();
+      const storage = withSnapshot(store);
+      await storage.writeText('/a.txt', 'a');
+      await storage.writeText('/z.txt', 'zzzzzz');
+      store.throwOnSet = true;
+      const stringify = vi.spyOn(JSON, 'stringify');
+      return { store, storage, stringify };
+    }
+
+    it('the same or a larger estimate is not encoded again and is refused as before', async () => {
+      const { store, storage, stringify } = await openRefusing();
+      await expect(storage.writeText('/b.txt', 'bb')).rejects.toMatchObject({ code: 'io' });
+      expect(stringify).toHaveBeenCalledTimes(1);
+
+      const memory = await dump(storage);
+      const snapshotBefore = store.items.get(KEY);
+      for (const retry of [
+        () => storage.writeText('/b.txt', 'bb'),
+        () => storage.writeText('/b.txt', 'bbbbbbbbbbbb'),
+        () => storage.mkdir('/n/m/k'),
+      ]) {
+        const failure = await retry().then(
+          () => undefined,
+          (error: unknown) => error,
+        );
+        expect(failure).toBeInstanceOf(StorageError);
+        expect(failure).toMatchObject({ code: 'io' });
+      }
+      expect(stringify).toHaveBeenCalledTimes(1);
+      expect(await dump(storage)).toEqual(memory);
+      expect(store.items.get(KEY)).toBe(snapshotBefore);
+      expect(store.writes).toBe(2);
+    });
+
+    it('a smaller estimate is encoded and written again', async () => {
+      const { store, storage, stringify } = await openRefusing();
+      await expect(storage.writeText('/b.txt', 'bb')).rejects.toMatchObject({ code: 'io' });
+      store.throwOnSet = false;
+      // the store has room again, but the state is still as large as when it refused: not tried
+      await expect(storage.writeText('/b.txt', 'bb')).rejects.toMatchObject({ code: 'io' });
+      expect(stringify).toHaveBeenCalledTimes(1);
+
+      await storage.remove('/z.txt');
+      expect(stringify).toHaveBeenCalledTimes(2);
+      expect(await withSnapshot(store).exists('/z.txt')).toBe(false);
+
+      await storage.writeText('/b.txt', 'bb');
+      expect(stringify).toHaveBeenCalledTimes(3);
+      expect(await withSnapshot(store).readText('/b.txt')).toBe('bb');
+    });
+
+    it('a smaller estimate that setItem refuses again is encoded once and remembered at the new, lower size', async () => {
+      const { storage, stringify } = await openRefusing();
+      await expect(storage.writeText('/b.txt', 'bb')).rejects.toMatchObject({ code: 'io' });
+      await expect(storage.remove('/z.txt')).rejects.toMatchObject({ code: 'io' });
+      expect(stringify).toHaveBeenCalledTimes(2);
+      await expect(storage.remove('/z.txt')).rejects.toMatchObject({ code: 'io' });
+      expect(stringify).toHaveBeenCalledTimes(2);
+      expect(await storage.exists('/z.txt')).toBe(true);
+    });
+  });
+
   it('a failed write encodes nothing and leaves the snapshot as it was', async () => {
     const store = new FakeStore();
     const storage = withSnapshot(store);
@@ -377,11 +511,15 @@ const refusals: [
   [
     'setItem throws',
     {
-      trip: async (store) => {
+      // After a refusal the same estimate is not encoded again, so the cause is gone only for a smaller state:
+      // the pad exists while `setItem` throws and its removal is the relief.
+      trip: async (store, storage) => {
+        await storage.writeText('/pad.txt', 'p'.repeat(600));
         store.throwOnSet = true;
       },
-      heal: async (store) => {
+      heal: async (store, storage) => {
         store.throwOnSet = false;
+        await storage.remove('/pad.txt');
       },
     },
   ],
