@@ -304,6 +304,7 @@ function LoadedScreen({
     return next === undefined ? { k: 'first' } : { k: 'row', key: next.key };
   };
   const removeRow = (r: ListRow) => {
+    if (!hasOwnId(r.read)) return;
     const after = neighbourOf(r);
     if (edit.remove(rowEdge(r)!, r.contractId)) requestFocus(after);
   };
@@ -329,12 +330,12 @@ function LoadedScreen({
     if (to !== undefined && to >= 0) edit.move(edge, r.contractId, to);
   };
   const actionsOf = (r: ListRow, group: ListGroup): RowActions | undefined => {
-    if (r.duplicateId) return undefined;
+    // Без собственного id (SSD-649, SSD-654) команды не находят запись: строка не предлагает никаких действий.
+    if (r.duplicateId || !hasOwnId(r.read)) return undefined;
     const at = group.rows.indexOf(r);
     return {
-      ...(hasOwnId(r.read)
-        ? { onDuplicate: () => duplicateRow(r), onDelete: () => removeRow(r) }
-        : {}),
+      onDuplicate: () => duplicateRow(r),
+      onDelete: () => removeRow(r),
       ...(at > 0 ? { onUp: () => moveRow(r, group, -1) } : {}),
       ...(at < group.rows.length - 1 ? { onDown: () => moveRow(r, group, 1) } : {}),
     };

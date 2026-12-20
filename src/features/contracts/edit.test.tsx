@@ -627,7 +627,7 @@ describe('SSD-649: у контракта без id в файле (null, не-о�
       const user = userEvent.setup();
       mount(unknownStore([bad, http('c1', { title: 'One' })]), sel);
       const rows = await screen.findAllByTestId('contract-row');
-      expect(within(rows[0]!).getByTestId('row-actions')).toBeTruthy();
+      expect(within(rows[0]!).queryByTestId('row-actions')).toBeNull();
       for (const name of names) {
         expect(within(rows[0]!).queryByRole('button', { name })).toBeNull();
         expect(within(rows[1]!).getByRole('button', { name })).toBeTruthy();
@@ -655,6 +655,58 @@ describe('SSD-649: у контракта без id в файле (null, не-о�
     expect(within(row).getByRole('button', { name: 'Delete contract' })).toBeTruthy();
     await user.click(within(row).getByRole('button', { name: 'Duplicate' }));
     expect(list(store)).toHaveLength(2);
+  });
+});
+
+describe('SSD-654: у контракта без id в файле нет и «Вверх»/«Вниз», Delete/Backspace и стрелки ничего не публикуют', () => {
+  const noId = [null, 0, 'x', { kind: 'http', method: 'GET', path: '/noid' }];
+  const mixed = (bad: unknown) =>
+    newStore(
+      [node('a', 'client', 'A'), node('b', 'service', 'B')],
+      [edge('e1', 'http', 'a', 'b')],
+      { e1: [bad, http('c1', { title: 'One' }), http('c2', { title: 'Two' })] as Contract[] },
+    );
+
+  for (const bad of noId) {
+    it(`${JSON.stringify(bad)}: кнопок «Вверх»/«Вниз» нет, у соседа с id есть`, async () => {
+      mount(mixed(bad), sel);
+      const rows = await screen.findAllByTestId('contract-row');
+      for (const name of ['Move up', 'Move down']) {
+        expect(within(rows[0]!).queryByRole('button', { name })).toBeNull();
+        expect(within(rows[1]!).getByRole('button', { name })).toBeTruthy();
+      }
+    });
+
+    it(`${JSON.stringify(bad)}: Delete, Backspace и стрелки - список не меняется, команды нет`, async () => {
+      const user = userEvent.setup();
+      const store = mixed(bad);
+      mount(store, sel);
+      const rows = await screen.findAllByTestId('contract-row');
+      const before = JSON.stringify(docOf(store));
+      rowButton(rows[0]!).focus();
+      await user.keyboard('{Delete}{Backspace}{ArrowDown}');
+      rowButton(screen.getAllByTestId('contract-row')[0]!).focus();
+      await user.keyboard('{ArrowUp}');
+      expect(JSON.stringify(docOf(store))).toBe(before);
+      expect(store.getState().canUndo).toBe(false);
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+  }
+
+  it('строка с id: Вниз меняет порядок, Delete удаляет (контроль)', async () => {
+    const user = userEvent.setup();
+    const store = newStore(
+      [node('a', 'client', 'A'), node('b', 'service', 'B')],
+      [edge('e1', 'http', 'a', 'b')],
+      { e1: [http('c1', { title: 'One' }), http('c2', { title: 'Two' })] },
+    );
+    mount(store, sel);
+    const rows = await screen.findAllByTestId('contract-row');
+    await user.click(within(rows[0]!).getByRole('button', { name: 'Move down' }));
+    expect(list(store).map((c) => c['id'])).toEqual(['c2', 'c1']);
+    rowButton(screen.getAllByTestId('contract-row')[0]!).focus();
+    await user.keyboard('{Delete}');
+    expect(list(store).map((c) => c['id'])).toEqual(['c1']);
   });
 });
 
