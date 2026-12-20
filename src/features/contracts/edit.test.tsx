@@ -622,7 +622,7 @@ describe('SSD-649: у контракта без id в файле (null, не-о�
     );
   const names = ['Duplicate', 'Delete contract'];
 
-  for (const bad of [null, 0, 'x']) {
+  for (const bad of [null, 0, 'x', { kind: 'http', method: 'GET', path: '/noid' }]) {
     it(`${JSON.stringify(bad)} в списке и в детали: обеих кнопок нет, у соседа есть`, async () => {
       const user = userEvent.setup();
       mount(unknownStore([bad, http('c1', { title: 'One' })]), sel);
