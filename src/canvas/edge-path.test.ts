@@ -1131,6 +1131,8 @@ describe('orthogonalPath does not go out and back along two legs closer than a g
   // The class: a bend anywhere beside nodes that have room gives a line without a hairpin, wherever it is
   // more than a grid step from the lines through the handles (nearer, the line has to pass the bend and
   // the handle's own line, and may keep them a few px apart: the bend wins over the step).
+  // SSD-514: ~19.8k orthogonalPath calls, 0.9-1.2 s alone or in the full suite, 3.5-3.8 s with 3x more busy
+  // processes than cores, against the default 5 s. 12 s is 3x the worst of those; the sample is not thinned.
   it('no hairpin for a bend more than a grid step from the lines through the handles, round nodes with room', () => {
     const sourceCorner: Point = { x: 0, y: 0 };
     const cases: [Point, Side, Side][] = [
@@ -1170,7 +1172,7 @@ describe('orthogonalPath does not go out and back along two legs closer than a g
     }
     expect(tried).toBeGreaterThan(10000);
     expect(found.slice(0, 5), `${found.length} of ${tried}`).toEqual([]);
-  });
+  }, 12_000);
 
   it('the oracle sees the witnesses of the old line (it is not blind)', () => {
     expect(hairpins(pointsOf('190,32 238,32 238,-540 240,-540 240,478 116,478 116,454'))).toEqual([
