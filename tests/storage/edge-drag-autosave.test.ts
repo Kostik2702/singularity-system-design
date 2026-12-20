@@ -94,11 +94,13 @@ async function setup(name: 'memory' | 'disk'): Promise<World> {
   const persistence = createPersistence({
     store,
     // как в use-editor-session: отказ репозитория становится ошибкой записи
-    save: async (schema) => {
+    saveSchema: async (schema) => {
       const result = await saveSchema(gate, project, schema, CLOCK_1);
       if (!result.ok) throw new ProjectOpError(result.error);
       project = result.value;
     },
+    // документ контрактов в этих сценариях не открывается (фаза unloaded): писать нечего, запись не вызывается
+    saveContracts: () => Promise.resolve(),
     getAutosave: () => true,
   });
   gate.watch(schemaPath);

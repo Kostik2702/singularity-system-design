@@ -1,19 +1,12 @@
 import type { SchemaFile } from '../../model';
 import type { ContractsFile } from '../../model/contracts';
-import type { PersistableStore, PersistedPart, SchemaOnlyStore } from './persistable-store';
-import { schemaOnlyParts } from './schema-only-store';
+import type { PersistableStore, PersistedPart } from './persistable-store';
 
 export interface WriterOptions {
   store: PersistableStore;
   /** Write one part. Never called concurrently with each other or with themselves: `start` is called only while idle. */
   saveSchema: (schema: SchemaFile) => Promise<unknown>;
   saveContracts: (doc: ContractsFile) => Promise<unknown>;
-}
-
-/** The writer of a store that holds a schema only: it never writes contracts. */
-export interface SchemaOnlyWriterOptions {
-  store: SchemaOnlyStore;
-  save: (schema: SchemaFile) => Promise<unknown>;
 }
 
 /** Writes the unsaved parts of the store and records the outcome in the store; knows nothing of timers. */
@@ -51,12 +44,7 @@ export interface PartsWriter extends Writer {
 const asError = (error: unknown): Error =>
   error instanceof Error ? error : new Error(String(error));
 
-export function createWriter(options: WriterOptions): PartsWriter;
-export function createWriter(options: SchemaOnlyWriterOptions): PartsWriter;
-export function createWriter(options: WriterOptions | SchemaOnlyWriterOptions): PartsWriter {
-  const { store, saveSchema, saveContracts } =
-    'save' in options ? schemaOnlyParts(options) : options;
-
+export function createWriter({ store, saveSchema, saveContracts }: WriterOptions): PartsWriter {
   let lastError: Error | null = null;
   let staleSchema = false;
   let staleContracts = false;

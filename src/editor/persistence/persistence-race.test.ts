@@ -10,6 +10,8 @@ import { createPersistence } from './persistence';
  * store subscription, and an edit made in the loaded schema must still be written.
  */
 
+const noContracts = () => Promise.resolve();
+
 const base = (): SchemaFile => blankSchema({ name: 'v0' });
 
 interface WriteCall {
@@ -32,7 +34,12 @@ function saveStub() {
 function setup() {
   const store = createEditorStore(base());
   const stub = saveStub();
-  const p = createPersistence({ store, save: stub.save, getAutosave: () => true });
+  const p = createPersistence({
+    store,
+    saveSchema: stub.save,
+    saveContracts: noContracts,
+    getAutosave: () => true,
+  });
   return { store, stub, p };
 }
 

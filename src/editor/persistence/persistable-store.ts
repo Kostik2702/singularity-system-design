@@ -28,21 +28,3 @@ export interface PersistableStore {
   getState: () => PersistableState;
   subscribe: (listener: (state: PersistableState, prev: PersistableState) => void) => () => void;
 }
-
-/**
- * The state of a store that holds a schema only (it has no contracts part, no revisions): the
- * shape of the editor store before the contracts part. `createPersistence` accepts it together
- * with a single `save` and treats the contracts part as absent.
- */
-export interface SchemaOnlyState {
-  schema: SchemaFile;
-  isDirty: boolean;
-  /** Grows only when the schema is replaced (loaded): unequal reads mean a replacement in between. */
-  schemaEpoch: number;
-  markSaved: () => void;
-}
-
-export interface SchemaOnlyStore {
-  getState: () => SchemaOnlyState;
-  subscribe: (listener: (state: SchemaOnlyState, prev: SchemaOnlyState) => void) => () => void;
-}

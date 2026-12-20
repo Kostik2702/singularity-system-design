@@ -4,6 +4,9 @@ import { blankSchema } from '../../model/fixtures';
 import { createEditorStore, type EditorStore } from '../core/store';
 import { AUTOSAVE_DELAY_MS, createPersistence, type PersistenceStatus } from './persistence';
 
+// the editor store has no contracts document loaded here: this part is never written
+const noContracts = () => Promise.resolve();
+
 const base = (): SchemaFile =>
   blankSchema({
     name: 'v0',
@@ -52,7 +55,12 @@ function setup(autosave = true) {
   const store = createEditorStore(base());
   const flag = { autosave };
   const stub = saveStub();
-  const p = createPersistence({ store, save: stub.save, getAutosave: () => flag.autosave });
+  const p = createPersistence({
+    store,
+    saveSchema: stub.save,
+    saveContracts: noContracts,
+    getAutosave: () => flag.autosave,
+  });
   return { store, flag, stub, p };
 }
 
@@ -128,7 +136,12 @@ describe('autosave on', () => {
     const store = createEditorStore(base());
     edit(store, 'early');
     const stub = saveStub();
-    const p = createPersistence({ store, save: stub.save, getAutosave: () => true });
+    const p = createPersistence({
+      store,
+      saveSchema: stub.save,
+      saveContracts: noContracts,
+      getAutosave: () => true,
+    });
     expect(p.status).toBe('dirty');
     await tick(AUTOSAVE_DELAY_MS);
     expect(stub.names()).toEqual(['early']);
@@ -377,7 +390,12 @@ describe('write errors', () => {
     const save = vi.fn((): Promise<void> => {
       throw 'plain string';
     });
-    const p = createPersistence({ store, save, getAutosave: () => false });
+    const p = createPersistence({
+      store,
+      saveSchema: save,
+      saveContracts: noContracts,
+      getAutosave: () => false,
+    });
     edit(store, 'v1');
     await p.save();
     expect(p.status).toBe('error');
@@ -674,18 +692,15 @@ describe('undo to the saved state', () => {
     expect(store.getState().schema.name).toBe('v1');
     stub.calls[0]!.resolve();
     await tick(0);
-    expect(p.hasUnsavedChanges()).toBe(true);
-    await tick(1000);
-    // let any further write finish
-    for (const call of stub.calls.slice(1)) call.resolve();
+    // the undo returned the revision of the written state: the disk already holds it
+    expect(p.hasUnsavedChanges()).toBe(false);
     await tick(10_000);
     // the requirement: the disk holds the document and the state is "saved"
-    expect(stub.calls.at(-1)!.schema).toBe(store.getState().schema);
     expect(stub.calls.at(-1)!.schema.name).toBe('v1');
     expect(p.status).toBe('saved');
     expect(p.hasUnsavedChanges()).toBe(false);
-    // current behaviour, not a requirement: the store cannot tell the two equal states apart, so one extra write
-    expect(stub.names()).toEqual(['v1', 'v1']);
+    // the real store tells the two equal states apart by revision: no extra write
+    expect(stub.names()).toEqual(['v1']);
   });
 
   it('undo during a write to the state BEFORE the one being written: the disk is not left behind', async () => {
@@ -899,7 +914,12 @@ describe('close()', () => {
       };
     };
     const stub = saveStub();
-    const p = createPersistence({ store, save: stub.save, getAutosave: () => true });
+    const p = createPersistence({
+      store,
+      saveSchema: stub.save,
+      saveContracts: noContracts,
+      getAutosave: () => true,
+    });
     edit(store, 'A');
     void p.close();
     expect(dropped).toBe(1);

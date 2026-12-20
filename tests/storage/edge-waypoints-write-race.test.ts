@@ -53,11 +53,13 @@ async function setup(name: 'memory' | 'disk') {
   const store = createEditorStore(loaded, { now: () => clock.t });
   const persistence = createPersistence({
     store,
-    save: async (schema) => {
+    saveSchema: async (schema) => {
       const r = await saveSchema(gate, project, schema, CLOCK_1);
       if (!r.ok) throw new Error(`save failed: ${r.error.code}`);
       project = r.value;
     },
+    // документ контрактов в этих сценариях не открывается (фаза unloaded): писать нечего, запись не вызывается
+    saveContracts: () => Promise.resolve(),
     getAutosave: () => true,
   });
   gate.watch(schemaPath);

@@ -1,8 +1,6 @@
 import type { SchemaFile } from '../../model';
 import type { ContractsFile } from '../../model/contracts';
-import type { PersistableState, SchemaOnlyStore } from './persistable-store';
-import type { PersistableStore } from './persistable-store';
-import { schemaOnlyParts } from './schema-only-store';
+import type { PersistableState, PersistableStore } from './persistable-store';
 import { createScheduler } from './scheduler';
 import { deriveStatus, type PersistenceStatus } from './status';
 import { createWriter } from './writer';
@@ -20,18 +18,6 @@ export interface PersistenceOptions {
   /** Write one part. Never called concurrently with each other or with themselves; in a cycle the schema goes first. */
   saveSchema: (schema: SchemaFile) => Promise<unknown>;
   saveContracts: (doc: ContractsFile) => Promise<unknown>;
-  /** Read at the moment of every decision, not once. */
-  getAutosave: () => boolean;
-}
-
-/**
- * Persistence of a store that holds a schema only (the editor store before the contracts part):
- * the same behaviour as `PersistenceOptions` with the contracts part absent.
- */
-export interface SchemaOnlyPersistenceOptions {
-  store: SchemaOnlyStore;
-  /** Writes one schema. Never called concurrently with itself. */
-  save: (schema: SchemaFile) => Promise<unknown>;
   /** Read at the moment of every decision, not once. */
   getAutosave: () => boolean;
 }
@@ -84,18 +70,12 @@ const changed = (state: PersistableState, prev: PersistableState) =>
   contractsDoc(state) !== contractsDoc(prev) ||
   state.contractsRev !== prev.contractsRev;
 
-export function createPersistence(options: PersistenceOptions): Persistence;
-export function createPersistence(options: SchemaOnlyPersistenceOptions): Persistence;
-export function createPersistence(
-  options: PersistenceOptions | SchemaOnlyPersistenceOptions,
-): Persistence {
-  const { getAutosave } = options;
+export function createPersistence(options: PersistenceOptions): Persistence {
+  const { getAutosave, store, saveSchema, saveContracts } = options;
 
   let status: PersistenceStatus = 'saved';
   const listeners = new Set<() => void>();
 
-  const { store, saveSchema, saveContracts } =
-    'save' in options ? schemaOnlyParts(options) : options;
   const writer = createWriter({ store, saveSchema, saveContracts });
 
   const isDirty = () => writer.unsaved;

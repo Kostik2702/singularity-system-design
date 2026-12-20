@@ -1,10 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { SchemaFile } from '../../model';
 import { blankSchema } from '../../model/fixtures';
-import type {
-  SchemaOnlyState as PersistableState,
-  SchemaOnlyStore as PersistableStore,
-} from './persistable-store';
+import type { PersistableState, PersistableStore } from './persistable-store';
 import { createPersistence } from './persistence';
 
 /**
@@ -15,14 +12,20 @@ import { createPersistence } from './persistence';
 function fakeStore(initial: SchemaFile) {
   let state: PersistableState = {
     schema: initial,
-    isDirty: false,
+    contracts: { kind: 'unloaded' },
+    schemaDirty: false,
+    contractsDirty: false,
     schemaEpoch: 0,
-    markSaved: () => set({ isDirty: false }),
+    schemaRev: 0,
+    contractsRev: 0,
+    markSaved: () => set({ schemaDirty: false }),
   };
   const listeners = new Set<(s: PersistableState, p: PersistableState) => void>();
+  // the schema is immutable: another reference is another revision
   const set = (patch: Partial<PersistableState>) => {
     const prev = state;
-    state = { ...state, ...patch };
+    const schemaRev = patch.schema === undefined ? prev.schemaRev : prev.schemaRev + 1;
+    state = { ...state, schemaRev, ...patch };
     for (const l of [...listeners]) l(state, prev);
   };
   const store: PersistableStore = {
@@ -39,22 +42,29 @@ async function settleMicrotasks() {
   for (let i = 0; i < 10; i += 1) await Promise.resolve();
 }
 
+const noContracts = () => Promise.resolve();
+
 function setup() {
   const first = blankSchema({ name: 'v0' });
   const { store, set } = fakeStore(first);
   let finish!: () => void;
   const save = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
-  const p = createPersistence({ store, save, getAutosave: () => true });
+  const p = createPersistence({
+    store,
+    saveSchema: save,
+    saveContracts: noContracts,
+    getAutosave: () => true,
+  });
   return { store, set, p, save, finish: () => finish() };
 }
 
 describe('persistence follows schemaEpoch', () => {
   it('a replacement (epoch grew) during a write: the loaded schema is not unsaved, whatever the shape', async () => {
     const { set, p, finish } = setup();
-    set({ schema: blankSchema({ name: 'v1' }), isDirty: true });
+    set({ schema: blankSchema({ name: 'v1' }), schemaDirty: true });
     const done = p.save();
     // the replacement keeps "history" in this fake: not the shape the real store produces
-    set({ schema: blankSchema({ name: 'loaded' }), isDirty: false, schemaEpoch: 1 });
+    set({ schema: blankSchema({ name: 'loaded' }), schemaDirty: false, schemaEpoch: 1 });
     finish();
     await done;
 
@@ -64,9 +74,9 @@ describe('persistence follows schemaEpoch', () => {
 
   it('the same state without an epoch change: the disk is stale and the document stays unsaved', async () => {
     const { set, p, finish } = setup();
-    set({ schema: blankSchema({ name: 'v1' }), isDirty: true });
+    set({ schema: blankSchema({ name: 'v1' }), schemaDirty: true });
     const done = p.save();
-    set({ schema: blankSchema({ name: 'v2' }), isDirty: false });
+    set({ schema: blankSchema({ name: 'v2' }), schemaDirty: false });
     finish();
     // the loop of `save` has started the repeat write for the stale disk
     await settleMicrotasks();
@@ -77,14 +87,14 @@ describe('persistence follows schemaEpoch', () => {
 
   it('a replacement while idle clears a stale disk state', async () => {
     const { set, p, finish } = setup();
-    set({ schema: blankSchema({ name: 'v1' }), isDirty: true });
+    set({ schema: blankSchema({ name: 'v1' }), schemaDirty: true });
     const done = p.save();
-    set({ schema: blankSchema({ name: 'v2' }), isDirty: false });
+    set({ schema: blankSchema({ name: 'v2' }), schemaDirty: false });
     finish();
     await settleMicrotasks();
     expect(p.hasUnsavedChanges()).toBe(true);
 
-    set({ schema: blankSchema({ name: 'loaded' }), isDirty: false, schemaEpoch: 1 });
+    set({ schema: blankSchema({ name: 'loaded' }), schemaDirty: false, schemaEpoch: 1 });
     expect(p.hasUnsavedChanges()).toBe(false);
     finish();
     await done;

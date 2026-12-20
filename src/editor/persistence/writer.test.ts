@@ -4,6 +4,9 @@ import { blankSchema } from '../../model/fixtures';
 import { createEditorStore } from '../core/store';
 import { createWriter } from './writer';
 
+// the editor store has no contracts document loaded here: this part is never written
+const noContracts = () => Promise.resolve();
+
 const base = (): SchemaFile =>
   blankSchema({
     name: 'v0',
@@ -14,7 +17,7 @@ const base = (): SchemaFile =>
 function setup(save: (schema: SchemaFile) => Promise<unknown> = () => Promise.resolve()) {
   const store = createEditorStore(base());
   const saveSpy = vi.fn(save);
-  const writer = createWriter({ store, save: saveSpy });
+  const writer = createWriter({ store, saveSchema: saveSpy, saveContracts: noContracts });
   const afterWrite = vi.fn();
   return { store, writer, saveSpy, afterWrite };
 }
