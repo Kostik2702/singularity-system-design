@@ -19,7 +19,8 @@
 ACC_LINK_DEPS="node_modules"
 
 # What rsync does not copy in copy_tree (names/patterns separated by spaces). .git is always excluded.
-ACC_COPY_EXCLUDES="node_modules target dist .vite-cache"
+# Playwright output folders are excluded because Playwright empties them in the copy and copy_inputs_intact would report a changed input.
+ACC_COPY_EXCLUDES="node_modules target dist .vite-cache test-results playwright-report blob-report"
 
 # The end-to-end stand of the project: called by pwsetup INSIDE the copy, writes the configs for the port of the brief.
 acc_pwsetup() {
