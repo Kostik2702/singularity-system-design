@@ -477,6 +477,74 @@ describe('the release after a write that the leave found running (NFR-22b, SSD-5
     expect(persistence.contractsSettled()).toBe(true);
     expect(old.store.getState().contracts.kind).toBe('ready');
   });
+
+  /** Counts what `store.subscribe` hands out and what is given back. */
+  const countSubscriptions = (store: ReturnType<World['open']>['store']) => {
+    const counts = { made: 0, off: 0 };
+    const real = store.subscribe.bind(store);
+    vi.spyOn(store, 'subscribe').mockImplementation((listener) => {
+      counts.made += 1;
+      const un = real(listener);
+      return () => {
+        counts.off += 1;
+        un();
+      };
+    });
+    return counts;
+  };
+
+  it('a double leave during the write subscribes once, and the subscription is gone after the release', async () => {
+    const { w, contracts, store, held, saving } = await writing();
+    const counts = countSubscriptions(store);
+    contracts.leave();
+    contracts.leave();
+    expect(counts.made).toBe(1);
+    held.release();
+    await saving;
+    await settleAll();
+    expect(w.phase().kind).toBe('unloaded');
+    expect(counts.off).toBe(counts.made);
+  });
+
+  it('the entry in the same task as the settling write: the document in the view is not released', async () => {
+    const { w, contracts, store, held, saving } = await writing();
+    contracts.leave();
+    let entered = false;
+    // subscribed AFTER the arming listener: that one has queued its microtask when this one enters
+    store.subscribe((s, prev) => {
+      if (!entered && prev.contractsDirty && !s.contractsDirty) {
+        entered = true;
+        void contracts.enter();
+      }
+    });
+    held.release();
+    await saving;
+    await settleAll();
+    expect(entered).toBe(true);
+    expect(w.phase().kind).toBe('ready');
+  });
+
+  it('a session that went away while armed: the next notification of its store removes the subscription', async () => {
+    const w = await world({ second: true });
+    const { contracts, persistence, store } = w.open();
+    await contracts.enter();
+    editTitle(w, 'T');
+    await persistence.save();
+    store.getState().undo();
+    moveNode(w);
+    const counts = countSubscriptions(store);
+    contracts.leave();
+    expect(counts.made).toBe(1);
+    const old = w.open();
+    w.session.select(w.betaId);
+    w.session.answerLeave('discard');
+    await settleAll();
+    expect(w.open().key).not.toBe(old.key);
+    old.store.getState().markSaved('contracts');
+    await settleAll();
+    expect(old.store.getState().contracts.kind).toBe('ready');
+    expect(counts.off).toBe(counts.made);
+  });
 });
 
 describe('the reasons of a block (3.2.9, К-17)', () => {
