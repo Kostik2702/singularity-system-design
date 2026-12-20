@@ -20,6 +20,9 @@ export interface Project {
  * | `schema_not_found` | no schema with this id in the project (`schemaId`)                          |
  * | `unsafe_path`      | the manifest names a schema file outside `schemas/` (`..`, absolute, `.`)   |
  *
+ * The writers add `manifest_unreadable`: `project.json` is there but cannot be read (`reason`: `corrupt`, `newer_version`
+ * or `io`; `path` is the file) and is left as it is; a missing one is not this error, the write creates it.
+ *
  * The contracts functions (`contracts.ts`) add `contracts_path_conflict`: the path of the schema's contracts file is
  * the file of a schema of `project.json` (`path`, `ownerName`; `ownerFile` too for a shared contracts file); nothing is
  * read or written. It is kept apart from `ProjectErrorCode` so the code tables of the consumers of the schema
@@ -33,7 +36,8 @@ export type ProjectErrorCode =
   | 'io'
   | 'invalid_name'
   | 'schema_not_found'
-  | 'unsafe_path';
+  | 'unsafe_path'
+  | 'manifest_unreadable';
 
 export type ContractsErrorCode = 'contracts_path_conflict' | 'schema_mismatch';
 
@@ -43,6 +47,10 @@ export interface ProjectError {
   path: string;
   /** For `corrupt` and `newer_version`: what the format check reported. */
   formatErrors?: FormatError[];
+  /** For `manifest_unreadable`: why `project.json` cannot be read (`path` is that file). */
+  reason?: 'corrupt' | 'newer_version' | 'io';
+  /** For `manifest_unreadable` from `saveSchema`: the schema file was written before `project.json` was found unreadable. */
+  schemaWritten?: true;
   /** For `io`: the code of the underlying `StorageError`. */
   storageCode?: StorageErrorCode;
   /** For `schema_not_found`; for `schema_mismatch` the id found in the document. */

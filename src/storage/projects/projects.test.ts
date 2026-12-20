@@ -193,7 +193,19 @@ describe('createProject', () => {
         await storage.inner.mkdir('/projects/chat-app');
         await storage.inner.writeText(`/projects/chat-app/${stranger}`, 'theirs');
         parked.release();
-        expect(await creating).toEqual(FAILED);
+        // a project.json of the other process is not written over (SSD-710): the refusal replaces the scripted failure
+        expect(await creating).toEqual(
+          stranger === 'project.json'
+            ? {
+                ok: false,
+                error: {
+                  code: 'manifest_unreadable',
+                  reason: 'corrupt',
+                  path: '/projects/chat-app/project.json',
+                },
+              }
+            : FAILED,
+        );
         expect(await storage.readText(`/projects/chat-app/${stranger}`)).toBe('theirs');
       },
     );
@@ -1290,19 +1302,27 @@ describe('a project.json changed by another writer since this copy was read', ()
   });
 
   it.each([
-    ['broken JSON', '{not json'],
-    ['not a project', '{"hello":1}'],
-    ['a newer format', JSON.stringify({ formatVersion: 99, schemas: [] })],
+    ['broken JSON', '{not json', 'corrupt'],
+    ['not a project', '{"hello":1}', 'corrupt'],
+    ['a newer format', JSON.stringify({ formatVersion: 99, schemas: [] }), 'newer_version'],
   ])(
-    'a manifest on disk that is %s is overwritten as before, with no new error',
-    async (_, text) => {
+    'a manifest on disk that is %s is not overwritten: saveSchema is refused with manifest_unreadable',
+    async (_, text, reason) => {
       const { storage, stale, one } = await writerAAddedTwo(new MemoryStorage());
       await storage.writeText(MANIFEST, text);
 
-      const saved = unwrap(await saveSchema(storage, stale, { ...one, kind: 'changed' }, at(T3)));
+      const saved = await saveSchema(storage, stale, { ...one, kind: 'changed' }, at(T3));
 
-      expect(ids(saved)).toEqual([one.id]);
-      expect(await onDiskIds(storage)).toEqual([one.id]);
+      expect(saved).toEqual({
+        ok: false,
+        error: {
+          code: 'manifest_unreadable',
+          reason,
+          path: MANIFEST,
+          ...(reason === 'newer_version' ? {} : { schemaWritten: true }),
+        },
+      });
+      expect(await storage.readText(MANIFEST)).toBe(text);
     },
   );
 

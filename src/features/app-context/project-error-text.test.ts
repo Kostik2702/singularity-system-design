@@ -27,6 +27,7 @@ const EXPECTED: Record<ProjectErrorPhase, Record<ProjectErrorCode, string>> = {
     invalid_name: `errors.readFailed|${PATH}`,
     schema_not_found: `errors.readFailed|${PATH}`,
     unsafe_path: `errors.readFailed|${PATH}`,
+    manifest_unreadable: `errors.manifestIo|${PATH}`,
   },
   write: {
     not_found: `errors.writeFailed|${PATH}`,
@@ -36,6 +37,7 @@ const EXPECTED: Record<ProjectErrorPhase, Record<ProjectErrorCode, string>> = {
     invalid_name: `errors.writeFailed|${PATH}`,
     schema_not_found: `errors.writeFailed|${PATH}`,
     unsafe_path: `errors.writeFailed|${PATH}`,
+    manifest_unreadable: `errors.manifestIo|${PATH}`,
   },
   list: {
     not_found: 'projects.unreadable|',
@@ -45,6 +47,7 @@ const EXPECTED: Record<ProjectErrorPhase, Record<ProjectErrorCode, string>> = {
     invalid_name: 'projects.unreadable|',
     schema_not_found: 'projects.unreadable|',
     unsafe_path: 'projects.unreadable|',
+    manifest_unreadable: 'projects.unreadable|',
   },
 };
 
@@ -66,6 +69,7 @@ describe('projectErrorText', () => {
         'corrupt',
         'invalid_name',
         'io',
+        'manifest_unreadable',
         'newer_version',
         'not_found',
         'schema_not_found',
@@ -317,6 +321,102 @@ describe('the real texts (ru, uk, en)', () => {
           expect(`${langs[lang].not} x. ${out}`).not.toMatch(langs[lang].repeat);
         }
       }
+    });
+  });
+});
+
+describe('manifest_unreadable', () => {
+  const MANIFEST = '/p/project.json';
+
+  it.each([
+    ['corrupt', 'errors.manifestUnreadable'],
+    ['newer_version', 'errors.manifestTooNew'],
+    ['io', 'errors.manifestIo'],
+  ] as const)('reason %s picks %s, phase write', (reason, key) => {
+    expect(
+      projectErrorText(t, { code: 'manifest_unreadable', reason, path: MANIFEST }, 'write'),
+    ).toBe(`${key}|${MANIFEST}`);
+  });
+
+  it.each(['corrupt', 'newer_version', 'io'] as const)(
+    'reason %s with the schema file written picks the A2 text',
+    (reason) => {
+      expect(
+        projectErrorText(
+          t,
+          { code: 'manifest_unreadable', reason, path: MANIFEST, schemaWritten: true },
+          'write',
+        ),
+      ).toBe(`errors.manifestSchemaSaved|${MANIFEST}`);
+    },
+  );
+
+  it('never says the file is damaged or to delete it', () => {
+    const out = projectErrorText(
+      t,
+      { code: 'manifest_unreadable', reason: 'corrupt', path: MANIFEST },
+      'write',
+    );
+    expect(out).not.toContain('errors.fileCorrupted');
+  });
+
+  it('errorReason carries it', () => {
+    expect(
+      errorReason(
+        t,
+        new ProjectOpError({
+          code: 'manifest_unreadable',
+          reason: 'newer_version',
+          path: MANIFEST,
+        }),
+      ),
+    ).toBe(`errors.manifestTooNew|${MANIFEST}`);
+  });
+
+  // The expectations are literals from the mock of SSD-704 (section 2 and A2 of section 5), not read from the locales.
+  const F = '/home/me/payments-arch/project.json';
+  const VERBATIM = {
+    en: {
+      corrupt: `project.json cannot be read (it may have been changed outside the app), so it was not overwritten. Your changes are still open in the app. Fix or restore the file, for example from git or a sync copy, then save again. File: ${F}`,
+      newer_version: `project.json was saved by a newer version of the app, so it was not overwritten. Your changes are still open in the app. Update the app, then save again. File: ${F}`,
+      io: `project.json could not be read, so it was not overwritten. Your changes are still open in the app. Check that the file is in place and readable, then save again. File: ${F}`,
+      a2: `The changes to the diagram were written to its own file, but project.json cannot be read, so it was not overwritten. Its list of diagrams and modified times stay as they were. Fix or restore project.json, for example from git or a sync copy, then save again. File: ${F}`,
+    },
+    ru: {
+      corrupt: `Файл project.json не читается (возможно, его изменили вне приложения), поэтому его не перезаписали. Ваши правки остаются открытыми в приложении. Исправьте или восстановите файл, например из git или копии синхронизации, и сохраните ещё раз. Файл: ${F}`,
+      newer_version: `Файл project.json сохранён более новой версией приложения, поэтому его не перезаписали. Ваши правки остаются открытыми в приложении. Обновите приложение и сохраните ещё раз. Файл: ${F}`,
+      io: `Не удалось прочитать project.json, поэтому его не перезаписали. Ваши правки остаются открытыми в приложении. Проверьте, что файл на месте и доступен для чтения, и сохраните ещё раз. Файл: ${F}`,
+      a2: `Изменения схемы записаны в её файл, но project.json не читается, поэтому его не перезаписали. Список схем и время изменения в нём пока прежние. Исправьте или восстановите project.json, например из git или копии синхронизации, и сохраните ещё раз. Файл: ${F}`,
+    },
+    uk: {
+      corrupt: `Файл project.json не читається (можливо, його змінили поза застосунком), тому його не перезаписано. Ваші зміни залишаються відкритими в застосунку. Виправте або відновіть файл, наприклад із git чи копії синхронізації, і збережіть ще раз. Файл: ${F}`,
+      newer_version: `Файл project.json збережено новішою версією застосунку, тому його не перезаписано. Ваші зміни залишаються відкритими в застосунку. Оновіть застосунок і збережіть ще раз. Файл: ${F}`,
+      io: `Не вдалося прочитати project.json, тому його не перезаписано. Ваші зміни залишаються відкритими в застосунку. Перевірте, що файл на місці й доступний для читання, і збережіть ще раз. Файл: ${F}`,
+      a2: `Зміни схеми записано в її файл, але project.json не читається, тому його не перезаписано. Список схем і час зміни в ньому поки попередні. Виправте або відновіть project.json, наприклад із git чи копії синхронізації, і збережіть ще раз. Файл: ${F}`,
+    },
+  } as const;
+
+  beforeAll(() => initI18n('en'));
+  afterAll(() => setLanguage('en'));
+
+  describe.each(['en', 'ru', 'uk'] as const)('real texts, %s', (lang) => {
+    beforeAll(() => setLanguage(lang));
+    const real = () => i18n.t as TFunction;
+
+    it.each(['corrupt', 'newer_version', 'io'] as const)('reason %s, verbatim', (reason) => {
+      expect(
+        projectErrorText(real(), { code: 'manifest_unreadable', reason, path: F }, 'write'),
+      ).toBe(VERBATIM[lang][reason]);
+    });
+
+    it('the schema file written, verbatim (A2)', () => {
+      expect(
+        projectErrorText(
+          real(),
+          { code: 'manifest_unreadable', reason: 'corrupt', path: F, schemaWritten: true },
+          'write',
+        ),
+      ).toBe(VERBATIM[lang].a2);
     });
   });
 });

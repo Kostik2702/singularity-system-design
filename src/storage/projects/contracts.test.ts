@@ -1554,22 +1554,36 @@ describe('a write of C counts the entries another writer added to project.json (
   });
 
   it.each(['{не json', '', '{"formatVersion":1,"id":"prj_1","name":"P"}'])(
-    'a project.json on disk that cannot be read as a manifest (%j): the check goes by the memory, the write passes',
+    'a project.json on disk that cannot be read as a manifest (%j): the write is refused before C, nothing is written (SSD-710)',
     async (garbage) => {
       const { storage, project, schema, cPath } = await setup();
       await storage.writeText(MANIFEST, garbage);
-      const doc = docOf(schema.id);
-      unwrap(await saveContracts(storage, project, schema.id, doc, { kind: 'absent' }));
-      expect(await storage.readText(cPath)).toBe(textOf(doc));
+      const saved = await saveContracts(storage, project, schema.id, docOf(schema.id), {
+        kind: 'absent',
+      });
+      expect(saved).toEqual({
+        ok: false,
+        error: { code: 'manifest_unreadable', reason: 'corrupt', path: MANIFEST },
+        written: false,
+        aside: null,
+      });
+      expect(await storage.exists(cPath)).toBe(false);
+      expect(await storage.readText(MANIFEST)).toBe(garbage);
     },
   );
 
-  it('a project.json that fails to read: the check goes by the memory, the write passes', async () => {
+  it('a project.json that fails to read: the write is refused before C, nothing is written (SSD-710)', async () => {
     const { storage, project, schema, cPath } = await setup();
     storage.failOn('readText', MANIFEST);
-    const doc = docOf(schema.id);
-    const saved = await saveContracts(storage, project, schema.id, doc, { kind: 'absent' });
-    expect(saved.ok || saved.written).toBe(true);
-    expect(await storage.readText(cPath)).toBe(textOf(doc));
+    const saved = await saveContracts(storage, project, schema.id, docOf(schema.id), {
+      kind: 'absent',
+    });
+    expect(saved).toEqual({
+      ok: false,
+      error: { code: 'manifest_unreadable', reason: 'io', path: MANIFEST },
+      written: false,
+      aside: null,
+    });
+    expect(await storage.exists(cPath)).toBe(false);
   });
 });

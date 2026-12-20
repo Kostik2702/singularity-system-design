@@ -299,15 +299,25 @@ describe('X accepted behaviour next to the check (decisions of the lead and the 
     ).toEqual([w.schemaId, 'sch_ext']);
   });
 
-  it('X2 the added entry has a reserved id (constructor): project.json is invalid, the check goes by memory, the entry on disk is lost (concept)', async () => {
+  // SSD-710 (owner decision 20.12, variant A): an unreadable project.json is never written over; the write of C is
+  // refused before C and its copy (`manifest_unreadable`, reason `corrupt`). Before SSD-710 the check went by memory
+  // and the entry on disk was lost.
+  it('X2 the added entry has a reserved id (constructor): project.json is invalid, the write of C is refused, nothing on disk changes (SSD-710)', async () => {
     const w = await world();
     await fs.writeFile(w.cAbs, CBYTES);
     await addOnDisk(w, 'constructor', w.cFile);
+    const manifestBefore = await fs.readFile(w.mAbs, 'utf8');
+    const schemasBefore = await listing(w);
     const r = await writeOurs(w);
-    expect(r.ok).toBe(true);
-    expect((await cText(w)).schemaId).toBe(w.schemaId);
-    const after = JSON.parse(await fs.readFile(w.mAbs, 'utf8'));
-    expect(after.schemas.map((x: { id: string }) => x.id)).toEqual([w.schemaId]);
+    expect(r).toEqual({
+      ok: false,
+      error: { code: 'manifest_unreadable', reason: 'corrupt', path: w.mAbs },
+      written: false,
+      aside: null,
+    });
+    expect(await fs.readFile(w.cAbs, 'utf8')).toBe(CBYTES); // C is not written
+    expect(await fs.readFile(w.mAbs, 'utf8')).toBe(manifestBefore); // project.json byte for byte, the entry kept
+    expect(await listing(w)).toEqual(schemasBefore); // no copy of C, no temporary file
     expect(Object.prototype.hasOwnProperty.call(Object.prototype, 'sch_ext')).toBe(false);
     expect(Object.prototype.hasOwnProperty.call(Object.prototype, 'file')).toBe(false);
   });

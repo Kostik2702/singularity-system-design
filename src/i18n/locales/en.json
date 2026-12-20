@@ -222,6 +222,10 @@
     "contractsSchemaMismatch": "The file {{path}} was written for another schema. The schema files seem to have been swapped by hand.",
     "fileCorrupted": "The file is damaged. Restore it from a copy or delete it. Path: {{path}}",
     "fileTooNew": "The file was created by a newer version of the app. Update the app. Path: {{path}}",
+    "manifestUnreadable": "project.json cannot be read (it may have been changed outside the app), so it was not overwritten. Your changes are still open in the app. Fix or restore the file, for example from git or a sync copy, then save again. File: {{path}}",
+    "manifestTooNew": "project.json was saved by a newer version of the app, so it was not overwritten. Your changes are still open in the app. Update the app, then save again. File: {{path}}",
+    "manifestIo": "project.json could not be read, so it was not overwritten. Your changes are still open in the app. Check that the file is in place and readable, then save again. File: {{path}}",
+    "manifestSchemaSaved": "The changes to the diagram were written to its own file, but project.json cannot be read, so it was not overwritten. Its list of diagrams and modified times stay as they were. Fix or restore project.json, for example from git or a sync copy, then save again. File: {{path}}",
     "folderUnavailable": "The projects folder is unavailable: {{path}}. Choose another folder or check access to it.",
     "folderHint": "Check that the projects folder is writable and try again."
   },

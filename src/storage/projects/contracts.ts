@@ -2,7 +2,13 @@ import { emptyContractsFile } from '../../model';
 import type { ContractsFile } from '../../model';
 import type { StorageAdapter } from '../adapter';
 import { parseContractsFile, serializeContracts, serializeContractsSliced } from '../serialization';
-import { timestamp, touched, withDiskEntries, writeManifest } from './manifest';
+import {
+  mergeDiskEntries,
+  readManifestOnDisk,
+  timestamp,
+  touched,
+  writeManifest,
+} from './manifest';
 import { attempt, fail, fromFormat, ok } from './result';
 import {
   SCHEMA_EXTENSION,
@@ -137,8 +143,8 @@ function placeOf(
  * `project.json`: an entry another writer added since the project was read may hold the very path of C. So the entries
  * added on disk are counted too and the place is worked out again (a merge only adds entries, so a conflict found in
  * memory stands whatever the disk holds, and is refused earlier, before anything is read). The project in memory is not
- * changed here (`writeManifest` merges it). A `project.json` that cannot be read or parsed is not counted: the check
- * goes by the memory, as `writeManifest` does.
+ * changed here (`writeManifest` merges it). A `project.json` that cannot be read or parsed is refused
+ * (`manifest_unreadable`), as `writeManifest` does: this is the place before C and its copy are written.
  */
 async function placeWithDiskEntries(
   adapter: StorageAdapter,
@@ -146,7 +152,9 @@ async function placeWithDiskEntries(
   schemaId: string,
   inMemory: Place,
 ): Promise<ProjectResult<Place>> {
-  const manifest = await withDiskEntries(adapter, project.dir, project.manifest);
+  const onDisk = await readManifestOnDisk(adapter, project.dir);
+  if (!onDisk.ok) return onDisk;
+  const manifest = mergeDiskEntries(project.manifest, onDisk.value);
   return manifest === project.manifest
     ? ok(inMemory)
     : placeOf(adapter, { ...project, manifest }, schemaId);
@@ -324,7 +332,8 @@ function newerVersion(
  * All under the project's write queue. The contracts path is checked first (`contracts_path_conflict`), then the
  * document (`schema_mismatch` when `doc.schemaId` is not `schemaId`): no read, no write. Only then `project.json` is
  * read for the entries added on disk since the project was read, and the path is checked against them too
- * (`placeWithDiskEntries`; the project in memory is not changed). With a base other than
+ * (`placeWithDiskEntries`; the project in memory is not changed). A `project.json` that cannot be read is refused there
+ * (`manifest_unreadable`, `written: false`, `aside: null`): no copy, no write. With a base other than
  * `ours` the disk is compared with the base before the write: a file that appeared (`absent`) or changed owner
  * (`leftover`) is copied next to the contracts file first (`aside` is the copy's path), and when the copy fails
  * nothing is written and the error is returned (3.2.5 item 3, С-21). A file of a newer version that appeared is
@@ -391,7 +400,8 @@ export function saveContracts(
 /**
  * "Start over": a copy of the present contracts file next to it (if there is one; name per 3.2.2, never over an
  * existing file), then an empty one. When the copy fails nothing on disk changes. A file of a newer version is
- * refused (`newer_version`): it is never replaced (С-09), not even after a copy. When only the stamp in
+ * refused (`newer_version`): it is never replaced (С-09), not even after a copy. A `project.json` that cannot be read is
+ * refused before the copy and the empty file (`manifest_unreadable`, `written: false`, `aside: null`). When only the stamp in
  * `project.json` fails, the result is a failure with `written: true` and the `aside`: the empty file and the copy
  * lie on disk, so "the disk is as it was" does not hold. A repeat after a failed empty file may pass the `aside`
  * back as `options.reuseAside`: the copy is not made twice (see `ContractsWriteOptions`).

@@ -1,9 +1,11 @@
 // SSD-678/SSD-684: the bytes `writeManifest` leaves in project.json on 10 manifests, against an expected text written by
 // hand. The rule is docs/concept-and-poc-plan.md "Запись манифеста при внешних правках" and manifest.ts:13-18: the file on
 // disk is read; its entries whose id is not in memory (and is not `removedId`) are appended after ours, in disk order;
-// ours win for the same id; a file that is missing, empty, unparsable or invalid (reserved id) is not merged: the
-// manifest from memory is written, entries that exist only on disk are lost. The text format is the canonical one of
-// serialize.test.ts (CANONICAL_PROJECT): 2-space indent, known keys first, trailing LF, no BOM.
+// ours win for the same id; a missing file is not merged: the manifest from memory is written. A file that is there but
+// cannot be read (empty, unparsable, invalid with a reserved id, of a newer format, unreadable) is never written over
+// (SSD-710, owner decision 20.12, variant A): `manifest_unreadable` with `reason` and `path`, the bytes stay as they were.
+// The text format is the canonical one of serialize.test.ts (CANONICAL_PROJECT): 2-space indent, known keys first,
+// trailing LF, no BOM.
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -103,18 +105,7 @@ const CASES: Case[] = [
     written: [A],
     sameRef: true,
   },
-  // not read as a manifest: the memory is written, what was on disk is overwritten
-  { label: 'disk unparsable', disk: '{oops', memory: base([A]), written: [A], sameRef: true },
-  { label: 'disk empty', disk: '', memory: base([A]), written: [A], sameRef: true },
   { label: 'disk missing', disk: null, memory: base([A, B]), written: [A, B], sameRef: true },
-  // reserved id added by hand: the file is invalid, no merge, the entry exists only on disk and is lost
-  {
-    label: 'disk with a reserved id',
-    disk: text([A, e('constructor', 'schemas/x.json')]),
-    memory: base([A]),
-    written: [A],
-    sameRef: true,
-  },
   // a BOM at the start is accepted by the parser: the entry is merged and the BOM is not written back
   {
     label: 'disk with a BOM',
@@ -155,6 +146,60 @@ it.each(CASES.map((c) => [c.label, c] as const))(
       expect(result.value.manifest.schemas.map((s) => s.id)).toEqual(written.map((s) => s.id));
       expect(result.value.manifest === memory).toBe(sameRef);
       expect(await fs.readFile(path.join(dir, 'project.json'), 'utf8')).toBe(text(written));
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  },
+);
+
+interface Refused {
+  label: string;
+  disk: string; // the project.json on disk before the write
+  reason: 'corrupt' | 'newer_version' | 'io';
+  unreadable?: true; // the file is made unreadable (mode 000) for the write
+}
+
+// There but not read as a manifest: the write is refused, project.json stays byte for byte (SSD-710). Before SSD-710
+// the first three were overwritten from memory and the entries that existed only on disk were lost.
+const REFUSED: Refused[] = [
+  { label: 'disk unparsable', disk: '{oops', reason: 'corrupt' },
+  { label: 'disk empty', disk: '', reason: 'corrupt' },
+  // reserved id added by hand: the file is invalid; the entry on disk is kept
+  {
+    label: 'disk with a reserved id',
+    disk: text([A, e('constructor', 'schemas/x.json')]),
+    reason: 'corrupt',
+  },
+  // a file of a newer format is never written over by this version
+  {
+    label: 'disk of a newer format',
+    disk: text([A, C]).replace('"formatVersion": 1', '"formatVersion": 99'),
+    reason: 'newer_version',
+  },
+  // the file is there but cannot be read (permissions)
+  { label: 'disk unreadable (mode 000)', disk: text([A, C]), reason: 'io', unreadable: true },
+];
+
+it('the newer-format row really carries another formatVersion (control of the fixture)', () => {
+  expect(REFUSED[3]?.disk).toContain('"formatVersion": 99,');
+});
+
+it.each(REFUSED.map((c) => [c.label, c] as const))(
+  'writeManifest refuses: %s',
+  async (_label, { disk, reason, unreadable }) => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'ssd684wm-'));
+    const file = path.join(dir, 'project.json');
+    try {
+      await fs.writeFile(file, disk);
+      if (unreadable) await fs.chmod(file, 0o000);
+      const result = await writeManifest(new NodeFsAdapter(), dir, base([A, B]) as never);
+      await fs.chmod(file, 0o644);
+      expect(result).toEqual({
+        ok: false,
+        error: { code: 'manifest_unreadable', reason, path: file },
+      });
+      expect(await fs.readFile(file, 'utf8')).toBe(disk); // byte for byte
+      expect(await fs.readdir(dir)).toEqual(['project.json']); // no temporary file left
     } finally {
       await fs.rm(dir, { recursive: true, force: true });
     }

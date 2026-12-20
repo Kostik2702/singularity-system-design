@@ -4,7 +4,14 @@ import type { StorageAdapter } from '../adapter';
 import { parseSchemaFile, serializeSchema } from '../serialization';
 import { freeSchemaStem, removeFilesOfDeleted, removeOrphanContracts } from './contracts-sweep';
 import { removeLeftoverTempFiles } from './leftovers';
-import { manifestPath, readProject, timestamp, touched, writeManifest } from './manifest';
+import {
+  manifestPath,
+  readManifestOnDisk,
+  readProject,
+  timestamp,
+  touched,
+  writeManifest,
+} from './manifest';
 import { cleanName, lowerNames, slugify, uniqueName } from './naming';
 import { attempt, fail, fromFormat, invalidName, ok, readParsed } from './result';
 import { SCHEMAS_DIR, locate } from './schema-path';
@@ -174,6 +181,7 @@ export async function loadSchema(
 /**
  * Adds an empty schema (kind `architecture`) at the end of the project's list. The schema file is written
  * first and `project.json` second, so a failure in between leaves an unreferenced file, never a dangling entry.
+ * A `project.json` that cannot be read is refused before the first write (`manifest_unreadable`): nothing is created.
  */
 export function createSchema(
   adapter: StorageAdapter,
@@ -190,6 +198,9 @@ export function createSchema(
     const present = await attempt(manifest, () => adapter.exists(manifest));
     if (!present.ok) return present;
     if (!present.value) return fail({ code: 'not_found', path: manifest });
+    // an unreadable project.json is refused before anything is created: no schemas/ folder, no orphan schema file
+    const readable = await readManifestOnDisk(adapter, project.dir);
+    if (!readable.ok) return readable;
 
     const schemasDir = adapter.join(project.dir, SCHEMAS_DIR);
     const onDisk = await attempt(schemasDir, async () => {
@@ -228,7 +239,8 @@ export function createSchema(
  * Changes the name in the schema file and in `project.json`; the file name stays. Same write order as `createSchema`.
  * When the `project.json` write fails, the schema file is put back to the exact text it had before (best effort)
  * and the original `project.json` error is returned, so the two names still agree; if the rollback fails too,
- * the original error is still the one returned.
+ * the original error is still the one returned. A `project.json` that cannot be read is such a failure
+ * (`manifest_unreadable`): the file is not overwritten and the schema file is put back.
  */
 export function renameSchema(
   adapter: StorageAdapter,
@@ -299,7 +311,9 @@ export function deleteSchema(
  * name (taken from `schema.name`) in `project.json`. The schema must already be in the project. If the `project.json` write fails, the error is
  * returned and nothing is rolled back: the schema file already holds the new data (the user's data wins), while
  * `project.json` keeps the previous name and `updatedAt`. The schema file is the source of truth for the name;
- * the next successful save brings `project.json` back in line.
+ * the next successful save brings `project.json` back in line. A `project.json` that cannot be read (`corrupt`, `io`)
+ * is that case: it is not overwritten, the schema file is written and the error is `manifest_unreadable` with
+ * `schemaWritten`. A `project.json` of a newer format (`newer_version`) is refused before the schema file: nothing is written.
  */
 export function saveSchema(
   adapter: StorageAdapter,
@@ -312,12 +326,20 @@ export function saveSchema(
     if (!located.ok) return located;
     const { path, index } = located.value;
 
+    // A project.json of a newer format means a project of a newer app: its schema files are not written either.
+    // Any other unreadable one still gets the schema (the user's data wins), see below.
+    const before = await readManifestOnDisk(adapter, project.dir);
+    if (!before.ok && before.error.reason === 'newer_version') return before;
+
     const written = await attempt(path, () => adapter.writeText(path, serializeSchema(schema)));
     if (!written.ok) return written;
     const now = timestamp(options);
     const schemas = project.manifest.schemas.map((entry, i) =>
       i === index ? { ...entry, name: schema.name, updatedAt: now } : entry,
     );
-    return writeManifest(adapter, project.dir, touched(project, { schemas }, now));
+    const saved = await writeManifest(adapter, project.dir, touched(project, { schemas }, now));
+    return !saved.ok && saved.error.code === 'manifest_unreadable'
+      ? fail({ ...saved.error, schemaWritten: true })
+      : saved;
   });
 }

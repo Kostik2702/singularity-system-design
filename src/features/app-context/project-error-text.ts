@@ -18,6 +18,12 @@ export class ProjectOpError extends Error {
  */
 export type ProjectErrorPhase = 'read' | 'write' | 'list';
 
+const MANIFEST_TEXT = {
+  corrupt: 'errors.manifestUnreadable',
+  newer_version: 'errors.manifestTooNew',
+  io: 'errors.manifestIo',
+} as const;
+
 /** What the user is told is wrong with the file. */
 export function projectErrorText(
   t: TFunction,
@@ -35,6 +41,10 @@ export function projectErrorText(
       return t('errors.fileCorrupted', { path });
     case 'newer_version':
       return t('errors.fileTooNew', { path });
+    case 'manifest_unreadable':
+      // the file is named by the key, so a text that says "the file was not overwritten" never says "damaged"
+      if (error.schemaWritten) return t('errors.manifestSchemaSaved', { path });
+      return t(MANIFEST_TEXT[error.reason ?? 'io'], { path });
     case 'contracts_path_conflict':
       if (error.clash === 'contracts' && error.ownerName && error.ownerFile)
         return t('errors.contractsPathConflictContracts', {

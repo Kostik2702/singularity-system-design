@@ -1,0 +1,317 @@
+import { describe, expect, it } from 'vitest';
+import type { ContractsFile, SchemaFile } from '../../model';
+import { MemoryStorage } from '../adapters/memory/memory-storage';
+import type { StorageAdapter } from '../adapter';
+import { serializeContracts, serializeSchema } from '../serialization';
+import { unwrap } from '../testing/results';
+import { ScriptedStorage } from '../testing/scripted-storage';
+import { saveContracts, setAsideContracts } from './contracts';
+import { createProject, createSchema, deleteSchema, renameSchema, saveSchema } from './projects';
+import type { Project, ProjectResult } from './types';
+
+// SSD-710: a write never replaces a `project.json` that cannot be read; the order of the writes per operation is the
+// owner's hybrid (saveSchema writes its schema file for `corrupt` / `io`, everything else writes nothing).
+
+const ROOT = '/projects';
+const DIR = '/projects/chat-app';
+const MANIFEST = `${DIR}/project.json`;
+const SCHEMAS = `${DIR}/schemas`;
+const C_PATH = `${SCHEMAS}/orders.contracts.json`;
+const T0 = '2026-01-01T00:00:00.000Z';
+const T1 = '2026-12-18T10:20:30.456Z';
+const at = (iso: string): { now: () => Date } => ({ now: () => new Date(iso) });
+
+interface Fixture {
+  storage: ScriptedStorage<MemoryStorage>;
+  project: Project;
+  schema: SchemaFile;
+  /** The valid `project.json` text the fixture was made with. */
+  good: string;
+}
+
+async function setup(): Promise<Fixture> {
+  const storage = new ScriptedStorage(new MemoryStorage());
+  const created = unwrap(await createProject(storage, ROOT, 'Chat App', at(T0)));
+  const { project, schema } = unwrap(await createSchema(storage, created, 'Orders', at(T0)));
+  return { storage, project, schema, good: await storage.readText(MANIFEST) };
+}
+
+const docOf = (schemaId: string): ContractsFile => ({
+  formatVersion: 1,
+  schemaId,
+  edges: { e_1: [{ id: 'c_1', form: 'http', method: 'GET', path: '/a' }] },
+});
+
+type Reason = 'corrupt' | 'newer_version' | 'io';
+interface Breakage {
+  name: string;
+  reason: Reason;
+  /** Puts the fixture into the state; `good` is the valid text. */
+  apply: (storage: ScriptedStorage<MemoryStorage>, good: string) => Promise<void>;
+}
+
+const withEntries = (good: string, entries: unknown[]): string => {
+  const raw = JSON.parse(good) as { schemas: unknown[] };
+  return JSON.stringify({ ...raw, schemas: [...raw.schemas, ...entries] });
+};
+const text =
+  (make: (good: string) => string): Breakage['apply'] =>
+  (storage, good) =>
+    storage.writeText(MANIFEST, make(good));
+
+const BREAKAGES: Breakage[] = [
+  { name: 'invalid_json', reason: 'corrupt', apply: text(() => '{not json') },
+  { name: 'invalid_shape', reason: 'corrupt', apply: text(() => '{"hello":1}') },
+  {
+    name: 'reserved_id',
+    reason: 'corrupt',
+    apply: text((good) =>
+      withEntries(good, [{ id: 'constructor', file: 'schemas/x.json', name: 'X' }]),
+    ),
+  },
+  {
+    name: 'duplicate_id',
+    reason: 'corrupt',
+    apply: text((good) =>
+      withEntries(good, [
+        { id: 'sch_dup', file: 'schemas/d1.json', name: 'D1' },
+        { id: 'sch_dup', file: 'schemas/d2.json', name: 'D2' },
+      ]),
+    ),
+  },
+  {
+    name: 'duplicate_file',
+    reason: 'corrupt',
+    apply: text((good) =>
+      withEntries(good, [
+        { id: 'sch_d1', file: 'schemas/d.json', name: 'D1' },
+        { id: 'sch_d2', file: 'schemas/d.json', name: 'D2' },
+      ]),
+    ),
+  },
+  {
+    name: 'a newer format',
+    reason: 'newer_version',
+    apply: text(() => JSON.stringify({ formatVersion: 99, schemas: [] })),
+  },
+  {
+    name: 'a read that fails',
+    reason: 'io',
+    apply: async (storage) => {
+      storage.failOn('readText', MANIFEST, Infinity);
+    },
+  },
+];
+
+const bytesOf = async (storage: StorageAdapter, path: string): Promise<Uint8Array> =>
+  storage.readBytes(path);
+
+/** Every file under the project folder with its bytes, to compare a state with the state before. */
+async function snapshot(storage: StorageAdapter): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  const walk = async (dir: string): Promise<void> => {
+    for (const entry of await storage.list(dir)) {
+      const path = storage.join(dir, entry.name);
+      if (entry.kind === 'dir') {
+        out[`${path}/`] = '';
+        await walk(path);
+      } else out[path] = new TextDecoder().decode(await bytesOf(storage, path));
+    }
+  };
+  await walk(DIR);
+  return out;
+}
+
+function refusal(result: ProjectResult<unknown> | { ok: false; error: unknown }) {
+  if (result.ok) throw new Error('expected a refusal');
+  return result.error;
+}
+
+describe.each(BREAKAGES)('project.json is unreadable: $name', ({ reason, apply }) => {
+  const refused = { code: 'manifest_unreadable', reason, path: MANIFEST };
+
+  it('saveSchema: the schema file is written (newer_version: nothing), project.json is not', async () => {
+    const { storage, project, schema, good } = await setup();
+    await apply(storage, good);
+    const before = await snapshot(storage);
+    const changed = { ...schema, kind: 'changed' };
+
+    const result = await saveSchema(storage, project, changed, at(T1));
+
+    const error = refusal(result);
+    if (reason === 'newer_version') {
+      expect(error).toEqual(refused);
+      expect(await snapshot(storage)).toEqual(before);
+    } else {
+      expect(error).toEqual({ ...refused, schemaWritten: true });
+      expect(await storage.readText(`${DIR}/${project.manifest.schemas[0]!.file}`)).toBe(
+        serializeSchema(changed),
+      );
+      expect(await snapshot(storage)).toEqual({
+        ...before,
+        [`${DIR}/${project.manifest.schemas[0]!.file}`]: serializeSchema(changed),
+      });
+    }
+  });
+
+  it('createSchema: not a byte is written, no orphan schema file', async () => {
+    const { storage, project, good } = await setup();
+    await apply(storage, good);
+    const before = await snapshot(storage);
+
+    const result = await createSchema(storage, project, 'Billing', at(T1));
+
+    expect(refusal(result)).toEqual(refused);
+    expect(await snapshot(storage)).toEqual(before);
+  });
+
+  it('renameSchema: the schema file keeps its bytes, project.json is not touched', async () => {
+    const { storage, project, schema, good } = await setup();
+    await apply(storage, good);
+    const before = await snapshot(storage);
+
+    const result = await renameSchema(storage, project, schema.id, 'Orders v2', at(T1));
+
+    expect(refusal(result)).toEqual(refused);
+    expect(await snapshot(storage)).toEqual(before);
+  });
+
+  it('deleteSchema: no file is removed, project.json is not touched', async () => {
+    const { storage, project, schema, good } = await setup();
+    await apply(storage, good);
+    const before = await snapshot(storage);
+
+    const result = await deleteSchema(storage, project, schema.id, at(T1));
+
+    expect(refusal(result)).toEqual(refused);
+    expect(await snapshot(storage)).toEqual(before);
+  });
+
+  it.each([
+    ['ours', { kind: 'ours' }],
+    ['absent', { kind: 'absent' }],
+  ] as const)('saveContracts (base %s): nothing written, no copy', async (_, base) => {
+    const { storage, project, schema, good } = await setup();
+    // a file of C is on disk: with a base other than `ours` it would be copied aside before the write
+    await storage.writeText(C_PATH, serializeContracts(docOf(schema.id)));
+    await apply(storage, good);
+    const before = await snapshot(storage);
+    const first = docOf(schema.id);
+    const next = {
+      ...first,
+      edges: { ...first.edges, e_2: [{ id: 'c_2', form: 'http', method: 'POST', path: '/b' }] },
+    } as ContractsFile;
+
+    const result = await saveContracts(storage, project, schema.id, next, base, at(T1));
+
+    expect(result).toEqual({ ok: false, error: refused, written: false, aside: null });
+    expect(await snapshot(storage)).toEqual(before);
+    expect(
+      (await storage.list(SCHEMAS)).map((e) => e.name).filter((n) => n.endsWith('.bak.json')),
+    ).toEqual([]);
+  });
+
+  it('setAsideContracts: no copy, the file of C keeps its bytes', async () => {
+    const { storage, project, schema, good } = await setup();
+    await storage.writeText(C_PATH, serializeContracts(docOf(schema.id)));
+    await apply(storage, good);
+    const before = await snapshot(storage);
+
+    const result = await setAsideContracts(storage, project, schema.id, at(T1));
+
+    expect(result).toEqual({ ok: false, error: refused, written: false, aside: null });
+    expect(await snapshot(storage)).toEqual(before);
+  });
+
+  it('after the file is repaired the next operation passes, without reopening the project', async () => {
+    const { storage, project, schema, good } = await setup();
+    await apply(storage, good);
+    expect((await renameSchema(storage, project, schema.id, 'Orders v2', at(T1))).ok).toBe(false);
+
+    storage.clearFailures();
+    await storage.writeText(MANIFEST, good);
+
+    const renamed = unwrap(await renameSchema(storage, project, schema.id, 'Orders v2', at(T1)));
+    expect(renamed.manifest.schemas[0]!.name).toBe('Orders v2');
+    const saved = unwrap(
+      await saveSchema(storage, renamed, { ...schema, kind: 'changed' }, at(T1)),
+    );
+    expect(saved.manifest.schemas[0]!.updatedAt).toBe(T1);
+  });
+});
+
+describe('a project.json that can be read or is not there is still written', () => {
+  it('a readable manifest with an entry another writer added is merged into the write', async () => {
+    const { storage, project, schema, good } = await setup();
+    const other = { id: 'sch_other', file: 'schemas/other.json', name: 'Other' };
+    await storage.writeText(MANIFEST, withEntries(good, [other]));
+
+    const saved = unwrap(
+      await saveSchema(storage, project, { ...schema, kind: 'changed' }, at(T1)),
+    );
+
+    expect(saved.manifest.schemas.map((e) => e.id)).toEqual([schema.id, 'sch_other']);
+    expect(JSON.parse(await storage.readText(MANIFEST)).schemas).toHaveLength(2);
+  });
+
+  it('a missing manifest is written by saveSchema', async () => {
+    const { storage, project, schema } = await setup();
+    await storage.remove(MANIFEST);
+
+    const saved = unwrap(
+      await saveSchema(storage, project, { ...schema, kind: 'changed' }, at(T1)),
+    );
+
+    expect(saved.manifest.schemas.map((e) => e.id)).toEqual([schema.id]);
+    expect(JSON.parse(await storage.readText(MANIFEST)).schemas).toHaveLength(1);
+  });
+
+  it('createProject in a new folder is written', async () => {
+    const storage = new ScriptedStorage(new MemoryStorage());
+    const created = unwrap(await createProject(storage, ROOT, 'Fresh', at(T0)));
+    expect(JSON.parse(await storage.readText(`${created.dir}/project.json`)).name).toBe('Fresh');
+  });
+
+  it('createSchema is still refused for a missing manifest (not_found), as before', async () => {
+    const { storage, project } = await setup();
+    await storage.remove(MANIFEST);
+
+    expect(refusal(await createSchema(storage, project, 'Billing', at(T1)))).toEqual({
+      code: 'not_found',
+      path: MANIFEST,
+    });
+  });
+});
+
+describe('the stamp after C (the manifest breaks between the check and the stamp)', () => {
+  it('C is written, the stamp is refused: written is still true', async () => {
+    const { storage, project, schema } = await setup();
+    const inner = storage.inner;
+    const read = storage.readText.bind(storage);
+    let manifestReads = 0;
+    storage.readText = async (path: string) => {
+      // 1st read: the check before C; 2nd: the stamp after C
+      if (path === MANIFEST && ++manifestReads === 2) await inner.writeText(MANIFEST, '{bad');
+      return read(path);
+    };
+    const doc = docOf(schema.id);
+
+    const result = await saveContracts(
+      storage,
+      project,
+      schema.id,
+      doc,
+      { kind: 'absent' },
+      at(T1),
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      error: { code: 'manifest_unreadable', reason: 'corrupt', path: MANIFEST },
+      written: true,
+      aside: null,
+    });
+    expect(await storage.readText(C_PATH)).toBe(serializeContracts(doc));
+    expect(await storage.readText(MANIFEST)).toBe('{bad');
+  });
+});
