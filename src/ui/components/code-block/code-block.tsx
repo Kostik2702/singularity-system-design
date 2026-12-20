@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '../button';
 import { Tag } from '../tag';
 import { cx } from '../styles';
@@ -14,13 +14,28 @@ export type CodeBlockProps = {
   copyLabel?: string;
   /** Копирование: по умолчанию в буфер обмена, свой обработчик получает текст примера. */
   onCopy?: (code: string) => void;
+  /** Отклик об успешном копировании в буфер (~2 с вместо кнопки); без него отклика нет. */
+  copiedLabel?: string;
+  /** Отклик об отказе буфера обмена; без него отказ молчит. */
+  copyFailedLabel?: string;
   /** Доступное имя прокручиваемой области кода; по умолчанию не задано. */
   codeLabel?: string;
   className?: string;
 };
 
-function copyToClipboard(code: string) {
-  void navigator.clipboard?.writeText(code).catch(() => {});
+const FEEDBACK_MS = 2000;
+
+type Feedback = 'copied' | 'failed' | null;
+
+/** Запись в буфер; отказ (или отсутствие буфера) - false, не исключение. */
+async function copyToClipboard(code: string): Promise<boolean> {
+  try {
+    if (!navigator.clipboard) return false;
+    await navigator.clipboard.writeText(code);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -33,9 +48,42 @@ export function CodeBlock({
   label,
   copyLabel,
   onCopy,
+  copiedLabel,
+  copyFailedLabel,
   codeLabel,
   className,
 }: CodeBlockProps) {
+  const [feedback, setFeedback] = useState<Feedback>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const alive = useRef(true);
+  // Размонтирование гасит таймер и позднее решение промиса записи.
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      clearTimeout(timer.current);
+    };
+  }, []);
+
+  const show = (next: Feedback) => {
+    clearTimeout(timer.current);
+    setFeedback(next);
+    timer.current = setTimeout(() => setFeedback(null), FEEDBACK_MS);
+  };
+  const copy = () => {
+    if (onCopy) {
+      onCopy(code);
+      return;
+    }
+    void copyToClipboard(code).then((ok) => {
+      if (!alive.current) return;
+      const text = ok ? copiedLabel : copyFailedLabel;
+      if (text) show(ok ? 'copied' : 'failed');
+    });
+  };
+  const message =
+    feedback === 'copied' ? copiedLabel : feedback === 'failed' ? copyFailedLabel : null;
+
   return (
     <figure className={cx('m-0 overflow-hidden rounded-md border border-border', className)}>
       <figcaption className="flex items-center gap-2 border-b border-border bg-field py-1 pr-1.5 pl-2.5 text-caption text-muted">
@@ -43,9 +91,11 @@ export function CodeBlock({
         {label ? <Tag>{label}</Tag> : null}
         <span className="flex-1" />
         {copyLabel ? (
-          <Button variant="quiet" size="xs" onClick={() => (onCopy ?? copyToClipboard)(code)}>
-            {copyLabel}
-          </Button>
+          <span aria-live="polite" className="inline-flex">
+            <Button variant="quiet" size="xs" onClick={copy}>
+              {message ?? copyLabel}
+            </Button>
+          </span>
         ) : null}
       </figcaption>
       <pre

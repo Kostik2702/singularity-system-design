@@ -45,6 +45,9 @@ describe('цепочка: список и «Открыть на связи» (FR
     expect(await screen.findByText('1 message')).toBeTruthy();
     expect(screen.getByText('Shared only: one publishes, the other reads')).toBeTruthy();
     expect(screen.getByText('read only')).toBeTruthy();
+    expect(
+      screen.getByText('The chain view is read only. Edit the message on one of the connections.'),
+    ).toBeTruthy();
     const cards = [...screen.getByTestId('contracts-sides').querySelectorAll('[data-end]')];
     expect(cards.map((c) => (c as HTMLElement).dataset['end'])).toEqual(['s1', 'q', 's2']);
     expect(cards.map((c) => c.textContent)).toEqual([
@@ -60,6 +63,13 @@ describe('цепочка: список и «Открыть на связи» (FR
     expect(screen.getByRole('navigation', { name: 'trail' }).textContent).toBe(
       'Orders / Order Service ⇄ Billing via Orders Queue',
     );
+  });
+
+  it('подсказка про правку на связи есть в виде цепочки и нет в виде связи', async () => {
+    mount(chainStore(), { kind: 'edge', edgeId: 'e1' });
+    expect(await screen.findByText('1 message')).toBeTruthy();
+    expect(screen.queryByText(/The chain view is read only/)).toBeNull();
+    expect(screen.queryByText('read only')).toBeNull();
   });
 
   it('деталь сообщения цепочки: три дорожки, две кнопки; «Открыть на связи» меняет выборку и открывает то же сообщение', async () => {

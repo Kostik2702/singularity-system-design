@@ -240,7 +240,11 @@ const WARN_KEYS: Readonly<Record<string, string>> = {
 
 /** Текст предупреждения модели: тот же, что под полем в правке (ux.md §2.4); неизвестный код - как есть. */
 export function warningText(w: ContractWarning, t: T): string {
-  const base = WARN_KEYS[w.code];
+  // Повтор кода у ответов HTTP подписан «Код», у ошибок gRPC - «Статус»: текст по пути предупреждения.
+  const base =
+    w.code === 'duplicate_status' && w.path[0] === 'responses'
+      ? 'warn.duplicateCode'
+      : WARN_KEYS[w.code];
   if (base === undefined) return w.code;
   const name = typeof w.params?.['name'] === 'string' ? w.params['name'] : null;
   return w.code === 'duplicate_field' && name !== null ? `${t(base)}: ${name}` : t(base, w.params);

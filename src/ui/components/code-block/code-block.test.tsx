@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CodeBlock } from './code-block';
@@ -6,6 +6,8 @@ import { CodeBlock } from './code-block';
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 describe('CodeBlock', () => {
@@ -47,5 +49,103 @@ describe('CodeBlock', () => {
     render(<CodeBlock caption="Body" code="x" />);
     expect(screen.queryByRole('button')).toBeNull();
     expect(document.querySelector('figcaption')?.querySelectorAll('span').length).toBe(2);
+  });
+
+  describe('отклик копирования', () => {
+    const labels = { copyLabel: 'Copy', copiedLabel: 'Copied', copyFailedLabel: "Couldn't copy" };
+    const press = async () => {
+      await act(async () => {
+        screen.getByRole('button').click();
+      });
+    };
+
+    it('успех: «Copied» в области aria-live, через 2 с снова «Copy»', async () => {
+      vi.useFakeTimers();
+      vi.stubGlobal('navigator', {
+        clipboard: { writeText: vi.fn().mockResolvedValue(undefined) },
+      });
+      render(<CodeBlock caption="Body" code="payload" {...labels} />);
+      expect(screen.getByRole('button').textContent).toBe('Copy');
+      await press();
+      const button = screen.getByRole('button');
+      expect(button.textContent).toBe('Copied');
+      expect(button.closest('[aria-live="polite"]')).not.toBeNull();
+      act(() => vi.advanceTimersByTime(1999));
+      expect(screen.getByRole('button').textContent).toBe('Copied');
+      act(() => vi.advanceTimersByTime(1));
+      expect(screen.getByRole('button').textContent).toBe('Copy');
+    });
+
+    it("отказ буфера: «Couldn't copy», затем снова «Copy»", async () => {
+      vi.useFakeTimers();
+      vi.stubGlobal('navigator', {
+        clipboard: { writeText: vi.fn().mockRejectedValue(new Error('denied')) },
+      });
+      render(<CodeBlock caption="Body" code="payload" {...labels} />);
+      await press();
+      expect(screen.getByRole('button').textContent).toBe("Couldn't copy");
+      act(() => vi.advanceTimersByTime(2000));
+      expect(screen.getByRole('button').textContent).toBe('Copy');
+    });
+
+    it('повторное нажатие перезапускает отсчёт', async () => {
+      vi.useFakeTimers();
+      vi.stubGlobal('navigator', {
+        clipboard: { writeText: vi.fn().mockResolvedValue(undefined) },
+      });
+      render(<CodeBlock caption="Body" code="payload" {...labels} />);
+      await press();
+      act(() => vi.advanceTimersByTime(1500));
+      await press();
+      act(() => vi.advanceTimersByTime(1500));
+      expect(screen.getByRole('button').textContent).toBe('Copied');
+      act(() => vi.advanceTimersByTime(500));
+      expect(screen.getByRole('button').textContent).toBe('Copy');
+    });
+
+    it('размонтирование до конца таймера и до ответа буфера: таймеров не остаётся, предупреждений нет', async () => {
+      vi.useFakeTimers();
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      let resolve: () => void = () => {};
+      vi.stubGlobal('navigator', {
+        clipboard: { writeText: () => new Promise<void>((r) => (resolve = r)) },
+      });
+      const view = render(<CodeBlock caption="Body" code="payload" {...labels} />);
+      await press();
+      view.unmount();
+      await act(async () => resolve());
+      expect(vi.getTimerCount()).toBe(0);
+
+      vi.stubGlobal('navigator', {
+        clipboard: { writeText: vi.fn().mockResolvedValue(undefined) },
+      });
+      const second = render(<CodeBlock caption="Body" code="payload" {...labels} />);
+      await press();
+      expect(vi.getTimerCount()).toBe(1);
+      second.unmount();
+      expect(vi.getTimerCount()).toBe(0);
+      act(() => vi.advanceTimersByTime(5000));
+      expect(error).not.toHaveBeenCalled();
+    });
+
+    it('без подписей отклика кнопка остаётся «Copy», отказ не падает', async () => {
+      vi.useFakeTimers();
+      vi.stubGlobal('navigator', {
+        clipboard: { writeText: vi.fn().mockRejectedValue(new Error('denied')) },
+      });
+      render(<CodeBlock caption="Body" code="payload" copyLabel="Copy" />);
+      await press();
+      expect(screen.getByRole('button').textContent).toBe('Copy');
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('свой onCopy: отклика нет', async () => {
+      vi.useFakeTimers();
+      const onCopy = vi.fn();
+      render(<CodeBlock caption="Body" code="payload" onCopy={onCopy} {...labels} />);
+      await press();
+      expect(onCopy).toHaveBeenCalledWith('payload');
+      expect(screen.getByRole('button').textContent).toBe('Copy');
+    });
   });
 });

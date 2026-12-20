@@ -88,6 +88,8 @@ function ItemView({ item, t }: { item: Item; t: T }): ReactNode {
             caption={t(item.caption)}
             label={isJson(item.text) ? 'json' : undefined}
             copyLabel={t('copy')}
+            copiedLabel={t('copied')}
+            copyFailedLabel={t('copyFailed')}
             codeLabel={t(item.caption)}
           />
           {isJson(item.text) ? null : (
@@ -256,6 +258,8 @@ export function ContractDetail({
           caption={description.signature === '' ? title : description.signature}
           label="json"
           copyLabel={t('copy')}
+          copiedLabel={t('copied')}
+          copyFailedLabel={t('copyFailed')}
         />
       ) : (
         <section className="flex flex-col gap-2">

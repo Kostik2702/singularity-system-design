@@ -197,7 +197,7 @@ describe('счётчик предупреждений в строке (ux.md §2
       'Выдача токена 2 warnings POST /oauth/token 200 200',
     );
     expect(name).toBe(
-      'Выдача токена, 2 warnings, POST /oauth/token, 200, 200, responses 200, 200, Status repeats, Status repeats',
+      'Выдача токена, 2 warnings, POST /oauth/token, 200, 200, responses 200, 200, Code repeats, Code repeats',
     );
   });
 
@@ -226,7 +226,7 @@ describe('деталь: предупреждения списком, тольк�
       '[data-section="warnings"]',
     );
     expect(section).not.toBeNull();
-    expect(within(section as HTMLElement).getAllByText('Status repeats')).toHaveLength(2);
+    expect(within(section as HTMLElement).getAllByText('Code repeats')).toHaveLength(2);
     cleanup();
     fireEvent.click(await buttonOf(HTTP_TITLED));
     const detail = await screen.findByTestId('contract-detail');

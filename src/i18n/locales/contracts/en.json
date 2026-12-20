@@ -5,6 +5,7 @@
   "prev": "Previous contract",
   "next": "Next contract",
   "readOnly": "read only",
+  "chainEditHint": "The chain view is read only. Edit the message on one of the connections.",
   "count_one": "{{count}} contract",
   "count_other": "{{count}} contracts",
   "messageCount_one": "{{count}} message",
@@ -97,6 +98,8 @@
     "output": "Output example"
   },
   "copy": "Copy",
+  "copied": "Copied",
+  "copyFailed": "Couldn't copy",
   "form": {
     "method": "Method",
     "contentType": "Content type",
@@ -244,6 +247,7 @@
     "codeRange": "Code outside 100–599",
     "duplicateName": "Name repeats",
     "duplicateStatus": "Status repeats",
+    "duplicateCode": "Code repeats",
     "duplicateMessage": "Message repeats",
     "unnamedField": "Field without a name"
   },

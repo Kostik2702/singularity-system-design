@@ -15,7 +15,14 @@ const gallery: GalleryDefinition = {
       name: 'с меткой и копированием',
       render: () => (
         <div className="w-100 max-w-full">
-          <CodeBlock caption="Response body" label="json" copyLabel="Copy" code={short} />
+          <CodeBlock
+            caption="Response body"
+            label="json"
+            copyLabel="Copy"
+            copiedLabel="Copied"
+            copyFailedLabel="Couldn't copy"
+            code={short}
+          />
         </div>
       ),
     },

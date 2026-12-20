@@ -631,6 +631,7 @@ function ActionRow({
         </div>
       )}
       <div className="flex-1" />
+      {readOnly ? <span className="text-caption text-muted">{t('chainEditHint')}</span> : null}
       {readOnly ? <Tag>{t('readOnly')}</Tag> : null}
       {edit === undefined ? null : level === 'list' ? (
         edit.showAdd ? (

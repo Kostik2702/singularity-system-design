@@ -268,6 +268,8 @@ const named = entry === undefined ? schema : { ...schema, name: entry.name };
 
 ### R3-4. Тексты ux §5 не реализованы, и ключи в документе расходятся с кодом — S4
 
+> **Закрыто SSD-695** (chainEditHint, copied/copyFailed, warn.duplicateCode по пути `responses`; тексты ux §5 приведены к фактическим ключам). Не входило в SSD-695: одинаковые имена кнопок «Copy» (WCAG 2.4.6) и расхождения имён `newer_version`/`contractsAside`/апостроф uk.
+
 Сверка таблицы ux §5 (120 строк) с пакетами en/ru/uk скриптом `r3-ux5.mjs` / `r3-ux5-lang.mjs`: тексты совпадают побайтно, кроме перечисленного.
 
 - `contracts.chainEditHint` (`ux.md:350`) в коде отсутствует. Вид цепочки показывает только метку `readOnly` (`contracts-screen.tsx:619`), без «Править сообщение — на одной из связей».

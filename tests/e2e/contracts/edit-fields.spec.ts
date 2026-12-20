@@ -311,9 +311,9 @@ test.describe('S-06 HTTP', () => {
         'Code',
       ).fill(code);
     }
-    await expect(editor(page).getByText('Status repeats')).toHaveCount(2);
+    await expect(editor(page).getByText('Code repeats')).toHaveCount(2);
     await box(editor(page).getByRole('group', { name: 'Response 3' }), 'Code').fill('400');
-    await expect(editor(page).getByText('Status repeats')).toHaveCount(0);
+    await expect(editor(page).getByText('Code repeats')).toHaveCount(0);
     await page.getByRole('button', { name: 'Done' }).click();
     await page.getByRole('button', { name: 'Back to list' }).click();
     await expect(rows(page).first()).toContainText(/200.*400.*401/);
