@@ -35,6 +35,10 @@ export function projectErrorText(
       return t('errors.fileCorrupted', { path });
     case 'newer_version':
       return t('errors.fileTooNew', { path });
+    case 'contracts_path_conflict':
+      return t('errors.contractsPathConflict', { path, owner: error.ownerName ?? '' });
+    case 'schema_mismatch':
+      return t('errors.contractsSchemaMismatch', { path });
     default:
       return failedPathText(t, phase, path);
   }

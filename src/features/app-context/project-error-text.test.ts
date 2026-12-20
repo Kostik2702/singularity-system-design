@@ -75,6 +75,69 @@ describe('projectErrorText', () => {
   });
 });
 
+const PATH2 = '/p/a.json';
+
+describe('contracts codes', () => {
+  const owner = (key: string, options?: { path?: string; owner?: string }) =>
+    `${key}|${options?.path}|${options?.owner}`;
+  const to = owner as unknown as TFunction;
+
+  it.each(['read', 'write'] as const)(
+    'contracts_path_conflict names the owner, phase %s',
+    (phase) => {
+      expect(
+        projectErrorText(
+          to,
+          { code: 'contracts_path_conflict', path: PATH, ownerName: 'Payments' },
+          phase,
+        ),
+      ).toBe(`errors.contractsPathConflict|${PATH}|Payments`);
+    },
+  );
+
+  it.each(['read', 'write'] as const)('schema_mismatch has its own text, phase %s', (phase) => {
+    expect(
+      projectErrorText(to, { code: 'schema_mismatch', path: PATH, schemaId: 's2' }, phase),
+    ).toBe(`errors.contractsSchemaMismatch|${PATH}|undefined`);
+  });
+
+  it('the list phase keeps the generic row', () => {
+    for (const code of ['contracts_path_conflict', 'schema_mismatch'] as const)
+      expect(projectErrorText(t, { code, path: PATH }, 'list')).toBe('projects.unreadable|');
+  });
+
+  it('errorReason carries them', () => {
+    expect(
+      errorReason(to, new ProjectOpError({ code: 'schema_mismatch', path: PATH, schemaId: 'x' })),
+    ).toBe(`errors.contractsSchemaMismatch|${PATH}|undefined`);
+  });
+
+  it('real texts: en and ru, not the folder advice, no placeholders left', () => {
+    initI18n('en');
+    const conflict = {
+      code: 'contracts_path_conflict',
+      path: PATH2,
+      ownerName: 'Payments',
+    } as const;
+    const mismatch = { code: 'schema_mismatch', path: PATH2, schemaId: 'x' } as const;
+    setLanguage('en');
+    expect(projectErrorText(i18n.t as TFunction, conflict, 'write')).toBe(
+      `The path ${PATH2} is taken by the file of the schema “Payments”. Rename the file of one of the schemas by hand and open the project again.`,
+    );
+    expect(projectErrorText(i18n.t as TFunction, mismatch, 'write')).toBe(
+      `The file ${PATH2} was written for another schema. The schema files seem to have been swapped by hand.`,
+    );
+    setLanguage('ru');
+    expect(projectErrorText(i18n.t as TFunction, conflict, 'write')).toBe(
+      `Путь ${PATH2} занят файлом схемы «Payments». Переименуйте файл одной из схем вручную и откройте проект снова.`,
+    );
+    expect(projectErrorText(i18n.t as TFunction, mismatch, 'write')).toBe(
+      `Файл ${PATH2} записан для другой схемы. Похоже, файлы схем переставили вручную.`,
+    );
+    setLanguage('en');
+  });
+});
+
 describe('failedPathText', () => {
   it('read and write name the path with their own key', () => {
     expect(failedPathText(t, 'read', PATH)).toBe(`errors.readFailed|${PATH}`);
@@ -118,7 +181,6 @@ describe('ProjectOpError', () => {
 });
 
 describe('the real texts (ru, uk, en)', () => {
-  const PATH2 = '/p/a.json';
   const langs = {
     en: { not: 'Could not', repeat: /Could not.*Could not/ },
     ru: { not: 'Не удалось', repeat: /Не удалось.*Не удалось/ },
