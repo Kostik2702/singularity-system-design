@@ -28,7 +28,7 @@ enablePatches();
 /** Maximum number of undoable history entries; the oldest is dropped first. */
 export const HISTORY_LIMIT = 200;
 /**
- * Edits of the same field closer than this (ms) share one history entry. Does not apply to the
+ * Edits of the same field no more than this (ms) apart share one history entry. Does not apply to the
  * events of one drag gesture (`DispatchOptions.gesture`), which merge whatever the pause.
  */
 export const MERGE_WINDOW_MS = 1000;
