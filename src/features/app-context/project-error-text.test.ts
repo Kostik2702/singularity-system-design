@@ -171,17 +171,18 @@ describe('contracts codes', () => {
       ).toBe(`errors.contractsPathConflictNoOwner|${PATH}|undefined|undefined`);
     });
 
-    it('real texts in en, ru, uk carry the owner and the file', () => {
+    // Expected texts are typed out from variant 2.1 of the mock (SSD-689), not read from the locale files.
+    const VERBATIM = {
+      en: `The path ${PATH} is the contracts file of the schema “Payments” (pay.json). Two schemas cannot share one contracts file. Rename the file of one of the schemas by hand and open the project again.`,
+      ru: `Путь ${PATH} — это файл контрактов схемы «Payments» (pay.json). Две схемы не могут делить один файл контрактов. Переименуйте файл одной из схем вручную и откройте проект снова.`,
+      uk: `Шлях ${PATH} — це файл контрактів схеми «Payments» (pay.json). Дві схеми не можуть ділити один файл контрактів. Перейменуйте файл однієї зі схем вручну й відкрийте проєкт знову.`,
+    } as const;
+
+    it.each(['en', 'ru', 'uk'] as const)('real text in %s, word for word', (lang) => {
       initI18n('en');
+      setLanguage(lang);
       const err = { ...base, clash: 'contracts', ownerFile: 'schemas/pay.json' } as const;
-      for (const lang of ['en', 'ru', 'uk'] as const) {
-        setLanguage(lang);
-        const out = projectErrorText(i18n.t as TFunction, err, 'write');
-        expect(out, lang).toContain(PATH);
-        expect(out, lang).toContain('Payments');
-        expect(out, lang).toContain('(pay.json)');
-        expect(out, lang).not.toMatch(/undefined|\{\{|schemas\//);
-      }
+      expect(projectErrorText(i18n.t as TFunction, err, 'write')).toBe(VERBATIM[lang]);
     });
   });
 
