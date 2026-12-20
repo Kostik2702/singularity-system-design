@@ -2,7 +2,6 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { cleanup, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { describeContract, readContract } from '../../model/contracts/forms';
 import type { Contract } from '../../model';
 import { i18n } from '../../i18n';
 import { buildListModel, trimTags } from './rows';
@@ -91,30 +90,70 @@ function modelOf(type: string, contract: Contract) {
   return { store, model: buildListModel(slice)! };
 }
 
-describe('строка списка: подпись, стрелки и теги совпадают с flow для каждой из шести форм', () => {
+type Tone = 'success' | 'danger';
+/**
+ * Ожидания - литералы из docs/contracts/ux.md, не из describeContract (SSD-540):
+ * подписи шагов - таблица «Части и стрелки по формам» (ux.md:153-161: `POST /oauth/token`,
+ * `Login(LoginRequest)`, `read orders`, `OrderCreated @ orders`; пунктир - Async);
+ * успешные исходы - тон `success`, ошибки - `danger` (ux.md:117); исходы стоят на стрелке справа
+ * налево (ux.md:144), Async на связи - одна пунктирная стрелка без исходов (ux.md:126, 158).
+ */
+const EXPECTED: Record<
+  string,
+  { label: string; dashed: boolean; outcomes: { text: string; tone: Tone }[] | null }
+> = {
+  http: {
+    label: 'POST /oauth/token',
+    dashed: false,
+    outcomes: [
+      { text: '200', tone: 'success' },
+      { text: '401', tone: 'danger' },
+    ],
+  },
+  grpc: {
+    label: 'Login(LoginRequest)',
+    dashed: false,
+    outcomes: [
+      { text: 'LoginReply', tone: 'success' },
+      { text: 'UNAUTHENTICATED', tone: 'danger' },
+    ],
+  },
+  websocket: {
+    label: 'subscribe',
+    dashed: false,
+    outcomes: [{ text: 'subscribed', tone: 'success' }],
+  },
+  async: { label: 'OrderCreated @ orders', dashed: true, outcomes: null },
+  data: { label: 'read orders', dashed: false, outcomes: [{ text: 'id', tone: 'success' }] },
+  generic: { label: 'Sync', dashed: false, outcomes: [{ text: 'E_TIMEOUT', tone: 'danger' }] },
+};
+
+describe('строка списка: подпись, стрелки и теги - литералы из ux.md для каждой из шести форм', () => {
   it.each(FORMS)('$type', ({ type, contract }) => {
     const { model } = modelOf(type, contract);
-    const flow = describeContract(readContract(contract), type).flow!;
+    const want = EXPECTED[type]!;
     const [row] = model.rows;
-    expect(row!.steps[0]!.label).toBe(flow.request.label);
-    expect(row!.steps[0]!.dashed).toBe(flow.request.dashed);
-    expect(row!.steps.slice(1).map((s) => s.tags)).toEqual(flow.arrows.map((a) => a.tags));
-    expect(row!.steps.slice(1).map((s) => (s.from === 1 ? 'backward' : 'forward'))).toEqual(
-      flow.arrows.map((a) => a.dir),
-    );
+    expect(row!.steps[0]!.label).toBe(want.label);
+    expect(row!.steps[0]!.dashed).toBe(want.dashed);
+    expect(row!.steps[0]!.from).toBe(0);
+    if (want.outcomes === null) {
+      expect(row!.steps).toHaveLength(1);
+    } else {
+      expect(row!.steps).toHaveLength(2);
+      expect(row!.steps[1]!.tags).toEqual(want.outcomes);
+      expect(row!.steps[1]!.from).toBe(1);
+    }
   });
 
   it.each(FORMS)(
-    '$type: DOM строки показывает подпись и теги из flow',
+    '$type: DOM строки показывает подпись и теги из ux.md',
     async ({ type, contract }) => {
       const { store } = modelOf(type, contract);
       mount(store, { kind: 'edge', edgeId: 'e1' });
-      const flow = describeContract(readContract(contract), type).flow!;
+      const want = EXPECTED[type]!;
       const row = await screen.findByTestId('contract-row');
-      expect(
-        within(row).getByText(flow.request.label, { selector: 'span.font-mono' }),
-      ).toBeTruthy();
-      for (const tag of flow.arrows.flatMap((a) => a.tags)) {
+      expect(within(row).getByText(want.label, { selector: 'span.font-mono' })).toBeTruthy();
+      for (const tag of want.outcomes ?? []) {
         expect(within(row).getAllByText(tag.text).length).toBeGreaterThan(0);
       }
     },

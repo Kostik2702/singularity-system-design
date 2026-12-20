@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ContractsBlock } from '../../editor';
 import type { Contract } from '../../model';
-import { PLACEHOLDER_DELAY_MS } from './loading-placeholder';
 import { http, mount, newStore, rowButton, webApi } from './test-support';
 
 afterEach(() => {
@@ -172,7 +171,8 @@ describe('вид контрактов: загрузка и блокировка'
     expect(screen.getByTestId('contracts-sides').textContent).toContain('API');
     expect(screen.queryByTestId('contracts-placeholder')).toBeNull();
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(PLACEHOLDER_DELAY_MS - 1);
+      // ux.md:208: плейсхолдер - только если чтение дольше 150 мс (литерал документа, не константа кода)
+      await vi.advanceTimersByTimeAsync(149);
     });
     expect(screen.queryByTestId('contracts-placeholder')).toBeNull();
     await act(async () => {
