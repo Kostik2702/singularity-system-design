@@ -11,6 +11,8 @@ export interface TrailItem {
 
 export interface ContractsFrameParts {
   trail: readonly TrailItem[];
+  /** Уровень вида: от него зависит, куда ведёт Esc (подсказка в строке состояния); из длины `trail` не выводится. */
+  level: 'list' | 'detail';
   content: ReactNode;
   /** Объявления диктору (FR-122): рамка кладёт узел в область `role="status"` строки состояния. */
   status?: ReactNode;

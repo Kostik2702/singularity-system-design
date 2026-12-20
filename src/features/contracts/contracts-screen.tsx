@@ -103,7 +103,7 @@ function useNamespace(): boolean {
 /** Вид контрактов (7.6): ленивая точка входа; строки читаются после загрузки пространства `contracts`. */
 export function ContractsScreen(props: ContractsScreenProps): ReactElement {
   const ready = useNamespace();
-  if (!ready) return <>{props.renderFrame({ trail: [], content: null })}</>;
+  if (!ready) return <>{props.renderFrame({ trail: [], level: 'list', content: null })}</>;
   return <LoadedScreen {...props} />;
 }
 
@@ -547,6 +547,7 @@ function LoadedScreen({
   );
   const parts: ContractsFrameParts = {
     trail,
+    level,
     content,
     status:
       announcement === null ? null : (

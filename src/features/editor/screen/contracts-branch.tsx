@@ -102,7 +102,9 @@ export function ContractsBranch(props: ContractsBranchProps) {
     <ContractsFrame {...props} parts={parts} />
   );
   return (
-    <Suspense fallback={<ContractsFrame {...props} parts={{ trail: [], content: null }} />}>
+    <Suspense
+      fallback={<ContractsFrame {...props} parts={{ trail: [], level: 'list', content: null }} />}
+    >
       <ContractsScreen
         store={store}
         selection={selection}
@@ -187,7 +189,7 @@ function ContractsFrame({
             onToggleAutosave={onToggleAutosave}
             summary={summary}
             escHint={t(
-              parts.trail.length > 2 ? 'contracts.escHint.detail' : 'contracts.escHint.list',
+              parts.level === 'detail' ? 'contracts.escHint.detail' : 'contracts.escHint.list',
             )}
             announcement={parts.status}
           />

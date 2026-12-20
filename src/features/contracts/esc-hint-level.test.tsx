@@ -1,0 +1,87 @@
+import { cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { initI18n } from '../../i18n';
+import type { Contract, ContractSelection } from '../../model';
+import { ContractsScreen } from './contracts-screen';
+import { edge, frame, http, newStore, node, webApi } from './test-support';
+import type { ContractsFrameParts } from './types';
+
+beforeAll(() => initI18n('en'));
+afterEach(cleanup);
+
+const [nodes, edges] = webApi();
+const edgeSel: ContractSelection = { kind: 'edge', edgeId: 'e1' };
+const chainSel: ContractSelection = { kind: 'chain', queueId: 'q', edges: ['e1', 'e2'] };
+
+/** The level the screen hands to the frame: the status bar picks the Esc hint from it. */
+function mountSpy(store: ReturnType<typeof newStore>, selection: ContractSelection) {
+  const seen: ContractsFrameParts[] = [];
+  Element.prototype.scrollIntoView = vi.fn();
+  render(
+    <ContractsScreen
+      store={store}
+      selection={selection}
+      onSelectionChange={vi.fn()}
+      onExit={vi.fn()}
+      onRetry={vi.fn()}
+      onStartOver={vi.fn(() => Promise.resolve({ copy: null }))}
+      renderFrame={(parts) => {
+        seen.push(parts);
+        return frame(parts);
+      }}
+    />,
+  );
+  return () => seen[seen.length - 1]!;
+}
+
+const message = (id: string): Contract =>
+  ({
+    id,
+    form: 'async',
+    name: 'OrderCreated',
+    channel: 'orders',
+    direction: 'forward',
+  }) as Contract;
+
+describe('the level of the contracts view for the Esc hint (SSD-537)', () => {
+  it('edge: list is "list", an opened contract is "detail", Esc returns to "list"', async () => {
+    const user = userEvent.setup();
+    const last = mountSpy(
+      newStore([...nodes], [...edges], { e1: [http('c1', { title: 'Token' })] }),
+      edgeSel,
+    );
+    await screen.findByTestId('contract-row');
+    expect(last().level).toBe('list');
+    await user.click(screen.getByRole('button', { name: /^Token/ }));
+    expect(last().level).toBe('detail');
+    await user.keyboard('{Escape}');
+    expect(last().level).toBe('list');
+  });
+
+  it('chain: list is "list", an opened message is "detail"', async () => {
+    const user = userEvent.setup();
+    const store = newStore(
+      [
+        node('s1', 'service', 'Order Service'),
+        node('q', 'queue', 'Orders Queue'),
+        node('s2', 'service', 'Billing'),
+      ],
+      [edge('e1', 'async', 's1', 'q'), edge('e2', 'async', 'q', 's2')],
+      { e1: [message('m1')], e2: [message('m2')] },
+    );
+    const last = mountSpy(store, chainSel);
+    await screen.findByTestId('contract-row');
+    expect(last().level).toBe('list');
+    await user.click(
+      screen.getByTestId('contract-row').querySelector<HTMLElement>('[data-row-key]')!,
+    );
+    expect(last().level).toBe('detail');
+  });
+
+  it('while the contracts load the level is "list"', async () => {
+    const last = mountSpy(newStore([...nodes], [...edges], 'loading'), edgeSel);
+    await screen.findByTestId('contracts-view');
+    expect(last().level).toBe('list');
+  });
+});
