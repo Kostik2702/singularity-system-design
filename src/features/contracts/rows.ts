@@ -39,6 +39,8 @@ export interface ListRow {
   /** Уникален в списке (в цепочке - по связи и контракту публикатора). */
   key: string;
   contractId: string;
+  /** Позиция записи в массиве контрактов связи (у цепочки - публикатора). */
+  index: number;
   edgeId: string;
   read: ContractRead;
   description: ContractDescription;
@@ -99,6 +101,11 @@ export function hasOwnId(read: ContractRead): boolean {
   const raw = read.known ? read.contract : read.raw;
   const id = typeof raw === 'object' && raw !== null ? (raw as { id?: unknown }).id : undefined;
   return typeof id === 'string' && id !== '';
+}
+
+/** Команды по `contractId` (удаление, дублирование, перемещение) находят запись строки: у повтора id (SSD-674) и у строки без id - нет, они нашли бы первую запись с тем же id. */
+export function isAddressable(row: ListRow): boolean {
+  return !row.duplicateId && hasOwnId(row.read);
 }
 
 /**
@@ -197,6 +204,7 @@ function edgeRow(
   return {
     key: rowKeyOf(edge.id, read, index),
     contractId,
+    index,
     edgeId: edge.id,
     read,
     description,
@@ -241,6 +249,7 @@ function chainRow(
   return {
     key: `${pubEdge.id}/${item.publisher.contractId}`,
     contractId: item.publisher.contractId,
+    index,
     edgeId: pubEdge.id,
     read,
     description,

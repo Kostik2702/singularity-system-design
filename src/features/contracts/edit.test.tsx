@@ -1282,3 +1282,73 @@ describe('SSD-659 (тестер SSD-671): индекс соседа без id - 
     expect(shape(store)).toEqual(['m1', null, 'x1']);
   });
 });
+
+describe('SSD-674: строка-повтор id не адресует первую запись с тем же id', () => {
+  const mk = (records: unknown[]) =>
+    newStore(
+      [node('a', 'client', 'A'), node('b', 'service', 'B')],
+      [edge('e1', 'http', 'a', 'b')],
+      { e1: records as Contract[] },
+    );
+  const titles = (s: EditorStore) => list(s).map((c) => c['title']);
+
+  for (const key of ['{Delete}', '{Backspace}']) {
+    it(`${key} на строке-повторе: файл не меняется, первая запись на месте`, async () => {
+      const user = userEvent.setup();
+      const store = mk([http('x', { title: 'First' }), http('x', { title: 'Second' })]);
+      mount(store, sel);
+      const rows = await screen.findAllByTestId('contract-row');
+      const before = JSON.stringify(docOf(store));
+      rowButton(rows[1]!).focus();
+      await user.keyboard(key);
+      expect(JSON.stringify(docOf(store))).toBe(before);
+      expect(titles(store)).toEqual(['First', 'Second']);
+      expect(store.getState().canUndo).toBe(false);
+    });
+  }
+
+  it('контроль: Delete на первой x удаляет её, Undo возвращает', async () => {
+    const user = userEvent.setup();
+    const store = mk([http('x', { title: 'First' }), http('x', { title: 'Second' })]);
+    mount(store, sel);
+    const rows = await screen.findAllByTestId('contract-row');
+    const before = JSON.stringify(docOf(store));
+    rowButton(rows[0]!).focus();
+    await user.keyboard('{Delete}');
+    expect(titles(store)).toEqual(['Second']);
+    act(() => store.getState().undo());
+    expect(JSON.stringify(docOf(store))).toBe(before);
+  });
+
+  it('«Вверх» y через соседа-повтор x: y встаёт на позицию повтора, Undo байт-в-байт', async () => {
+    const user = userEvent.setup();
+    const store = mk([
+      http('x', { title: 'X1' }),
+      http('x', { title: 'X2' }),
+      http('y', { title: 'Y' }),
+    ]);
+    mount(store, sel);
+    const rows = await screen.findAllByTestId('contract-row');
+    const before = JSON.stringify(docOf(store));
+    await user.click(within(rows[2]!).getByRole('button', { name: 'Move up' }));
+    expect(titles(store)).toEqual(['X1', 'Y', 'X2']);
+    act(() => store.getState().undo());
+    expect(JSON.stringify(docOf(store))).toBe(before);
+  });
+
+  it('«Вниз» y через соседа-повтор x: y встаёт на позицию повтора, Undo байт-в-байт', async () => {
+    const user = userEvent.setup();
+    const store = mk([
+      http('x', { title: 'X1' }),
+      http('y', { title: 'Y' }),
+      http('x', { title: 'X2' }),
+    ]);
+    mount(store, sel);
+    const rows = await screen.findAllByTestId('contract-row');
+    const before = JSON.stringify(docOf(store));
+    await user.click(within(rows[1]!).getByRole('button', { name: 'Move down' }));
+    expect(titles(store)).toEqual(['X1', 'X2', 'Y']);
+    act(() => store.getState().undo());
+    expect(JSON.stringify(docOf(store))).toBe(before);
+  });
+});

@@ -29,6 +29,7 @@ import {
   buildListModel,
   filterModel,
   hasOwnId,
+  isAddressable,
   type ListGroup,
   type ListRow,
 } from './rows';
@@ -304,12 +305,12 @@ function LoadedScreen({
     return next === undefined ? { k: 'first' } : { k: 'row', key: next.key };
   };
   const removeRow = (r: ListRow) => {
-    if (!hasOwnId(r.read)) return;
+    if (!isAddressable(r)) return;
     const after = neighbourOf(r);
     if (edit.remove(rowEdge(r)!, r.contractId)) requestFocus(after);
   };
   const removeOpen = () => {
-    if (row === undefined) return;
+    if (row === undefined || !isAddressable(row)) return;
     selfDeleted.current = true;
     if (!edit.remove(rowEdge(row)!, row.contractId)) selfDeleted.current = false;
   };
@@ -325,17 +326,17 @@ function LoadedScreen({
     const edge = rowEdge(r)!;
     const neighbour = group.rows[group.rows.indexOf(r) + delta];
     if (neighbour === undefined || neighbour.edgeId !== r.edgeId) return;
-    // Сосед без id (SSD-659): его contractId - «#<индекс>» (rows.ts contractIdOf), индекс в массиве связи.
-    const to = hasOwnId(neighbour.read)
+    // Сосед без id (SSD-659) и повтор id (SSD-674) по contractId запись не находят (повтор нашёл бы первую): их позиция - index.
+    const to = isAddressable(neighbour)
       ? edge.contracts?.findIndex(
           (c) => (c as { id?: unknown } | null)?.id === neighbour.contractId,
         )
-      : Number(neighbour.contractId.slice(1));
+      : neighbour.index;
     if (to !== undefined && to >= 0) edit.move(edge, r.contractId, to);
   };
   const actionsOf = (r: ListRow, group: ListGroup): RowActions | undefined => {
     // Без собственного id (SSD-649, SSD-654) команды не находят запись: строка не предлагает никаких действий.
-    if (r.duplicateId || !hasOwnId(r.read)) return undefined;
+    if (!isAddressable(r)) return undefined;
     const at = group.rows.indexOf(r);
     return {
       onDuplicate: () => duplicateRow(r),
