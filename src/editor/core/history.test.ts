@@ -458,10 +458,56 @@ describe('history: linked (reversal) entries', () => {
     expect(h.linkedHalfSaved()).toBe(false);
   });
 
-  it('half saved: the schema alone saved after the step is not it', () => {
+  it('half saved: the schema after the step, the contracts before it, is it too (either side)', () => {
     const { h, reverse } = linked();
     reverse();
     h.markSaved('schema');
+    expect(h.linkedHalfSaved()).toBe(true);
+    h.markSaved('contracts');
+    expect(h.linkedHalfSaved()).toBe(false);
+  });
+
+  it('half saved: a saved reversal undone, then one part saved, the other not, is it; both saved is not', () => {
+    const { h, reverse, saveBoth } = linked();
+    reverse();
+    saveBoth();
+    h.undo();
+    expect(h.linkedHalfSaved()).toBe(false);
+    h.markSaved('contracts');
+    expect(h.linkedHalfSaved()).toBe(true);
+    h.markSaved('schema');
+    expect(h.linkedHalfSaved()).toBe(false);
+  });
+
+  it('half saved: a reversal, save, undo, save is not it at any point where both parts are saved', () => {
+    const { h, reverse, saveBoth } = linked();
+    reverse();
+    saveBoth();
+    expect(h.linkedHalfSaved()).toBe(false);
+    h.undo();
+    saveBoth();
+    expect(h.linkedHalfSaved()).toBe(false);
+  });
+
+  it('half saved: a step of the schema alone (no contracts records) is never it', () => {
+    const { h, edit } = linked();
+    h.record({ schema: change(1) }, null, 0, plain);
+    h.markSaved('schema');
+    expect(h.linkedHalfSaved()).toBe(false);
+    edit();
+    h.undo();
+    h.markSaved('schema');
+    expect(h.linkedHalfSaved()).toBe(false);
+  });
+
+  it('half saved: the disk moved by markLinkedWritten counts in either direction', () => {
+    const { h, reverse, saveBoth } = linked();
+    reverse();
+    saveBoth();
+    h.undo();
+    h.markLinkedWritten('contracts', h.linkedMark());
+    expect(h.linkedHalfSaved()).toBe(true);
+    h.markLinkedWritten('schema', h.linkedMark());
     expect(h.linkedHalfSaved()).toBe(false);
   });
 

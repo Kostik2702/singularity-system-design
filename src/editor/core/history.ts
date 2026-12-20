@@ -88,7 +88,10 @@ export interface History {
    * the contracts first then. Read from the positions: undoing the step back to the saved state clears it.
    */
   linkedSince(part: DocPart): boolean;
-  /** The saved state of the contracts has a reversal step that the saved state of the schema has not (С-27). */
+  /**
+   * The saved states of the contracts and of the schema lie on different sides of some reversal step, in either
+   * direction (С-27): one part of the step (or of its undo) is on disk and the other is not.
+   */
   linkedHalfSaved(): boolean;
   readonly canUndo: boolean;
   readonly canRedo: boolean;
@@ -266,7 +269,10 @@ export function createHistory({ limit, mergeWindow }: HistoryOptions): History {
       [...applied, ...savedApplied[part]].some(
         (id) => applied.has(id) !== savedApplied[part].has(id),
       ),
-    linkedHalfSaved: () => [...savedApplied.contracts].some((id) => !savedApplied.schema.has(id)),
+    linkedHalfSaved: () =>
+      [...savedApplied.contracts, ...savedApplied.schema].some(
+        (id) => savedApplied.contracts.has(id) !== savedApplied.schema.has(id),
+      ),
 
     get canUndo() {
       return undoStack.length > 0;

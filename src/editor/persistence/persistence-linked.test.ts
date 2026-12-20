@@ -568,6 +568,125 @@ describe('the part follows the disk after a write whose stamp failed (F5, F6)', 
   });
 });
 
+describe('the saved halves of a linked step on a real disk, in either direction (С-27)', () => {
+  type Pair = { from: string; dir: string | undefined };
+
+  async function harness(prefix: string) {
+    const dir = await fsp.mkdtemp(path.join(tmpdir(), prefix));
+    const sFile = path.join(dir, 'schema.json');
+    const cFile = path.join(dir, 'schema.contracts.json');
+    const fail = { schema: false };
+    const calls: string[] = [];
+    const { store } = readyStore();
+    const writer = createWriter({
+      store,
+      saveSchema: async (schema) => {
+        calls.push('schema');
+        if (fail.schema) throw new Error('schema refused');
+        await fsp.writeFile(sFile, JSON.stringify(schema));
+      },
+      saveContracts: async (doc) => {
+        calls.push('contracts');
+        await fsp.writeFile(cFile, JSON.stringify(doc));
+      },
+    });
+    const state0 = store.getState();
+    await fsp.writeFile(sFile, JSON.stringify(state0.schema));
+    await fsp.writeFile(cFile, JSON.stringify((state0.contracts as { doc: unknown }).doc));
+    const pair = async (): Promise<Pair> => {
+      const s = JSON.parse(await fsp.readFile(sFile, 'utf8')) as {
+        edges: { id: string; from: { node: string } }[];
+      };
+      const c = JSON.parse(await fsp.readFile(cFile, 'utf8')) as {
+        edges: Record<string, { direction?: string }[]>;
+      };
+      return {
+        from: s.edges.find((e) => e.id === 'in')!.from.node,
+        dir: c.edges.in![0]!.direction,
+      };
+    };
+    const save = async () => {
+      writer.start(vi.fn());
+      return writer.inFlight;
+    };
+    return { dir, store, fail, calls, pair, save };
+  }
+
+  it('a saved reversal undone, the contracts written back, the schema refused: half saved, the leave is not offered; the next save writes the schema', async () => {
+    const h = await harness('ssd743-m5-');
+    try {
+      const forward = await h.pair();
+      reverse(h.store);
+      await expect(h.save()).resolves.toBe(true);
+      const reversed = await h.pair();
+      expect(reversed).not.toEqual(forward);
+      expect(h.store.getState().linkedHalfSaved).toBe(false);
+
+      h.store.getState().undo();
+      h.fail.schema = true;
+      h.calls.length = 0;
+      await expect(h.save()).resolves.toBe(false);
+      expect(h.calls).toEqual(['contracts', 'schema']);
+      const split = await h.pair();
+      expect(split.dir).toBe(forward.dir);
+      expect(split.from).toBe(reversed.from);
+      expect(h.store.getState()).toMatchObject({ linkedHalfSaved: true, linkedUnsaved: true });
+
+      h.fail.schema = false;
+      h.calls.length = 0;
+      await expect(h.save()).resolves.toBe(true);
+      expect(h.calls).toEqual(['schema']);
+      expect(await h.pair()).toEqual(forward);
+      expect(h.store.getState()).toMatchObject({
+        isDirty: false,
+        linkedHalfSaved: false,
+        linkedUnsaved: false,
+      });
+    } finally {
+      await fsp.rm(h.dir, { recursive: true, force: true });
+    }
+  });
+
+  it('a reversal, a save, an undo, a save (both succeed): never half saved', async () => {
+    const h = await harness('ssd743-clean-');
+    try {
+      reverse(h.store);
+      await expect(h.save()).resolves.toBe(true);
+      expect(h.store.getState().linkedHalfSaved).toBe(false);
+      h.store.getState().undo();
+      expect(h.store.getState().linkedHalfSaved).toBe(false);
+      await expect(h.save()).resolves.toBe(true);
+      expect(h.store.getState()).toMatchObject({ isDirty: false, linkedHalfSaved: false });
+    } finally {
+      await fsp.rm(h.dir, { recursive: true, force: true });
+    }
+  });
+
+  it('a step of the schema alone never sets it, and replacing the schema clears it', async () => {
+    const h = await harness('ssd743-reset-');
+    try {
+      renameSchema(h.store, 'Renamed');
+      await expect(h.save()).resolves.toBe(true);
+      h.store.getState().undo();
+      h.fail.schema = true;
+      await expect(h.save()).resolves.toBe(false);
+      expect(h.store.getState().linkedHalfSaved).toBe(false);
+
+      h.fail.schema = false;
+      reverse(h.store);
+      await expect(h.save()).resolves.toBe(true);
+      h.store.getState().undo();
+      h.fail.schema = true;
+      await expect(h.save()).resolves.toBe(false);
+      expect(h.store.getState().linkedHalfSaved).toBe(true);
+      h.store.getState().replaceSchema({ ...contractsSchema(), name: 'Other' });
+      expect(h.store.getState()).toMatchObject({ linkedHalfSaved: false, linkedUnsaved: false });
+    } finally {
+      await fsp.rm(h.dir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('the persistence over a linked step', () => {
   beforeEach(() => {
     vi.useFakeTimers();

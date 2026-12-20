@@ -430,10 +430,12 @@ describe('linkedHalfSaved', () => {
     expect(store.getState().linkedHalfSaved).toBe(false);
   });
 
-  it('the schema saved and the contracts not: false (the writer never leaves the disk so)', () => {
+  it('the schema saved and the contracts not: true too (either side, SSD-743); the contracts saved after it clear it', () => {
     const { store } = readyStore();
     run(store, reverse('in'));
     store.getState().markSaved('schema');
+    expect(store.getState().linkedHalfSaved).toBe(true);
+    store.getState().markSaved('contracts');
     expect(store.getState().linkedHalfSaved).toBe(false);
   });
 
