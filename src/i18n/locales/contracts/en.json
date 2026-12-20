@@ -188,7 +188,9 @@
     },
     "conflict": {
       "title": "The contracts file path is taken by another schema",
-      "text": "This schema's contracts must be in {{path}}, but that is the file of the schema “{{owner}}”. Rename the file of one of the schemas by hand — the file and its entry in project.json — and open the project again."
+      "text": "This schema's contracts must be in {{path}}, but that is the file of the schema “{{owner}}”. Rename the file of one of the schemas by hand — the file and its entry in project.json — and open the project again.",
+      "titleContracts": "Two schemas share one contracts file",
+      "textContracts": "This schema's contracts must be in {{path}}, but that is also the contracts file of the schema “{{owner}}” ({{file}}). Two schemas cannot share one contracts file, so the contracts of both are closed. Rename the file of one of the schemas by hand — the file and its entry in project.json — and open the project again."
     },
     "retry": "Try again",
     "retrying": "Reading…",

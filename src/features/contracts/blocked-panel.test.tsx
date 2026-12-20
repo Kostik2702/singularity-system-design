@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/react';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { ContractsBlock, CorruptReason } from '../../editor';
 import { ensureContractsNamespace, i18n, initI18n, setLanguage } from '../../i18n';
 import { BlockedPanel } from './blocked-panel';
@@ -12,6 +12,7 @@ beforeAll(async () => {
   await ensureContractsNamespace();
 });
 afterAll(() => setLanguage('en'));
+afterEach(cleanup);
 
 const show = (reason: CorruptReason | undefined, detail?: string) => {
   const block = {
@@ -90,5 +91,117 @@ describe.each([
       expect(text).not.toContain(': .');
       screen.getAllByRole('heading');
     }
+  });
+});
+
+const PATH = 'schemas/orders.contracts.json';
+
+const showConflict = (block: ContractsBlock, named = true) => {
+  const t = ((key: string, options?: Record<string, unknown>) =>
+    i18n.t(key, { ns: 'contracts', ...options } as never)) as unknown as T;
+  render(
+    <BlockedPanel
+      block={block}
+      schemaName="Orders"
+      ownerName={named ? 'Billing' : undefined}
+      retrying={false}
+      startFailed={false}
+      t={t}
+      onRetry={vi.fn()}
+      onStartOver={vi.fn()}
+      onExit={vi.fn()}
+    />,
+  );
+  return {
+    title: screen.getByRole('heading').textContent,
+    text: screen.getByTestId('contracts-block-text').querySelector('p')?.textContent,
+    buttons: screen.getAllByRole('button').map((button) => button.textContent),
+  };
+};
+
+const SHARED = {
+  code: 'conflict',
+  path: PATH,
+  ownerId: 'sch_b',
+  clash: 'contracts',
+  ownerFile: 'schemas/orders.json',
+} as const;
+const PLAIN = { code: 'conflict', path: PATH, ownerId: 'sch_b' } as const;
+
+describe.each([
+  [
+    'en',
+    {
+      title: 'Two schemas share one contracts file',
+      text: `This schema's contracts must be in ${PATH}, but that is also the contracts file of the schema “Billing” (orders.json). Two schemas cannot share one contracts file, so the contracts of both are closed. Rename the file of one of the schemas by hand — the file and its entry in project.json — and open the project again.`,
+    },
+    {
+      title: 'The contracts file path is taken by another schema',
+      text: `This schema's contracts must be in ${PATH}, but that is the file of the schema “Billing”. Rename the file of one of the schemas by hand — the file and its entry in project.json — and open the project again.`,
+    },
+  ],
+  [
+    'ru',
+    {
+      title: 'Файл контрактов общий у двух схем',
+      text: `Контракты этой схемы должны лежать в ${PATH}, но это же файл контрактов схемы «Billing» (orders.json). Две схемы не могут делить один файл контрактов, поэтому контракты обеих закрыты. Переименуйте файл одной из схем вручную — сам файл и его запись в project.json — и откройте проект снова.`,
+    },
+    {
+      title: 'Путь файла контрактов занят другой схемой',
+      text: `Контракты этой схемы должны лежать в ${PATH}, но это файл схемы «Billing». Переименуйте файл одной из схем вручную — сам файл и его запись в project.json — и откройте проект снова.`,
+    },
+  ],
+  [
+    'uk',
+    {
+      title: 'Файл контрактів спільний у двох схем',
+      text: `Контракти цієї схеми мають лежати в ${PATH}, але це також файл контрактів схеми «Billing» (orders.json). Дві схеми не можуть ділити один файл контрактів, тому контракти обох закрито. Перейменуйте файл однієї зі схем вручну — сам файл і його запис у project.json — і відкрийте проєкт знову.`,
+    },
+    {
+      title: 'Шлях файлу контрактів зайнятий іншою схемою',
+      text: `Контракти цієї схеми мають лежати в ${PATH}, але це файл схеми «Billing». Перейменуйте файл однієї зі схем вручну — сам файл і його запис у project.json — і відкрийте проєкт знову.`,
+    },
+  ],
+] as const)('BlockedPanel conflict in %s', (lang, shared, plain) => {
+  beforeAll(async () => {
+    await setLanguage(lang);
+    await ensureContractsNamespace();
+  });
+
+  it('a shared contracts file has its own title and text, with the file of the twin', () => {
+    const shown = showConflict(SHARED);
+    expect(shown.title).toBe(shared.title);
+    expect(shown.text).toBe(shared.text);
+  });
+
+  it('the path is in monospace and the file is the name without the folder', () => {
+    showConflict(SHARED);
+    const code = screen.getByTestId('contracts-block-text').querySelector('code');
+    expect(code?.textContent).toBe(PATH);
+    expect(screen.getByTestId('contracts-block-text').textContent).not.toContain(
+      'schemas/orders.json',
+    );
+  });
+
+  it('an ordinary conflict keeps the old title and text', () => {
+    const shown = showConflict(PLAIN);
+    expect(shown.title).toBe(plain.title);
+    expect(shown.text).toBe(plain.text);
+  });
+
+  it('a clash without the file of the twin falls back to the old text (never invented)', () => {
+    const shown = showConflict({ ...PLAIN, clash: 'contracts' });
+    expect(shown.title).toBe(plain.title);
+    expect(shown.text).toBe(plain.text);
+  });
+
+  it('the buttons are the same in both texts: one, back to the schema', () => {
+    expect(showConflict(SHARED).buttons).toHaveLength(1);
+    cleanup();
+    expect(showConflict(PLAIN).buttons).toHaveLength(1);
+  });
+
+  it('without the name of the owner the id stands in the text', () => {
+    expect(showConflict(SHARED, false).text).toContain('sch_b');
   });
 });

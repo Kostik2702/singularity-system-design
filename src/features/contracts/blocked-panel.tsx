@@ -69,9 +69,16 @@ export function BlockedPanel({
   const actions = BLOCK_ACTIONS[block.code];
   const params: Record<string, unknown> = { path: SENTINEL };
   let key = `blocked.${block.code}.text`;
+  let titleKey = `blocked.${block.code}.title`;
   if (block.code === 'missing') params['count'] = block.expected;
   if (block.code === 'foreign' || block.code === 'conflict')
     params['owner'] = ownerName ?? block.ownerId;
+  if (block.code === 'conflict' && block.clash === 'contracts' && block.ownerFile !== undefined) {
+    // общий файл контрактов: свои тексты, в них имя файла схемы-двойника без папки
+    params['file'] = block.ownerFile.split('/').pop();
+    key = 'blocked.conflict.textContracts';
+    titleKey = 'blocked.conflict.titleContracts';
+  }
   if (block.code === 'corrupt') {
     const detail = corruptReasonText(block.reason, t);
     if (detail === undefined) key = 'blocked.corrupt.textNoDetail';
@@ -84,7 +91,7 @@ export function BlockedPanel({
       tone={block.code === 'newer_version' ? 'warning' : 'danger'}
       title={
         <h2 data-focus="panel" tabIndex={-1} className="text-body font-semibold outline-none">
-          {t(`blocked.${block.code}.title`)}
+          {t(titleKey)}
         </h2>
       }
       actions={

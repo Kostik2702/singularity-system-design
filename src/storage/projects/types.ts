@@ -21,10 +21,10 @@ export interface Project {
  * | `unsafe_path`      | the manifest names a schema file outside `schemas/` (`..`, absolute, `.`)   |
  *
  * The contracts functions (`contracts.ts`) add `contracts_path_conflict`: the path of the schema's contracts file is
- * the file of a schema of `project.json` (`path`, `ownerName`); nothing is read or written. It is kept apart from
- * `ProjectErrorCode` so the code tables of the consumers of the schema operations stay as they are. `saveContracts`
- * adds `schema_mismatch`: `doc.schemaId` is not the schema the call is for (`path` is the contracts file, `schemaId` the
- * id in the document); nothing is read or written.
+ * the file of a schema of `project.json` (`path`, `ownerName`; `ownerFile` too for a shared contracts file); nothing is
+ * read or written. It is kept apart from `ProjectErrorCode` so the code tables of the consumers of the schema
+ * operations stay as they are. `saveContracts` adds `schema_mismatch`: `doc.schemaId` is not the schema the call is for
+ * (`path` is the contracts file, `schemaId` the id in the document); nothing is read or written.
  */
 export type ProjectErrorCode =
   | 'not_found'
@@ -53,6 +53,8 @@ export interface ProjectError {
   ownerId?: string;
   /** For `contracts_path_conflict`: 'contracts' when the owner's own contracts file is this one (two entries, one C). */
   clash?: 'contracts';
+  /** For `contracts_path_conflict` with `clash: 'contracts'`: the schema file of that entry, as `project.json` writes it. */
+  ownerFile?: string;
 }
 
 export type ProjectResult<T> = { ok: true; value: T } | { ok: false; error: ProjectError };

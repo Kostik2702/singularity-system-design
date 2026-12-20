@@ -198,6 +198,66 @@ describe('contractsBlockOf: every error of loadContracts is one reason of a bloc
     ).toEqual({ code: 'conflict', path: PATH, ownerId: 'sch_second' });
   });
 
+  describe('contracts_path_conflict with a shared contracts file (clash)', () => {
+    const shared = (extra: Partial<ProjectError>): ProjectError => ({
+      code: 'contracts_path_conflict',
+      path: PATH,
+      ownerName: 'Payments',
+      ownerId: 'sch_pay',
+      clash: 'contracts',
+      ...extra,
+    });
+
+    it('the file of the error goes into the block with the clash', () => {
+      expect(block(shared({ ownerFile: 'schemas/pay.json' }))).toEqual({
+        code: 'conflict',
+        path: PATH,
+        ownerId: 'sch_pay',
+        clash: 'contracts',
+        ownerFile: 'schemas/pay.json',
+      });
+    });
+
+    it('an error without the file: the schema file of the owner by id from the manifest', () => {
+      expect(block(shared({}))).toEqual({
+        code: 'conflict',
+        path: PATH,
+        ownerId: 'sch_pay',
+        clash: 'contracts',
+        ownerFile: 'schemas/a.contracts.json',
+      });
+    });
+
+    it('an error without the id and the file: the entry found by name', () => {
+      expect(block(shared({ ownerId: undefined }))).toEqual({
+        code: 'conflict',
+        path: PATH,
+        ownerId: 'sch_pay',
+        clash: 'contracts',
+        ownerFile: 'schemas/a.contracts.json',
+      });
+    });
+
+    it('no file anywhere: no clash in the block (the old text, nothing invented)', () => {
+      const none = block(shared({ ownerId: 'sch_gone', ownerName: 'Gone' }));
+      expect(none).toEqual({ code: 'conflict', path: PATH, ownerId: 'sch_gone' });
+      expect(none).not.toHaveProperty('clash');
+      expect(none).not.toHaveProperty('ownerFile');
+    });
+
+    it('an ordinary conflict never gets the clash, even with a file in the error', () => {
+      const plain = block({
+        code: 'contracts_path_conflict',
+        path: PATH,
+        ownerName: 'Payments',
+        ownerId: 'sch_pay',
+        ownerFile: 'schemas/pay.json',
+      });
+      expect(plain).toEqual({ code: 'conflict', path: PATH, ownerId: 'sch_pay' });
+      expect(plain).not.toHaveProperty('ownerFile');
+    });
+  });
+
   it('corrupt carries a code of the first error, never the message of the engine', () => {
     const formatErrors = [
       { code: 'invalid_json', line: 7, message: 'Unexpected token } in JSON at position 41' },

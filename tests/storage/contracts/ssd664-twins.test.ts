@@ -34,6 +34,7 @@ type Err = {
   ownerId?: string;
   ownerName?: string;
   clash?: string;
+  ownerFile?: string;
 };
 function err(r: { ok: boolean }): Err {
   if (r.ok) throw new Error(`expected error, got ${JSON.stringify(r)}`);
@@ -139,6 +140,7 @@ for (const [label, fileA, fileB, kinds] of PAIRS) {
                 ownerName: other.name,
                 ownerId: other.id,
                 clash: 'contracts',
+                ownerFile: other.file,
               });
             }
           }
@@ -198,6 +200,8 @@ for (const kind of ['memory', 'disk'] as const) {
         expect(e.code).toBe('contracts_path_conflict');
         expect(e.clash).toBe('contracts');
         expect(ids.filter((x) => x !== id)).toContain(e.ownerId);
+        // ownerFile is the schema file of exactly that owner entry
+        expect(e.ownerFile).toBe(p.manifest.schemas.find((x) => x.id === e.ownerId)!.file);
       }
       expect(io(w)).toEqual([]);
     });
@@ -255,6 +259,7 @@ for (const kind of ['memory', 'disk'] as const) {
         const e = err(await loadContracts(w.a, p, id));
         expect(e.ownerId).toBe(ez!.id);
         expect(e).not.toHaveProperty('clash');
+        expect(e).not.toHaveProperty('ownerFile');
       }
     });
 

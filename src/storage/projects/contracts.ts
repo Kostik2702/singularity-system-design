@@ -80,7 +80,7 @@ function twinOfContracts(
   project: Project,
   schemaId: string,
   file: string,
-): { id: string; name: string } | undefined {
+): { id: string; name: string; file: string } | undefined {
   const wanted = pathKey(file);
   return project.manifest.schemas.find(
     (entry) => entry.id !== schemaId && pathKey(contractsFileOf(entry.file)) === wanted,
@@ -126,6 +126,7 @@ function placeOf(
       ownerName: twin.name,
       ownerId: twin.id,
       clash: 'contracts',
+      ownerFile: twin.file,
     });
   }
   return ok({ file, path });

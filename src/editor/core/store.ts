@@ -47,8 +47,11 @@ export type ContractsBlock =
   | { code: 'corrupt'; path: string; reason?: CorruptReason }
   | { code: 'foreign'; path: string; ownerId: string }
   | { code: 'missing'; path: string; expected: number }
-  /** The path of the contracts file is taken by the file of another schema. */
-  | { code: 'conflict'; path: string; ownerId: string };
+  /**
+   * The path of the contracts file is taken by the file of another schema. With `clash` the path is the contracts file
+   * of that schema (two entries, one file): `ownerFile` is then always set - the schema file of the owner.
+   */
+  | { code: 'conflict'; path: string; ownerId: string; clash?: 'contracts'; ownerFile?: string };
 
 /** The contracts document is in memory only in `ready`; the other phases hold none. */
 export type ContractsPhase =

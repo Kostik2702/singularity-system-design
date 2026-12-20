@@ -382,9 +382,9 @@ describe('loadContracts', () => {
       const manifest = await storage.readText(`${DIR}/project.json`);
       storage.log.length = 0;
 
-      for (const [own, other, ownName] of [
-        ['sch_a', 'sch_b', 'B'],
-        ['sch_b', 'sch_a', 'A'],
+      for (const [own, other, ownName, ownFile] of [
+        ['sch_a', 'sch_b', 'B', fileB],
+        ['sch_b', 'sch_a', 'A', fileA],
       ] as const) {
         const refused = [
           await loadContracts(storage, crowded, own),
@@ -398,6 +398,7 @@ describe('loadContracts', () => {
             ownerName: ownName,
             ownerId: other,
             clash: 'contracts',
+            ownerFile: ownFile,
           });
         }
       }
@@ -433,6 +434,7 @@ describe('loadContracts', () => {
       const error = errorOf(await loadContracts(storage, crowded, schema.id));
       expect(error.ownerId).toBe('sch_other');
       expect(error).not.toHaveProperty('clash');
+      expect(error).not.toHaveProperty('ownerFile');
     });
 
     it('an entry without a pair reads and writes as before', async () => {
@@ -1505,8 +1507,13 @@ describe('a write of C counts the entries another writer added to project.json (
           ownerName: 'Ext',
           ownerId: 'sch_ext',
         });
-        if (clash === undefined) expect(error).not.toHaveProperty('clash');
-        else expect(error).toHaveProperty('clash', clash);
+        if (clash === undefined) {
+          expect(error).not.toHaveProperty('clash');
+          expect(error).not.toHaveProperty('ownerFile');
+        } else {
+          expect(error).toHaveProperty('clash', clash);
+          expect(error).toHaveProperty('ownerFile', file);
+        }
         expect(result).toMatchObject({ ok: false, written: false, aside: null });
         expect(storage.log.filter((c) => c.op !== 'readText')).toEqual([]);
         expect(await storage.readText(cPath)).toBe(cBytes);
