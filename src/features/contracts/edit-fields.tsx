@@ -20,20 +20,12 @@ import { SegmentedControl } from '../../ui/components/segmented';
 import { Select } from '../../ui/components/select';
 import { Switch } from '../../ui/components/switch';
 import { Textarea } from '../../ui/components/textarea';
+import { warningText } from './detail-model';
 import { registerDraftFlusher } from './draft-flush';
 import { useEditCommands, useEditGet, useEditSelect, type EditCommandsCtx } from './edit-context';
 import { getAt, isJsonText, partsAt, pathKey, str, type Raw } from './edit-support';
 import { sameValue } from './same-value';
 import type { T } from './use-t';
-
-const WARN_KEYS: Readonly<Record<string, string>> = {
-  path_no_slash: 'warn.pathSlash',
-  path_param_undeclared: 'warn.paramUndescribed',
-  status_range: 'warn.codeRange',
-  duplicate_status: 'warn.duplicateStatus',
-  duplicate_field: 'warn.duplicateName',
-  field_no_name: 'warn.unnamedField',
-};
 
 /**
  * `memo` с равенством по значению: пути, предупреждения и строки блока строятся заново на каждую отрисовку
@@ -55,21 +47,11 @@ function WarningNotices({ warnings, t }: { warnings: readonly ContractWarning[];
   if (warnings.length === 0) return null;
   return (
     <>
-      {warnings.map((w, i) => {
-        const base = WARN_KEYS[w.code];
-        const name = typeof w.params?.['name'] === 'string' ? w.params['name'] : null;
-        const text =
-          base === undefined
-            ? w.code
-            : w.code === 'duplicate_field' && name !== null
-              ? `${t(base)}: ${name}`
-              : t(base, w.params);
-        return (
-          <Notice key={`${w.code}-${i}`} view="inline" tone="warning">
-            {text}
-          </Notice>
-        );
-      })}
+      {warnings.map((w, i) => (
+        <Notice key={`${w.code}-${i}`} view="inline" tone="warning">
+          {warningText(w, t)}
+        </Notice>
+      ))}
     </>
   );
 }
