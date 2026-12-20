@@ -753,3 +753,34 @@ describe('sparse arrays are written as JSON.stringify does (hole -> null)', () =
     expect(JSON.parse(text)).toEqual(JSON.parse(JSON.stringify(doc)));
   });
 });
+
+describe('arrays are walked by index, as JSON.stringify does (own Symbol.iterator is ignored)', () => {
+  const withIterator = <T>(items: T[]): T[] => {
+    Object.defineProperty(items, Symbol.iterator, {
+      value: function* () {
+        yield 'from-iterator' as unknown as T;
+      },
+    });
+    return items;
+  };
+  const doc = {
+    version: 1,
+    edges: {
+      e1: withIterator([
+        { form: 'generic', extra: { list: withIterator([1, 'two', { k: withIterator([3]) }]) } },
+        { form: 'generic' },
+      ]),
+    },
+  } as unknown as ContractsFile;
+
+  it('serializeContracts: parsed text equals JSON.stringify of the same value', () => {
+    const text = serializeContracts(doc);
+    expect(JSON.parse(text)).toEqual(JSON.parse(JSON.stringify(doc)));
+    expect(text).not.toContain('from-iterator');
+  });
+
+  it('serializeContractsSliced: same bytes as serializeContracts', async () => {
+    const text = await serializeContractsSliced(doc, { sliceMs: 0, yieldToMain: async () => {} });
+    expect(text).toBe(serializeContracts(doc));
+  });
+});
