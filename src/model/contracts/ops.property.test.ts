@@ -388,7 +388,9 @@ function expectUndoExact(
 /**
  * What an operation may touch (3.5): the edges it names, and for an edit of a queue message the edges of the group
  * found BEFORE the edit. Every patch starts at `['edges', <such an edge>]`; the rest of the document, every other
- * edge and, inside these edges, every contract outside the group are the same as before.
+ * edge and, inside these edges, every contract outside the group are the same as before. Returns how many
+ * per-contract checks of the target's edges it made: a length per edge, an exemption or a comparison per contract
+ * (0 when the step has no target or the loop did not run).
  */
 function expectInScope(
   c: Case,
@@ -396,7 +398,7 @@ function expectInScope(
   after: ContractsFile,
   patches: Patch[],
   s: Step,
-): boolean {
+): number {
   const group =
     s.target === undefined
       ? null
@@ -421,16 +423,19 @@ function expectInScope(
     if (allowed.has(id)) continue;
     expect(afterEdges[id]).toBe(beforeEdges[id]);
   }
-  if (s.target === undefined) return false;
+  if (s.target === undefined) return 0;
+  let compared = 0;
   for (const id of allowed) {
     const was = (beforeEdges[id] ?? []) as { id?: string }[];
     const now = (afterEdges[id] ?? []) as unknown[];
     expect(now).toHaveLength(was.length);
+    compared += 1;
     was.forEach((raw, i) => {
+      compared += 1;
       if (!members.has(`${id}/${raw.id}`)) expect(now[i]).toEqual(raw);
     });
   }
-  return true;
+  return compared;
 }
 
 /** The data of a message without ids of the parts and without own keys, written here and not taken from the model. */
@@ -568,7 +573,16 @@ describe('a random sequence of operations keeps the data sound', () => {
         const groupsBefore = queueIds(c.graph).flatMap((q) => queueMessages(c.graph, doc, q));
         const [next, patches, inverse] = produceWithPatches(doc, s.run);
         expectUndoExact(doc, next, inverse, patches);
-        if (expectInScope(c, doc, next, patches, s)) scopeDeep += 1;
+        // counted at the call: the step has a target AND the loop of per-contract comparisons made at least one
+        const compared = expectInScope(c, doc, next, patches, s);
+        if (s.target !== undefined) {
+          // every edge the step names had its length compared and every contract of it passed the per-contract check
+          // (the edges of the group come on top)
+          const named = new Set([...s.edgeIds, s.target.edgeId]);
+          const least = [...named].reduce((n, id) => n + 1 + (doc.edges[id]?.length ?? 0), 0);
+          expect(compared, `${s.name}: per-contract checks`).toBeGreaterThanOrEqual(least);
+          if (compared >= 1) scopeDeep += 1;
+        }
         expectGroupsSound(c.graph, next);
 
         // Р-03: copies that were one message are still one message after an edit of shared content, a name or a

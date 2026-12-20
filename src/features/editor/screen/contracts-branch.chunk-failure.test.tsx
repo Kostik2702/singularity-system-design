@@ -9,7 +9,9 @@ import { fakeAppContext } from '../../app-context/test-support';
 import { ContractsBranch, type ContractsBranchProps } from './contracts-branch';
 
 // The chunk of the contracts feature fails to load: every `import()` of it rejects.
+const attempts = vi.hoisted(() => ({ count: 0 }));
 vi.mock('../../contracts', () => {
+  attempts.count += 1;
   throw new Error('chunk failed to load');
 });
 vi.mock('./editor-layout', () => ({ EditorLayout: () => null }));
@@ -66,8 +68,11 @@ describe('the draft hook of the contracts view when the chunk fails (SSD-570)', 
         </EditorProvider>
       </AppContextProvider>,
     );
-    // let the rejected promises settle and Node's unhandled-rejection check run
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    // wait for the event: the factory of the chunk ran and threw (the failure is then cached for every `import()`)
+    await vi.waitFor(() => expect(attempts.count).toBeGreaterThanOrEqual(1));
+    // `setImmediate` runs after the microtasks drain and Node has processed the rejections of this turn,
+    // so an `unhandledRejection` of the failed `import()` has been emitted by now
+    await new Promise<void>((resolve) => setImmediate(resolve));
     view.unmount();
     process.off('unhandledRejection', unhandled);
     errors.mockRestore();
