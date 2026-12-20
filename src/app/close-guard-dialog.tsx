@@ -18,6 +18,8 @@ export function CloseGuardDialog({ guard }: { guard: CloseGuard }) {
       : kind === 'operation'
         ? t('closing.operationDescription')
         : t('closing.description');
+  // Half of a linked step is on disk (С-27): only "Cancel" and "Save" (the usual question only)
+  const halfSaved = state.linkedHalfSaved === true;
   return (
     <Dialog
       open={state.open}
@@ -27,7 +29,16 @@ export function CloseGuardDialog({ guard }: { guard: CloseGuard }) {
       }}
       title={t('closing.title')}
       // The marker sits on the visible description text, so a visibility wait on it passes while the window is open
-      description={<span data-testid="close-guard-dialog">{description}</span>}
+      description={
+        <>
+          <span data-testid="close-guard-dialog">{description}</span>
+          {halfSaved ? (
+            <span className="mt-2 block" data-testid="close-guard-linked">
+              {t('closing.linkedHalfSavedDescription')}
+            </span>
+          ) : null}
+        </>
+      }
       actions={
         kind === undefined ? (
           <>
@@ -39,17 +50,20 @@ export function CloseGuardDialog({ guard }: { guard: CloseGuard }) {
             >
               {t('closing.cancel')}
             </Button>
-            <Button
-              variant="danger"
-              data-testid="close-guard-discard"
-              disabled={state.busy}
-              onClick={() => guard.answer('discard')}
-            >
-              {t('closing.discard')}
-            </Button>
+            {halfSaved ? null : (
+              <Button
+                variant="danger"
+                data-testid="close-guard-discard"
+                disabled={state.busy}
+                onClick={() => guard.answer('discard')}
+              >
+                {t('closing.discard')}
+              </Button>
+            )}
             <Button
               variant="primary"
               data-testid="close-guard-save"
+              autoFocus={halfSaved}
               disabled={state.busy}
               onClick={() => guard.answer('save')}
             >

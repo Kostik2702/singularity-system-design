@@ -1,0 +1,262 @@
+import { describe, expect, it, vi } from 'vitest';
+import { MemoryStorage } from '../../../storage/adapters/memory/memory-storage';
+import { createProject, createSchema, type Project } from '../../../storage/projects';
+import { ScriptedStorage } from '../../../storage/testing/scripted-storage';
+import { createProjectSession, type ProjectSession } from './project-session';
+
+const NOW = () => new Date(2020, 0, 2, 12);
+const settleAll = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+const state = (session: ProjectSession) => session.getSnapshot();
+const opened = (session: ProjectSession) => {
+  const current = state(session).session;
+  if (current === null) throw new Error('no open schema');
+  return current;
+};
+
+async function setup({ autosave = false } = {}) {
+  const storage = new ScriptedStorage(new MemoryStorage());
+  const created = await createProject(storage, '/p', 'Chat', { now: NOW });
+  if (!created.ok) throw new Error('setup');
+  let project: Project = created.value;
+  const ids: string[] = [];
+  for (const name of ['Alpha', 'Beta']) {
+    const next = await createSchema(storage, project, name, { now: NOW });
+    if (!next.ok) throw new Error('setup');
+    project = next.value.project;
+    ids.push(next.value.schema.id);
+  }
+  const onLeave = vi.fn();
+  const session = createProjectSession({
+    storage,
+    initial: project,
+    getAutosave: () => autosave,
+    onLeave,
+  });
+  session.start();
+  await settleAll();
+  return { storage, session, ids, onLeave };
+}
+
+/**
+ * An edit, and then the flag the writer raises when the contracts file of a linked step is on disk and the
+ * schema file is not (С-27). Set after the edit, because every dispatch recomputes it from the history.
+ */
+const editHalfSaved = (session: ProjectSession) => {
+  const { store } = opened(session);
+  store.getState().dispatch({ type: 'renameSchema', name: 'Edited' });
+  store.setState({ linkedHalfSaved: true });
+};
+const editPlain = (session: ProjectSession) =>
+  opened(session).store.getState().dispatch({ type: 'renameSchema', name: 'Edited' });
+
+const writes = (storage: ScriptedStorage) =>
+  storage.log.filter((call) => call.op === 'writeText').length;
+
+const ways = {
+  leave: {
+    start: (session: ProjectSession) => session.leave(),
+    taken: (ctx: { onLeave: ReturnType<typeof vi.fn> }) => ctx.onLeave.mock.calls.length === 1,
+  },
+  select: {
+    start: (session: ProjectSession, ids: string[]) => session.select(ids[1]!),
+    taken: (_: unknown, session: ProjectSession, ids: string[]) =>
+      opened(session).schemaId === ids[1],
+  },
+  create: {
+    start: (session: ProjectSession) => session.create('Gamma'),
+    taken: (_: unknown, session: ProjectSession) =>
+      state(session).project.manifest.schemas.length === 3,
+  },
+} as const;
+const wayNames = Object.keys(ways) as (keyof typeof ways)[];
+
+describe.each(wayNames)('%s with half of a linked step on disk (С-27)', (way) => {
+  describe('autosave off', () => {
+    it('asks with the flag, and writes nothing and takes nothing', async () => {
+      const ctx = await setup();
+      const { session, ids, storage } = ctx;
+      editHalfSaved(session);
+      const before = writes(storage);
+
+      ways[way].start(session, ids);
+      await settleAll();
+
+      expect(state(session).leaveQuestion).toEqual({
+        name: 'Alpha',
+        error: null,
+        linkedHalfSaved: true,
+      });
+      expect(session.unsavedWork.linkedHalfSaved?.()).toBe(true);
+      expect(writes(storage)).toBe(before);
+      expect(ways[way].taken(ctx, session, ids)).toBe(false);
+    });
+
+    it('"discard" is ignored, also when it comes without the button: the question and the session stay', async () => {
+      const ctx = await setup();
+      const { session, ids, storage } = ctx;
+      const first = opened(session);
+      editHalfSaved(session);
+      ways[way].start(session, ids);
+      await settleAll();
+      const question = state(session).leaveQuestion;
+      const before = writes(storage);
+
+      session.answerLeave('discard');
+      await settleAll();
+
+      expect(state(session).leaveQuestion).toBe(question);
+      expect(opened(session)).toBe(first);
+      expect(ways[way].taken(ctx, session, ids)).toBe(false);
+      expect(writes(storage)).toBe(before);
+      expect(first.store.getState().linkedHalfSaved).toBe(true);
+    });
+
+    it('"cancel" stays: nothing written, the flag held', async () => {
+      const ctx = await setup();
+      const { session, ids, storage } = ctx;
+      const first = opened(session);
+      editHalfSaved(session);
+      ways[way].start(session, ids);
+      await settleAll();
+      const before = writes(storage);
+
+      session.answerLeave('cancel');
+      await settleAll();
+
+      expect(state(session)).toMatchObject({ leaveQuestion: null, notice: null, busy: false });
+      expect(opened(session)).toBe(first);
+      expect(ways[way].taken(ctx, session, ids)).toBe(false);
+      expect(writes(storage)).toBe(before);
+      expect(first.store.getState().linkedHalfSaved).toBe(true);
+    });
+
+    it('"save" that works takes the way, the flag is gone', async () => {
+      const ctx = await setup();
+      const { session, ids } = ctx;
+      const first = opened(session);
+      editHalfSaved(session);
+      ways[way].start(session, ids);
+      await settleAll();
+
+      session.answerLeave('save');
+      await settleAll();
+
+      expect(state(session).leaveQuestion).toBeNull();
+      expect(ways[way].taken(ctx, session, ids)).toBe(true);
+      expect(first.store.getState().linkedHalfSaved).toBe(false);
+    });
+
+    it('"save" that fails: the same question again, with the error and the flag, no notice, no way out', async () => {
+      const ctx = await setup();
+      const { session, ids, storage } = ctx;
+      const first = opened(session);
+      editHalfSaved(session);
+      ways[way].start(session, ids);
+      await settleAll();
+      storage.failOn('writeText', () => true, Infinity);
+
+      session.answerLeave('save');
+      await settleAll();
+
+      const question = state(session).leaveQuestion;
+      expect(question).toMatchObject({ name: 'Alpha', linkedHalfSaved: true });
+      expect(question?.error).toBeInstanceOf(Error);
+      expect(state(session)).toMatchObject({ busy: false, notice: null });
+      expect(opened(session)).toBe(first);
+      expect(ways[way].taken(ctx, session, ids)).toBe(false);
+    });
+
+    it('"save" that fails and then works: the way is taken once, by the answer to the second question', async () => {
+      const ctx = await setup();
+      const { session, ids, storage } = ctx;
+      editHalfSaved(session);
+      const result = way === 'create' ? session.create('Gamma') : undefined;
+      if (way !== 'create') ways[way].start(session, ids);
+      await settleAll();
+      storage.failOn('writeText', () => true, 1);
+
+      session.answerLeave('save');
+      await settleAll();
+      expect(state(session).leaveQuestion?.linkedHalfSaved).toBe(true);
+      expect(ways[way].taken(ctx, session, ids)).toBe(false);
+      // `create` keeps waiting for the answer to the second question
+      let settled = false;
+      void result?.then(() => (settled = true));
+      await settleAll();
+      expect(settled).toBe(false);
+
+      session.answerLeave('save');
+      await settleAll();
+
+      expect(state(session).leaveQuestion).toBeNull();
+      expect(ways[way].taken(ctx, session, ids)).toBe(true);
+      if (result !== undefined) expect(await result).toEqual({ ok: true });
+    });
+  });
+
+  describe('autosave on', () => {
+    it('a write that refuses: the question with the flag, not a quiet way out and not the usual question', async () => {
+      const ctx = await setup({ autosave: true });
+      const { session, ids, storage } = ctx;
+      const first = opened(session);
+      editHalfSaved(session);
+      storage.failOn('writeText', () => true, Infinity);
+
+      ways[way].start(session, ids);
+      await settleAll();
+
+      const question = state(session).leaveQuestion;
+      expect(question).toMatchObject({ name: 'Alpha', linkedHalfSaved: true });
+      expect(question?.error).toBeInstanceOf(Error);
+      expect(opened(session)).toBe(first);
+      expect(ways[way].taken(ctx, session, ids)).toBe(false);
+
+      session.answerLeave('discard');
+      await settleAll();
+      expect(state(session).leaveQuestion).toBe(question);
+      expect(ways[way].taken(ctx, session, ids)).toBe(false);
+    });
+
+    it('a write that works: no question, the way is taken', async () => {
+      const ctx = await setup({ autosave: true });
+      const { session, ids } = ctx;
+      editHalfSaved(session);
+
+      ways[way].start(session, ids);
+      await settleAll();
+
+      expect(state(session).leaveQuestion).toBeNull();
+      expect(ways[way].taken(ctx, session, ids)).toBe(true);
+    });
+  });
+});
+
+describe.each(wayNames)('%s without the flag', (way) => {
+  it('autosave off: the usual question, without the field, and "discard" takes the way', async () => {
+    const ctx = await setup();
+    const { session, ids } = ctx;
+    editPlain(session);
+    ways[way].start(session, ids);
+    await settleAll();
+
+    expect(state(session).leaveQuestion).toEqual({ name: 'Alpha', error: null });
+    expect(session.unsavedWork.linkedHalfSaved?.()).toBe(false);
+
+    session.answerLeave('discard');
+    await settleAll();
+    expect(ways[way].taken(ctx, session, ids)).toBe(true);
+  });
+
+  it('autosave on, a write that refuses: the usual question, without the field', async () => {
+    const ctx = await setup({ autosave: true });
+    const { session, ids, storage } = ctx;
+    editPlain(session);
+    storage.failOn('writeText', () => true, Infinity);
+    ways[way].start(session, ids);
+    await settleAll();
+
+    const question = state(session).leaveQuestion;
+    expect(question?.error).toBeInstanceOf(Error);
+    expect(question).not.toHaveProperty('linkedHalfSaved');
+  });
+});

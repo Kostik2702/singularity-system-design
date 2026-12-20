@@ -43,6 +43,11 @@ export interface LeaveQuestion {
   name: string;
   /** The error of the write that failed (autosave on); null when autosave is off. */
   error: Error | null;
+  /**
+   * Half of a linked step is on disk (С-27): the question offers no "Don't save", and `discard` is ignored.
+   * Absent counts as false.
+   */
+  linkedHalfSaved?: boolean;
 }
 
 /**
@@ -358,6 +363,14 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
   const saved = async (current: Session | null): Promise<boolean> =>
     current === null || (await current.persistence.saveAll());
 
+  /** The contracts of a linked step are on disk and the schema is not (С-27): the session must not be discarded. */
+  const halfSaved = (): boolean => {
+    const current = state.session;
+    return (
+      current !== null && !discarded.has(current.key) && current.store.getState().linkedHalfSaved
+    );
+  };
+
   /** The one open question: what to do with its answer. Null while none is open. */
   let onAnswer: ((answer: LeaveAnswer) => void) | null = null;
 
@@ -366,13 +379,21 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
     const entry = state.project.manifest.schemas.find((e) => e.id === current?.schemaId);
     onAnswer = answered;
     setState({
-      leaveQuestion: { name: entry?.name ?? current?.store.getState().schema.name ?? '', error },
+      leaveQuestion: {
+        name: entry?.name ?? current?.store.getState().schema.name ?? '',
+        error,
+        ...(halfSaved() ? { linkedHalfSaved: true } : {}),
+      },
     });
   };
 
   const answerLeave = (answer: LeaveAnswer) => {
     const answered = onAnswer;
     if (answered === null) return;
+    // Not only a hidden button: a programmatic `discard` must not drop the session either; the question stays open
+    if (answer === 'discard' && (state.leaveQuestion?.linkedHalfSaved === true || halfSaved())) {
+      return;
+    }
     onAnswer = null;
     setState({ leaveQuestion: null });
     answered(answer);
@@ -466,17 +487,25 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
             resolve(null);
             return;
           }
-          resolve(
-            attempt(async () => {
-              const discard = answer === 'discard';
-              if (!discard && !(await saved(state.session))) {
-                failures += 1;
+          // The same question once more, with the reason of the failure, when half of a linked step is
+          // on disk: the way out stays closed and the screen has no other notice for it
+          let reasked = false;
+          attempt(async () => {
+            const discard = answer === 'discard';
+            if (!discard && !(await saved(state.session))) {
+              failures += 1;
+              if (halfSaved()) {
+                reasked = true;
+                ask(state.session?.persistence.lastError ?? null);
+              } else {
                 setState({ notice: { kind: 'unsaved' } });
-                return null;
               }
-              return await go(discard);
-            }, postpones),
-          );
+              return null;
+            }
+            return await go(discard);
+          }, postpones).then((done) => {
+            if (!reasked) resolve(done);
+          }, reject);
         });
       const current = state.session;
       if (current !== null && !callbacks.getAutosave() && current.persistence.hasUnsavedChanges()) {
@@ -517,6 +546,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
       );
     },
     lastError: () => state.session?.persistence.lastError ?? null,
+    linkedHalfSaved: halfSaved,
     flush: async () => {
       flushDrafts?.('leave');
       // A question about leaving must not wait for an answer here: the guard of the window asks its own.

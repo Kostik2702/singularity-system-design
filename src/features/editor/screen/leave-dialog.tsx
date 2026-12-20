@@ -15,6 +15,8 @@ export function LeaveDialog({ question, onAnswer }: LeaveDialogProps) {
   const { t } = useTranslation();
   // Made at render time so a language switch applies; the technical `message` is never shown
   const reason = question?.error ? errorReason(t, question.error) : '';
+  // Half of a linked step is on disk (С-27): leaving without saving would keep the halves apart
+  const halfSaved = question?.linkedHalfSaved === true;
   return (
     <Dialog
       open={question !== null}
@@ -24,9 +26,16 @@ export function LeaveDialog({ question, onAnswer }: LeaveDialogProps) {
       }}
       title={t('closing.leaveTitle')}
       description={
-        <span data-testid="leave-dialog-text">
-          {t('closing.leaveDescription', { name: question?.name ?? '' })}
-        </span>
+        <>
+          <span data-testid="leave-dialog-text">
+            {t('closing.leaveDescription', { name: question?.name ?? '' })}
+          </span>
+          {halfSaved ? (
+            <span className="mt-2 block" data-testid="leave-dialog-linked">
+              {t('closing.linkedHalfSavedDescription')}
+            </span>
+          ) : null}
+        </>
       }
       data-testid="leave-dialog"
       actions={
@@ -34,10 +43,21 @@ export function LeaveDialog({ question, onAnswer }: LeaveDialogProps) {
           <Button variant="quiet" data-testid="leave-cancel" onClick={() => onAnswer('cancel')}>
             {t('closing.cancel')}
           </Button>
-          <Button variant="danger" data-testid="leave-discard" onClick={() => onAnswer('discard')}>
-            {t('closing.discard')}
-          </Button>
-          <Button variant="primary" data-testid="leave-save" onClick={() => onAnswer('save')}>
+          {halfSaved ? null : (
+            <Button
+              variant="danger"
+              data-testid="leave-discard"
+              onClick={() => onAnswer('discard')}
+            >
+              {t('closing.discard')}
+            </Button>
+          )}
+          <Button
+            variant="primary"
+            data-testid="leave-save"
+            autoFocus={halfSaved}
+            onClick={() => onAnswer('save')}
+          >
             {t('closing.save')}
           </Button>
         </>

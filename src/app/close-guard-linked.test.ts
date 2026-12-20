@@ -1,0 +1,201 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { UnsavedWork } from '../features/app-context';
+import { CLOSE_WAIT_LIMIT_MS, createCloseGuard } from './close-guard';
+
+/**
+ * Unsaved work with half of a linked step on disk (С-27): the flag stays until a write works. `flush`
+ * writes only with autosave on, like the real one.
+ */
+function makeWork(opts: { halfSaved?: boolean; failWrites?: boolean; autosave?: boolean } = {}) {
+  let dirty = true;
+  let halfSaved = opts.halfSaved ?? true;
+  let error: Error | null = null;
+  const write = async () => {
+    if (!dirty) return;
+    if (work.fail) {
+      error = new Error('disk full');
+      return;
+    }
+    error = null;
+    dirty = false;
+    halfSaved = false;
+  };
+  const work = {
+    fail: opts.failWrites ?? false,
+    gate: null as Promise<void> | null,
+    flush: vi.fn(async () => {
+      await work.gate;
+      if (opts.autosave) await write();
+    }),
+    save: vi.fn(write),
+    hasUnsavedChanges: () => dirty,
+    lastError: () => error,
+    linkedHalfSaved: () => halfSaved,
+    freeze: vi.fn(),
+    unfreeze: vi.fn(),
+  };
+  return work satisfies UnsavedWork;
+}
+
+const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+function setup(work: ReturnType<typeof makeWork>, autosave = false) {
+  const guard = createCloseGuard({ getWork: () => work, getAutosave: () => autosave });
+  const event = { preventDefault: vi.fn() };
+  const done = guard.onCloseRequest(event);
+  return { guard, event, done };
+}
+
+afterEach(() => vi.useRealTimers());
+
+describe('close guard with half of a linked step on disk', () => {
+  it('autosave off: asks with the flag; "discard" is ignored and the window stays asked', async () => {
+    const work = makeWork();
+    const { guard, event, done } = setup(work);
+    await tick();
+    expect(guard.getState()).toEqual({
+      open: true,
+      busy: false,
+      error: null,
+      linkedHalfSaved: true,
+    });
+
+    guard.answer('discard');
+    await tick();
+    expect(guard.getState().open).toBe(true);
+    expect(work.freeze).not.toHaveBeenCalled();
+
+    guard.answer('cancel');
+    await done;
+    expect(event.preventDefault).toHaveBeenCalledTimes(1);
+    expect(work.freeze).not.toHaveBeenCalled();
+    expect(work.save).not.toHaveBeenCalled();
+  });
+
+  it('"save" that works closes the window', async () => {
+    const work = makeWork();
+    const { guard, event, done } = setup(work);
+    await tick();
+    guard.answer('save');
+    await done;
+    expect(work.save).toHaveBeenCalledTimes(1);
+    expect(work.freeze).toHaveBeenCalledTimes(1);
+    expect(event.preventDefault).not.toHaveBeenCalled();
+  });
+
+  it('"save" that fails: the same question again with the error and the flag, also while it writes', async () => {
+    const work = makeWork({ failWrites: true });
+    let release = () => {};
+    work.save.mockImplementation(async () => {
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+    });
+    const { guard, event, done } = setup(work);
+    await tick();
+    guard.answer('save');
+    await tick();
+    expect(guard.getState()).toEqual({
+      open: true,
+      busy: true,
+      error: null,
+      linkedHalfSaved: true,
+    });
+
+    work.save.mockImplementation(async () => {});
+    release();
+    await tick();
+    // the write did not clear the work: asked again, still with the flag
+    expect(guard.getState()).toMatchObject({ open: true, busy: false, linkedHalfSaved: true });
+    guard.answer('discard');
+    await tick();
+    expect(work.freeze).not.toHaveBeenCalled();
+
+    guard.answer('cancel');
+    await done;
+    expect(event.preventDefault).toHaveBeenCalled();
+  });
+
+  it('a failed write shows its error inside the question that keeps the flag', async () => {
+    const work = makeWork({ failWrites: true });
+    const { guard, done } = setup(work);
+    await tick();
+    guard.answer('save');
+    await tick();
+    const state = guard.getState();
+    expect(state.linkedHalfSaved).toBe(true);
+    expect(state.error?.message).toBe('disk full');
+    guard.answer('cancel');
+    await done;
+  });
+
+  it('autosave on: writes quietly first, and when the schema refused asks with the flag', async () => {
+    const work = makeWork({ failWrites: true, autosave: true });
+    const { guard, done } = setup(work, true);
+    await tick();
+    expect(work.flush).toHaveBeenCalledTimes(1);
+    const state = guard.getState();
+    expect(state).toMatchObject({ open: true, linkedHalfSaved: true });
+    expect(state.error?.message).toBe('disk full');
+    guard.answer('discard');
+    await tick();
+    expect(work.freeze).not.toHaveBeenCalled();
+    guard.answer('cancel');
+    await done;
+  });
+
+  it('autosave on, the write works: no question', async () => {
+    const work = makeWork({ autosave: true });
+    const { guard, event, done } = setup(work, true);
+    await done;
+    expect(guard.getState().open).toBe(false);
+    expect(event.preventDefault).not.toHaveBeenCalled();
+    expect(work.freeze).toHaveBeenCalledTimes(1);
+  });
+
+  it('the long wait for a write is not this question: no flag, and "close anyway" still closes', async () => {
+    vi.useFakeTimers();
+    const work = makeWork();
+    work.gate = new Promise<void>(() => {});
+    const { guard, event, done } = setup(work);
+    await vi.advanceTimersByTimeAsync(CLOSE_WAIT_LIMIT_MS + 1);
+    expect(guard.getState()).toEqual({ open: true, busy: false, error: null, kind: 'slow' });
+
+    guard.answer('discard');
+    await done;
+    expect(work.freeze).toHaveBeenCalledTimes(1);
+    expect(event.preventDefault).not.toHaveBeenCalled();
+  });
+});
+
+describe('close guard without the flag', () => {
+  it('asks the usual question: no field in the state, "discard" closes', async () => {
+    const work = makeWork({ halfSaved: false });
+    const { guard, done } = setup(work);
+    await tick();
+    expect(guard.getState()).toEqual({ open: true, busy: false, error: null });
+
+    guard.answer('discard');
+    await done;
+    expect(work.freeze).toHaveBeenCalledTimes(1);
+  });
+
+  it('work that does not declare the flag: the usual question', async () => {
+    const work = makeWork();
+    const plain: UnsavedWork = {
+      hasUnsavedChanges: work.hasUnsavedChanges,
+      lastError: work.lastError,
+      flush: work.flush,
+      save: work.save,
+      freeze: work.freeze,
+      unfreeze: work.unfreeze,
+    };
+    const guard = createCloseGuard({ getWork: () => plain, getAutosave: () => false });
+    const done = guard.onCloseRequest({ preventDefault: vi.fn() });
+    await tick();
+    expect(guard.getState()).toEqual({ open: true, busy: false, error: null });
+    guard.answer('discard');
+    await done;
+    expect(work.freeze).toHaveBeenCalledTimes(1);
+  });
+});

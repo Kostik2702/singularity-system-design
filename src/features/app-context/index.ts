@@ -21,6 +21,11 @@ export interface UnsavedWork {
   hasUnsavedChanges(): boolean;
   /** Error of the last failed write; null when the last write passed or nothing was written. */
   lastError(): Error | null;
+  /**
+   * True while the contracts file of a linked step is on disk and the schema file is not (С-27): the guard then
+   * never offers "Don't save". Optional: work without linked steps does not declare it.
+   */
+  linkedHalfSaved?(): boolean;
   /** Ждёт идущие и отложенные записи; сам пишет только при включённом автосохранении. Не отклоняется. */
   flush(): Promise<void>;
   /** Пишет сейчас. Не отклоняется: результат — в hasUnsavedChanges(). */

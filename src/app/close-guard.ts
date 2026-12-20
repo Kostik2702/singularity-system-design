@@ -18,6 +18,8 @@ export interface CloseGuardState {
   error: Error | null;
   /** Absent: the usual question about unsaved changes. */
   kind?: CloseQuestion;
+  /** Present (true) only for the usual question while half of a linked step is on disk (С-27): no "discard". */
+  linkedHalfSaved?: true;
 }
 
 /** The answers each question accepts; others are ignored, so that a stray click cannot close the window. */
@@ -78,10 +80,14 @@ export function createCloseGuard({
     for (const listener of [...listeners]) listener();
   };
 
-  const ask = (error: Error | null, kind?: CloseQuestion): Promise<CloseAnswer> => {
+  const ask = (
+    error: Error | null,
+    kind?: CloseQuestion,
+    linkedHalfSaved = false,
+  ): Promise<CloseAnswer> => {
     set(
       kind === undefined
-        ? { open: true, busy: false, error }
+        ? { open: true, busy: false, error, ...(linkedHalfSaved ? { linkedHalfSaved } : {}) }
         : { open: true, busy: false, error, kind },
     );
     return new Promise((resolve) => {
@@ -180,7 +186,9 @@ export function createCloseGuard({
 
     let error = getAutosave() ? work.lastError() : null;
     for (;;) {
-      const answer = await ask(error);
+      // Read at each question: a failed save may leave half of a linked step, or the retry may finish it
+      const halfSaved = work.linkedHalfSaved?.() === true;
+      const answer = await ask(error, undefined, halfSaved);
       if (answer === 'discard') {
         closing(work);
         return;
@@ -189,7 +197,12 @@ export function createCloseGuard({
         request.preventDefault();
         return;
       }
-      const busy: CloseGuardState = { open: true, busy: true, error: null };
+      const busy: CloseGuardState = {
+        open: true,
+        busy: true,
+        error: null,
+        ...(halfSaved ? { linkedHalfSaved: true as const } : {}),
+      };
       set(busy);
       if (!(await patiently(work.save(), busy)).done || !work.hasUnsavedChanges()) {
         closing(work);
@@ -208,6 +221,8 @@ export function createCloseGuard({
     answer(answer) {
       if (!state.open || state.busy || waiting === null) return;
       if (!ACCEPTED[state.kind ?? 'unsaved'].includes(answer)) return;
+      // The window must not go while half of a linked step is on disk, however the answer came
+      if (answer === 'discard' && state.linkedHalfSaved) return;
       const resolve = waiting;
       waiting = null;
       resolve(answer);
