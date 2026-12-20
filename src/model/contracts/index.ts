@@ -13,6 +13,7 @@ export {
   moveContractPart,
   removeContract,
   removeContractPart,
+  reverseEdgeContracts,
   setContractValue,
 } from './ops';
 export {

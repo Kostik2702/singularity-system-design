@@ -10,7 +10,9 @@ export type ModelOpErrorCode =
   | 'contract_not_found'
   | 'part_not_found'
   | 'invalid_path'
-  | 'contracts_unavailable';
+  | 'contracts_unavailable'
+  | 'loop_edge'
+  | 'unknown_form';
 
 /** Thrown by an operation before it writes anything to the draft. */
 export class ModelError extends Error {

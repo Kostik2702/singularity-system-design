@@ -2,7 +2,7 @@ import { produce } from 'immer';
 import { afterEach, describe, expect, it } from 'vitest';
 import { abcSchema } from '../fixtures';
 import { parseSchemaFile } from '../schema/parse';
-import type { SchemaFile } from '../schema/format';
+import type { SchemaEdge, SchemaFile } from '../schema/format';
 import {
   ModelError,
   addEdge,
@@ -11,6 +11,7 @@ import {
   removeEdges,
   removeNodes,
   renameSchema,
+  reverseEdge,
   setEdgeWaypoints,
   updateEdge,
   updateNode,
@@ -485,6 +486,151 @@ describe('updateEdge', () => {
   it('rejects an unknown edge', () => {
     expectRejected('not_found', (d) => updateEdge(d, 'nope', { name: 'X' }));
     expectRejected('not_found', (d) => updateEdge(d, 'a', { name: 'X' }));
+  });
+});
+
+describe('reverseEdge', () => {
+  /** e1 a→b with ports, a name, an index and unknown keys; e2 b→c with three bends; e3 a→c without an entry in the layout. */
+  const withDetail = (): SchemaFile => {
+    const schema = base();
+    const [e1, e2] = schema.edges as [SchemaEdge, SchemaEdge];
+    e1.from = { node: 'a', port: 'out', futureEnd: 1 };
+    e1.to = { node: 'b', port: 'in' };
+    e1.name = 'Calls';
+    e1.description = 'd';
+    e1.props = { qos: 1 };
+    e1.contractCount = 3;
+    e2.contractCount = 1;
+    schema.layout.edges['e2'] = {
+      waypoints: [
+        { x: 1, y: 1 },
+        { x: 2, y: 2 },
+        { x: 3, y: 3 },
+      ],
+      futureLayout: true,
+    };
+    delete schema.layout.edges['e3'];
+    return schema;
+  };
+  const reversed = (id: string, source = withDetail()): SchemaFile =>
+    produce(source, (d) => reverseEdge(d, id));
+
+  it('swaps from and to whole, ports and their unknown keys included', () => {
+    const next = reversed('e1');
+    expect(next.edges[0]!.from).toEqual({ node: 'b', port: 'in' });
+    expect(next.edges[0]!.to).toEqual({ node: 'a', port: 'out', futureEnd: 1 });
+  });
+
+  it('an end without a port stays without one', () => {
+    const next = reversed('e3');
+    expect(next.edges[2]!.from).toEqual({ node: 'c' });
+    expect(next.edges[2]!.to).toEqual({ node: 'a' });
+    expect('port' in next.edges[2]!.from).toBe(false);
+  });
+
+  it('puts the bends in the opposite order and keeps the other keys of the layout entry', () => {
+    const next = reversed('e2');
+    expect(next.layout.edges['e2']).toEqual({
+      waypoints: [
+        { x: 3, y: 3 },
+        { x: 2, y: 2 },
+        { x: 1, y: 1 },
+      ],
+      futureLayout: true,
+    });
+  });
+
+  it('one bend, no bends and no layout entry: nothing to turn, no entry is created', () => {
+    expect(reversed('e1').layout.edges['e1']).toEqual({ waypoints: [] });
+    const one = withDetail();
+    one.layout.edges['e2'] = { waypoints: [{ x: 9, y: 9 }] };
+    expect(reversed('e2', one).layout.edges['e2']).toEqual({ waypoints: [{ x: 9, y: 9 }] });
+    const next = reversed('e3');
+    expect(Object.hasOwn(next.layout.edges, 'e3')).toBe(false);
+    expect(next.layout.edges).toEqual(withDetail().layout.edges);
+  });
+
+  it('two bends, the smallest list that turns: they swap places', () => {
+    const two = withDetail();
+    two.layout.edges['e2'] = {
+      waypoints: [
+        { x: 1, y: 2 },
+        { x: 3, y: 4 },
+      ],
+    };
+    expect(reversed('e2', two).layout.edges['e2']).toEqual({
+      waypoints: [
+        { x: 3, y: 4 },
+        { x: 1, y: 2 },
+      ],
+    });
+  });
+
+  it('does not touch name, description, props, contractCount, unknown keys, key order, other edges, nodes and layout of nodes', () => {
+    const source = withDetail();
+    const next = reversed('e1', source);
+    const { from, to, ...rest } = next.edges[0]!;
+    const { from: f0, to: t0, ...rest0 } = source.edges[0]!;
+    expect({ from, to }).toEqual({ from: t0, to: f0 });
+    expect(rest).toEqual(rest0);
+    expect(rest).toMatchObject({ name: 'Calls', contractCount: 3, futureEdge: true });
+    expect(Object.keys(next.edges[0]!)).toEqual(Object.keys(source.edges[0]!));
+    expect(next.edges.slice(1)).toEqual(source.edges.slice(1));
+    expect(next.nodes).toEqual(source.nodes);
+    expect(next.layout.nodes).toEqual(source.layout.nodes);
+    expect(next.layout.edges).toEqual(source.layout.edges);
+    const topLevel = (f: SchemaFile) =>
+      Object.fromEntries(Object.entries(f).filter(([k]) => k !== 'edges' && k !== 'layout'));
+    expect(topLevel(next)).toEqual(topLevel(source));
+  });
+
+  it('twice gives the schema back, for every edge, as an equal value and as the same text', () => {
+    const source = withDetail();
+    for (const { id } of source.edges) {
+      const once = reversed(id, source);
+      expect(once).not.toEqual(source);
+      const twice = reversed(id, once);
+      expect(twice).toEqual(source);
+      expect(JSON.stringify(twice)).toBe(JSON.stringify(source));
+    }
+  });
+
+  it('works on a plain object as well as through Immer', () => {
+    const source = withDetail();
+    reverseEdge(source, 'e2');
+    expect(source.edges[1]!.from).toEqual({ node: 'c' });
+    expect(source.layout.edges['e2']!.waypoints[0]).toEqual({ x: 3, y: 3 });
+  });
+
+  it('an edge whose id is a key of Object.prototype is found and turned, with no layout entry made up', () => {
+    const source = withDetail();
+    source.edges.push({ id: 'toString', type: 'http', from: { node: 'a' }, to: { node: 'b' } });
+    const next = reversed('toString', source);
+    expect(next.edges[3]).toMatchObject({ from: { node: 'b' }, to: { node: 'a' } });
+    expect(Object.hasOwn(next.layout.edges, 'toString')).toBe(false);
+  });
+
+  it('rejects a loop: from.node equals to.node, ports do not help', () => {
+    const loop = withDetail();
+    loop.edges.push({
+      id: 'self',
+      type: 'http',
+      from: { node: 'a', port: 'x' },
+      to: { node: 'a', port: 'y' },
+    });
+    loop.layout.edges['self'] = {
+      waypoints: [
+        { x: 1, y: 1 },
+        { x: 2, y: 2 },
+      ],
+    };
+    expectRejected('loop_edge', (d) => reverseEdge(d, 'self'), loop);
+  });
+
+  it('rejects an unknown edge and an id that is a node', () => {
+    expectRejected('not_found', (d) => reverseEdge(d, 'nope'), withDetail());
+    expectRejected('not_found', (d) => reverseEdge(d, 'a'), withDetail());
+    expectRejected('not_found', (d) => reverseEdge(d, 'toString'), withDetail());
   });
 });
 

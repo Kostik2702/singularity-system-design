@@ -6,6 +6,7 @@ export {
   removeEdges,
   removeNodes,
   renameSchema,
+  reverseEdge,
   setEdgeWaypoints,
   updateEdge,
   updateNode,

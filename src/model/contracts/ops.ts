@@ -15,6 +15,7 @@ import {
   sharedContent,
   type QueueRole,
 } from './queue';
+import { CONTRACT_FORM_KEYS } from './keys';
 import { requirementOf } from './required';
 import type { SchemaGraph } from './selection';
 import type { Contract } from './types';
@@ -515,4 +516,72 @@ export function attachQueueMessage(
   Object.assign(created, clone(sharedContent(source.raw)));
   if (list === undefined) draft.edges[a.edgeId] = [created];
   else list.push(created);
+}
+
+const KNOWN_FORMS: ReadonlySet<string> = new Set(CONTRACT_FORM_KEYS);
+
+/** forward ↔ backward; any other value (a damaged contract) stays as it is. */
+function flipDirection(holder: unknown): void {
+  if (!isRecord(holder)) return;
+  const direction = holder['direction'];
+  if (direction === 'forward') holder['direction'] = 'backward';
+  else if (direction === 'backward') holder['direction'] = 'forward';
+}
+
+/** `from` ↔ `to` of the responsibility; a key that is not there stays not there (`{to}` becomes `{from}`). */
+function flipResponsibility(raw: Raw): void {
+  const r = raw['responsibility'];
+  if (!isRecord(r)) return;
+  const hasFrom = Object.hasOwn(r, 'from');
+  const hasTo = Object.hasOwn(r, 'to');
+  if (hasFrom && hasTo) {
+    const from = r['from'];
+    r['from'] = r['to'];
+    r['to'] = from;
+  } else if (hasFrom || hasTo) {
+    // Renamed in place: the other keys keep their order, so the second reversal gives the first text back.
+    raw['responsibility'] = Object.fromEntries(
+      Object.entries(r).map(([k, v]) => [k === 'from' ? 'to' : k === 'to' ? 'from' : k, v]),
+    );
+  }
+}
+
+/**
+ * FR-138 (3.5): every contract of the edge turns with the arrow: `responsibility.from` ↔ `to`; a WebSocket also
+ * `message.direction` and `replies[].direction`; an Async message `direction`. Nothing else is written, so the
+ * shared content of a queue message and the role of a copy (direction against the swapped ends) stay as they were.
+ * An edge without contracts is not an error. Checks: not_found, invalid_id, then unknown_form: a contract of a form
+ * the app does not know (FR-95), and an entry without a string `form` (not an object, no `form`), refuses the whole
+ * step: its direction is unknown and the rest would turn the edge half way (Q2). A contract of a known form that
+ * does not pass its schema is not refused: the keys that are there turn, the others are left, and a value that is
+ * not a direction stays.
+ */
+export function reverseEdgeContracts(
+  file: ContractsFile,
+  graph: SchemaGraph,
+  a: { edgeId: string },
+): void {
+  const draft = file as Doc;
+  assertEdge(graph, a.edgeId);
+  const list = listOf(draft, a.edgeId);
+  if (list === undefined) return;
+  for (const c of list) {
+    const form = isRecord(c) ? c['form'] : undefined;
+    if (typeof form !== 'string' || !KNOWN_FORMS.has(form)) {
+      throw new ModelError(
+        'unknown_form',
+        `A contract of the form ${JSON.stringify(form)} on edge "${a.edgeId}" cannot be reversed`,
+      );
+    }
+  }
+  for (const c of list) {
+    if (!isRecord(c)) continue;
+    flipResponsibility(c);
+    if (c['form'] === 'async') flipDirection(c);
+    else if (c['form'] === 'websocket') {
+      flipDirection(c['message']);
+      const replies = c['replies'];
+      if (Array.isArray(replies)) for (const reply of replies) flipDirection(reply);
+    }
+  }
 }

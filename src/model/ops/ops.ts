@@ -241,6 +241,24 @@ export function updateEdge(draft: SchemaFile, id: string, patch: EdgePatch): voi
   if (patch.props !== undefined) edge.props = patch.props;
 }
 
+/**
+ * Checks: not_found, then loop_edge (from.node === to.node). `from` and `to` swap whole, ports included; the bends of
+ * `layout.edges[id]` go in the opposite order. Name, description, props, contractCount and unknown keys are not touched.
+ */
+export function reverseEdge(draft: SchemaFile, id: string): void {
+  const edge = findEdge(draft, id);
+  if (edge.from.node === edge.to.node) {
+    throw new ModelError('loop_edge', `Edge "${id}" starts and ends at "${edge.from.node}"`);
+  }
+
+  const from = edge.from;
+  edge.from = edge.to;
+  edge.to = from;
+
+  const waypoints = edgeLayout(draft, id)?.waypoints;
+  if (waypoints !== undefined && waypoints.length > 1) waypoints.reverse();
+}
+
 /** All-or-nothing. Checks: not_found for any id. A repeated id is allowed and counts once. */
 export function removeEdges(draft: SchemaFile, ids: readonly string[]): void {
   for (const id of ids) findEdge(draft, id);

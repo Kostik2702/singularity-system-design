@@ -13,9 +13,10 @@ import {
   moveContractPart,
   removeContract,
   removeContractPart,
+  reverseEdgeContracts,
   setContractValue,
 } from './ops';
-import { queueMessages } from './queue';
+import { queueMessages, queueRole, queueEndOf } from './queue';
 import type { SchemaGraph } from './selection';
 import type { Contract } from './types';
 
@@ -1437,5 +1438,351 @@ describe('the schema is read only', () => {
       }),
     );
     expect(Object.isFrozen(graph.edges[0])).toBe(true);
+  });
+});
+
+describe('reverseEdgeContracts', () => {
+  const reverse = (d: Doc, edgeId = 'web') => reverseEdgeContracts(d, graph, { edgeId });
+  const resp = { from: 'client', to: 'server' };
+  const turned = { from: 'server', to: 'client' };
+  const bytes = (v: unknown) => JSON.stringify(v);
+
+  const SIX: Record<string, Record<string, unknown>> = {
+    http: http('c', { responsibility: resp, futureKey: { a: 1 }, query: [field('q')] }),
+    websocket: {
+      id: 'c',
+      form: 'websocket',
+      responsibility: resp,
+      futureKey: [1, 2],
+      message: { name: 'sub', direction: 'forward', fields: [field('f')] },
+      replies: [
+        { id: 'r1', name: 'ack', direction: 'backward', when: 'ok' },
+        { id: 'r2', name: 'event', direction: 'forward' },
+        { id: 'r3', name: 'again', direction: 'backward', example: '{}' },
+      ],
+    },
+    grpc: {
+      id: 'c',
+      form: 'grpc',
+      responsibility: resp,
+      futureKey: true,
+      service: 'S',
+      method: 'M',
+      call: 'unary',
+      request: { message: 'Req', fields: [field('x')] },
+    },
+    async: msg('c', 'orders.created', 'forward', {
+      responsibility: resp,
+      futureKey: 1,
+      channel: 'ch',
+      payload: [field('p')],
+    }),
+    data: {
+      id: 'c',
+      form: 'data',
+      responsibility: resp,
+      futureKey: 'x',
+      operation: 'read',
+      object: 'users',
+      condition: [field('id')],
+    },
+    generic: {
+      id: 'c',
+      form: 'generic',
+      responsibility: resp,
+      futureKey: null,
+      operation: 'op',
+      input: [field('i')],
+    },
+  };
+
+  /** The contract as it is without the places a reversal may write: the responsibility and every direction. */
+  const stripped = (c: Record<string, unknown>): unknown => {
+    const copy = structuredClone(c);
+    delete copy['responsibility'];
+    if (copy['form'] === 'async') delete copy['direction'];
+    if (copy['form'] === 'websocket') {
+      delete (copy['message'] as Record<string, unknown>)['direction'];
+      for (const r of (copy['replies'] as Record<string, unknown>[] | undefined) ?? []) {
+        delete r['direction'];
+      }
+    }
+    return copy;
+  };
+
+  describe.each(Object.keys(SIX))('form %s', (form) => {
+    const doc = docOf({ web: [SIX[form]!] });
+
+    it('turns the responsibility; nothing else but the directions of the form is written', () => {
+      const next = run(doc, (d) => reverse(d));
+      const [before, after] = [list(doc, 'web')[0]!, list(next, 'web')[0]!];
+      expect(after['responsibility']).toEqual(turned);
+      expect(bytes(stripped(after))).toBe(bytes(stripped(before)));
+      expect(Object.keys(after)).toEqual(Object.keys(before));
+      expect(after['futureKey']).toEqual(before['futureKey']);
+    });
+
+    it('twice gives the document back, as an equal value and as the same text', () => {
+      const once = run(doc, (d) => reverse(d));
+      expect(once).not.toEqual(doc);
+      const twice = run(once, (d) => reverse(d));
+      expect(twice).toEqual(doc);
+      expect(bytes(twice)).toBe(bytes(doc));
+    });
+  });
+
+  it('a WebSocket turns the first message and every reply, and nothing else', () => {
+    const next = run(docOf({ web: [SIX['websocket']!] }), (d) => reverse(d));
+    const c = list(next, 'web')[0]!;
+    expect((c['message'] as { direction: string }).direction).toBe('backward');
+    expect((c['replies'] as { direction: string }[]).map((r) => r.direction)).toEqual([
+      'forward',
+      'backward',
+      'forward',
+    ]);
+  });
+
+  it('a WebSocket without replies turns the message', () => {
+    const noReplies = structuredClone(SIX['websocket']!);
+    delete noReplies['replies'];
+    const next = run(docOf({ web: [noReplies] }), (d) => reverse(d));
+    expect(list(next, 'web')[0]!['message']).toMatchObject({ direction: 'backward' });
+    expect('replies' in list(next, 'web')[0]!).toBe(false);
+  });
+
+  it.each([
+    ['forward', 'backward'],
+    ['backward', 'forward'],
+  ])('an Async message %s becomes %s', (before, after) => {
+    const next = run(docOf({ web: [msg('c', 'M', before)] }), (d) => reverse(d));
+    expect(list(next, 'web')[0]!['direction']).toBe(after);
+  });
+
+  describe('responsibility', () => {
+    const turn = (responsibility: unknown) =>
+      list(
+        run(docOf({ web: [http('c', { responsibility })] }), (d) => reverse(d)),
+        'web',
+      )[0]!;
+
+    it('an absent key stays absent: {to} becomes {from} and {from} becomes {to}', () => {
+      expect(bytes(turn({ to: 'x' })['responsibility'])).toBe('{"from":"x"}');
+      expect(bytes(turn({ from: 'x' })['responsibility'])).toBe('{"to":"x"}');
+    });
+
+    it('both keys swap and keep their places; an empty text moves like any other', () => {
+      expect(bytes(turn({ from: 'a', to: 'b' })['responsibility'])).toBe('{"from":"b","to":"a"}');
+      expect(bytes(turn({ from: '', to: 'b' })['responsibility'])).toBe('{"from":"b","to":""}');
+    });
+
+    it('unknown keys of the responsibility stay where they are', () => {
+      expect(bytes(turn({ to: 'x', note: 1 })['responsibility'])).toBe('{"from":"x","note":1}');
+      expect(bytes(turn({ note: 1, from: 'x', more: 2 })['responsibility'])).toBe(
+        '{"note":1,"to":"x","more":2}',
+      );
+    });
+
+    it('no responsibility, an empty one and a damaged one are not written', () => {
+      const bare = list(
+        run(docOf({ web: [http('c')] }), (d) => reverse(d)),
+        'web',
+      )[0]!;
+      expect('responsibility' in bare).toBe(false);
+      expect(turn({})['responsibility']).toEqual({});
+      expect(turn('text')['responsibility']).toBe('text');
+      expect(turn(null)['responsibility']).toBeNull();
+    });
+  });
+
+  it('a mix: contracts of all forms turn, in their places; other edges and top-level keys stay', () => {
+    const mixed = Object.values(SIX).map((c, i) => ({ ...c, id: `c${i}` }));
+    const other = [http('o', { responsibility: resp }), msg('m', 'M', 'forward')];
+    const doc = deepFreeze({
+      ...emptyContractsFile('sch_1'),
+      futureTop: { a: 1 },
+      edges: { web: mixed, plain: other },
+    });
+    const next = run(doc, (d) => reverse(d));
+    expect(list(next, 'web').map((c) => c['id'])).toEqual(mixed.map((c) => c['id']));
+    expect(next.edges['plain']).toEqual(other);
+    expect(next['futureTop']).toEqual({ a: 1 });
+    expect(list(next, 'web').map((c) => (c['responsibility'] as unknown) ?? null)).toEqual(
+      mixed.map(() => turned),
+    );
+    const twice = run(next, (d) => reverse(d));
+    expect(bytes(twice)).toBe(bytes(doc));
+  });
+
+  it('an edge with no contracts: nothing changes and it is not an error', () => {
+    const doc = docOf({ plain: [http('o', { responsibility: resp })] });
+    expect(produceWithPatches(doc, (d) => reverse(d))[1]).toEqual([]);
+    expect(produceWithPatches(doc, (d) => reverse(d, 'out'))[1]).toEqual([]);
+    expect(produceWithPatches(docOf({}), (d) => reverse(d))[1]).toEqual([]);
+    const emptied = docOf({ web: [] });
+    expect(produceWithPatches(emptied, (d) => reverse(d))[1]).toEqual([]);
+    // an id that is a key of Object.prototype is not an entry of the document
+    const g: SchemaGraph = {
+      ...graph,
+      edges: [...graph.edges, edge('toString', 'http', 'order', 'billing')],
+    };
+    expect(
+      produceWithPatches(docOf({}), (d) => reverseEdgeContracts(d, g, { edgeId: 'toString' }))[1],
+    ).toEqual([]);
+  });
+
+  describe('messages of a queue', () => {
+    const copies = () =>
+      docOf({
+        out: [
+          msg('a', 'M', 'forward', { responsibility: { from: 'order' }, payload: [field('p')] }),
+        ],
+        in: [
+          msg('b', 'M', 'forward', { responsibility: { to: 'billing' }, payload: [field('p')] }),
+        ],
+        elsewhere: [msg('c', 'M', 'backward')],
+      });
+    /** The schema after the step: the edge `swapped` has its ends turned. */
+    const after = (swapped: string): SchemaGraph => ({
+      nodes: graph.nodes,
+      edges: graph.edges.map((e) => (e.id === swapped ? { ...e, from: e.to, to: e.from } : e)),
+    });
+    const groupsOf = (g: SchemaGraph, doc: ContractsFile) =>
+      ['orders', 'audit'].map((q) => queueMessages(g, doc, q));
+
+    it.each(['out', 'in', 'elsewhere'])(
+      'turning the edge %s leaves the group, the role and the shared content of every copy as they were',
+      (edgeId) => {
+        const before = copies();
+        const next = run(before, (d) => reverse(d, edgeId));
+        expect(next).not.toEqual(before);
+        expect(groupsOf(after(edgeId), next)).toEqual(groupsOf(graph, before));
+        const copy = list(before, edgeId)[0]!;
+        const turnedCopy = list(next, edgeId)[0]!;
+        expect(turnedCopy['direction']).not.toBe(copy['direction']);
+        expect(turnedCopy['payload']).toEqual(copy['payload']);
+        for (const other of ['out', 'in', 'elsewhere'].filter((e) => e !== edgeId)) {
+          expect(next.edges[other]).toEqual(before.edges[other]);
+        }
+      },
+    );
+
+    it('the role is the same before and after, read straight from the direction and the queue end', () => {
+      const e = graph.edges.find((x) => x.id === 'out')!;
+      const turnedEdge = after('out').edges.find((x) => x.id === 'out')!;
+      const next = run(copies(), (d) => reverse(d, 'out'));
+      const [dBefore, dAfter] = [
+        list(copies(), 'out')[0]!['direction'],
+        list(next, 'out')[0]!['direction'],
+      ] as ['forward' | 'backward', 'forward' | 'backward'];
+      expect(queueRole(dAfter, queueEndOf(after('out'), turnedEdge)!)).toBe(
+        queueRole(dBefore, queueEndOf(graph, e)!),
+      );
+    });
+  });
+
+  describe('refusals leave the draft untouched', () => {
+    const known = [
+      http('a', { responsibility: resp }),
+      msg('b', 'M', 'forward', { responsibility: resp }),
+      SIX['websocket']!,
+    ];
+
+    it('a contract of an unknown form refuses the whole step, even after known ones that would turn', () => {
+      const doc = docOf({
+        web: [
+          ...known.map((c, i) => ({ ...c, id: `k${i}` })),
+          { id: 'u', form: 'mqtt', direction: 'forward' },
+        ],
+      });
+      expectRejected(doc, 'unknown_form', (d) => reverse(d));
+    });
+
+    it('an unknown form as the first contract and as the only one', () => {
+      expectRejected(docOf({ web: [{ id: 'u', form: 'mqtt' }, ...known] }), 'unknown_form', (d) =>
+        reverse(d),
+      );
+      expectRejected(
+        docOf({ web: [{ id: 'u', form: '', responsibility: resp }] }),
+        'unknown_form',
+        (d) => reverse(d),
+      );
+    });
+
+    it('a form that is a key of Object.prototype is unknown, not found in a table by inheritance', () => {
+      expectRejected(
+        docOf({ web: [http('a', { responsibility: resp }), { id: 'u', form: 'toString' }] }),
+        'unknown_form',
+        (d) => reverse(d),
+      );
+    });
+
+    it('an edge that is not in the schema is not_found, with contracts in the document or without', () => {
+      expectRejected(docOf({ ghost: [http('a', { responsibility: resp })] }), 'not_found', (d) =>
+        reverse(d, 'ghost'),
+      );
+      expectRejected(docOf({}), 'not_found', (d) => reverse(d, 'nope'));
+    });
+
+    it('the schema is read only: the frozen graph is not written, and the step does not need it to be a draft', () => {
+      run(docOf({ web: [http('a', { responsibility: resp })] }), (d) => reverse(d));
+      expect(Object.isFrozen(graph.edges[5])).toBe(true);
+    });
+
+    it('an unknown form on another edge does not block this one', () => {
+      const doc = docOf({
+        web: [http('a', { responsibility: resp })],
+        plain: [{ id: 'u', form: 'mqtt' }],
+      });
+      const next = run(doc, (d) => reverse(d));
+      expect(list(next, 'web')[0]!['responsibility']).toEqual(turned);
+      expect(next.edges['plain']).toEqual(doc.edges['plain']);
+    });
+  });
+
+  describe('a contract of a known form that does not read', () => {
+    it('is not refused: the keys that are there turn, a value that is not a direction stays, the rest is not written', () => {
+      const damaged = [
+        msg('a', 'M', 'sideways', { responsibility: resp }),
+        {
+          id: 'b',
+          form: 'websocket',
+          responsibility: resp,
+          message: 'text',
+          replies: [1, null, { direction: 'x' }],
+        },
+        { id: 'c', form: 'http', responsibility: { to: 'x' } },
+      ];
+      const doc = docOf({ web: damaged });
+      const next = run(doc, (d) => reverse(d));
+      const out = list(next, 'web');
+      expect(out[0]).toEqual({ ...damaged[0], responsibility: turned });
+      expect(out[1]).toEqual({ ...damaged[1], responsibility: turned });
+      expect(out[2]).toEqual({ id: 'c', form: 'http', responsibility: { from: 'x' } });
+      expect(bytes(run(next, (d) => reverse(d)))).toBe(bytes(doc));
+    });
+  });
+
+  describe('an entry without a string form refuses the whole step (Q2)', () => {
+    const good = [http('a', { responsibility: resp }), msg('b', 'M', 'forward')];
+
+    it.each([
+      ['null', null],
+      ['a text', 'text'],
+      ['a list', [1]],
+      ['a number', 3],
+      ['an object without form', { id: 'd', responsibility: resp, direction: 'forward' }],
+      ['an object with form null', { id: 'd', form: null, responsibility: resp }],
+      ['an object with a form that is not a text', { id: 'd', form: 1, responsibility: resp }],
+    ])('%s, after contracts that would turn and before them', (_name, entry) => {
+      expectRejected(docOf({ web: [...good, entry] }), 'unknown_form', (d) => reverse(d));
+      expectRejected(docOf({ web: [entry, ...good] }), 'unknown_form', (d) => reverse(d));
+    });
+
+    it('on another edge it does not block this one', () => {
+      const doc = docOf({ web: good, plain: [null] });
+      const next = run(doc, (d) => reverse(d));
+      expect(next.edges['plain']).toEqual([null]);
+      expect(list(next, 'web')[0]!['responsibility']).toEqual(turned);
+    });
   });
 });
