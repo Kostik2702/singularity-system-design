@@ -79,10 +79,13 @@ export function ContractsBranch(props: ContractsBranchProps) {
   useEffect(() => {
     let mounted = true;
     let release: (() => void) | null = null;
-    void import('../../contracts').then((module) => {
-      release = () => module.flushContractDrafts('release');
-      if (mounted) unsavedWork.setDraftFlusher((request) => module.flushContractDrafts(request));
-    });
+    // A chunk that failed to load leaves no flusher: there is no draft in a feature that never started.
+    void import('../../contracts')
+      .then((module) => {
+        release = () => module.flushContractDrafts('release');
+        if (mounted) unsavedWork.setDraftFlusher((request) => module.flushContractDrafts(request));
+      })
+      .catch(() => undefined);
     return () => {
       mounted = false;
       // a hold that the unmounted view can no longer be released from would stay on for the next one
