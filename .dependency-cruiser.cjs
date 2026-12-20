@@ -6,14 +6,14 @@
  */
 
 /** Правило: слой `layer` может импортировать из проекта только `allowed` (и себя). */
-const onlyLayers = (layer, allowed) => ({
+const onlyLayers = (layer, allowed, exempt = []) => ({
   name: `layer-${layer}-allowed-imports`,
   severity: 'error',
   comment: `src/${layer} импортирует из проекта только: ${allowed.join(', ') || 'ничего'} (docs/process.md §2)`,
   from: { path: `^src/${layer}/` },
   to: {
     path: '^src/',
-    pathNot: [`^src/${layer}/`, ...allowed.map((a) => `^src/${a}/`)],
+    pathNot: [`^src/${layer}/`, ...allowed.map((a) => `^src/${a}/`), ...exempt],
   },
 });
 
@@ -64,6 +64,8 @@ const featureOnlyThroughIndex = ({ name, comment, from, allowed }) => ({
     ],
   },
 });
+
+const EXPORT_LABELS_FIXTURE = '^src/export/contracts/labels\\.fixture\\.ts$';
 
 /** @type {import('dependency-cruiser').IConfiguration} */
 module.exports = {
@@ -152,18 +154,34 @@ module.exports = {
       ],
       ['^src/storage/testing/'],
     ),
-    onlyEntryPoints('export', [
-      '^src/export/image/index\\.ts$',
-      '^src/export/markdown/index\\.ts$',
-      '^src/export/contracts/index\\.ts$',
-    ]),
+    onlyEntryPoints(
+      'export',
+      [
+        '^src/export/image/index\\.ts$',
+        '^src/export/markdown/index\\.ts$',
+        '^src/export/contracts/index\\.ts$',
+      ],
+      [EXPORT_LABELS_FIXTURE],
+    ),
+    {
+      // SSD-550: тест ключей локалей берёт список ключей ContractsMarkdownLabels из эталона экспорта, а не
+      // держит его литералом. Исключение узкое: обе общие проверки (layer-i18n-allowed-imports и
+      // export-only-through-entry-points) пропускают только этот файл, а кто его может импортировать, решает
+      // это правило: тесты src/i18n и сам src/export.
+      name: 'export-labels-fixture-only-from-i18n-tests',
+      severity: 'error',
+      comment:
+        'src/export/contracts/labels.fixture.ts - тестовые данные: импорт разрешён только из тестов src/i18n (*.test.ts(x)) и из самого src/export (SSD-550).',
+      from: { path: '^src/', pathNot: ['^src/export/', '^src/i18n/.*\\.test\\.tsx?$'] },
+      to: { path: EXPORT_LABELS_FIXTURE },
+    },
     onlyForTests('model-fixtures-only-for-tests', '^src/model/fixtures'),
     onlyForTests('storage-testing-only-for-tests', '^src/storage/testing/'),
     onlyLayers('storage', ['model']),
     onlyLayers('export', ['model']),
     onlyLayers('editor', ['model', 'storage']),
     onlyLayers('ui', []),
-    onlyLayers('i18n', []),
+    onlyLayers('i18n', [], [EXPORT_LABELS_FIXTURE]),
     onlyLayers('canvas', ['model', 'editor', 'ui', 'i18n']),
     {
       name: 'layer-features-not-app',

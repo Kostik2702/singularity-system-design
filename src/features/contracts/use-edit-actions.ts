@@ -6,7 +6,6 @@ import {
   duplicateMessageIds,
   queueMessages,
   queueRole,
-  usageCount,
   type EdgeEndKey,
   type QueueMessageGroup,
 } from '../../model/contracts';
@@ -53,9 +52,20 @@ export function useEditActions(
     if (!result.ok) announce(t('editFailed'));
     return result.ok;
   };
-  const sizeOf = (edgeId: string, contractId: string): number => {
+  const sizeIn = (
+    groups: readonly QueueMessageGroup[] | null | undefined,
+    edgeId: string,
+    contractId: string,
+  ): number =>
+    groups?.find((g) => g.copies.some((c) => c.edgeId === edgeId && c.contractId === contractId))
+      ?.copies.length ?? 0;
+  // Размер до команды берётся из среза экрана (группы уже посчитаны), после - одним `queueMessages` на команду.
+  const sizeBefore = (edgeId: string, contractId: string): number =>
+    sizeIn(slice.queue?.groups, edgeId, contractId);
+  const sizeAfter = (edgeId: string, contractId: string): number => {
     const { schema, contracts } = state();
-    return contracts.kind === 'ready' ? usageCount(schema, contracts.doc, edgeId, contractId) : 0;
+    if (slice.queue === null || contracts.kind !== 'ready') return 0;
+    return sizeIn(queueMessages(schema, contracts.doc, slice.queue.id), edgeId, contractId);
   };
   const undo = (): AnnouncementAction => ({ label: t('undo'), run: () => state().undo() });
   const announceMerged = (grew: number) => announce(t('queue.merged', { count: grew }), undo());
@@ -67,10 +77,10 @@ export function useEditActions(
     contractId: string,
   ): boolean => {
     const counting = edge.queueEnd !== null;
-    const before = counting ? sizeOf(edge.id, contractId) : 0;
+    const before = counting ? sizeBefore(edge.id, contractId) : 0;
     if (!run(command)) return false;
     if (counting) {
-      const after = sizeOf(edge.id, contractId);
+      const after = sizeAfter(edge.id, contractId);
       if (after > before && before > 0) announceMerged(after - before);
     }
     return true;
@@ -88,7 +98,18 @@ export function useEditActions(
 
   // Команды живут дольше одной отрисовки (поля держат их в ячейках под `memo` и в сбрасывателях черновиков),
   // поэтому берут замыкания последней фиксации, а не той отрисовки, в которой созданы.
-  const api = { run, runCounting, sizeOf, docOf, announce, announceMerged, t, setJoinedId, slice };
+  const api = {
+    run,
+    runCounting,
+    sizeBefore,
+    sizeAfter,
+    docOf,
+    announce,
+    announceMerged,
+    t,
+    setJoinedId,
+    slice,
+  };
   const latest = useRef(api);
   useLayoutEffect(() => {
     latest.current = api;
@@ -119,7 +140,7 @@ export function useEditActions(
       fixMessage: (path, value) => {
         const now = latest.current;
         now.setJoinedId(null);
-        const before = now.sizeOf(edgeId, contractId);
+        const before = now.sizeBefore(edgeId, contractId);
         if (!now.run({ type: 'setContractValue', ...ids, path, value })) return;
         const afterSet = now.docOf();
         if (!now.run({ type: 'joinQueueMessage', ...ids })) return;
@@ -128,7 +149,7 @@ export function useEditActions(
           now.announce(now.t('queue.joined'));
           return;
         }
-        const after = now.sizeOf(edgeId, contractId);
+        const after = now.sizeAfter(edgeId, contractId);
         if (after > before && before > 0) now.announceMerged(after - before);
       },
     };

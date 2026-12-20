@@ -1,0 +1,72 @@
+import { renderHook } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import type { Contract } from '../../model';
+import { queueMessages } from '../../model/contracts';
+import { createContractsSliceSnapshot } from './slice';
+import { edge, newStore, node } from './test-support';
+import { useEditActions } from './use-edit-actions';
+
+vi.mock('../../model/contracts', async (original) => {
+  const real = await original<typeof import('../../model/contracts')>();
+  return { ...real, queueMessages: vi.fn(real.queueMessages) };
+});
+
+const message = (id: string, description: string): Contract =>
+  ({
+    id,
+    form: 'async',
+    name: 'OrderCreated',
+    channel: 'orders',
+    direction: 'forward',
+    description,
+  }) as Contract;
+
+function setup(e1: Contract[], e2: Contract[]) {
+  const store = newStore(
+    [node('s1', 'service'), node('q', 'queue'), node('s2', 'service')],
+    [edge('e1', 'async', 's1', 'q'), edge('e2', 'async', 'q', 's2')],
+    { e1, e2 },
+  );
+  const slice = createContractsSliceSnapshot(store, { kind: 'edge', edgeId: 'e1' })();
+  const announce = vi.fn();
+  const { result } = renderHook(() =>
+    useEditActions(
+      store,
+      slice,
+      (key, options) => `${key}:${String(options?.['count'] ?? '')}`,
+      announce,
+    ),
+  );
+  vi.mocked(queueMessages).mockClear();
+  return { store, result, announce };
+}
+
+describe('SSD-550: размер группы сообщений очереди - один queueMessages на команду', () => {
+  it('правка поля, сливающая группы: один вызов и объявление слияния', () => {
+    const { result, announce } = setup([message('m1', 'Order created')], [message('m2', 'Order')]);
+    result.current.commandsFor('e1', 'm1').set(['description'], 'Order');
+    expect(vi.mocked(queueMessages)).toHaveBeenCalledTimes(1);
+    expect(announce).toHaveBeenCalledTimes(1);
+    expect(announce.mock.calls[0]![0]).toBe('queue.merged:1');
+  });
+
+  it('правка без слияния: один вызов и без объявления', () => {
+    const { result, announce } = setup([message('m1', 'Order created')], [message('m2', 'Order')]);
+    result.current.commandsFor('e1', 'm1').set(['description'], 'Other');
+    expect(vi.mocked(queueMessages)).toHaveBeenCalledTimes(1);
+    expect(announce).not.toHaveBeenCalled();
+  });
+
+  it('связь без очереди: ни одного вызова', () => {
+    const store = newStore(
+      [node('s1', 'service'), node('s2', 'service')],
+      [edge('e1', 'http', 's1', 's2')],
+      { e1: [{ id: 'h1', form: 'http', method: 'GET', path: '/a' } as unknown as Contract] },
+    );
+    const slice = createContractsSliceSnapshot(store, { kind: 'edge', edgeId: 'e1' })();
+    const { result } = renderHook(() => useEditActions(store, slice, (k) => k, vi.fn()));
+    vi.mocked(queueMessages).mockClear();
+    result.current.commandsFor('e1', 'h1').set(['description'], 'x');
+    expect(vi.mocked(queueMessages)).not.toHaveBeenCalled();
+  });
+});
