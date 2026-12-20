@@ -2,17 +2,19 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import type { ContractCommand, EditorStore } from '../../editor';
 import { ID_PREFIX, formOfEdgeType, newId } from '../../model';
 import {
+  contractsOf,
   duplicateMessageIds,
+  queueMessages,
   queueRole,
   usageCount,
   type EdgeEndKey,
   type QueueMessageGroup,
 } from '../../model/contracts';
-import { CONTRACT_FORMS } from '../../model/contracts/forms';
+import { CONTRACT_FORMS, readEdgeContracts } from '../../model/contracts/forms';
 import type { EditCommands, EditData } from './edit-context';
 import { firstControlKey } from './contract-editor';
 import type { Raw } from './edit-support';
-import type { ListRow } from './rows';
+import { isDuplicateIdRead, type ListRow } from './rows';
 import type { ContractsSlice, SliceEdge } from './slice';
 import type { AnnouncementAction } from './use-announcer';
 import type { T } from './use-t';
@@ -211,7 +213,31 @@ export function useEditActions(
       run({ type: 'moveContract', edgeId: edge.id, contractId, to });
     },
     pickable(edge) {
-      return (slice.queue?.groups ?? []).filter(
+      const { schema, contracts } = state();
+      // Группы строятся по файлу без повторов id: «Добавить сообщение» копирует запись по `edgeId`+`contractId`,
+      // то есть первую с этим id, поэтому повтор в окне показал бы одно, а скопировал другое (SSD-680).
+      const groups =
+        slice.queue === null || contracts.kind !== 'ready'
+          ? []
+          : queueMessages(
+              schema,
+              {
+                ...contracts.doc,
+                edges: Object.fromEntries(
+                  Object.keys(contracts.doc.edges).map((edgeId) => {
+                    const reads = readEdgeContracts(contracts.doc, edgeId);
+                    return [
+                      edgeId,
+                      contractsOf(contracts.doc, edgeId).filter(
+                        (_, i) => !isDuplicateIdRead(reads[i]!),
+                      ),
+                    ];
+                  }),
+                ),
+              },
+              slice.queue.id,
+            );
+      return groups.filter(
         (g) => g.key.name.trim() !== '' && g.copies.some((c) => c.edgeId !== edge.id),
       );
     },

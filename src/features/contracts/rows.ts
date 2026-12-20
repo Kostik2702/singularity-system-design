@@ -108,6 +108,11 @@ export function isAddressable(row: ListRow): boolean {
   return !row.duplicateId && hasOwnId(row.read);
 }
 
+/** Чтение - повтор id: вторая и далее запись связи с тем же id (`duplicate_id`, SSD-674). */
+export function isDuplicateIdRead(read: ContractRead): boolean {
+  return !read.known && read.reason === 'duplicate_id';
+}
+
 /**
  * Ключ строки списка одной связи. У строки с id - `связь/id`; у строки без id (id контракта для неё только синтетический
  * `#N`, который может совпасть с настоящим id другой строки) - `связь#индекс`: в позиции после id связи там «#», а у

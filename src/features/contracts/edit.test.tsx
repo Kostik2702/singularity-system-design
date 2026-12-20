@@ -1352,3 +1352,33 @@ describe('SSD-674: строка-повтор id не адресует перву
     expect(JSON.stringify(docOf(store))).toBe(before);
   });
 });
+
+describe('SSD-680: окно «Добавить сообщение» не предлагает повтор id и копирует показанную запись', () => {
+  const open = async (store: EditorStore) => {
+    const user = userEvent.setup();
+    mount(store, sel);
+    await user.click(await screen.findByRole('button', { name: 'Add message' }));
+    return { user, dialog: await screen.findByRole('dialog') };
+  };
+
+  it('повтор id (другое имя) не показан; выбор первой записи копирует её', async () => {
+    const store = queueStore(
+      [],
+      [message('x', 'Alpha', { channel: 'a' }), message('x', 'Beta', { channel: 'b' })],
+    );
+    const { user, dialog } = await open(store);
+    expect(within(dialog).queryByRole('radio', { name: /Beta/ })).toBeNull();
+    await user.click(within(dialog).getByRole('radio', { name: /Alpha/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Add' }));
+    expect(list(store, 'e1')[0]).toMatchObject({ name: 'Alpha', channel: 'a' });
+  });
+
+  it('записи с разными id и тем же именем-каналом, но другим содержимым, по-прежнему две группы', async () => {
+    const store = queueStore(
+      [],
+      [message('x', 'Same', { note: '1' }), message('y', 'Same', { note: '2' })],
+    );
+    const { dialog } = await open(store);
+    expect(within(dialog).getAllByRole('radio', { name: /Same/ })).toHaveLength(2);
+  });
+});
