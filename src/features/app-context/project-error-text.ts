@@ -36,6 +36,13 @@ export function projectErrorText(
     case 'newer_version':
       return t('errors.fileTooNew', { path });
     case 'contracts_path_conflict':
+      if (error.clash === 'contracts' && error.ownerName && error.ownerFile)
+        return t('errors.contractsPathConflictContracts', {
+          path,
+          owner: error.ownerName,
+          // the file name without the folder, as the blocked panel shows it
+          file: error.ownerFile.split('/').pop(),
+        });
       return error.ownerName
         ? t('errors.contractsPathConflict', { path, owner: error.ownerName })
         : t('errors.contractsPathConflictNoOwner', { path });

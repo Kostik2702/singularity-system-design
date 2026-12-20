@@ -217,6 +217,7 @@
     "readFailed": "Check that the file is in place and readable. File: {{path}}",
     "writeFailed": "Check that the folder is writable and try again. File: {{path}}",
     "contractsPathConflict": "The path {{path}} is taken by the file of the schema “{{owner}}”. Rename the file of one of the schemas by hand and open the project again.",
+    "contractsPathConflictContracts": "The path {{path}} is the contracts file of the schema “{{owner}}” ({{file}}). Two schemas cannot share one contracts file. Rename the file of one of the schemas by hand and open the project again.",
     "contractsPathConflictNoOwner": "The path {{path}} is taken by the file of another schema. Rename the file of one of the schemas by hand and open the project again.",
     "contractsSchemaMismatch": "The file {{path}} was written for another schema. The schema files seem to have been swapped by hand.",
     "fileCorrupted": "The file is damaged. Restore it from a copy or delete it. Path: {{path}}",

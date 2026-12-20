@@ -130,6 +130,61 @@ describe('contracts codes', () => {
     },
   );
 
+  describe('clash: contracts', () => {
+    const tf = ((key: string, o?: { path?: string; owner?: string; file?: string }) =>
+      `${key}|${o?.path}|${o?.owner}|${o?.file}`) as unknown as TFunction;
+    const base = {
+      code: 'contracts_path_conflict',
+      path: PATH,
+      ownerName: 'Payments',
+    } as const;
+
+    it.each(['read', 'write'] as const)('own text with the file name only, phase %s', (phase) => {
+      expect(
+        projectErrorText(
+          tf,
+          { ...base, clash: 'contracts', ownerFile: 'schemas/sub/pay.json' },
+          phase,
+        ),
+      ).toBe(`errors.contractsPathConflictContracts|${PATH}|Payments|pay.json`);
+    });
+
+    it('clash without ownerFile keeps the owner text', () => {
+      expect(projectErrorText(tf, { ...base, clash: 'contracts' }, 'write')).toBe(
+        `errors.contractsPathConflict|${PATH}|Payments|undefined`,
+      );
+    });
+
+    it('an ordinary conflict keeps the owner text', () => {
+      expect(projectErrorText(tf, { ...base, ownerFile: 'schemas/pay.json' }, 'write')).toBe(
+        `errors.contractsPathConflict|${PATH}|Payments|undefined`,
+      );
+    });
+
+    it('without ownerName the no-owner text', () => {
+      expect(
+        projectErrorText(
+          tf,
+          { code: 'contracts_path_conflict', path: PATH, clash: 'contracts', ownerFile: 'a.json' },
+          'write',
+        ),
+      ).toBe(`errors.contractsPathConflictNoOwner|${PATH}|undefined|undefined`);
+    });
+
+    it('real texts in en, ru, uk carry the owner and the file', () => {
+      initI18n('en');
+      const err = { ...base, clash: 'contracts', ownerFile: 'schemas/pay.json' } as const;
+      for (const lang of ['en', 'ru', 'uk'] as const) {
+        setLanguage(lang);
+        const out = projectErrorText(i18n.t as TFunction, err, 'write');
+        expect(out, lang).toContain(PATH);
+        expect(out, lang).toContain('Payments');
+        expect(out, lang).toContain('(pay.json)');
+        expect(out, lang).not.toMatch(/undefined|\{\{|schemas\//);
+      }
+    });
+  });
+
   // Runs after the test, also when it fails halfway; the canary below sees a language left behind.
   afterEach(() => setLanguage('en'));
 
