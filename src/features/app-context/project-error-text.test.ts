@@ -95,6 +95,15 @@ describe('contracts codes', () => {
     },
   );
 
+  it.each(['read', 'write'] as const)(
+    'contracts_path_conflict without ownerName uses the no-owner text, phase %s',
+    (phase) => {
+      expect(projectErrorText(to, { code: 'contracts_path_conflict', path: PATH }, phase)).toBe(
+        `errors.contractsPathConflictNoOwner|${PATH}|undefined`,
+      );
+    },
+  );
+
   it.each(['read', 'write'] as const)('schema_mismatch has its own text, phase %s', (phase) => {
     expect(
       projectErrorText(to, { code: 'schema_mismatch', path: PATH, schemaId: 's2' }, phase),
@@ -114,27 +123,37 @@ describe('contracts codes', () => {
 
   it('real texts: en and ru, not the folder advice, no placeholders left', () => {
     initI18n('en');
-    const conflict = {
-      code: 'contracts_path_conflict',
-      path: PATH2,
-      ownerName: 'Payments',
-    } as const;
-    const mismatch = { code: 'schema_mismatch', path: PATH2, schemaId: 'x' } as const;
-    setLanguage('en');
-    expect(projectErrorText(i18n.t as TFunction, conflict, 'write')).toBe(
-      `The path ${PATH2} is taken by the file of the schema “Payments”. Rename the file of one of the schemas by hand and open the project again.`,
-    );
-    expect(projectErrorText(i18n.t as TFunction, mismatch, 'write')).toBe(
-      `The file ${PATH2} was written for another schema. The schema files seem to have been swapped by hand.`,
-    );
-    setLanguage('ru');
-    expect(projectErrorText(i18n.t as TFunction, conflict, 'write')).toBe(
-      `Путь ${PATH2} занят файлом схемы «Payments». Переименуйте файл одной из схем вручную и откройте проект снова.`,
-    );
-    expect(projectErrorText(i18n.t as TFunction, mismatch, 'write')).toBe(
-      `Файл ${PATH2} записан для другой схемы. Похоже, файлы схем переставили вручную.`,
-    );
-    setLanguage('en');
+    try {
+      const conflict = {
+        code: 'contracts_path_conflict',
+        path: PATH2,
+        ownerName: 'Payments',
+      } as const;
+      const mismatch = { code: 'schema_mismatch', path: PATH2, schemaId: 'x' } as const;
+      setLanguage('en');
+      expect(projectErrorText(i18n.t as TFunction, conflict, 'write')).toBe(
+        `The path ${PATH2} is taken by the file of the schema “Payments”. Rename the file of one of the schemas by hand and open the project again.`,
+      );
+      expect(projectErrorText(i18n.t as TFunction, mismatch, 'write')).toBe(
+        `The file ${PATH2} was written for another schema. The schema files seem to have been swapped by hand.`,
+      );
+      setLanguage('ru');
+      expect(projectErrorText(i18n.t as TFunction, conflict, 'write')).toBe(
+        `Путь ${PATH2} занят файлом схемы «Payments». Переименуйте файл одной из схем вручную и откройте проект снова.`,
+      );
+      expect(projectErrorText(i18n.t as TFunction, mismatch, 'write')).toBe(
+        `Файл ${PATH2} записан для другой схемы. Похоже, файлы схем переставили вручную.`,
+      );
+      const noOwner = { code: 'contracts_path_conflict', path: PATH2 } as const;
+      for (const lang of ['en', 'ru', 'uk'] as const) {
+        setLanguage(lang);
+        const out = projectErrorText(i18n.t as TFunction, noOwner, 'write');
+        expect(out, lang).toContain(PATH2);
+        expect(out, lang).not.toMatch(/[«»“”]|undefined|\{\{/);
+      }
+    } finally {
+      setLanguage('en');
+    }
   });
 });
 

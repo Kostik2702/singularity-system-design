@@ -36,7 +36,9 @@ export function projectErrorText(
     case 'newer_version':
       return t('errors.fileTooNew', { path });
     case 'contracts_path_conflict':
-      return t('errors.contractsPathConflict', { path, owner: error.ownerName ?? '' });
+      return error.ownerName
+        ? t('errors.contractsPathConflict', { path, owner: error.ownerName })
+        : t('errors.contractsPathConflictNoOwner', { path });
     case 'schema_mismatch':
       return t('errors.contractsSchemaMismatch', { path });
     default:
