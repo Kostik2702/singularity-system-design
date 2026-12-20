@@ -180,6 +180,24 @@ describe('contractsBlockOf: every error of loadContracts is one reason of a bloc
     });
   });
 
+  it('contracts_path_conflict: two schemas with one name, the id of the error names the real owner', () => {
+    const twins = {
+      dir: '/p',
+      manifest: {
+        schemas: [
+          { id: 'sch_first', name: 'Twin', file: 'schemas/first.json' },
+          { id: 'sch_second', name: 'Twin', file: 'schemas/a.contracts.json' },
+        ],
+      },
+    } as unknown as Project;
+    expect(
+      contractsBlockOf(
+        { code: 'contracts_path_conflict', path: PATH, ownerName: 'Twin', ownerId: 'sch_second' },
+        twins,
+      ),
+    ).toEqual({ code: 'conflict', path: PATH, ownerId: 'sch_second' });
+  });
+
   it('corrupt carries a code of the first error, never the message of the engine', () => {
     const formatErrors = [
       { code: 'invalid_json', line: 7, message: 'Unexpected token } in JSON at position 41' },

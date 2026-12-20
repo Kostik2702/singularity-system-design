@@ -70,9 +70,9 @@ const notWritten = (error: ProjectError, aside: string | null = null): Contracts
 });
 
 /** The schema whose file is this path. */
-function ownerOfPath(project: Project, file: string): string | undefined {
+function ownerOfPath(project: Project, file: string): { id: string; name: string } | undefined {
   const wanted = pathKey(file);
-  return project.manifest.schemas.find((entry) => pathKey(entry.file) === wanted)?.name;
+  return project.manifest.schemas.find((entry) => pathKey(entry.file) === wanted);
 }
 
 interface Place {
@@ -95,8 +95,15 @@ function placeOf(
   const entry = project.manifest.schemas[located.value.index]!;
   const file = contractsFileOf(entry.file);
   const path = adapter.join(project.dir, file);
-  const ownerName = ownerOfPath(project, file);
-  if (ownerName !== undefined) return fail({ code: 'contracts_path_conflict', path, ownerName });
+  const owner = ownerOfPath(project, file);
+  if (owner !== undefined) {
+    return fail({
+      code: 'contracts_path_conflict',
+      path,
+      ownerName: owner.name,
+      ownerId: owner.id,
+    });
+  }
   return ok({ file, path });
 }
 

@@ -271,10 +271,25 @@ describe('loadContracts', () => {
           code: 'contracts_path_conflict',
           path: cPath,
           ownerName: 'Other',
+          ownerId: 'sch_other',
         });
         expect(storage.log).toEqual([]);
       },
     );
+
+    it('two schemas with one name: ownerId is the id of the one that holds the file', async () => {
+      const { storage, project, schema } = await setup();
+      const crowded = withSchemas(project, [
+        ...project.manifest.schemas,
+        { id: 'sch_twin1', file: 'schemas/t1.json', name: 'Twin' },
+        { id: 'sch_twin2', file: 'schemas/orders.contracts.json', name: 'Twin' },
+      ]);
+      expect(errorOf(await loadContracts(storage, crowded, schema.id))).toMatchObject({
+        code: 'contracts_path_conflict',
+        ownerName: 'Twin',
+        ownerId: 'sch_twin2',
+      });
+    });
 
     it('another schema has the file named with the other Unicode form (NFD against NFC)', async () => {
       const { storage, project } = await setup();

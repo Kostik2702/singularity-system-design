@@ -85,6 +85,9 @@ function corruptReasonOf(
 export function contractsBlockOf(error: ProjectError, project: Project): ContractsBlock {
   switch (error.code) {
     case 'contracts_path_conflict': {
+      if (error.ownerId !== undefined)
+        return { code: 'conflict', path: error.path, ownerId: error.ownerId };
+      // an error without the id: the name is the only key, and it is not unique
       const owner = project.manifest.schemas.find((entry) => entry.name === error.ownerName);
       return { code: 'conflict', path: error.path, ownerId: owner?.id ?? error.ownerName ?? '' };
     }

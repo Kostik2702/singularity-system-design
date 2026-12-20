@@ -49,6 +49,8 @@ export interface ProjectError {
   schemaId?: string;
   /** For `contracts_path_conflict`: the name of the schema whose file the contracts path is. */
   ownerName?: string;
+  /** For `contracts_path_conflict`: the id of that schema (names of schemas are not unique in a project). */
+  ownerId?: string;
 }
 
 export type ProjectResult<T> = { ok: true; value: T } | { ok: false; error: ProjectError };
