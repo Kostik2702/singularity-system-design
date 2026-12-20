@@ -1017,3 +1017,77 @@ describe('SSD-559: дефекты редактора из CT-T5', () => {
     expect(screen.getByRole('group', { name: /Role/ })).toBeTruthy();
   });
 });
+
+describe('SSD-659: «Вверх»/«Вниз» переставляет строку с id через соседнюю строку без id', () => {
+  const store3 = (records: unknown[]) =>
+    newStore(
+      [node('a', 'client', 'A'), node('b', 'service', 'B')],
+      [edge('e1', 'http', 'a', 'b')],
+      { e1: records as Contract[] },
+    );
+  const shape = (s: EditorStore) =>
+    list(s).map((c) => (c === null || typeof c !== 'object' ? c : (c['id'] ?? 'obj-no-id')));
+  const press = async (
+    user: ReturnType<typeof userEvent.setup>,
+    at: number,
+    name: 'Move up' | 'Move down',
+  ) => {
+    const rows = await screen.findAllByTestId('contract-row');
+    await user.click(within(rows[at]!).getByRole('button', { name }));
+  };
+
+  it('[null, c1, c2]: «Вверх» на c1 -> [c1, null, c2], одна команда, Undo возвращает', async () => {
+    const user = userEvent.setup();
+    const store = store3([null, http('c1'), http('c2')]);
+    mount(store, sel);
+    const before = JSON.stringify(docOf(store));
+    await press(user, 1, 'Move up');
+    expect(shape(store)).toEqual(['c1', null, 'c2']);
+    expect(store.getState().canUndo).toBe(true);
+    act(() => store.getState().undo());
+    expect(JSON.stringify(docOf(store))).toBe(before);
+    expect(store.getState().canUndo).toBe(false);
+  });
+
+  it('[c1, 0, c2]: «Вниз» на c1 -> [0, c1, c2]', async () => {
+    const user = userEvent.setup();
+    const store = store3([http('c1'), 0, http('c2')]);
+    mount(store, sel);
+    await press(user, 0, 'Move down');
+    expect(shape(store)).toEqual([0, 'c1', 'c2']);
+  });
+
+  it('[c1, 0, c2]: «Вверх» на c2 -> [c1, c2, 0]', async () => {
+    const user = userEvent.setup();
+    const store = store3([http('c1'), 0, http('c2')]);
+    mount(store, sel);
+    await press(user, 2, 'Move up');
+    expect(shape(store)).toEqual(['c1', 'c2', 0]);
+  });
+
+  it('[c1, {без id}, c2]: «Вниз» на c1 - объект без id цел и сохраняет данные', async () => {
+    const user = userEvent.setup();
+    const bare = { kind: 'http', method: 'GET', path: '/noid' };
+    const store = store3([http('c1'), bare, http('c2')]);
+    mount(store, sel);
+    await press(user, 0, 'Move down');
+    expect(shape(store)).toEqual(['obj-no-id', 'c1', 'c2']);
+    expect(list(store)[0]).toEqual(bare);
+  });
+
+  it('[null, c1, c2]: «Вниз» на c1 по-прежнему меняет c1 и c2 (обычный сосед)', async () => {
+    const user = userEvent.setup();
+    const store = store3([null, http('c1'), http('c2')]);
+    mount(store, sel);
+    await press(user, 1, 'Move down');
+    expect(shape(store)).toEqual([null, 'c2', 'c1']);
+  });
+
+  it('у строки без id кнопок по-прежнему нет, c1/c2 без строк без id - как прежде', async () => {
+    const user = userEvent.setup();
+    const store = store3([http('c1'), http('c2')]);
+    mount(store, sel);
+    await press(user, 0, 'Move down');
+    expect(shape(store)).toEqual(['c2', 'c1']);
+  });
+});

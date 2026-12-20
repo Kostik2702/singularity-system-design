@@ -324,10 +324,13 @@ function LoadedScreen({
   const moveRow = (r: ListRow, group: ListGroup, delta: -1 | 1) => {
     const edge = rowEdge(r)!;
     const neighbour = group.rows[group.rows.indexOf(r) + delta];
-    if (neighbour === undefined || !hasOwnId(neighbour.read)) return;
-    const to = edge.contracts?.findIndex(
-      (c) => (c as { id?: unknown } | null)?.id === neighbour.contractId,
-    );
+    if (neighbour === undefined || neighbour.edgeId !== r.edgeId) return;
+    // Сосед без id (SSD-659): его contractId - «#<индекс>» (rows.ts contractIdOf), индекс в массиве связи.
+    const to = hasOwnId(neighbour.read)
+      ? edge.contracts?.findIndex(
+          (c) => (c as { id?: unknown } | null)?.id === neighbour.contractId,
+        )
+      : Number(neighbour.contractId.slice(1));
     if (to !== undefined && to >= 0) edit.move(edge, r.contractId, to);
   };
   const actionsOf = (r: ListRow, group: ListGroup): RowActions | undefined => {
