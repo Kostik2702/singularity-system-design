@@ -245,8 +245,8 @@ module.exports = {
       name: 'storage-light-contracts',
       severity: 'error',
       comment:
-        'Хранилище знает только лёгкую точку входа контрактов: src/storage не импортирует src/model/contracts/forms, иначе Zod форм попадёт в начальный бандл (docs/contracts/architecture.md §3.7).',
-      from: { path: '^src/storage/' },
+        'Хранилище и ядро редактора знают только лёгкую точку входа контрактов: src/storage и src/editor не импортируют src/model/contracts/forms, иначе Zod форм попадёт в начальный бандл (docs/contracts/architecture.md §3.7; SSD-516, ревью SSD-512 F6). Тесты src/editor (*.test.ts(x)) - исключение: они сверяют таблицу значений с формами.',
+      from: { path: '^src/(storage|editor)/', pathNot: '^src/editor/.*\\.test\\.tsx?$' },
       to: { path: '^src/model/contracts/forms/' },
     },
     {
