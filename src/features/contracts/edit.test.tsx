@@ -611,6 +611,53 @@ describe('SSD-475 D1, FR-126: «Дублировать» открывает де
   });
 });
 
+describe('SSD-649: у контракта без id в файле (null, не-объект) нет «Дублировать» и «Удалить»', () => {
+  const unknownStore = (records: unknown[]) =>
+    newStore(
+      [node('a', 'client', 'A'), node('b', 'service', 'B')],
+      [edge('e1', 'http', 'a', 'b')],
+      {
+        e1: records as Contract[],
+      },
+    );
+  const names = ['Duplicate', 'Delete contract'];
+
+  for (const bad of [null, 0, 'x']) {
+    it(`${JSON.stringify(bad)} в списке и в детали: обеих кнопок нет, у соседа есть`, async () => {
+      const user = userEvent.setup();
+      mount(unknownStore([bad, http('c1', { title: 'One' })]), sel);
+      const rows = await screen.findAllByTestId('contract-row');
+      expect(within(rows[0]!).getByTestId('row-actions')).toBeTruthy();
+      for (const name of names) {
+        expect(within(rows[0]!).queryByRole('button', { name })).toBeNull();
+        expect(within(rows[1]!).getByRole('button', { name })).toBeTruthy();
+      }
+      await user.click(rowButton(rows[0]!));
+      await screen.findByTestId('contracts-view');
+      expect(screen.queryByRole('button', { name: 'Duplicate' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Delete contract' })).toBeNull();
+    });
+  }
+
+  it('обычный контракт: в детали обе кнопки есть (контроль)', async () => {
+    const user = userEvent.setup();
+    mount(unknownStore([http('c1', { title: 'One' })]), sel);
+    await openDetail(user, 0, false);
+    expect(screen.getByRole('button', { name: 'Duplicate' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Delete contract' })).toBeTruthy();
+  });
+
+  it('объект неизвестной формы с id: кнопки остаются, дубль работает', async () => {
+    const user = userEvent.setup();
+    const store = unknownStore([{ id: 'x1', form: 'soap', title: 'Old' }]);
+    mount(store, sel);
+    const row = await screen.findByTestId('contract-row');
+    expect(within(row).getByRole('button', { name: 'Delete contract' })).toBeTruthy();
+    await user.click(within(row).getByRole('button', { name: 'Duplicate' }));
+    expect(list(store)).toHaveLength(2);
+  });
+});
+
 describe('SSD-475 D2, FR-98: черновик «Имя»/«Канал» при исчезновении поля без blur', () => {
   const same = { title: 'Created' };
   const nameField = () => screen.getByLabelText('Message name') as HTMLInputElement;

@@ -110,8 +110,9 @@ export function sequenceSteps(row: ListRow, t: T, all: boolean): SequenceStep[] 
 
 /** Действия строки списка в режиме правки: видны при наведении и фокусе внутри строки (ux.md §2.1). */
 export interface RowActions {
-  onDuplicate: () => void;
-  onDelete: () => void;
+  /** `undefined` - у строки нет id в файле (null, не-объект), команда ничего бы не нашла: кнопок нет (SSD-649). */
+  onDuplicate?: () => void;
+  onDelete?: () => void;
   /** `undefined` - двигать некуда. */
   onUp?: () => void;
   onDown?: () => void;
@@ -193,20 +194,24 @@ export function ContractRow({
             disabled={actions.onDown === undefined}
             onClick={actions.onDown}
           />
-          <IconButton
-            icon="copy"
-            size={24}
-            aria-label={t('duplicate')}
-            aria-describedby={titleId}
-            onClick={actions.onDuplicate}
-          />
-          <IconButton
-            icon="trash"
-            size={24}
-            aria-label={t('delete')}
-            aria-describedby={titleId}
-            onClick={actions.onDelete}
-          />
+          {actions.onDuplicate === undefined ? null : (
+            <IconButton
+              icon="copy"
+              size={24}
+              aria-label={t('duplicate')}
+              aria-describedby={titleId}
+              onClick={actions.onDuplicate}
+            />
+          )}
+          {actions.onDelete === undefined ? null : (
+            <IconButton
+              icon="trash"
+              size={24}
+              aria-label={t('delete')}
+              aria-describedby={titleId}
+              onClick={actions.onDelete}
+            />
+          )}
         </div>
       )}
     </li>

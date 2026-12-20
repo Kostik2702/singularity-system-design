@@ -28,6 +28,7 @@ import {
   buildDetailModel,
   buildListModel,
   filterModel,
+  hasOwnId,
   type ListGroup,
   type ListRow,
 } from './rows';
@@ -331,8 +332,9 @@ function LoadedScreen({
     if (r.duplicateId) return undefined;
     const at = group.rows.indexOf(r);
     return {
-      onDuplicate: () => duplicateRow(r),
-      onDelete: () => removeRow(r),
+      ...(hasOwnId(r.read)
+        ? { onDuplicate: () => duplicateRow(r), onDelete: () => removeRow(r) }
+        : {}),
       ...(at > 0 ? { onUp: () => moveRow(r, group, -1) } : {}),
       ...(at < group.rows.length - 1 ? { onDown: () => moveRow(r, group, 1) } : {}),
     };
@@ -505,6 +507,7 @@ function LoadedScreen({
                   showAdd: total > 0,
                   editable: row !== undefined && row.read.known && !row.duplicateId,
                   hasRow: row !== undefined && !row.duplicateId,
+                  hasId: row !== undefined && hasOwnId(row.read),
                   editing: current.editing,
                   onToggle: () => setNav({ ...current, editing: !current.editing }),
                   onDuplicate: () => (row === undefined ? undefined : duplicateRow(row)),
@@ -569,6 +572,8 @@ interface EditBar {
   /** «Изменить» есть только у контракта известной формы (FR-95). */
   editable: boolean;
   hasRow: boolean;
+  /** Дублировать и удалить можно только контракт с id в файле (SSD-649). */
+  hasId: boolean;
   editing: boolean;
   onToggle: () => void;
   onDuplicate: () => void;
@@ -630,10 +635,14 @@ function ActionRow({
         ) : null
       ) : edit.hasRow ? (
         <div className="flex items-center gap-2">
-          <Button onClick={edit.onDuplicate}>{t('duplicate')}</Button>
-          <Button variant="danger" onClick={edit.onDelete}>
-            {t('delete')}
-          </Button>
+          {edit.hasId ? (
+            <>
+              <Button onClick={edit.onDuplicate}>{t('duplicate')}</Button>
+              <Button variant="danger" onClick={edit.onDelete}>
+                {t('delete')}
+              </Button>
+            </>
+          ) : null}
           {edit.editable ? (
             <Button variant="primary" data-focus="edit" onClick={edit.onToggle}>
               {t(edit.editing ? 'done' : 'edit')}

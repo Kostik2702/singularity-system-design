@@ -94,6 +94,13 @@ export function contractIdOf(read: ContractRead, index: number): string {
   return typeof id === 'string' && id !== '' ? id : `#${index}`;
 }
 
+/** У контракта есть собственный id в файле: по нему команды дублирования и удаления находят запись (SSD-649; null и не-объект - нет). */
+export function hasOwnId(read: ContractRead): boolean {
+  const raw = read.known ? read.contract : read.raw;
+  const id = typeof raw === 'object' && raw !== null ? (raw as { id?: unknown }).id : undefined;
+  return typeof id === 'string' && id !== '';
+}
+
 /** Стрелки строки по `flow`: запрос и до двух стрелок исходов; без `switch` по формам (К-03). */
 export function flowSteps(flow: ContractFlow | null): RowStep[] {
   if (flow === null) return [];
