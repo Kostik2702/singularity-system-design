@@ -200,6 +200,38 @@ describe('SSD-665: ключ строки уникален, синтетичес�
   });
 });
 
+describe('SSD-668: два контракта связи с одним настоящим id - разные ключи строки', () => {
+  const keysOf = (records: unknown[]) => {
+    const store = newStore(
+      [node('a', 'client'), node('b', 'service')],
+      [edge('e1', 'http', 'a', 'b')],
+      { e1: records as Contract[] },
+    );
+    const model = buildListModel(
+      createContractsSliceSnapshot(store, { kind: 'edge', edgeId: 'e1' })(),
+    )!;
+    return model.rows.map((r) => r.key);
+  };
+  const http = (id: string) => ({ id, form: 'http', method: 'GET', path: `/${id}` });
+
+  it('[{id:"x"}, {id:"x"}]: первая «связь/x», вторая «связь#1»', () => {
+    expect(keysOf([http('x'), http('x')])).toEqual(['e1/x', 'e1#1']);
+  });
+
+  it('[null, x, x]: ключи уникальны, первая строка с id сохраняет «связь/x»', () => {
+    const keys = keysOf([null, http('x'), http('x')]);
+    expect(new Set(keys).size).toBe(3);
+    expect(keys[1]).toBe('e1/x');
+  });
+
+  it('три повтора id и «#N»-id рядом: ключи уникальны', () => {
+    const keys = keysOf([http('x'), http('#2'), http('x'), http('x'), http('#2')]);
+    expect(new Set(keys).size).toBe(5);
+    expect(keys[0]).toBe('e1/x');
+    expect(keys[1]).toBe('e1/#2');
+  });
+});
+
 describe('срез выборки: мемоизация', () => {
   it('та же ссылка при правке листа и чужих полей стора; новая - при правке контракта выборки', () => {
     const { store } = modelOf('http', FORMS[0]!.contract);

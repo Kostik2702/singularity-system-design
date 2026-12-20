@@ -106,9 +106,14 @@ export function hasOwnId(read: ContractRead): boolean {
  * `#N`, который может совпасть с настоящим id другой строки) - `связь#индекс`: в позиции после id связи там «#», а у
  * строки с id всегда «/», поэтому два ключа одной связи не совпадут при любых id. Строки без id бывают только в списке
  * одной связи (цепочка строится из сообщений с id), так что сравнение ключей разных связей не нужно.
+ * Повтор id (SSD-668): второе и последующие вхождения того же id (`duplicate_id`) тоже идут по индексу, иначе у них тот же
+ * `связь/id`, что у первого; первое вхождение сохраняет `связь/id`, и переходы по `связь/id` открывают именно его.
  */
 export function rowKeyOf(edgeId: string, read: ContractRead, index: number): string {
-  return hasOwnId(read) ? `${edgeId}/${contractIdOf(read, index)}` : `${edgeId}#${index}`;
+  const repeated = !read.known && read.reason === 'duplicate_id';
+  return hasOwnId(read) && !repeated
+    ? `${edgeId}/${contractIdOf(read, index)}`
+    : `${edgeId}#${index}`;
 }
 
 /** Стрелки строки по `flow`: запрос и до двух стрелок исходов; без `switch` по формам (К-03). */

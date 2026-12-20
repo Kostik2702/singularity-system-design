@@ -800,6 +800,64 @@ describe('SSD-665: строка без id и контракт с id «#N» - р�
   });
 });
 
+describe('SSD-668: два контракта связи с одним id - разные строки (ключ, деталь, стрелки, возврат)', () => {
+  const dupStore = () =>
+    newStore(
+      [node('a', 'client', 'A'), node('b', 'service', 'B')],
+      [edge('e1', 'http', 'a', 'b')],
+      { e1: [http('x', { title: 'First' }), http('x', { title: 'Second' })] as Contract[] },
+    );
+  const keysOnScreen = () =>
+    [...document.querySelectorAll<HTMLElement>('[data-row-key]')].map((e) => e.dataset['rowKey']);
+
+  it('data-row-key двух строк разные, первая «e1/x»', async () => {
+    mount(dupStore(), sel);
+    await screen.findAllByTestId('contract-row');
+    const keys = keysOnScreen();
+    expect(keys).toHaveLength(2);
+    expect(new Set(keys).size).toBe(2);
+    expect(keys[0]).toBe('e1/x');
+  });
+
+  it('деталь второй строки показывает второй контракт, первой - первый', async () => {
+    const user = userEvent.setup();
+    mount(dupStore(), sel);
+    const rows = await screen.findAllByTestId('contract-row');
+    await user.click(rowButton(rows[1]!));
+    const second = (await screen.findByTestId('contract-detail')).textContent ?? '';
+    expect(second).toContain('Second');
+    expect(second).not.toContain('First');
+    await user.keyboard('{Escape}');
+    await user.click(rowButton((await screen.findAllByTestId('contract-row'))[0]!));
+    const first = (await screen.findByTestId('contract-detail')).textContent ?? '';
+    expect(first).toContain('First');
+    expect(first).not.toContain('Second');
+  });
+
+  it('стрелки Вниз/Вверх проходят по обеим строкам по одной', async () => {
+    const user = userEvent.setup();
+    mount(dupStore(), sel);
+    const rows = await screen.findAllByTestId('contract-row');
+    rowButton(rows[0]!).focus();
+    await user.keyboard('{ArrowDown}');
+    expect(document.activeElement).toBe(rowButton(rows[1]!));
+    await user.keyboard('{ArrowUp}');
+    expect(document.activeElement).toBe(rowButton(rows[0]!));
+  });
+
+  it('возврат из детали второй строки ставит фокус на неё', async () => {
+    const user = userEvent.setup();
+    mount(dupStore(), sel);
+    const rows = await screen.findAllByTestId('contract-row');
+    await user.click(rowButton(rows[1]!));
+    await screen.findByTestId('contract-detail');
+    await user.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(document.activeElement).toBe(rowButton(screen.getAllByTestId('contract-row')[1]!)),
+    );
+  });
+});
+
 describe('SSD-475 D2, FR-98: черновик «Имя»/«Канал» при исчезновении поля без blur', () => {
   const same = { title: 'Created' };
   const nameField = () => screen.getByLabelText('Message name') as HTMLInputElement;
