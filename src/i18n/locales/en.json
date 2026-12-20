@@ -88,6 +88,13 @@
         "title": "Change type?",
         "description_one": "Type “{{type}}” takes no edges. {{count}} edge of this node will be removed.",
         "description_other": "Type “{{type}}” takes no edges. {{count}} edges of this node will be removed.",
+        "descriptionWithContracts": "Type “{{type}}” takes no edges. Will be removed from this node: {{edges}} and {{contracts}}.",
+        "edgeCount_one": "{{count}} edge",
+        "edgeCount_other": "{{count}} edges",
+        "contractCount_one": "{{count}} contract",
+        "contractCount_other": "{{count}} contracts",
+        "messageCount_one": "{{count}} message",
+        "messageCount_other": "{{count}} messages",
         "confirm": "Change"
       },
       "bendHint": "Double-click the line or click the circle to add a bend.",

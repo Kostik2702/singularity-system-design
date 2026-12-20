@@ -82,9 +82,16 @@ export function NodePanel({
   const def = getNodeType(node.type);
   // The type the user picked while the question about its edges is open; the select keeps showing node.type
   const [pendingType, setPendingType] = useState<string | null>(null);
-  const edgeCount = schema.edges.filter(
-    (e) => e.from.node === node.id || e.to.node === node.id,
-  ).length;
+  const nodeEdges = schema.edges.filter((e) => e.from.node === node.id || e.to.node === node.id);
+  const edgeCount = nodeEdges.length;
+  // The index of the schema carries the number per edge: the document of the contracts is not loaded here (NFR-07)
+  const contractTotal = nodeEdges.reduce((sum, e) => sum + (e.contractCount ?? 0), 0);
+  // Contracts of an edge to a queue are messages (ux.md:90); one other kind among them makes them contracts
+  const onlyMessages = nodeEdges.every((e) => {
+    if ((e.contractCount ?? 0) === 0) return true;
+    const otherId = e.from.node === node.id ? e.to.node : e.from.node;
+    return schema.nodes.find((n) => n.id === otherId)?.type === 'queue';
+  });
   const changeType = (type: string) => {
     if (edgeCount > 0 && !getNodeType(type).takesEdges) setPendingType(type);
     else onUpdateNode(node.id, { type });
@@ -135,10 +142,21 @@ export function NodePanel({
         }}
         data-testid="change-type-confirm"
         title={t('editor.inspector.changeType.title')}
-        description={t('editor.inspector.changeType.description', {
-          count: edgeCount,
-          type: pendingType === null ? '' : getNodeType(pendingType).label,
-        })}
+        description={
+          contractTotal === 0
+            ? t('editor.inspector.changeType.description', {
+                count: edgeCount,
+                type: pendingType === null ? '' : getNodeType(pendingType).label,
+              })
+            : t('editor.inspector.changeType.descriptionWithContracts', {
+                type: pendingType === null ? '' : getNodeType(pendingType).label,
+                edges: t('editor.inspector.changeType.edgeCount', { count: edgeCount }),
+                contracts: t(
+                  `editor.inspector.changeType.${onlyMessages ? 'messageCount' : 'contractCount'}`,
+                  { count: contractTotal },
+                ),
+              })
+        }
         actions={
           <>
             <Button

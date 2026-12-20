@@ -62,8 +62,8 @@ function Harness({ store, id }: { store: EditorStore; id: string }) {
   );
 }
 
-function setup(id: string) {
-  const store = createEditorStore(schema());
+function setup(id: string, file: SchemaFile = schema()) {
+  const store = createEditorStore(file);
   render(<Harness store={store} id={id} />);
   return store;
 }
@@ -183,5 +183,84 @@ describe('Inspector: смена типа без вопроса', () => {
     expect(dialog()).toBeNull();
     expect(types(store)[1]).toBe('database');
     expect(store.getState().schema.edges).toHaveLength(4);
+  });
+});
+
+/** Node `s` with `n` edges to a client (contracts `counts[i]`) and, when `queueCounts` is set, edges to a queue. */
+const withContracts = (counts: number[], queueCounts: number[] = []): SchemaFile =>
+  blankSchema({
+    nodes: [
+      { id: 'a', type: 'client', name: 'A' },
+      { id: 's', type: 'service', name: 'S' },
+      { id: 'q', type: 'queue', name: 'Q' },
+    ],
+    edges: [
+      ...counts.map((c, i) => ({
+        id: `c${i}`,
+        type: 'http',
+        from: { node: 'a' },
+        to: { node: 's' },
+        ...(c > 0 ? { contractCount: c } : {}),
+      })),
+      ...queueCounts.map((c, i) => ({
+        id: `q${i}`,
+        type: 'async',
+        from: { node: 's' },
+        to: { node: 'q' },
+        ...(c > 0 ? { contractCount: c } : {}),
+      })),
+    ],
+  });
+
+async function text(file: SchemaFile) {
+  setup('s', file);
+  await pick('Note');
+  return dialog()!.textContent;
+}
+
+describe('Inspector: вопрос о смене типа называет и контракты', () => {
+  it('нет контрактов: прежний текст', async () => {
+    expect(await text(withContracts([0, 0]))).toContain(
+      'Type “Note” takes no edges. 2 edges of this node will be removed.',
+    );
+  });
+
+  it.each([
+    [[1], '1 edge and 1 contract'],
+    [[1, 0, 0], '3 edges and 1 contract'],
+    [[3, 4, 0], '3 edges and 7 contracts'],
+    [[10, 11, 0, 0, 0], '5 edges and 21 contracts'],
+  ])('en: %j', async (counts, phrase) => {
+    expect(await text(withContracts(counts))).toContain(
+      `Type “Note” takes no edges. Will be removed from this node: ${phrase}.`,
+    );
+  });
+
+  it('очередь: только сообщения; смешанный случай: контракты', async () => {
+    expect(await text(withContracts([], [2, 0]))).toContain('2 edges and 2 messages.');
+    cleanup();
+    expect(await text(withContracts([0], [1]))).toContain('2 edges and 1 message.');
+    cleanup();
+    expect(await text(withContracts([1], [2]))).toContain('2 edges and 3 contracts.');
+  });
+
+  it('связь с контрактами к не-очереди: контракты', async () => {
+    expect(await text(withContracts([2]))).toContain('1 edge and 2 contracts.');
+  });
+
+  it.each([
+    ['ru', [1], 'С этого узла будут удалены: 1 связь и 1 контракт.'],
+    ['ru', [1, 1], 'удалены: 2 связи и 2 контракта.'],
+    ['ru', [10, 11, 0, 0, 0], 'удалены: 5 связей и 21 контракт.'],
+    ['ru', [3, 4, 0], 'удалены: 3 связи и 7 контрактов.'],
+    ['uk', [1, 1, 1], 'видалено: 3 зв’язки та 3 контракти'],
+  ] as const)('%s: %j', async (lang, counts, phrase) => {
+    initI18n(lang);
+    expect(await text(withContracts([...counts]))).toContain(phrase);
+  });
+
+  it('ru: сообщения очереди', async () => {
+    initI18n('ru');
+    expect(await text(withContracts([], [1, 4]))).toContain('2 связи и 5 сообщений.');
   });
 });

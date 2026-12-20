@@ -300,8 +300,7 @@ test('S-15.7 узел становится заметкой: подтвержд�
 test('S-15.7 (Should, FR-92) текст диалога смены на Note называет число удаляемых контрактов', async ({
   page,
 }) => {
-  // SSD-479 F1: диалог называет только число связей («1 edge of this node will be removed»), без «2 contracts»
-  test.fail();
+  // FR-92, решение владельца 2026-12-20 (вариант A): «…Will be removed from this node: N edges and M contracts.»
   const w = tokenWorld([TOKEN, PROFILE]);
   w.edges = w.edges.filter((e) => e.id === 'e_web_auth');
   await openWorld(page, w);
@@ -310,8 +309,9 @@ test('S-15.7 (Should, FR-92) текст диалога смены на Note на
   await backToSchema(page);
   await selectNode(page, nodeByName(page, 'Auth Service'));
   await setType(page, 'Note');
-  await expect(tid(page, 'change-type-confirm')).toContainText('1 edge');
-  await expect(tid(page, 'change-type-confirm')).toContainText(/2 contracts/, { timeout: 2_000 });
+  await expect(tid(page, 'change-type-confirm')).toContainText(
+    'Type “Note” takes no edges. Will be removed from this node: 1 edge and 2 contracts.',
+  );
 });
 
 test('S-15.8 переименование узла: путь и деталь называют новое имя', async ({ page }) => {
