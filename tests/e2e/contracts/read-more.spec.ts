@@ -134,7 +134,7 @@ test.describe('деталь, дополнение', () => {
     await expect(article).toContainText('Web App');
   });
 
-  test('S-03.2 схема: у каждого исхода 200, 400, 401 стрелка идёт от «Auth Service» к «Web App», запрос — обратно', async ({
+  test('S-03.2 схема: один запрос «Web App → Auth Service» и один ответ «Auth Service → Web App»; исходы 200, 400, 401 — метки на стрелке ответа, не на запросе', async ({
     page,
   }) => {
     await openWorld(page, {
