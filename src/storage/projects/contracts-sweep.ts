@@ -105,19 +105,65 @@ export function freeSchemaStem(
 }
 
 /**
- * Best-effort removal of the contracts file of a schema that was just deleted; `remaining` is the project without
- * it. A path held by a schema still in the project (its file or its contracts file) is never removed; a failure
- * leaves the file for the next `openProject`.
+ * What the file system says about a file, asked after the keys have had their say: whether `path` is the same file
+ * (one `fileId`) as the schema file or the contracts file of one of `schemas`. The keys of `pathKey` fold names less
+ * than APFS does (`ᾷ` U+1FB7 and `Α` U+0342 U+0345 are one file there), so a file the keys call dead can be a live one.
+ * Without `fileId` in the adapter, or with no id for the path (null: not there, no such id on this platform, a failed
+ * check), the answer is no and the keys stand. The ids of the live entries are taken at the first path that has an id,
+ * once for the lifetime of the returned function, so a pass with nothing to remove asks nothing.
  */
-export async function removeContractsOf(
+function sameFileAsLive(
+  adapter: StorageAdapter,
+  dir: string,
+  schemas: readonly { file: string }[],
+): (path: string) => Promise<boolean> {
+  const fileId = adapter.fileId?.bind(adapter);
+  if (fileId === undefined) return () => Promise.resolve(false);
+  const idOf = async (path: string): Promise<string | null> => {
+    try {
+      return await fileId(path);
+    } catch {
+      return null;
+    }
+  };
+  const collectLive = async (): Promise<Set<string>> => {
+    const ids = new Set<string>();
+    for (const entry of schemas) {
+      for (const file of [entry.file, contractsFileOf(entry.file)]) {
+        const id = await idOf(adapter.join(dir, file));
+        if (id !== null) ids.add(id);
+      }
+    }
+    return ids;
+  };
+  let live: Promise<Set<string>> | undefined;
+  return async (path) => {
+    const id = await idOf(path);
+    if (id === null) return false;
+    live ??= collectLive();
+    return (await live).has(id);
+  };
+}
+
+/**
+ * Best-effort removal of the schema file and the contracts file of a schema that was just deleted; `remaining` is
+ * the project without it. A path held by a schema still in the project (its file or its contracts file), or one the
+ * file system takes for such a file (`sameFileAsLive`), is never removed; a failure leaves the file, and a contracts
+ * file is left for the next `openProject`.
+ */
+export async function removeFilesOfDeleted(
   adapter: StorageAdapter,
   remaining: Project,
   schemaFile: string,
 ): Promise<void> {
-  const file = contractsFileOf(schemaFile);
-  if (heldBySchema(remaining.manifest.schemas)(file)) return;
-  const path = adapter.join(remaining.dir, file);
-  await attempt(path, () => adapter.remove(path));
+  const held = heldBySchema(remaining.manifest.schemas);
+  const sameFile = sameFileAsLive(adapter, remaining.dir, remaining.manifest.schemas);
+  for (const file of [schemaFile, contractsFileOf(schemaFile)]) {
+    if (held(file)) continue;
+    const path = adapter.join(remaining.dir, file);
+    if (await sameFile(path)) continue;
+    await attempt(path, () => adapter.remove(path));
+  }
 }
 
 /**
@@ -140,6 +186,7 @@ export async function removeOrphanContracts(
   const names = new Set(entries.map((entry) => pathKey(entry.name)));
   const files = new Set(project.manifest.schemas.map((entry) => pathKey(entry.file)));
   const held = heldBySchema(project.manifest.schemas);
+  const sameFile = sameFileAsLive(adapter, project.dir, project.manifest.schemas);
   for (const entry of entries) {
     if (entry.kind !== 'file' || !entry.name.endsWith(CONTRACTS_SUFFIX)) continue;
     const stem = entry.name.slice(0, -CONTRACTS_SUFFIX.length);
@@ -148,8 +195,10 @@ export async function removeOrphanContracts(
       files.has(pathKey(`${SCHEMAS_DIR}/${stem}${SCHEMA_EXTENSION}`)) ||
       names.has(pathKey(`${stem}${SCHEMA_EXTENSION}`));
     if (alive) continue;
+    const path = adapter.join(dir, entry.name);
+    if (await sameFile(path)) continue;
     try {
-      await adapter.remove(adapter.join(dir, entry.name));
+      await adapter.remove(path);
     } catch {
       // Left for the next open.
     }

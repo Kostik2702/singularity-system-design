@@ -588,3 +588,59 @@ describe('tauri storage: the changes of one path go in the order of the calls (S
     expect(await storage.readText('/work/none')).toBe('x');
   });
 });
+
+describe('tauri storage: fileId', () => {
+  const storage = createTauriStorage();
+  const info = (dev: number | null, ino: number | null) => ({
+    isFile: true,
+    isDirectory: false,
+    isSymlink: false,
+    dev,
+    ino,
+  });
+
+  beforeEach(() => fake.reset());
+
+  it('is the device and the inode of the stat of the path', async () => {
+    fsModule.stat.mockResolvedValueOnce(info(16777232, 28373212));
+    expect(await storage.fileId?.('/work/a.json')).toBe('16777232:28373212');
+    expect(fsModule.stat).toHaveBeenCalledExactlyOnceWith('/work/a.json');
+  });
+
+  it('is the same for two spellings the plugin reports as one file, and differs for two files', async () => {
+    fsModule.stat
+      .mockResolvedValueOnce(info(1, 7))
+      .mockResolvedValueOnce(info(1, 7))
+      .mockResolvedValueOnce(info(1, 8))
+      .mockResolvedValueOnce(info(2, 7));
+    const ids = [
+      await storage.fileId?.('/work/ᾷ.json'),
+      await storage.fileId?.('/work/ᾼ͂.json'),
+      await storage.fileId?.('/work/other.json'),
+      await storage.fileId?.('/work/other-device.json'),
+    ];
+    expect(ids[0]).toBe(ids[1]);
+    expect(new Set(ids).size).toBe(3);
+  });
+
+  it('is null where the plugin has no inode or no device (Windows)', async () => {
+    fsModule.stat.mockResolvedValueOnce(info(null, null));
+    expect(await storage.fileId?.('/work/a.json')).toBeNull();
+    fsModule.stat.mockResolvedValueOnce(info(1, null));
+    expect(await storage.fileId?.('/work/a.json')).toBeNull();
+    fsModule.stat.mockResolvedValueOnce(info(null, 5));
+    expect(await storage.fileId?.('/work/a.json')).toBeNull();
+  });
+
+  it('is null when the plugin has no such fields at all', async () => {
+    await storage.writeText('/work/a.json', 'x');
+    expect(await storage.fileId?.('/work/a.json')).toBeNull();
+  });
+
+  it('is null, not an error, when stat fails or the path is missing', async () => {
+    expect(await storage.fileId?.('/work/none.json')).toBeNull();
+    await storage.writeText('/work/a.json', 'x');
+    fake.failOn('stat');
+    expect(await storage.fileId?.('/work/a.json')).toBeNull();
+  });
+});

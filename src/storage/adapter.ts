@@ -54,6 +54,15 @@ export interface StorageAdapter {
    */
   removeEmptyDir(path: string): Promise<void>;
 
+  /**
+   * Optional. An id the file system gives the file at `path`: two paths with one id are one file, whatever their
+   * spelling (APFS folds names the string key of `pathKey` keeps apart). Null when the file is missing, the
+   * platform has no such id, or the check failed; it never throws. Null means "unknown", never "another file": the
+   * caller falls back to comparing the paths as strings. An adapter whose paths compare exactly as strings (the
+   * memory one) leaves it out.
+   */
+  fileId?(path: string): Promise<string | null>;
+
   /** Joins path parts, see `joinPath`. */
   join(...parts: string[]): string;
 }

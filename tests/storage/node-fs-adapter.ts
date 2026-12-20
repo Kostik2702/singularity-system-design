@@ -88,6 +88,19 @@ export class NodeFsAdapter implements StorageAdapter {
     await this.atomicWrite(path, Buffer.from(bytes));
   }
 
+  /**
+   * По контракту `fileId` (src/storage/adapter.ts, SSD-513): `dev:ino` из stat(2), который, как `stat` плагина fs,
+   * идёт по ссылке; файла нет или stat не удался — null, никогда не бросает. bigint — чтобы большой ino не округлялся.
+   */
+  async fileId(path: string): Promise<string | null> {
+    try {
+      const info = await fs.stat(path, { bigint: true });
+      return `${info.dev}:${info.ino}`;
+    } catch {
+      return null;
+    }
+  }
+
   async exists(path: string): Promise<boolean> {
     try {
       await fs.stat(path);

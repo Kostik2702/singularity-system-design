@@ -254,6 +254,19 @@ export function createTauriStorage(): StorageAdapter {
       await wrapIo(path, 'Remove', () => removeEmptyEntry(path));
     },
 
+    async fileId(path) {
+      await afterChanges(path);
+      try {
+        const info = await stat(path);
+        // The plugin fills dev and ino on Unix only; on Windows they are null.
+        return typeof info.dev === 'number' && typeof info.ino === 'number'
+          ? `${info.dev}:${info.ino}`
+          : null;
+      } catch {
+        return null;
+      }
+    },
+
     join(...parts) {
       return joinPath(...parts);
     },

@@ -2,7 +2,7 @@ import { ID_PREFIX, PROJECT_FORMAT_VERSION, emptySchema, newId } from '../../mod
 import type { SchemaFile } from '../../model';
 import type { StorageAdapter } from '../adapter';
 import { parseSchemaFile, serializeSchema } from '../serialization';
-import { freeSchemaStem, removeContractsOf, removeOrphanContracts } from './contracts-sweep';
+import { freeSchemaStem, removeFilesOfDeleted, removeOrphanContracts } from './contracts-sweep';
 import { removeLeftoverTempFiles } from './leftovers';
 import { manifestPath, readProject, timestamp, touched, writeManifest } from './manifest';
 import { cleanName, lowerNames, slugify, uniqueName } from './naming';
@@ -279,7 +279,7 @@ export function deleteSchema(
   return enqueueWrite(adapter, project.dir, async () => {
     const located = locate(adapter, project, schemaId);
     if (!located.ok) return located;
-    const { path, index } = located.value;
+    const { index } = located.value;
 
     const schemas = project.manifest.schemas.filter((_, i) => i !== index);
     const saved = await writeManifest(
@@ -289,8 +289,7 @@ export function deleteSchema(
       schemaId,
     );
     if (!saved.ok) return saved;
-    await attempt(path, () => adapter.remove(path));
-    await removeContractsOf(adapter, saved.value, project.manifest.schemas[index]!.file);
+    await removeFilesOfDeleted(adapter, saved.value, project.manifest.schemas[index]!.file);
     return saved;
   });
 }
