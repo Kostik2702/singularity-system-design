@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { EditorStore } from '../../editor';
 import type { Contract, ContractSelection, ContractsFile } from '../../model';
 import { ContractsScreen } from './contracts-screen';
-import { edge, frame, http, mount, newStore, node, rowButton } from './test-support';
+import { edge, focusRow, frame, http, mount, newStore, node, rowButton } from './test-support';
 
 afterEach(cleanup);
 
@@ -194,7 +194,7 @@ describe('удаление (критерий 3)', () => {
     const store = two();
     mount(store, sel);
     const rows = await screen.findAllByTestId('contract-row');
-    rowButton(rows[0]!).focus();
+    await focusRow(rows[0]!);
     await user.keyboard('{Delete}');
     expect(list(store).map((c) => c['id'])).toEqual(['c2']);
     rowButton(screen.getByTestId('contract-row')).focus();
@@ -221,7 +221,7 @@ describe('удаление (критерий 3)', () => {
     for (const name of ['Add contract', 'Add message', 'Duplicate', 'Delete contract', 'Edit']) {
       expect(screen.queryByRole('button', { name })).toBeNull();
     }
-    rowButton(row).focus();
+    await focusRow(row);
     await user.keyboard('{Delete}{Backspace}');
     expect(list(store, 'e1')).toHaveLength(1);
     await user.click(rowButton(row));
@@ -683,7 +683,7 @@ describe('SSD-654: у контракта без id в файле нет и «В�
       mount(store, sel);
       const rows = await screen.findAllByTestId('contract-row');
       const before = JSON.stringify(docOf(store));
-      rowButton(rows[0]!).focus();
+      await focusRow(rows[0]!);
       await user.keyboard('{Delete}{Backspace}{ArrowDown}');
       rowButton(screen.getAllByTestId('contract-row')[0]!).focus();
       await user.keyboard('{ArrowUp}');
@@ -741,7 +741,7 @@ describe('SSD-665: строка без id и контракт с id «#N» - р�
       mount(store, sel);
       const rows = await screen.findAllByTestId('contract-row');
       const before = JSON.stringify(docOf(store));
-      rowButton(rows[1]!).focus();
+      await focusRow(rows[1]!);
       await user.keyboard(key);
       expect(list(store).map((c) => (c as { id?: unknown } | null)?.id)).toEqual([undefined, 'c1']);
       expect(list(store)[0]).toBeNull();
@@ -758,7 +758,7 @@ describe('SSD-665: строка без id и контракт с id «#N» - р�
     mount(store, sel);
     const rows = await screen.findAllByTestId('contract-row');
     const before = JSON.stringify(docOf(store));
-    rowButton(rows[0]!).focus();
+    await focusRow(rows[0]!);
     await user.keyboard('{Delete}{Backspace}');
     expect(JSON.stringify(docOf(store))).toBe(before);
     expect(store.getState().canUndo).toBe(false);
@@ -771,7 +771,7 @@ describe('SSD-665: строка без id и контракт с id «#N» - р�
     const store = hashStore([null, http('#0', { title: 'Hash' }), http('c1', { title: 'One' })]);
     mount(store, sel);
     const rows = await screen.findAllByTestId('contract-row');
-    rowButton(rows[1]!).focus();
+    await focusRow(rows[1]!);
     await user.keyboard('{Delete}');
     await waitFor(() =>
       expect(document.activeElement).toBe(rowButton(screen.getAllByTestId('contract-row')[1]!)),
@@ -838,7 +838,7 @@ describe('SSD-668: два контракта связи с одним id - ра�
     const user = userEvent.setup();
     mount(dupStore(), sel);
     const rows = await screen.findAllByTestId('contract-row');
-    rowButton(rows[0]!).focus();
+    await focusRow(rows[0]!);
     await user.keyboard('{ArrowDown}');
     expect(document.activeElement).toBe(rowButton(rows[1]!));
     await user.keyboard('{ArrowUp}');
@@ -1299,7 +1299,7 @@ describe('SSD-674: строка-повтор id не адресует перву
       mount(store, sel);
       const rows = await screen.findAllByTestId('contract-row');
       const before = JSON.stringify(docOf(store));
-      rowButton(rows[1]!).focus();
+      await focusRow(rows[1]!);
       await user.keyboard(key);
       expect(JSON.stringify(docOf(store))).toBe(before);
       expect(titles(store)).toEqual(['First', 'Second']);
@@ -1313,7 +1313,7 @@ describe('SSD-674: строка-повтор id не адресует перву
     mount(store, sel);
     const rows = await screen.findAllByTestId('contract-row');
     const before = JSON.stringify(docOf(store));
-    rowButton(rows[0]!).focus();
+    await focusRow(rows[0]!);
     await user.keyboard('{Delete}');
     expect(titles(store)).toEqual(['Second']);
     act(() => store.getState().undo());

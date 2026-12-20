@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react';
+import { render, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { vi } from 'vitest';
 import { createEditorStore, type ContractsBlock, type EditorStore } from '../../editor';
@@ -95,3 +95,15 @@ export function mount(
 /** Кнопка-цель самой строки списка; действия строки (дубль, удаление, порядок) - соседние кнопки. */
 export const rowButton = (row: HTMLElement): HTMLElement =>
   row.querySelector<HTMLElement>('[data-row-key]')!;
+
+/**
+ * Фокус на кнопку строки после монтирования: эффект начального фокуса экрана срабатывает
+ * асинхронно и иначе мог бы перехватить фокус уже после focus() теста.
+ */
+export const focusRow = async (row: HTMLElement): Promise<void> => {
+  await waitFor(() => {
+    if (document.activeElement?.matches('[data-row-key]') !== true)
+      throw new Error('no initial focus');
+  });
+  rowButton(row).focus();
+};
