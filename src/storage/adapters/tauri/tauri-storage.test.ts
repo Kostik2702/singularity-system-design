@@ -643,4 +643,27 @@ describe('tauri storage: fileId', () => {
     fake.failOn('stat');
     expect(await storage.fileId?.('/work/a.json')).toBeNull();
   });
+
+  it('waits for a write of the same path called before it, and only then asks stat', async () => {
+    const original = ipc.invoke.getMockImplementation();
+    expect(original).toBeDefined();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    ipc.invoke.mockImplementationOnce(async (...args: Parameters<NonNullable<typeof original>>) => {
+      await gate;
+      return original!(...args);
+    });
+    const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+    const write = storage.writeText('/work/a.json', 'x');
+    await flush();
+    expect(ipc.invoke).toHaveBeenCalledTimes(1); // the write is held at the gate
+    fsModule.stat.mockClear();
+    const id = storage.fileId?.('/work/a.json');
+    await flush();
+    expect(fsModule.stat).not.toHaveBeenCalled();
+    release();
+    await write;
+    await id; // the fake fills no dev/ino: the value is null, the order is what counts
+    expect(fsModule.stat).toHaveBeenCalledWith('/work/a.json');
+  });
 });

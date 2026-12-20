@@ -89,20 +89,23 @@ const GREEK_B = 'ᾼ͂';
 
 describe('the cleanup at open keeps a file the file system takes for one of a live entry', () => {
   it.each([
-    ['its schema file', `${GREEK_B}.json`],
-    ['its contracts file', 'a.contracts.json'],
-  ])('a file of the id of %s stays, though no key holds it', async (_label, liveName) => {
-    const inner = new MemoryStorage();
-    const project = await projectWith(inner, ['a.json'], ['a.json', `${GREEK_B}.json`]);
-    await inner.writeText(p(`${GREEK_A}.contracts.json`), 'live contracts');
-    const storage = new IdentifiedStorage(inner, {
-      [p(`${GREEK_A}.contracts.json`)]: 'dev:ino:1',
-      [p(liveName)]: 'dev:ino:1',
-      [p('a.json')]: liveName === 'a.contracts.json' ? 'dev:ino:9' : 'dev:ino:1',
-    });
-    unwrap(await openProject(storage, project.dir));
-    expect(await names(storage)).toContain(`${GREEK_A}.contracts.json`);
-  });
+    ['the id of the live schema file', `${GREEK_B}.json`],
+    ['the id of the live contracts file', 'a.contracts.json'],
+  ])(
+    'an unlisted contracts file with %s stays, though no key holds it',
+    async (_label, liveName) => {
+      const inner = new MemoryStorage();
+      const project = await projectWith(inner, ['a.json'], ['a.json', `${GREEK_B}.json`]);
+      await inner.writeText(p(`${GREEK_A}.contracts.json`), 'live contracts');
+      const storage = new IdentifiedStorage(inner, {
+        [p(`${GREEK_A}.contracts.json`)]: 'dev:ino:1',
+        [p(liveName)]: 'dev:ino:1',
+        [p('a.json')]: liveName === 'a.contracts.json' ? 'dev:ino:9' : 'dev:ino:1',
+      });
+      unwrap(await openProject(storage, project.dir));
+      expect(await names(storage)).toContain(`${GREEK_A}.contracts.json`);
+    },
+  );
 
   it('control: a file of another id is removed', async () => {
     const inner = new MemoryStorage();
