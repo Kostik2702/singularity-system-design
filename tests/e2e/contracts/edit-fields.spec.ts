@@ -2,6 +2,8 @@
 // Результат читается из файла контрактов в хранилище (автосохранение) и из DOM по ролям и именам.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { tid } from '../editor/support';
+import { asText, writtenFiles } from '../export/support';
+import { exportVia } from '../../fixtures/contracts/states';
 import {
   AUTH_WORLD,
   TYPES_WORLD,
@@ -586,5 +588,152 @@ test.describe('S-10 Data, S-11 Generic', () => {
       )
       .map((n) => atob(n.data!));
     expect(schemas.some((s) => /"type":\s*"soap"/.test(s))).toBe(true);
+  });
+});
+
+// SSD-560 CT-T5, остаток: сценарии без теста — S-05.3, S-07.2, S-09.4, S-10.2.
+test.describe('SSD-560 вложенные поля, вид вызова, очередь-очередь, ключ кэша', () => {
+  test('S-05.3 вложенные поля через точку: в чтении «customer.id» с отступом под «customer», в файле и экспорте имена как введены', async ({
+    page,
+  }) => {
+    const { cPath, edge } = await openNew(page, 'http');
+    await addField(editor(page), 'Request body', 'customer', { type: 'object' });
+    await addField(editor(page), 'Request body', 'customer.id');
+    await addField(editor(page), 'Request body', 'items[].sku');
+    const c = await diskC(page, cPath, (f) => {
+      const body = (f.edges[edge]?.[0]?.body ?? []) as Rec[];
+      return body.length === 3 && body[2]?.name === 'items[].sku';
+    });
+    expect(((c.edges[edge]![0]!.body as Rec[]) ?? []).map((f) => f.name)).toEqual([
+      'customer',
+      'customer.id',
+      'items[].sku',
+    ]);
+    await page.getByRole('button', { name: 'Done' }).click();
+    const article = page.getByRole('article');
+    const cell = (name: string) => article.getByRole('cell', { name, exact: true }).first();
+    const indent = async (name: string) =>
+      cell(name).evaluate((el) => parseFloat(getComputedStyle(el).paddingInlineStart));
+    const root = await indent('customer');
+    const nested = await indent('customer.id');
+    const nested2 = await indent('items[].sku');
+    expect(nested).toBeGreaterThan(root); // ux.md §2.2: отступ на уровень; поле верхнего уровня без отступа
+    expect(nested - root).toBe(16);
+    expect(nested2).toBe(nested);
+    // экспорт Markdown: имена записаны через точку
+    await page.getByRole('button', { name: 'Back to list' }).click();
+    await page.getByRole('button', { name: 'Back to schema' }).click();
+    const out = await exportVia(page, 'currentDiagram', 'markdown');
+    expect(out.error).toBeNull();
+    const md = asText((await writtenFiles(page, '.md'))[0]!);
+    expect(md).toContain('customer.id');
+    expect(md).toContain('items\\[\\].sku'); // Markdown экранирует скобки (S-17.4); в файле — как введено
+  });
+
+  const GW_WORLD = {
+    nodes: [
+      { id: 'n_gw', type: 'service', name: 'API Gateway', x: 40, y: 40 },
+      { id: 'n_au', type: 'service', name: 'Auth Service', x: 340, y: 40 },
+    ],
+    edges: [{ id: 'e_g', type: 'grpc', from: 'n_gw', to: 'n_au' }],
+    contracts: null,
+  };
+  const CALLS: [string, string[]][] = [
+    ['unary', []],
+    ['server-streaming', ['Auth Service → API Gateway:']],
+    ['client-streaming', ['API Gateway → Auth Service:']],
+    ['bidi-streaming', ['Auth Service → API Gateway:', 'API Gateway → Auth Service:']],
+  ];
+  for (const [kind, senders] of CALLS) {
+    test(`S-07.2 вид вызова «${kind}»: стрелки потока — ${senders.length === 0 ? 'нет' : senders.join(' и ')}`, async ({
+      page,
+    }) => {
+      const { cPath } = await openWorld(page, GW_WORLD);
+      await selectEdge(page, 'API Gateway', 'Auth Service');
+      await enterContracts(page);
+      await page.getByRole('button', { name: 'Add contract' }).click();
+      await box(editor(page), 'Service').fill('AuthService');
+      await box(editor(page), 'Method').fill('Watch');
+      await editor(page).getByRole('combobox', { name: 'Call kind' }).click();
+      await page.getByRole('option', { name: kind, exact: true }).click();
+      await diskC(page, cPath, (f) => f.edges['e_g']?.[0]?.call !== undefined);
+      await page.getByRole('button', { name: 'Done' }).click();
+      const flow = page.getByRole('list', { name: 'Interaction' });
+      const stream = (dir: string) =>
+        flow
+          .getByRole('listitem')
+          .filter({ hasText: dir })
+          .filter({ hasText: /stream of (requests|responses)/ });
+      await expect(flow.getByRole('listitem').first()).toBeVisible();
+      for (const dir of ['Auth Service → API Gateway:', 'API Gateway → Auth Service:']) {
+        await expect(stream(dir)).toHaveCount(senders.includes(dir) ? 1 : 0);
+      }
+      if (kind === 'server-streaming')
+        await expect(stream('Auth Service → API Gateway:')).toContainText('stream of responses');
+      if (kind === 'client-streaming')
+        await expect(stream('API Gateway → Auth Service:')).toContainText('stream of requests');
+    });
+  }
+
+  test('S-09.4 связь между двумя очередями: сообщение «OrderArchived» без ролей «публикует» и «читает»', async ({
+    page,
+  }) => {
+    const { cPath } = await openWorld(page, {
+      nodes: [
+        { id: 'n_oq', type: 'queue', name: 'Orders Queue', x: 40, y: 40 },
+        { id: 'n_aq', type: 'queue', name: 'Archive Queue', x: 340, y: 40 },
+      ],
+      edges: [{ id: 'e_qq', type: 'async', from: 'n_oq', to: 'n_aq' }],
+      contracts: null,
+    });
+    await selectEdge(page, 'Orders Queue', 'Archive Queue');
+    await enterContracts(page);
+    const addBtn = page
+      .getByRole('button', { name: 'Add message' })
+      .or(page.getByRole('button', { name: 'Add contract' }));
+    await addBtn.first().click();
+    const dialog = page.getByRole('dialog');
+    if ((await dialog.count()) > 0)
+      await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+    await box(editor(page), 'Message name').fill('OrderArchived');
+    await diskC(page, cPath, (f) => f.edges['e_qq']?.[0]?.name === 'OrderArchived');
+    // редактор: нет выбора роли «Publishes / Reads»
+    await expect(editor(page).getByRole('radio', { name: /^(Publishes|Reads)$/ })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Done' }).click();
+    await expect(view(page)).toContainText('OrderArchived');
+    await expect(view(page)).not.toContainText(/publishes|reads/i);
+    await page.getByRole('button', { name: 'Back to list' }).click();
+    await expect(rows(page)).toHaveCount(1);
+    await expect(rows(page).first()).toContainText('OrderArchived');
+    await expect(view(page)).not.toContainText(/publishes|reads/i);
+  });
+
+  test('S-10.2 шаблон ключа кэша: upsert, объект «session:{userId}» — строка «upsert session:{userId}»', async ({
+    page,
+  }) => {
+    const { cPath } = await openWorld(page, {
+      nodes: [
+        { id: 'n_au', type: 'service', name: 'Auth Service', x: 40, y: 40 },
+        { id: 'n_se', type: 'cache', name: 'Sessions', x: 340, y: 40 },
+      ],
+      edges: [{ id: 'e_d', type: 'data', from: 'n_au', to: 'n_se' }],
+      contracts: null,
+    });
+    await selectEdge(page, 'Auth Service', 'Sessions');
+    await enterContracts(page);
+    await page.getByRole('button', { name: 'Add contract' }).click();
+    await editor(page)
+      .getByRole('group', { name: 'Operation' })
+      .getByRole('radio', { name: 'upsert' })
+      .click();
+    await box(editor(page), 'Data object').fill('session:{userId}');
+    const c = await diskC(page, cPath, (f) => f.edges['e_d']?.[0]?.object === 'session:{userId}');
+    expect(c.edges['e_d']![0]).toMatchObject({ operation: 'upsert', object: 'session:{userId}' });
+    await expect(editor(page)).not.toContainText(/not filled in/i);
+    await page.getByRole('button', { name: 'Done' }).click();
+    await page.getByRole('button', { name: 'Back to list' }).click();
+    await expect(rows(page)).toHaveCount(1);
+    await expect(rows(page).first()).toContainText('upsert session:{userId}');
+    await expect(rows(page).first()).not.toContainText('read');
   });
 });

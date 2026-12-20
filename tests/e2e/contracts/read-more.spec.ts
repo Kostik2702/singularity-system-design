@@ -134,6 +134,42 @@ test.describe('деталь, дополнение', () => {
     await expect(article).toContainText('Web App');
   });
 
+  test('S-03.2 схема: у каждого исхода 200, 400, 401 стрелка идёт от «Auth Service» к «Web App», запрос — обратно', async ({
+    page,
+  }) => {
+    await openWorld(page, {
+      ...AUTH_WORLD,
+      contracts: {
+        e_web_auth: [
+          http('c1', {
+            method: 'POST',
+            path: '/token',
+            title: 'Token issue',
+            responses: [
+              { id: 'r1', status: 200 },
+              { id: 'r2', status: 400 },
+              { id: 'r3', status: 401 },
+            ],
+          }),
+        ],
+      },
+    });
+    await selectEdge(page, 'Web App', 'Auth Service');
+    await enterContracts(page);
+    await rowTarget(page, 0).click();
+    const steps = page.getByRole('list', { name: 'Interaction' }).getByRole('listitem');
+    await expect(steps).toHaveCount(2); // запрос и ответ; исходы — метки в одной стрелке ответа
+    const request = steps.filter({ hasText: 'Web App → Auth Service:' });
+    const back = steps.filter({ hasText: 'Auth Service → Web App:' });
+    await expect(request).toHaveCount(1);
+    await expect(back).toHaveCount(1);
+    for (const code of ['200', '400', '401']) {
+      await expect(back).toContainText(code);
+      await expect(request).not.toContainText(code); // исход не на стрелке запроса
+    }
+    await expect(back).not.toContainText('404'); // негатив: чужого исхода нет
+  });
+
   test('S-03.8 отмена шага создания: список без нового контракта, диктор «Contract deleted»', async ({
     page,
   }) => {
