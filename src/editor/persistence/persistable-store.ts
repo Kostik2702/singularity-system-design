@@ -21,14 +21,14 @@ export interface PersistableState {
   contractsRev: number;
   /**
    * A linked step (a reversal) lies between the saved and the current state of a part: the writer goes
-   * contracts first and writes the schema only after the contracts were written. Absent reads as false.
+   * contracts first and writes the schema only after the contracts were written.
    */
-  linkedUnsaved?: boolean;
+  linkedUnsaved: boolean;
   /**
    * The saved reversal steps of the schema and of the contracts differ in either direction (SSD-743: a step of the
    * contracts on disk and not of the schema, or the mirror one); not read by the writer, the session reads it.
    */
-  linkedHalfSaved?: boolean;
+  linkedHalfSaved: boolean;
   /**
    * The reversal steps applied now, and the move of the linked positions of a part to such a mark. The writer
    * takes the mark before a write and gives it back when the file is on disk but the part cannot be marked saved

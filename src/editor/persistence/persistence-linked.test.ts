@@ -396,33 +396,6 @@ describe('a cycle begun before the reversal', () => {
   });
 });
 
-describe('a store state without the linked flags reads as nothing linked', () => {
-  it('the order is the schema, then the contracts', async () => {
-    const { store } = readyStore();
-    renameSchema(store, 'R1');
-    editContracts(store, 'Edited');
-    const fn = saves();
-    const writer = createWriter({
-      store: {
-        getState: () => ({
-          ...store.getState(),
-          linkedUnsaved: undefined,
-          linkedHalfSaved: undefined,
-        }),
-        subscribe: store.subscribe,
-      },
-      saveSchema: fn.saveSchema,
-      saveContracts: fn.saveContracts,
-    });
-    writer.start(vi.fn());
-    fn.finish();
-    await flushMicrotasks();
-    expect(fn.log).toEqual(['schema', 'contracts']);
-    fn.finish();
-    await expect(writer.inFlight).resolves.toBe(true);
-  });
-});
-
 describe('the part follows the disk after a write whose stamp failed (F5, F6)', () => {
   const stampFailure = () => Object.assign(new Error('stamp'), { contractsWritten: true });
 

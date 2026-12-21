@@ -45,6 +45,8 @@ async function setup() {
     schemaEpoch: 0,
     schemaRev: 0,
     contractsRev: 1,
+    linkedUnsaved: false,
+    linkedHalfSaved: false,
     markSaved: (part) => {
       marked.push(part);
       if (part === 'contracts') set({ contractsDirty: false });

@@ -716,6 +716,8 @@ describe('undo to the saved state', () => {
       schemaEpoch: 0,
       schemaRev: 0,
       contractsRev: 0,
+      linkedUnsaved: false,
+      linkedHalfSaved: false,
       markSaved: () => {},
     };
     const listeners = new Set<(s: PersistableState, prev: PersistableState) => void>();

@@ -18,6 +18,8 @@ function fakeStore(initial: SchemaFile) {
     schemaEpoch: 0,
     schemaRev: 0,
     contractsRev: 0,
+    linkedUnsaved: false,
+    linkedHalfSaved: false,
     markSaved: () => set({ schemaDirty: false }),
   };
   const listeners = new Set<(s: PersistableState, p: PersistableState) => void>();

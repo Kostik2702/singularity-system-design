@@ -22,6 +22,8 @@ function partsStore(phase: PersistableState['contracts']['kind'] = 'ready') {
     schemaEpoch: 0,
     schemaRev: 0,
     contractsRev: 0,
+    linkedUnsaved: false,
+    linkedHalfSaved: false,
     markSaved: (part) => {
       if (part === 'schema') set({ schemaDirty: false });
       else set({ contractsDirty: false });
