@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { DuplicateEdgeError, duplicateOfEdge, type CanvasApi, type Point } from '../../../canvas';
 import {
   createCommandRunner,
@@ -54,12 +54,31 @@ export function useSessionCommands({
     [dispatch, onCommandRejected],
   );
 
+  // The reversal waits for the contracts: the whole screen is busy with it, whichever edge is selected.
+  // The ref is the guard (it is current at once); the state is what the screen draws.
+  // A result after the sheet is gone is not told.
+  const reversing = useRef(false);
+  const [reversePending, setReversePending] = useState(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
   const save = () => void persistence.save();
+  // A reversal that waits for the contracts keeps the history still, as a switch of the sheet does.
+  // Whether the step was made, so that the caller does not announce one that was not.
   const undo = () => {
-    if (!busy) store.getState().undo();
+    if (busy || reversing.current) return false;
+    store.getState().undo();
+    return true;
   };
   const redo = () => {
-    if (!busy) store.getState().redo();
+    if (busy || reversing.current) return false;
+    store.getState().redo();
+    return true;
   };
 
   const addNode = (type: string) => {
@@ -93,18 +112,10 @@ export function useSessionCommands({
     },
     [send, store, report],
   );
-  // A second click while the contracts are read changes nothing; a result after the sheet is gone is not told.
-  const reversing = useRef(false);
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
   /**
    * The reversal of an edge (FR-138). The store does not believe the index: whatever the edge says, a phase of the
-   * contracts that is not `ready` is read first (3.5). Settled at once (undefined) when the document is held, else
+   * contracts that is not `ready` is read first (3.5); except a file of a newer version, which is refused at once:
+   * reading it again would give the same answer. Settled at once (undefined) when nothing is to be read, else
    * a promise for the time of the read.
    */
   const reverseEdge = useCallback(
@@ -120,11 +131,15 @@ export function useSessionCommands({
         if (twin !== null) report({ kind: 'duplicateEdgeRetyped', ...twin });
       };
       const phase = store.getState().contracts;
-      if (phase.kind === 'ready') {
+      if (
+        phase.kind === 'ready' ||
+        (phase.kind === 'blocked' && phase.block.code === 'newer_version')
+      ) {
         step(phase);
         return undefined;
       }
       reversing.current = true;
+      setReversePending(true);
       return session.contracts
         .withContracts(step)
         .then((done) => {
@@ -138,6 +153,7 @@ export function useSessionCommands({
         })
         .finally(() => {
           reversing.current = false;
+          if (mounted.current) setReversePending(false);
         });
     },
     [store, session.contracts, report],
@@ -164,6 +180,7 @@ export function useSessionCommands({
     updateNode,
     updateEdge,
     reverseEdge,
+    reversePending,
     resetBends,
     deleteTarget,
     selectTarget,

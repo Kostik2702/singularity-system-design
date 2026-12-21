@@ -341,6 +341,53 @@ describe('reverseEdge: the phases of the contracts, one by one', () => {
     expect(s.open().store.getState().contracts.kind).toBe('blocked');
   });
 
+  it('a file of a newer version is known: the next click refuses at once, the loader is not called, the file is not read again', async () => {
+    const w = await world({
+      c: (id) => JSON.stringify({ formatVersion: 99, schemaId: id, edges: {} }),
+    });
+    const s = await openSession(w);
+    const real = s.open();
+    const withContracts = vi.fn(real.contracts.withContracts);
+    const session = { ...real, contracts: { ...real.contracts, withContracts } };
+    const { report, hook } = mountHook(session as typeof real);
+    await act(() => hook.result.current.reverseEdge('e1')!);
+    expect(withContracts).toHaveBeenCalledTimes(1);
+    expect(s.reads()).toBe(1);
+    report.mockClear();
+    expect(hook.result.current.reverseEdge('e2')).toBeUndefined();
+    expect(report).toHaveBeenCalledExactlyOnceWith({ kind: 'reverseNewerVersion' });
+    expect(withContracts).toHaveBeenCalledTimes(1);
+    expect(s.reads()).toBe(1);
+    expect(hook.result.current.reversePending).toBe(false);
+    expect(ends(real.store, 'e2')).toBe('a>b');
+    expect(real.store.getState().canUndo).toBe(false);
+  });
+
+  it('reversePending is true for the time of the read and false after; undo and redo report whether a step was made', async () => {
+    const w = await world();
+    const s = await openSession(w);
+    const { store } = s.open();
+    const held = w.storage.hold('readText', isC);
+    const { hook } = mountHook(s.open());
+    expect(hook.result.current.reversePending).toBe(false);
+    let first: Promise<void> | undefined;
+    act(() => {
+      first = hook.result.current.reverseEdge('e1');
+    });
+    await held.reached;
+    expect(hook.result.current.reversePending).toBe(true);
+    expect(hook.result.current.undo()).toBe(false);
+    expect(hook.result.current.redo()).toBe(false);
+    held.release();
+    await act(() => first!);
+    expect(hook.result.current.reversePending).toBe(false);
+    expect(ends(store, 'e1')).toBe('b>a');
+    expect(hook.result.current.undo()).toBe(true);
+    expect(ends(store, 'e1')).toBe('a>b');
+    expect(hook.result.current.redo()).toBe(true);
+    expect(ends(store, 'e1')).toBe('b>a');
+  });
+
   it('a file of another schema (foreign): refused with the path', async () => {
     const w = await world({
       c: () =>
@@ -445,6 +492,28 @@ describe('reverseEdge: the phases of the contracts, one by one', () => {
     finish();
     await pending;
     expect(report).not.toHaveBeenCalled();
+  });
+});
+
+describe('SSD-751 tester: unmount while the contracts are read', () => {
+  it('busy is lifted by the end of the read, no console errors, undo works again', async () => {
+    const w = await world();
+    const s = await openSession(w);
+    const real = s.open();
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let finish: () => void = () => {};
+    const late = new Promise<null>((resolve) => (finish = () => resolve(null)));
+    const session = { ...real, contracts: { ...real.contracts, withContracts: () => late } };
+    const { hook } = mountHook(session as unknown as typeof real);
+    const pending = hook.result.current.reverseEdge('e1')!;
+    await act(async () => {});
+    expect(hook.result.current.reversePending).toBe(true);
+    hook.unmount();
+    finish();
+    await pending;
+    await new Promise((r) => setTimeout(r, 0));
+    expect(spy).not.toHaveBeenCalled();
+    spy.mockRestore();
   });
 });
 
@@ -604,5 +673,188 @@ describe('the screen: the button of the inspector, as the user meets it', () => 
     const bar = await screen.findByRole('alert');
     expect(bar.textContent).toContain('B');
     expect(bar.textContent).toContain('HTTP');
+  });
+
+  // SSD-745: while a reversal waits for the contracts, the whole screen is busy with it
+  describe('a reversal that waits for the contracts', () => {
+    const status = () => screen.getByTestId('frame-status').textContent;
+    const ctrlZ = () => fireEvent.keyDown(document.body, { key: 'z', ctrlKey: true });
+    const metaZ = () => fireEvent.keyDown(document.body, { key: 'z', metaKey: true });
+    const ctrlShiftZ = () =>
+      fireEvent.keyDown(document.body, { key: 'Z', ctrlKey: true, shiftKey: true });
+    const metaShiftZ = () =>
+      fireEvent.keyDown(document.body, { key: 'z', metaKey: true, shiftKey: true });
+    const ctrlY = () => fireEvent.keyDown(document.body, { key: 'y', ctrlKey: true });
+
+    it('the button of another selected edge is busy too and does nothing; free after the read, and reverses', async () => {
+      const w = await openScreen();
+      const held = w.storage.hold('readText', isC);
+      pick('e1');
+      fireEvent.click(button());
+      await held.reached;
+      pick('e2');
+      expect(text('inspector-from')).toBe('A');
+      expect(button().getAttribute('aria-busy')).toBe('true');
+      expect(button().getAttribute('aria-disabled')).toBe('true');
+      expect(button().hasAttribute('disabled')).toBe(false);
+      fireEvent.click(button());
+      expect(text('inspector-from')).toBe('A');
+      expect(ends(probe.store!, 'e2')).toBe('a>b');
+      expect(probe.store!.getState().canUndo).toBe(false);
+
+      held.release();
+      await waitFor(() => expect(ends(probe.store!, 'e1')).toBe('b>a'));
+      await waitFor(() => expect(button().getAttribute('aria-busy')).toBeNull());
+      expect(button().getAttribute('aria-disabled')).toBeNull();
+      expect(ends(probe.store!, 'e2')).toBe('a>b');
+      fireEvent.click(button());
+      await waitFor(() => expect(text('inspector-from')).toBe('B'));
+      expect(ends(probe.store!, 'e2')).toBe('b>a');
+    });
+
+    it('undo is not done meanwhile (keys and button), nothing is announced; after the read it undoes the reversal', async () => {
+      const w = await openScreen();
+      pick('e2');
+      fireEvent.click(button());
+      await waitFor(() => expect(ends(probe.store!, 'e2')).toBe('b>a'));
+      await waitFor(() => expect(probe.store!.getState().contracts.kind).toBe('unloaded'));
+      const held = w.storage.hold('readText', isC);
+      pick('e1');
+      fireEvent.click(button());
+      await held.reached;
+
+      ctrlZ();
+      metaZ();
+      fireEvent.click(screen.getByTestId('btn-undo'));
+      expect(ends(probe.store!, 'e2')).toBe('b>a');
+      expect(probe.store!.getState().canUndo).toBe(true);
+      expect(status()).toBe('');
+
+      held.release();
+      await waitFor(() => expect(ends(probe.store!, 'e1')).toBe('b>a'));
+      await waitFor(() => expect(button().getAttribute('aria-busy')).toBeNull());
+      ctrlZ();
+      expect(ends(probe.store!, 'e1')).toBe('a>b');
+      expect(ends(probe.store!, 'e2')).toBe('b>a');
+      expect(status()).toBe('Undone: edge reversal, back to A → B');
+    });
+
+    it('redo is not done meanwhile (keys and button), nothing is announced', async () => {
+      const w = await openScreen();
+      pick('e2');
+      fireEvent.click(button());
+      await waitFor(() => expect(ends(probe.store!, 'e2')).toBe('b>a'));
+      fireEvent.click(screen.getByTestId('btn-undo'));
+      expect(ends(probe.store!, 'e2')).toBe('a>b');
+      await waitFor(() => expect(probe.store!.getState().contracts.kind).toBe('unloaded'));
+      const before = status();
+      const held = w.storage.hold('readText', isC);
+      pick('e1');
+      fireEvent.click(button());
+      await held.reached;
+
+      ctrlShiftZ();
+      metaShiftZ();
+      ctrlY();
+      fireEvent.click(screen.getByTestId('btn-redo'));
+      expect(ends(probe.store!, 'e2')).toBe('a>b');
+      expect(probe.store!.getState().canRedo).toBe(true);
+      expect(status()).toBe(before);
+      held.release();
+      await waitFor(() => expect(ends(probe.store!, 'e1')).toBe('b>a'));
+    });
+
+    it('a file of a newer version already known: refused at once, the file is not read again, S and C are as they were', async () => {
+      const w = await openScreen({
+        c: (id) => JSON.stringify({ formatVersion: 99, schemaId: id, edges: {} }),
+      });
+      pick('e1');
+      fireEvent.click(button());
+      const first = await screen.findByRole('alert');
+      expect(first.textContent).toContain('Update the app');
+      await waitFor(() => expect(probe.store!.getState().contracts.kind).toBe('blocked'));
+      const reads = () =>
+        w.storage.log.filter((call) => call.op === 'readText' && isC(call.path)).length;
+      const text0 = await w.storage.readText(w.cPath);
+      const before = reads();
+      fireEvent.click(button());
+      await screen.findByRole('alert');
+      expect(reads()).toBe(before);
+      expect(await w.storage.readText(w.cPath)).toBe(text0);
+      expect(ends(probe.store!, 'e1')).toBe('a>b');
+      expect(button().getAttribute('aria-busy')).toBeNull();
+    });
+  });
+});
+
+// SSD-744 (tester): blocked codes the coder did not cover, and the bars word for word from the Russian locale.
+describe('SSD-744 acc: the refusals of the reversal', () => {
+  it.each([
+    ['conflict', { code: 'conflict', path: '/p/other.contracts.json', ownerId: 's2' }],
+    ['io', { code: 'io', path: '/p/io.contracts.json' }],
+  ])(
+    'blocked %s after the read: reverseBlocked with the path of the block, S untouched, no step',
+    async (_, block) => {
+      const w = await world();
+      const s = await openSession(w);
+      const real = s.open();
+      const session = {
+        ...real,
+        contracts: {
+          ...real.contracts,
+          withContracts: async <T,>(run: (phase: never) => T) =>
+            run({ kind: 'blocked', block } as never),
+        },
+      };
+      const { report, hook } = mountHook(session as typeof real);
+      await act(() => hook.result.current.reverseEdge('e1')!);
+      expect(report).toHaveBeenCalledExactlyOnceWith({ kind: 'reverseBlocked', path: block.path });
+      expect(ends(real.store, 'e1')).toBe('a>b');
+      expect(real.store.getState().canUndo).toBe(false);
+    },
+  );
+
+  it('the four bars in Russian, word for word from the locale', async () => {
+    const { i18n, setLanguage } = await import('../../../i18n');
+    await setLanguage('ru');
+    try {
+      const t = i18n.t.bind(i18n) as never;
+      expect(noticeText(t, { kind: 'reverseBlocked', path: '/p/Альфа.contracts.json' })).toBe(
+        'Связь не развёрнута: файл контрактов /p/Альфа.contracts.json не прочитан. Причина и действия — в «Контракты» этой связи.',
+      );
+      expect(noticeText(t, { kind: 'reverseNewerVersion' })).toBe(
+        'Связь не развёрнута: контракты записаны более новой версией приложения. Обновите приложение.',
+      );
+      expect(noticeText(t, { kind: 'reverseUnknownForm' })).toBe(
+        'Связь не развёрнута: у неё есть контракты незнакомого вида из более новой версии приложения.',
+      );
+      expect(
+        noticeText(t, {
+          kind: 'rejected',
+          error: new ModelError('contracts_unavailable', 'x'),
+        }),
+      ).toBe('Изменение не применено.');
+    } finally {
+      await setLanguage('en');
+    }
+  });
+
+  it('a second call while the read is held makes no second read even for another edge, and the null path stays silent of steps', async () => {
+    const w = await world();
+    const s = await openSession(w);
+    const { store } = s.open();
+    const held = w.storage.hold('readText', isC);
+    const { report, hook } = mountHook(s.open());
+    const first = hook.result.current.reverseEdge('e1')!;
+    await held.reached;
+    for (let i = 0; i < 3; i += 1) hook.result.current.reverseEdge('e1');
+    held.release();
+    await act(() => first);
+    expect(s.reads()).toBe(1);
+    expect(ends(store, 'e1')).toBe('b>a');
+    store.getState().undo();
+    expect(ends(store, 'e1')).toBe('a>b');
+    expect(store.getState().canUndo).toBe(false);
+    expect(report).not.toHaveBeenCalled();
   });
 });

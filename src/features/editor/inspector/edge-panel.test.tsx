@@ -183,28 +183,95 @@ describe('EdgePanel: the button "Reverse"', () => {
     expect(onReverseEdge).not.toHaveBeenCalled();
   });
 
-  it('while the contracts are read: aria-busy and aria-disabled, no new text, a second click is ignored', async () => {
+  it('while a reversal waits for the contracts (any edge): aria-busy and aria-disabled, no new text, clicks and keys do nothing; free again after', async () => {
+    const onReverseEdge = vi.fn(() => undefined);
+    const panel = (reversePending: boolean) => (
+      <EdgePanel
+        schema={{ nodes, edges: [edge], bends: true }}
+        edge={edge}
+        onUpdateEdge={vi.fn()}
+        onDelete={vi.fn()}
+        onSelect={vi.fn()}
+        onReverseEdge={onReverseEdge}
+        reversePending={reversePending}
+      />
+    );
+    const { rerender } = render(panel(true));
+    expect(button().getAttribute('aria-busy')).toBe('true');
+    expect(button().getAttribute('aria-disabled')).toBe('true');
+    expect(button().hasAttribute('disabled')).toBe(false);
+    expect(button().textContent).toBe('⇄ Reverse');
+    const user = userEvent.setup();
+    for (let i = 0; i < 30 && document.activeElement !== button(); i += 1) await user.tab();
+    expect(document.activeElement).toBe(button());
+    await user.click(button());
+    await user.keyboard(' ');
+    await user.keyboard('{Enter}');
+    expect(onReverseEdge).not.toHaveBeenCalled();
+    rerender(panel(false));
+    expect(button().getAttribute('aria-busy')).toBeNull();
+    expect(button().getAttribute('aria-disabled')).toBeNull();
+    await user.click(button());
+    expect(onReverseEdge).toHaveBeenCalledExactlyOnceWith('e1');
+  });
+
+  it('a click that asks for a read does not make the panel busy by itself: the screen says so through the prop', async () => {
     let finish: () => void = () => {};
     const pending = new Promise<void>((resolve) => (finish = resolve));
     const onReverseEdge = vi.fn(() => pending);
     draw({ onReverseEdge });
     await act(async () => button().click());
-    expect(button().getAttribute('aria-busy')).toBe('true');
-    expect(button().getAttribute('aria-disabled')).toBe('true');
-    expect(button().hasAttribute('disabled')).toBe(false);
-    expect(button().textContent).toBe('⇄ Reverse');
-    await act(async () => button().click());
-    expect(onReverseEdge).toHaveBeenCalledTimes(1);
-    await act(async () => finish());
+    expect(onReverseEdge).toHaveBeenCalledExactlyOnceWith('e1');
     expect(button().getAttribute('aria-busy')).toBeNull();
-    expect(button().getAttribute('aria-disabled')).toBeNull();
-    await act(async () => button().click());
-    expect(onReverseEdge).toHaveBeenCalledTimes(2);
+    await act(async () => finish());
   });
 
   it('a step done at once (nothing to wait for) never shows the busy state', async () => {
     draw({ onReverseEdge: vi.fn(() => undefined) });
     await act(async () => button().click());
     expect(button().getAttribute('aria-busy')).toBeNull();
+  });
+});
+
+// SSD-744 (tester): the loop does nothing on Space and Enter either; a usual edge does on Space (control).
+describe('SSD-744 acc: keys on a button that cannot act', () => {
+  const nodes = [
+    { id: 'n1', type: 'client', name: 'A' },
+    { id: 'n2', type: 'service', name: 'B' },
+  ];
+  const loopEdge: SchemaEdge = { id: 'e2', type: 'http', from: { node: 'n1' }, to: { node: 'n1' } };
+  const drawOne = (shown: SchemaEdge, onReverseEdge: () => undefined) =>
+    render(
+      <EdgePanel
+        schema={{ nodes, edges: [shown], bends: true }}
+        edge={shown}
+        onUpdateEdge={vi.fn()}
+        onDelete={vi.fn()}
+        onSelect={vi.fn()}
+        onReverseEdge={onReverseEdge}
+      />,
+    );
+  const reach = async (user: ReturnType<typeof userEvent.setup>) => {
+    const b = () => screen.getByTestId('inspector-reverse');
+    for (let i = 0; i < 30 && document.activeElement !== b(); i += 1) await user.tab();
+    expect(document.activeElement).toBe(b());
+  };
+  it('a loop reached by Tab: Space and Enter do not call the handler', async () => {
+    const onReverseEdge = vi.fn(() => undefined);
+    drawOne(loopEdge, onReverseEdge);
+    const user = userEvent.setup();
+    await reach(user);
+    await user.keyboard(' ');
+    await user.keyboard('{Enter}');
+    expect(onReverseEdge).not.toHaveBeenCalled();
+  });
+  it('control: a usual edge reached by Tab is reversed by Space and by Enter', async () => {
+    const onReverseEdge = vi.fn(() => undefined);
+    drawOne(edge, onReverseEdge);
+    const user = userEvent.setup();
+    await reach(user);
+    await user.keyboard(' ');
+    await user.keyboard('{Enter}');
+    expect(onReverseEdge).toHaveBeenCalledTimes(2);
   });
 });

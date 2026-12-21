@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId } from 'react';
 import { useTranslation } from '../../../i18n';
 import type { EditorSelection } from '../../../editor';
 import type { ContractSelection } from '../../../model';
@@ -22,6 +22,7 @@ export function EdgePanel({
   onSelect,
   onResetBends,
   onReverseEdge,
+  reversePending,
   entry,
   blocked,
   onOpenContracts,
@@ -32,8 +33,10 @@ export function EdgePanel({
   onDelete(selection: EditorSelection): void;
   onSelect(selection: EditorSelection): void;
   onResetBends?(id: string): void;
-  /** Undefined: the step is done; a promise: the contracts are being read, the button waits for it. */
+  /** Undefined: the step is done; a promise: the contracts are being read (`reversePending` tells the panel). */
   onReverseEdge?(id: string): Promise<void> | undefined;
+  /** A reversal of any edge waits for the contracts: the button is busy and does nothing, on this edge too. */
+  reversePending?: boolean;
   entry?: InspectorEntry;
   blocked?: EntryBlocked;
   onOpenContracts?(selection: ContractSelection): void;
@@ -41,14 +44,10 @@ export function EdgePanel({
   const { t } = useTranslation();
   const def = getEdgeType(edge.type);
   const loop = edge.from.node === edge.to.node;
-  const [reversing, setReversing] = useState(false);
   const loopHintId = useId();
   const reverse = () => {
-    if (loop || reversing) return;
-    const pending = onReverseEdge?.(edge.id);
-    if (pending === undefined) return;
-    setReversing(true);
-    void pending.finally(() => setReversing(false));
+    if (loop || reversePending) return;
+    void onReverseEdge?.(edge.id);
   };
   return (
     <>
@@ -113,8 +112,8 @@ export function EdgePanel({
           {/* aria-disabled and not disabled: a button that cannot act still takes the focus and is read out */}
           <Button
             data-testid="inspector-reverse"
-            aria-disabled={loop || reversing ? true : undefined}
-            aria-busy={reversing ? true : undefined}
+            aria-disabled={loop || reversePending ? true : undefined}
+            aria-busy={reversePending ? true : undefined}
             aria-describedby={loop ? loopHintId : undefined}
             className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
             onClick={reverse}

@@ -25,6 +25,8 @@ export interface InspectorProps {
    * Разворачивает связь (один шаг истории). Возвращает промис, пока читаются контракты; без обработчика кнопки нет.
    */
   onReverseEdge?(id: string): Promise<void> | undefined;
+  /** A reversal waits for the contracts: the button of every edge is busy meanwhile. */
+  reversePending?: boolean;
   /** Whether and how the selection opens the contracts view; without it (or without `onOpenContracts`) the panel has no contracts entry. */
   entry?: InspectorEntry;
   /** The contracts of the open schema are blocked in this session: "!" on the entry. */
@@ -43,6 +45,7 @@ export function Inspector({
   onSelect,
   onResetBends,
   onReverseEdge,
+  reversePending,
   entry,
   contractsBlocked,
   onOpenContracts,
@@ -96,6 +99,7 @@ export function Inspector({
             onSelect={onSelect}
             onResetBends={onResetBends}
             onReverseEdge={onReverseEdge}
+            reversePending={reversePending}
             entry={entry}
             blocked={contractsBlocked}
             onOpenContracts={onOpenContracts}
