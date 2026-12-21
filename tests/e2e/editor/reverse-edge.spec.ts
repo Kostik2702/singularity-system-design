@@ -306,17 +306,29 @@ test.describe('SSD-734: разворот связи', () => {
         await expectTheme(page, theme);
         await closeSettings(page);
         await expect(reverseBtn(page)).toBeVisible();
-        // кнопка «Контракты (N)» (SSD-452/CT-тикеты, не разворот) на базе даёт label-content-name-mismatch: вне зоны, в отчёте
+        // SSD-746. Кнопка contracts-entry проверяется ВСЕМИ правилами, кроме label-content-name-mismatch:
+        // axe считает видимым текстом и aria-hidden-бейдж «2», а из имени «Contracts (2)» отбрасывает «(2)».
+        // Видимая подпись «Contracts» стоит в начале имени, счётчик — бейдж (WCAG 2.5.3 по смыслу выполнен).
+        // Правило отключено ТОЛЬКО для этой кнопки: проход 1 — все правила, кроме него, на всей панели
+        // (с кнопкой); проход 2 — только оно, на всей панели без кнопки.
+        const contractsEntry = '[data-testid=contracts-entry]';
         const result = await new AxeBuilder({ page })
           .include('[data-testid=inspector]')
-          .exclude('[data-testid=contracts-entry]')
+          .disableRules(['label-content-name-mismatch'])
           .analyze();
         expect(result.violations.map((v) => [v.id, v.nodes.map((n) => n.target)])).toEqual([]);
-        // контроль: правила видели саму кнопку
+        const nameRule = await new AxeBuilder({ page })
+          .include('[data-testid=inspector]')
+          .exclude(contractsEntry)
+          .withRules(['label-content-name-mismatch'])
+          .analyze();
+        expect(nameRule.violations.map((v) => [v.id, v.nodes.map((n) => n.target)])).toEqual([]);
+        // контроль: правила (проход 1) видели саму кнопку разворота и кнопку contracts-entry
         const seen = [...result.passes, ...result.incomplete].flatMap((r) =>
           r.nodes.map((n) => n.html),
         );
         expect(seen.some((html) => html.includes('inspector-reverse"'))).toBe(true);
+        expect(seen.some((html) => html.includes('contracts-entry"'))).toBe(true);
       });
     }
   }
