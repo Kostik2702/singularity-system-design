@@ -1,7 +1,15 @@
 // SSD-753: a reversal waits for the contracts while the user goes to the contracts view and back, changes the schema or
 // leaves: the history stays still, one reversal is made, and the wait always ends (success, refusal, null, exception).
 import { StrictMode } from 'react';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  configure,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EditorProvider, useEditor, type EditorStore } from '../../../src/editor';
 import { initI18n } from '../../../src/i18n';
@@ -20,6 +28,11 @@ import { ScriptedStorage } from '../../../src/storage/testing/scripted-storage';
 import { AppContextProvider } from '../../../src/features/app-context';
 import { fakeAppContext } from '../../../src/features/app-context/test-support';
 import { EditorScreen } from '../../../src/features/editor/screen/editor-screen';
+
+// far above any real load of a lazy chunk, and under the limit of a test: an event that never comes still says so
+const WAIT_LIMIT_MS = 15_000;
+configure({ asyncUtilTimeout: WAIT_LIMIT_MS });
+vi.setConfig({ testTimeout: 60_000 });
 
 const probe: { store: EditorStore | null } = { store: null };
 
@@ -420,9 +433,11 @@ describe('SessionView: the schema is switched or the screen is unmounted during 
   });
   it.each(['schema', 'contracts'])('unmount in the %s view', async (where) => {
     const { held, unmount } = await reverseWithReadParked();
+    const wait = loader.last!;
     if (where === 'contracts') await enterContracts();
     unmount();
     held.release();
+    await waitOver(wait);
     await settle();
     expect(errors.mock.calls).toEqual([]);
   });

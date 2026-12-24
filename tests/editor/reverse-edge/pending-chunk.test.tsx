@@ -1,6 +1,14 @@
 // SSD-753: the code of the contracts part fails to load while a reversal waits for it and the user enters the
 // contracts view: the sheet stays, the refusal is on the screen, the button is free again.
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  configure,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { EditorProvider, useEditor, type EditorStore } from '../../../src/editor';
 import { initI18n } from '../../../src/i18n';
@@ -19,6 +27,11 @@ import { ScriptedStorage } from '../../../src/storage/testing/scripted-storage';
 import { AppContextProvider } from '../../../src/features/app-context';
 import { fakeAppContext } from '../../../src/features/app-context/test-support';
 import { EditorScreen } from '../../../src/features/editor/screen/editor-screen';
+
+// far above any real load of a lazy chunk, and under the limit of a test: an event that never comes still says so
+const WAIT_LIMIT_MS = 15_000;
+configure({ asyncUtilTimeout: WAIT_LIMIT_MS });
+vi.setConfig({ testTimeout: 60_000 });
 
 const probe: { store: EditorStore | null } = { store: null };
 
@@ -129,6 +142,11 @@ it('SessionView: the chunk of the contracts fails while the user enters the view
   let go!: () => void;
   chunk.gate = new Promise<void>((r) => (go = r));
   chunk.fail = true;
+  // the rest of the code of the view is here already: only the chunk that waits can keep the sheet up
+  await Promise.all([
+    import('../../../src/features/editor/screen/contracts-branch'),
+    import('../../../src/features/contracts'),
+  ]);
   await open();
   act(() => {
     probe.store!.getState().dispatch({ type: 'updateNode', id: 'a', patch: { name: 'Z' } });
@@ -154,5 +172,6 @@ it('SessionView: the chunk of the contracts fails while the user enters the view
   expect(fromOfE1()).toBe('a');
   chunk.fail = false;
   fireEvent.click(reverseButton());
+  // the first real load of the chunk
   await waitFor(() => expect(fromOfE1()).toBe('b'));
 });
