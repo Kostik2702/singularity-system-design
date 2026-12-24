@@ -21,6 +21,24 @@ const NOW = () => new Date(2020, 0, 2, 12);
 const tick = () => new Promise<void>((r) => setImmediate(r));
 const isC = (p: string) => p.endsWith('.contracts.json');
 
+// far above any real load of the lazy chunk, and under the limit of the test: a wait that never ends says so
+const WAIT_LIMIT_MS = 15_000;
+
+async function within(event: Promise<void>, what: string) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error(`${what}: not within ${WAIT_LIMIT_MS} ms`)),
+      WAIT_LIMIT_MS,
+    );
+  });
+  try {
+    await Promise.race([event, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 function rng(seed: number) {
   let s = seed >>> 0;
   return () => {
@@ -87,6 +105,8 @@ async function walk(seed: number) {
   const { store, contracts, persistence } = ctl.getSnapshot().session!;
   const st = () => store.getState();
   let pending = false;
+  // resolves when the latest wait of a reversal is over
+  let waitOver: Promise<void> = Promise.resolve();
   let inView = false;
   let held: HeldCall | null = null;
   let names = 0;
@@ -229,14 +249,17 @@ async function walk(seed: number) {
         pending = true;
         seen.waits += 1;
         if (st().canUndo || st().canRedo) seen.waitsWithHistory += 1;
-        void contracts
-          .withContracts(step)
-          .then((r) => {
-            if (r === null) seen.nulls += 1;
-          })
-          .finally(() => {
-            pending = false;
-          });
+        waitOver = new Promise((over) => {
+          void contracts
+            .withContracts(step)
+            .then((r) => {
+              if (r === null) seen.nulls += 1;
+            })
+            .finally(() => {
+              pending = false;
+              over();
+            });
+        });
       },
     ],
   ];
@@ -256,6 +279,8 @@ async function walk(seed: number) {
     if (rand() < 0.1 && !pending) drain();
   }
   (held as HeldCall | null)?.release();
+  // the first load of the lazy chunk of the contracts is real I/O of the runner: no number of ticks bounds it
+  await within(waitOver, `seed ${seed}: the wait ended`);
   for (let i = 0; i < 10; i += 1) await tick();
   expect(pending, `seed ${seed}: the wait ended`).toBe(false);
   check();
