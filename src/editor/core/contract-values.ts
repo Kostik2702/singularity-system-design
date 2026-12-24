@@ -1,5 +1,6 @@
 import { ModelError } from '../../model/ops';
 import type { ContractPath } from '../../model/contracts';
+import { CONTRACT_FORM_WRITE_KEYS, type ContractFormKey } from '../../model/contracts/light';
 
 /**
  * What a key of a contract holds. The table follows the Zod forms of `model/contracts/forms` without importing
@@ -266,6 +267,46 @@ export function assertContractPart(path: ContractPath, part: unknown, form?: str
       'invalid_path',
       `The key "${String(path[path.length - 1])}" takes a part that the form reads`,
     );
+  }
+}
+
+/**
+ * `addContract` takes a whole contract: every required key of its form is there, and every key of the form that it
+ * has holds a value of its kind, with contents the form reads. Nothing is cleared here, so `''` is no list, object
+ * or direction. A key the form does not know is not judged (the forms are loose), nor is a contract of a newer
+ * form (a text that names none of the forms); the id is the model's to judge. `required` are the required keys by
+ * form, passed in: this file is not to import them (NFR-07). Throws `invalid_path`, the message names the key.
+ */
+export function assertContract(
+  contract: unknown,
+  required: Readonly<Record<ContractFormKey, readonly string[]>>,
+): void {
+  if (!isPlainObject(contract)) {
+    throw new ModelError('invalid_path', 'A contract is a plain object');
+  }
+  const form = contract['form'];
+  if (typeof form !== 'string') {
+    throw new ModelError('invalid_path', 'The key "form" of a contract takes a text');
+  }
+  if (!Object.hasOwn(CONTRACT_FORM_WRITE_KEYS, form)) return;
+  const known = form as ContractFormKey;
+  for (const key of CONTRACT_FORM_WRITE_KEYS[known]) {
+    if (key === 'id' || key === 'form') continue;
+    const value = contract[key];
+    if (value === undefined) {
+      if (!required[known].includes(key)) continue;
+      throw new ModelError(
+        'invalid_path',
+        `A contract of the form "${form}" needs the key "${key}"`,
+      );
+    }
+    const kind = valueKindOf([key]);
+    if (kind !== null && (!fits(kind, value) || contentAt([key], form)?.(value) === false)) {
+      throw new ModelError(
+        'invalid_path',
+        `The key "${key}" takes a value of the kind "${kind}" that the form reads`,
+      );
+    }
   }
 }
 

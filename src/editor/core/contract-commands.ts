@@ -8,6 +8,7 @@ import {
   moveContractPart,
   removeContract,
   removeContractPart,
+  REQUIRED_CONTRACT_KEYS,
   reverseEdgeContracts,
   setContractValue,
   type ContractsFile,
@@ -19,6 +20,7 @@ import {
   type ContractCommand,
 } from './commands';
 import {
+  assertContract,
   assertContractPart,
   assertContractValue,
   assertContractValueType,
@@ -35,6 +37,7 @@ function applyContractCommandBody(
 ): void {
   switch (command.type) {
     case 'addContract':
+      checkContract(graph, command);
       return addContract(draft, graph, command);
     case 'setContractValue':
       checkContractValue(draft, graph, command);
@@ -58,6 +61,16 @@ function applyContractCommandBody(
       return attachQueueMessage(draft, graph, command);
     default:
       return unreachable(command);
+  }
+}
+
+/** A contract is judged only for an edge of the schema: without one the model refuses with `not_found`. */
+function checkContract(
+  graph: SchemaGraph,
+  command: Extract<ContractCommand, { type: 'addContract' }>,
+): void {
+  if (graph.edges.some((e) => e.id === command.edgeId)) {
+    assertContract(command.contract, REQUIRED_CONTRACT_KEYS);
   }
 }
 
