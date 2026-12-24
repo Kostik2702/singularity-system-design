@@ -10,13 +10,14 @@ import { expect, test, type Browser, type CDPSession, type Page } from '@playwri
 import { nodes, tid } from '../editor/support';
 import {
   buildFixture,
-  busyMs,
   domCounters,
   heapBytes,
+  median,
   minHeap,
   openCdp,
   putPair,
   takeLog,
+  waitQuiet,
   type FixtureName,
   type Placed,
 } from './support/nfr';
@@ -25,7 +26,7 @@ test.use({ locale: 'en-US' });
 
 const MB = 1024 * 1024;
 const N = 16;
-/** Замеров на состояние там, где оператор порога не минимум из 16 (NFR-03, 22в, S-01.13): тот же минимум. */
+/** Замеров на состояние там, где оператор порога не минимум из 16 (NFR-03, 22в): тот же минимум. */
 const M = 8;
 const NFR22_LIMIT = 0.5 * MB;
 const CYCLES = 20;
@@ -297,85 +298,95 @@ test('NFR-03г 0 отсоединённых узлов react-flow__* в сним
   expect(after.count, 'NFR-03г: отсоединённые узлы листа после возврата').toBe(0);
 });
 
+/** Пауза чтения в S-01.13: возврат к схеме должен успеть раньше неё (проверяется часами). */
+const READ_DELAY = 6000;
+/** S-01.13: страниц, отменённых чтений на прогрев и на каждое состояние в одной странице. */
+const PAGES = 3;
+const WARM_READS = 3;
+const READS = 2;
+
+/** Вход, возврат к схеме до конца чтения C, конец чтения; затем связь выделена заново — и куча. */
+async function cancelledRead(o: Opened): Promise<number> {
+  await takeLog(o.page);
+  await o.page.evaluate((ms) => window.__SSD_TEST__!.setDelay(ms), READ_DELAY);
+  const clicked = Date.now();
+  await tid(o.page, 'contracts-entry').click();
+  await expect(tid(o.page, 'contracts-placeholder')).toBeVisible();
+  let reads = 0;
+  await expect
+    .poll(
+      async () => {
+        const log = await takeLog(o.page);
+        reads += log.filter((e) => e.op === 'readText' && e.path === o.placed.contractsPath).length;
+        return reads;
+      },
+      { message: 'чтение C началось' },
+    )
+    .toBe(1);
+  // таймер страницы с той же паузой заведён позже таймера чтения и сработает после него: чтение к этому времени
+  // кончилось, а разбор C дожидается waitQuiet
+  const readEnded = o.page.evaluate(
+    (ms) => new Promise<void>((r) => setTimeout(r, ms)),
+    READ_DELAY,
+  );
+  await back(o.page);
+  expect(Date.now() - clicked, 'возврат к схеме раньше конца чтения, мс').toBeLessThan(READ_DELAY);
+  await readEnded;
+  await o.page.evaluate(() => window.__SSD_TEST__!.setDelay(0));
+  await expect(tid(o.page, 'contracts-view')).toHaveCount(0);
+  await waitQuiet(o.cdp);
+  await hot(o.page, o.placed);
+  return heapBytes(o.cdp);
+}
+
 test('S-01.13 куча после отменённого чтения не больше кучи до входа + допуск NFR-22б', async ({
   browser,
 }) => {
-  test.setTimeout(600_000);
-  const o = await open(browser, 'PERF500-C');
-  // оператор NFR-22: минимум по M открытиям листа на каждое состояние. Куча растёт с каждым новым открытием листа в
-  // том же окне (пробы 2026-12-19: 50,00 → 56,11 МБ за 24 открытия; вход с задержкой до списка 53,41, отменённое
-  // чтение 53,50), а первое открытие — на ~3 МБ ниже остальных. Поэтому замеры «до» и «после» идут парами в новых
-  // открытиях вперемешку (ABBA): рост окна ложится на оба состояния поровну, первое открытие в минимум не входит.
-  const plain = async () => {
-    await reopen(o.page);
-    return heapBytes(o.cdp);
-  };
-  const cancelled = async () => {
-    await reopen(o.page);
+  test.setTimeout(900_000);
+  // SSD-783. «До» и «после» — одно и то же состояние одного открытия листа: отменённое чтение позади, связь выделена.
+  // Отличается только прочитанный файл: «до» — 5 контрактов (18 КБ), «после» — полный C (11,9 МБ), поэтому разница —
+  // то, что осталось от документа. Прежде «до» было новым открытием без выделения, и разницу давало не чтение:
+  // код вида контрактов, загруженный первым входом (+2 МБ), и прежний лист, который отпускает выделение (−4 МБ).
+  // Первые чтения — прогрев: куча после них зависит от скорости машины (React dev хранит стеки первых 10 000 элементов
+  // за секунду) и скачет на 1–4 МБ, дальше растёт на 0,05–0,15 МБ за чтение (код JIT). Редкий скачок после прогрева
+  // снимают минимум из двух и медиана страниц. Прогрев переоткрытием листа не годится (SSD-661).
+  // Каждая разница — на новой странице: документ, удержанный в одной ячейке, виден только при первом чтении C.
+  const diffs: number[] = [];
+  for (let n = 0; n < PAGES; n++) {
+    const o = await open(browser, 'PERF500-C');
+    const small = buildFixture('PERF500-C1', o.placed.schemaId).contracts!;
+    // содержимое файла лежит в хранилище байтами (Uint8Array) и в JSHeapUsedSize не входит
+    const put = (text: string) =>
+      o.page.evaluate(([p, t]) => window.__SSD_TEST__!.putFile(p!, t!), [
+        o.placed.contractsPath,
+        text,
+      ] as const);
+    const series = async (count: number) => {
+      const all: number[] = [];
+      for (let k = 0; k < count; k++) all.push(await cancelledRead(o));
+      return all;
+    };
     await hot(o.page, o.placed);
-    await o.page.evaluate(() => window.__SSD_TEST__!.setDelay(6000));
-    await tid(o.page, 'contracts-entry').click();
-    await expect(tid(o.page, 'contracts-placeholder')).toBeVisible();
-    await back(o.page);
-    // чтение ещё в паузе ручки; конец чтения — разбор C после установления листа. Абсолютный порог работы разбора
-    // (был ≥ 50 мс) зависит от машины (серия 3 SSD-610: 44,9 мс): ждём начало разбора (> 25 мс работы), затем
-    // простой главного потока (< 5 мс работы за ≥ 200 мс) — поздний результат к замеру «после» обработан.
-    await heapBytes(o.cdp);
-    const b0 = await busyMs(o.cdp);
-    await expect
-      .poll(async () => (await busyMs(o.cdp)) - b0, { timeout: 30_000, message: 'разбор C' })
-      .toBeGreaterThan(25);
-    let prev = { t: Date.now(), b: await busyMs(o.cdp) };
-    await expect
-      .poll(
-        async () => {
-          const cur = { t: Date.now(), b: await busyMs(o.cdp) };
-          if (cur.t - prev.t < 200) return Number.POSITIVE_INFINITY;
-          const d = cur.b - prev.b;
-          prev = cur;
-          return d;
-        },
-        {
-          timeout: 30_000,
-          intervals: [250],
-          message: 'разбор C завершён: главный поток простаивает',
-        },
-      )
-      .toBeLessThan(5);
-    await o.page.evaluate(() => window.__SSD_TEST__!.setDelay(0));
-    await expect(tid(o.page, 'contracts-view')).toHaveCount(0);
-    return heapBytes(o.cdp);
-  };
-  await takeLog(o.page);
-  const b: number[] = [];
-  const a: number[] = [];
-  for (let k = 0; k < M; k++) {
-    if (k % 2 === 0) {
-      b.push(await plain());
-      a.push(await cancelled());
-    } else {
-      a.push(await cancelled());
-      b.push(await plain());
+    await put(small);
+    const warm = await series(WARM_READS);
+    const before = await series(READS);
+    await put(o.placed.pair.contracts!);
+    const after = await series(READS);
+    diffs.push(Math.min(...after) - Math.min(...before));
+    console.log(
+      `S-01.13 page=${n + 1} warm=${list(warm)} before=${list(before)} after=${list(after)} diff=${mb(diffs[n]!)}`,
+    );
+    if (n === PAGES - 1) {
+      // повторный вход в ту же связь: снова плейсхолдер, затем список
+      await o.page.evaluate(() => window.__SSD_TEST__!.setDelay(1500));
+      await tid(o.page, 'contracts-entry').click();
+      await expect(tid(o.page, 'contracts-placeholder')).toBeVisible();
+      await expect(tid(o.page, 'contract-row')).toHaveCount(5, { timeout: 30_000 });
     }
+    await o.close();
   }
-  const before = { min: Math.min(...b), all: b };
-  const after = { min: Math.min(...a), all: a };
-  const log = await takeLog(o.page);
-  // контроль: каждое отменённое открытие действительно читало C
-  expect(
-    log.filter((e) => e.op === 'readText' && e.path === o.placed.contractsPath).length,
-  ).toBeGreaterThanOrEqual(M);
-  // повторный вход: снова плейсхолдер, затем список (последний замер мог быть в новом открытии — связь выделяется заново)
-  await hot(o.page, o.placed);
-  await o.page.evaluate(() => window.__SSD_TEST__!.setDelay(1500));
-  await tid(o.page, 'contracts-entry').click();
-  await expect(tid(o.page, 'contracts-placeholder')).toBeVisible();
-  await expect(tid(o.page, 'contract-row')).toHaveCount(5, { timeout: 30_000 });
-  await o.close();
-  const diff = after.min - before.min;
-  console.log(
-    `S-01.13 before min=${mb(before.min)} all=${list(before.all)} after min=${mb(after.min)} all=${list(after.all)} diff=${mb(diff)} limit=${mb(NFR22_LIMIT)}`,
-  );
+  const diff = median(diffs);
+  console.log(`S-01.13 diffs=${list(diffs)} median=${mb(diff)} limit=${mb(NFR22_LIMIT)}`);
   expect(diff, 'S-01.13: куча после отменённого чтения − до входа, байт').toBeLessThanOrEqual(
     NFR22_LIMIT,
   );
