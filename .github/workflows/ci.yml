@@ -115,6 +115,51 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # Absolute time thresholds on the production build (playwright.nfr-prod.config.ts; these tests skip themselves in
+  # `measure`). The limits were taken on a developer machine, so the job is informational until it is known which of
+  # them hold on a runner (SSD-786): a red job does not fail the run. The numbers are in the log.
+  measure-prod:
+    name: Production thresholds (informational, does not block)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 35
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+
+      # The step limit is below the job limit: a hang ends as a failed step and the report is still uploaded.
+      - name: Production thresholds
+        run: npx playwright test -c playwright.nfr-prod.config.ts --workers=1 --reporter=line,html
+        timeout-minutes: 25
+        env:
+          PLAYWRIGHT_HTML_OPEN: never
+
+      # Also after a green run: the numbers of several runs are compared.
+      - name: Upload Playwright report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-measure-prod
+          path: |
+            playwright-report/
+            test-results/nfr-prod/
+          if-no-files-found: ignore
+          retention-days: 7
+
   # The Rust side on both systems the unit tests have paths for: Linux (the system the checks above run on) and
   # Windows (path prefixes, names and errors that differ). One failing system does not hide the other's result.
   rust:
