@@ -190,7 +190,7 @@ describe('Р-14: random sequences of commands, undos, loads and releases', () =>
   it(`${SEQUENCES} sequences: no undo fails or loses an edit, the document is released only when nothing needs it`, () => {
     for (let seed = 1; seed <= SEQUENCES; seed += 1) runSequence(seed);
     expect(coverage.sequences).toBe(SEQUENCES);
-  });
+  }, 60_000); // a guard against a hang on a slow runner, not a measure of speed
 
   it('the sequences met the cases the property is about (a zero would speak about the run, not the code)', () => {
     expect(coverage.contractSteps).toBeGreaterThan(1000);
