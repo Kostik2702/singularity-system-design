@@ -17,6 +17,7 @@ import {
 import type { Project } from '../../../src/storage/projects';
 import { ScriptedStorage } from '../../../src/storage/testing/scripted-storage';
 import { createBackend, type Backend } from '../support';
+import { foldsNames, mustFold } from './fs-folds';
 
 const T0 = '2026-01-01T00:00:00.000Z';
 const T1 = '2026-12-18T10:20:30.456Z';
@@ -108,15 +109,28 @@ describe('R-A deleteSchema: a C held by a live schema stays (A)+(E)', () => {
   });
 });
 
+const CAFE = [`${NFC}.contracts.json`, `${NFD}.contracts.json`] as const;
+const LONG_S = ['ſ.contracts.json', 's.contracts.json'] as const;
+
 describe('R-E cleanup at open by key NFC + lower case (E)', () => {
-  it('[disk] R-E1 entry NFC, C written with an NFD name: ours before and after open', async () => {
+  // SSD-761: a store that tells the two spellings apart (ext4; the memory one always) has no C for the schema, and the
+  // file with the other spelling still must not be removed (3.2.2, the safe side of the key).
+  for (const kind of ['memory', 'disk'] as const) {
+    it(`[${kind}] R-E1 entry NFC, C written with an NFD name: ours before and after open (absent where the names differ), never removed`, async () => {
+      const w = await world(kind);
+      const folds = await foldsNames(w.a, w.schemas, ...CAFE);
+      const p = await projectWith(w, [`schemas/${NFC}.json`]);
+      const id = p.manifest.schemas[0]!.id;
+      await put(w, `${NFD}.contracts.json`, cText(id));
+      expect(ok(await loadContracts(w.a, p, id)).kind).toBe(folds ? 'ours' : 'absent');
+      ok(await openProject(w.a, w.dir));
+      expect(ok(await loadContracts(w.a, p, id)).kind).toBe(folds ? 'ours' : 'absent');
+      expect(await w.a.readText(w.a.join(w.schemas, `${NFD}.contracts.json`))).toBe(cText(id));
+    });
+  }
+  it('[disk] control: the probe of the NFC and NFD names tells what the disk does (macOS default: one name)', async () => {
     const w = await world('disk');
-    const p = await projectWith(w, [`schemas/${NFC}.json`]);
-    const id = p.manifest.schemas[0]!.id;
-    await fs.writeFile(path.join(w.schemas, `${NFD}.contracts.json`), cText(id));
-    expect(ok(await loadContracts(w.a, p, id)).kind).toBe('ours');
-    ok(await openProject(w.a, w.dir));
-    expect(ok(await loadContracts(w.a, p, id)).kind).toBe('ours');
+    expect(await foldsNames(w.a, w.schemas, ...CAFE)).toBe(await mustFold(w.schemas, ...CAFE));
   });
   it('[memory] R-E2 entry NFC, file C named NFD (distinct strings in memory): kept', async () => {
     const w = await world('memory');
@@ -237,14 +251,23 @@ describe('R-C a NEWER file that appeared is never copied over nor replaced (C)+(
 });
 
 describe('R-S long s (catalog 6): APFS folds U+017F to s, the key NFC+toLowerCase does not', () => {
-  it('[disk] probe: entry "schemas/ſ.json", C stored as "s.contracts.json" is read as ours; open must keep it', async () => {
+  it('[disk] probe: entry "schemas/ſ.json", C stored as "s.contracts.json" is read as ours (absent where the disk tells the names apart); open must keep it', async () => {
     const w = await world('disk');
+    const folds = await foldsNames(w.a, w.schemas, ...LONG_S);
     const p = await projectWith(w, ['schemas/ſ.json']);
     const id = p.manifest.schemas[0]!.id;
-    await fs.writeFile(path.join(w.schemas, 's.contracts.json'), cText(id));
+    const c = path.join(w.schemas, 's.contracts.json');
+    await fs.writeFile(c, cText(id));
     const before = ok(await loadContracts(w.a, p, id)).kind;
     ok(await openProject(w.a, w.dir));
     const after = ok(await loadContracts(w.a, p, id)).kind;
-    expect({ before, after }).toEqual({ before: 'ours', after: 'ours' });
+    expect({ before, after }).toEqual(
+      folds ? { before: 'ours', after: 'ours' } : { before: 'absent', after: 'absent' },
+    );
+    expect(await fs.readFile(c, 'utf8')).toBe(cText(id));
+  });
+  it('[disk] control: the probe of "ſ" and "s" tells what the disk does (macOS default: one name)', async () => {
+    const w = await world('disk');
+    expect(await foldsNames(w.a, w.schemas, ...LONG_S)).toBe(await mustFold(w.schemas, ...LONG_S));
   });
 });

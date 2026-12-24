@@ -15,6 +15,7 @@ import {
 } from '../../../src/storage/projects';
 import type { Project } from '../../../src/storage/projects';
 import { NodeFsAdapter } from '../node-fs-adapter';
+import { mustFold } from './fs-folds';
 
 const T0 = '2026-01-01T00:00:00.000Z';
 const at = (iso: string) => ({ now: () => new Date(iso) });
@@ -100,9 +101,13 @@ async function projectWith(w: World, files: string[], write: string[] = files): 
 const listing = async (w: World) => (await fs.readdir(w.schemas)).sort();
 const readOrMissing = (file: string) => fs.readFile(file, 'utf8').catch(() => 'MISSING');
 
-it('precondition: on macOS the temp volume takes each Greek pair for one file', () => {
-  // Elsewhere the volume may be exact (CI ubuntu, ext4): the Greek cases below then have no alias to keep.
-  expect(FOLDS).toBe(process.platform === 'darwin' ? true : FOLDS);
+it('precondition: the probe tells what the temp volume does with each Greek pair (macOS default: one file)', async () => {
+  // Where the volume tells the names apart (CI ubuntu, ext4; case-sensitive APFS) the Greek cases below have no alias
+  // to keep. SSD-761: the answer is checked there too, not taken from the probe itself.
+  const w = await world();
+  const folded: boolean[] = [];
+  for (const [, x, y] of GREEK) folded.push(await mustFold(w.schemas, `a${x}`, `a${y}`));
+  expect(FOLDS).toBe(folded.every(Boolean));
 });
 
 describe.runIf(FOLDS)('Greek aliases on APFS', () => {

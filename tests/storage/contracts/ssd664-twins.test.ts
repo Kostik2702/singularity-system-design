@@ -17,6 +17,7 @@ import {
 import type { Project } from '../../../src/storage/projects';
 import { ScriptedStorage } from '../../../src/storage/testing/scripted-storage';
 import { createBackend, type Backend } from '../support';
+import { mustFold } from './fs-folds';
 
 const T0 = '2026-01-01T00:00:00.000Z';
 const T1 = '2026-12-18T10:20:30.456Z';
@@ -285,12 +286,21 @@ for (const kind of ['memory', 'disk'] as const) {
   });
 }
 
-describe('[disk APFS] exploratory: what the disk itself folds', () => {
-  it('X1 a.contracts.json written as A.contracts.json is one file; NFD and NFC are one file', async () => {
-    const w = await world('disk');
-    await fs.writeFile(path.join(w.schemas, 'A.contracts.json'), 'x');
-    await fs.writeFile(path.join(w.schemas, `${NFD}.contracts.json`), 'y');
-    expect(await fs.readFile(path.join(w.schemas, 'a.contracts.json'), 'utf8')).toBe('x');
-    expect(await fs.readFile(path.join(w.schemas, `${NFC}.contracts.json`), 'utf8')).toBe('y');
-  });
+describe('[disk] exploratory: what the disk itself folds', () => {
+  // SSD-761: one file on APFS; on a disk that tells the names apart (ext4) nothing is there under the other name. On
+  // either disk the file written stays, byte for byte, under its own name and is the only entry.
+  it.each([
+    ['X1 case', 'A.contracts.json', 'a.contracts.json'],
+    ['X1 NFD / NFC', `${NFD}.contracts.json`, `${NFC}.contracts.json`],
+  ])(
+    '%s: a file written under one name is read under the other as the disk folds them, and stays as it was',
+    async (_label, a, b) => {
+      const w = await world('disk');
+      await fs.writeFile(path.join(w.schemas, a), 'x');
+      const read = await fs.readFile(path.join(w.schemas, b), 'utf8').catch(() => 'MISSING');
+      expect(await fs.readdir(w.schemas)).toEqual([a]);
+      expect(await fs.readFile(path.join(w.schemas, a), 'utf8')).toBe('x');
+      expect(read).toBe((await mustFold(w.schemas, a, b)) ? 'x' : 'MISSING');
+    },
+  );
 });

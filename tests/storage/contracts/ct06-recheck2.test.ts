@@ -1,7 +1,9 @@
 // SSD-497 re-check 2 (tester, T-full): decision (H) of the lead — every comparison of schema/C paths goes through one
 // key that folds as APFS does. Expectations come from (H), 3.2.2 and an on-disk APFS probe made in this run
 // ($S/probe.log, $S/apfs-all.log: every pair below is ONE name on this APFS volume, both directions), never from the
-// code under test. The disk cases are real APFS (case-insensitive, normalization-insensitive) under the OS temp dir.
+// code under test. The disk cases run on the real file system under the OS temp dir: 'ours' is the answer of APFS
+// (case-insensitive, normalization-insensitive). SSD-761: a disk that tells the two spellings apart (ext4, case-sensitive
+// APFS) has no C for the schema ('absent'), and the other file must stay all the same (3.2.2, the safe side of the key).
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -15,6 +17,7 @@ import {
 } from '../../../src/storage/projects';
 import type { Project } from '../../../src/storage/projects';
 import { createBackend, type Backend } from '../support';
+import { foldsNames, mustFold } from './fs-folds';
 
 const T0 = '2026-01-01T00:00:00.000Z';
 const T1 = '2026-12-18T10:20:30.456Z';
@@ -87,15 +90,30 @@ describe.each(FOLDS)('R2-C cleanup at open, %s', (_label, x, y) => {
       ok(await openProject(w.a, w.dir));
       expect(await names(w)).toContain(`a${onDisk}.contracts.json`);
     });
-    it(`[disk] entry "schemas/a${entry}.json", C "a${onDisk}.contracts.json": ours before and after open`, async () => {
+    it(`[disk] entry "schemas/a${entry}.json", C "a${onDisk}.contracts.json": ours before and after open (absent where the disk tells the names apart), never removed`, async () => {
       const w = await world('disk');
+      const folds = await foldsNames(
+        w.a,
+        w.schemas,
+        `a${entry}.contracts.json`,
+        `a${onDisk}.contracts.json`,
+      );
       const p = await projectWith(w, [`schemas/a${entry}.json`]);
       const id = p.manifest.schemas[0]!.id;
-      await fs.writeFile(path.join(w.schemas, `a${onDisk}.contracts.json`), cText(id));
+      const c = path.join(w.schemas, `a${onDisk}.contracts.json`);
+      await fs.writeFile(c, cText(id));
       const before = ok(await loadContracts(w.a, p, id)).kind;
       const reopened = ok(await openProject(w.a, w.dir));
       const after = ok(await loadContracts(w.a, reopened, id)).kind;
-      expect({ before, after }).toEqual({ before: 'ours', after: 'ours' });
+      expect({ before, after }).toEqual(
+        folds ? { before: 'ours', after: 'ours' } : { before: 'absent', after: 'absent' },
+      );
+      expect(await fs.readFile(c, 'utf8')).toBe(cText(id));
+    });
+    it(`[disk] control: the probe of "a${entry}" and "a${onDisk}" tells what the disk does (macOS default: one name)`, async () => {
+      const w = await world('disk');
+      const pair = [`a${entry}.contracts.json`, `a${onDisk}.contracts.json`] as const;
+      expect(await foldsNames(w.a, w.schemas, ...pair)).toBe(await mustFold(w.schemas, ...pair));
     });
   }
 });

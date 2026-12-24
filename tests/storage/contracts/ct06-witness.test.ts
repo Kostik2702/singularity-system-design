@@ -13,6 +13,7 @@ import {
 } from '../../../src/storage/projects';
 import type { Project } from '../../../src/storage/projects';
 import { createBackend, type Backend } from '../support';
+import { foldsNames, mustFold } from './fs-folds';
 
 const T0 = '2026-01-01T00:00:00.000Z';
 const T1 = '2026-12-18T10:20:30.456Z';
@@ -120,17 +121,28 @@ describe('witness K7.5', () => {
   });
 });
 
-describe('K6.8 Unicode normalisation on the real disk (macOS APFS)', () => {
-  it('entry "schemas/café.json" (NFC); C stored with an NFD name is the same file for the reader and must survive open', async () => {
+describe('K6.8 Unicode normalisation on the real disk', () => {
+  // SSD-761: "the same answer before and after" also held where the disk tells the spellings apart (ext4: absent twice),
+  // even with the file removed; the answer itself and the file are stated for either disk.
+  const nfc = 'café';
+  const nfd = 'café';
+  const pair = [`${nfc}.contracts.json`, `${nfd}.contracts.json`] as const;
+  it('entry "schemas/café.json" (NFC); C stored with an NFD name is the same file for the reader (absent where the disk tells the names apart) and must survive open', async () => {
     const w = await world('disk');
-    const nfc = 'café';
-    const nfd = 'café';
+    const folds = await foldsNames(w.a, w.schemas, ...pair);
     const p = await projectWith(w, [`schemas/${nfc}.json`]);
     const id = p.manifest.schemas[0]!.id;
-    await fs.writeFile(path.join(w.schemas, `${nfd}.contracts.json`), cText(id));
+    const c = path.join(w.schemas, `${nfd}.contracts.json`);
+    await fs.writeFile(c, cText(id));
     const before = ok(await loadContracts(w.a, p, id));
+    expect(before.kind).toBe(folds ? 'ours' : 'absent');
     ok(await openProject(w.a, w.dir));
     const after = ok(await loadContracts(w.a, p, id));
     expect(after.kind).toBe(before.kind);
+    expect(await fs.readFile(c, 'utf8')).toBe(cText(id));
+  });
+  it('control: the probe of the NFC and NFD names tells what the disk does (macOS default: one name)', async () => {
+    const w = await world('disk');
+    expect(await foldsNames(w.a, w.schemas, ...pair)).toBe(await mustFold(w.schemas, ...pair));
   });
 });

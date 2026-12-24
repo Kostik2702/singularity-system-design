@@ -1,7 +1,9 @@
 // SSD-497 re-check 1 (tester): witness — APFS folds "ß"/"ss" and "ſ"/"s" into one name, the key NFC + toLowerCase
 // of decision (E) does not (catalog 7.2 no. 6 names `ſ`). Probe on this disk: writeFileSync("straße.t") then
 // existsSync("strasse.t") === true; same for "ſx"/"sx". Expectation from the lead's rule: a file that reads as the C
-// of a live schema is never removed by the cleanup at open.
+// of a live schema is never removed by the cleanup at open. SSD-761: where the disk takes the two spellings for two
+// files (ext4, case-sensitive APFS) the schema has no C ('absent') and the other file still must not be removed: the
+// key folds more than the disk, which errs to the safe side (architecture 3.2.2).
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -13,6 +15,7 @@ import {
 } from '../../../src/storage/projects';
 import type { Project } from '../../../src/storage/projects';
 import { createBackend, type Backend } from '../support';
+import { foldsNames, mustFold } from './fs-folds';
 
 const T0 = '2026-01-01T00:00:00.000Z';
 const at = (iso: string) => ({ now: () => new Date(iso) });
@@ -32,7 +35,7 @@ for (const [entryStem, cStem] of [
   ['ſx', 'sx'],
 ] as const) {
   describe(`[disk APFS] witness: entry "${entryStem}.json", C on disk "${cStem}.contracts.json"`, () => {
-    it('the C reads as ours before open and must survive the cleanup', async () => {
+    it('the C reads as ours before open (absent where the disk tells the names apart) and must survive the cleanup', async () => {
       const b = await createBackend('disk');
       worlds.push(b);
       const a = b.adapter;
@@ -47,10 +50,17 @@ for (const [entryStem, cStem] of [
       await a.writeText(pj, JSON.stringify(m, null, 2) + '\n');
       p = ok(await openProject(a, p.dir));
       const id = p.manifest.schemas[0]!.id;
-      await fs.writeFile(path.join(p.dir, 'schemas', `${cStem}.contracts.json`), cText(id));
-      expect(ok(await loadContracts(a, p, id)).kind).toBe('ours');
+      const schemas = a.join(p.dir, 'schemas');
+      const names = [`${entryStem}.contracts.json`, `${cStem}.contracts.json`] as const;
+      const folds = await foldsNames(a, schemas, ...names);
+      expect(folds).toBe(await mustFold(schemas, ...names));
+      const kind = folds ? 'ours' : 'absent';
+      const c = path.join(p.dir, 'schemas', `${cStem}.contracts.json`);
+      await fs.writeFile(c, cText(id));
+      expect(ok(await loadContracts(a, p, id)).kind).toBe(kind);
       const reopened = ok(await openProject(a, p.dir));
-      expect(ok(await loadContracts(a, reopened, id)).kind).toBe('ours');
+      expect(ok(await loadContracts(a, reopened, id)).kind).toBe(kind);
+      expect(await fs.readFile(c, 'utf8')).toBe(cText(id));
     });
   });
 }

@@ -17,6 +17,7 @@ import {
 import type { Project } from '../../../src/storage/projects';
 import { ScriptedStorage } from '../../../src/storage/testing/scripted-storage';
 import { createBackend, type Backend } from '../support';
+import { foldsNames, mustFold } from './fs-folds';
 
 const T0 = '2026-01-01T00:00:00.000Z';
 const T1 = '2026-12-18T10:20:30.456Z';
@@ -85,6 +86,7 @@ const has = async (w: World, name: string) =>
   );
 const put = (w: World, name: string, text: string) =>
   w.a.writeText(w.a.join(w.schemas, name), text);
+const CAFE = [`${NFC}.contracts.json`, `${NFD}.contracts.json`] as const;
 const raw = (w: World, name: string) => fs.writeFile(path.join(w.schemas, name), '');
 
 // ---------- (A) deleteSchema: a path held by a live schema (its file or its contractsFileOf) is never removed ----------
@@ -169,28 +171,50 @@ describe('[disk APFS] (A/E) deleteSchema by the NFC + case key', () => {
     expect(await has(w, `${NFC}.contracts.json`)).toBe(true);
     expect(ok(await loadContracts(w.a, after, live)).kind).toBe('ours');
   });
-  it('RA3c control: café.json alone (NFC entry, NFD-named C on disk) — deletion removes its C', async () => {
+});
+
+// SSD-761: where the store tells the two spellings apart (ext4; the memory one always) the NFD file is not the C of the
+// NFC entry. The deletion removes the paths of the schema only (3.2.2: S, then its C), so that file stays byte for
+// byte; the next open removes it as the C of a gone schema (3.2.2: no entry holds it, no "café.json"), as in RE3.
+for (const kind of ['memory', 'disk'] as const) {
+  describe(`[${kind}] (A/E) NFC entry, NFD-named C`, () => {
+    it('RA3c control: café.json alone (NFC entry, NFD-named C) — deletion removes its C (a file of another name stays until the next open)', async () => {
+      const w = await world(kind);
+      const folds = await foldsNames(w.a, w.schemas, ...CAFE);
+      const p = await projectWith(w, [`schemas/${NFC}.json`]);
+      const text = cText(p.manifest.schemas[0]!.id);
+      await put(w, `${NFD}.contracts.json`, text);
+      ok(await deleteSchema(w.a, p, p.manifest.schemas[0]!.id, at(T1)));
+      const left = await Promise.all(
+        (await names(w)).map(async (n) => [n, await w.a.readText(w.a.join(w.schemas, n))]),
+      );
+      expect(left).toEqual(folds ? [] : [[`${NFD}.contracts.json`, text]]);
+      ok(await openProject(w.a, w.dir));
+      expect(await names(w)).toEqual([]);
+    });
+  });
+}
+
+describe('[disk] control of the probe', () => {
+  it('foldsNames of the NFC and NFD names tells what the disk does (macOS default: one name)', async () => {
     const w = await world('disk');
-    const p = await projectWith(w, [`schemas/${NFC}.json`]);
-    await fs.writeFile(
-      path.join(w.schemas, `${NFD}.contracts.json`),
-      cText(p.manifest.schemas[0]!.id),
-    );
-    ok(await deleteSchema(w.a, p, p.manifest.schemas[0]!.id, at(T1)));
-    expect(await names(w)).toEqual([]);
+    expect(await foldsNames(w.a, w.schemas, ...CAFE)).toBe(await mustFold(w.schemas, ...CAFE));
   });
 });
 
 // ---------- (E) cleanup at open by the NFC + case key ----------
 describe('[disk APFS] (E) openProject cleanup', () => {
-  it('RE2 entry NFD, C stored NFC: survives open', async () => {
+  it('RE2 entry NFD, C stored NFC: survives open (ours; absent where the disk tells the names apart)', async () => {
     const w = await world('disk');
+    const kind = (await foldsNames(w.a, w.schemas, ...CAFE)) ? 'ours' : 'absent';
     const p = await projectWith(w, [`schemas/${NFD}.json`]);
     const id = p.manifest.schemas[0]!.id;
-    await fs.writeFile(path.join(w.schemas, `${NFC}.contracts.json`), cText(id));
-    expect(ok(await loadContracts(w.a, p, id)).kind).toBe('ours');
+    const c = path.join(w.schemas, `${NFC}.contracts.json`);
+    await fs.writeFile(c, cText(id));
+    expect(ok(await loadContracts(w.a, p, id)).kind).toBe(kind);
     const reopened = ok(await openProject(w.a, w.dir));
-    expect(ok(await loadContracts(w.a, reopened, id)).kind).toBe('ours');
+    expect(ok(await loadContracts(w.a, reopened, id)).kind).toBe(kind);
+    expect(await fs.readFile(c, 'utf8')).toBe(cText(id));
   });
   it('RE3 control: C of a gone non-ASCII schema (no entry, no S) is removed', async () => {
     const w = await world('disk');
