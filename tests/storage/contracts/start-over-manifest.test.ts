@@ -1,0 +1,151 @@
+// SSD-724 (moved from the SSD-723 check): SSD-715 at the session level, on the real file system: «Start over» while
+// project.json is unreadable rejects with ProjectOpError(manifest_unreadable, reason, path of project.json), writes no
+// byte, the session is not stuck (a later start after the file is fixed goes through). Oracles: SSD-710/715 criteria,
+// the bytes read past the product with node:fs.
+import { promises as fs } from 'node:fs';
+import os from 'node:os';
+import nodePath from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { SchemaFile } from '../../../src/model';
+import { blankSchema } from '../../../src/model/fixtures';
+import {
+  contractsFileOf,
+  createProject,
+  createSchema,
+  saveSchema,
+  type Project,
+} from '../../../src/storage/projects';
+import { unwrap } from '../../../src/storage/testing/results';
+import { createProjectSession } from '../../../src/features/editor/screen/project-session';
+import { ProjectOpError } from '../../../src/features/app-context';
+import { NodeFsAdapter } from '../node-fs-adapter';
+import { settleAll } from '../../editor/session-contracts/support';
+
+const NOW = () => new Date(2020, 0, 2, 12);
+const temps: string[] = [];
+afterEach(async () => {
+  vi.restoreAllMocks();
+  for (const dir of temps.splice(0)) {
+    for (const sub of await fs.readdir(dir))
+      await fs.chmod(nodePath.join(dir, sub, 'project.json'), 0o644).catch(() => undefined);
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+async function snapshot(dir: string): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  const walk = async (d: string) => {
+    for (const e of await fs.readdir(d, { withFileTypes: true })) {
+      const p = nodePath.join(d, e.name);
+      if (e.isDirectory()) await walk(p);
+      else {
+        const st = await fs.stat(p);
+        out[p] = st.mode & 0o400 ? await fs.readFile(p, 'utf8') : `<mode ${st.mode & 0o777}>`;
+      }
+    }
+  };
+  await walk(dir);
+  return out;
+}
+
+async function world() {
+  const root = await fs.mkdtemp(nodePath.join(os.tmpdir(), 'ssd723-'));
+  temps.push(root);
+  const storage = new NodeFsAdapter();
+  let project: Project = unwrap(await createProject(storage, `${root}/p`, 'Chat', { now: NOW }));
+  const first = unwrap(await createSchema(storage, project, 'Alpha', { now: NOW }));
+  project = first.project;
+  const schema: SchemaFile = blankSchema({
+    id: first.schema.id,
+    name: 'Alpha',
+    nodes: [
+      { id: 'a', type: 'client', name: 'A' },
+      { id: 'b', type: 'service', name: 'B' },
+    ],
+    edges: [{ id: 'e1', type: 'http', from: { node: 'a' }, to: { node: 'b' } }],
+    layout: { nodes: { a: { x: 0, y: 0 }, b: { x: 100, y: 0 } }, edges: { e1: { waypoints: [] } } },
+  });
+  project = unwrap(await saveSchema(storage, project, schema, { now: NOW }));
+  const cPath = storage.join(project.dir, contractsFileOf(project.manifest.schemas[0]!.file));
+  const manifest = storage.join(project.dir, 'project.json');
+  await fs.writeFile(cPath, 'not json');
+  const session = createProjectSession({
+    storage,
+    initial: project,
+    getAutosave: () => false,
+    onLeave: vi.fn(),
+  });
+  session.start();
+  await settleAll();
+  for (let i = 0; i < 400 && session.getSnapshot().session === null; i++)
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  const open = () => session.getSnapshot().session!;
+  const phase = () => open().store.getState().contracts;
+  return { root, project: project.dir, manifest, cPath, session, open, phase };
+}
+
+const breakers = {
+  corrupt: (m: string) => fs.writeFile(m, '{oops'),
+  newer_version: async (m: string) =>
+    fs.writeFile(
+      m,
+      (await fs.readFile(m, 'utf8')).replace(/"formatVersion": \d+/, '"formatVersion": 99'),
+    ),
+  io: (m: string) => fs.chmod(m, 0o000),
+} as const;
+
+describe('SSD-723 session «Start over» with an unreadable project.json', () => {
+  for (const reason of ['corrupt', 'newer_version', 'io'] as const) {
+    it(`P715-S1 ${reason}: rejects ProjectOpError with reason and the project.json path; no byte; not stuck`, async () => {
+      const w = await world();
+      await w.open().contracts.enter();
+      await settleAll();
+      expect(w.phase()).toMatchObject({ kind: 'blocked', block: { code: 'corrupt' } });
+      const before = await fs.readFile(w.manifest, 'utf8');
+      await breakers[reason](w.manifest);
+      if (reason === 'newer_version')
+        expect(await fs.readFile(w.manifest, 'utf8')).toContain('"formatVersion": 99'); // fixture control
+      const disk = await snapshot(w.project);
+
+      const caught = await w
+        .open()
+        .contracts.startOver()
+        .then(
+          (v) => ({ resolved: v }),
+          (e: unknown) => ({ rejected: e }),
+        );
+      expect('rejected' in caught).toBe(true);
+      const err = (caught as { rejected: unknown }).rejected;
+      expect(err).toBeInstanceOf(ProjectOpError);
+      expect((err as ProjectOpError).projectError).toEqual({
+        code: 'manifest_unreadable',
+        reason,
+        path: w.manifest,
+      });
+      expect(await snapshot(w.project)).toEqual(disk);
+
+      // the file is fixed: the next start goes through (the "starting" guard was released)
+      await fs.chmod(w.manifest, 0o644);
+      await fs.writeFile(w.manifest, before);
+      const again = await w.open().contracts.startOver();
+      expect(again).not.toBeNull();
+      expect(await fs.readFile(w.cPath, 'utf8')).not.toBe('not json');
+      expect(w.phase().kind).toBe('ready');
+    });
+  }
+
+  it('N715-S2 negative: project.json readable, the write of C refused (folder read-only) - null, as before', async () => {
+    const w = await world();
+    await w.open().contracts.enter();
+    await settleAll();
+    expect(w.phase()).toMatchObject({ kind: 'blocked', block: { code: 'corrupt' } });
+    const schemas = nodePath.dirname(w.cPath);
+    await fs.chmod(schemas, 0o555);
+    try {
+      expect(await w.open().contracts.startOver()).toBeNull();
+    } finally {
+      await fs.chmod(schemas, 0o755);
+    }
+    expect(await fs.readFile(w.cPath, 'utf8')).toBe('not json');
+  });
+});

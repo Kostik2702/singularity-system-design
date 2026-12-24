@@ -649,3 +649,28 @@ describe('ExportDialog when a part of the app does not load (SSD-566)', () => {
     expect((await screen.findByTestId('export-error')).textContent).toBe('Export failed.');
   });
 });
+
+// SSD-724 (T566-D3/D4): the first branch of contractsOrFail - the read itself throws (its chunk did not come) and the
+// strings chunk fails too. Oracle: canvas SSD-721 section 2 ("the same refusal wraps ensureContractsNamespace").
+describe('the read of the contracts throws: with and without the strings chunk', () => {
+  const throwing = async (): Promise<never> => {
+    throw new Error('storage chunk');
+  };
+  it('T566-D3 failure + loadFailed, nothing written, the dialog stays open', async () => {
+    nsFailure.on = true;
+    const { storage, user, dir, onClose } = await setup({ readContracts: throwing });
+    await user.click(screen.getByTestId('export-run'));
+    expect((await screen.findByTestId('export-error')).textContent).toBe(
+      'Export failed. Part of the app needed to write the contracts did not load. No files were written. Try again; if it keeps failing, close the app and open it again.',
+    );
+    expect(await storage.exists(dir)).toBe(false);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+  it('T566-D4 control: the read throws, the strings load - not the load text', async () => {
+    const { user } = await setup({ readContracts: throwing });
+    await user.click(screen.getByTestId('export-run'));
+    const text = (await screen.findByTestId('export-error')).textContent ?? '';
+    expect(text.startsWith('Export failed. ')).toBe(true);
+    expect(text).not.toContain('did not load');
+  });
+});
