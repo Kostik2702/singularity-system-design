@@ -43,6 +43,8 @@ export interface ContractsBranchProps {
   onExit(): void;
   /** True while a reversal waits for the contracts: the history stays still. Asked at the moment of the call. */
   reversalHeld?(): boolean;
+  /** The same wait as a value, to draw the buttons of the history. */
+  reversalPending?: boolean;
 }
 
 /** The number the status bar shows: the contracts of the selection, the messages of a queue or of a chain; null while there is nothing to count. */
@@ -146,6 +148,7 @@ function ContractsFrame({
   selection,
   parts,
   reversalHeld,
+  reversalPending,
 }: ContractsBranchProps & { parts: ContractsFrameParts }) {
   const { t } = useTranslation();
   const { openSettings } = useAppContext();
@@ -189,6 +192,7 @@ function ContractsFrame({
           canRedo={redoHere}
           undoHint={undoElsewhere ? t('contracts.undoElsewhere') : undefined}
           redoHint={redoElsewhere ? t('contracts.undoElsewhere') : undefined}
+          historyHeld={reversalPending}
           onUndo={undo}
           onRedo={redo}
           onSave={save}

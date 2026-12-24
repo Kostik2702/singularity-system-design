@@ -1,0 +1,553 @@
+// SSD-770: while a reversal waits for the contracts, the undo and redo buttons that have a step are dimmed and
+// aria-disabled (never disabled), and show the history again after any outcome. Scenarios S-2 (bytes), S-3, S-4, S-5,
+// S-7…S-11 of the ticket; the browser part is tests/e2e/editor/reverse-edge-held.spec.ts.
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { EditorProvider, useEditor, type EditorStore } from '../../../src/editor';
+import { initI18n } from '../../../src/i18n';
+import type { ContractsFile } from '../../../src/model/contracts';
+import { blankSchema } from '../../../src/model/fixtures';
+import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
+import { serializeContracts } from '../../../src/storage/serialization';
+import {
+  contractsFileOf,
+  createProject,
+  createSchema,
+  saveSchema,
+} from '../../../src/storage/projects';
+import { unwrap } from '../../../src/storage/testing/results';
+import { ScriptedStorage } from '../../../src/storage/testing/scripted-storage';
+import { AppContextProvider } from '../../../src/features/app-context';
+import { fakeAppContext } from '../../../src/features/app-context/test-support';
+import { EditorScreen } from '../../../src/features/editor/screen/editor-screen';
+
+const probe: { store: EditorStore | null; hold: ((next: boolean) => void) | null } = {
+  store: null,
+  hold: null,
+};
+
+vi.mock('../../../src/canvas', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../../../src/canvas')>();
+  function Canvas() {
+    const select = useEditor((state) => state.select);
+    return (
+      <div data-testid="canvas" className="react-flow">
+        {['e1', 'e4'].map((id) => (
+          <button
+            key={id}
+            data-testid={`pick-${id}`}
+            onClick={() => select({ nodes: [], edges: [id] })}
+          />
+        ))}
+      </div>
+    );
+  }
+  return {
+    ...original,
+    Canvas,
+    useCanvasApi: () => ({
+      ...original.useCanvasApi(),
+      getViewport: () => ({ x: 0, y: 0, zoom: 1 }),
+    }),
+  };
+});
+vi.mock('../../../src/editor', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../../../src/editor')>();
+  return {
+    ...original,
+    EditorProvider: (props: Parameters<typeof EditorProvider>[0]) => {
+      probe.store = props.store;
+      return original.EditorProvider(props);
+    },
+  };
+});
+
+type With = (run: (phase: never) => unknown) => Promise<unknown>;
+const loader: { override: With | null } = { override: null };
+vi.mock('../../../src/features/editor/screen/lazy-session-contracts', async (importOriginal) => {
+  const original =
+    await importOriginal<
+      typeof import('../../../src/features/editor/screen/lazy-session-contracts')
+    >();
+  return {
+    ...original,
+    createLazySessionContracts: (o: never) => {
+      const parts = original.createLazySessionContracts(o);
+      const real = parts.contracts.withContracts;
+      parts.contracts.withContracts = ((run: never) =>
+        loader.override ? loader.override(run) : real(run)) as never;
+      return parts;
+    },
+  };
+});
+
+// S-3, S-7: the real gate of the session; the test only gets its switch, so a wait starts with no press and no change of the store.
+vi.mock('../../../src/features/editor/screen/use-session-commands', async (importOriginal) => {
+  const original =
+    await importOriginal<
+      typeof import('../../../src/features/editor/screen/use-session-commands')
+    >();
+  return {
+    ...original,
+    useReversalGate: () => {
+      const gate = original.useReversalGate();
+      probe.hold = gate.hold;
+      return gate;
+    },
+  };
+});
+
+beforeAll(() => initI18n('ru'));
+let errors: ReturnType<typeof vi.spyOn>;
+beforeEach(() => {
+  probe.store = null;
+  probe.hold = null;
+  loader.override = null;
+  errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+});
+afterEach(() => {
+  cleanup();
+  errors.mockRestore();
+});
+
+const NOW = () => new Date(2020, 0, 2, 12);
+
+async function open(cText?: string) {
+  const storage = new ScriptedStorage(new MemoryStorage());
+  const created = unwrap(await createProject(storage, '/p', 'Chat', { now: NOW }));
+  const first = unwrap(await createSchema(storage, created, 'Alpha', { now: NOW }));
+  const schema = blankSchema({
+    id: first.schema.id,
+    name: 'Alpha',
+    nodes: [
+      { id: 'a', type: 'service', name: 'A' },
+      { id: 'b', type: 'service', name: 'B' },
+      { id: 'c', type: 'service', name: 'C' },
+    ],
+    edges: [
+      { id: 'e1', type: 'http', from: { node: 'a' }, to: { node: 'b' }, contractCount: 1 },
+      { id: 'e4', type: 'http', from: { node: 'b' }, to: { node: 'c' } },
+    ],
+    layout: {
+      nodes: { a: { x: 0, y: 0 }, b: { x: 100, y: 0 }, c: { x: 200, y: 0 } },
+      edges: { e1: { waypoints: [] }, e4: { waypoints: [] } },
+    },
+  });
+  const p1 = unwrap(await saveSchema(storage, first.project, schema, { now: NOW }));
+  const second = unwrap(await createSchema(storage, p1, 'Beta', { now: NOW }));
+  const project = unwrap(
+    await saveSchema(
+      storage,
+      second.project,
+      blankSchema({
+        id: second.schema.id,
+        name: 'Beta',
+        nodes: [
+          { id: 'a', type: 'service', name: 'BA' },
+          { id: 'b', type: 'service', name: 'BB' },
+        ],
+        edges: [{ id: 'e1', type: 'http', from: { node: 'a' }, to: { node: 'b' } }],
+        layout: {
+          nodes: { a: { x: 0, y: 0 }, b: { x: 100, y: 0 } },
+          edges: { e1: { waypoints: [] } },
+        },
+      }),
+      { now: NOW },
+    ),
+  );
+  const file: ContractsFile = {
+    formatVersion: 1,
+    schemaId: first.schema.id,
+    edges: {
+      e1: [{ id: 'c1', form: 'http', method: 'GET', path: '/x', responsibility: { from: 'A' } }],
+    },
+  } as ContractsFile;
+  await storage.writeText(
+    storage.join(project.dir, contractsFileOf(project.manifest.schemas[0]!.file)),
+    cText ?? serializeContracts(file),
+  );
+  const app = (
+    <AppContextProvider value={fakeAppContext({ storage })}>
+      <EditorScreen dir={project.dir} onBack={vi.fn()} />
+    </AppContextProvider>
+  );
+  render(app);
+  await screen.findByTestId('title-block');
+  const cPath = storage.join(project.dir, contractsFileOf(project.manifest.schemas[0]!.file));
+  const sPath = storage.join(project.dir, project.manifest.schemas[0]!.file);
+  return { storage, cPath, sPath };
+}
+
+const isC = (path: string) => path.endsWith('.contracts.json');
+const button = (id: 'btn-undo' | 'btn-redo') => screen.getByTestId(id) as HTMLButtonElement;
+const undo = () => button('btn-undo');
+const redo = () => button('btn-redo');
+/** What the button is for the user: held (dimmed, focusable), off (`disabled`), hint (FR-84) or on. */
+function stateOf(el: HTMLButtonElement): 'held' | 'off' | 'hint' | 'on' | 'broken' {
+  const dimmed = /(^| )opacity-50( |$)/.test(el.className);
+  const aria = el.getAttribute('aria-disabled');
+  const said = el.getAttribute('aria-description');
+  if (el.disabled) return aria === null && said === null && !dimmed ? 'off' : 'broken';
+  if (aria === 'true' && dimmed) return said === null ? 'held' : 'hint';
+  return aria === null && said === null && !dimmed ? 'on' : 'broken';
+}
+const states = () => [stateOf(undo()), stateOf(redo())];
+const HINT = 'Следующий шаг отмены — на схеме. Вернитесь к схеме, чтобы отменить его';
+const sheetUp = () => document.querySelector('.react-flow') !== null;
+const state = () => probe.store!.getState();
+const nameOfA = () => state().schema.nodes.find((n) => n.id === 'a')!.name;
+const names = () =>
+  state()
+    .schema.nodes.slice(0, 2)
+    .map((n) => n.name);
+const fromOfE1 = () => state().schema.edges.find((e) => e.id === 'e1')!.from.node;
+const setName = (name: string) =>
+  act(() => void state().dispatch({ type: 'updateNode', id: 'a', patch: { name } }));
+const removeC1 = () =>
+  act(() => void state().dispatch({ type: 'removeContract', edgeId: 'e1', contractId: 'c1' }));
+const pressUndo = () => fireEvent.keyDown(document, { key: 'z', code: 'KeyZ', ctrlKey: true });
+const pressRedo = () =>
+  fireEvent.keyDown(document, { key: 'Z', code: 'KeyZ', ctrlKey: true, shiftKey: true });
+const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 30))));
+
+/** Two renames (of two nodes: renames of one node in a row are one step), then one undo: a step each way. */
+function stepEachWay() {
+  setName('Y');
+  act(() => void state().dispatch({ type: 'updateNode', id: 'b', patch: { name: 'W' } }));
+  pressUndo();
+  expect(names()).toEqual(['Y', 'B']);
+  expect(states()).toEqual(['on', 'on']);
+}
+
+function pressReverse() {
+  fireEvent.click(screen.getByTestId('pick-e1'));
+  fireEvent.click(screen.getByTestId('inspector-reverse'));
+}
+
+async function reverseParked(world: Awaited<ReturnType<typeof open>>) {
+  const held = world.storage.hold('readText', isC);
+  pressReverse();
+  await held.reached;
+  return held;
+}
+
+async function enterContracts() {
+  fireEvent.click(screen.getByTestId('contracts-entry'));
+  await waitFor(() =>
+    expect(screen.queryByRole('heading', { level: 1, name: /^Контракты:/ })).not.toBeNull(),
+  );
+  await waitFor(() => expect(sheetUp()).toBe(false));
+}
+const back = () =>
+  waitFor(() => {
+    if (!sheetUp()) fireEvent.keyDown(document, { key: 'Escape' });
+    expect(sheetUp()).toBe(true);
+  });
+
+/** Every state the button is seen in from now on, and every change of its `aria-disabled` and `disabled`. */
+function record(el: HTMLButtonElement) {
+  const seen: string[] = [];
+  const changed: string[] = [];
+  const take = (list: MutationRecord[]) => {
+    changed.push(...list.map((m) => m.attributeName!));
+    if (list.length > 0) seen.push(stateOf(el));
+  };
+  const observer = new MutationObserver(take);
+  observer.observe(el, {
+    attributes: true,
+    attributeFilter: ['aria-disabled', 'disabled', 'class'],
+  });
+  return {
+    seen,
+    changed,
+    stop() {
+      take(observer.takeRecords());
+      observer.disconnect();
+      expect(el.isConnected).toBe(true); // the same button all along, or the record means nothing
+    },
+  };
+}
+
+describe('S-2: a press of a held button does nothing', () => {
+  it.each([
+    ['btn-undo', 'mouse'],
+    ['btn-undo', '{Enter}'],
+    ['btn-undo', ' '],
+    ['btn-redo', 'mouse'],
+    ['btn-redo', '{Enter}'],
+    ['btn-redo', ' '],
+  ] as const)('%s, %s: the schema, the history, the bytes of S and C', async (id, way) => {
+    const world = await open();
+    const user = userEvent.setup();
+    const press = async () => {
+      if (way === 'mouse') await user.click(button(id));
+      else {
+        act(() => button(id).focus());
+        await user.keyboard(way);
+      }
+    };
+    stepEachWay();
+    const bytes = async () => [
+      await world.storage.inner.readText(world.sPath),
+      await world.storage.inner.readText(world.cPath),
+    ];
+    const held = await reverseParked(world);
+    const before = await bytes();
+    const { schema } = state();
+    expect(states()).toEqual(['held', 'held']);
+    await press();
+    expect(state().schema).toBe(schema);
+    expect([state().canUndo, state().canRedo]).toEqual([true, true]);
+    expect(await bytes()).toEqual(before);
+    expect(screen.getByTestId('frame-status').textContent).toBe('');
+    expect(screen.queryAllByRole('alert')).toEqual([]);
+    // control: the same press after the wait (the read fails, so both steps are still there) makes the step
+    await act(async () => held.fail());
+    await waitFor(() => expect(states()).toEqual(['on', 'on']));
+    await press();
+    expect(names()).toEqual(id === 'btn-undo' ? ['A', 'B'] : ['Y', 'W']);
+  });
+});
+
+describe('S-3, S-4, S-9: the contracts view', () => {
+  it('S-3: a wait that starts by itself dims the button with a step of the selection', async () => {
+    await open();
+    fireEvent.click(screen.getByTestId('pick-e1'));
+    await enterContracts();
+    await waitFor(() => expect(state().contracts.kind).toBe('ready'));
+    removeC1();
+    expect(states()).toEqual(['on', 'off']);
+    act(() => probe.hold!(true));
+    expect(states()).toEqual(['held', 'off']);
+    const doc = state().contracts;
+    fireEvent.click(undo());
+    pressUndo();
+    expect(state().contracts).toBe(doc);
+    act(() => probe.hold!(false));
+    expect(states()).toEqual(['on', 'off']);
+    fireEvent.click(undo());
+    expect(state().contracts).not.toBe(doc);
+    // the same for a redo step
+    expect(states()).toEqual(['off', 'on']);
+    act(() => probe.hold!(true));
+    expect(states()).toEqual(['off', 'held']);
+    const undone = state().contracts;
+    fireEvent.click(redo());
+    pressRedo();
+    expect(state().contracts).toBe(undone);
+    act(() => probe.hold!(false));
+    pressRedo();
+    expect(states()).toEqual(['on', 'off']);
+  });
+
+  it('S-4: the hint about a step on the schema is stronger than the wait', async () => {
+    const world = await open();
+    setName('Z');
+    const held = await reverseParked(world);
+    expect(states()).toEqual(['held', 'off']);
+    await enterContracts();
+    expect(states()).toEqual(['hint', 'off']);
+    expect(undo().getAttribute('aria-description')).toBe(HINT);
+    await act(async () => userEvent.setup({ delay: null }).hover(undo()));
+    expect((await screen.findByRole('tooltip')).textContent).toBe(HINT);
+    await act(async () => held.release());
+  });
+
+  it('S-9: the wait ends in the contracts view', async () => {
+    const world = await open();
+    const held = await reverseParked(world);
+    await enterContracts();
+    expect(states()).toEqual(['off', 'off']);
+    await act(async () => held.release());
+    await waitFor(() => expect(fromOfE1()).toBe('b'));
+    expect(states()).toEqual(['hint', 'off']);
+    expect(undo().getAttribute('aria-description')).toBe(HINT);
+    await back();
+    expect(states()).toEqual(['on', 'off']);
+  });
+});
+
+describe('S-5, S-7: the start of the wait', () => {
+  it('S-5: the first step appears during the wait: off -> held, never on', async () => {
+    const world = await open();
+    const held = await reverseParked(world);
+    expect(states()).toEqual(['off', 'off']);
+    const log = record(undo());
+    setName('Z');
+    expect(states()).toEqual(['held', 'off']);
+    setName('ZZ');
+    log.stop();
+    expect(new Set(log.seen)).toEqual(new Set(['held']));
+    await act(async () => held.release());
+    await waitFor(() => expect(states()).toEqual(['on', 'off']));
+  });
+
+  it.each(['btn-undo', 'btn-redo'] as const)(
+    'S-7: %s keeps the focus when the wait starts and ends',
+    async (id) => {
+      await open();
+      stepEachWay();
+      const el = button(id);
+      act(() => el.focus());
+      const log = record(el);
+      act(() => probe.hold!(true));
+      expect(document.activeElement).toBe(el);
+      expect(stateOf(el)).toBe('held');
+      act(() => probe.hold!(false));
+      log.stop();
+      expect(document.activeElement).toBe(el);
+      expect(button(id)).toBe(el);
+      expect(log.changed).toContain('aria-disabled');
+      expect(log.changed).not.toContain('disabled');
+    },
+  );
+});
+
+describe('S-8: any outcome gives the buttons back to the history', () => {
+  type Outcome = 'done' | 'corrupt' | 'io' | 'no chunk' | 'exception';
+  const cases: [Outcome, 'on' | 'off', RegExp | null][] = [
+    ['done', 'off', null],
+    ['corrupt', 'on', /Связь не развёрнута: файл контрактов/],
+    ['io', 'on', /Связь не развёрнута: файл контрактов/],
+    ['no chunk', 'on', /Изменение не применено/],
+    ['exception', 'on', null],
+  ];
+  it.each(cases)('%s: undo is on, redo is %s', async (outcome, redoAfter, message) => {
+    const thrown: unknown[] = [];
+    const onThrown = (e: unknown) => thrown.push(e);
+    process.on('unhandledRejection', onThrown);
+    try {
+      const world = await open(outcome === 'corrupt' ? '{ not json' : undefined);
+      stepEachWay();
+      let finish: () => void;
+      if (outcome === 'no chunk' || outcome === 'exception') {
+        loader.override = () =>
+          new Promise((resolve, reject) => {
+            finish = () => (outcome === 'exception' ? reject(new Error('boom')) : resolve(null));
+          });
+        pressReverse();
+      } else {
+        const held = await reverseParked(world);
+        finish = () => (outcome === 'io' ? held.fail() : held.release());
+      }
+      expect(states()).toEqual(['held', 'held']);
+      await act(async () => finish());
+      await waitFor(() => expect(states()).toEqual(['on', redoAfter]));
+      expect(fromOfE1()).toBe(outcome === 'done' ? 'b' : 'a');
+      const text = document.body.textContent ?? '';
+      if (message !== null) expect(text).toMatch(message);
+      else expect(text).not.toMatch(/не развёрнута|не применено/);
+      // the button is not only drawn as available
+      fireEvent.click(undo());
+      expect([nameOfA(), fromOfE1()]).toEqual(outcome === 'done' ? ['Y', 'a'] : ['A', 'a']);
+      await settle();
+      expect(thrown.map((e) => (e as Error).message)).toEqual(
+        outcome === 'exception' ? ['boom'] : [],
+      );
+    } finally {
+      process.off('unhandledRejection', onThrown);
+    }
+  });
+});
+
+describe('S-10: another schema does not inherit the wait', () => {
+  it('Beta is free while Alpha is still read, and after it', async () => {
+    const world = await open();
+    setName('Z');
+    const held = await reverseParked(world);
+    expect(states()).toEqual(['held', 'off']);
+    fireEvent.click(screen.getByText('Beta'));
+    await waitFor(() => expect(nameOfA()).toBe('BA'));
+    expect(states()).toEqual(['off', 'off']);
+    setName('BZ');
+    expect(states()).toEqual(['on', 'off']);
+    const log = record(undo());
+    await act(async () => held.release());
+    await settle();
+    log.stop();
+    expect(log.changed).toEqual([]);
+    expect(states()).toEqual(['on', 'off']);
+  });
+});
+
+describe('S-11: nothing to wait for', () => {
+  const NEWER = JSON.stringify({ formatVersion: 999, schemaId: 'x', edges: {} });
+  it.each([
+    ['in memory', undefined, 'ready'],
+    ['a newer version, already known', NEWER, 'blocked'],
+  ] as const)('%s: aria-disabled never appears', async (_, cText, phase) => {
+    const world = await open(cText);
+    fireEvent.click(screen.getByTestId('pick-e1'));
+    await enterContracts();
+    await waitFor(() => expect(state().contracts.kind).toBe(phase));
+    if (phase === 'ready') {
+      // a step of the contracts keeps the document in memory after the return
+      removeC1();
+      await back();
+    } else {
+      await back();
+      setName('Z');
+    }
+    expect(state().contracts.kind).toBe(phase);
+    expect(states()).toEqual(['on', 'off']);
+    const reads = () => world.storage.log.filter((c) => c.op === 'readText' && isC(c.path)).length;
+    const before = reads();
+    const log = record(undo());
+    pressReverse();
+    await settle();
+    log.stop();
+    expect(fromOfE1()).toBe(phase === 'ready' ? 'b' : 'a');
+    expect(reads()).toBe(before);
+    expect(log.changed).toEqual([]);
+  });
+
+  it('control: the same record sees a real wait', async () => {
+    const world = await open();
+    setName('Z');
+    const log = record(undo());
+    const held = await reverseParked(world);
+    await act(async () => held.release());
+    await waitFor(() => expect(fromOfE1()).toBe('b'));
+    await settle();
+    log.stop();
+    expect(log.changed.filter((a) => a === 'aria-disabled')).toHaveLength(2);
+    expect(log.seen).toEqual(['held', 'on']);
+  });
+
+  // Taken from the base e19b34f (SSD-773 compared the whole outerHTML once): all attributes but the shared ones
+  // (type, data-*, the classes of IconButton).
+  it('the attributes of both buttons in both views are those of the base e19b34f', async () => {
+    const seen = () =>
+      [undo(), redo()].map((el) => {
+        const own = el
+          .getAttributeNames()
+          .filter((n) => n !== 'type' && n !== 'class' && !n.startsWith('data-'))
+          .sort()
+          .map((n) => `${n}=${el.getAttribute(n)}`);
+        const dimmed = el.className.endsWith(' cursor-not-allowed opacity-50');
+        return [...own, ...(dimmed ? ['dimmed'] : [])];
+      });
+    const UNDO = ['aria-keyshortcuts=Control+Z', 'aria-label=Отменить'];
+    const REDO = ['aria-keyshortcuts=Control+Y Control+Shift+Z', 'aria-label=Повторить'];
+    const hinted = (own: string[]) => [
+      `aria-description=${HINT}`,
+      'aria-disabled=true',
+      ...own,
+      'dimmed',
+    ];
+    const off = (own: string[]) => [...own, 'disabled='];
+    await open();
+    expect(seen()).toEqual([off(UNDO), off(REDO)]);
+    stepEachWay();
+    expect(seen()).toEqual([UNDO, REDO]);
+    fireEvent.click(screen.getByTestId('pick-e1'));
+    await enterContracts();
+    await waitFor(() => expect(state().contracts.kind).toBe('ready'));
+    expect(seen()).toEqual([hinted(UNDO), hinted(REDO)]);
+    removeC1();
+    expect(seen()).toEqual([UNDO, off(REDO)]);
+    pressUndo();
+    expect(seen()).toEqual([hinted(UNDO), REDO]);
+  });
+});

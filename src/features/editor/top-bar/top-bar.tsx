@@ -20,6 +20,8 @@ interface TopBarSchemaProps {
    */
   undoHint?: string;
   redoHint?: string;
+  /** A reversal waits for the contracts: a button that has a step is dimmed and does nothing (FR-138). */
+  historyHeld?: boolean;
   /** The contracts view: the path goes on after the schema, and the schema is a link back (FR-05, FR-06). */
   trail?: readonly TrailItem[];
   onUndo(): void;
@@ -37,6 +39,26 @@ export type TopBarProps = {
   /** Название проекта ведёт к списку проектов. */
   onBack(): void;
 } & (TopBarSchemaProps | TopBarSchemaAbsent);
+
+/**
+ * What the undo or the redo button gets from the state of the history. Off for a hint (FR-84) or a held history
+ * is `aria-disabled`, not `disabled`: the button keeps the focus.
+ */
+function historyButton(
+  canStep: boolean,
+  hint: string | undefined,
+  held: boolean | undefined,
+  onStep: () => void,
+) {
+  const off = hint !== undefined || (held === true && canStep);
+  return {
+    disabled: !canStep && hint === undefined,
+    'aria-disabled': off ? true : undefined,
+    'aria-description': hint,
+    className: off ? 'cursor-not-allowed opacity-50' : undefined,
+    onClick: off ? undefined : onStep,
+  };
+}
 
 export function TopBar(props: TopBarProps) {
   const { projectName, onOpenSettings, onBack } = props;
@@ -139,11 +161,7 @@ export function TopBar(props: TopBarProps) {
               aria-label={t('editor.topBar.undo')}
               aria-keyshortcuts={ariaKeyShortcuts('undo')}
               data-testid="btn-undo"
-              disabled={!props.canUndo && props.undoHint === undefined}
-              aria-disabled={props.undoHint === undefined ? undefined : true}
-              aria-description={props.undoHint}
-              className={props.undoHint === undefined ? undefined : 'cursor-not-allowed opacity-50'}
-              onClick={props.undoHint === undefined ? props.onUndo : undefined}
+              {...historyButton(props.canUndo, props.undoHint, props.historyHeld, props.onUndo)}
             />
           </Tooltip>
           <Tooltip content={props.redoHint ?? withShortcut(t('editor.topBar.redo'), 'redo')}>
@@ -152,11 +170,7 @@ export function TopBar(props: TopBarProps) {
               aria-label={t('editor.topBar.redo')}
               aria-keyshortcuts={ariaKeyShortcuts('redo')}
               data-testid="btn-redo"
-              disabled={!props.canRedo && props.redoHint === undefined}
-              aria-disabled={props.redoHint === undefined ? undefined : true}
-              aria-description={props.redoHint}
-              className={props.redoHint === undefined ? undefined : 'cursor-not-allowed opacity-50'}
-              onClick={props.redoHint === undefined ? props.onRedo : undefined}
+              {...historyButton(props.canRedo, props.redoHint, props.historyHeld, props.onRedo)}
             />
           </Tooltip>
           <Tooltip content={withShortcut(t('common.save'), 'save')}>

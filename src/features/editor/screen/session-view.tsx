@@ -191,6 +191,7 @@ function ViewSwitch(props: SessionViewProps) {
               onSelectionChange={select}
               onExit={exit}
               reversalHeld={reversal.isHeld}
+              reversalPending={reversal.pending}
             />
           </Suspense>
         </ViewBoundary>
@@ -373,6 +374,7 @@ function SchemaBranch({
           schemaName={schemaName}
           canUndo={canUndo}
           canRedo={canRedo}
+          historyHeld={reversal.pending}
           onUndo={() => stepWithMessage('undo')}
           onRedo={() => stepWithMessage('redo')}
           onSave={commands.save}

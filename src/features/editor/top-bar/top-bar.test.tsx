@@ -394,3 +394,81 @@ describe('TopBar: путь вида контрактов (FR-05, FR-06)', () => 
     expect(onUndo).not.toHaveBeenCalled();
   });
 });
+
+describe('TopBar: пока разворот ждёт чтения контрактов (SSD-770)', () => {
+  const fns = () => ({ onUndo: vi.fn(), onRedo: vi.fn() });
+  const bar = (extra: Record<string, unknown> = {}) => (
+    <TopBar
+      projectName="Чат"
+      schemaName="Обзор"
+      canUndo
+      canRedo
+      onUndo={vi.fn()}
+      onRedo={vi.fn()}
+      onSave={vi.fn()}
+      onExport={vi.fn()}
+      onOpenSettings={vi.fn()}
+      onBack={vi.fn()}
+      {...extra}
+    />
+  );
+  const markup = () =>
+    ['btn-undo', 'btn-redo'].map((id) => screen.getByTestId(id).outerHTML).join('');
+
+  it('кнопка с шагом приглушена, остаётся в фокусе и не вызывает шаг; подписи прежние', () => {
+    const { onUndo, onRedo } = fns();
+    const view = render(bar({ onUndo, onRedo }));
+    const undo = screen.getByTestId('btn-undo') as HTMLButtonElement;
+    const names = ['aria-label', 'aria-keyshortcuts'].map((a) => undo.getAttribute(a));
+    undo.focus();
+    view.rerender(bar({ onUndo, onRedo, historyHeld: true }));
+    for (const id of ['btn-undo', 'btn-redo']) {
+      const button = screen.getByTestId(id) as HTMLButtonElement;
+      expect(button.getAttribute('aria-disabled')).toBe('true');
+      expect(button.disabled).toBe(false);
+      expect(button.getAttribute('aria-description')).toBeNull();
+      expect(button.className).toContain('cursor-not-allowed');
+      expect(button.className).toContain('opacity-50');
+      fireEvent.click(button);
+    }
+    expect(onUndo).not.toHaveBeenCalled();
+    expect(onRedo).not.toHaveBeenCalled();
+    expect(['aria-label', 'aria-keyshortcuts'].map((a) => undo.getAttribute(a))).toEqual(names);
+    expect(document.activeElement).toBe(undo);
+    view.rerender(bar({ onUndo, onRedo, historyHeld: false }));
+    expect(undo.getAttribute('aria-disabled')).toBeNull();
+    expect(document.activeElement).toBe(undo);
+    fireEvent.click(undo);
+    expect(onUndo).toHaveBeenCalledTimes(1);
+  });
+
+  it('кнопка без шага остаётся disabled без aria-disabled', () => {
+    render(bar({ canUndo: false, canRedo: false, historyHeld: true }));
+    for (const id of ['btn-undo', 'btn-redo']) {
+      const button = screen.getByTestId(id) as HTMLButtonElement;
+      expect(button.disabled).toBe(true);
+      expect(button.getAttribute('aria-disabled')).toBeNull();
+    }
+  });
+
+  it.each([
+    ['есть шаг', {}],
+    ['нет шага', { canUndo: false, canRedo: false }],
+    ['подсказка', { canUndo: false, canRedo: false, undoHint: 'На схеме', redoHint: 'На схеме' }],
+  ])('без ожидания разметка та же, что без пропа: %s', (_, extra) => {
+    render(bar(extra));
+    const base = markup();
+    cleanup();
+    render(bar({ ...extra, historyHeld: false }));
+    expect(markup()).toBe(base);
+  });
+
+  it('подсказка FR-84 сильнее ожидания: разметка та же', () => {
+    const extra = { canUndo: false, canRedo: false, undoHint: 'На схеме', redoHint: 'На схеме' };
+    render(bar(extra));
+    const base = markup();
+    cleanup();
+    render(bar({ ...extra, historyHeld: true }));
+    expect(markup()).toBe(base);
+  });
+});
