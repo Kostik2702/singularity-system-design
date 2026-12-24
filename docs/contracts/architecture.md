@@ -1116,6 +1116,13 @@ export function moveContract(
   graph: SchemaGraph,
   a: { edgeId: string; contractId: string; to: number },
 ): void;
+/**
+ * Команда стора судит содержимое части до записи и только в найденном контракте: тем же правилом, каким `setContractValue`
+ * судит элемент этого списка (у `errors` — по форме контракта: в gRPC нужен `status`). Часть, которую форма не прочитает, —
+ * `invalid_path`; часть, которая не простой объект, — `invalid_path` для любого списка. Содержимое части для списка вне таблицы
+ * видов не судится. `id` самой части судит модель, после содержимого: пустой, нетекстовый или зарезервированный —
+ * `invalid_id`, занятый — `duplicate_id`; `id` внутри вложенных списков — часть содержимого.
+ */
 export function addContractPart(
   draft: ContractsFile,
   graph: SchemaGraph,

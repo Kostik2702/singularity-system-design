@@ -19,7 +19,7 @@ import {
   type ContractCommand,
 } from './commands';
 import {
-  assertContractPartPath,
+  assertContractPart,
   assertContractValue,
   assertContractValueType,
 } from './contract-values';
@@ -92,13 +92,14 @@ function checkContractValue(
   else assertContractValue(command.path, command.value, contract.form);
 }
 
-/** The path of a new part is judged only in a contract that is found, as the path of a value is. */
+/** A new part and its path are judged only in a contract that is found, as the contents of a value are. */
 function checkContractPart(
   draft: ContractsFile,
   graph: SchemaGraph,
   command: Extract<ContractCommand, { type: 'addContractPart' }>,
 ): void {
-  if (commandContract(draft, graph, command) !== undefined) assertContractPartPath(command.path);
+  const contract = commandContract(draft, graph, command);
+  if (contract !== undefined) assertContractPart(command.path, command.part, contract.form);
 }
 
 // Registration is the effect of loading this module: the contracts chunk of the session imports it first.

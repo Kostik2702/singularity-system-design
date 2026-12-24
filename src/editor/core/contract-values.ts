@@ -222,6 +222,13 @@ const CONTENT: ReadonlyMap<string, Check> = new Map<string, Check>([
   ['response', GRPC_PART({ message: isText })],
 ]);
 
+/** The check of the contents of the key at the path in a contract of the form, or undefined for a key that has none. */
+function contentAt(path: ContractPath, form?: string): Check | undefined {
+  const key = keyOf(path);
+  if (key === null) return undefined;
+  return key === 'errors' && form === 'grpc' ? GRPC_ERRORS : CONTENT.get(key);
+}
+
 /**
  * A key is not stepped to from a key that holds a list or a single value: when that key is not there yet, the
  * model would create an object in its place. Throws `invalid_path`.
@@ -241,15 +248,23 @@ function assertKeySteps(path: ContractPath): void {
 
 /**
  * `addContractPart` takes only a path to a list among the keys of the table (a key outside it is not judged): the
- * model would create a list at a missing key of any kind.
+ * model would create a list at a missing key of any kind. The part is a plain object in any list, and an item the
+ * form reads in a list of the table: the rule is that of `assertContractValue`. The id of the part itself is the
+ * model's to judge (`invalid_id`, `duplicate_id`), so a right one stands in for it here. Throws `invalid_path`.
  */
-export function assertContractPartPath(path: ContractPath): void {
+export function assertContractPart(path: ContractPath, part: unknown, form?: string): void {
   assertKeySteps(path);
   const kind = valueKindOf(path);
   if (kind !== null && kind !== 'list') {
     throw new ModelError(
       'invalid_path',
       `The key "${String(path[path.length - 1])}" holds no parts: its kind is "${kind}"`,
+    );
+  }
+  if (!isPlainObject(part) || contentAt(path, form)?.([{ ...part, id: 'part' }]) === false) {
+    throw new ModelError(
+      'invalid_path',
+      `The key "${String(path[path.length - 1])}" takes a part that the form reads`,
     );
   }
 }
@@ -268,9 +283,7 @@ export function assertContractValue(path: ContractPath, value: unknown, form?: s
   assertContractValueType(path, value);
   const kind = valueKindOf(path);
   if (value === undefined || value === '' || (kind !== 'list' && kind !== 'object')) return;
-  const key = keyOf(path)!;
-  const content = key === 'errors' && form === 'grpc' ? GRPC_ERRORS : CONTENT.get(key);
-  if (content?.(value) === false) {
+  if (contentAt(path, form)?.(value) === false) {
     throw new ModelError(
       'invalid_path',
       `The key "${String(path[path.length - 1])}" takes ${kind === 'list' ? 'items' : 'fields'} that the form reads`,

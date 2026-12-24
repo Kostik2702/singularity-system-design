@@ -985,3 +985,114 @@ describe('the store refuses a path the model would break the form with (SSD-766)
     expect(contract(store)[key]).toEqual(expected);
   });
 });
+
+describe('the store refuses a part the form cannot read (SSD-774)', () => {
+  const GRPC = { id: 'g1', form: 'grpc', service: 's', method: 'm', call: 'unary' };
+  const store = () =>
+    readyStore({
+      ...emptyContractsFile('sch_1'),
+      edges: {
+        web: [http('h1', { headers: [field('f1')], responses: [{ id: 'r1' }] }), GRPC as never],
+      },
+    }).store;
+  const add = (path: ContractPath, part: unknown, at: object = {}) =>
+    ({
+      type: 'addContractPart',
+      edgeId: 'web',
+      contractId: 'h1',
+      path,
+      part,
+      ...at,
+    }) as EditorCommand;
+  const set = (path: ContractPath, value: unknown, at: object = {}) =>
+    ({
+      type: 'setContractValue',
+      edgeId: 'web',
+      contractId: 'h1',
+      path,
+      value,
+      ...at,
+    }) as EditorCommand;
+  /** The code of the refusal, or null; a refusal leaves the very same state. */
+  const codeOf = (command: EditorCommand) => {
+    const target = store();
+    const state = target.getState();
+    const result = state.dispatch(command);
+    if (result.ok) return null;
+    expect(target.getState()).toBe(state);
+    return (result.error as ModelError).code;
+  };
+  const grpc = { contractId: 'g1' };
+  const F = field('n1');
+
+  const CONTENTS: [string, ContractPath, unknown, object?][] = [
+    ['a field without a name and a type', ['query'], { id: 'n1' }],
+    ['a field with a flag of a wrong type', ['query'], { ...F, required: 'yes' }],
+    ['a field of a response', ['responses', { id: 'r1' }, 'headers'], { id: 'n1', name: 'n' }],
+    ['a field of a response that is not there', ['responses', { id: 'zz' }, 'body'], { id: 'n1' }],
+    ['a response with a wrong field', ['responses'], { id: 'n1', body: [{ id: 'b', name: 'b' }] }],
+    ['a nested field with a blank id', ['responses'], { id: 'n1', body: [{ ...F, id: '' }] }],
+    ['a nested field without an id', ['responses'], { id: 'n1', body: [{ name: 'b', type: 't' }] }],
+    ['a reply without a direction', ['replies'], { id: 'n1', name: 'R' }],
+    ['a reply without a name', ['replies'], { id: 'n1', direction: 'forward' }],
+    ['a gRPC error without a status', ['errors'], { id: 'n1' }, grpc],
+    ['a list that another form holds', ['query'], { id: 'n1' }, grpc],
+  ];
+  it.each(CONTENTS)('%s: invalid_path', (_name, path, part, at) => {
+    expect(codeOf(add(path, part, at))).toBe('invalid_path');
+    // the same rule judges the item of the list in the other command
+    expect(codeOf(set(path, [part], at))).toBe('invalid_path');
+  });
+
+  const ACCEPTED: [string, ContractPath, unknown, object?][] = [
+    ['a field with blank texts', ['query'], { id: 'n1', name: '', type: '' }],
+    ['a response of an id alone', ['responses'], { id: 'n1' }],
+    ['a reply with a blank name', ['replies'], { id: 'n1', name: '', direction: 'backward' }],
+    ['an error of an id alone', ['errors'], { id: 'n1' }],
+    ['a gRPC error with a status', ['errors'], { id: 'n1', status: 'UNKNOWN' }, grpc],
+    ['a key of a newer version', ['query'], { ...F, 'x-note': { a: 1 } }],
+  ];
+  it.each(ACCEPTED)('takes %s', (_name, path, part, at) => {
+    expect(codeOf(add(path, part, at))).toBeNull();
+    expect(codeOf(set(path, [part], at))).toBeNull();
+  });
+
+  it('does not judge the contents of a part of a list outside the table', () => {
+    for (const path of [['x-newer'], ['responses.headers']]) {
+      expect(codeOf(add(path, { id: 'n1', name: 5 }))).toBeNull();
+    }
+  });
+
+  it.each([
+    ['blank', { ...F, id: '' }, 'invalid_id'],
+    ['missing', { name: 'n', type: 'string' }, 'invalid_id'],
+    ['not a text', { ...F, id: 5 }, 'invalid_id'],
+    ['reserved', { ...F, id: 'constructor' }, 'invalid_id'],
+    ['taken', { ...F, id: 'f1' }, 'duplicate_id'],
+    ['blank, the contents are wrong too', { id: '', name: 'n' }, 'invalid_path'],
+    ['taken, the contents are wrong too', { id: 'f1' }, 'invalid_path'],
+  ])('the id of the part is %s', (_name, part, code) => {
+    expect(codeOf(add(['headers'], part))).toBe(code);
+  });
+
+  it.each([
+    ['null', null],
+    ['undefined', undefined],
+    ['a list', [F]],
+    ['a list with an id', Object.assign([], { id: 'n1' })],
+    ['a text', 'n1'],
+    ['a number', 5],
+    ['an object that inherits its keys', Object.create(F)],
+  ] as [string, unknown][])('%s is no part of any list: invalid_path, no throw', (_name, part) => {
+    for (const path of [['query'], ['responses'], ['x-newer']]) {
+      expect(codeOf(add(path, part))).toBe('invalid_path');
+    }
+  });
+
+  it('keeps the code of a contract or an edge that is not found', () => {
+    for (const part of [{ id: 'n1' }, null]) {
+      expect(codeOf(add(['query'], part, { contractId: 'none' }))).toBe('contract_not_found');
+      expect(codeOf(add(['query'], part, { edgeId: 'ghost' }))).toBe('not_found');
+    }
+  });
+});
