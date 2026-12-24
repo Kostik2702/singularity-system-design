@@ -343,7 +343,7 @@ mod tests {
   fn main_script_bytes_are_pinned() {
     assert_eq!(
       sha256_hex(SCRIPT.as_bytes()),
-      "0030970a02e83428a8f216ebf86bab7a5c6dd3d7ec99e17aec0ac8ae6dcaf35f"
+      "b94a528f5e8cf51780690b417fc45d2181a94e2a7ea1013c490e19b1018115ca"
     );
   }
 
@@ -351,7 +351,7 @@ mod tests {
   fn other_script_bytes_are_pinned() {
     assert_eq!(
       sha256_hex(OTHER_SCRIPT.as_bytes()),
-      "b248ce4e0e969d4cb5b3b1c01f15511763119d36eba3102df9996aff7111df92"
+      "5b03d5a91ce4fc56e1ff088e5ffc54cc825b8f4e4996980d0a1984083411652e"
     );
   }
 
