@@ -237,10 +237,11 @@ export function createSchema(
 
 /**
  * Changes the name in the schema file and in `project.json`; the file name stays. Same write order as `createSchema`.
- * When the `project.json` write fails, the schema file is put back to the exact text it had before (best effort)
- * and the original `project.json` error is returned, so the two names still agree; if the rollback fails too,
- * the original error is still the one returned. A `project.json` that cannot be read is such a failure
- * (`manifest_unreadable`): the file is not overwritten and the schema file is put back.
+ * A `project.json` that cannot be read is refused before the first write (`manifest_unreadable`): nothing is written.
+ * A missing one is not refused: the write brings it back. When the `project.json` write fails (the file may also break
+ * after that check), the schema file is put back to the exact text it had before (best effort) and the original
+ * `project.json` error is returned, so the two names still agree; if the rollback fails too, the original error is
+ * still the one returned.
  */
 export function renameSchema(
   adapter: StorageAdapter,
@@ -262,6 +263,9 @@ export function renameSchema(
     const before = read.value;
     const parsed = parseSchemaFile(before);
     if (!parsed.ok) return fail(fromFormat(parsed, path));
+    // after the checks of the schema file, so its own errors come first
+    const readable = await readManifestOnDisk(adapter, project.dir);
+    if (!readable.ok) return readable;
     const written = await attempt(path, () =>
       adapter.writeText(path, serializeSchema({ ...parsed.data, name: title })),
     );

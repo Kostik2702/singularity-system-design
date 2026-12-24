@@ -4,7 +4,7 @@ import { MemoryStorage } from '../adapters/memory/memory-storage';
 import type { StorageAdapter } from '../adapter';
 import { serializeContracts, serializeSchema } from '../serialization';
 import { unwrap } from '../testing/results';
-import { ScriptedStorage } from '../testing/scripted-storage';
+import { ScriptedStorage, type StorageOp } from '../testing/scripted-storage';
 import { saveContracts, setAsideContracts } from './contracts';
 import { createProject, createSchema, deleteSchema, renameSchema, saveSchema } from './projects';
 import type { Project, ProjectResult } from './types';
@@ -41,6 +41,9 @@ const docOf = (schemaId: string): ContractsFile => ({
   schemaId,
   edges: { e_1: [{ id: 'c_1', form: 'http', method: 'GET', path: '/a' }] },
 });
+
+/** The adapter calls that change what is on disk. */
+const MUTATIONS: StorageOp[] = ['writeText', 'writeBytes', 'mkdir', 'remove', 'removeEmptyDir'];
 
 type Reason = 'corrupt' | 'newer_version' | 'io';
 interface Breakage {
@@ -165,14 +168,16 @@ describe.each(BREAKAGES)('project.json is unreadable: $name', ({ reason, apply }
     expect(await snapshot(storage)).toEqual(before);
   });
 
-  it('renameSchema: the schema file keeps its bytes, project.json is not touched', async () => {
+  it('renameSchema: not a single write call, the schema file is not written and put back', async () => {
     const { storage, project, schema, good } = await setup();
     await apply(storage, good);
     const before = await snapshot(storage);
+    const start = storage.log.length;
 
     const result = await renameSchema(storage, project, schema.id, 'Orders v2', at(T1));
 
     expect(refusal(result)).toEqual(refused);
+    expect(storage.log.slice(start).filter(({ op }) => MUTATIONS.includes(op))).toEqual([]);
     expect(await snapshot(storage)).toEqual(before);
   });
 
@@ -313,5 +318,47 @@ describe('the stamp after C (the manifest breaks between the check and the stamp
     });
     expect(await storage.readText(C_PATH)).toBe(serializeContracts(doc));
     expect(await storage.readText(MANIFEST)).toBe('{bad');
+  });
+});
+
+describe('renameSchema and the check before its first write', () => {
+  it('the manifest breaks between the check and the write: the schema file goes back byte for byte', async () => {
+    const { storage, project, schema } = await setup();
+    const path = `${DIR}/${project.manifest.schemas[0]!.file}`;
+    const before = await storage.readText(path);
+    const read = storage.readText.bind(storage);
+    let manifestReads = 0;
+    storage.readText = async (p: string) => {
+      // 1st read: the check before the schema file; 2nd: the write of project.json
+      if (p === MANIFEST && ++manifestReads === 2) await storage.inner.writeText(MANIFEST, '{bad');
+      return read(p);
+    };
+    const start = storage.log.length;
+
+    const result = await renameSchema(storage, project, schema.id, 'Orders v2', at(T1));
+
+    expect(refusal(result)).toEqual({
+      code: 'manifest_unreadable',
+      reason: 'corrupt',
+      path: MANIFEST,
+    });
+    // the new text, then the old one back; project.json is never written
+    expect(storage.log.slice(start).filter(({ op }) => MUTATIONS.includes(op))).toEqual([
+      { op: 'writeText', path },
+      { op: 'writeText', path },
+    ]);
+    expect(await storage.readText(path)).toBe(before);
+    expect(await storage.readText(MANIFEST)).toBe('{bad');
+  });
+
+  it('a broken schema file is reported as its own error, even when project.json is broken too', async () => {
+    const { storage, project, schema } = await setup();
+    const path = `${DIR}/${project.manifest.schemas[0]!.file}`;
+    await storage.writeText(path, '{ broken');
+    await storage.writeText(MANIFEST, '{bad');
+
+    const result = await renameSchema(storage, project, schema.id, 'Orders v2', at(T1));
+
+    expect(refusal(result)).toMatchObject({ code: 'corrupt', path });
   });
 });
