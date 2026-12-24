@@ -85,17 +85,22 @@ async function world(): Promise<World> {
   return { a, dir: p.dir, schemas: path.join(p.dir, 'schemas') };
 }
 
-/** A project whose entries have the files `files` (under schemas/); S text written once per distinct name given. */
+/**
+ * A project whose entries have the files `files` (under schemas/); of them those in `write` are on the disk, each with the
+ * schema of its own entry inside (SSD-777: the id inside a schema file says whose it is).
+ */
 async function projectWith(w: World, files: string[], write: string[] = files): Promise<Project> {
   let p = ok(await openProject(w.a, w.dir));
   for (let i = 0; i < files.length; i++)
     p = ok(await createSchema(w.a, p, `S${i}`, at(T0))).project;
   const mPath = path.join(w.dir, 'project.json');
   const m = JSON.parse(await fs.readFile(mPath, 'utf8'));
-  const text = await fs.readFile(path.join(w.dir, m.schemas[0].file), 'utf8');
+  const own = new Map<string, string>();
+  for (let i = 0; i < files.length; i++)
+    own.set(files[i]!, await fs.readFile(path.join(w.dir, m.schemas[i].file), 'utf8'));
   for (const entry of m.schemas) await fs.rm(path.join(w.dir, entry.file));
   for (let i = 0; i < files.length; i++) m.schemas[i].file = `schemas/${files[i]}`;
-  for (const name of write) await fs.writeFile(path.join(w.schemas, name), text);
+  for (const name of write) await fs.writeFile(path.join(w.schemas, name), own.get(name)!);
   await fs.writeFile(mPath, JSON.stringify(m, null, 2) + '\n');
   return ok(await openProject(w.a, w.dir));
 }

@@ -285,9 +285,11 @@ export function renameSchema(
 
 /**
  * Drops the schema from `project.json`, then deletes its file and its contracts file. `project.json` goes first: a file
- * left behind (the removals are best effort and independent) is harmless, an entry without a file is not. The contracts
- * file is not removed when it holds the contracts of a schema that stays, or cannot be read (`removeFilesOfDeleted`).
- * A contracts file left behind is removed by the next `openProject` if its `schemaId` is that of no schema.
+ * left behind (the removals are best effort and independent) is harmless, an entry without a file is not. Whose the two
+ * files are is said by the ids inside them, not by the name: a file of a schema that stays is not removed, nor is one
+ * that cannot be read (`removeFilesOfDeleted`). A schema file left behind stays in the folder for good, and so does the
+ * contracts file next to it; a contracts file left alone is removed by the next `openProject` if its `schemaId` is that
+ * of no schema.
  */
 export function deleteSchema(
   adapter: StorageAdapter,
@@ -308,7 +310,12 @@ export function deleteSchema(
       schemaId,
     );
     if (!saved.ok) return saved;
-    await removeFilesOfDeleted(adapter, saved.value, project.manifest.schemas[index]!.file);
+    await removeFilesOfDeleted(
+      adapter,
+      saved.value,
+      project.manifest.schemas[index]!.file,
+      schemaId,
+    );
     return saved;
   });
 }

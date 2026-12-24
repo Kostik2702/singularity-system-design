@@ -145,7 +145,10 @@ class World {
   }
 }
 
-/** A project with `entries`; `files` are the files of `schemas/`; a schema file of an entry is written if not given. */
+/**
+ * A project with `entries`; `files` are the files of `schemas/`; a schema file of an entry is written if not given. It
+ * holds the `id` of its entry, as a real one does (SSD-777: the id inside a schema file says whose it is).
+ */
 async function world(
   kind: Kind,
   entries: readonly Entry[] = [A],
@@ -168,9 +171,9 @@ async function world(
   const { dir } = ok(await createProject(inner, root, 'Proj', at));
   const w = new World(new Watched(inner), dir);
   await w.writeEntries(entries);
-  for (const [, file] of entries) {
+  for (const [id, file] of entries) {
     const name = file.slice('schemas/'.length);
-    if (!(name in files)) await w.put(name, `{"schema file":${JSON.stringify(name)}}`);
+    if (!(name in files)) await w.put(name, JSON.stringify({ id, 'schema file': name }));
   }
   for (const [name, content] of Object.entries(files)) await w.put(name, content);
   w.clearLog();
@@ -526,7 +529,11 @@ describe.each(KINDS)('[%s] deleteSchema: FR-8, FR-9, FR-12', (kind) => {
         .calls()
         .filter((c) => c.startsWith('read'))
         .sort(),
-    ).toEqual(['readBytes schemas/b.contracts.json', 'readText project.json']);
+    ).toEqual([
+      'readBytes schemas/b.contracts.json',
+      'readBytes schemas/b.json',
+      'readText project.json',
+    ]);
   });
 
   it.each([

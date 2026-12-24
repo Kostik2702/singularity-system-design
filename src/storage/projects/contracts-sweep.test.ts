@@ -385,6 +385,216 @@ describe('the cleanup at open keeps a file whose owner cannot be told', () => {
   });
 });
 
+describe('deleteSchema removes only what the ids inside the two files do not give to a live schema', () => {
+  // schema `sch_0` (a.json, a.contracts.json) is deleted, `sch_1` (b.json) stays, `sch_gone` is in no project
+  const json = (keys: object): string => JSON.stringify({ formatVersion: 1, ...keys });
+  const schemaOf = (id: unknown): string => json({ id, nodes: [{ id: 'sch_1' }] });
+  const NOT_JSON = '<<<<<<< HEAD\n{ "id": "sch_1", "schemaId": "sch_1" }';
+  const A = 'a.json';
+  const C = 'a.contracts.json';
+  type Left = readonly string[];
+  const NONE: Left = [];
+
+  const setup = async (schema: string, contracts: string) => {
+    const inner = new MemoryStorage();
+    const project = await projectWith(inner, [A, 'b.json'], ['b.json', 'b.contracts.json']);
+    await inner.writeText(p(A), schema);
+    await inner.writeText(p(C), contracts);
+    const storage = new ScriptedStorage(inner);
+    return { inner, project, storage };
+  };
+  /** Deletes `sch_0`: the deletion succeeds, the files of `sch_1` are there; gives the files of `sch_0` that are left. */
+  const deleteA = async ({ inner, project, storage }: Awaited<ReturnType<typeof setup>>) => {
+    const deleted = unwrap(await deleteSchema(storage, project, 'sch_0', at(T0)));
+    expect(deleted.manifest.schemas.map((entry) => entry.id)).toEqual(['sch_1']);
+    expect(await has(inner, 'b.json')).toBe(true);
+    expect(await has(inner, 'b.contracts.json')).toBe(true);
+    return (await names(inner)).filter((name) => name.startsWith('a.')).sort();
+  };
+
+  it.each<[string, string, string, Left]>([
+    // of a live schema: stays, by either key, whatever the second key and the other file say
+    ['schema of B, contracts of A', schemaOf('sch_1'), contractsText('sch_0'), [A]],
+    ['schema of B, contracts of a gone schema', schemaOf('sch_1'), ORPHAN, [A]],
+    ['schema of B, contracts of B', schemaOf('sch_1'), contractsText('sch_1'), [C, A]],
+    ['schema of A, contracts of B', schemaOf('sch_0'), contractsText('sch_1'), [C]],
+    ['schema of a gone one, contracts of B', schemaOf('sch_gone'), contractsText('sch_1'), [C]],
+    ['contracts of B as the schema file', contractsText('sch_1'), contractsText('sch_0'), [A]],
+    ['schema of B as the contracts file', schemaOf('sch_0'), schemaOf('sch_1'), [C]],
+    [
+      'id of A and schemaId of B in the schema file',
+      json({ id: 'sch_0', schemaId: 'sch_1' }),
+      contractsText('sch_0'),
+      [A],
+    ],
+    [
+      'schemaId of A and id of B in the contracts file',
+      schemaOf('sch_0'),
+      json({ schemaId: 'sch_0', id: 'sch_1' }),
+      [C],
+    ],
+    // of a known owner that is not live: goes, and is not saved by the other file
+    ['both of A', schemaOf('sch_0'), contractsText('sch_0'), NONE],
+    ['both of a gone schema', schemaOf('sch_gone'), ORPHAN, NONE],
+    ['the two files of A swapped', contractsText('sch_0'), schemaOf('sch_0'), NONE],
+    ['contracts of A next to contracts of B', contractsText('sch_0'), contractsText('sch_1'), [C]],
+    ['schema of B next to schema of A', schemaOf('sch_1'), schemaOf('sch_0'), [A]],
+    [
+      'an unreadable id next to a known schemaId, contracts of B',
+      json({ id: 'sch_\uFFFD', schemaId: 'sch_0' }),
+      contractsText('sch_1'),
+      [C],
+    ],
+    // of an unknown owner: stays only with a live second file
+    ['schema of B, contracts not JSON', schemaOf('sch_1'), NOT_JSON, [C, A]],
+    ['schema not JSON, contracts of B', NOT_JSON, contractsText('sch_1'), [C, A]],
+    ['schema of A, contracts not JSON', schemaOf('sch_0'), NOT_JSON, NONE],
+    ['schema not JSON, contracts of A', NOT_JSON, contractsText('sch_0'), NONE],
+    ['schema not JSON, contracts of a gone schema', NOT_JSON, ORPHAN, NONE],
+    ['both not JSON', NOT_JSON, NOT_JSON, NONE],
+  ])('%s', async (_label, schema, contracts, left) => {
+    const made = await setup(schema, contracts);
+    expect(await deleteA(made)).toEqual([...left].sort());
+    if (left.includes(A)) expect(await made.inner.readText(p(A))).toBe(schema);
+    if (left.includes(C)) expect(await made.inner.readText(p(C))).toBe(contracts);
+  });
+
+  describe.each([
+    ['not JSON', NOT_JSON],
+    ['empty', ''],
+    ['null', 'null'],
+    ['an array', `[${schemaOf('sch_1')}]`],
+    ['without a key', json({ nodes: [{ id: 'sch_1', schemaId: 'sch_1' }] })],
+    ['of numbers', json({ id: 1, schemaId: 1 })],
+    ['of an array as a key', json({ id: ['sch_1'], schemaId: ['sch_1'] })],
+    ['of empty keys', json({ id: '', schemaId: '' })],
+    ['of U+FFFD in the keys', json({ id: 'sch_\uFFFD', schemaId: 'sch_\uFFFD' })],
+  ])('a file that does not say whose it is: %s', (_label, content) => {
+    it('goes next to a file of the deleted schema', async () => {
+      expect(await deleteA(await setup(content, contractsText('sch_0')))).toEqual(NONE);
+      expect(await deleteA(await setup(schemaOf('sch_0'), content))).toEqual(NONE);
+    });
+    it('stays next to a file of a live schema', async () => {
+      expect(await deleteA(await setup(content, contractsText('sch_1')))).toEqual([C, A]);
+      expect(await deleteA(await setup(schemaOf('sch_1'), content))).toEqual([C, A]);
+    });
+  });
+
+  it.each(['SCH_1', 'sch_1 ', 'constructor', '__proto__'])(
+    'the id is compared exactly: %j is not a live one',
+    async (id) => {
+      expect(await deleteA(await setup(schemaOf(id), contractsText('sch_1')))).toEqual([C]);
+    },
+  );
+
+  // U+FFFD in a key does not name an owner, unless the key is the id of the deleted schema itself
+  const BAD_ID = 'sch_\uFFFD';
+  it.each<[string, string, string, Left]>([
+    ['schema of A, contracts of B', schemaOf(BAD_ID), contractsText('sch_1'), [C]],
+    ['schema of B, contracts of A', schemaOf('sch_1'), contractsText(BAD_ID), [A]],
+    [
+      'id of A and schemaId of B in the schema file, contracts of A',
+      json({ id: BAD_ID, schemaId: 'sch_1' }),
+      contractsText(BAD_ID),
+      [A],
+    ],
+  ])('the id of the deleted schema holds U+FFFD: %s', async (_label, schema, contracts, left) => {
+    const { inner, project, storage } = await setup(schema, contracts);
+    const schemas = project.manifest.schemas.map((e) =>
+      e.id === 'sch_0' ? { ...e, id: BAD_ID } : e,
+    );
+    const renamed = { ...project, manifest: { ...project.manifest, schemas } };
+    await inner.writeText(`${DIR}/project.json`, serializeProject(renamed.manifest));
+    const deleted = unwrap(await deleteSchema(storage, renamed, BAD_ID, at(T0)));
+    expect(deleted.manifest.schemas.map((entry) => entry.id)).toEqual(['sch_1']);
+    expect((await names(inner)).filter((name) => name.startsWith('a.'))).toEqual(left);
+    if (left.includes(A)) expect(await inner.readText(p(A))).toBe(schema);
+    if (left.includes(C)) expect(await inner.readText(p(C))).toBe(contracts);
+  });
+
+  it.each<[string, string, string, string, Left]>([
+    ['the schema file, contracts of A', A, schemaOf('sch_1'), contractsText('sch_0'), [A]],
+    ['the schema file, contracts not JSON', A, schemaOf('sch_1'), NOT_JSON, [A]],
+    ['the schema file, contracts of B', A, schemaOf('sch_0'), contractsText('sch_1'), [C, A]],
+    ['the contracts file, schema of A', C, schemaOf('sch_0'), contractsText('sch_1'), [C]],
+    ['the contracts file, schema not JSON', C, NOT_JSON, contractsText('sch_1'), [C]],
+    ['the contracts file, schema of B', C, schemaOf('sch_1'), contractsText('sch_0'), [C, A]],
+  ])(
+    'a file that cannot be read stays and says nothing about the other one: %s',
+    async (_label, unread, schema, contracts, left) => {
+      const made = await setup(schema, contracts);
+      made.storage.failOn('readBytes', p(unread));
+      expect(await deleteA(made)).toEqual([...left].sort());
+      expect(calls(made.storage)).not.toContain(`remove schemas/${unread}`);
+    },
+  );
+
+  it.each<[string, Left]>([
+    [A, [A]],
+    [C, [C]],
+  ])('a failed removal of %s does not stop the other one', async (name, left) => {
+    const made = await setup(schemaOf('sch_0'), contractsText('sch_0'));
+    made.storage.failOn('remove', p(name));
+    expect(await deleteA(made)).toEqual(left);
+  });
+
+  it.each<[string, string, string, Left]>([
+    ['the schema file', A, NOT_JSON, [A]],
+    ['the contracts file', C, NOT_JSON, [C]],
+  ])(
+    'a path the file system gives to a live schema stays, and does not save the other file: %s',
+    async (_label, heldName, otherText, left) => {
+      const live = json({ id: 'sch_1', schemaId: 'sch_1' });
+      const { inner, project } = await setup(
+        heldName === A ? live : otherText,
+        heldName === C ? live : otherText,
+      );
+      const reads: string[] = [];
+      const storage = new IdentifiedStorage(inner, {
+        [p(heldName)]: 'dev:ino:1',
+        [p('b.json')]: 'dev:ino:1',
+      });
+      const readBytes = storage.readBytes.bind(storage);
+      storage.readBytes = (path) => {
+        reads.push(path);
+        return readBytes(path);
+      };
+      unwrap(await deleteSchema(storage, project, 'sch_0', at(T0)));
+      expect((await names(inner)).filter((name) => name.startsWith('a.'))).toEqual(left);
+      expect(reads).toEqual([p(heldName === A ? C : A)]);
+    },
+  );
+
+  it.each<[string, string, string, readonly string[]]>([
+    ['both of A', schemaOf('sch_0'), contractsText('sch_0'), [A, C]],
+    ['schema of B', schemaOf('sch_1'), contractsText('sch_0'), [C]],
+    ['schema not JSON, contracts of B', NOT_JSON, contractsText('sch_1'), []],
+  ])(
+    'the journal: project.json, both reads, then the removals: %s',
+    async (_label, schema, contracts, removed) => {
+      const made = await setup(schema, contracts);
+      await deleteA(made);
+      expect(calls(made.storage).filter((c) => !/^(list|exists) /.test(c))).toEqual([
+        'readText project.json',
+        'writeText project.json',
+        `readBytes schemas/${A}`,
+        `readBytes schemas/${C}`,
+        ...removed.map((name) => `remove schemas/${name}`),
+      ]);
+    },
+  );
+
+  it('a project.json that is not written: no file of the pair is read or removed', async () => {
+    const { storage, project } = await setup(schemaOf('sch_1'), contractsText('sch_0'));
+    storage.failOn('writeText', `${DIR}/project.json`);
+    expect(await deleteSchema(storage, project, 'sch_0', at(T0))).toMatchObject({
+      ok: false,
+      error: { code: 'io' },
+    });
+    expect(calls(storage).filter((c) => c.includes('schemas/'))).toEqual([]);
+  });
+});
+
 /** Opens with the read of `name` parked, runs `meanwhile`, lets the open end. */
 async function openWhile(
   storage: ScriptedStorage,

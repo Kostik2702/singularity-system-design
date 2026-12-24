@@ -146,53 +146,92 @@ function sameFileAsLive(
   };
 }
 
+/** What a file says about its owner: `id` and `schemaId` of the top level of its JSON; `''` for one that is no string. */
+interface OwnerKeys {
+  readonly id: string;
+  readonly schemaId: string;
+}
+
 /**
- * Whose the contracts file at `path` is: `schemaId` of the top level of its JSON, whatever else the file holds (a newer
- * `formatVersion`, broken `edges`, a BOM). `''` when the file does not say (not JSON, not an object, no string there;
- * no schema has an empty id), `null` when it cannot be read (a file that is gone too). Plain `JSON.parse`:
- * `parseContractsFile` refuses files whose owner is plain to see, and it is not part of the first load.
+ * Whose the file at `path` is, by the keys of the top level of its JSON, whatever else it holds (a newer
+ * `formatVersion`, broken `edges`, a BOM). A schema file names its owner in `id`, a contracts file in `schemaId`. Both
+ * are `''` when the file does not say (not JSON, not an object; no schema has an empty id); `null` when it cannot be
+ * read (a file that is gone too). Plain `JSON.parse`: the parsers of the two formats refuse files whose owner is plain
+ * to see, and that of the contracts file is not part of the first load.
  */
-async function schemaIdIn(adapter: StorageAdapter, path: string): Promise<string | null> {
+async function ownerKeysIn(adapter: StorageAdapter, path: string): Promise<OwnerKeys | null> {
   let bytes: Uint8Array;
   try {
     bytes = await adapter.readBytes(path);
   } catch {
     return null;
   }
+  const text = (value: unknown): string => (typeof value === 'string' ? value : '');
   try {
-    const json = JSON.parse(new TextDecoder().decode(bytes)) as { schemaId?: unknown } | null;
-    return typeof json?.schemaId === 'string' ? json.schemaId : '';
+    const json = JSON.parse(new TextDecoder().decode(bytes)) as Record<string, unknown> | null;
+    return { id: text(json?.id), schemaId: text(json?.schemaId) };
   } catch {
-    return '';
+    return { id: '', schemaId: '' };
   }
+}
+
+/** The key names an owner. U+FFFD stands for bytes that could not be decoded: such an id does not tell the owner. */
+const namesOwner = (key: string): boolean => key !== '' && !key.includes('\uFFFD');
+
+/**
+ * Whether `file`, one of the two files under the name of a deleted schema, stays; `other` is the second one, `liveIds`
+ * are the ids of the schemas still in the project, `deletedId` that of the deleted one. `null` is a file that was not
+ * read: its path is held by a live schema, or the read failed. The first rule that fits decides.
+ */
+function staysAfterDeletion(
+  file: OwnerKeys | null,
+  other: OwnerKeys | null,
+  liveIds: ReadonlySet<string>,
+  deletedId: string,
+): boolean {
+  const isLive = (keys: OwnerKeys): boolean => liveIds.has(keys.id) || liveIds.has(keys.schemaId);
+  // The id of the deleted schema tells the owner even with U+FFFD in it.
+  const isKnown = (key: string): boolean => key === deletedId || namesOwner(key);
+  // Not read: it stays, and says nothing about the other file.
+  if (file === null) return true;
+  // Of a live schema, by either key, whatever the second key says.
+  if (isLive(file)) return true;
+  // Of a known owner that is not live: the deleted schema, or one that is not in the project.
+  if (isKnown(file.id) || isKnown(file.schemaId)) return false;
+  // Does not say whose it is: the name decides, unless the other file shows that the name lies (the two moved together).
+  return other !== null && isLive(other);
 }
 
 /**
  * Best-effort removal of the schema file and the contracts file of a schema that was just deleted; `remaining` is
- * the project without it. A path held by a schema still in the project (its file or its contracts file), or one the
- * file system takes for such a file (`sameFileAsLive`), is never removed. The contracts file is read first and stays
- * when its `schemaId` is that of a schema of `remaining`, or when it cannot be read; one that does not say whose it is
- * goes, as its name says. A failure leaves the file.
+ * the project without it, `deletedId` its id. A path held by a schema still in the project (its file or its contracts
+ * file), or one the file system takes for such a file (`sameFileAsLive`), is neither read nor removed. Both files are
+ * read before the first removal, and the ids inside them, not the name, say whose they are (`staysAfterDeletion`): the
+ * user may have swapped or renamed the files by hand. A failure leaves the file.
  */
 export async function removeFilesOfDeleted(
   adapter: StorageAdapter,
   remaining: Project,
   schemaFile: string,
+  deletedId: string,
 ): Promise<void> {
-  const held = heldBySchema(remaining.manifest.schemas);
-  const sameFile = sameFileAsLive(adapter, remaining.dir, remaining.manifest.schemas);
-  const contractsFile = contractsFileOf(schemaFile);
-  for (const file of [schemaFile, contractsFile]) {
-    if (held(file)) continue;
+  const { schemas } = remaining.manifest;
+  const held = heldBySchema(schemas);
+  const sameFile = sameFileAsLive(adapter, remaining.dir, schemas);
+  const read = async (file: string) => {
     const path = adapter.join(remaining.dir, file);
-    if (await sameFile(path)) continue;
-    if (file === contractsFile) {
-      const owner = await schemaIdIn(adapter, path);
-      if (owner === null || remaining.manifest.schemas.some((entry) => entry.id === owner)) {
-        continue;
-      }
-    }
-    await attempt(path, () => adapter.remove(path));
+    const skipped = held(file) || (await sameFile(path));
+    return { path, keys: skipped ? null : await ownerKeysIn(adapter, path) };
+  };
+  const schema = await read(schemaFile);
+  const contracts = await read(contractsFileOf(schemaFile));
+  const liveIds = new Set(schemas.map((entry) => entry.id));
+  for (const [file, other] of [
+    [schema, contracts],
+    [contracts, schema],
+  ] as const) {
+    if (staysAfterDeletion(file.keys, other.keys, liveIds, deletedId)) continue;
+    await attempt(file.path, () => adapter.remove(file.path));
   }
 }
 
@@ -243,9 +282,8 @@ export async function removeOrphanContracts(
     if (listed.name(entry.name)) continue;
     const path = adapter.join(dir, entry.name);
     if (await sameFile(path)) continue;
-    const owner = await schemaIdIn(adapter, path);
-    // U+FFFD stands for bytes that could not be decoded: such an id does not tell the owner
-    if (owner === null || owner === '' || listed.id(owner) || owner.includes('\uFFFD')) continue;
+    const owner = (await ownerKeysIn(adapter, path))?.schemaId ?? '';
+    if (listed.id(owner) || !namesOwner(owner)) continue;
     dead.push({ name: entry.name, path, owner });
   }
   if (dead.length === 0) return;

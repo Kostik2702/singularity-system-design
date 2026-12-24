@@ -617,6 +617,11 @@ describe('deleteSchema looks inside the contracts file before it removes it (FR-
       ['schemas/a.json', 'schemas/b.json'],
       ['a.json', 'b.json'],
     );
+    // a real schema file: one that does not say whose it is would stay next to the contracts of a live schema
+    await storage.writeText(
+      `${SCHEMAS}/b.json`,
+      serializeSchema(emptySchema({ id: 'sch_1', name: 'S1', kind: 'architecture' })),
+    );
     await storage.writeText(C, content);
     storage.log.length = 0;
     return { storage, project };
