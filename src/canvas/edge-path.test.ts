@@ -1209,6 +1209,62 @@ describe('orthogonalPath does not go out and back along two legs closer than a g
     expect(crossings(pointsOf('0,0 20,0 20,20 10,20 10,0'))).toBe(0);
   });
 
+  // SSD-445: the bend 12,32 is inside the target, so the line is looked for with nothing in the way: down
+  // x 12, out along y 70 to the bend 4 px lower, and back along y 74. Moving the way out up to 62 gives the
+  // shorter line, but takes it through the body of the target (y 0 to 64), so the way back moves down to 82
+  it('a leg is not moved off a hairpin into the body of a node, though the line would be shorter', () => {
+    const target = handleAnchor({ x: 0, y: 0 }, 'bottom' as never);
+    const bends = [
+      { x: 12, y: 32 },
+      { x: -160, y: 74 },
+    ];
+    const { points } = orthogonalPath(at(12, -100, 'bottom'), target, bends);
+    expect(lineOf(points)).toBe('12,-100 12,70 -160,70 -160,82 92,82 92,70');
+  });
+
+  /**
+   * SSD-445: a line that goes down x 12 and comes back up x 4, 8 px away, past a target handle `reach` px
+   * to the right of x 0, whose last leg runs from x -20. The bend 12,-20 keeps the way down where it is, so
+   * only the way back can be moved: to x 0, a grid step from the way down. Drawn here for a handle on the
+   * left side of the target and turned for the other sides, so that the last leg ends in the handle at its
+   * right, left, lower and upper end.
+   */
+  const pastTheHandle = (side: Side, reach: number) => {
+    const turn = (p: Point): Point =>
+      side === 'left'
+        ? p
+        : side === 'right'
+          ? { x: -p.x, y: p.y }
+          : side === 'top'
+            ? { x: p.y, y: p.x }
+            : { x: p.y, y: -p.x };
+    const bends = pointsOf('4,-60 12,-20 4,60 -20,-60').map(turn);
+    const from = turn({ x: 4, y: -100 });
+    const to = turn({ x: reach, y: 0 });
+    const source = at(from.x, from.y, side === 'left' || side === 'right' ? 'bottom' : 'right');
+    return {
+      drawn: lineOf(orthogonalPath(source, at(to.x, to.y, side), bends).points),
+      turned: (line: string) => lineOf(pointsOf(line).map(turn)),
+    };
+  };
+
+  it.each(SIDES)(
+    'a leg moved off a hairpin may touch the end of the line in the %s handle: a T is not a crossing',
+    (side) => {
+      const { drawn, turned } = pastTheHandle(side, 0);
+      expect(drawn).toBe(turned('4,-100 4,-60 12,-60 12,60 0,60 0,-60 -20,-60 -20,0 0,0'));
+    },
+  );
+
+  it.each(SIDES)(
+    'a leg is not moved off a hairpin across the last leg into the %s handle: a plus is a crossing',
+    (side) => {
+      // the handle is 2 px farther: x 0 is now inside the last leg, so the way back stays on x 4
+      const { drawn, turned } = pastTheHandle(side, 2);
+      expect(drawn).toBe(turned('4,-100 4,-60 12,-60 12,60 4,60 4,-60 -20,-60 -20,0 2,0'));
+    },
+  );
+
   it('two bends a hair apart keep both of them on the line: the line does not give up a bend for the step', () => {
     const source = handleAnchor({ x: 0, y: 0 }, 'right' as never);
     const target = handleAnchor({ x: 24, y: 384 }, 'bottom' as never);
