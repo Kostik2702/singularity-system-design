@@ -56,7 +56,7 @@ async function createProject(page: Page, name: string) {
   return dialog;
 }
 
-test('H1: у ручки пять методов', async ({ page }) => {
+test('H1: у ручки шесть методов', async ({ page }) => {
   await open(page);
   const kinds = await h(page, (t) =>
     Object.fromEntries(Object.entries(t).map(([k, v]) => [k, typeof v])),
@@ -65,6 +65,7 @@ test('H1: у ручки пять методов', async ({ page }) => {
     failNextWrite: 'function',
     setDelay: 'function',
     putFile: 'function',
+    putBytes: 'function',
     startLog: 'function',
     takeLog: 'function',
   });

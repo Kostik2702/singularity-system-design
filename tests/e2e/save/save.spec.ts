@@ -22,6 +22,10 @@ import { blank, connect, dropNode, nodes, selectNode, setType } from '../editor/
 
 test.use({ locale: 'en-US' });
 
+// Сохранение схемы — 4 обращения к диску (чтение project.json, запись схемы, чтение, запись project.json):
+// при задержке 1500 мс это 6 с, больше предела по умолчанию (5 с). Ещё 6 с — запас на машину CI.
+const SLOW_SAVE_TIMEOUT = 4 * 1500 + 6000;
+
 test.beforeEach(({ page }) => {
   // reload при несохранённых правках вызывает beforeunload; без обработчика он зависает
   recordDialogs(page);
@@ -254,7 +258,7 @@ test.describe('Сохранение: медленная запись и гонк
     await setDelay(page, 1500);
     await saveButton(page).click();
     await expectState(page, 'saving');
-    await expectState(page, 'saved');
+    await expectState(page, 'saved', SLOW_SAVE_TIMEOUT);
   });
 
   test('S14, П2: при медленной записи автосохранения видно «сохранение», затем «сохранено»', async ({
@@ -264,7 +268,7 @@ test.describe('Сохранение: медленная запись и гонк
     await setDelay(page, 1500);
     await addSelectedNode(page, 'Slow');
     await expectState(page, 'saving');
-    await expectState(page, 'saved');
+    await expectState(page, 'saved', SLOW_SAVE_TIMEOUT);
   });
 
   test('S15, П2: автосохранение выключили во время записи — правка, сделанная после, не пишется', async ({
@@ -277,7 +281,8 @@ test.describe('Сохранение: медленная запись и гонк
     await autosaveSwitch(page).click();
     await expect(autosaveSwitch(page)).toHaveAttribute('aria-checked', 'false');
     await setName(page, 'Two'); // правка 2 при идущей записи правки 1
-    await expectState(page, 'dirty'); // запись 1 кончилась, правка 2 ждёт
+    // запись 1 кончилась, правка 2 ждёт; 4 обращения × 1000 мс = 4 с, предел 5 с оставлял меньше 2 с запаса
+    await expectState(page, 'dirty', 10_000);
     await setDelay(page, 0);
     // отрицательная проверка: срок втрое больше задержки автосохранения (1 с)
     await page.waitForTimeout(3000);
