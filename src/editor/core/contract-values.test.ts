@@ -860,3 +860,128 @@ describe('SSD-529: a null or a non-object where a contract stands (the file laye
     expect(dispatch([http('h1', {})], 'h1').result.ok).toBe(true);
   });
 });
+
+describe('the store refuses a path the model would break the form with (SSD-766)', () => {
+  const doc = () => ({
+    ...emptyContractsFile('sch_1'),
+    edges: { web: [http('h1', { responses: [{ id: 'r1' }] })] },
+  });
+  const at = { edgeId: 'web', contractId: 'h1' };
+  const set = (path: ContractPath, value: unknown): EditorCommand => ({
+    type: 'setContractValue',
+    ...at,
+    path,
+    value,
+  });
+  const add = (path: ContractPath): EditorCommand => ({
+    type: 'addContractPart',
+    ...at,
+    path,
+    part: field('n1'),
+  });
+  const contract = (store: EditorStore) =>
+    readyDoc(store).edges['web']![0] as unknown as Record<string, unknown>;
+
+  const REFUSED: [string, EditorCommand][] = [
+    ['a key under a missing list', set(['query', 'name'], 'x')],
+    ['a key under a missing list of parts', set(['errors', 'status'], 'UNKNOWN')],
+    ['a key under a missing text', set(['title', 'x'], 'v')],
+    ['a wrong step deeper in', set(['responses', { id: 'r1' }, 'headers', 'name'], 'v')],
+    ['a key under a number of a part', set(['responses', { id: 'r1' }, 'status', 'x'], 'v')],
+    ['a wrong step under a missing object', set(['request', 'fields', 'name'], 'v')],
+    ['clearing through a missing list', set(['query', 'name'], '')],
+    ['clearing through a missing text', set(['title', 'x'], undefined)],
+    ['a part into a missing text', add(['title'])],
+    ['a part under a missing list', add(['query', 'x'])],
+    ['a part into a missing object', add(['responsibility'])],
+    ['a part into a number of a part', add(['responses', { id: 'r1' }, 'status'])],
+    ['two real keys that spell a key with a dot', set(['responses', 'headers', 'name'], 'v')],
+  ];
+
+  it.each(REFUSED)('%s: invalid_path, the state is the same object', (_name, command) => {
+    const { store } = readyStore(doc());
+    const state = store.getState();
+    const result = state.dispatch(command);
+    expect(result.ok ? null : (result.error as ModelError).code).toBe('invalid_path');
+    expect(store.getState()).toBe(state);
+  });
+
+  it('keeps the code of a contract or an edge that is not found', () => {
+    const { store } = readyStore(doc());
+    const code = (command: EditorCommand) => {
+      const result = store.getState().dispatch(command);
+      return result.ok ? null : (result.error as ModelError).code;
+    };
+    for (const command of [set(['query', 'name'], 'x'), add(['title'])]) {
+      expect(code({ ...command, contractId: 'none' } as EditorCommand)).toBe('contract_not_found');
+      expect(code({ ...command, edgeId: 'ghost' } as EditorCommand)).toBe('not_found');
+    }
+  });
+
+  const ORPHANED: [string, EditorCommand][] = [
+    ['a value under a missing list', set(['query', 'name'], 'x')],
+    ['contents the form does not read', set(['responses'], [{ status: 200 }])],
+    ['a part into a missing text', add(['title'])],
+  ];
+
+  // A loaded document holds no such record (the load drops it): it stays after its edge is removed in the session.
+  it.each(ORPHANED)(
+    'answers not_found to %s of a contract whose edge is not in the schema',
+    (_name, command) => {
+      for (const [removed, expected] of [
+        [true, 'not_found'],
+        [false, 'invalid_path'],
+      ] as const) {
+        const { store } = readyStore(doc());
+        if (removed) {
+          expect(store.getState().dispatch({ type: 'removeEdges', ids: [at.edgeId] })).toEqual({
+            ok: true,
+          });
+        }
+        expect(contract(store)['id']).toBe(at.contractId);
+        const state = store.getState();
+        const result = state.dispatch(command);
+        expect(result.ok ? null : (result.error as ModelError).code).toBe(expected);
+        expect(store.getState()).toBe(state);
+      }
+    },
+  );
+
+  const CREATED: [string, EditorCommand, string, unknown][] = [
+    ['an object with its text', set(['responsibility', 'to'], 'b'), 'responsibility', { to: 'b' }],
+    ['a list with its first part', add(['query']), 'query', [field('n1')]],
+    ['a key the table does not know', set(['toString', 'x'], 'v'), 'toString', { x: 'v' }],
+    ['a part into an unknown key', add(['x-newer']), 'x-newer', [field('n1')]],
+    // a name with a dot is one key of its own, not the two keys of the table it reads like
+    [
+      'an unknown key named like a list',
+      set(['responses.headers', 'inner'], 'x'),
+      'responses.headers',
+      { inner: 'x' },
+    ],
+    [
+      'an unknown key named like a text',
+      set(['request.message', 'inner'], 'x'),
+      'request.message',
+      { inner: 'x' },
+    ],
+    [
+      'a part into an unknown key named like a text',
+      add(['request.message']),
+      'request.message',
+      [field('n1')],
+    ],
+    [
+      'a text in an unknown key named like a list',
+      set(['responses.headers'], 'x'),
+      'responses.headers',
+      'x',
+    ],
+  ];
+
+  it.each(CREATED)('still creates %s', (_name, command, key, expected) => {
+    const { store } = readyStore(doc());
+    expect(store.getState().dispatch(command)).toEqual({ ok: true });
+    expect(contract(store)[key]).toEqual(expected);
+  });
+});

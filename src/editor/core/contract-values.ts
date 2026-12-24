@@ -88,10 +88,14 @@ const KINDS: ReadonlyMap<string, ValueKind> = new Map<string, ValueKind>([
   ['response', 'object'],
 ]);
 
-/** The key of the table at the path (without the steps of a list), or null for a path that is no key. */
+/**
+ * The key of the table at the path (without the steps of a list), or null for a path that is no key. A name with a
+ * dot is a key outside the table: no key of a step holds one, and joined it would read as two keys of the table.
+ */
 function keyOf(path: ContractPath): string | null {
   if (typeof path[path.length - 1] !== 'string') return null;
-  return path.filter((step): step is string => typeof step === 'string').join('.');
+  const keys = path.filter((step): step is string => typeof step === 'string');
+  return keys.some((key) => key.includes('.')) ? null : keys.join('.');
 }
 
 /** The kind of the value the key at the path holds, or null for a key the table does not know (or a path that is no key). */
@@ -219,14 +223,48 @@ const CONTENT: ReadonlyMap<string, Check> = new Map<string, Check>([
 ]);
 
 /**
+ * A key is not stepped to from a key that holds a list or a single value: when that key is not there yet, the
+ * model would create an object in its place. Throws `invalid_path`.
+ */
+function assertKeySteps(path: ContractPath): void {
+  for (let i = 1; i < path.length; i += 1) {
+    if (typeof path[i] !== 'string' || typeof path[i - 1] !== 'string') continue;
+    const kind = valueKindOf(path.slice(0, i));
+    if (kind !== null && kind !== 'object') {
+      throw new ModelError(
+        'invalid_path',
+        `The key "${String(path[i - 1])}" holds no key "${String(path[i])}": its kind is "${kind}"`,
+      );
+    }
+  }
+}
+
+/**
+ * `addContractPart` takes only a path to a list among the keys of the table (a key outside it is not judged): the
+ * model would create a list at a missing key of any kind.
+ */
+export function assertContractPartPath(path: ContractPath): void {
+  assertKeySteps(path);
+  const kind = valueKindOf(path);
+  if (kind !== null && kind !== 'list') {
+    throw new ModelError(
+      'invalid_path',
+      `The key "${String(path[path.length - 1])}" holds no parts: its kind is "${kind}"`,
+    );
+  }
+}
+
+/**
  * `setContractValue` takes only a value of the type of its key (7.4): a text, a flag, a number, a direction, a
  * list or an object by the key; the items of a list and the fields of an object must be what the form reads (a
  * field block of fields, and so on), as the strict schema of the form reads them. `''` and `undefined` clear a
  * key and are the model's to judge. Throws `invalid_path`, as the model does for a path it cannot follow, so the
  * command is refused before anything is written. `form` is the form of the contract the path points into, when
- * it is known: the same key of two forms may hold different items.
+ * it is known: the same key of two forms may hold different items. A path the keys cannot follow is refused too,
+ * a blank value or not.
  */
 export function assertContractValue(path: ContractPath, value: unknown, form?: string): void {
+  assertKeySteps(path);
   assertContractValueType(path, value);
   const kind = valueKindOf(path);
   if (value === undefined || value === '' || (kind !== 'list' && kind !== 'object')) return;
