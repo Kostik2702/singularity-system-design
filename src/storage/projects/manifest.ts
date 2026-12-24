@@ -48,20 +48,6 @@ export function mergeDiskEntries(
 }
 
 /**
- * `manifest` merged with the entries on disk (`mergeDiskEntries`); a `project.json` that cannot be read is not merged:
- * `manifest` is returned as it is. The writers do not use it, they refuse on such a file (`readManifestOnDisk`).
- */
-export async function withDiskEntries(
-  adapter: StorageAdapter,
-  dir: string,
-  manifest: ProjectFile,
-  removedId?: string,
-): Promise<ProjectFile> {
-  const onDisk = await readManifestOnDisk(adapter, dir);
-  return onDisk.ok ? mergeDiskEntries(manifest, onDisk.value, removedId) : manifest;
-}
-
-/**
  * Writes `project.json`, keeping the schema entries another writer added since this copy was read (`mergeDiskEntries`).
  * A `project.json` that cannot be read or parsed is not overwritten: `manifest_unreadable`, nothing written. A missing
  * one is written. The project returned holds what was written. Between the re-read and the write another writer can
