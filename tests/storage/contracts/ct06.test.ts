@@ -16,6 +16,7 @@ import {
 import type { Project } from '../../../src/storage/projects';
 import { ScriptedStorage } from '../../../src/storage/testing/scripted-storage';
 import { createBackend, type Backend } from '../support';
+import { expectNameKeepsAtOpen } from './held-by-name';
 
 const T0 = '2026-01-01T00:00:00.000Z';
 const T1 = '2026-12-18T10:20:30.456Z';
@@ -105,6 +106,7 @@ for (const kind of ['memory', 'disk'] as const) {
       await put(w, 'live.contracts.json', cText(p.manifest.schemas[0]!.id));
       ok(await openProject(w.a, w.dir));
       expect(await names(w)).toEqual(['live.contracts.json', 'live.json']);
+      await expectNameKeepsAtOpen(w.a, w.dir, w.a.join(w.schemas, 'live.contracts.json'));
     });
     it('K6.2 (a) only the exact suffix: .bak.json copies and look-alikes stay', async () => {
       const w = await world(kind);
@@ -212,6 +214,7 @@ for (const kind of ['memory', 'disk'] as const) {
       const p = await projectWith(w, ['schemas/a.json', 'schemas/a.contracts.json']);
       ok(await deleteSchema(w.a, p, p.manifest.schemas[0]!.id, at(T1)));
       expect(await names(w)).toEqual(['a.contracts.json']);
+      await expectNameKeepsAtOpen(w.a, w.dir, w.a.join(w.schemas, 'a.contracts.json'));
     });
   });
 }

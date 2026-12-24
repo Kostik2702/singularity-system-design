@@ -22,6 +22,7 @@ import {
 import { parseContractsFile } from '../../../src/storage/serialization';
 import { ScriptedStorage } from '../../../src/storage/testing/scripted-storage';
 import { createBackend, type Backend } from '../support';
+import { expectNameKeepsAtOpen } from './held-by-name';
 
 const T0 = '2026-01-01T00:00:00.000Z';
 const T1 = '2026-12-18T10:20:30.456Z';
@@ -154,6 +155,7 @@ for (const kind of ['memory', 'disk'] as const) {
       const load = ok(await loadContracts(w.st, reopened, w.idA));
       expect(load.kind).toBe('ours');
       expect(JSON.stringify(load)).toContain('"/v1"');
+      await expectNameKeepsAtOpen(w.st, w.dir, w.cA);
     });
   });
 
@@ -189,6 +191,7 @@ for (const kind of ['memory', 'disk'] as const) {
       const load = ok(await loadContracts(w.st, reopened, w.idA));
       if (load.kind !== 'ours') throw new Error(load.kind);
       expect(load.doc.edges['e_1']).toHaveLength(1);
+      await expectNameKeepsAtOpen(w.st, w.dir, w.cA);
     });
   });
 
@@ -366,6 +369,7 @@ for (const kind of ['memory', 'disk'] as const) {
       expect(await namesIn(w)).toEqual(['a.contracts.json', 'b.contracts.json', 'b.json']);
       ok(await openProject(w.st, w.dir));
       expect(await namesIn(w)).toEqual(['b.contracts.json', 'b.json']);
+      await expectNameKeepsAtOpen(w.st, w.dir, w.st.join(w.schemas, 'b.contracts.json'));
     });
     it('С-14: deleted by 0.1.0 (entry and S gone, C left) -> removed at open', async () => {
       const w = await world(kind);
@@ -430,6 +434,7 @@ for (const kind of ['memory', 'disk'] as const) {
       ok(await loadSchema(w.st, p, idHolder));
       expect(p0.manifest.schemas[1]!.name).toBe('S1');
       await threeRefuse(w, p, w.idA, w.cA, 'S1');
+      await expectNameKeepsAtOpen(w.st, w.dir, w.cA);
     });
     it('С-20 variant 2: a schema with file "schemas/foo.contracts.json" and no "foo.json": open keeps it and it loads', async () => {
       const w = await world(kind);
@@ -437,6 +442,7 @@ for (const kind of ['memory', 'disk'] as const) {
       const p = ok(await openProject(w.st, w.dir));
       expect(await namesIn(w)).toEqual(['foo.contracts.json']);
       ok(await loadSchema(w.st, p, w.idA));
+      await expectNameKeepsAtOpen(w.st, w.dir, w.st.join(w.schemas, 'foo.contracts.json'));
     });
     it('С-20 variant 2b: plus an entry "schemas/foo" whose C path is that file: the three functions of foo refuse', async () => {
       const w = await world(kind);
@@ -445,6 +451,7 @@ for (const kind of ['memory', 'disk'] as const) {
       expect(await namesIn(w)).toEqual(['foo', 'foo.contracts.json']);
       const held = w.st.join(w.schemas, 'foo.contracts.json');
       await threeRefuse(w, p, p0.manifest.schemas[1]!.id, held, p0.manifest.schemas[0]!.name);
+      await expectNameKeepsAtOpen(w.st, w.dir, held);
     });
   });
 

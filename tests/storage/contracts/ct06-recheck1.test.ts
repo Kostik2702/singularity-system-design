@@ -18,6 +18,7 @@ import type { Project } from '../../../src/storage/projects';
 import { ScriptedStorage } from '../../../src/storage/testing/scripted-storage';
 import { createBackend, type Backend } from '../support';
 import { foldsNames, mustFold } from './fs-folds';
+import { expectNameKeepsAtDelete, expectNameKeepsAtOpen } from './held-by-name';
 
 const T0 = '2026-01-01T00:00:00.000Z';
 const T1 = '2026-12-18T10:20:30.456Z';
@@ -81,6 +82,8 @@ describe('R-A deleteSchema: a C held by a live schema stays (A)+(E)', () => {
       const p = await projectWith(w, ['schemas/foo', 'schemas/foo.json']);
       const live = p.manifest.schemas[1]!.id;
       await put(w, 'foo.contracts.json', cText(live));
+      const file = w.a.join(w.schemas, 'foo.contracts.json');
+      await expectNameKeepsAtDelete(w.a, p, p.manifest.schemas[0]!.id, file);
       const after = ok(await deleteSchema(w.a, p, p.manifest.schemas[0]!.id, at(T1)));
       expect(await names(w)).toEqual(['foo.contracts.json', 'foo.json']);
       expect(ok(await loadContracts(w.a, after, live)).kind).toBe('ours');
@@ -97,6 +100,8 @@ describe('R-A deleteSchema: a C held by a live schema stays (A)+(E)', () => {
     const w = await world('memory');
     const p = await projectWith(w, ['schemas/foo', 'schemas/FOO.json']);
     await put(w, 'foo.contracts.json', cText(p.manifest.schemas[1]!.id));
+    const file = w.a.join(w.schemas, 'foo.contracts.json');
+    await expectNameKeepsAtDelete(w.a, p, p.manifest.schemas[0]!.id, file);
     ok(await deleteSchema(w.a, p, p.manifest.schemas[0]!.id, at(T1)));
     expect((await names(w)).includes('foo.contracts.json')).toBe(true);
   });
@@ -104,6 +109,8 @@ describe('R-A deleteSchema: a C held by a live schema stays (A)+(E)', () => {
     const w = await world('memory');
     const p = await projectWith(w, [`schemas/${NFD}`, `schemas/${NFC}.json`]);
     await put(w, `${NFD}.contracts.json`, cText(p.manifest.schemas[1]!.id));
+    const file = w.a.join(w.schemas, `${NFD}.contracts.json`);
+    await expectNameKeepsAtDelete(w.a, p, p.manifest.schemas[0]!.id, file);
     ok(await deleteSchema(w.a, p, p.manifest.schemas[0]!.id, at(T1)));
     expect((await names(w)).includes(`${NFD}.contracts.json`)).toBe(true);
   });
@@ -126,6 +133,7 @@ describe('R-E cleanup at open by key NFC + lower case (E)', () => {
       ok(await openProject(w.a, w.dir));
       expect(ok(await loadContracts(w.a, p, id)).kind).toBe(folds ? 'ours' : 'absent');
       expect(await w.a.readText(w.a.join(w.schemas, `${NFD}.contracts.json`))).toBe(cText(id));
+      await expectNameKeepsAtOpen(w.a, w.dir, w.a.join(w.schemas, `${NFD}.contracts.json`));
     });
   }
   it('[disk] control: the probe of the NFC and NFD names tells what the disk does (macOS default: one name)', async () => {
@@ -138,6 +146,7 @@ describe('R-E cleanup at open by key NFC + lower case (E)', () => {
     await put(w, `${NFD}.contracts.json`, cText(p.manifest.schemas[0]!.id));
     ok(await openProject(w.a, w.dir));
     expect((await names(w)).includes(`${NFD}.contracts.json`)).toBe(true);
+    await expectNameKeepsAtOpen(w.a, w.dir, w.a.join(w.schemas, `${NFD}.contracts.json`));
   });
   for (const kind of ['memory', 'disk'] as const) {
     it(`[${kind}] R-E2n control: NFD-named orphan C with no live entry is still removed`, async () => {
@@ -147,6 +156,7 @@ describe('R-E cleanup at open by key NFC + lower case (E)', () => {
       await put(w, 'live.contracts.json', cText(p.manifest.schemas[0]!.id));
       ok(await openProject(w.a, w.dir));
       expect(await names(w)).toEqual(['live.contracts.json', 'live.json']);
+      await expectNameKeepsAtOpen(w.a, w.dir, w.a.join(w.schemas, 'live.contracts.json'));
     });
   }
 });

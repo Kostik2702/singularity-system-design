@@ -24,7 +24,10 @@ describe('the storage of contracts is loaded on the first call', () => {
     const storage = new MemoryStorage();
     const created = unwrap(await createProject(storage, ROOT, 'Chat', at));
     const made = unwrap(await createSchema(storage, created, 'A', at));
-    await storage.writeText(`${created.dir}/schemas/gone.contracts.json`, '{}');
+    await storage.writeText(
+      `${created.dir}/schemas/gone.contracts.json`,
+      '{"schemaId":"sch_gone"}',
+    );
     unwrap(await saveSchema(storage, made.project, made.schema, at));
     unwrap(await renameSchema(storage, made.project, made.schema.id, 'B', at));
     const opened = unwrap(await openProject(storage, created.dir));

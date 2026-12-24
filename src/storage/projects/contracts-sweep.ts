@@ -1,4 +1,5 @@
 import type { StorageAdapter } from '../adapter';
+import { readManifestOnDisk } from './manifest';
 import { uniqueName } from './naming';
 import { attempt } from './result';
 import { SCHEMAS_DIR } from './schema-path';
@@ -146,10 +147,32 @@ function sameFileAsLive(
 }
 
 /**
+ * Whose the contracts file at `path` is: `schemaId` of the top level of its JSON, whatever else the file holds (a newer
+ * `formatVersion`, broken `edges`, a BOM). `''` when the file does not say (not JSON, not an object, no string there;
+ * no schema has an empty id), `null` when it cannot be read (a file that is gone too). Plain `JSON.parse`:
+ * `parseContractsFile` refuses files whose owner is plain to see, and it is not part of the first load.
+ */
+async function schemaIdIn(adapter: StorageAdapter, path: string): Promise<string | null> {
+  let bytes: Uint8Array;
+  try {
+    bytes = await adapter.readBytes(path);
+  } catch {
+    return null;
+  }
+  try {
+    const json = JSON.parse(new TextDecoder().decode(bytes)) as { schemaId?: unknown } | null;
+    return typeof json?.schemaId === 'string' ? json.schemaId : '';
+  } catch {
+    return '';
+  }
+}
+
+/**
  * Best-effort removal of the schema file and the contracts file of a schema that was just deleted; `remaining` is
  * the project without it. A path held by a schema still in the project (its file or its contracts file), or one the
- * file system takes for such a file (`sameFileAsLive`), is never removed; a failure leaves the file, and a contracts
- * file is left for the next `openProject`.
+ * file system takes for such a file (`sameFileAsLive`), is never removed. The contracts file is read first and stays
+ * when its `schemaId` is that of a schema of `remaining`, or when it cannot be read; one that does not say whose it is
+ * goes, as its name says. A failure leaves the file.
  */
 export async function removeFilesOfDeleted(
   adapter: StorageAdapter,
@@ -158,19 +181,30 @@ export async function removeFilesOfDeleted(
 ): Promise<void> {
   const held = heldBySchema(remaining.manifest.schemas);
   const sameFile = sameFileAsLive(adapter, remaining.dir, remaining.manifest.schemas);
-  for (const file of [schemaFile, contractsFileOf(schemaFile)]) {
+  const contractsFile = contractsFileOf(schemaFile);
+  for (const file of [schemaFile, contractsFile]) {
     if (held(file)) continue;
     const path = adapter.join(remaining.dir, file);
     if (await sameFile(path)) continue;
+    if (file === contractsFile) {
+      const owner = await schemaIdIn(adapter, path);
+      if (owner === null || remaining.manifest.schemas.some((entry) => entry.id === owner)) {
+        continue;
+      }
+    }
     await attempt(path, () => adapter.remove(path));
   }
 }
 
 /**
- * Removes `schemas/<name>` of a deleted schema, only when ALL hold (3.2.2): the whole name ends with
- * `.contracts.json` (copies `.bak.json` do not); the path is not held by a schema (the file or the contracts file
- * of an entry of `project.json`); no entry points at `schemas/X.json` and `schemas/X.json` does not exist (`X` is the
- * name without the suffix). Paths compare by `pathKey`. Best effort: nothing here fails the caller.
+ * Removes the contracts files `schemas/<name>` of deleted schemas (3.2.2). A file goes only when ALL hold: the whole
+ * name ends with `.contracts.json` (copies `.bak.json` do not); the path is not held by a schema (the file or the
+ * contracts file of an entry of `project.json`); no entry points at `schemas/X.json` and `schemas/X.json` does not exist
+ * (`X` is the name without the suffix); the file system does not take it for a file of an entry; and its `schemaId`,
+ * read only after all that, is one of no schema. A file that cannot be read or does not say whose it is stays.
+ * Before the first removal `project.json` is read once more, as a schema may have been created meanwhile: the name and
+ * the id are judged by it too, and when it cannot be read, or is gone, nothing is removed. Paths compare by `pathKey`.
+ * Best effort: nothing here fails the caller.
  */
 export async function removeOrphanContracts(
   adapter: StorageAdapter,
@@ -184,19 +218,43 @@ export async function removeOrphanContracts(
     return;
   }
   const names = new Set(entries.map((entry) => pathKey(entry.name)));
-  const files = new Set(project.manifest.schemas.map((entry) => pathKey(entry.file)));
-  const held = heldBySchema(project.manifest.schemas);
+  /** What `schemas` and the files on disk say about a contracts file: by its name and by the id inside it. */
+  const liveIn = (schemas: Project['manifest']['schemas']) => {
+    const files = new Set(schemas.map((entry) => pathKey(entry.file)));
+    const held = heldBySchema(schemas);
+    const ids = new Set(schemas.map((entry) => entry.id));
+    return {
+      name: (name: string): boolean => {
+        const schemaName = `${name.slice(0, -CONTRACTS_SUFFIX.length)}${SCHEMA_EXTENSION}`;
+        return (
+          held(`${SCHEMAS_DIR}/${name}`) ||
+          files.has(pathKey(`${SCHEMAS_DIR}/${schemaName}`)) ||
+          names.has(pathKey(schemaName))
+        );
+      },
+      id: (id: string): boolean => ids.has(id),
+    };
+  };
+  const listed = liveIn(project.manifest.schemas);
   const sameFile = sameFileAsLive(adapter, project.dir, project.manifest.schemas);
+  const dead: { name: string; path: string; owner: string }[] = [];
   for (const entry of entries) {
     if (entry.kind !== 'file' || !entry.name.endsWith(CONTRACTS_SUFFIX)) continue;
-    const stem = entry.name.slice(0, -CONTRACTS_SUFFIX.length);
-    const alive =
-      held(`${SCHEMAS_DIR}/${entry.name}`) ||
-      files.has(pathKey(`${SCHEMAS_DIR}/${stem}${SCHEMA_EXTENSION}`)) ||
-      names.has(pathKey(`${stem}${SCHEMA_EXTENSION}`));
-    if (alive) continue;
+    if (listed.name(entry.name)) continue;
     const path = adapter.join(dir, entry.name);
     if (await sameFile(path)) continue;
+    const owner = await schemaIdIn(adapter, path);
+    // U+FFFD stands for bytes that could not be decoded: such an id does not tell the owner
+    if (owner === null || owner === '' || listed.id(owner) || owner.includes('\uFFFD')) continue;
+    dead.push({ name: entry.name, path, owner });
+  }
+  if (dead.length === 0) return;
+
+  const onDisk = await readManifestOnDisk(adapter, project.dir);
+  if (!onDisk.ok || onDisk.value === null) return;
+  const now = liveIn(onDisk.value.schemas);
+  for (const { name, path, owner } of dead) {
+    if (now.name(name) || now.id(owner)) continue;
     try {
       await adapter.remove(path);
     } catch {

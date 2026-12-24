@@ -18,6 +18,7 @@ import type { Project } from '../../../src/storage/projects';
 import { ScriptedStorage } from '../../../src/storage/testing/scripted-storage';
 import { createBackend, type Backend } from '../support';
 import { mustFold } from './fs-folds';
+import { expectNameKeepsAtDelete, expectNameKeepsAtOpen } from './held-by-name';
 
 const T0 = '2026-01-01T00:00:00.000Z';
 const T1 = '2026-12-18T10:20:30.456Z';
@@ -160,6 +161,7 @@ for (const [label, fileA, fileB, kinds] of PAIRS) {
           await w.a.writeText(cPath, cText(live.id, 'live'));
           expect(err(await loadContracts(w.a, p, live.id)).clash).toBe('contracts');
           expect(err(await loadContracts(w.a, p, dead.id)).clash).toBe('contracts');
+          await expectNameKeepsAtDelete(w.a, p, dead.id, cPath);
           const after = ok(await deleteSchema(w.a, p, dead.id, at(T1)));
           expect(after.manifest.schemas.map((e) => e.id)).toEqual([live.id]);
           expect(await w.a.readText(cPath)).toBe(cText(live.id, 'live'));
@@ -182,6 +184,7 @@ for (const [label, fileA, fileB, kinds] of PAIRS) {
             e_1: [{ id: 'c_1', form: 'http', method: 'GET', path: '/xnew' }],
           });
           expect(saved.aside).toBeNull();
+          await expectNameKeepsAtOpen(w.a, w.dir, cPath);
         });
       }
     });

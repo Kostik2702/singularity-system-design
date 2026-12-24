@@ -18,6 +18,7 @@ import {
 import type { Project } from '../../../src/storage/projects';
 import { createBackend, type Backend } from '../support';
 import { foldsNames, mustFold } from './fs-folds';
+import { expectNameKeepsAtDelete, expectNameKeepsAtOpen } from './held-by-name';
 
 const T0 = '2026-01-01T00:00:00.000Z';
 const T1 = '2026-12-18T10:20:30.456Z';
@@ -89,6 +90,7 @@ describe.each(FOLDS)('R2-C cleanup at open, %s', (_label, x, y) => {
       await put(w, `a${onDisk}.contracts.json`, cText(p.manifest.schemas[0]!.id));
       ok(await openProject(w.a, w.dir));
       expect(await names(w)).toContain(`a${onDisk}.contracts.json`);
+      await expectNameKeepsAtOpen(w.a, w.dir, w.a.join(w.schemas, `a${onDisk}.contracts.json`));
     });
     it(`[disk] entry "schemas/a${entry}.json", C "a${onDisk}.contracts.json": ours before and after open (absent where the disk tells the names apart), never removed`, async () => {
       const w = await world('disk');
@@ -109,6 +111,7 @@ describe.each(FOLDS)('R2-C cleanup at open, %s', (_label, x, y) => {
         folds ? { before: 'ours', after: 'ours' } : { before: 'absent', after: 'absent' },
       );
       expect(await fs.readFile(c, 'utf8')).toBe(cText(id));
+      await expectNameKeepsAtOpen(w.a, w.dir, c);
     });
     it(`[disk] control: the probe of "a${entry}" and "a${onDisk}" tells what the disk does (macOS default: one name)`, async () => {
       const w = await world('disk');
@@ -127,6 +130,8 @@ describe.each(FOLDS)('R2-D deleteSchema, %s', (_label, x, y) => {
       const w = await world('memory');
       const p = await projectWith(w, [`schemas/b${gone}`, `schemas/b${live}.json`]);
       await put(w, `b${gone}.contracts.json`, cText(p.manifest.schemas[1]!.id));
+      const file = w.a.join(w.schemas, `b${gone}.contracts.json`);
+      await expectNameKeepsAtDelete(w.a, p, p.manifest.schemas[0]!.id, file);
       ok(await deleteSchema(w.a, p, p.manifest.schemas[0]!.id, at(T1)));
       expect(await names(w)).toContain(`b${gone}.contracts.json`);
     });
@@ -196,6 +201,7 @@ describe('R2-O observation (safe side of (H)): dotless i folds in the key, not o
       kept: true,
       orphan: false,
     });
+    await expectNameKeepsAtOpen(w.a, w.dir, w.a.join(w.schemas, 'di.contracts.json'));
   });
 });
 

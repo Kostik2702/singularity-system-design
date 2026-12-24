@@ -4,6 +4,7 @@ import { MemoryStorage } from '../adapters/memory/memory-storage';
 import type { StorageAdapter, StorageEntry } from '../adapter';
 import { serializeProject } from '../serialization';
 import { unwrap } from '../testing/results';
+import { ScriptedStorage } from '../testing/scripted-storage';
 import { createProject, deleteSchema, openProject } from './projects';
 
 // What the file system says about a file wins over the string key (SSD-513): a file the system takes for the file of a
@@ -14,6 +15,10 @@ const DIR = '/projects/chat-app';
 const SCHEMAS = `${DIR}/schemas`;
 const T0 = '2026-01-01T00:00:00.000Z';
 const at = (iso: string): { now: () => Date } => ({ now: () => new Date(iso) });
+const contractsText = (schemaId: unknown, rest: object = {}): string =>
+  JSON.stringify({ formatVersion: 1, schemaId, edges: {}, ...rest });
+/** A real contracts file of a schema that is not in any project of these tests. */
+const ORPHAN = contractsText('sch_gone');
 
 /**
  * Memory with a `fileId` that is scripted: `aliases` maps a path to an id (two paths of one id are one file to the
@@ -79,7 +84,10 @@ async function projectWith(
     name: `S${i}`,
   }));
   await inner.writeText(`${DIR}/project.json`, serializeProject({ ...created.manifest, schemas }));
-  for (const name of onDisk) await inner.writeText(`${SCHEMAS}/${name}`, `text of ${name}`);
+  for (const name of onDisk) {
+    const text = name.includes('.contracts.') ? ORPHAN : `text of ${name}`;
+    await inner.writeText(`${SCHEMAS}/${name}`, text);
+  }
   return { dir: created.dir, manifest: { ...created.manifest, schemas } };
 }
 
@@ -96,7 +104,7 @@ describe('the cleanup at open keeps a file the file system takes for one of a li
     async (_label, liveName) => {
       const inner = new MemoryStorage();
       const project = await projectWith(inner, ['a.json'], ['a.json', `${GREEK_B}.json`]);
-      await inner.writeText(p(`${GREEK_A}.contracts.json`), 'live contracts');
+      await inner.writeText(p(`${GREEK_A}.contracts.json`), ORPHAN);
       const storage = new IdentifiedStorage(inner, {
         [p(`${GREEK_A}.contracts.json`)]: 'dev:ino:1',
         [p(liveName)]: 'dev:ino:1',
@@ -242,5 +250,297 @@ describe('deleteSchema keeps a file the file system takes for one of a live entr
     unwrap(await deleteSchema(storage, project, 'sch_0', at(T0)));
     // the candidates have no id: the live ones are never looked up
     expect(storage.calls).toEqual([p('a.json'), p('a.contracts.json')]);
+  });
+});
+
+// Whose a contracts file is, is said by the `schemaId` inside it (3.2.2): the sweep reads only what it is about to
+// remove, and removes only what names a schema that is not in project.json.
+
+/** Every candidate of the sweep has its own id: a file system that tells the files apart, as ext4 does. */
+const ownIdEach = (inner: MemoryStorage, files: readonly string[]): StorageAdapter =>
+  new IdentifiedStorage(inner, Object.fromEntries(files.map((f, i) => [p(f), `dev:ino:${i}`])));
+
+/** The log of `storage` as `op name`, the project folder cut off. */
+const calls = (storage: ScriptedStorage): string[] =>
+  storage.log.map((c) => `${c.op} ${c.path.slice(DIR.length + 1)}`);
+
+const has = (storage: StorageAdapter, name: string): Promise<boolean> => storage.exists(p(name));
+
+describe('the cleanup at open keeps the contracts of a live schema whatever the name of the file', () => {
+  const FILES = [
+    'new.json',
+    'new.contracts.json',
+    'old.contracts.json',
+    'old-2.contracts.json',
+    'gone.contracts.json',
+  ];
+  it.each([
+    ['memory without fileId', (inner: MemoryStorage): StorageAdapter => inner],
+    [
+      'memory with a fileId of its own for every file',
+      (inner: MemoryStorage) => ownIdEach(inner, FILES),
+    ],
+  ])('%s: the files stay byte for byte through two opens', async (_label, wrap) => {
+    const inner = new MemoryStorage();
+    await projectWith(inner, ['new.json'], FILES);
+    const live = contractsText('sch_0', { note: 'old name' });
+    for (const name of FILES.slice(1, 4)) await inner.writeText(p(name), live);
+    const storage = wrap(inner);
+    for (let open = 0; open < 2; open += 1) {
+      unwrap(await openProject(storage, DIR));
+      for (const name of FILES.slice(1, 4)) expect(await inner.readText(p(name)), name).toBe(live);
+      expect(await has(inner, 'gone.contracts.json')).toBe(false);
+    }
+  });
+
+  it.each([
+    ['formatVersion 2', (id: string) => contractsText(id, { formatVersion: 2 })],
+    ['no formatVersion', (id: string) => JSON.stringify({ schemaId: id, edges: {} })],
+    ['edges that are a number', (id: string) => contractsText(id, { edges: 7 })],
+    ['schemaId as the last key', (id: string) => JSON.stringify({ edges: {}, schemaId: id })],
+    ['a BOM', (id: string) => `\uFEFF${contractsText(id)}`],
+  ])('the owner is told by schemaId: %s', async (_label, text) => {
+    const inner = new MemoryStorage();
+    await projectWith(inner, ['a.json'], ['a.json', 'dead-x.contracts.json']);
+    await inner.writeText(p('live-x.contracts.json'), text('sch_0'));
+    await inner.writeText(p('dead-x.contracts.json'), text('sch_gone'));
+    unwrap(await openProject(inner, DIR));
+    expect(await has(inner, 'live-x.contracts.json')).toBe(true);
+    expect(await has(inner, 'dead-x.contracts.json')).toBe(false);
+  });
+
+  it.each([
+    ['sch_gone', 'sch_0', false],
+    ['sch_0', 'sch_gone', true],
+  ])('a nested schemaId does not count: top %s, nested %s', async (top, nested, kept) => {
+    const inner = new MemoryStorage();
+    await projectWith(inner, ['a.json'], ['a.json']);
+    const text = JSON.stringify({
+      edges: { e1: { example: { schemaId: nested } } },
+      schemaId: top,
+    });
+    await inner.writeText(p('x.contracts.json'), text);
+    unwrap(await openProject(inner, DIR));
+    expect(await has(inner, 'x.contracts.json')).toBe(kept);
+  });
+
+  it.each(['SCH_0', 'sch_0 ', 'constructor', 'toString', '__proto__'])(
+    'an id that only looks like a live or a built-in name does not keep the file: %j',
+    async (id) => {
+      const inner = new MemoryStorage();
+      await projectWith(inner, ['a.json'], ['a.json']);
+      await inner.writeText(p('x.contracts.json'), contractsText(id));
+      unwrap(await openProject(inner, DIR));
+      expect(await has(inner, 'x.contracts.json')).toBe(false);
+    },
+  );
+});
+
+describe('the cleanup at open keeps a file whose owner cannot be told', () => {
+  const bytes = (text: string): Uint8Array => new TextEncoder().encode(text);
+  const badByte = bytes(contractsText('sch_?'));
+  badByte[badByte.indexOf('?'.charCodeAt(0))] = 0xe9;
+
+  it.each([
+    ['text that is not JSON', bytes('not json')],
+    ['JSON cut in the middle', bytes(ORPHAN.slice(0, -5))],
+    ['nothing', bytes('')],
+    ['an array holding an object with a schemaId', bytes(`[${ORPHAN}]`)],
+    ['null', bytes('null')],
+    ['no schemaId', bytes('{"formatVersion":1,"edges":{}}')],
+    ['a schemaId inside edges only', bytes('{"edges":{"schemaId":"sch_gone"}}')],
+    ['a number as schemaId', bytes(contractsText(5))],
+    ['an empty schemaId', bytes(contractsText(''))],
+    ['U+FFFD in schemaId', bytes(contractsText('sch_\uFFFD'))],
+    ['a byte that is not UTF-8 in schemaId', badByte],
+  ])('%s', async (_label, content) => {
+    const inner = new MemoryStorage();
+    await projectWith(inner, ['a.json'], ['a.json', 'gone.contracts.json']);
+    await inner.writeBytes(p('x.contracts.json'), content);
+    for (let open = 0; open < 2; open += 1) {
+      unwrap(await openProject(inner, DIR));
+      expect(await inner.readBytes(p('x.contracts.json'))).toEqual(content);
+      expect(await has(inner, 'gone.contracts.json')).toBe(false);
+    }
+  });
+
+  it('a candidate that cannot be read stays for the next open, the others are handled', async () => {
+    const inner = new MemoryStorage();
+    await projectWith(inner, ['a.json'], ['a.json', 'b.contracts.json', 'c.contracts.json']);
+    const storage = new ScriptedStorage(inner);
+    storage.failOn('readBytes', p('b.contracts.json'));
+    unwrap(await openProject(storage, DIR));
+    expect(await has(inner, 'b.contracts.json')).toBe(true);
+    expect(await has(inner, 'c.contracts.json')).toBe(false);
+    unwrap(await openProject(storage, DIR));
+    expect(await has(inner, 'b.contracts.json')).toBe(false);
+  });
+
+  it('a candidate that is gone by the time of the read is not removed and is no error', async () => {
+    const inner = new MemoryStorage();
+    await projectWith(inner, ['a.json'], ['a.json', 'b.contracts.json']);
+    const storage = new ScriptedStorage(inner);
+    unwrap(await openWhile(storage, 'b.contracts.json', () => inner.remove(p('b.contracts.json'))));
+    expect(calls(storage).filter((c) => c.startsWith('remove '))).toEqual([]);
+  });
+});
+
+/** Opens with the read of `name` parked, runs `meanwhile`, lets the open end. */
+async function openWhile(
+  storage: ScriptedStorage,
+  name: string,
+  meanwhile: () => Promise<unknown>,
+): Promise<Awaited<ReturnType<typeof openProject>>> {
+  const held = storage.hold('readBytes', p(name));
+  const opening = openProject(storage, DIR);
+  const read = await Promise.race([held.reached.then(() => true), opening.then(() => false)]);
+  expect(read, `the open reads ${name}`).toBe(true);
+  await meanwhile();
+  held.release();
+  return opening;
+}
+
+/** project.json with the entries `listed` (`[id, file]`). */
+async function writeManifestOf(
+  inner: MemoryStorage,
+  listed: readonly (readonly [string, string])[],
+): Promise<void> {
+  const created = await projectWith(new MemoryStorage(), [], []);
+  const schemas = listed.map(([id, file]) => ({ id, file, name: id }));
+  await inner.writeText(`${DIR}/project.json`, serializeProject({ ...created.manifest, schemas }));
+}
+
+describe('the cleanup at open reads project.json again before it removes', () => {
+  it.each([
+    ['the id of the file has appeared', ['sch_new', 'schemas/new.json']],
+    ['an entry schemas/orders holds the name', ['sch_b', 'schemas/orders']],
+    ['an entry schemas/Orders.json holds the name', ['sch_b', 'schemas/Orders.json']],
+    ['an entry is the file itself', ['sch_b', 'schemas/orders.contracts.json']],
+  ] as const)('%s: the file stays', async (_label, entry) => {
+    const inner = new MemoryStorage();
+    await projectWith(inner, ['a.json'], ['a.json', 'zz.contracts.json']);
+    await inner.writeText(p('orders.contracts.json'), contractsText('sch_new'));
+    const storage = new ScriptedStorage(inner);
+    unwrap(
+      await openWhile(storage, 'zz.contracts.json', () =>
+        writeManifestOf(inner, [['sch_0', 'schemas/a.json'], entry]),
+      ),
+    );
+    expect(await has(inner, 'orders.contracts.json')).toBe(true);
+    expect(await has(inner, 'zz.contracts.json')).toBe(false);
+  });
+
+  it('the fresh list only takes files off: a schema dropped meanwhile loses its file at the next open', async () => {
+    const inner = new MemoryStorage();
+    await projectWith(inner, ['a.json'], ['a.json', 'zz.contracts.json']);
+    await inner.writeText(p('x.contracts.json'), contractsText('sch_0'));
+    const storage = new ScriptedStorage(inner);
+    unwrap(await openWhile(storage, 'zz.contracts.json', () => writeManifestOf(inner, [])));
+    expect(await has(inner, 'x.contracts.json')).toBe(true);
+    expect(await has(inner, 'zz.contracts.json')).toBe(false);
+    unwrap(await openProject(storage, DIR));
+    expect(await has(inner, 'x.contracts.json')).toBe(false);
+  });
+
+  const manifestAt = `${DIR}/project.json`;
+  it.each([
+    ['fails with io', async (s: ScriptedStorage) => s.failOn('readText', manifestAt)],
+    ['is not JSON', async (s: ScriptedStorage) => s.inner.writeText(manifestAt, 'not json')],
+    [
+      'is of a newer format',
+      async (s: ScriptedStorage) =>
+        s.inner.writeText(
+          manifestAt,
+          (await s.inner.readText(manifestAt)).replace(
+            /"formatVersion": *\d+/,
+            '"formatVersion": 99',
+          ),
+        ),
+    ],
+    [
+      'has two entries of one id',
+      async (s: ScriptedStorage) =>
+        writeManifestOf(s.inner as MemoryStorage, [
+          ['sch_0', 'schemas/a.json'],
+          ['sch_0', 'schemas/b.json'],
+        ]),
+    ],
+    ['is gone', async (s: ScriptedStorage) => s.inner.remove(manifestAt)],
+  ])('a project.json that %s removes nothing, the project opens', async (label, spoil) => {
+    const inner = new MemoryStorage();
+    const project = await projectWith(
+      inner,
+      ['a.json'],
+      ['a.json', 'b.contracts.json', 'zz.contracts.json'],
+    );
+    const before = await inner.readText(manifestAt);
+    const storage = new ScriptedStorage(inner);
+    const opened = unwrap(await openWhile(storage, 'zz.contracts.json', () => spoil(storage)));
+    expect(opened.manifest.schemas).toEqual(project.manifest.schemas);
+    expect(calls(storage).filter((c) => c.startsWith('remove '))).toEqual([]);
+    expect(await inner.exists(manifestAt)).toBe(label !== 'is gone');
+    await inner.writeText(manifestAt, before);
+    storage.clearFailures();
+    unwrap(await openProject(storage, DIR));
+    expect(await has(inner, 'b.contracts.json')).toBe(false);
+    expect(await has(inner, 'zz.contracts.json')).toBe(false);
+  });
+});
+
+describe('the journal of the cleanup at open', () => {
+  const open = async (storage: ScriptedStorage) => {
+    storage.log.length = 0;
+    unwrap(await openProject(storage, DIR));
+    return calls(storage);
+  };
+
+  it('without a candidate: nothing beyond what open did before', async () => {
+    const inner = new MemoryStorage();
+    await projectWith(
+      inner,
+      ['a.json'],
+      ['a.json', 'a.contracts.json', 'a.contracts.20261218T102030Z.bak.json'],
+    );
+    const log = await open(new ScriptedStorage(inner));
+    expect(log.map((c) => c.split(' ')[0]).sort()).toEqual(['list', 'list', 'list', 'readText']);
+  });
+
+  it('reads each candidate once and project.json once more, after the last read and before the first removal', async () => {
+    const inner = new MemoryStorage();
+    await projectWith(
+      inner,
+      ['a.json'],
+      [
+        'a.json',
+        'a.contracts.json',
+        'a.contracts.20261218T102030Z.bak.json',
+        'b.contracts.json',
+        'c.contracts.json',
+      ],
+    );
+    await inner.writeText(p('x.contracts.json'), contractsText('sch_0'));
+    const log = await open(new ScriptedStorage(inner));
+    expect(log.filter((c) => !c.startsWith('list '))).toEqual([
+      'readText project.json',
+      'readBytes schemas/b.contracts.json',
+      'readBytes schemas/c.contracts.json',
+      'readBytes schemas/x.contracts.json',
+      'readText project.json',
+      'remove schemas/b.contracts.json',
+      'remove schemas/c.contracts.json',
+    ]);
+  });
+
+  it('when every candidate stays, project.json is not read again', async () => {
+    const inner = new MemoryStorage();
+    await projectWith(inner, ['a.json'], ['a.json']);
+    await inner.writeText(p('x.contracts.json'), contractsText('sch_0'));
+    await inner.writeText(p('y.contracts.json'), 'not json');
+    const log = await open(new ScriptedStorage(inner));
+    expect(log.filter((c) => !c.startsWith('list '))).toEqual([
+      'readText project.json',
+      'readBytes schemas/x.contracts.json',
+      'readBytes schemas/y.contracts.json',
+    ]);
   });
 });

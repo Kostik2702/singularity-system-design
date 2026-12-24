@@ -22,7 +22,8 @@ const SCHEMA_EXTENSION = '.json';
 const NEW_SCHEMA_KIND = 'architecture';
 
 /**
- * Reads `<dir>/project.json`, then clears leftover temporary files from `<dir>` and `<dir>/schemas`.
+ * Reads `<dir>/project.json`, then clears leftover temporary files from `<dir>` and `<dir>/schemas`, and the contracts
+ * files of schemas that are gone (`removeOrphanContracts`: judged by the name and by the `schemaId` inside).
  *
  * Storage contract: the read waits for every write of this project (`saveSchema`, `createSchema`, `renameSchema`,
  * `deleteSchema`) that was started before this call, so it never returns what a write still running is about to
@@ -284,8 +285,9 @@ export function renameSchema(
 
 /**
  * Drops the schema from `project.json`, then deletes its file and its contracts file. `project.json` goes first: a file
- * left behind (the removals are best effort and independent) is harmless, an entry without a file is not; a contracts
- * file left behind is removed by the next `openProject`.
+ * left behind (the removals are best effort and independent) is harmless, an entry without a file is not. The contracts
+ * file is not removed when it holds the contracts of a schema that stays, or cannot be read (`removeFilesOfDeleted`).
+ * A contracts file left behind is removed by the next `openProject` if its `schemaId` is that of no schema.
  */
 export function deleteSchema(
   adapter: StorageAdapter,

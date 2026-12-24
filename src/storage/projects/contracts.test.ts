@@ -500,6 +500,8 @@ describe('saveContracts', () => {
       name: 'Orders',
       updatedAt: T1,
     });
+    // an id of no schema: at the open below only the name keeps the file (past the log of the writes)
+    await put(storage.inner, cPath, textOf(docOf('sch_gone')));
     expect(unwrap(await openProject(storage, DIR))).toEqual(saved.project);
     expect(await names(storage)).toEqual(['orders.contracts.json', 'orders.json']);
     expect(await storage.readText(`${SCHEMAS}/orders.json`)).toBe(schemaBefore);

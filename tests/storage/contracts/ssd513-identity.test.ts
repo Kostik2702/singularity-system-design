@@ -16,6 +16,7 @@ import {
 import type { Project } from '../../../src/storage/projects';
 import { NodeFsAdapter } from '../node-fs-adapter';
 import { mustFold } from './fs-folds';
+import { GONE_CONTRACTS } from './held-by-name';
 
 const T0 = '2026-01-01T00:00:00.000Z';
 const at = (iso: string) => ({ now: () => new Date(iso) });
@@ -177,6 +178,10 @@ describe('identity on any POSIX disk: a hard link is one file with two names', (
     const w = await world();
     await projectWith(w, ['a.json']);
     await fs.link(path.join(w.schemas, 'a.json'), path.join(w.schemas, 'zz.contracts.json'));
+    ok(await openProject(w.a, w.dir));
+    expect(await listing(w)).toEqual(['a.json', 'zz.contracts.json']);
+    // SSD-779: written in place, so it is still one file; its text no longer says that the owner is unknown
+    await fs.writeFile(path.join(w.schemas, 'a.json'), GONE_CONTRACTS);
     ok(await openProject(w.a, w.dir));
     expect(await listing(w)).toEqual(['a.json', 'zz.contracts.json']);
   });

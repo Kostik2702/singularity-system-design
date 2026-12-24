@@ -14,6 +14,7 @@ import {
 import type { Project } from '../../../src/storage/projects';
 import { createBackend, type Backend } from '../support';
 import { foldsNames, mustFold } from './fs-folds';
+import { expectNameKeepsAtDelete } from './held-by-name';
 
 const T0 = '2026-01-01T00:00:00.000Z';
 const T1 = '2026-12-18T10:20:30.456Z';
@@ -91,6 +92,7 @@ for (const kind of ['memory', 'disk'] as const) {
       const deadId = p.manifest.schemas[0]!.id;
       const liveId = p.manifest.schemas[1]!.id;
       await put(w, 'foo.contracts.json', cText(liveId));
+      await expectNameKeepsAtDelete(w.a, p, deadId, w.a.join(w.schemas, 'foo.contracts.json'));
       // SSD-509: "foo" and "foo.json" share one C, so neither reads it while both are listed
       for (const [own, other] of [
         [liveId, deadId],
