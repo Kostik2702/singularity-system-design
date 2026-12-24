@@ -1,6 +1,9 @@
 // SSD-610 (CT-T7c): NFR-07 — начальный чанк и запуск (architecture.md §5.1, §5.3 «Бандл»; requirements.md §6).
-// Сборка дерева, в котором лежит эта спека (`vite build --outDir` в каталог прогона, не в dist/), и сборка базы до эпика
-// `cab63e5` из `git archive` (не checkout: дерево репозитория не трогается) в каталоге прогона. Зависимости у обеих —
+// Решение владельца 24.12.2026 (SSD-768): порог один — gzip index ≤ 328,57 КБ (решение 19.12.2026, SSD-589); прирост к
+// версии до эпика отдельно не ограничивается. Холодный старт — ≤ 103 % запуска до эпика.
+// Сборка дерева, в котором лежит эта спека (`vite build --outDir` в каталог прогона, не в dist/), и, для холодного старта,
+// сборка базы до эпика `cab63e5` из `git archive` (не checkout: дерево репозитория не трогается) в каталоге прогона.
+// Зависимости у обеих —
 // node_modules этого дерева: package.json и package-lock.json между cab63e5 и HEAD отличаются только строкой
 // скрипта check:size. Размер gzip берётся из отчёта самой сборки, как в scripts/check-index-size.mjs (1 КБ = 1000 Б).
 // Запуск: обе сборки отдаются странице перехватом запросов (без сервера и порта), холодный старт до кнопки
@@ -16,7 +19,6 @@ const ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 /** Откуда брать базу `git archive`: по умолчанию это же дерево; частная копия без .git задаёт репозиторий. */
 const GIT_DIR = process.env.NFR_GIT_DIR ?? ROOT;
 const BEFORE_EPIC = 'cab63e5';
-const BUDGET_KB = 10;
 /** Порог index из scripts/check-index-size.mjs (решение владельца 19.12.2026, SSD-589). */
 const INDEX_LIMIT_KB = 328.57;
 const STARTUP = 1.03;
@@ -73,20 +75,6 @@ function built(rev: string): Built {
   builds.set(rev, b);
   return b;
 }
-
-test.describe.configure({ mode: 'serial' });
-
-test('NFR-07 gzip начального чанка: после эпика − до эпика (cab63e5) ≤ 10 КБ', () => {
-  test.setTimeout(600_000);
-  const before = built(BEFORE_EPIC);
-  const after = built('tree');
-  const diff = after.gzipKb - before.gzipKb;
-  console.log(
-    `NFR-07 index gzip before=${before.gzipKb} after=${after.gzipKb} diff=${diff.toFixed(2)}`,
-  );
-  expect(before.gzipKb).toBeGreaterThan(100);
-  expect(diff, 'NFR-07: прирост gzip index к cab63e5, КБ').toBeLessThanOrEqual(BUDGET_KB);
-});
 
 test('NFR-07 gzip index ≤ 328,57 КБ (порог check:size)', () => {
   test.setTimeout(600_000);
