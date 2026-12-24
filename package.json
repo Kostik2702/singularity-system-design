@@ -7,7 +7,7 @@
   "scripts": {
     "dev:web": "vite",
     "build:web": "vite build",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.tests-dom.json",
     "lint": "eslint .",
     "format:check": "prettier --check .",
     "test": "vitest run --dir src",
