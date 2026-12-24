@@ -211,7 +211,7 @@ describe.each(BREAKAGES)('renameSchema, project.json is $name', ({ reason, apply
     const renaming = rename(idA, 'Renamed');
     await parked.reached;
     await apply();
-    storage.failOn('writeText', fileA); // следующая запись файла схемы — откат
+    storage.failOn('writeBytes', fileA); // откат пишет байты, а не текст (SSD-762)
     parked.release();
 
     await expect(renaming).resolves.toEqual({

@@ -705,21 +705,50 @@ describe('renameSchema', () => {
     expect(unwrap(await loadSchema(storage, reopened, created.schema.id)).name).toBe('Overview');
   });
 
+  const BOM = [0xef, 0xbb, 0xbf];
+  it.each<[string, (ascii: Uint8Array) => number[]]>([
+    ['with a leading BOM', (ascii) => [...BOM, ...ascii]],
+    ['without a BOM', (ascii) => [...ascii]],
+    [
+      'with an invalid UTF-8 byte inside the name',
+      (ascii) => {
+        const inName = new TextDecoder().decode(ascii).indexOf('Overview') + 1;
+        return [...ascii.slice(0, inName), 0xff, ...ascii.slice(inName)];
+      },
+    ],
+  ])('when project.json fails, a schema file %s gets its own bytes back', async (_case, make) => {
+    const { storage, project } = await setup(scripted());
+    const created = unwrap(await createSchema(storage, project, 'Overview', at(T1)));
+    const file = '/projects/chat-app/schemas/overview.json';
+    const bytes = make(await storage.readBytes(file));
+    await storage.writeBytes(file, new Uint8Array(bytes));
+    storage.failOn('writeText', isProject, Infinity);
+    const start = storage.log.length;
+
+    const result = await renameSchema(storage, created.project, created.schema.id, 'New', at(T2));
+
+    expect(result).toMatchObject({ ok: false, error: { code: 'io' } });
+    expect([...(await storage.readBytes(file))]).toEqual(bytes);
+    // the new name, then the old bytes back: the file was really replaced in between
+    const writes = storage.log
+      .slice(start)
+      .filter(({ op, path }) => path === file && (op === 'writeText' || op === 'writeBytes'));
+    expect(writes).toHaveLength(2);
+  });
+
   it('when the rollback fails too, the original project.json error comes back and nothing throws', async () => {
     const { storage, project } = await setup(scripted());
     const created = unwrap(await createSchema(storage, project, 'Overview', at(T1)));
     storage.failOn('writeText', isProject, Infinity);
-    const manifestWrite = storage.writeText.bind(storage);
-    let schemaWrites = 0;
-    storage.writeText = async (path, text) => {
-      if (isSchemaFile(path) && ++schemaWrites === 2)
-        throw new StorageError('io', 'injected rollback failure', { path });
-      return manifestWrite(path, text);
+    let rollbacks = 0;
+    storage.writeBytes = async (path) => {
+      if (isSchemaFile(path)) rollbacks += 1;
+      throw new StorageError('io', 'injected rollback failure', { path });
     };
 
     const result = await renameSchema(storage, created.project, created.schema.id, 'New', at(T2));
 
-    expect(schemaWrites).toBe(2);
+    expect(rollbacks).toBe(1);
     expect(result).toEqual({
       ok: false,
       error: { code: 'io', path: '/projects/chat-app/project.json', storageCode: 'io' },

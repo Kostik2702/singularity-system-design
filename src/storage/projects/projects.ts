@@ -239,7 +239,7 @@ export function createSchema(
  * Changes the name in the schema file and in `project.json`; the file name stays. Same write order as `createSchema`.
  * A `project.json` that cannot be read is refused before the first write (`manifest_unreadable`): nothing is written.
  * A missing one is not refused: the write brings it back. When the `project.json` write fails (the file may also break
- * after that check), the schema file is put back to the exact text it had before (best effort) and the original
+ * after that check), the schema file is put back to the exact bytes it had before (best effort) and the original
  * `project.json` error is returned, so the two names still agree; if the rollback fails too, the original error is
  * still the one returned.
  */
@@ -257,11 +257,12 @@ export function renameSchema(
     if (!located.ok) return located;
     const { path, index } = located.value;
 
-    // The raw text, not a re-serialisation: the rollback must restore the file byte for byte.
-    const read = await attempt(path, () => adapter.readText(path));
+    // The raw bytes, not a re-serialisation: the rollback must restore the file byte for byte.
+    const read = await attempt(path, () => adapter.readBytes(path));
     if (!read.ok) return read;
     const before = read.value;
-    const parsed = parseSchemaFile(before);
+    // decoded the way `readText` does it (a leading BOM dropped, bad sequences replaced)
+    const parsed = parseSchemaFile(new TextDecoder().decode(before));
     if (!parsed.ok) return fail(fromFormat(parsed, path));
     // after the checks of the schema file, so its own errors come first
     const readable = await readManifestOnDisk(adapter, project.dir);
@@ -276,7 +277,7 @@ export function renameSchema(
       i === index ? { ...entry, name: title, updatedAt: now } : entry,
     );
     const saved = await writeManifest(adapter, project.dir, touched(project, { schemas }, now));
-    if (!saved.ok) await attempt(path, () => adapter.writeText(path, before));
+    if (!saved.ok) await attempt(path, () => adapter.writeBytes(path, before));
     return saved;
   });
 }

@@ -345,7 +345,7 @@ describe('renameSchema and the check before its first write', () => {
     // the new text, then the old one back; project.json is never written
     expect(storage.log.slice(start).filter(({ op }) => MUTATIONS.includes(op))).toEqual([
       { op: 'writeText', path },
-      { op: 'writeText', path },
+      { op: 'writeBytes', path },
     ]);
     expect(await storage.readText(path)).toBe(before);
     expect(await storage.readText(MANIFEST)).toBe('{bad');
