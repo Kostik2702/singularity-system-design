@@ -1,8 +1,9 @@
 // SSD-609 (CT-T7b): пороги времени вида схемы с контрактами — NFR-01, NFR-05, NFR-18, NFR-21а (architecture.md §5.1
 // «Под Б», методика §5.3). Сравнение PERF500-C с PERF500 идёт в ОДНОЙ странице: оба проекта лежат в одном хранилище в
 // памяти (C подложен ручкой `putFile`, без `?storage=session`) и открываются по очереди, так что калибровка ×4 и дрейф
-// машины у них общие. Серия — прогрев плюс медиана пяти; отношение выше порога — повторная калибровка и вторая серия в
-// обратном порядке, вердикт по объединённым медианам (как `verdict`, коммит b6bd58b). Действия NFR-01 повторяют PERF500
+// машины у них общие. Серия — прогрев плюс медиана замеров; отношение выше порога — повторная калибровка и вторая серия в
+// обратном порядке, вердикт по объединённым медианам (как `verdict`, коммит b6bd58b). Сколько замеров в серии и как
+// чередуются стороны — `PLANS` и `alternated` (SSD-781). Действия NFR-01 повторяют PERF500
 // (tests/e2e/editor/performance.spec.ts: перетаскивание 30 шагов, выделение узла и связи, ввод девяти знаков); окно
 // замера без хвоста автосохранения: после каждого замера ждём «Saved» (автосохранение меряет NFR-21).
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
@@ -31,6 +32,17 @@ test.use({ locale: 'en-US', actionTimeout: 30_000, navigationTimeout: 30_000 });
 const NODES = 500;
 const EDGES = 700;
 const RUNS = WARMUP + SAMPLES;
+
+/** План серии: сколько раз открыть каждую сторону и сколько замеров снять за одно открытие (сверх прогрева). */
+type Plan = { blocks: number; samples: number };
+/** Одна пара блоков по пять замеров. */
+const ONCE: Plan = { blocks: 1, samples: SAMPLES };
+/** 15 замеров на сторону. */
+const THRICE: Plan = { blocks: 3, samples: SAMPLES };
+/** 20 замеров на сторону. */
+const SPLIT: Plan = { blocks: 4, samples: SAMPLES };
+/** 48 замеров на сторону. */
+const LONG: Plan = { blocks: 6, samples: 8 };
 /** Проекты одной страницы: база PERF500 и PERF500-C. */
 const BASE = 'Alpha';
 const WITH_C = 'Gamma';
@@ -219,6 +231,20 @@ async function zoomOf(page: Page): Promise<number> {
 
 type Act = 'drag' | 'select' | 'type';
 
+/**
+ * Планы первой и второй серии (SSD-781). Отношение медиан 5+5 в CI (два воркера, прогоны 51614806799 и 51620741609)
+ * шло от 0,80 до 1,33 вокруг 0,99: разброс 14 % при запасе порога 10 %, ложными красными были и выделение, и ввод.
+ * Шум меняется и от замера к замеру, и от открытия к открытию, поэтому много замеров в одном блоке не помогает: нужны
+ * и замеры, и чередование сторон. Вторую серию снимают, только если первая выше порога, поэтому широкой сделана она;
+ * первая у коротких и шумных выделения и ввода — по три блока, чтобы замедление ×1,3 не проходило по ней случайно.
+ */
+const PLANS: Record<Act | 'autosave', [Plan, Plan]> = {
+  drag: [ONCE, SPLIT],
+  select: [THRICE, LONG],
+  type: [THRICE, LONG],
+  autosave: [ONCE, LONG],
+};
+
 /** Один замер NFR-01 (busy, мс) — копия действий PERF500; после него автосохранение доходит до конца. */
 async function actSample(page: Page, act: Act, idx: number, tag: string): Promise<number> {
   const target = nodes(page).nth(idx);
@@ -303,7 +329,8 @@ async function ratioVerdict(
     expect(r1, what).toBeLessThanOrEqual(limit);
     return;
   }
-  test.info().setTimeout(test.info().timeout + 2 * (Date.now() - t0) + 30_000);
+  // вторая серия бывает в девять раз длиннее первой (`LONG` после `ONCE`)
+  test.info().setTimeout(test.info().timeout + 10 * (Date.now() - t0) + 30_000);
   const m = await calibrateClean(page, CDP, { label: 'NFR-SHEET' });
   console.log(`NFR-SHEET machine applied=${m.applied.toFixed(2)} stretch=${m.stretch.toFixed(2)}`);
   const second = await pair(2);
@@ -316,11 +343,29 @@ async function ratioVerdict(
   expect(r, `${what}, две серии`).toBeLessThanOrEqual(limit);
 }
 
-/** Прогрев и `SAMPLES` замеров `one(k)` на открытом проекте; прогрев отбрасывается. */
-async function samples(one: (k: number) => Promise<number>): Promise<number[]> {
+/** Прогрев и `count` замеров `one(k)` на открытом проекте; прогрев отбрасывается. */
+async function samples(count: number, one: (k: number) => Promise<number>): Promise<number[]> {
   const all: number[] = [];
-  for (let k = 0; k < RUNS; k++) all.push(await one(k));
+  for (let k = 0; k < WARMUP + count; k++) all.push(await one(k));
   return all.slice(WARMUP);
+}
+
+/**
+ * Серия `n` по плану: блоки сторон через один (серия 1 начинается с базы, серия 2 — с C), так что медленный отрезок
+ * в два блока достаётся обеим сторонам. `side` открывает проект, снимает блок и уходит с листа.
+ */
+async function alternated(
+  n: number,
+  plan: Plan,
+  side: (name: string, count: number, block: number) => Promise<number[]>,
+): Promise<{ base: number[]; cand: number[] }> {
+  const base: number[] = [];
+  const cand: number[] = [];
+  for (let b = 0; b < 2 * plan.blocks; b++) {
+    const name = (b % 2 === 0) === (n === 1) ? BASE : WITH_C;
+    (name === BASE ? base : cand).push(...(await side(name, plan.samples, b)));
+  }
+  return { base, cand };
 }
 
 test.beforeEach(async ({ page }) => {
@@ -337,29 +382,22 @@ for (const held of [false, true]) {
   for (const [act, label] of ACTS) {
     const when = held ? 'после входа с правкой (документ C удержан)' : 'до входа в контракты';
     test(`NFR-01 busy ${label} на PERF500-C ≤ +10 % к PERF500, ${when}`, async ({ page }) => {
-      const side = async (name: string, n: number): Promise<number[]> => {
-        await openProject(page, name);
-        if (held && name === WITH_C) await holdDocument(page);
-        const middle = await visibleNodes(page, RUNS);
-        const values = await samples((k) =>
-          actSample(page, act, middle[k]!, `Rn${k}${n === 1 ? 'x' : 'y'}${name[0]}`),
-        );
-        await leave(page);
-        return values;
-      };
       await ratioVerdict(
         page,
         `NFR-01 ${act}${held ? ' held' : ''}`,
         RATIO.nfr01,
         `NFR-01 ${label}: busy PERF500-C / PERF500`,
-        async (n) => {
-          if (n === 1) {
-            const base = await side(BASE, n);
-            return { base, cand: await side(WITH_C, n) };
-          }
-          const cand = await side(WITH_C, n);
-          return { base: await side(BASE, n), cand };
-        },
+        (n) =>
+          alternated(n, PLANS[act][n - 1]!, async (name, count, block) => {
+            await openProject(page, name);
+            if (held && name === WITH_C) await holdDocument(page);
+            const middle = await visibleNodes(page, WARMUP + count);
+            const values = await samples(count, (k) =>
+              actSample(page, act, middle[k]!, `R${block}${k}${n === 1 ? 'x' : 'y'}${name[0]}`),
+            );
+            await leave(page);
+            return values;
+          }),
       );
     });
   }
@@ -413,11 +451,11 @@ for (const held of [false, true]) {
   test(`NFR-21а автосохранение правки схемы на PERF500-C (${state}): C не пишется, busy ≤ 110 % к PERF500`, async ({
     page,
   }) => {
-    const side = async (name: string): Promise<number[]> => {
+    const side = async (name: string, count: number): Promise<number[]> => {
       await openProject(page, name);
       if (held && name === WITH_C) await holdDocument(page);
-      const middle = await visibleNodes(page, RUNS);
-      const values = await samples(async (k) => {
+      const middle = await visibleNodes(page, WARMUP + count);
+      const values = await samples(count, async (k) => {
         const { x, y } = await centre(page, middle[k]!);
         await page.mouse.move(x, y);
         await page.mouse.down();
@@ -446,14 +484,7 @@ for (const held of [false, true]) {
       `NFR-21a${held ? ' held' : ''}`,
       RATIO.nfr21a,
       `NFR-21а busy автосохранения PERF500-C / PERF500 (${state})`,
-      async (n) => {
-        if (n === 1) {
-          const base = await side(BASE);
-          return { base, cand: await side(WITH_C) };
-        }
-        const cand = await side(WITH_C);
-        return { base: await side(BASE), cand };
-      },
+      (n) => alternated(n, PLANS.autosave[n - 1]!, side),
     );
   });
 }

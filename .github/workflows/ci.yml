@@ -17,8 +17,7 @@ jobs:
     name: Checks
     runs-on: ubuntu-latest
     steps:
-      # The e2e NFR tests build the version from before the contracts epic via `git archive cab63e5`,
-      # so the full history is needed (a shallow clone does not contain that commit).
+      # Full history: tests may compare the tree with an earlier commit of this repository.
       - name: Checkout
         uses: actions/checkout@v7
         with:
@@ -57,8 +56,9 @@ jobs:
       - name: Install Playwright browser
         run: npx playwright install --with-deps chromium
 
+      # Everything except the measurements, which have their own job below.
       - name: End-to-end tests
-        run: npm run test:e2e -- --reporter=line,html
+        run: npm run test:e2e -- --project=chromium --reporter=line,html
         env:
           PLAYWRIGHT_HTML_OPEN: never
 
@@ -67,6 +67,48 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # Time, heap and bundle measurements (project `measure` of playwright.config.ts: nfr-*.spec.ts and performance.spec.ts).
+  # A separate runner and one worker: next to another test the same action took 183..380 ms in one run, and the ratio
+  # with a limit of 1.1 failed on noise alone (SSD-781).
+  measure:
+    name: Measurements
+    runs-on: ubuntu-latest
+    steps:
+      # The NFR tests build the version from before the contracts epic via `git archive cab63e5`,
+      # so the full history is needed (a shallow clone does not contain that commit).
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Measurements
+        run: npm run test:e2e -- --project=measure --workers=1 --reporter=line,html
+        env:
+          PLAYWRIGHT_HTML_OPEN: never
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-measure
           path: |
             playwright-report/
             test-results/
