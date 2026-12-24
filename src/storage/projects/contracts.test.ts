@@ -1589,3 +1589,186 @@ describe('a write of C counts the entries another writer added to project.json (
     expect(await storage.exists(cPath)).toBe(false);
   });
 });
+
+describe('the first write over a remnant asks again whose it is (SSD-778)', () => {
+  const MANIFEST = `${DIR}/project.json`;
+  const COPY = `${SCHEMAS}/orders.contracts.${STAMP}.bak.json`;
+  const GONE = { id: 'sch_gone', file: 'schemas/gone-2.json', name: 'Gone' };
+  const utf8 = (text: string): Uint8Array => new TextEncoder().encode(text);
+
+  /** `setup` with the remnant `bytes` under the contracts name of "Orders", read as such; the log starts after that. */
+  async function withRemnant(bytes = utf8(textOf(docOf(GONE.id)))) {
+    const fixture = await setup();
+    const { storage, project, schema, cPath } = fixture;
+    await storage.writeBytes(cPath, bytes);
+    const base = unwrap(await loadContracts(storage, project, schema.id));
+    if (base.kind !== 'leftover') throw new Error(`expected a leftover, got ${base.kind}`);
+    storage.log.length = 0;
+    const save = (options: Parameters<typeof saveContracts>[5] = at(T1), known = project) =>
+      saveContracts(storage, known, schema.id, docOf(schema.id), base, options);
+    return { ...fixture, bytes, save };
+  }
+
+  /** Rewrites the entries of `project.json` past the log, as `git pull` does; the project in memory does not know. */
+  async function editManifest(
+    storage: ScriptedStorage<MemoryStorage>,
+    edit: (schemas: unknown[]) => unknown[],
+  ): Promise<void> {
+    const manifest = JSON.parse(await storage.inner.readText(MANIFEST)) as { schemas: unknown[] };
+    manifest.schemas = edit(manifest.schemas);
+    await storage.inner.writeText(MANIFEST, JSON.stringify(manifest));
+  }
+
+  const copies = async (storage: ScriptedStorage<MemoryStorage>): Promise<string[]> =>
+    (await names(storage.inner)).filter((name) => name.endsWith('.bak.json'));
+
+  /** Every file of the project with its bytes. */
+  async function snapshot(storage: ScriptedStorage<MemoryStorage>) {
+    const files = [MANIFEST, ...(await names(storage.inner)).map((name) => `${SCHEMAS}/${name}`)];
+    return Promise.all(
+      files.map(async (path) => [path, [...(await storage.inner.readBytes(path))]] as const),
+    );
+  }
+
+  it.each(['first', 'last'])(
+    'the owner is back in project.json (%s entry): its contracts go to a copy, then ours are written',
+    async (place) => {
+      const { storage, schema, cPath, bytes, save } = await withRemnant();
+      await editManifest(storage, (all) => (place === 'first' ? [GONE, ...all] : [...all, GONE]));
+      const saved = unwrap(await save());
+      expect(saved.aside).toBe(COPY);
+      expect(await copies(storage)).toHaveLength(1);
+      expect(await storage.readBytes(COPY)).toEqual(bytes);
+      expect(await storage.readText(cPath)).toBe(textOf(docOf(schema.id)));
+      const ids = unwrap(await openProject(storage, DIR)).manifest.schemas.map((s) => s.id);
+      expect([...ids].sort()).toEqual([schema.id, GONE.id].sort());
+    },
+  );
+
+  it('the owner is back in the project in memory only: copied too', async () => {
+    const { storage, project, bytes, save } = await withRemnant();
+    const known = withSchemas(project, [...project.manifest.schemas, GONE]);
+    expect(unwrap(await save(at(T1), known)).aside).toBe(COPY);
+    expect(await storage.readBytes(COPY)).toEqual(bytes);
+  });
+
+  it.each([
+    ['nothing', []],
+    ['an unrelated schema', [{ ...GONE, id: 'sch_c' }]],
+    ['an id in another case', [{ ...GONE, id: 'SCH_GONE' }]],
+    ['an id with a trailing space', [{ ...GONE, id: 'sch_gone ' }]],
+  ])('the owner is not back, %s was added: no copy, not one call more', async (_n, added) => {
+    const { storage, schema, cPath, save } = await withRemnant();
+    await editManifest(storage, (all) => [...all, ...added]);
+    expect(unwrap(await save()).aside).toBeNull();
+    expect(storage.log).toEqual([
+      { op: 'readText', path: MANIFEST },
+      { op: 'readBytes', path: cPath },
+      { op: 'writeText', path: cPath },
+      { op: 'readText', path: MANIFEST },
+      { op: 'writeText', path: MANIFEST },
+    ]);
+    expect(await copies(storage)).toEqual([]);
+    expect(await storage.readText(cPath)).toBe(textOf(docOf(schema.id)));
+  });
+
+  it('the owner is back: one listing of the folder and one write of the copy more, nothing else', async () => {
+    const { storage, cPath, save } = await withRemnant();
+    await editManifest(storage, (all) => [...all, GONE]);
+    unwrap(await save());
+    expect(storage.log).toEqual([
+      { op: 'readText', path: MANIFEST },
+      { op: 'readBytes', path: cPath },
+      { op: 'list', path: SCHEMAS },
+      { op: 'writeBytes', path: COPY },
+      { op: 'writeText', path: cPath },
+      { op: 'readText', path: MANIFEST },
+      { op: 'writeText', path: MANIFEST },
+    ]);
+  });
+
+  it('project.json is gone: the owner cannot be checked, the remnant is copied', async () => {
+    const { storage, schema, cPath, bytes, save } = await withRemnant();
+    await storage.inner.remove(MANIFEST);
+    expect(unwrap(await save()).aside).toBe(COPY);
+    expect(await storage.readBytes(COPY)).toEqual(bytes);
+    expect(await storage.readText(cPath)).toBe(textOf(docOf(schema.id)));
+  });
+
+  it.each([
+    ['bytes that are not UTF-8', [0xff]],
+    ['the character U+FFFD itself', [0xef, 0xbf, 0xbd]],
+  ])('the schemaId of the remnant holds %s: the owner is unknown, copied', async (_n, bad) => {
+    const [head, tail] = textOf(docOf('sch_?')).split('?') as [string, string];
+    const { storage, bytes, save } = await withRemnant(
+      new Uint8Array([...utf8(head), ...bad, ...utf8(tail)]),
+    );
+    expect(unwrap(await save()).aside).toBe(COPY);
+    expect(await storage.readBytes(COPY)).toEqual(bytes);
+  });
+
+  it.each([
+    ['the write of the copy', 'writeBytes'],
+    ['the listing for its name', 'list'],
+  ] as const)('the owner is back and %s fails: io, every file as it was', async (_n, op) => {
+    const { storage, save } = await withRemnant();
+    await editManifest(storage, (all) => [...all, GONE]);
+    const before = await snapshot(storage);
+    storage.failOn(op);
+    expect(await save()).toMatchObject({
+      ok: false,
+      error: { code: 'io' },
+      written: false,
+      aside: null,
+    });
+    expect(await snapshot(storage)).toEqual(before);
+  });
+
+  it.each([
+    ['is still there: the copy is reused and told', false, COPY],
+    ['is gone again: no copy is needed, the first one stays', true, null],
+  ])('the repeat after a failed file, the owner %s', async (_n, goneAgain, aside) => {
+    const { storage, schema, cPath, bytes, save } = await withRemnant();
+    await editManifest(storage, (all) => [...all, GONE]);
+    storage.failOn('writeText', cPath);
+    expect(await save()).toMatchObject({ ok: false, written: false, aside: COPY });
+    expect(await storage.readBytes(cPath)).toEqual(bytes);
+    if (goneAgain) await editManifest(storage, (all) => all.slice(0, -1));
+    const later = { ...at('2026-12-18T10:20:45.000Z'), reuseAside: COPY };
+    expect(unwrap(await save(later)).aside).toBe(aside);
+    expect(await copies(storage)).toHaveLength(1);
+    expect(await storage.readBytes(COPY)).toEqual(bytes);
+    expect(await storage.readText(cPath)).toBe(textOf(docOf(schema.id)));
+  });
+
+  it.each([
+    ['its old file, both entries in project.json', 'manifest_unreadable', false],
+    ['its old file, only its entry in project.json', 'contracts_path_conflict', true],
+  ])('the owner is back with %s: refused before the copy (%s)', async (_n, code, alone) => {
+    const { storage, save } = await withRemnant();
+    const back = { ...GONE, file: 'schemas/orders.json' };
+    await editManifest(storage, (all) => (alone ? [back] : [...all, back]));
+    const before = await snapshot(storage);
+    expect(await save()).toMatchObject({
+      ok: false,
+      error: { code },
+      written: false,
+      aside: null,
+    });
+    expect(await snapshot(storage)).toEqual(before);
+  });
+
+  it('the owner is back and the file became one of a newer version: newer_version, no copy', async () => {
+    const { storage, cPath, save } = await withRemnant();
+    await editManifest(storage, (all) => [...all, GONE]);
+    await put(storage.inner, cPath, `{"formatVersion":2,"schemaId":"${GONE.id}","edges":{}}`);
+    const before = await snapshot(storage);
+    expect(await save()).toMatchObject({
+      ok: false,
+      error: { code: 'newer_version' },
+      written: false,
+      aside: null,
+    });
+    expect(await snapshot(storage)).toEqual(before);
+  });
+});

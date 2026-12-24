@@ -32,7 +32,10 @@ export type ContractsBase =
 export type ContractsLoad =
   | { kind: 'ours'; doc: ContractsFile }
   | { kind: 'absent' }
-  /** The file of a schema that is not in `project.json`: read as absent, the first write replaces it. */
+  /**
+   * The file of a schema that is not in the project: read as absent. The first write replaces it, after a copy when
+   * that schema is back by then or cannot be checked (`saveContracts`).
+   */
   | { kind: 'leftover'; ownerId: string }
   /** The file of another live schema of the project: not touched. */
   | { kind: 'foreign'; ownerId: string };
@@ -99,6 +102,14 @@ interface Place {
   path: string;
 }
 
+/** The place of C for a write, and what the check of its owner needs from the `project.json` read for it. */
+interface WritePlace extends Place {
+  /** The schemas of the project: those in memory and those added on disk. */
+  schemas: Project['manifest']['schemas'];
+  /** False when there is no `project.json`: `schemas` are then of memory alone. */
+  manifestOnDisk: boolean;
+}
+
 /**
  * Where the contracts file of the schema is. A path that is the file of a schema of `project.json`, or the contracts
  * file of another entry (`clash: 'contracts'`), is refused before anything is read or written (3.2.2): it is never
@@ -151,13 +162,35 @@ async function placeWithDiskEntries(
   project: Project,
   schemaId: string,
   inMemory: Place,
-): Promise<ProjectResult<Place>> {
+): Promise<ProjectResult<WritePlace>> {
   const onDisk = await readManifestOnDisk(adapter, project.dir);
   if (!onDisk.ok) return onDisk;
   const manifest = mergeDiskEntries(project.manifest, onDisk.value);
-  return manifest === project.manifest
-    ? ok(inMemory)
-    : placeOf(adapter, { ...project, manifest }, schemaId);
+  const place =
+    manifest === project.manifest
+      ? ok(inMemory)
+      : placeOf(adapter, { ...project, manifest }, schemaId);
+  if (!place.ok) return place;
+  return ok({
+    ...place.value,
+    schemas: manifest.schemas,
+    manifestOnDisk: onDisk.value !== null,
+  });
+}
+
+/**
+ * Whether the file of the schema `ownerId` is the remnant of a deleted schema, which is replaced without a copy
+ * (FR-94): it was one when it was loaded (`base`), and its schema is still not in the project. Not so when the owner
+ * cannot be told: no `project.json` to check with, or an id with U+FFFD (bytes that could not be decoded).
+ */
+function isRemnant(base: ContractsBase, ownerId: string, place: WritePlace): boolean {
+  return (
+    base.kind === 'leftover' &&
+    ownerId === base.ownerId &&
+    !ownerId.includes('\uFFFD') &&
+    place.manifestOnDisk &&
+    !place.schemas.some((entry) => entry.id === ownerId)
+  );
 }
 
 /** The text of a file, or null when it is not there. */
@@ -334,9 +367,10 @@ function newerVersion(
  * read for the entries added on disk since the project was read, and the path is checked against them too
  * (`placeWithDiskEntries`; the project in memory is not changed). A `project.json` that cannot be read is refused there
  * (`manifest_unreadable`, `written: false`, `aside: null`): no copy, no write. With a base other than
- * `ours` the disk is compared with the base before the write: a file that appeared (`absent`) or changed owner
- * (`leftover`) is copied next to the contracts file first (`aside` is the copy's path), and when the copy fails
- * nothing is written and the error is returned (3.2.5 item 3, С-21). A file of a newer version that appeared is
+ * `ours` the disk is compared with the base before the write: a file that appeared (`absent`), changed owner
+ * (`leftover`), or whose owner is back in the project by now or cannot be checked (`isRemnant`) is copied next to the
+ * contracts file first (`aside` is the copy's path), and when the copy fails nothing is written and the error is
+ * returned (3.2.5 item 3, С-21). A file of a newer version that appeared is
  * not copied over and not replaced: `newer_version` (С-09 outranks С-21). After a successful write the caller's
  * base is `ours`. When only the stamp in `project.json` fails, the result is a failure with `written: true` and
  * the `aside` that was made: the file and the copy lie on disk, the caller's base is `ours` and the copy is told.
@@ -374,10 +408,7 @@ export function saveContracts(
         const parsed = parseContractsFile(onDisk.text);
         const newer = newerVersion(parsed, path);
         if (newer !== null) return notWritten(newer);
-        // a `leftover` of the same owner was read as absent and is the remnant of a deleted schema (FR-94)
-        const known =
-          base.kind === 'leftover' && parsed.ok && parsed.data.schemaId === base.ownerId;
-        if (!known) {
+        if (!parsed.ok || !isRemnant(base, parsed.data.schemaId, place.value)) {
           const copied = await writeAside(adapter, project, file, onDisk.bytes, options);
           if (!copied.ok) return notWritten(copied.error);
           aside = copied.value;
