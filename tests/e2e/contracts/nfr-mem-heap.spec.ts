@@ -70,6 +70,28 @@ async function open(browser: Browser, fixture: FixtureName): Promise<Opened> {
   return { page, cdp, placed, close: () => context.close() };
 }
 
+/** Закрепляет счётчик стеков владельцев React DEV на пределе. jsxDEV хранит Error со стеком у первых 10 000 элементов за
+ * ~1 с рендера (react-jsx-dev-runtime, `recentlyCreatedOwnerStacks`), поэтому на листе их от 37 до 6084 (до 3–4 МБ) — по
+ * скорости машины, а не по коду приложения. Это «режимы» кучи листа; в сборке приложения таких стеков нет (SSD-787).
+ * Действует на листы, показанные после вызова: первый лист (`putPair`) до замеров открывается заново. */
+async function openPinned(browser: Browser, fixture: FixtureName): Promise<Opened> {
+  const o = await open(browser, fixture);
+  await o.page.evaluate(async () => {
+    const url = performance
+      .getEntriesByType('resource')
+      .map((e) => e.name)
+      .find((u) => /\/deps\/react\.js(\?|$)/.test(u));
+    if (url === undefined) throw new Error('модуль react.js не найден: сборка не dev?');
+    const react = (await import(/* @vite-ignore */ url)) as Record<string, unknown>;
+    const internals = ((react.default ?? react) as Record<string, Record<string, unknown>>)
+      .__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
+    if (typeof internals?.recentlyCreatedOwnerStacks !== 'number')
+      throw new Error('у React нет счётчика recentlyCreatedOwnerStacks: проверьте версию');
+    Object.defineProperty(internals, 'recentlyCreatedOwnerStacks', { get: () => 1e4, set() {} });
+  });
+  return o;
+}
+
 /** База PERF500: с байтами C PERF500-C в хранилище (`aligned`) или без них; минимум из N открытий. */
 const bases = new Map<boolean, Promise<{ min: number; all: number[] }>>();
 function perf500(browser: Browser, aligned: boolean) {
@@ -77,7 +99,7 @@ function perf500(browser: Browser, aligned: boolean) {
     bases.set(
       aligned,
       (async () => {
-        const o = await open(browser, 'PERF500');
+        const o = await openPinned(browser, 'PERF500');
         if (aligned) {
           const c = buildFixture('PERF500-C', o.placed.schemaId).contracts!;
           await o.page.evaluate(([p, t]) => window.__SSD_TEST__!.putFile(p!, t!), [
@@ -85,7 +107,7 @@ function perf500(browser: Browser, aligned: boolean) {
             c,
           ] as const);
         }
-        const r = await minHeap(o.cdp, N, (k) => (k > 0 ? reopen(o.page) : Promise.resolve()));
+        const r = await minHeap(o.cdp, N, () => reopen(o.page));
         const log = await takeLog(o.page);
         // продукт не тронул C базы (иначе база мерила бы его загрузку); контроль — открытия читали S
         expect(log.filter((e) => e.path === o.placed.contractsPath)).toEqual([]);
@@ -98,16 +120,14 @@ function perf500(browser: Browser, aligned: boolean) {
   return bases.get(aligned)!;
 }
 
-test.describe.configure({ mode: 'serial' });
-
 test('NFR-22а куча вида схемы до входа: PERF500-C − PERF500 ≤ 0,5 МБ (минимум из ≥ 16)', async ({
   browser,
 }) => {
   test.setTimeout(600_000);
   const base = await perf500(browser, true);
   const plain = await perf500(browser, false);
-  const o = await open(browser, 'PERF500-C');
-  const c = await minHeap(o.cdp, N, (k) => (k > 0 ? reopen(o.page) : Promise.resolve()));
+  const o = await openPinned(browser, 'PERF500-C');
+  const c = await minHeap(o.cdp, N, () => reopen(o.page));
   const log = await takeLog(o.page);
   await o.close();
   const diff = c.min - base.min;
@@ -121,33 +141,39 @@ test('NFR-22а куча вида схемы до входа: PERF500-C − PERF5
   expect(log.filter((e) => e.path.endsWith('.contracts.json'))).toEqual([]);
 });
 
+// База NFR-22б проходит тот же путь, что и PERF500-C: в каждом замере новое открытие листа, вход в вид контрактов и
+// возврат. Разница — то, что осталось от самих контрактов. Код вида (чанк и функции, скомпилированные при первом входе)
+// остаётся в куче навсегда, одинаково при 0, 5 и 3500 контрактах, и из разницы уходит (SSD-787).
 test('NFR-22б после входа без правок и возврата: PERF500-C − PERF500 ≤ 0,5 МБ (минимум из ≥ 16)', async ({
   browser,
 }) => {
   test.setTimeout(600_000);
-  const base = await perf500(browser, true);
-  const o = await open(browser, 'PERF500-C');
-  // как у базы: замер k — своё открытие листа (k > 0 — заново), в нём вход без правок и возврат. Без нового открытия
-  // все 16 замеров шли бы в одном открытии, а минимум базы — из 16 разных (первое открытие на ~3 МБ ниже, прогон
-  // run6 2026-12-19: база 49,96 против 52,6–53,7 у повторных), и разница мерила бы режим открытия, а не удержание C.
-  const c = await minHeap(o.cdp, N, async (k) => {
-    if (k > 0) await reopen(o.page);
-    await enter(o.page, o.placed, 5);
-    await back(o.page);
-  });
-  const log = await takeLog(o.page);
-  await o.close();
+  const afterView = async (fixture: FixtureName, rows: number) => {
+    const o = await openPinned(browser, fixture);
+    const r = await minHeap(o.cdp, N, async () => {
+      await reopen(o.page);
+      await enter(o.page, o.placed, rows);
+      // контроль: вид дошёл до списка или до пустого состояния, а не остался на плейсхолдере
+      await expect(tid(o.page, 'contracts-empty')).toHaveCount(rows === 0 ? 1 : 0);
+      await back(o.page);
+    });
+    const log = await takeLog(o.page);
+    await o.close();
+    const reads = log.filter((e) => e.op === 'readText' && e.path === o.placed.contractsPath);
+    return { ...r, reads: reads.length };
+  };
+  const base = await afterView('PERF500', 0);
+  const c = await afterView('PERF500-C', 5);
   const diff = c.min - base.min;
   console.log(
-    `NFR-22б PERF500-C after-view min=${mb(c.min)} all=${list(c.all)} diff=${mb(diff)} limit=${mb(NFR22_LIMIT)}`,
+    `NFR-22б after-view PERF500 min=${mb(base.min)} all=${list(base.all)} PERF500-C min=${mb(c.min)} all=${list(c.all)} diff=${mb(diff)} limit=${mb(NFR22_LIMIT)}`,
   );
+  expect(c.all.length).toBeGreaterThanOrEqual(16);
   expect(diff, 'NFR-22б: куча после просмотра без правок − PERF500, байт').toBeLessThanOrEqual(
     NFR22_LIMIT,
   );
-
   // каждый цикл перечитал C (документ был отпущен): чтений не меньше циклов
-  const reads = log.filter((e) => e.op === 'readText' && e.path === o.placed.contractsPath);
-  expect(reads.length).toBeGreaterThanOrEqual(N);
+  expect(c.reads).toBeGreaterThanOrEqual(N);
 });
 
 test('NFR-22в после входа с правками: PERF500-C − PERF500 ≤ 1,5 × контракты одной строкой', async ({
@@ -155,7 +181,7 @@ test('NFR-22в после входа с правками: PERF500-C − PERF500 
 }) => {
   test.setTimeout(600_000);
   const base = await perf500(browser, true);
-  const o = await open(browser, 'PERF500-C');
+  const o = await openPinned(browser, 'PERF500-C');
   const limit = 1.5 * o.placed.pair.compactBytes;
   await enter(o.page, o.placed, 5);
   await tid(o.page, 'contract-row').first().locator('[data-row-key]').click();
