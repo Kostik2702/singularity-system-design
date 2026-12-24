@@ -102,8 +102,13 @@ function useNamespace(): boolean {
   return ready;
 }
 
+type ScreenProps = ContractsScreenProps & {
+  /** True while the history must not move: "Undo" of an announcement does nothing then. */
+  historyHeld?(): boolean;
+};
+
 /** Вид контрактов (7.6): ленивая точка входа; строки читаются после загрузки пространства `contracts`. */
-export function ContractsScreen(props: ContractsScreenProps): ReactElement {
+export function ContractsScreen(props: ScreenProps): ReactElement {
   const ready = useNamespace();
   // Без текста: ключ `contracts.loading` лежит в ещё не загруженном пространстве, а первые 150 мс место пустое (ux.md:208).
   if (!ready)
@@ -138,7 +143,8 @@ function LoadedScreen({
   onStartOver,
   schemaNameOf,
   renderFrame,
-}: ContractsScreenProps): ReactNode {
+  historyHeld,
+}: ScreenProps): ReactNode {
   const t = useT();
   const slice = useContractsSlice(store, selection);
   const phase = usePhaseKind(store);
@@ -146,7 +152,7 @@ function LoadedScreen({
   const schemaName = useSchemaName(store);
   const { announcement, announce, dismiss } = useAnnouncer();
   useDraftFlushTriggers();
-  const edit = useEditActions(store, slice, t, announce);
+  const edit = useEditActions(store, slice, t, announce, historyHeld);
   const [picking, setPicking] = useState(false);
   const [filterState, setFilterState] = useState<{ key: string; text: string }>({
     key: '',

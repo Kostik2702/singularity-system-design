@@ -43,6 +43,7 @@ export function useEditActions(
   slice: ContractsSlice,
   t: T,
   announce: (text: string, action?: AnnouncementAction) => void,
+  historyHeld?: () => boolean,
 ): EditActions {
   const [joinedId, setJoinedId] = useState<string | null>(null);
   const state = () => store.getState();
@@ -67,7 +68,12 @@ export function useEditActions(
     if (slice.queue === null || contracts.kind !== 'ready') return 0;
     return sizeIn(queueMessages(schema, contracts.doc, slice.queue.id), edgeId, contractId);
   };
-  const undo = (): AnnouncementAction => ({ label: t('undo'), run: () => state().undo() });
+  const undo = (): AnnouncementAction => ({
+    label: t('undo'),
+    run: () => {
+      if (!historyHeld?.()) state().undo();
+    },
+  });
   const announceMerged = (grew: number) => announce(t('queue.merged', { count: grew }), undo());
 
   /** Команда над сообщением очереди; рост группы - слияние (SSD-532). */

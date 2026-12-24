@@ -41,6 +41,8 @@ export interface ContractsBranchProps {
   onSelectionChange(next: ContractSelection): void;
   /** FR-06: back to the schema. */
   onExit(): void;
+  /** True while a reversal waits for the contracts: the history stays still. Asked at the moment of the call. */
+  reversalHeld?(): boolean;
 }
 
 /** The number the status bar shows: the contracts of the selection, the messages of a queue or of a chain; null while there is nothing to count. */
@@ -129,6 +131,7 @@ export function ContractsBranch(props: ContractsBranchProps) {
         onRetry={() => void contracts.retry()}
         onStartOver={contracts.startOver}
         schemaNameOf={schemaNameOf}
+        historyHeld={props.reversalHeld}
         renderFrame={renderFrame}
       />
     </Suspense>
@@ -142,6 +145,7 @@ function ContractsFrame({
   onToggleAutosave,
   selection,
   parts,
+  reversalHeld,
 }: ContractsBranchProps & { parts: ContractsFrameParts }) {
   const { t } = useTranslation();
   const { openSettings } = useAppContext();
@@ -162,11 +166,13 @@ function ContractsFrame({
 
   const undo = () => {
     const state = store.getState();
-    if (!busy && state.canUndo && scopeIn(state.undoScope, edges)) state.undo();
+    if (busy || reversalHeld?.()) return;
+    if (state.canUndo && scopeIn(state.undoScope, edges)) state.undo();
   };
   const redo = () => {
     const state = store.getState();
-    if (!busy && state.canRedo && scopeIn(state.redoScope, edges)) state.redo();
+    if (busy || reversalHeld?.()) return;
+    if (state.canRedo && scopeIn(state.redoScope, edges)) state.redo();
   };
   const save = () => void persistence.save();
   // the sheet's keys (zoom, select all) are not here: they are left to the system

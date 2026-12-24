@@ -13,6 +13,27 @@ import { addNodeCommand } from './add-node';
 import type { Notice } from './errors';
 import type { EditorSession, Session } from './use-editor-session';
 
+/**
+ * The wait of a reversal for the contracts, one for the session: it lives above the views, so it outlasts the
+ * sheet that started it. `isHeld` is the guard (current at the call); `pending` is what the screen draws.
+ */
+export interface ReversalGate {
+  pending: boolean;
+  isHeld(): boolean;
+  hold(next: boolean): void;
+}
+
+export function useReversalGate(): ReversalGate {
+  const held = useRef(false);
+  const [pending, setPending] = useState(false);
+  const isHeld = useCallback(() => held.current, []);
+  const hold = useCallback((next: boolean) => {
+    held.current = next;
+    setPending(next);
+  }, []);
+  return { pending, isHeld, hold };
+}
+
 export interface SessionCommandsInput {
   session: Session;
   /** A switch of the sheet is under way: no history moves meanwhile. */
@@ -23,6 +44,8 @@ export interface SessionCommandsInput {
   sheetRef: RefObject<HTMLElement | null>;
   /** The corner of a node of a type centred on a point of the sheet, kept out from under the stamp. */
   cornerAt: (center: Point, typeKey: string) => Point;
+  /** The gate of the session; without one the hook keeps its own, which lasts only as long as the hook. */
+  reversal?: ReversalGate;
 }
 
 /**
@@ -36,6 +59,7 @@ export function useSessionCommands({
   canvas,
   sheetRef,
   cornerAt,
+  reversal,
 }: SessionCommandsInput) {
   const { store, persistence } = session;
   const dispatch = useEditor((state) => state.dispatch);
@@ -55,10 +79,9 @@ export function useSessionCommands({
   );
 
   // The reversal waits for the contracts: the whole screen is busy with it, whichever edge is selected.
-  // The ref is the guard (it is current at once); the state is what the screen draws.
   // A result after the sheet is gone is not told.
-  const reversing = useRef(false);
-  const [reversePending, setReversePending] = useState(false);
+  const ownGate = useReversalGate();
+  const { pending: reversePending, isHeld, hold } = reversal ?? ownGate;
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -71,12 +94,12 @@ export function useSessionCommands({
   // A reversal that waits for the contracts keeps the history still, as a switch of the sheet does.
   // Whether the step was made, so that the caller does not announce one that was not.
   const undo = () => {
-    if (busy || reversing.current) return false;
+    if (busy || isHeld()) return false;
     store.getState().undo();
     return true;
   };
   const redo = () => {
-    if (busy || reversing.current) return false;
+    if (busy || isHeld()) return false;
     store.getState().redo();
     return true;
   };
@@ -120,7 +143,7 @@ export function useSessionCommands({
    */
   const reverseEdge = useCallback(
     (id: string): Promise<void> | undefined => {
-      if (reversing.current) return undefined;
+      if (isHeld()) return undefined;
       const step = (phase: ContractsPhase) => {
         const refusal = reversalRefusal(store.getState().dispatch, phase, id);
         if (refusal !== null) {
@@ -138,8 +161,7 @@ export function useSessionCommands({
         step(phase);
         return undefined;
       }
-      reversing.current = true;
-      setReversePending(true);
+      hold(true);
       return session.contracts
         .withContracts(step)
         .then((done) => {
@@ -151,12 +173,9 @@ export function useSessionCommands({
             });
           }
         })
-        .finally(() => {
-          reversing.current = false;
-          if (mounted.current) setReversePending(false);
-        });
+        .finally(() => hold(false));
     },
-    [store, session.contracts, report],
+    [store, session.contracts, report, isHeld, hold],
   );
   const resetBends = useCallback(
     (id: string) => void send({ type: 'setEdgeWaypoints', id, waypoints: [] }),

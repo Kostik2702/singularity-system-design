@@ -31,7 +31,7 @@ import { FrameAlerts } from './frame-alerts';
 import { LeftColumn } from './left-column';
 import { useEditorShortcuts } from './shortcuts';
 import type { EditorSession, Session } from './use-editor-session';
-import { useSessionCommands } from './use-session-commands';
+import { useReversalGate, useSessionCommands, type ReversalGate } from './use-session-commands';
 import { ViewBoundary } from './view-boundary';
 
 // The code of the contracts view (frame, strings, view itself) is loaded at the first entry (FR-125).
@@ -105,6 +105,8 @@ function ViewSwitch(props: SessionViewProps) {
     returns: 0,
   });
   const { view } = state;
+  // above both views: the sheet is taken down under the contracts view while a reversal may still wait
+  const reversal = useReversalGate();
   const current = useRef<EditorView>(view);
   const entering = useRef(false);
 
@@ -175,6 +177,7 @@ function ViewSwitch(props: SessionViewProps) {
               initialViewport={state.returnViewport ?? undefined}
               returns={state.returns}
               onEnterContracts={enter}
+              reversal={reversal}
             />
           </CanvasProvider>
         </div>
@@ -187,6 +190,7 @@ function ViewSwitch(props: SessionViewProps) {
               selection={view.selection}
               onSelectionChange={select}
               onExit={exit}
+              reversalHeld={reversal.isHeld}
             />
           </Suspense>
         </ViewBoundary>
@@ -245,6 +249,7 @@ interface SchemaBranchProps extends SessionViewProps {
   initialViewport: Viewport | undefined;
   returns: number;
   onEnterContracts(selection: ContractSelection, viewport: Viewport): void;
+  reversal: ReversalGate;
 }
 
 function SchemaBranch({
@@ -256,6 +261,7 @@ function SchemaBranch({
   initialViewport,
   returns,
   onEnterContracts,
+  reversal,
 }: SchemaBranchProps) {
   const { t } = useTranslation();
   const { openSettings } = useAppContext();
@@ -280,7 +286,15 @@ function SchemaBranch({
   // The name in the project list is the current one: a rename does not touch the editor's copy.
   const schemaName = schemas[entryIndex]?.name ?? sheetName;
 
-  const commands = useSessionCommands({ session, busy, report, canvas, sheetRef, cornerAt });
+  const commands = useSessionCommands({
+    session,
+    busy,
+    report,
+    canvas,
+    sheetRef,
+    cornerAt,
+    reversal,
+  });
   const selectAll = useCallback(() => {
     // while the sheet is being switched the store is the old one's: nothing to select there
     if (busy) return;

@@ -104,6 +104,36 @@ async function open() {
     </AppContextProvider>,
   );
   await screen.findByTestId('title-block');
+  const cPath = storage.join(project.dir, contractsFileOf(project.manifest.schemas[0]!.file));
+  return { storage, cPath };
+}
+
+const isC = (path: string) => path.endsWith('.contracts.json');
+const reverseButton = () => screen.getByTestId('inspector-reverse');
+const sheetUp = () => document.querySelector('.react-flow') !== null;
+const nameOfA = () => probe.store!.getState().schema.nodes.find((n) => n.id === 'a')!.name;
+const fromOfE1 = () => probe.store!.getState().schema.edges.find((e) => e.id === 'e1')!.from.node;
+const pressUndo = () => fireEvent.keyDown(document, { key: 'z', code: 'KeyZ', ctrlKey: true });
+const pressRedo = () =>
+  fireEvent.keyDown(document, { key: 'Z', code: 'KeyZ', ctrlKey: true, shiftKey: true });
+
+/** A step of the schema in the history, then "Reverse" on e1 with the read of the contracts parked. */
+async function reverseWithReadParked() {
+  const world = await open();
+  act(() => {
+    probe.store!.getState().dispatch({ type: 'updateNode', id: 'a', patch: { name: 'Z' } });
+  });
+  const held = world.storage.hold('readText', isC);
+  fireEvent.click(screen.getByTestId('pick-e1'));
+  fireEvent.click(reverseButton());
+  await held.reached;
+  return { ...world, held };
+}
+
+async function enterContracts() {
+  fireEvent.click(screen.getByTestId('contracts-entry'));
+  await waitFor(() => expect(screen.queryByTestId('contracts-pending')).not.toBeNull());
+  await waitFor(() => expect(sheetUp()).toBe(false));
 }
 
 /** Reverses the edge in the contracts view (the contracts are read there), then goes back to the schema view. */
@@ -146,5 +176,76 @@ describe('SessionView: undo and redo of the reversal of an edge (FR-85)', () => 
     fireEvent.click(screen.getByTestId('btn-undo'));
     expect(probe.store!.getState().canUndo).toBe(false);
     expect(status()).toBe('');
+  });
+});
+
+describe('SessionView: the history stays still while a reversal waits for the contracts (SSD-753)', () => {
+  it('contracts view: keys and buttons move nothing; the reversal is the top step after the read', async () => {
+    const { storage, cPath, held } = await reverseWithReadParked();
+    const before = await storage.readText(cPath);
+    await enterContracts();
+    const schema = probe.store!.getState().schema;
+
+    pressUndo();
+    pressRedo();
+    fireEvent.click(screen.getByTestId('btn-undo'));
+    fireEvent.click(screen.getByTestId('btn-redo'));
+    expect(probe.store!.getState().schema).toBe(schema);
+    expect(probe.store!.getState().canUndo).toBe(true);
+    expect(probe.store!.getState().canRedo).toBe(false);
+    expect(await storage.readText(cPath)).toBe(before);
+
+    await act(async () => held.release());
+    await waitFor(() => expect(fromOfE1()).toBe('b'));
+    expect(probe.store!.getState().undoScope).toEqual({ kind: 'reversal', edges: ['e1'] });
+    expect(nameOfA()).toBe('Z');
+  });
+
+  it('back on the schema during the read: the button is busy, no second reversal, undo does nothing', async () => {
+    const { storage, held } = await reverseWithReadParked();
+    await enterContracts();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(sheetUp()).toBe(true));
+
+    expect(reverseButton().getAttribute('aria-busy')).toBe('true');
+    expect(reverseButton().getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(reverseButton());
+    pressUndo();
+    fireEvent.click(screen.getByTestId('btn-undo'));
+    expect(nameOfA()).toBe('Z');
+    expect(probe.store!.getState().canRedo).toBe(false);
+    expect(status()).toBe('');
+
+    await act(async () => held.release());
+    await waitFor(() => expect(reverseButton().getAttribute('aria-busy')).toBeNull());
+    expect(reverseButton().getAttribute('aria-disabled')).toBeNull();
+    expect(fromOfE1()).toBe('b');
+    expect(storage.log.filter((c) => c.op === 'readText' && isC(c.path))).toHaveLength(1);
+    // one reversal on top of the step of the schema
+    fireEvent.click(screen.getByTestId('btn-undo'));
+    expect(fromOfE1()).toBe('a');
+    fireEvent.click(screen.getByTestId('btn-undo'));
+    expect(nameOfA()).toBe('A');
+    expect(probe.store!.getState().canUndo).toBe(false);
+  });
+
+  // why no step of the contracts can be undone in the view during a wait: such a step keeps the document held
+  it('a step of the contracts in the history keeps the document: the reversal does not wait', async () => {
+    const { storage } = await open();
+    fireEvent.click(screen.getByTestId('pick-e1'));
+    fireEvent.click(screen.getByTestId('contracts-entry'));
+    await waitFor(() => expect(probe.store!.getState().contracts.kind).toBe('ready'));
+    await waitFor(() => expect(sheetUp()).toBe(false));
+    act(() => {
+      probe.store!.getState().dispatch({ type: 'removeContract', edgeId: 'e1', contractId: 'c1' });
+    });
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(sheetUp()).toBe(true));
+    expect(probe.store!.getState().contracts.kind).toBe('ready');
+    const reads = storage.log.length;
+    fireEvent.click(reverseButton());
+    expect(reverseButton().getAttribute('aria-busy')).toBeNull();
+    expect(fromOfE1()).toBe('b');
+    expect(storage.log.slice(reads).filter((c) => c.op === 'readText' && isC(c.path))).toEqual([]);
   });
 });
