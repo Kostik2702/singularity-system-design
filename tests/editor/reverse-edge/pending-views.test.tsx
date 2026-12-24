@@ -60,7 +60,11 @@ vi.mock('../../../src/editor', async (importOriginal) => {
 });
 
 type With = (run: (phase: never) => unknown) => Promise<unknown>;
-const loader: { override: With | null } = { override: null };
+// `last`: the promise of the latest wait of a reversal, as the screen got it
+const loader: { override: With | null; last: Promise<unknown> | null } = {
+  override: null,
+  last: null,
+};
 vi.mock('../../../src/features/editor/screen/lazy-session-contracts', async (importOriginal) => {
   const original =
     await importOriginal<
@@ -72,7 +76,7 @@ vi.mock('../../../src/features/editor/screen/lazy-session-contracts', async (imp
       const parts = original.createLazySessionContracts(o);
       const real = parts.contracts.withContracts;
       parts.contracts.withContracts = ((run: never) =>
-        loader.override ? loader.override(run) : real(run)) as never;
+        (loader.last = loader.override ? loader.override(run) : real(run))) as never;
       return parts;
     },
   };
@@ -83,6 +87,7 @@ let errors: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
   probe.store = null;
   loader.override = null;
+  loader.last = null;
   errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
 afterEach(() => {
@@ -202,6 +207,13 @@ const FREE = [null, null];
 const BUSY = ['true', 'true'];
 const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 30))));
 const text = () => document.body.textContent ?? '';
+/** The wait of that reversal is over: what must not happen after it is looked at only then. */
+async function waitOver(wait: Promise<unknown>) {
+  let over = false;
+  const done = () => void (over = true);
+  void wait.then(done, done);
+  await waitFor(() => expect(over, 'the wait of the reversal is over').toBe(true));
+}
 const reads = (s: ScriptedStorage) =>
   s.log.filter((c) => c.op === 'readText' && isC(c.path)).length;
 const setName = (name: string) =>
@@ -380,6 +392,7 @@ describe('SessionView: the schema is switched or the screen is unmounted during 
     [true, true],
   ])('strict=%s, trip=%s: switch during the wait', async (strict, trip) => {
     const { storage, cPath, held } = await reverseWithReadParked(strict);
+    const wait = loader.last!;
     const c = await storage.inner.readText(cPath);
     if (trip) {
       await enterContracts();
@@ -395,6 +408,7 @@ describe('SessionView: the schema is switched or the screen is unmounted during 
     pressUndo();
     expect(nameOfA()).toBe('BA');
     await act(async () => held.release());
+    await waitOver(wait);
     await settle();
     expect(fromOfE1()).toBe('a');
     expect(busy()).toEqual(FREE);

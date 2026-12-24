@@ -64,7 +64,11 @@ vi.mock('../../../src/editor', async (importOriginal) => {
 });
 
 type With = (run: (phase: never) => unknown) => Promise<unknown>;
-const loader: { override: With | null } = { override: null };
+// `last`: the promise of the latest wait of a reversal, as the screen got it
+const loader: { override: With | null; last: Promise<unknown> | null } = {
+  override: null,
+  last: null,
+};
 vi.mock('../../../src/features/editor/screen/lazy-session-contracts', async (importOriginal) => {
   const original =
     await importOriginal<
@@ -76,7 +80,7 @@ vi.mock('../../../src/features/editor/screen/lazy-session-contracts', async (imp
       const parts = original.createLazySessionContracts(o);
       const real = parts.contracts.withContracts;
       parts.contracts.withContracts = ((run: never) =>
-        loader.override ? loader.override(run) : real(run)) as never;
+        (loader.last = loader.override ? loader.override(run) : real(run))) as never;
       return parts;
     },
   };
@@ -104,6 +108,7 @@ beforeEach(() => {
   probe.store = null;
   probe.hold = null;
   loader.override = null;
+  loader.last = null;
   errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
 afterEach(() => {
@@ -210,6 +215,13 @@ const pressUndo = () => fireEvent.keyDown(document, { key: 'z', code: 'KeyZ', ct
 const pressRedo = () =>
   fireEvent.keyDown(document, { key: 'Z', code: 'KeyZ', ctrlKey: true, shiftKey: true });
 const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 30))));
+/** The wait of that reversal is over: what must not happen after it is looked at only then. */
+async function waitOver(wait: Promise<unknown>) {
+  let over = false;
+  const done = () => void (over = true);
+  void wait.then(done, done);
+  await waitFor(() => expect(over, 'the wait of the reversal is over').toBe(true));
+}
 
 /** Two renames (of two nodes: renames of one node in a row are one step), then one undo: a step each way. */
 function stepEachWay() {
@@ -441,10 +453,11 @@ describe('S-8: any outcome gives the buttons back to the history', () => {
       // the button is not only drawn as available
       fireEvent.click(undo());
       expect([nameOfA(), fromOfE1()]).toEqual(outcome === 'done' ? ['Y', 'a'] : ['A', 'a']);
+      const due = outcome === 'exception' ? ['boom'] : [];
+      // the exception that is due is an event; that there is nothing else is looked at after the pause
+      await waitFor(() => expect(thrown).toHaveLength(due.length));
       await settle();
-      expect(thrown.map((e) => (e as Error).message)).toEqual(
-        outcome === 'exception' ? ['boom'] : [],
-      );
+      expect(thrown.map((e) => (e as Error).message)).toEqual(due);
     } finally {
       process.off('unhandledRejection', onThrown);
     }
@@ -456,6 +469,7 @@ describe('S-10: another schema does not inherit the wait', () => {
     const world = await open();
     setName('Z');
     const held = await reverseParked(world);
+    const wait = loader.last!;
     expect(states()).toEqual(['held', 'off']);
     fireEvent.click(screen.getByText('Beta'));
     await waitFor(() => expect(nameOfA()).toBe('BA'));
@@ -464,6 +478,7 @@ describe('S-10: another schema does not inherit the wait', () => {
     expect(states()).toEqual(['on', 'off']);
     const log = record(undo());
     await act(async () => held.release());
+    await waitOver(wait);
     await settle();
     log.stop();
     expect(log.changed).toEqual([]);
@@ -509,6 +524,7 @@ describe('S-11: nothing to wait for', () => {
     const held = await reverseParked(world);
     await act(async () => held.release());
     await waitFor(() => expect(fromOfE1()).toBe('b'));
+    await waitFor(() => expect(undo().getAttribute('aria-disabled')).toBeNull());
     await settle();
     log.stop();
     expect(log.changed.filter((a) => a === 'aria-disabled')).toHaveLength(2);

@@ -145,9 +145,12 @@ it('SessionView: the chunk of the contracts fails while the user enters the view
   pressRedo();
   expect(nameOfA()).toBe('Z');
   await act(async () => go());
+  await waitFor(() => {
+    expect(text()).toMatch(/Изменение не применено/);
+    expect(reverseButton().getAttribute('aria-busy')).toBeNull();
+  });
+  // nothing was applied: a late application still has the pause to show itself
   await act(async () => void (await new Promise((r) => setTimeout(r, 100))));
-  expect(text()).toMatch(/Изменение не применено/);
-  expect(reverseButton().getAttribute('aria-busy')).toBeNull();
   expect(fromOfE1()).toBe('a');
   chunk.fail = false;
   fireEvent.click(reverseButton());
