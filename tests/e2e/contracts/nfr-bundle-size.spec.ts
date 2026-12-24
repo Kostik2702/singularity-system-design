@@ -7,13 +7,12 @@
 // node_modules этого дерева: package.json и package-lock.json между cab63e5 и HEAD отличаются только строкой
 // скрипта check:size. Размер gzip берётся из отчёта самой сборки, как в scripts/check-index-size.mjs (1 КБ = 1000 Б).
 // Запуск: обе сборки отдаются странице перехватом запросов (без сервера и порта), холодный старт до кнопки
-// «Создать проект» (окно со списком проектов) по очереди база/после, медианы.
+// «Создать проект» (окно со списком проектов) по очереди база/после, усечённые средние (`typical`).
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, symlinkSync } from 'node:fs';
 import { basename, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Browser } from '@playwright/test';
-import { median, pooledMedian } from './support/nfr';
 
 const ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 /** Откуда брать базу `git archive`: по умолчанию это же дерево; частная копия без .git задаёт репозиторий. */
@@ -22,7 +21,11 @@ const BEFORE_EPIC = 'cab63e5';
 /** Порог index из scripts/check-index-size.mjs (решение владельца 19.12.2026, SSD-589). */
 const INDEX_LIMIT_KB = 328.57;
 const STARTUP = 1.03;
-const RUNS = 9;
+/**
+ * Замеров на сторону в серии (SSD-784). При девяти две одинаковые сборки давали бы красный примерно в каждом пятом
+ * прогоне (бутстреп по замерам CI 51620741609), при ста с `typical` — меньше чем в одном из ста.
+ */
+const RUNS = 100;
 
 type Built = { dir: string; entry: string; rawKb: number; gzipKb: number };
 
@@ -116,6 +119,17 @@ async function coldStart(browser: Browser, b: Built): Promise<number> {
   return ms;
 }
 
+/**
+ * Усечённое среднее: без десятой части самых быстрых и самых медленных замеров. Медиана здесь не годится: замеры одной
+ * сборки ложатся в две кучки (около 73 и 82 мс), и медиана прыгает между ними. Замедление только части запусков
+ * усечение не прячет, если их больше десятой доли (SSD-784).
+ */
+function typical(values: number[]): number {
+  const cut = Math.floor(values.length / 10);
+  const kept = [...values].sort((x, y) => x - y).slice(cut, values.length - cut);
+  return kept.reduce((sum, x) => sum + x, 0) / kept.length;
+}
+
 test('NFR-07 запуск после эпика ≤ 103 % запуска до эпика (холодный старт в Chromium)', async ({
   browser,
 }) => {
@@ -135,11 +149,11 @@ test('NFR-07 запуск после эпика ≤ 103 % запуска до э
   };
   const first = await series();
   console.log(
-    `NFR-07 startup series=1 before=[${first.a.map(Math.round).join(', ')}] after=[${first.b.map(Math.round).join(', ')}] median ${Math.round(median(first.a))} / ${Math.round(median(first.b))}`,
+    `NFR-07 startup series=1 before=[${first.a.map(Math.round).join(', ')}] after=[${first.b.map(Math.round).join(', ')}] typical ${Math.round(typical(first.a))} / ${Math.round(typical(first.b))}`,
   );
-  if (median(first.b) <= STARTUP * median(first.a)) {
-    expect(median(first.b), 'NFR-07: холодный старт').toBeLessThanOrEqual(
-      STARTUP * median(first.a),
+  if (typical(first.b) <= STARTUP * typical(first.a)) {
+    expect(typical(first.b), 'NFR-07: холодный старт').toBeLessThanOrEqual(
+      STARTUP * typical(first.a),
     );
     return;
   }
@@ -147,9 +161,7 @@ test('NFR-07 запуск после эпика ≤ 103 % запуска до э
   const a = [...first.a, ...second.a];
   const b = [...first.b, ...second.b];
   console.log(
-    `NFR-07 startup series=2 before=[${second.a.map(Math.round).join(', ')}] after=[${second.b.map(Math.round).join(', ')}] pooled ${Math.round(pooledMedian(a))} / ${Math.round(pooledMedian(b))}`,
+    `NFR-07 startup series=2 before=[${second.a.map(Math.round).join(', ')}] after=[${second.b.map(Math.round).join(', ')}] pooled ${Math.round(typical(a))} / ${Math.round(typical(b))}`,
   );
-  expect(pooledMedian(b), 'NFR-07: холодный старт, две серии').toBeLessThanOrEqual(
-    STARTUP * pooledMedian(a),
-  );
+  expect(typical(b), 'NFR-07: холодный старт, две серии').toBeLessThanOrEqual(STARTUP * typical(a));
 });
