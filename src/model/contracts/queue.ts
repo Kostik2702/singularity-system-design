@@ -182,8 +182,12 @@ export function queueMembers(
 /**
  * Groups of the members: one key, equal shared content. Content is compared only inside a key that repeats.
  * A member without a name is a group of one copy: its bucket is its own.
+ * The copies of a group are the `copy` objects of the members.
  */
-function groupMembers(queueId: string, members: readonly QueueMember[]): QueueMessageGroup[] {
+export function groupMembers(
+  queueId: string,
+  members: readonly QueueMember[],
+): QueueMessageGroup[] {
   const byKey = new Map<string, QueueMember[]>();
   for (const [i, m] of members.entries()) {
     const k = isNamed(m.name) ? JSON.stringify([m.channel, m.name]) : JSON.stringify(['', i]);

@@ -19,7 +19,9 @@ export {
 export {
   directionFor,
   duplicateMessageIds,
+  groupMembers,
   queueEndOf,
+  queueMembers,
   queueMessages,
   queueRole,
   QUEUE_OWN_KEYS,

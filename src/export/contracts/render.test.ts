@@ -386,3 +386,50 @@ describe('queues (FR-106)', () => {
     expect(anchors(run(EDGES, DOC))).toEqual(['msg-n_q-a']);
   });
 });
+
+describe('SSD-718: a contract id that repeats on one edge', () => {
+  const OUT = edge('e_o', 'async', 'n_order', 'n_q');
+  const msg = (id: string, name: string, extra: Record<string, unknown> = {}) => ({
+    id,
+    form: 'async',
+    name,
+    channel: 'orders',
+    direction: 'forward',
+    payload: [{ id: 'f', name: `field${name}`, type: 'string' }],
+    ...extra,
+  });
+
+  it('x, y, x: each message has its own heading and content, each link leads to it', () => {
+    const out = run([OUT], { e_o: [msg('x', 'One'), msg('y', 'Two'), msg('x', 'Three')] });
+    const sections = out.split('#### <a id="').slice(1);
+    expect(sections).toHaveLength(3);
+    const ids = sections.map((s) => s.slice(0, s.indexOf('"')));
+    expect(new Set(ids).size).toBe(3);
+    for (const name of ['One', 'Two', 'Three']) {
+      const own = sections.filter((s) => s.includes(`</a>${name} @ orders`));
+      expect(own).toHaveLength(1);
+      expect(own[0]).toContain(`field${name}`);
+      expect(own[0]!.match(/field[A-Z]/g)).toHaveLength(1);
+      const id = own[0]!.slice(0, own[0]!.indexOf('"'));
+      expect(out).toContain(`- публикует [\`${name}\` @ \`orders\`](#${id})`);
+    }
+  });
+
+  it('a contract of another form with the id of a queue message is shown as itself', () => {
+    const http = (path: string) => ({ id: 'x', form: 'http', method: 'GET', path });
+    const out = run([OUT], { e_o: [http('/before'), msg('x', 'One'), http('/after')] });
+    expect(out).toContain('#### GET /before (форма HTTP)');
+    expect(out).toContain('#### GET /after (форма HTTP)');
+    expect(out.match(/\]\(#msg-/g)).toHaveLength(1);
+  });
+
+  it('copies of one group with one id keep their own roles', () => {
+    const out = run([OUT], {
+      e_o: [msg('x', 'One'), msg('x', 'One', { direction: 'backward' })],
+    });
+    expect(out.match(/<a id="msg-/g)).toHaveLength(1);
+    expect(out).toContain(
+      '- публикует [`One` @ `orders`](#msg-n_q-x)\n- читает [`One` @ `orders`](#msg-n_q-x)',
+    );
+  });
+});

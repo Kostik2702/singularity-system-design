@@ -1,6 +1,7 @@
 import {
   contractsOf,
-  queueMessages,
+  groupMembers,
+  queueMembers,
   type Contract,
   type ContractsFile,
   type EdgeEndKey,
@@ -8,7 +9,7 @@ import {
   type QueueMessageGroup,
   type QueueRole,
 } from '../../model/contracts';
-import { describeContract, readContract, readEdgeContracts } from '../../model/contracts/forms';
+import { describeContract, readContract } from '../../model/contracts/forms';
 import type { ContractDescription } from '../../model/contracts/forms';
 import type { ContractRead } from '../../model/contracts/forms';
 import { edgeArrow, getEdgeType } from '../../model/registry';
@@ -37,13 +38,6 @@ interface Member {
   group: QueueMessageGroup;
   copy: QueueCopy;
 }
-
-const keyOf = (edgeId: string, contractId: string): string => `${edgeId}\u0000${contractId}`;
-
-const idOf = (raw: unknown): string | undefined =>
-  typeof raw === 'object' && raw !== null && typeof (raw as { id?: unknown }).id === 'string'
-    ? (raw as { id: string }).id
-    : undefined;
 
 const mark = (value: string): string => ` (${value})`;
 
@@ -136,11 +130,10 @@ export function createContractsMarkdown(
     edge: SchemaEdge,
     doc: ContractsFile,
     names: ReadonlyMap<string, string>,
-    members: ReadonlyMap<string, Member>,
+    members: ReadonlyMap<unknown, Member>,
   ): Blocks {
     const raws = contractsOf(doc, edge.id);
     if (raws.length === 0) return [];
-    const reads = readEdgeContracts(doc, edge.id);
     const def = getEdgeType(edge.type);
     const arrow = edgeArrow(edge.type);
     const name = inline(edge.name ?? '');
@@ -155,9 +148,10 @@ export function createContractsMarkdown(
       if (list.length > 0) blocks.push(list);
       list = [];
     };
-    reads.forEach((read, i) => {
-      const id = idOf(raws[i]);
-      const member = id === undefined ? undefined : members.get(keyOf(edge.id, id));
+    // Each record is read on its own: readEdgeContracts hides the content of a repeated id.
+    raws.forEach((raw) => {
+      const read = readContract(raw);
+      const member = members.get(raw);
       if (member === undefined) {
         flush();
         blocks.push(...contract(read, edge, ctx));
@@ -179,39 +173,29 @@ export function createContractsMarkdown(
     return blocks;
   }
 
-  function sampleOf(doc: ContractsFile, group: QueueMessageGroup): ContractRead | null {
-    const raw = contractsOf(doc, group.sample.edgeId).find(
-      (r) => idOf(r) === group.sample.contractId,
-    );
-    return raw === undefined ? null : readContract(raw);
-  }
-
   function queueSection(
     schema: SchemaFile,
-    doc: ContractsFile,
     names: ReadonlyMap<string, string>,
     queueId: string,
     groups: readonly QueueMessageGroup[],
+    samples: ReadonlyMap<QueueMessageGroup, unknown>,
     anchors: ReadonlyMap<QueueMessageGroup, string>,
   ): Blocks {
     const blocks: Blocks = [[`### ${labels.queue} ${nameOf(names, queueId)}`]];
     for (const group of groups) {
-      const read = sampleOf(doc, group);
+      const read = readContract(samples.get(group));
       const edgeType = schema.edges.find((e) => e.id === group.sample.edgeId)?.type ?? '';
-      const d = read === null ? null : describeContract(read, edgeType);
+      const d = describeContract(read, edgeType);
       const unnamed = group.key.name.trim() === '';
-      const title = d === null || unnamed ? labels.unnamedMessage : (d.title ?? labels.untitled);
-      const flags =
-        d === null
-          ? ''
-          : d.flags.unknownForm
-            ? mark(labels.unknownForm)
-            : d.flags.incomplete
-              ? mark(labels.incomplete)
-              : '';
+      const title = unnamed ? labels.unnamedMessage : (d.title ?? labels.untitled);
+      const flags = d.flags.unknownForm
+        ? mark(labels.unknownForm)
+        : d.flags.incomplete
+          ? mark(labels.incomplete)
+          : '';
       const conflict = group.conflict ? mark(labels.conflict) : '';
       blocks.push([`#### <a id="${anchors.get(group)}"></a>${inline(title)}${flags}${conflict}`]);
-      if (d !== null && d.signature !== '' && d.signature !== title) {
+      if (d.signature !== '' && d.signature !== title) {
         blocks.push([`**${labels.signature}:** ${codeSpan(d.signature)}`]);
       }
       const people = (role: QueueRole): string =>
@@ -227,7 +211,7 @@ export function createContractsMarkdown(
         const list = people(role);
         if (list !== '') blocks.push([`**${heading}:** ${list}`]);
       }
-      if (read !== null && read.known && read.contract.form === 'async') {
+      if (read.known && read.contract.form === 'async') {
         const c = read.contract;
         const edge = schema.edges.find((e) => e.id === group.sample.edgeId);
         const ctx: PartsContext = {
@@ -245,21 +229,28 @@ export function createContractsMarkdown(
   return {
     render(schema, doc, names) {
       const queueIds = schema.nodes.filter((n) => n.type === 'queue').map((n) => n.id);
-      // One queueMessages per queue; group sizes come from it, never from a call per copy.
-      const byQueue = new Map(queueIds.map((id) => [id, queueMessages(schema, doc, id)] as const));
-      const members = new Map<string, Member>();
+      // Keyed by the record itself, not by its id: an id may repeat on one edge.
+      const members = new Map<unknown, Member>();
+      const samples = new Map<QueueMessageGroup, unknown>();
       // Document order; a repeated anchor (an id joined through '-', a duplicate contract id) gets -2, -3, ...
       const used = new Set<string>();
       const anchors = new Map<QueueMessageGroup, string>();
-      for (const [queueId, groups] of byQueue) {
+      const byQueue = new Map<string, readonly QueueMessageGroup[]>();
+      for (const queueId of queueIds) {
+        // One grouping per queue; group sizes come from it, never from a call per copy.
+        const queued = queueMembers(schema, doc, queueId);
+        const rawOf = new Map(queued.map((m) => [m.copy, m.raw] as const));
+        const groups = groupMembers(queueId, queued);
+        byQueue.set(queueId, groups);
         for (const group of groups) {
           const base = anchorId(queueId, group.sample.contractId);
           let anchor = base;
           for (let k = 2; used.has(anchor); k++) anchor = `${base}-${k}`;
           used.add(anchor);
           anchors.set(group, anchor);
+          samples.set(group, rawOf.get(group.copies[0]!));
           for (const copy of group.copies) {
-            members.set(keyOf(copy.edgeId, copy.contractId), { queueId, anchor, group, copy });
+            members.set(rawOf.get(copy), { queueId, anchor, group, copy });
           }
         }
       }
@@ -267,7 +258,7 @@ export function createContractsMarkdown(
       for (const edge of schema.edges) body.push(...edgeSection(edge, doc, names, members));
       for (const [queueId, groups] of byQueue) {
         if (groups.length > 0)
-          body.push(...queueSection(schema, doc, names, queueId, groups, anchors));
+          body.push(...queueSection(schema, names, queueId, groups, samples, anchors));
       }
       return body.length === 0 ? [] : [[`## ${labels.section}`], ...body];
     },
