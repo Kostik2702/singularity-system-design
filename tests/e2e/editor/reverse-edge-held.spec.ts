@@ -115,14 +115,20 @@ test.describe('SSD-770: кнопки истории, пока разворот �
       };
       await reverseSlowly(page, 3000);
       await expectHeld(el);
+      // после КАЖДОГО нажатия: прошедшие «отменить» и «повторить» гасят друг друга, и проверка в конце это не видит
+      const expectStill = async () => {
+        await expect(nodeByName(page, 'Pay')).toHaveCount(1);
+        await expect(nodeByName(page, 'Auth Service')).toHaveCount(1);
+        await expect(edgeLabelOf(page)).toHaveAttribute('aria-label', FORWARD);
+        await expect(page.getByRole('alert')).toHaveCount(0);
+        await expect(page.getByRole('status').filter({ hasText: /Undone|Redone/ })).toHaveCount(0);
+      };
       await press();
+      await expectStill();
       await page.keyboard.press('ControlOrMeta+z');
+      await expectStill();
       await page.keyboard.press('ControlOrMeta+Shift+z');
-      await expect(nodeByName(page, 'Pay')).toHaveCount(1);
-      await expect(nodeByName(page, 'Auth Service')).toHaveCount(1);
-      await expect(edgeLabelOf(page)).toHaveAttribute('aria-label', FORWARD);
-      await expect(page.getByRole('alert')).toHaveCount(0);
-      await expect(page.getByRole('status').filter({ hasText: /Undone|Redone/ })).toHaveCount(0);
+      await expectStill();
       await expect(reverseBtn(page)).toHaveAttribute('aria-busy', 'true'); // ожидание ещё шло
       await expect(page.getByRole('alert')).toHaveCount(1, { timeout: 20_000 });
       await expectFree(undoBtn(page));

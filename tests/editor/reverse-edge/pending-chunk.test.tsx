@@ -160,6 +160,7 @@ it('SessionView: the chunk of the contracts fails while the user enters the view
   expect(sheetUp()).toBe(true);
   expect(screen.queryByTestId('contracts-pending')).toBeNull();
   pressUndo();
+  expect(nameOfA()).toBe('Z'); // before the redo: an undo that got through would be hidden by it
   pressRedo();
   expect(nameOfA()).toBe('Z');
   await act(async () => go());
