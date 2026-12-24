@@ -10,6 +10,8 @@ const MEASURE = /[\\/](nfr-[^\\/]*|performance)\.spec\.ts$/;
 
 export default defineConfig({
   testDir: 'tests/e2e',
+  // In CI a forgotten `test.only` is an error, not a green run of one test (SSD-826).
+  forbidOnly: !!process.env.CI,
   use: { baseURL: `http://localhost:${PORT}` },
   webServer: {
     command: 'npm run dev:web',

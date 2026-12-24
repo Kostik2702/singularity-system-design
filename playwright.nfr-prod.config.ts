@@ -16,6 +16,8 @@ export default defineConfig({
   outputDir: 'test-results/nfr-prod',
   timeout: 900_000,
   workers: 1,
+  // забытый `test.only` в CI — ошибка, а не зелёный прогон одного теста (SSD-826)
+  forbidOnly: !!process.env.CI,
   // сброс страницы посреди серии — быстрый красный, а не ожидание до таймаута теста (SSD-630)
   use: { baseURL: `http://localhost:${PORT}`, actionTimeout: 30_000, navigationTimeout: 30_000 },
   webServer: {
