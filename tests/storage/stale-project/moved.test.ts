@@ -877,7 +877,8 @@ describe('G-57 the entry of X is gone by the second read: its file says what fol
         expect(await w.markIn(X.id)).toBe('edit');
       } else {
         expect(r).toMatchObject({ ok: false, error: { code } });
-        if (op !== 'rename') expect(r).toMatchObject({ written: false });
+        // SSD-864: what was written lies at the path, whatever became of the schema file
+        if (op !== 'rename') expect(r).toMatchObject({ written: true });
         expect(await w.snap()).toEqual(theirs());
       }
     },
@@ -895,7 +896,7 @@ describe('G-57 the entry of X is gone by the second read: its file says what fol
       );
       const r = await act(one);
       expect(r).toMatchObject({ ok: false, error: { code: 'io', path: w.path('project.json') } });
-      if (op === 'contracts' || op === 'start over') expect(r).toMatchObject({ written: false });
+      if (op === 'contracts' || op === 'start over') expect(r).toMatchObject({ written: true });
       expect(reads(one)).toBe(4);
       expect(await w.snap()).toEqual(theirs());
     },
@@ -936,7 +937,7 @@ describe('G-57 the entry of X is gone by the second read: its file says what fol
       'started over',
       START_OVER,
       undefined,
-      { ok: false, error: { code: 'schema_not_found', schemaLost: true }, written: false },
+      { ok: false, error: { code: 'schema_not_found', schemaLost: true }, written: true },
     ],
   ] as const)(
     'the contracts are %s and lie there, the schema file is gone: they stay, the entry does not come back',

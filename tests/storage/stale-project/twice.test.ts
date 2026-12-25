@@ -29,6 +29,12 @@ const run = (one: Window, op: OpName) =>
         ? one.contracts(X.id, '/edit')
         : one.startOver(X.id);
 
+/** What the operation writes into the contracts file. */
+const SENT: Partial<Record<OpName, string>> = {
+  contracts: text(contractsOf(X.id, '/edit')),
+  'start over': text({ formatVersion: 1, schemaId: X.id, edges: {} }),
+};
+
 const pairOf = (file: string) => [file, contractsFileOf(file)];
 const point = (w: World, id: string, file: string) =>
   w.edit((all) => all.map((e) => (e.id === id ? { ...e, file } : e)));
@@ -242,6 +248,9 @@ async function trial(op: OpName, gone: boolean, steps: readonly Step[]) {
       .filter((c) => /^write/.test(c.op) && c.path !== 'project.json' && !c.path.includes('.bak.'))
       .map((c) => c.path),
   );
+  const lastC = log.findLast(
+    (c) => c.op === 'writeText' && c.path.endsWith('.contracts.json'),
+  )?.path;
   if (r.ok) {
     // a file this operation wrote and left behind
     for (const f of wrote)
@@ -252,14 +261,19 @@ async function trial(op: OpName, gone: boolean, steps: readonly Step[]) {
     for (const [f, content] of Object.entries(then ?? {}))
       if (f !== 'project.json' && ofX(content) && !ofX(after[f]) && !heldByOther(f))
         wrong.push(`refused, but ${f} of X is ${after[f] === undefined ? 'gone' : 'another'}`);
-    if (r.written !== undefined && reads > 2 && r.written)
-      wrong.push('written true after a repeat');
+    if (r.written !== undefined && reads > 2) {
+      // SSD-864: the contracts file project.json names for X now (without an entry, the one written last) has the text
+      const name = mine?.file ?? lastC?.replace('.contracts.json', '.json') ?? '';
+      const there = name.startsWith('schemas/') && after[contractsFileOf(name)] === SENT[op];
+      if (r.written !== there)
+        wrong.push(`written ${r.written} after a repeat, the text is there: ${there}`);
+    }
     if (r.written !== undefined && reads <= 2) {
       const there = [...wrote].some((f) => ofX(after[f]));
       if (r.written !== there) wrong.push(`written ${r.written}, but the file is there: ${there}`);
     }
   }
-  return { wrong, seen: seen.length, ok: r.ok, reads };
+  return { wrong, seen: seen.length, ok: r.ok, reads, written: r.ok ? undefined : r.written };
 }
 
 const STEPS: Step[] = WHEN.flatMap((when) => Object.keys(ACTS).map((act) => ({ when, act })));
@@ -274,6 +288,7 @@ describe('one change in the middle of an operation, then a second one in the mid
   ])('%s, X was deleted before it: %s', async (op, gone) => {
     const bad: string[] = [];
     const tally = { runs: 0, ok: 0, refused: 0, repeated: 0, both: 0 };
+    const answers = { written: 0, 'not written': 0 };
     for (const first of STEPS)
       for (const second of [undefined, ...STEPS]) {
         const steps = second === undefined ? [first] : [first, second];
@@ -282,16 +297,26 @@ describe('one change in the middle of an operation, then a second one in the mid
         tally[t.ok ? 'ok' : 'refused'] += 1;
         if (t.reads > 2) tally.repeated += 1;
         if (t.seen === 2) tally.both += 1;
+        if (t.reads > 2 && t.written !== undefined)
+          answers[t.written ? 'written' : 'not written'] += 1;
         for (const why of t.wrong)
           bad.push(`${steps.map((s) => `${s.when}: ${s.act}`).join(' | ')} => ${why}`);
       }
     expect(bad).toEqual([]);
     // the runs did get to what they are for
     for (const [what, n] of Object.entries(tally)) expect(n, what).toBeGreaterThanOrEqual(15);
+    if (op === 'contracts' || op === 'start over')
+      for (const [what, n] of Object.entries(answers)) expect(n, what).toBeGreaterThanOrEqual(10);
   });
 });
 
 it('control: a run without a change is one write, and the checks see what is wrong', async () => {
   for (const op of OPS)
-    expect(await trial(op, false, [])).toEqual({ wrong: [], seen: 0, ok: true, reads: 2 });
+    expect(await trial(op, false, [])).toEqual({
+      wrong: [],
+      seen: 0,
+      ok: true,
+      reads: 2,
+      written: undefined,
+    });
 });

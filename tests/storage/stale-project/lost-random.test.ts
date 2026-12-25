@@ -7,7 +7,7 @@ import { expect, it } from 'vitest';
 import { contractsFileOf } from '../../../src/storage/projects';
 import type { ContractsBase } from '../../../src/storage/projects';
 import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
-import { Meddler } from './meddler';
+import { Meddler, writtenBy } from './meddler';
 import type { Event } from './meddler';
 import { D, Tap, Window, X, Z, contractsOf, makeWorld, schemaOf, text } from './support';
 import type { RawEntry, World } from './support';
@@ -305,15 +305,14 @@ function judge(
       if (r.written && !there && !touchedAfter(path, w2?.at ?? 0))
         return 'said to be written, not on the disk';
       if (r.written && w2 === undefined) return 'said to be written, never was';
-      if (!r.written && there) {
-        // K-3: `written` is of the repeat, and false when the path changed or the schema file went with the entry. What
-        // was written may still lie there, but never beside a schema of X that stood there all along: that is a half
-        if (r.repeated !== true) return 'the first pass wrote, and said it did not';
-        const schema = path.replace('.contracts.json', '.json');
-        const whole = keysIn(files.get(schema) ?? null).id === X.id;
-        if (whole && !touchedAfter(schema, start - 1))
-          return 'said not to be written, but it lies there';
-        note(whole ? 'left beside a schema put back' : 'left without its schema');
+      if (!r.written && there && r.repeated !== true)
+        return 'the first pass wrote, and said it did not';
+      if (r.repeated) {
+        // SSD-864: after a repeat the answer is what lies on the disk
+        const { is } = writtenBy(events, files, w.dir, X.id, kind === 'contracts');
+        if (is === undefined) note('changed after the last look');
+        else if (r.written !== is) return `written is ${r.written}, the disk says ${is}`;
+        else note(`repeat refused: written ${is}`);
       }
       if (r.repeated) note(`repeat refused: ${r.error!.code}`);
       if ((r.repeated === true) !== (tries.length === 2 || again(mine, manifest)))
@@ -402,9 +401,9 @@ async function run(steps: readonly Step[], counts: Counts): Promise<string | nul
     if (wrong !== null) return `step ${i} (${step.kind}, ${JSON.stringify(r)}): ${wrong}`;
     counts[step.kind] = (counts[step.kind] ?? 0) + 1;
     // the session, by the decisions K-4 and K-12: `ours` after a write, `unsure` after a mismatch, a path given away or a
-    // refused repeat
+    // refused repeat, one that says "written" as well (SSD-864, G-10)
     if (step.kind === 'contracts') {
-      if (r.ok || r.written) {
+      if (r.ok || (r.written && !r.repeated)) {
         base = one.ours(X.id);
         doubted = false;
       } else if (
@@ -461,6 +460,8 @@ it(`${RUNS} random runs keep every rule`, async () => {
     ['copied', 5],
     ['in doubt', 300],
     ['repeat refused: io', 10],
+    ['repeat refused: written true', 30],
+    ['repeat refused: written false', 30],
     ['repeat refused: schema_mismatch', 30],
     ['repeat refused: newer_version', 10],
     ['the check could not be read', 3],

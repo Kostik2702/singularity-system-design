@@ -295,20 +295,23 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
           throw new ProjectOpError(seen.failure.error);
         return null;
       }
-      base = oursAt(queue.project());
+      // after a repeat the file is read before the next write (SSD-864)
+      base = seen.failure?.repeated ? { kind: 'unsure' } : oursAt(queue.project());
+      // the copy of a call that did not land is named now (FR-5)
+      const copy = aside ?? pendingAside;
       pendingAside = null;
       if (isCurrent()) {
         // a file that appeared after the read is copied also when the block was "not found"; the dialog of a
         // corrupt or foreign file does not name the copy, so its path is told here, once (С-21)
-        if (aside !== null)
-          onAside(aside, phase.block.code === 'missing' ? 'appeared' : 'startedOver');
+        if (copy !== null)
+          onAside(copy, phase.block.code === 'missing' ? 'appeared' : 'startedOver');
         // the user went back meanwhile: the disk is right, the next entry reads it
         if (inView && store.getState().contracts.kind === 'blocked') {
           const token = store.getState().beginContractsLoad();
           store.getState().settleContractsLoad(token, { kind: 'doc', doc });
         }
       }
-      return { copy: aside };
+      return { copy };
     } finally {
       starting = false;
     }
@@ -328,6 +331,13 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
     return indexed() > 0
       ? { ok: false, error: { code: 'not_found', path } }
       : { ok: true, value: null };
+  };
+
+  /** Once C has landed: names the copy this write made, else the one no write has named yet (FR-5). */
+  const tellAside = (aside: string | null): void => {
+    const copy = aside ?? pendingAside;
+    pendingAside = null;
+    if (copy !== null && isCurrent()) onAside(copy, 'appeared');
   };
 
   const write: SessionContractsParts['write'] = async (doc, untouched) => {
@@ -350,9 +360,8 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
       // C was written and only the stamp in `project.json` failed: the file is ours, a repeat must not copy it,
       // and the copy made before it is told now, because the repeat will not make one
       if (seen.failure?.written) {
-        base = oursAt(queue.project());
-        pendingAside = null;
-        if (seen.failure.aside !== null && isCurrent()) onAside(seen.failure.aside, 'appeared');
+        base = seen.failure.repeated ? { kind: 'unsure' } : oursAt(queue.project());
+        tellAside(seen.failure.aside);
       } else {
         // another writer had a hand in the files: the schema file is another's, its contracts path is given away
         // (G-43), or the refusal is that of a repeat. What lies at the path is read before every write until one passes
@@ -370,8 +379,7 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
       });
     }
     base = oursAt(queue.project());
-    pendingAside = null;
-    if (result.value.aside !== null && isCurrent()) onAside(result.value.aside, 'appeared');
+    tellAside(result.value.aside);
     if (result.lost) return { schemaLost: true };
   };
 

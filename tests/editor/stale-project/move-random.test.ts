@@ -351,13 +351,6 @@ async function run(
           [json<Sheet>(e.after)?.id, json<Doc>(e.after)?.schemaId].includes(X.id),
       );
       if (ofX === undefined || ofX.at < outside) return null;
-      // SSD-864: the contracts were written, the file or X went, the repeat was refused; the window takes the disk for
-      // what it was before, so the undo of the edit is "saved". What is written now is what the user has undone
-      const undone = flat(json(ofX.after)) !== flat(doc) && ofX.path.endsWith('.contracts.json');
-      if (undone && st.events.some((e) => e.failed && e.at > ofX.at)) {
-        note('limit: SSD-864');
-        return null;
-      }
       return 'saved, X is not in the project';
     }
     const [S, C] = [w.path(entry.file), w.path(contractsFileOf(entry.file))];

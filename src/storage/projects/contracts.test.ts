@@ -2214,6 +2214,177 @@ describe('the contracts and a project.json that changes by the second read (SSD-
       );
     },
   );
+
+  describe('written after a repeat that was refused (SSD-864)', () => {
+    const AGAIN_C = `${SCHEMAS}/again.contracts.json`;
+    const manifestRead = { op: 'readText', path: MANIFEST };
+    type Operation = 'write' | 'start over';
+    const run = (m: Made, operation: Operation) =>
+      operation === 'write'
+        ? saveContracts(m.storage, m.project, m.schema.id, m.edit, ours, at(T1))
+        : setAsideContracts(m.storage, m.project, m.schema.id, at(T1));
+    /** What the operation writes. */
+    const sent = (m: Made, operation: Operation): string =>
+      textOf(
+        operation === 'write' ? m.edit : { formatVersion: 1, schemaId: m.schema.id, edges: {} },
+      );
+    /** Right after the contracts are written: before the second read of `project.json`. */
+    const meddle = (m: Made, act: () => Promise<void> | void): void =>
+      during(m, 'readText', MANIFEST, [2], async () => act());
+    const movedAndRefused = (m: Made): void =>
+      meddle(m, async () => {
+        await move(m);
+        m.storage.failOn('writeText', MOVED_C);
+      });
+    const lastCall = (m: Made) => m.storage.log.at(-1);
+
+    it.each<Operation>(['write', 'start over'])(
+      '%s, the files moved and the repeat refused: written, one read more, the last',
+      async (operation) => {
+        const m = await made();
+        movedAndRefused(m);
+
+        const result = await run(m, operation);
+
+        expect(result).toMatchObject({ ok: false, written: true, repeated: true });
+        await expect(m.storage.inner.readText(MOVED_C)).resolves.toBe(sent(m, operation));
+        expect(lastCall(m)).toEqual({ op: 'readBytes', path: MOVED_C });
+        const { aside } = result as { aside: string | null };
+        if (operation === 'write') expect(aside).toBeNull();
+        else await expect(m.storage.inner.readText(aside!)).resolves.toBe(m.previous);
+      },
+    );
+
+    it('project.json cannot be read on the repeat: written, by the name seen before', async () => {
+      const m = await made();
+      during(m, 'readText', MANIFEST, [2, 3], async (call) => {
+        if (call === 2) await move(m);
+        else m.storage.failOn('readText', MANIFEST);
+      });
+
+      const result = await run(m, 'write');
+
+      expect(result).toMatchObject({
+        ok: false,
+        error: { code: 'manifest_unreadable' },
+        written: true,
+        repeated: true,
+      });
+      expect(lastCall(m)).toEqual({ op: 'readBytes', path: MOVED_C });
+    });
+
+    it('the schema alone moved: not written, the file at the new name is looked at', async () => {
+      const m = await made();
+      meddle(m, async () => {
+        const { inner } = m.storage;
+        await inner.writeText(
+          `${SCHEMAS}/moved.json`,
+          await inner.readText(`${SCHEMAS}/orders.json`),
+        );
+        await inner.remove(`${SCHEMAS}/orders.json`);
+        await point(m, MOVED);
+        m.storage.failOn('writeText', MOVED_C);
+      });
+
+      const result = await run(m, 'write');
+
+      expect(result).toMatchObject({ ok: false, written: false, repeated: true });
+      expect(lastCall(m)).toEqual({ op: 'readBytes', path: MOVED_C });
+    });
+
+    it('another text at the new name: not written', async () => {
+      const m = await made();
+      meddle(m, async () => {
+        await move(m);
+        await m.storage.inner.writeText(MOVED_C, m.previous);
+        m.storage.failOn('writeText', MOVED_C);
+      });
+
+      const result = await run(m, 'write');
+
+      expect(result).toMatchObject({ ok: false, written: false, repeated: true });
+      expect(lastCall(m)).toEqual({ op: 'readBytes', path: MOVED_C });
+    });
+
+    it('moved twice: written, by the last name', async () => {
+      const m = await made();
+      during(m, 'readText', MANIFEST, [2, 4], async (call) => {
+        if (call === 2) return move(m);
+        const { inner } = m.storage;
+        await inner.writeText(AGAIN_C, await inner.readText(MOVED_C));
+        await inner.remove(MOVED_C);
+        await point(m, 'schemas/again.json');
+      });
+
+      const result = await run(m, 'write');
+
+      expect(result).toMatchObject({ ok: false, written: true, repeated: true });
+      expect(lastCall(m)).toEqual({ op: 'readBytes', path: AGAIN_C });
+    });
+
+    it('the entry and the schema file gone: written, by the path of the first pass', async () => {
+      const m = await made();
+      meddle(m, async () => {
+        await m.storage.inner.remove(`${SCHEMAS}/orders.json`);
+        await putEntries(m, []);
+        m.storage.failOn('writeText', m.cPath);
+      });
+
+      const result = await run(m, 'write');
+
+      expect(result).toMatchObject({ ok: false, written: true, repeated: true });
+      expect(lastCall(m)).toEqual({ op: 'readBytes', path: m.cPath });
+    });
+
+    it.each<[Operation, boolean]>([
+      ['write', true],
+      ['start over', false],
+    ])('%s, the file at the new name cannot be read: written %s', async (operation, written) => {
+      const m = await made();
+      meddle(m, async () => {
+        await move(m);
+        m.storage.failOn('readBytes', MOVED_C, Infinity);
+      });
+
+      const result = await run(m, operation);
+
+      expect(result).toMatchObject({ ok: false, written, repeated: true });
+    });
+
+    it('a name outside schemas/: not written, nothing there is read', async () => {
+      const m = await made();
+      meddle(m, async () => {
+        await m.storage.inner.writeText(`${ROOT}/outside.contracts.json`, sent(m, 'write'));
+        await point(m, '../outside.json');
+      });
+
+      const result = await run(m, 'write');
+
+      expect(result).toMatchObject({ ok: false, error: { code: 'unsafe_path' }, written: false });
+      expect(m.storage.log.filter((c) => c.path.includes('outside'))).toEqual([]);
+    });
+
+    const plain = (m: Made) => [
+      manifestRead,
+      { op: 'readBytes', path: `${SCHEMAS}/orders.json` },
+      { op: 'writeText', path: m.cPath },
+      manifestRead,
+      { op: 'writeText', path: MANIFEST },
+    ];
+
+    it.each([false, true])(
+      'nobody meddles, the write of project.json refused %s: the same five calls',
+      async (refused) => {
+        const m = await made();
+        if (refused) m.storage.failOn('writeText', MANIFEST);
+
+        const result = await run(m, 'write');
+
+        expect(result.ok).toBe(!refused);
+        expect(m.storage.log).toEqual(plain(m));
+      },
+    );
+  });
 });
 
 describe('the schema file under an entry that is whole (SSD-829)', () => {

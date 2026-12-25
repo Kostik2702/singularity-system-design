@@ -18,7 +18,7 @@ import {
   stillHolds,
 } from './contracts-sweep';
 import type { SchemaOwner } from './contracts-sweep';
-import { locate } from './schema-path';
+import { isSchemaPath, locate } from './schema-path';
 import type { ClockOptions, Project, ProjectError, ProjectResult, WriteSigns } from './types';
 import { enqueueWrite, writesInProgress } from './write-queue';
 
@@ -460,7 +460,7 @@ async function writeAside(
  * `project.json` has given the path of the schema to another by now, the file just written is removed and the call is
  * refused (`contracts_path_conflict`, `schemaLost`). An entry that is gone comes back only while the file just written
  * (`text`) still lies there (`stillHolds`, FR-21); else it is `onMoved`, as for a path that changed. `written`: whether C
- * still lies on disk after a failure; false for both of the latter.
+ * still lies on disk after a failure; false for both of the latter, the move noted in `trail` for `writeContracts`.
  */
 async function stampSchema(
   adapter: StorageAdapter,
@@ -470,6 +470,7 @@ async function stampSchema(
   text: string,
   options: ClockOptions | undefined,
   onMoved: Moved,
+  trail: Trail,
 ): Promise<{ stamped: ProjectResult<Project>; written: boolean }> {
   const now = timestamp(options);
   const schemas = project.manifest.schemas.map((entry) =>
@@ -477,12 +478,15 @@ async function stampSchema(
   );
   const next = touched(project, { schemas }, now);
   let written = true;
+  // this pass has written the file: what an earlier one saw says nothing about it
+  trail.move = undefined;
   const stamped = await writeManifest(adapter, project.dir, next, undefined, {
     own: {
       id: schemaId,
       sets: ['updatedAt'],
-      moved: (wrote) => {
+      moved: (wrote, named = place.schemaFile) => {
         written = false;
+        trail.move = { file: named, text };
         return onMoved(wrote);
       },
       seen: place.seen,
@@ -504,27 +508,46 @@ async function stampSchema(
 const asideOf = (result: ContractsWriteResult<{ aside: string | null }>): string | null =>
   result.ok ? result.value.aside : result.aside;
 
+/** The last move noticed by one operation: the schema file named then (else the one written beside) and the text. */
+type Trail = { move?: { file: string; text: string } };
+
 /**
  * A write of C in the write queue of the project, run once more when the file `project.json` names for the schema
  * changes under it, the entry goes with that file, or the contracts written are gone before their entry comes back
- * (`repeatIfMoved`, FR-22). The repeat answers for itself, `written` included (`stampSchema`); the copy told is the
- * first one made. A repeat that fails says `repeated`.
+ * (`repeatIfMoved`, FR-22). The copy told is the first one made. A repeat that fails says `repeated`; after a move it
+ * did not get past, `written` is what `holds` says of the contracts file of the last one noticed, nothing outside
+ * `schemas/` being read.
  */
 function writeContracts<T extends { project: Project; aside: string | null }>(
   adapter: StorageAdapter,
   dir: string,
   schemaId: string,
-  run: (moved: Moved) => Promise<ContractsWriteResult<T>>,
+  holds: (adapter: StorageAdapter, path: string, text: string) => Promise<boolean>,
+  run: (moved: Moved, trail: Trail) => Promise<ContractsWriteResult<T>>,
 ): Promise<ContractsWriteResult<T>> {
   return enqueueWrite(adapter, dir, async () => {
-    const { result, first } = await repeatIfMoved(adapter, dir, 'schemaId', schemaId, run, (r) =>
-      r.ok ? r.value.project : null,
+    const trail: Trail = {};
+    const { result, first } = await repeatIfMoved(
+      adapter,
+      dir,
+      'schemaId',
+      schemaId,
+      (moved) => run(moved, trail),
+      (r) => (r.ok ? r.value.project : null),
     );
     if (first === undefined) return result;
     const aside = asideOf(first) ?? asideOf(result);
-    return result.ok
-      ? { ...result, value: { ...result.value, aside } }
-      : { ...result, aside, repeated: true };
+    if (result.ok) return { ...result, value: { ...result.value, aside } };
+    const { move } = trail;
+    const written = move
+      ? isSchemaPath(move.file) &&
+        (await holds(
+          adapter,
+          adapter.join(dir, ...contractsFileOf(move.file).split('/')),
+          move.text,
+        ))
+      : result.written;
+    return { ...result, written, aside, repeated: true };
   });
 }
 
@@ -582,7 +605,7 @@ export function saveContracts(
   let ran = false;
   // the copy the repeat takes: the one of the first run, else the one of an earlier call
   let { reuseAside } = options ?? {};
-  const write = async (onMoved: Moved): Promise<Saved> => {
+  const write = async (onMoved: Moved, trail: Trail): Promise<Saved> => {
     const again = ran;
     ran = true;
     const inMemory = placeOf(adapter, project, schemaId);
@@ -655,12 +678,14 @@ export function saveContracts(
       text,
       options,
       onMoved,
+      trail,
     );
     return stamp.stamped.ok
       ? { ...stamp.stamped, value: { project: stamp.stamped.value, aside } }
       : { ok: false, error: stamp.stamped.error, written: stamp.written, aside };
   };
-  return writeContracts(adapter, project.dir, schemaId, write);
+  // a file that cannot be read counts as written here (a mark too many costs one write), not by "Start over"
+  return writeContracts(adapter, project.dir, schemaId, stillHolds, write);
 }
 
 /**
@@ -689,7 +714,7 @@ export function setAsideContracts(
   let ran = false;
   // the copy the repeat takes: the one of the first run, else the one of an earlier call
   let { reuseAside } = options ?? {};
-  const startOver = async (onMoved: Moved): Promise<SetAside> => {
+  const startOver = async (onMoved: Moved, trail: Trail): Promise<SetAside> => {
     const expected = told;
     told = undefined;
     const again = ran;
@@ -740,10 +765,13 @@ export function setAsideContracts(
       text,
       options,
       onMoved,
+      trail,
     );
     return stamp.stamped.ok
       ? { ...stamp.stamped, value: { project: stamp.stamped.value, aside, doc } }
       : { ok: false, error: stamp.stamped.error, written: stamp.written, aside };
   };
-  return writeContracts(adapter, project.dir, schemaId, startOver);
+  const holds = (at: StorageAdapter, path: string, text: string): Promise<boolean> =>
+    holdsBytes(at, path, new TextEncoder().encode(text));
+  return writeContracts(adapter, project.dir, schemaId, holds, startOver);
 }

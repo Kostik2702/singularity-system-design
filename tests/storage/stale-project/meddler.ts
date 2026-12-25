@@ -18,6 +18,41 @@ export interface Event {
   after: string | null;
 }
 
+/**
+ * SSD-864: what a refusal must say of the contracts, by the events alone. The file asked about is the one that the first
+ * look at project.json after the last write of contracts names for the schema; the one written, when that look failed,
+ * did not come, or found no entry. `undefined`: nobody looked at that file after another program changed it.
+ */
+export function writtenBy(
+  events: readonly Event[],
+  files: ReadonlyMap<string, string>,
+  dir: string,
+  schemaId: string,
+  unreadable: boolean,
+): { path: string; is: boolean | undefined } {
+  const isC = (e: Event) => e.path.endsWith('.contracts.json');
+  const mine = events.filter((e) => e.who === 'window');
+  const wrote = mine.findLast((e) => e.op === 'writeText' && isC(e) && !e.failed);
+  if (wrote === undefined) return { path: '', is: false };
+  const look = mine.find(
+    (e) => e.at > wrote.at && e.op === 'readText' && e.path === `${dir}/project.json`,
+  );
+  const schemas =
+    look === undefined || look.failed || look.after === null
+      ? []
+      : (JSON.parse(look.after) as { schemas: { id: string; file: string }[] }).schemas;
+  const file = schemas.find((e) => e.id === schemaId)?.file;
+  if (file !== undefined && !file.startsWith('schemas/')) return { path: file, is: false };
+  const path =
+    file === undefined ? wrote.path : `${dir}/${file.replace(/\.json$/, '.contracts.json')}`;
+  const check = mine.findLast((e) => e.at > wrote.at && e.op === 'readBytes' && e.path === path);
+  if (check?.failed && check === mine[mine.length - 1]) return { path, is: unreadable };
+  // a name that is not the one written must have been looked at: without a look the disk is what counts
+  const since = check?.at ?? (path === wrote.path ? wrote.at : Infinity);
+  const later = events.some((e) => e.who === 'outside' && e.path === path && e.at > since);
+  return { path, is: later ? undefined : files.get(path) === wrote.after };
+}
+
 export class Meddler implements StorageAdapter {
   events: Event[] = [];
   private clock = 0;

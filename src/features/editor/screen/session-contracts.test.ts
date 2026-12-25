@@ -1422,3 +1422,182 @@ describe('after a refusal the file is read before every write until one passes (
     expect(readsOfC(w, mark)).toBe(0);
   });
 });
+
+describe('after a repeat that was refused (SSD-864)', () => {
+  const manifestOf = (w: World) => w.storage.join(w.project.dir, 'project.json');
+  const schemaFile = (w: World, name: string) => w.storage.join(w.project.dir, 'schemas', name);
+  const copiesOf = async (w: World) =>
+    (await w.fileNames())
+      .filter((name) => name.endsWith('.bak.json'))
+      .map((name) => schemaFile(w, name));
+  /** Runs `act` right after the next write of the contracts of Alpha. */
+  const afterWrite = (w: World, act: () => Promise<void>) => {
+    const real = w.storage.writeText.bind(w.storage);
+    let armed = true;
+    w.storage.writeText = async (path, text) => {
+      await real(path, text);
+      if (path === w.cPath && armed) {
+        armed = false;
+        await act();
+      }
+    };
+  };
+  const readEntries = async (w: World) =>
+    JSON.parse(await w.storage.inner.readText(manifestOf(w))) as Project['manifest'];
+  /** Another program takes the entry of Alpha and its schema file away; the answer puts both back. */
+  const takeAway = async (w: World) => {
+    const { inner } = w.storage;
+    const manifest = await inner.readText(manifestOf(w));
+    const schema = await inner.readText(schemaFile(w, 'alpha.json'));
+    const raw = await readEntries(w);
+    raw.schemas = raw.schemas.filter((entry) => entry.id !== w.alphaId);
+    await inner.writeText(manifestOf(w), JSON.stringify(raw));
+    await inner.remove(schemaFile(w, 'alpha.json'));
+    return async () => {
+      await inner.writeText(manifestOf(w), manifest);
+      await inner.writeText(schemaFile(w, 'alpha.json'), schema);
+    };
+  };
+  /** The schema file alone goes under a new name, where the contracts cannot be written. */
+  const moveSchema = async (w: World) => {
+    const { inner } = w.storage;
+    const moved = schemaFile(w, 'moved.json');
+    await inner.writeText(moved, await inner.readText(schemaFile(w, 'alpha.json')));
+    await inner.remove(schemaFile(w, 'alpha.json'));
+    const raw = await readEntries(w);
+    raw.schemas = raw.schemas.map((entry) =>
+      entry.id === w.alphaId ? { ...entry, file: 'schemas/moved.json' } : entry,
+    );
+    await inner.writeText(manifestOf(w), JSON.stringify(raw));
+    w.storage.failOn('writeText', schemaFile(w, 'moved.contracts.json'));
+  };
+  const addContract = (w: World, id: string) =>
+    w
+      .open()
+      .store.getState()
+      .dispatch({ type: 'addContract', edgeId: 'e1', contract: http(id) as never });
+
+  describe.each(['a write', '"Start over"'] as const)('%s answered "written"', (operation) => {
+    it.each([
+      ['schema_mismatch', 'of another live schema'],
+      ['newer_version', 'of a newer version'],
+    ])('%s: the next write does not overwrite a file %s put at the path', async (code) => {
+      const w = await world({ second: true, ...(operation === 'a write' ? {} : { c: 'x' }) });
+      const { contracts, persistence } = w.open();
+      await contracts.enter();
+      let restore = async () => {};
+      afterWrite(w, async () => {
+        restore = await takeAway(w);
+        w.storage.failOn('writeText', w.cPath);
+      });
+      if (operation === 'a write') {
+        editTitle(w, 'New');
+        await persistence.save();
+        expect(persistence.lastError).toMatchObject({ contractsWritten: true });
+      } else {
+        expect(await contracts.startOver()).not.toBeNull();
+      }
+      w.storage.clearFailures();
+      await restore();
+      const theirs =
+        code === 'schema_mismatch'
+          ? serializeContracts(DOC(w.betaId))
+          : JSON.stringify({ formatVersion: 99, schemaId: w.betaId, edges: {} });
+      await w.storage.inner.writeText(w.cPath, theirs);
+
+      addContract(w, 'n1');
+      await persistence.save();
+
+      expect(await w.onDisk()).toBe(theirs);
+      expect(persistence.lastError).toMatchObject({ projectError: { code } });
+    });
+  });
+
+  it.each(['passes', 'fails at project.json only'])(
+    'a write answered "not written" after a copy: the next one, which %s, names that copy, once',
+    async (next) => {
+      const w = await world({ c: null, index: { e1: 0, e2: 0 } });
+      const { contracts, persistence } = w.open();
+      await contracts.enter();
+      await w.storage.writeText(w.cPath, 'not json');
+      addContract(w, 'n1');
+      afterWrite(w, () => moveSchema(w));
+      await persistence.save();
+      expect(persistence.lastError).toMatchObject({ contractsWritten: false });
+      expect(w.session.getSnapshot().notice).toBeNull();
+      const copies = await copiesOf(w);
+      expect(copies).toHaveLength(1);
+
+      if (next !== 'passes') w.storage.failOn('writeText', manifestOf(w));
+      await persistence.save();
+
+      expect(await copiesOf(w)).toEqual(copies);
+      expect(w.session.getSnapshot().notice).toEqual({ kind: 'contractsAside', path: copies[0] });
+      w.session.report(null);
+      addContract(w, 'n2');
+      await persistence.save();
+      expect(persistence.lastError).toBeNull();
+      expect(w.session.getSnapshot().notice).toBeNull();
+    },
+  );
+
+  it('"Start over" answered "not written" after a copy: the next one makes none and names that copy, once', async () => {
+    const w = await world({ c: 'not json' });
+    const { contracts, persistence } = w.open();
+    await contracts.enter();
+    let restore = async () => {};
+    afterWrite(w, async () => {
+      restore = await takeAway(w);
+      await w.storage.inner.remove(w.cPath);
+    });
+    expect(await contracts.startOver()).toBeNull();
+    expect(w.session.getSnapshot().notice).toBeNull();
+    const copies = await copiesOf(w);
+    expect(copies).toHaveLength(1);
+    await restore();
+
+    expect(await contracts.startOver()).toEqual({ copy: copies[0] });
+
+    expect(await copiesOf(w)).toEqual(copies);
+    expect(w.session.getSnapshot().notice).toEqual({
+      kind: 'contractsStartedOver',
+      path: copies[0],
+    });
+    w.session.report(null);
+    addContract(w, 'n1');
+    await persistence.save();
+    expect(persistence.lastError).toBeNull();
+    expect(w.session.getSnapshot().notice).toBeNull();
+  });
+
+  it('the next write takes the same copy for the same bytes: one message, and none after it', async () => {
+    const w = await world({ c: null, index: { e1: 0, e2: 0 } });
+    const { contracts, persistence } = w.open();
+    await contracts.enter();
+    await w.storage.writeText(w.cPath, 'not json');
+    addContract(w, 'n1');
+    let restore = async () => {};
+    afterWrite(w, async () => {
+      restore = await takeAway(w);
+      await w.storage.inner.writeText(w.cPath, 'not json');
+      w.storage.failOn('writeText', w.cPath);
+    });
+    await persistence.save();
+    expect(persistence.lastError).toMatchObject({ contractsWritten: false });
+    expect(w.session.getSnapshot().notice).toBeNull();
+    const copies = await copiesOf(w);
+    expect(copies).toHaveLength(1);
+    w.storage.clearFailures();
+    await restore();
+
+    await persistence.save();
+
+    expect(persistence.lastError).toBeNull();
+    expect(await copiesOf(w)).toEqual(copies);
+    expect(w.session.getSnapshot().notice).toEqual({ kind: 'contractsAside', path: copies[0] });
+    w.session.report(null);
+    addContract(w, 'n2');
+    await persistence.save();
+    expect(w.session.getSnapshot().notice).toBeNull();
+  });
+});

@@ -69,7 +69,7 @@ export interface ManifestChange {
          * entry that `seen` says it had, its path is not given to another (that is `onTaken`) and its file is gone or
          * another's. Nothing is written.
          */
-        moved: Moved;
+        moved: (wrote: string, named?: string) => ReturnType<Moved>;
         /**
          * The first read of `project.json` in this run of the operation had the entry: only then is the file of an
          * entry lost since looked at (G-57).
@@ -162,7 +162,8 @@ async function merge(
   const others = disk.schemas.filter((entry) => entry.id !== removedId);
   const copy = manifest.schemas.find((entry) => entry.id === own?.id);
   const theirs = others.find((entry) => entry.id === own?.id);
-  if (own?.moved && copy && theirs && theirs.file !== copy.file) return own.moved(copy.file);
+  if (own?.moved && copy && theirs && theirs.file !== copy.file)
+    return own.moved(copy.file, theirs.file);
   const merged = mergeDiskEntries(manifest, disk, removedId, own);
   const all = merged.schemas;
   const fromDisk = all.slice(0, others.length);
