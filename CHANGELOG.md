@@ -37,7 +37,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A file or a link dropped into the window from outside opens nothing and changes nothing. Dragged text is inserted only into a text field.
 - When the page inside the app window crashed on Windows or Linux, the window could be left showing an error or nothing, with no way to close it. Now the app loads the page again, on the list of projects, and the window closes as usual. Edits that were not saved are lost. If the page cannot be loaded again, the window closes on the first request, without a question.
 - Saving, renaming or deleting a diagram no longer overwrites or removes the file of another diagram, when the files were swapped by hand or the project was changed by another window or program.
-- Edits to a diagram that was removed from the project outside the window are saved as a separate diagram under the same name.
+- Saving edits to a diagram that was removed from the project outside the window brings it back under the same name, in a new file if its old one is taken, and no longer leaves a project that does not open.
 - A `project.json` that cannot be read (damaged, or written by a newer version) is no longer overwritten by the app: the save fails and says why.
 - A change made to the top level of `project.json` while the project is open (its name, its creation date, a field the app does not know) is no longer undone by the next save. The app keeps what is in the file and shows the new name after that save.
 - When a diagram file was written but `project.json` could not be updated, undoing the edit no longer shows “Saved” while the undone edit is still on disk.
@@ -47,6 +47,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Enter and Esc that finish composed (IME) input no longer create a project, save a diagram name or cancel typing it; holding Enter or Esc in a diagram name, or Enter in a new project name, no longer repeats the command.
 - Dragging a bend is no longer cut short by another mouse button, the middle button no longer moves the sheet meanwhile, and a bend removed during the drag does not come back.
 - While the screen is busy (a diagram is being opened, created, renamed or deleted, or saved before you leave it), Delete and Backspace no longer remove anything and the palette adds no node.
+- A first diagram that is slow to load no longer replaces the one you have opened or created meanwhile, losing its unsaved edits, and no longer closes an open name field or delete question.
+- Changes made while a new diagram is being created, such as dragging a node right after “New diagram”, are no longer lost: the diagram you are editing stays open, and the new one is added to the list.
 - “Undo” and “Redo” keep the keyboard focus after the last step.
 - Export no longer overwrites one file with another (a diagram called “Index”, or a single diagram exported into the project's export folder), no longer freezes on very long runs of spaces, and a failure while preparing a file now names it.
 - An automatic route no longer gains an extra crossing with itself when a hairpin turn is straightened.
