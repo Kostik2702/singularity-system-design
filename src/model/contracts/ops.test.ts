@@ -1378,6 +1378,66 @@ describe('joinQueueMessage (FR-71)', () => {
     noop(docOf({ out: [existing, http('h')] }), 'out', 'h');
   });
 
+  const rename = (d: Doc, edgeId: string, contractId: string) =>
+    joinQueueMessage(d, graph, { edgeId, contractId, path: ['name'], value: 'M' });
+  const empty = (id: string, name: string, direction = 'forward') =>
+    msg(id, name, direction, { channel: 'c' });
+
+  it('with a path the message is renamed and every copy of the renamed group takes the content', () => {
+    const doc = docOf({
+      out: [msg('b', 'New', 'forward', { channel: 'c', responsibility: { from: 'order' } })],
+      in: [empty('c', 'New', 'backward')],
+      pay: [existing],
+    });
+    const next = run(doc, (d) => rename(d, 'out', 'b'));
+    expect(list(next, 'out')[0]).toEqual({
+      ...msg('b', 'M', 'forward', { channel: 'c', responsibility: { from: 'order' } }),
+      ...content,
+    });
+    expect(list(next, 'in')[0]).toEqual({ ...empty('c', 'M', 'backward'), ...content });
+    expect(list(next, 'pay')[0]).toEqual(existing);
+    expect(queueMessages(graph, next, 'orders').map((g) => g.copies.length)).toEqual([3]);
+  });
+
+  it('a blank copy that already had the new name takes the content too: after the rename they are one message', () => {
+    const doc = docOf({ out: [empty('b', 'New')], in: [empty('c', 'M')], pay: [existing] });
+    const next = run(doc, (d) => rename(d, 'out', 'b'));
+    expect(list(next, 'in')[0]).toEqual({ ...empty('c', 'M'), ...content });
+    expect(queueMessages(graph, next, 'orders').map((g) => g.copies.length)).toEqual([3]);
+  });
+
+  it('without a path only the addressed record is written', () => {
+    const doc = docOf({ out: [empty('b', 'M')], in: [empty('c', 'M')], pay: [existing] });
+    const next = run(doc, (d) => joinQueueMessage(d, graph, { edgeId: 'out', contractId: 'b' }));
+    expect(list(next, 'out')[0]).toEqual({ ...empty('b', 'M'), ...content });
+    expect(list(next, 'in')).toEqual([empty('c', 'M')]);
+  });
+
+  it('a copy that is a repeat of an id is found by its place', () => {
+    const other = msg('x', 'Other', 'forward', { channel: 'c' });
+    const doc = docOf({
+      out: [empty('b', 'New')],
+      in: [other, empty('x', 'New')],
+      pay: [existing],
+    });
+    const next = run(doc, (d) => rename(d, 'out', 'b'));
+    expect(list(next, 'in')).toEqual([other, { ...empty('x', 'M'), ...content }]);
+  });
+
+  it('the source may be a repeat of the id of the message on the same edge', () => {
+    const source = msg('b', 'M', 'forward', { channel: 'c', ...content });
+    const doc = docOf({ out: [empty('b', 'New'), source] });
+    const next = run(doc, (d) => rename(d, 'out', 'b'));
+    expect(list(next, 'out')).toEqual([{ ...empty('b', 'M'), ...content }, source]);
+  });
+
+  it('with a path and nothing to join only the name changes', () => {
+    const own = msg('b', 'New', 'forward', { channel: 'c', description: 'mine' });
+    const next = run(docOf({ out: [own], pay: [existing] }), (d) => rename(d, 'out', 'b'));
+    expect(list(next, 'out')).toEqual([{ ...own, name: 'M' }]);
+    expect(list(next, 'pay')).toEqual([existing]);
+  });
+
   it('rejects what is not there', () => {
     const doc = docOf({ out: [existing] });
     expectRejected(doc, 'contract_not_found', (d) =>

@@ -3,10 +3,14 @@ import { describe, expect, it } from 'vitest';
 import type { SchemaFile } from '../../model';
 import { blankSchema } from '../../model/fixtures';
 import { ModelError } from '../../model/ops';
+import './contract-commands';
+import { emptyContractsFile, type ContractsFile } from '../../model/contracts';
 import {
   applyCommand,
+  applyContractCommand,
   deleteSelection,
   mergePolicy,
+  type ContractCommand,
   type DeleteTarget,
   type EditorCommand,
   type SchemaCommand,
@@ -246,5 +250,38 @@ describe('deleteSelection', () => {
     expect(sent({ nodes: ['a'], edges: ['e2'] }, () => false)).toEqual([
       { type: 'removeSelection', nodes: ['a'], edges: ['e2'] },
     ]);
+  });
+});
+
+describe('joinQueueMessage with a rename (SSD-813)', () => {
+  const rename = (value: unknown): ContractCommand => ({
+    type: 'joinQueueMessage',
+    edgeId: 'e1',
+    contractId: 'a',
+    path: ['name'],
+    value,
+  });
+  const graph = {
+    nodes: [
+      { id: 's', type: 'service', name: 's' },
+      { id: 'q', type: 'queue', name: 'q' },
+    ],
+    edges: [{ id: 'e1', type: 'async', from: { node: 's' }, to: { node: 'q' } }],
+  };
+  const doc = {
+    ...emptyContractsFile('sch_1'),
+    edges: { e1: [{ id: 'a', form: 'async', name: 'New', direction: 'forward' }] },
+  } as unknown as ContractsFile;
+
+  it('never merges with the entry before or after it', () => {
+    expect(mergePolicy(rename('M'))).toBeNull();
+  });
+
+  it('judges the value like setContractValue does', () => {
+    expect(() => produce(doc, (d) => applyContractCommand(d, graph, rename(7)))).toThrow(
+      expect.objectContaining({ code: 'invalid_path' }),
+    );
+    const next = produce(doc, (d) => applyContractCommand(d, graph, rename('M')));
+    expect(next.edges['e1']).toEqual([{ id: 'a', form: 'async', name: 'M', direction: 'forward' }]);
   });
 });

@@ -277,9 +277,12 @@ describe('сообщения очереди (критерий 5, Н-2 B, S-12)',
     await user.type(nameField(), 'Y');
     await user.tab();
     expect(list(store)[0]!['name']).toBe('OrderCreatedXY');
-    // две фиксации подряд в окне слияния - один шаг истории
+    // две фиксации подряд в окне слияния - два шага истории: подтверждения не склеиваются (SSD-813, FR-4)
+    act(() => store.getState().undo());
+    expect(list(store)[0]!['name']).toBe('OrderCreatedX');
     act(() => store.getState().undo());
     expect(list(store)[0]!['name']).toBe('OrderCreated');
+    expect(store.getState().canUndo).toBe(false);
   });
 
   it('группа из двух копий: вопрос «Переименовать на 2 связях?», Enter переименовывает обе, один шаг', async () => {
@@ -1546,6 +1549,106 @@ describe('SSD-800: фокус в списке под фильтром не ух�
       expect(document.activeElement).toBe(rowButton(rowOf('D')));
       expect(ids(store)).toEqual(['A', 'B', 'C', 'D']);
     });
+  });
+});
+
+describe('SSD-813: присоединение и слияние сообщений очереди', () => {
+  const nameField = () => screen.getByLabelText('Message name') as HTMLInputElement;
+  // уведомление над полями; строку состояния в приложении заменяет объявление отмены листа
+  const notice = () =>
+    within(screen.getByTestId('contract-detail')).queryByText(
+      'Queue message found, description filled in',
+    );
+  const merged = () => status().queryByText(/The message matched the message on 1 connection/);
+  const content = { description: 'Order created', payload: [field('orderId', 'p1')] };
+
+  async function join() {
+    const user = userEvent.setup();
+    const store = queueStore([message('m1', 'OrderCreated', content)], [message('m2', 'New', {})]);
+    mount(store, { kind: 'edge', edgeId: 'e2' });
+    await openDetail(user);
+    const before = docOf(store);
+    await user.clear(nameField());
+    await user.type(nameField(), 'OrderCreated');
+    await user.tab();
+    return { user, store, before };
+  }
+
+  it('переименование и подстановка описания - один шаг: одна отмена возвращает всё, уведомления нет (FR-1, FR-4)', async () => {
+    const { store, before } = await join();
+    const after = docOf(store);
+    expect(notice()).not.toBeNull();
+    act(() => store.getState().undo());
+    expect(docOf(store)).toEqual(before);
+    expect(store.getState().canUndo).toBe(false);
+    expect(nameField().value).toBe('New');
+    expect(notice()).toBeNull();
+    act(() => store.getState().redo());
+    expect(docOf(store)).toEqual(after);
+  });
+
+  it('уведомление переживает следующую правку и её отмену, гаснет с отменой присоединения (FR-4)', async () => {
+    const { store } = await join();
+    act(() => {
+      store.getState().dispatch({
+        type: 'setContractValue',
+        edgeId: 'e2',
+        contractId: 'm2',
+        path: ['description'],
+        value: 'other',
+      });
+    });
+    expect(notice()).not.toBeNull();
+    act(() => store.getState().undo());
+    expect(notice()).not.toBeNull();
+    act(() => store.getState().undo());
+    expect(notice()).toBeNull();
+  });
+
+  const parts = (...names: string[]) => ({ payload: names.map((n, i) => field(n, `p${i}`)) });
+  const two = async (e1: string[], e2: string[]) => {
+    const user = userEvent.setup();
+    const store = queueStore(
+      [message('m1', 'OrderCreated', parts(...e1))],
+      [message('m2', 'OrderCreated', parts(...e2))],
+    );
+    mount(store, sel);
+    await openDetail(user);
+    return { user, store, before: docOf(store) };
+  };
+  const press = (user: ReturnType<typeof userEvent.setup>, name: RegExp, at = 0) =>
+    user.click(screen.getAllByRole('button', { name })[at]!);
+
+  const EQUALIZE = [
+    ['удаление', ['orderId', 'note'], ['orderId'], /^Delete field/, 1],
+    ['перестановка', ['note', 'orderId'], ['orderId', 'note'], /^Move up/, 1],
+    ['добавление', ['orderId'], ['orderId', ''], /^Add field/, 1],
+  ] as const;
+  for (const [what, e1, e2, button, at] of EQUALIZE) {
+    it(`${what} поля, уравнявшее содержимое, объявляется с «Отменить» (FR-3)`, async () => {
+      const { user, store, before } = await two([...e1], [...e2]);
+      await press(user, button, at);
+      expect(merged()).not.toBeNull();
+      await user.click(status().getByRole('button', { name: 'Undo' }));
+      expect(docOf(store)).toEqual(before);
+    });
+  }
+
+  it('удаление поля, ничего не слившее, объявлений не добавляет (NFR-1)', async () => {
+    const { user } = await two(['orderId', 'note'], ['orderId', 'note']);
+    await press(user, /^Delete field/, 1);
+    expect(merged()).toBeNull();
+    expect(screen.getByText(/This message is used on 2 connections/)).toBeTruthy();
+  });
+
+  it('текст и удаление одним щелчком: слияние первого шага не приписано удалению (FR-3, G-15)', async () => {
+    const { user, store } = await two(['orderIdX', 'note'], ['orderId', 'note']);
+    const cell = screen.getByDisplayValue('orderIdX') as HTMLInputElement;
+    await user.clear(cell);
+    await user.type(cell, 'orderId');
+    fireEvent.click(screen.getAllByRole('button', { name: /^Delete field/ })[1]!);
+    expect(list(store, 'e1')[0]!['payload']).toEqual([field('orderId', 'p0')]);
+    expect(merged()).toBeNull();
   });
 });
 

@@ -88,7 +88,14 @@ export type ContractCommand =
       partId: string | number;
       to: number;
     }
-  | { type: 'joinQueueMessage'; edgeId: string; contractId: string }
+  | {
+      type: 'joinQueueMessage';
+      edgeId: string;
+      contractId: string;
+      /** The name or the channel, renamed in the same step; without it the message stays as it is named. */
+      path?: ContractPath;
+      value?: unknown;
+    }
   | {
       type: 'attachQueueMessage';
       edgeId: string;

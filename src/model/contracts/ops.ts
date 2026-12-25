@@ -12,6 +12,7 @@ import {
   queueEndOf,
   queueGroupOf,
   queueMembers,
+  sameContent,
   sharedContent,
   type QueueCopy,
   type QueueRole,
@@ -469,35 +470,44 @@ function isBlank(value: unknown): boolean {
   return isRecord(value) && Object.values(value).every(isBlank);
 }
 
+const hasNoContent = (raw: Raw): boolean => Object.values(sharedContent(raw)).every(isBlank);
+
 /**
  * FR-71: a message of a queue without content of its own takes the content of an existing message of the queue
- * with the same channel and name (the first copy that has any). Nothing happens when the message has content of
- * its own (the warning stays, nothing is overwritten), when there is no such message, when the message has no
- * name (it is in no group), or when the contract is not a message of a queue.
+ * with the same channel and name (the first copy that has any). Nothing is joined when the message has content of
+ * its own (the warning stays, nothing is overwritten), when there is no such message, when the message has no name
+ * (it is in no group), or when the contract is not a message of a queue. With `path` (the name or the channel) the
+ * message is first changed as by `setContractValue`, in the same step (SSD-813), and every copy of the message it
+ * has become takes the content, each with its own role and responsibility (FR-74); without it only this record does.
  */
 export function joinQueueMessage(
   file: ContractsFile,
   graph: SchemaGraph,
-  a: { edgeId: string; contractId: string },
+  a: { edgeId: string; contractId: string; path?: ContractPath; value?: unknown },
 ): void {
   const draft = file as Doc;
+  if (a.path !== undefined) setContractValue(file, graph, { ...a, path: a.path, value: a.value });
   const edge = assertEdge(graph, a.edgeId);
   const found = findContract(draft, a.edgeId, a.contractId);
   const doc = plain(draft) as ContractsFile;
   const mine = memberOf(edge, queueEndOf(graph, edge), plain(found.raw));
   if (mine === null || !isNamed(mine.name)) return;
-  if (!Object.values(sharedContent(mine.raw)).every(isBlank)) return;
+  if (!hasNoContent(mine.raw)) return;
   const queueId = mine.queueEnd === 'from' ? edge.from.node : edge.to.node;
-  const source = queueMembers(graph, doc, queueId).find(
-    (m) =>
-      m.channel === mine.channel &&
-      m.name === mine.name &&
-      !(m.copy.edgeId === a.edgeId && m.copy.contractId === a.contractId) &&
-      !Object.values(sharedContent(m.raw)).every(isBlank),
+  const sameKey = queueMembers(graph, doc, queueId).filter(
+    (m) => m.channel === mine.channel && m.name === mine.name,
   );
+  const source = sameKey.find((m) => !hasNoContent(m.raw));
   if (source === undefined) return;
-  const own = Object.entries(mine.raw).filter(([k]) => isOwnKey(k));
-  write(found.link, { ...Object.fromEntries(own), ...clone(sharedContent(source.raw)) });
+  const copies =
+    a.path === undefined ? [mine] : sameKey.filter((m) => sameContent(m.raw, mine.raw));
+  for (const m of copies) {
+    const own = Object.entries(m.raw).filter(([k]) => isOwnKey(k));
+    write(findCopy(draft, m.copy).link, {
+      ...Object.fromEntries(own),
+      ...clone(sharedContent(source.raw)),
+    });
+  }
 }
 
 /**

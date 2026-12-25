@@ -308,3 +308,83 @@ test.describe('доступность', () => {
     expect(res.passes.length, 'контроль: axe проверил страницу').toBeGreaterThan(5);
   });
 });
+
+test.describe('присоединение одним шагом (SSD-813)', () => {
+  const NEW = { id: 'm1', form: 'async', name: 'New', channel: 'orders', direction: 'forward' };
+  const JOIN: World = {
+    ...QUEUE_WORLD,
+    contracts: {
+      e_oq: [NEW],
+      e_qb: [
+        m('m3', {
+          description: 'Order created',
+          payload: [{ id: 'p1', name: 'orderId', type: 'string' }],
+        }),
+      ],
+    },
+  };
+  const JOINED = 'Queue message found, description filled in';
+  const nameBox = (page: Page) =>
+    editor(page).getByRole('textbox', { name: 'Message name', exact: true });
+  const undoButton = (page: Page) => page.locator('[data-testid=btn-undo]:visible');
+
+  for (const way of ['кнопка верхней панели', 'Ctrl+Z'] as const) {
+    test(`M12 S-1, S-11 ${way}: одна отмена возвращает имя и пустое описание, уведомления нет`, async ({
+      page,
+    }) => {
+      const cPath = await openFirst(page, JOIN, 'e_oq');
+      await retype(page, nameBox(page), 'OrderCreated');
+      await page.keyboard.press('Tab');
+      await expect(behavior(page)).toHaveValue('Order created');
+      // контроль: до отмены текст стоит над полями и в строке состояния
+      await expect(editor(page).getByText(JOINED)).toHaveCount(1);
+      await expect(announcement(page)).toContainText(JOINED);
+      const joined = await diskC(page, cPath, (f) => desc(f, 'e_oq') === 'Order created');
+      expect(payloadNames(joined, 'e_oq')).toEqual(['orderId']);
+
+      if (way === 'Ctrl+Z') {
+        await nameBox(page).blur();
+        await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+        await page.keyboard.press('ControlOrMeta+Z');
+      } else await undoButton(page).click();
+      await expect(nameBox(page)).toHaveValue('New');
+      await expect(behavior(page)).toHaveValue('');
+      await expect(page.getByText(JOINED)).toHaveCount(0);
+      await expect(undoButton(page)).toBeDisabled();
+      const back = await diskC(page, cPath, (f) => f.edges['e_oq']?.[0]?.['name'] === 'New');
+      expect(back.edges['e_oq']).toEqual([NEW]);
+
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      await page.keyboard.press('ControlOrMeta+Shift+Z');
+      await expect(nameBox(page)).toHaveValue('OrderCreated');
+      await expect(behavior(page)).toHaveValue('Order created');
+    });
+  }
+
+  test('M13 S-7: удаление поля уравняло сообщения - объявление, «Undo» возвращает поле', async ({
+    page,
+  }) => {
+    const part = (id: string, name: string) => ({ id, name, type: 'string' });
+    const cPath = await openFirst(
+      page,
+      {
+        ...QUEUE_WORLD,
+        contracts: {
+          e_oq: [m('m1', { payload: [part('p1', 'orderId'), part('p2', 'note')] })],
+          e_qb: [m('m3', { payload: [part('p3', 'orderId')] })],
+        },
+      },
+      'e_oq',
+    );
+    await expect(editor(page)).not.toContainText(USED_ON_2);
+    await editor(page).getByRole('button', { name: 'Delete field note' }).click();
+    await expect(announcement(page)).toContainText(MERGED);
+    await expect(editor(page)).toContainText(USED_ON_2);
+    await diskC(page, cPath, (f) => payloadNames(f, 'e_oq').length === 1);
+    await announcement(page).getByRole('button', { name: 'Undo' }).click();
+    await expect(editor(page)).not.toContainText(USED_ON_2);
+    const c = await diskC(page, cPath, (f) => payloadNames(f, 'e_oq').length === 2);
+    expect(payloadNames(c, 'e_oq')).toEqual(['orderId', 'note']);
+    expect(payloadNames(c, 'e_qb')).toEqual(['orderId']);
+  });
+});

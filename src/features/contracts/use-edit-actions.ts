@@ -46,8 +46,10 @@ export function useEditActions(
   announce: (text: string, action?: AnnouncementAction) => void,
   historyHeld?: () => boolean,
 ): EditActions {
-  const [joinedId, setJoinedId] = useState<string | null>(null);
+  // `rev` - отметка документа после присоединения: ниже неё шаг отменён и уведомления нет (SSD-813, G-9).
+  const [joined, setJoined] = useState<{ id: string; rev: number } | null>(null);
   const state = () => store.getState();
+  if (joined !== null && state().contractsRev < joined.rev) setJoined(null);
 
   const run = (command: ContractCommand): boolean => {
     const result = state().dispatch(command);
@@ -59,14 +61,22 @@ export function useEditActions(
     edgeId: string,
     contractId: string,
   ): number => groupOfRecord(groups ?? [], edgeId, contractId)?.copies.length ?? 0;
-  // Размер до команды берётся из среза экрана (группы уже посчитаны), после - одним `queueMessages` на команду.
-  const sizeBefore = (edgeId: string, contractId: string): number =>
-    sizeIn(slice.queue?.groups, edgeId, contractId);
-  const sizeAfter = (edgeId: string, contractId: string): number => {
-    const { schema, contracts } = state();
-    if (slice.queue === null || contracts.kind !== 'ready') return 0;
-    return sizeIn(queueMessages(schema, contracts.doc, slice.queue.id), edgeId, contractId);
+  const docOf = () => {
+    const phase = state().contracts;
+    return phase.kind === 'ready' ? phase.doc : null;
   };
+  const sizeNow = (edgeId: string, contractId: string): number => {
+    const doc = docOf();
+    if (slice.queue === null || doc === null) return 0;
+    return sizeIn(queueMessages(state().schema, doc, slice.queue.id), edgeId, contractId);
+  };
+  // Группы среза посчитаны по документу этой отрисовки. Пока он тот же, размер «до» берётся из них: один
+  // `queueMessages` на команду. Между двумя командами одной отрисовки (черновик, затем «Удалить») - из стора (G-15).
+  const sliceDoc = docOf();
+  const sizeBefore = (edgeId: string, contractId: string): number =>
+    docOf() === sliceDoc
+      ? sizeIn(slice.queue?.groups, edgeId, contractId)
+      : sizeNow(edgeId, contractId);
   // Названный объявлением шаг - последний, пока обе отметки документа те же, что сразу после действия (SSD-808, G-8).
   // `historyHeld` спрашивается у последней фиксации, а не у отрисовки, где было само действие.
   const undo = (restores?: AnnouncementAction['restores']): AnnouncementAction => {
@@ -84,6 +94,10 @@ export function useEditActions(
     };
   };
   const announceMerged = (grew: number) => announce(t('queue.merged', { count: grew }), undo());
+  const announceJoined = (id: string) => {
+    setJoined({ id, rev: state().contractsRev });
+    announce(t('queue.joined'));
+  };
 
   /** Команда над сообщением очереди; рост группы - слияние (SSD-532). */
   const runCounting = (
@@ -95,15 +109,18 @@ export function useEditActions(
     const before = counting ? sizeBefore(edge.id, contractId) : 0;
     if (!run(command)) return false;
     if (counting) {
-      const after = sizeAfter(edge.id, contractId);
+      const after = sizeNow(edge.id, contractId);
       if (after > before && before > 0) announceMerged(after - before);
     }
     return true;
   };
 
-  const docOf = () => {
-    const phase = state().contracts;
-    return phase.kind === 'ready' ? phase.doc : null;
+  // Запись без имени и канала текстом: переименование её не меняет, меняет только подстановка описания.
+  const contentOf = (edgeId: string, contractId: string): string => {
+    const doc = docOf();
+    const list = (doc === null ? [] : contractsOf(doc, edgeId)) as readonly (Raw | null)[];
+    const entries = Object.entries(list.find((c) => c?.['id'] === contractId) ?? {});
+    return JSON.stringify(entries.filter(([key]) => key !== 'name' && key !== 'channel'));
   };
 
   const duplicateIds = (edgeId: string) => {
@@ -117,12 +134,11 @@ export function useEditActions(
     run,
     runCounting,
     sizeBefore,
-    sizeAfter,
-    docOf,
-    announce,
+    sizeNow,
+    contentOf,
     announceMerged,
-    t,
-    setJoinedId,
+    announceJoined,
+    setJoined,
     slice,
     historyHeld,
   };
@@ -145,27 +161,38 @@ export function useEditActions(
         );
       },
       addPart: (path, part) => {
-        latest.current.run({ type: 'addContractPart', ...ids, path, part });
+        latest.current.runCounting(
+          { type: 'addContractPart', ...ids, path, part },
+          edgeNow(),
+          contractId,
+        );
       },
       removePart: (path, partId) => {
-        latest.current.run({ type: 'removeContractPart', ...ids, path, partId });
+        latest.current.runCounting(
+          { type: 'removeContractPart', ...ids, path, partId },
+          edgeNow(),
+          contractId,
+        );
       },
       movePart: (path, partId, to) => {
-        latest.current.run({ type: 'moveContractPart', ...ids, path, partId, to });
+        latest.current.runCounting(
+          { type: 'moveContractPart', ...ids, path, partId, to },
+          edgeNow(),
+          contractId,
+        );
       },
+      // Переименование и подстановка описания - одна команда и один шаг истории (SSD-813, FR-1).
       fixMessage: (path, value) => {
         const now = latest.current;
-        now.setJoinedId(null);
+        now.setJoined(null);
         const before = now.sizeBefore(edgeId, contractId);
-        if (!now.run({ type: 'setContractValue', ...ids, path, value })) return;
-        const afterSet = now.docOf();
-        if (!now.run({ type: 'joinQueueMessage', ...ids })) return;
-        if (now.docOf() !== afterSet) {
-          now.setJoinedId(contractId);
-          now.announce(now.t('queue.joined'));
+        const content = now.contentOf(edgeId, contractId);
+        if (!now.run({ type: 'joinQueueMessage', ...ids, path, value })) return;
+        if (now.contentOf(edgeId, contractId) !== content) {
+          now.announceJoined(contractId);
           return;
         }
-        const after = now.sizeAfter(edgeId, contractId);
+        const after = now.sizeNow(edgeId, contractId);
         if (after > before && before > 0) now.announceMerged(after - before);
       },
     };
@@ -199,7 +226,7 @@ export function useEditActions(
                 groupSize: group?.copies.length ?? 1,
                 conflict: group?.conflict === true,
                 participant: participant.name,
-                joined: joinedId === contractId,
+                joined: joined?.id === contractId,
               },
       };
     },
@@ -276,6 +303,6 @@ export function useEditActions(
         (g) => g.key.name.trim() !== '' && g.copies.some((c) => c.edgeId !== edge.id),
       );
     },
-    clearJoined: () => setJoinedId(null),
+    clearJoined: () => setJoined(null),
   };
 }

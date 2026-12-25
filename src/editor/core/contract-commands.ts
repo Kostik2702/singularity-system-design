@@ -11,6 +11,7 @@ import {
   REQUIRED_CONTRACT_KEYS,
   reverseEdgeContracts,
   setContractValue,
+  type ContractPath,
   type ContractsFile,
   type SchemaGraph,
 } from '../../model/contracts';
@@ -56,6 +57,9 @@ function applyContractCommandBody(
     case 'moveContractPart':
       return moveContractPart(draft, graph, command);
     case 'joinQueueMessage':
+      if (command.path !== undefined) {
+        checkContractValue(draft, graph, { ...command, path: command.path });
+      }
       return joinQueueMessage(draft, graph, command);
     case 'attachQueueMessage':
       return attachQueueMessage(draft, graph, command);
@@ -98,7 +102,7 @@ function commandContract(
 function checkContractValue(
   draft: ContractsFile,
   graph: SchemaGraph,
-  command: Extract<ContractCommand, { type: 'setContractValue' }>,
+  command: { edgeId: string; contractId: string; path: ContractPath; value?: unknown },
 ): void {
   const contract = commandContract(draft, graph, command);
   if (contract === undefined) assertContractValueType(command.path, command.value);
