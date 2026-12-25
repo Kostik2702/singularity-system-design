@@ -918,3 +918,206 @@ describe('Canvas bend handles: other buttons in the middle of a drag', () => {
     expect(menuAllowed(handleAt(0))).toBe(true);
   });
 });
+
+describe('Canvas bend handles: the bends changed by someone else in the middle of a drag', () => {
+  const move = (el: Element, p: { x: number; y: number }) =>
+    fireEvent.pointerMove(el, { pointerId: 1, button: -1, buttons: 1, ...client(p) });
+  const setBends = (store: EditorStore, waypoints: { x: number; y: number }[]) =>
+    act(() => {
+      store.getState().dispatch({ type: 'setEdgeWaypoints', id: 'e_1', waypoints });
+    });
+
+  /** The first bend is held and has been moved to 120,120. */
+  function start(): { store: EditorStore; handle: SVGGElement } {
+    const store = mount();
+    select(store, ['e_1']);
+    const handle = handleAt(0);
+    dragWithoutEnd(handle, { x: 120, y: 120 });
+    return { store, handle };
+  }
+
+  it('ends when another bend is removed: the next moves do not put it back, and each is undone by itself', async () => {
+    const { store, handle } = start();
+    act(() => handleAt(1).focus());
+    await userEvent.keyboard('{Delete}');
+    move(handle, { x: 240, y: 240 });
+    move(handle, { x: 360, y: 240 });
+    expect(bends(store)).toEqual([{ x: 120, y: 120 }]);
+    act(() => store.getState().undo());
+    expect(bends(store)).toEqual([{ x: 120, y: 120 }, BENDS[1]]);
+    act(() => store.getState().undo());
+    expect(bends(store)).toEqual(BENDS);
+    expect(store.getState().canUndo).toBe(false);
+  });
+
+  it('ends at a change of values that is taken back before the pointer moves again: redo stays', () => {
+    const { store, handle } = start();
+    setBends(store, [{ x: 120, y: 120 }]);
+    act(() => store.getState().undo());
+    move(handle, { x: 240, y: 240 });
+    expect(bends(store)).toEqual([{ x: 120, y: 120 }, BENDS[1]]);
+    act(() => store.getState().redo());
+    expect(bends(store)).toEqual([{ x: 120, y: 120 }]);
+  });
+
+  it('ends at an undo made before its first move: it is compared with the bends of the press', () => {
+    const store = mount();
+    select(store, ['e_1']);
+    setBends(store, [{ x: 144, y: 144 }, BENDS[1]!]);
+    const handle = handleAt(0);
+    dragWithoutEnd(handle);
+    act(() => store.getState().undo());
+    move(handle, { x: 240, y: 240 });
+    expect(bends(store)).toEqual(BENDS);
+    expect(store.getState().canRedo).toBe(true);
+  });
+
+  it('ends at an undo back to a place the drag has been through: only what is not shown yet is its own', () => {
+    const store = mount();
+    select(store, ['e_1']);
+    const handle = handleAt(0);
+    dragWithoutEnd(handle, { x: 120, y: 120 }, BENDS[0]!, { x: 240, y: 240 });
+    act(() => store.getState().undo());
+    move(handle, { x: 360, y: 360 });
+    expect(bends(store)).toEqual(BENDS);
+    expect(store.getState().canRedo).toBe(true);
+  });
+
+  it('ends at an undo after there, start and there again came before one redraw', () => {
+    const { store, handle } = start();
+    act(() => {
+      move(handle, BENDS[0]!);
+      move(handle, { x: 120, y: 120 });
+    });
+    act(() => store.getState().undo());
+    move(handle, { x: 360, y: 360 });
+    expect(bends(store)).toEqual(BENDS);
+    expect(store.getState().canRedo).toBe(true);
+  });
+
+  it('takes the shown place for the last of the equal moves: an earlier one is not its own later', () => {
+    const { store, handle } = start();
+    act(() => {
+      for (const x of [240, 252, 240]) move(handle, { x, y: 240 });
+    });
+    setBends(store, [{ x: 252, y: 240 }, BENDS[1]!]);
+    move(handle, { x: 360, y: 360 });
+    expect(bends(store)).toEqual([{ x: 252, y: 240 }, BENDS[1]]);
+  });
+
+  it('draws the line as usual at once', () => {
+    const store = mount();
+    select(store, ['e_1']);
+    const handle = handleAt(0);
+    dragWithoutEnd(handle, { x: 504, y: -60 });
+    setBends(store, [{ x: 504, y: -60 }]);
+    const drawn = linePath().getAttribute('d');
+    act(() => store.getState().undo());
+    act(() => store.getState().redo());
+    // the same bends, drawn by a sheet no drag has touched
+    cleanup();
+    const still = mount(store.getState().schema);
+    select(still, ['e_1']);
+    expect(drawn).toBe(linePath().getAttribute('d'));
+  });
+
+  it('goes on through several moves before a redraw, and takes none of them for someone else', () => {
+    const { store, handle } = start();
+    act(() => {
+      for (const x of [240, 252, 264]) move(handle, { x, y: 240 });
+    });
+    move(handle, { x: 360, y: 360 });
+    expect(bends(store)).toEqual([{ x: 360, y: 360 }, BENDS[1]]);
+    act(() => store.getState().undo());
+    expect(bends(store)).toEqual(BENDS);
+  });
+
+  it('goes on after a move the store has refused', () => {
+    const { store, handle } = start();
+    const { dispatch } = store.getState();
+    const error = new ModelError('not_found', 'refused once');
+    act(() => store.setState({ dispatch: () => ({ ok: false, error }) }));
+    move(handle, { x: 240, y: 240 });
+    act(() => store.setState({ dispatch }));
+    move(handle, { x: 360, y: 360 });
+    expect(bends(store)).toEqual([{ x: 360, y: 360 }, BENDS[1]]);
+  });
+});
+
+describe('Canvas bend handles: another pointer is pressed', () => {
+  const pane = () => document.querySelector('.react-flow__pane') as HTMLElement;
+  const menuAllowed = () => fireEvent.contextMenu(pane(), { button: 2 });
+  const move = (el: Element, p: { x: number; y: number }, pointerId = 1) =>
+    fireEvent.pointerMove(el, { pointerId, button: -1, buttons: 1, ...client(p) });
+  const press = (el: Element, pointerId: number, pointerType: string, button = 0) =>
+    fireEvent.pointerDown(el, { pointerId, pointerType, button, buttons: 1, ...client(BENDS[0]!) });
+
+  /** A pen holds the first bend with its side button down and has moved it to 120,120. */
+  function start(): { store: EditorStore; handle: SVGGElement } {
+    const store = mount();
+    select(store, ['e_1']);
+    const handle = handleAt(0);
+    fireEvent.pointerDown(handle, {
+      pointerId: 7,
+      pointerType: 'pen',
+      button: 0,
+      buttons: 3,
+      ...client(BENDS[0]!),
+    });
+    fireEvent.pointerMove(handle, {
+      pointerId: 7,
+      buttons: 3,
+      ...client({ x: 120, y: 120 }),
+    });
+    return { store, handle };
+  }
+
+  it.each(['mouse', 'pen', 'touch'])(
+    'gives the menu back to the first %s press after the release of the side button was lost',
+    (pointerType) => {
+      const { handle } = start();
+      fireEvent.pointerUp(handle, { pointerId: 7, button: 0, buttons: 2 });
+      expect(menuAllowed()).toBe(false);
+      press(pane(), 8, pointerType, 2);
+      expect(menuAllowed()).toBe(true);
+    },
+  );
+
+  it.each(['mouse', 'pen'])(
+    'ends at a press of a %s with another number when no release of the pen came at all',
+    (pointerType) => {
+      const { store, handle } = start();
+      press(pane(), 8, pointerType, 2);
+      expect(menuAllowed()).toBe(true);
+      move(handle, { x: 360, y: 240 }, 7);
+      expect(bends(store)).toEqual([{ x: 120, y: 120 }, BENDS[1]]);
+      act(() => store.getState().undo());
+      expect(bends(store)).toEqual(BENDS);
+      expect(store.getState().canUndo).toBe(false);
+    },
+  );
+
+  it('goes on, and keeps the menu off, when a finger comes down on the sheet', () => {
+    const { store, handle } = start();
+    press(pane(), 8, 'touch');
+    expect(menuAllowed()).toBe(false);
+    move(handle, { x: 360, y: 240 }, 7);
+    expect(bends(store)?.[0]).toEqual({ x: 360, y: 240 });
+  });
+
+  it.each(['mouse', 'touch'])(
+    'ends before the drag of a second bend by a %s starts, and the line is not left plain',
+    (pointerType) => {
+      const store = mount();
+      select(store, ['e_1']);
+      const first = handleAt(0);
+      dragWithoutEnd(first, { x: 504, y: -60 });
+      const plain = linePath().getAttribute('d');
+      press(handleAt(1), 8, pointerType);
+      expect(linePath().getAttribute('d')).not.toBe(plain);
+      fireEvent.pointerUp(handleAt(1), { pointerId: 8 });
+      move(first, { x: 400, y: 400 });
+      expect(bends(store)).toEqual([{ x: 504, y: -60 }, BENDS[1]]);
+    },
+  );
+});

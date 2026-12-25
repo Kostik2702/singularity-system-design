@@ -1,6 +1,13 @@
 import { useReactFlow } from '@xyflow/react';
-import { useEffect, useRef, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
-import { ID_PREFIX, newId } from '../model';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  type KeyboardEvent,
+  type MouseEvent,
+  type PointerEvent,
+} from 'react';
+import { ID_PREFIX, newId, samePoints } from '../model';
 import { useTranslation } from '../i18n';
 import type { PathPoint } from './edge-path';
 import { HANDLE_SIZE } from './metrics';
@@ -14,6 +21,8 @@ interface Drag {
   index: number;
   /** The bends as they were when the pointer went down: every move is made from them, not from the last move. */
   start: readonly PathPoint[];
+  /** What the drag has sent and `waypoints` has not shown yet: any other change of the bends is not its own. */
+  sent: (readonly PathPoint[])[];
   /** Whether the pointer has moved since it went down: only then is the line drawn plain (`onMoving`). */
   moving: boolean;
   /** Where the pointer was in the last event of the drag, in client px. */
@@ -22,7 +31,8 @@ interface Drag {
 }
 
 /**
- * What a drag asks of the sheet, from the press on a handle until no button but the left one is down.
+ * What a drag asks of the sheet, from the press on a handle until no button but the left one is down,
+ * or until something is pressed after the drag.
  *
  * The other buttons are not the sheet's meanwhile: the middle one does not pan it, the secondary one
  * opens no menu, and a press made during the drag does nothing until it is up, which can be after the
@@ -33,7 +43,11 @@ interface Drag {
  * from then on the events go to what is under the pointer.
  *
  * Heard on the sheet's own element in the capture phase: d3-zoom listens for `mousedown` inside it, and
- * React, on the root, comes too late. A first press of this pointer takes the listeners off at once.
+ * React, on the root, comes too late.
+ *
+ * A press after the drag takes the listeners off before it gets to the sheet, whatever pointer it is of.
+ * So does a press during the drag, which ends it: the first press of this pointer, or of another mouse
+ * or pen (the releases of a pen can all be lost, and its next contact has a new id). Not of a finger.
  */
 function watchSheet(
   sheet: Element,
@@ -55,13 +69,15 @@ function watchSheet(
   };
   const onPointer = (event: Event) => {
     const pointer = event as globalThis.PointerEvent;
-    if (pointer.pointerId !== pointerId) return;
-    // a first press: every button from before is up, however its release was lost
+    const own = pointer.pointerId === pointerId;
     if (pointer.type === 'pointerdown') {
+      // a finger (a palm by the pen) that comes down during the drag changes nothing
+      if (!own && !over && pointer.pointerType === 'touch') return;
       remove();
       stray(pointer);
       return;
     }
+    if (!own) return;
     held = pointer.buttons;
     changed = pointer.button;
     if (!handle.contains(pointer.target as Node)) stray(pointer);
@@ -113,7 +129,10 @@ export interface WaypointHandlesProps {
  * where the final save finds it. The drag listens on the handle (the pointer is captured there) and, for
  * what goes past it, on the sheet (`watchSheet`). It lasts while the left button is down, whatever the
  * other buttons do: it ends at the first pointer event without it, at pointercancel, when the handle
- * goes away, or when a lost capture cannot be taken again.
+ * goes away, or when a lost capture cannot be taken again. It also ends, at once and for good, when
+ * anyone else changes the bends (a key, undo, the inspector), and at a press of another pointer on a
+ * handle. A press on the sheet ends the drag of a mouse or a pen, if a mouse or a pen makes it; the drag
+ * of a finger is not ended by a mouse press on the sheet, which is not listened to for a finger.
  */
 export function WaypointHandles({ edgeId, waypoints, send, onMoving }: WaypointHandlesProps) {
   const { t } = useTranslation();
@@ -143,6 +162,20 @@ export function WaypointHandles({ edgeId, waypoints, send, onMoving }: WaypointH
     sheetWatch.current?.end();
   };
 
+  // Compared as the bends arrive, not at the next move: a change can be taken back before that.
+  const shown = useRef(waypoints);
+  useLayoutEffect(() => {
+    const before = shown.current;
+    shown.current = waypoints;
+    const current = drag.current;
+    if (current === null || samePoints(before, waypoints)) return;
+    // From the end: a command is in the store at once, so what is shown is the last of the equal sends.
+    let own = current.sent.length - 1;
+    while (own >= 0 && !samePoints(current.sent[own]!, waypoints)) own--;
+    if (own < 0) endDrag();
+    else current.sent.splice(0, own + 1);
+  });
+
   const at = (event: { clientX: number; clientY: number }) =>
     snapPoint(screenToFlowPosition({ x: event.clientX, y: event.clientY }, { snapToGrid: false }));
   const set = (next: readonly PathPoint[], gesture?: string) =>
@@ -158,11 +191,14 @@ export function WaypointHandles({ edgeId, waypoints, send, onMoving }: WaypointH
 
   const onPointerDown = (event: PointerEvent<SVGGElement>, index: number) => {
     if (event.button !== 0) return;
+    // a second pointer on a handle: the drag that is on ends first
+    endDrag();
     drag.current = {
       pointerId: event.pointerId,
       gesture: newId(ID_PREFIX.gesture),
       index,
       start: waypoints,
+      sent: [],
       moving: false,
       x: event.clientX,
       y: event.clientY,
@@ -175,8 +211,9 @@ export function WaypointHandles({ edgeId, waypoints, send, onMoving }: WaypointH
       sheet === null || event.pointerType === 'touch'
         ? null
         : watchSheet(sheet, handle, event, (stray) => {
-            // the bend of the handle can be gone while the other handles stay
-            if (stray.type === 'pointermove' && handle.isConnected) onPointerMove(stray);
+            if (stray.type === 'pointermove') onPointerMove(stray);
+            // the press can be of another pointer than the drag's
+            else if (stray.type === 'pointerdown') endDrag();
             else onPointerEnd(stray);
           });
     try {
@@ -208,7 +245,11 @@ export function WaypointHandles({ edgeId, waypoints, send, onMoving }: WaypointH
       current.moving = true;
       onMoving(true);
     }
-    set(movedWaypoint(current.start, current.index, at(event)), current.gesture);
+    const next = movedWaypoint(current.start, current.index, at(event));
+    // back at what is shown: there may be no redraw at all, and what was sent before will never be shown
+    if (samePoints(next, shown.current)) current.sent.length = 0;
+    else current.sent.push(next);
+    set(next, current.gesture);
   };
 
   const onPointerEnd = (event: { pointerId: number }) => {
