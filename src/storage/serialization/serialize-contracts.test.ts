@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { ContractsFile } from '../../model';
-import { parseContractsFile, parseSchemaFile, serializeContracts, serializeSchema } from './index';
+import {
+  parseContractsFile,
+  parseSchemaFile,
+  serializeContracts,
+  serializeContractsSliced,
+  serializeSchema,
+} from './index';
 
 // Expected texts are written by hand from docs/contracts/architecture.md 3.2.3 and 3.2.4: 2-space indent, LF,
 // trailing newline, edge ids in code-unit order, known keys of a contract by its form's tuple, unknown ones after.
@@ -379,5 +385,118 @@ describe('serializeContracts', () => {
       docOf({ e_1: [{ id: 'c_1', form: 'generic', operation: 'op', title: undefined }] }),
     );
     expect(text).not.toContain('title');
+  });
+});
+
+describe('numbers a JS number cannot hold are written back as they are (SSD-838)', () => {
+  const textOf = (value: string) => `{
+  "formatVersion": 1,
+  "schemaId": "s",
+  "edges": {
+    "e": [
+      {
+        "form": "soap",
+        "id": "c",
+        "x": ${value}
+      }
+    ]
+  }
+}
+`;
+  const rewrite = (text: string): string => {
+    const read = parseContractsFile(text);
+    if (!read.ok) throw new Error(JSON.stringify(read.errors));
+    return serializeContracts(read.data);
+  };
+
+  // expected by G-7: a number whose value the app would change keeps its characters, the others are written as ever
+  it.each([
+    ['12345678901234567890', '12345678901234567890'],
+    ['9007199254740993', '9007199254740993'],
+    ['0.1234567890123456789', '0.1234567890123456789'],
+    ['1e400', '1e400'],
+    ['1E400', '1E400'],
+    ['-1e400', '-1e400'],
+    ['1e-400', '1e-400'],
+    ['-0', '-0'],
+    ['-0.0', '-0.0'],
+    ['4.9e-324', '4.9e-324'],
+    ['1.7976931348623159e308', '1.7976931348623159e308'],
+    ['0.1000000000000000055', '0.1000000000000000055'],
+    ['9007199254740992', '9007199254740992'],
+    ['100000000000000000000', '100000000000000000000'],
+    ['5e-324', '5e-324'],
+    ['1e23', '1e+23'],
+    ['1.50e2', '150'],
+    ['1.0', '1'],
+    ['0e999999999', '0'],
+    ['100000000000000000000000.0', '1e+23'],
+    ['0.00000000000000000010', '1e-19'],
+  ])('%s is written as %s', (from, to) => {
+    expect(rewrite(textOf(from))).toBe(textOf(to));
+  });
+
+  it('a number inside a text is a text, whatever backslashes are around it', () => {
+    const text = textOf(String.raw`"a \"1e400\" \\"`);
+    expect(rewrite(text)).toBe(text);
+    const next = textOf(`[
+          "\\\\",
+          1e400,
+          "1e400"
+        ]`);
+    expect(rewrite(next)).toBe(next);
+  });
+
+  it('known forms keep them in unknown keys, in slices as in one piece', async () => {
+    const big = '12345678901234567890';
+    const text = `{
+  "formatVersion": 1,
+  "schemaId": "s",
+  "edges": {
+    "e": [
+      {
+        "id": "c",
+        "form": "http",
+        "responsibility": {
+          "from": "a",
+          "future": ${big}
+        },
+        "method": "GET",
+        "path": "/a",
+        "responses": [
+          {
+            "id": "r",
+            "status": 200,
+            "future": [
+              1e400
+            ]
+          }
+        ],
+        "future": -0
+      },
+      ${big}
+    ]
+  },
+  "future": {
+    "deep": ${big}
+  }
+}
+`;
+    const read = parseContractsFile(text);
+    if (!read.ok) throw new Error(JSON.stringify(read.errors));
+    expect(serializeContracts(read.data)).toBe(text);
+    expect(serializeContracts(structuredClone(read.data))).toBe(text);
+    await expect(serializeContractsSliced(read.data, { sliceMs: 0 })).resolves.toBe(text);
+  });
+
+  it('the schema file does not know the mark: an object stays an object', () => {
+    const text =
+      '{"formatVersion":1,"id":"s","kind":"architecture","name":"A","nodes":' +
+      '[{"id":"n","type":"service","name":"N","props":{"big":12345678901234567890,"o":{"\\u0000n":"1"}}}],"edges":[],"layout":{"nodes":{},"edges":{}}}';
+    const read = parseSchemaFile(text);
+    if (!read.ok) throw new Error(JSON.stringify(read.errors));
+    const written = serializeSchema(read.data);
+    expect(written).toContain('"big": 12345678901234567000');
+    expect(written).toContain('"\\u0000n": "1"');
   });
 });

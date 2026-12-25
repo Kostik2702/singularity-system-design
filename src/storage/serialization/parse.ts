@@ -1,4 +1,7 @@
 import {
+  CONTRACTS_FILE_KEYS,
+  markExactNumbers,
+  ownMarkPath,
   parseContractsFile as parseContractsModel,
   parseProjectFile as parseProjectModel,
   parseSchemaFile as parseSchemaModel,
@@ -152,11 +155,14 @@ const lineAt = (text: string, offset: number): number => {
 /**
  * Text -> raw object at the current format version. Order is fixed: JSON, root shape,
  * formatVersion, migrations; the model runs only after that, because it accepts version 1 only.
+ * `exact` (the contracts file) keeps the numbers a JS number cannot hold: the checks here are still made on the file
+ * as `JSON.parse` reads it, so their outcomes do not change, and what goes on to the model has the marks.
  */
 function readRaw(
   text: string,
   migrations: MigrationTable,
   target: number,
+  exact: boolean,
 ): { ok: true; raw: RawFile } | { ok: false; errors: FormatError[] } {
   let json: unknown;
   const body = text.startsWith('\uFEFF') ? text.slice(1) : text;
@@ -192,13 +198,26 @@ function readRaw(
     });
   }
 
-  const migrated = migrateToCurrent(root, version, migrations, target);
+  let tree = root;
+  const marked = exact ? markExactNumbers(body) : body;
+  if (marked !== body) {
+    tree = JSON.parse(marked) as RawFile;
+    // a number under a key of the envelope stays a number: `formatVersion` must be one, the others are refused as before
+    for (const key of CONTRACTS_FILE_KEYS) if (typeof root[key] === 'number') tree[key] = root[key];
+  }
+
+  const migrated = migrateToCurrent(tree, version, migrations, target);
   if (!migrated.ok) {
     return fail({
       code: migrated.code === 'newer_version' ? 'newer_version' : 'invalid_shape',
       path: 'formatVersion',
       message: migrated.message,
     });
+  }
+  // after the version: a file of a newer one is told as such, whatever keys it has
+  const own = exact && body.includes('\\u0000') ? ownMarkPath(root) : null;
+  if (own !== null) {
+    return fail({ code: 'reserved_key', path: own, message: 'Reserved key' });
   }
   return { ok: true, raw: migrated.data };
 }
@@ -208,8 +227,9 @@ function readFile<T>(
   migrations: MigrationTable,
   target: number,
   model: (input: unknown) => ParseResult<T>,
+  exact = false,
 ): FormatResult<T> {
-  const read = readRaw(text, migrations, target);
+  const read = readRaw(text, migrations, target, exact);
   if (!read.ok) return read;
   const parsed = model(read.raw);
   if (!parsed.ok) return { ok: false, errors: parsed.errors.map(fromModelIssue) };
@@ -240,5 +260,5 @@ export function parseContractsFile(
   text: string,
   migrations: MigrationTable = CONTRACTS_MIGRATIONS,
 ): FormatResult<ContractsFile> {
-  return readFile(text, migrations, CONTRACTS_FORMAT_VERSION, parseContractsModel);
+  return readFile(text, migrations, CONTRACTS_FORMAT_VERSION, parseContractsModel, true);
 }

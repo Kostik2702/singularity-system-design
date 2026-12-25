@@ -120,3 +120,57 @@ describe('parseContractsFile', () => {
     });
   });
 });
+
+describe('parseContractsFile and numbers a JS number cannot hold (SSD-838)', () => {
+  const file = (version: string, rest: string) =>
+    `{"formatVersion":${version},"schemaId":"s","edges":{},${rest}}`;
+
+  it.each([
+    ['in the root', '"\\u0000n":"1"', ''],
+    ['as an edge id', '"x":{"e":{"\\u0000n":[]}}', 'x.e'],
+    ['next to other keys, inside a list', '"x":[0,{"a":1,"\\u0000\\u006e":"1e400"}]', 'x[1]'],
+  ])('a file with the key of the mark of its own %s is refused (G-10)', (_name, rest, path) => {
+    const result = parseContractsFile(file('1', rest));
+    expect(result.ok ? [] : result.errors.map((e) => [e.code, e.path])).toEqual([
+      ['reserved_key', path],
+    ]);
+  });
+
+  it('the name of the mark as a text is an ordinary text', () => {
+    const result = parseContractsFile(file('1', '"x":"\\u0000n"'));
+    expect(result.ok && result.data['x']).toBe('\u0000n');
+  });
+
+  it('a newer version goes before the key of the mark', () => {
+    expect(errorsOf(file('2', '"\\u0000n":"1"'))[0]!.code).toBe('newer_version');
+  });
+
+  // G-8: the root version is a plain number whatever its spelling, also with an escaped key
+  it.each(['"formatVersion"', '"format\\u0056ersion"'])(
+    'a version of 20 digits under %s is a newer version, not a damaged file',
+    (key) => {
+      const text = `{${key}:12345678901234567890,"schemaId":"s","edges":{}}`;
+      expect(errorsOf(text)[0]!.code).toBe('newer_version');
+    },
+  );
+
+  // G-8: the envelope reads as before, and the mark is never named
+  it.each([
+    ['1e400', '"s"', '{}', 'formatVersion'],
+    ['1', '1e400', '{}', 'schemaId'],
+    ['1', '"s"', '1e400', 'edges'],
+    ['1', '"s"', '12345678901234567890', 'edges'],
+  ])('version %s, schema id %s, edges %s: damaged at %s', (version, id, edges, path) => {
+    const text = `{"formatVersion":${version},"schemaId":${id},"edges":${edges}}`;
+    expect(errorsOf(text).map((e) => e.path)).toEqual([path]);
+  });
+
+  it.each(['1e400', '-0'])('a file that is just %s has a wrong root', (text) => {
+    expect(errorsOf(text).map((e) => [e.code, e.path])).toEqual([['invalid_shape', '']]);
+  });
+
+  it('a bad number after a dangerous one keeps the line of the file as written', () => {
+    const text = '{\n"formatVersion": 1,\n"a": 1e400,\n"b": 1e\n}';
+    expect(errorsOf(text)[0]).toMatchObject({ code: 'invalid_json', line: 4 });
+  });
+});

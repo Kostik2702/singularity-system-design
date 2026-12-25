@@ -1,3 +1,4 @@
+import { isExactNumber } from './exact-number';
 import { CONTRACT_FORMS, isFormKey } from './forms/registry';
 import { contractsOf, type ContractsFile } from './file';
 import type { Contract } from './types';
@@ -14,7 +15,7 @@ const readCache = new WeakMap<object, ContractRead>();
 
 /**
  * Full check of one contract by its form. A contract of an unknown form and a damaged one come back as
- * the very object that was passed in, so the writer can put it back byte for byte (FR-95).
+ * the very object that was passed in, so the writer can put it back with the same values (FR-95).
  */
 export function readContract(raw: unknown): ContractRead {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
@@ -27,12 +28,17 @@ export function readContract(raw: unknown): ContractRead {
   return read;
 }
 
+// A part whose keys are all optional takes the mark of an exact number for an empty part: that is a damaged one too.
+const numberAsPart = (raw: Record<string, unknown>): boolean =>
+  isExactNumber(raw['responsibility']) ||
+  (raw['form'] === 'grpc' && (isExactNumber(raw['request']) || isExactNumber(raw['response'])));
+
 function readUncached(raw: object): ContractRead {
   const form = (raw as { form?: unknown }).form;
   if (typeof form !== 'string') return { known: false, raw, reason: 'invalid' };
   if (!isFormKey(form)) return { known: false, raw, reason: 'unknown_form' };
   const parsed = CONTRACT_FORMS[form].schema.safeParse(raw);
-  return parsed.success
+  return parsed.success && !numberAsPart(raw as Record<string, unknown>)
     ? { known: true, contract: parsed.data as Contract }
     : { known: false, raw, reason: 'invalid' };
 }

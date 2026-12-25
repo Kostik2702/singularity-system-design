@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest';
+import { isExactNumber, markExactNumbers, ownMarkPath, unmarkExactNumbers } from './exact-number';
+import { CONTRACT_FORM_KEYS, CONTRACT_FORM_WRITE_KEYS } from './keys';
+import { readContract } from './read';
+import type { ContractFormKey } from './types';
+
+const mark = (number: string): unknown => JSON.parse(markExactNumbers(number));
+
+describe('markExactNumbers', () => {
+  it('gives back the same string when no number would be changed', () => {
+    const json = String.raw`{"1e400": "-0", "a": "x\"1e400\\", "n": [1.0, 1E5, 0.5, -12, 9007199254740992, true, null]}`;
+    expect(markExactNumbers(json)).toBe(json);
+  });
+
+  it('marks only the numbers outside texts that would be changed', () => {
+    const json = String.raw`["a\"-0\\", -0, {"-0": 1e400}]`;
+    expect(markExactNumbers(json)).toBe(
+      String.raw`["a\"-0\\", {"\u0000n":"-0"}, {"-0": {"\u0000n":"1e400"}}]`,
+    );
+  });
+
+  it('gives the text of the number back after an indented JSON.stringify', () => {
+    const value = [mark('-0'), { a: mark('1e400'), b: 'x' }];
+    expect(unmarkExactNumbers(JSON.stringify(value, null, 2))).toBe(
+      '[\n  -0,\n  {\n    "a": 1e400,\n    "b": "x"\n  }\n]',
+    );
+  });
+
+  it('a mark is told apart from a number and an ordinary object', () => {
+    expect(isExactNumber(mark('1e400'))).toBe(true);
+    expect([1, null, {}, { n: '1' }, 'n'].map(isExactNumber)).not.toContain(true);
+  });
+});
+
+describe('ownMarkPath', () => {
+  it('names the object that has the key, never the key, at any depth', () => {
+    let deep: unknown = { '\u0000n': 1, other: 2 };
+    for (let i = 0; i < 20000; i++) deep = [deep];
+    expect(ownMarkPath(deep)).toBe('[0]'.repeat(20000));
+    expect(ownMarkPath({ a: { b: [{ '\u0000n': '1' }] } })).toBe('a.b[0]');
+    expect(ownMarkPath({ a: '\u0000n', n: [1] })).toBeNull();
+  });
+});
+
+describe('a number in the place of a known part (G-9)', () => {
+  const VALID: Record<ContractFormKey, Record<string, unknown>> = {
+    http: { method: 'GET', path: '/a' },
+    grpc: { service: 'S', method: 'M', call: 'unary' },
+    websocket: { message: { name: 'm', direction: 'forward' } },
+    async: { name: 'm', direction: 'forward' },
+    data: { operation: 'read', object: 'o' },
+    generic: { operation: 'o' },
+  };
+  const contractOf = (form: ContractFormKey) => ({ id: 'c', form, ...VALID[form] });
+
+  // every known key of every form: a schema added later that takes the mark for an object of its own goes red here
+  it.each(CONTRACT_FORM_KEYS.flatMap((f) => CONTRACT_FORM_WRITE_KEYS[f].map((k) => [f, k])))(
+    '%s: a marked number as %s makes the contract a damaged one',
+    (form, key) => {
+      const f = form as ContractFormKey;
+      expect(readContract(contractOf(f)).known).toBe(true);
+      expect(readContract({ ...contractOf(f), [key!]: mark('1e400') })).toMatchObject({
+        known: false,
+        reason: key === 'form' ? 'invalid' : expect.any(String),
+      });
+    },
+  );
+
+  it('under a key the form does not know it stays a known contract', () => {
+    const raw = { ...contractOf('http'), request: mark('1e400'), future: mark('-0') };
+    expect(readContract(raw).known).toBe(true);
+  });
+});

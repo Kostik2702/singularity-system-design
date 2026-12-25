@@ -1,0 +1,984 @@
+// @vitest-environment node
+// SSD-838: a contracts file keeps the value of every number the app does not know how to hold (scenarios S-1…S-15).
+// Files are compared as text: `JSON.parse` loses these numbers itself. The expected texts are built here, by an
+// indenter of the test and the rule of G-7 in exact decimal arithmetic (BigInt), never by the code under test.
+import { describe, expect, it } from 'vitest';
+import type { Contract, ContractsFile } from '../../../src/model/contracts';
+import { describeContract } from '../../../src/model/contracts/describe';
+import {
+  CONTRACT_FORM_KEYS,
+  CONTRACT_FORM_WRITE_KEYS,
+  CONTRACT_PART_KEYS,
+} from '../../../src/model/contracts/keys';
+import { readContract } from '../../../src/model/contracts/read';
+import { queueGroupOf } from '../../../src/model/contracts/queue';
+import { createContractsMarkdown } from '../../../src/export/contracts/render';
+import { RU_LABELS } from '../../../src/export/contracts/labels.fixture';
+import { blankSchema } from '../../../src/model/fixtures';
+import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
+import {
+  contractsFileOf,
+  createProject,
+  createSchema,
+  openProject,
+  saveSchema,
+} from '../../../src/storage/projects';
+import {
+  parseContractsFile,
+  parseProjectFile,
+  parseSchemaFile,
+  serializeContracts,
+  serializeContractsSliced,
+  serializeProject,
+  serializeSchema,
+} from '../../../src/storage/serialization';
+import { unwrap } from '../../../src/storage/testing/results';
+import { createProjectSession } from '../../../src/features/editor/screen/project-session';
+
+type Json = Record<string, unknown>;
+
+/** A number as it is spelled in the file: stands in a document of the test until `pretty` takes its quotes off. */
+const n = (text: string): string => `§${text}§`;
+const DANGEROUS = [
+  '12345678901234567890',
+  '9007199254740993',
+  '0.1234567890123456789',
+  '1e400',
+  '-1e400',
+  '1e-400',
+  '-0',
+];
+/** `n0`…`n6`, a number under each key. */
+const numbers = (): Json => Object.fromEntries(DANGEROUS.map((d, i) => [`n${i}`, n(d)]));
+const deep = (): Json => ({ list: [[{ inner: DANGEROUS.map(n) }]] });
+
+/** The canonical text: 2 spaces, LF; the keys must be given in the order of the file. */
+const pretty = (doc: unknown): string =>
+  `${JSON.stringify(doc, null, 2).replace(/"§([^"§]*)§"/g, '$1')}\n`;
+
+const NEIGHBOUR = {
+  id: 'cn',
+  form: 'http',
+  title: 'Сосед',
+  description: 'old',
+  method: 'GET',
+  path: '/n',
+};
+
+/** Every name the mark could be seen by. */
+const expectNoMark = (text: string) => {
+  expect(text).not.toContain('\\u0000');
+  expect(text).not.toContain('\u0000');
+  expect(text).not.toContain('[object Object]');
+};
+
+async function openWorld(textOf: ((schemaId: string) => string) | null) {
+  const storage = new MemoryStorage();
+  let project = unwrap(await createProject(storage, '/p', 'Chat'));
+  const made = unwrap(await createSchema(storage, project, 'Alpha'));
+  project = made.project;
+  const beta = unwrap(await createSchema(storage, project, 'Beta'));
+  project = beta.project;
+  const id = made.schema.id;
+  const edge = (key: string, type: string, from: string, to: string) => ({
+    id: key,
+    type,
+    from: { node: from },
+    to: { node: to },
+  });
+  const edges = [
+    edge('e1', 'http', 'a', 'b'),
+    edge('e2', 'http', 'b', 'c'),
+    edge('q1', 'async', 'a', 'q'),
+    edge('q2', 'async', 'q', 'b'),
+    edge('q3', 'async', 'q', 'c'),
+  ];
+  const nodes = ['a', 'b', 'c'].map((key) => ({ id: key, type: 'service', name: key }));
+  const schema = blankSchema({
+    id,
+    name: 'Alpha',
+    nodes: [...nodes, { id: 'q', type: 'queue', name: 'Queue' }],
+    edges,
+    layout: {
+      nodes: Object.fromEntries(['a', 'b', 'c', 'q'].map((key, i) => [key, { x: i * 200, y: 0 }])),
+      edges: {},
+    },
+  });
+  project = unwrap(await saveSchema(storage, project, schema));
+  const entry = project.manifest.schemas.find((e) => e.id === id)!;
+  const cPath = storage.join(project.dir, contractsFileOf(entry.file));
+  const text = textOf === null ? null : textOf(id);
+  if (text !== null) await storage.writeText(cPath, text);
+
+  const start = async () => {
+    const session = createProjectSession({
+      storage,
+      initial: unwrap(await openProject(storage, project.dir)),
+      getAutosave: () => false,
+      onLeave: () => {},
+    });
+    session.start();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    return session;
+  };
+  let session = await start();
+  const open = () => session.getSnapshot().session!;
+  const store = () => open().store.getState();
+  type Command = Parameters<ReturnType<typeof store>['dispatch']>[0];
+  const w = {
+    id,
+    betaId: beta.schema.id,
+    text,
+    cPath,
+    storage,
+    open,
+    store,
+    select: (key: string) => session.select(key),
+    enter: () => open().contracts.enter(),
+    phase: () => store().contracts,
+    doc: (): ContractsFile => {
+      const phase = store().contracts;
+      if (phase.kind !== 'ready') throw new Error(JSON.stringify(phase));
+      return phase.doc;
+    },
+    do: (command: Command) => store().dispatch(command),
+    set: (edgeId: string, contractId: string, key: string, value: string) =>
+      store().dispatch({ type: 'setContractValue', edgeId, contractId, path: [key], value }),
+    save: () => open().persistence.save(),
+    disk: (path = cPath) => storage.readText(path),
+    copies: async () =>
+      (await storage.list(storage.join(project.dir, 'schemas')))
+        .map((e) => e.name)
+        .filter((name) => name.endsWith('.bak.json'))
+        .map((name) => storage.join(project.dir, `schemas/${name}`)),
+    moveNode: (x: number) => store().dispatch({ type: 'moveNodes', moves: [{ id: 'a', x, y: 9 }] }),
+    /** The project closed and opened again. */
+    reopen: async () => {
+      session = await start();
+    },
+  };
+  return w;
+}
+
+const fileOf = (id: string, edges: Record<string, unknown[]>, top: Json = {}): string =>
+  pretty({ formatVersion: 1, schemaId: id, edges, ...top });
+const http = (id: string, extra: Json = {}): Json => ({
+  id,
+  form: 'http',
+  method: 'GET',
+  path: '/a',
+  ...extra,
+});
+/** The neighbour on `e1`, the contracts of the case on `e2`. */
+const withNeighbour =
+  (contracts: unknown[], top: Json = {}) =>
+  (id: string) =>
+    fileOf(id, { e1: [NEIGHBOUR], e2: contracts }, top);
+const editNeighbour = (text: string): string =>
+  text.replace('"description": "old"', '"description": "new"');
+
+describe('S-1, S-8: an edit of the neighbour changes nothing else in the file', () => {
+  const field = (extra: Json) => ({ id: 'f', name: 'n', type: 'string', ...extra });
+  const PLACES: [string, unknown[], Json?][] = [
+    ['keys of a contract of the form «soap»', [{ form: 'soap', id: 's', ...numbers() }]],
+    ['a list in a list in an object of «soap»', [{ a: deep(), form: 'soap', id: 's' }]],
+    ['an unknown key of an HTTP contract with a broken body', [http('h', { body: 7, x: deep() })]],
+    ['an unknown key of a good HTTP contract', [http('h', { ...numbers(), x: deep() })]],
+    [
+      'an unknown key of a field, a response and the responsibility',
+      [
+        {
+          id: 'h',
+          form: 'http',
+          responsibility: { from: 'one', to: 'two', ...numbers() },
+          method: 'GET',
+          path: '/a',
+          body: [field(numbers())],
+          responses: [{ id: 'r', status: 200, body: [field(deep())], ...numbers() }],
+        },
+      ],
+    ],
+    ['unknown keys of the root', [http('h')], { ...numbers(), x: deep() }],
+    ['the list of the edge, in the place of a contract', DANGEROUS.map(n)],
+  ];
+  it.each(PLACES)('%s', async (_name, contracts, top) => {
+    const w = await openWorld(withNeighbour(contracts, top));
+    for (const d of DANGEROUS)
+      expect(w.text).toMatch(new RegExp(`[ ]${d.replace('.', '\\.')}[,\n]`));
+    await w.enter();
+    expect(w.open().persistence.contractsSettled()).toBe(true);
+    await w.save();
+    expect(await w.disk()).toBe(w.text);
+    w.set('e1', 'cn', 'description', 'new');
+    await w.save();
+    expect(await w.disk()).toBe(editNeighbour(w.text!));
+    // the second round: the file the app wrote is read and written again
+    await w.reopen();
+    await w.enter();
+    w.set('e1', 'cn', 'description', 'old');
+    await w.save();
+    expect(await w.disk()).toBe(w.text);
+  });
+
+  it('S-8: texts and keys that look like numbers or end with a backslash stay as they are, in the six forms', async () => {
+    const example = '{"a": 12345678901234567890, "b": "\\\\"}';
+    const odd = { '12345678901234567890': '1e400', z: 'ends with \\', zz: 'a "-0" \\"1e400' };
+    const list = [
+      http('h', { example, ...odd }),
+      { id: 'g', form: 'grpc', service: 'S', method: 'M', call: 'unary', ...odd },
+      { id: 'w', form: 'websocket', message: { name: 'm', direction: 'forward', example }, ...odd },
+      { id: 'a', form: 'async', name: 'm', direction: 'forward', example, ...odd },
+      { id: 'd', form: 'data', operation: 'read', object: 'o', example, ...odd },
+      { id: 'x', form: 'generic', operation: 'o', inputExample: example, ...odd },
+    ];
+    const w = await openWorld(withNeighbour(list));
+    const before = await w.disk();
+    await w.enter();
+    expect(w.doc().edges['e2']!.map((c) => readContract(c).known)).toEqual(list.map(() => true));
+    await w.save();
+    expect(await w.disk()).toBe(before);
+    w.set('e1', 'cn', 'description', 'new');
+    await w.save();
+    expect(await w.disk()).toBe(editNeighbour(before));
+  });
+});
+
+/** Every known key of every form and of every part filled, so that each place of a contract can be tried. */
+const FULL: Record<string, Json> = (() => {
+  const field = (id: string) => ({
+    id,
+    name: 'n',
+    type: 'string',
+    required: true,
+    description: 'd',
+  });
+  const base = (form: string) => ({
+    id: 'c',
+    form,
+    title: 't',
+    description: 'd',
+    responsibility: { from: 'f', to: 't' },
+  });
+  const codes = [{ id: 'k', code: '1', description: 'd' }];
+  const part = { message: 'M', fields: [field('gf')], example: '{}' };
+  return {
+    http: {
+      ...base('http'),
+      method: 'GET',
+      path: '/a',
+      pathParams: [field('a')],
+      query: [field('b')],
+      headers: [field('c')],
+      contentType: 'x',
+      body: [field('d')],
+      example: '{}',
+      responses: [
+        {
+          id: 'r',
+          status: 200,
+          description: 'd',
+          headers: [field('e')],
+          body: [field('f')],
+          example: '{}',
+        },
+      ],
+    },
+    grpc: {
+      ...base('grpc'),
+      service: 'S',
+      method: 'M',
+      call: 'unary',
+      metadata: [field('a')],
+      request: part,
+      response: part,
+      errors: [{ id: 'k', status: 'NOT_FOUND', description: 'd' }],
+    },
+    websocket: {
+      ...base('websocket'),
+      path: '/w',
+      message: { name: 'm', direction: 'forward', fields: [field('a')], example: '{}' },
+      replies: [
+        {
+          id: 'r',
+          name: 'm',
+          direction: 'backward',
+          when: 'w',
+          fields: [field('b')],
+          example: '{}',
+        },
+      ],
+      errors: codes,
+    },
+    async: {
+      ...base('async'),
+      name: 'm',
+      channel: 'c',
+      direction: 'forward',
+      headers: [field('a')],
+      payload: [field('b')],
+      example: '{}',
+      errors: codes,
+    },
+    data: {
+      ...base('data'),
+      operation: 'read',
+      object: 'o',
+      condition: [field('a')],
+      conditionText: 't',
+      data: [field('b')],
+      result: [field('c')],
+      example: '{}',
+      errors: codes,
+      consistency: 'c',
+    },
+    generic: {
+      ...base('generic'),
+      operation: 'o',
+      input: [field('a')],
+      inputExample: '{}',
+      output: [field('b')],
+      outputExample: '{}',
+      errors: codes,
+    },
+  };
+})();
+
+type Step = string | number;
+/** The path of every value inside `value`, the parts and the leaves. */
+function placesOf(value: unknown, path: Step[] = []): Step[][] {
+  if (typeof value !== 'object' || value === null) return path.length === 0 ? [] : [path];
+  const inner = Object.keys(value).flatMap((key) =>
+    placesOf((value as Json)[key], [...path, Array.isArray(value) ? Number(key) : key]),
+  );
+  return path.length === 0 ? inner : [path, ...inner];
+}
+function replaced(value: Json, path: readonly Step[], by: unknown): Json {
+  const copy = structuredClone(value);
+  let at: Json = copy;
+  for (const step of path.slice(0, -1)) at = at[step] as Json;
+  at[path[path.length - 1]!] = by;
+  return copy;
+}
+/** The first contract of `e` after a read, and the text of the file after a write. */
+function round(contract: unknown): { contract: unknown; written: string; file: string } {
+  const file = fileOf('s', { e: [contract] });
+  const read = parseContractsFile(file);
+  if (!read.ok) throw new Error(JSON.stringify(read.errors));
+  return { contract: read.data.edges['e']![0], written: serializeContracts(read.data), file };
+}
+
+describe('S-2: a number in the place of a known part', () => {
+  it('the sample fills every key of every form and part', () => {
+    for (const form of CONTRACT_FORM_KEYS) {
+      expect(Object.keys(FULL[form]!).sort()).toEqual([...CONTRACT_FORM_WRITE_KEYS[form]].sort());
+      expect(round(FULL[form]).written).toBe(round(FULL[form]).file);
+    }
+    const grpc = FULL['grpc']!['request'] as Json;
+    expect(Object.keys(grpc).sort()).toEqual([...CONTRACT_PART_KEYS.grpcPart].sort());
+    const response = (FULL['http']!['responses'] as Json[])[0]!;
+    expect(Object.keys(response).sort()).toEqual([...CONTRACT_PART_KEYS.httpResponse].sort());
+  });
+
+  it.each(CONTRACT_FORM_KEYS)(
+    '%s: at any place inside, any number: a damaged contract, read-only, the number is in its place',
+    (form) => {
+      const places = placesOf(FULL[form]);
+      expect(places.length).toBeGreaterThan(15);
+      expect(readContract(round(FULL[form]).contract).known).toBe(true);
+      for (const place of places) {
+        for (const d of ['1e400', '-0', '12345678901234567890']) {
+          const { contract, written, file } = round(replaced(FULL[form]!, place, n(d)));
+          const where = `${place.join('.')} = ${d}`;
+          const read = readContract(contract);
+          expect(read.known, where).toBe(false);
+          expect(describeContract(read, 'http').flags.unknownForm, where).toBe(true);
+          // a contract whose `form` is the number has no form: all its keys are written by code units
+          if (place[0] !== 'form') expect(written, where).toBe(file);
+          else expect(written, where).toContain(`"form": ${d},`);
+          expectNoMark(written);
+        }
+      }
+    },
+  );
+
+  it('the neighbour is edited, the damaged contract keeps its number and refuses to be a form', async () => {
+    const list = [
+      { id: 'w', form: 'websocket', message: n('1e400') },
+      { id: 'g', form: 'grpc', service: 'S', method: 'M', call: 'unary', request: n('-0') },
+      { id: 'h1', form: 'http', responsibility: n('1e400'), method: 'GET', path: '/a' },
+      http('h2', { body: [n('12345678901234567890')] }),
+      http('h3', { responses: [{ id: 'r', status: n('12345678901234567890') }] }),
+    ];
+    const w = await openWorld(withNeighbour(list));
+    await w.enter();
+    expect(w.doc().edges['e2']!.map((c) => readContract(c).known)).toEqual(list.map(() => false));
+    w.set('e1', 'cn', 'description', 'new');
+    await w.save();
+    expect(await w.disk()).toBe(editNeighbour(w.text!));
+  });
+});
+
+// The value of a number text, exactly: `digits` without zeros at the end times ten to the power.
+function decimal(text: string): string {
+  const [, sign, whole, fraction = '', power = '0'] =
+    /^(-?)(\d+)(?:\.(\d+))?(?:[eE]([-+]?\d+))?$/.exec(text)!;
+  let digits = BigInt(whole! + fraction);
+  if (digits === 0n) return `${sign}0`;
+  let exponent = BigInt(power) - BigInt(fraction.length);
+  while (digits % 10n === 0n) {
+    digits /= 10n;
+    exponent += 1n;
+  }
+  return `${sign}${digits}e${exponent}`;
+}
+/** G-7: the characters of the file unless the app writes the same decimal value. */
+function kept(text: string): string {
+  const written = JSON.stringify(Number(text));
+  return written !== 'null' && decimal(written) === decimal(text) ? written : text;
+}
+
+describe('S-3: which numbers keep their characters', () => {
+  it.each([
+    ['4.9e-324', '4.9e-324'],
+    ['1.7976931348623159e308', '1.7976931348623159e308'],
+    ['0.1000000000000000055', '0.1000000000000000055'],
+    ['-0.0', '-0.0'],
+    ['1E400', '1E400'],
+    ['9007199254740992', '9007199254740992'],
+    ['100000000000000000000', '100000000000000000000'],
+    ['5e-324', '5e-324'],
+    ['1e23', '1e+23'],
+    ['1.50e2', '150'],
+    ['1.0', '1'],
+    ['0e999999999', '0'],
+  ])('%s -> %s', (before, after) => {
+    expect(kept(before)).toBe(after); // the reference of the random check agrees with the table of the ticket
+    const x = (value: string) => ({ form: 'soap', id: 's', x: n(value) });
+    expect(round(x(before)).written).toBe(fileOf('s', { e: [x(after)] }));
+  });
+});
+
+// mulberry32: the same seed gives the same sample on every run
+function random(seed: number) {
+  let a = seed >>> 0;
+  const next = () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), a | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const int = (max: number) => Math.floor(next() * max);
+  return { int, pick: <T>(xs: readonly T[]): T => xs[int(xs.length)]! };
+}
+type Random = ReturnType<typeof random>;
+
+function randomNumber(r: Random): string {
+  const digits = (length: number) => Array.from({ length }, () => r.int(10)).join('');
+  const sign = r.pick(['', '', '-']);
+  const zeros = '0'.repeat(r.int(30));
+  const e = r.pick(['e', 'E']) + r.pick(['', '+', '-']) + '0'.repeat(r.int(4));
+  switch (r.int(9)) {
+    case 0: // around 2^53 and its multiples
+      return `${sign}${(1n << BigInt(53 + r.int(12))) + BigInt(r.int(9) - 4)}`;
+    case 1: // subnormal
+      return `${sign}${1 + r.int(9)}.${digits(1 + r.int(20))}e-${300 + r.int(30)}`;
+    case 2: // near the overflow
+      return `${sign}1.79769313486231${digits(1 + r.int(8))}${r.pick(['e', 'E+'])}${306 + r.int(4)}`;
+    case 3: // zeros at the ends
+      return `${sign}${1 + r.int(999)}${zeros}.${zeros}${r.pick(['', digits(3)])}0`;
+    case 4: // zero in any spelling
+      return `${sign}0${r.pick(['', `.${zeros}0`])}${r.pick(['', `${e}${r.int(500)}`])}`;
+    case 5: // what the app writes itself, spelled in its way and in others
+      return r.pick([
+        (v: number) => String(v),
+        (v: number) => v.toExponential(),
+        (v: number) => v.toExponential(16 + r.int(8)),
+        (v: number) => v.toPrecision(17 + r.int(20)),
+      ])(Number(`${sign}${1 + r.int(9)}.${digits(r.int(17))}e${r.int(60) - 30}`));
+    case 6: // a small fraction with zeros in front
+      return `${sign}0.${zeros}${digits(1 + r.int(25))}`;
+    case 7:
+      return `${sign}${1 + r.int(9)}${digits(r.int(30))}${r.pick(['', `.${digits(1 + r.int(20))}`])}`;
+    default:
+      return `${sign}${1 + r.int(9)}${r.pick(['', `.${digits(1 + r.int(20))}`])}${e}${r.int(420)}`;
+  }
+}
+
+/** A text of a string or a key, spelled at random; the same letters are likely to look like a number or an escape. */
+function randomText(r: Random): string {
+  const bits = ['1e400', '-0', '12345678901234567890', '\\\\', '\\"', '\\u0022', '\\u005c', '\\/'];
+  const more = [
+    '\\n',
+    '\\ud800',
+    '😀',
+    '\\ud83d\\ude00',
+    ' ',
+    '{',
+    '}',
+    '[',
+    ':',
+    ',',
+    'ключ',
+    'a',
+  ];
+  return `"${Array.from({ length: r.int(6) }, () => r.pick([...bits, ...more])).join('')}"`;
+}
+
+/**
+ * A random value: `text` as another program could spell it, `canonical` as the app must write it at `depth`.
+ * The two are built side by side, so nothing here parses JSON the way the code under test does.
+ */
+function randomValue(r: Random, depth: number): { text: string; canonical: string } {
+  const space = () => r.pick(['', '', ' ', '\n', '\r\n', '\t', '  ']);
+  const pad = '  '.repeat(depth + 1);
+  const end = '  '.repeat(depth);
+  const kind = depth > 7 ? r.int(5) : r.int(9);
+  if (kind < 3) {
+    const number = randomNumber(r);
+    return { text: number, canonical: kept(number) };
+  }
+  if (kind === 3) {
+    const text = randomText(r);
+    return { text, canonical: JSON.stringify(JSON.parse(text)) };
+  }
+  if (kind === 4) {
+    const text = r.pick(['true', 'false', 'null']);
+    return { text, canonical: text };
+  }
+  const items = Array.from({ length: r.int(5) }, () => randomValue(r, depth + 1));
+  if (kind < 7) {
+    return {
+      text: `[${space()}${items.map((i) => i.text).join(`${space()},${space()}`)}${space()}]`,
+      canonical:
+        items.length === 0
+          ? '[]'
+          : `[\n${items.map((i) => pad + i.canonical).join(',\n')}\n${end}]`,
+    };
+  }
+  // The last letter of a key is never an escape: JSON.parse of Node 24 (V8 13.6) alone can read the key `"k\n"` as `k\`.
+  const spelled = items.map((item) => [`${randomText(r).slice(0, -1)}z"`, item] as const);
+  const keyed = new Map(spelled.map(([key, item]) => [JSON.parse(key) as string, item]));
+  const sorted = [...keyed.keys()].sort();
+  return {
+    text: `{${space()}${spelled
+      .map(([key, i]) => `${key}${space()}:${space()}${i.text}`)
+      .join(`${space()},${space()}`)}${space()}}`,
+    canonical:
+      keyed.size === 0
+        ? '{}'
+        : `{\n${sorted
+            .map((key) => `${pad}${JSON.stringify(key)}: ${keyed.get(key)!.canonical}`)
+            .join(',\n')}\n${end}}`,
+  };
+}
+
+const RUNS = Number(process.env['SSD838_RUNS'] ?? 1500);
+const SEED = Number(process.env['SSD838_SEED'] ?? 838);
+
+describe('random files against the reference of the test', () => {
+  it('each number is written by G-7, no more and no fewer keep their characters', () => {
+    const r = random(SEED);
+    const list = Array.from({ length: RUNS * 4 }, () => randomNumber(r));
+    const { written } = round({ form: 'soap', id: 's', x: list.map(n) });
+    expect(written).toBe(
+      fileOf('s', { e: [{ form: 'soap', id: 's', x: list.map((t) => n(kept(t))) }] }),
+    );
+    // controls: the sample has many of both kinds
+    const same = list.filter((t) => kept(t) === t && String(Number(t)) !== t).length;
+    expect(same).toBeGreaterThan(RUNS);
+    expect(list.length - same).toBeGreaterThan(RUNS / 2);
+  });
+
+  it('a whole file: any value, any spacing, a BOM, in one piece and in slices, twice', async () => {
+    const r = random(SEED + 1);
+    for (let i = 0; i < RUNS; i++) {
+      const x = randomValue(r, 4);
+      const top = randomValue(r, 1);
+      const text =
+        `${r.pick(['', '\uFEFF'])}${r.pick(['', ' ', '\r\n'])}{"x":${top.text},"edges":{"e":[{"x":${x.text},` +
+        `"id":"s","form":"soap"}]},"schemaId":"s","formatVersion":1}${r.pick(['', '\n'])}`;
+      const expected = `{
+  "formatVersion": 1,
+  "schemaId": "s",
+  "edges": {
+    "e": [
+      {
+        "form": "soap",
+        "id": "s",
+        "x": ${x.canonical}
+      }
+    ]
+  },
+  "x": ${top.canonical}
+}
+`;
+      const read = parseContractsFile(text);
+      if (!read.ok) throw new Error(`${text}\n${JSON.stringify(read.errors)}`);
+      expect(serializeContracts(read.data), text).toBe(expected);
+      expect(await serializeContractsSliced(read.data, { sliceMs: i % 2 }), text).toBe(expected);
+      const again = parseContractsFile(expected);
+      expect(again.ok && serializeContracts(again.data), text).toBe(expected);
+    }
+  });
+});
+
+describe('S-4, S-5, S-6: the operations carry the numbers', () => {
+  const extra = () => ({ future: n(DANGEROUS[0]!), futureList: DANGEROUS.map(n) });
+  const MESSAGE = {
+    id: 'm1',
+    form: 'async',
+    description: 'same',
+    name: 'Made',
+    channel: 'ch',
+    direction: 'forward',
+  };
+  const copyId = 'copy';
+
+  it.each([
+    ['soap', 'e2', { form: 'soap', ...extra(), id: 's', title: 'T' }, { title: 'T (c)' }],
+    ['HTTP', 'e2', http('h', extra()), {}],
+    ['a message of a queue', 'q1', { ...MESSAGE, ...extra() }, { name: 'Made2' }],
+  ])('S-4 %s: duplicated, the copy removed, opened again', async (_name, edgeId, own, changed) => {
+    const contract = own as Json;
+    const w = await openWorld((id) => fileOf(id, { [edgeId]: [contract] }));
+    await w.enter();
+    w.do({
+      type: 'duplicateContract',
+      edgeId,
+      contractId: contract['id'] as string,
+      newId: copyId,
+      titleSuffix: '(c)',
+      queueNameSuffix: '2',
+    });
+    await w.save();
+    const copy = { ...contract, id: copyId, ...changed };
+    expect(await w.disk()).toBe(fileOf(w.id, { [edgeId]: [contract, copy] }));
+    w.do({ type: 'removeContract', edgeId, contractId: copyId });
+    await w.save();
+    await w.reopen();
+    await w.enter();
+    w.do({ type: 'addContract', edgeId: 'e1', contract: http('new') as unknown as Contract });
+    await w.save();
+    expect(await w.disk()).toBe(fileOf(w.id, { e1: [http('new')], [edgeId]: [contract] }));
+  });
+
+  it('S-5: removed, undone, edited, undone, redone, opened again', async () => {
+    const known = { id: 'h', form: 'http', title: 'T' };
+    const file = (id: string, own: Json, neighbour = NEIGHBOUR) =>
+      fileOf(id, { e1: [neighbour], e2: [own, { form: 'soap', ...extra(), id: 's' }] });
+    const start = { ...known, method: 'GET', path: '/a', ...extra() };
+    const w = await openWorld((id) => file(id, start));
+    await w.enter();
+    w.do({ type: 'removeContract', edgeId: 'e2', contractId: 'h' });
+    w.do({ type: 'removeContract', edgeId: 'e2', contractId: 's' });
+    await w.save();
+    expect(await w.disk()).toBe(fileOf(w.id, { e1: [NEIGHBOUR] }));
+    w.store().undo();
+    w.store().undo();
+    await w.save();
+    expect(await w.disk()).toBe(w.text);
+    w.set('e2', 'h', 'path', '/b');
+    w.set('e2', 'h', 'description', 'D');
+    await w.save();
+    const edited = { ...known, description: 'D', method: 'GET', path: '/b', ...extra() };
+    expect(await w.disk()).toBe(file(w.id, edited));
+    w.store().undo();
+    w.store().undo();
+    await w.save();
+    expect(await w.disk()).toBe(w.text);
+    w.store().redo();
+    w.store().redo();
+    await w.save();
+    expect(await w.disk()).toBe(file(w.id, edited));
+    await w.reopen();
+    await w.enter();
+    w.set('e1', 'cn', 'description', 'new');
+    await w.save();
+    expect(await w.disk()).toBe(file(w.id, edited, { ...NEIGHBOUR, description: 'new' }));
+  });
+
+  it('S-6: a message of three edges has its number on each, and is one message in the spec', async () => {
+    const big = { future: n('12345678901234567890') };
+    const m = (id: string, description: string) => ({ ...MESSAGE, id, description, ...big });
+    const w = await openWorld((id) => fileOf(id, { q1: [m('m1', 'old')], q2: [m('m2', 'old')] }));
+    await w.enter();
+    w.set('q1', 'm1', 'description', 'Fresh words');
+    w.do({
+      type: 'attachQueueMessage',
+      edgeId: 'q3',
+      newId: 'm3',
+      source: { edgeId: 'q1', contractId: 'm1' },
+      role: 'reads',
+    });
+    await w.save();
+    const { schema } = w.store();
+    expect(await w.disk()).toBe(
+      fileOf(w.id, {
+        q1: [m('m1', 'Fresh words')],
+        q2: [m('m2', 'Fresh words')],
+        q3: [m('m3', 'Fresh words')],
+      }),
+    );
+    const group = queueGroupOf(schema, w.doc(), 'q3', 'm3')!;
+    expect([group.copies.length, group.conflict]).toEqual([3, false]);
+    const names = new Map(schema.nodes.map((node) => [node.id, node.name] as const));
+    const spec = createContractsMarkdown(RU_LABELS)
+      .render(schema, w.doc(), names)
+      .flat()
+      .join('\n');
+    expect(spec.split('Fresh words')).toHaveLength(2);
+    expectNoMark(spec);
+  });
+
+  it('G-13: copies with the number spelled differently are different messages, both are kept', async () => {
+    const m = (id: string, number: string) => ({ ...MESSAGE, id, future: n(number) });
+    const w = await openWorld((id) =>
+      fileOf(id, { q1: [m('m1', '1e400')], q2: [m('m2', '1E400')] }),
+    );
+    await w.enter();
+    const group = queueGroupOf(w.store().schema, w.doc(), 'q1', 'm1')!;
+    expect([group.copies.length, group.conflict]).toEqual([1, true]);
+  });
+
+  it('a reversed edge, a removed node with its edges, undo, another schema and back', async () => {
+    const h = {
+      id: 'h',
+      form: 'http',
+      responsibility: { from: 'one', to: 'two', ...numbers() },
+      method: 'GET',
+      path: '/a',
+      ...extra(),
+    };
+    const damaged = { id: 'd', form: 'http', responsibility: n('-0'), method: 'GET', path: '/a' };
+    const w = await openWorld((id) => fileOf(id, { e2: [h, damaged] }));
+    await w.enter();
+    w.do({ type: 'reverseEdge', id: 'e2' });
+    await w.save();
+    const turned = { ...h, responsibility: { from: 'two', to: 'one', ...numbers() } };
+    expect(await w.disk()).toBe(fileOf(w.id, { e2: [turned, damaged] }));
+    w.store().undo();
+    w.do({ type: 'removeNodes', ids: ['c'] });
+    await w.save();
+    w.store().undo();
+    await w.save();
+    expect(w.store().schema.edges.some((e) => e.id === 'e2')).toBe(true);
+    expect(await w.disk()).toBe(w.text);
+    w.open().contracts.leave();
+    w.select(w.betaId);
+    await expect.poll(() => w.store().schema.id).toBe(w.betaId);
+    w.select(w.id);
+    await expect.poll(() => w.store().schema.id).toBe(w.id);
+    await w.enter();
+    w.set('e2', 'h', 'path', '/b');
+    await w.save();
+    expect(await w.disk()).toBe(
+      w.text!.replace('"path": "/a",\n        "future"', '"path": "/b",\n        "future"'),
+    );
+  });
+});
+
+const reasonOf = (w: Awaited<ReturnType<typeof openWorld>>): unknown => {
+  const phase = w.phase();
+  if (phase.kind !== 'blocked') return phase.kind;
+  const { block } = phase;
+  return [block.code, 'reason' in block ? block.reason : undefined];
+};
+/** The schema is changed and saved with the contracts blocked: the file keeps its bytes. */
+async function expectUntouched(w: Awaited<ReturnType<typeof openWorld>>) {
+  w.moveNode(77);
+  await w.save();
+  expect(await w.disk()).toBe(w.text);
+}
+
+describe('S-9…S-12: a file that is not read, or read as before', () => {
+  it.each(['12345678901234567890.', '0012345678901234567890', '+1e400', '1e400x', '1e'])(
+    'S-9: %s on line 7 stays wrong, the line is the one of the file',
+    async (wrong) => {
+      const w = await openWorld(
+        (id) =>
+          `{\n"schemaId": "${id}",\n"a": 12345678901234567890,\n"formatVersion": 1,\n"edges": {},\n"b": 1,\n"c": ${wrong}\n}`,
+      );
+      await w.enter();
+      expect(reasonOf(w)).toEqual(['corrupt', { kind: 'json', line: 7 }]);
+      await expectUntouched(w);
+    },
+  );
+
+  const root = (id: string, version: string, edges = '{}', key = '"formatVersion"') =>
+    `{${key}: ${version}, "schemaId": "${id}", "edges": ${edges}}`;
+  it.each([
+    ['a version of 20 digits', (id: string) => root(id, '12345678901234567890'), 'newer_version'],
+    [
+      'the same under an escaped key',
+      (id: string) => root(id, '12345678901234567890', '{}', '"format\\u0056ersion"'),
+      'newer_version',
+    ],
+    ['the version 1e400', (id: string) => root(id, '1e400'), 'formatVersion'],
+    ['a file that is 1e400', () => '1e400', ''],
+    ['edges is 1e400', (id: string) => root(id, '1', '1e400'), 'edges'],
+  ])('S-10: %s', async (_name, text, outcome) => {
+    const w = await openWorld(text);
+    await w.enter();
+    expect(reasonOf(w)).toEqual(
+      outcome === 'newer_version'
+        ? [outcome, undefined]
+        : ['corrupt', { kind: 'shape', at: outcome }],
+    );
+    if (outcome === 'newer_version') expect(await w.open().contracts.startOver()).toBeNull();
+    await expectUntouched(w);
+  });
+
+  it('S-10: a «formatVersion» of a contract is an unknown key of it', async () => {
+    const soap = { form: 'soap', formatVersion: n('12345678901234567890'), id: 's' };
+    const w = await openWorld(withNeighbour([soap]));
+    await w.enter();
+    w.set('e1', 'cn', 'description', 'new');
+    await w.save();
+    expect(await w.disk()).toBe(editNeighbour(w.text!));
+  });
+
+  it('S-10: a number under 2000 lists', async () => {
+    let x: unknown = n('1e400');
+    for (let i = 0; i < 2000; i++) x = [x];
+    const w = await openWorld(withNeighbour([{ form: 'soap', id: 's', x }]));
+    await w.enter();
+    w.set('e1', 'cn', 'description', 'new');
+    await w.save();
+    // not `toBe`: a difference of texts of 4 MB is not to be printed
+    expect((await w.disk()) === editNeighbour(w.text!)).toBe(true);
+  });
+
+  const MARK = '"\\u0000n"';
+  const soapWith = (id: string, inside: string) =>
+    `{"formatVersion":1,"schemaId":"${id}","edges":{"e2":[{"form":"soap","id":"s",${inside}}]}}`;
+  it.each([
+    [
+      'in the root',
+      (id: string) => `{${MARK}:"1","formatVersion":1,"schemaId":"${id}","edges":{}}`,
+      '',
+    ],
+    [
+      'as the id of an edge',
+      (id: string) => `{"formatVersion":1,"schemaId":"${id}","edges":{${MARK}:[]}}`,
+      'edges',
+    ],
+    ['alone in an object', (id: string) => soapWith(id, `"x":{${MARK}:"1e400"}`), 'edges.e2[0].x'],
+    [
+      'next to other keys',
+      (id: string) => soapWith(id, `"x":{"a":1,${MARK}:"1"}`),
+      'edges.e2[0].x',
+    ],
+    [
+      'spelled with escapes, in a list, next to a number of its own',
+      (id: string) => soapWith(id, `"y":1e400,"x":[0,{"\\u0000\\u006e":"1e400"}]`),
+      'edges.e2[0].x[1]',
+    ],
+  ])('S-11: a file with the key of the mark %s is refused and kept', async (_name, text, at) => {
+    const w = await openWorld(text);
+    await w.enter();
+    expect(reasonOf(w)).toEqual(['corrupt', { kind: 'shape', at }]);
+    await expectUntouched(w);
+    const started = await w.open().contracts.startOver();
+    expect(await w.disk(started!.copy!)).toBe(w.text);
+    expect(await w.disk()).toBe(fileOf(w.id, {}));
+  });
+
+  it('S-12: the name of the mark as a text is a text', async () => {
+    const h = { id: 'h', form: 'http', description: '\u0000n', method: 'GET', path: '/a' };
+    const w = await openWorld(
+      withNeighbour([h, { form: 'soap', id: 's', x: ['\u0000n', n('-0')] }]),
+    );
+    await w.enter();
+    w.set('e1', 'cn', 'description', 'new');
+    await w.save();
+    expect(await w.disk()).toBe(editNeighbour(w.text!));
+  });
+
+  it('S-12: a newer version goes before the key of the mark, wrong JSON goes before both', async () => {
+    const w = await openWorld((id) => soapWith(id, `${MARK}:"1"`).replace('n":1', 'n":2'));
+    await w.enter();
+    expect(reasonOf(w)).toEqual(['newer_version', undefined]);
+    expect(await w.open().contracts.startOver()).toBeNull();
+    await expectUntouched(w);
+    const v = await openWorld(
+      (id) =>
+        `{\n"formatVersion": 1,\n${MARK}: 1,\n"schemaId": "${id}",\n"edges": {},\n"b": 1,\n"c": [1,]\n}`,
+    );
+    await v.enter();
+    expect(reasonOf(v)).toEqual(['corrupt', { kind: 'json', line: 7 }]);
+    await expectUntouched(v);
+  });
+});
+
+describe('S-13, S-14, S-15: what is written elsewhere', () => {
+  it('S-13: the spec has neither the mark nor the numbers of a contract it could not read', async () => {
+    const soap = {
+      description: n('1e400'),
+      form: 'soap',
+      id: 's',
+      responsibility: { from: n('-0'), to: 'Второй отвечает' },
+      title: n('12345678901234567890'),
+    };
+    const w = await openWorld(withNeighbour([soap, n('1e400')]));
+    await w.enter();
+    const doc = unwrap(await w.open().contracts.readForExport())!;
+    const { schema } = w.store();
+    const names = new Map(schema.nodes.map((node) => [node.id, node.name] as const));
+    const spec = createContractsMarkdown(RU_LABELS).render(schema, doc, names).flat().join('\n');
+    expect(spec).toContain('Сосед');
+    expect(spec).toContain('Второй отвечает');
+    expect(spec).toContain('Новый контракт');
+    expect(spec).toContain('незнакомая форма');
+    expectNoMark(spec);
+    for (const d of ['1e400', '-0', '12345678901234567890']) expect(spec).not.toContain(d);
+    const d = describeContract(readContract(w.doc().edges['e2']![0]), 'http');
+    expect([d.title, d.flags.unknownForm]).toEqual([null, true]);
+  });
+
+  it('S-14: the schema file and project.json round their numbers as before, an object like the mark stays one', () => {
+    const own = { '\u0000n': '1e400' };
+    const node = { id: 'a', type: 'service', name: 'A' };
+    const edge = { id: 'e', type: 'http', from: { node: 'a' }, to: { node: 'a' } };
+    const schema = (big: string, inf: string, zero: string) => {
+      const props = { big: n(big), inf: n(inf), own, zero: n(zero) };
+      const layout = { nodes: { a: { x: 0, y: 0 } }, edges: {} };
+      const head = { formatVersion: 1, id: 's', kind: 'architecture', name: 'S' };
+      return pretty({
+        ...head,
+        nodes: [{ ...node, props }],
+        edges: [{ ...edge, future: n(big) }],
+        layout,
+      });
+    };
+    const read = parseSchemaFile(schema('12345678901234567890', '1e400', '-0'));
+    expect(read.ok && serializeSchema(read.data)).toBe(schema('12345678901234567000', 'null', '0'));
+    const at = '2020-01-02T00:00:00.000Z';
+    const known = {
+      formatVersion: 1,
+      id: 'p',
+      name: 'P',
+      createdAt: at,
+      updatedAt: at,
+      schemas: [],
+    };
+    const manifest = (big: string) => pretty({ ...known, future: { big: n(big), own } });
+    const project = parseProjectFile(manifest('12345678901234567890'));
+    if (!project.ok) throw new Error(JSON.stringify(project.errors));
+    expect(serializeProject(project.data)).toBe(manifest('12345678901234567000'));
+  });
+
+  it('S-15: a file that appeared is copied by its bytes', async () => {
+    const w = await openWorld(null);
+    await w.enter();
+    const mine = http('mine') as unknown as Contract;
+    w.do({ type: 'addContract', edgeId: 'e1', contract: mine });
+    const soap = `{"id":"s","form":"soap","x":[1.0,-0,\t1e400,12345678901234567890]}`;
+    const theirs = `{"schemaId":"${w.id}",\r\n "formatVersion":1,"edges":{"e2":[${soap}]}}`;
+    await w.storage.writeText(w.cPath, theirs);
+    await w.save();
+    const copies = await w.copies();
+    expect(copies).toHaveLength(1);
+    expect(await w.disk(copies[0]!)).toBe(theirs);
+    expect(await w.disk()).toBe(fileOf(w.id, { e1: [http('mine')] }));
+  });
+});

@@ -1,5 +1,5 @@
 import { memo, type ReactNode } from 'react';
-import { partKeys } from '../../model/contracts';
+import { partKeys, unmarkExactNumbers } from '../../model/contracts';
 import { getNodeType } from '../../model/registry';
 import { Button } from '../../ui/components/button';
 import { CodeBlock } from '../../ui/components/code-block';
@@ -354,7 +354,9 @@ export function ContractDetail({
       </header>
       {description.flow === null ? (
         <CodeBlock
-          code={JSON.stringify(row.read.known ? row.read.contract : row.read.raw, null, 2) ?? ''}
+          code={unmarkExactNumbers(
+            JSON.stringify(row.read.known ? row.read.contract : row.read.raw, null, 2) ?? '',
+          )}
           caption={rawCaption}
           label="json"
           copyLabel={t('copy')}

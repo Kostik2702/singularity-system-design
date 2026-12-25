@@ -10,6 +10,7 @@ import {
   POSITION_KEYS,
   PROJECT_FILE_KEYS,
   SCHEMA_FILE_KEYS,
+  unmarkExactNumbers,
   type ContractFormKey,
   type ContractsFile,
   type ProjectFile,
@@ -156,6 +157,7 @@ export function serializeProject(project: ProjectFile): string {
 
 // Contracts file. Same emitter, driven by the key tuples of the model (CONTRACT_FORM_WRITE_KEYS, CONTRACT_PART_KEYS).
 // A contract that is not of a known form, or has a damaged part, is kept as `emitAny` writes it: nothing is dropped.
+// The emitters know nothing of the marks of exact numbers: the text they make is unmarked, only for this file.
 
 const fields = arrayOf(record(CONTRACT_PART_KEYS.field));
 const codes = arrayOf(record(CONTRACT_PART_KEYS.code));
@@ -229,7 +231,7 @@ const contractsByEdge: Emit = (value, depth) => {
 /** Canonical text of a contracts file, same conventions as `serializeSchema`; the bytes depend on the document only. */
 export function serializeContracts(doc: ContractsFile): string {
   const file = record(CONTRACTS_FILE_KEYS, { edges: contractsByEdge });
-  return `${file(doc, 0)}\n`;
+  return `${unmarkExactNumbers(file(doc, 0))}\n`;
 }
 
 const DEFAULT_SLICE_MS = 8;
@@ -259,7 +261,9 @@ export async function serializeContractsSliced(
   if (typeof edges !== 'object' || edges === null || Array.isArray(edges))
     return serializeContracts(doc);
 
-  const skeleton = record(CONTRACTS_FILE_KEYS, { edges: () => EDGES_HERE })(doc, 0);
+  const skeleton = unmarkExactNumbers(
+    record(CONTRACTS_FILE_KEYS, { edges: () => EDGES_HERE })(doc, 0),
+  );
   const entries = edges as Record<string, unknown>;
   const keys = byCodeUnits(definedKeys(entries));
   let text = '{}';
@@ -272,7 +276,7 @@ export async function serializeContractsSliced(
     let slice: string[] = [];
     let sliceStart = performance.now();
     for (const key of keys) {
-      slice.push(`${pad}${JSON.stringify(key)}: ${entry(entries[key], 2)}`);
+      slice.push(`${pad}${JSON.stringify(key)}: ${unmarkExactNumbers(entry(entries[key], 2))}`);
       if (performance.now() - sliceStart >= sliceMs) {
         joined += `${joined === '' ? '' : ',\n'}${slice.join(',\n')}`;
         slice = [];
