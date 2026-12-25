@@ -23,13 +23,25 @@ export interface UnsavedWork {
   lastError(): Error | null;
   /**
    * True while the contracts file of a linked step is on disk and the schema file is not (С-27): the guard then
-   * never offers "Don't save". Optional: work without linked steps does not declare it.
+   * never offers "Don't save". During a save it may be true for a moment: an answer is checked after the save
+   * has ended (`holdWrites`). Optional: work without linked steps does not declare it.
    */
   linkedHalfSaved?(): boolean;
   /** Ждёт идущие и отложенные записи; сам пишет только при включённом автосохранении. Не отклоняется. */
   flush(): Promise<void>;
   /** Пишет сейчас. Не отклоняется: результат — в hasUnsavedChanges(). */
   save(): Promise<void>;
+  /**
+   * For the answer "Don't save" (FR-8): from this call until `release` no new saving starts, by nobody; the
+   * saving under way goes on, its repeats included. `done` resolves when it has ended and never rejects; null
+   * when no write runs. Optional, as `onWritesEnd`: work that does not write by itself declares neither.
+   */
+  holdWrites?(): { done: Promise<void> | null; release(): void };
+  /**
+   * Calls `listener` each time a saving has ended, so that an open question can say what is on disk now.
+   * Returns the unsubscribe function.
+   */
+  onWritesEnd?(listener: () => void): () => void;
   /**
    * Error of the last failed screen operation (create / rename / delete a schema). A new object for each
    * error (the close guard compares by identity); null before the first. Optional: work without such

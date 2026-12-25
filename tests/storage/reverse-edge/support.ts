@@ -18,7 +18,9 @@ import {
   saveSchema,
 } from '../../../src/storage/projects';
 import type { Project } from '../../../src/storage/projects';
+import type { StorageAdapter } from '../../../src/storage/adapter';
 import { StorageError } from '../../../src/storage/errors';
+import { createCloseGuard } from '../../../src/app/close-guard';
 import { createProjectSession } from '../../../src/features/editor/screen/project-session';
 import { NodeFsAdapter } from '../node-fs-adapter';
 
@@ -38,8 +40,13 @@ export class Switched extends NodeFsAdapter {
   failWrite: ((p: string) => boolean) | null = null;
   failRead: ((p: string) => boolean) | null = null;
   afterWrite: ((p: string) => void | Promise<void>) | null = null;
+  /** Runs before a write (and before `failWrite` is asked): a promise here holds the write. */
+  beforeWrite: ((p: string) => Promise<void>) | null = null;
+  /** The same for a read. */
+  beforeRead: ((p: string) => Promise<void>) | null = null;
   readonly writes: string[] = [];
   override async writeText(p: string, text: string): Promise<void> {
+    if (this.beforeWrite) await this.beforeWrite(p);
     if (this.failWrite?.(p)) {
       this.writes.push(`FAIL ${p}`);
       throw new StorageError('io', `io: ${p}`, { path: p });
@@ -49,6 +56,7 @@ export class Switched extends NodeFsAdapter {
     if (this.afterWrite) await this.afterWrite(p);
   }
   override async readText(p: string): Promise<string> {
+    if (this.beforeRead) await this.beforeRead(p);
     if (this.failRead?.(p)) throw new StorageError('io', `io: ${p}`, { path: p });
     return super.readText(p);
   }
@@ -56,7 +64,10 @@ export class Switched extends NodeFsAdapter {
 
 const roots: string[] = [];
 afterEach(async () => {
-  for (const r of roots.splice(0)) await fs.rm(r, { recursive: true, force: true });
+  // the retries: a write that is still under way may put a file into the folder while it is removed
+  for (const r of roots.splice(0)) {
+    await fs.rm(r, { recursive: true, force: true, maxRetries: 10, retryDelay: 20 });
+  }
 });
 
 /** contractsSchema() reuses the id `pay` for a node and an edge, which loadSchema refuses: rename the edge. */
@@ -89,6 +100,10 @@ export interface WorldOptions {
   enter?: boolean;
   /** A second schema in the project (for the switch of schema). */
   other?: boolean;
+  /** One more schema, `Third` (a second way out while the first one waits). */
+  third?: boolean;
+  /** The storage the session gets instead of the adapter itself (a log of every operation, say). */
+  wrap?: (a: Switched) => StorageAdapter;
   schema?: (s: SchemaFile) => SchemaFile;
   /** The contracts document; null — no C file at all. */
   doc?: ((d: ContractsFile) => ContractsFile) | null;
@@ -106,6 +121,11 @@ export async function world(o: WorldOptions = {}) {
   const id = created.schema.id;
   let otherId: string | null = null;
   if (o.other) otherId = ok(await createSchema(a, created.project, 'Other', at(T0))).schema.id;
+  let thirdId: string | null = null;
+  if (o.third) {
+    const now = ok(await openProject(a, p0.dir));
+    thirdId = ok(await createSchema(a, now, 'Third', at(T0))).schema.id;
+  }
   let project: Project = ok(await openProject(a, p0.dir));
   const schema = (o.schema ?? ((s) => s))(baseSchema(id));
   project = ok(await saveSchema(a, project, schema, at(T0)));
@@ -119,10 +139,12 @@ export async function world(o: WorldOptions = {}) {
   const mAbs = path.join(project.dir, 'project.json');
   if (o.before) await o.before({ sAbs, cAbs, mAbs, a });
   const onLeave = vi.fn();
+  // read at every decision, so a test may switch autosave in the middle of a run
+  const settings = { autosave };
   const session = createProjectSession({
-    storage: a,
+    storage: o.wrap?.(a) ?? a,
     initial: project,
-    getAutosave: () => autosave,
+    getAutosave: () => settings.autosave,
     onLeave,
   });
   session.start();
@@ -138,7 +160,20 @@ export async function world(o: WorldOptions = {}) {
     expect(open().store.getState().contracts.kind).toBe('ready');
   }
   a.writes.length = 0;
-  return { a, session, open, sAbs, cAbs, mAbs, onLeave, id, otherId, dir: project.dir };
+  return {
+    a,
+    session,
+    open,
+    sAbs,
+    cAbs,
+    mAbs,
+    onLeave,
+    id,
+    otherId,
+    thirdId,
+    settings,
+    dir: project.dir,
+  };
 }
 export type World = Awaited<ReturnType<typeof world>>;
 
@@ -196,3 +231,141 @@ export const snap = async (w: World) => ({
   disk: await direction(w),
 });
 export const leaveQ = (w: World) => w.session.getSnapshot().leaveQuestion;
+
+// SSD-801: a save that is held or fails at a named point, and the ways out of the open schema.
+
+/**
+ * The writes of a reversal in order: `C` the contracts file, `C-stamp` `project.json` after it, `S` the schema
+ * file, `S-stamp` `project.json` after that. A failure at a point means that the points before it are on disk.
+ */
+export type Point = 'C' | 'C-stamp' | 'S' | 'S-stamp';
+
+export interface Held {
+  /** The write has come to the point and waits there. */
+  reached: Promise<void>;
+  release(): void;
+}
+
+/** Holds and failures of the writes by point, and the log of the writes that were done. */
+export function diskOf(w: World) {
+  let last: 'C' | 'S' | null = null;
+  const holds: { point: Point; reach: () => void; gate: Promise<void> }[] = [];
+  const failing = new Set<Point>();
+  const written: string[] = [];
+  let current: Point | null = null;
+  const pointOf = (p: string): Point | null => {
+    if (p === w.cAbs) return 'C';
+    if (p === w.sAbs) return 'S';
+    if (p === w.mAbs && last !== null) return `${last}-stamp`;
+    return null;
+  };
+  w.a.beforeWrite = async (p) => {
+    const point = pointOf(p);
+    const at = holds.findIndex((h) => h.point === point);
+    if (at >= 0) {
+      const [held] = holds.splice(at, 1);
+      held!.reach();
+      await held!.gate;
+    }
+    current = point;
+  };
+  w.a.failWrite = () => current !== null && failing.has(current);
+  w.a.afterWrite = (p) => {
+    const point = pointOf(p);
+    if (point === 'C' || point === 'S') last = point;
+    written.push(point ?? path.basename(p));
+  };
+  return {
+    written,
+    failing,
+    hold(point: Point): Held {
+      let reach = () => {};
+      let release = () => {};
+      const reached = new Promise<void>((resolve) => (reach = resolve));
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      holds.push({ point, reach, gate });
+      return { reached, release };
+    },
+  };
+}
+
+// kept from before any `vi.useFakeTimers()`: the files are real, so waiting for them takes real time
+const realTimeout = globalThis.setTimeout;
+export const realTick = (ms = 1) => new Promise<void>((resolve) => realTimeout(resolve, ms));
+
+/** `until` that leaves a fake clock alone (`vi.waitFor` would move it). */
+export async function untilReal(fn: () => void | Promise<void>, tries = 2000): Promise<void> {
+  for (let i = 1; ; i += 1) {
+    try {
+      await fn();
+      return;
+    } catch (error) {
+      if (i >= tries) throw error;
+      await realTick();
+    }
+  }
+}
+
+/** Real time enough for the reads and writes that are not held to come to their end. */
+export async function calm(): Promise<void> {
+  for (let i = 0; i < 25; i += 1) await realTick();
+}
+
+export const WAYS = ['leave', 'select', 'create'] as const;
+export type Way = (typeof WAYS)[number];
+export const NEW_NAME = 'New one';
+
+/** Takes one of the three ways out: to the projects, to the other schema, to a new schema. */
+export const go = (w: World, way: Way): void => {
+  if (way === 'leave') w.session.leave();
+  else if (way === 'select') w.session.select(w.otherId!);
+  else void w.session.create(NEW_NAME);
+};
+
+/** How many times the way out was done, by what it leaves behind. */
+export const timesDone = (w: World, way: Way): number => {
+  if (way === 'leave') return w.onLeave.mock.calls.length;
+  const { schemas } = w.session.getSnapshot().project.manifest;
+  if (way === 'select') return w.open().schemaId === w.otherId ? 1 : 0;
+  const made = schemas.filter((e) => e.name === NEW_NAME);
+  return made.some((e) => e.id === w.open().schemaId) ? made.length : 0;
+};
+
+/** Counts the questions about leaving that were opened (a changed question is not a new one). */
+export function countQuestions(w: World) {
+  let open = leaveQ(w) !== null;
+  const seen = { asked: 0 };
+  w.session.subscribe(() => {
+    const now = leaveQ(w) !== null;
+    if (now && !open) seen.asked += 1;
+    open = now;
+  });
+  return seen;
+}
+
+/** The window asks to close; the guard of the app over the real unsaved work of the session. */
+export function closeWindow(w: World) {
+  const guard = createCloseGuard({
+    getWork: () => w.session.unsavedWork,
+    getAutosave: () => w.settings.autosave,
+  });
+  const event = { preventDefault: vi.fn() };
+  const run = { decided: false };
+  const kinds: string[] = [];
+  guard.subscribe(() => {
+    const s = guard.getState();
+    const kind = s.open && !s.busy ? (s.kind ?? 'unsaved') : null;
+    if (kind !== null && kinds.at(-1) !== kind) kinds.push(kind);
+  });
+  const done = guard.onCloseRequest(event).then(() => {
+    run.decided = true;
+  });
+  return {
+    guard,
+    done,
+    /** The questions asked, in order; the same one again is not repeated. */
+    kinds,
+    decided: () => run.decided,
+    closed: () => run.decided && event.preventDefault.mock.calls.length === 0,
+  };
+}

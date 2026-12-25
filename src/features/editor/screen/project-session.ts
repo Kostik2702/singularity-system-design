@@ -77,9 +77,9 @@ export interface ProjectSessionCommands {
   rename(id: string, name: string): Promise<OperationResult>;
   remove(id: string): Promise<OperationResult>;
   /**
-   * Leaves the project screen. Changes that would be lost (autosave off, or a write that failed) are
-   * asked about first (`leaveQuestion`); otherwise it saves what is unsaved, then calls `onLeave`.
-   * `select` and `create` ask the same way before they drop the open schema.
+   * Leaves the project screen. A save under way is waited for first, without a time limit. Then, changes that
+   * would be lost (autosave off, or a write that failed) are asked about (`leaveQuestion`); otherwise it saves
+   * what is unsaved and calls `onLeave`. `select` and `create` do the same before they drop the open schema.
    */
   leave(): void;
   /** The answer to `leaveQuestion`; ignored while no question is open. */
@@ -133,6 +133,9 @@ export interface ProjectSessionOptions extends ProjectSessionCallbacks {
   storage: StorageAdapter;
   initial: Project;
 }
+
+/** The commands a key of the sheet sends although the sheet is inert: React Flow listens on the document. */
+const REMOVALS: ReadonlySet<string> = new Set(['removeNodes', 'removeEdges', 'removeSelection']);
 
 /** How long a write waits for a pressed pointer to be released; a release that never comes must not hold the screen. */
 const POINTER_WAIT_MS = 1000;
@@ -285,12 +288,29 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
    */
   const discarded = new Set<number>();
 
+  /**
+   * A way out is under way (it waits for a save, saves, or opens what comes next): Delete must not take
+   * anything off a sheet that is shown as unavailable (FR-7).
+   */
+  let departing = false;
+  const whileDeparting = async <T>(task: () => Promise<T>): Promise<T> => {
+    departing = true;
+    try {
+      return await task();
+    } finally {
+      departing = false;
+    }
+  };
+
   /** The one place where commands enter the document: every handle, the palette and the keys go through these three. */
   const freezable = (store: EditorStore) => {
     const { dispatch, undo, redo } = store.getState();
     store.setState({
       // `ok`: a refusal would put a notice on a screen that is going away
-      dispatch: (command, options) => (frozen ? { ok: true } : dispatch(command, options)),
+      dispatch: (command, options) =>
+        frozen || (departing && REMOVALS.has(command.type))
+          ? { ok: true }
+          : dispatch(command, options),
       undo: () => {
         if (!frozen) undo();
       },
@@ -373,27 +393,37 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
 
   /** The one open question: what to do with its answer. Null while none is open. */
   let onAnswer: ((answer: LeaveAnswer) => void) | null = null;
+  /** Stops following the saves made under the open question. */
+  let unwatchSaves = () => {};
 
-  const askLeave = (error: Error | null, answered: (answer: LeaveAnswer) => void) => {
+  const questionWith = (error: Error | null): LeaveQuestion => {
     const current = state.session;
     const entry = state.project.manifest.schemas.find((e) => e.id === current?.schemaId);
+    return {
+      name: entry?.name ?? current?.store.getState().schema.name ?? '',
+      error,
+      ...(halfSaved() ? { linkedHalfSaved: true } : {}),
+    };
+  };
+
+  const askLeave = (error: Error | null, answered: (answer: LeaveAnswer) => void) => {
+    const persistence = state.session?.persistence;
     onAnswer = answered;
-    setState({
-      leaveQuestion: {
-        name: entry?.name ?? current?.store.getState().schema.name ?? '',
-        error,
-        ...(halfSaved() ? { linkedHalfSaved: true } : {}),
-      },
-    });
+    setState({ leaveQuestion: questionWith(error) });
+    // A save may run under the question (Ctrl+S, the timer): its end changes what the question says (FR-8)
+    unwatchSaves =
+      persistence?.onSaveEnd(() =>
+        setState({ leaveQuestion: questionWith(persistence.lastError) }),
+      ) ?? (() => {});
   };
 
   const answerLeave = (answer: LeaveAnswer) => {
     const answered = onAnswer;
     if (answered === null) return;
-    // Not only a hidden button: a programmatic `discard` must not drop the session either; the question stays open
-    if (answer === 'discard' && (state.leaveQuestion?.linkedHalfSaved === true || halfSaved())) {
-      return;
-    }
+    // Not only a hidden button: a programmatic `discard` must not drop the session either; the question stays open.
+    // With the button shown, the disk is looked at after the save under way (`discardThen`).
+    if (answer === 'discard' && state.leaveQuestion?.linkedHalfSaved === true) return;
+    unwatchSaves();
     onAnswer = null;
     setState({ leaveQuestion: null });
     answered(answer);
@@ -456,8 +486,32 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
     done ?? { ok: false, error: null };
 
   /**
+   * The way out after "Don't save" (FR-8). From the answer until the end of `go` no new save of this schema
+   * starts, neither by the way out nor by the timer; a save under way is waited for and the disk is looked at
+   * after it: with half of a linked step there `halfway` runs instead of `go`. When the way out did not happen
+   * (the other schema was not opened or created), the schema stays, unsaved and saved as usual again.
+   */
+  const discardThen = async <T>(
+    go: (discard: boolean) => Promise<T> | T,
+    halfway: () => null,
+  ): Promise<T | null> => {
+    const current = state.session;
+    if (current === null) return await go(true);
+    const release = current.persistence.hold();
+    try {
+      const underWay = current.persistence.underWay();
+      if (underWay !== null) await underWay;
+      return halfSaved() ? halfway() : await go(true);
+    } finally {
+      if (state.session === current && !discarded.has(current.key)) release();
+    }
+  };
+
+  /**
    * Runs `go` (the way out of the open schema) after the question of its unsaved changes is settled.
-   * Autosave off and something unsaved: ask. Otherwise save quietly, and ask only when that fails (the
+   * A save under way is waited for first, without a time limit, and the rest is decided after it, by what is
+   * unsaved and by the autosave setting of that moment (FR-5); with autosave off no save is started by the way
+   * out. Autosave off and something unsaved: ask. Otherwise save quietly, and ask only when that fails (the
    * error goes into the question). The question is asked OUTSIDE `exclusive`: `flush` of the window
    * waits for the running operation, and an operation that waits for an answer would hang the close.
    * An answer starts its operation in the same breath (`answerLeave` calls `exclusive` at once), so
@@ -490,36 +544,49 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
           // The same question once more, with the reason of the failure, when half of a linked step is
           // on disk: the way out stays closed and the screen has no other notice for it
           let reasked = false;
-          attempt(async () => {
-            const discard = answer === 'discard';
-            if (!discard && !(await saved(state.session))) {
+          const askAgain = () => {
+            reasked = true;
+            ask(state.session?.persistence.lastError ?? null);
+            return null;
+          };
+          const answeredTask = async () => {
+            if (answer === 'discard') return await discardThen(go, askAgain);
+            if (!(await saved(state.session))) {
               failures += 1;
-              if (halfSaved()) {
-                reasked = true;
-                ask(state.session?.persistence.lastError ?? null);
-              } else {
-                setState({ notice: { kind: 'unsaved' } });
-              }
+              if (halfSaved()) return askAgain();
+              setState({ notice: { kind: 'unsaved' } });
               return null;
             }
-            return await go(discard);
-          }, postpones).then((done) => {
+            return await go(false);
+          };
+          attempt(() => whileDeparting(answeredTask), postpones).then((done) => {
             if (!reasked) resolve(done);
           }, reject);
         });
       const current = state.session;
-      if (current !== null && !callbacks.getAutosave() && current.persistence.hasUnsavedChanges()) {
+      // the autosave setting and the unsaved changes of now decide only when no save is under way
+      const underWay = current?.persistence.underWay() ?? null;
+      const wouldLose = () =>
+        current !== null && !callbacks.getAutosave() && current.persistence.hasUnsavedChanges();
+      if (underWay === null && wouldLose()) {
         ask(null);
         return;
       }
-      // when the quiet save fails the question is asked, and its answer settles the promise
+      // when the question is asked from the operation below, its answer settles the promise
       let asked = false;
-      void attempt(async () => {
-        if (await saved(current)) return await go(false);
+      const askAfter = () => {
         asked = true;
         ask(current?.persistence.lastError ?? null);
         return null;
-      }, postpones).then((done) => {
+      };
+      const quietTask = async () => {
+        if (underWay !== null) {
+          await underWay;
+          if (wouldLose()) return askAfter();
+        }
+        return (await saved(current)) ? await go(false) : askAfter();
+      };
+      void attempt(() => whileDeparting(quietTask), postpones).then((done) => {
         if (!asked) resolve(done);
       }, reject);
     });
@@ -547,6 +614,13 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
     },
     lastError: () => state.session?.persistence.lastError ?? null,
     linkedHalfSaved: halfSaved,
+    holdWrites: () => {
+      const persistence = state.session?.persistence;
+      if (persistence === undefined) return { done: null, release: () => {} };
+      const release = persistence.hold();
+      return { done: persistence.underWay(), release };
+    },
+    onWritesEnd: (listener) => state.session?.persistence.onSaveEnd(listener) ?? (() => {}),
     flush: async () => {
       flushDrafts?.('leave');
       // A question about leaving must not wait for an answer here: the guard of the window asks its own.

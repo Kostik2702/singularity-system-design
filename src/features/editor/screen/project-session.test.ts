@@ -2018,3 +2018,157 @@ describe('the draft of the contracts view (SSD-552)', () => {
     expect(flusher).not.toHaveBeenCalled();
   });
 });
+
+describe('a way out and a save under way (SSD-801)', () => {
+  const nameOf = (session: ProjectSession) => opened(session).store.getState().schema.name;
+  const addNode = (session: ProjectSession, id: string) =>
+    opened(session)
+      .store.getState()
+      .dispatch({
+        type: 'addNode',
+        args: { id, type: 'cache', name: id, position: { x: 0, y: 0 } },
+      });
+  /** An edit and a save held at the schema file; `half` stands for the flag the writer raises (С-27). */
+  const holdSave = (storage: ScriptedStorage, session: ProjectSession) => {
+    const held = holdSchemaFile(storage);
+    void opened(session).persistence.save();
+    return held;
+  };
+  const half = (session: ProjectSession) =>
+    opened(session).store.setState({ linkedHalfSaved: true });
+
+  it('leave waits for the save, asks nothing and starts no second write', async () => {
+    const { session, storage, onLeave } = await setup();
+    edit(session, 'Saved');
+    const held = holdSave(storage, session);
+    session.leave();
+    await settleAll();
+    expect(state(session)).toMatchObject({ leaveQuestion: null, busy: true });
+    expect(onLeave).not.toHaveBeenCalled();
+    held.release();
+    await settleAll();
+    expect(state(session).leaveQuestion).toBeNull();
+    expect(onLeave).toHaveBeenCalledTimes(1);
+  });
+
+  it('while the way out waits Delete takes nothing off the sheet; after "Cancel" it does', async () => {
+    const { session, storage } = await setup();
+    addNode(session, 'kept');
+    const held = holdSave(storage, session);
+    session.leave();
+    const nodes = () =>
+      opened(session)
+        .store.getState()
+        .schema.nodes.map((n) => n.id);
+    opened(session)
+      .store.getState()
+      .dispatch({ type: 'removeNodes', ids: ['kept'] });
+    expect(nodes()).toEqual(['kept']);
+    held.fail();
+    await settleAll();
+    session.answerLeave('cancel');
+    opened(session)
+      .store.getState()
+      .dispatch({ type: 'removeNodes', ids: ['kept'] });
+    expect(nodes()).toEqual([]);
+  });
+
+  it('the awaited save fails: one question, with its reason', async () => {
+    const { session, storage, onLeave } = await setup();
+    edit(session, 'Saved');
+    const held = holdSave(storage, session);
+    session.leave();
+    held.fail();
+    await settleAll();
+    expect(state(session).leaveQuestion?.error).toBeInstanceOf(Error);
+    expect(state(session).busy).toBe(false);
+    expect(onLeave).not.toHaveBeenCalled();
+  });
+
+  it('autosave switched off during a save that looks clean: waited for, then asked, no write of its own', async () => {
+    const { session, storage, onLeave } = await setup();
+    let autosave = true;
+    session.setCallbacks({ getAutosave: () => autosave, onLeave });
+    edit(session, 'Written');
+    const held = holdSchemaFile(storage);
+    void opened(session).persistence.flush();
+    opened(session).store.getState().undo();
+    autosave = false;
+    session.leave();
+    await settleAll();
+    expect(state(session).leaveQuestion).toBeNull();
+    held.release();
+    await settleAll();
+    expect(state(session).leaveQuestion).toEqual({ name: 'Alpha', error: null });
+    expect(
+      storage.log.filter((c) => c.op === 'writeText' && c.path.includes('/schemas/')),
+    ).toHaveLength(3);
+    expect(nameOf(session)).toBe('Alpha');
+    expect(onLeave).not.toHaveBeenCalled();
+  });
+
+  it('"Don\'t save" waits for a save begun under the question, and leaves after it', async () => {
+    const { session, storage, onLeave } = await setup();
+    edit(session, 'Saved');
+    session.leave();
+    const held = holdSave(storage, session);
+    session.answerLeave('discard');
+    await settleAll();
+    expect(onLeave).not.toHaveBeenCalled();
+    expect(state(session)).toMatchObject({ leaveQuestion: null, busy: true });
+    held.release();
+    await settleAll();
+    expect(onLeave).toHaveBeenCalledTimes(1);
+  });
+
+  it('"Don\'t save" over a save that leaves half: no way out, the question again without the button', async () => {
+    const { session, storage, onLeave } = await setup();
+    edit(session, 'Saved');
+    session.leave();
+    const held = holdSave(storage, session);
+    session.answerLeave('discard');
+    half(session);
+    held.fail();
+    await settleAll();
+    expect(onLeave).not.toHaveBeenCalled();
+    expect(state(session).leaveQuestion).toMatchObject({ name: 'Alpha', linkedHalfSaved: true });
+    expect(state(session).leaveQuestion?.error).toBeInstanceOf(Error);
+  });
+
+  it('the open question follows the end of a save begun under it', async () => {
+    const { session, storage } = await setup();
+    edit(session, 'Saved');
+    session.leave();
+    const held = holdSave(storage, session);
+    half(session);
+    held.fail();
+    await settleAll();
+    expect(state(session).leaveQuestion?.linkedHalfSaved).toBe(true);
+    expect(state(session).leaveQuestion?.error).toBeInstanceOf(Error);
+    void opened(session).persistence.save();
+    await settleAll();
+    expect(state(session).leaveQuestion).toEqual({ name: 'Alpha', error: null });
+  });
+
+  it('after "Don\'t save" nothing is written while the other schema opens; a failed opening lifts that', async () => {
+    const { session, storage, ids, nodesOnDisk } = await setup({ autosave: true });
+    storage.failOn('writeText', (path) => path.includes('/schemas/'), Infinity);
+    addNode(session, 'mine');
+    session.select(ids[1]!);
+    await settleAll();
+    expect(state(session).leaveQuestion).not.toBeNull();
+    storage.clearFailures();
+    const read = storage.hold('readText', (path) => path.includes('/schemas/'));
+    session.answerLeave('discard');
+    await read.reached;
+    void opened(session).persistence.save();
+    await settleAll();
+    expect(await nodesOnDisk(ids[0]!)).toEqual([]);
+    read.fail();
+    await settleAll();
+    expect(opened(session).schemaId).toBe(ids[0]);
+    expect(session.unsavedWork.hasUnsavedChanges()).toBe(true);
+    await opened(session).persistence.save();
+    expect(await nodesOnDisk(ids[0]!)).toEqual(['mine']);
+  });
+});

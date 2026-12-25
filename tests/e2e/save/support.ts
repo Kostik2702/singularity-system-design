@@ -9,6 +9,7 @@ import {
   dropNode,
   tid,
 } from '../editor/support';
+import { clickEdge, fileText, openWorld, QUEUE_WORLD } from '../contracts/support/world';
 
 export { nodeByName, openEmptySheet, place, setName, selectNode, dropNode, tid };
 
@@ -117,4 +118,48 @@ export async function createSchema(page: Page, name: string): Promise<void> {
   await page.getByRole('textbox', { name: 'Diagram name' }).fill(name);
   await page.keyboard.press('Enter');
   await expect(schemaItem(page, name)).toHaveAttribute('data-active', 'true');
+}
+
+/** SSD-801: связь очереди `e_oq` (Order Service -> Orders Queue) с одним сообщением; `two` - то же сообщение и в `e_qb`. */
+const MESSAGE = {
+  id: 'm1',
+  form: 'async',
+  name: 'Order created',
+  channel: 'orders',
+  direction: 'forward',
+};
+
+/** Автосохранение выключено, связь `e_oq` развёрнута, ничего ещё не записано. */
+export async function openReversed(
+  page: Page,
+  two = false,
+): Promise<{ cPath: string; sPath: string }> {
+  const { cPath } = await openWorld(page, {
+    ...QUEUE_WORLD,
+    contracts: { e_oq: [MESSAGE], ...(two ? { e_qb: [{ ...MESSAGE, id: 'm3' }] } : {}) },
+  });
+  await setAutosave(page, false);
+  await clickEdge(page, 'e_oq');
+  await tid(page, 'inspector-reverse').click();
+  await expectState(page, 'dirty');
+  return { cPath, sPath: cPath.replace(/\.contracts\.json$/, '.json') };
+}
+
+/** Что лежит в файлах: начало связи `e_oq`, сторона её сообщения, имена сообщений, место узла `n_o`, число узлов. */
+export async function filesOf(page: Page, paths: { cPath: string; sPath: string }) {
+  const schema = JSON.parse((await fileText(page, paths.sPath))!) as {
+    nodes: { id: string }[];
+    edges: { id: string; from: { node: string } }[];
+    layout: { nodes: Record<string, { x: number; y: number }> };
+  };
+  const contracts = JSON.parse((await fileText(page, paths.cPath))!) as {
+    edges: Record<string, { name: string; direction: string }[]>;
+  };
+  return {
+    from: schema.edges.find((e) => e.id === 'e_oq')!.from.node,
+    direction: contracts.edges.e_oq![0]!.direction,
+    names: Object.values(contracts.edges).flatMap((list) => list.map((m) => m.name)),
+    place: schema.layout.nodes.n_o,
+    nodes: schema.nodes.length,
+  };
 }

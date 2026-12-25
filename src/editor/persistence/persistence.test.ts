@@ -1093,3 +1093,97 @@ describe('subscribe()', () => {
     expect(seen).toHaveLength(5);
   });
 });
+
+describe('the saving under way, its end and the hold (SSD-801)', () => {
+  it('nothing runs: underWay is null and no write is started', () => {
+    const { store, stub, p } = setup(false);
+    edit(store, 'v1');
+    expect(p.underWay()).toBeNull();
+    expect(stub.calls).toHaveLength(0);
+  });
+
+  it('underWay ends only with the last cycle of the save, and the end is told once', async () => {
+    const { store, stub, p } = setup(false);
+    const ended = vi.fn();
+    p.onSaveEnd(ended);
+    edit(store, 'v1');
+    void p.save();
+    const underWay = track(p.underWay()!);
+    edit(store, 'v2');
+    stub.calls[0]!.resolve();
+    await tick(0);
+    expect(stub.names()).toEqual(['v1', 'v2']);
+    expect(underWay.done).toBe(false);
+    expect(ended).not.toHaveBeenCalled();
+    stub.calls[1]!.resolve();
+    await tick(0);
+    expect(underWay.done).toBe(true);
+    expect(ended).toHaveBeenCalledTimes(1);
+    expect(p.underWay()).toBeNull();
+  });
+
+  it('underWay takes the repeat of a timer write, and writes nothing by itself after a failure', async () => {
+    const { store, stub, p } = setup();
+    edit(store, 'v1');
+    await tick(AUTOSAVE_DELAY_MS);
+    const underWay = track(p.underWay()!);
+    edit(store, 'v2');
+    await tick(AUTOSAVE_DELAY_MS);
+    stub.calls[0]!.resolve();
+    await tick(0);
+    expect(underWay.done).toBe(false);
+    stub.calls[1]!.reject(new Error('disk'));
+    await tick(AUTOSAVE_DELAY_MS * 2);
+    expect(underWay.done).toBe(true);
+    expect(stub.calls).toHaveLength(2);
+    expect(p.hasUnsavedChanges()).toBe(true);
+  });
+
+  it('held: neither the timer nor save, flush or close starts a write; released: save writes', async () => {
+    const { store, stub, p } = setup();
+    const release = p.hold();
+    edit(store, 'v1');
+    await tick(AUTOSAVE_DELAY_MS * 2);
+    await p.save();
+    await p.flush();
+    expect(stub.calls).toHaveLength(0);
+    release();
+    release();
+    const second = p.hold();
+    await tick(0);
+    await p.save();
+    expect(stub.calls).toHaveLength(0);
+    second();
+    void p.save();
+    expect(stub.names()).toEqual(['v1']);
+  });
+
+  it('held during a save: its next cycle still goes, the pending timer repeat does not', async () => {
+    const saving = setup(false);
+    edit(saving.store, 'v1');
+    void saving.p.save();
+    saving.p.hold();
+    edit(saving.store, 'v2');
+    saving.stub.calls[0]!.resolve();
+    await tick(0);
+    expect(saving.stub.names()).toEqual(['v1', 'v2']);
+
+    const timed = setup();
+    edit(timed.store, 'v1');
+    await tick(AUTOSAVE_DELAY_MS);
+    edit(timed.store, 'v2');
+    await tick(AUTOSAVE_DELAY_MS);
+    timed.p.hold();
+    timed.stub.calls[0]!.resolve();
+    await tick(AUTOSAVE_DELAY_MS);
+    expect(timed.stub.names()).toEqual(['v1']);
+  });
+
+  it('held: close writes nothing although autosave is on', async () => {
+    const { store, stub, p } = setup();
+    edit(store, 'v1');
+    p.hold();
+    await p.close();
+    expect(stub.calls).toHaveLength(0);
+  });
+});

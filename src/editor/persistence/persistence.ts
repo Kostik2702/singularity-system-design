@@ -39,6 +39,18 @@ export interface Persistence {
    */
   flush(): Promise<void>;
   /**
+   * The saving under way: the running write with every cycle and repeat it still leads to. Null when no write
+   * runs; else resolves when all of it has ended. Starts no write of its own. Never rejects.
+   */
+  underWay(): Promise<void> | null;
+  /** Calls `listener` each time the saving under way has ended. Returns the unsubscribe function. */
+  onSaveEnd(listener: () => void): () => void;
+  /**
+   * No new saving starts until the returned function is called: not by the timer, `save`, `flush` or
+   * `close`. The saving under way goes on to its end, but a repeat asked for by the timer is dropped.
+   */
+  hold(): () => void;
+  /**
    * What a caller does before it drops the schema: `flush()`, then `save()` when something is still unsaved
    * (autosave off, or the write failed). Resolves to true when nothing is left unsaved. Never rejects.
    */
@@ -79,9 +91,34 @@ export function createPersistence(options: PersistenceOptions): Persistence {
 
   const writer = createWriter({ store, saveSchema, saveContracts });
 
+  const endListeners = new Set<() => void>();
+  // the running calls of `save` / `flush` / `close`: each may start one more cycle after a write ends
+  const settling = new Set<Promise<void>>();
+  let holds = 0;
+  let watchingEnd = false;
+
+  const idle = async () => {
+    for (;;) {
+      if (writer.inFlight !== null) await writer.inFlight;
+      else if (settling.size > 0) await Promise.allSettled(settling);
+      else return;
+    }
+  };
+
+  const watchEnd = () => {
+    if (watchingEnd || writer.inFlight === null || endListeners.size === 0) return;
+    watchingEnd = true;
+    void idle().then(() => {
+      watchingEnd = false;
+      for (const listener of [...endListeners]) listener();
+    });
+  };
+
   const isDirty = () => writer.unsaved;
 
   const refresh = () => {
+    // before the early return below: a repeated write does not change the status
+    watchEnd();
     if (writer.inFlight === null && !isDirty()) writer.clearError();
     const next = deriveStatus({
       writing: writer.inFlight !== null,
@@ -97,9 +134,17 @@ export function createPersistence(options: PersistenceOptions): Persistence {
     writer,
     delayMs: AUTOSAVE_DELAY_MS,
     isDirty,
-    getAutosave,
+    getAutosave: () => holds === 0 && getAutosave(),
     onChange: refresh,
   });
+
+  const settle = (mayStart: () => boolean, afterDetach?: boolean) => {
+    const run = scheduler.settle(mayStart, afterDetach);
+    settling.add(run);
+    const done = () => void settling.delete(run);
+    void run.then(done, done);
+    return run;
+  };
 
   const unsubscribe = store.subscribe((state, prev) => {
     if (scheduler.disposed) return;
@@ -124,8 +169,8 @@ export function createPersistence(options: PersistenceOptions): Persistence {
   scheduler.begin();
   refresh();
 
-  const saveNow = () => scheduler.settle(() => true);
-  const flush = () => scheduler.settle(getAutosave);
+  const saveNow = () => (holds > 0 ? idle() : settle(() => true));
+  const flush = () => (holds > 0 ? idle() : settle(getAutosave));
 
   return {
     get status() {
@@ -136,6 +181,22 @@ export function createPersistence(options: PersistenceOptions): Persistence {
     },
     save: saveNow,
     flush,
+    underWay: () => (writer.inFlight === null ? null : idle()),
+    onSaveEnd: (listener) => {
+      endListeners.add(listener);
+      watchEnd();
+      return () => {
+        endListeners.delete(listener);
+      };
+    },
+    hold: () => {
+      holds += 1;
+      let released = false;
+      return () => {
+        if (!released) holds -= 1;
+        released = true;
+      };
+    },
     saveAll: async () => {
       await flush();
       if (isDirty()) await saveNow();
@@ -152,14 +213,16 @@ export function createPersistence(options: PersistenceOptions): Persistence {
     dispose: () => {
       detach();
       listeners.clear();
+      endListeners.clear();
     },
     close: () => {
       closing ??= (async () => {
         // already disposed: the session is closed, there is nothing to write any more
-        const mayWrite = !scheduler.disposed;
+        const mayWrite = !scheduler.disposed && holds === 0;
         detach();
-        await scheduler.settle(getAutosave, mayWrite);
+        await settle(getAutosave, mayWrite);
         listeners.clear();
+        endListeners.clear();
         return writer.lastError === null ? { ok: true } : { ok: false, error: writer.lastError };
       })();
       return closing;

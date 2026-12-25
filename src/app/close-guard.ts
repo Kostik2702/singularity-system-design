@@ -73,6 +73,8 @@ export function createCloseGuard({
   let waiting: ((answer: CloseAnswer) => void) | null = null;
   /** The work frozen by a decision to close, until the window is gone or the close fails. */
   const frozenWork = new Set<UnsavedWork>();
+  /** The holds of the writes taken by "Don't save", for the same time. */
+  const releases = new Set<() => void>();
   const listeners = new Set<() => void>();
 
   const set = (next: CloseGuardState) => {
@@ -80,15 +82,21 @@ export function createCloseGuard({
     for (const listener of [...listeners]) listener();
   };
 
+  /** The usual question about unsaved changes, or (with `busy`) the wait for its answer to be done. */
+  const usual = (error: Error | null, halfSaved: boolean, busy = false): CloseGuardState => ({
+    open: true,
+    busy,
+    error,
+    ...(halfSaved ? { linkedHalfSaved: true as const } : {}),
+  });
+
   const ask = (
     error: Error | null,
     kind?: CloseQuestion,
     linkedHalfSaved = false,
   ): Promise<CloseAnswer> => {
     set(
-      kind === undefined
-        ? { open: true, busy: false, error, ...(linkedHalfSaved ? { linkedHalfSaved } : {}) }
-        : { open: true, busy: false, error, kind },
+      kind === undefined ? usual(error, linkedHalfSaved) : { open: true, busy: false, error, kind },
     );
     return new Promise((resolve) => {
       waiting = resolve;
@@ -187,22 +195,41 @@ export function createCloseGuard({
     let error = getAutosave() ? work.lastError() : null;
     for (;;) {
       // Read at each question: a failed save may leave half of a linked step, or the retry may finish it
-      const halfSaved = work.linkedHalfSaved?.() === true;
-      const answer = await ask(error, undefined, halfSaved);
-      if (answer === 'discard') {
-        closing(work);
-        return;
-      }
+      let halfSaved = work.linkedHalfSaved?.() === true;
+      const answered = ask(error, undefined, halfSaved);
+      // A save may run under the question (Ctrl+S, the timer): its end changes what the question says (FR-8)
+      const unwatch = work.onWritesEnd?.(() => {
+        if (waiting === null) return;
+        halfSaved = work.linkedHalfSaved?.() === true;
+        set(usual(work.lastError(), halfSaved));
+      });
+      const answer = await answered;
+      unwatch?.();
       if (answer === 'cancel') {
         request.preventDefault();
         return;
       }
-      const busy: CloseGuardState = {
-        open: true,
-        busy: true,
-        error: null,
-        ...(halfSaved ? { linkedHalfSaved: true as const } : {}),
-      };
+      const busy = usual(null, halfSaved, true);
+      if (answer === 'discard') {
+        // No new write from here on; the one under way is waited for, and the disk is looked at after it
+        const hold = work.holdWrites?.();
+        if (hold !== undefined) releases.add(hold.release);
+        if (hold?.done) {
+          set(busy);
+          if (!(await patiently(hold.done, busy)).done) {
+            closing(work);
+            return;
+          }
+        }
+        if (work.linkedHalfSaved?.() !== true) {
+          closing(work);
+          return;
+        }
+        // half of a linked step is on disk now: asked again, without "Don't save"
+        hold?.release();
+        error = work.lastError();
+        continue;
+      }
       set(busy);
       if (!(await patiently(work.save(), busy)).done || !work.hasUnsavedChanges()) {
         closing(work);
@@ -256,6 +283,8 @@ export function createCloseGuard({
     onCloseFailed() {
       const frozen = [...frozenWork];
       frozenWork.clear();
+      for (const release of releases) release();
+      releases.clear();
       for (const work of frozen) {
         work.unfreeze();
         work.releaseDrafts?.();
