@@ -160,15 +160,16 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # The Rust side on both systems the unit tests have paths for: Linux (the system the checks above run on) and
-  # Windows (path prefixes, names and errors that differ). One failing system does not hide the other's result.
+  # The Rust side on every system the unit tests have paths for: Linux (the system the checks above run on),
+  # Windows (path prefixes, names and errors that differ) and macOS (tests under cfg(target_os = "macos")).
+  # One failing system does not hide the results of the others.
   rust:
     name: Rust (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
       # The runner image checks out with CRLF; tests hash and scan source files (include_str!), which must be as in the repo.
       - name: Keep LF line endings
@@ -184,7 +185,7 @@ jobs:
           components: rustfmt, clippy
 
       # Tauri 2 prerequisites for Debian/Ubuntu (same list as release.yml, minus bundler-only tools).
-      # Windows needs no system packages: the MSVC toolchain is on the runner image.
+      # Windows and macOS need no system packages: their compilers and SDKs are on the runner images.
       - name: Install Linux system packages
         if: runner.os == 'Linux'
         run: |
@@ -198,7 +199,7 @@ jobs:
 
       # tauri::generate_context! requires frontendDist (../dist) to exist at compile time;
       # the Rust checks do not need the real frontend bundle, so an empty page is enough.
-      # bash on both systems: `mkdir -p` and `echo > file` mean other things in PowerShell.
+      # bash on every system: `mkdir -p` and `echo > file` mean other things in PowerShell.
       - name: Stub frontend dist
         shell: bash
         run: |
