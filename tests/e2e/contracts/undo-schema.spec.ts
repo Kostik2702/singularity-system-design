@@ -315,7 +315,7 @@ test('S-15.7 (Should, FR-92) текст диалога смены на Note на
 });
 
 test('S-15.8 переименование узла: путь и деталь называют новое имя', async ({ page }) => {
-  await openWorld(page, tokenWorld([TOKEN, PROFILE]));
+  await openWorld(page, tokenWorld([TOKEN, PROFILE]), { schemaName: 'Overview' });
   await selectNode(page, nodeByName(page, 'Auth Service'));
   await setName(page, 'Identity');
   await blurField(page);

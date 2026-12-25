@@ -152,7 +152,7 @@ test.describe('en', () => {
   test('S-17.13 несохранённое описание попадает в спеку из вида контрактов и из вида схемы; C на диске прежний', async ({
     page,
   }) => {
-    const { cPath } = await openWorld(page, tokenWorld());
+    const { cPath } = await openWorld(page, tokenWorld(), { schemaName: 'Overview' });
     await setAutosave(page, false);
     await enterAuth(page);
     await rows(page).first().click();

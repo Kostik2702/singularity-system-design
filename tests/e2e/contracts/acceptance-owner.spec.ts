@@ -432,7 +432,7 @@ const OTHERS = ['StockReserved', 'OrderShipped', 'Heartbeat', 'Replay', 'Invento
 test('путь 3 — S-13.1, S-13.2, S-13.7, S-13.6: цепочка Order Service ⇄ Billing через Orders Queue — только общие сообщения, возврат с обеими связями, переход к связи', async ({
   page,
 }) => {
-  await openWorld(page, CHAIN);
+  await openWorld(page, CHAIN, { schemaName: 'Overview' });
   // S-13.1: две связи Async через очередь — действие цепочки в правой панели
   await clickEdge(page, 'e_oq');
   await clickEdge(page, 'e_qb', 'Shift');

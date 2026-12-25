@@ -105,17 +105,52 @@ async function schemaPath(page: Page): Promise<string> {
 }
 
 /**
+ * Запись схемы в project.json получает название из её файла: в настоящем проекте они совпадают, а путь вида
+ * «Контракты» называет схему по записи (SSD-872).
+ */
+async function nameRecordAsFile(page: Page, sPath: string): Promise<void> {
+  await page.evaluate((path) => {
+    const key = 'ssd.web-storage.v1';
+    const snap = JSON.parse(window.sessionStorage.getItem(key)!) as {
+      nodes: { path: string; data?: string }[];
+    };
+    const read = (data: string): string =>
+      new TextDecoder().decode(Uint8Array.from(atob(data), (c) => c.charCodeAt(0)));
+    const file = snap.nodes.find((n) => n.path === path)!;
+    const { name } = JSON.parse(read(file.data!)) as { name: string };
+    const manifest = snap.nodes.find((n) => n.path.endsWith('/project.json'))!;
+    const project = JSON.parse(read(manifest.data!)) as {
+      schemas: { name: string; file: string }[];
+    };
+    const dir = manifest.path.slice(0, -'project.json'.length);
+    const record = project.schemas.find((s) => dir + s.file === path);
+    if (!record) throw new Error(`в project.json нет записи схемы ${path}`);
+    record.name = name;
+    let bin = '';
+    for (const b of new TextEncoder().encode(`${JSON.stringify(project, null, 2)}\n`))
+      bin += String.fromCharCode(b);
+    manifest.data = btoa(bin);
+    window.sessionStorage.setItem(key, JSON.stringify(snap));
+  }, sPath);
+}
+
+/**
  * Проект «Chat» с одной схемой из `w`, открытый в редакторе; файл контрактов положен рядом со схемой
  * после открытия (первый вход читает его, S-01.10). Лист схемы виден.
  */
 export async function openWorld(
   page: Page,
   w: World,
-  options: { viewport?: { width: number; height: number } } = {},
+  options: { viewport?: { width: number; height: number }; schemaName?: string } = {},
 ): Promise<{ cPath: string }> {
   await openEmptySheet(page, 'Chat', '/?storage=session', options.viewport);
-  await replaceEmptySheet(page, schemaText(w));
+  // Название в файле схемы и в записи project.json одно и то же: без `schemaName` файл берёт название записи
+  // (replaceEmptySheet подставляет его вместо отсутствующего), с ним название получают оба.
+  const doc = JSON.parse(schemaText(w)) as { name?: string };
+  doc.name = options.schemaName;
+  await replaceEmptySheet(page, JSON.stringify(doc));
   const sPath = await schemaPath(page);
+  if (options.schemaName !== undefined) await nameRecordAsFile(page, sPath);
   await page.reload();
   await tid(page, 'project-row').filter({ hasText: 'Chat' }).click();
   await expect(tid(page, 'title-block')).toBeVisible();

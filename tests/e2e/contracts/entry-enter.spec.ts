@@ -26,7 +26,7 @@ test.describe('вход из панели', () => {
   test('S-01.1 вход из панели одной связи: «Contracts (2)», путь, лист не показан', async ({
     page,
   }) => {
-    await openWorld(page, AUTH_WORLD);
+    await openWorld(page, AUTH_WORLD, { schemaName: 'Overview' });
     // контроль: до входа `.react-flow` в DOM есть — запрос находит образец
     await expect(page.locator('.react-flow')).toHaveCount(1);
     await selectEdge(page, 'Web App', 'Auth Service');
@@ -119,7 +119,7 @@ test.describe('вход из панели', () => {
   test('S-01.7 возврат через путь в верхней панели: «Overview» → лист со связью выделенной', async ({
     page,
   }) => {
-    await openWorld(page, AUTH_WORLD);
+    await openWorld(page, AUTH_WORLD, { schemaName: 'Overview' });
     await selectEdge(page, 'Web App', 'Auth Service');
     await enterContracts(page);
     await page.getByTestId('contract-row').first().locator('[data-row-key]').click();
