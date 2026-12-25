@@ -653,10 +653,17 @@ describe('the window closes after the last stamp failed and the reversal was und
       const closing = closeWindow(w);
       await untilReal(() => expect(closing.kinds).toEqual(['unsaved']));
       expect(closing.guard.getState()).toEqual({ open: true, busy: false, error: null });
+      // `busy` lasts one write: every change is taken from the subscription, a poll can come too late
+      const busy: boolean[] = [];
+      const unwatch = closing.guard.subscribe(() => {
+        const now = closing.guard.getState().busy;
+        if (busy.at(-1) !== now) busy.push(now);
+      });
       closing.guard.answer('save');
-      await untilReal(() => expect(closing.guard.getState().busy).toBe(true));
-      await untilReal(() => expect(closing.guard.getState().busy).toBe(false));
+      await untilReal(() => expect(busy).toEqual([true, false]));
+      unwatch();
       const asked = closing.guard.getState();
+      expect(asked.busy).toBe(false);
       expect(asked.open).toBe(true);
       expect(fileOf(w, asked.error)).toBe(
         point === 'S' ? path.relative(w.dir, w.sAbs) : 'project.json',
