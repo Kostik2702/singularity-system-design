@@ -552,3 +552,127 @@ describe('error keys of the form (SSD-803)', () => {
     }
   });
 });
+
+describe('a contract the app cannot read (SSD-806)', () => {
+  const LINK = edge('e_login', 'http', 'n_web', 'n_auth');
+  const RESP = { from: 'Не хранит пароль', to: 'Ограничивает попытки' };
+  const contractsBlocks = (out: string) => out.slice(out.indexOf('####'));
+  const one = (raw: unknown) => contractsBlocks(run([LINK], { e_login: [raw] }));
+  const soap = (extra: Record<string, unknown>) => ({
+    id: 'c1',
+    form: 'soap',
+    title: 'Старый вход',
+    wsdl: 'x.wsdl',
+    ...extra,
+  });
+  const HEAD = '#### Старый вход (незнакомая форма)';
+
+  it('FR-1, FR-2: the description and the responsibility of each side, without roles', () => {
+    const out = one(
+      soap({ description: 'Вход *старый* | до 2027\n\nВторой', responsibility: RESP }),
+    );
+    expect(out).toBe(
+      [
+        HEAD,
+        '**Описание**',
+        'Вход \\*старый\\* \\| до 2027',
+        'Второй',
+        '**Ответственность: Web App**',
+        'Не хранит пароль',
+        '**Ответственность: Auth Service**',
+        'Ограничивает попытки',
+      ].join('\n\n'),
+    );
+  });
+
+  it('FR-3: a part of a wrong type is skipped alone', () => {
+    for (const description of [404, true, null, [], { a: 1 }]) {
+      expect(one(soap({ description, responsibility: { from: 5, to: 'Да' } }))).toBe(
+        [HEAD, '**Ответственность: Auth Service**', 'Да'].join('\n\n'),
+      );
+    }
+    for (const responsibility of ['текст', null, 5, ['a'], { from: { a: 1 }, to: '  ' }]) {
+      expect(one(soap({ description: 'Есть', responsibility }))).toBe(
+        [HEAD, '**Описание**', 'Есть'].join('\n\n'),
+      );
+    }
+  });
+
+  it('FR-3: a record that is not an object is a heading only', () => {
+    for (const raw of [7, null, 'текст', true, [], [{ description: 'x' }]]) {
+      expect(one(raw)).toBe('#### Новый контракт (незнакомая форма)');
+    }
+  });
+
+  const PUB = edge('e_pub', 'async', 'n_order', 'n_q');
+  const SUB = edge('e_sub', 'async', 'n_q', 'n_bill');
+  const msg = (extra: Record<string, unknown>) => ({
+    id: 'm1',
+    form: 'async',
+    name: 'OrderCreated',
+    direction: 'forward',
+    description: 'Заказ',
+    ...extra,
+  });
+  const damaged = (extra: Record<string, unknown>) => msg({ payload: 'не список', ...extra });
+
+  it('FR-4: the description in the queue subsection, the responsibility under the line of the edge', () => {
+    const out = run([PUB, SUB], {
+      e_pub: [damaged({ responsibility: { from: 'Шлёт', to: 'Хранит' } })],
+      e_sub: [damaged({ id: 'm2', responsibility: { to: 'Читает всё' } })],
+    });
+    const link = '[Сообщение без имени](#msg-n_q-m1) (незнакомая форма)';
+    expect(out).toContain(
+      [
+        `- публикует ${link}`,
+        '**Ответственность: Order Service (публикует)**',
+        'Шлёт',
+        '**Ответственность: Orders Queue (очередь)**',
+        'Хранит',
+      ].join('\n\n'),
+    );
+    expect(out).toContain(
+      [`- читает ${link}`, '**Ответственность: Billing (читает)**', 'Читает всё'].join('\n\n'),
+    );
+    expect(out.slice(out.indexOf('### Очередь'))).toBe(
+      [
+        '### Очередь Orders Queue',
+        '#### <a id="msg-n_q-m1"></a>Новый контракт (незнакомая форма)',
+        '**Публикуют:** Order Service',
+        '**Читают:** Billing',
+        '**Описание**',
+        'Заказ',
+      ].join('\n\n'),
+    );
+  });
+
+  it('G-7: a damaged message without a known direction is printed on its edge, without a role', () => {
+    const out = run([PUB], {
+      e_pub: [damaged({ direction: 'up', responsibility: { from: 'Шлёт' } })],
+    });
+    expect(contractsBlocks(out)).toBe(
+      [
+        '#### Новый контракт (незнакомая форма)',
+        '**Описание**',
+        'Заказ',
+        '**Ответственность: Order Service**',
+        'Шлёт',
+      ].join('\n\n'),
+    );
+  });
+
+  it('FR-5: the queue subsection is built from the first copy that is read, wherever it stands', () => {
+    const good = msg({ payload: [{ id: 'f', name: 'orderId', type: 'string' }] });
+    const bad = { ...good, id: 'm2', responsibility: { from: 5 } };
+    for (const [first, second] of [
+      [good, bad],
+      [bad, good],
+    ]) {
+      const out = run([PUB, SUB], { e_pub: [first], e_sub: [second] });
+      const queue = out.slice(out.indexOf('### Очередь'));
+      expect(queue).toContain('| orderId | string | нет |  |');
+      expect(queue).not.toContain('незнакомая форма');
+      expect(queue.match(/\*\*Описание\*\*/g)).toHaveLength(1);
+    }
+  });
+});

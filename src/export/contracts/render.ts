@@ -41,6 +41,28 @@ interface Member {
 
 const mark = (value: string): string => ` (${value})`;
 
+/** What a contract of any form has; the parts of a record that was not read are found in the raw value. */
+type CommonParts = Pick<Contract, 'description' | 'responsibility'>;
+
+const stringOf = (value: unknown): string | undefined =>
+  typeof value === 'string' ? value : undefined;
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** A part of a wrong type is left out alone (SSD-806). */
+function rawCommonParts(raw: unknown): CommonParts {
+  if (!isObject(raw)) return {};
+  const sides = isObject(raw['responsibility']) ? raw['responsibility'] : {};
+  return {
+    description: stringOf(raw['description']),
+    responsibility: { from: stringOf(sides['from']), to: stringOf(sides['to']) },
+  };
+}
+
+const commonParts = (read: ContractRead): CommonParts =>
+  read.known ? read.contract : rawCommonParts(read.raw);
+
 /** One at a time: `push(...items)` passes every block as an argument, and a long text overflows the stack. */
 function append(target: Blocks, ...lists: readonly Blocks[]): void {
   for (const list of lists) for (const block of list) target.push(block);
@@ -67,16 +89,18 @@ export function createContractsMarkdown(
     return end === 'from' ? labels.initiator : labels.provider;
   }
 
+  /** Without `roleOf` the head names the node only: the role of a contract that was not read is unknown. */
   function responsibility(
     ctx: PartsContext,
-    c: Contract,
-    roleOf: (end: EdgeEndKey) => string,
+    c: CommonParts,
+    roleOf?: (end: EdgeEndKey) => string,
   ): Blocks {
     const out: Blocks = [];
     for (const end of ['from', 'to'] as const) {
       const value = c.responsibility?.[end];
       if (value === undefined) continue;
-      const head = `${labels.responsibility}: ${ctx.endNames[end]} (${roleOf(end)})`;
+      const role = roleOf === undefined ? '' : mark(roleOf(end));
+      const head = `${labels.responsibility}: ${ctx.endNames[end]}${role}`;
       append(out, text(head, value));
     }
     return out;
@@ -91,7 +115,14 @@ export function createContractsMarkdown(
     const d = describeContract(read, edge.type);
     const form = read.known ? read.contract.form : '';
     const heading = `#### ${inline(d.title ?? labels.untitled)}${marks(d, form)}`;
-    if (!read.known) return [[heading]];
+    if (!read.known) {
+      const parts = rawCommonParts(read.raw);
+      return [
+        [heading],
+        ...text(labels.description, parts.description),
+        ...responsibility(ctx, parts),
+      ];
+    }
     const c = read.contract;
     const signature =
       d.signature !== '' && d.signature !== d.title
@@ -166,8 +197,8 @@ export function createContractsMarkdown(
         return;
       }
       list.push(messageLine(read, edge, member));
-      if (!read.known) return;
-      const own = responsibility(ctx, read.contract, (end) =>
+      // A message that was not read is here only with a known id and direction, so its role is known.
+      const own = responsibility(ctx, commonParts(read), (end) =>
         (end === 'from') === (edge.from.node === member.copy.participantId)
           ? queueRoleLabel(member.copy.role)
           : labels.queueEnd,
@@ -203,7 +234,8 @@ export function createContractsMarkdown(
           : '';
       const conflict = group.conflict ? mark(labels.conflict) : '';
       blocks.push([`#### <a id="${anchors.get(group)}"></a>${inline(title)}${flags}${conflict}`]);
-      if (d.signature !== '' && d.signature !== title) {
+      // The signature of a record that was not read is its form key, which is not printed.
+      if (read.known && d.signature !== '' && d.signature !== title) {
         blocks.push([`**${labels.signature}:** ${codeSpan(d.signature)}`]);
       }
       const people = (role: QueueRole): string =>
@@ -229,6 +261,8 @@ export function createContractsMarkdown(
             : { from: '', to: '' },
         };
         append(blocks, text(labels.description, c.description), formParts(ctx, c));
+      } else if (!read.known) {
+        append(blocks, text(labels.description, rawCommonParts(read.raw).description));
       }
     }
     return blocks;
@@ -256,7 +290,9 @@ export function createContractsMarkdown(
           for (let k = 2; used.has(anchor); k++) anchor = `${base}-${k}`;
           used.add(anchor);
           anchors.set(group, anchor);
-          samples.set(group, rawOf.get(group.copies[0]!));
+          // The first copy that is read: a damaged one must not hide the parts of a whole one.
+          const raws = group.copies.map((copy) => rawOf.get(copy));
+          samples.set(group, raws.find((raw) => readContract(raw).known) ?? raws[0]);
           for (const copy of group.copies) {
             members.set(rawOf.get(copy), { queueId, anchor, group, copy });
           }
