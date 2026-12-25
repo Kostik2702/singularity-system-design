@@ -26,6 +26,16 @@ macro_rules! app_commands {
   };
 }
 
+/// The config and assets the app is built from. Outside `tauri dev` the browser's own keys are off in every window:
+/// on Windows F5 and Ctrl+R would reload the page and drop unsaved work (SSD-840).
+fn app_context(dev: bool) -> tauri::Context {
+  let mut context = tauri::generate_context!();
+  for window in &mut context.config_mut().app.windows {
+    window.browser_accelerator_keys = dev;
+  }
+  context
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
   let builder = tauri::Builder::default();
@@ -58,7 +68,7 @@ pub fn run() {
   // `Builder::run` is `build` followed by `App::run`; the split is only to reach the app between them:
   // the event loop (and with it tao's application delegate) exists after `build`.
   let app =
-    builder.build(tauri::generate_context!()).expect("error while building tauri application");
+    builder.build(app_context(tauri::is_dev())).expect("error while building tauri application");
   #[cfg(target_os = "macos")]
   macos::terminate_guard::install(app.handle());
   app.run(|_app, _event| {
@@ -84,4 +94,28 @@ fn debug_devtools_capability(app: &mut tauri::App) -> Result<(), Box<dyn std::er
       .permission("core:webview:allow-internal-toggle-devtools"),
   )?;
   Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+  use tauri::utils::config::Config;
+
+  /// One test for both modes: `cargo test` is always a `tauri dev` build, so `run` itself cannot show the other.
+  #[test]
+  fn browser_keys_are_on_only_in_dev_and_the_rest_is_as_in_the_file() {
+    let file: Config = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+    assert!(!file.app.windows.is_empty());
+    for dev in [false, true] {
+      let context = app_context(dev);
+      let app = &context.config().app;
+      let mut windows = file.app.windows.clone();
+      for window in &mut windows {
+        window.browser_accelerator_keys = dev;
+      }
+      assert_eq!(app.windows, windows, "windows for dev = {dev}");
+      assert_eq!(app.windows[0].label, MAIN_WINDOW);
+      assert_eq!(app.security, file.app.security, "security for dev = {dev}");
+    }
+  }
 }

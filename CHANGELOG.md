@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 
 - Starting the app while it is already open no longer opens a second window: the open window is brought to the front, and nothing in it changes. Two projects can no longer be open side by side in two windows. After updating, close all windows of the app and open it once: next to a still open earlier version the new one opens a window of its own.
+- The page inside the app window can no longer be reloaded by accident and lose unsaved work: on Windows F5 and Ctrl+R do nothing, and the right-click menu, which offered “Reload”, now opens only in text fields and on selected text. On Windows the browser’s own page search (Ctrl+F) and printing (Ctrl+P) are gone together with the reload keys.
 
 ## [0.1.0] - 2026-12-18
 

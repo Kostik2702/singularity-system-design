@@ -1,0 +1,258 @@
+/// <reference lib="dom" />
+// The page of the built app (SSD-840): `vite build` of this very tree, opened with a fake Tauri in the window.
+// The dev server of playwright.config.ts cannot show what only the build does (`import.meta.env.DEV` is true there).
+// The build goes to the output folder of the run, not to dist/, and is served by intercepting the requests, so no
+// second server and no port. `http://tauri.localhost` is the address the page has in the app on Windows.
+import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { extname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { expect, test, type Page } from '@playwright/test';
+
+const ROOT = fileURLToPath(new URL('../../..', import.meta.url));
+export const APP_URL = 'http://tauri.localhost/';
+
+const TYPES: Record<string, string> = {
+  '.html': 'text/html',
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  '.woff2': 'font/woff2',
+  '.woff': 'font/woff',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+};
+
+/**
+ * Builds the page once per worker; the folder of the build. Call it in `beforeAll`. Vite refuses a second build of one
+ * project at a time (another worker, another spec that builds), so a refusal of that kind is waited out.
+ */
+export async function buildPage(): Promise<string> {
+  const out = join(test.info().project.outputDir, `built-page-${test.info().workerIndex}`);
+  const vite = join(ROOT, 'node_modules', 'vite', 'bin', 'vite.js');
+  const giveUpAt = Date.now() + 120_000;
+  for (;;) {
+    const r = spawnSync(process.execPath, [vite, 'build', '--outDir', out, '--emptyOutDir'], {
+      cwd: ROOT,
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+      env: { ...process.env, NODE_ENV: 'production' },
+    });
+    if (r.status === 0) return out;
+    const busy = r.stderr.includes('Found another Vite build process');
+    if (!busy || Date.now() > giveUpAt) throw new Error(`vite build: ${r.status}\n${r.stderr}`);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+}
+
+/** Serves the folder `dir` at `APP_URL`. */
+export async function serveBuilt(page: Page, dir: string): Promise<void> {
+  await page.route(`${APP_URL}**`, async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const file = join(dir, path === '/' ? 'index.html' : path);
+    if (!existsSync(file)) return route.fulfill({ status: 404, body: '' });
+    return route.fulfill({
+      status: 200,
+      contentType: TYPES[extname(file)] ?? 'application/octet-stream',
+      body: readFileSync(file),
+    });
+  });
+}
+
+/** What the fake answers with instead of the disk, from the very first command. */
+export interface FakeTauriOptions {
+  /** `hold`: the settings folder is never answered about, so the start does not finish; `fail`: it is refused. */
+  settings?: 'hold' | 'fail';
+}
+
+interface FakeTauriHandle {
+  files(): Record<string, string>;
+  put(path: string, text: string): void;
+  holdWrites(): void;
+  releaseWrites(): void;
+  requestClose(): void;
+  /** Commands the fake does not know: the app asked for something this file does not play. */
+  unknown: string[];
+  destroyed: number;
+}
+
+type FakeWindow = Window & { __FAKE_TAURI__: FakeTauriHandle };
+
+/**
+ * Puts a fake Tauri into every page opened after this call: the disk (commands of plugin-fs and our own
+ * `write_file_atomic`, `remove_entry`) and the paths are in memory, the window events are sent by hand. It lives as
+ * long as the page: a reload starts with an empty disk.
+ */
+export async function fakeTauri(page: Page, options: FakeTauriOptions = {}): Promise<void> {
+  await page.addInitScript((opts: FakeTauriOptions) => {
+    type Entry = { dir: true } | { dir: false; bytes: Uint8Array };
+    type Args = Record<string, unknown>;
+    const disk = new Map<string, Entry>([['/', { dir: true }]]);
+    const callbacks = new Map<number, (data: unknown) => void>();
+    const listeners = new Map<number, { event: string; handler: number }>();
+    const heldWrites: (() => void)[] = [];
+    let holding = false;
+    let lastId = 0;
+
+    const parentOf = (path: string) => path.slice(0, path.lastIndexOf('/')) || '/';
+    const makeDir = (path: string): void => {
+      if (disk.has(path)) return;
+      makeDir(parentOf(path));
+      disk.set(path, { dir: true });
+    };
+    const need = (path: string): Entry => {
+      const entry = disk.get(path);
+      if (!entry) throw new Error(`No such file or directory (os error 2): ${path}`);
+      return entry;
+    };
+    makeDir('/home/user/Documents');
+    makeDir('/home/user/.config');
+
+    const handle: FakeTauriHandle = {
+      files: () =>
+        Object.fromEntries(
+          [...disk].flatMap(([path, e]) =>
+            e.dir ? [] : [[path, new TextDecoder().decode(e.bytes)] as const],
+          ),
+        ),
+      put: (path, text) => {
+        makeDir(parentOf(path));
+        disk.set(path, { dir: false, bytes: new TextEncoder().encode(text) });
+      },
+      holdWrites: () => {
+        holding = true;
+      },
+      releaseWrites: () => {
+        holding = false;
+        heldWrites.splice(0).forEach((go) => go());
+      },
+      requestClose: () => {
+        for (const [id, l] of [...listeners]) {
+          if (l.event !== 'tauri://close-requested') continue;
+          callbacks.get(l.handler)?.({ event: l.event, id, payload: null });
+        }
+      },
+      unknown: [],
+      destroyed: 0,
+    };
+
+    const commands: Record<string, (args: Args, headers: Record<string, string>) => unknown> = {
+      // BaseDirectory of @tauri-apps/api/path: 6 is Document, 13 is AppConfig
+      'plugin:path|resolve_directory': ({ directory }) => {
+        if (directory === 6) return '/home/user/Documents';
+        if (directory === 13) return '/home/user/.config/com.singularity.systemdesign';
+        throw new Error(`fake Tauri: directory ${String(directory)}`);
+      },
+      'plugin:fs|exists': ({ path }) => disk.has(path as string),
+      'plugin:fs|stat': ({ path }) => {
+        const entry = need(path as string);
+        return {
+          isFile: !entry.dir,
+          isDirectory: entry.dir,
+          isSymlink: false,
+          size: entry.dir ? 0 : entry.bytes.length,
+          mtime: null,
+          atime: null,
+          birthtime: null,
+          readonly: false,
+          dev: null,
+          ino: null,
+        };
+      },
+      'plugin:fs|read_dir': ({ path }) => {
+        if (!need(path as string).dir) throw new Error(`Not a directory: ${String(path)}`);
+        return [...disk]
+          .filter(([p]) => p !== '/' && parentOf(p) === path)
+          .map(([p, e]) => ({
+            name: p.slice(p.lastIndexOf('/') + 1),
+            isDirectory: e.dir,
+            isFile: !e.dir,
+            isSymlink: false,
+          }));
+      },
+      'plugin:fs|read_text_file': ({ path }) => readBytes(path as string),
+      'plugin:fs|read_file': ({ path }) => readBytes(path as string),
+      'plugin:fs|mkdir': ({ path }) => makeDir(path as string),
+      write_file_atomic: async (bytes, headers) => {
+        if (holding) await new Promise<void>((go) => heldWrites.push(go));
+        const path = decodeURIComponent(headers['path']!);
+        if (!need(parentOf(path)).dir) throw new Error(`Not a directory: ${path}`);
+        disk.set(path, { dir: false, bytes: (bytes as unknown as Uint8Array).slice() });
+      },
+      remove_entry: ({ path }) => {
+        need(path as string);
+        for (const p of [...disk.keys()]) {
+          if (p === path || p.startsWith(`${String(path)}/`)) disk.delete(p);
+        }
+      },
+      'plugin:event|listen': ({ event, handler }) => {
+        listeners.set(++lastId, { event: event as string, handler: handler as number });
+        return lastId;
+      },
+      'plugin:event|unlisten': ({ eventId }) => void listeners.delete(eventId as number),
+      'plugin:window|destroy': () => void (handle.destroyed += 1),
+    };
+    function readBytes(path: string): ArrayBuffer {
+      const entry = need(path);
+      if (entry.dir) throw new Error(`Is a directory (os error 21): ${path}`);
+      return entry.bytes.slice().buffer as ArrayBuffer;
+    }
+
+    const invoke = async (
+      cmd: string,
+      args: Args = {},
+      init: { headers?: Record<string, string> } = {},
+    ): Promise<unknown> => {
+      const path = args['path'];
+      if (opts.settings && typeof path === 'string' && path.startsWith('/home/user/.config')) {
+        if (opts.settings === 'hold') return new Promise(() => {});
+        throw new Error(`Permission denied (os error 13): ${path}`);
+      }
+      const run = commands[cmd];
+      if (!run) {
+        handle.unknown.push(cmd);
+        throw new Error(`fake Tauri: unknown command ${cmd}`);
+      }
+      return run(args, init.headers ?? {});
+    };
+    Object.assign(window, {
+      __FAKE_TAURI__: handle,
+      __TAURI_INTERNALS__: {
+        metadata: { currentWindow: { label: 'main' }, currentWebview: { label: 'main' } },
+        invoke,
+        transformCallback: (callback: (data: unknown) => void) => {
+          callbacks.set(++lastId, callback);
+          return lastId;
+        },
+        unregisterCallback: (id: number) => callbacks.delete(id),
+        convertFileSrc: (path: string) => path,
+      },
+      __TAURI_EVENT_PLUGIN_INTERNALS__: {
+        unregisterListener: (_event: string, id: number) => listeners.delete(id),
+      },
+    });
+  }, options);
+}
+
+const call = <K extends 'holdWrites' | 'releaseWrites' | 'requestClose'>(page: Page, name: K) =>
+  page.evaluate((n) => (window as unknown as FakeWindow).__FAKE_TAURI__[n](), name);
+
+export const holdWrites = (page: Page) => call(page, 'holdWrites');
+export const releaseWrites = (page: Page) => call(page, 'releaseWrites');
+/** What Tauri sends when the user closes the window. */
+export const requestClose = (page: Page) => call(page, 'requestClose');
+/** The files on the fake disk: path -> text. */
+export const diskFiles = (page: Page) =>
+  page.evaluate(() => (window as unknown as FakeWindow).__FAKE_TAURI__.files());
+export const putOnDisk = (page: Page, path: string, text: string) =>
+  page.evaluate(([p, t]) => (window as unknown as FakeWindow).__FAKE_TAURI__.put(p!, t!), [
+    path,
+    text,
+  ] as const);
+
+/** The fake played everything it was asked for: otherwise the app under test is not the app of the user. */
+export async function expectFakeComplete(page: Page): Promise<void> {
+  expect(
+    await page.evaluate(() => (window as unknown as FakeWindow).__FAKE_TAURI__.unknown),
+    'commands the fake Tauri does not know',
+  ).toEqual([]);
+}
