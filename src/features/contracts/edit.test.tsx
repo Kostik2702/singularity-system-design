@@ -1382,3 +1382,169 @@ describe('SSD-680: окно «Добавить сообщение» не пре�
     expect(within(dialog).getAllByRole('radio', { name: /Same/ })).toHaveLength(2);
   });
 });
+
+describe('SSD-800: фокус в списке под фильтром не уходит с поля на появившуюся строку', () => {
+  const webStore = (records: unknown[]) =>
+    newStore(
+      [node('a', 'client', 'A'), node('b', 'service', 'B')],
+      [edge('e1', 'http', 'a', 'b')],
+      { e1: records as Contract[] },
+    );
+  /** Контракты с названиями; id - само название. */
+  const titled = (...titles: string[]) => webStore(titles.map((title) => http(title, { title })));
+  const ids = (store: EditorStore) => list(store).map((c) => c['id']);
+  const rowOf = (title: string) =>
+    screen
+      .getAllByTestId('contract-row')
+      .find((el) => rowButton(el).getAttribute('aria-label')!.startsWith(`${title},`))!;
+  const filterField = () => screen.getByLabelText<HTMLInputElement>('Filter');
+
+  async function filtered(store: EditorStore, text: string) {
+    const user = userEvent.setup();
+    mount(store, sel);
+    await focusRow((await screen.findAllByTestId('contract-row'))[0]!);
+    await user.type(filterField(), text);
+    return user;
+  }
+
+  describe('удаление (FR-1)', () => {
+    it.each([
+      ['Login', '{Delete}', 'Logout'],
+      ['Logout', 'кнопка', 'Logs'],
+      ['Logs', '{Backspace}', 'Logout'],
+    ])('удалена «%s» (%s): фокус на видимой строке «%s»', async (removed, how, focused) => {
+      const store = titled('Login', 'Refund', 'Logout', 'Orders', 'Logs');
+      const user = await filtered(store, 'log');
+      if (how === 'кнопка') {
+        await user.click(within(rowOf(removed)).getByRole('button', { name: 'Delete contract' }));
+      } else {
+        rowButton(rowOf(removed)).focus();
+        await user.keyboard(how);
+      }
+      expect(ids(store)).toEqual(
+        ['Login', 'Refund', 'Logout', 'Orders', 'Logs'].filter((id) => id !== removed),
+      );
+      expect(document.activeElement).toBe(rowButton(rowOf(focused)));
+    });
+
+    it('видимых не осталось: фокус в поле фильтра и остаётся в нём, пока фильтр стирают', async () => {
+      const store = titled('Login', 'Logout', 'Users');
+      const user = await filtered(store, 'logi');
+      rowButton(rowOf('Login')).focus();
+      await user.keyboard('{Backspace}');
+      expect(screen.getByText('Nothing found')).toBeTruthy();
+      const field = filterField();
+      expect(document.activeElement).toBe(field);
+      for (let i = 0; i < 6; i++) {
+        await user.keyboard('{Backspace}');
+        expect(document.activeElement).toBe(field);
+      }
+      expect(field.value).toBe('');
+      expect(ids(store)).toEqual(['Logout', 'Users']);
+    });
+
+    it('удалён последний контракт связи при непустом фильтре: фокус на «Добавить контракт»', async () => {
+      const store = titled('Login', 'Logout');
+      const user = await filtered(store, 'log');
+      rowButton(rowOf('Login')).focus();
+      await user.keyboard('{Delete}');
+      await user.keyboard('{Delete}');
+      expect(ids(store)).toEqual([]);
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add contract' }));
+    });
+
+    it.each([
+      ['запись без id', [http('c1'), { form: 'http' }]],
+      ['две записи без id', [http('c1'), { form: 'http' }, { form: 'http' }]],
+      ['повтор id', [http('x', { title: 'First' }), http('x', { title: 'Second' })]],
+    ])('следом %s: фокус на строке, вставшей на место удалённой', async (_name, records) => {
+      const user = userEvent.setup();
+      const store = webStore(records);
+      mount(store, sel);
+      await focusRow((await screen.findAllByTestId('contract-row'))[0]!);
+      await user.keyboard('{Delete}');
+      expect(list(store)).toHaveLength(records.length - 1);
+      expect(document.activeElement).toBe(rowButton(screen.getAllByTestId('contract-row')[0]!));
+    });
+  });
+
+  it('поля фильтра нет - фильтр не действует; «Отменить» возвращает поле с прежним текстом (FR-6)', async () => {
+    const store = titled('Login', 'Users');
+    const user = await filtered(store, 'logi');
+    rowButton(rowOf('Login')).focus();
+    await user.keyboard('{Delete}');
+    expect(screen.queryByLabelText('Filter')).toBeNull();
+    expect(screen.queryByText('Nothing found')).toBeNull();
+    expect(document.activeElement).toBe(rowButton(rowOf('Users')));
+    await user.click(status().getByRole('button', { name: 'Undo' }));
+    expect(filterField().value).toBe('logi');
+    expect(screen.getAllByTestId('contract-row')).toHaveLength(1);
+    expect(rowOf('Login')).toBeTruthy();
+  });
+
+  describe('возврат из детали (FR-4)', () => {
+    type User = ReturnType<typeof userEvent.setup>;
+    const press = (user: User, name: string) => user.click(screen.getByRole('button', { name }));
+    const rename = async (user: User, title: string) => {
+      await press(user, 'Edit');
+      await user.clear(screen.getByLabelText('Title'));
+      await user.type(screen.getByLabelText('Title'), title);
+      await press(user, 'Done');
+    };
+
+    it.each([
+      ['переименован', (user: User) => rename(user, 'Log')],
+      ['открыт соседний скрытый', (user: User) => press(user, 'Next contract')],
+    ])('%s, строка скрыта: фокус в поле фильтра и остаётся в нём', async (_name, act_) => {
+      const store = titled('Login', 'Logout', 'Users');
+      const user = await filtered(store, 'login');
+      await user.click(rowButton(rowOf('Login')));
+      await act_(user);
+      await press(user, 'Back to list');
+      const field = filterField();
+      expect(document.activeElement).toBe(field);
+      for (let i = 0; i < 7; i++) {
+        await user.keyboard('{Backspace}');
+        expect(document.activeElement).toBe(field);
+      }
+      expect(field.value).toBe('');
+      expect(ids(store)).toEqual(['Login', 'Logout', 'Users']);
+    });
+
+    it('строка видна: фокус на ней', async () => {
+      const store = titled('Login', 'Logout', 'Users');
+      const user = await filtered(store, 'log');
+      await user.click(rowButton(rowOf('Logout')));
+      await rename(user, 'Logoff');
+      await press(user, 'Back to list');
+      expect(document.activeElement).toBe(rowButton(rowOf('Logoff')));
+    });
+  });
+
+  describe('автоповтор клавиши (FR-5)', () => {
+    it.each(['Delete', 'Backspace'])(
+      'удержание %s удаляет один контракт, новое нажатие - следующий',
+      async (key) => {
+        const user = userEvent.setup();
+        const store = titled('A', 'B', 'C', 'D');
+        mount(store, sel);
+        await focusRow((await screen.findAllByTestId('contract-row'))[1]!);
+        await user.keyboard(`{${key}>6/}`);
+        expect(ids(store)).toEqual(['A', 'C', 'D']);
+        expect(document.activeElement).toBe(rowButton(rowOf('C')));
+        await user.keyboard(`{${key}}`);
+        expect(ids(store)).toEqual(['A', 'D']);
+      },
+    );
+
+    it('удержание стрелки идёт по строкам', async () => {
+      const user = userEvent.setup();
+      const store = titled('A', 'B', 'C', 'D');
+      mount(store, sel);
+      await focusRow((await screen.findAllByTestId('contract-row'))[0]!);
+      await user.keyboard('{ArrowDown>3/}');
+      expect(document.activeElement).toBe(rowButton(rowOf('D')));
+      expect(ids(store)).toEqual(['A', 'B', 'C', 'D']);
+    });
+  });
+});

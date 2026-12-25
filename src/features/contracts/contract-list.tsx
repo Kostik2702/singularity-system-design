@@ -147,9 +147,10 @@ export function ContractList({
     onAdd: () => void;
     addLabel: string;
     onDeleteRow: (row: ListRow) => void;
-    filter: string;
+    /** `null` - поля фильтра нет: контрактов меньше двух (FR-129). */
+    filter: string | null;
     onFilter: (text: string) => void;
-    /** Строк до фильтра: поле фильтра есть, пока их больше одной (FR-129). */
+    /** Строк до фильтра. */
     total: number;
   };
 }) {
@@ -201,16 +202,18 @@ export function ContractList({
         const row = model.rows.find((r) => r.key === target.dataset['rowKey']);
         if (row === undefined) return;
         event.preventDefault();
-        edit.onDeleteRow(row);
+        // Зажатая клавиша удалила бы и следующие строки: фокус после удаления уже на соседе (SSD-800).
+        if (!event.repeat) edit.onDeleteRow(row);
       }}
     >
       <h2 data-testid="contracts-count" className="text-title text-text">
         {heading}
       </h2>
-      {edit !== undefined && edit.total > 1 ? (
+      {edit !== undefined && edit.filter !== null ? (
         <Input
           label={t('filter.label')}
           type="search"
+          data-focus="filter"
           value={edit.filter}
           onChange={(e) => edit.onFilter(e.target.value)}
         />

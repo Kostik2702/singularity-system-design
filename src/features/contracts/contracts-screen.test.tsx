@@ -85,6 +85,42 @@ describe('вид контрактов: уровни, Esc, фокус, объяв
     expect(view.onExit).not.toHaveBeenCalled();
   });
 
+  it('цели запроса фокуса нет в первой отрисовке: её появление позже фокус не переносит (SSD-800)', async () => {
+    const user = userEvent.setup();
+    const store = newStore([...nodes], [...edges], two());
+    mount(store, sel);
+    await user.click(await screen.findByRole('button', { name: /^Refresh/ }));
+    // Возврат к списку и удаление этого контракта - одна отрисовка: строки, на которую просят фокус, в ней нет.
+    act(() => {
+      fireEvent.click(screen.getByRole('button', { name: 'Back to list' }));
+      store.getState().dispatch({ type: 'removeContract', edgeId: 'e1', contractId: 'c2' });
+    });
+    expect(screen.getAllByTestId('contract-row')).toHaveLength(1);
+    const add = screen.getByRole('button', { name: 'Add contract' });
+    add.focus();
+    act(() => store.getState().undo());
+    expect(screen.getAllByTestId('contract-row')).toHaveLength(2);
+    expect(document.activeElement).toBe(add);
+  });
+
+  it('обновление данных не уводит фокус из поля фильтра (SSD-800)', async () => {
+    const user = userEvent.setup();
+    const store = newStore([...nodes], [...edges], two());
+    mount(store, sel);
+    await waitFor(() => expect(document.activeElement?.matches('[data-row-key]')).toBe(true));
+    const filter = screen.getByLabelText<HTMLInputElement>('Filter');
+    await user.type(filter, 're');
+    act(() => {
+      store.getState().dispatch({ type: 'addContract', edgeId: 'e1', contract: http('c3') });
+    });
+    act(() => {
+      store.getState().dispatch({ type: 'removeContract', edgeId: 'e1', contractId: 'c3' });
+    });
+    await user.keyboard('f');
+    expect(document.activeElement).toBe(filter);
+    expect(filter.value).toBe('ref');
+  });
+
   it('соседний контракт и позиция; на краях кнопка недоступна', async () => {
     const user = userEvent.setup();
     mount(newStore([...nodes], [...edges], two()), sel);

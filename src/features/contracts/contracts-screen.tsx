@@ -59,10 +59,13 @@ interface Nav {
 }
 type Target =
   | { k: 'row'; key: string }
+  | { k: 'rowAt'; at: number }
   | { k: 'first' | 'detail' | 'panel' | 'retry' | 'startOver' | 'back' | 'field' };
 
 const FOCUSABLE_FIELD =
   'input, textarea, select, [contenteditable=""], [contenteditable="true"], [role="combobox"], [role="textbox"]';
+
+const FILTER_FIELD = '[data-focus="filter"]';
 
 /** Esc не уводит из поля ввода, открытого выпадающего списка и диалога (FR-24, S-03.5, S-19.2). */
 function escapeBelongsElsewhere(event: KeyboardEvent): boolean {
@@ -74,13 +77,13 @@ function escapeBelongsElsewhere(event: KeyboardEvent): boolean {
 
 function findTarget(root: HTMLElement, target: Target): HTMLElement | null {
   const one = (selector: string) => root.querySelector<HTMLElement>(selector);
+  const rows = [...root.querySelectorAll<HTMLElement>('[data-row-key]')];
   switch (target.k) {
+    // Строку скрыл фильтр: фокус в его поле, на чужой строке Delete удалил бы чужой контракт (SSD-800).
     case 'row':
-      return (
-        [...root.querySelectorAll<HTMLElement>('[data-row-key]')].find(
-          (el) => el.dataset['rowKey'] === target.key,
-        ) ?? null
-      );
+      return rows.find((el) => el.dataset['rowKey'] === target.key) ?? one(FILTER_FIELD);
+    case 'rowAt':
+      return rows[target.at] ?? rows.at(-1) ?? one(FILTER_FIELD) ?? one('[data-focus="empty"]');
     case 'first':
       return one('[data-row-key]') ?? one('[data-focus="empty"]');
     default:
@@ -160,7 +163,6 @@ function LoadedScreen({
   });
 
   const selKey = selectionKey(selection);
-  const filter = filterState.key === selKey ? filterState.text : '';
   const [nav, setNav] = useState<Nav>({ key: selKey, level: 'list', rowKey: null, editing: false });
   const current: Nav =
     nav.key === selKey ? nav : { key: selKey, level: 'list', rowKey: null, editing: false };
@@ -195,18 +197,15 @@ function LoadedScreen({
     retryFrom !== null && phase !== 'ready' && !(phase === 'blocked' && block !== retryFrom.block);
 
   const rootRef = useRef<HTMLDivElement>(null);
-  const [focusReq, setFocusReq] = useState<{ target: Target; n: number } | null>({
-    target: { k: phase === 'ready' ? 'first' : phase === 'blocked' ? 'panel' : 'back' },
-    n: 1,
+  const [focusReq, requestFocus] = useState<Target>({
+    k: phase === 'ready' ? 'first' : phase === 'blocked' ? 'panel' : 'back',
   });
-  const requestFocus = (target: Target) => setFocusReq((r) => ({ target, n: (r?.n ?? 0) + 1 }));
   const focusNow = (target: Target) => {
     const root = rootRef.current;
     const el = root === null ? null : findTarget(root, target);
     el?.focus();
     el?.scrollIntoView?.({ block: 'nearest' });
   };
-  const appliedFocus = useRef(0);
   const skipList = useRef(false);
   const selfDeleted = useRef(false);
   const handledBlock = useRef<ContractsBlock | null>(null);
@@ -285,15 +284,10 @@ function LoadedScreen({
     focusNow({ k: 'retry' });
   }, [phase, block, retryFrom, announce, t]);
 
+  // Запрос живёт одну отрисовку: цель, которая появится позже, увела бы фокус у печатающего (SSD-800).
   useEffect(() => {
-    const root = rootRef.current;
-    if (focusReq === null || root === null || appliedFocus.current >= focusReq.n) return;
-    const el = findTarget(root, focusReq.target);
-    if (el === null) return;
-    appliedFocus.current = focusReq.n;
-    el.focus();
-    el.scrollIntoView?.({ block: 'nearest' });
-  });
+    focusNow(focusReq);
+  }, [focusReq]);
 
   const first = slice.edges[0];
   const rowEdge = (r: ListRow) => slice.edges.find((e) => e.id === r.edgeId) ?? first;
@@ -323,16 +317,11 @@ function LoadedScreen({
     const id = edit.addMessage(first, source);
     if (id !== null) openNew(first.id, id);
   };
-  const neighbourOf = (r: ListRow): Target => {
-    const rows = listing?.rows ?? [];
-    const at = rows.indexOf(r);
-    const next = rows[at + 1] ?? rows[at - 1];
-    return next === undefined ? { k: 'first' } : { k: 'row', key: next.key };
-  };
   const removeRow = (r: ListRow) => {
     if (!isAddressable(r)) return;
-    const after = neighbourOf(r);
-    if (edit.remove(rowEdge(r)!, r.contractId)) requestFocus(after);
+    // Место, а не ключ соседа: у строки без id и у повтора id ключ после удаления меняется (rowKeyOf).
+    const at = visible?.rows.indexOf(r) ?? 0;
+    if (edit.remove(rowEdge(r)!, r.contractId)) requestFocus({ k: 'rowAt', at });
   };
   const removeOpen = () => {
     if (row === undefined || !isAddressable(row)) return;
@@ -370,8 +359,11 @@ function LoadedScreen({
       ...(at < group.rows.length - 1 ? { onDown: () => moveRow(r, group, 1) } : {}),
     };
   };
+  // null - поля фильтра нет, и фильтр не действует: снять его было бы нечем. Текст остаётся в состоянии (SSD-800).
+  const typed = filterState.key === selKey ? filterState.text : '';
+  const filter = canEdit && total > 1 ? typed : null;
   const visible =
-    listing !== null && canEdit && filter.trim() !== ''
+    listing !== null && filter !== null && filter.trim() !== ''
       ? filterModel(listing, filter, t('untitled'))
       : listing;
 
