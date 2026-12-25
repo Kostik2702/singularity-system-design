@@ -641,3 +641,71 @@ describe('SchemaList: a long name', () => {
     expect(within(row(0)).getByText(name).getAttribute('title')).toBe(name);
   });
 });
+
+const composing = [
+  ['isComposing', { isComposing: true }],
+  ['keyCode 229', { keyCode: 229 }],
+] as const;
+
+describe.each(composing)('SchemaList: составной ввод (IME), признак %s', (_sign, ime) => {
+  const editors = [
+    ['новая схема', 'Создать схему', 'onCreate', ['日本']],
+    ['переименование', 'Переименовать', 'onRename', ['sch_a', '日本']],
+  ] as const;
+
+  /** Opens the editor of the first row or of a new schema and types into it. */
+  async function open(button: string, value: string) {
+    const fns = setup();
+    await userEvent.click(screen.getAllByRole('button', { name: button })[0]!);
+    const input = screen.getByRole<HTMLInputElement>('textbox');
+    fireEvent.change(input, { target: { value } });
+    return { fns, input };
+  }
+
+  it.each(editors)(
+    '%s: Enter ввода и его автоповтор не сохраняют, новое нажатие сохраняет один раз',
+    async (_name, button, command, args) => {
+      const { fns, input } = await open(button, '日本');
+      // not prevented: the key belongs to the input method
+      expect(fireEvent.keyDown(input, { key: 'Enter', ...ime })).toBe(true);
+      expect(fns[command]).not.toHaveBeenCalled();
+      expect(input.value).toBe('日本');
+      expect(document.activeElement).toBe(input);
+
+      for (let i = 0; i < 2; i++)
+        expect(fireEvent.keyDown(input, { key: 'Enter', keyCode: 13, repeat: true })).toBe(false);
+      expect(fns[command]).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(input);
+
+      fireEvent.keyDown(input, { key: 'Enter', keyCode: 13 });
+      await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull());
+      expect(fns[command].mock.calls).toEqual([args]);
+    },
+  );
+
+  it.each(editors)('%s: Enter ввода в пустом поле не показывает ошибку', async (_name, button) => {
+    const { input } = await open(button, '');
+    fireEvent.keyDown(input, { key: 'Enter', ...ime });
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.keyDown(input, { key: 'Enter', keyCode: 13 });
+    expect(screen.getByRole('alert')).toBeTruthy();
+  });
+
+  it.each(editors)(
+    '%s: Esc ввода и его автоповтор не закрывают поле, новое нажатие закрывает',
+    async (_name, button, command) => {
+      const { fns, input } = await open(button, '日本');
+      expect(fireEvent.keyDown(input, { key: 'Escape', ...ime })).toBe(true);
+      expect(screen.queryByRole('textbox')).toBe(input);
+      expect(input.value).toBe('日本');
+      expect(document.activeElement).toBe(input);
+
+      expect(fireEvent.keyDown(input, { key: 'Escape', keyCode: 27, repeat: true })).toBe(false);
+      expect(screen.queryByRole('textbox')).toBe(input);
+
+      fireEvent.keyDown(input, { key: 'Escape', keyCode: 27 });
+      expect(screen.queryByRole('textbox')).toBeNull();
+      expect(fns[command]).not.toHaveBeenCalled();
+    },
+  );
+});

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { directionFor, queueRole, type ContractPath, type QueueRole } from '../../model/contracts';
 import { Button } from '../../ui/components/button';
-import { Input } from '../../ui/components/input';
+import { Input, isComposingKey } from '../../ui/components/input';
 import { Notice } from '../../ui/components/notice';
 import { SegmentedControl } from '../../ui/components/segmented';
 import { useEdit } from './edit-context';
@@ -116,8 +116,8 @@ export function CommitField({
   }, [asking, current]);
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    // Enter и Esc составного ввода (IME) принадлежат вводу; WebKit шлёт такой Enter уже после него, с keyCode 229.
-    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+    // Нажатие составного ввода (IME) принадлежит вводу, а не полю.
+    if (isComposingKey(event)) return;
     byKeyboard.current = event.key === 'Tab' || event.key === 'Enter';
     if (event.key === 'Enter') {
       event.preventDefault();

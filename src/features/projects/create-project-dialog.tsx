@@ -3,7 +3,7 @@ import type { KeyboardEvent } from 'react';
 import { Button } from '../../ui/components/button';
 import { Dialog, DialogClose } from '../../ui/components/dialog';
 import { Icon } from '../../ui/components/icon';
-import { Input } from '../../ui/components/input';
+import { Input, isComposingKey } from '../../ui/components/input';
 import { useTranslation } from '../../i18n';
 import { createProject } from '../../storage/projects';
 import type { Project, ProjectError } from '../../storage/projects';
@@ -73,8 +73,10 @@ export function CreateProjectDialog({
   };
 
   const onNameKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key !== 'Enter') return;
+    if (event.key !== 'Enter' || isComposingKey(event)) return;
     event.preventDefault();
+    // The repeats of a held Enter (also of the one that ended a composition) are not a new press.
+    if (event.repeat) return;
     void submit();
   };
 

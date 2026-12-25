@@ -1,8 +1,9 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { focusRing } from '../styles';
+import { isComposingKey } from './index';
 import { Input } from './input';
 
 afterEach(cleanup);
@@ -94,5 +95,26 @@ describe('Input', () => {
   it('без hideLabel подпись видима: нет sr-only', () => {
     render(<Input label="Имя поля" />);
     expect(screen.getByText('Имя поля').className).not.toContain('sr-only');
+  });
+});
+
+describe('isComposingKey', () => {
+  const answer = (init: KeyboardEventInit) => {
+    const seen: boolean[] = [];
+    render(<Input label="Name" onKeyDown={(event) => seen.push(isComposingKey(event))} />);
+    fireEvent.keyDown(screen.getByLabelText('Name'), init);
+    return seen;
+  };
+
+  it('isComposing без keyCode 229: нажатие принадлежит составному вводу', () => {
+    expect(answer({ key: 'Enter', isComposing: true })).toEqual([true]);
+  });
+
+  it('keyCode 229 без isComposing: нажатие принадлежит составному вводу', () => {
+    expect(answer({ key: 'Enter', keyCode: 229 })).toEqual([true]);
+  });
+
+  it('обычный Enter составному вводу не принадлежит', () => {
+    expect(answer({ key: 'Enter', keyCode: 13 })).toEqual([false]);
   });
 });

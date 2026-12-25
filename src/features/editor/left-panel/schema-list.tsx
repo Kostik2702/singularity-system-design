@@ -5,7 +5,7 @@ import { Button } from '../../../ui/components/button';
 import { Dialog, DialogClose } from '../../../ui/components/dialog';
 import { Icon } from '../../../ui/components/icon';
 import { IconButton } from '../../../ui/components/icon-button';
-import { Input } from '../../../ui/components/input';
+import { Input, isComposingKey } from '../../../ui/components/input';
 import { ListItem } from '../../../ui/components/list-item';
 import { cx } from '../../../ui/components/styles';
 
@@ -129,11 +129,13 @@ function NameEditor({
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if ((event.key !== 'Escape' && event.key !== 'Enter') || isComposingKey(event)) return;
+    event.preventDefault();
+    // Автоповтор зажатой клавиши (и той, что закончила составной ввод) - не новое нажатие.
+    if (event.repeat) return;
     if (event.key === 'Escape') {
-      event.preventDefault();
       cancel();
-    } else if (event.key === 'Enter') {
-      event.preventDefault();
+    } else {
       const name = value.trim();
       if (name === '') setInvalid(true);
       else void submit(name);
