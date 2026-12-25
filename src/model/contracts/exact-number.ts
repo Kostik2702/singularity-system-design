@@ -64,13 +64,18 @@ export function markExactNumbers(json: string): string {
  * the path: it is never shown. Iterative: nesting depth is not ours to limit.
  */
 export function ownMarkPath(input: unknown): string | null {
-  const queue: [unknown, PropertyKey[]][] = [[input, []]];
+  // an entry knows the one it came from and its own key: the path is put together for a mark alone
+  const queue: [value: unknown, from: number, key: PropertyKey][] = [[input, 0, '']];
   // the queue grows while it is walked
-  for (const [value, path] of queue) {
-    if (isExactNumber(value)) return formatPath(path);
+  for (const [place, [value]] of queue.entries()) {
+    if (isExactNumber(value)) {
+      const path: PropertyKey[] = [];
+      for (let at = place; at > 0; at = queue[at]![1]) path.push(queue[at]![2]);
+      return formatPath(path.reverse());
+    }
     if (typeof value !== 'object' || value === null) continue;
     for (const [key, child] of Object.entries(value)) {
-      queue.push([child, [...path, Array.isArray(value) ? Number(key) : key]]);
+      queue.push([child, place, Array.isArray(value) ? Number(key) : key]);
     }
   }
   return null;

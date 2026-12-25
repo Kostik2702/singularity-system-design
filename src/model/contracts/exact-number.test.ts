@@ -47,6 +47,21 @@ describe('ownMarkPath', () => {
     expect(ownMarkPath({ a: { b: [{ '\u0000n': '1' }] } })).toBe('a.b[0]');
     expect(ownMarkPath({ a: '\u0000n', n: [1] })).toBeNull();
   });
+
+  it('finds a mark 20 000 lists deep, the path is 20 000 [0] and a file without a mark gives null', () => {
+    let marked: unknown = { '\u0000n': '1e400' };
+    let plain: unknown = { a: 1 };
+    for (let i = 0; i < 20000; i++) {
+      marked = [marked];
+      plain = [plain];
+    }
+    const path = ownMarkPath(marked);
+    expect(path).toHaveLength(60000);
+    expect(path?.startsWith('[0][0]')).toBe(true);
+    expect(path?.endsWith('[0]')).toBe(true);
+    expect(path).toBe('[0]'.repeat(20000));
+    expect(ownMarkPath(plain)).toBeNull();
+  });
 });
 
 describe('a number in the place of a known part (G-9)', () => {
