@@ -63,6 +63,7 @@ export interface ProjectSessionState {
   project: Project;
   /** The open schema; null while one is loading, when the project has none, or when opening failed. */
   session: Session | null;
+  /** The first schema is still awaited, or the neighbour is being opened after it was deleted meanwhile. */
   loading: boolean;
   /** A switch, creation, deletion or leaving is under way: the sheet must not be edited meanwhile. */
   busy: boolean;
@@ -113,7 +114,11 @@ export interface ProjectSession extends ProjectSessionCommands {
   subscribe(listener: () => void): () => void;
   /** Replaces `getAutosave` and `onLeave` (a screen passes new functions on a new render); read at the moment of use. */
   setCallbacks(callbacks: ProjectSessionCallbacks): void;
-  /** Opens the first schema of the project, if it has one. */
+  /**
+   * Opens the first schema of the project, if it has one. The read holds up no action of the user, and it
+   * yields to them: it waits for the running one, and opens nothing once another schema was opened or the
+   * first one deleted.
+   */
   start(): void;
   /**
    * The screen goes away. The open session is closed without waiting: `close` detaches its timer and
@@ -259,6 +264,8 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
   /** Settles when the pointer that was down at the start of the running create / rename is released. */
   let pointerHeld: Promise<void> = Promise.resolve();
   let keyCounter = 0;
+  /** The schema that `start` opens by itself; `loading` says whether it is still awaited. */
+  const firstId = initial.manifest.schemas[0]?.id;
 
   const writeSchema = (schema: SchemaFile) =>
     queue
@@ -357,12 +364,25 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
 
   const install = (next: Session | null) => {
     state.session?.persistence.dispose();
-    setState({ session: next });
+    // one patch: an opened schema (or none left after a delete) ends the wait for the first one for good
+    setState({ session: next, loading: false });
   };
 
-  const open = async (id: string): Promise<boolean> => {
+  /** `first`: the read of the first schema by `start`, which yields to what the user did meanwhile. */
+  const open = async (id: string, first = false): Promise<boolean> => {
     const result = await loadSchema(storage, queue.project(), id);
+    if (first) {
+      // after the running operation and the way out postponed behind it (SSD-382: not under a pressed pointer)
+      let waited: Promise<unknown>;
+      do {
+        waited = operation;
+        await waited;
+      } while (operation !== waited);
+      if (!state.loading) return false;
+    }
     if (!result.ok) {
+      // the notice of a failed action of the user stays in front of them
+      if (first && state.notice !== null) return false;
       const name = queue.project().manifest.schemas.find((e) => e.id === id)?.name ?? id;
       setState({ notice: { kind: 'load', name, error: result.error } });
       return false;
@@ -661,7 +681,9 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
 
   const select = (id: string) => {
     // A running create replaces the open schema: a click on the open one is a way out then, taken at the end.
-    if (state.session?.schemaId === id && !(state.busy && postponing)) return;
+    // The awaited first schema counts as open: it is being read, a second read is not started.
+    const opening = state.loading && id === firstId;
+    if ((state.session?.schemaId === id || opening) && !(state.busy && postponing)) return;
     // the old schema is gone from the editor after the switch: whatever must be saved is decided first
     void depart(
       async () => {
@@ -695,9 +717,9 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
       callbacks = next;
     },
     start: () => {
-      const first = queue.project().manifest.schemas[0];
-      if (first === undefined) return;
-      void open(first.id).then(() => setState({ loading: false }));
+      if (firstId === undefined) return;
+      // a failed read ends the wait here; an opened schema has ended it in `install`
+      void open(firstId, true).then(() => setState({ loading: false }));
     },
     dispose: () => {
       const current = state.session;
@@ -750,7 +772,9 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
             (value) => value,
           );
           if (!result.ok) return failOperation('delete', result.error);
-          if (state.session?.schemaId !== id) return { ok: true };
+          // the awaited first schema counts as open: its neighbour takes its place
+          if (state.session?.schemaId !== id && !(state.loading && id === firstId))
+            return { ok: true };
           // the next schema, or the previous one when the deleted one was last
           const neighbour = before[index + 1] ?? before[index - 1];
           if (neighbour === undefined || !(await open(neighbour.id))) install(null);

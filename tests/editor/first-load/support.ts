@@ -1,0 +1,215 @@
+// SSD-868 (tester): the first schema X of a project is read slowly while the user already works. The screen without
+// React over a disk where any read or write may be kept. Expectations come from the scenarios S-1…S-18, the rules
+// FR-1…FR-7 and the decisions G-1…G-16 of the ticket, never from the code under test.
+import { expect, vi } from 'vitest';
+import type { EditorCommand } from '../../../src/editor';
+import { createProjectSession } from '../../../src/features/editor/screen/project-session';
+import { StorageError } from '../../../src/storage/errors';
+import { createSchema, deleteSchema, openProject } from '../../../src/storage/projects';
+import { DIR, TempDisk, X, Y, arrive, calm, folder, ok, putProject } from '../reopen/support';
+import type { Held } from '../reopen/support';
+
+export { DIR, X, Y, arrive, calm, folder, ok };
+export type { Held };
+
+export const refused = () => new StorageError('io', 'refused by the test');
+
+/**
+ * `hold` of the parent stops a call before it reads, so a late answer would carry the file of that later moment and
+ * hide that the open schema was replaced. `late` reads the text at once and keeps the answer.
+ */
+export class LateDisk extends TempDisk {
+  private readonly kept: { ends: string; hit: () => void; gate: Promise<void> }[] = [];
+
+  late(ends: string): Held {
+    let hit = false;
+    let release = () => {};
+    let reject: (error: Error) => void = () => {};
+    const gate = new Promise<void>((resolve, no) => {
+      release = resolve;
+      reject = no;
+    });
+    gate.catch(() => undefined);
+    this.kept.push({ ends, hit: () => (hit = true), gate });
+    return { reached: () => hit, release, fail: () => reject(refused()) };
+  }
+
+  override async readText(path: string): Promise<string> {
+    const at = this.kept.findIndex((k) => path.endsWith(k.ends));
+    if (at < 0) return super.readText(path);
+    const [kept] = this.kept.splice(at, 1);
+    const text = await super.readText(path);
+    kept!.hit();
+    await kept!.gate;
+    return text;
+  }
+
+  readsOf(ends: string): number {
+    return this.log.filter((c) => c.op === 'readText' && c.path.endsWith(ends)).length;
+  }
+}
+
+/** What the user sees of a state: the open schema, "Opening the diagram…" and the notice. */
+export interface Seen {
+  open: string | null;
+  loading: boolean;
+  notice: string | null;
+}
+
+type Controller = ReturnType<typeof createProjectSession>;
+
+const noticeOf = (session: Controller): string | null => {
+  const { notice } = session.getSnapshot();
+  if (notice === null) return null;
+  if (notice.kind === 'load') return `load ${notice.name}`;
+  if (notice.kind === 'noteEdgesDropped') return `dropped ${notice.count}`;
+  return notice.kind;
+};
+
+export interface WorldOptions {
+  autosave?: boolean;
+  /** `XY` by default. */
+  schemas?: 'none' | 'X' | 'XY' | 'XYW';
+  /** Changes the files before the project is opened. */
+  prepare?: (disk: LateDisk) => Promise<void>;
+  /** Called instead of nothing when the user has left. */
+  onLeave?: () => void;
+  start?: boolean;
+}
+
+/** The project is open and X is being read; `x` ends that read. */
+export async function readingX({
+  autosave = true,
+  schemas = 'XY',
+  prepare,
+  onLeave: left,
+  start = true,
+}: WorldOptions = {}) {
+  const disk = new LateDisk();
+  await putProject(disk.inner, DIR);
+  const w = { id: '', file: '' };
+  if (schemas === 'XYW') {
+    const project = ok(await openProject(disk.inner, DIR));
+    const made = ok(await createSchema(disk.inner, project, 'W'));
+    Object.assign(w, made.project.manifest.schemas.at(-1));
+  }
+  for (const gone of schemas === 'X' ? [Y] : schemas === 'none' ? [Y, X] : [])
+    ok(await deleteSchema(disk.inner, ok(await openProject(disk.inner, DIR)), gone.id));
+  await prepare?.(disk);
+
+  const initial = ok(await openProject(disk, DIR));
+  const settings = { autosave };
+  const onLeave = vi.fn(left ?? (() => undefined));
+  const session = createProjectSession({
+    storage: disk,
+    initial,
+    getAutosave: () => settings.autosave,
+    onLeave,
+  });
+
+  const now = (): Seen => ({
+    open: session.getSnapshot().session?.schemaId ?? null,
+    loading: session.getSnapshot().loading,
+    notice: noticeOf(session),
+  });
+  /** Every state from the start on, one per notification. */
+  const states: Seen[] = [now()];
+  /** The schemas in the order they were opened, one entry for each opening. */
+  const openings: string[] = [];
+  /** Whether an action of the user was under way at each of them. */
+  const openedBusy: boolean[] = [];
+  let key = 0;
+  session.subscribe(() => {
+    states.push(now());
+    const current = session.getSnapshot().session;
+    if (current !== null && current.key !== key) {
+      key = current.key;
+      openings.push(current.schemaId);
+      openedBusy.push(session.getSnapshot().busy);
+    }
+  });
+
+  disk.log.length = 0;
+  const x = disk.late('/x.json');
+  if (start && initial.manifest.schemas.length > 0) {
+    session.start();
+    await arrive(x, 'the first read of X');
+    expect(now()).toEqual({ open: null, loading: true, notice: null });
+  }
+
+  const files = folder(disk.inner, DIR);
+  const store = () => session.getSnapshot().session!.store.getState();
+  const names = () => store().schema.nodes.map((n) => n.name);
+  return {
+    disk,
+    session,
+    settings,
+    onLeave,
+    files,
+    x,
+    w,
+    now,
+    states,
+    openings,
+    openedBusy,
+    names,
+    schemas: () => session.getSnapshot().project.manifest.schemas.map((e) => e.name),
+    fileOf: (id: string) =>
+      session.getSnapshot().project.manifest.schemas.find((e) => e.id === id)!.file,
+    /** The read of X ends well and everything that was free to run has run. */
+    xEnds: async () => {
+      x.release();
+      await calm();
+    },
+    xFails: async () => {
+      x.fail();
+      await calm();
+    },
+    choose: async (id: string) => {
+      session.select(id);
+      await calm();
+    },
+    /** The node N on the open sheet. */
+    addN: (name = 'N') =>
+      expect(
+        store().dispatch({
+          type: 'addNode',
+          args: { id: `n_${name}`, type: 'service', name, position: { x: 900, y: 0 } },
+        } as EditorCommand),
+      ).toMatchObject({ ok: true }),
+    undo: () => store().undo(),
+    save: () => session.getSnapshot().session!.persistence.saveAll(),
+    unsaved: () => session.getSnapshot().session!.persistence.hasUnsavedChanges(),
+  };
+}
+export type World = Awaited<ReturnType<typeof readingX>>;
+
+/** FR-6 over the whole run: the wait for the first schema ends once and never comes back. */
+export function expectOneWait(states: Seen[]): void {
+  const ended = states.findIndex((s) => !s.loading);
+  if (ended >= 0)
+    expect(
+      states.slice(ended).filter((s) => s.loading),
+      'the wait came back',
+    ).toEqual([]);
+}
+
+/** The file of X gets a note and `edges` edges at it: what an old file edited by hand may hold (G-15). */
+export const noteEdges = (edges: number) => async (disk: LateDisk) => {
+  const path = disk.inner.join(DIR, X.file);
+  const schema = JSON.parse(await disk.inner.readText(path)) as {
+    nodes: object[];
+    edges: object[];
+    layout: { nodes: Record<string, object> };
+  };
+  schema.nodes.push({ id: 'n_note', type: 'note', name: 'T' });
+  schema.layout.nodes.n_note = { x: 600, y: 0 };
+  for (let i = 0; i < edges; i += 1)
+    schema.edges.push({
+      id: `e_n${i}`,
+      type: 'http',
+      from: { node: 'n_1' },
+      to: { node: 'n_note' },
+    });
+  await disk.inner.writeText(path, JSON.stringify(schema));
+};

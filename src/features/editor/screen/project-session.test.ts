@@ -2250,3 +2250,90 @@ describe('dispose: a project opened in the same task waits for the whole final s
     expect(await nodesOnDisk(ids[0]!)).toEqual(['two']);
   });
 });
+
+describe('the first schema is still being read (SSD-868)', () => {
+  /** `start` with the read of the first schema parked; every later read passes. */
+  async function loadingFirst() {
+    const world = await setup({ started: false });
+    const read = world.storage.hold('readText', (path) => path.includes('/schemas/'));
+    world.session.start();
+    await read.reached;
+    world.storage.log.length = 0;
+    /** The read ends and everything that follows from it has run. */
+    const readEnds = async () => {
+      read.release();
+      await settleAll();
+    };
+    return { ...world, read, readEnds };
+  }
+
+  it('a schema chosen meanwhile stays open, with its edit and its history', async () => {
+    const { session, ids, readEnds } = await loadingFirst();
+    session.select(ids[1]!);
+    await settleAll();
+    const chosen = opened(session);
+    expect(chosen.schemaId).toBe(ids[1]);
+    edit(session, 'Edited');
+
+    await readEnds();
+
+    expect(state(session).session).toBe(chosen);
+    expect(state(session).loading).toBe(false);
+    expect(chosen.store.getState().schema.name).toBe('Edited');
+    chosen.store.getState().undo();
+    expect(chosen.store.getState().schema.name).toBe('Beta');
+  });
+
+  it('waits for the running creation; when it fails the first one opens and the notice stays', async () => {
+    const { storage, session, ids, readEnds } = await loadingFirst();
+    const manifest = holdManifest(storage);
+    const creating = session.create('Gamma');
+    await manifest.reached;
+
+    await readEnds();
+    expect(state(session)).toMatchObject({ session: null, loading: true, busy: true });
+
+    manifest.fail();
+    await creating;
+    await settleAll();
+    expect(state(session).session?.schemaId).toBe(ids[0]);
+    expect(state(session).loading).toBe(false);
+    expect(state(session).notice).toMatchObject({ kind: 'create' });
+  });
+
+  it('a click on the first one starts no second read', async () => {
+    const { storage, session, ids, readEnds } = await loadingFirst();
+    session.select(ids[0]!);
+    await settleAll();
+    expect(state(session).session).toBeNull();
+
+    await readEnds();
+
+    expect(opened(session).schemaId).toBe(ids[0]);
+    expect(storage.log.filter((call) => call.op === 'readText')).toEqual([]);
+  });
+
+  it('deleted meanwhile: its neighbour opens, and the late read changes and reports nothing', async () => {
+    const { session, ids, readEnds } = await loadingFirst();
+    await session.remove(ids[0]!);
+    expect(state(session).session?.schemaId).toBe(ids[1]);
+    const neighbour = opened(session);
+
+    await readEnds();
+
+    expect(state(session).session).toBe(neighbour);
+    expect(state(session)).toMatchObject({ loading: false, notice: null });
+  });
+
+  it('its failed read is not reported over a schema opened meanwhile', async () => {
+    const { session, ids, read } = await loadingFirst();
+    session.select(ids[1]!);
+    await settleAll();
+
+    read.fail();
+    await settleAll();
+
+    expect(opened(session).schemaId).toBe(ids[1]);
+    expect(state(session).notice).toBeNull();
+  });
+});
