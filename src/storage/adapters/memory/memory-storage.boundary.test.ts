@@ -6,6 +6,10 @@ import { StorageError } from '../../errors';
 import { MemoryStorage } from './memory-storage';
 
 const LIMIT = 10 * 1024 * 1024;
+// Cases B, B2 and C write and reload a file at the limit (about 7.8 MB of bytes). Their time is the storage's own
+// base64 encoding and decoding, one pass per write or reload, with no pauses; every pass is checked, so none can go.
+// On a slow or busy machine they took up to 6.7 s, over the default 5 s; throttled to the slow cores, up to 51 s.
+vi.setConfig({ testTimeout: 60_000 });
 
 class Store {
   readonly items = new Map<string, string>();

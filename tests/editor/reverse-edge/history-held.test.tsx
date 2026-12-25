@@ -1,7 +1,15 @@
 // SSD-770: while a reversal waits for the contracts, the undo and redo buttons that have a step are dimmed and
 // aria-disabled (never disabled), and show the history again after any outcome. Scenarios S-2 (bytes), S-3, S-4, S-5,
 // S-7…S-11 of the ticket; the browser part is tests/e2e/editor/reverse-edge-held.spec.ts.
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  configure,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EditorProvider, useEditor, type EditorStore } from '../../../src/editor';
@@ -21,6 +29,11 @@ import { ScriptedStorage } from '../../../src/storage/testing/scripted-storage';
 import { AppContextProvider } from '../../../src/features/app-context';
 import { fakeAppContext } from '../../../src/features/app-context/test-support';
 import { EditorScreen } from '../../../src/features/editor/screen/editor-screen';
+
+// far above any real load of a lazy chunk, and under the limit of a test: an event that never comes still says so
+const WAIT_LIMIT_MS = 15_000;
+configure({ asyncUtilTimeout: WAIT_LIMIT_MS });
+vi.setConfig({ testTimeout: 60_000 });
 
 const probe: { store: EditorStore | null; hold: ((next: boolean) => void) | null } = {
   store: null,
@@ -305,6 +318,10 @@ describe('S-2: a press of a held button does nothing', () => {
       await world.storage.inner.readText(world.cPath),
     ];
     const held = await reverseParked(world);
+    // the autosave of the steps (1 s after the last one) lands before the bytes are taken, not during the press
+    await waitFor(async () =>
+      expect(await world.storage.inner.readText(world.sPath)).toContain('"name": "Y"'),
+    );
     const before = await bytes();
     const { schema } = state();
     expect(states()).toEqual(['held', 'held']);
