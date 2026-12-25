@@ -11,6 +11,8 @@ export interface LeftColumnProps {
   onCreate(name: string): Promise<OperationResult>;
   onRename(id: string, name: string): Promise<OperationResult>;
   onDelete(id: string): Promise<OperationResult>;
+  /** See `SchemaList`; given only while no schema is open. */
+  holdFirst?: () => () => void;
   /** Palette needs an open sheet; without `onAdd` it is not shown. */
   onAdd?: (type: string) => void;
 }

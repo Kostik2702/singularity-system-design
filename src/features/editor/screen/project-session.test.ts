@@ -2489,3 +2489,114 @@ describe('an edit of the open schema while a new one is created (SSD-876)', () =
     expect(await renaming).toEqual({ ok: true });
   });
 });
+
+describe('the first schema is held by a name field or a question (SSD-870)', () => {
+  const press = () => document.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+  const lift = () => document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+  afterEach(() => {
+    document.dispatchEvent(new Event('pointercancel'));
+  });
+
+  /** `start` with the read of the first schema parked and one holder taken. */
+  async function held() {
+    const world = await setup({ started: false });
+    const read = world.storage.hold('readText', (path) => path.includes('/schemas/'));
+    world.session.start();
+    await read.reached;
+    const release = world.session.holdFirst();
+    world.storage.log.length = 0;
+    const readEnds = async () => {
+      read.release();
+      await settleAll();
+    };
+    return { ...world, read, release, readEnds };
+  }
+
+  it('the read one waits and opens at the release, without a second read', async () => {
+    const { storage, session, ids, release, readEnds } = await held();
+
+    await readEnds();
+    expect(state(session)).toMatchObject({ session: null, loading: true, busy: false });
+
+    release();
+    await settleAll();
+    expect(opened(session).schemaId).toBe(ids[0]);
+    expect(state(session).loading).toBe(false);
+    expect(storage.log.filter((call) => call.op === 'readText')).toEqual([]);
+  });
+
+  it('two holders: it waits for the last one; letting go twice counts once', async () => {
+    const { session, ids, release, readEnds } = await held();
+    const second = session.holdFirst();
+    await readEnds();
+
+    release();
+    release();
+    await settleAll();
+    expect(state(session).session).toBeNull();
+
+    second();
+    await settleAll();
+    expect(opened(session).schemaId).toBe(ids[0]);
+  });
+
+  it('a failed read is told at once, and the release reads nothing again', async () => {
+    const { storage, session, read, release } = await held();
+
+    read.fail();
+    await settleAll();
+    expect(state(session)).toMatchObject({ session: null, loading: false });
+    expect(state(session).notice).toMatchObject({ kind: 'load', name: 'Alpha' });
+
+    release();
+    await settleAll();
+    expect(state(session).session).toBeNull();
+    expect(storage.log.filter((call) => call.op === 'readText')).toEqual([]);
+  });
+
+  it('the way out and the close of the window do not wait; after it nothing opens', async () => {
+    const { storage, session, onLeave, requestClose, release, readEnds } = await held();
+    const closing = requestClose();
+    await settleAll();
+    expect(closing.settled()).toBe(true);
+    session.leave();
+    await settleAll();
+    expect(onLeave).toHaveBeenCalledTimes(1);
+
+    release();
+    await readEnds();
+
+    expect(state(session).session).toBeNull();
+    expect(storage.log.filter((call) => call.op !== 'readText')).toEqual([]);
+  });
+
+  it('let go by a press of the pointer: not under it, only after the release', async () => {
+    const { session, ids, release, readEnds } = await held();
+    await readEnds();
+
+    press();
+    release();
+    for (let i = 0; i < 10; i += 1) await Promise.resolve();
+    await settleAll();
+    expect(state(session).session).toBeNull();
+
+    lift();
+    await settleAll();
+    expect(opened(session).schemaId).toBe(ids[0]);
+  });
+
+  it('taken again before that press is over (the click on "+"): it waits for the new holder', async () => {
+    const { session, ids, release, readEnds } = await held();
+    await readEnds();
+    press();
+    release();
+    const second = session.holdFirst();
+    lift();
+    await settleAll();
+    expect(state(session).session).toBeNull();
+
+    second();
+    await settleAll();
+    expect(opened(session).schemaId).toBe(ids[0]);
+  });
+});

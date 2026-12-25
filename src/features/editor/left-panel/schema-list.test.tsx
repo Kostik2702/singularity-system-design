@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState, useSyncExternalStore } from 'react';
+import { StrictMode, useState, useSyncExternalStore } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { initI18n } from '../../../i18n';
 import type { ProjectSchemaEntry } from '../../../model';
@@ -708,4 +708,62 @@ describe.each(composing)('SchemaList: составной ввод (IME), при�
       expect(fns[command]).not.toHaveBeenCalled();
     },
   );
+});
+
+describe('SchemaList: придержка первой схемы (SSD-870)', () => {
+  function mount({ strict = false } = {}) {
+    let holders = 0;
+    const holdFirst = vi.fn(() => {
+      holders += 1;
+      return () => {
+        holders -= 1;
+      };
+    });
+    const list = (
+      <SchemaList
+        schemas={SCHEMAS}
+        activeId={null}
+        onSelect={vi.fn()}
+        onCreate={vi.fn(() => true)}
+        onRename={vi.fn(() => true)}
+        onDelete={vi.fn()}
+        holdFirst={holdFirst}
+      />
+    );
+    const view = render(strict ? <StrictMode>{list}</StrictMode> : list);
+    return { holdFirst, holders: () => holders, unmount: view.unmount };
+  }
+
+  const openers = [
+    ['поле создания', () => screen.getByTestId('create-schema')],
+    ['поле переименования', () => within(row(1)).getByRole('button', { name: 'Переименовать' })],
+    ['вопрос об удалении', () => within(row(1)).getByRole('button', { name: 'Удалить схему' })],
+  ] as const;
+
+  it.each(openers)('%s: берёт, пока открыто, и отпускает после Esc', async (_what, opener) => {
+    const { holdFirst, holders } = mount();
+    expect(holdFirst).not.toHaveBeenCalled();
+
+    await userEvent.click(opener());
+    expect(holders()).toBe(1);
+
+    await userEvent.keyboard('{Escape}');
+    expect(holders()).toBe(0);
+  });
+
+  it.each(openers)('%s в StrictMode: счёт возвращается к нулю', async (_what, opener) => {
+    const { holders } = mount({ strict: true });
+    await userEvent.click(opener());
+    expect(holders()).toBe(1);
+    await userEvent.keyboard('{Escape}');
+    expect(holders()).toBe(0);
+  });
+
+  it('размонтирование списка отпускает', async () => {
+    const { holders, unmount } = mount();
+    await userEvent.click(screen.getByTestId('create-schema'));
+    expect(holders()).toBe(1);
+    unmount();
+    expect(holders()).toBe(0);
+  });
 });

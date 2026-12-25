@@ -85,6 +85,11 @@ export interface ProjectSessionCommands {
    * what is unsaved and calls `onLeave`. `select` and `create` do the same before they drop the open schema.
    */
   leave(): void;
+  /**
+   * The first schema, once read, is not opened while this is held: a name field or the delete question of the list is
+   * open, and the screen rebuilt at the opening would lose it (SSD-870). Returns the release.
+   */
+  holdFirst(): () => void;
   /** The answer to `leaveQuestion`; ignored while no question is open. */
   answerLeave(answer: LeaveAnswer): void;
   /**
@@ -295,6 +300,27 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
   let keyCounter = 0;
   /** The schema that `start` opens by itself; `loading` says whether it is still awaited. */
   const firstId = initial.manifest.schemas[0]?.id;
+  /** The way out went through: a first schema read after it is not opened. */
+  let departed = false;
+  let holds = 0;
+  /** Settles when the last holder let go, and the press that made it let go is over (SSD-382). Null: never held. */
+  let unheld: Promise<void> | null = null;
+  let lift = () => {};
+  const holdFirst = () => {
+    if (holds === 0) {
+      unheld = new Promise((resolve) => {
+        lift = () => resolve(pointerReleased());
+      });
+    }
+    holds += 1;
+    let held = true;
+    return () => {
+      if (!held) return;
+      held = false;
+      holds -= 1;
+      if (holds === 0) lift();
+    };
+  };
 
   const writeSchema = (schema: SchemaFile) =>
     queue
@@ -413,13 +439,18 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
   const open = async (id: string, first = false): Promise<boolean> => {
     const result = await loadSchema(storage, queue.project(), id);
     if (first) {
-      // after the running operation and the way out postponed behind it (SSD-382: not under a pressed pointer)
+      // after the running operation and the way out postponed behind it (SSD-382: not under a pressed pointer),
+      // and after whoever holds it back (not in `operation`: a way out and `flush` do not wait for a field).
+      // A failed read rebuilds nothing: it is told without that last wait.
       let waited: Promise<unknown>;
+      let freed: Promise<void> | null;
       do {
         waited = operation;
         await waited;
-      } while (operation !== waited);
-      if (!state.loading) return false;
+        freed = result.ok ? unheld : null;
+        if (freed !== null) await freed;
+      } while (operation !== waited || (result.ok && unheld !== freed));
+      if (!state.loading || departed) return false;
     }
     if (!result.ok) {
       // the notice of a failed action of the user stays in front of them
@@ -742,6 +773,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
         if (discard && current !== null) discarded.add(current.key);
         // The way out is decided. A failed save returned before and left the screen editable.
         frozen = true;
+        departed = true;
         callbacks.onLeave();
       },
       { again: leave },
@@ -830,6 +862,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
         }),
       ),
     leave,
+    holdFirst,
     answerLeave,
     unsavedWork,
   };

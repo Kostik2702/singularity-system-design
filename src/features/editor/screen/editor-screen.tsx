@@ -120,6 +120,7 @@ function LoadedEditorScreen({ project: initial, onBack }: { project: Project; on
           onCreate={model.create}
           onRename={model.rename}
           onDelete={model.remove}
+          holdFirst={model.holdFirst}
         />
       }
       alerts={

@@ -22,6 +22,8 @@ export interface SchemaListProps {
   onRename(id: string, name: string): Promise<boolean> | boolean;
   /** Вызывается только после подтверждения в окне. `false` — не удалена. */
   onDelete(id: string): Promise<boolean> | boolean;
+  /** Taken while a name field or the delete question is open; the returned function lets go. */
+  holdFirst?: () => () => void;
 }
 
 /** Как `nameKey` в features/projects/same-names.ts: регистр и краевые пробелы не считаются. */
@@ -194,12 +196,15 @@ export function SchemaList({
   onCreate,
   onRename,
   onDelete,
+  holdFirst,
 }: SchemaListProps) {
   const { t } = useTranslation();
   const [creating, setCreating] = useState(false);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<ProjectSchemaEntry | null>(null);
   const names = schemas.map((schema) => schema.name);
+  const busy = creating || renamingId !== null || deleting !== null;
+  useEffect(() => (busy ? holdFirst?.() : undefined), [busy, holdFirst]);
 
   const confirmDelete = async (entry: ProjectSchemaEntry) => {
     const index = schemas.findIndex((schema) => schema.id === entry.id);
