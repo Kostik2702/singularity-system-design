@@ -23,7 +23,8 @@ export interface Platform {
   /**
    * Subscribes to the requests to close the window; resolves to the unsubscribe function. Absent in the
    * browser: the page warns through `beforeunload` instead. The platform closes the window itself once
-   * `handler` settles without `preventDefault()`; when that fails (the window stays), `onCloseFailed` is called.
+   * `handler` settles without `preventDefault()`; when every such close not yet refused has failed (the window
+   * stays), `onCloseFailed` is called.
    */
   onCloseRequested?(
     handler: CloseRequestHandler,
@@ -146,6 +147,9 @@ async function loadTauriPlatform(): Promise<Platform> {
   ]);
   const storage = createTauriStorage();
   const [configDir, documents] = await Promise.all([path.appConfigDir(), path.documentDir()]);
+  // The `destroy` calls sent and not refused, any of which may still close the window. One count for the
+  // platform: every subscription closes the same window. An accepted call stays: the window is about to go.
+  let unrefused = 0;
   return {
     kind: 'tauri',
     storage,
@@ -161,11 +165,14 @@ async function loadTauriPlatform(): Promise<Platform> {
         await handler(request);
         if (request.isPreventDefault()) return;
         request.preventDefault();
+        unrefused += 1;
         try {
           await win.destroy();
         } catch (error) {
           console.error('The window could not be closed', error);
-          onCloseFailed(error);
+          // Counted down first: `onCloseFailed` may itself throw.
+          unrefused -= 1;
+          if (unrefused === 0) onCloseFailed(error);
         }
       });
     },

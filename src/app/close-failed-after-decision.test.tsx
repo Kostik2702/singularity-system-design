@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { sampleSchema } from '../canvas/fixtures';
 import { stubSheetDom } from '../canvas/fixtures-dom';
 import { AppContextProvider } from '../features/app-context';
-import { fakeAppContext } from '../features/app-context/test-support';
+import { drainInAct, fakeAppContext } from '../features/app-context/test-support';
 import { EditorScreen } from '../features/editor/screen';
 import { initI18n } from '../i18n';
 import { MemoryStorage } from '../storage/adapters/memory/memory-storage';
@@ -131,6 +131,8 @@ async function setup() {
   await vi.waitFor(() => expect(tauri.listener).not.toBeNull());
   const file = storage.join(project.dir, 'schemas/alpha.json');
   return {
+    storage,
+    file,
     bendsOnDisk: async () =>
       (JSON.parse(await storage.readText(file)) as typeof schema).layout.edges['e_1']?.waypoints,
   };
@@ -269,5 +271,271 @@ describe('the window was decided to close and did not close (autosave off)', () 
 
     expect(tauri.destroy).not.toHaveBeenCalled();
     expect(bendOnScreen()).toEqual(LATE);
+  });
+});
+
+// SSD-330: the close is decided and its command (`destroy`) sent, the window is still there and is asked to close
+// again. Until every command is refused the screen of the decision takes no edit and asks no second question.
+describe('the window is asked to close again after the decision (autosave off)', () => {
+  interface Command {
+    accept(): void;
+    refuse(): void;
+  }
+  let commands: Command[] = [];
+  beforeEach(() => {
+    commands = [];
+    tauri.destroy.mockImplementation(
+      () =>
+        new Promise<void>((resolve, reject) => {
+          commands.push({
+            accept: () => resolve(),
+            refuse: () => reject(new Error('destroy refused')),
+          });
+        }),
+    );
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** Where the bend is when the close is decided: moved there while the first question is open. */
+  const DECIDED = { x: 168, y: 84 };
+
+  /**
+   * The window asks to close. NOT inside `act`: an `act` that waits for an unanswered `destroy` stops the screen
+   * from drawing, and "the bend did not move" would hold with no freeze at all.
+   */
+  function ask() {
+    let prevented = 0;
+    const event: CloseEvent = {
+      preventDefault: () => {
+        prevented += 1;
+      },
+      isPreventDefault: () => prevented > 0,
+    };
+    return { done: tauri.listener!(event), prevented: () => prevented };
+  }
+  /** Everything that is ready to run has run, and the screen has drawn it. */
+  const quiet = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+  const sent = async (count: number) => {
+    await vi.waitFor(() => expect(commands).toHaveLength(count));
+    await quiet();
+    expect(commands).toHaveLength(count);
+  };
+  const questions = () => screen.queryAllByTestId('close-guard-dialog').length;
+  /** One more request: no question, and exactly the command number `count`. */
+  const askAgain = async (count: number) => {
+    const request = ask();
+    await quiet();
+    expect(questions()).toBe(0);
+    await sent(count);
+    return request;
+  };
+  const refuse = async (index: number) => {
+    commands[index]!.refuse();
+    await quiet();
+  };
+  /**
+   * Moves the bend held by the pointer and says where the screen has it now. Each call of a test needs a point of its
+   * own: a drag sends nothing for the point it was at last, taken or not.
+   */
+  const bendAfterMove = async (point: Point) => {
+    move(point);
+    await quiet();
+    return bendOnScreen();
+  };
+
+  /**
+   * An unsaved bend, the first request answered, its command in flight. The move under the open question is the
+   * control of every "the edit is not taken" below: the request is as unanswered as later, and the screen draws.
+   */
+  async function decided(answer: 'save' | 'discard') {
+    const rig = await dragging();
+    const first = ask();
+    await screen.findByTestId('close-guard-dialog');
+    expect(await bendAfterMove(DECIDED)).toEqual(DECIDED);
+    await userEvent.click(screen.getByTestId(`close-guard-${answer}`));
+    await sent(1);
+    expect(questions()).toBe(0);
+    return { ...rig, first };
+  }
+
+  it('S-1: after "Don\'t save" the second request asks nothing and sends one more command', async () => {
+    const rig = await decided('discard');
+
+    const second = await askAgain(2);
+
+    expect(questions()).toBe(0);
+    expect(second.prevented()).toBe(1);
+    expect(await rig.bendsOnDisk()).toEqual(BENDS);
+  });
+
+  it('S-1: with nothing to save the second request asks nothing and sends one more command', async () => {
+    await setup();
+    ask();
+    await sent(1);
+
+    await askAgain(2);
+
+    expect(questions()).toBe(0);
+  });
+
+  it('S-3: the first command refused, the second in flight: no edit is taken, the disk keeps the decision', async () => {
+    const rig = await decided('save');
+    await askAgain(2);
+
+    await refuse(0);
+
+    expect(await bendAfterMove(LATE_POINT)).toEqual(DECIDED);
+    commands[1]!.accept();
+    await quiet();
+    expect(await bendAfterMove(FIRST)).toEqual(DECIDED);
+    expect(await rig.bendsOnDisk()).toEqual([DECIDED, BENDS[1]]);
+  });
+
+  it('S-4: a refusal after an accepted command gives no edits back', async () => {
+    await decided('save');
+    await askAgain(2);
+    commands[0]!.accept();
+    await quiet();
+
+    await refuse(1);
+
+    expect(await bendAfterMove(LATE_POINT)).toEqual(DECIDED);
+    await askAgain(3);
+    expect(questions()).toBe(0);
+  });
+
+  it.each([{ order: [1] }, { order: [1, 2] }, { order: [2, 1] }, { order: [2, 3, 1] }])(
+    'S-5: all refused in the order $order: the screen works again',
+    async ({ order }) => {
+      const rig = await decided('discard');
+      for (let count = 2; count <= order.length; count += 1) {
+        await askAgain(count);
+      }
+
+      for (const [index, number] of order.entries()) {
+        expect(await bendAfterMove([FIRST, SECOND, { x: 260, y: 50 }][index]!)).toEqual(DECIDED);
+        await refuse(number - 1);
+      }
+
+      expect(await bendAfterMove(LATE_POINT)).toEqual(LATE);
+      ask();
+      await screen.findByTestId('close-guard-dialog');
+      expect(commands).toHaveLength(order.length);
+      expect(await rig.bendsOnDisk()).toEqual(BENDS);
+      await userEvent.click(screen.getByTestId('close-guard-save'));
+      await sent(order.length + 1);
+      expect(await rig.bendsOnDisk()).toEqual([LATE, BENDS[1]]);
+    },
+  );
+
+  it('S-8: a cancelled request is not a command: the one real refusal gives the edits back', async () => {
+    await dragging();
+    const cancelled = ask();
+    await screen.findByTestId('close-guard-dialog');
+    await userEvent.click(screen.getByTestId('close-guard-cancel'));
+    await cancelled.done;
+    expect(cancelled.prevented()).toBe(1);
+    expect(commands).toHaveLength(0);
+    ask();
+    await screen.findByTestId('close-guard-dialog');
+    await userEvent.click(screen.getByTestId('close-guard-discard'));
+    await sent(1);
+    expect(await bendAfterMove(FIRST)).toEqual(BEFORE);
+
+    await refuse(0);
+
+    expect(await bendAfterMove(LATE_POINT)).toEqual(LATE);
+    ask();
+    await screen.findByTestId('close-guard-dialog');
+    expect(commands).toHaveLength(1);
+  });
+
+  describe('S-10: requests that come before the decision ask nothing more and send no command', () => {
+    /** `more` further requests: none is let through. Then `decide` settles the first one: one command in all. */
+    async function undecided(more: number, shown: number, decide: () => void | Promise<void>) {
+      const requests = Array.from({ length: more }, ask);
+      // not their `done`: a request let through by mistake would hang the test instead of failing it
+      await drainInAct();
+      expect(requests.map(({ prevented }) => prevented())).toEqual(requests.map(() => 1));
+      expect(questions()).toBe(shown);
+      expect(commands).toHaveLength(0);
+      await decide();
+      await vi.waitFor(() => expect(commands).toHaveLength(1));
+      await act(async () => {});
+      expect(commands).toHaveLength(1);
+      expect(questions()).toBe(0);
+    }
+    /** The bend is dropped and its save is parked on the disk. */
+    async function saving() {
+      const rig = await dragging();
+      fireEvent.pointerUp(handle(), { pointerId: 1, button: 0, ...client(SECOND) });
+      const write = rig.storage.hold('writeText', rig.file);
+      fireEvent.click(screen.getByTestId('btn-save'));
+      await write.reached;
+      return { ...rig, write };
+    }
+
+    it('a quick double Cmd+Q while a write is waited for', async () => {
+      const { write, bendsOnDisk } = await saving();
+      ask();
+      await undecided(1, 0, write.release);
+      expect(await bendsOnDisk()).toEqual([BEFORE, BENDS[1]]);
+    });
+
+    it('the question about unsaved changes is open', async () => {
+      await dragging();
+      ask();
+      await screen.findByTestId('close-guard-dialog');
+      await undecided(1, 1, () => userEvent.click(screen.getByTestId('close-guard-discard')));
+    });
+
+    it('the disk hangs, the question about the long wait is open, ten more requests', async () => {
+      const { bendsOnDisk } = await saving();
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      ask();
+      await act(() => vi.advanceTimersByTimeAsync(4999));
+      expect(questions()).toBe(0);
+      await act(() => vi.advanceTimersByTimeAsync(1));
+      expect(screen.getByTestId('close-guard-wait')).toBeTruthy();
+      await undecided(10, 1, () => {
+        fireEvent.click(screen.getByTestId('close-guard-close-anyway'));
+      });
+      expect(await bendsOnDisk()).toEqual(BENDS);
+      // the write still hangs, the decision is made: the next request does not wait for it again
+      ask();
+      await act(async () => {});
+      expect(commands).toHaveLength(2);
+      expect(questions()).toBe(0);
+    });
+  });
+
+  it('S-12: a command without an answer gives nothing back in ten minutes, a new request sends another', async () => {
+    const rig = await dragging();
+    // before the command is sent: a limit put on it would be a timer of the fake clock
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
+    });
+    const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+    ask();
+    await pass(0);
+    move(DECIDED);
+    expect(bendOnScreen()).toEqual(DECIDED);
+    fireEvent.click(screen.getByTestId('close-guard-save'));
+    await pass(0);
+    expect(commands).toHaveLength(1);
+
+    await pass(600_000);
+
+    move(LATE_POINT);
+    expect(bendOnScreen()).toEqual(DECIDED);
+    ask();
+    await pass(600_000);
+    expect(commands).toHaveLength(2);
+    expect(questions()).toBe(0);
+    move(FIRST);
+    expect(bendOnScreen()).toEqual(DECIDED);
+    expect(await rig.bendsOnDisk()).toEqual([DECIDED, BENDS[1]]);
   });
 });

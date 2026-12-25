@@ -204,6 +204,104 @@ describe('loadPlatform', () => {
       },
     );
 
+    // SSD-330: a close asked for again sends one more `destroy`, and any of those not refused may still
+    // close the window, so the refusal is reported only with the last of them.
+    describe('several destroy calls', () => {
+      /** Every `destroy` waits for the test to answer it, by its number. */
+      async function byHand() {
+        Object.assign(window, { __TAURI_INTERNALS__: {} });
+        const platform = await loadPlatform();
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        const calls: { accept(): void; refuse(error: unknown): void }[] = [];
+        probe.destroy.mockImplementation(
+          () =>
+            new Promise<void>((accept, refuse) => {
+              calls.push({ accept, refuse });
+            }),
+        );
+        const failed = vi.fn();
+        await platform.onCloseRequested!(async () => {}, failed);
+        /** A close request; `done` settles with the answer to its `destroy`. */
+        const ask = async () => {
+          const request = windowRequest();
+          const sent = calls.length;
+          const done = probe.windowHandler!(request);
+          await vi.waitFor(() => expect(calls).toHaveLength(sent + 1));
+          return { request, done, call: calls[sent]! };
+        };
+        return { platform, failed, ask };
+      }
+
+      it.each([
+        ['in the order sent', [0, 1]],
+        ['the other way round', [1, 0]],
+      ])('all refused %s: reported once, with the last refusal', async (_, order) => {
+        const { failed, ask } = await byHand();
+        const sent = [await ask(), await ask()];
+        expect(sent.map(({ request }) => request.prevented)).toEqual([1, 1]);
+
+        sent[order[0]!]!.call.refuse('first');
+        await sent[order[0]!]!.done;
+        expect(failed).not.toHaveBeenCalled();
+
+        sent[order[1]!]!.call.refuse('last');
+        await sent[order[1]!]!.done;
+        expect(failed.mock.calls).toEqual([['last']]);
+      });
+
+      it('one accepted, the next refused: not reported, the window is about to go', async () => {
+        const { failed, ask } = await byHand();
+        const accepted = await ask();
+        const refused = await ask();
+        accepted.call.accept();
+        await accepted.done;
+        refused.call.refuse('refused');
+        await refused.done;
+        expect(failed).not.toHaveBeenCalled();
+      });
+
+      it('one count for the platform: the call of a removed subscription is still counted', async () => {
+        const { platform, failed, ask } = await byHand();
+        await ask();
+        const later = vi.fn();
+        await platform.onCloseRequested!(async () => {}, later);
+        const second = await ask();
+        second.call.refuse('refused');
+        await second.done;
+        expect(later).not.toHaveBeenCalled();
+        expect(failed).not.toHaveBeenCalled();
+      });
+
+      it('destroy that throws at once is a refusal, and it leaves the count at zero', async () => {
+        const { failed, ask } = await byHand();
+        probe.destroy.mockImplementationOnce(() => {
+          throw new Error('thrown');
+        });
+        await probe.windowHandler!(windowRequest());
+        expect(failed).toHaveBeenCalledTimes(1);
+
+        const next = await ask();
+        next.call.refuse('refused');
+        await next.done;
+        expect(failed).toHaveBeenCalledTimes(2);
+      });
+
+      it('a report that throws does not leave the call counted', async () => {
+        const { failed, ask } = await byHand();
+        failed.mockImplementationOnce(() => {
+          throw new Error('report failed');
+        });
+        const first = await ask();
+        first.call.refuse('refused');
+        await expect(first.done).rejects.toThrow('report failed');
+
+        const second = await ask();
+        second.call.refuse('refused again');
+        await second.done;
+        expect(failed).toHaveBeenCalledTimes(2);
+      });
+    });
+
     it('prevented by the handler: no destroy, no report', async () => {
       Object.assign(window, { __TAURI_INTERNALS__: {} });
       const platform = await loadPlatform();

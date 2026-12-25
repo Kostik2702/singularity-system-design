@@ -260,6 +260,11 @@ export function createCloseGuard({
         request.preventDefault();
         return;
       }
+      // Decided already, and this screen has taken no edit of the schema since: the window closes with no new
+      // question. A rename or a setting begun meanwhile is not waited for: the first call may cut it off as well.
+      // Another screen's work, opened meanwhile, is not frozen and is asked about.
+      const current = getWork();
+      if (current !== null && frozenWork.has(current)) return;
       deciding = true;
       try {
         await decide(request);

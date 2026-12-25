@@ -918,6 +918,71 @@ describe('close guard: the window did not close after the decision', () => {
   });
 });
 
+// SSD-330: the close was decided and the window is still there; it is asked to close again.
+describe('close guard: a request after the decision to close', () => {
+  it.each(['save', 'discard'] as const)(
+    'after "%s" the work of the decision passes at once, without a question or a wait',
+    async (answer) => {
+      const work = Object.assign(makeWork(), { holdDrafts: vi.fn(), releaseDrafts: vi.fn() });
+      const whenIdle = vi.fn(async () => {});
+      const { guard, request } = setup(work, false, whenIdle);
+      const first = request();
+      await tick();
+      guard.answer(answer);
+      await first.done;
+
+      const second = request();
+      await tick();
+
+      expect(guard.getState()).toEqual({ open: false, busy: false, error: null });
+      await second.done;
+      expect(second.event.preventDefault).not.toHaveBeenCalled();
+      expect(whenIdle).toHaveBeenCalledTimes(1);
+      expect(work.flush).toHaveBeenCalledTimes(1);
+      expect(work.holdDrafts).toHaveBeenCalledTimes(1);
+      expect(work.releaseDrafts).not.toHaveBeenCalled();
+      expect(work.freeze).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('the close failed: the same work is asked about again', async () => {
+    const work = makeWork();
+    const { guard, request } = setup(work, false);
+    const first = request();
+    await tick();
+    guard.answer('discard');
+    await first.done;
+    guard.onCloseFailed();
+
+    const second = request();
+    await tick();
+
+    expect(guard.getState().open).toBe(true);
+    guard.answer('cancel');
+    await second.done;
+    expect(second.event.preventDefault).toHaveBeenCalled();
+  });
+
+  it('the work of another screen, opened since the decision, is asked about', async () => {
+    let current = makeWork();
+    const guard = createCloseGuard({ getWork: () => current, getAutosave: () => false });
+    const first = guard.onCloseRequest({ preventDefault: vi.fn() });
+    await tick();
+    guard.answer('discard');
+    await first;
+    current = makeWork();
+
+    const event = { preventDefault: vi.fn() };
+    const second = guard.onCloseRequest(event);
+    await tick();
+
+    expect(guard.getState().open).toBe(true);
+    guard.answer('cancel');
+    await second;
+    expect(event.preventDefault).toHaveBeenCalled();
+  });
+});
+
 describe('close guard: the draft of a field while the question is open (FR-98, SSD-587)', () => {
   /** The work of the session: it keeps the order of the calls that concern the draft. */
   function makeDraftWork(opts: { dirty?: boolean } = {}) {
