@@ -15,7 +15,12 @@ import {
   openProject,
 } from '../../../src/storage/projects';
 import { serializeContracts } from '../../../src/storage/serialization/serialize';
-import { contractsOf, formOfEdgeType, syncContractCounts } from '../../../src/model/contracts';
+import {
+  chainMessages,
+  contractsOf,
+  formOfEdgeType,
+  syncContractCounts,
+} from '../../../src/model/contracts';
 import { readEdgeContracts } from '../../../src/model/contracts/forms';
 import type { SchemaFile } from '../../../src/model/schema/format';
 import {
@@ -282,18 +287,48 @@ describe('SSD-608: генератор пар S+C', () => {
   });
 
   // Остальные фикстуры не менялись: суммы S и C сняты до правки SSD-613 (generate-contracts.ts на d117252/e099b87).
+  // Сумма C у PERF500-C50 новая с SSD-875 (общие сообщения цепочки); «остальное» сверяет тест выше.
   it.each([
     ['PERF500', '370742ce5bf6', null],
     ['PERF500-C', 'a6c21d200651', 'c05b4821a4c1'],
     ['PERF500-C1', '1422c132054c', 'f557a75e33d4'],
     ['HEAVY1', 'c3026a70e9b3', 'e3870cde1ba1'],
     ['EDGE200', '6985189e508c', null],
-    ['PERF500-C50', 'e8261c758dfd', 'bf9cd81c7273'],
+    ['PERF500-C50', 'e8261c758dfd', '902c3ea5bab6'],
   ] as const)('%s: S (и C, кроме EDGE200) байт в байт прежние', (name, schemaSha, contractsSha) => {
     const p = buildFixture(name);
     expect(sha256(p.schema).slice(0, 12)).toBe(schemaSha);
     if (contractsSha !== null) expect(sha256(p.contracts!).slice(0, 12)).toBe(contractsSha);
   });
+
+  // S-10 (SSD-875): числа руками — 5 общих сообщений, по 5 контрактов у двух связей, 50 у e_000, всего 3545. Суммы
+  // «остального» сняты на fd5a633 (до правки): файл C без e_045 и e_501, те же ключи и тот же отступ.
+  it('PERF500-C50: у цепочки e_045 + e_501 пять общих сообщений, остальные связи прежние', async () => {
+    const { schema, contracts } = await loadThroughProduct('PERF500-C50');
+    if (!schema.ok || !contracts.ok || contracts.value.kind !== 'ours')
+      throw new Error('C не прочитан');
+    const doc = contracts.value.doc;
+    const chain = chainMessages(schema.value, doc, {
+      kind: 'chain',
+      queueId: 'n_046',
+      edges: ['e_045', 'e_501'],
+    });
+    expect(chain.items).toHaveLength(5);
+    expect(chain.conflicts).toBe(0);
+    expect(new Set(chain.items.map((i) => i.key.name)).size).toBe(5);
+    expect(chain.items.map((i) => [i.publisher.edgeId, i.reader.edgeId])).toEqual(
+      Array(5).fill(['e_501', 'e_045']),
+    );
+    expect(contractsOf(doc, 'e_045')).toHaveLength(5);
+    expect(contractsOf(doc, 'e_501')).toHaveLength(5);
+    expect(contractsOf(doc, 'e_000')).toHaveLength(50);
+    const rest = JSON.parse(buildFixture('PERF500-C50').contracts!) as {
+      edges: Record<string, unknown>;
+    };
+    delete rest.edges['e_045'];
+    delete rest.edges['e_501'];
+    expect(sha256(JSON.stringify(rest, null, 2)).slice(0, 12)).toBe('7d7d63888c4d');
+  }, 120_000);
 
   it('каталог вывода по умолчанию — в .gitignore', () => {
     const { contractsPath } = fixturePaths('PERF500-C', DEFAULT_OUT_DIR);

@@ -3,7 +3,8 @@
 // PERF500 `big-500-700.schema.json`:
 //   PERF500     — эталон без контрактов (S байт в байт как файл эталона, C нет): база сравнения тех же замеров;
 //   PERF500-C   — у каждой из 700 связей индекс 5 и 5 контрактов формы её типа, 10 полей, пример 20 строк;
-//   PERF500-C50 — PERF500-C, но у связи HOT_EDGE 50 контрактов: список из 50 строк переходов NFR-04 (SSD-810);
+//   PERF500-C50 — PERF500-C, но у связи HOT_EDGE 50 контрактов: список из 50 строк переходов NFR-04 (SSD-810), и у
+//                 цепочки e_045 + e_501 пять общих сообщений: пять строк входа в цепочку (SSD-875);
 //   PERF500-C1  — индекс и 5 таких контрактов только у связи HOT_EDGE (NFR-03а);
 //   EDGE200     — связь HOT_EDGE (HTTP): 200 контрактов, у первого («большого») 50 полей тела, 20 ответов и пример
 //                 1000 строк ≥ 100 КБ (NFR-06, NFR-09, объём NFR-10; SSD-613), у остальных обычный размер;
@@ -51,6 +52,10 @@ export const RESPONSES_PER_CONTRACT = 2;
 export const HEAVY1_CONTRACTS = 500;
 /** Контрактов у связи HOT_EDGE в PERF500-C50 (NFR-04: «список связи с 50 контрактами»). */
 export const LIST50_CONTRACTS = 50;
+
+/** Цепочка NFR-04 (SSD-875): связи через очередь n_046 с общими сообщениями только в PERF500-C50. */
+export const CHAIN_EDGES = ['e_501', 'e_045'] as const; // в очередь (издаёт) и из очереди (читает)
+export const CHAIN_MESSAGES = 5;
 
 type Spec = {
   seed: number;
@@ -249,6 +254,33 @@ function contract(r: Rand, form: string, id: string, size: Size) {
   }
 }
 
+type AsyncMessage = Record<string, unknown> & {
+  id: string;
+  direction: string;
+  payload: Array<{ id: string }>;
+};
+
+/**
+ * Делает сообщения двух связей цепочки общими: у k-го контракта читающей связи всё содержимое, кроме своих id,
+ * берётся у k-го контракта издающей, имя и канал — свои на каждое k. Правка идёт ПОСЛЕ генерации: поток случайных
+ * чисел, а с ним все остальные связи, не меняется.
+ */
+function shareMessages(edges: Record<string, unknown[]>): void {
+  const [from, to] = CHAIN_EDGES.map((id) => edges[id] as AsyncMessage[]);
+  for (let k = 0; k < CHAIN_MESSAGES; k++) {
+    const own = from![k]!;
+    const other = to![k]!;
+    own['name'] = `${WORDS[k]!}.changed`;
+    own['channel'] = `${WORDS[k]!}-events`;
+    to![k] = {
+      ...own,
+      id: other.id,
+      direction: other.direction,
+      payload: own.payload.map((field, i) => ({ ...field, id: other.payload[i]!.id })),
+    };
+  }
+}
+
 /** Текст эталона с другим id схемы (строка `"id"` верхнего уровня — третья строка файла). */
 function withId(text: string, schemaId: string): string {
   const line = `  "id": ${JSON.stringify(DEFAULT_SCHEMA_ID)},\n`;
@@ -331,6 +363,7 @@ export function buildFixture(name: FixtureName, schemaId: string = DEFAULT_SCHEM
     counts[edge.id] = n;
     total += n;
   }
+  if (name === 'PERF500-C50') shareMessages(edges);
   const doc = { formatVersion: 1, schemaId, edges };
   return {
     name,

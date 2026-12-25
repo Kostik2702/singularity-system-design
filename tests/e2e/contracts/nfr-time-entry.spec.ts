@@ -74,7 +74,7 @@ const EDGES = 700;
 /** Связь e_000 (n_000 → n_001, HTTP): 50 контрактов в PERF500-C50 (NFR-04). */
 const EDGE = { node: 'n_000', edge: 'e_000', rows: 50 };
 /** Цепочка через очередь n_046: e_045 (n_046 → n_047) и e_501 (n_021 → n_046), обе Async (big-500-700.schema.json). */
-const CHAIN = { queue: 'n_046', first: 'e_045', second: 'e_501' };
+const CHAIN = { queue: 'n_046', first: 'e_045', second: 'e_501', rows: 5 };
 
 /** Пороги NFR-04 «Под Б», мс при ×4. */
 const LIMIT = {
@@ -175,14 +175,33 @@ const CHAIN_VIEW: Target = {
   all: [
     ['[data-testid=contracts-view]', null],
     ['[data-testid=contracts-sides]', null],
-    // содержимое цепочки (общих контрактов у двух связей фикстуры нет): шапка со сторонами появляется раньше, чем
+    // содержимое цепочки (пять общих сообщений фикстуры, SSD-875): шапка со сторонами появляется раньше, чем
     // прочитан файл C, и сама по себе конца перехода не значит (подсадка SSD-810: задержка чтения оставляла зелёным)
-    ['[data-testid=contracts-empty]', 1],
+    ['[data-testid=contract-row]', CHAIN.rows],
   ],
-  none: ['[data-testid=contracts-placeholder]'],
+  none: ['[data-testid=contracts-placeholder]', '[data-testid=contracts-empty]'],
 };
 
 const entry = (page: Page) => tid(page, 'contracts-entry').click();
+
+/** Цепочка показана: ровно пять строк и никакого «пусто». */
+async function chainReady(page: Page): Promise<void> {
+  await expect(tid(page, 'contracts-sides')).toBeVisible();
+  await expect(tid(page, 'contracts-placeholder')).toHaveCount(0);
+  await expect(rows(page), 'строк в цепочке').toHaveCount(CHAIN.rows);
+  await expect(tid(page, 'contracts-empty')).toHaveCount(0);
+}
+
+/**
+ * До серии: вход без замера проверяет число строк. `timeTo` ждёт цель без срока, и на другом списке замер упал бы
+ * по времени теста через 10 минут и без причины (SSD-875, S-12).
+ */
+async function checkChainRows(page: Page): Promise<void> {
+  await selectChain(page);
+  await entry(page);
+  await chainReady(page);
+  await backToSchema(page);
+}
 
 test('NFR-04 вход с чтением файла C (первый за сессию схемы или после отпускания) ≤ 400 мс на PERF500-C50', async ({
   page,
@@ -216,6 +235,7 @@ test('NFR-04 вход без чтения файла (документ удер�
   page,
 }) => {
   await holdDocument(page);
+  const longest: number[] = [];
   const series = async (n: number) => {
     const { warm, values } = await runSeries(async () => {
       await selectEdge(page, EDGE.node, EDGE.edge);
@@ -223,9 +243,11 @@ test('NFR-04 вход без чтения файла (документ удер�
       const s = await timeTo(page, CDP, VIEW, () => entry(page));
       await viewReady(page, EDGE.rows);
       expect(readsOfC(PLACED, await takeLog(page)), 'вход без чтения C').toBe(0);
+      longest.push(Math.round(s.longest));
       await backToSchema(page);
       return s.ms;
     });
+    console.log(`NFR-04 no-read longest=${JSON.stringify(longest.splice(0))}`);
     return print('no-read', n, warm, values);
   };
   await verdict({
@@ -306,13 +328,13 @@ test('NFR-04 вход в цепочку через очередь ≤ 200 мс �
   page,
 }) => {
   await holdDocument(page);
+  await checkChainRows(page);
   const series = async (n: number) => {
     const { warm, values } = await runSeries(async () => {
       await selectChain(page);
       await takeLog(page);
       const s = await timeTo(page, CDP, CHAIN_VIEW, () => entry(page));
-      await expect(tid(page, 'contracts-sides')).toBeVisible();
-      await expect(tid(page, 'contracts-empty')).toBeVisible();
+      await chainReady(page);
       expect(readsOfC(PLACED, await takeLog(page)), 'вход в цепочку без чтения C').toBe(0);
       await backToSchema(page);
       return s.ms;
@@ -334,13 +356,13 @@ test('NFR-04 вход в цепочку через очередь ≤ 200 мс �
 test('NFR-04 вход в цепочку через очередь с чтением файла C ≤ 400 мс на PERF500-C50', async ({
   page,
 }) => {
+  await checkChainRows(page);
   const series = async (n: number) => {
     const { warm, values } = await runSeries(async () => {
       await selectChain(page);
       await takeLog(page);
       const s = await timeTo(page, CDP, CHAIN_VIEW, () => entry(page));
-      await expect(tid(page, 'contracts-sides')).toBeVisible();
-      await expect(tid(page, 'contracts-empty')).toBeVisible();
+      await chainReady(page);
       expect(readsOfC(PLACED, await takeLog(page)), 'вход в цепочку читает C').toBeGreaterThan(0);
       // без правок возврат отпускает C: следующий вход снова с чтением
       await backToSchema(page);

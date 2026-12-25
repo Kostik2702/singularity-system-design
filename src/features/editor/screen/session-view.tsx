@@ -83,6 +83,13 @@ function afterPaint(run: () => void): () => void {
   };
 }
 
+/**
+ * One mark for the window, set once all of the code of the view has come: a later entry does not wait for the
+ * promise of the load, or the browser draws one more frame of the sheet before the view changes. The entry sets
+ * it, not `loadContractsView`: one more step in that chain changes the order of the messages about a failed load.
+ */
+let viewCodeLoaded = false;
+
 /** The code of the view: the editor's own part of it and the feature; both are one import away once loaded. */
 const loadContractsView = () =>
   Promise.all([
@@ -132,23 +139,29 @@ function ViewSwitch(props: SessionViewProps) {
       // the read of the file goes on while the code of the view comes and the sheet goes
       // a failed chunk of the session part fails `loadContractsView` too, which reports it
       session.contracts.enter().catch(() => undefined);
-      loadContractsView().then(
-        () => {
-          entering.current = false;
-          current.current = { kind: 'contracts', selection };
-          setState((s) => ({
-            ...s,
-            view: { kind: 'contracts', selection },
-            holdSheet: true,
-            returnViewport: viewport,
-          }));
-        },
-        () => {
-          entering.current = false;
-          session.contracts.leave();
-          model.report({ kind: 'viewFailed' });
-        },
-      );
+      const show = () => {
+        entering.current = false;
+        current.current = { kind: 'contracts', selection };
+        setState((s) => ({
+          ...s,
+          view: { kind: 'contracts', selection },
+          holdSheet: true,
+          returnViewport: viewport,
+        }));
+      };
+      if (viewCodeLoaded) show();
+      else
+        loadContractsView().then(
+          () => {
+            viewCodeLoaded = true;
+            show();
+          },
+          () => {
+            entering.current = false;
+            session.contracts.leave();
+            model.report({ kind: 'viewFailed' });
+          },
+        );
     },
     [session, model],
   );
