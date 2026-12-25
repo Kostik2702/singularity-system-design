@@ -52,8 +52,16 @@ export interface ProjectError {
   formatErrors?: FormatError[];
   /** For `manifest_unreadable`: why `project.json` cannot be read (`path` is that file). */
   reason?: 'corrupt' | 'newer_version' | 'io';
-  /** For `manifest_unreadable` from `saveSchema`: the schema file was written before `project.json` was found unreadable. */
+  /**
+   * From `saveSchema`, with any code: the failure came after this save wrote the file of the schema, so the disk may
+   * hold what was given; mostly only the record in `project.json` is missing.
+   */
   schemaWritten?: true;
+  /**
+   * With `schemaWritten`: `project.json` names another file for this schema than the one written, or has lost the
+   * entry together with that file, so what the project will open is not known.
+   */
+  schemaMoved?: true;
   /** For `io`: the code of the underlying `StorageError`. */
   storageCode?: StorageErrorCode;
   /** For `schema_not_found`; for `schema_mismatch` the id found in the document or in the file at `path`. */

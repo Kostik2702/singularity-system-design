@@ -1,7 +1,8 @@
 // @vitest-environment node
 // SSD-829 with FR-19 and FR-21 (tester): the first pass of an operation has written, project.json names another file for X
 // by the second read, and the repeat is refused by what that file holds. What lies at the new path is whole, project.json
-// is as the other program left it, a rename puts its first file back. What the first pass of a save wrote stays.
+// is as the other program left it, a rename puts its first file back. What the first pass of a save wrote stays, and
+// the save says so with `schemaWritten` (SSD-828, AC-22).
 import { expect, it } from 'vitest';
 import { X, Z, contractsOf, markOf, memoryWorld, part, schemaOf, text } from './support';
 import type { Window, World } from './support';
@@ -58,7 +59,8 @@ it.each(
 
   const r = (await act(one)) as { error: object; written?: boolean };
   expect(r).toMatchObject({ ok: false, error: { code, path: w.path(MOVED) } });
-  expect(r.error).not.toHaveProperty('schemaWritten');
+  if (name === 'save') expect(r.error).toHaveProperty('schemaWritten', true);
+  else expect(r.error).not.toHaveProperty('schemaWritten');
   const after = await w.snap();
   const rest = [MOVED, MC, 'project.json', Z.file, 'schemas/z.contracts.json'];
   expect(part(after, rest)).toEqual(part(left, rest));

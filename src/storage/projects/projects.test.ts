@@ -2215,3 +2215,260 @@ describe('the id inside the schema file, with the entry whole (SSD-829)', () => 
     },
   );
 });
+
+// FR-1: `schemaWritten` is said exactly when this save wrote a file of the schema and then failed.
+describe('saveSchema tells whether the schema file was written before it failed (SSD-828)', () => {
+  const DIR = '/projects/chat-app';
+  const MANIFEST = `${DIR}/project.json`;
+  type Storage = ScriptedStorage<MemoryStorage>;
+  type Entry = { id: string; file: string; name: string };
+
+  async function world() {
+    const { storage, project } = await setup(scripted());
+    const made = unwrap(await createSchema(storage, project, 'x', at(T1)));
+    const path = `${DIR}/schemas/x.json`;
+    const edited: SchemaFile = { ...made.schema, name: 'Edited' };
+    return {
+      storage,
+      project: made.project,
+      id: made.schema.id,
+      path,
+      before: await storage.readText(path),
+      save: () => saveSchema(storage, made.project, edited, at(T2)),
+    };
+  }
+
+  const textOf = (storage: Storage, file: string): Promise<string> =>
+    storage.inner.readText(`${DIR}/${file}`);
+  const rewrite = async (storage: Storage, patch: (schemas: Entry[]) => Entry[]): Promise<void> => {
+    const raw = JSON.parse(await storage.inner.readText(MANIFEST)) as { schemas: Entry[] };
+    await storage.inner.writeText(
+      MANIFEST,
+      JSON.stringify({ ...raw, schemas: patch(raw.schemas) }),
+    );
+  };
+
+  /** Runs `act` right before the call number `number` of `op` on `file` (of the project folder). */
+  const before = (
+    storage: Storage,
+    op: 'readText' | 'writeText',
+    file: string,
+    number: number,
+    act: () => Promise<void>,
+  ): void => {
+    const real = storage[op].bind(storage) as (path: string, text?: string) => Promise<unknown>;
+    let calls = 0;
+    storage[op] = (async (path: string, text?: string) => {
+      if (path === `${DIR}/${file}` && ++calls === number) await act();
+      return real(path, text);
+    }) as never;
+  };
+
+  it('the write of project.json fails: io with the flag, the file is new', async () => {
+    const w = await world();
+    w.storage.failOn('writeText', isProject);
+
+    const result = await w.save();
+
+    expect(result).toEqual({
+      ok: false,
+      error: { code: 'io', path: MANIFEST, storageCode: 'io', schemaWritten: true },
+    });
+    expect(await w.storage.readText(w.path)).toContain('Edited');
+  });
+
+  it.each([
+    ['newer', JSON.stringify({ formatVersion: 99, schemas: [] }), 'newer_version'],
+    ['broken', '{not json', 'corrupt'],
+  ])(
+    'project.json turns %s after the schema file is written: the flag, the file is new',
+    async (_, text, reason) => {
+      const w = await world();
+      before(w.storage, 'readText', 'project.json', 2, () =>
+        w.storage.inner.writeText(MANIFEST, text),
+      );
+
+      const result = await w.save();
+
+      expect(result).toMatchObject({
+        ok: false,
+        error: { code: 'manifest_unreadable', reason, schemaWritten: true },
+      });
+      expect(result).not.toHaveProperty('error.schemaMoved');
+      expect(await w.storage.readText(w.path)).toContain('Edited');
+    },
+  );
+
+  it.each([
+    ['the schema file cannot be written', 'writeText'],
+    ['the schema file cannot be read', 'readBytes'],
+  ] as const)('%s: no flag, the file is as it was', async (_, op) => {
+    const w = await world();
+    w.storage.failOn(op, (path) => path === w.path);
+
+    const result = await w.save();
+
+    expect(result).toEqual({
+      ok: false,
+      error: { code: 'io', path: w.path, storageCode: 'io' },
+    });
+    expect(await w.storage.readText(w.path)).toBe(w.before);
+  });
+
+  /** project.json moves the schema to `schemas/y.json` between the two reads of the first run. */
+  async function movedToY() {
+    const w = await world();
+    await w.storage.inner.writeText(`${DIR}/schemas/y.json`, w.before);
+    before(w.storage, 'readText', 'project.json', 2, () =>
+      rewrite(w.storage, (schemas) => schemas.map((e) => ({ ...e, file: 'schemas/y.json' }))),
+    );
+    return w;
+  }
+
+  it('the repeat into the other file fails only on project.json: the flag', async () => {
+    const w = await movedToY();
+    w.storage.failOn('writeText', isProject);
+
+    const result = await w.save();
+
+    expect(result).toMatchObject({ ok: false, error: { code: 'io', schemaWritten: true } });
+    expect(result).not.toHaveProperty('error.schemaMoved');
+    expect(await textOf(w.storage, 'schemas/y.json')).toContain('Edited');
+  });
+
+  it('the repeat fails to write the other file: the flag, the first run wrote one', async () => {
+    const w = await movedToY();
+    w.storage.failOn('writeText', `${DIR}/schemas/y.json`);
+
+    const result = await w.save();
+
+    expect(result).toEqual({
+      ok: false,
+      error: {
+        code: 'io',
+        path: `${DIR}/schemas/y.json`,
+        storageCode: 'io',
+        schemaWritten: true,
+        schemaMoved: true,
+      },
+    });
+    expect(await textOf(w.storage, 'schemas/y.json')).toBe(w.before);
+  });
+
+  it('project.json names a third file by the end of the repeat: the flag, that file is not written', async () => {
+    const w = await movedToY();
+    await w.storage.inner.writeText(`${DIR}/schemas/z.json`, w.before);
+    before(w.storage, 'readText', 'project.json', 4, () =>
+      rewrite(w.storage, (schemas) => schemas.map((e) => ({ ...e, file: 'schemas/z.json' }))),
+    );
+
+    const result = await w.save();
+
+    expect(result).toEqual({
+      ok: false,
+      error: { code: 'io', path: MANIFEST, schemaWritten: true, schemaMoved: true },
+    });
+    expect(await textOf(w.storage, 'schemas/z.json')).toBe(w.before);
+  });
+
+  /** Between the two reads another writer deletes the schema and gives its path to another one. */
+  async function taken() {
+    const w = await world();
+    before(w.storage, 'readText', 'project.json', 2, () =>
+      rewrite(w.storage, (schemas) => schemas.map((e) => ({ ...e, id: 'sch_other' }))),
+    );
+    return w;
+  }
+
+  it('its path is given away and the free name is written, then project.json fails: the flag', async () => {
+    const w = await taken();
+    w.storage.failOn('writeText', isProject);
+
+    const result = await w.save();
+
+    expect(result).toMatchObject({ ok: false, error: { code: 'io', schemaWritten: true } });
+    expect(result).not.toHaveProperty('error.schemaMoved');
+    expect(await textOf(w.storage, 'schemas/x-2.json')).toContain('Edited');
+  });
+
+  it('its path is given away and the free name cannot be written: the flag', async () => {
+    const w = await taken();
+    w.storage.failOn('writeText', `${DIR}/schemas/x-2.json`);
+
+    const result = await w.save();
+
+    expect(result).toEqual({
+      ok: false,
+      error: {
+        code: 'io',
+        path: `${DIR}/schemas/x-2.json`,
+        storageCode: 'io',
+        schemaWritten: true,
+      },
+    });
+  });
+
+  const MOVED = `${DIR}/schemas/moved.json`;
+
+  it.each<[string, (storage: Storage) => void, object]>([
+    [
+      'moved.json cannot be written',
+      (storage) => storage.failOn('writeText', MOVED),
+      { code: 'io', path: MOVED },
+    ],
+    [
+      'moved.json cannot be read',
+      (storage) => storage.failOn('readBytes', MOVED),
+      { code: 'io', path: MOVED },
+    ],
+    [
+      'project.json turns newer',
+      (storage) =>
+        before(storage, 'readText', 'project.json', 3, () =>
+          storage.inner.writeText(MANIFEST, JSON.stringify({ formatVersion: 99, schemas: [] })),
+        ),
+      { code: 'manifest_unreadable', reason: 'newer_version' },
+    ],
+  ])(
+    'another program moves the written file and the repeat is refused, %s: the flag',
+    async (_, breakRepeat, error) => {
+      const w = await world();
+      before(w.storage, 'readText', 'project.json', 2, async () => {
+        await w.storage.inner.writeText(MOVED, await w.storage.inner.readText(w.path));
+        await w.storage.inner.remove(w.path);
+        await rewrite(w.storage, (schemas) =>
+          schemas.map((e) => ({ ...e, file: 'schemas/moved.json' })),
+        );
+      });
+      breakRepeat(w.storage);
+
+      const result = await w.save();
+
+      expect(result).toMatchObject({
+        ok: false,
+        error: { ...error, schemaWritten: true, schemaMoved: true },
+      });
+      expect(await textOf(w.storage, 'schemas/moved.json')).toContain('Edited');
+    },
+  );
+
+  it('the repeat writes the moved file, then project.json fails: no schemaMoved', async () => {
+    const w = await world();
+    before(w.storage, 'readText', 'project.json', 2, async () => {
+      await w.storage.inner.writeText(MOVED, await w.storage.inner.readText(w.path));
+      await w.storage.inner.remove(w.path);
+      await rewrite(w.storage, (schemas) =>
+        schemas.map((e) => ({ ...e, file: 'schemas/moved.json' })),
+      );
+    });
+    w.storage.failOn('writeText', isProject);
+
+    const result = await w.save();
+
+    expect(result).toEqual({
+      ok: false,
+      error: { code: 'io', path: MANIFEST, storageCode: 'io', schemaWritten: true },
+    });
+    expect(await textOf(w.storage, 'schemas/moved.json')).toContain('Edited');
+  });
+});

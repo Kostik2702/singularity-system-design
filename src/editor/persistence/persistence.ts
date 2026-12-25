@@ -17,7 +17,11 @@ export interface PersistenceOptions {
   store: PersistableStore;
   /** Write one part. Never called concurrently with each other or with themselves; in a cycle the schema goes first, except with `linkedUnsaved`: the contracts first, and the schema only after they were written. */
   saveSchema: (schema: SchemaFile) => Promise<unknown>;
-  /** May reject with `contractsWritten: true` on the error: the file is on disk, only the stamp of `project.json` failed. */
+  /**
+   * Either may reject with `schemaWritten` / `contractsWritten: true` on the error: the file is on disk, only the
+   * stamp of `project.json` failed. With `schemaWritten` there may be `schemaMoved: true`: `project.json` names another
+   * file for the schema than the one written.
+   */
   saveContracts: (doc: ContractsFile) => Promise<unknown>;
   /** Read at the moment of every decision, not once. */
   getAutosave: () => boolean;

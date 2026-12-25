@@ -434,8 +434,14 @@ export function deleteSchema(
  * returned and nothing is rolled back: the schema file already holds the new data (the user's data wins), while
  * `project.json` keeps the previous name and `updatedAt`. The schema file is the source of truth for the name;
  * the next successful save brings `project.json` back in line. A `project.json` that cannot be read (`corrupt`, `io`)
- * is that case: it is not overwritten, the schema file is written and the error is `manifest_unreadable` with
- * `schemaWritten`. A `project.json` of a newer format (`newer_version`) is refused before the schema file: nothing is written.
+ * is that case: it is not overwritten, the schema file is written and the error is `manifest_unreadable`. A
+ * `project.json` of a newer format (`newer_version`) is refused before the schema file: nothing is written.
+ *
+ * Every error that comes after this save wrote a file of the schema, in the first run or in the repeat, carries
+ * `schemaWritten`: the disk may hold what was given. It is absent when nothing was written. Which path is named by the
+ * end does not matter for it: a mark too many costs one more write, while a mark too few leaves an undone edit on the
+ * disk under "saved". When `project.json` names another file than the one written, or has lost the entry with that
+ * file, the error carries `schemaMoved` too: what was written is not in the file the project will open.
  *
  * The file is the one `project.json` names now. A schema whose entry is gone from it (deleted in another window) is
  * saved all the same, under its id and name, and its entry comes back: into its previous file while that is free,
@@ -449,12 +455,16 @@ export function deleteSchema(
  * `project.json` cannot be read), one of this schema in a newer format is `newer_version`, a read failure is `io`.
  * None of these writes anything. A file that is not there or does not say whose it is gets written.
  */
-export function saveSchema(
+export async function saveSchema(
   adapter: StorageAdapter,
   project: Project,
   schema: SchemaFile,
   options?: ClockOptions,
 ): Promise<ProjectResult<Project>> {
+  // Whether this save wrote a file of the schema, in the first run or in the repeat: said with every later failure.
+  let wrote = false;
+  // `project.json` named another file after a write of this save, or lost the entry together with the file.
+  let movedAway = false;
   const save = async (moved: Moved): Promise<ProjectResult<Project>> => {
     const located = locate(adapter, project, schema.id);
     if (!located.ok) return located;
@@ -501,6 +511,8 @@ export function saveSchema(
     const path = adapter.join(project.dir, file);
     const written = await writeSchema(adapter, path, schema);
     if (!written.ok) return written;
+    wrote = true;
+    movedAway = false;
     const now = timestamp(options);
     const schemas = project.manifest.schemas.map((e, i) =>
       i === index ? { ...e, file, name: schema.name, updatedAt: now } : e,
@@ -511,7 +523,10 @@ export function saveSchema(
         id: schema.id,
         sets: ['name', 'updatedAt'],
         fileAlone: true,
-        moved,
+        moved: (file) => {
+          movedAway = true;
+          return moved(file);
+        },
         seen: entry !== undefined,
       },
       onTaken: async (fresh) => {
@@ -523,9 +538,13 @@ export function saveSchema(
         return free;
       },
     });
-    return !saved.ok && saved.error.code === 'manifest_unreadable'
-      ? fail({ ...saved.error, schemaWritten: true })
-      : saved;
+    return saved;
   };
-  return onSchemaFile(adapter, project.dir, schema.id, save);
+  const saved = await onSchemaFile(adapter, project.dir, schema.id, save);
+  if (saved.ok || !wrote) return saved;
+  return fail({
+    ...saved.error,
+    schemaWritten: true,
+    ...(movedAway ? { schemaMoved: true as const } : {}),
+  });
 }

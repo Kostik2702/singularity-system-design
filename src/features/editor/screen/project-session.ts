@@ -271,7 +271,13 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
         (value) => value,
       )
       .then((result) => {
-        if (!result.ok) throw new ProjectOpError(result.error);
+        // the writer reads the flags: the file is on disk (maybe not the one `project.json` names), the next cycle
+        // repeats it with the stamp
+        if (!result.ok)
+          throw Object.assign(new ProjectOpError(result.error), {
+            schemaWritten: result.error.schemaWritten === true,
+            schemaMoved: result.error.schemaMoved === true,
+          });
       });
 
   /**

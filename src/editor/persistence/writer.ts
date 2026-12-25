@@ -45,11 +45,14 @@ export interface PartsWriter extends Writer {
 const asError = (error: unknown): Error =>
   error instanceof Error ? error : new Error(String(error));
 
-/** `saveContracts` rejected after the contracts file was written (only the stamp in `project.json` failed). */
-const isContractsWritten = (error: unknown): boolean =>
+/** A save rejected after its file was written (only the stamp in `project.json` failed). */
+const isWritten = (
+  error: unknown,
+  flag: 'schemaWritten' | 'schemaMoved' | 'contractsWritten',
+): boolean =>
   typeof error === 'object' &&
   error !== null &&
-  (error as { contractsWritten?: unknown }).contractsWritten === true;
+  (error as Partial<Record<typeof flag, unknown>>)[flag] === true;
 
 export function createWriter({ store, saveSchema, saveContracts }: WriterOptions): PartsWriter {
   let lastError: Error | null = null;
@@ -76,6 +79,14 @@ export function createWriter({ store, saveSchema, saveContracts }: WriterOptions
       // the wrapper turns a synchronous throw of `saveSchema` into a rejection
       await (async () => saveSchema(snapshot))();
     } catch (error) {
+      // as for the contracts below: the part stays unsaved, also after an undo, and the next cycle writes it
+      const now = store.getState();
+      if (isWritten(error, 'schemaWritten') && now.schemaEpoch === epoch) {
+        // `project.json` names another file: which steps of a reversal that one holds is not known, so they stay as
+        // they were, and only the part is marked unsaved. Else the written file is the named one
+        if (isWritten(error, 'schemaMoved')) staleSchema = true;
+        else if (mark !== undefined) now.markLinkedWritten?.('schema', mark, true);
+      }
       return asError(error);
     }
     const after = store.getState();
@@ -101,7 +112,7 @@ export function createWriter({ store, saveSchema, saveContracts }: WriterOptions
       // the file is on disk and only the stamp failed: the part stays unsaved (the next cycle repeats the stamp),
       // but the store has to know what the disk holds (the reversal steps) and keep the part dirty, so that the next
       // save writes it back (С-27). Not for a schema replaced meanwhile.
-      if (isContractsWritten(error) && mark !== undefined) {
+      if (isWritten(error, 'contractsWritten') && mark !== undefined) {
         const now = store.getState();
         if (now.schemaEpoch === epoch && now.contracts.kind === 'ready') {
           now.markLinkedWritten?.('contracts', mark, true);

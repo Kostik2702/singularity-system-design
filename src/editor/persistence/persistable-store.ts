@@ -31,10 +31,10 @@ export interface PersistableState {
   linkedHalfSaved: boolean;
   /**
    * The reversal steps applied now, and the move of the linked positions of a part to such a mark. The writer
-   * takes the mark before a write and gives it back when the file is on disk but the part cannot be marked saved
-   * (it changed during the write, or the write failed after the file was written): the store then still knows what
-   * the disk holds (`linkedHalfSaved`). `recordFailed` is true when only the record of the written file failed: the
-   * part stays dirty until `markSaved`. Absent: nothing linked.
+   * takes the mark before a write and gives it back, for the schema as for the contracts, when the file is on disk
+   * but the part cannot be marked saved (it changed during the write, or the write failed after the file was
+   * written): the store then still knows what the disk holds (`linkedHalfSaved`). `recordFailed` is true when only the
+   * record of the written file failed: the part stays dirty until `markSaved`. Absent: nothing linked.
    */
   linkedMark?: () => ReadonlySet<number>;
   markLinkedWritten?: (
