@@ -26,10 +26,10 @@ function manifest(files: string[]): ProjectFile {
 }
 
 /** Exports the sample schema (id `sch_1`) with a manifest of `files`; returns the paths written. */
-async function namesFor(format: ExportFormat, files: string[]) {
+async function namesFor(format: ExportFormat, files: string[], id = 'sch_1') {
   const storage = new MemoryStorage();
   const schema = sampleSchema();
-  schema.id = 'sch_1';
+  schema.id = id;
   const written = await runExport({
     storage,
     project: { dir: '/p', manifest: manifest(files) },
@@ -74,6 +74,48 @@ describe('the names of the exported files', () => {
       }),
     );
     expect(new Set(stems).size).toBe(1);
+  });
+});
+
+describe('the name of one exported schema is the one the project export gives it (SSD-842)', () => {
+  const three = ['schemas/index.json', 'schemas/orders.json', 'schemas/a/orders.json'];
+
+  // `sch_<i>` is the i-th file of the list
+  it.each([
+    [three, 0, 'markdown', 'index-2.md'],
+    [three, 2, 'markdown', 'orders-2.md'],
+    [three, 0, 'png', 'index.png'],
+    [three, 2, 'svg', 'orders-2.svg'],
+    [['schemas/index.json', 'schemas/index-2.json'], 0, 'markdown', 'index-3.md'],
+    [['schemas/a/x.json', 'schemas/b/x.json', 'schemas/x-2.json'], 1, 'markdown', 'x-3.md'],
+  ] as const)('%j, schema %i, %s: %s', async (files, at, format, name) => {
+    expect(await namesFor(format, [...files], `sch_${at}`)).toEqual([`/out/${name}`]);
+  });
+
+  it.each([
+    [['schemas/orders.json'], 'index', 'markdown', 'index-2.md'],
+    [['schemas/index.json', 'schemas/orders.json'], 'index', 'markdown', 'index-3.md'],
+    [['schemas/index.json', 'schemas/orders.json'], 'index', 'png', 'index-2.png'],
+    [['schemas/orders.json'], 'index', 'png', 'index.png'],
+    [['schemas/index.json', 'schemas/orders.json'], 'orders', 'svg', 'orders-2.svg'],
+    [['schemas/index.json'], 'index-2', 'markdown', 'index-2-2.md'],
+    [['schemas/a/Orders.json'], 'orders', 'png', 'orders-2.png'],
+  ] as const)('%j, a schema outside it with the id %s, %s: %s', async (files, id, format, name) => {
+    expect(await namesFor(format, [...files], id)).toEqual([`/out/${name}`]);
+  });
+
+  it('a text that fails to build is a render error with that name, nothing written', async () => {
+    const { storage, schemas, request } = await wholeProject('markdown', ['schemas/index.json']);
+    const broken = { ...schemas[0]! };
+    Object.defineProperty(broken, 'nodes', {
+      get: () => {
+        throw new Error('boom');
+      },
+    });
+    const one = { ...request, scope: 'currentDiagram' as const, schema: broken };
+    const failure = await runExport(one).catch((e: unknown) => e);
+    expect(failure).toMatchObject({ kind: 'render', path: '/out/index-2.md' });
+    expect(await storage.exists('/out')).toBe(false);
   });
 });
 

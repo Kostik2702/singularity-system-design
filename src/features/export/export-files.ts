@@ -100,33 +100,49 @@ function exportFileName(entry: Pick<ProjectSchemaEntry, 'file'>, format: ExportF
 const INDEX_NAME = 'index.md';
 
 /**
- * The file names of a whole-project export, all different for the disk too (`pathKey`). In project order: the
- * first schema of a name keeps it, the next ones get `-2`, `-3`, ... skipping every name some schema asks for.
+ * The name of the file of `entry`, else the first of `-2`, `-3`, ... that is not in `given` (`pathKey`). A suffixed
+ * name also skips `asked`, the names other schemas ask for.
+ */
+function freeName(
+  entry: ProjectSchemaEntry,
+  format: ExportFormat,
+  given: ReadonlySet<string>,
+  asked = given,
+) {
+  let name = exportFileName(entry, format);
+  if (!given.has(pathKey(name))) return name;
+  let n = 1;
+  do {
+    n += 1;
+    name = `${schemaFileStem(entry)}-${n}.${EXTENSION[format]}`;
+  } while (asked.has(pathKey(name)) || given.has(pathKey(name)));
+  return name;
+}
+
+/**
+ * The file names of the schemas of the list, all different for the disk too (`pathKey`), and `given`, every name
+ * taken by them or by the Markdown index. In project order: the first schema of a name keeps it, the next ones
+ * get `-2`, `-3`, ... skipping every name some schema asks for.
  */
 function projectFileNames(entries: readonly ProjectSchemaEntry[], format: ExportFormat) {
   const asked = new Set(entries.map((entry) => pathKey(exportFileName(entry, format))));
   const given = new Set(format === 'markdown' ? [pathKey(INDEX_NAME)] : []);
   const names = new Map<ProjectSchemaEntry, string>();
   for (const entry of entries) {
-    let name = exportFileName(entry, format);
-    if (given.has(pathKey(name))) {
-      let n = 1;
-      do {
-        n += 1;
-        name = `${schemaFileStem(entry)}-${n}.${EXTENSION[format]}`;
-      } while (asked.has(pathKey(name)) || given.has(pathKey(name)));
-    }
+    const name = freeName(entry, format, given, asked);
     given.add(pathKey(name));
     names.set(entry, name);
   }
-  return names;
+  return { names, given };
 }
 
-/** The names of this export, one per schema; a single schema keeps the name of its own file. */
-function exportNames({ project, scope, format }: ExportRequest) {
-  const names =
-    scope === 'wholeProject' ? projectFileNames(project.manifest.schemas, format) : undefined;
-  return (entry: ProjectSchemaEntry): string => names?.get(entry) ?? exportFileName(entry, format);
+/**
+ * The names of this export, one per schema. A schema of the list has the same name whether it is exported alone or
+ * with the project; one outside the list takes no name of the list and not the one of the index.
+ */
+function exportNames({ project, format }: ExportRequest) {
+  const { names, given } = projectFileNames(project.manifest.schemas, format);
+  return (entry: ProjectSchemaEntry): string => names.get(entry) ?? freeName(entry, format, given);
 }
 
 interface Item {
@@ -135,7 +151,10 @@ interface Item {
   index: number;
 }
 
-/** The entry of the schema in the manifest; a schema outside it gets the entry its id would give. */
+/**
+ * The entry of the schema in the manifest; a schema outside it gets the entry its id would give, and `exportNames`
+ * keeps its file off the names that are taken.
+ */
 function entryOf(request: ExportRequest): { entry: ProjectSchemaEntry; index: number } {
   const { project, schema } = request;
   const index = project.manifest.schemas.findIndex((entry) => entry.id === schema.id);

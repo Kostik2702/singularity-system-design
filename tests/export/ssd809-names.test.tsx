@@ -245,16 +245,19 @@ describe('S-2, S-3, S-4: names that collide in one export', () => {
   });
 });
 
-describe('S-5: the export of one schema keeps the name of its file', () => {
-  it.each(['markdown', 'png', 'svg'] as const)('index.json of two, %s', async (format) => {
+describe('S-5: one schema exported alone has the name the project export gives it (SSD-842)', () => {
+  it.each([
+    ['markdown', 'index-2.md'],
+    ['png', 'index.png'],
+    ['svg', 'index.svg'],
+  ] as const)('index.json of two, %s: %s', async (format, name) => {
     const w = await world(plain(['schemas/index.json', 'schemas/orders.json']));
-    const ext = format === 'markdown' ? 'md' : format;
-    expect(w.names(await w.run(format, 0, 'currentDiagram'))).toEqual([`index.${ext}`]);
+    expect(w.names(await w.run(format, 0, 'currentDiagram'))).toEqual([name]);
   });
 
-  it('a clashing second schema exported alone keeps its own name too', async () => {
+  it('a clashing second schema exported alone takes the suffixed name', async () => {
     const w = await world(plain(['schemas/a/x.json', 'schemas/b/x.json']));
-    expect(w.names(await w.run('markdown', 1, 'currentDiagram'))).toEqual(['x.md']);
+    expect(w.names(await w.run('markdown', 1, 'currentDiagram'))).toEqual(['x-2.md']);
   });
 });
 
