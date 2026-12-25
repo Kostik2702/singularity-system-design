@@ -547,6 +547,8 @@ describe('the screen: the button of the inspector, as the user meets it', () => 
   const pick = (id: string) => fireEvent.click(screen.getByTestId(`pick-${id}`));
   const text = (testId: string) => screen.getByTestId(testId).textContent;
   const button = () => screen.getByTestId('inspector-reverse');
+  // The ends are swapped a moment before the screen is free again: till then a click or an undo does nothing.
+  const idle = () => waitFor(() => expect(button().getAttribute('aria-busy')).toBeNull());
 
   it('unloaded, index > 0: busy while the file is read (no text, not clickable twice), then From and To are swapped, the count is the same, the selection stays', async () => {
     const w = await openScreen();
@@ -570,7 +572,7 @@ describe('the screen: the button of the inspector, as the user meets it', () => 
     held.release();
     await waitFor(() => expect(text('inspector-from')).toBe('B'));
     expect(text('inspector-to')).toBe('A');
-    expect(button().getAttribute('aria-busy')).toBeNull();
+    await idle();
     expect(button().getAttribute('aria-disabled')).toBeNull();
     expect(screen.getByTestId('contracts-entry').getAttribute('aria-label')).toBe('Contracts (1)');
     expect(probe.store!.getState().selection).toEqual({ nodes: [], edges: ['e1'] });
@@ -584,6 +586,7 @@ describe('the screen: the button of the inspector, as the user meets it', () => 
     pick('e1');
     fireEvent.click(button());
     await waitFor(() => expect(text('inspector-from')).toBe('B'));
+    await idle();
     fireEvent.click(button());
     expect(text('inspector-from')).toBe('A');
     expect(probe.store!.getState().selection).toEqual({ nodes: [], edges: ['e1'] });
@@ -633,7 +636,7 @@ describe('the screen: the button of the inspector, as the user meets it', () => 
     );
     expect(text('inspector-from')).toBe('A');
     expect(probe.store!.getState().canUndo).toBe(false);
-    expect(button().getAttribute('aria-busy')).toBeNull();
+    await idle();
     expect(button().getAttribute('aria-disabled')).toBeNull();
   });
 
@@ -704,7 +707,7 @@ describe('the screen: the button of the inspector, as the user meets it', () => 
 
       held.release();
       await waitFor(() => expect(ends(probe.store!, 'e1')).toBe('b>a'));
-      await waitFor(() => expect(button().getAttribute('aria-busy')).toBeNull());
+      await idle();
       expect(button().getAttribute('aria-disabled')).toBeNull();
       expect(ends(probe.store!, 'e2')).toBe('a>b');
       fireEvent.click(button());
@@ -717,6 +720,7 @@ describe('the screen: the button of the inspector, as the user meets it', () => 
       pick('e2');
       fireEvent.click(button());
       await waitFor(() => expect(ends(probe.store!, 'e2')).toBe('b>a'));
+      await idle();
       await waitFor(() => expect(probe.store!.getState().contracts.kind).toBe('unloaded'));
       const held = w.storage.hold('readText', isC);
       pick('e1');
@@ -732,7 +736,7 @@ describe('the screen: the button of the inspector, as the user meets it', () => 
 
       held.release();
       await waitFor(() => expect(ends(probe.store!, 'e1')).toBe('b>a'));
-      await waitFor(() => expect(button().getAttribute('aria-busy')).toBeNull());
+      await idle();
       ctrlZ();
       expect(ends(probe.store!, 'e1')).toBe('a>b');
       expect(ends(probe.store!, 'e2')).toBe('b>a');
@@ -744,6 +748,7 @@ describe('the screen: the button of the inspector, as the user meets it', () => 
       pick('e2');
       fireEvent.click(button());
       await waitFor(() => expect(ends(probe.store!, 'e2')).toBe('b>a'));
+      await idle();
       fireEvent.click(screen.getByTestId('btn-undo'));
       expect(ends(probe.store!, 'e2')).toBe('a>b');
       await waitFor(() => expect(probe.store!.getState().contracts.kind).toBe('unloaded'));
@@ -773,6 +778,7 @@ describe('the screen: the button of the inspector, as the user meets it', () => 
       const first = await screen.findByRole('alert');
       expect(first.textContent).toContain('Update the app');
       await waitFor(() => expect(probe.store!.getState().contracts.kind).toBe('blocked'));
+      await idle();
       const reads = () =>
         w.storage.log.filter((call) => call.op === 'readText' && isC(call.path)).length;
       const text0 = await w.storage.readText(w.cPath);
