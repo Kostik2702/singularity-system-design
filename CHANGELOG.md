@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - A node can be dragged from the palette onto the sheet in the app window on Windows and macOS. In 0.1.0 the window kept the drop for itself there, and only a click or Enter added a node.
 - A file or a link dropped into the window from outside opens nothing and changes nothing. Dragged text is inserted only into a text field.
+- When the page inside the app window crashed on Windows or Linux, the window could be left showing an error or nothing, with no way to close it. Now the app loads the page again, on the list of projects, and the window closes as usual. Edits that were not saved are lost. If the page cannot be loaded again, the window closes on the first request, without a question.
 
 ## [0.1.0] - 2026-12-18
 

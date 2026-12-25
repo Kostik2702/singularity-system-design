@@ -31,6 +31,14 @@ objc2 = "0.6.5"
 # fcntl(F_FULLFSYNC) with a fallback to fsync (std's sync_all has none on Apple platforms).
 libc = "0.2"
 
+# The events of the page's process (SSD-846). Both crates are already built as parts of tauri: keep the versions
+# it takes, or the types of `with_webview` no longer match.
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39.1"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+webkit2gtk = { version = "3.1.0", features = ["v2_20"] }
+
 # The test of two processes pumps the messages of the thread that holds the single-instance lock.
 [target.'cfg(windows)'.dev-dependencies]
 windows-sys = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging"] }

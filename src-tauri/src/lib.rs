@@ -4,6 +4,9 @@ mod error;
 mod fs_scope;
 #[cfg(target_os = "macos")]
 mod macos;
+// macOS needs none of it: tauri loads a fallen page again itself. The tests run on every system.
+#[cfg(any(windows, target_os = "linux", test))]
+mod page_crash;
 mod remove_entry;
 #[cfg(debug_assertions)]
 mod selfcheck;
@@ -58,10 +61,15 @@ pub fn run() {
   #[cfg(target_os = "macos")]
   let builder = macos::menu::install(builder);
   // `Builder::setup` keeps only the last handler, so everything that runs at setup is called from this one.
-  #[cfg(debug_assertions)]
-  let builder = builder.setup(|app| {
-    debug_devtools_capability(app)?;
-    selfcheck::setup(app)
+  let builder = builder.setup(|_app| {
+    #[cfg(any(windows, target_os = "linux"))]
+    page_crash::watch(_app);
+    #[cfg(debug_assertions)]
+    {
+      debug_devtools_capability(_app)?;
+      selfcheck::setup(_app)?;
+    }
+    Ok(())
   });
   #[cfg(debug_assertions)]
   let builder = builder.on_page_load(selfcheck::on_page_load);
@@ -72,6 +80,8 @@ pub fn run() {
   #[cfg(target_os = "macos")]
   macos::terminate_guard::install(app.handle());
   app.run(|_app, _event| {
+    #[cfg(any(windows, target_os = "linux"))]
+    page_crash::on_run_event(_app, &_event);
     // The usual second launch on macOS (Finder, Dock, `open`) starts no process: the system asks the running app
     // to open again, and the lock hears nothing of it.
     #[cfg(target_os = "macos")]
@@ -123,6 +133,32 @@ mod tests {
     let count = |parts: [&str; 2]| code.matches(&parts.concat()).count();
     assert_eq!(count(["generate_", "context!"]), 1, "one place reads the config");
     assert_eq!(count(["app_context(tauri::", "is_dev())"]), 1, "run takes it for the real mode");
+  }
+
+  /// The falls of the page are watched in every build (SSD-846): a subscription written under `debug_assertions`
+  /// would leave the tests green and the release without it, and a second `setup` call would drop the first.
+  #[test]
+  fn setup_watches_the_page_in_every_build() {
+    let code = include_str!("lib.rs").split("\n#[cfg(test)]\nmod tests {").next().unwrap();
+    let count = |needle| code.matches(needle).count();
+    let calls = count(".setup(") + count("Builder::setup(");
+    assert_eq!(calls, 1, "one handler, the last one wins");
+    let (before, _) = code.split_once("builder.setup(").unwrap();
+    // The attributes of the statement: the lines above it, past blank ones and comments.
+    let above = before.rsplit_once("let ").unwrap().0.lines().rev().map(str::trim);
+    let mut attributes = above
+      .filter(|line| !line.is_empty() && !line.starts_with("//"))
+      .take_while(|line| line.starts_with("#["));
+    assert!(!attributes.any(|line| line.starts_with("#[cfg")), "the call has no cfg");
+    for (outer, call) in
+      [(".setup(", "page_crash::watch("), ("app.run(", "page_crash::on_run_event(")]
+    {
+      let (_, from) = code.split_once(outer).unwrap();
+      let (between, _) = from.split_once(call).expect(call);
+      assert!(!between.contains("debug_assertions"), "{call} is in every build");
+      let cfg = r#"#[cfg(any(windows, target_os = "linux"))]"#;
+      assert!(between.trim_end().ends_with(cfg), "{call} is for the systems that need it");
+    }
   }
 
   /// One test for both modes: `cargo test` is always a `tauri dev` build, so `run` itself cannot show the other.
