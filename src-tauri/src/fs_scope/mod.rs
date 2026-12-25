@@ -7,7 +7,7 @@
 //! - `fold`: the spellings of one name that file systems take for one file;
 //! - `real_path`: where a path really leads on the disk, links resolved;
 //! - `pattern`: the folder a scope pattern stands for;
-//! - `safe_path`: the path of a request, without `..`.
+//! - `safe_path`: the path of a request, absolute and without `..`.
 
 mod fold;
 mod grant;

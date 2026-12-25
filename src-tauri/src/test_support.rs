@@ -13,7 +13,6 @@ use tauri::ipc::InvokeBody;
 use tauri::utils::acl::Value;
 use tauri::utils::config::FsScope;
 
-use crate::error::plain_text;
 use crate::fs_scope::Policy;
 
 pub(crate) const CAPABILITY: &str = include_str!("../capabilities/default.json");
@@ -23,11 +22,21 @@ pub(crate) struct TestDir(PathBuf);
 
 /// A canonical Windows path is `\\?\C:\...`, which no user and no dialog hands the app, and inside which `/` is no
 /// separator and `join("..")` takes a name off instead of keeping the `..`: the tests spell their paths the way a
-/// request does, `C:\...`, and the way the texts of the errors do (`error::plain_text`, one spelling for both). The
-/// long names (`RUNNER~1` is `runneradmin`) are the canonical ones. Every other path stays as it is.
+/// request does, `C:\...`. The long names (`RUNNER~1` is `runneradmin`) are the canonical ones. A path without the
+/// prefix stays as it is. The prefix is taken off here and not with `error::plain_text`: the expected texts of
+/// `error_texts` are built from this path, and they have to notice when the product's rule breaks. Only a folder
+/// on a drive has such a spelling: anything else (a network share) stops the tests, before they make folders next
+/// to the current one.
 fn plain_path(path: PathBuf) -> PathBuf {
-  let plain = path.to_str().map(|text| PathBuf::from(&*plain_text(text)));
-  plain.unwrap_or(path)
+  let Some(rest) = path.to_str().and_then(|text| text.strip_prefix(r"\\?\")) else {
+    return path;
+  };
+  assert!(
+    matches!(rest.as_bytes(), [letter, b':', b'\\', ..] if letter.is_ascii_alphabetic()),
+    "the temporary folder of the tests has to be on a drive, not {}",
+    path.display()
+  );
+  PathBuf::from(rest)
 }
 
 impl TestDir {
@@ -408,13 +417,18 @@ mod error_texts {
     assert!(error.ends_with(&format!(": {}", folder_not_found())), "{error}");
   }
 
+  /// The root folder as a request spells it: on Windows with a drive, a root without one is not absolute.
+  fn root_folder() -> PathBuf {
+    PathBuf::from(if cfg!(windows) { r"C:\" } else { "/" })
+  }
+
   /// `CommandError::no_file_name` (error.rs) from `locate_entry` (remove_entry.rs): the root has no name.
   #[test]
   fn no_file_name_in_path_of_a_removal_of_the_root_directory() {
     let f = fixture("text-no-name-remove");
     assert_eq!(
-      remove_error(&f, Path::new(std::path::MAIN_SEPARATOR_STR)),
-      format!("no file name in path: {}", std::path::MAIN_SEPARATOR)
+      remove_error(&f, &root_folder()),
+      format!("no file name in path: {}", root_folder().display())
     );
   }
 
@@ -423,7 +437,7 @@ mod error_texts {
   /// the scope of this app.
   #[test]
   fn no_file_name_in_path_of_a_write_to_the_root_directory() {
-    let root_dir = PathBuf::from(std::path::MAIN_SEPARATOR_STR);
+    let root_dir = root_folder();
     let app = ipc_app(
       std::slice::from_ref(&root_dir),
       &[],
@@ -432,7 +446,7 @@ mod error_texts {
     let error = app
       .invoke("write_file_atomic", raw(), header_for(&percent(&root_dir)))
       .expect_err("the request must be refused");
-    assert_eq!(error, format!("no file name in path: {}", std::path::MAIN_SEPARATOR));
+    assert_eq!(error, format!("no file name in path: {}", root_dir.display()));
   }
 
   /// `CommandError::Replace` (error.rs) from `write_atomic_with` (atomic_write.rs), a rename that fails
@@ -537,5 +551,172 @@ mod error_texts {
   fn path_is_not_a_valid_utf_8() {
     let f = fixture("text-utf8");
     assert_eq!(write_error(&f, Some("%FF%FE"), raw()), "path is not a valid UTF-8");
+  }
+
+  /// `CommandError::UnsafePath` from `safe_path` (fs_scope/safe_path.rs) for a path that is not absolute.
+  const NOT_ABSOLUTE: &str = "forbidden path: not an absolute path";
+
+  /// What `write_file_atomic` and `remove_entry` answer to the same path, each with a name for the message of a
+  /// failure.
+  fn answers(app: &IpcApp, path: &str) -> [(&'static str, Result<(), String>); 2] {
+    let body = InvokeBody::Json(serde_json::json!({ "path": path }));
+    [
+      ("write", app.invoke("write_file_atomic", raw(), header_for(&percent(Path::new(path))))),
+      ("remove", app.invoke("remove_entry", body, tauri::http::HeaderMap::new())),
+    ]
+  }
+
+  fn assert_both_refuse(app: &IpcApp, path: &str, text: &str) {
+    for (command, answer) in answers(app, path) {
+      assert_eq!(answer, Err(text.to_string()), "{command} {path:?}");
+    }
+  }
+
+  #[test]
+  fn both_commands_refuse_a_path_that_is_not_absolute() {
+    let f = fixture("text-not-absolute");
+    fs::write(f.root.join("keep.json"), b"keep").expect("keep.json");
+    for path in
+      ["a/b.json", "", "./a.json", "~/a.json", "file:///a.json", " /a.json", "a\0b", "a/b.json."]
+    {
+      assert_both_refuse(&f.app, path, NOT_ABSOLUTE);
+    }
+    assert_eq!(f.dir.names(&f.root), ["keep.json"]);
+    assert_eq!(fs::read(f.root.join("keep.json")).expect("kept"), b"keep");
+  }
+
+  /// A drive without a root leads from the current folder of the drive, a root without a drive to the drive of the
+  /// current folder.
+  #[cfg(windows)]
+  #[test]
+  fn both_commands_refuse_a_drive_without_a_root_and_a_root_without_a_drive() {
+    let f = fixture("text-half-absolute");
+    for path in ["a:b", "C:x", "C:", "/a", r"\a", "/", r"\", "//server"] {
+      assert_both_refuse(&f.app, path, NOT_ABSOLUTE);
+    }
+  }
+
+  const CHILD_ROOT: &str = "SSD_NOT_ABSOLUTE_CHILD_ROOT";
+
+  /// The current folder belongs to the whole process, so it is another process that stands in the allowed folder:
+  /// this same test, run once more with `CHILD_ROOT` set.
+  #[test]
+  fn a_path_that_leads_into_the_scope_from_the_current_folder_is_refused_too() {
+    if let Some(root) = std::env::var_os(CHILD_ROOT) {
+      return requests_from_inside_the_scope(Path::new(&root));
+    }
+    let f = fixture("text-current-folder");
+    let sub = f.root.join("sub");
+    fs::create_dir_all(sub.join("empty")).expect("sub/empty");
+    fs::write(sub.join("b.json"), b"keep").expect("b.json");
+    let name = "a_path_that_leads_into_the_scope_from_the_current_folder_is_refused_too";
+    let output = std::process::Command::new(std::env::current_exe().expect("test binary"))
+      .args(["--exact", &format!("test_support::error_texts::{name}"), "--test-threads=1"])
+      .env(CHILD_ROOT, &f.root)
+      .current_dir(&f.root)
+      .output()
+      .expect("child process");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(output.status.success(), "child: {stdout}");
+    assert!(stdout.contains("test result: ok. 1 passed;"), "the child did not run: {stdout}");
+    assert_eq!(f.dir.names(&f.root), ["sub"]);
+    assert_eq!(f.dir.names(&sub), ["b.json", "empty", "ok.json"]);
+    assert_eq!(fs::read(sub.join("b.json")).expect("kept"), b"keep");
+  }
+
+  fn requests_from_inside_the_scope(root: &Path) {
+    let app = ipc_app(
+      &[root.to_path_buf(), root.join("**")],
+      &[],
+      tauri::generate_handler![atomic_write::write_file_atomic, remove_entry::remove_entry],
+    );
+    // The controls: the path does lead there from here, and the scope does let the folder through.
+    assert_eq!(fs::read("sub/b.json").expect("from the current folder"), b"keep");
+    let written = root.join("sub").join("ok.json");
+    assert_eq!(app.invoke("write_file_atomic", raw(), header_for(&percent(&written))), Ok(()));
+
+    assert_both_refuse(&app, "sub/b.json", NOT_ABSOLUTE);
+    let only_if_empty =
+      InvokeBody::Json(serde_json::json!({ "path": "sub/empty", "emptyOnly": true }));
+    assert_eq!(
+      app.invoke("remove_entry", only_if_empty, tauri::http::HeaderMap::new()),
+      Err(NOT_ABSOLUTE.to_string())
+    );
+    if cfg!(windows) {
+      let root = root.to_str().expect("utf-8");
+      let (drive, rooted) = root.split_at(2);
+      assert_both_refuse(&app, &format!("{drive}sub/b.json"), NOT_ABSOLUTE);
+      assert_both_refuse(&app, &format!(r"{rooted}\sub\b.json"), NOT_ABSOLUTE);
+    }
+  }
+
+  /// The scope of this app cannot be built, so an answer of its own words says that it was asked for first.
+  #[test]
+  fn a_path_that_is_not_absolute_is_refused_before_the_scope_is_built() {
+    let f = fixture("text-before-scope");
+    let app = ipc_app(
+      &[PathBuf::from("/x/[")],
+      &[],
+      tauri::generate_handler![atomic_write::write_file_atomic, remove_entry::remove_entry],
+    );
+    assert_both_refuse(&app, "a/b.json", NOT_ABSOLUTE);
+    for (command, answer) in answers(&app, f.root.join("a.json").to_str().expect("utf-8")) {
+      let error = answer.expect_err(command);
+      assert!(error.starts_with("invalid glob pattern"), "{command}: {error}");
+    }
+  }
+
+  /// Of several reasons to refuse, the page gets the earliest: `..`, then a path that is not absolute, then the body.
+  /// A flag of the removal that is not understood comes before the path.
+  #[test]
+  fn a_path_that_is_not_absolute_has_its_place_among_the_reasons_to_refuse() {
+    let f = fixture("text-order");
+    for path in ["..", "a/../b", "/a/../b"] {
+      let climbs =
+        "forbidden path: cannot traverse directory, rewrite the path without the use of `../`";
+      assert_both_refuse(&f.app, path, climbs);
+    }
+    let json = InvokeBody::Json(serde_json::json!({}));
+    assert_eq!(write_error(&f, Some("a/b.json"), json), NOT_ABSOLUTE);
+    let bad_flag = InvokeBody::Json(serde_json::json!({ "path": "a/b.json", "emptyOnly": "yes" }));
+    assert_eq!(
+      f.app.invoke("remove_entry", bad_flag, tauri::http::HeaderMap::new()),
+      Err("emptyOnly must be a boolean or absent".to_string())
+    );
+  }
+
+  /// `\\?\C:` has no name to remove, and its text keeps the prefix: `C:` would be another place.
+  #[cfg(windows)]
+  #[test]
+  fn no_file_name_in_path_of_a_removal_of_a_verbatim_drive() {
+    let f = fixture("text-verbatim-drive");
+    for (path, said) in [(r"\\?\C:", r"\\?\C:"), (r"\\?\C:\", r"C:\")] {
+      assert_eq!(remove_error(&f, Path::new(path)), format!("no file name in path: {said}"));
+    }
+  }
+}
+
+/// `plain_path` is what the expected texts above stand on, so it is held to its own table.
+#[cfg(test)]
+mod plain_paths {
+  use super::*;
+
+  #[test]
+  fn a_folder_on_a_drive_loses_the_verbatim_prefix_and_a_plain_one_stays() {
+    for (path, plain) in [(r"\\?\C:\Temp", r"C:\Temp"), ("/private/tmp", "/private/tmp")] {
+      assert_eq!(plain_path(PathBuf::from(path)).to_str(), Some(plain));
+    }
+  }
+
+  #[test]
+  #[should_panic(expected = r"\\?\UNC\server\share\Temp")]
+  fn a_network_folder_stops_the_tests() {
+    plain_path(PathBuf::from(r"\\?\UNC\server\share\Temp"));
+  }
+
+  #[test]
+  #[should_panic(expected = r"\\?\C:")]
+  fn a_drive_without_a_root_stops_the_tests() {
+    plain_path(PathBuf::from(r"\\?\C:"));
   }
 }

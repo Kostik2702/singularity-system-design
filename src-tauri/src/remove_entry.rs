@@ -555,7 +555,7 @@ mod tests {
     let home = Home::new("rm-names");
     assert!(safe_path("/a/../b".to_string()).is_err());
     assert!(safe_path("..".to_string()).is_err());
-    assert!(safe_path("/a/b".to_string()).is_ok());
+    assert!(safe_path(if cfg!(windows) { "C:/a/b" } else { "/a/b" }.to_string()).is_ok());
     write(&home.projects().join("a.json"));
     assert_forbidden(&home, &home.projects().join("a.json."));
     assert_forbidden(&home, &home.projects().join("a.json:stream"));

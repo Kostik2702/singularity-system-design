@@ -23,11 +23,13 @@ use tauri::ipc::InvokeError;
 pub(crate) enum CommandError {
   /// The fs scope does not allow the path, or forbids it, or it is a name Windows would turn into another.
   Forbidden(PathBuf),
-  /// What `SafePathBuf` says of a path of the request that climbs out of its folder (`..`).
+  /// A path of the request that is refused as written (`safe_path`): it climbs out of its folder (`..`, in the
+  /// words of `SafePathBuf`) or it is not absolute.
   UnsafePath(&'static str),
   /// A root of the fs scope, or a folder that holds one: not removed.
   Protected(PathBuf),
-  /// The path has no last name to act on (`/`, an empty path).
+  /// The path has no last name to act on (`/`, `C:\`). An empty path of a request is refused before, as not
+  /// absolute.
   NoFileName(PathBuf),
   /// A file system call of the command failed: `failed to <what> <path>: <source>`.
   Io { what: &'static str, path: PathBuf, source: io::Error },
@@ -66,7 +68,8 @@ const VERBATIM_PREFIX: &str = r"\\?\";
 
 /// The path as a user spells it: `C:\...` for `\\?\C:\...` and `\\server\share\...` for `\\?\UNC\server\share\...`.
 /// `fs::canonicalize` on Windows answers with the verbatim form, which no user and no file manager shows; the
-/// other verbatim forms (`\\?\Volume{...}`) have no plain spelling and stay as they are. Text in, text out, so it
+/// other verbatim forms (`\\?\Volume{...}`) have no plain spelling and stay as they are, and so does a drive without
+/// a root, `\\?\C:`: `C:` is another place, the current folder of that drive. Text in, text out, so it
 /// does not depend on the platform it runs on; `UserPath` is what applies it, on Windows only.
 pub(crate) fn plain_text(text: &str) -> Cow<'_, str> {
   let Some(rest) = text.strip_prefix(VERBATIM_PREFIX) else {
@@ -77,9 +80,7 @@ pub(crate) fn plain_text(text: &str) -> Cow<'_, str> {
     return Cow::Owned(format!(r"\\{share}"));
   }
   match rest.as_bytes() {
-    [letter, b':', tail @ ..]
-      if letter.is_ascii_alphabetic() && matches!(tail, [] | [b'\\', ..]) =>
-    {
+    [letter, b':', tail @ ..] if letter.is_ascii_alphabetic() && matches!(tail, [b'\\', ..]) => {
       Cow::Borrowed(rest)
     }
     _ => Cow::Borrowed(text),
@@ -219,7 +220,7 @@ mod tests {
     let cases = [
       (r"\\?\C:\Users\me\a.json", r"C:\Users\me\a.json"),
       (r"\\?\c:\a", r"c:\a"),
-      (r"\\?\C:", "C:"),
+      (r"\\?\C:", r"\\?\C:"),
       (r"\\?\C:\", r"C:\"),
       (r"\\?\UNC\server\share\a.json", r"\\server\share\a.json"),
       (r"\\?\unc\server\share", r"\\server\share"),
