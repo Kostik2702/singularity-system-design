@@ -6,15 +6,16 @@ export type ButtonVariant = 'primary' | 'default' | 'quiet' | 'danger';
 export type ButtonSize = 'sm' | 'xs';
 export type ButtonRadius = 'md' | 'sm';
 
+/** A button under `aria-disabled` keeps the focus and looks like a `disabled` one: no hover colours either. */
 export const buttonVariantClass: Record<ButtonVariant, string> = {
   primary:
-    'bg-accent font-semibold text-on-accent border border-transparent enabled:hover:bg-accent-hover data-preview-hover:bg-accent-hover',
+    'bg-accent font-semibold text-on-accent border border-transparent enabled:not-aria-disabled:hover:bg-accent-hover not-aria-disabled:data-preview-hover:bg-accent-hover',
   default:
-    'bg-field text-text border border-border enabled:hover:bg-node enabled:hover:border-edge data-preview-hover:bg-node data-preview-hover:border-edge',
+    'bg-field text-text border border-border enabled:not-aria-disabled:hover:bg-node enabled:not-aria-disabled:hover:border-edge not-aria-disabled:data-preview-hover:bg-node not-aria-disabled:data-preview-hover:border-edge',
   quiet:
-    'bg-transparent text-muted border border-transparent enabled:hover:bg-field enabled:hover:text-text data-preview-hover:bg-field data-preview-hover:text-text',
+    'bg-transparent text-muted border border-transparent enabled:not-aria-disabled:hover:bg-field enabled:not-aria-disabled:hover:text-text not-aria-disabled:data-preview-hover:bg-field not-aria-disabled:data-preview-hover:text-text',
   danger:
-    'bg-transparent text-danger border border-danger enabled:hover:bg-field data-preview-hover:bg-field',
+    'bg-transparent text-danger border border-danger enabled:not-aria-disabled:hover:bg-field not-aria-disabled:data-preview-hover:bg-field',
 };
 
 const radiusClass: Record<ButtonRadius, string> = { md: 'rounded-md', sm: 'rounded-sm' };
@@ -25,7 +26,7 @@ const buttonSize: Record<ButtonSize, { box: string; text: string }> = {
 };
 
 export const buttonBaseClass = (radius: ButtonRadius = 'md', text = 'text-body') =>
-  `inline-flex shrink-0 cursor-pointer items-center justify-center ${radiusClass[radius]} ${text} disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`;
+  `inline-flex shrink-0 cursor-pointer items-center justify-center ${radiusClass[radius]} ${text} disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 ${focusRing}`;
 
 export type ButtonProps = ComponentProps<'button'> & {
   variant?: ButtonVariant;

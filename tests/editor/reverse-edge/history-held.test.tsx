@@ -1,5 +1,6 @@
 // SSD-770: while a reversal waits for the contracts, the undo and redo buttons that have a step are dimmed and
-// aria-disabled (never disabled), and show the history again after any outcome. Scenarios S-2 (bytes), S-3, S-4, S-5,
+// aria-disabled (never disabled), and show the history again after any outcome. SSD-841: a button without a step is
+// aria-disabled too, so "no step" and "held" differ only in the history of the store. Scenarios S-2 (bytes), S-3, S-4, S-5,
 // S-7…S-11 of the ticket; the browser part is tests/e2e/editor/reverse-edge-held.spec.ts.
 import {
   act,
@@ -201,14 +202,25 @@ const isC = (path: string) => path.endsWith('.contracts.json');
 const button = (id: 'btn-undo' | 'btn-redo') => screen.getByTestId(id) as HTMLButtonElement;
 const undo = () => button('btn-undo');
 const redo = () => button('btn-redo');
-/** What the button is for the user: held (dimmed, focusable), off (`disabled`), hint (FR-84) or on. */
+/** Dimmed: the attribute, and the classes of Button that answer to it (their computed look is in the e2e specs). */
+const dimmed = (el: HTMLButtonElement) =>
+  el.getAttribute('aria-disabled') === 'true' &&
+  ['aria-disabled:cursor-not-allowed', 'aria-disabled:opacity-50'].every((c) =>
+    el.classList.contains(c),
+  );
+/**
+ * What the button is for the user: on, held (a step that has to wait), off (no step) or hint (FR-84). The markup of
+ * held and off is one and the same (SSD-841), so the step is asked of the store. `disabled` is broken: it drops the focus.
+ */
 function stateOf(el: HTMLButtonElement): 'held' | 'off' | 'hint' | 'on' | 'broken' {
-  const dimmed = /(^| )opacity-50( |$)/.test(el.className);
-  const aria = el.getAttribute('aria-disabled');
   const said = el.getAttribute('aria-description');
-  if (el.disabled) return aria === null && said === null && !dimmed ? 'off' : 'broken';
-  if (aria === 'true' && dimmed) return said === null ? 'held' : 'hint';
-  return aria === null && said === null && !dimmed ? 'on' : 'broken';
+  const { canUndo, canRedo } = probe.store!.getState();
+  const step = el.dataset['testid'] === 'btn-undo' ? canUndo : canRedo;
+  if (el.hasAttribute('disabled')) return 'broken';
+  if (!el.hasAttribute('aria-disabled')) return said === null && step ? 'on' : 'broken';
+  if (!dimmed(el)) return 'broken';
+  if (said !== null) return 'hint';
+  return step ? 'held' : 'off';
 }
 const states = () => [stateOf(undo()), stateOf(redo())];
 const HINT = 'Следующий шаг отмены — на схеме. Вернитесь к схеме, чтобы отменить его';
@@ -407,7 +419,7 @@ describe('S-5, S-7: the start of the wait', () => {
     expect(states()).toEqual(['held', 'off']);
     setName('ZZ');
     log.stop();
-    expect(new Set(log.seen)).toEqual(new Set(['held']));
+    expect(log.changed).toEqual([]); // not one change of the attributes, so it was not on in between either
     await act(async () => held.release());
     await waitFor(() => expect(states()).toEqual(['on', 'off']));
   });
@@ -549,7 +561,8 @@ describe('S-11: nothing to wait for', () => {
   });
 
   // Taken from the base e19b34f (SSD-773 compared the whole outerHTML once): all attributes but the shared ones
-  // (type, data-*, the classes of IconButton).
+  // (type, data-*, the classes of IconButton). SSD-841 changed one thing: without a step it is `aria-disabled`, not
+  // `disabled`, and dimmed by it.
   it('the attributes of both buttons in both views are those of the base e19b34f', async () => {
     const seen = () =>
       [undo(), redo()].map((el) => {
@@ -558,8 +571,7 @@ describe('S-11: nothing to wait for', () => {
           .filter((n) => n !== 'type' && n !== 'class' && !n.startsWith('data-'))
           .sort()
           .map((n) => `${n}=${el.getAttribute(n)}`);
-        const dimmed = el.className.endsWith(' cursor-not-allowed opacity-50');
-        return [...own, ...(dimmed ? ['dimmed'] : [])];
+        return [...own, ...(dimmed(el) ? ['dimmed'] : [])];
       });
     const UNDO = ['aria-keyshortcuts=Control+Z', 'aria-label=Отменить'];
     const REDO = ['aria-keyshortcuts=Control+Y Control+Shift+Z', 'aria-label=Повторить'];
@@ -569,7 +581,7 @@ describe('S-11: nothing to wait for', () => {
       ...own,
       'dimmed',
     ];
-    const off = (own: string[]) => [...own, 'disabled='];
+    const off = (own: string[]) => ['aria-disabled=true', ...own, 'dimmed'];
     await open();
     expect(seen()).toEqual([off(UNDO), off(REDO)]);
     stepEachWay();

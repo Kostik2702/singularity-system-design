@@ -125,7 +125,6 @@ describe('the undo button while a reversal waits (SSD-770)', () => {
     expect(held()).toBe(true);
     act(() => probe.hold!(false));
     expect(undo().getAttribute('aria-disabled')).toBeNull();
-    expect(undo().disabled).toBe(false);
   });
 
   it('contracts view: a wait that starts by itself redraws the button', async () => {
@@ -140,12 +139,11 @@ describe('the undo button while a reversal waits (SSD-770)', () => {
     act(() => {
       probe.store!.getState().dispatch({ type: 'removeContract', edgeId: 'e1', contractId: 'c1' });
     });
-    expect(undo().disabled).toBe(false);
+    expect(undo().getAttribute('aria-disabled')).toBeNull();
     act(() => probe.hold!(true));
     expect(held()).toBe(true);
     expect(undo().getAttribute('aria-description')).toBeNull();
     act(() => probe.hold!(false));
     expect(undo().getAttribute('aria-disabled')).toBeNull();
-    expect(undo().disabled).toBe(false);
   });
 });

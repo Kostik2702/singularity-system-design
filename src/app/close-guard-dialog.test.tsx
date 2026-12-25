@@ -513,7 +513,8 @@ describe('a bend drag that is not finished', () => {
     return { event, done: rig.guard.onCloseRequest(event) };
   };
   const quiet = () => new Promise((resolve) => setTimeout(resolve, AUTOSAVE_DELAY_MS + 300));
-  const undoDisabled = () => (screen.getByTestId('btn-undo') as HTMLButtonElement).disabled;
+  const undoDisabled = () =>
+    screen.getByTestId('btn-undo').getAttribute('aria-disabled') === 'true';
 
   async function drag(autosave: boolean) {
     const rig = await setup(autosave);

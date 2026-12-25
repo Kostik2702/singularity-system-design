@@ -151,18 +151,23 @@ describe('TopBar', () => {
     const p = setup({ canUndo: false, canRedo: false });
     const undo = screen.getByTestId<HTMLButtonElement>('btn-undo');
     const redo = screen.getByTestId<HTMLButtonElement>('btn-redo');
-    expect(undo.disabled).toBe(true);
-    expect(redo.disabled).toBe(true);
-    await userEvent.click(undo);
-    await userEvent.click(redo);
+    for (const button of [undo, redo]) {
+      expect(button.getAttribute('aria-disabled')).toBe('true');
+      expect(button.hasAttribute('disabled')).toBe(false);
+      await userEvent.click(button);
+      button.focus();
+      await userEvent.keyboard('{Enter}');
+      await userEvent.keyboard(' ');
+      expect(document.activeElement).toBe(button);
+    }
     expect(p.onUndo).not.toHaveBeenCalled();
     expect(p.onRedo).not.toHaveBeenCalled();
   });
 
   it('при canUndo и canRedo true кнопки включены; «Сохранить» и «Экспорт» не зависят от них', () => {
     setup({ canUndo: false, canRedo: true });
-    expect(screen.getByTestId<HTMLButtonElement>('btn-undo').disabled).toBe(true);
-    expect(screen.getByTestId<HTMLButtonElement>('btn-redo').disabled).toBe(false);
+    expect(screen.getByTestId('btn-undo').getAttribute('aria-disabled')).toBe('true');
+    expect(screen.getByTestId('btn-redo').getAttribute('aria-disabled')).toBeNull();
     expect(screen.getByTestId<HTMLButtonElement>('btn-save').disabled).toBe(false);
     expect(screen.getByTestId<HTMLButtonElement>('btn-export').disabled).toBe(false);
   });
@@ -384,9 +389,11 @@ describe('TopBar: путь вида контрактов (FR-05, FR-06)', () => 
   it('без подсказки и без шага кнопка просто выключена, а с шагом — вызывает его', () => {
     const { onUndo } = view();
     const off = screen.getByTestId('btn-undo') as HTMLButtonElement;
-    expect(off.disabled).toBe(true);
-    expect(off.getAttribute('aria-disabled')).toBeNull();
+    expect(off.disabled).toBe(false);
+    expect(off.getAttribute('aria-disabled')).toBe('true');
     expect(off.getAttribute('aria-description')).toBeNull();
+    fireEvent.click(off);
+    expect(onUndo).not.toHaveBeenCalled();
     cleanup();
     const on = view({ canUndo: true });
     fireEvent.click(screen.getByTestId('btn-undo'));
@@ -427,8 +434,9 @@ describe('TopBar: пока разворот ждёт чтения контрак
       expect(button.getAttribute('aria-disabled')).toBe('true');
       expect(button.disabled).toBe(false);
       expect(button.getAttribute('aria-description')).toBeNull();
-      expect(button.className).toContain('cursor-not-allowed');
-      expect(button.className).toContain('opacity-50');
+      // The look comes from the attribute (button.tsx).
+      expect(button.classList.contains('aria-disabled:cursor-not-allowed')).toBe(true);
+      expect(button.classList.contains('aria-disabled:opacity-50')).toBe(true);
       fireEvent.click(button);
     }
     expect(onUndo).not.toHaveBeenCalled();
@@ -442,13 +450,17 @@ describe('TopBar: пока разворот ждёт чтения контрак
     expect(onUndo).toHaveBeenCalledTimes(1);
   });
 
-  it('кнопка без шага остаётся disabled без aria-disabled', () => {
-    render(bar({ canUndo: false, canRedo: false, historyHeld: true }));
+  it('кнопка без шага при ожидании - aria-disabled без disabled и без вызова шага', () => {
+    const { onUndo, onRedo } = fns();
+    render(bar({ canUndo: false, canRedo: false, historyHeld: true, onUndo, onRedo }));
     for (const id of ['btn-undo', 'btn-redo']) {
       const button = screen.getByTestId(id) as HTMLButtonElement;
-      expect(button.disabled).toBe(true);
-      expect(button.getAttribute('aria-disabled')).toBeNull();
+      expect(button.disabled).toBe(false);
+      expect(button.getAttribute('aria-disabled')).toBe('true');
+      fireEvent.click(button);
     }
+    expect(onUndo).not.toHaveBeenCalled();
+    expect(onRedo).not.toHaveBeenCalled();
   });
 
   it.each([

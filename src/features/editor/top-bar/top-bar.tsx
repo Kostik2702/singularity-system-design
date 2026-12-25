@@ -14,13 +14,10 @@ interface TopBarSchemaProps {
   schemaName: string;
   canUndo: boolean;
   canRedo: boolean;
-  /**
-   * Said when the button is off only because the next step is not for this view (FR-84): the button then
-   * stays focusable (`aria-disabled`) and the tooltip says why.
-   */
+  /** Said when the button is off only because the next step is not for this view (FR-84): the tooltip says why. */
   undoHint?: string;
   redoHint?: string;
-  /** A reversal waits for the contracts: a button that has a step is dimmed and does nothing (FR-138). */
+  /** A reversal waits for the contracts: the buttons are dimmed and do nothing (FR-138). */
   historyHeld?: boolean;
   /** The contracts view: the path goes on after the schema, and the schema is a link back (FR-05, FR-06). */
   trail?: readonly TrailItem[];
@@ -41,8 +38,8 @@ export type TopBarProps = {
 } & (TopBarSchemaProps | TopBarSchemaAbsent);
 
 /**
- * What the undo or the redo button gets from the state of the history. Off for a hint (FR-84) or a held history
- * is `aria-disabled`, not `disabled`: the button keeps the focus.
+ * What the undo or the redo button gets from the state of the history. Off for any reason (no step, a hint of
+ * FR-84, a held history) is `aria-disabled`, never `disabled`: the button keeps the focus.
  */
 function historyButton(
   canStep: boolean,
@@ -50,12 +47,10 @@ function historyButton(
   held: boolean | undefined,
   onStep: () => void,
 ) {
-  const off = hint !== undefined || (held === true && canStep);
+  const off = !canStep || hint !== undefined || held === true;
   return {
-    disabled: !canStep && hint === undefined,
     'aria-disabled': off ? true : undefined,
     'aria-description': hint,
-    className: off ? 'cursor-not-allowed opacity-50' : undefined,
     onClick: off ? undefined : onStep,
   };
 }

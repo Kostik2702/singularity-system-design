@@ -418,14 +418,14 @@ describe('EditorScreen: switching schemas (decision 1)', () => {
   it('gives every schema its own history', async () => {
     const { user } = await open(['Alpha', 'Beta'], true);
     await addNode(user);
-    expect((screen.getByTestId('btn-undo') as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.getByTestId('btn-undo').getAttribute('aria-disabled')).toBeNull();
     await user.click(within(item('Beta')).getByRole('button', { name: 'Beta' }));
     await waitFor(() => expect(activeName()).toBe('Beta'));
-    expect((screen.getByTestId('btn-undo') as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByTestId('btn-undo').getAttribute('aria-disabled')).toBe('true');
     await user.click(within(item('Alpha')).getByRole('button', { name: 'Alpha' }));
     await waitFor(() => expect(activeName()).toBe('Alpha'));
     expect(nodeCount()).toBe('1 node');
-    expect((screen.getByTestId('btn-undo') as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByTestId('btn-undo').getAttribute('aria-disabled')).toBe('true');
   });
 });
 
@@ -1060,7 +1060,7 @@ describe('EditorScreen: shortcuts (decision 5)', () => {
     const description = screen.getByTestId('inspector-description');
     expect(key({ key: 'z', ctrlKey: true }, description)).toBe(true);
     expect(nodeCount()).toBe('1 node');
-    expect((screen.getByTestId('btn-undo') as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.getByTestId('btn-undo').getAttribute('aria-disabled')).toBeNull();
 
     storage.log.length = 0;
     expect(key({ key: 's', ctrlKey: true }, field)).toBe(false);

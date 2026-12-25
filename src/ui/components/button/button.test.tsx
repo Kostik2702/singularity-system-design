@@ -80,6 +80,26 @@ describe('Button', () => {
 
   const variants = ['primary', 'default', 'quiet', 'danger'] as const;
 
+  // jsdom does not apply the Tailwind CSS, so the names of the variants stand for the look (SSD-841).
+  it('aria-disabled has the look of the unavailable button, and the focus stays', () => {
+    render(<Button aria-disabled>Off</Button>);
+    const button = screen.getByRole('button');
+    expect(button.classList.contains('aria-disabled:cursor-not-allowed')).toBe(true);
+    expect(button.classList.contains('aria-disabled:opacity-50')).toBe(true);
+    button.focus();
+    expect(document.activeElement).toBe(button);
+  });
+
+  it.each(variants)('variant %s: no hover colours under aria-disabled or disabled', (variant) => {
+    const hover = buttonVariantClass[variant].split(' ').filter((c) => c.includes('hover:'));
+    expect(hover.length).toBeGreaterThan(0);
+    for (const token of hover) {
+      expect(token).toMatch(
+        /^(enabled:not-aria-disabled:hover|not-aria-disabled:data-preview-hover):/,
+      );
+    }
+  });
+
   it.each(variants)(
     'вариант %s: свои классы из buttonVariantClass, кнопка остаётся рабочей',
     async (variant) => {

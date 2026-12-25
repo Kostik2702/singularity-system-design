@@ -1,0 +1,305 @@
+// SSD-841: after the last step of the history the undo or the redo button of the top bar keeps the focus and is
+// `aria-disabled`, never `disabled`. Scenarios S-2, S-4, S-5, S-7 of the ticket; the browser part (S-1, S-3, S-6) is
+// tests/e2e/editor/history-focus.spec.ts. The expectations come from FR-1…FR-4.
+import {
+  act,
+  cleanup,
+  configure,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createCloseGuard } from '../../src/app/close-guard';
+import { CloseGuardDialog } from '../../src/app/close-guard-dialog';
+import { stubSheetDom } from '../../src/canvas/fixtures-dom';
+import { AUTOSAVE_DELAY_MS, type EditorProvider, type EditorStore } from '../../src/editor';
+import { AppContextProvider, type UnsavedWork } from '../../src/features/app-context';
+import { fakeAppContext } from '../../src/features/app-context/test-support';
+import { EditorScreen } from '../../src/features/editor/screen';
+import { TopBar, type TopBarProps } from '../../src/features/editor/top-bar/top-bar';
+import { initI18n } from '../../src/i18n';
+import { blankSchema } from '../../src/model/fixtures';
+import { MemoryStorage } from '../../src/storage/adapters/memory/memory-storage';
+import { createProject, createSchema, saveSchema } from '../../src/storage/projects';
+import { DEFAULT_SETTINGS } from '../../src/storage/settings';
+import { unwrap } from '../../src/storage/testing/results';
+import { ScriptedStorage } from '../../src/storage/testing/scripted-storage';
+
+configure({ asyncUtilTimeout: 15_000 });
+vi.setConfig({ testTimeout: 60_000 });
+
+const probe: { store: EditorStore | null } = { store: null };
+vi.mock('../../src/editor', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../../src/editor')>();
+  return {
+    ...original,
+    EditorProvider: (props: Parameters<typeof EditorProvider>[0]) => {
+      probe.store = props.store;
+      return original.EditorProvider(props);
+    },
+  };
+});
+
+beforeAll(() => {
+  stubSheetDom();
+  initI18n('ru');
+});
+afterAll(() => void vi.unstubAllGlobals());
+beforeEach(() => void (probe.store = null));
+afterEach(cleanup);
+
+type Id = 'btn-undo' | 'btn-redo';
+const IDS = ['btn-undo', 'btn-redo'] as const;
+const other = (id: Id): Id => (id === 'btn-undo' ? 'btn-redo' : 'btn-undo');
+const button = (id: Id) => screen.getByTestId<HTMLButtonElement>(id);
+const off = (id: Id) => button(id).getAttribute('aria-disabled');
+const state = () => probe.store!.getState();
+const nameOfA = () => state().schema.nodes.find((n) => n.id === 'a')!.name;
+const saveState = () => screen.getByTestId('save-status').getAttribute('data-state');
+const rename = (name: string) =>
+  act(() => void state().dispatch({ type: 'updateNode', id: 'a', patch: { name } }));
+const key = (init: KeyboardEventInit) => fireEvent.keyDown(document, { ctrlKey: true, ...init });
+const redoKey = () => key({ key: 'Z', code: 'KeyZ', shiftKey: true });
+
+async function open(autosave: boolean) {
+  const storage = new ScriptedStorage(new MemoryStorage());
+  const created = unwrap(await createProject(storage, '/p', 'Chat'));
+  const made = unwrap(await createSchema(storage, created, 'Alpha'));
+  const schema = blankSchema({
+    id: made.schema.id,
+    name: 'Alpha',
+    nodes: [{ id: 'a', type: 'service', name: 'A' }],
+    edges: [],
+    layout: { nodes: { a: { x: 0, y: 0 } }, edges: {} },
+  });
+  const project = unwrap(await saveSchema(storage, made.project, schema));
+  const work: { current: UnsavedWork | null } = { current: null };
+  const guard = createCloseGuard({ getWork: () => work.current, getAutosave: () => autosave });
+  const context = fakeAppContext({
+    storage,
+    settings: { ...DEFAULT_SETTINGS, autosave },
+    setUnsavedWork: (next) => void (work.current = next),
+  });
+  render(
+    <>
+      <AppContextProvider value={context}>
+        <EditorScreen dir={project.dir} onBack={vi.fn()} />
+      </AppContextProvider>
+      <CloseGuardDialog guard={guard} />
+    </>,
+  );
+  await screen.findByTestId('title-block');
+  const writes = () => storage.log.filter((call) => call.op === 'writeText').length;
+  return { guard, writes, user: userEvent.setup() };
+}
+
+/** Steps the history holds each way, counted by walking it to the ends and back to where it was. */
+function lengths(): [number, number] {
+  let back = 0;
+  let ahead = 0;
+  act(() => {
+    while (state().canUndo) {
+      state().undo();
+      back += 1;
+    }
+    for (let i = 0; i < back; i += 1) state().redo();
+    while (state().canRedo) {
+      state().redo();
+      ahead += 1;
+    }
+    for (let i = 0; i < ahead; i += 1) state().undo();
+  });
+  return [back, ahead];
+}
+
+describe('S-2: a press without a step does nothing', () => {
+  it.each(IDS)(
+    '%s: the document, the history, "unsaved", the announcement, the writes',
+    async (id) => {
+      const { user, writes } = await open(true);
+      const press = async (way: string) => {
+        if (way === 'click') await user.click(button(id));
+        else await user.keyboard(way);
+      };
+      const WAYS = ['click', '{Enter}', ' '];
+      rename('Z');
+      if (id === 'btn-redo') await user.click(button('btn-undo'));
+      act(() => button(id).focus());
+      for (const way of WAYS) {
+        // control: while there is a step, the same press makes it, and the focus stays
+        const before = state().schema;
+        await press(way);
+        expect(state().schema, `${way} makes the step`).not.toBe(before);
+        expect(nameOfA()).toBe(id === 'btn-undo' ? 'A' : 'Z');
+        expect(off(id)).toBe('true');
+        expect(document.activeElement).toBe(button(id));
+        if (way !== WAYS.at(-1))
+          key(id === 'btn-undo' ? { key: 'y', code: 'KeyY' } : { key: 'z', code: 'KeyZ' });
+      }
+      await waitFor(() => expect(saveState()).toBe('saved'));
+      const seen = () => ({
+        schema: state().schema,
+        unsaved: [state().isDirty, saveState()],
+        steps: [state().canUndo, state().canRedo],
+        rev: state().schemaRev,
+        said: screen.getByTestId('frame-status').textContent,
+        alerts: screen.queryAllByRole('alert').length,
+        writes: writes(),
+      });
+      const said: string[] = [];
+      const observer = new MutationObserver(() =>
+        said.push(screen.getByTestId('frame-status').textContent),
+      );
+      observer.observe(screen.getByTestId('frame-status'), {
+        childList: true,
+        characterData: true,
+        subtree: true,
+      });
+      const before = seen();
+      for (const way of WAYS) {
+        await press(way);
+        expect(seen(), way).toEqual(before);
+        expect(state().schema).toBe(before.schema);
+        expect(document.activeElement).toBe(button(id));
+      }
+      // the autosave that a wrong "unsaved" would start had its time
+      await act(() => new Promise((r) => setTimeout(r, AUTOSAVE_DELAY_MS + 300)));
+      observer.disconnect();
+      expect(writes()).toBe(before.writes);
+      expect(said).toEqual([]);
+      expect(lengths()).toEqual(id === 'btn-undo' ? [0, 1] : [1, 0]);
+    },
+  );
+});
+
+describe('S-4: a new step brings the button back without moving the focus', () => {
+  it.each(IDS)('%s: the same element, still focused, Enter makes the step', async (id) => {
+    const { user } = await open(false);
+    rename('Z');
+    if (id === 'btn-redo') await user.click(button('btn-undo'));
+    const el = button(id);
+    act(() => el.focus());
+    await user.keyboard('{Enter}');
+    expect(off(id)).toBe('true');
+    let blurs = 0;
+    el.addEventListener('blur', () => (blurs += 1));
+    if (id === 'btn-undo') redoKey();
+    else key({ key: 'z', code: 'KeyZ' });
+    expect(nameOfA()).toBe(id === 'btn-undo' ? 'Z' : 'A');
+    expect(button(id)).toBe(el);
+    expect([el.hasAttribute('aria-disabled'), el.hasAttribute('disabled')]).toEqual([false, false]);
+    expect(document.activeElement).toBe(el);
+    expect(blurs).toBe(0);
+    await user.keyboard('{Enter}');
+    expect(nameOfA()).toBe(id === 'btn-undo' ? 'A' : 'Z');
+  });
+});
+
+describe('S-5: the reasons to be off do not cancel each other', () => {
+  const HINT = 'Следующий шаг на схеме';
+  // step, waits, hint -> aria-disabled, aria-description, steps made by a click
+  const ROWS = [
+    [true, false, false, null, null, 1],
+    [false, false, false, 'true', null, 0],
+    [false, true, false, 'true', null, 0],
+    [true, true, false, 'true', null, 0],
+    [false, false, true, 'true', HINT, 0],
+  ] as const;
+  const NAMES = {
+    'btn-undo': ['Отменить', 'Control+Z'],
+    'btn-redo': ['Повторить', 'Control+Y Control+Shift+Z'],
+  };
+  describe.each(IDS)('%s', (id) => {
+    it.each(ROWS)('step %s, waits %s, hint %s', async (step, waits, hint, aria, said, made) => {
+      const undo = id === 'btn-undo';
+      const onStep = vi.fn();
+      const onOther = vi.fn();
+      const props: TopBarProps = {
+        projectName: 'Chat',
+        schemaName: 'Alpha',
+        canUndo: undo ? step : true,
+        canRedo: undo ? true : step,
+        historyHeld: waits,
+        ...(hint ? (undo ? { undoHint: HINT } : { redoHint: HINT }) : {}),
+        onUndo: undo ? onStep : onOther,
+        onRedo: undo ? onOther : onStep,
+        onSave: vi.fn(),
+        onExport: vi.fn(),
+        onOpenSettings: vi.fn(),
+        onBack: vi.fn(),
+      };
+      render(<TopBar {...props} />);
+      const el = button(id);
+      expect(el.getAttribute('aria-disabled')).toBe(aria);
+      expect(el.getAttribute('aria-description')).toBe(said);
+      expect(el.hasAttribute('disabled')).toBe(false);
+      expect([el.getAttribute('aria-label'), el.getAttribute('aria-keyshortcuts')]).toEqual(
+        NAMES[id],
+      );
+      // each way of pressing on its own
+      const user = userEvent.setup();
+      await user.click(el);
+      expect(onStep).toHaveBeenCalledTimes(made);
+      act(() => el.focus());
+      await user.keyboard('{Enter}');
+      expect(onStep).toHaveBeenCalledTimes(made * 2);
+      await user.keyboard(' ');
+      expect(onStep).toHaveBeenCalledTimes(made * 3);
+      expect(onOther).not.toHaveBeenCalled();
+      // the reason of one button is not said by the other
+      expect(button(other(id)).getAttribute('aria-description')).toBeNull();
+    });
+  });
+});
+
+describe('S-7: a neighbour action brings the person back to the same button', () => {
+  /** Saved with one step, the step undone by the button: undo has no step and is focused, there is something unsaved. */
+  async function undone() {
+    const world = await open(false);
+    rename('Z');
+    key({ key: 's', code: 'KeyS' });
+    await waitFor(() => expect(saveState()).toBe('saved'));
+    act(() => button('btn-undo').focus());
+    await world.user.keyboard('{Enter}');
+    expect(nameOfA()).toBe('A');
+    expect(saveState()).toBe('dirty');
+    expect(document.activeElement).toBe(button('btn-undo'));
+    return world;
+  }
+  const expectBack = async () => {
+    await waitFor(() => expect(document.activeElement).toBe(button('btn-undo')));
+    expect([off('btn-undo'), button('btn-undo').hasAttribute('disabled')]).toEqual(['true', false]);
+    expect(off('btn-redo')).toBeNull();
+    expect(lengths()).toEqual([0, 1]);
+  };
+
+  it('saved by the key, the write is over', async () => {
+    const { writes } = await undone();
+    const el = button('btn-undo');
+    let blurs = 0;
+    el.addEventListener('blur', () => (blurs += 1));
+    const before = writes();
+    key({ key: 's', code: 'KeyS' });
+    await waitFor(() => expect(saveState()).toBe('saved'));
+    expect(writes()).toBeGreaterThan(before);
+    expect(blurs).toBe(0);
+    await expectBack();
+  });
+
+  it('the window is asked to close, the question is shown, Cancel', async () => {
+    const { guard, user } = await undone();
+    const event = { preventDefault: vi.fn() };
+    const done = guard.onCloseRequest(event);
+    const dialog = await screen.findByTestId('close-guard-dialog');
+    // control: the question took the focus, so it has something to give back
+    await waitFor(() => expect(document.activeElement).not.toBe(screen.getByTestId('btn-undo')));
+    await user.click(screen.getByTestId('close-guard-cancel'));
+    await done;
+    expect(event.preventDefault).toHaveBeenCalled();
+    await waitFor(() => expect(dialog.isConnected).toBe(false));
+    await expectBack();
+  });
+});
