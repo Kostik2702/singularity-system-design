@@ -442,8 +442,9 @@ describe('unusual objects: both commands answer and write the same', () => {
           return 'n';
         },
       }),
-      'ok',
-      FIELD,
+      // SSD-812 G-8: a property that is a getter is refused, whatever it returns
+      'invalid_path',
+      null,
     ],
     [
       'a getter of a wrong type',

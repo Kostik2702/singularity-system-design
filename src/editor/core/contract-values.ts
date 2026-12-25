@@ -105,14 +105,24 @@ export function valueKindOf(path: ContractPath): ValueKind | null {
   return key === null ? null : (KINDS.get(key) ?? null);
 }
 
-/** A plain object: its prototype is `Object.prototype` or none, and it inherits no enumerable key (the file keeps only own keys). */
-const isPlainObject = (value: unknown): value is Record<string, unknown> => {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
-  const proto: unknown = Object.getPrototypeOf(value);
-  if (proto !== Object.prototype && proto !== null) return false;
-  for (const key in value) if (!Object.hasOwn(value, key)) return false;
-  return true;
+/** The verdict of a check of a value from outside: a revoked or a throwing proxy makes it throw, which is a "no". */
+const holds = (check: () => boolean): boolean => {
+  try {
+    return check();
+  } catch {
+    return false;
+  }
 };
+
+/** A plain object: its prototype is `Object.prototype` or none, and it inherits no enumerable key (the file keeps only own keys). */
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+  holds(() => {
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+    const proto: unknown = Object.getPrototypeOf(value);
+    if (proto !== Object.prototype && proto !== null) return false;
+    for (const key in value) if (!Object.hasOwn(value, key)) return false;
+    return true;
+  });
 
 function fits(kind: ValueKind, value: unknown): boolean {
   switch (kind) {
@@ -125,9 +135,90 @@ function fits(kind: ValueKind, value: unknown): boolean {
     case 'direction':
       return value === 'forward' || value === 'backward';
     case 'list':
-      return Array.isArray(value);
+      return holds(() => Array.isArray(value));
     case 'object':
       return isPlainObject(value);
+  }
+}
+
+/** The deepest nesting a command takes: the copy of the model and the writer of the file are recursive. */
+const MAX_DEPTH = 200;
+
+/** The key a refusal stopped at, and the key of the contract or of the command it is under. */
+const named = (key: string, top: string | null): string =>
+  top === null || top === key ? `The key "${key}"` : `The key "${key}" in "${top}"`;
+
+const notJson = (key: string, top: string | null): ModelError =>
+  new ModelError('invalid_path', `${named(key, top)} takes only data that JSON holds`);
+
+const tooDeep = (key: string, top: string | null): ModelError =>
+  new ModelError(
+    'invalid_path',
+    `${named(key, top)} takes data nested no deeper than ${MAX_DEPTH} levels`,
+  );
+
+/**
+ * The levels of objects and lists in `value`, which stands at the level `depth` under the key `key` of `top` (null
+ * for a whole contract, which is under no key). `open` holds
+ * the objects on the way to it (one met again is a cycle), `heights` those already walked: a shared object is
+ * walked once. A getter is refused by its descriptor and never called.
+ */
+function jsonHeight(
+  value: unknown,
+  key: string,
+  top: string | null,
+  depth: number,
+  open: Set<object>,
+  heights: Map<object, number>,
+): number {
+  if (value === null || typeof value === 'string' || typeof value === 'boolean') return 0;
+  if (typeof value === 'number' && Number.isFinite(value)) return 0;
+  if (typeof value !== 'object') throw notJson(key, top);
+  let height = heights.get(value);
+  if (height === undefined) {
+    if (open.has(value)) throw notJson(key, top);
+    if (depth > MAX_DEPTH) throw tooDeep(key, top);
+    if (Object.hasOwn(value, '__proto__')) {
+      throw new ModelError('invalid_path', 'The key "__proto__" is not allowed');
+    }
+    const isList = Array.isArray(value);
+    if (isList ? Object.getPrototypeOf(value) !== Array.prototype : !isPlainObject(value)) {
+      throw notJson(key, top);
+    }
+    const names = Object.keys(value);
+    // a hole or a named property of a list
+    if (isList && names.length !== value.length) throw notJson(key, top);
+    open.add(value);
+    let below = 0;
+    for (let i = 0; i < names.length; i += 1) {
+      const name = names[i]!;
+      if (isList && name !== String(i)) throw notJson(key, top);
+      const at = isList ? key : name;
+      const property = Object.getOwnPropertyDescriptor(value, name)!;
+      if (property.get !== undefined || property.set !== undefined) throw notJson(at, top ?? at);
+      // left out of an object, as the writing of JSON does; in a list it would become null
+      if (property.value === undefined && !isList) continue;
+      below = Math.max(below, jsonHeight(property.value, at, top ?? at, depth + 1, open, heights));
+    }
+    open.delete(value);
+    height = below + 1;
+    heights.set(value, height);
+  }
+  if (depth + height - 1 > MAX_DEPTH) throw tooDeep(key, top);
+  return height;
+}
+
+/**
+ * The whole of `value` is data of JSON, so the document can be copied, written and read back. `undefined` itself
+ * passes: it clears a key. A text, a number or a flag is judged without a walk. Throws `invalid_path`.
+ */
+function assertJson(value: unknown, key: string, top: string | null = key): void {
+  if (value === undefined) return;
+  try {
+    // a proxy passes the walk and is not copied
+    if (jsonHeight(value, key, top, 1, new Set(), new Map()) > 0) structuredClone(value);
+  } catch (error) {
+    throw error instanceof ModelError ? error : notJson(key, top);
   }
 }
 
@@ -262,19 +353,21 @@ export function assertContractPart(path: ContractPath, part: unknown, form?: str
       `The key "${String(path[path.length - 1])}" holds no parts: its kind is "${kind}"`,
     );
   }
-  if (!isPlainObject(part) || contentAt(path, form)?.([{ ...part, id: 'part' }]) === false) {
-    throw new ModelError(
-      'invalid_path',
-      `The key "${String(path[path.length - 1])}" takes a part that the form reads`,
-    );
-  }
+  const key = String(path[path.length - 1]);
+  const refused = () =>
+    new ModelError('invalid_path', `The key "${key}" takes a part that the form reads`);
+  if (!isPlainObject(part)) throw refused();
+  // before the contents are read: a getter is not to be called
+  assertJson(part, key);
+  if (contentAt(path, form)?.([{ ...part, id: 'part' }]) === false) throw refused();
 }
 
 /**
  * `addContract` takes a whole contract: every required key of its form is there, and every key of the form that it
  * has holds a value of its kind, with contents the form reads. Nothing is cleared here, so `''` is no list, object
  * or direction. A key the form does not know is not judged (the forms are loose), nor is a contract of a newer
- * form (a text that names none of the forms); the id is the model's to judge. `required` are the required keys by
+ * form (a text that names none of the forms); the id is the model's to judge. Every contract holds data of JSON
+ * only, whatever its form. `required` are the required keys by
  * form, passed in: this file is not to import them (NFR-07). Throws `invalid_path`, the message names the key.
  */
 export function assertContract(
@@ -284,6 +377,8 @@ export function assertContract(
   if (!isPlainObject(contract)) {
     throw new ModelError('invalid_path', 'A contract is a plain object');
   }
+  // a contract of a newer form too, and before any of its values is read
+  assertJson(contract, 'contract', null);
   const form = contract['form'];
   if (typeof form !== 'string') {
     throw new ModelError('invalid_path', 'The key "form" of a contract takes a text');
@@ -321,6 +416,8 @@ export function assertContract(
  */
 export function assertContractValue(path: ContractPath, value: unknown, form?: string): void {
   assertKeySteps(path);
+  // before the value is read by the checks of its key
+  assertJson(value, String(path[path.length - 1]));
   assertContractValueType(path, value);
   const kind = valueKindOf(path);
   if (value === undefined || value === '' || (kind !== 'list' && kind !== 'object')) return;

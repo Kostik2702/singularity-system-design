@@ -327,6 +327,20 @@ function mutate(base: Raw, path: Path, how: 'delete' | { value: unknown }): Raw 
   return copy;
 }
 
+/**
+ * The whole value is data of JSON (SSD-812 FR-2): null, a text, a flag, a finite number, a list without a hole and
+ * without `undefined`, a plain object whose `undefined` keys are left out. Written here, not taken from the code.
+ */
+function wholeJson(value: unknown): boolean {
+  if (value === null || typeof value === 'string' || typeof value === 'boolean') return true;
+  if (typeof value === 'number') return Number.isFinite(value);
+  if (Array.isArray(value)) {
+    return Object.keys(value).length === value.length && value.every((item) => wholeJson(item));
+  }
+  if (typeof value !== 'object' || Object.getPrototypeOf(value) !== Object.prototype) return false;
+  return Object.values(value).every((item) => item === undefined || wholeJson(item));
+}
+
 describe('S-6 the answer equals what readContract reads (FR-2), nested parts too', () => {
   it.each(FORMS)('%s', (form) => {
     const differ: string[] = [];
@@ -342,7 +356,8 @@ describe('S-6 the answer equals what readContract reads (FR-2), nested parts too
           ...VALUES.map((value) => mutate(base, path, { value })),
         ];
         for (const contract of cases) {
-          const known = readContract(structuredClone(contract)).known;
+          // SSD-812 FR-2: a value that is not JSON is refused also where the form does not judge it
+          const known = readContract(structuredClone(contract)).known && wholeJson(contract);
           const store = storeWith();
           const result = store.getState().dispatch(add(contract));
           if (result.ok) written += 1;
