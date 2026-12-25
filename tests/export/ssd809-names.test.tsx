@@ -274,7 +274,27 @@ describe('on the disk of this machine (S-6, S-12)', () => {
     await expectOwnContents(w, 'markdown', names, specs);
   });
 
-  it('the control: this disk does join the names of the rows into one file', async () => {
+  /** What the disk of the temporary folder keeps apart, asked of the disk itself with names of its own. */
+  async function keptApart(): Promise<string[]> {
+    const pairs = [
+      ['case', 'Probe', 'probe'],
+      ['Unicode forms', 'ñ'.normalize('NFC'), 'ñ'.normalize('NFD')],
+      ['ß and SS', 'maß', 'MASS'],
+    ] as const;
+    const apart: string[] = [];
+    for (const [what, first, second] of pairs) {
+      const dir = await mkdtemp(`${tmpdir()}/ssd809-`);
+      temps.push(dir);
+      await writeFile(`${dir}/${first}`, '');
+      await writeFile(`${dir}/${second}`, '');
+      if ((await readdir(dir)).length !== 1) apart.push(what);
+    }
+    return apart;
+  }
+
+  it('the control: this disk does join the names of the rows into one file', async (context) => {
+    const apart = await keptApart();
+    context.skip(apart.length > 0, `this disk keeps apart: ${apart.join(', ')}`);
     const dir = await mkdtemp(`${tmpdir()}/ssd809-`);
     temps.push(dir);
     for (const name of [NFC, NFD, 'straße', 'STRASSE', 'Index', 'index']) {
