@@ -21,6 +21,7 @@ import { BlockedPanel } from './blocked-panel';
 import { ContractDetail } from './contract-detail';
 import { EditorHost } from './contract-editor';
 import { useDraftFlushTriggers } from './draft-flush';
+import { backTarget, escapeBelongsElsewhere, findTarget, placeAmong, type Target } from './focus';
 import { rowTitle, type RowActions } from './contract-row';
 import { ContractList } from './contract-list';
 import { PickDialog } from './pick-dialog';
@@ -33,6 +34,7 @@ import {
   hasOwnId,
   isAddressable,
   type ListGroup,
+  type ListModel,
   type ListRow,
 } from './rows';
 import { SidesHeader } from './sides-header';
@@ -44,6 +46,7 @@ import {
   useSchemaName,
   type SliceEdge,
 } from './slice';
+import { StatusLine, useLostFocus, useStandingAction, useStepsHeard } from './status-line';
 import type { ContractsFrameParts, ContractsScreenProps, TrailItem } from './types';
 import { useAnnouncer } from './use-announcer';
 import { useEditActions } from './use-edit-actions';
@@ -57,39 +60,9 @@ interface Nav {
   /** Деталь открыта в режиме правки (FR-22). */
   editing: boolean;
 }
-type Target =
-  | { k: 'row'; key: string }
-  | { k: 'rowAt'; at: number }
-  | { k: 'first' | 'detail' | 'panel' | 'retry' | 'startOver' | 'back' | 'field' };
-
-const FOCUSABLE_FIELD =
-  'input, textarea, select, [contenteditable=""], [contenteditable="true"], [role="combobox"], [role="textbox"]';
-
-const FILTER_FIELD = '[data-focus="filter"]';
-
-/** Esc не уводит из поля ввода, открытого выпадающего списка и диалога (FR-24, S-03.5, S-19.2). */
-function escapeBelongsElsewhere(event: KeyboardEvent): boolean {
-  if (event.defaultPrevented) return true;
-  const target = event.target;
-  if (target instanceof Element && target.closest(FOCUSABLE_FIELD) !== null) return true;
-  return document.querySelector('[role="dialog"], [role="listbox"]') !== null;
-}
-
-function findTarget(root: HTMLElement, target: Target): HTMLElement | null {
-  const one = (selector: string) => root.querySelector<HTMLElement>(selector);
-  const rows = [...root.querySelectorAll<HTMLElement>('[data-row-key]')];
-  switch (target.k) {
-    // Строку скрыл фильтр: фокус в его поле, на чужой строке Delete удалил бы чужой контракт (SSD-800).
-    case 'row':
-      return rows.find((el) => el.dataset['rowKey'] === target.key) ?? one(FILTER_FIELD);
-    case 'rowAt':
-      return rows[target.at] ?? rows.at(-1) ?? one(FILTER_FIELD) ?? one('[data-focus="empty"]');
-    case 'first':
-      return one('[data-row-key]') ?? one('[data-focus="empty"]');
-    default:
-      return one(`[data-focus="${target.k}"]`);
-  }
-}
+/** Список под набранным фильтром; один и для отрисовки, и для выбора строки после удаления. */
+const filtered = (model: ListModel, filter: string | null, untitled: string): ListModel =>
+  filter !== null && filter.trim() !== '' ? filterModel(model, filter, untitled) : model;
 
 function useNamespace(): boolean {
   const [ready, setReady] = useState(false);
@@ -108,6 +81,10 @@ function useNamespace(): boolean {
 type ScreenProps = ContractsScreenProps & {
   /** True while the history must not move: "Undo" of an announcement does nothing then. */
   historyHeld?(): boolean;
+  /** A step of the history the reader is to hear about (FR-5); a new `id` is a new step. */
+  step?: { id: number; text: string } | null;
+  /** "Undo" of an announcement ran a step on these edges; the answer comes back as `step`. */
+  onStep?(kind: 'undo' | 'redo', edgeIds: readonly string[]): void;
 };
 
 /** Вид контрактов (7.6): ленивая точка входа; строки читаются после загрузки пространства `contracts`. */
@@ -147,13 +124,15 @@ function LoadedScreen({
   schemaNameOf,
   renderFrame,
   historyHeld,
+  step: said,
+  onStep,
 }: ScreenProps): ReactNode {
   const t = useT();
   const slice = useContractsSlice(store, selection);
   const phase = usePhaseKind(store);
   const block = useBlock(store);
   const schemaName = useSchemaName(store);
-  const { announcement, announce, dismiss } = useAnnouncer();
+  const { announcement, announce, dismiss, last, spoken } = useAnnouncer();
   useDraftFlushTriggers();
   const edit = useEditActions(store, slice, t, announce, historyHeld);
   const [picking, setPicking] = useState(false);
@@ -163,6 +142,7 @@ function LoadedScreen({
   });
 
   const selKey = selectionKey(selection);
+  const typed = filterState.key === selKey ? filterState.text : '';
   const [nav, setNav] = useState<Nav>({ key: selKey, level: 'list', rowKey: null, editing: false });
   const current: Nav =
     nav.key === selKey ? nav : { key: selKey, level: 'list', rowKey: null, editing: false };
@@ -207,14 +187,14 @@ function LoadedScreen({
     el?.scrollIntoView?.({ block: 'nearest' });
   };
   const skipList = useRef(false);
-  const selfDeleted = useRef(false);
   const handledBlock = useRef<ContractsBlock | null>(null);
   const prevPhase = useRef(phase);
 
+  // FR-3: любой вход в правку просит первое обязательное поле, чтение - заголовок
   const open = (next: Nav) => {
     edit.clearJoined();
     setNav(next);
-    requestFocus({ k: 'detail' });
+    requestFocus({ k: next.editing ? 'field' : 'detail' });
   };
   const toList = () => {
     edit.clearJoined();
@@ -234,22 +214,27 @@ function LoadedScreen({
     return () => document.removeEventListener('keydown', onKey);
   }, []);
 
-  // FR-27: объявление «Контракт удалён»; объявление списка в этот раз пропускается. Своё удаление
-  // (кнопка, Delete) уже объявлено с «Отменить».
+  // раньше следующего эффекта: «Контракт удалён» заменяет «Отменено» того же шага (SSD-808, G-13)
+  useStepsHeard(said, announce);
+  // FR-27: контракт исчез не кнопкой детали: «Контракт удалён» вместо объявления списка.
   useEffect(() => {
     if (deletedCount === 0) return;
-    if (selfDeleted.current) selfDeleted.current = false;
-    else announce(t('announce.deleted'));
     skipList.current = true;
+    announce(t('announce.deleted'));
     focusNow({ k: 'first' });
   }, [deletedCount, announce, t]);
 
+  // Номер последнего объявления на момент входа: всё, что объявлено позже, вход не затирает (SSD-808, G-22).
+  const place = `${selKey}|${phase}|${level}|${row?.key ?? ''}`;
+  const [entry, setEntry] = useState({ place: '', said: 0 });
+  if (entry.place !== place) setEntry({ place, said: last });
   const entered = useEffectEvent(() => {
     if (phase !== 'ready' || !loaded) return;
     if (skipList.current) {
       skipList.current = false;
       return;
     }
+    if (spoken() !== entry.said) return;
     if (row !== undefined) announce(t('announce.detail', { title: rowTitle(row, t) }));
     else {
       announce(t(kind === 'edge' ? 'announce.list' : 'announce.listMessages', { count: total }));
@@ -257,7 +242,7 @@ function LoadedScreen({
   });
   useEffect(() => {
     entered();
-  }, [phase, level, row?.key, selKey]);
+  }, [entry]);
 
   // Фаза сменилась: фокус по FR-119 и ux.md §2.5, если человек его не сдвинул (или идёт «Повторить»).
   useEffect(() => {
@@ -284,6 +269,8 @@ function LoadedScreen({
     focusNow({ k: 'retry' });
   }, [phase, block, retryFrom, announce, t]);
 
+  useStandingAction(store, announcement?.action, dismiss);
+
   // Запрос живёт одну отрисовку: цель, которая появится позже, увела бы фокус у печатающего (SSD-800).
   useEffect(() => {
     focusNow(focusReq);
@@ -300,7 +287,6 @@ function LoadedScreen({
   const addLabel = t(first?.queueEnd == null ? 'add' : 'addMessage');
   const openNew = (edgeId: string, contractId: string) => {
     open({ key: selKey, level: 'detail', rowKey: `${edgeId}/${contractId}`, editing: true });
-    requestFocus({ k: 'field' });
   };
   const addNew = () => {
     if (!canEdit || first === undefined) return;
@@ -319,14 +305,23 @@ function LoadedScreen({
   };
   const removeRow = (r: ListRow) => {
     if (!isAddressable(r)) return;
-    // Место, а не ключ соседа: у строки без id и у повтора id ключ после удаления меняется (rowKeyOf).
-    const at = visible?.rows.indexOf(r) ?? 0;
-    if (edit.remove(rowEdge(r)!, r.contractId)) requestFocus({ k: 'rowAt', at });
+    if (listing !== null) removeAt(r, listing);
   };
   const removeOpen = () => {
     if (row === undefined || !isAddressable(row)) return;
-    selfDeleted.current = true;
-    if (!edit.remove(rowEdge(row)!, row.contractId)) selfDeleted.current = false;
+    const all = buildListModel(slice);
+    if (all === null || !removeAt(row, all)) return;
+    // В список сразу, а не по исчезновению строки: при повторе id её ключ переходит ко второй записи (FR-2).
+    skipList.current = true; // вход в список не затирает «Контракт удалён»
+    setNav({ key: selKey, level: 'list', rowKey: null, editing: false });
+  };
+  // Одно правило для списка и детали (SSD-800, SSD-808): место, а не ключ соседа, - у повтора id ключ меняется.
+  const removeAt = (r: ListRow, all: ListModel): boolean => {
+    // `typed`, а не `filter`: при одной строке фильтр не действует, но и место тогда одно
+    const at = placeAmong(all.rows, filtered(all, typed, t('untitled')).rows, r.key);
+    const removed = edit.remove(rowEdge(r)!, r.contractId);
+    if (removed) requestFocus({ k: 'rowAt', at });
+    return removed;
   };
   const duplicateRow = (r: ListRow) => {
     const edge = rowEdge(r)!;
@@ -360,12 +355,13 @@ function LoadedScreen({
     };
   };
   // null - поля фильтра нет, и фильтр не действует: снять его было бы нечем. Текст остаётся в состоянии (SSD-800).
-  const typed = filterState.key === selKey ? filterState.text : '';
   const filter = canEdit && total > 1 ? typed : null;
-  const visible =
-    listing !== null && filter !== null && filter.trim() !== ''
-      ? filterModel(listing, filter, t('untitled'))
-      : listing;
+  const visible = listing === null ? null : filtered(listing, filter, t('untitled'));
+  // FR-6: объявление исчезло вместе с кнопкой, на которой стоял фокус (SSD-808, G-12)
+  const onFocusLost = useLostFocus((lost) => {
+    if (level === 'detail') return focusNow({ k: 'detail' });
+    focusNow(backTarget(visible?.rows ?? [], lost.restores));
+  });
 
   const doRetry = () => {
     setStartFailed(false);
@@ -543,7 +539,10 @@ function LoadedScreen({
                   hasRow: row !== undefined && !row.duplicateId,
                   hasId: row !== undefined && hasOwnId(row.read),
                   editing: current.editing,
-                  onToggle: () => setNav({ ...current, editing: !current.editing }),
+                  onToggle: () => {
+                    setNav({ ...current, editing: !current.editing });
+                    requestFocus({ k: current.editing ? 'detail' : 'field' });
+                  },
                   onDuplicate: () => (row === undefined ? undefined : duplicateRow(row)),
                   onDelete: removeOpen,
                 }
@@ -579,21 +578,19 @@ function LoadedScreen({
     content,
     status:
       announcement === null ? null : (
-        <span key={announcement.id} data-testid="contracts-announcement">
-          {announcement.text}
-          {announcement.action === undefined ? null : (
-            <Button
-              size="xs"
-              variant="quiet"
-              onClick={() => {
-                announcement.action!.run();
-                dismiss();
-              }}
-            >
-              {announcement.action.label}
-            </Button>
-          )}
-        </span>
+        <StatusLine
+          key={announcement.id}
+          announcement={announcement}
+          onRun={(act) => {
+            const { undoScope } = store.getState();
+            // кнопка в объявлении объявляет отмену так же, как верхняя панель, и один раз (G-15)
+            if (act.run() && undoScope !== null && 'edges' in undoScope) {
+              onStep?.('undo', undoScope.edges);
+            }
+            dismiss();
+          }}
+          onFocusLost={onFocusLost}
+        />
       ),
   };
   return renderFrame(parts);

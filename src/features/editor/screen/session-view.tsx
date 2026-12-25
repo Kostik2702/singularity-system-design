@@ -18,13 +18,13 @@ import {
 } from '../../../canvas';
 import { EditorProvider, useEditor, type EditorState, type EditorStore } from '../../../editor';
 import { useTranslation } from '../../../i18n';
-import { selectionEdges, type ContractSelection, type SchemaFile } from '../../../model';
-import { edgeArrow } from '../../../model/registry';
+import { selectionEdges, type ContractSelection } from '../../../model';
 import { useAppContext } from '../../app-context';
 import { TitleBlock } from '../../sheet-stamp';
 import { Inspector, useInspectorView, type EntryBlocked } from '../inspector';
 import { StatusBar } from '../status-bar';
 import { TopBar } from '../top-bar';
+import { edgesLabel } from './edges-label';
 import { EditorLayout } from './editor-layout';
 import { ExportHost } from './export-host';
 import { FrameAlerts } from './frame-alerts';
@@ -232,15 +232,6 @@ const InspectorPane = memo(function InspectorPane({ store, ...props }: Inspector
     />
   );
 });
-
-/** FR-85: the edges a step of the contracts touched, as the user reads them. */
-function edgesLabel(schema: SchemaFile, edgeIds: readonly string[]): string {
-  const name = (id: string) => schema.nodes.find((n) => n.id === id)?.name ?? id;
-  return edgeIds
-    .flatMap((id) => schema.edges.filter((e) => e.id === id))
-    .map((e) => `${name(e.from.node)} ${edgeArrow(e.type)} ${name(e.to.node)}`)
-    .join(', ');
-}
 
 const ANNOUNCEMENT_MS = 6000;
 

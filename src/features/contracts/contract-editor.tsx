@@ -33,9 +33,12 @@ import { CommitField, QueueNotices, RoleField } from './queue-fields';
 import { rolesOf } from './roles';
 import type { T } from './use-t';
 
-/** Обязательные поля формы по порядку: первое пустое получает фокус при создании (ux.md §1.4). */
+/**
+ * Обязательные текстовые поля формы по порядку: при входе в правку фокус получает первое пустое, без пустых первое
+ * (ux.md §1.4; SSD-808, G-9). Списки и переключатели сюда не входят: список открылся бы от автоповтора Enter.
+ */
 export const REQUIRED_CONTROLS: { readonly [K in ContractFormKey]: readonly ContractPath[] } = {
-  http: [['method'], ['path']],
+  http: [['path']],
   grpc: [['service'], ['method']],
   websocket: [['message', 'name']],
   async: [['name']],

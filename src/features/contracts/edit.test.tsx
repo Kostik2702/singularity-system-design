@@ -1,5 +1,6 @@
-import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useLayoutEffect } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { EditorStore } from '../../editor';
 import type { Contract, ContractSelection, ContractsFile } from '../../model';
@@ -545,7 +546,7 @@ describe('SSD-475 D1, FR-126: «Дублировать» открывает де
     );
   const detail = () => screen.getByTestId('contract-detail');
 
-  it('из строки списка: копия после исходного, деталь копии в режиме правки, фокус на заголовке детали', async () => {
+  it('из строки списка: копия после исходного, деталь копии в режиме правки, фокус в первом обязательном поле', async () => {
     const user = userEvent.setup();
     const store = two();
     mount(store, sel);
@@ -555,9 +556,8 @@ describe('SSD-475 D1, FR-126: «Дублировать» открывает де
     expect(screen.getByTestId('contracts-view').dataset['level']).toBe('detail');
     expect(detail().dataset['editing']).toBe('true');
     expect(detail().textContent).toContain('One (copy)');
-    await waitFor(() =>
-      expect(document.activeElement).toBe(within(detail()).getByRole('heading', { level: 2 })),
-    );
+    // SSD-808, G-7: копия открыта в правке, значит первое поле (FR-119)
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Path')));
   });
 
   it('из детали, открытой для чтения: копия открывается в режиме правки', async () => {
@@ -1245,8 +1245,8 @@ describe('SSD-659 (тестер SSD-671): индекс соседа без id - 
     const rows = await screen.findAllByTestId('contract-row');
     const down = within(rows[1]!).getByRole('button', { name: 'Move down' }) as HTMLButtonElement;
     const up = within(rows[1]!).getByRole('button', { name: 'Move up' }) as HTMLButtonElement;
-    expect(down.disabled).toBe(true);
-    expect(up.disabled).toBe(false);
+    expect(down.getAttribute('aria-disabled')).toBe('true');
+    expect(up.getAttribute('aria-disabled')).toBeNull();
   });
 
   it('N1 у строк без id нет кнопок Up/Down (контроль - у строки с id есть), данные не меняются', async () => {
@@ -1546,5 +1546,208 @@ describe('SSD-800: фокус в списке под фильтром не ух�
       expect(document.activeElement).toBe(rowButton(rowOf('D')));
       expect(ids(store)).toEqual(['A', 'B', 'C', 'D']);
     });
+  });
+});
+
+describe('SSD-808: фокус вида контрактов, «Отменить» в объявлении, объявление о входе', () => {
+  const three = () =>
+    newStore(
+      [node('a', 'client', 'A'), node('b', 'service', 'B')],
+      [edge('e1', 'http', 'a', 'b')],
+      {
+        e1: [
+          http('c1', { title: 'Login' }),
+          http('c2', { title: 'Users' }),
+          http('c3', { title: 'Logout' }),
+        ],
+      },
+    );
+  const titles = (store: EditorStore) => list(store).map((c) => c['title']);
+  const focusedRow = () => document.activeElement?.closest('[data-contract-id]');
+  const undoInStatus = () => status().queryByRole('button', { name: 'Undo' });
+  const press = (name: string) => screen.getByRole('button', { name });
+
+  it('следующий шаг истории убирает «Отменить» сразу, и повтор его не оживляет (FR-1)', async () => {
+    const user = userEvent.setup();
+    const store = three();
+    mount(store, sel);
+    const rows = await screen.findAllByTestId('contract-row');
+    await user.click(within(rows[0]!).getByRole('button', { name: 'Delete contract' }));
+    expect(undoInStatus()).not.toBeNull();
+    act(() => {
+      store.getState().undo();
+      store.getState().redo();
+    });
+    expect(undoInStatus()).toBeNull();
+    expect(titles(store)).toEqual(['Users', 'Logout']);
+  });
+
+  it('нажатие, опоздавшее на шаг листа, ничего не отменяет (FR-1)', async () => {
+    const user = userEvent.setup();
+    const store = three();
+    mount(store, sel);
+    const rows = await screen.findAllByTestId('contract-row');
+    await user.click(within(rows[0]!).getByRole('button', { name: 'Delete contract' }));
+    const button = undoInStatus()!;
+    act(() => {
+      store.getState().dispatch({ type: 'updateNode', id: 'a', patch: { name: 'A2' } });
+      button.click();
+    });
+    expect(store.getState().schema.nodes[0]!.name).toBe('A2');
+    expect(titles(store)).toEqual(['Users', 'Logout']);
+    expect(undoInStatus()).toBeNull();
+  });
+
+  it('удаление из детали: фокус на строке, вставшей на место удалённой (FR-2)', async () => {
+    const user = userEvent.setup();
+    const store = three();
+    mount(store, sel);
+    await openDetail(user, 1, false);
+    await user.click(press('Delete contract'));
+    expect(focusedRow()?.getAttribute('data-contract-id')).toBe('c3');
+  });
+
+  it('удаление из детали последней видимой под фильтром: фокус на предыдущей видимой (FR-2)', async () => {
+    const user = userEvent.setup();
+    const store = three();
+    mount(store, sel);
+    await screen.findAllByTestId('contract-row');
+    await user.type(screen.getByRole('searchbox'), 'log');
+    await openDetail(user, 1, false);
+    await user.click(press('Delete contract'));
+    expect(focusedRow()?.getAttribute('data-contract-id')).toBe('c1');
+  });
+
+  it('повтор id: удаление из детали ведёт в список, следующая отмена объявлена (FR-2)', async () => {
+    const user = userEvent.setup();
+    const store = newStore(
+      [node('a', 'client', 'A'), node('b', 'service', 'B')],
+      [edge('e1', 'http', 'a', 'b')],
+      { e1: [http('x', { title: 'One' }), http('x', { title: 'Two' })] },
+    );
+    mount(store, sel);
+    await openDetail(user, 0, false);
+    await user.click(press('Delete contract'));
+    expect(screen.getByTestId('contracts-view').dataset['level']).toBe('list');
+    expect(document.activeElement).toBe(rowButton(screen.getByTestId('contract-row')));
+    await user.keyboard('{Enter}');
+    expect(titles(store)).toEqual(['Two']);
+    await user.click(press('Back to list'));
+    await user.click(press('Add contract'));
+    act(() => store.getState().undo());
+    expect(screen.getByRole('status').textContent).toBe('Contract deleted');
+    expect(focusedRow()).toBeTruthy();
+  });
+
+  it('«Изменить» ставит фокус в «Путь», «Готово» на заголовок (FR-3)', async () => {
+    const user = userEvent.setup();
+    mount(three(), sel);
+    await openDetail(user, 0);
+    expect(document.activeElement).toBe(screen.getByLabelText('Path'));
+    await user.click(press('Done'));
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 2 }));
+  });
+
+  it('«Отменить» в объявлении: фокус на возвращённой строке, отмена названа один раз (FR-5, FR-6)', async () => {
+    const user = userEvent.setup();
+    const store = three();
+    const onStep = vi.fn();
+    render(
+      <ContractsScreen
+        store={store}
+        selection={sel}
+        renderFrame={frame}
+        onExit={vi.fn()}
+        onRetry={vi.fn()}
+        onStartOver={vi.fn()}
+        onSelectionChange={vi.fn()}
+        onStep={onStep}
+      />,
+    );
+    const rows = await screen.findAllByTestId('contract-row');
+    await user.click(within(rows[1]!).getByRole('button', { name: 'Delete contract' }));
+    undoInStatus()!.focus();
+    await user.keyboard('{Enter}');
+    expect(titles(store)).toEqual(['Login', 'Users', 'Logout']);
+    expect(focusedRow()?.getAttribute('data-contract-id')).toBe('c2');
+    expect(onStep.mock.calls).toEqual([['undo', ['e1']]]);
+  });
+
+  it('действие до объявления о входе: вход молчит, «Отменить» на месте (FR-5, G-22)', async () => {
+    const store = three();
+    // Щелчок из layout-эффекта стоит в той же фиксации раньше эффекта входа при любой скорости машины.
+    let clicked = false;
+    function ClickOnFirstShow() {
+      useLayoutEffect(() => {
+        const button = document.querySelector<HTMLElement>('[aria-label="Delete contract"]');
+        if (clicked || button === null) return;
+        clicked = true;
+        button.click();
+      });
+      return null;
+    }
+    render(
+      <ContractsScreen
+        store={store}
+        selection={sel}
+        renderFrame={(parts) => (
+          <>
+            {frame(parts)}
+            <ClickOnFirstShow />
+          </>
+        )}
+        onExit={vi.fn()}
+        onRetry={vi.fn()}
+        onStartOver={vi.fn()}
+        onSelectionChange={vi.fn()}
+      />,
+    );
+    await waitFor(() => expect(titles(store)).toEqual(['Users', 'Logout']));
+    expect(screen.getByRole('status').textContent).toBe('Contract deletedUndo');
+  });
+
+  const withBody = (names: string[]) =>
+    newStore(
+      [node('a', 'client', 'A'), node('b', 'service', 'B')],
+      [edge('e1', 'http', 'a', 'b')],
+      { e1: [http('c1', { body: names.map((n) => field(n, `p_${n}`)) })] },
+    );
+  const fieldName = () => (document.activeElement as HTMLInputElement).value;
+
+  it('после «Удалить» у поля фокус в имени следующего, без него на «Добавить» этого блока (FR-4)', async () => {
+    const user = userEvent.setup();
+    mount(withBody(['x', 'y']), sel);
+    await openDetail(user);
+    await user.click(screen.getByRole('button', { name: 'Delete field x' }));
+    expect(fieldName()).toBe('y');
+    await user.click(screen.getByRole('button', { name: 'Delete field y' }));
+    expect(document.activeElement).toBe(press('Add field: Request body'));
+  });
+
+  it('зажатый Enter на «Удалить» последнего поля не добавляет новое (FR-4)', async () => {
+    const user = userEvent.setup();
+    const store = withBody(['x']);
+    mount(store, sel);
+    await openDetail(user);
+    await user.click(screen.getByRole('button', { name: 'Delete field x' }));
+    expect(fireEvent.keyDown(document.activeElement!, { key: 'Enter', repeat: true })).toBe(false);
+  });
+
+  it('«Выше» на первом месте остаётся в фокусе и ничего не делает (FR-4)', async () => {
+    const user = userEvent.setup();
+    const store = withBody(['x', 'y']);
+    mount(store, sel);
+    await openDetail(user);
+    const up = () =>
+      within(screen.getAllByRole('row')[1]!).getByRole('button', { name: 'Move up' });
+    await user.click(
+      within(screen.getAllByRole('row')[2]!).getByRole('button', { name: 'Move up' }),
+    );
+    expect(document.activeElement).toBe(up());
+    expect((up() as HTMLButtonElement).disabled).toBe(false);
+    const rev = store.getState().contractsRev;
+    await user.click(up());
+    expect(store.getState().contractsRev).toBe(rev);
+    expect(document.activeElement).toBe(up());
   });
 });

@@ -22,6 +22,7 @@ import type { ContractsFrameParts } from '../../contracts';
 import { StatusBar } from '../status-bar';
 import { TopBar } from '../top-bar';
 import { EditorLayout } from './editor-layout';
+import { edgesLabel } from './edges-label';
 import { ExportHost } from './export-host';
 import { FrameAlerts } from './frame-alerts';
 import { useEditorShortcuts } from './shortcuts';
@@ -102,14 +103,26 @@ export function ContractsBranch(props: ContractsBranchProps) {
     (id: string) => schemas.find((entry) => entry.id === id)?.name,
     [schemas],
   );
+  // FR-5: undo and redo of this view are told to the reader by the screen, which owns the status line
+  const { t: tStep } = useTranslation();
+  const [step, setStep] = useState<{ id: number; text: string } | null>(null);
+  const onStep = useCallback(
+    (kind: 'undo' | 'redo', edgeIds: readonly string[]) => {
+      const edge = edgesLabel(store.getState().schema, edgeIds);
+      const text = tStep(kind === 'undo' ? 'contracts.undone' : 'contracts.redone', { edge });
+      setStep((previous) => ({ id: (previous?.id ?? 0) + 1, text }));
+    },
+    [store, tStep],
+  );
   const renderFrame = (parts: ContractsFrameParts): ReactNode => (
-    <ContractsFrame {...props} parts={parts} />
+    <ContractsFrame {...props} parts={parts} onStep={onStep} />
   );
   return (
     <Suspense
       fallback={
         <ContractsFrame
           {...props}
+          onStep={onStep}
           parts={{
             trail: [],
             level: 'list',
@@ -133,7 +146,10 @@ export function ContractsBranch(props: ContractsBranchProps) {
         onRetry={() => void contracts.retry()}
         onStartOver={contracts.startOver}
         schemaNameOf={schemaNameOf}
-        historyHeld={props.reversalHeld}
+        // one condition for the buttons of the top bar and "Undo" of an announcement
+        historyHeld={() => model.busy || (props.reversalHeld?.() ?? false)}
+        step={step}
+        onStep={onStep}
         renderFrame={renderFrame}
       />
     </Suspense>
@@ -149,7 +165,11 @@ function ContractsFrame({
   parts,
   reversalHeld,
   reversalPending,
-}: ContractsBranchProps & { parts: ContractsFrameParts }) {
+  onStep,
+}: ContractsBranchProps & {
+  parts: ContractsFrameParts;
+  onStep(kind: 'undo' | 'redo', edgeIds: readonly string[]): void;
+}) {
   const { t } = useTranslation();
   const { openSettings } = useAppContext();
   const { project, busy } = model;
@@ -167,16 +187,18 @@ function ContractsFrame({
   const name = entry?.name ?? schemaName;
   const summary = useSummary(selection, parts.trail.length > 0);
 
-  const undo = () => {
+  const take = (kind: 'undo' | 'redo') => {
     const state = store.getState();
     if (busy || reversalHeld?.()) return;
-    if (state.canUndo && scopeIn(state.undoScope, edges)) state.undo();
+    const scope = kind === 'undo' ? state.undoScope : state.redoScope;
+    const can = kind === 'undo' ? state.canUndo : state.canRedo;
+    // `edges` in the scope is for the compiler: `scopeIn` is true only for a step of the contracts
+    if (!can || scope === null || !scopeIn(scope, edges) || !('edges' in scope)) return;
+    state[kind]();
+    onStep(kind, scope.edges);
   };
-  const redo = () => {
-    const state = store.getState();
-    if (busy || reversalHeld?.()) return;
-    if (state.canRedo && scopeIn(state.redoScope, edges)) state.redo();
-  };
+  const undo = () => take('undo');
+  const redo = () => take('redo');
   const save = () => void persistence.save();
   // the sheet's keys (zoom, select all) are not here: they are left to the system
   useEditorShortcuts({ undo, redo, save });

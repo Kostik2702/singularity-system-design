@@ -29,8 +29,9 @@ async function openThree() {
 const bodyRows = () => screen.getAllByRole('row').slice(1);
 const nameOf = (row: HTMLElement) =>
   (within(row).getByRole('textbox', { name: 'Field' }) as HTMLInputElement).value;
+// SSD-808, G-11: на краю кнопка не `disabled`, а `aria-disabled` - фокус остаётся на ней
 const enabled = (row: HTMLElement, name: string) =>
-  (within(row).getByRole('button', { name }) as HTMLButtonElement).disabled === false;
+  within(row).getByRole('button', { name }).getAttribute('aria-disabled') !== 'true';
 
 describe('блок полей: строки после перестановки и удаления', () => {
   it('кнопки порядка строки следуют её месту: первая без «Выше», последняя без «Ниже»', async () => {

@@ -67,12 +67,22 @@ export function useEditActions(
     if (slice.queue === null || contracts.kind !== 'ready') return 0;
     return sizeIn(queueMessages(schema, contracts.doc, slice.queue.id), edgeId, contractId);
   };
-  const undo = (): AnnouncementAction => ({
-    label: t('undo'),
-    run: () => {
-      if (!historyHeld?.()) state().undo();
-    },
-  });
+  // Названный объявлением шаг - последний, пока обе отметки документа те же, что сразу после действия (SSD-808, G-8).
+  // `historyHeld` спрашивается у последней фиксации, а не у отрисовки, где было само действие.
+  const undo = (restores?: AnnouncementAction['restores']): AnnouncementAction => {
+    const { contractsRev, schemaRev } = state();
+    const stands = () => state().contractsRev === contractsRev && state().schemaRev === schemaRev;
+    return {
+      label: t('undo'),
+      stands,
+      ...(restores === undefined ? {} : { restores }),
+      run: () => {
+        if (!stands() || latest.current.historyHeld?.()) return false;
+        state().undo();
+        return true;
+      },
+    };
+  };
   const announceMerged = (grew: number) => announce(t('queue.merged', { count: grew }), undo());
 
   /** Команда над сообщением очереди; рост группы - слияние (SSD-532). */
@@ -114,6 +124,7 @@ export function useEditActions(
     t,
     setJoinedId,
     slice,
+    historyHeld,
   };
   const latest = useRef(api);
   useLayoutEffect(() => {
@@ -230,7 +241,7 @@ export function useEditActions(
     },
     remove(edge, contractId) {
       if (!run({ type: 'removeContract', edgeId: edge.id, contractId })) return false;
-      announce(t('announce.deleted'), undo());
+      announce(t('announce.deleted'), undo({ edgeId: edge.id, contractId }));
       return true;
     },
     move(edge, contractId, to) {

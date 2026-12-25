@@ -26,6 +26,7 @@ import { warningText } from './detail-model';
 import { registerDraftFlusher } from './draft-flush';
 import { useEditCommands, useEditGet, useEditSelect, type EditCommandsCtx } from './edit-context';
 import { getAt, isJsonText, partsAt, pathKey, str, type Raw } from './edit-support';
+import { removeAndFocus } from './focus';
 import { sameValue } from './same-value';
 import type { T } from './use-t';
 
@@ -345,6 +346,8 @@ const PickFieldView = memoByValue(function PickFieldView({
         options={[...options]}
         value={value}
         {...firstProps(first)}
+        // фокус приходит на список и после «Удалить» (SSD-808): зажатый Enter не должен его раскрывать
+        onKeyDown={noEnterRepeat}
         onValueChange={(v) => commands.set(path, v)}
       />
       <WarningNotices warnings={warnings} t={commands.t} />
@@ -438,9 +441,15 @@ function partRows(root: unknown, path: ContractPath) {
   return parts.map((part, i) => ({ part, at: addresses[i]!, key: keys[i]! }));
 }
 
-function removeRow(commands: EditCommandsCtx, path: ContractPath, at: PartAddress): void {
+function removeRow(
+  commands: EditCommandsCtx,
+  path: ContractPath,
+  at: PartAddress,
+  place: number,
+  button: Element,
+): void {
   settleDrafts();
-  commands.removePart(path, at);
+  removeAndFocus(button, place, () => commands.removePart(path, at));
 }
 
 function moveRow(commands: EditCommandsCtx, path: ContractPath, at: PartAddress, to: number): void {
@@ -450,13 +459,19 @@ function moveRow(commands: EditCommandsCtx, path: ContractPath, at: PartAddress,
 
 /**
  * Зажатый Enter нажимает кнопку на каждом автоповторе. Кнопка «Удалить» может пережить удаление (следующая часть с тем
- * же id занимает ключ строки), поэтому автоповтор на ней ничего не делает: одно нажатие - не больше одной строки.
+ * же id занимает ключ строки), поэтому автоповтор на ней ничего не делает: одно нажатие - не больше одной строки. То же
+ * у «Добавить»: после удаления последней части фокус переходит на неё (SSD-808).
  */
 function noEnterRepeat(event: KeyboardEvent): void {
   if (event.repeat && event.key === 'Enter') event.preventDefault();
 }
 
-/** Кнопки порядка части: вверх, вниз (FR-40, Should). */
+const AT_EDGE = 'aria-disabled:cursor-not-allowed aria-disabled:opacity-50';
+
+/**
+ * Кнопки порядка части: вверх, вниз (FR-40, Should). На краю не `disabled`, а `aria-disabled`: часть, дошедшая до
+ * края, оставляет фокус на своей кнопке (SSD-808, G-5).
+ */
 function MoveButtons({
   index,
   total,
@@ -474,16 +489,21 @@ function MoveButtons({
         icon="chevron-down"
         size={24}
         aria-label={t('moveUp')}
-        className="rotate-180"
-        disabled={index <= 0}
-        onClick={() => onMove(index - 1)}
+        className={`rotate-180 ${AT_EDGE}`}
+        aria-disabled={index <= 0 || undefined}
+        onClick={() => {
+          if (index > 0) onMove(index - 1);
+        }}
       />
       <IconButton
         icon="chevron-down"
         size={24}
         aria-label={t('moveDown')}
-        disabled={index >= total - 1}
-        onClick={() => onMove(index + 1)}
+        className={AT_EDGE}
+        aria-disabled={index >= total - 1 || undefined}
+        onClick={() => {
+          if (index < total - 1) onMove(index + 1);
+        }}
       />
     </>
   );
@@ -608,7 +628,7 @@ const ActionsCell = memoByValue(function ActionsCell({
         size={24}
         aria-label={t('field.delete', { name })}
         onKeyDown={noEnterRepeat}
-        onClick={() => removeRow(commands, path, at)}
+        onClick={(e) => removeRow(commands, path, at, index, e.currentTarget)}
       />
     </div>
   );
@@ -716,6 +736,8 @@ const FieldBlockView = memoByValue(function FieldBlockView({
           size="xs"
           variant="quiet"
           aria-label={`${t('field.add')}: ${label}`}
+          data-add
+          onKeyDown={noEnterRepeat}
           onClick={() => {
             const id = newId(ID_PREFIX.part);
             pendingFocus.current = id;
@@ -797,7 +819,7 @@ export function PartCards({
               size={24}
               aria-label={`${t(deleteKey)}: ${t(titleKey, { n: i + 1 })}`}
               onKeyDown={noEnterRepeat}
-              onClick={() => removeRow(commands, path, at)}
+              onClick={(e) => removeRow(commands, path, at, i, e.currentTarget)}
             />
           </div>
           {children((key) => [...path, partStep(at), key])}
@@ -807,6 +829,8 @@ export function PartCards({
         <Button
           size="xs"
           variant="quiet"
+          data-add
+          onKeyDown={noEnterRepeat}
           onClick={() => commands.addPart(path, make(partsAt(current().raw, path)))}
         >
           <Icon name="plus" size="xs" />

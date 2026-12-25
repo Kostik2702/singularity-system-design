@@ -180,18 +180,20 @@ export function ContractRow({
           <IconButton
             icon="chevron-down"
             size={24}
-            className="rotate-180"
+            className="rotate-180 aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
             aria-label={t('moveUp')}
             aria-describedby={titleId}
-            disabled={actions.onUp === undefined}
+            // не `disabled`: кнопка строки, дошедшей до края, оставляет фокус на себе (SSD-808, G-5)
+            aria-disabled={actions.onUp === undefined || undefined}
             onClick={actions.onUp}
           />
           <IconButton
             icon="chevron-down"
             size={24}
+            className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
             aria-label={t('moveDown')}
             aria-describedby={titleId}
-            disabled={actions.onDown === undefined}
+            aria-disabled={actions.onDown === undefined || undefined}
             onClick={actions.onDown}
           />
           {actions.onDuplicate === undefined ? null : (
