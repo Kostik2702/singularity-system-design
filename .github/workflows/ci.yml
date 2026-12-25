@@ -190,7 +190,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential curl wget file libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf xdg-utils dbus
+          sudo apt-get install -y build-essential curl wget file libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf xdg-utils dbus xvfb openbox wmctrl
 
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
@@ -234,3 +234,32 @@ jobs:
       - name: Tests
         if: runner.os != 'Linux'
         run: cargo test --manifest-path src-tauri/Cargo.toml
+
+      # The window of a debug build, its real page process killed (SSD-854): does the engine report the fall, is
+      # the page loaded again and can the window be closed. macOS has no step: tauri loads a fallen page again
+      # itself. The build loads devUrl, which the script serves, so no frontend is needed.
+      - name: Build the app for the window check
+        if: runner.os != 'macOS'
+        run: cargo build --manifest-path src-tauri/Cargo.toml
+
+      # A session bus as for the tests, a virtual X server; the script starts the window manager itself.
+      - name: Window check
+        if: runner.os == 'Linux'
+        timeout-minutes: 3
+        run: |
+          dpkg-query -W -f='${Package} ${Version}\n' libwebkit2gtk-4.1-0
+          dbus-run-session -- xvfb-run -a -s '-screen 0 1280x1024x24' node tests/window/page-crash.mjs src-tauri/target/debug/singularity-system-design
+
+      - name: WebView2 runtime
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $client = 'Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+          $keys = "HKLM:\SOFTWARE\WOW6432Node\$client", "HKCU:\Software\$client"
+          $version = (Get-ItemProperty $keys -ErrorAction SilentlyContinue).pv
+          if ($version) { "WebView2 Runtime: $version" } else { 'WebView2 Runtime: not found' }
+
+      - name: Window check
+        if: runner.os == 'Windows'
+        timeout-minutes: 3
+        run: node tests/window/page-crash.mjs src-tauri/target/debug/singularity-system-design.exe
