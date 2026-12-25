@@ -77,7 +77,10 @@ function NameEditor({
   const { t } = useTranslation();
   const [value, setValue] = useState(initial);
   const [invalid, setInvalid] = useState(false);
-  const [pending, setPending] = useState(false);
+  // The names as they were on submit, null while nothing is being written: the list gets the new schema
+  // before the write answers, and the field must not report it as a duplicate of itself.
+  const [sentNames, setSentNames] = useState<readonly string[] | null>(null);
+  const pending = sentNames !== null;
   const ref = useRef<HTMLInputElement>(null);
   const errorId = useId();
   const duplicateId = useId();
@@ -87,7 +90,8 @@ function NameEditor({
   const wasPending = useRef(false);
 
   const duplicate =
-    value.trim() !== '' && otherNames.some((other) => nameKey(other) === nameKey(value));
+    value.trim() !== '' &&
+    (sentNames ?? otherNames).some((other) => nameKey(other) === nameKey(value));
 
   useEffect(() => {
     ref.current?.focus();
@@ -120,14 +124,14 @@ function NameEditor({
     // A disabled field that still holds the focus is blurred later, by whatever takes the focus (a dialog
     // opened by the write), in the middle of a React commit; blur it here, in the handler, where it is safe.
     ref.current?.blur();
-    setPending(true);
+    setSentNames(otherNames);
     const ok = await onSubmit(name).catch(() => false);
     if (ok) {
       closed.current = true;
       return;
     }
     running.current = false;
-    setPending(false);
+    setSentNames(null);
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {

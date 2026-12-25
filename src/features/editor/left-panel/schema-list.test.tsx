@@ -767,3 +767,41 @@ describe('SchemaList: придержка первой схемы (SSD-870)', () 
     expect(holders()).toBe(0);
   });
 });
+
+describe('SchemaList: повтор названия, пока идёт запись (SSD-882)', () => {
+  const WARNING = 'Схема с таким названием уже есть.';
+
+  /** «+», «Платежи», Enter; до ответа записи в списке появляется схема с тем же названием. */
+  async function sendWhileNameAppears() {
+    const write = deferred();
+    const props = {
+      activeId: 'sch_a',
+      onSelect: vi.fn(),
+      onCreate: vi.fn(() => write.promise),
+      onRename: vi.fn(() => true),
+      onDelete: vi.fn(),
+    };
+    const { rerender } = render(<SchemaList schemas={SCHEMAS} {...props} />);
+    await userEvent.click(screen.getByTestId('create-schema'));
+    await userEvent.keyboard('Платежи{Enter}');
+    rerender(<SchemaList schemas={[...SCHEMAS, entry('sch_new', 'Платежи')]} {...props} />);
+    expect(screen.getByRole<HTMLInputElement>('textbox').disabled).toBe(true);
+    expect(screen.getAllByTestId('schema-item')).toHaveLength(4);
+    return write;
+  }
+
+  it('новая схема уже в списке, запись не ответила: предупреждения нет', async () => {
+    const write = await sendWhileNameAppears();
+    expect(screen.queryByText(WARNING)).toBeNull();
+    expect(screen.getByRole('textbox').getAttribute('aria-describedby')).toBeNull();
+    await act(async () => write.resolve(true));
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  it('после отказа записи предупреждение снова отвечает нынешнему списку', async () => {
+    const write = await sendWhileNameAppears();
+    await act(async () => write.resolve(false));
+    expect(screen.getByRole<HTMLInputElement>('textbox').disabled).toBe(false);
+    expect(screen.getByRole('status').textContent).toBe(WARNING);
+  });
+});
