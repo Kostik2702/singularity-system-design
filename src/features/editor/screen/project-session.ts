@@ -15,6 +15,7 @@ import {
   trackProjectWrite,
   type Project,
   type ProjectError,
+  type ProjectResult,
 } from '../../../storage/projects';
 import type { UnsavedWork } from '../../app-context';
 import { ProjectOpError, type Notice } from './errors';
@@ -285,7 +286,9 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
           throw Object.assign(new ProjectOpError(result.error), {
             schemaWritten: result.error.schemaWritten === true,
             schemaMoved: result.error.schemaMoved === true,
+            schemaLost: result.error.schemaLost === true,
           });
+        return result.restored?.includes(schema.id) ? { schemaReturned: true } : undefined;
       });
 
   /**
@@ -360,6 +363,16 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
       getAutosave: () => !discarded.has(key) && callbacks.getAutosave(),
     });
     return { key, schemaId: schema.id, store, persistence, contracts: parts.contracts };
+  };
+
+  /**
+   * A create, rename or remove wrote `project.json` and may have brought the record of the open schema back: its loaded
+   * contracts go beside it at once (FR-25, G-41). False: they are still not written, or the schema waits for a write.
+   */
+  const bringContracts = async (result: ProjectResult<unknown>): Promise<boolean> => {
+    const current = state.session;
+    if (!result.ok || current === null || !result.restored?.includes(current.schemaId)) return true;
+    return discarded.has(current.key) || current.persistence.bringContracts();
   };
 
   const install = (next: Session | null) => {
@@ -746,7 +759,8 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
             // the new schema replaces the open one: not under a pressed pointer
             await pointerHeld;
             if (!result.ok) return failOperation('create', result.error);
-            install(makeSession(result.value.schema));
+            // the schema is made but the open one stays when its contracts were not written: they are only in memory
+            if (await bringContracts(result)) install(makeSession(result.value.schema));
             return { ok: true };
           },
           { postpones: true },
@@ -759,7 +773,9 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
             (current) => renameSchema(storage, current, id, name),
             (value) => value,
           );
-          return result.ok ? { ok: true } : failOperation('rename', result.error);
+          if (!result.ok) return failOperation('rename', result.error);
+          await bringContracts(result);
+          return { ok: true };
         }, true),
       ),
     remove: async (id) =>
@@ -772,6 +788,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
             (value) => value,
           );
           if (!result.ok) return failOperation('delete', result.error);
+          await bringContracts(result);
           // the awaited first schema counts as open: its neighbour takes its place
           if (state.session?.schemaId !== id && !(state.loading && id === firstId))
             return { ok: true };

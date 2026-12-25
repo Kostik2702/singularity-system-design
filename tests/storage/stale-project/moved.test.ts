@@ -930,17 +930,19 @@ describe('G-57 the entry of X is gone by the second read: its file says what fol
   );
 
   it.each([
-    ['written', CONTRACTS, '/edit'],
-    ['started over', START_OVER, undefined],
+    // SSD-798, G-26: written once more beside the schema that is gone, and the answer says so
+    ['written', CONTRACTS, '/edit', { ok: true, lost: true, value: { aside: null } }],
+    [
+      'started over',
+      START_OVER,
+      undefined,
+      { ok: false, error: { code: 'schema_not_found', schemaLost: true }, written: false },
+    ],
   ] as const)(
-    'the contracts are %s and lie there, the schema file is gone: refused, they stay',
-    async (_label, act, path) => {
+    'the contracts are %s and lie there, the schema file is gone: they stay, the entry does not come back',
+    async (_label, act, path, answer) => {
       const { w, one, theirs } = await losing('the first pass', (world_, at) => world_.remove(at));
-      expect(await act(one)).toMatchObject({
-        ok: false,
-        error: { code: 'schema_not_found' },
-        written: false,
-      });
+      expect(await act(one)).toMatchObject(answer);
       expect(await w.snap()).toEqual(theirs());
       const doc = JSON.parse(await w.get(XC));
       expect([doc.schemaId, doc.edges.e_1?.[0].path]).toEqual([X.id, path]);

@@ -9,12 +9,13 @@ import {
   SCHEMA_EXTENSION,
   asideName,
   contractsFileOf,
-  holdsContractsOf,
   isAsideTailKey,
   isReservedContractsName,
+  namesSchema,
   pathKey,
   ownerOfCandidate,
   removeIfOwnedBy,
+  stillHolds,
 } from './contracts-sweep';
 import type { SchemaOwner } from './contracts-sweep';
 import { locate } from './schema-path';
@@ -29,12 +30,14 @@ export { contractsFileOf, isReservedContractsName };
  * copy. `ours` with `file` (the contracts file, relative to the project folder, that was read or written last): a write
  * to another path reads what lies there first. Without `file` no read is made. `unsure`: a write was refused and what
  * lies there may be another's by now, so it is read by the rules of a write that moved to another path (G-39).
+ * With `untouched` (FR-3) the window has no edits of the contracts of its own: a file of this schema that says the same
+ * is not written again, one that says otherwise is copied first.
  */
 export type ContractsBase =
   | { kind: 'ours'; file?: string }
   | { kind: 'absent' }
   | { kind: 'leftover'; ownerId: string }
-  | { kind: 'unsure' };
+  | { kind: 'unsure'; untouched?: true };
 
 export type ContractsLoad =
   | { kind: 'ours'; doc: ContractsFile }
@@ -178,8 +181,9 @@ const lostBy = (error: ProjectError): ProjectError => ({ ...error, schemaLost: t
 /**
  * Whether the schema file `file` lets contracts of the schema be written: by one read of it, as a save of the schema
  * would be accepted, so that no half of a linked step lands on disk. The refusals: `io` (not read), `schema_mismatch`
- * (the file holds another schema, `schemaId`), `newer_version`, and `schema_not_found` when there is no file and the
- * entry is gone from `project.json` (`gone`). With `gone` both of the latter carry `schemaLost`. `read`: what the file
+ * (the file holds another schema, `schemaId`), `newer_version`, and `schema_not_found` when the entry is gone from
+ * `project.json` (`gone`) and there is no file, or one that does not say whose it is (G-29). With `gone` this and
+ * `schema_mismatch` carry `schemaLost`. `read`: what the file
  * said, when it was asked already, so that it is read once.
  */
 async function checkSchemaFile(
@@ -200,7 +204,7 @@ async function checkSchemaFile(
     };
     return fail(gone ? lostBy(refusal) : refusal);
   }
-  if (gone && owner.value.kind === 'absent')
+  if (gone && (owner.value.kind === 'absent' || owner.value.kind === 'unknown'))
     return fail(lostBy({ code: 'schema_not_found', path: project.dir, schemaId }));
   return ok(undefined);
 }
@@ -211,14 +215,16 @@ async function checkSchemaFile(
  * gives to other schemas are refused. A schema that has no entry there keeps the file of memory. The schema file is
  * asked last, with or without `project.json` (`checkSchemaFile`). The project in memory is not changed here (`writeManifest` merges it). A `project.json` that
  * cannot be read or parsed is refused (`manifest_unreadable`), as `writeManifest` does: this is the place before C
- * and its copy are written.
+ * and its copy are written. `besideOwn`: a schema that is gone together with its file, while its contracts file lies at
+ * the path, is not refused but answered with `unrecorded` (G-26).
  */
 async function placeWithDiskEntries(
   adapter: StorageAdapter,
   project: Project,
   schemaId: string,
   inMemory: Place,
-): Promise<ProjectResult<WritePlace>> {
+  besideOwn = false,
+): Promise<ProjectResult<WritePlace & { unrecorded?: true }>> {
   const onDisk = await readManifestOnDisk(adapter, project.dir);
   if (!onDisk.ok) return onDisk;
   const mine = project.manifest.schemas.find((e) => e.id === schemaId)!;
@@ -255,16 +261,40 @@ async function placeWithDiskEntries(
       ? fail(lostBy(place.error))
       : place;
   }
-  const checked = await checkSchemaFile(adapter, project, schemaId, schemaFile, gone, owner);
-  if (!checked.ok) return checked;
-  return ok({
+  const found: WritePlace = {
     ...place.value,
     schemaFile,
     schemas: [...disk.schemas, ...project.manifest.schemas],
     live,
     manifestOnDisk: true,
     seen: entry !== undefined,
-  });
+  };
+  if (besideOwn && owner?.ok === true && owner.value.kind === 'absent') {
+    const beside = await holdsOwnContracts(adapter, found.path, schemaId);
+    if (!beside.ok) return beside;
+    if (beside.value) return ok({ ...found, unrecorded: true });
+  }
+  const checked = await checkSchemaFile(adapter, project, schemaId, schemaFile, gone, owner);
+  if (!checked.ok) return checked;
+  return ok(found);
+}
+
+/**
+ * Whether the contracts of the schema lie at `path`: a file that parses and names it. A file of a newer version that
+ * names it is refused (`newer_version`, С-09).
+ */
+async function holdsOwnContracts(
+  adapter: StorageAdapter,
+  path: string,
+  schemaId: string,
+): Promise<ProjectResult<boolean>> {
+  const read = await readFileIfPresent(adapter, path);
+  if (!read.ok) return read;
+  if (read.value === null) return ok(false);
+  const parsed = parseContractsFile(read.value.text);
+  if (parsed.ok) return ok(parsed.data.schemaId === schemaId);
+  const newer = newerVersion(parsed, path);
+  return newer !== null && namesSchema(read.value.bytes, schemaId) ? fail(newer) : ok(false);
 }
 
 /**
@@ -429,7 +459,7 @@ async function writeAside(
  * After a write of C: `updatedAt` of the schema's entry and of the project, as `saveSchema` does. When
  * `project.json` has given the path of the schema to another by now, the file just written is removed and the call is
  * refused (`contracts_path_conflict`, `schemaLost`). An entry that is gone comes back only while the file just written
- * still lies there (`holdsContractsOf`, FR-21); else it is `onMoved`, as for a path that changed. `written`: whether C
+ * (`text`) still lies there (`stillHolds`, FR-21); else it is `onMoved`, as for a path that changed. `written`: whether C
  * still lies on disk after a failure; false for both of the latter.
  */
 async function stampSchema(
@@ -437,6 +467,7 @@ async function stampSchema(
   project: Project,
   schemaId: string,
   place: WritePlace,
+  text: string,
   options: ClockOptions | undefined,
   onMoved: Moved,
 ): Promise<{ stamped: ProjectResult<Project>; written: boolean }> {
@@ -455,7 +486,7 @@ async function stampSchema(
         return onMoved(wrote);
       },
       seen: place.seen,
-      stillThere: () => holdsContractsOf(adapter, place.path, schemaId),
+      stillThere: () => stillHolds(adapter, place.path, text),
     },
     onTaken: async (disk) => {
       written = await removeIfOwnedBy(adapter, place.path, 'schemaId', schemaId);
@@ -521,7 +552,11 @@ const isOtherSchema = (place: WritePlace, ownerId: string, schemaId: string): bo
  * be written by a save of it (`checkSchemaFile`). With base `ours` that names another file than this one, with base
  * `unsure`, and on the repeat with base `ours` (FR-24), what lies here is read: none or a file of this schema is written
  * over, a file of another schema of the project is refused (`schema_mismatch`, no copy), anything else is copied first.
- * On the repeat that refusal holds for every base. With any other base the disk is compared
+ * On the repeat that refusal holds for every base. With `untouched` (FR-3) a file of this schema that differs from `doc`
+ * is copied first, and one that says the same as `doc` is left as it is when `project.json` has the entry: nothing is
+ * written. A schema gone from `project.json` with its file, while its contracts lie at the path, gets `doc` written
+ * there and `project.json` left alone: success with `lost` and the project as it was (G-26). The repeat takes the copy
+ * of the first run for the same bytes (G-44). With any other base the disk is compared
  * with the base before the write: a file that appeared (`absent`), changed owner
  * (`leftover`), or whose owner is back in the project by now or cannot be checked (`isRemnant`) is copied next to the
  * contracts file first (`aside` is the copy's path), and when the copy fails nothing is written and the error is
@@ -545,6 +580,8 @@ export function saveContracts(
   options?: ContractsWriteOptions,
 ): Promise<Saved> {
   let ran = false;
+  // the copy the repeat takes: the one of the first run, else the one of an earlier call
+  let { reuseAside } = options ?? {};
   const write = async (onMoved: Moved): Promise<Saved> => {
     const again = ran;
     ran = true;
@@ -557,9 +594,9 @@ export function saveContracts(
         path: inMemory.value.path,
         schemaId: doc.schemaId,
       });
-    const place = await placeWithDiskEntries(adapter, project, schemaId, inMemory.value);
+    const place = await placeWithDiskEntries(adapter, project, schemaId, inMemory.value, true);
     if (!place.ok) return notWritten(place.error);
-    const { file, path } = place.value;
+    const { file, path, unrecorded } = place.value;
 
     let aside: string | null = null;
     // the contracts were read from, or written to, another file than the one this write goes to
@@ -576,25 +613,49 @@ export function saveContracts(
         if (newer !== null) return notWritten(newer);
         if (doubted && parsed.ok && isOtherSchema(place.value, parsed.data.schemaId, schemaId))
           return notWritten({ code: 'schema_mismatch', path, schemaId: parsed.data.schemaId });
-        const replaced =
+        let replaced =
           parsed.ok &&
           (base.kind === 'ours' || base.kind === 'unsure'
             ? parsed.data.schemaId === schemaId
             : isRemnant(base, parsed.data.schemaId, place.value));
+        if (replaced && parsed.ok && base.kind === 'unsure' && base.untouched) {
+          replaced =
+            (await serializeContractsSliced(parsed.data)) === (await serializeContractsSliced(doc));
+          // it says what the window holds and the record is where it was looked for: nothing to write
+          if (replaced && (place.value.seen || unrecorded)) {
+            const value = { project, aside: null };
+            return unrecorded ? { ok: true, value, lost: true } : { ok: true, value };
+          }
+        }
         if (!replaced) {
-          const copied = await writeAside(adapter, project, file, onDisk.bytes, options);
+          const copied = await writeAside(adapter, project, file, onDisk.bytes, {
+            ...options,
+            reuseAside,
+          });
           if (!copied.ok) return notWritten(copied.error);
           aside = copied.value;
+          reuseAside = copied.value;
         }
       }
     }
 
     // in slices: a large file is not one task of the page (NFR-21б)
-    const written = await attempt(path, async () =>
-      adapter.writeText(path, await serializeContractsSliced(doc)),
-    );
+    let text = '';
+    const written = await attempt(path, async () => {
+      text = await serializeContractsSliced(doc);
+      await adapter.writeText(path, text);
+    });
     if (!written.ok) return notWritten(written.error, aside);
-    const stamp = await stampSchema(adapter, project, schemaId, place.value, options, onMoved);
+    if (unrecorded) return { ok: true, value: { project, aside }, lost: true };
+    const stamp = await stampSchema(
+      adapter,
+      project,
+      schemaId,
+      place.value,
+      text,
+      options,
+      onMoved,
+    );
     return stamp.stamped.ok
       ? { ...stamp.stamped, value: { project: stamp.stamped.value, aside } }
       : { ok: false, error: stamp.stamped.error, written: stamp.written, aside };
@@ -668,9 +729,18 @@ export function setAsideContracts(
     }
 
     const doc = emptyContractsFile(schemaId);
-    const written = await attempt(path, () => adapter.writeText(path, serializeContracts(doc)));
+    const text = serializeContracts(doc);
+    const written = await attempt(path, () => adapter.writeText(path, text));
     if (!written.ok) return notWritten(written.error, aside);
-    const stamp = await stampSchema(adapter, project, schemaId, place.value, options, onMoved);
+    const stamp = await stampSchema(
+      adapter,
+      project,
+      schemaId,
+      place.value,
+      text,
+      options,
+      onMoved,
+    );
     return stamp.stamped.ok
       ? { ...stamp.stamped, value: { project: stamp.stamped.value, aside, doc } }
       : { ok: false, error: stamp.stamped.error, written: stamp.written, aside };

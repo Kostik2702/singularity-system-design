@@ -319,19 +319,24 @@ export async function nextFreeFile(
   }
 }
 
+/** Whether the contracts file of these bytes names the schema, readable as a document or not. */
+export function namesSchema(contracts: Uint8Array, schemaId: string): boolean {
+  return keysOf(contracts).schemaId === schemaId;
+}
+
 /**
- * Whether the contracts of the schema `schemaId` lie at `path`, asked before its entry comes back to `project.json`
- * (FR-21): no file, or one that does not name this schema, is no. A file that is there and cannot be read is taken as
- * its own: it was written a moment ago.
+ * Whether `text`, the contracts file just written, still lies at `path`, asked before the entry of the schema comes back
+ * to `project.json` (FR-21): no file, or one with another content, is no. A file that is there and cannot be read is
+ * taken for the written one: it was written a moment ago.
  */
-export async function holdsContractsOf(
+export async function stillHolds(
   adapter: StorageAdapter,
   path: string,
-  schemaId: string,
+  text: string,
 ): Promise<boolean> {
   const read = await attempt(path, () => adapter.readBytes(path));
   if (!read.ok) return read.error.code !== 'not_found';
-  return keysOf(read.value).schemaId === schemaId;
+  return new TextDecoder().decode(read.value) === text;
 }
 
 /**

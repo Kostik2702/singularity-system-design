@@ -83,8 +83,11 @@ const MANIFESTS: Record<Column | 'future', Record<string, Arrange>> = {
   },
 };
 
-/** `here`: written to x.json; `free`: to the next free name; `half`: to x.json, but project.json refused. */
-type Outcome = 'here' | 'free' | 'half' | readonly string[];
+/**
+ * `here`: written to x.json; `free`: to the next free name; `half`: to x.json, but project.json refused; `beside`: the
+ * contracts alone, without project.json, and the answer says that the schema is gone (SSD-798, G-26).
+ */
+type Outcome = 'here' | 'free' | 'half' | 'beside' | readonly string[];
 const no = (...codes: string[]): readonly string[] => codes;
 type Table = Record<Row, Record<Column, Outcome>>;
 
@@ -125,12 +128,18 @@ const passes: Record<Column, Outcome> = {
   broken: no('manifest_unreadable'),
 };
 const CONTRACTS: Table = {
-  none: { ...passes, lost: no('schema_not_found') },
+  none: { ...passes, lost: 'beside' },
   own: passes,
   foreign: everywhere('schema_mismatch'),
-  unknown: passes,
+  // SSD-798, G-29: no entry comes back to a file that does not say whose it is
+  unknown: { ...passes, lost: no('schema_not_found') },
   newer: everywhere('newer_version'),
   unread: everywhere('io'),
+};
+/** "Start over" has no exception for the contracts that lie there (G-26). */
+const STARTED_OVER: Table = {
+  ...CONTRACTS,
+  none: { ...passes, lost: no('schema_not_found') },
 };
 
 /** The errors of the file itself come first (FR-3). Where FR-15 names two reasons at once, either may be told. */
@@ -189,9 +198,10 @@ const RENAME_NO_RULE = ['a name of the prototype', 'an id that could not be deco
 
 type Answer = {
   ok: boolean;
-  error?: { code: string; schemaWritten?: boolean };
+  error?: { code: string; schemaWritten?: boolean; schemaLost?: boolean };
   written?: boolean;
   aside?: string | null;
+  lost?: boolean;
 };
 interface Op {
   table: Table;
@@ -199,12 +209,12 @@ interface Op {
   /** The file the operation writes beside project.json, for the file of the schema. */
   target: (schema: string) => string;
 }
-const contractsOp = (act: Op['act']): Op => ({ table: CONTRACTS, act, target: () => XC });
+const contractsOp = (table: Table, act: Op['act']): Op => ({ table, act, target: () => XC });
 const OPS: Record<string, Op> = {
   save: { table: SAVE, act: (one) => one.save(X.id, 'edit') as never, target: (file) => file },
   rename: { table: RENAME, act: (one) => one.rename(X.id, 'New') as never, target: (file) => file },
-  contracts: contractsOp((one) => one.contracts(X.id, '/edit') as never),
-  'start over': contractsOp((one) => one.startOver(X.id) as never),
+  contracts: contractsOp(CONTRACTS, (one) => one.contracts(X.id, '/edit') as never),
+  'start over': contractsOp(STARTED_OVER, (one) => one.startOver(X.id) as never),
 };
 
 const isBak = (name: string) => name.endsWith('.bak.json');
@@ -238,6 +248,8 @@ async function cell(op: string, row: Row, file: string, column: Column | 'future
     if (r.ok || !want.includes(r.error!.code)) wrong.push(`wanted ${want.join(' or ')}`);
     if (changed.length > 0) wrong.push(`changed ${changed.join()}`);
     if (r.error?.schemaWritten) wrong.push('schemaWritten');
+    if (r.error?.code === 'schema_not_found' && op !== 'rename' && r.error.schemaLost !== true)
+      wrong.push('no word that the schema is gone');
     if (op !== 'save' && op !== 'rename' && (r.written !== false || r.aside !== null))
       wrong.push(`written ${r.written}, aside ${r.aside}`);
     if (JSON.stringify(await w.inner.list(w.dir)) !== JSON.stringify(folders))
@@ -248,11 +260,14 @@ async function cell(op: string, row: Row, file: string, column: Column | 'future
     const schema = want === 'free' ? TWO : X.file;
     const to = target(schema);
     const files = changed.filter((n) => !isBak(n));
-    const expected = want === 'half' ? [to] : ['project.json', to].sort();
+    const expected = want === 'half' || want === 'beside' ? [to] : ['project.json', to].sort();
     if (JSON.stringify(files) !== JSON.stringify(expected)) wrong.push(`changed ${files.join()}`);
     if (want === 'half') {
       if (r.ok || r.error!.code !== 'manifest_unreadable' || r.error!.schemaWritten !== true)
         wrong.push('wanted manifest_unreadable with schemaWritten');
+    } else if (want === 'beside') {
+      if (!r.ok || r.lost !== true) wrong.push('wanted ok with lost');
+      if ((await w.fileOf(X.id)) !== undefined) wrong.push('the entry came back without x.json');
     } else {
       if (!r.ok) wrong.push(`wanted ok, got ${r.error!.code}`);
       if ((await w.fileOf(X.id)) !== schema) wrong.push(`the entry names ${await w.fileOf(X.id)}`);

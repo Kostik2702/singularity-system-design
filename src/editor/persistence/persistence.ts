@@ -21,8 +21,12 @@ export interface PersistenceOptions {
    * Either may reject with `schemaWritten` / `contractsWritten: true` on the error: the file is on disk, only the
    * stamp of `project.json` failed. With `schemaWritten` there may be `schemaMoved: true`: `project.json` names another
    * file for the schema than the one written.
+   * A schema gone from the project is told as `schemaLost: true`, on the error of either or on the value the contracts
+   * resolve with; a schema whose record the write brought back, as `schemaReturned: true` on the value of `saveSchema`.
+   * The order of a cycle after them: `Writer.start`. `untouched` (only when true): the contracts have no edits of their
+   * own and are written because the record of the schema came back (FR-3).
    */
-  saveContracts: (doc: ContractsFile) => Promise<unknown>;
+  saveContracts: (doc: ContractsFile, untouched?: true) => Promise<unknown>;
   /** Read at the moment of every decision, not once. */
   getAutosave: () => boolean;
 }
@@ -63,6 +67,13 @@ export interface Persistence {
   hasUnsavedChanges(): boolean;
   /** There are no unsaved changes of the contracts and no write of them is running. */
   contractsSettled(): boolean;
+  /**
+   * Another action wrote `project.json` and brought the record of the schema back: the loaded contracts go beside it
+   * at once, by a cycle of their own that neither autosave off nor `hold` stops and that writes no sheet (FR-25,
+   * G-41, K-9). Unsaved edits of the contracts wait for their save. False: the contracts are still not written, or
+   * the schema waits for a write. Never rejects.
+   */
+  bringContracts(): Promise<boolean>;
   /** Calls `listener` after every change of `status` or `lastError`. Returns the unsubscribe function. */
   subscribe(listener: () => void): () => void;
   /** Drops the store subscription, the timer and the listeners. A running write is not cancelled. */
@@ -208,6 +219,18 @@ export function createPersistence(options: PersistenceOptions): Persistence {
     },
     hasUnsavedChanges: isDirty,
     contractsSettled: () => writer.contractsSettled,
+    bringContracts: async () => {
+      while (writer.inFlight !== null) await writer.inFlight;
+      const loaded = store.getState().contracts.kind === 'ready';
+      if (scheduler.disposed || !loaded || !writer.contractsSettled) return true;
+      scheduler.writeContracts();
+      // with the cycle the autosave may have asked for meanwhile
+      await idle();
+      // something is left and it is no edit of the sheet: the save repeats it and puts the schema back (FR-2). Asked
+      // before every write: a sheet edited meanwhile is not written unasked
+      if (holds === 0) await settle(() => !store.getState().schemaDirty);
+      return writer.contractsSettled && !writer.diskStale;
+    },
     subscribe: (listener) => {
       listeners.add(listener);
       return () => {

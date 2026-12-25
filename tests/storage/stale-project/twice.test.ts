@@ -166,6 +166,7 @@ async function trial(op: OpName, gone: boolean, steps: readonly Step[]) {
     ok: boolean;
     error?: { code: string; path: string };
     written?: boolean;
+    lost?: boolean;
   };
   const log = one.st.log.map((c) => ({ op: c.op, path: c.path.slice(w.dir.length + 1) }));
   const after = await w.snap();
@@ -200,8 +201,20 @@ async function trial(op: OpName, gone: boolean, steps: readonly Step[]) {
   if (new Set(files).size !== files.length) wrong.push('two entries of one file');
 
   const mine = entriesIn(after).find((e) => e.id === X.id);
+  const beside = op === 'contracts' && r.ok && r.lost === true;
+  // the program came in between the last look and the write: nothing is read after it, the answer cannot know
+  const unseen =
+    racing.has(contractsFileOf(X.file)) && steps[seen.length - 1]?.when === 'before the write';
+  if (beside && !unseen && mine !== undefined) wrong.push('lost, but the entry is there');
   if (r.ok) {
-    if (mine === undefined) wrong.push('ok, but no entry');
+    // SSD-798, G-26: only the contracts, only with `lost`, and only while x.json is not there
+    if (beside) {
+      if (!unseen && after[X.file] !== undefined) wrong.push('lost, but the schema file is there');
+      if (!(after[contractsFileOf(X.file)] ?? '').includes('/edit'))
+        wrong.push('lost, and the contracts are not there');
+      if (then !== undefined && after['project.json'] !== then['project.json'])
+        wrong.push('lost, but project.json changed');
+    } else if (mine === undefined) wrong.push('ok, but no entry');
     else {
       const schema = after[mine.file];
       const doc = after[contractsFileOf(mine.file)] ?? '';
@@ -232,7 +245,8 @@ async function trial(op: OpName, gone: boolean, steps: readonly Step[]) {
   if (r.ok) {
     // a file this operation wrote and left behind
     for (const f of wrote)
-      if (ofX(after[f]) && !pairOf(mine?.file ?? '').includes(f)) wrong.push(`${f} is left behind`);
+      if (ofX(after[f]) && !pairOf(mine?.file ?? (beside ? X.file : '')).includes(f))
+        wrong.push(`${f} is left behind`);
   } else {
     // a refusal keeps every file of X, but for the one at a path that is another's now
     for (const [f, content] of Object.entries(then ?? {}))

@@ -96,5 +96,5 @@ export function createLazySessionContracts(
     withContracts,
   };
 
-  return { contracts, write: (doc) => withParts((parts) => parts.write(doc)) };
+  return { contracts, write: (...args) => withParts((parts) => parts.write(...args)) };
 }

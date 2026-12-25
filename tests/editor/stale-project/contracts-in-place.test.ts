@@ -192,8 +192,11 @@ describe('S-34 a reversal under the same interference: no half that can be kept'
 });
 
 describe('after a refusal of a repeat nothing at the path is taken for its own, until a write passes', () => {
-  /** What refuses the repeat, and what then lies at the path. */
-  const REFUSALS: [string, (s: Stage) => () => Promise<unknown>][] = [
+  /**
+   * What refuses the repeat, and what then lies at the path. The last two say that X is gone, and one save passes with
+   * the schema (SSD-798, FR-2); the refusal stands only when the file named here, the new place of X, cannot be written.
+   */
+  const REFUSALS: [string, (s: Stage) => () => Promise<unknown>, string?][] = [
     ['schema_mismatch', (s) => replace(s, OF_Z)],
     ['newer_version', (s) => replace(s, NEWER)],
     [
@@ -219,6 +222,7 @@ describe('after a refusal of a repeat nothing at the path is taken for its own, 
         await lose(s);
         await s.w.remove(X.file);
       },
+      X.file,
     ],
     [
       'contracts_path_conflict',
@@ -230,6 +234,7 @@ describe('after a refusal of a repeat nothing at the path is taken for its own, 
           await s.w.edit((all) => [...all, { id: 'sch_y', file: X.file, name: 'x' }]);
         });
       },
+      'schemas/x-2.json',
     ],
   ];
   const THERE: [string, string][] = [
@@ -238,13 +243,23 @@ describe('after a refusal of a repeat nothing at the path is taken for its own, 
     ['of a newer version', NEWER],
   ];
   it.each(
-    REFUSALS.flatMap(([code, act]) => THERE.map(([l, there]) => [code, l, act, there] as const)),
-  )('%s, then a file %s: not a byte of it is lost', async (code, _l, act, there) => {
+    REFUSALS.flatMap(([code, act, place]) =>
+      THERE.map(([l, there]) => [code, l, act, there, place] as const),
+    ),
+  )('%s, then a file %s: not a byte of it is lost', async (code, _l, act, there, place) => {
     const s = await edited();
+    if (place !== undefined) s.st.break('writeText', place);
     s.afterWrite(act(s));
     s.retitle('edited');
     await s.save();
-    expect(s.error()).toMatchObject({ code });
+    expect(s.status()).toBe('error');
+    if (place === undefined) expect(s.error()).toMatchObject({ code });
+    else {
+      // the schema could not be written, its reason is told, and nothing of X is on the disk
+      expect(s.error()).toMatchObject({ code: 'io', path: s.w.path(place) });
+      expect(await s.w.has(XC)).toBe(false);
+      expect(await s.w.fileOf(X.id)).toBeUndefined();
+    }
     s.st.mend();
     s.st.forget();
     // the other program goes on: X is whole again, and another file lies where its contracts were
@@ -274,6 +289,26 @@ describe('after a refusal of a repeat nothing at the path is taken for its own, 
       expect(await s.copies()).toEqual([]);
     }
   });
+
+  it.each(REFUSALS.filter(([, , place]) => place !== undefined))(
+    '%s of the repeat, X is gone: one save puts the schema and its contracts on the disk (S-40)',
+    async (code, act, place) => {
+      const s = await edited();
+      s.afterWrite(act(s));
+      s.retitle('edited');
+      await s.save();
+      expect(s.status()).toBe('saved');
+      expect(await s.w.fileOf(X.id)).toBe(place);
+      expect(JSON.parse(await s.w.get(place!)).id).toBe(X.id);
+      expect(await s.titleOnDisk(place!.replace('.json', '.contracts.json'))).toBe('edited');
+      expect(await s.copies()).toEqual([]);
+      if (code === 'contracts_path_conflict') {
+        expect(await s.w.get(X.file)).toBe(text(schemaOf('sch_y', 'x')));
+        expect(await s.w.has(XC)).toBe(false);
+      }
+      await s.w.healthy();
+    },
+  );
 
   it('the refusals follow one another: the doubt holds through an ordinary one', async () => {
     const s = await edited();

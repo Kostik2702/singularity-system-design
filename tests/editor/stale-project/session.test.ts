@@ -238,7 +238,59 @@ const out = {
   },
 };
 
-describe('S-21, S-38 the reversal of an edge is refused: "Don’t save" lets the user out', () => {
+/** Both files of X as they lie at `file`: the arrow is turned, and the contracts with it; the entry names the file. */
+async function reversedOnDisk(s: Screen, file: string): Promise<void> {
+  expect((await s.w.entries()).find((e) => e.id === X.id)).toMatchObject({ file, name: 'x' });
+  const schema = JSON.parse(await s.w.get(file));
+  expect(schema.id).toBe(X.id);
+  expect(schema.edges[0]).toMatchObject({ from: { node: 'n_2' }, to: { node: 'n_1' } });
+  const doc = JSON.parse(await s.w.get(contractsFileOf(file)));
+  expect(doc.schemaId).toBe(X.id);
+  expect(doc.edges.e_1[0].responsibility).toEqual({ to: 'A' });
+}
+/** The ways out when nothing is unsaved: no question. */
+const quietly = {
+  async leave(s: Screen): Promise<void> {
+    s.session.leave();
+    await until(() => expect(s.onLeave).toHaveBeenCalledTimes(1));
+    expect(s.question()).toBeNull();
+  },
+  async close(s: Screen): Promise<void> {
+    const closing = s.close();
+    await closing.done;
+    expect(s.guard.getState().open).toBe(false);
+    expect(closing.stopped()).toBe(false);
+  },
+};
+
+// SSD-798 replaces the refusal of SSD-789 (FR-2): one save puts the schema and its contracts on the disk
+describe('S-21 the reversal of an edge in a schema that window 2 deleted is saved, and the user can go', () => {
+  const rows: [string, string, (s: Screen) => Promise<unknown>][] = [
+    ['the namesake', 'schemas/x-2.json', (s) => namesake(s.w)],
+    ['window 2 deleted X', X.file, async (s) => ok(await (await s.w.open()).drop(X.id))],
+  ];
+  it.each(
+    rows.flatMap(([l, f, a]) =>
+      (['leave', 'close'] as const).map((way) => [l, way, f, a] as const),
+    ),
+  )('%s, %s', async (_label, way, file, arrange) => {
+    const s = await screen({ autosave: false });
+    const before = await reversed(s, arrange);
+    await s.open().persistence.save();
+    expect(s.status()).toBe('saved');
+    expect(s.open().persistence.lastError).toBeNull();
+    await reversedOnDisk(s, file);
+    const after = await s.w.snap();
+    for (const [name, content] of Object.entries(before))
+      if (name !== 'project.json') expect(after[name], name).toBe(content);
+    expect(await copies(s.w)).toEqual([]);
+    await quietly[way](s);
+    expect(await s.w.snap()).toEqual(after);
+    await s.w.healthy();
+  });
+});
+
+describe('S-38 the reversal of an edge is refused: "Don’t save" lets the user out', () => {
   const lost = (w: World) => w.edit((all) => all.filter((e) => e.id !== X.id));
   const newer = async (s: Screen) => {
     await lost(s.w);
@@ -249,10 +301,7 @@ describe('S-21, S-38 the reversal of an edge is refused: "Don’t save" lets the
     s.st.break('readBytes', X.file);
     s.st.break('readText', X.file);
   };
-  const deleted = async (s: Screen) => ok(await (await s.w.open()).drop(X.id));
   const rows: [string, (s: Screen) => Promise<unknown>][] = [
-    ['S-21 the namesake', (s) => namesake(s.w)],
-    ['S-21 window 2 deleted X', deleted],
     ['S-38 the entry is gone, x.json is of a newer format', newer],
     ['S-38 the entry is gone, x.json cannot be read', unreadable],
   ];
@@ -270,29 +319,31 @@ describe('S-21, S-38 the reversal of an edge is refused: "Don’t save" lets the
 });
 
 const WHEN: ('before' | 'after')[] = ['before', 'after'];
-it('the path is taken while the reversed contracts are being written: "Don’t save" lets the user out', async () => {
+it('the path is taken while the reversed contracts are being written: X is saved beside, Y is whole', async () => {
   for (const when of WHEN) {
     const s = await screen({ autosave: false });
     await reversed(s, async () => {});
-    let manifest = '';
+    let ofY = '';
+    let y = '';
     const act = async () => {
       const two = await s.w.open();
       ok(await two.drop(X.id));
-      ok(await two.create('x'));
-      manifest = await s.w.get('project.json');
+      y = ok(await two.create('x')).schema.id;
+      ofY = await s.w.get(X.file);
     };
     // before the write of the contracts file, or between it and the second read of project.json
     if (when === 'before') s.st.before('writeText', 'schemas/x.contracts.json', 1, act);
     else s.st.before('readText', 'project.json', 2, act);
     await s.open().persistence.save();
-    expect(s.status(), when).toBe('error');
+    expect(s.status(), when).toBe('saved');
+    // nothing of X is left beside the schema of Y
     expect(await s.w.has('schemas/x.contracts.json'), when).toBe(false);
-    expect(await s.w.get('project.json')).toBe(manifest);
-    s.session.leave();
-    await until(() => expect(s.question()).not.toBeNull());
-    expect(s.question()!.linkedHalfSaved ?? false, when).toBe(false);
-    s.session.answerLeave('discard');
-    await until(() => expect(s.onLeave, when).toHaveBeenCalledTimes(1));
+    expect(await s.w.get(X.file), when).toBe(ofY);
+    expect(await s.w.fileOf(y), when).toBe(X.file);
+    await reversedOnDisk(s, 'schemas/x-2.json');
+    expect(await copies(s.w), when).toEqual([]);
+    await quietly.leave(s);
+    await s.w.healthy();
   }
 });
 
@@ -437,24 +488,23 @@ it.each<[string, string]>([
   },
 );
 
-it('Р-24: the refused reversal goes through after it is undone and the sheet is saved', async () => {
+it('Р-24 is gone: the reversal goes through at once, and so do its undo with an edit and the reversal again', async () => {
   const s = await screen({ autosave: false });
   await reversed(s, async () => ok(await (await s.w.open()).drop(X.id)));
   await s.open().persistence.save();
-  expect(s.status()).toBe('error');
+  expect(s.status()).toBe('saved');
+  await reversedOnDisk(s, X.file);
   s.open().store.getState().undo();
   s.mark('edit', 'n_edit');
   await s.open().persistence.save();
   expect(s.status()).toBe('saved');
   expect(await nodesIn(s.w, X.file)).toContain('edit');
+  expect(JSON.parse(await s.w.get(X.file)).edges[0].from).toEqual({ node: 'n_1' });
+  expect(JSON.parse(await s.w.get(XC)).edges.e_1[0].responsibility).toEqual({ from: 'A' });
   s.dispatch({ type: 'reverseEdge', id: 'e_1' });
   await s.open().persistence.save();
   expect(s.status()).toBe('saved');
-  expect(JSON.parse(await s.w.get(X.file)).edges[0]).toMatchObject({
-    from: { node: 'n_2' },
-    to: { node: 'n_1' },
-  });
-  expect(JSON.parse(await s.w.get('schemas/x.contracts.json')).schemaId).toBe(X.id);
+  await reversedOnDisk(s, X.file);
 });
 
 const MX = 'schemas/moved.json';
@@ -642,33 +692,37 @@ describe('S-58 through the session: window 2 deletes X with its files when the f
   });
 
   it.each(['leave', 'close'] as const)(
-    'an edit of the contracts: refused, it stays in the window, the question lets the user out (%s)',
+    'an edit of the contracts: saved at once with the schema, no question (%s)',
     async (way) => {
       const s = await screen({ autosave: false });
       await s.open().contracts.enter();
       retitle(s, 'work');
       inTheMiddle(s, 'after', XC, () => dropX(s));
       await s.open().persistence.save();
-      expect(s.status()).toBe('error');
-      expect(s.open().persistence.contractsSettled()).toBe(false);
-      const { contracts } = s.open().store.getState();
-      expect(JSON.stringify(contracts)).toContain('work');
-      expect(await s.w.places()).toEqual([[Z.id, Z.file]]);
-      const names = await s.w.names();
-      await out[way](s);
-      expect(await s.w.names()).toEqual(names);
+      expect(s.status()).toBe('saved');
+      expect(s.open().persistence.contractsSettled()).toBe(true);
+      expect((await s.w.places()).sort()).toEqual([
+        [X.id, X.file],
+        [Z.id, Z.file],
+      ]);
+      expect(JSON.parse(await s.w.get(X.file)).id).toBe(X.id);
+      expect(JSON.parse(await s.w.get(XC)).edges.e_1[0].title).toBe('work');
+      const after = await s.w.snap();
+      await quietly[way](s);
+      expect(await s.w.snap()).toEqual(after);
+      await s.w.healthy();
     },
   );
 
-  it('an edit of the contracts, then one of the sheet: the next saves put both on the disk', async () => {
+  it('an edit of the contracts, X is taken out, then one of the sheet: both are on the disk', async () => {
     const s = await screen({ autosave: false });
     await s.open().contracts.enter();
     retitle(s, 'work');
     inTheMiddle(s, 'after', XC, () => dropX(s));
     await s.open().persistence.save();
-    expect(s.status()).toBe('error');
+    expect(s.status()).toBe('saved');
+    expect(await s.w.get(XC)).toContain('work');
     s.mark('edit', 'n_edit');
-    await s.open().persistence.save();
     await s.open().persistence.save();
     expect(s.status()).toBe('saved');
     expect(await nodesIn(s.w, X.file)).toContain('edit');
@@ -677,19 +731,23 @@ describe('S-58 through the session: window 2 deletes X with its files when the f
   });
 
   it.each(['leave', 'close'] as const)(
-    'the reversal of an edge: refused, no half of it is on the disk, the question lets the user out (%s)',
+    'the reversal of an edge: both halves are on the disk after one save, no question (%s)',
     async (way) => {
       const s = await screen({ autosave: false });
       await reversed(s, async () => {});
       inTheMiddle(s, 'after', XC, () => dropX(s));
-      for (let i = 0; i < 2; i += 1) {
-        await s.open().persistence.save();
-        expect(s.status()).toBe('error');
-        expect(s.open().persistence.contractsSettled()).toBe(false);
-        expect(await s.w.names()).toEqual(['z.contracts.json', 'z.json']);
-      }
-      expect(await s.w.places()).toEqual([[Z.id, Z.file]]);
-      await out[way](s);
+      await s.open().persistence.save();
+      expect(s.status()).toBe('saved');
+      expect(s.open().persistence.contractsSettled()).toBe(true);
+      expect(await s.w.names()).toEqual([
+        'x.contracts.json',
+        'x.json',
+        'z.contracts.json',
+        'z.json',
+      ]);
+      await reversedOnDisk(s, X.file);
+      await quietly[way](s);
+      await s.w.healthy();
     },
   );
 

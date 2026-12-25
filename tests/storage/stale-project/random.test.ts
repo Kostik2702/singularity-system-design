@@ -139,6 +139,8 @@ function broken(
     name: string;
     /** Another program was there in the middle: `before` is what it left. */
     mid?: boolean;
+    /** SSD-798, G-26: the contracts were written beside a schema that is gone. */
+    lost?: boolean;
   },
   one: Window,
   bases: Map<string, ContractsBase>,
@@ -229,6 +231,16 @@ function broken(
   }
   const mine = now.find((e) => e.id === target);
   if (kind === 'delete') return mine === undefined ? null : 'deleted, but the entry is there';
+  if (kind === 'contracts' && did.lost) {
+    if (mine !== undefined) return 'lost, but the entry is there';
+    if (before['project.json'] !== after['project.json']) return 'lost, but project.json changed';
+    const file = one.fileOf(target!)!;
+    if (after[file] !== undefined) return `lost, but ${file} is there`;
+    const doc = after[contractsFileOf(file)] ?? '';
+    if (keysIn(doc).schemaId !== target || !doc.includes(mark))
+      return 'lost, and the contracts are not there';
+    return null;
+  }
   if (mine === undefined) return `${kind} accepted, but there is no entry`;
   if (kind === 'contracts') {
     const doc = after[contractsFileOf(mine.file)] ?? '';
@@ -300,7 +312,7 @@ async function run(
       else one.st.before('readText', 'project.json', 2, enter);
     }
     let target = id;
-    let r: { ok: boolean };
+    let r: { ok: boolean; lost?: boolean };
     if (kind === 'create') {
       const made = await one.create(a.name);
       if (made.ok) target = made.value.schema.id;
@@ -358,7 +370,7 @@ async function run(
     const wrong = broken(
       before,
       after,
-      { kind, target, ok: r.ok, mark, name: a.name, mid },
+      { kind, target, ok: r.ok, mark, name: a.name, mid, lost: r.ok && r.lost === true },
       one,
       known,
     );
@@ -367,7 +379,10 @@ async function run(
     // refused - the window keeps the root it had (the file is compared above)
     const root = flat({ ...theirs.root, updatedAt: T9 });
     const mine = flat({ ...one.project.manifest });
-    if (r.ok) {
+    if (r.ok && r.lost && kind === 'contracts') {
+      // nothing went to project.json, so the window has nothing new from it
+      if (mine !== held) return `action ${i}, lost ${kind}: the window has ${mine}`;
+    } else if (r.ok) {
       const written = flat((await w.raw()) as Record<string, unknown>);
       if (written !== root) return `action ${i}, ${kind}: the root is ${written}, not ${root}`;
       if (mine !== root) return `action ${i}, ${kind}: the window has ${mine}, not ${root}`;

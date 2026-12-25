@@ -1,0 +1,176 @@
+import { expect, test, type Page } from '@playwright/test';
+import {
+  clickEdge,
+  enterContracts,
+  fileText,
+  openWorld,
+  QUEUE_WORLD,
+} from '../contracts/support/world';
+import { alerts, expectState, filesOf, PROJECT, reopen, tid } from './support';
+
+// SSD-798, S-23 и S-41: открытую схему убирают из проекта снаружи (git, синхронизация), а человек продолжает правку.
+// Ожидания - из сценариев тикета. Стирания файла у тестовой ручки страницы нет, поэтому файл убирают из карты,
+// в которой хранилище страницы держит файлы: карту ловит скрипт, поставленный до загрузки приложения.
+
+test.use({ locale: 'en-US' });
+
+declare global {
+  interface Window {
+    __MAPS__?: Set<Map<unknown, unknown>>;
+  }
+}
+
+const MESSAGE = {
+  id: 'm1',
+  form: 'async',
+  name: 'Order created',
+  channel: 'orders',
+  direction: 'forward',
+};
+const REVERSED = 'Edge from Orders Queue to Order Service';
+const FORWARD = 'Edge from Order Service to Orders Queue';
+const edge = (page: Page) => page.locator('[data-testid=canvas-edge][data-edge-id="e_oq"]');
+const nameField = (page: Page) =>
+  page.getByRole('textbox', { name: 'Message name', exact: true }).first();
+type Paths = { cPath: string; sPath: string };
+
+/** Файл хранилища страницы, каким его видит приложение: снимок обновляет только запись самого приложения. */
+const live = (page: Page, path: string): Promise<boolean> =>
+  page.evaluate((p) => [...window.__MAPS__!].some((map) => map.has(p)), path);
+
+async function takeOut(page: Page, paths: Paths, files: string[]): Promise<void> {
+  const manifest = paths.cPath.replace(/\/schemas\/.*$/, '/project.json');
+  const raw = JSON.parse((await fileText(page, manifest))!) as { schemas: { file: string }[] };
+  expect(raw.schemas.map((s) => paths.sPath.endsWith(s.file))).toContain(true);
+  await page.evaluate(
+    async ([path, text, gone]) => {
+      await window.__SSD_TEST__!.putFile(path, text);
+      for (const map of window.__MAPS__!) for (const file of gone) map.delete(file);
+    },
+    [
+      manifest,
+      JSON.stringify({ ...raw, schemas: raw.schemas.filter((s) => !paths.sPath.endsWith(s.file)) }),
+      files,
+    ] as const,
+  );
+  for (const file of files) expect(await live(page, file)).toBe(false);
+}
+
+/** Контракт связи изменён и сохранён, человек остался в поле имени. */
+async function edited(page: Page): Promise<{ paths: Paths; errors: string[] }> {
+  const errors: string[] = [];
+  page.on('console', (m) => (m.type() === 'error' ? errors.push(m.text()) : undefined));
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(() => {
+    const maps = (window.__MAPS__ = new Set());
+    const set = Map.prototype.set;
+    Map.prototype.set = function (key: unknown, value: unknown) {
+      if (typeof key === 'string' && key.startsWith('/projects')) maps.add(this);
+      return set.call(this, key, value);
+    };
+  });
+  const { cPath } = await openWorld(page, { ...QUEUE_WORLD, contracts: { e_oq: [MESSAGE] } });
+  await clickEdge(page, 'e_oq');
+  await enterContracts(page);
+  await tid(page, 'contract-row').first().locator('[data-row-key]').click();
+  await page.getByRole('button', { name: 'Edit' }).click();
+  await rename(page, 'Order created v2');
+  const paths = { cPath, sPath: cPath.replace(/\.contracts\.json$/, '.json') };
+  await expect.poll(async () => (await fileText(page, cPath)) ?? '').toContain('Order created v2');
+  await expectState(page, 'saved');
+  return { paths, errors };
+}
+async function rename(page: Page, value: string): Promise<void> {
+  await nameField(page).fill(value);
+  await nameField(page).press('Tab');
+}
+async function toSheet(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Back to list' }).click();
+  await page.getByRole('button', { name: 'Back to schema' }).click();
+  await expect(edge(page)).toBeVisible();
+}
+async function moveNode(page: Page): Promise<void> {
+  await tid(page, 'canvas-node').filter({ hasText: 'Order Service' }).click();
+  await page.keyboard.press('ArrowRight');
+}
+const quiet = async (page: Page) => {
+  await expectState(page, 'saved', 10_000);
+  await expect(alerts(page)).toHaveCount(0);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+};
+/** Перезагрузка, проект, контракты связи: в них `name`. */
+async function readAgain(page: Page, name: string, label: string): Promise<void> {
+  await page.reload();
+  await expect(tid(page, 'project-row').filter({ hasText: PROJECT })).toHaveCount(1);
+  await reopen(page);
+  await expect(edge(page)).toHaveAttribute('aria-label', label);
+  await clickEdge(page, 'e_oq');
+  await enterContracts(page);
+  await expect(tid(page, 'contract-row')).toHaveCount(1);
+  await expect(tid(page, 'contract-row')).toContainText(name);
+}
+
+for (const { act, from, direction, name, label } of [
+  {
+    act: 'правит поле контракта',
+    from: 'n_o',
+    direction: 'forward',
+    name: 'Order created v3',
+    label: FORWARD,
+  },
+  {
+    act: 'разворачивает связь',
+    from: 'n_q',
+    direction: 'backward',
+    name: 'Order created v2',
+    label: REVERSED,
+  },
+  {
+    act: 'двигает узел',
+    from: 'n_o',
+    direction: 'forward',
+    name: 'Order created v2',
+    label: FORWARD,
+  },
+]) {
+  test(`S-23: схему убрали вместе с файлами, человек ${act}: схема и контракты на диске`, async ({
+    page,
+  }) => {
+    const { paths, errors } = await edited(page);
+    const { place } = await filesOf(page, paths);
+    if (act !== 'правит поле контракта') await toSheet(page);
+    await takeOut(page, paths, [paths.sPath, paths.cPath]);
+    if (act === 'правит поле контракта') await rename(page, 'Order created v3');
+    else if (act === 'двигает узел') await moveNode(page);
+    else {
+      await clickEdge(page, 'e_oq');
+      await tid(page, 'inspector-reverse').click();
+    }
+    await expect.poll(() => live(page, paths.cPath), { timeout: 10_000 }).toBe(true);
+    await quiet(page);
+    const files = await filesOf(page, paths);
+    expect(files).toMatchObject({ from, direction, names: [name] });
+    if (act === 'двигает узел') expect(files.place!.x).toBeGreaterThan(place!.x);
+    else expect(files.place).toEqual(place);
+    await readAgain(page, name, label);
+    expect(errors).toEqual([]);
+  });
+}
+
+test('S-41: убрали запись и контракты, файл схемы на месте: узел двинули, контракты вернулись', async ({
+  page,
+}) => {
+  const { paths, errors } = await edited(page);
+  const { place } = await filesOf(page, paths);
+  await toSheet(page);
+  await takeOut(page, paths, [paths.cPath]);
+  expect(await live(page, paths.sPath)).toBe(true);
+  await moveNode(page);
+  await expect.poll(() => live(page, paths.cPath), { timeout: 10_000 }).toBe(true);
+  await quiet(page);
+  const files = await filesOf(page, paths);
+  expect(files).toMatchObject({ from: 'n_o', names: ['Order created v2'] });
+  expect(files.place!.x).toBeGreaterThan(place!.x);
+  await readAgain(page, 'Order created v2', FORWARD);
+  expect(errors).toEqual([]);
+});

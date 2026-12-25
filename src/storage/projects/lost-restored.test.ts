@@ -575,3 +575,84 @@ describe('base `unsure` (G-39)', () => {
     expect(await copies(w)).toHaveLength(1);
   });
 });
+
+describe('SSD-798: the contracts of a schema that comes back', () => {
+  const UNTOUCHED: ContractsBase = { kind: 'unsure', untouched: true };
+  const newer = (schemaId: string) => JSON.stringify({ ...docOf(schemaId), formatVersion: 99 });
+  const bytes = async ({ storage }: World) => storage.inner.readText(C);
+  const baks = async ({ storage }: World) =>
+    (await storage.inner.list(SCHEMAS)).filter((e) => e.name.endsWith('.bak.json'));
+  const save = (w: World, base: ContractsBase, doc = docOf(w.x.id)) =>
+    saveContracts(w.storage, w.project, w.x.id, doc, base);
+
+  it('untouched: an equal file is not written, and project.json neither', async () => {
+    const w = await world();
+    const loose = JSON.stringify(docOf(w.x.id));
+    await w.storage.inner.writeText(C, loose);
+    w.storage.log.length = 0;
+    expect(await save(w, UNTOUCHED)).toMatchObject({ ok: true, value: { aside: null } });
+    expect(w.storage.log.filter((c) => c.op.startsWith('write'))).toEqual([]);
+    expect(await bytes(w)).toBe(loose);
+  });
+
+  it('untouched: a differing file of its own is copied first', async () => {
+    const w = await world();
+    const theirs = serializeContracts(docOf(w.x.id, '/theirs'));
+    await w.storage.inner.writeText(C, theirs);
+    const result = await save(w, UNTOUCHED);
+    expect(result.ok && result.value.aside).not.toBeNull();
+    expect(await w.storage.inner.readText((result.ok && result.value.aside) as string)).toBe(
+      theirs,
+    );
+    expect(await bytes(w)).toBe(serializeContracts(docOf(w.x.id)));
+  });
+
+  it('untouched: a file of a newer version stays', async () => {
+    const w = await world();
+    await w.storage.inner.writeText(C, newer(w.x.id));
+    expect(await save(w, UNTOUCHED)).toMatchObject({ error: { code: 'newer_version' } });
+    expect(await bytes(w)).toBe(newer(w.x.id));
+    expect(await baks(w)).toEqual([]);
+  });
+
+  it('G-26: a newer file of X beside an absent x.json is refused without the sign', async () => {
+    const w = await world();
+    await dropEntry(w);
+    await w.storage.inner.remove(X_FILE);
+    await w.storage.inner.writeText(C, newer(w.x.id));
+    const result = await save(w, OURS);
+    expect(result).toMatchObject({ ok: false, error: { code: 'newer_version' }, written: false });
+    expect(!result.ok && result.error.schemaLost).toBeUndefined();
+  });
+
+  it('G-29: x.json that does not say whose it is is a lost schema, and stays', async () => {
+    const w = await world();
+    await dropEntry(w);
+    await w.storage.inner.writeText(X_FILE, '<<<<<<< HEAD');
+    expect(await save(w, OURS)).toMatchObject({
+      ok: false,
+      error: { code: 'schema_not_found', schemaLost: true },
+    });
+    expect(await ids(w)).not.toContain(w.x.id);
+  });
+
+  it('G-42: an earlier file of X put where the written one lay is written again', async () => {
+    const w = await world();
+    await dropEntry(w);
+    const earlier = await bytes(w);
+    afterContracts(w, () => w.storage.inner.writeText(C, earlier));
+    const doc = docOf(w.x.id, '/new');
+    expect(await save(w, OURS, doc)).toMatchObject({ ok: true });
+    expect(await bytes(w)).toBe(serializeContracts(doc));
+  });
+
+  it('G-44: the repeat takes the copy of the first run for the same bytes', async () => {
+    const w = await world();
+    await dropEntry(w);
+    await w.storage.inner.writeText(C, 'not json');
+    afterContracts(w, () => w.storage.inner.writeText(C, 'not json'));
+    const result = await save(w, { kind: 'absent' });
+    expect(result).toMatchObject({ ok: true });
+    expect((await baks(w)).length).toBe(1);
+  });
+});

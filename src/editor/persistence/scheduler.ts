@@ -19,6 +19,8 @@ export interface Scheduler {
   begin(): void;
   /** The schema changed: restarts the quiet period. */
   schemaChanged(): void;
+  /** One cycle of the contracts alone (`Writer.start`), whatever autosave says. Call only while no write runs. */
+  writeContracts(): void;
   /**
    * Waits for the running write and keeps writing while `mayStart()` allows; stops at the first
    * failure. After `detach()` nothing is started, unless `afterDetach` (the final flush of `close()`).
@@ -35,6 +37,8 @@ export function createScheduler(options: SchedulerOptions): Scheduler {
   let timer: ReturnType<typeof setTimeout> | null = null;
   // the autosave timer fired while a write was running: write again right after it
   let rerun = false;
+  // the last cycle of the contracts alone: its failure says nothing of the sheet, so `settle` goes on after it
+  let contractsRun: Promise<boolean> | null = null;
 
   const clearTimer = () => {
     if (timer !== null) clearTimeout(timer);
@@ -85,11 +89,17 @@ export function createScheduler(options: SchedulerOptions): Scheduler {
       // to look at the result
       if (isDirty() || writer.inFlight !== null) arm();
     },
+    writeContracts: () => {
+      // the timer of the sheet stays armed, and what it asked for during the cycle stands also after a failure
+      writer.start(() => afterWrite(true), true);
+      contractsRun = writer.inFlight;
+      onChange();
+    },
     settle: async (mayStart, afterDetach = false) => {
       for (;;) {
         const running = writer.inFlight;
         if (running !== null) {
-          if (!(await running)) return;
+          if (!(await running) && running !== contractsRun) return;
           continue;
         }
         if ((disposed && !afterDetach) || !isDirty() || !mayStart()) return;

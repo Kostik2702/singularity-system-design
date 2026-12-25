@@ -2,7 +2,7 @@
 // SSD-798, stage A (tester): random runs. One window saves the schema X, writes its contracts, starts them over, creates,
 // renames and deletes other schemas; before any call of an operation another program drops or returns the entry of X and
 // erases, replaces or returns its two files, and any call may fail. The rules are those of the ticket (FR-1, FR-21 to
-// FR-24, K-3, K-4), judged by the events alone (`Meddler`). A failure is cut down to the shortest run.
+// FR-24, K-3, K-4; stage B: G-26, G-29, K-11 to K-13), judged by the events alone (`Meddler`). A failure is cut down to the shortest run.
 import { expect, it } from 'vitest';
 import { contractsFileOf } from '../../../src/storage/projects';
 import type { ContractsBase } from '../../../src/storage/projects';
@@ -243,7 +243,26 @@ function judge(
   const lastRead = last(
     mine.filter((e) => e.op === 'readText' && e.path === manifest && !e.failed),
   );
-  if (r.ok) {
+  const copies = wrote.filter((e) => isBak(e.path)).map((e) => e.after);
+  if (new Set(copies).size !== copies.length) return 'two copies of the same bytes'; // K-13, G-44
+  if (r.ok && kind === 'contracts' && r.lost === true && stamp === undefined) {
+    // G-26, the one success without project.json: no entry, no x.json, and the contracts of X were at the path
+    if (lastRead === undefined) return 'lost without a look at project.json';
+    if (entriesIn(lastRead.after).some((e) => e.id === X.id)) return 'lost, but the entry is there';
+    if ('restored' in r) return 'lost, and something came back';
+    const w2 = last(contracts);
+    if (w2 === undefined) return 'lost, and nothing was written';
+    const schema = w2.path.replace('.contracts.json', '.json');
+    if (last(reads(schema, start - 1, w2.at))?.before !== null)
+      return 'lost, but the schema file was seen';
+    // another file may lie there by the next look: that one is copied, as everywhere
+    const looks = reads(w2.path, lastRead.at, w2.at).filter((e) => !e.failed);
+    if (!looks.some((e) => keysIn(e.before).schemaId === X.id))
+      return 'lost, and the contracts of X were not seen at the path';
+    if (!touchedAfter(w2.path, w2.at) && files.get(w2.path) !== w2.after)
+      return 'lost, and the contracts are not there';
+    note('written beside a schema that is gone');
+  } else if (r.ok) {
     if (stamp === undefined || lastRead === undefined) return 'accepted without project.json';
     // `restored` is what the write brought back, against the file it had read
     const had = new Set(entriesIn(lastRead.after).map((e) => e.id));
@@ -268,7 +287,7 @@ function judge(
         else if (check === undefined) return 'the entry came back without a look at the contracts';
         else if (check.failed) note('the check could not be read');
         else if (touchedAfter(path, check.at)) note('limit: after the check');
-        else if (keysIn(there).schemaId !== X.id) return `the entry is back, the contracts are not`;
+        else if (there !== w2.after) return `the entry is back, the contracts are not`; // K-11
         if (tries.length === 2) note('saved by the repeat');
         const missing = !had.has(X.id) && check === undefined;
         if (missing) return 'no check of the contracts';
@@ -310,10 +329,7 @@ function judge(
     const owner = keysIn(file?.before ?? null).id;
     const lost = gone && owner !== X.id;
     const said = r.ok ? r.lost === true : r.error!.schemaLost === true;
-    const silent =
-      (!r.ok && ['io', 'newer_version'].includes(r.error!.code)) ||
-      // the owner of x.json cannot be told: the write of the contracts does not take X for lost, stage B (G-29)
-      (ofContracts && file?.before !== null && owner === undefined);
+    const silent = !r.ok && ['io', 'newer_version'].includes(r.error!.code);
     if (said !== lost && !(lost && silent)) return `lost is ${said}, the disk says ${lost}`;
     if (lost) note(r.ok ? 'lost, saved' : 'lost, refused');
   }
@@ -385,12 +401,16 @@ async function run(steps: readonly Step[], counts: Counts): Promise<string | nul
     );
     if (wrong !== null) return `step ${i} (${step.kind}, ${JSON.stringify(r)}): ${wrong}`;
     counts[step.kind] = (counts[step.kind] ?? 0) + 1;
-    // the session, by the decision K-4: `ours` after a write, `unsure` after a mismatch or a refused repeat
+    // the session, by the decisions K-4 and K-12: `ours` after a write, `unsure` after a mismatch, a path given away or a
+    // refused repeat
     if (step.kind === 'contracts') {
       if (r.ok || r.written) {
         base = one.ours(X.id);
         doubted = false;
-      } else if (r.error!.code === 'schema_mismatch' || r.repeated) {
+      } else if (
+        ['schema_mismatch', 'contracts_path_conflict'].includes(r.error!.code) ||
+        r.repeated
+      ) {
         base = { kind: 'unsure' };
         doubted = true;
         counts['in doubt'] = (counts['in doubt'] ?? 0) + 1;
@@ -445,6 +465,7 @@ it(`${RUNS} random runs keep every rule`, async () => {
     ['repeat refused: newer_version', 10],
     ['the check could not be read', 3],
     ['lost, saved', 100],
+    ['written beside a schema that is gone', 20],
     ['lost, refused', 300],
   ] as const)
     expect(counts[key] ?? 0, key).toBeGreaterThanOrEqual(least);

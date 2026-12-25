@@ -1,7 +1,12 @@
 // First, so the contract commands of the store are registered before the document of this chunk can be `ready`.
 import '../../../editor/core/contract-commands';
 import type { ContractsPhase, EditorState, EditorStore } from '../../../editor';
-import { contractCount, emptyContractsFile, type ContractsFile } from '../../../model/contracts';
+import {
+  CONTRACTS_FILE_KEYS,
+  contractCount,
+  emptyContractsFile,
+  type ContractsFile,
+} from '../../../model/contracts';
 import type { StorageAdapter } from '../../../storage/adapter';
 import {
   contractsFileOf,
@@ -82,9 +87,19 @@ export interface SessionContractsOptions {
 
 export interface SessionContractsParts {
   contracts: SessionContracts;
-  /** The write of the contracts part for the persistence: through the queue of the project, with the base of the write. */
-  write: (doc: ContractsFile) => Promise<void>;
+  /**
+   * The write of the contracts part for the persistence: through the queue of the project, with the base of the write.
+   * `untouched` (FR-3): the document has no edits of its own; an empty one is then not written at all, another leaves a
+   * file that says the same as it is and copies one that says otherwise. Resolves with `schemaLost` when the file was
+   * written for a schema that has no record in `project.json` (G-26). A refusal may carry `schemaLost` as well.
+   */
+  write: (doc: ContractsFile, untouched?: true) => Promise<{ schemaLost?: true } | void>;
 }
+
+/** No contracts in it and no key this format does not know (G-30): such a document is not worth a file of its own. */
+const isBlank = (doc: ContractsFile): boolean =>
+  Object.values(doc.edges).every((list) => list.length === 0) &&
+  Object.keys(doc).every((key) => (CONTRACTS_FILE_KEYS as readonly string[]).includes(key));
 
 export function createSessionContracts(options: SessionContractsOptions): SessionContractsParts {
   const { storage, queue, store, schemaId, contractsSettled, isCurrent, onAside } = options;
@@ -315,7 +330,11 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
       : { ok: true, value: null };
   };
 
-  const write = async (doc: ContractsFile): Promise<void> => {
+  const write: SessionContractsParts['write'] = async (doc, untouched) => {
+    if (untouched) {
+      if (isBlank(doc)) return;
+      base = { kind: 'unsure', untouched };
+    }
     const seen: { failure?: WriteFailure } = {};
     const result = await queue.change(
       async (current) => {
@@ -335,21 +354,25 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
         pendingAside = null;
         if (seen.failure.aside !== null && isCurrent()) onAside(seen.failure.aside, 'appeared');
       } else {
-        // another writer had a hand in the files: the schema file is another's, or the refusal is that of a repeat.
-        // What lies at the path is read before every write until one passes (G-39). After any other refusal the
-        // base stands, no new reads
-        if (result.error.code === 'schema_mismatch' || seen.failure?.repeated)
+        // another writer had a hand in the files: the schema file is another's, its contracts path is given away
+        // (G-43), or the refusal is that of a repeat. What lies at the path is read before every write until one passes
+        // (G-39). After any other refusal the base stands, no new reads
+        const { code } = result.error;
+        const meddled = code === 'schema_mismatch' || code === 'contracts_path_conflict';
+        if ((meddled || seen.failure?.repeated) && base.kind !== 'unsure')
           base = { kind: 'unsure' };
         if (seen.failure?.aside) pendingAside = seen.failure.aside;
       }
       // the writer reads the mark: the bytes of C are on disk, the stamp is repeated by the next cycle
       throw Object.assign(new ProjectOpError(result.error), {
         contractsWritten: seen.failure?.written === true,
+        schemaLost: result.error.schemaLost === true,
       });
     }
     base = oursAt(queue.project());
     pendingAside = null;
     if (result.value.aside !== null && isCurrent()) onAside(result.value.aside, 'appeared');
+    if (result.lost) return { schemaLost: true };
   };
 
   return {

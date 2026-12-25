@@ -1795,7 +1795,13 @@ describe('the contracts of a schema that another writer deleted or moved (SSD-78
 
   type Break = (made: Awaited<ReturnType<typeof gone>>) => Promise<void> | void;
   const rows: [string, Break][] = [
-    ['schema_not_found', (m) => m.storage.remove(m.file)],
+    [
+      'schema_not_found',
+      async (m) => {
+        await m.storage.remove(m.file);
+        await m.storage.remove(m.cPath);
+      },
+    ],
     ['schema_mismatch', (m) => m.storage.writeText(m.file, '{"id":"sch_third"}')],
     [
       'newer_version',
@@ -1817,6 +1823,26 @@ describe('the contracts of a schema that another writer deleted or moved (SSD-78
     ])
       expect(result).toMatchObject({ ok: false, error: { code }, written: false, aside: null });
     expect(writes(storage)).toEqual([]);
+  });
+
+  it('the file is gone and its contracts lie there: they are written, project.json is not (G-26)', async () => {
+    const { storage, project, schema, file, cPath } = await gone();
+    await put(storage, cPath, textOf(docOf(schema.id)));
+    await storage.remove(file);
+    storage.log.length = 0;
+
+    const result = await saveContracts(storage, project, schema.id, docOf(schema.id), {
+      kind: 'ours',
+    });
+    expect(result).toMatchObject({ ok: true, lost: true, value: { aside: null } });
+    expect(result.ok && result.value.project).toBe(project);
+    expect(writes(storage).map((c) => c.path)).toEqual([cPath]);
+
+    // "Start over" has no such exception
+    expect(await setAsideContracts(storage, project, schema.id)).toMatchObject({
+      ok: false,
+      error: { code: 'schema_not_found', schemaLost: true },
+    });
   });
 
   it('the file of the schema is there: the write passes and the entry comes back', async () => {
