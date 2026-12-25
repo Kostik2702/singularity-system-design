@@ -101,9 +101,33 @@ mod tests {
   use super::*;
   use tauri::utils::config::Config;
 
+  /// The window's own drag and drop takes every drop from the page: a palette node cannot be dragged onto the sheet
+  /// (SSD-845). The page refuses foreign files and links itself, see `src/app/foreign-drop.ts`.
+  #[test]
+  fn no_window_takes_drag_and_drop_from_the_page() {
+    for dev in [false, true] {
+      let context = app_context(dev);
+      let windows = &context.config().app.windows;
+      assert!(!windows.is_empty());
+      for window in windows {
+        assert!(!window.drag_drop_enabled, "window {} for dev = {dev}", window.label);
+      }
+    }
+  }
+
+  /// The tests here see what `app_context` returns; this one holds `run` to it. The needles are split so that
+  /// they do not find themselves.
+  #[test]
+  fn run_builds_from_app_context_only() {
+    let code = include_str!("lib.rs");
+    let count = |parts: [&str; 2]| code.matches(&parts.concat()).count();
+    assert_eq!(count(["generate_", "context!"]), 1, "one place reads the config");
+    assert_eq!(count(["app_context(tauri::", "is_dev())"]), 1, "run takes it for the real mode");
+  }
+
   /// One test for both modes: `cargo test` is always a `tauri dev` build, so `run` itself cannot show the other.
   #[test]
-  fn browser_keys_are_on_only_in_dev_and_the_rest_is_as_in_the_file() {
+  fn browser_keys_are_on_only_in_dev_windows_and_security_as_in_the_file() {
     let file: Config = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
     assert!(!file.app.windows.is_empty());
     for dev in [false, true] {

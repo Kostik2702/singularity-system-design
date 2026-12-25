@@ -3,19 +3,26 @@
 
 const TEXT_INPUT_TYPES = new Set(['text', 'search', 'email', 'url', 'tel', 'password', 'number']);
 
+/**
+ * The text field `target` is in: `editable`, `locked` (read-only or disabled), or null when it is in none.
+ * The one rule for the system menu and for dropped text (SSD-845).
+ */
+export function textFieldAt(target: EventTarget | null): 'editable' | 'locked' | null {
+  if (!(target instanceof Element)) return null;
+  // The field goes first: a selection inside a field is not seen as page text.
+  const field = target.closest('input, textarea');
+  if (field instanceof HTMLTextAreaElement || isTextInput(field)) {
+    return field.readOnly || field.matches(':disabled') ? 'locked' : 'editable';
+  }
+  const editable = target.closest('[contenteditable]');
+  return editable && editable.getAttribute('contenteditable') !== 'false' ? 'editable' : null;
+}
+
 /** Whether the right click (or the menu key) at `x`, `y` on `target` may open the system menu. In doubt: no. */
 export function allowsSystemMenu(target: EventTarget | null, x: number, y: number): boolean {
-  if (target instanceof Element) {
-    // The field goes first: a selection inside a field is not seen as page text.
-    const field = target.closest('input, textarea');
-    if (field instanceof HTMLTextAreaElement || isTextInput(field)) {
-      // A read-only or disabled field never has the menu, selected text in it or not.
-      if (field.readOnly || field.matches(':disabled')) return false;
-      return true;
-    }
-    const editable = target.closest('[contenteditable]');
-    if (editable && editable.getAttribute('contenteditable') !== 'false') return true;
-  }
+  const field = textFieldAt(target);
+  // A read-only or disabled field never has the menu, selected text in it or not.
+  if (field) return field === 'editable';
   return isOnSelectedText(x, y);
 }
 

@@ -1,6 +1,7 @@
 import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { installForeignDropGuard } from './foreign-drop';
 import { isTauri } from './platform';
 import { selectView } from './select-view';
 import { installSystemMenuGuard } from './system-menu';
@@ -11,6 +12,9 @@ const Gallery = lazy(() => import('../ui/gallery'));
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Root element #root not found');
+
+// Everywhere, the browser included, and before anything is drawn: a dropped file must not replace the app.
+installForeignDropGuard();
 
 // The built app only, and before anything is drawn. A developer and a browser keep the whole menu.
 if (isTauri() && !import.meta.env.DEV) installSystemMenuGuard();
