@@ -902,7 +902,15 @@ describe('SSD-802 S-15…S-17: повтор id контракта', () => {
     ],
   ])('S-15 строка %s', async (_name, edges, edgeId, expected) => {
     const store = queueStore(edges);
-    const user = await open(store, { edgeId });
+    const user = userEvent.setup();
+    mount(store, { kind: 'edge', edgeId });
+    // первая запись связи - единственная не повтор; место строки в списке зависит от роли (SSD-820, G-9)
+    const firsts = (await screen.findAllByTestId('contract-row')).filter(
+      (r) => !r.textContent.includes('duplicate id'),
+    );
+    expect(firsts).toHaveLength(1);
+    await user.click(rowButton(firsts[0]!));
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
     await retype(user, behavior(), 'new');
     expect(contents(store)).toEqual(expected);
   });

@@ -9,6 +9,7 @@ import {
 } from '../../model/contracts';
 import type { ContractFormKey } from '../../model';
 import {
+  CONTRACT_FORMS,
   describeContract,
   readEdgeContracts,
   type ContractDescription,
@@ -52,8 +53,8 @@ export interface ListRow {
   steps: readonly RowStep[];
   /** Для сообщения очереди: роль на этой связи. */
   role: QueueRole | null;
-  /** Цепочка: копия-читатель на другой связи (переход «Открыть на связи», FR-79). */
-  peer: { edgeId: string; contractId: string } | null;
+  /** Цепочка: копия-читатель на другой связи (переход «Открыть на связи», FR-79). `index` - только у повтора id. */
+  peer: { edgeId: string; contractId: string; index?: number } | null;
 }
 
 export type GroupKey = 'all' | 'publishes' | 'reads' | 'other';
@@ -182,20 +183,20 @@ export function trimTags(tags: readonly FlowTag[]): { shown: readonly FlowTag[];
     : { shown: tags, hidden: 0 };
 }
 
-/** Идентификаторы повторяющихся сообщений связи (FR-61); записи неизменяемы - результат живёт с массивом. */
-const duplicateCache = new WeakMap<readonly unknown[], ReadonlySet<string>>();
-function duplicatesOf(edge: SliceEdge): ReadonlySet<string> {
+/** Места повторяющихся сообщений связи (FR-61); записи неизменяемы - результат живёт с массивом. */
+const duplicateCache = new WeakMap<readonly unknown[], ReadonlySet<number>>();
+function duplicatesOf(edge: SliceEdge): ReadonlySet<number> {
   const records = edge.contracts;
   if (records === null) return new Set();
-  let ids = duplicateCache.get(records);
-  if (ids === undefined) {
-    ids = duplicateMessageIds(
+  let places = duplicateCache.get(records);
+  if (places === undefined) {
+    places = duplicateMessageIds(
       { ...emptyContractsFile(''), edges: { [edge.id]: records } },
       edge.id,
     );
-    duplicateCache.set(records, ids);
+    duplicateCache.set(records, places);
   }
-  return ids;
+  return places;
 }
 
 function edgeRow(
@@ -214,7 +215,7 @@ function edgeRow(
     read,
     description,
     duplicateId: !read.known && read.reason === 'duplicate_id',
-    duplicateMessage: hasOwnId(read) && duplicatesOf(edge).has(contractId),
+    duplicateMessage: duplicatesOf(edge).has(index),
     lanes: [edge.from, edge.to],
     steps: flowSteps(description.flow),
     role,
@@ -232,14 +233,25 @@ function chainRow(
   const pubEdge = slice.edges.find((e) => e.id === item.publisher.edgeId);
   if (first === undefined || second === undefined || pubEdge === undefined) return null;
   const reads = readEdge(pubEdge);
-  const index = reads.findIndex(
-    (r, i) => hasOwnId(r) && contractIdOf(r, i) === item.publisher.contractId,
-  );
+  // Копия с `index` - повтор id: её запись называет только место.
+  const index =
+    item.publisher.index ??
+    reads.findIndex((r, i) => hasOwnId(r) && contractIdOf(r, i) === item.publisher.contractId);
   const read = reads[index];
   if (read === undefined) return null;
-  const description = describeContract(read, pubEdge.type);
+  let description = describeContract(read, pubEdge.type);
+  let label = description.flow?.request.label ?? description.signature;
+  // Повтор id не читается по форме: имя и канал строки - у самого сообщения (SSD-820, G-5).
+  if (isDuplicateIdRead(read)) {
+    label = CONTRACT_FORMS.async.signature({
+      ...item.key,
+      id: item.publisher.contractId,
+      form: 'async',
+      direction: 'forward',
+    });
+    description = { ...description, title: description.title ?? label };
+  }
   const onFirst = pubEdge.id === first.id;
-  const label = description.flow?.request.label ?? description.signature;
   const [a, b, c] = onFirst ? ([0, 1, 2] as const) : ([2, 1, 0] as const);
   const step = (key: string, from: number, to: number, text: string, role: QueueRole): RowStep => ({
     key,
@@ -252,18 +264,22 @@ function chainRow(
     tags: [],
   });
   return {
-    key: `${pubEdge.id}/${item.publisher.contractId}`,
+    key: rowKeyOf(pubEdge.id, read, index),
     contractId: item.publisher.contractId,
     index,
     edgeId: pubEdge.id,
     read,
     description,
     duplicateId: !read.known && read.reason === 'duplicate_id',
-    duplicateMessage: duplicatesOf(pubEdge).has(item.publisher.contractId),
+    duplicateMessage: duplicatesOf(pubEdge).has(index),
     lanes,
     steps: [step('publish', a, b, label, 'publishes'), step('read', b, c, '', 'reads')],
     role: 'publishes',
-    peer: { edgeId: item.reader.edgeId, contractId: item.reader.contractId },
+    peer: {
+      edgeId: item.reader.edgeId,
+      contractId: item.reader.contractId,
+      ...(item.reader.index === undefined ? {} : { index: item.reader.index }),
+    },
   };
 }
 
@@ -284,10 +300,11 @@ interface EdgeEntry {
 
 /** Записи связи с ролью очереди, без описаний: чтение берётся из кэша записей, так что обход всей связи дёшев. */
 function edgeEntries(slice: ContractsSlice, first: SliceEdge): EdgeEntry[] {
-  const roleOf = (contractId: string): QueueRole | null => {
+  // `place` - только у повтора id, как `index` копии: его id называет более раннюю запись.
+  const roleOf = (contractId: string, place: number | undefined): QueueRole | null => {
     const copy = slice.queue?.groups
       ?.flatMap((g) => g.copies)
-      .find((c) => c.edgeId === first.id && c.contractId === contractId);
+      .find((c) => c.edgeId === first.id && c.contractId === contractId && c.index === place);
     return copy?.role ?? null;
   };
   return readEdge(first).map((read, index) => {
@@ -296,7 +313,7 @@ function edgeEntries(slice: ContractsSlice, first: SliceEdge): EdgeEntry[] {
       first.queueEnd !== null && read.known && read.contract.form === 'async'
         ? queueRole(read.contract.direction, first.queueEnd)
         : hasOwnId(read)
-          ? roleOf(contractId)
+          ? roleOf(contractId, isDuplicateIdRead(read) ? index : undefined)
           : null;
     return { read, index, key: rowKeyOf(first.id, read, index), contractId, role };
   });

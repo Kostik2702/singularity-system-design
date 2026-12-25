@@ -142,6 +142,34 @@ describe('цепочка: список и «Открыть на связи» (FR
   });
 });
 
+describe('chain: a repeated id on the reading connection (SSD-820)', () => {
+  it('"Open on connection" opens the second record there, not the first with its id', async () => {
+    const user = userEvent.setup();
+    const named = (id: string, name: string, direction: 'forward' | 'backward') =>
+      message(id, direction, { name, title: name });
+    const store = chainStore(
+      [named('p1', 'F1', 'forward'), named('p2', 'F2', 'forward')],
+      [named('x', 'F1', 'forward'), named('x', 'F2', 'forward')],
+    );
+    const view = mount(store, chainSel);
+    await user.click(await screen.findByRole('button', { name: /^F2/ }));
+    await user.click(screen.getByRole('button', { name: /^Open on connection Orders Queue/ }));
+    view.rerender(
+      <ContractsScreen
+        store={store}
+        selection={{ kind: 'edge', edgeId: 'e2' }}
+        renderFrame={frame}
+        onExit={view.onExit}
+        onRetry={view.onRetry}
+        onStartOver={view.onStartOver}
+        onSelectionChange={view.onSelectionChange}
+      />,
+    );
+    await waitFor(() => expect(screen.getByText('2 of 2')).toBeTruthy());
+    expect(screen.getByTestId('contract-detail').textContent).toContain('"name": "F2"');
+  });
+});
+
 describe('шапка сторон: роли по типам связи (FR-11)', () => {
   const cases: [string, string, string][] = [
     ['http', 'initiator', 'provider'],

@@ -449,7 +449,14 @@ function LoadedScreen({
         kind === 'chain' && slice.queue !== null
           ? slice.edges.map((e) => {
               const other = e.from.id === slice.queue!.id ? e.to : e.from;
-              const target = e.id === row.edgeId ? row.contractId : (row.peer?.contractId ?? '');
+              // Ключ строки на той связи, как у `rowKeyOf`: повтор id различается местом.
+              const peer = row.peer;
+              const target =
+                e.id === row.edgeId
+                  ? row.key
+                  : peer?.index === undefined
+                    ? `${e.id}/${peer?.contractId ?? ''}`
+                    : `${e.id}#${peer.index}`;
               return {
                 key: e.id,
                 label: t('openOnEdge', {
@@ -460,7 +467,7 @@ function LoadedScreen({
                   open({
                     key: selectionKey({ kind: 'edge', edgeId: e.id }),
                     level: 'detail',
-                    rowKey: `${e.id}/${target}`,
+                    rowKey: target,
                     editing: false,
                   });
                   onSelectionChange({ kind: 'edge', edgeId: e.id });

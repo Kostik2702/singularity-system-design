@@ -197,3 +197,25 @@ describe('повтор id контракта: группа считается о
     expect(screen.getAllByText(/but a different description/).length).toBeGreaterThan(0);
   });
 });
+
+describe('repeated contract id: the "repeated message" note of the form is by place (SSD-820)', () => {
+  const rows = () => [
+    message('x', { name: 'F1' }),
+    message('x', { name: 'F2' }),
+    message('y', { name: 'F2' }),
+  ];
+  const note = () => screen.queryAllByText('Message repeats').length;
+
+  it.each([
+    [0, 0],
+    [2, 1],
+  ])('record at place %i shows %i note', async (place, count) => {
+    const user = userEvent.setup();
+    mount(queueStore(rows(), []), { kind: 'edge', edgeId: 'e1' });
+    const list = await screen.findAllByTestId('contract-row');
+    await user.click(rowButton(list[place]!));
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    await screen.findByRole('button', { name: 'Done' });
+    expect(note()).toBe(count);
+  });
+});

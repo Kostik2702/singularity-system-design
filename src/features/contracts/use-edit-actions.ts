@@ -138,7 +138,7 @@ export function useEditActions(
     return JSON.stringify(entries.filter(([key]) => key !== 'name' && key !== 'channel'));
   };
 
-  const duplicateIds = (edgeId: string) => {
+  const duplicatePlaces = (edgeId: string) => {
     const doc = docOf();
     return doc === null ? null : duplicateMessageIds(doc, edgeId);
   };
@@ -231,7 +231,7 @@ export function useEditActions(
         warnings: row.description.warnings,
         firstKey: firstControlKey(row.read.contract.form, raw),
         duplicateMessage:
-          raw['form'] === 'async' && (duplicateIds(edge.id)?.has(contractId) ?? false),
+          raw['form'] === 'async' && (duplicatePlaces(edge.id)?.has(row.index) ?? false),
         queue:
           end === null || raw['form'] !== 'async'
             ? null

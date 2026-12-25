@@ -305,17 +305,18 @@ export function usageCount(
  * FR-61: the Async messages of one edge that share name, channel and direction with another message of
  * the edge (both get the warning «Сообщение повторяется»). It is a warning of the edge, so `warnings(c)` of
  * one contract cannot raise it. A message without a name (blank too) is not counted: it is already «не заполнен».
+ * The answer is the places of the records in the list of the edge: an id may repeat on an edge (SSD-820).
  */
-export function duplicateMessageIds(contracts: ContractsFile, edgeId: string): ReadonlySet<string> {
-  const byKey = new Map<string, string[]>();
-  for (const raw of contractsOf(contracts, edgeId)) {
+export function duplicateMessageIds(contracts: ContractsFile, edgeId: string): ReadonlySet<number> {
+  const byKey = new Map<string, number[]>();
+  for (const [index, raw] of contractsOf(contracts, edgeId).entries()) {
     if (!isRecord(raw) || raw['form'] !== 'async') continue;
     const id = raw['id'];
     if (typeof id !== 'string' || id === '' || !isNamed(text(raw['name']))) continue;
     const k = JSON.stringify([text(raw['name']), text(raw['channel']), raw['direction']]);
-    const ids = byKey.get(k);
-    if (ids === undefined) byKey.set(k, [id]);
-    else ids.push(id);
+    const places = byKey.get(k);
+    if (places === undefined) byKey.set(k, [index]);
+    else places.push(index);
   }
-  return new Set([...byKey.values()].filter((ids) => ids.length > 1).flat());
+  return new Set([...byKey.values()].filter((places) => places.length > 1).flat());
 }

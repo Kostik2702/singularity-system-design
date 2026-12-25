@@ -461,7 +461,7 @@ describe('duplicateMessageIds (FR-61)', () => {
       ],
       in: [msg('g', 'M', 'forward', { channel: 'c' })],
     });
-    expect([...duplicateMessageIds(doc, 'out')].sort()).toEqual(['a', 'b', 'e', 'f']);
+    expect([...duplicateMessageIds(doc, 'out')].sort()).toEqual([0, 1, 4, 5]);
     expect([...duplicateMessageIds(doc, 'in')]).toEqual([]);
   });
 
@@ -477,7 +477,7 @@ describe('duplicateMessageIds (FR-61)', () => {
         msg('y', 'N', 'forward'),
       ],
     });
-    expect([...duplicateMessageIds(doc, 'plain')].sort()).toEqual(['x', 'y']);
+    expect([...duplicateMessageIds(doc, 'plain')].sort()).toEqual([5, 6]);
     expect([...duplicateMessageIds(doc, 'missing')]).toEqual([]);
   });
 
@@ -486,6 +486,13 @@ describe('duplicateMessageIds (FR-61)', () => {
       plain: [msg('a', '  ', 'forward'), msg('b', '  ', 'forward'), msg('c', '\t', 'forward')],
     });
     expect([...duplicateMessageIds(doc, 'plain')]).toEqual([]);
+  });
+
+  it('answers by place: a repeated id alone marks nothing, and marks no namesake of its owner (SSD-820)', () => {
+    const doc = docOf({
+      plain: [msg('x', 'A', 'forward'), msg('x', 'B', 'forward'), msg('y', 'B', 'forward')],
+    });
+    expect([...duplicateMessageIds(doc, 'plain')]).toEqual([1, 2]);
   });
 });
 

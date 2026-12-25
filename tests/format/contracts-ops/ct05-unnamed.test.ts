@@ -147,7 +147,7 @@ describe('controls and consequences', () => {
     ).toHaveLength(1);
     expect(
       [...duplicateMessageIds(file({ e1: [msg('x1', 'Ord'), msg('x2', 'Ord')] }), 'e1')].sort(),
-    ).toEqual(['x1', 'x2']);
+    ).toEqual([0, 1]);
     const dup = produce(d, (x) =>
       duplicateContract(x, g, {
         edgeId: 'e1',

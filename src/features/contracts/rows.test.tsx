@@ -420,3 +420,64 @@ describe('счётчик предупреждений: склонения (SSD-5
     await i18n.changeLanguage('en');
   });
 });
+
+describe('repeated id of a queue message: each row is its own record (SSD-820)', () => {
+  const msg = (id: string, name: string, direction = 'forward'): Contract =>
+    ({ id, form: 'async', name, channel: 'orders', direction }) as Contract;
+  const listOf = (e1: Contract[], selection: 'edge' | 'chain' = 'edge', e2: Contract[] = []) => {
+    const store = newStore(
+      [node('s', 'service'), node('q', 'queue'), node('b', 'service')],
+      [edge('e1', 'async', 's', 'q'), edge('e2', 'async', 'q', 'b')],
+      { e1, e2 },
+    );
+    const sel =
+      selection === 'edge'
+        ? ({ kind: 'edge', edgeId: 'e1' } as const)
+        : ({ kind: 'chain', queueId: 'q', edges: ['e1', 'e2'] } as const);
+    return buildListModel(createContractsSliceSnapshot(store, sel)())!;
+  };
+  const groupsOf = (model: ReturnType<typeof listOf>) =>
+    model.groups.map((g) => [g.key, g.rows.map((r) => r.index)]);
+
+  it('a repeat of an unread form takes its own role, whichever stands first', () => {
+    expect(groupsOf(listOf([msg('x', 'F1'), msg('x', 'F2', 'backward')]))).toEqual([
+      ['publishes', [0]],
+      ['reads', [1]],
+    ]);
+    expect(groupsOf(listOf([msg('x', 'F2', 'backward'), msg('x', 'F1')]))).toEqual([
+      ['publishes', [1]],
+      ['reads', [0]],
+    ]);
+  });
+
+  it('a record of another form takes no role from the repeat that shares its id', () => {
+    const other = { id: 'x', form: 'http', method: 'GET', path: '/a' } as Contract;
+    expect(groupsOf(listOf([other, msg('x', 'F1')]))).toEqual([
+      ['publishes', [1]],
+      ['other', [0]],
+    ]);
+  });
+
+  it('the "repeated message" mark goes by name, channel and direction, not by id', () => {
+    const marked = (rows: Contract[]) =>
+      listOf(rows)
+        .rows.filter((r) => r.duplicateMessage)
+        .map((r) => r.index);
+    expect(marked([msg('x', 'F1'), msg('x', 'F2'), msg('y', 'F2')])).toEqual([1, 2]);
+    expect(marked([msg('x', 'F1'), msg('x', 'F2')])).toEqual([]);
+  });
+
+  it('the chain row of a repeat is the repeat: place key, own name, own peer', () => {
+    const model = listOf([msg('x', 'F1'), msg('x', 'F2')], 'chain', [
+      msg('x', 'F1'),
+      msg('x', 'F2'),
+    ]);
+    expect(
+      model.rows.map((r) => [r.key, r.index, r.description.title, r.steps[0]!.label, r.peer]),
+    ).toEqual([
+      ['e1/x', 0, 'F1 @ orders', 'F1 @ orders', { edgeId: 'e2', contractId: 'x' }],
+      ['e1#1', 1, 'F2 @ orders', 'F2 @ orders', { edgeId: 'e2', contractId: 'x', index: 1 }],
+    ]);
+    expect(model.rows.map((r) => r.duplicateId)).toEqual([false, true]);
+  });
+});
