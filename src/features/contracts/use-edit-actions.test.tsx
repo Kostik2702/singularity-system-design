@@ -104,3 +104,39 @@ describe('SSD-815: число связей сообщения и число в �
     expect(announce.mock.calls[0]![0]).toBe(`queue.merged:${links}`);
   });
 });
+
+describe('SSD-858: размер «до» при смене схемы между отрисовкой и действием', () => {
+  it.each([
+    ['ушла из схемы: запись присоединилась - объявление есть', false, 'B', ['queue.merged:1']],
+    ['появилась в схеме: группа не выросла - объявления нет', true, 'C', []],
+  ])('связь того же сообщения %s', (_, appears, description, said) => {
+    const store = newStore(
+      [node('s1', 'service'), node('q', 'queue'), node('s2', 'service')],
+      [
+        edge('e1', 'async', 's1', 'q'),
+        edge('e2', 'async', 'q', 's2'),
+        edge('e3', 'async', 'q', 's2'),
+      ],
+      { e1: [message('m1', 'A')], e2: [message('m2', 'A')], e3: [message('m3', 'B')] },
+    );
+    const docNow = () => (store.getState().contracts as { doc: unknown }).doc;
+    const removeE2 = () => store.getState().dispatch({ type: 'removeEdges', ids: ['e2'] });
+    if (appears) removeE2();
+    const doc = docNow();
+    const slice = createContractsSliceSnapshot(store, { kind: 'edge', edgeId: 'e1' })();
+    const announce = vi.fn();
+    const { result } = renderHook(() =>
+      useEditActions(
+        store,
+        slice,
+        (key, options) => `${key}:${String(options?.['count'] ?? '')}`,
+        announce,
+      ),
+    );
+    if (appears) store.getState().undo();
+    else removeE2();
+    expect(docNow()).toBe(doc);
+    result.current.commandsFor('e1', 'm1').set(['description'], description);
+    expect(announce.mock.calls.map((c) => c[0])).toEqual(said);
+  });
+});

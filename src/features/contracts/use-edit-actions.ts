@@ -80,11 +80,12 @@ export function useEditActions(
     const doc = docOf();
     return doc === null ? 1 : usageCount(state().schema, doc, edgeId, contractId);
   };
-  // Группы среза посчитаны по документу этой отрисовки. Пока он тот же, копии «до» берутся из них: один
+  // Группы среза посчитаны по документу и схеме этой отрисовки. Пока оба те же, копии «до» берутся из них: один
   // `queueMessages` на команду. Между двумя командами одной отрисовки (черновик, затем «Удалить») - из стора (G-15).
   const sliceDoc = docOf();
+  const sliceSchema = state().schema;
   const copiesBefore = (edgeId: string, contractId: string): Copies =>
-    docOf() === sliceDoc
+    docOf() === sliceDoc && state().schema === sliceSchema
       ? copiesIn(slice.queue?.groups, edgeId, contractId)
       : copiesNow(edgeId, contractId);
   // Названный объявлением шаг - последний, пока обе отметки документа те же, что сразу после действия (SSD-808, G-8).
