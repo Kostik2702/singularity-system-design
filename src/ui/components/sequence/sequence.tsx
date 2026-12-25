@@ -13,6 +13,8 @@ export type SequenceStep = {
   from: number;
   to: number;
   label: ReactNode;
+  /** Всплывающая подсказка подписи (обычным текстом); только в compact, где подпись обрезается. */
+  title?: string;
   /** Подпись под стрелкой (full); в compact не показывается. */
   caption?: ReactNode;
   dashed?: boolean;
@@ -97,6 +99,7 @@ export function Sequence({ lanes, steps, mode = 'full', label, className }: Sequ
             >
               {step.srLabel ? <span className="sr-only">{step.srLabel} </span> : null}
               <span
+                title={full ? undefined : step.title || undefined}
                 className={
                   full
                     ? 'flex max-w-full flex-wrap items-center justify-center gap-1.5 bg-panel px-1.5 text-center font-mono text-mono leading-4.5'

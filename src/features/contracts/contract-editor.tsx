@@ -144,7 +144,12 @@ const FORM_EDITORS: { readonly [K in ContractFormKey]: (slots: Slots) => ReactNo
         <TextField path={['path']} label={t('form.path')} mono />
         {common}
         <Section title={t('section.request')}>
-          <TextField path={['contentType']} label={t('form.contentType')} mono />
+          <TextField
+            path={['contentType']}
+            label={t('form.contentType')}
+            mono
+            placeholder="application/json"
+          />
           <FieldBlock path={['pathParams']} label={t('block.pathParams')} />
           <FieldBlock path={['query']} label={t('block.query')} />
           <FieldBlock path={['headers']} label={t('block.headers')} />

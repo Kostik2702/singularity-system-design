@@ -21,7 +21,16 @@ import { BlockedPanel } from './blocked-panel';
 import { ContractDetail } from './contract-detail';
 import { EditorHost } from './contract-editor';
 import { useDraftFlushTriggers } from './draft-flush';
-import { backTarget, escapeBelongsElsewhere, findTarget, placeAmong, type Target } from './focus';
+import {
+  backTarget,
+  escapeBelongsElsewhere,
+  findTarget,
+  listPlaces,
+  placeAmong,
+  returnToList,
+  type ListPlaces,
+  type Target,
+} from './focus';
 import { useHeldEnterGuard } from './held-enter';
 import { rowTitle, type RowActions } from './contract-row';
 import { ContractList } from './contract-list';
@@ -190,19 +199,26 @@ function LoadedScreen({
     el?.focus();
     el?.scrollIntoView?.({ block: 'nearest' });
   };
+  // FR-24: где стоял список выборки перед уходом в деталь
+  const placesRef = useRef<(ListPlaces & { key: string }) | null>(null);
   const skipList = useRef(false);
   const handledBlock = useRef<ContractsBlock | null>(null);
   const prevPhase = useRef(phase);
 
   // FR-3: любой вход в правку просит первое обязательное поле, чтение - заголовок
-  const open = (next: Nav) => {
+  const open = (next: Nav, from?: string) => {
+    // переходы внутри детали место списка не меняют
+    if (level === 'list' && rootRef.current !== null) {
+      placesRef.current = { key: selKey, ...listPlaces(rootRef.current, from) };
+    }
     edit.clearJoined();
     setNav(next);
     requestFocus({ k: next.editing ? 'field' : 'detail' });
   };
   const toList = () => {
     edit.clearJoined();
-    requestFocus(row === undefined ? { k: 'first' } : { k: 'row', key: row.key });
+    const target: Target = row === undefined ? { k: 'first' } : { k: 'row', key: row.key };
+    requestFocus({ ...target, returns: true });
     setNav({ key: selKey, level: 'list', rowKey: null, editing: false });
   };
   const back = () => (level === 'detail' ? toList() : onExit());
@@ -225,6 +241,8 @@ function LoadedScreen({
     if (deletedCount === 0) return;
     skipList.current = true;
     announce(t('announce.deleted'));
+    // исчезновение - не возврат: список с начала
+    if (rootRef.current !== null) rootRef.current.scrollTop = 0;
     focusNow({ k: 'first' });
   }, [deletedCount, announce, t]);
 
@@ -276,15 +294,20 @@ function LoadedScreen({
   useStandingAction(store, announcement?.action, dismiss);
 
   // Запрос живёт одну отрисовку: цель, которая появится позже, увела бы фокус у печатающего (SSD-800).
-  useEffect(() => {
-    focusNow(focusReq);
-  }, [focusReq]);
+  const requested = useEffectEvent(() => {
+    const root = rootRef.current;
+    if (focusReq.returns !== true || root === null) return focusNow(focusReq);
+    const places = placesRef.current;
+    // место другой выборки не переносится
+    return returnToList(root, places?.key === selKey ? places : null, focusReq);
+  });
+  useEffect(() => requested(), [focusReq]);
 
   const first = slice.edges[0];
   const rowEdge = (r: ListRow) => slice.edges.find((e) => e.id === r.edgeId) ?? first;
 
   const openRow = (r: ListRow) =>
-    open({ key: selKey, level: 'detail', rowKey: r.key, editing: false });
+    open({ key: selKey, level: 'detail', rowKey: r.key, editing: false }, r.key);
   const openEdge = (edgeId: string) => onSelectionChange({ kind: 'edge', edgeId });
 
   const canEdit = phase === 'ready' && loaded && slice.selection.kind === 'edge';
@@ -317,6 +340,7 @@ function LoadedScreen({
     if (all === null || !removeAt(row, all)) return;
     // В список сразу, а не по исчезновению строки: при повторе id её ключ переходит ко второй записи (FR-2).
     skipList.current = true; // вход в список не затирает «Контракт удалён»
+    requestFocus((target) => ({ ...target, returns: true })); // цель поставил `removeAt`
     setNav({ key: selKey, level: 'list', rowKey: null, editing: false });
   };
   // Одно правило для списка и детали (SSD-800, SSD-808): место, а не ключ соседа, - у повтора id ключ меняется.
@@ -324,7 +348,7 @@ function LoadedScreen({
     // `typed`, а не `filter`: при одной строке фильтр не действует, но и место тогда одно
     const at = placeAmong(all.rows, filtered(all, typed, t('untitled')).rows, r.key);
     const removed = edit.remove(rowEdge(r)!, r.contractId);
-    if (removed) requestFocus({ k: 'rowAt', at });
+    if (removed) requestFocus({ k: 'rowAt', at, key: r.key });
     return removed;
   };
   const duplicateRow = (r: ListRow) => {
@@ -333,7 +357,10 @@ function LoadedScreen({
     if (id === null) return;
     // FR-126: деталь копии открывается в режиме правки и из строки списка, и из детали (в том числе из чтения);
     // копия контракта незнакомой формы правки не имеет.
-    open({ key: selKey, level: 'detail', rowKey: `${edge.id}/${id}`, editing: r.read.known });
+    open(
+      { key: selKey, level: 'detail', rowKey: `${edge.id}/${id}`, editing: r.read.known },
+      r.key,
+    );
   };
   const moveRow = (r: ListRow, group: ListGroup, delta: -1 | 1) => {
     const edge = rowEdge(r)!;
@@ -643,7 +670,10 @@ function ActionRow({
   onNext: () => void;
 }) {
   return (
-    <div className="sticky top-0 z-10 -mx-4 -mt-4 flex items-center gap-2 rounded-t-lg border-b border-border bg-panel px-4 py-2">
+    <div
+      data-actions
+      className="sticky top-0 z-10 -mx-4 -mt-4 flex items-center gap-2 rounded-t-lg border-b border-border bg-panel px-4 py-2"
+    >
       <Button variant="quiet" data-focus="back" onClick={onBack}>
         <Icon name="arrow-left" size="sm" />
         {t(level === 'detail' ? 'backToList' : 'backToSchema')}

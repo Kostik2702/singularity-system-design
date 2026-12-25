@@ -136,6 +136,21 @@ describe('ввод в поле (критерий 2)', () => {
     expect(list(store)[0]!['path']).toBe('');
   });
 
+  it('пустой «Тип содержимого» показывает образец, и только он; образец не значение (FR-44)', async () => {
+    const user = userEvent.setup();
+    const store = webStore();
+    mount(store, sel);
+    await openDetail(user);
+    const input = screen.getByLabelText('Content type');
+    expect(input.getAttribute('placeholder')).toBe('application/json');
+    const sampled = [...document.querySelectorAll('[placeholder]')];
+    expect(sampled).toEqual([input]);
+    await user.click(input);
+    await user.tab();
+    expect(Object.hasOwn(list(store)[0]!, 'contentType')).toBe(false);
+    expect(store.getState().canUndo).toBe(false);
+  });
+
   it('блок полей: добавить, переименовать, переключить «Обяз.», удалить; предупреждение о повторе имени', async () => {
     const user = userEvent.setup();
     const store = webStore();

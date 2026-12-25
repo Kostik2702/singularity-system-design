@@ -29,7 +29,10 @@ export interface ContractsScreenProps {
   onRetry(): void;
   /** `null` - не вышло; `copy` - путь копии файла или `null`, если копировать было нечего (CT-14). */
   onStartOver(): Promise<{ copy: string | null } | null>;
-  /** Имя схемы по id (блокировки `foreign` и `conflict` показывают владельца); нет имени - показывается id. */
+  /**
+   * Имя схемы по записи проекта: им названы открытая схема и владелец файла в блокировках `foreign` и `conflict`.
+   * Нет записи: у открытой берётся название из документа, у владельца показывается id.
+   */
   schemaNameOf?(id: string): string | undefined;
   renderFrame(parts: ContractsFrameParts): ReactNode;
 }

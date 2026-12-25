@@ -272,3 +272,26 @@ describe('повтор сообщения Async (FR-61, S-09.3): счётчик 
     }
   });
 });
+
+describe('подсказка подписи стрелки (FR-17, SSD-873)', () => {
+  const titlesOf = (button: HTMLElement) =>
+    [...button.querySelectorAll('li[data-step] > span:not([aria-hidden])')].map((el) =>
+      el.getAttribute('title'),
+    );
+
+  it('подпись - свой полный текст, стрелка исходов - все метки, а не только первые шесть', async () => {
+    const codes = [200, 201, 204, 400, 401, 403, 404, 500];
+    const responses = codes.map((status) => ({ id: `r${status}`, status }));
+    const button = await buttonOf({ ...HTTP_TITLED, responses } as Contract);
+    expect(titlesOf(button)).toEqual([
+      'POST /oauth/token',
+      '200, 201, 204, 400, 401, 403, 404, 500',
+    ]);
+  });
+
+  it('пустая подпись подсказки не даёт (негатив)', async () => {
+    const empty = { id: 'c3', form: 'async', name: '', direction: 'forward', title: 'T' };
+    const button = await buttonOf(empty as Contract);
+    expect(titlesOf(button)).toEqual([null]);
+  });
+});

@@ -98,6 +98,8 @@ export function sequenceSteps(row: ListRow, t: T, all: boolean): SequenceStep[] 
     from: step.from,
     to: step.to,
     dashed: step.dashed,
+    // подсказка у обрезанной подписи (FR-17): полный текст, у стрелки исходов - все метки
+    title: step.tags.length > 0 ? step.tags.map((tag) => tag.text).join(', ') : stepLabel(step, t),
     // Пробел между шагами: без него подписи слипаются («publishesreads», «/login200») - SSD-556
     label: (
       <Fragment>

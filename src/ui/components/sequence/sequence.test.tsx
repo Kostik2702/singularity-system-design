@@ -70,4 +70,18 @@ describe('Sequence', () => {
     rerender(<Sequence label="Flow" lanes={[]} steps={[]} />);
     expect(screen.queryAllByRole('listitem')).toHaveLength(0);
   });
+
+  it('title шага виден только в compact; пустой title не ставится', () => {
+    const titled: SequenceStep[] = [
+      { ...steps[0]!, title: 'POST /x' },
+      { ...steps[1]!, title: '' },
+    ];
+    const { container, rerender } = render(
+      <Sequence mode="compact" label="Flow" lanes={lanes} steps={titled} />,
+    );
+    expect(screen.getByText('POST /x').getAttribute('title')).toBe('POST /x');
+    expect(screen.getByText('200').hasAttribute('title')).toBe(false);
+    rerender(<Sequence label="Flow" lanes={lanes} steps={titled} />);
+    expect(container.querySelector('[title]')).toBeNull();
+  });
 });

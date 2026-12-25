@@ -176,6 +176,7 @@ const TextFieldView = memoByValue(function TextFieldView({
   hideLabel,
   numeric,
   deferred,
+  placeholder,
   value,
   first,
   warnings,
@@ -185,6 +186,7 @@ const TextFieldView = memoByValue(function TextFieldView({
   hideLabel: boolean | undefined;
   numeric: boolean | undefined;
   deferred: boolean;
+  placeholder: string | undefined;
 }) {
   const field = useFieldText(value, deferred, (text) => commands.set(path, text));
   return (
@@ -193,6 +195,7 @@ const TextFieldView = memoByValue(function TextFieldView({
         label={label}
         hideLabel={hideLabel}
         value={field.value}
+        placeholder={placeholder}
         className={mono ? 'font-mono' : undefined}
         {...(numeric ? { inputMode: 'numeric' as const } : {})}
         {...firstProps(first)}
@@ -215,12 +218,15 @@ export function TextField({
   mono,
   hideLabel,
   numeric,
+  placeholder,
 }: {
   path: ContractPath;
   label: string;
   mono?: boolean;
   hideLabel?: boolean;
   numeric?: boolean;
+  /** Образец в пустом поле; значением не становится. */
+  placeholder?: string;
 }) {
   const key = pathKey(path);
   const commands = useEditCommands();
@@ -240,6 +246,7 @@ export function TextField({
       mono={mono}
       hideLabel={hideLabel}
       numeric={numeric}
+      placeholder={placeholder}
       commands={commands}
       {...view}
     />
