@@ -24,6 +24,16 @@ vi.mock('../../i18n', async (original) => {
   };
 });
 
+// The module that draws pictures: how often the app asked for it, and whether it fails to come (SSD-851).
+const sheetModule = vi.hoisted(() => ({ loads: 0, fail: false }));
+vi.mock('./sheet-image', () => {
+  sheetModule.loads += 1;
+  if (sheetModule.fail) throw new Error('chunk');
+  return {
+    domSheetRenderer: { png: async () => new Uint8Array([7]), svg: async () => '<svg>lazy</svg>' },
+  };
+});
+
 const ROOT = '/projects';
 
 beforeEach(() => {
@@ -109,7 +119,8 @@ async function appContext(storage: MemoryStorage, pick: string | null): Promise<
 
 interface Options {
   pick?: string | null;
-  renderer?: SheetRenderer;
+  /** `null`: the dialog is given none and uses its own. */
+  renderer?: SheetRenderer | null;
   empty?: boolean;
   /** Which project of a shared storage; the default makes a new storage and a new project. */
   name?: string;
@@ -138,7 +149,7 @@ async function setup({
         onClose={onClose}
         project={project}
         schema={schema}
-        renderer={renderer}
+        renderer={renderer ?? undefined}
         readContracts={readContracts}
       />
     </AppContextProvider>,
@@ -676,5 +687,31 @@ describe('the read of the contracts throws: with and without the strings chunk',
     const text = (await screen.findByTestId('export-error')).textContent ?? '';
     expect(text.startsWith('Export failed. ')).toBe(true);
     expect(text).not.toContain('did not load');
+  });
+});
+
+describe('ExportDialog and the drawing code (SSD-851)', () => {
+  it('does not load it to open the dialog or to export Markdown', async () => {
+    const { user } = await setup({ renderer: null });
+    await user.click(screen.getByTestId('export-run'));
+    await screen.findByTestId('export-result');
+    expect(sheetModule.loads).toBe(0);
+  });
+
+  it('a failed load is the drawing error and writes nothing; the next export loads it again', async () => {
+    sheetModule.fail = true;
+    const { storage, user, dir } = await setup({ renderer: null });
+    await user.click(screen.getByTestId('export-format-svg'));
+    await user.click(screen.getByTestId('export-run'));
+    expect((await screen.findByTestId('export-error')).textContent).toBe(
+      `Export failed. ${dir}/overview.svg`,
+    );
+    expect(await storage.exists(dir)).toBe(false);
+
+    sheetModule.fail = false;
+    await user.click(screen.getByTestId('export-run'));
+    await screen.findByTestId('export-result');
+    expect(screen.queryByTestId('export-error')).toBeNull();
+    expect(await storage.readText(`${dir}/overview.svg`)).toBe('<svg>lazy</svg>');
   });
 });

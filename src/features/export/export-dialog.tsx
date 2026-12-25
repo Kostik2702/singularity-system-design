@@ -16,7 +16,6 @@ import {
   type ExportScope,
   type SheetRenderer,
 } from './export-files';
-import { domSheetRenderer } from './sheet-image';
 
 export interface ExportDialogProps {
   open: boolean;
@@ -35,12 +34,19 @@ const FORMATS: ExportFormat[] = ['markdown', 'png', 'svg'];
 
 const labelClass = 'text-caption text-muted';
 
+// `import()`: the drawing code (html-to-image and the sheet) comes with the first picture, not with the
+// start of the app (NFR-07, SSD-849). A load that fails is not kept here, the next export asks again.
+const lazySheetRenderer: SheetRenderer = {
+  png: async (job) => (await import('./sheet-image')).domSheetRenderer.png(job),
+  svg: async (job) => (await import('./sheet-image')).domSheetRenderer.svg(job),
+};
+
 export function ExportDialog({
   open,
   onClose,
   project,
   schema,
-  renderer = domSheetRenderer,
+  renderer = lazySheetRenderer,
   readContracts,
 }: ExportDialogProps) {
   const { t } = useTranslation();
