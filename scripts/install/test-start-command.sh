@@ -10,7 +10,8 @@
 # (two versions, both CPU types), gives every scenario its own fake HOME inside a
 # temporary folder, runs start.command against it with the app launcher replaced by
 # a recording stub, prints one OK/FAIL line per check, removes the server and the
-# temporary folder, and exits 0 only if every check passed.
+# temporary folder, and exits 0 only if every check passed. Copies of the app that you
+# have open do not matter: pgrep is replaced by one that sees only the stand's own processes.
 # The real ~/Applications is never written; the stand also checks that it did not change.
 
 set -u
@@ -49,7 +50,15 @@ PASS=0
 FAIL=0
 SKIP=0
 
+# The processes started by the stand itself (one PID per line) and the calls of the pgrep shims.
+export STAND_PIDS="$WORK/own-pids"
+export STAND_PGREP_LOG="$WORK/pgrep.log"
+: >"$STAND_PIDS"
+: >"$STAND_PGREP_LOG"
+
 cleanup() {
+  local pid
+  while read -r pid; do kill "$pid" 2>/dev/null; done <"$STAND_PIDS"
   [ -n "$SERVER_PID" ] && kill "$SERVER_PID" 2>/dev/null
   [ -n "$HANG_PID" ] && kill "$HANG_PID" 2>/dev/null
   rm -rf "$WORK"
@@ -92,8 +101,10 @@ BASH4_PATTERN='mapfile|readarray|declare -A|[$][{][A-Za-z_]+(,,|\^\^)|[|]&'
 bat_is_ascii() { ! LC_ALL=C grep -q '[^[:print:][:space:]]' "$START_BAT"; }
 # A line ends with CR when the last byte before the newline is 0x0d; no line may lack it.
 bat_is_crlf() { [ "$(LC_ALL=C grep -c -v "$(printf '\r')\$" "$START_BAT")" = 0 ]; }
+parses() { /bin/bash -n "$START_SRC"; }
 no_bash4() { ! grep -E "$BASH4_PATTERN" "$START_SRC"; }
 check 'start.command: no bash 4+ features (mapfile, declare -A, case conversion, |&)' no_bash4
+check 'start.command: the system /bin/bash parses it' parses
 if [ -f "$START_BAT" ]; then
   check 'start.bat is ASCII only' bat_is_ascii
   check 'start.bat uses CRLF on every line' bat_is_crlf
@@ -114,7 +125,8 @@ make_release() {
   for arch in aarch64 x86_64; do
     app="$WORK/build/$ver-$arch/$APP_NAME.app"
     mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-    cp /usr/bin/true "$app/Contents/MacOS/singularity-system-design"
+    # A program that can stay open for a while (SSD-831); the launcher itself never runs it, `open` is a stub.
+    cp /bin/sleep "$app/Contents/MacOS/singularity-system-design"
     echo "$arch" >"$app/Contents/Resources/arch.txt"
     cat >"$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -263,6 +275,43 @@ SHIM
 chmod +x "$WORK/shims-mv-restoreok/mv" "$WORK/shims-mv-restorebad/mv"
 printf '#!/bin/bash\nexit 0\n' >"$WORK/shims-running/pgrep"
 chmod +x "$WORK/shims-running/pgrep"
+
+# pgrep: the real one with the same arguments, but only processes started by this stand count. Without this the app
+# opened by the person who runs the stand would answer "is running" (exit code 7) in almost every check.
+for d in shims shims-intel shims-rosetta shims-mv-restoreok shims-mv-restorebad; do
+  cat >"$WORK/$d/pgrep" <<'SHIM'
+#!/bin/bash
+printf '%s\n' "$*" >>"$STAND_PGREP_LOG"
+found=$(/usr/bin/pgrep "$@") || exit
+printf '%s\n' "$found" | awk -v pids="$STAND_PIDS" '
+  BEGIN { while ((getline line < pids) > 0) own[line] = 1 }
+  $1 in own { print; n = 1 }
+  END { exit !n }'
+SHIM
+  chmod +x "$WORK/$d/pgrep"
+done
+# Another user has the app open: found, unless the search is limited to the user who runs the launcher.
+mkdir -p "$WORK/shims-otheruser"
+cp "$WORK/shims/open" "$WORK/shims-otheruser/open"
+cat >"$WORK/shims-otheruser/pgrep" <<'SHIM'
+#!/bin/bash
+printf '%s\n' "$*" >>"$STAND_PGREP_LOG"
+case " $* " in *" -U $(id -u) "* | *" -u $(id -u) "*) exit 1 ;; esac
+echo 4242
+SHIM
+chmod +x "$WORK/shims-otheruser/pgrep"
+# The search itself fails.
+for code in 2 3 127; do
+  mkdir -p "$WORK/shims-pgrep$code"
+  cp "$WORK/shims/open" "$WORK/shims-pgrep$code/open"
+  cat >"$WORK/shims-pgrep$code/pgrep" <<SHIM
+#!/bin/bash
+printf '%s\n' "\$*" >>"\$STAND_PGREP_LOG"
+echo 'stand pgrep error' >&2
+exit $code
+SHIM
+  chmod +x "$WORK/shims-pgrep$code/pgrep"
+done
 
 # ---------------------------------------------------------------- running the launcher
 # The launcher is copied into a folder with spaces and started from another folder.
@@ -424,6 +473,7 @@ use_release rel-v2bad
 mkdir -p "$WORK/shims-openfail"
 printf '#!/bin/bash\nexit 1\n' >"$WORK/shims-openfail/open"
 chmod +x "$WORK/shims-openfail/open"
+cp "$WORK/shims/pgrep" "$WORK/shims-openfail/pgrep"
 run_launcher "$BASE" 'y
 ' "$WORK/shims-openfail"
 check 'mismatch (update), old app cannot be started: exit code 1 and the "could not be started" message' bash -c "[ $RUN_RC = 1 ] && grep -q 'could not be started' \"$LAST_OUT\" && [ \"$(version_of)\" = 0.1.0 ]"
@@ -626,6 +676,237 @@ chmod 755 "$INSTALL"
 check 'install folder not writable (update): exit code 5, old app untouched and started once' \
   bash -c "[ $RUN_RC = 5 ] && [ \"$(version_of)\" = 0.1.0 ] && [ \"$(app_fingerprint)\" = \"$fp_before\" ] && [ \"\$(wc -l <\"$OPEN_LOG\" | tr -d ' ')\" = 1 ]"
 check 'install folder not writable (update): message names the folder and says the old version is started' bash -c "grep -q 'not writable' \"$LAST_OUT\" && grep -q 'Starting the version you have' \"$LAST_OUT\""
+
+# ================================================================ a copy opened from any folder (SSD-831)
+# The program is the harmless /bin/sleep of the made-up release, started under the real program name.
+PROGRAM='singularity-system-design'
+RUNNING_TEXT='is running right now, so it cannot be updated'
+if [ "$HOST_ARCH" = aarch64 ] && arch -x86_64 /usr/bin/true >/dev/null 2>&1; then HAS_ROSETTA=1; else HAS_ROSETTA=0; fi
+
+# start_process <folder> <name to wait for> <command...>: runs in the background, is seen by the pgrep shim.
+start_process() {
+  local dir=$1 name=$2
+  shift 2
+  (cd "$dir" && exec "$@") </dev/null >/dev/null 2>&1 &
+  PROCESS_PID=$!
+  echo "$PROCESS_PID" >>"$STAND_PIDS"
+  for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+    case "$(ps -o comm= -p "$PROCESS_PID" 2>/dev/null)" in "$name" | */"$name") return 0 ;; esac
+    sleep 0.1
+  done
+  bad "stand: $name did not start"
+}
+stop_processes() {
+  local pid
+  while read -r pid; do
+    kill "$pid" 2>/dev/null
+    wait "$pid" 2>/dev/null
+  done <"$STAND_PIDS"
+  : >"$STAND_PIDS"
+}
+still_running() { kill -0 "$PROCESS_PID"; }
+
+# make_copy <package>: another copy of the app, version 0.1.0, outside the install folder.
+make_copy() {
+  mkdir -p "$(dirname "$1")"
+  cp -R "$WORK/build/0.1.0-$HOST_ARCH/$APP_NAME.app" "$1"
+}
+open_package() { start_process / "$PROGRAM" "$1/Contents/MacOS/$PROGRAM" 900; }
+# open_other_copy: the usual case, a copy with the usual name in another folder.
+open_other_copy() {
+  [ -d "$WORK/other/$APP_NAME.app" ] || make_copy "$WORK/other/$APP_NAME.app"
+  open_package "$WORK/other/$APP_NAME.app"
+}
+
+installed_state() { printf '%s %s' "$(app_fingerprint)" "$(cat "$RECEIPT" 2>/dev/null)"; }
+# before_run: remembers what a refusal must not change.
+before_run() {
+  HITS_BEFORE=$(hits "GET /rel/$ARCHIVE")
+  STATE_BEFORE=''
+  [ -d "$APP" ] && STATE_BEFORE=$(installed_state)
+  : >"$STAND_PGREP_LOG"
+}
+archive_not_requested() { [ "$(hits "GET /rel/$ARCHIVE")" = "$HITS_BEFORE" ]; }
+installed_unchanged() { [ -n "$STATE_BEFORE" ] && [ "$(installed_state)" = "$STATE_BEFORE" ]; }
+refused_7() { [ "$RUN_RC" = 7 ] && out_has "$RUNNING_TEXT"; }
+nothing_done() { archive_not_requested && not_opened && no_leftovers; }
+exit_and_text() { [ "$RUN_RC" = "$1" ] && out_has "$2"; }
+no_install_folder() { [ ! -e "$INSTALL" ]; }
+pgrep_was_asked() { [ -s "$STAND_PGREP_LOG" ]; }
+updated_to_v2() {
+  exit_and_text 0 'Updated (now version 0.2.0)' && [ "$(version_of)" = 0.2.0 ] &&
+    [ "$(cat "$RECEIPT")" = "$(listed "$WORK/rel-v2" "$ARCHIVE")" ]
+}
+
+echo '--- S-1: a copy opened from any folder stops the update'
+# refuses_update <which copy> [VAR=value]: the copy is already open; the update is refused and changes nothing.
+refuses_update() {
+  local name=$1
+  shift
+  use_release rel-v2
+  before_run
+  run_launcher "$BASE" 'y
+' "$WORK/shims" "$@"
+  check "S-1 $name: exit code 7 and the \"is running\" message" refused_7
+  check "S-1 $name: archive not requested, nothing started, no leftovers" nothing_done
+  check "S-1 $name: installed app and its checksum record are byte for byte the same" installed_unchanged
+  check "S-1 $name: the open copy keeps running" still_running
+  stop_processes
+}
+install_v1
+open_package "$APP"
+refuses_update 'the installed copy itself'
+install_v1
+open_other_copy
+refuses_update 'another folder, same package name'
+install_v1
+make_copy "$WORK/renamed/$APP_NAME 2.app"
+open_package "$WORK/renamed/$APP_NAME 2.app"
+refuses_update 'another folder, package renamed'
+install_v1
+make_copy "$WORK/it's \"my\" (1)+ apps/$APP_NAME.app"
+open_package "$WORK/it's \"my\" (1)+ apps/$APP_NAME.app"
+refuses_update 'folder with quotes, brackets and a plus'
+install_v1
+make_copy "$WORK/linked/$APP_NAME.app"
+ln -s "$WORK/linked/$APP_NAME.app" "$WORK/link to app"
+open_package "$WORK/link to app"
+refuses_update 'through a symbolic link to the package'
+if [ "$HAS_ROSETTA" = 1 ]; then
+  install_v1
+  make_copy "$WORK/translated/$APP_NAME.app"
+  start_process / "$PROGRAM" arch -x86_64 "$WORK/translated/$APP_NAME.app/Contents/MacOS/$PROGRAM" 900
+  refuses_update 'under Rosetta'
+else
+  skip 'S-1 under Rosetta: NOT CHECKED, there is no Rosetta on this machine'
+fi
+install_v1
+make_copy "$WORK/terminal/$APP_NAME.app"
+start_process "$WORK/terminal/$APP_NAME.app/Contents/MacOS" "$PROGRAM" "./$PROGRAM" 900
+refuses_update 'started in a terminal as ./program'
+install_v1
+open_other_copy
+refuses_update 'another folder, SSD_NO_LAUNCH=1' SSD_NO_LAUNCH=1
+
+echo '--- S-2: first install while a copy from another folder is open'
+new_home
+use_release rel-v1
+open_other_copy
+before_run
+run_launcher "$BASE" ''
+check 'S-2 copy open: exit code 7 and the "is running" message' refused_7
+check 'S-2 copy open: archive not requested, nothing started, no leftovers' nothing_done
+check 'S-2 copy open: the install folder was not created' no_install_folder
+new_home
+before_run
+run_launcher "$BASE" '' "$WORK/shims" SSD_NO_LAUNCH=1
+check 'S-2 copy open, SSD_NO_LAUNCH=1: exit code 7 and the "is running" message' refused_7
+check 'S-2 copy open, SSD_NO_LAUNCH=1: archive not requested, no leftovers' nothing_done
+check 'S-2 copy open, SSD_NO_LAUNCH=1: the install folder was not created' no_install_folder
+stop_processes
+new_home
+run_launcher "$BASE" ''
+check 'S-2 copy closed: exit code 0, "Installed (version 0.1.0)"' exit_and_text 0 'Installed (version 0.1.0)'
+check 'S-2 copy closed: app started once' opened_once
+
+echo "--- S-3: other people's processes do not stop the update"
+# updates_past <which process> <shim dir>
+updates_past() {
+  use_release rel-v2
+  before_run
+  run_launcher "$BASE" 'y
+' "$2"
+  check "S-3 $1: exit code 0, updated to 0.2.0" updated_to_v2
+  check "S-3 $1: the updated app was started once" opened_once
+  check "S-3 $1: pgrep was asked" pgrep_was_asked
+}
+install_v1
+updates_past 'the app of another user' "$WORK/shims-otheruser"
+install_v1
+mkdir -p "$WORK/notes"
+cp "$WORK/build/0.1.0-$HOST_ARCH/$APP_NAME.app/Contents/MacOS/$PROGRAM" "$WORK/notes/$PROGRAM-notes"
+codesign --force --sign - "$WORK/notes/$PROGRAM-notes" >/dev/null 2>&1
+start_process / "$PROGRAM-notes" "$WORK/notes/$PROGRAM-notes" 900
+updates_past "a program named $PROGRAM-notes" "$WORK/shims"
+check "S-3 a program named $PROGRAM-notes: it was running all the time" still_running
+stop_processes
+install_v1
+start_process / tail tail -f "$APP/Contents/MacOS/$PROGRAM"
+updates_past 'tail -f on the program file' "$WORK/shims"
+check 'S-3 tail -f on the program file: it was running all the time' still_running
+stop_processes
+
+echo '--- S-4: without an update an open copy changes nothing'
+# starts_installed <case> <release> <base url> <input> <exit code> <text>
+starts_installed() {
+  install_v1
+  open_other_copy
+  use_release "$2"
+  before_run
+  run_launcher "$3" "$4"
+  check "S-4 $1: exit code $5, text \"$6\"" exit_and_text "$5" "$6"
+  check "S-4 $1: no \"is running\" message" out_lacks 'is running right now'
+  check "S-4 $1: installed app unchanged, archive not requested" eval 'installed_unchanged && archive_not_requested'
+  check "S-4 $1: installed app started once" opened_once
+  stop_processes
+}
+starts_installed 'same release' rel-v1 "$BASE" '' 0 'You already have the latest version'
+starts_installed 'newer release, answer n' rel-v2 "$BASE" 'n
+' 0 'Update now?'
+starts_installed 'newer release, no input' rel-v2 "$BASE" '' 0 'Update now?'
+starts_installed 'no network' rel-v2 "$DEAD_BASE" '' 0 'no connection to GitHub'
+starts_installed 'no release (404)' rel-v2 "$NONE_BASE" '' 0 'no published version found'
+starts_installed 'checksum not listed' rel-v2nolist "$BASE" 'y
+' 4 'does not mention the file'
+
+echo '--- S-5: a failing search does not stop the update or the install'
+# survives_pgrep <case> <pgrep exit code> <text>
+survives_pgrep() {
+  use_release rel-v2
+  before_run
+  run_launcher "$BASE" 'y
+' "$WORK/shims-pgrep$2"
+  check "S-5 $1, pgrep exits $2: exit code 0, \"$3\", 0.2.0 on disk" eval "exit_and_text 0 '$3' && [ \"\$(version_of)\" = 0.2.0 ]"
+  check "S-5 $1, pgrep exits $2: app started once" opened_once
+  check "S-5 $1, pgrep exits $2: pgrep was asked, its error is not shown" eval 'pgrep_was_asked && out_lacks "stand pgrep error"'
+}
+for code in 2 3 127; do
+  install_v1
+  survives_pgrep 'update' "$code" 'Updated (now version 0.2.0)'
+done
+new_home
+survives_pgrep 'first install' 3 'Installed (version 0.2.0)'
+
+echo '--- S-6: after the refusal the copy is closed and the same run updates'
+install_v1
+open_other_copy
+use_release rel-v2
+before_run
+run_launcher "$BASE" 'y
+'
+check 'S-6 copy open: refused with exit code 7' refused_7
+stop_processes
+run_launcher "$BASE" 'y
+'
+check 'S-6 copy closed: exit code 0, updated to 0.2.0, checksum record of 0.2.0' updated_to_v2
+check 'S-6 copy closed: the updated app was started once' opened_once
+
+echo '--- S-7: first install, a copy is open, the release is incomplete'
+# not_installed <case> <release> <base url> <exit code> <text>
+not_installed() {
+  new_home
+  open_other_copy
+  use_release "$2"
+  before_run
+  run_launcher "$3" ''
+  check "S-7 $1: exit code $4, text \"$5\"" exit_and_text "$4" "$5"
+  check "S-7 $1: archive not requested, nothing started, no leftovers" nothing_done
+  check "S-7 $1: the install folder was not created" no_install_folder
+  stop_processes
+}
+not_installed 'no network' rel-v1 "$DEAD_BASE" 2 'no Internet connection'
+not_installed 'no release (404)' rel-v1 "$NONE_BASE" 3 'no published version'
+not_installed 'checksum not listed' rel-nolist "$BASE" 7 "$RUNNING_TEXT"
 
 # ---------------------------------------------------------------- optional: real release files
 if [ -n "$REAL_RELEASE" ]; then

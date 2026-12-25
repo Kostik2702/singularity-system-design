@@ -94,6 +94,8 @@ MSG_PRESS_ENTER='Press Enter to close this window.'
 
 # ---------------------------------------------------------------- settings
 APP_NAME='Singularity System Design'
+# Name of the program inside the .app package: the same for every copy, whatever folder or package name.
+APP_PROCESS_NAME='singularity-system-design'
 FILE_PREFIX='Singularity-System-Design'
 BASE_URL="${SSD_RELEASE_BASE_URL:-https://github.com/Kostik2702/singularity-system-design/releases/latest/download}"
 BASE_URL="${BASE_URL%/}"
@@ -206,6 +208,12 @@ file_sum() {
   shasum -a 256 "$1" | awk '{ print tolower($1) }'
 }
 
+# app_is_running: true only when pgrep finds this user's program of that exact name. Any other
+# exit status counts as "not found", so a failing pgrep never blocks an install or update (FR-5).
+app_is_running() {
+  pgrep -U "$(id -u)" -x "$APP_PROCESS_NAME" >/dev/null 2>&1
+}
+
 launch_app() {
   if [ -n "${SSD_NO_LAUNCH:-}" ]; then
     say "$MSG_NOT_STARTING"
@@ -237,11 +245,16 @@ install_failed() {
   die "$EXIT_INSTALL" "$MSG_INSTALL_FAILED" "$1"
 }
 
-# download_and_install: needs $SUMS_FILE, $ARCHIVE_NAME, $WORK_DIR. Exits on checksum or install failure
-# (on an update the installed version is started first, see install_failed).
+# download_and_install: needs $SUMS_FILE, $ARCHIVE_NAME, $WORK_DIR. Exits on a running copy, checksum or
+# install failure (on an update the installed version is started first, see install_failed).
 # Returns 1 (nothing changed) when the archive cannot be downloaded; FETCH_RESULT says why.
 download_and_install() {
   local archive_path expected actual reason new_app kept
+
+  # Checked before anything is downloaded or created, for install and update alike.
+  if app_is_running; then
+    die "$EXIT_RUNNING" "$MSG_APP_RUNNING"
+  fi
 
   say "$MSG_DOWNLOADING"
   archive_path="$WORK_DIR/$ARCHIVE_NAME"
@@ -390,10 +403,6 @@ main() {
       return 0
       ;;
   esac
-
-  if pgrep -f "$APP_PATH/Contents/MacOS/" >/dev/null 2>&1; then
-    die "$EXIT_RUNNING" "$MSG_APP_RUNNING"
-  fi
 
   UPDATING=1
   if ! download_and_install; then
