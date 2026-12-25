@@ -6,16 +6,50 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+#### Contracts on connections
+
+- A selected connection has a “Contracts (N)” button that shows how many contracts it has and opens a contracts view in place of the sheet; “Back to schema” returns to the sheet.
+- Each of the six connection types has its own contract form, from an HTTP request with its responses and errors to a gRPC call, a WebSocket exchange, a message, a storage operation or a generic operation.
+- Contracts describe fields with types, nesting, required marks and descriptions, examples, errors and who is responsible for what; an “Interaction” diagram shows the exchange between the two sides.
+- An unfinished contract can be saved: warnings under the fields point at what is missing or looks wrong.
+- A queue message is shared by all connections of that queue that have the same channel and name: its content is edited once, renaming it asks first, and a merge with an existing message is announced with “Undo”.
+- Two Async connections through one queue can be selected together to read the chain of messages that one side publishes and the other reads.
+- Contracts can be filtered, reordered, duplicated and deleted with “Undo”; undo and redo are shared with the sheet.
+- A selected connection can be turned around with “⇄ Reverse”, and its contracts turn with it; changing a node to a type without connections says how many contracts will be removed.
+- Contracts are kept next to the diagram in `schemas/<name>.contracts.json`; a diagram without contracts gets no such file, and the format is described in `schema/contracts.schema.json`.
+- A damaged contracts file or one from a newer version does not stop the diagram from opening and is not changed on its own; “Start over” on a damaged file keeps a `.bak.json` copy, and a contract of an unknown form is shown read-only and kept.
+- The Markdown spec gets a section with the contracts and queue messages.
+- Contracts work from the keyboard and with a screen reader, in English, Ukrainian and Russian.
+
 ### Changed
 
 - Starting the app while it is already open no longer opens a second window: the open window is brought to the front, and nothing in it changes. Two projects can no longer be open side by side in two windows. After updating, close all windows of the app and open it once: next to a still open earlier version the new one opens a window of its own.
 - The page inside the app window can no longer be reloaded by accident and lose unsaved work: on Windows F5 and Ctrl+R do nothing, and the right-click menu, which offered “Reload”, now opens only in text fields and on selected text. On Windows the browser’s own page search (Ctrl+F) and printing (Ctrl+P) are gone together with the reload keys.
+- A series of arrow presses on a bend handle is undone in one step, like moving a node.
+- On Windows, a projects folder typed into the settings by hand without a drive letter (for example `\Users\me\Documents`) is no longer accepted: saving and removing there fail.
+- `start.command` (macOS) now finds a running copy of the app in any folder before it installs or updates, and stops instead of updating a copy that is not the one you are using.
 
 ### Fixed
 
 - A node can be dragged from the palette onto the sheet in the app window on Windows and macOS. In 0.1.0 the window kept the drop for itself there, and only a click or Enter added a node.
 - A file or a link dropped into the window from outside opens nothing and changes nothing. Dragged text is inserted only into a text field.
 - When the page inside the app window crashed on Windows or Linux, the window could be left showing an error or nothing, with no way to close it. Now the app loads the page again, on the list of projects, and the window closes as usual. Edits that were not saved are lost. If the page cannot be loaded again, the window closes on the first request, without a question.
+- Saving, renaming or deleting a diagram no longer overwrites or removes the file of another diagram, when the files were swapped by hand or the project was changed by another window or program.
+- Edits to a diagram that was removed from the project outside the window are saved as a separate diagram under the same name.
+- A `project.json` that cannot be read (damaged, or written by a newer version) is no longer overwritten by the app: the save fails and says why.
+- A change made to the top level of `project.json` while the project is open (its name, its creation date, a field the app does not know) is no longer undone by the next save. The app keeps what is in the file and shows the new name after that save.
+- When a diagram file was written but `project.json` could not be updated, undoing the edit no longer shows “Saved” while the undone edit is still on disk.
+- Large or very precise numbers in fields the app does not know are no longer changed when it rewrites a diagram file or `project.json`.
+- With autosave off, going back to the projects or opening another diagram while a save is under way now waits for it, and asks about unsaved changes only if some are left.
+- Asking the app to close again while its window is still on the way out no longer repeats the question about unsaved changes, and the screen takes no edits until every attempt to close the window has failed.
+- Enter and Esc that finish composed (IME) input no longer create a project, save a diagram name or cancel typing it; holding Enter or Esc in a diagram name, or Enter in a new project name, no longer repeats the command.
+- Dragging a bend is no longer cut short by another mouse button, the middle button no longer moves the sheet meanwhile, and a bend removed during the drag does not come back.
+- While the screen is busy (a diagram is being opened, created, renamed or deleted, or saved before you leave it), Delete and Backspace no longer remove anything and the palette adds no node.
+- “Undo” and “Redo” keep the keyboard focus after the last step.
+- Export no longer overwrites one file with another (a diagram called “Index”, or a single diagram exported into the project's export folder), no longer freezes on very long runs of spaces, and a failure while preparing a file now names it.
+- An automatic route no longer gains an extra crossing with itself when a hairpin turn is straightened.
 
 ## [0.1.0] - 2026-12-18
 
