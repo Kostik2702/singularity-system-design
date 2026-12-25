@@ -16,6 +16,79 @@ interface Drag {
   start: readonly PathPoint[];
   /** Whether the pointer has moved since it went down: only then is the line drawn plain (`onMoving`). */
   moving: boolean;
+  /** Where the pointer was in the last event of the drag, in client px. */
+  x: number;
+  y: number;
+}
+
+/**
+ * What a drag asks of the sheet, from the press on a handle until no button but the left one is down.
+ *
+ * The other buttons are not the sheet's meanwhile: the middle one does not pan it, the secondary one
+ * opens no menu, and a press made during the drag does nothing until it is up, which can be after the
+ * drag (Windows opens its menu at that release).
+ *
+ * The pointer events that go past the handle are given to `stray`. Chromium drops the pointer capture
+ * when another button is released, and no `setPointerCapture` takes it again before the next press:
+ * from then on the events go to what is under the pointer.
+ *
+ * Heard on the sheet's own element in the capture phase: d3-zoom listens for `mousedown` inside it, and
+ * React, on the root, comes too late. A first press of this pointer takes the listeners off at once.
+ */
+function watchSheet(
+  sheet: Element,
+  handle: Element,
+  { pointerId, buttons }: { pointerId: number; buttons: number },
+  stray: (event: globalThis.PointerEvent) => void,
+) {
+  const listeners = new AbortController();
+  const options = { capture: true, signal: listeners.signal };
+  const remove = () => listeners.abort();
+  let held = buttons;
+  let changed = 0;
+  let over = false;
+  const removeWhenFree = () => {
+    if (!over || (held & ~1) !== 0) return;
+    // the menu of a release of the secondary button comes after its events, in the same task
+    if (changed === 2) setTimeout(remove);
+    else remove();
+  };
+  const onPointer = (event: Event) => {
+    const pointer = event as globalThis.PointerEvent;
+    if (pointer.pointerId !== pointerId) return;
+    // a first press: every button from before is up, however its release was lost
+    if (pointer.type === 'pointerdown') {
+      remove();
+      stray(pointer);
+      return;
+    }
+    held = pointer.buttons;
+    changed = pointer.button;
+    if (!handle.contains(pointer.target as Node)) stray(pointer);
+    removeWhenFree();
+  };
+  for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'])
+    sheet.addEventListener(type, onPointer, options);
+  sheet.addEventListener(
+    'mousedown',
+    (event) => {
+      if ((event as globalThis.MouseEvent).button === 0) return;
+      event.preventDefault();
+      event.stopPropagation();
+    },
+    options,
+  );
+  sheet.addEventListener('contextmenu', (event) => event.preventDefault(), options);
+  return {
+    remove,
+    /** The drag is over: the buttons that are still down stay held until they are up. */
+    end() {
+      over = true;
+      // a sheet that is gone has nothing left to be kept from
+      if (sheet.isConnected) removeWhenFree();
+      else remove();
+    },
+  };
 }
 
 export interface WaypointHandlesProps {
@@ -37,13 +110,16 @@ export interface WaypointHandlesProps {
  *
  * Every move of a drag goes to the store at once and nothing waits for the pointerup, so a drag that is
  * cut off (the window is closed, the screen is left) has already left its last position in the document,
- * where the final save finds it. The drag listens on the handle only (the pointer is captured there) and
- * ends at pointerup, pointercancel, a lost capture or a move with no button down.
+ * where the final save finds it. The drag listens on the handle (the pointer is captured there) and, for
+ * what goes past it, on the sheet (`watchSheet`). It lasts while the left button is down, whatever the
+ * other buttons do: it ends at the first pointer event without it, at pointercancel, when the handle
+ * goes away, or when a lost capture cannot be taken again.
  */
 export function WaypointHandles({ edgeId, waypoints, send, onMoving }: WaypointHandlesProps) {
   const { t } = useTranslation();
   const { screenToFlowPosition } = useReactFlow();
   const drag = useRef<Drag | null>(null);
+  const sheetWatch = useRef<ReturnType<typeof watchSheet> | null>(null);
 
   // handles that go away in the middle of a drag (the edge is no longer selected) end it
   useEffect(() => {
@@ -52,10 +128,19 @@ export function WaypointHandles({ edgeId, waypoints, send, onMoving }: WaypointH
       if (current.current?.moving) onMoving(false);
     };
   }, [onMoving]);
+  useEffect(() => {
+    const current = drag;
+    const watch = sheetWatch;
+    return () => {
+      current.current = null;
+      watch.current?.end();
+    };
+  }, []);
 
   const endDrag = () => {
     if (drag.current?.moving) onMoving(false);
     drag.current = null;
+    sheetWatch.current?.end();
   };
 
   const at = (event: { clientX: number; clientY: number }) =>
@@ -79,7 +164,21 @@ export function WaypointHandles({ edgeId, waypoints, send, onMoving }: WaypointH
       index,
       start: waypoints,
       moving: false,
+      x: event.clientX,
+      y: event.clientY,
     };
+    const handle = event.currentTarget;
+    const sheet = handle.closest('.react-flow');
+    sheetWatch.current?.remove();
+    // a finger has no other buttons, and its long press stays what it is
+    sheetWatch.current =
+      sheet === null || event.pointerType === 'touch'
+        ? null
+        : watchSheet(sheet, handle, event, (stray) => {
+            // the bend of the handle can be gone while the other handles stay
+            if (stray.type === 'pointermove' && handle.isConnected) onPointerMove(stray);
+            else onPointerEnd(stray);
+          });
     try {
       event.currentTarget.setPointerCapture(event.pointerId);
     } catch {
@@ -87,15 +186,24 @@ export function WaypointHandles({ edgeId, waypoints, send, onMoving }: WaypointH
     }
   };
 
-  const onPointerMove = (event: PointerEvent<SVGGElement>) => {
+  const onPointerMove = (event: {
+    pointerId: number;
+    buttons: number;
+    clientX: number;
+    clientY: number;
+  }) => {
     const current = drag.current;
     if (current === null || current.pointerId !== event.pointerId) return;
-    // A move with no button down means the pointerup was lost (released outside the window, over a
-    // dialog that came up in the middle of the drag): the drag is over, not continued by hovering.
-    if (event.buttons === 0) {
+    // The left button is up: released while another one is held (that is a move, not a pointerup), or
+    // the release was lost (outside the window, over a dialog that came up in the middle of the drag).
+    if ((event.buttons & 1) === 0) {
       endDrag();
       return;
     }
+    // another button going down or up is a move too, with the pointer where it was
+    if (event.clientX === current.x && event.clientY === current.y) return;
+    current.x = event.clientX;
+    current.y = event.clientY;
     if (!current.moving) {
       current.moving = true;
       onMoving(true);
@@ -103,8 +211,21 @@ export function WaypointHandles({ edgeId, waypoints, send, onMoving }: WaypointH
     set(movedWaypoint(current.start, current.index, at(event)), current.gesture);
   };
 
-  const onPointerEnd = (event: PointerEvent<SVGGElement>) => {
+  const onPointerEnd = (event: { pointerId: number }) => {
     if (drag.current?.pointerId === event.pointerId) endDrag();
+  };
+
+  // Chromium drops the capture when another button is released, with the left one still down
+  const onLostPointerCapture = (event: PointerEvent<SVGGElement>) => {
+    if (drag.current?.pointerId !== event.pointerId) return;
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+      // with no button down it is not taken, and nothing is thrown
+      if (event.currentTarget.hasPointerCapture(event.pointerId)) return;
+    } catch {
+      // the pointer is gone
+    }
+    endDrag();
   };
 
   const onKeyDown = (event: KeyboardEvent<SVGGElement>, index: number) => {
@@ -148,7 +269,7 @@ export function WaypointHandles({ edgeId, waypoints, send, onMoving }: WaypointH
           onPointerMove={onPointerMove}
           onPointerUp={onPointerEnd}
           onPointerCancel={onPointerEnd}
-          onLostPointerCapture={onPointerEnd}
+          onLostPointerCapture={onLostPointerCapture}
           onKeyDown={(event) => onKeyDown(event, index)}
           onDoubleClick={(event) => onDoubleClick(event, index)}
           // a click on the handle is not a click on the edge: with the multi-select key it would take the edge off the selection
