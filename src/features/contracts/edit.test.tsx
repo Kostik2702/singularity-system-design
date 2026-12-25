@@ -1854,3 +1854,152 @@ describe('SSD-808: фокус вида контрактов, «Отменить�
     expect(document.activeElement).toBe(up());
   });
 });
+
+describe('SSD-859: вопрос «Переименовать?» и фокус поля', () => {
+  const nameField = () => screen.getByLabelText('Message name') as HTMLInputElement;
+  const question = () => screen.queryByText('Rename the message on 2 connections?');
+  const ctrlS = () => fireEvent.keyDown(nameField(), { key: 's', code: 'KeyS', ctrlKey: true });
+  const names = (store: EditorStore) => [list(store, 'e1')[0]!.name, list(store, 'e2')[0]!.name];
+  const caret = () => [nameField().selectionStart, nameField().selectionEnd];
+
+  async function typed() {
+    const user = userEvent.setup();
+    const store = queueStore(
+      [message('m1', 'OrderCreated', { title: 'Created' })],
+      [message('m2', 'OrderCreated', { title: 'Created' })],
+    );
+    mount(store, sel);
+    await openDetail(user);
+    await user.type(nameField(), 'X');
+    return { user, store };
+  }
+
+  it('после «Переименовать» фокус в том же поле, курсор в конце (FR-1)', async () => {
+    const { user } = await typed();
+    await user.tab();
+    await user.click(screen.getByRole('button', { name: 'Rename' }));
+    expect(document.activeElement).toBe(nameField());
+    expect(caret()).toEqual([13, 13]);
+  });
+
+  it('Enter в поле при открытом вопросе переименовывает, автоповтор - нет (FR-4)', async () => {
+    const { user, store } = await typed();
+    ctrlS();
+    fireEvent.keyDown(nameField(), { key: 'Enter', repeat: true });
+    expect(question()).toBeTruthy();
+    expect(names(store)).toEqual(['OrderCreated', 'OrderCreated']);
+    await user.keyboard('{Enter}');
+    expect(question()).toBeNull();
+    expect(names(store)).toEqual(['OrderCreatedX', 'OrderCreatedX']);
+    expect(document.activeElement).toBe(nameField());
+  });
+
+  it('Enter в поле с прежним значением только закрывает вопрос, шагов нет (FR-4)', async () => {
+    const { user, store } = await typed();
+    ctrlS();
+    await user.keyboard('{Backspace}{Enter}');
+    expect(question()).toBeNull();
+    expect(store.getState().canUndo).toBe(false);
+  });
+
+  it('значение сменилось не из поля: вопрос закрывается (FR-5)', async () => {
+    const { user, store } = await typed();
+    await user.tab();
+    await user.keyboard('{Enter}');
+    await user.type(nameField(), 'Y');
+    ctrlS();
+    act(() => nameField().blur());
+    expect(question()).toBeTruthy();
+    act(() => store.getState().undo());
+    expect(question()).toBeNull();
+    expect(nameField().value).toBe('OrderCreated');
+  });
+
+  const editing = () => screen.getByTestId('contract-detail').dataset['editing'];
+  const button = (name: 'Rename' | 'Revert') => screen.getByRole('button', { name });
+
+  describe.each(['Rename', 'Revert'] as const)('фокус на кнопке «%s» (AC-7)', (on) => {
+    it.each([
+      ['отмена шага', 'OrderCreated', (store: EditorStore) => store.getState().undo()],
+      [
+        'правка другой копии',
+        'Elsewhere',
+        (store: EditorStore) =>
+          void store.getState().dispatch({
+            type: 'joinQueueMessage',
+            edgeId: 'e2',
+            contractId: 'm2',
+            path: ['name'],
+            value: 'Elsewhere',
+          }),
+      ],
+    ])('%s снимает вопрос: фокус в поле, Esc оставляет в правке', async (_, value, change) => {
+      const { user, store } = await typed();
+      await user.keyboard('{Enter}{Enter}');
+      await user.type(nameField(), 'Y{Enter}');
+      act(() => button(on).focus());
+      act(() => change(store));
+      expect(question()).toBeNull();
+      expect(document.activeElement).toBe(nameField());
+      expect(nameField().value).toBe(value);
+      expect(caret()).toEqual([value.length, value.length]);
+      await user.keyboard('{Escape}');
+      expect(editing()).toBe('true');
+    });
+  });
+
+  it('щелчок мимо при фокусе на кнопке вопроса фокус в поле не возвращает (AC-7)', async () => {
+    const { user } = await typed();
+    await user.keyboard('{Enter}');
+    expect(document.activeElement).toBe(button('Rename'));
+    // только pointerdown: переход фокуса, который делает сам щелчок, не должен скрыть возврат в поле
+    fireEvent.pointerDown(document.body);
+    expect(question()).toBeNull();
+    expect(document.activeElement).not.toBe(nameField());
+  });
+
+  describe.each([{ isComposing: true }, { keyCode: 229 }])('клавиша ввода IME %o (AC-8)', (ime) => {
+    const enter = () => fireEvent.keyDown(nameField(), { key: 'Enter', ...ime });
+    const escape = () => fireEvent.keyDown(nameField(), { key: 'Escape', ...ime });
+
+    it('на двух связях вопрос не открывает, не подтверждает и не закрывает', async () => {
+      const { user, store } = await typed();
+      enter();
+      expect(question()).toBeNull();
+      escape();
+      expect(nameField().value).toBe('OrderCreatedX');
+      ctrlS();
+      enter();
+      escape();
+      expect(question()).toBeTruthy();
+      expect(nameField().value).toBe('OrderCreatedX');
+      expect(names(store)).toEqual(['OrderCreated', 'OrderCreated']);
+      await user.keyboard('{Enter}');
+      expect(names(store)).toEqual(['OrderCreatedX', 'OrderCreatedX']);
+    });
+
+    it('на одной связи значение не пишет и набранное не возвращает', async () => {
+      const user = userEvent.setup();
+      const store = queueStore([message('m1', 'OrderCreated')], []);
+      mount(store, sel);
+      await openDetail(user);
+      await user.type(nameField(), 'X');
+      enter();
+      escape();
+      expect(nameField().value).toBe('OrderCreatedX');
+      expect(store.getState().canUndo).toBe(false);
+      await user.keyboard('{Enter}');
+      expect(list(store, 'e1')[0]!.name).toBe('OrderCreatedX');
+    });
+  });
+
+  it('набранное равно значению документа: Esc закрывает вопрос и оставляет в правке (AC-9)', async () => {
+    const { user, store } = await typed();
+    ctrlS();
+    await user.keyboard('{Backspace}{Escape}');
+    expect(question()).toBeNull();
+    expect(editing()).toBe('true');
+    expect(document.activeElement).toBe(nameField());
+    expect(store.getState().canUndo).toBe(false);
+  });
+});

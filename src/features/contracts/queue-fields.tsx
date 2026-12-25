@@ -28,34 +28,44 @@ export function CommitField({
   const current = str(getAt(ctx.raw, path));
   const [draft, setDraft] = useState(current);
   const [seen, setSeen] = useState(current);
+  const [asking, setAsking] = useState(false);
   if (current !== seen) {
-    // значение в модели изменилось не здесь (отмена, правка группы): черновик следует за ним
+    // значение в модели изменилось (отмена, правка группы): черновик следует за ним, вопрос о нём снят
     setSeen(current);
     setDraft(current);
+    setAsking(false);
   }
-  const [asking, setAsking] = useState(false);
   const groupSize = queue?.groupSize ?? 1;
   const boxRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const renameRef = useRef<HTMLButtonElement>(null);
   const byKeyboard = useRef(false);
+  // Фокус на кнопке вопроса. О снятии вопроса React как об уходе фокуса не сообщает: здесь остаётся true.
+  const inQuestion = useRef(false);
 
-  const refocus = useRef(false);
+  // Ответ на вопрос возвращает фокус в поле: «Вернуть» выделяет значение, «Переименовать» ставит курсор в конец.
+  const refocus = useRef<'select' | 'end' | null>(null);
   const revert = (focus: boolean) => {
     setDraft(current);
     setAsking(false);
-    refocus.current = focus;
+    refocus.current = focus ? 'select' : null;
   };
-  // «Вернуть»: фокус в поле, прежнее значение выделено - после того как черновик вернулся в поле.
+  // После отрисовки: в поле уже то значение, что останется в нём.
   useEffect(() => {
-    if (!refocus.current) return;
-    refocus.current = false;
-    inputRef.current?.focus();
-    inputRef.current?.select();
+    // Вопрос снят сменой значения, пока фокус стоял на его кнопке: дальше фокус в поле, как после ответа.
+    const how = refocus.current ?? (!asking && inQuestion.current ? 'end' : null);
+    if (!asking) inQuestion.current = false;
+    const input = inputRef.current;
+    if (how === null || input === null) return;
+    refocus.current = null;
+    input.focus();
+    if (how === 'select') input.select();
+    else input.setSelectionRange(input.value.length, input.value.length);
   });
   const apply = () => {
     setAsking(false);
-    ctx.fixMessage(path, draft);
+    refocus.current = 'end';
+    if (draft !== current) ctx.fixMessage(path, draft);
   };
   const leave = () => {
     if (draft === current) return;
@@ -93,6 +103,7 @@ export function CommitField({
     const outside = (event: Event) => {
       if (draftsHeld()) return;
       if (event.target instanceof Node && boxRef.current?.contains(event.target)) return;
+      inQuestion.current = false; // фокус ставит сам щелчок
       setDraft(current);
       setAsking(false);
     };
@@ -105,13 +116,18 @@ export function CommitField({
   }, [asking, current]);
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    // Enter и Esc составного ввода (IME) принадлежат вводу; WebKit шлёт такой Enter уже после него, с keyCode 229.
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
     byKeyboard.current = event.key === 'Tab' || event.key === 'Enter';
     if (event.key === 'Enter') {
       event.preventDefault();
-      if (draft === current) return;
-      if (groupSize > 1) setAsking(true);
+      // Автоповтор не отвечает на вопрос: человек, который держит Enter, его ещё не видел.
+      if (event.repeat) return;
+      if (asking) apply();
+      else if (draft === current) return;
+      else if (groupSize > 1) setAsking(true);
       else ctx.fixMessage(path, draft);
-    } else if (event.key === 'Escape' && draft !== current) {
+    } else if (event.key === 'Escape' && (asking || draft !== current)) {
       event.preventDefault();
       revert(false);
     }
@@ -141,6 +157,12 @@ export function CommitField({
         <div
           role="group"
           aria-label={t('queue.renameQuestion', { count: groupSize })}
+          onFocus={() => {
+            inQuestion.current = true;
+          }}
+          onBlur={() => {
+            inQuestion.current = false;
+          }}
           onKeyDown={(e) => {
             if (e.key !== 'Escape') return;
             e.preventDefault();

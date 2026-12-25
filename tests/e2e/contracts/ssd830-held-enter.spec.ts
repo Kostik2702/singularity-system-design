@@ -8,6 +8,7 @@ import {
   AUTH_WORLD,
   clickEdge,
   enterContracts,
+  fileText,
   http,
   openWorld,
   QUEUE_WORLD,
@@ -270,6 +271,66 @@ for (const first of ['нажатие', 'удержание'] as const) {
     await expect(row(page, 'm1', 'e_oq')).toContainText('OrderPlaced');
   });
 }
+
+// SSD-859: удержание Enter в вопросе «Переименовать сообщение на 2 связях?» (сценарии S-8 и S-10 того тикета)
+test.describe('SSD-859: вопрос «Переименовать?» и удержание Enter', () => {
+  const name = (page: Page) => field(page, 'Message name');
+  const rename = (page: Page) => page.getByRole('group', { name: /^Rename the message/ });
+  let cPath = '';
+  /** Имена обеих копий в файле контрактов: автосохранение пишет каждую правку документа; `null` - ещё не писало. */
+  const names = async (page: Page) => {
+    const text = await fileText(page, cPath);
+    if (text === null) return null;
+    const file = JSON.parse(text) as { edges: Record<string, { name: string }[]> };
+    return ['e_oq', 'e_qb'].map((id) => file.edges[id]![0]!.name);
+  };
+
+  test.beforeEach(async ({ page }) => {
+    ({ cPath } = await openWorld(page, QUEUE_WORLD));
+    await clickEdge(page, 'e_oq');
+    await enterContracts(page);
+    await row(page, 'm1', 'e_oq').click();
+    await button(page, 'Edit').click();
+    await name(page).click();
+    await page.keyboard.press('End');
+    await page.keyboard.type('X');
+  });
+
+  test('S-8 удержание на «Переименовать»: одно действие, фокус в поле', async ({ page }) => {
+    await page.keyboard.press('Enter');
+    await expect(rename(page).getByRole('button', { name: 'Rename' })).toBeFocused();
+    await hold(page);
+    await expect(name(page)).toBeFocused();
+    await expect(name(page)).toHaveValue('OrderCreatedX');
+    await expect(rename(page)).toHaveCount(0);
+    await expect(editor(page)).toBeVisible();
+    await expect.poll(() => names(page)).toEqual(['OrderCreatedX', 'OrderCreatedX']);
+    await page.keyboard.press('Enter');
+    await drawn(page);
+    await expect(name(page)).toBeFocused();
+    await expect(rename(page)).toHaveCount(0);
+    await expectSteps(page, 1);
+    await expect(name(page)).toHaveValue('OrderCreated');
+  });
+
+  test('S-10 удержание, которым вопрос открыли, его не подтверждает; новое нажатие в поле - да', async ({
+    page,
+  }) => {
+    await hold(page);
+    await expect(rename(page)).toBeVisible();
+    await expect(name(page)).toHaveValue('OrderCreatedX');
+    await expectSteps(page, 0);
+    expect(await names(page)).toBeNull();
+    await page.keyboard.press('Shift+Tab');
+    await expect(name(page)).toBeFocused();
+    await expect(rename(page)).toBeVisible();
+    await page.keyboard.press('Enter');
+    await expect(rename(page)).toHaveCount(0);
+    await expect(name(page)).toBeFocused();
+    await expect.poll(() => names(page)).toEqual(['OrderCreatedX', 'OrderCreatedX']);
+    await expectSteps(page, 1);
+  });
+});
 
 test('S-6 «Удалить ошибку» gRPC: список «Статус» закрыт, статус соседа прежний', async ({
   page,
