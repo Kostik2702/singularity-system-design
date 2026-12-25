@@ -1,4 +1,4 @@
-import { EDGE_KEYS, NODE_KEYS } from '../../../model';
+import { EDGE_KEYS, NODE_KEYS, unmarkExactNumbers } from '../../../model';
 
 export interface OtherProperty {
   /** Where the entry lives, so two entries with the same key stay distinct. */
@@ -12,7 +12,8 @@ const KNOWN_NODE_KEYS: ReadonlySet<string> = new Set(NODE_KEYS);
 const KNOWN_EDGE_KEYS: ReadonlySet<string> = new Set(EDGE_KEYS);
 
 function textOf(value: unknown): string {
-  return typeof value === 'string' ? value : (JSON.stringify(value, null, 2) ?? String(value));
+  if (typeof value === 'string') return value;
+  return unmarkExactNumbers(JSON.stringify(value, null, 2) ?? String(value));
 }
 
 /**

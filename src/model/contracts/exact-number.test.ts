@@ -26,6 +26,13 @@ describe('markExactNumbers', () => {
     );
   });
 
+  it('gives it back after a JSON.stringify on one line too, a text of the same look stays', () => {
+    const value = { a: [mark('1e400'), { b: mark('-0') }], c: '{"\u0000n": "1e400"}' };
+    expect(unmarkExactNumbers(JSON.stringify(value))).toBe(
+      String.raw`{"a":[1e400,{"b":-0}],"c":"{\"\u0000n\": \"1e400\"}"}`,
+    );
+  });
+
   it('a mark is told apart from a number and an ordinary object', () => {
     expect(isExactNumber(mark('1e400'))).toBe(true);
     expect([1, null, {}, { n: '1' }, 'n'].map(isExactNumber)).not.toContain(true);

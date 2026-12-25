@@ -1,5 +1,7 @@
 import {
   CONTRACTS_FILE_KEYS,
+  EXACT_NUMBER_KEY,
+  keepExactNumbers,
   markExactNumbers,
   ownMarkPath,
   parseContractsFile as parseContractsModel,
@@ -157,13 +159,15 @@ const lineAt = (text: string, offset: number): number => {
  * formatVersion, migrations; the model runs only after that, because it accepts version 1 only.
  * `exact` (the contracts file) keeps the numbers a JS number cannot hold: the checks here are still made on the file
  * as `JSON.parse` reads it, so their outcomes do not change, and what goes on to the model has the marks.
+ * `body` is the text without its BOM, `version` the one the file has before the migrations.
  */
 function readRaw(
   text: string,
   migrations: MigrationTable,
   target: number,
   exact: boolean,
-): { ok: true; raw: RawFile } | { ok: false; errors: FormatError[] } {
+):
+  { ok: true; raw: RawFile; body: string; version: number } | { ok: false; errors: FormatError[] } {
   let json: unknown;
   const body = text.startsWith('\uFEFF') ? text.slice(1) : text;
   try {
@@ -215,24 +219,50 @@ function readRaw(
     });
   }
   // after the version: a file of a newer one is told as such, whatever keys it has
-  const own = exact && body.includes('\\u0000') ? ownMarkPath(root) : null;
+  const own = body.includes('\\u0000') ? ownMarkPath(root) : null;
   if (own !== null) {
     return fail({ code: 'reserved_key', path: own, message: 'Reserved key' });
   }
-  return { ok: true, raw: migrated.data };
+  return { ok: true, raw: migrated.data, body, version };
 }
+
+/** Whether the format has a number of its own at `path`; such a number stays a number. */
+type IsOwnNumber = (path: readonly string[]) => boolean;
+
+const isProjectNumber: IsOwnNumber = (path) => path.length === 1 && path[0] === 'formatVersion';
+
+/** `formatVersion`, `contractCount` of an edge, `x` and `y` of a node position and of a bend. */
+const isSchemaNumber: IsOwnNumber = (path) => {
+  const [section, group, , field] = path;
+  const last = path[path.length - 1];
+  if (section === 'edges') return path.length === 3 && last === 'contractCount';
+  if (section !== 'layout') return isProjectNumber(path);
+  if (last !== 'x' && last !== 'y') return false;
+  if (group === 'nodes') return path.length === 4;
+  return group === 'edges' && field === 'waypoints' && path.length === 6;
+};
 
 function readFile<T>(
   text: string,
   migrations: MigrationTable,
   target: number,
   model: (input: unknown) => ParseResult<T>,
-  exact = false,
+  // null (the contracts file): marked before the model. Otherwise the model checks the file as `JSON.parse` reads it,
+  // and only then the places the format does not know take their marks.
+  isOwnNumber: IsOwnNumber | null,
 ): FormatResult<T> {
-  const read = readRaw(text, migrations, target, exact);
+  const read = readRaw(text, migrations, target, isOwnNumber === null);
   if (!read.ok) return read;
   const parsed = model(read.raw);
   if (!parsed.ok) return { ok: false, errors: parsed.errors.map(fromModelIssue) };
+  // Limit: a schema or project file of an older version keeps no marks. A step of SCHEMA_MIGRATIONS or
+  // PROJECT_MIGRATIONS may move a value, so the places of the text are not the places of the model any more.
+  if (isOwnNumber && read.version === target) {
+    const marked = markExactNumbers(read.body);
+    if (marked !== read.body) {
+      keepExactNumbers(parsed.data as object, JSON.parse(marked) as object, isOwnNumber);
+    }
+  }
   return parsed;
 }
 
@@ -241,7 +271,16 @@ export function parseSchemaFile(
   text: string,
   migrations: MigrationTable = SCHEMA_MIGRATIONS,
 ): FormatResult<SchemaFile> {
-  return readFile(text, migrations, SCHEMA_FORMAT_VERSION, parseSchemaModel);
+  const read = readFile(text, migrations, SCHEMA_FORMAT_VERSION, parseSchemaModel, isSchemaNumber);
+  if (!read.ok) return read;
+  // an id is written as a key of `layout` and of the contracts file: under this one the app could not open its own file
+  for (const list of ['nodes', 'edges'] as const) {
+    const at = read.data[list].findIndex((item) => item.id === EXACT_NUMBER_KEY);
+    if (at >= 0) {
+      return fail({ code: 'reserved_key', path: `${list}[${at}].id`, message: 'Reserved key' });
+    }
+  }
+  return read;
 }
 
 /** Text of project.json -> model. */
@@ -249,7 +288,7 @@ export function parseProjectFile(
   text: string,
   migrations: MigrationTable = PROJECT_MIGRATIONS,
 ): FormatResult<ProjectFile> {
-  return readFile(text, migrations, PROJECT_FORMAT_VERSION, parseProjectModel);
+  return readFile(text, migrations, PROJECT_FORMAT_VERSION, parseProjectModel, isProjectNumber);
 }
 
 /**
@@ -260,5 +299,5 @@ export function parseContractsFile(
   text: string,
   migrations: MigrationTable = CONTRACTS_MIGRATIONS,
 ): FormatResult<ContractsFile> {
-  return readFile(text, migrations, CONTRACTS_FORMAT_VERSION, parseContractsModel, true);
+  return readFile(text, migrations, CONTRACTS_FORMAT_VERSION, parseContractsModel, null);
 }

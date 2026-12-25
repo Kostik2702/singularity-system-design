@@ -4,10 +4,11 @@ import { useState } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EditorSelection } from '../../../editor';
 import { initI18n } from '../../../i18n';
-import type { SchemaFile } from '../../../model';
+import { markExactNumbers, type SchemaFile } from '../../../model';
 import { updateEdge, updateNode } from '../../../model/ops';
 import { Inspector } from './inspector';
 import { inspectorView } from './inspector-view';
+import { otherNodeProperties } from './other-properties';
 
 beforeAll(() => {
   Element.prototype.scrollIntoView = vi.fn();
@@ -196,5 +197,33 @@ describe('срез панели с незнакомыми ключами', () =>
       nodes: base.nodes.map((n) => (n.id === 'n4' ? { ...n, name: 'x' } : n)),
     };
     expect(inspectorView(other, sel, first)).toBe(first);
+  });
+});
+
+describe('числа, которые приложение не понимает (SSD-844)', () => {
+  const textsOf = (json: string) =>
+    otherNodeProperties(JSON.parse(markExactNumbers(json)) as Record<string, unknown>, [
+      'tech',
+    ]).map((p) => p.text);
+
+  it('показаны теми же знаками, что в файле, остальные как раньше', () => {
+    const json =
+      '{"props":{"ticket":12345678901234567890,"ratio":0.1234567890123456789,' +
+      '"text":"12345678901234567890","count":1.0},"ext":{"l":[1e400,-0]}}';
+    expect(textsOf(json)).toEqual([
+      '12345678901234567890',
+      '0.1234567890123456789',
+      '12345678901234567890',
+      '1',
+      '{\n  "l": [\n    1e400,\n    -0\n  ]\n}',
+    ]);
+  });
+
+  it('строка с видом метки остаётся строкой', () => {
+    const text = '{"\\u0000n": "1e400"}';
+    expect(textsOf(JSON.stringify({ props: { v: text, o: { v: text } } }))).toEqual([
+      text,
+      JSON.stringify({ v: text }, null, 2),
+    ]);
   });
 });

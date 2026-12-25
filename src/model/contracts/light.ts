@@ -7,7 +7,13 @@ export type { ChainItem } from './chain';
 export { formOfEdgeType } from './common';
 export { syncContractCounts } from './counts';
 export { ContractEnvelopeSchema } from './envelope';
-export { markExactNumbers, ownMarkPath, unmarkExactNumbers } from './exact-number';
+export {
+  EXACT_NUMBER_KEY,
+  keepExactNumbers,
+  markExactNumbers,
+  ownMarkPath,
+  unmarkExactNumbers,
+} from './exact-number';
 export {
   CONTRACTS_FILE_KEYS,
   CONTRACTS_FORMAT_VERSION,

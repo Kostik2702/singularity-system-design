@@ -935,23 +935,27 @@ describe('S-13, S-14, S-15: what is written elsewhere', () => {
     expect([d.title, d.flags.unknownForm]).toEqual([null, true]);
   });
 
-  it('S-14: the schema file and project.json round their numbers as before, an object like the mark stays one', () => {
+  it('S-14: the schema file and project.json keep their numbers too, an object with the key of the mark is refused (SSD-844)', () => {
     const own = { '\u0000n': '1e400' };
     const node = { id: 'a', type: 'service', name: 'A' };
     const edge = { id: 'e', type: 'http', from: { node: 'a' }, to: { node: 'a' } };
-    const schema = (big: string, inf: string, zero: string) => {
-      const props = { big: n(big), inf: n(inf), own, zero: n(zero) };
+    const schema = (extra: Json = {}) => {
+      const props = { big: n('12345678901234567890'), inf: n('1e400'), ...extra, zero: n('-0') };
       const layout = { nodes: { a: { x: 0, y: 0 } }, edges: {} };
       const head = { formatVersion: 1, id: 's', kind: 'architecture', name: 'S' };
       return pretty({
         ...head,
         nodes: [{ ...node, props }],
-        edges: [{ ...edge, future: n(big) }],
+        edges: [{ ...edge, future: n('12345678901234567890') }],
         layout,
       });
     };
-    const read = parseSchemaFile(schema('12345678901234567890', '1e400', '-0'));
-    expect(read.ok && serializeSchema(read.data)).toBe(schema('12345678901234567000', 'null', '0'));
+    const read = parseSchemaFile(schema());
+    expect(read.ok && serializeSchema(read.data)).toBe(schema());
+    expect(parseSchemaFile(schema({ own }))).toMatchObject({
+      ok: false,
+      errors: [{ code: 'reserved_key', path: 'nodes[0].props.own' }],
+    });
     const at = '2020-01-02T00:00:00.000Z';
     const known = {
       formatVersion: 1,
@@ -961,10 +965,14 @@ describe('S-13, S-14, S-15: what is written elsewhere', () => {
       updatedAt: at,
       schemas: [],
     };
-    const manifest = (big: string) => pretty({ ...known, future: { big: n(big), own } });
-    const project = parseProjectFile(manifest('12345678901234567890'));
-    if (!project.ok) throw new Error(JSON.stringify(project.errors));
-    expect(serializeProject(project.data)).toBe(manifest('12345678901234567000'));
+    const manifest = (extra: Json = {}) =>
+      pretty({ ...known, future: { big: n('12345678901234567890'), ...extra } });
+    const project = parseProjectFile(manifest());
+    expect(project.ok && serializeProject(project.data)).toBe(manifest());
+    expect(parseProjectFile(manifest({ own }))).toMatchObject({
+      ok: false,
+      errors: [{ code: 'reserved_key', path: 'future.own' }],
+    });
   });
 
   it('S-15: a file that appeared is copied by its bytes', async () => {

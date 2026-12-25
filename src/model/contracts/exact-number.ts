@@ -1,9 +1,12 @@
 import { formatPath } from '../schema/parse';
 
-// A number of a contracts file that the app would write differently (`12345678901234567890`, `1e400`, `-0`) is read
+// A number of a project file that the app would write differently (`12345678901234567890`, `1e400`, `-0`) is read
 // as a mark: a plain object with its text, so that immer, history and structuredClone keep it. The NUL in the key can
 // only be spelled `\u0000` in JSON, and a file that has this key of its own is refused.
 const MARK = '\u0000n';
+
+/** The name of the key of a mark: it is no id either, ids are written as keys. */
+export const EXACT_NUMBER_KEY: string = MARK;
 
 export const isExactNumber = (value: unknown): boolean =>
   typeof value === 'object' && value !== null && Object.hasOwn(value, MARK);
@@ -73,6 +76,31 @@ export function ownMarkPath(input: unknown): string | null {
   return null;
 }
 
-/** JSON text written with an indent, every mark in it as its number. */
+/**
+ * Puts into `data` the marks that `marked` (the same file, read from the marked text) has at the same places, except
+ * where the format has a number of its own. Walks `data`, so what the model dropped does not come back. Iterative.
+ */
+export function keepExactNumbers(
+  data: object,
+  marked: object,
+  isOwnNumber: (path: readonly string[]) => boolean,
+): void {
+  type Entries = Record<string, unknown>;
+  const stack: [Entries, Entries, string[]][] = [[data as Entries, marked as Entries, []]];
+  for (let top; (top = stack.pop());) {
+    const [to, from, at] = top;
+    for (const key of Object.keys(to)) {
+      const value = to[key];
+      const mark = from[key];
+      if (typeof value === 'number') {
+        if (isExactNumber(mark) && !isOwnNumber([...at, key])) to[key] = mark;
+      } else if (typeof value === 'object' && value && typeof mark === 'object' && mark) {
+        stack.push([value as Entries, mark as Entries, [...at, key]]);
+      }
+    }
+  }
+}
+
+/** JSON text, indented or on one line, every mark in it as its number. */
 export const unmarkExactNumbers = (json: string): string =>
-  json.includes('"\\u0000n"') ? json.replace(/\{\n *"\\u0000n": "([^"]*)"\n *\}/g, '$1') : json;
+  json.includes('"\\u0000n"') ? json.replace(/\{\s*"\\u0000n":\s*"([^"]*)"\s*\}/g, '$1') : json;

@@ -6,6 +6,7 @@ import type {
   SchemaNode,
 } from '../../model';
 import type { ContractsFile } from '../../model/contracts';
+import { unmarkExactNumbers } from '../../model/contracts/light';
 import { edgeArrow, getEdgeType, getNodeType } from '../../model/registry';
 import type { ContractsMarkdownRenderer } from '../contracts';
 
@@ -48,7 +49,7 @@ function stringifyValue(value: unknown): string {
     return String(value);
   }
   if (Array.isArray(value) ? value.length === 0 : Object.keys(value).length === 0) return '';
-  return JSON.stringify(value);
+  return unmarkExactNumbers(JSON.stringify(value));
 }
 
 /** Props sentences: registry fields first (captioned), then unknown keys as `key: value`, in file order. */

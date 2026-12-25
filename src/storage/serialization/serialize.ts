@@ -143,7 +143,7 @@ export function serializeSchema(schema: SchemaFile): string {
     edges: arrayOf(edge),
     layout,
   });
-  return `${file(schema, 0)}\n`;
+  return `${unmarkExactNumbers(file(schema, 0))}\n`;
 }
 
 /** Canonical text of project.json, same conventions as `serializeSchema`. */
@@ -152,12 +152,12 @@ export function serializeProject(project: ProjectFile): string {
     // own list, not PROJECT_SCHEMA_ENTRY_KEYS: `updatedAt` is written among the unknown keys (bytes of old files)
     schemas: arrayOf(record(['id', 'file', 'name'])),
   });
-  return `${file(project, 0)}\n`;
+  return `${unmarkExactNumbers(file(project, 0))}\n`;
 }
 
 // Contracts file. Same emitter, driven by the key tuples of the model (CONTRACT_FORM_WRITE_KEYS, CONTRACT_PART_KEYS).
 // A contract that is not of a known form, or has a damaged part, is kept as `emitAny` writes it: nothing is dropped.
-// The emitters know nothing of the marks of exact numbers: the text they make is unmarked, only for this file.
+// The emitters know nothing of the marks of exact numbers: the text they make is unmarked, here as above.
 
 const fields = arrayOf(record(CONTRACT_PART_KEYS.field));
 const codes = arrayOf(record(CONTRACT_PART_KEYS.code));

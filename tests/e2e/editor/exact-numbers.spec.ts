@@ -1,0 +1,290 @@
+// SSD-844 (tester, T-full): numbers the application does not understand, through the window. S-7: «Другие свойства»
+// and the Markdown export show the characters of the file, a save writes the same ones, and the inner mark is seen
+// nowhere (the page with its attributes, the files, the spec, a picture). S-13: a file with the key of the mark is told
+// damaged and stays as it was. S-15: the bar of a save when the key has come into project.json.
+// The files are read as text: `JSON.parse` loses such numbers itself.
+import { expect, test, type Page } from '@playwright/test';
+import {
+  asText,
+  openSeeded,
+  runExport,
+  seedProjects,
+  tid,
+  writtenFiles,
+  type SeedProject,
+} from '../export/support';
+import { nodeByName, nodes, selectNode } from './support';
+
+test.use({ locale: 'ru-RU' });
+
+const BIG = '12345678901234567890';
+const RATIO = '0.1234567890123456789';
+const MARK_KEY = String.raw`"\u0000n"`;
+
+/** The mark as it could be seen: its key, the key as an HTML parser keeps it, as JSON spells it, an object as text. */
+const MARK_LOOKS = ['\u0000n', '\ufffdn', 'u0000', '[object Object]'];
+
+/** One line of text per value, so that an edit of the name changes one line. */
+const sheetText = (props: string, name = 'Заказы') => `{
+  "formatVersion": 1,
+  "id": "sch_num",
+  "kind": "architecture",
+  "name": "Склад",
+  "nodes": [
+    {
+      "id": "n_1",
+      "type": "service",
+      "name": "${name}",
+      "props": ${props},
+      "ext": {
+        "list": [
+          1e400,
+          -0
+        ]
+      }
+    },
+    {
+      "id": "n_2",
+      "type": "database",
+      "name": "База"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e_1",
+      "type": "http",
+      "from": {
+        "node": "n_1"
+      },
+      "to": {
+        "node": "n_2"
+      },
+      "props": {
+        "limit": -1e400
+      }
+    }
+  ],
+  "layout": {
+    "nodes": {
+      "n_1": {
+        "x": 72,
+        "y": 96,
+        "pin": 9007199254740993
+      },
+      "n_2": {
+        "x": 432,
+        "y": 96
+      }
+    },
+    "edges": {}
+  }
+}
+`;
+const PROPS = `{
+        "count": 1,
+        "ratio": ${RATIO},
+        "text": "${BIG}",
+        "ticket": ${BIG}
+      }`;
+
+const project = (text: string): SeedProject[] => [
+  {
+    folder: 'shop',
+    id: 'prj_num',
+    name: 'Магазин',
+    schemas: [
+      { id: 'sch_num', file: 'schemas/stock.json', name: 'Склад', text },
+      {
+        id: 'sch_two',
+        file: 'schemas/two.json',
+        name: 'Вторая',
+        text: sheetText('{}', 'Прочее').replace('sch_num', 'sch_two').replace('Склад', 'Вторая'),
+      },
+    ],
+  },
+];
+
+const fileText = async (page: Page, suffix: string): Promise<string> => {
+  const files = await writtenFiles(page, suffix);
+  expect(files.map((f) => f.path)).toHaveLength(1);
+  return asText(files[0]!);
+};
+
+/** No node of the page, no attribute and no value of a field shows the mark or an object turned into text. */
+async function expectPageClean(page: Page): Promise<void> {
+  const html = await page.evaluate(() => {
+    const values = [...document.querySelectorAll('input, textarea')].map(
+      (field) => (field as HTMLInputElement).value,
+    );
+    return [document.title, document.documentElement.outerHTML, ...values].join('\n');
+  });
+  expect(html).toContain('Склад'); // the control: this text does see the page
+  for (const wrong of MARK_LOOKS) expect(html).not.toContain(wrong);
+}
+
+const save = async (page: Page) => {
+  await page.keyboard.press('ControlOrMeta+s');
+  await expect(tid(page, 'save-status')).toHaveAttribute('data-state', 'saved');
+};
+const rename = async (page: Page, from: string, to: string) => {
+  await selectNode(page, nodeByName(page, from));
+  await tid(page, 'inspector-name').fill(to);
+  await tid(page, 'inspector-name').press('Enter');
+  await expect(nodeByName(page, to)).toHaveCount(1);
+};
+const otherProps = (page: Page) =>
+  tid(page, 'inspector-other')
+    .locator('dl > div')
+    .evaluateAll((rows) =>
+      rows.map((row) => [
+        row.querySelector('dt')!.textContent,
+        row.querySelector('dd')!.textContent,
+      ]),
+    );
+
+let problems: string[];
+test.beforeEach(({ page }) => {
+  problems = [];
+  page.on('pageerror', (error) => problems.push(String(error)));
+  page.on('console', (message) => {
+    if (message.type() === 'error') problems.push(message.text());
+  });
+});
+test.afterEach(() => {
+  expect(problems).toEqual([]);
+});
+
+test('S-7: «Другие свойства», the file and the spec have the characters of the file, the mark is nowhere', async ({
+  page,
+}) => {
+  const text = sheetText(PROPS);
+  // the file of the person has `1.0`: the number is the same, the application writes it as `1`
+  await seedProjects(page, project(text.replace('"count": 1,', '"count": 1.0,')));
+  await openSeeded(page, 'Магазин', 'Склад');
+  await selectNode(page, nodeByName(page, 'Заказы'));
+  await expect(tid(page, 'inspector-other')).toBeVisible();
+  const shown = [
+    ['count', '1'],
+    ['ratio', RATIO],
+    ['text', BIG],
+    ['ticket', BIG],
+    ['ext', '{\n  "list": [\n    1e400,\n    -0\n  ]\n}'],
+  ];
+  expect((await otherProps(page)).sort()).toEqual(shown.sort());
+  await expect(tid(page, 'inspector-field-tech')).toHaveValue('');
+  await expectPageClean(page);
+
+  // the panel of the edge
+  await tid(page, 'inspector-edge-row').click();
+  await expect(tid(page, 'inspector-other')).toContainText('limit');
+  expect(await otherProps(page)).toEqual([['limit', '-1e400']]);
+  await expectPageClean(page);
+
+  await rename(page, 'Заказы', 'Заявки');
+  await save(page);
+  expect(await fileText(page, 'schemas/stock.json')).toBe(sheetText(PROPS, 'Заявки'));
+
+  expect(await runExport(page, 'Текущая схема', 'markdown')).toHaveLength(1);
+  const [spec] = await writtenFiles(page, '.md');
+  const md = asText(spec!);
+  expect(md).toContain('Заявки');
+  expect(md).toContain(`count: 1. ratio: ${RATIO}. text: ${BIG}. ticket: ${BIG}.`);
+  expect(md).toContain('limit: -1e400.');
+  for (const wrong of [...MARK_LOOKS, 'Infinity']) expect(md).not.toContain(wrong);
+
+  expect(await runExport(page, 'Текущая схема', 'svg')).toHaveLength(1);
+  const [picture] = await writtenFiles(page, '.svg');
+  const svg = asText(picture!);
+  expect(svg).toContain('Заявки');
+  for (const wrong of MARK_LOOKS) expect(svg).not.toContain(wrong);
+  await expectPageClean(page);
+
+  // opened again: the same characters on the page
+  await page.reload();
+  await openSeeded(page, 'Магазин', 'Склад');
+  await selectNode(page, nodeByName(page, 'Заявки'));
+  expect((await otherProps(page)).sort()).toEqual(shown);
+});
+
+test('a value typed into «Технология», undone and redone, leaves the numbers beside it', async ({
+  page,
+}) => {
+  const props = PROPS.replace(/\n {6}\}$/, `,\n        "zz": -0\n      }`);
+  await seedProjects(page, project(sheetText(props)));
+  await openSeeded(page, 'Магазин', 'Склад');
+  await selectNode(page, nodeByName(page, 'Заказы'));
+  const tech = tid(page, 'inspector-field-tech');
+  await tech.fill('Go');
+  await tech.press('Tab');
+  await tid(page, 'btn-undo').click();
+  await expect(tech).toHaveValue('');
+  await tid(page, 'btn-redo').click();
+  await expect(tech).toHaveValue('Go');
+  await save(page);
+  const written = props.replace('"text"', '"tech": "Go",\n        "text"');
+  expect(await fileText(page, 'schemas/stock.json')).toBe(sheetText(written));
+  await expectPageClean(page);
+});
+
+test('S-13: a file with the key of the mark is told damaged and stays byte for byte', async ({
+  page,
+}) => {
+  const text = sheetText(`{"o": {${MARK_KEY}: "1e400"}}`);
+  await seedProjects(page, project(text));
+  await openSeeded(page, 'Магазин', 'Вторая');
+  await tid(page, 'schema-item').filter({ hasText: 'Склад' }).click();
+  const alert = page.getByRole('alert').filter({ hasText: 'Склад' });
+  await expect(alert).toHaveCount(1);
+  await expect(alert).toContainText(/повреждён/);
+  await expect(nodes(page).filter({ hasText: 'Заказы' })).toHaveCount(0);
+  await expectPageClean(page);
+  await rename(page, 'Прочее', 'Иное');
+  await save(page);
+  expect(await fileText(page, 'schemas/two.json')).toContain('"name": "Иное"');
+  expect(await fileText(page, 'schemas/stock.json')).toBe(text);
+});
+
+test('S-15: the key has come into project.json: the schema is written, the bar tells that the list is not', async ({
+  page,
+}) => {
+  await seedProjects(page, project(sheetText(PROPS)));
+  await openSeeded(page, 'Магазин', 'Склад');
+  const manifest = '/projects/shop/project.json';
+  const put = (text: string) =>
+    page.evaluate(
+      ([path, body]) =>
+        (
+          window as unknown as {
+            __SSD_TEST__: { putFile(path: string, text: string): Promise<void> };
+          }
+        ).__SSD_TEST__.putFile(path!, body!),
+      [manifest, text] as const,
+    );
+  const clean = (await fileText(page, 'shop/project.json')).replace(
+    '"name":"Склад"',
+    `"name":"Склад","ticket":${BIG}`,
+  );
+  const broken = clean.replace(/\}$/, `,"o":{${MARK_KEY}:"1"}}`);
+  expect(broken).not.toBe(clean);
+  await put(broken);
+
+  await rename(page, 'Заказы', 'Заявки');
+  await page.keyboard.press('ControlOrMeta+s');
+  await expect(tid(page, 'save-status')).toHaveAttribute('data-state', 'error');
+  const bar = page.getByRole('alert').filter({ hasText: 'project.json' });
+  await expect(bar).toHaveCount(1);
+  await expect(bar).toContainText(
+    'Изменения схемы записаны в её файл, но project.json не читается, поэтому его не перезаписали. ' +
+      'Список схем и время изменения в нём пока прежние.',
+  );
+  await expectPageClean(page);
+  expect(await fileText(page, 'schemas/stock.json')).toBe(sheetText(PROPS, 'Заявки'));
+  expect(await fileText(page, 'shop/project.json')).toBe(broken);
+
+  await put(clean);
+  await rename(page, 'Заявки', 'Отгрузки');
+  await save(page);
+  await expect(bar).toHaveCount(0);
+  expect(await fileText(page, 'schemas/stock.json')).toBe(sheetText(PROPS, 'Отгрузки'));
+  expect(await fileText(page, 'shop/project.json')).toContain(`"ticket": ${BIG}`);
+});

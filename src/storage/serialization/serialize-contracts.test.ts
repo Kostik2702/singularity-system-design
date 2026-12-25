@@ -489,14 +489,14 @@ describe('numbers a JS number cannot hold are written back as they are (SSD-838)
     await expect(serializeContractsSliced(read.data, { sliceMs: 0 })).resolves.toBe(text);
   });
 
-  it('the schema file does not know the mark: an object stays an object', () => {
+  it('the schema file marks its unknown numbers, and an object with the key is refused', () => {
     const text =
       '{"formatVersion":1,"id":"s","kind":"architecture","name":"A","nodes":' +
-      '[{"id":"n","type":"service","name":"N","props":{"big":12345678901234567890,"o":{"\\u0000n":"1"}}}],"edges":[],"layout":{"nodes":{},"edges":{}}}';
+      '[{"id":"n","type":"service","name":"N","props":{"big":12345678901234567890}}],"edges":[],"layout":{"nodes":{},"edges":{}}}';
     const read = parseSchemaFile(text);
     if (!read.ok) throw new Error(JSON.stringify(read.errors));
-    const written = serializeSchema(read.data);
-    expect(written).toContain('"big": 12345678901234567000');
-    expect(written).toContain('"\\u0000n": "1"');
+    expect(serializeSchema(read.data)).toContain('"big": 12345678901234567890\n');
+    const own = text.replace('{"big":', '{"o":{"\\u0000n":"1"},"big":');
+    expect(parseSchemaFile(own)).toMatchObject({ ok: false, errors: [{ code: 'reserved_key' }] });
   });
 });

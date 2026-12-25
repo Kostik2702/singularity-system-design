@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ProjectFile, SchemaEdge, SchemaFile, SchemaNode } from '../../model';
-import { emptyContractsFile, type ContractsFile } from '../../model/contracts';
+import { emptyContractsFile, markExactNumbers, type ContractsFile } from '../../model/contracts';
 import { blankSchema } from '../../model/fixtures';
 import { createContractsMarkdown } from '../contracts';
 import { RU_LABELS } from '../contracts/labels.fixture';
@@ -446,5 +446,29 @@ describe('SSD-809', () => {
       () => 'index-2.md',
     );
     expect(text).toContain('- [index-2.md](index-2.md)');
+  });
+});
+
+describe('SSD-844: numbers the app cannot keep', () => {
+  const line = (props: string): string =>
+    exportSchemaMarkdown(
+      schema('S', [
+        node('n', 'service', 'N', {
+          props: JSON.parse(markExactNumbers(props)) as Record<string, unknown>,
+        }),
+      ]),
+      LABELS,
+    )
+      .split('\n')
+      .find((l) => l.startsWith('- **N**'))!;
+
+  it.each([
+    ['{"v":1e400}', 'v: 1e400.'],
+    ['{"v":-0}', 'v: -0.'],
+    ['{"v":{"a":[1e400,{"b":-0}]}}', 'v: {"a":\\[1e400,{"b":-0}\\]}.'],
+    ['{"v":"{\\"\\\\u0000n\\": \\"1e400\\"}"}', 'v: {"\\\\u0000n": "1e400"}.'],
+    ['{"tech":1e400}', 'Технология: 1e400.'],
+  ])('%s is written as %s', (props, expected) => {
+    expect(line(props)).toBe(`- **N** (service). ${expected}`);
   });
 });

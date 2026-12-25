@@ -18,6 +18,8 @@ export type MigrationTable = Readonly<Record<number, Migration>>;
 // Real tables: empty until format version 2 exists. Schema files, project files and contracts files
 // are versioned independently: each has its own table and its own target version
 // (SCHEMA_FORMAT_VERSION, PROJECT_FORMAT_VERSION, CONTRACTS_FORMAT_VERSION), which the reader passes explicitly.
+// A schema or project file of an older version keeps no exact numbers (SSD-844): a step may move a value, so the
+// places of its text are not the places of the model any more; see `readFile` in serialization/parse.ts.
 export const SCHEMA_MIGRATIONS: MigrationTable = {};
 export const PROJECT_MIGRATIONS: MigrationTable = {};
 export const CONTRACTS_MIGRATIONS: MigrationTable = {};
