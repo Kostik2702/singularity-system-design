@@ -416,19 +416,36 @@ describe('Canvas bend handles: the keyboard', () => {
     expect(expected.x % SNAP_STEP).toBe(0);
     expect(expected.y % SNAP_STEP).toBe(0);
     expect(WAYPOINT_LARGE_STEP % SNAP_STEP).toBe(0);
-    // an arrow press is a command of its own: one undo takes back one press
+    // one press is one history entry
     act(() => store.getState().undo());
     expect(bends(store)).toEqual(BENDS);
   });
 
-  it('makes each arrow press its own history entry', async () => {
+  it('takes a series of arrow presses on one handle back with one undo', async () => {
     const store = mount();
     select(store, ['e_1']);
     act(() => handleAt(0).focus());
     await userEvent.keyboard('{ArrowRight}{ArrowRight}');
     expect(bends(store)?.[0]).toEqual({ x: 192 + 2 * SNAP_STEP, y: 72 });
     act(() => store.getState().undo());
+    expect(bends(store)).toEqual(BENDS);
+    expect(store.getState().canUndo).toBe(false);
+    act(() => store.getState().redo());
+    expect(bends(store)?.[0]).toEqual({ x: 192 + 2 * SNAP_STEP, y: 72 });
+  });
+
+  it('starts another entry for an arrow press more than 1 s after the one before', () => {
+    let time = 0;
+    const store = mountSheet(createEditorStore(bentSchema(), { now: () => time }));
+    select(store, ['e_1']);
+    fireEvent.keyDown(handleAt(0), { key: 'ArrowRight' });
+    time += 1001;
+    fireEvent.keyDown(handleAt(0), { key: 'ArrowRight' });
+    act(() => store.getState().undo());
     expect(bends(store)?.[0]).toEqual({ x: 192 + SNAP_STEP, y: 72 });
+    act(() => store.getState().undo());
+    expect(bends(store)).toEqual(BENDS);
+    expect(store.getState().canUndo).toBe(false);
   });
 
   it('puts a bend that is off the grid on the grid along the arrow only', async () => {

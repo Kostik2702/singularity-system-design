@@ -8,10 +8,13 @@ import type { DispatchOptions, EditorCommand } from '../editor';
  */
 export const HandlesContext = createContext(true);
 
-/** How the handles send a command: the sheet dispatches it and reports a rejection. `gesture` is of one drag. */
+/**
+ * How the handles send a command: the sheet dispatches it and reports a rejection. `gesture` is of one
+ * drag, `arrowBend` of an arrow press on a handle.
+ */
 export type WaypointCommandSender = (
   command: EditorCommand,
-  options?: Pick<DispatchOptions, 'gesture'>,
+  options?: Pick<DispatchOptions, 'gesture' | 'arrowBend'>,
 ) => void;
 
 /** Set by the sheet; an edge drawn without it (outside a sheet) has no handles and no double-click to add one. */

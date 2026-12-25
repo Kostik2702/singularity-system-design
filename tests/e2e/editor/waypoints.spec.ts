@@ -221,9 +221,10 @@ test.describe('Ручки изломов', () => {
     expectRightAngled(await lineD(page));
   });
 
-  test('W4: Tab до ручки, стрелки 12 / Shift 48, каждое нажатие — свой шаг Undo, Delete удаляет только излом; второй Delete', async ({
+  test('W4: Tab до ручки, стрелки 12 / Shift 48, серия нажатий — один шаг Undo, Delete удаляет только излом; второй Delete', async ({
     page,
   }) => {
+    await page.clock.setFixedTime(new Date('2026-12-25T12:00:00Z'));
     await openEmptySheet(page);
     await sheetWithBend(page);
     await expect(edges(page).first()).toHaveAttribute('data-selected', 'true');
@@ -255,11 +256,11 @@ test.describe('Ручки изломов', () => {
     const p5 = await bend(h);
     expect(p5).toEqual({ x: p4.x - 48, y: p4.y });
     expectRightAngled(await lineD(page));
-    // N нажатий = N шагов: один Undo возвращает только последний шаг
+    // серия нажатий на одной ручке это один шаг (SSD-195): одна Undo возвращает излом до серии, повтор в конец
     await undoKey(page);
-    await expect.poll(async () => bend(handles(page).first())).toEqual(p4);
-    await undoKey(page);
-    await expect.poll(async () => bend(handles(page).first())).toEqual(p3);
+    await expect.poll(async () => bend(handles(page).first())).toEqual(p0);
+    await page.keyboard.press('ControlOrMeta+Shift+z');
+    await expect.poll(async () => bend(handles(page).first())).toEqual(p5);
     // Delete на ручке: удалён только излом
     await handles(page).first().focus();
     await page.keyboard.press('Delete');

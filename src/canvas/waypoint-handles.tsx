@@ -119,10 +119,10 @@ export interface WaypointHandlesProps {
  * The handles of the bends of the selected edge, drawn in the edge's own SVG so that Tab reaches them
  * right after the edge. Each stands at its point of the layout. A drag moves one of them to the
  * pointer, snapped to the grid, and is one history entry (one `gesture`); the arrow keys move the
- * focused one a grid step (Shift: `WAYPOINT_LARGE_STEP`), Delete / Backspace or a double click remove
- * it. The line is made again from the new points by `orthogonalPath` (flow-edge.tsx), so it stays
- * right-angled. The `nokey` class keeps React Flow from reading Delete on a handle as "delete the
- * selected edge".
+ * focused one a grid step (Shift: `WAYPOINT_LARGE_STEP`; presses in a row are one history entry,
+ * `arrowBend`), Delete / Backspace or a double click remove it. The line is made again from the new
+ * points by `orthogonalPath` (flow-edge.tsx), so it stays right-angled. The `nokey` class keeps React
+ * Flow from reading Delete on a handle as "delete the selected edge".
  *
  * Every move of a drag goes to the store at once and nothing waits for the pointerup, so a drag that is
  * cut off (the window is closed, the screen is left) has already left its last position in the document,
@@ -178,11 +178,8 @@ export function WaypointHandles({ edgeId, waypoints, send, onMoving }: WaypointH
 
   const at = (event: { clientX: number; clientY: number }) =>
     snapPoint(screenToFlowPosition({ x: event.clientX, y: event.clientY }, { snapToGrid: false }));
-  const set = (next: readonly PathPoint[], gesture?: string) =>
-    send(
-      { type: 'setEdgeWaypoints', id: edgeId, waypoints: next },
-      gesture === undefined ? undefined : { gesture },
-    );
+  const set = (next: readonly PathPoint[], options?: Parameters<WaypointCommandSender>[1]) =>
+    send({ type: 'setEdgeWaypoints', id: edgeId, waypoints: next }, options);
 
   const remove = (index: number, element: Element) => {
     focusAfterRemoval(element, index, waypoints.length);
@@ -249,7 +246,7 @@ export function WaypointHandles({ edgeId, waypoints, send, onMoving }: WaypointH
     // back at what is shown: there may be no redraw at all, and what was sent before will never be shown
     if (samePoints(next, shown.current)) current.sent.length = 0;
     else current.sent.push(next);
-    set(next, current.gesture);
+    set(next, { gesture: current.gesture });
   };
 
   const onPointerEnd = (event: { pointerId: number }) => {
@@ -282,7 +279,7 @@ export function WaypointHandles({ edgeId, waypoints, send, onMoving }: WaypointH
     if (moved === null) return;
     event.preventDefault();
     event.stopPropagation();
-    set(movedWaypoint(waypoints, index, moved));
+    set(movedWaypoint(waypoints, index, moved), { arrowBend: index });
   };
 
   const onDoubleClick = (event: MouseEvent<SVGGElement>, index: number) => {

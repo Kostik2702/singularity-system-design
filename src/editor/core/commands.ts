@@ -144,17 +144,26 @@ function unreachable(command: never): never {
 export interface DispatchOptions {
   /**
    * A `moveNodes` that came from arrow keys: presses in a row on the same nodes share one history
-   * entry. A mouse drag leaves it out and stays one entry per gesture. Ignored by other commands.
+   * entry. A mouse drag leaves it out and stays one entry per gesture. Ignored by other commands,
+   * also by `setEdgeWaypoints`: the arrow keys on a bend handle say `arrowBend`.
    */
   keyboard?: boolean;
+  /**
+   * A `setEdgeWaypoints` made by an arrow key on a bend handle: the index of that bend (0 is the
+   * first one). Presses in a row on the same bend of the same edge share one history entry, within
+   * the merge window and until `markSaved`, like the arrow presses on nodes. Ignored with a
+   * `gesture`, and by other commands.
+   */
+  arrowBend?: number;
   /**
    * A `setEdgeWaypoints` that belongs to one handle drag. The canvas makes up a fresh id when the
    * pointer goes down on a handle (any string, never reused by the next drag: a counter or a
    * nanoid) and passes the same id with every `setEdgeWaypoints` until the pointer is released.
    * Commands with the same gesture id on the same edge share one history entry, so one undo goes
    * back to the waypoints from before the drag and one redo to where it ended. A new drag takes a
-   * new id and stays a separate entry, also on the same edge. Without it every command is its own
-   * entry (adding or deleting a bend point by a click is one command and needs no gesture). The
+   * new id and stays a separate entry, also on the same edge. Without it and without `arrowBend`
+   * every command is its own entry (adding or deleting a bend point by a click is one command and
+   * needs neither). The
    * entry is closed by a new gesture id, another edge, any other command, undo and replaceSchema; a
    * pause inside the drag does not close it (MERGE_WINDOW_MS does not apply to gestures), nor does
    * markSaved, so an autosave in the middle of a drag leaves it one entry. Ignored by other
@@ -273,11 +282,11 @@ function singleField(patch: object): string | null {
 
 /**
  * Two consecutive commands may share one history entry only if their keys are equal:
- * same field of the same element, the same set of nodes moved from the keyboard, or the waypoints
- * of the same edge within one drag gesture. `gesture` marks the events of one drag: its entry stays
- * open however long the pause between two events is, so the merge window of the history does not
- * apply to it. null = never merges (a mouse move, add/remove, multi-field patches, waypoints
- * outside a gesture).
+ * same field of the same element, the same set of nodes moved from the keyboard, the waypoints
+ * of the same edge within one drag gesture, or the same bend of an edge moved by the arrow keys.
+ * `gesture` marks the events of one drag: its entry stays open however long the pause between two
+ * events is, so the merge window of the history does not apply to it. null = never merges (a mouse
+ * move, add/remove, multi-field patches, waypoints with neither a gesture nor an arrow bend).
  */
 export function mergePolicy(
   command: EditorCommand,
@@ -302,9 +311,12 @@ export function mergePolicy(
         ? merging(['nodes', 'keyboard-move', [...new Set(command.moves.map((m) => m.id))].sort()])
         : null;
     case 'setEdgeWaypoints':
-      return options.gesture === undefined
+      if (options.gesture !== undefined) {
+        return merging(['edge', command.id, 'waypoints-drag', options.gesture], true);
+      }
+      return options.arrowBend === undefined
         ? null
-        : merging(['edge', command.id, 'waypoints-drag', options.gesture], true);
+        : merging(['edge', command.id, 'waypoints-keyboard', options.arrowBend]);
     default:
       return null;
   }

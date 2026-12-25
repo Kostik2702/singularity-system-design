@@ -120,6 +120,51 @@ describe('mergePolicy: setEdgeWaypoints', () => {
   });
 });
 
+describe('mergePolicy: setEdgeWaypoints from the arrow keys', () => {
+  const arrow = (id: string, arrowBend: number, ...xs: number[]) =>
+    mergePolicy(waypoints(id, ...xs), { arrowBend });
+
+  it('is one key for the same edge and bend, whatever the points, closed by the merge window', () => {
+    const policy = arrow('e1', 0, 1);
+    expect(policy).not.toBeNull();
+    expect(policy?.gesture).toBe(false);
+    expect(arrow('e1', 0, 5, 6, 7)?.key).toBe(policy?.key);
+  });
+
+  it('differs for another bend and another edge', () => {
+    const key = arrow('e1', 0, 1)?.key;
+    expect(arrow('e1', 1, 1)?.key).not.toBe(key);
+    expect(arrow('e2', 0, 1)?.key).not.toBe(key);
+  });
+
+  it('never equals the key of a drag gesture or of another command', () => {
+    const key = arrow('e1', 0, 1)?.key;
+    const drag = mergePolicy(waypoints('e1', 1), { gesture: '0' })?.key;
+    expect(drag).not.toBe(key);
+    const others = [
+      mergePolicy({ type: 'updateEdge', id: 'e1', patch: { name: 'x' } })?.key,
+      mergePolicy({ type: 'updateNode', id: 'e1', patch: { name: 'x' } })?.key,
+      mergePolicy({ type: 'renameSchema', name: 'x' })?.key,
+      mergePolicy(move('e1'), { keyboard: true })?.key,
+    ];
+    for (const other of others) {
+      expect(other).not.toBe(key);
+      expect(other).not.toBe(drag);
+    }
+  });
+
+  it('is ignored by the other commands', () => {
+    const add: SchemaCommand = {
+      type: 'addNode',
+      args: { id: 'z', type: 'service', name: 'Z', position: { x: 0, y: 0 } },
+    };
+    const commands: SchemaCommand[] = [move('a'), add, { type: 'renameSchema', name: 'R' }];
+    for (const command of commands) {
+      expect(mergePolicy(command, { arrowBend: 0 })).toEqual(mergePolicy(command));
+    }
+  });
+});
+
 describe('mergePolicy: gesture flag', () => {
   it('is true only for setEdgeWaypoints with a gesture', () => {
     expect(mergePolicy(waypoints('e1', 1), { gesture: 'g' })?.gesture).toBe(true);
