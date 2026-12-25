@@ -1080,6 +1080,13 @@ export function dropOrphans(doc: ContractsFile, known: ReadonlySet<string>): Con
 /** Шаг пути: имя ключа, индекс или часть по id. */
 export type ContractPath = readonly (string | number | { id: string })[];
 
+/**
+ * Команда стора судит готовый контракт до записи тем же правилом, что `setContractValue` и `addContractPart`: у контракта
+ * известной формы есть все обязательные ключи, а каждый известный форме ключ — своего типа и с содержимым, которое форма читает;
+ * `''` вместо списка, объекта или направления не принимается. Не объект или `form` не текст — отказ; контракт незнакомой формы
+ * (`form` — текст не из шести) и неизвестные форме ключи не судятся. Отказ — `invalid_path` с именем ключа, раньше `invalid_id`,
+ * `duplicate_id` и `contract_not_found`; для связи, которой нет, — прежний `not_found`. Операция модели содержимое не проверяет.
+ */
 export function addContract(
   draft: ContractsFile,
   graph: SchemaGraph,
