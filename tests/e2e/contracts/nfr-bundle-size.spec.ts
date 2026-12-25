@@ -13,6 +13,7 @@ import { existsSync, mkdirSync, readFileSync, symlinkSync } from 'node:fs';
 import { basename, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Browser } from '@playwright/test';
+import { viteBuild } from './support/vite-build';
 
 const ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 /** Откуда брать базу `git archive`: по умолчанию это же дерево; частная копия без .git задаёт репозиторий. */
@@ -31,20 +32,13 @@ type Built = { dir: string; entry: string; rawKb: number; gzipKb: number };
 
 const workDir = () => join(test.info().project.outputDir, 'nfr-bundle');
 
-function build(src: string, out: string): Built {
-  const vite = join(src, 'node_modules', 'vite', 'bin', 'vite.js');
-  const r = spawnSync(process.execPath, [vite, 'build', '--outDir', out, '--emptyOutDir'], {
-    cwd: src,
-    encoding: 'utf8',
-    maxBuffer: 64 * 1024 * 1024,
-    env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0' },
-  });
-  if (r.status !== 0) throw new Error(`vite build в ${src}: ${r.status}\n${r.stderr}`);
+async function build(src: string, out: string): Promise<Built> {
+  const stdout = await viteBuild(src, out);
   const html = readFileSync(join(out, 'index.html'), 'utf8');
   const src0 = /<script\b[^>]*\btype="module"[^>]*\bsrc="([^"]+)"/.exec(html)?.[1];
   if (src0 === undefined) throw new Error('в index.html нет <script type="module" src>');
   const entry = basename(src0);
-  const line = r.stdout.split('\n').find((l) => l.includes(`/${entry} `));
+  const line = stdout.split('\n').find((l) => l.includes(`/${entry} `));
   const m = line?.match(/([\d,.]+) kB\s*│\s*gzip:\s*([\d,.]+) kB/);
   if (!m) throw new Error(`в отчёте сборки нет строки ${entry}`);
   return {
@@ -57,7 +51,7 @@ function build(src: string, out: string): Built {
 
 const builds = new Map<string, Built>();
 /** Сборка ревизии `rev` из git archive (или этого дерева, rev = 'tree'); одна на прогон. */
-function built(rev: string): Built {
+async function built(rev: string): Promise<Built> {
   const known = builds.get(rev);
   if (known) return known;
   let src = ROOT;
@@ -73,17 +67,17 @@ function built(rev: string): Built {
       symlinkSync(join(ROOT, 'node_modules'), join(src, 'node_modules'));
     }
   }
-  const b = build(src, join(workDir(), `dist-${rev}`));
+  const b = await build(src, join(workDir(), `dist-${rev}`));
   console.log(`NFR-07 ${rev}: ${b.entry} raw=${b.rawKb} gzip=${b.gzipKb}`);
   builds.set(rev, b);
   return b;
 }
 
-test('NFR-07 gzip index ≤ 328,57 КБ (порог check:size)', () => {
+test('NFR-07 gzip index ≤ 328,57 КБ (порог check:size)', async () => {
   test.setTimeout(600_000);
   const script = readFileSync(join(ROOT, 'scripts', 'check-index-size.mjs'), 'utf8');
   expect(Number(/LIMIT_GZIP_KB = ([\d.]+)/.exec(script)?.[1])).toBe(INDEX_LIMIT_KB);
-  const after = built('tree');
+  const after = await built('tree');
   expect(after.gzipKb, 'NFR-07: gzip index, КБ').toBeLessThanOrEqual(INDEX_LIMIT_KB);
 });
 
@@ -134,8 +128,8 @@ test('NFR-07 запуск после эпика ≤ 103 % запуска до э
   browser,
 }) => {
   test.setTimeout(600_000);
-  const before = built(BEFORE_EPIC);
-  const after = built('tree');
+  const before = await built(BEFORE_EPIC);
+  const after = await built('tree');
   const series = async () => {
     const a: number[] = [];
     const b: number[] = [];

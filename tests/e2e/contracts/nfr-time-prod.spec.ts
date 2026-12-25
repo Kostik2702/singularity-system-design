@@ -3,6 +3,8 @@
 // Оператор — решение владельца 19.12.2026 (лента SSD-480/SSD-609): самая длинная задача за окно записи, p95 по ≥ 20
 // прогонам ≤ 50 мс (×4); busy окна — медиана ≤ 300 мс; максимум печатается для сведения. Окно записи — от правки
 // («Saving», data-state=dirty) до «Saved» плюс два кадра. Журнал ручки: пишется C, файл схемы S — нет.
+// Добавление, удаление и дублирование (SSD-810) меняют число контрактов: пишутся оба файла, C и S; окно и пороги те же.
+// Между прогонами правка отменяется, отмена дожидается записи и в окно не входит.
 // HEAVY1 (500 контрактов на одной связи, SSD-517 F4) — тот же замер без порога: владелец его не задал, только числа.
 import { expect, test, type Page } from '@playwright/test';
 import {
@@ -41,11 +43,15 @@ const p95 = (xs: number[]): number => {
 
 type Runs = { longest: number[]; busy: number[]; wall: number[]; stretch: number };
 
-/**
- * `RUNS_21B` записей правки контракта (поле «Behavior» первого контракта связи e_000) после прогрева: самая длинная
- * задача, busy и стена окна записи каждой; в каждом прогоне журнал — записан C, не записан S.
- */
-async function writeRuns(page: Page, fixture: FixtureName, count: number): Promise<Runs> {
+/** Строка итога серии. */
+function printSummary(name: string, out: Runs): void {
+  console.log(
+    `NFR-21b ${name} summary longest=${JSON.stringify(out.longest.map(Math.round))} p95=${Math.round(p95(out.longest))} max=${Math.round(Math.max(...out.longest))} busy=${JSON.stringify(out.busy.map(Math.round))} median=${Math.round(median(out.busy))} max=${Math.round(Math.max(...out.busy))} stretch=${out.stretch.toFixed(2)}`,
+  );
+}
+
+/** Production-сборка, пара `fixture`, список контрактов связи e_000 из `count` строк. */
+async function openList(page: Page, fixture: FixtureName, count: number) {
   const placed = await putPair(page, fixture);
   expect(
     await page.evaluate(() => document.querySelector('script[src*="/@vite/client"]') === null),
@@ -58,6 +64,15 @@ async function writeRuns(page: Page, fixture: FixtureName, count: number): Promi
   await tid(page, 'contracts-entry').click();
   await expect(tid(page, 'contracts-placeholder')).toHaveCount(0);
   await expect(rows(page)).toHaveCount(count);
+  return placed;
+}
+
+/**
+ * `RUNS_21B` записей правки контракта (поле «Behavior» первого контракта связи e_000) после прогрева: самая длинная
+ * задача, busy и стена окна записи каждой; в каждом прогоне журнал — записан C, не записан S.
+ */
+async function writeRuns(page: Page, fixture: FixtureName, count: number): Promise<Runs> {
+  const placed = await openList(page, fixture, count);
   await rows(page).first().locator('[data-row-key]').click();
   await page.getByRole('button', { name: 'Edit' }).click();
   const cdp = await openCdp(page);
@@ -79,9 +94,7 @@ async function writeRuns(page: Page, fixture: FixtureName, count: number): Promi
     out.busy.push(s.busy);
     out.wall.push(s.ms);
   }
-  console.log(
-    `NFR-21b ${fixture} summary longest=${JSON.stringify(out.longest.map(Math.round))} p95=${Math.round(p95(out.longest))} max=${Math.round(Math.max(...out.longest))} busy=${JSON.stringify(out.busy.map(Math.round))} median=${Math.round(median(out.busy))} max=${Math.round(Math.max(...out.busy))} stretch=${machine.stretch.toFixed(2)}`,
-  );
+  printSummary(fixture, out);
   return out;
 }
 
@@ -111,3 +124,76 @@ test('NFR-21б замер HEAVY1 (500 контрактов на одной св�
   const r = await writeRuns(page, 'HEAVY1', 500);
   expect(r.longest.length).toBeGreaterThanOrEqual(20);
 });
+
+/** Изменения числа контрактов: `act` — одно нажатие в списке, `rowsAfter` — строк списка после него (из пяти). */
+const COUNT_OPS = [
+  {
+    id: 'add',
+    title: 'добавление',
+    rowsAfter: 6,
+    act: (page: Page) => page.getByRole('button', { name: 'Add contract' }).click(),
+  },
+  {
+    id: 'delete',
+    title: 'удаление',
+    rowsAfter: 4,
+    act: (page: Page) =>
+      rows(page).first().getByRole('button', { name: 'Delete contract' }).click(),
+  },
+  {
+    id: 'duplicate',
+    title: 'дублирование',
+    rowsAfter: 6,
+    act: (page: Page) =>
+      rows(page).first().getByRole('button', { name: 'Duplicate', exact: true }).click(),
+  },
+] as const;
+
+const writesOf = async (page: Page): Promise<string[]> =>
+  (await takeLog(page)).filter((e) => e.op === 'writeText').map((e) => e.path);
+
+for (const op of COUNT_OPS) {
+  test(`NFR-21б ${op.title} контракта на PERF500-C (prod): p95 самой длинной задачи ≤ 50 мс и медиана busy ≤ 300 мс по 20 прогонам`, async ({
+    page,
+  }) => {
+    const placed = await openList(page, 'PERF500-C', 5);
+    const cdp = await openCdp(page);
+    const machine = await calibrateClean(page, cdp, { label: 'NFR-21b' });
+    const out: Runs = { longest: [], busy: [], wall: [], stretch: machine.stretch };
+    const view = tid(page, 'contracts-view');
+    for (let k = 0; k < WARMUP + RUNS_21B; k++) {
+      await takeLog(page);
+      await op.act(page);
+      await expect(saveStatus(page)).toHaveAttribute('data-state', 'dirty');
+      // запись ещё впереди: она целиком попадает в окно замера
+      expect(await writesOf(page), `NFR-21б ${op.id}: запись до начала окна`).toEqual([]);
+      const s = await measure(page, cdp, () => saved(page));
+      const writes = await writesOf(page);
+      expect(writes, `NFR-21б ${op.id}: записан файл контрактов`).toContain(placed.contractsPath);
+      expect(writes, `NFR-21б ${op.id}: записан файл схемы`).toContain(placed.schemaPath);
+      // добавление и дублирование открывают новый контракт, строки списка видны после возврата
+      if (op.id !== 'delete') await page.getByRole('button', { name: 'Back to list' }).click();
+      await expect(rows(page)).toHaveCount(op.rowsAfter);
+      console.log(
+        `NFR-21b ${op.id} k=${k}${k < WARMUP ? ' warm' : ''} longest=${Math.round(s.longest)} busy=${Math.round(s.busy)} wall=${s.ms} longs=${JSON.stringify(s.longs.map(Math.round))} writes=${JSON.stringify(writes)}`,
+      );
+      // отмена вне окна: следующий прогон снова с пятью строками и без незаписанных правок
+      await tid(page, 'btn-undo').click();
+      await expect(rows(page)).toHaveCount(5);
+      await expect(view).toHaveAttribute('data-level', 'list');
+      await saved(page);
+      if (k < WARMUP) continue;
+      out.longest.push(s.longest);
+      out.busy.push(s.busy);
+      out.wall.push(s.ms);
+    }
+    printSummary(op.id, out);
+    expect(out.longest.length).toBeGreaterThanOrEqual(20);
+    expect
+      .soft(p95(out.longest), `NFR-21б ${op.id}: p95 самой длинной задачи, мс`)
+      .toBeLessThanOrEqual(LIMIT.longest * out.stretch);
+    expect
+      .soft(median(out.busy), `NFR-21б ${op.id}: busy окна записи, медиана, мс`)
+      .toBeLessThanOrEqual(LIMIT.busy * out.stretch);
+  });
+}

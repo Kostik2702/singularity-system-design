@@ -3,6 +3,7 @@
 // PERF500 `big-500-700.schema.json`:
 //   PERF500     — эталон без контрактов (S байт в байт как файл эталона, C нет): база сравнения тех же замеров;
 //   PERF500-C   — у каждой из 700 связей индекс 5 и 5 контрактов формы её типа, 10 полей, пример 20 строк;
+//   PERF500-C50 — PERF500-C, но у связи HOT_EDGE 50 контрактов: список из 50 строк переходов NFR-04 (SSD-810);
 //   PERF500-C1  — индекс и 5 таких контрактов только у связи HOT_EDGE (NFR-03а);
 //   EDGE200     — связь HOT_EDGE (HTTP): 200 контрактов, у первого («большого») 50 полей тела, 20 ответов и пример
 //                 1000 строк ≥ 100 КБ (NFR-06, NFR-09, объём NFR-10; SSD-613), у остальных обычный размер;
@@ -20,7 +21,14 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 // Путь от файла модуля: под vitest с jsdom `new URL(x, import.meta.url)` разрешается от адреса документа (http:).
 const BIG_FILE = join(dirname(fileURLToPath(import.meta.url)), 'big-500-700.schema.json');
 
-export const FIXTURES = ['PERF500', 'PERF500-C', 'PERF500-C1', 'EDGE200', 'HEAVY1'] as const;
+export const FIXTURES = [
+  'PERF500',
+  'PERF500-C',
+  'PERF500-C50',
+  'PERF500-C1',
+  'EDGE200',
+  'HEAVY1',
+] as const;
 export type FixtureName = (typeof FIXTURES)[number];
 
 /** Связь одиночных фикстур (C1, EDGE200, HEAVY1): первая связь эталона, тип http, «Link 000» n_000 → n_001. */
@@ -41,6 +49,8 @@ export const EDGE200_BIG_EXAMPLE_TOKENS = 16;
 /** Ответов у обычного контракта HTTP. */
 export const RESPONSES_PER_CONTRACT = 2;
 export const HEAVY1_CONTRACTS = 500;
+/** Контрактов у связи HOT_EDGE в PERF500-C50 (NFR-04: «список связи с 50 контрактами»). */
+export const LIST50_CONTRACTS = 50;
 
 type Spec = {
   seed: number;
@@ -58,6 +68,11 @@ const only = (n: number) => (edgeId: string) => (edgeId === HOT_EDGE ? n : 0);
 
 const SPECS: Record<Exclude<FixtureName, 'PERF500'>, Spec> = {
   'PERF500-C': { seed: 0x5eed0608, count: () => CONTRACTS_PER_EDGE, size: usual },
+  'PERF500-C50': {
+    seed: 0x5eed0050,
+    count: (edgeId) => (edgeId === HOT_EDGE ? LIST50_CONTRACTS : CONTRACTS_PER_EDGE),
+    size: usual,
+  },
   'PERF500-C1': { seed: 0x5eed0c01, count: only(CONTRACTS_PER_EDGE), size: usual },
   EDGE200: {
     seed: 0x5eed0200,

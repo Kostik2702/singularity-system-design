@@ -34,9 +34,17 @@ const NOW = { now: () => new Date('2026-12-19T12:00:00.000Z') };
 /** Ожидаемые объёмы (§5.2, тикет SSD-608): число связей с контрактами, контрактов у каждой, размеры. */
 const EXPECTED: Record<
   Exclude<FixtureName, 'PERF500'>,
-  { edges: number; perEdge: number; total: number; big?: { fields: number; lines: number } }
+  {
+    edges: number;
+    perEdge: number;
+    /** контрактов у HOT_EDGE, если их не perEdge */
+    hot?: number;
+    total: number;
+    big?: { fields: number; lines: number };
+  }
 > = {
   'PERF500-C': { edges: 700, perEdge: 5, total: 3500 },
+  'PERF500-C50': { edges: 700, perEdge: 5, hot: 50, total: 3545 },
   'PERF500-C1': { edges: 1, perEdge: 5, total: 5 },
   EDGE200: { edges: 1, perEdge: 200, total: 200, big: { fields: 50, lines: 1000 } },
   HEAVY1: { edges: 1, perEdge: 500, total: 500 },
@@ -179,7 +187,9 @@ describe('SSD-608: генератор пар S+C', () => {
       const formsSeen = new Set<string>();
       for (const e of withIndex) {
         const reads = readEdgeContracts(doc, e.id);
-        expect(reads).toHaveLength(want.perEdge);
+        expect(reads).toHaveLength(
+          e.id === pair.hot.edgeId ? (want.hot ?? want.perEdge) : want.perEdge,
+        );
         for (const [k, r] of reads.entries()) {
           expect(r.known, `${e.id}[${k}] ${JSON.stringify(!r.known && r.reason)}`).toBe(true);
           const c = (r as unknown as { contract: AnyContract }).contract;
@@ -199,7 +209,7 @@ describe('SSD-608: генератор пар S+C', () => {
       expect(total).toBe(want.total);
       expect(pair.contractTotal).toBe(want.total);
       expect(big).toBe(want.big === undefined ? 0 : 1);
-      if (name === 'PERF500-C') {
+      if (name === 'PERF500-C' || name === 'PERF500-C50') {
         expect([...formsSeen].sort()).toEqual([
           'async',
           'data',
@@ -278,6 +288,7 @@ describe('SSD-608: генератор пар S+C', () => {
     ['PERF500-C1', '1422c132054c', 'f557a75e33d4'],
     ['HEAVY1', 'c3026a70e9b3', 'e3870cde1ba1'],
     ['EDGE200', '6985189e508c', null],
+    ['PERF500-C50', 'e8261c758dfd', 'bf9cd81c7273'],
   ] as const)('%s: S (и C, кроме EDGE200) байт в байт прежние', (name, schemaSha, contractsSha) => {
     const p = buildFixture(name);
     expect(sha256(p.schema).slice(0, 12)).toBe(schemaSha);

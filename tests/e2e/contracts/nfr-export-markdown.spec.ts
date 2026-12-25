@@ -23,6 +23,7 @@ import {
   takeLog,
   verdict,
 } from './support/nfr';
+import { viteBuild } from './support/vite-build';
 
 test.use({ locale: 'en-US' });
 
@@ -119,7 +120,7 @@ test('NFR-08 экспорт Markdown всего проекта PERF500-C ≤ 2 �
 
 const workDir = () => join(test.info().project.outputDir, 'nfr-export');
 const dists = new Map<string, string>();
-function dist(rev: string): string {
+async function dist(rev: string): Promise<string> {
   const known = dists.get(rev);
   if (known) return known;
   let src = ROOT;
@@ -136,12 +137,7 @@ function dist(rev: string): string {
     }
   }
   const out = join(workDir(), `dist-${rev}`);
-  const r = spawnSync(
-    process.execPath,
-    [join(src, 'node_modules/vite/bin/vite.js'), 'build', '--outDir', out, '--emptyOutDir'],
-    { cwd: src, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
-  );
-  if (r.status !== 0) throw new Error(`vite build ${rev}: ${r.status}\n${r.stderr}`);
+  await viteBuild(src, out);
   dists.set(rev, out);
   return out;
 }
@@ -180,8 +176,8 @@ async function openBuild(browser: Browser, dir: string): Promise<{ page: Page; c
 
 test('NFR-08 экспорт схемы без контрактов (PERF500) ≤ 105 % версии 0.1.0', async ({ browser }) => {
   test.setTimeout(900_000);
-  const old = await openBuild(browser, dist(V010));
-  const now = await openBuild(browser, dist('tree'));
+  const old = await openBuild(browser, await dist(V010));
+  const now = await openBuild(browser, await dist('tree'));
   const machine = await calibrateClean(old.page, old.cdp, { label: 'NFR-08-010' });
   await now.cdp.send('Emulation.setCPUThrottlingRate', { rate: machine.applied });
   const series = async () => {
