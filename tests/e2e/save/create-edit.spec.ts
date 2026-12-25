@@ -109,8 +109,13 @@ async function plus(page: Page): Promise<void> {
   await tid(page, 'create-schema').click();
   await expect(field(page)).toBeFocused();
 }
-/** Ведёт мышь по прямой из `a` в `b` за `ms`. */
+/**
+ * Ведёт мышь по прямой из `a` в `b` за `ms`, начиная коротким шагом на 2 px. Лист берёт точку захвата не при нажатии,
+ * а на первом движении дальше 1 px, и этот кусок пути в сдвиг не входит: без короткого шага первое движение по времени
+ * на медленной машине - десяток пикселей, и сдвиг короче на клетку сетки (SSD-889). 2 px клетка поглощает всегда.
+ */
 async function lead(page: Page, a: Point, b: Point, ms: number): Promise<void> {
+  await page.mouse.move(a.x + 2, a.y + 2);
   const began = Date.now();
   for (;;) {
     const part = Math.min(1, (Date.now() - began) / ms);
@@ -235,9 +240,9 @@ const GESTURES: Record<string, (page: Page) => Promise<void>> = {
   'узел возвращён на место до отпускания': async (page) => {
     const at = await centre(page, 'node');
     const place = await onSheet(page, 'node');
+    const { zoom } = await viewOf(page);
     await page.mouse.move(at.x, at.y);
     await page.mouse.down();
-    const { zoom } = await viewOf(page);
     await lead(page, at, by(at, 48 * zoom), 200);
     await expectMoved(page, 'node', place, 48); // узел в самом деле шёл за мышью
     await lead(page, by(at, 48 * zoom), at, 200);

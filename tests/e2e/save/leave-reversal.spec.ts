@@ -129,7 +129,7 @@ test('R1к: контроль, те же щелчки по доступной п�
 });
 
 for (const { id, how, delay } of [
-  { id: 'R2', how: 'щелчок, создание ещё пишет', delay: 300 },
+  { id: 'R2', how: 'щелчок, создание ещё пишет', delay: 3000 },
   { id: 'R3', how: 'кнопка мыши нажата дольше, чем идёт создание', delay: 0 },
 ]) {
   test(`${id}: название набрано, нажатие с поля на «⇄ Развернуть»: ${how}`, async ({ page }) => {
@@ -145,18 +145,25 @@ for (const { id, how, delay } of [
     await expect(field(page)).toBeFocused();
     await field(page).fill('Delta');
     const p = await middle(page, 'inspector-reverse');
+    // R2: запись держится, пока идут проверки после отпускания, потом задержка снимается
     await setDelay(page, delay);
     await page.mouse.move(p.x, p.y);
     await page.mouse.down();
+    // нажатие без движения дольше 1 с само открывает новую схему (SSD-876): рука дрогнула, и лист ждёт отпускания,
+    // сколько бы ни шли проверки на медленной машине (SSD-889)
+    await page.mouse.move(p.x + 1, p.y);
     // то же нажатие увело фокус из поля и начало создание: панель закрыта до отпускания
     expect(await reverse(page).evaluate((el) => el.closest('[inert]') !== null)).toBe(true);
     if (delay === 0) await expect(schemaItem(page, 'Delta')).toHaveCount(1);
     await expect(schemaItem(page, ALPHA)).toHaveAttribute('data-active', 'true');
     await page.mouse.up();
-    // и клавишами: фокуса на кнопке нет, пробел её не нажимает
-    await reverse(page).evaluate((el) => (el as HTMLElement).focus());
-    if (delay > 0)
+    // пока создание пишет, и клавишами: фокуса на кнопке нет, пробел её не нажимает.
+    // В R3 к отпусканию создание кончено: открыта новая схема, и кнопки уже нет
+    if (delay > 0) {
+      await reverse(page).evaluate((el) => (el as HTMLElement).focus());
       expect(await reverse(page).evaluate((el) => el === document.activeElement)).toBe(false);
+      await setDelay(page, 0);
+    }
     await expect(active(page)).toHaveText(/Delta/, { timeout: 20_000 });
     expect(await page.evaluate(() => (window as unknown as { __seen: string[] }).__seen)).toEqual(
       [],
