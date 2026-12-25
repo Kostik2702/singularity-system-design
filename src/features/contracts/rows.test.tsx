@@ -312,6 +312,27 @@ describe('код вида: без выбора по форме, ключи пе�
     }
   });
 
+  it('нет выбора по форме: сравнений с ключом формы нет сверх названных', () => {
+    // Сравнения, что уже есть: сообщение очереди (`async`) и имя поля кода ошибки (`grpc`).
+    const KNOWN: Record<string, number> = {
+      'detail-model.ts grpc': 1,
+      'rows.ts async': 1,
+      'use-edit-actions.ts async': 3,
+    };
+    const key = `['"\\x60](http|grpc|websocket|async|data|generic)['"\\x60]`;
+    const comparison = new RegExp(`[=!]==?\\s*${key}|${key}\\s*[=!]==?`, 'g');
+    const found: Record<string, number> = {};
+    for (const { f, text } of sources) {
+      for (const m of text.matchAll(comparison)) {
+        const id = `${f} ${m[1] ?? m[2]}`;
+        found[id] = (found[id] ?? 0) + 1;
+      }
+    }
+    expect(Object.entries(found).filter(([id, n]) => n > (KNOWN[id] ?? 0))).toEqual([]);
+    // контроль: поиск находит существующее сравнение
+    expect(found['rows.ts async']).toBe(1);
+  });
+
   it('каждый литеральный ключ t(...) есть в en.json', () => {
     const flat = new Set<string>();
     const walk = (o: object, p = '') => {

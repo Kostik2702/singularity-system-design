@@ -1,5 +1,6 @@
 // SSD-511 (moved by SSD-473 CT-T3) tester: Р-14 / С-11 property with an own generator and an own model of the history (snapshots + stamps,
 // 3.5). The model applies the CT-05 model operations directly (accepted code), not the store.
+import { runInNewContext } from 'node:vm';
 import { produce } from 'immer';
 import { describe, expect, it } from 'vitest';
 import type { SchemaFile } from '../../../src/model';
@@ -85,8 +86,15 @@ function modelContract(d: ContractsFile, s: SchemaFile, c: ContractCommand): Con
 
 const SEQUENCES = 400;
 const OPS = 40;
+/**
+ * A sequence takes milliseconds; the limit is that of ONE sequence and is there for a loop that never ends.
+ * The timeout of `it` cannot interrupt synchronous code, `vm` can.
+ */
+const HANG_MS = 10_000;
+/** The whole run: seconds on an idle machine, the room is for a loaded one. */
+const RUN_MS = 120_000;
 
-describe('P1 (Р-14, С-11) random sequences against an own model', () => {
+describe('P1 (Р-14, С-11) random sequences against an own model', { timeout: RUN_MS }, () => {
   it(`${SEQUENCES} sequences x ${OPS} ops: undo never throws or loses an edit; release only when nothing needs the document`, () => {
     const stats = {
       release: 0,
@@ -97,7 +105,7 @@ describe('P1 (Р-14, С-11) random sequences against an own model', () => {
       rejected: 0,
       ready: 0,
     };
-    for (let seed = 1; seed <= SEQUENCES; seed += 1) {
+    const sequence = (seed: number) => {
       const r = rng(seed);
       const pick = <T>(xs: readonly T[]): T => xs[Math.floor(r() * xs.length)]!;
       let time = 1_000_000;
@@ -285,7 +293,10 @@ describe('P1 (Р-14, С-11) random sequences against an own model', () => {
           const cmd: SchemaCommand = pick<SchemaCommand>([
             { type: 'renameSchema', name: pick(['A', 'B', 'Overview']) },
             { type: 'removeEdges', ids: edges.length ? [pick(edges)] : [] },
-            { type: 'addEdge', args: { id: `x${n}`, type: 'http', from: 'order', to: 'billing' } },
+            {
+              type: 'addEdge',
+              args: { id: `x${n}`, type: 'http', from: 'order', to: 'billing' },
+            },
             { type: 'moveNodes', moves: [{ id: 'pay', x: n, y: n }] },
           ]);
           trace.push(JSON.stringify(cmd));
@@ -418,6 +429,16 @@ describe('P1 (Р-14, С-11) random sequences against an own model', () => {
         expect(canon((store.getState().contracts as { doc: ContractsFile }).doc)).toBe(
           canon(mDoc!),
         );
+    };
+    for (let seed = 1; seed <= SEQUENCES; seed += 1) {
+      try {
+        runInNewContext('run()', { run: () => sequence(seed) }, { timeout: HANG_MS });
+      } catch (err) {
+        expect((err as { code?: string }).code, `seed ${seed} never ended`).not.toBe(
+          'ERR_SCRIPT_EXECUTION_TIMEOUT',
+        );
+        throw err;
+      }
     }
     // the population had the opportunity to show the risk (§2 control)
     expect(stats.releaseFalse).toBeGreaterThan(50);

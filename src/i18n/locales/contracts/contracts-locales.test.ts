@@ -52,6 +52,25 @@ describe('пространство contracts: паритет языков', () =
     }
   });
 
+  it('подстановки {{…}} у каждого ключа те же, что у en (числительные - по базовому ключу)', () => {
+    const namesOf = (value: unknown) =>
+      [...String(value).matchAll(/\{\{\s*([^}]*?)\s*\}\}/g)].map((m) => m[1]!);
+    const namesByBase = (lang: keyof typeof flat, base: string) =>
+      Object.keys(flat[lang])
+        .filter((k) => baseOf(k) === base)
+        .flatMap((k) => namesOf(flat[lang][k]));
+    let seen = 0;
+    for (const lang of ['en', 'ru', 'uk'] as const) {
+      for (const [key, value] of Object.entries(flat[lang])) {
+        const want = [...new Set(namesByBase('en', baseOf(key)))].sort();
+        expect([...new Set(namesOf(value))].sort(), `${lang}: ${key}`).toEqual(want);
+        seen += want.length;
+      }
+    }
+    // контроль: разбор подстановки находит
+    expect(seen).toBeGreaterThan(100);
+  });
+
   it('нет пустых значений', () => {
     for (const lang of ['en', 'ru', 'uk'] as const) {
       for (const [key, value] of Object.entries(flat[lang])) {
