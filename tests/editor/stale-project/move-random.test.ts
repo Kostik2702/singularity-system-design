@@ -604,16 +604,6 @@ async function run(
   s.retitle('last');
   s.move(7777);
   if (!(await wait(s.save()))) return 'the end: the save does not end';
-  // SSD-877, a known defect that is older than this change: Y took the place of X and the folder could not
-  // be listed, so X keeps the file of Y in the memory of the window, and the contracts are refused by every save. The
-  // next write of the list of the schemas finds a free name for it
-  const { schemas } = s.session.getSnapshot().project.manifest;
-  const shares = schemas.some((e) => e.id !== X.id && e.file === windowFile());
-  if (s.status() === 'error' && s.error()?.code === 'contracts_path_conflict' && shares) {
-    note('the name is stuck');
-    await wait(s.session.rename(Z.id, 'out of it'));
-    if (!(await wait(s.save()))) return 'the end: the save does not end';
-  }
   if (s.status() !== 'saved') return `the end: ${s.status()}, ${s.error()?.code}`;
   theirSheet = false;
   const entry = (await w.entries()).find((e) => e.id === X.id);

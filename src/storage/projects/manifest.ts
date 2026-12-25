@@ -3,6 +3,8 @@ import type { StorageAdapter } from '../adapter';
 import { parseProjectFile, serializeProject } from '../serialization';
 import {
   contractsFileOf,
+  fileByOwnId,
+  namedByOwnId,
   heldBySchema,
   nextFreeFile,
   pathKey,
@@ -106,8 +108,11 @@ async function missingEntry(
   // nothing outside schemas/ is ever read
   if (!isSchemaPath(entry.file)) return 'back';
   const owner = await schemaFileOwner(adapter, adapter.join(dir, entry.file), entry.id);
-  if (!owner.ok) return 'back';
+  // a name given by the id proves nothing: the entry comes back only with its own file
+  const byId = namedByOwnId(entry);
+  if (!owner.ok) return byId ? 'gone' : 'back';
   if (owner.value.kind === 'absent') return 'gone';
+  if (byId && owner.value.kind === 'unknown') return 'foreign';
   return owner.value.kind === 'foreign' ? 'foreign' : 'back';
 }
 
@@ -212,9 +217,9 @@ async function merge(
       kept.push(entry);
       continue;
     }
-    // no name could be looked for: the entry keeps its own in memory, it is not written either way
+    // when no name could be looked for on disk, it is one that is the entry's own by its id
     const free = await nextFreeFile(adapter, dir, entry.file, named, entry.id);
-    const moved = free.ok ? { ...entry, file: free.value } : entry;
+    const moved = { ...entry, file: free.ok ? free.value : fileByOwnId(entry, named) };
     named.push(moved);
     kept.push(moved);
   }
@@ -231,8 +236,8 @@ async function merge(
  * or parsed is not overwritten: `manifest_unreadable`, nothing written. The root comes from that same read
  * (`mergeDiskEntries`); a missing file is written from `manifest` alone, root included: the one the caller opened or
  * last wrote. The project returned holds what was written and the entries that stay in memory only; `restored` beside it
- * names the schemas whose entries came back with this write. Between the re-read and the write another writer can still
- * get in; that window is not closed here.
+ * names the schemas whose entries came back with this write, all of them when there was no file. Between the re-read
+ * and the write another writer can still get in; that window is not closed here.
  */
 export async function writeManifest(
   adapter: StorageAdapter,
@@ -244,7 +249,9 @@ export async function writeManifest(
   const path = manifestPath(adapter, dir);
   const onDisk = await readManifestOnDisk(adapter, dir);
   if (!onDisk.ok) return onDisk;
-  let next = { written: manifest, kept: manifest, restored: [] as string[] };
+  // without `project.json` every entry comes back with this write
+  const all = manifest.schemas.map((entry) => entry.id);
+  let next = { written: manifest, kept: manifest, restored: all };
   if (onDisk.value !== null) {
     const removed = onDisk.value.schemas.find((entry) => entry.id === removedId);
     // the files of this entry are removed next: its path passes the check of `locate`

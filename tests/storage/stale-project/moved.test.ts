@@ -528,12 +528,13 @@ describe.each(KINDS)('[%s]', (kind) => {
       expect(await w.snap()).toEqual(then);
     });
 
-    it('a save of Z: X keeps its name in the list of the window and is not written', async () => {
+    it('a save of Z: X gets a name of its own id in the list of the window and is not written', async () => {
       const { w, one } = await withThird();
       await giveToQ(w);
       one.st.break('list', 'schemas');
       ok(await one.save(Z.id, 'edit'));
-      expect(one.fileOf(X.id)).toBe(X.file);
+      // SSD-877, G-2: no file is taken blindly, and the file of Q is not kept
+      expect(one.fileOf(X.id)).toBe('schemas/x-sch-x.json');
       expect(await w.places()).toEqual([
         [Z.id, Z.file],
         [Q.id, X.file],

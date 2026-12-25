@@ -1039,6 +1039,7 @@ describe('saveContracts', () => {
     const deep = withSchemas(project, [
       { id: schema.id, file: 'schemas/sub/orders.json', name: 'Orders' },
     ]);
+    await put(storage, `${SCHEMAS}/sub/orders.json`, serializeSchema(schema));
     await put(storage, `${SCHEMAS}/sub/orders.contracts.json`, 'appeared');
     await onDiskToo(storage, deep);
     const saved = unwrap(
@@ -1451,6 +1452,7 @@ describe('reuseAside is accepted only for a copy of the contracts file of this s
     const nestedC = `${SCHEMAS}/sub/orders.contracts.json`;
     const nestedCopy = `${SCHEMAS}/sub/orders.contracts.${STAMP}.bak.json`;
     await storage.mkdir(`${SCHEMAS}/sub`);
+    await put(storage, `${SCHEMAS}/sub/orders.json`, serializeSchema(schema));
     await put(storage, nestedC, 'old');
     await storage.writeBytes(nestedCopy, bytesOf('old'));
     await storage.writeBytes(own, bytesOf('old'));
@@ -1861,6 +1863,7 @@ describe('the contracts of a schema that another writer deleted or moved (SSD-78
     const entry = { ...project.manifest.schemas[0]!, file: 'schemas/moved.json' };
     const other = { id: 'sch_other', file: 'schemas/other.json', name: 'Other' };
     await onDiskToo(storage, withSchemas(project, [entry, other]));
+    await put(storage, `${SCHEMAS}/moved.json`, serializeSchema(schema));
     await put(storage, cPath, textOf(docOf(schema.id)));
     const target = `${SCHEMAS}/moved.contracts.json`;
     if (there !== null) await put(storage, target, there);
@@ -2075,6 +2078,8 @@ describe('the contracts and a project.json that changes by the second read (SSD-
 
   it('the file changes again during the repeat: io on project.json, written false, one repeat', async () => {
     const m = await made();
+    for (const call of [2, 4])
+      await put(m.storage.inner, `${SCHEMAS}/moved-${call}.json`, serializeSchema(m.schema));
     during(m, 'readText', MANIFEST, [2, 4], (call) => point(m, `schemas/moved-${call}.json`));
 
     const result = await saveContracts(m.storage, m.project, m.schema.id, m.edit, ours, at(T1));
@@ -2091,6 +2096,7 @@ describe('the contracts and a project.json that changes by the second read (SSD-
 
   it('a path corrected in case only: the contracts file is not removed', async () => {
     const m = await made();
+    await put(m.storage.inner, `${SCHEMAS}/Orders.json`, serializeSchema(m.schema));
     around(m, 'before the write', m.cPath, () => point(m, 'schemas/Orders.json'));
 
     unwrap(await saveContracts(m.storage, m.project, m.schema.id, m.edit, ours, at(T1)));
@@ -2425,11 +2431,17 @@ describe('the schema file under an entry that is whole (SSD-829)', () => {
     }
   });
 
-  it('no project.json and no schema file: the write passes', async () => {
+  it('no project.json and no schema file: refused, the schema is to be saved first (SSD-877)', async () => {
     const { storage, project, schema } = await setup();
     await storage.remove(`${DIR}/project.json`);
     await storage.remove(file);
-    unwrap(await saveContracts(storage, project, schema.id, docOf(schema.id), { kind: 'ours' }));
+    expect(
+      await saveContracts(storage, project, schema.id, docOf(schema.id), { kind: 'ours' }),
+    ).toMatchObject({
+      ok: false,
+      written: false,
+      error: { code: 'schema_not_found', schemaLost: true },
+    });
   });
 
   /** "Start over" told about another file than `project.json` names now; `there` is what lies at the new one. */

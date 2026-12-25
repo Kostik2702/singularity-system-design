@@ -54,9 +54,9 @@ type Sign =
   | 'schemaWritten'
   | 'schemaMoved'
   | 'contractsWritten'
-  /** The schema is gone from the project: an error of either part, or a success of the contracts. */
+  /** The schema is gone from the project, or its file is: an error of either part, or a success of the contracts. */
   | 'schemaLost'
-  /** The write of the schema brought its record back into `project.json`. */
+  /** The write of the schema brought its record back into `project.json`, or put its file where there was none. */
   | 'schemaReturned';
 
 const says = (answer: unknown, sign: Sign): boolean =>

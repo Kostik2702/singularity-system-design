@@ -139,7 +139,7 @@ function broken(
     name: string;
     /** Another program was there in the middle: `before` is what it left. */
     mid?: boolean;
-    /** SSD-798, G-26: the contracts were written beside a schema that is gone. */
+    /** SSD-798, G-26; SSD-877: the contracts were written beside a schema file that is gone. */
     lost?: boolean;
   },
   one: Window,
@@ -178,10 +178,8 @@ function broken(
   }
   const listedIds = new Set(one.project.manifest.schemas.map((e) => e.id));
   const listed = one.project.manifest.schemas.map((e) => e.file.toLowerCase());
-  // FR-7 (SSD-789): with a file that cannot be read no free name is looked for, a lost entry keeps its own in memory
-  const forbidden = one.st.isBroken('readBytes');
-  if (!forbidden && new Set(listed).size !== listed.length)
-    return `one file twice in the list: ${listed.join()}`;
+  // SSD-877, FR-1: also when a file cannot be read and no free name could be looked for
+  if (new Set(listed).size !== listed.length) return `one file twice in the list: ${listed.join()}`;
   if (!did.ok && did.mid) {
     if (before['project.json'] !== after['project.json']) return `refused ${kind}, but written`;
     for (const [name, content] of Object.entries(before)) {
@@ -232,9 +230,8 @@ function broken(
   const mine = now.find((e) => e.id === target);
   if (kind === 'delete') return mine === undefined ? null : 'deleted, but the entry is there';
   if (kind === 'contracts' && did.lost) {
-    if (mine !== undefined) return 'lost, but the entry is there';
     if (before['project.json'] !== after['project.json']) return 'lost, but project.json changed';
-    const file = one.fileOf(target!)!;
+    const file = mine?.file ?? one.fileOf(target!)!;
     if (after[file] !== undefined) return `lost, but ${file} is there`;
     const doc = after[contractsFileOf(file)] ?? '';
     if (keysIn(doc).schemaId !== target || !doc.includes(mark))

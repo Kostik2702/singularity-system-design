@@ -21,10 +21,11 @@ export interface PersistenceOptions {
    * Either may reject with `schemaWritten` / `contractsWritten: true` on the error: the file is on disk, only the
    * stamp of `project.json` failed. With `schemaWritten` there may be `schemaMoved: true`: `project.json` names another
    * file for the schema than the one written.
-   * A schema gone from the project is told as `schemaLost: true`, on the error of either or on the value the contracts
-   * resolve with; a schema whose record the write brought back, as `schemaReturned: true` on the value of `saveSchema`.
+   * A schema gone from the project, or one whose file is not there, is told as `schemaLost: true`, on the error of
+   * either or on the value the contracts resolve with; a schema whose record the write brought back, or whose file it
+   * put where there was none, as `schemaReturned: true` on the value of `saveSchema`: the contracts follow.
    * The order of a cycle after them: `Writer.start`. `untouched` (only when true): the contracts have no edits of their
-   * own and are written because the record of the schema came back (FR-3).
+   * own and are written because the schema came back (FR-3).
    */
   saveContracts: (doc: ContractsFile, untouched?: true) => Promise<unknown>;
   /** Read at the moment of every decision, not once. */

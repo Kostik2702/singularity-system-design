@@ -2,7 +2,9 @@
 import { describe, expect, it } from 'vitest';
 import type { ProjectFile } from '../../model';
 import { MemoryStorage } from '../adapters/memory/memory-storage';
+import { fileByOwnId } from './contracts-sweep';
 import { mergeDiskEntries, writeManifest } from './manifest';
+import { ScriptedStorage } from '../testing/scripted-storage';
 
 const PATH = '/p/project.json';
 const entry = { id: 'sch_a', file: 'schemas/a.json', name: 'A' };
@@ -58,5 +60,140 @@ describe('the root of project.json', () => {
     const { file, kept } = await write(other);
     expect(file).toStrictEqual(mine);
     expect(kept).toStrictEqual(mine);
+  });
+});
+
+describe('SSD-877: the name of an entry whose file is taken, when the folder cannot be listed', () => {
+  const LONG = 'a'.repeat(60);
+  const id = 'sch_4y7vj81i';
+
+  /** `mine` are gone from project.json, which has `theirs`; the files of `mine` are theirs by now. */
+  async function namesOf(
+    mine: ProjectFile['schemas'],
+    theirs: ProjectFile['schemas'],
+    listFails = true,
+  ): Promise<string[]> {
+    const storage = new ScriptedStorage(new MemoryStorage());
+    await storage.mkdir('/p/schemas/sub');
+    await storage.writeText(PATH, JSON.stringify(root({ schemas: theirs })));
+    for (const other of theirs)
+      await storage.writeText(`/p/${other.file}`, JSON.stringify({ id: other.id }));
+    if (listFails) storage.failOn('list', () => true, Infinity);
+
+    const result = await writeManifest(storage, '/p', root({ schemas: mine }));
+    if (!result.ok) throw new Error(result.error.code);
+    return result.value.manifest.schemas
+      .filter((e) => mine.some((own) => own.id === e.id))
+      .map((e) => e.file);
+  }
+  const at = (file: string, own: string) => ({ id: own, file, name: 'X' });
+  const held = (file: string) => [at(file, 'sch_y')];
+  const also = (file: string, taken: string) => [at(file, 'sch_y'), at(taken, 'sch_q')];
+
+  it.each([
+    ['its own id', 'schemas/x.json', 'sch_x', 'schemas/x-sch-x.json'],
+    [
+      'a long base gives way',
+      `schemas/${LONG}.json`,
+      id,
+      `schemas/${'a'.repeat(47)}-sch-4y7vj81i.json`,
+    ],
+    ['an id that is not latin', 'schemas/sub/x.json', 'Б/../ЖЖ', 'schemas/x-b-zhzh.json'],
+  ])('%s', async (_n, file, own, expected) => {
+    expect(await namesOf([at(file, own)], held(file))).toEqual([expected]);
+  });
+
+  it('a name another entry holds is passed over, in any case', async () => {
+    const taken = also('schemas/x.json', 'schemas/X-SCH-X.json');
+
+    expect(await namesOf([at('schemas/x.json', 'sch_x')], taken)).toEqual([
+      'schemas/x-sch-x-2.json',
+    ]);
+  });
+
+  it('the number of a taken name leaves the id whole', async () => {
+    const file = `schemas/${LONG}.json`;
+    const taken = also(file, `schemas/${'a'.repeat(47)}-sch-4y7vj81i.json`);
+
+    expect(await namesOf([at(file, id)], taken)).toEqual([
+      `schemas/${'a'.repeat(45)}-sch-4y7vj81i-2.json`,
+    ]);
+  });
+
+  it('two entries of one record get two names', async () => {
+    const mine = [at('schemas/x.json', 'sch_a'), at('schemas/x.json', 'sch_b')];
+
+    expect(await namesOf(mine, held('schemas/x.json'))).toEqual([
+      'schemas/x-sch-a.json',
+      'schemas/x-sch-b.json',
+    ]);
+  });
+
+  it('a folder that is listed gives the next number, as before', async () => {
+    const mine = [at('schemas/x.json', 'sch_x')];
+
+    expect(await namesOf(mine, held('schemas/x.json'), false)).toEqual(['schemas/x-2.json']);
+  });
+});
+
+describe('SSD-877: an entry gone from project.json whose file is named by its own id', () => {
+  const BY_ID = 'schemas/x-sch-x.json';
+  const MARKERS = '<<<<<<< HEAD';
+  const OWN = JSON.stringify({ id: 'sch_x' });
+
+  /** X is gone from project.json and has `file`, under which lies `text`. */
+  async function mergedOf(file: string, text: string, readFails = false) {
+    const storage = new ScriptedStorage(new MemoryStorage());
+    await storage.mkdir('/p/schemas');
+    await storage.writeText(PATH, JSON.stringify(root({ schemas: [] })));
+    await storage.writeText(`/p/${file}`, text);
+    if (readFails) storage.failOn('readBytes', `/p/${file}`, Infinity);
+    const mine = root({ schemas: [{ id: 'sch_x', file, name: 'X' }] });
+
+    const result = await writeManifest(storage, '/p', mine);
+    if (!result.ok) throw new Error(result.error.code);
+    const onDisk = JSON.parse(await storage.inner.readText(PATH)) as ProjectFile;
+    return {
+      written: onDisk.schemas.map((e) => e.file),
+      kept: result.value.manifest.schemas.map((e) => e.file),
+    };
+  }
+
+  it.each([BY_ID, 'schemas/x-sch-x-2.json'])(
+    '%s that does not say whose it is: not brought back, the next name',
+    async (file) => {
+      const { written, kept } = await mergedOf(file, MARKERS);
+
+      expect(written).toEqual([]);
+      expect(kept).toHaveLength(1);
+      expect(kept[0]).not.toBe(file);
+    },
+  );
+
+  it.each(['schemas/-.json', 'schemas/.json'])(
+    '%s: the empty stem of the name is replaced, and merge marks under it are not taken',
+    async (previous) => {
+      const file = fileByOwnId({ id: 'sch_x', file: previous }, []);
+
+      expect(file).toBe('schemas/schema-sch-x.json');
+      expect((await mergedOf(file, MARKERS)).written).toEqual([]);
+    },
+  );
+
+  it('the file cannot be read: not written, the name stays', async () => {
+    expect(await mergedOf(BY_ID, OWN, true)).toEqual({ written: [], kept: [BY_ID] });
+  });
+
+  it('its own file: the entry is brought back', async () => {
+    expect(await mergedOf(BY_ID, OWN)).toEqual({ written: [BY_ID], kept: [BY_ID] });
+  });
+
+  it.each([
+    ['does not say whose it is', MARKERS, false],
+    ['cannot be read', OWN, true],
+  ])('an ordinary name that %s: brought back, as before', async (_n, text, readFails) => {
+    const file = 'schemas/x.json';
+
+    expect(await mergedOf(file, text, readFails)).toEqual({ written: [file], kept: [file] });
   });
 });

@@ -193,18 +193,22 @@ describe('S-36 the entry is gone and the schema could not be saved: refused befo
 it.each<[string, (w: World) => Promise<void>]>([
   ['the entry is in project.json', async () => {}],
   ['there is no project.json', (w) => w.remove('project.json')],
-])('S-48 the contracts are written without the schema file: %s', async (_label, arrange) => {
-  const w = await memoryWorld();
-  const one = await w.open();
-  await w.remove(X.file);
-  await arrange(w);
-  ok(await one.contracts(X.id, '/edit'));
-  expect(JSON.parse(await w.get(XC))).toEqual(contractsOf(X.id, '/edit'));
-  expect(await w.places()).toEqual([
-    [X.id, X.file],
-    [Z.id, Z.file],
-  ]);
-});
+])(
+  // SSD-877: they are not saved yet, the answer sends for the schema
+  'S-48 there is no schema file, the contracts of X lie there: written alone, as lost: %s',
+  async (_label, arrange) => {
+    const w = await memoryWorld();
+    const one = await w.open();
+    await w.remove(X.file);
+    await arrange(w);
+    const before = await w.snap();
+    const r = await one.contracts(X.id, '/edit');
+    expect(r).toMatchObject({ ok: true, lost: true });
+    expect(r).not.toHaveProperty('restored');
+    expect(JSON.parse(await w.get(XC))).toEqual(contractsOf(X.id, '/edit'));
+    expect(without(await w.snap(), XC)).toEqual(without(before, XC));
+  },
+);
 
 /** The schema files of A and B were swapped and project.json corrected; the contracts files stayed. */
 const swapSchemas = async (w: World): Promise<void> => {

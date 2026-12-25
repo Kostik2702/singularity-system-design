@@ -1,7 +1,7 @@
 import { SCHEMA_FORMAT_VERSION } from '../../model';
 import type { StorageAdapter } from '../adapter';
 import { parseProjectFile } from '../serialization';
-import { uniqueName } from './naming';
+import { slugify, uniqueName } from './naming';
 import { attempt, fail, ok, readParsed } from './result';
 import { MANIFEST_FILE, SCHEMAS_DIR } from './schema-path';
 import type { Project, ProjectResult } from './types';
@@ -285,6 +285,34 @@ export async function ownerOfCandidate(
 /** The stem a free name of `file` grows from: its file name without `.json`. */
 const stemOf = (file: string): string => (file.split('/').pop() ?? '').replace(/\.json$/i, '');
 
+/** The part of a file name that comes from the id; one edited by hand may be longer: the number still has to fit. */
+const ownPart = (id: string): string => slugify(id, 'schema').slice(0, 50).replace(/-$/, '');
+
+/** Whether `file` is named by the id of its schema (`fileByOwnId`): the name alone says nothing about what lies there. */
+export const namedByOwnId = ({ id, file }: { id: string; file: string }): boolean =>
+  new RegExp(`-${ownPart(id)}(-\\d+)?$`, 'i').test(stemOf(file));
+
+/**
+ * A file for a schema that exists already, named without a look at the disk: the stem of `file` with the id of the
+ * schema, `-2`, `-3`, ... after it while an entry of `schemas` holds the name. No entry holds it, but what lies under it
+ * on disk was not looked at, so such an entry comes back only with its own file (`namedByOwnId`). The stem of `file` is
+ * what gives way to keep the whole within 60 characters; its leading hyphens go, and an empty one is `schema`.
+ */
+export function fileByOwnId(
+  { id, file }: { id: string; file: string },
+  schemas: readonly { file: string }[],
+): string {
+  const own = ownPart(id);
+  const base = stemOf(file).replace(/^-+/, '') || 'schema';
+  for (let n = 1; ; n += 1) {
+    const tail = `-${own}${n === 1 ? '' : `-${n}`}`;
+    const name = `${base.slice(0, 60 - tail.length)}${tail}`;
+    const stem = uniqueName(name, SCHEMA_EXTENSION, new Set());
+    if (stemsNotHeld(stem, schemas).next().value === stem)
+      return `${SCHEMAS_DIR}/${stem}${SCHEMA_EXTENSION}`;
+  }
+}
+
 /**
  * The first free name in `schemas/` after `previous` (`x-2.json`, `x-3.json`, ...) for a schema that exists already:
  * no entry of `schemas` holds it, and the file is the schema's own, or there is none and no contracts file of another
@@ -399,7 +427,7 @@ function staysAfterDeletion(
  * file), or one the file system takes for such a file (`sameFileAsLive`), is neither read nor removed. Both files are
  * read before the first removal, and the ids inside them, not the name, say whose they are (`staysAfterDeletion`): the
  * user may have swapped or renamed the files by hand. A failure leaves the file. With `ownOnly` (the entry was gone
- * from `project.json` before this deletion) only a file with the deleted id inside goes: `id` of the schema file,
+ * from `project.json` before this deletion, or the name is from the id) only a file with the deleted id inside goes: `id` of the schema file,
  * `schemaId` of the contracts file.
  */
 export async function removeFilesOfDeleted(

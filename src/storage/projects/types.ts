@@ -64,9 +64,11 @@ export interface ProjectError {
   schemaMoved?: true;
   /**
    * The failed call was for a schema that the `project.json` read for it has no entry of, and whose file is not its
-   * own: gone, of another schema, or one that does not say whose it is. From `saveSchema` with any code of such a run.
-   * From the writes of the contracts only with a refusal the loss leads to (`schema_not_found`,
-   * `contracts_path_conflict`, `schema_mismatch` of the schema file), not with `io`, `newer_version` or a failed write.
+   * own: gone, of another schema, or one that does not say whose it is. Also for a schema whose file alone is not
+   * there, with or without an entry or `project.json` (SSD-877). From `saveSchema` with any code of such a run, for the
+   * missing file alone only once this save has put one there. From the writes of the contracts only with a refusal the
+   * loss leads to (`schema_not_found`, `contracts_path_conflict`, `schema_mismatch` of the schema file), not with `io`,
+   * `newer_version` or a failed write.
    */
   schemaLost?: true;
   /** For `io`: the code of the underlying `StorageError`. */
@@ -85,11 +87,15 @@ export interface ProjectError {
 
 /** What a write that passed tells beside its value: it speaks of this one call, so it is no part of `Project`. */
 export interface WriteSigns {
-  /** The schema written had no entry in `project.json`, and its file was not its own (`ProjectError.schemaLost`). */
+  /**
+   * From `saveSchema`: the schema had no entry in `project.json`, and its file was not its own. From `saveContracts`:
+   * the schema file is not there; the contracts are written, `project.json` is not, and the schema is to be saved next.
+   */
   lost?: true;
   /**
-   * The ids of the schemas whose entries this write of `project.json` brought back: the file had none of theirs. Absent
-   * when there is none, and when there was no `project.json` to bring them back to.
+   * The ids of the schemas whose entries this write of `project.json` brought back, all of them when there was no
+   * `project.json`. `saveSchema` names its schema also when it put the file where there was none (SSD-877). Absent when
+   * there is none.
    */
   restored?: readonly string[];
 }

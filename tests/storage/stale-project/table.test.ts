@@ -85,7 +85,7 @@ const MANIFESTS: Record<Column | 'future', Record<string, Arrange>> = {
 
 /**
  * `here`: written to x.json; `free`: to the next free name; `half`: to x.json, but project.json refused; `beside`: the
- * contracts alone, without project.json, and the answer says that the schema is gone (SSD-798, G-26).
+ * contracts alone, project.json as it was, and the answer says that the schema is gone (SSD-798, G-26; SSD-877).
  */
 type Outcome = 'here' | 'free' | 'half' | 'beside' | readonly string[];
 const no = (...codes: string[]): readonly string[] => codes;
@@ -128,7 +128,7 @@ const passes: Record<Column, Outcome> = {
   broken: no('manifest_unreadable'),
 };
 const CONTRACTS: Table = {
-  none: { ...passes, lost: 'beside' },
+  none: { ...passes, entry: 'beside', lost: 'beside', absent: 'beside' },
   own: passes,
   foreign: everywhere('schema_mismatch'),
   // SSD-798, G-29: no entry comes back to a file that does not say whose it is
@@ -136,10 +136,10 @@ const CONTRACTS: Table = {
   newer: everywhere('newer_version'),
   unread: everywhere('io'),
 };
-/** "Start over" has no exception for the contracts that lie there (G-26). */
+/** "Start over" has no exception for the contracts that lie there (G-26; SSD-877, FR-7). */
 const STARTED_OVER: Table = {
   ...CONTRACTS,
-  none: { ...passes, lost: no('schema_not_found') },
+  none: { ...everywhere('schema_not_found') },
 };
 
 /** The errors of the file itself come first (FR-3). Where FR-15 names two reasons at once, either may be told. */
@@ -267,7 +267,6 @@ async function cell(op: string, row: Row, file: string, column: Column | 'future
         wrong.push('wanted manifest_unreadable with schemaWritten');
     } else if (want === 'beside') {
       if (!r.ok || r.lost !== true) wrong.push('wanted ok with lost');
-      if ((await w.fileOf(X.id)) !== undefined) wrong.push('the entry came back without x.json');
     } else {
       if (!r.ok) wrong.push(`wanted ok, got ${r.error!.code}`);
       if ((await w.fileOf(X.id)) !== schema) wrong.push(`the entry names ${await w.fileOf(X.id)}`);

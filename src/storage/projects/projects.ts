@@ -6,6 +6,7 @@ import {
   freeFileFor,
   freeSchemaStem,
   heldBySchema,
+  namedByOwnId,
   ownerOfCandidate,
   removeFilesOfDeleted,
   removeIfOwnedBy,
@@ -403,7 +404,8 @@ export function renameSchema(
  * files are is said by the ids inside them, not by the name: a file of a schema that stays is not removed, nor is one
  * that cannot be read (`removeFilesOfDeleted`). A schema file left behind stays in the folder for good, and so does the
  * contracts file next to it; a contracts file left alone is removed by the next `openProject` if its `schemaId` is that
- * of no schema. When `project.json` has lost the entry already, only a file that says it is of this schema goes.
+ * of no schema. When `project.json` has lost the entry already, or the file is named by the id of the schema
+ * (`namedByOwnId`), only a file that says it is of this schema goes.
  */
 export function deleteSchema(
   adapter: StorageAdapter,
@@ -434,7 +436,8 @@ export function deleteSchema(
       },
     );
     if (!saved.ok) return saved;
-    await removeFilesOfDeleted(adapter, saved.value, file, schemaId, gone);
+    const ownOnly = gone || namedByOwnId({ id: schemaId, file });
+    await removeFilesOfDeleted(adapter, saved.value, file, schemaId, ownOnly);
     return saved;
   });
 }
@@ -465,6 +468,10 @@ export function deleteSchema(
  * `lost` of the result, `schemaLost` of the error. So does one whose path was given to another between the two reads.
  * Each run of a repeated save answers for itself.
  *
+ * A save that put the schema file where there was none answers as when the entry comes back, so that the contracts
+ * follow, also when `project.json` had the entry all along or is not there: the schema is in `restored`, a failure
+ * after the file carries `schemaLost`. `lost` of a passed save stays what it was.
+ *
  * The file is read once before it is written. Under an entry that is there, or without `project.json`: a file that
  * holds another schema is refused (`schema_mismatch`; `manifest_unreadable` without `schemaWritten` when
  * `project.json` cannot be read), one of this schema in a newer format is `newer_version`, a read failure is `io`.
@@ -482,8 +489,11 @@ export async function saveSchema(
   let movedAway = false;
   // The schema was found lost: asked anew by every run.
   let lost = false;
+  // The schema file was put where there was none, so its contracts follow: asked anew by every run, as `lost`.
+  let filled = false;
   const save = async (moved: Moved): Promise<ProjectResult<Project>> => {
     lost = false;
+    filled = false;
     const located = locate(adapter, project, schema.id);
     if (!located.ok) return located;
     const { index } = located.value;
@@ -508,11 +518,14 @@ export async function saveSchema(
       return freeFileFor(adapter, project.dir, known, others, schema.id);
     };
     let file = known;
+    let absent: boolean;
     if (disk !== null && entry === undefined) {
       const free = await freeFile(disk);
       if (!free.ok) return free;
       file = free.value.file;
       lost = !free.value.own;
+      // the entry may be back by the second read: the contracts follow then too
+      absent = lost;
     } else {
       const owner = await ownerOfCandidate(adapter, project.dir, known, schema.id);
       if (!owner.ok) return owner;
@@ -525,12 +538,14 @@ export async function saveSchema(
               schemaId: owner.value.id,
             })
           : before;
+      absent = owner.value.kind === 'absent';
     }
 
     const path = adapter.join(project.dir, file);
     const written = await writeSchema(adapter, path, schema);
     if (!written.ok) return written;
     wrote = true;
+    filled = absent;
     movedAway = false;
     const now = timestamp(options);
     const schemas = project.manifest.schemas.map((e, i) =>
@@ -562,11 +577,16 @@ export async function saveSchema(
     return saved;
   };
   const saved = await onSchemaFile(adapter, project.dir, schema.id, save);
-  if (saved.ok) return lost ? { ...saved, lost: true } : saved;
+  if (saved.ok) {
+    const answer = lost ? { ...saved, lost: true as const } : saved;
+    return filled
+      ? { ...answer, restored: [...new Set([...(saved.restored ?? []), schema.id])] }
+      : answer;
+  }
   return fail({
     ...saved.error,
     ...(wrote ? { schemaWritten: true as const } : {}),
     ...(movedAway ? { schemaMoved: true as const } : {}),
-    ...(lost ? { schemaLost: true as const } : {}),
+    ...(lost || filled ? { schemaLost: true as const } : {}),
   });
 }

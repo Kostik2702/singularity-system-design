@@ -152,7 +152,7 @@ interface Said {
   restored?: string[];
   written?: boolean;
   repeated?: true;
-  error?: { code: string; schemaLost?: true; schemaWritten?: true };
+  error?: { code: string; schemaLost?: true; schemaWritten?: true; schemaMoved?: true };
 }
 type Counts = Record<string, number>;
 
@@ -243,12 +243,20 @@ function judge(
   const lastRead = last(
     mine.filter((e) => e.op === 'readText' && e.path === manifest && !e.failed),
   );
+  // SSD-877, G-18: the save put x.json where its own last look found nothing, or listed nothing: the contracts follow
+  const sheet =
+    kind === 'save' ? last(wrote.filter((e) => keysIn(e.after).id === X.id)) : undefined;
+  const pass = last(
+    mine.filter((e) => e.path === manifest && e.op === 'readText' && e.at < (sheet?.at ?? 0)),
+  );
+  const filled =
+    sheet !== undefined && (last(reads(sheet.path, pass!.at, sheet.at))?.before ?? null) === null;
   const copies = wrote.filter((e) => isBak(e.path)).map((e) => e.after);
   if (new Set(copies).size !== copies.length) return 'two copies of the same bytes'; // K-13, G-44
   if (r.ok && kind === 'contracts' && r.lost === true && stamp === undefined) {
-    // G-26, the one success without project.json: no entry, no x.json, and the contracts of X were at the path
+    // G-26, the one success without project.json: no x.json (with an entry or not, SSD-877), and the contracts of X
+    // were at the path
     if (lastRead === undefined) return 'lost without a look at project.json';
-    if (entriesIn(lastRead.after).some((e) => e.id === X.id)) return 'lost, but the entry is there';
     if ('restored' in r) return 'lost, and something came back';
     const w2 = last(contracts);
     if (w2 === undefined) return 'lost, and nothing was written';
@@ -268,6 +276,10 @@ function judge(
     const had = new Set(entriesIn(lastRead.after).map((e) => e.id));
     const now = entriesIn(stamp.after).map((e) => e.id);
     const back = now.filter((id) => !had.has(id) && id !== created);
+    if (filled && !back.includes(X.id)) {
+      back.push(X.id);
+      note('x.json was put under a whole entry');
+    }
     if (JSON.stringify(r.restored ?? []) !== JSON.stringify(back))
       return `restored says ${r.restored?.join()}, the disk ${back.join()}`;
     if ('restored' in r && back.length === 0) return 'an empty restored';
@@ -297,6 +309,13 @@ function judge(
   } else {
     if ('restored' in r || 'lost' in r) return 'signs of a success in a refusal';
     if (stamp !== undefined) return 'refused, but project.json was written';
+    // a repeat answers for itself: one that stopped before it wrote says that the file has moved instead
+    const stopped =
+      r.error!.schemaMoved === true && wrote.filter((e) => keysIn(e.after).id === X.id).length < 2;
+    if (filled && stopped) note('the repeat stopped before x.json');
+    else if (filled && r.error!.schemaLost !== true)
+      return 'x.json was put where there was none, and the refusal does not say so';
+    if (filled) note('x.json was put, and refused');
     if (ofContracts) {
       const w2 = last(contracts);
       const path = w2?.path ?? '';
@@ -320,13 +339,15 @@ function judge(
     }
   }
 
-  // `lost`: the entry was not there and x.json was not of X, by what the operation itself read last of both
+  // `lost`: the entry was not there and x.json was not of X, by what the operation itself read last of both; for the
+  // contracts also when there is no x.json at all (SSD-877)
   if ((kind === 'save' || ofContracts) && theirs.length === 0 && mine.every((e) => !e.failed)) {
     const first = mine.find((e) => e.path === manifest)!;
     const gone = !entriesIn(first.before).some((e) => e.id === X.id);
     const file = mine.find((e) => e.op === 'readBytes' && !isC(e.path));
     const owner = keysIn(file?.before ?? null).id;
-    const lost = gone && owner !== X.id;
+    const lost =
+      (gone && owner !== X.id) || (ofContracts && file !== undefined && file.before === null);
     const said = r.ok ? r.lost === true : r.error!.schemaLost === true;
     const silent = !r.ok && ['io', 'newer_version'].includes(r.error!.code);
     if (said !== lost && !(lost && silent)) return `lost is ${said}, the disk says ${lost}`;
@@ -441,7 +462,7 @@ async function shorten(steps: Step[]): Promise<{ steps: Step[]; why: string }> {
   return { steps: best, why };
 }
 
-const RUNS = Number(process.env.ACC_RUNS ?? 3000);
+const RUNS = Number(process.env.ACC_RUNS ?? 4000);
 it(`${RUNS} random runs keep every rule`, async () => {
   const rand = mulberry32(Number(process.env.ACC_SEED ?? 20261225));
   const counts: Counts = {};
@@ -468,6 +489,8 @@ it(`${RUNS} random runs keep every rule`, async () => {
     ['lost, saved', 100],
     ['written beside a schema that is gone', 20],
     ['lost, refused', 300],
+    ['x.json was put under a whole entry', 100],
+    ['x.json was put, and refused', 20],
   ] as const)
     expect(counts[key] ?? 0, key).toBeGreaterThanOrEqual(least);
 }, 120_000);

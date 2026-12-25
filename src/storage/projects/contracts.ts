@@ -181,9 +181,9 @@ const lostBy = (error: ProjectError): ProjectError => ({ ...error, schemaLost: t
 /**
  * Whether the schema file `file` lets contracts of the schema be written: by one read of it, as a save of the schema
  * would be accepted, so that no half of a linked step lands on disk. The refusals: `io` (not read), `schema_mismatch`
- * (the file holds another schema, `schemaId`), `newer_version`, and `schema_not_found` when the entry is gone from
- * `project.json` (`gone`) and there is no file, or one that does not say whose it is (G-29). With `gone` this and
- * `schema_mismatch` carry `schemaLost`. `read`: what the file
+ * (the file holds another schema, `schemaId`), `newer_version`, and `schema_not_found` when there is no file, or when
+ * the entry is gone from `project.json` (`gone`) and the file does not say whose it is (G-29). `schema_not_found`, and
+ * with `gone` `schema_mismatch` too, carry `schemaLost`: the schema is to be saved first. `read`: what the file
  * said, when it was asked already, so that it is read once.
  */
 async function checkSchemaFile(
@@ -204,7 +204,7 @@ async function checkSchemaFile(
     };
     return fail(gone ? lostBy(refusal) : refusal);
   }
-  if (gone && (owner.value.kind === 'absent' || owner.value.kind === 'unknown'))
+  if (owner.value.kind === 'absent' || (gone && owner.value.kind === 'unknown'))
     return fail(lostBy({ code: 'schema_not_found', path: project.dir, schemaId }));
   return ok(undefined);
 }
@@ -215,8 +215,8 @@ async function checkSchemaFile(
  * gives to other schemas are refused. A schema that has no entry there keeps the file of memory. The schema file is
  * asked last, with or without `project.json` (`checkSchemaFile`). The project in memory is not changed here (`writeManifest` merges it). A `project.json` that
  * cannot be read or parsed is refused (`manifest_unreadable`), as `writeManifest` does: this is the place before C
- * and its copy are written. `besideOwn`: a schema that is gone together with its file, while its contracts file lies at
- * the path, is not refused but answered with `unrecorded` (G-26).
+ * and its copy are written. `besideOwn`: a schema whose file is not there, while its contracts file lies at the path,
+ * is not refused but answered with `unrecorded` (G-26).
  */
 async function placeWithDiskEntries(
   adapter: StorageAdapter,
@@ -229,18 +229,23 @@ async function placeWithDiskEntries(
   if (!onDisk.ok) return onDisk;
   const mine = project.manifest.schemas.find((e) => e.id === schemaId)!;
   const disk = onDisk.value;
+  // the last question of every place: the schema file, read once
+  const askSheet = async (found: WritePlace, gone: boolean, read?: ProjectResult<SchemaOwner>) => {
+    const owner =
+      read ?? (await ownerOfCandidate(adapter, project.dir, found.schemaFile, schemaId));
+    if (besideOwn && owner.ok && owner.value.kind === 'absent') {
+      const beside = await holdsOwnContracts(adapter, found.path, schemaId);
+      if (!beside.ok) return beside;
+      if (beside.value) return ok({ ...found, unrecorded: true as const });
+    }
+    const { schemaFile } = found;
+    const checked = await checkSchemaFile(adapter, project, schemaId, schemaFile, gone, owner);
+    return checked.ok ? ok(found) : checked;
+  };
   if (disk === null) {
-    const checked = await checkSchemaFile(adapter, project, schemaId, mine.file, false);
-    if (!checked.ok) return checked;
     const { schemas } = project.manifest;
-    return ok({
-      ...inMemory,
-      schemaFile: mine.file,
-      schemas,
-      live: schemas,
-      manifestOnDisk: false,
-      seen: false,
-    });
+    const found = { ...inMemory, schemaFile: mine.file, schemas, live: schemas };
+    return askSheet({ ...found, manifestOnDisk: false, seen: false }, false);
   }
   const entry = disk.schemas.find((e) => e.id === schemaId);
   const live = entry ? disk.schemas : [...disk.schemas, mine];
@@ -269,14 +274,7 @@ async function placeWithDiskEntries(
     manifestOnDisk: true,
     seen: entry !== undefined,
   };
-  if (besideOwn && owner?.ok === true && owner.value.kind === 'absent') {
-    const beside = await holdsOwnContracts(adapter, found.path, schemaId);
-    if (!beside.ok) return beside;
-    if (beside.value) return ok({ ...found, unrecorded: true });
-  }
-  const checked = await checkSchemaFile(adapter, project, schemaId, schemaFile, gone, owner);
-  if (!checked.ok) return checked;
-  return ok(found);
+  return askSheet(found, gone, owner);
 }
 
 /**
@@ -577,8 +575,9 @@ const isOtherSchema = (place: WritePlace, ownerId: string, schemaId: string): bo
  * over, a file of another schema of the project is refused (`schema_mismatch`, no copy), anything else is copied first.
  * On the repeat that refusal holds for every base. With `untouched` (FR-3) a file of this schema that differs from `doc`
  * is copied first, and one that says the same as `doc` is left as it is when `project.json` has the entry: nothing is
- * written. A schema gone from `project.json` with its file, while its contracts lie at the path, gets `doc` written
- * there and `project.json` left alone: success with `lost` and the project as it was (G-26). The repeat takes the copy
+ * written. A schema whose file is not there is not taken for saved: refused (`schema_not_found`, `schemaLost`), with or
+ * without an entry or `project.json`, so that the schema is saved first. When its contracts lie at the path, they get
+ * `doc` and `project.json` is left alone: success with `lost` and the project as it was (G-26). The repeat takes the copy
  * of the first run for the same bytes (G-44). With any other base the disk is compared
  * with the base before the write: a file that appeared (`absent`), changed owner
  * (`leftover`), or whose owner is back in the project by now or cannot be checked (`isRemnant`) is copied next to the

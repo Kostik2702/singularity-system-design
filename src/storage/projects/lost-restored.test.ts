@@ -307,13 +307,14 @@ describe('every operation that writes project.json names the entries it brought 
     expect(deleted).toMatchObject({ ok: true, restored: [w.z.id] });
   });
 
-  it('without project.json nothing is named', async () => {
+  it('without project.json every entry is named: the write creates it (SSD-877)', async () => {
     const w = await world();
     await w.storage.inner.remove(MANIFEST);
 
     const saved = await saveSchema(w.storage, w.project, w.x);
 
-    expect(Object.keys(saved)).toEqual(['ok', 'value']);
+    expect(saved).toMatchObject({ ok: true, restored: [w.x.id, w.z.id] });
+    expect(saved).not.toHaveProperty('lost');
   });
 });
 
@@ -654,5 +655,155 @@ describe('SSD-798: the contracts of a schema that comes back', () => {
     const result = await save(w, { kind: 'absent' });
     expect(result).toMatchObject({ ok: true });
     expect((await baks(w)).length).toBe(1);
+  });
+});
+
+describe('SSD-877: a schema whose file is not there', () => {
+  const sheetless = async (also: string[] = []) => {
+    const w = await world();
+    for (const path of [X_FILE, ...also]) await w.storage.inner.remove(path);
+    w.storage.log.length = 0;
+    return w;
+  };
+  const writes = (w: World) => w.storage.log.filter((c) => c.op.startsWith('write'));
+
+  it.each([
+    ['the entry is there', [C]],
+    ['without project.json', [C, MANIFEST]],
+  ])('%s: a save of the contracts and "Start over" are refused as lost', async (_n, also) => {
+    const w = await sheetless(also);
+
+    for (const result of [await save(w), await setAsideContracts(w.storage, w.project, w.x.id)])
+      expect(result).toMatchObject({
+        ok: false,
+        written: false,
+        aside: null,
+        error: { code: 'schema_not_found', schemaLost: true },
+      });
+    expect(writes(w)).toEqual([]);
+    expect(await copies(w)).toEqual([]);
+  });
+
+  it('"Start over" beside its contracts: refused before the copy', async () => {
+    const w = await sheetless();
+
+    expect(await setAsideContracts(w.storage, w.project, w.x.id)).toMatchObject({
+      ok: false,
+      written: false,
+      aside: null,
+      error: { code: 'schema_not_found', schemaLost: true },
+    });
+    expect(writes(w)).toEqual([]);
+  });
+
+  it.each([
+    ['the entry is there', []],
+    ['without project.json', [MANIFEST]],
+  ])('%s, its contracts lie there: they are written first, as lost', async (_n, also) => {
+    const w = await sheetless(also);
+
+    expect(await save(w)).toMatchObject({ ok: true, lost: true });
+    expect(writes(w).map((c) => c.path)).toEqual([C]);
+  });
+
+  it.each([
+    ['the entry is there', []],
+    ['without project.json', [MANIFEST]],
+  ])('%s: the save of the schema names it as restored', async (_n, also) => {
+    const w = await sheetless(also);
+
+    const saved = await saveSchema(w.storage, w.project, w.x);
+
+    expect(saved).toMatchObject({ ok: true });
+    expect(saved).not.toHaveProperty('lost');
+    expect((saved.ok && saved.restored)?.toString().split(w.x.id)).toHaveLength(2);
+  });
+
+  it.each([
+    [
+      'the write of project.json fails',
+      (w: World) => w.storage.failOn('writeText', MANIFEST),
+      'io',
+    ],
+    [
+      'project.json cannot be read',
+      (w: World) => w.storage.inner.writeText(MANIFEST, '<<<<<<< HEAD'),
+      'manifest_unreadable',
+    ],
+  ])('%s after the file: schemaLost', async (_n, arrange, code) => {
+    const w = await sheetless();
+    await arrange(w);
+
+    expect(await saveSchema(w.storage, w.project, w.x)).toMatchObject({
+      ok: false,
+      error: { code, schemaWritten: true, schemaLost: true },
+    });
+  });
+
+  it('the entry is back by the second read: the schema is named all the same', async () => {
+    const w = await sheetless();
+    const whole = await w.storage.inner.readText(MANIFEST);
+    await dropEntry(w);
+    before(w, 'readText', MANIFEST, [2], () => w.storage.inner.writeText(MANIFEST, whole));
+
+    expect(await saveSchema(w.storage, w.project, w.x)).toMatchObject({
+      ok: true,
+      lost: true,
+      restored: [w.x.id],
+    });
+  });
+
+  it('the write of the file fails: nothing was put there, no schemaLost', async () => {
+    const w = await sheetless();
+    w.storage.failOn('writeText', X_FILE);
+
+    const saved = await saveSchema(w.storage, w.project, w.x);
+
+    expect(saved).toMatchObject({ ok: false, error: { code: 'io' } });
+    expect(saved).not.toHaveProperty('error.schemaLost');
+  });
+
+  it('with every file in place the calls are those of before', async () => {
+    const w = await world();
+    const calls = () => w.storage.log.splice(0).map((c) => `${c.op} ${c.path.slice(DIR.length)}`);
+    const stamped = ['readText /project.json', 'writeText /project.json'];
+    const read = ['readText /project.json', 'readBytes /schemas/x.json'];
+
+    unwrap(await save(w));
+    expect(calls()).toEqual([...read, 'writeText /schemas/x.contracts.json', ...stamped]);
+    unwrap(await saveSchema(w.storage, w.project, w.x));
+    expect(calls()).toEqual([...read, 'writeText /schemas/x.json', ...stamped]);
+  });
+});
+
+describe('SSD-877: deleting a schema whose file is named by its own id', () => {
+  it.each([
+    ['without project.json', true],
+    ['with project.json', false],
+  ])('%s: the files of another stay, its own go', async (_title, noManifest) => {
+    const w = await world();
+    const byId = (id: string, suffix: string) => `${SCHEMAS}/x-${id.replace('_', '-')}${suffix}`;
+    for (const { schema, owner, lost } of [
+      { schema: w.x, owner: 'sch_third', lost: false },
+      { schema: w.z, owner: w.z.id, lost: true },
+    ]) {
+      const file = byId(schema.id, '.json');
+      const contracts = byId(schema.id, '.contracts.json');
+      const other = emptySchema({ id: owner, name: 'T', kind: 'architecture' });
+      await w.storage.inner.writeText(file, serializeSchema(other));
+      await w.storage.inner.writeText(contracts, serializeContracts(docOf(owner)));
+      const schemas = w.project.manifest.schemas.map((entry) =>
+        entry.id === schema.id ? { ...entry, file: file.slice(DIR.length + 1) } : entry,
+      );
+      const project = { ...w.project, manifest: { ...w.project.manifest, schemas } };
+      await w.storage.inner.writeText(MANIFEST, JSON.stringify(project.manifest));
+      if (noManifest) await w.storage.inner.remove(MANIFEST);
+
+      unwrap(await deleteSchema(w.storage, project, schema.id));
+
+      expect([await w.storage.inner.exists(file), await w.storage.inner.exists(contracts)]).toEqual(
+        [!lost, !lost],
+      );
+    }
   });
 });

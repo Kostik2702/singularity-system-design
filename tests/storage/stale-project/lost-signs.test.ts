@@ -302,13 +302,24 @@ describe('`restored`: every operation that writes project.json names the entries
     expect(Object.keys(r).sort()).toEqual(['ok', 'value']);
   });
 
-  it.each(OPS)('%s, project.json is gone whole: nothing came back', async (_label, act) => {
+  // SSD-877: the write that creates the file brings back every entry it holds
+  it.each(OPS)('%s, project.json is gone whole: every entry is named', async (label, act) => {
     const w = await memoryWorld([X, Z, D]);
     const one = await w.open();
     await w.remove('project.json');
     const r = await act(one);
-    if (r.ok) expect(Object.keys(r).sort()).toEqual(['ok', 'value']);
-    else expect(r.error).not.toHaveProperty('schemaLost');
+    if (label.startsWith('creates')) {
+      // a new schema is not made in a folder that is no project any more
+      expect(r).toMatchObject({ ok: false, error: { code: 'not_found' } });
+      expect(r.error).not.toHaveProperty('schemaLost');
+      return;
+    }
+    expect(r.ok, JSON.stringify(r)).toBe(true);
+    expect(Object.keys(r).sort()).toEqual(['ok', 'restored', 'value']);
+    const left = label === 'deletes Z' ? [X.id, D.id] : [X.id, Z.id, D.id];
+    const now = (await idsOf(w)).filter((id) => [X.id, Z.id, D.id].includes(id));
+    expect(now).toEqual(left);
+    expect(r.restored).toEqual(await idsOf(w));
   });
 
   it('two entries gone, one with its files: only the one written is named', async () => {
