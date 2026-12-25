@@ -19,7 +19,7 @@ describe('error keys of the form in the detail (SSD-803)', () => {
       for (const status of FOREIGN) {
         expect(shown(form, [{ id: 'e1', status, description: 'нет' }])).toEqual(['']);
         expect(shown(form, [{ id: 'e1', code: 'E_SIZE', status }])).toEqual(['E_SIZE']);
-        expect(shown(form, [{ id: 'e1', code: '', status }])).toEqual(['']);
+        expect(shown(form, [{ id: 'e1', code: '', status }])).toEqual([]);
       }
     });
   }
@@ -28,5 +28,49 @@ describe('error keys of the form in the detail (SSD-803)', () => {
     for (const code of [5, '5', '', null, { a: 1 }]) {
       expect(shown('grpc', [{ id: 'e1', status: 'ABORTED', code }])).toEqual(['ABORTED']);
     }
+  });
+});
+
+const sectionsOf = (contract: Record<string, unknown>) =>
+  detailSections({ id: 'c', ...contract } as unknown as Contract);
+
+const outcomes = (contract: Record<string, unknown>, key: string): string[] =>
+  sectionsOf(contract)
+    .filter((s) => s.key === key)
+    .flatMap((s) => s.items)
+    .flatMap((i) => (i.kind === 'outcome' ? [`${i.code} ${i.description}`] : []));
+
+describe('HTTP responses in the detail (SSD-814)', () => {
+  const responses = [
+    { id: 'a', status: 401 },
+    { id: 'b', status: 200, description: 'первый' },
+    { id: 'c', description: 'прочее' },
+    { id: 'd', status: 400 },
+    { id: 'e', status: 200, description: 'второй' },
+  ];
+
+  it('are ascending by code, the one without a code last; errors apart; the contract is not sorted', () => {
+    const contract = { form: 'http', responses: [...responses] };
+    expect(outcomes(contract, 'responses')).toEqual(['200 первый', '200 второй', ' прочее']);
+    expect(outcomes(contract, 'errors')).toEqual(['400 ', '401 ']);
+    expect(contract.responses).toEqual(responses);
+  });
+});
+
+describe('empty rows in the detail (SSD-833)', () => {
+  it('a response with nothing filled in is not shown, any one filled part keeps it', () => {
+    const blank = { id: 'x', description: ' \n ', headers: [], body: [], example: '  ' };
+    expect(sectionsOf({ form: 'http', responses: [{ id: 'y' }, blank] })).toEqual([]);
+    for (const part of [{ status: 0 }, { headers: [{ id: 'f' }] }, { example: '1' }]) {
+      const contract = { form: 'http', responses: [{ id: 'x', ...part }] };
+      expect(sectionsOf(contract)).toHaveLength(1);
+    }
+  });
+
+  it('an error row with only an id or blanks is not shown, and no heading is left', () => {
+    const errors = [{ id: 'e1' }, { id: 'e2', code: ' ', description: '  ' }];
+    expect(sectionsOf({ form: 'data', errors })).toEqual([]);
+    expect(shown('data', [...errors, { id: 'e3', description: 'сбой' }])).toEqual(['']);
+    expect(shown('grpc', [{ id: 'e1', code: '5' }])).toEqual([]);
   });
 });

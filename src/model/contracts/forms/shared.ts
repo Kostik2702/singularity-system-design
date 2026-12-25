@@ -10,6 +10,15 @@ export const isBlank = (s: string | undefined): boolean => s === undefined || s.
 export const nonBlank = (values: readonly (string | undefined)[]): string[] =>
   values.filter((v): v is string => v !== undefined && v.trim() !== '');
 
+/**
+ * A row of an error list is shown by the detail and the export when the key of its form (`status` in gRPC, `code`
+ * elsewhere) or the description is filled; the other key is not read (FR-95).
+ */
+export const isFilledError = (
+  e: { code?: string; status?: string; description?: string },
+  key: 'code' | 'status',
+): boolean => !isBlank(e[key]) || !isBlank(e.description);
+
 /** Keys of the required parts that are blank. */
 export function missingOf(parts: readonly [MissingPart, string | undefined][]): MissingPart[] {
   return parts.filter(([, value]) => isBlank(value)).map(([key]) => key);

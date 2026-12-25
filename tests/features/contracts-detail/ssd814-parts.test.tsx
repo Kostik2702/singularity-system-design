@@ -1,0 +1,549 @@
+// SSD-814 (тестер): ответы HTTP по коду и часть «Ошибки», сторона потока gRPC, стороны сообщений WebSocket, длинные
+// тексты. Деталь - настоящий экран со стором, S-2 - всё приложение с хранилищем в памяти, экспорт - модуль с
+// настоящими подписями языка. Ожидания выписаны из FR-1…FR-5 и S-1…S-14 тикета (FR-47, 48, 52, 57), не из кода.
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { App } from '../../../src/app/App';
+import { useEditor } from '../../../src/editor';
+import { createContractsMarkdown } from '../../../src/export/contracts';
+import { exportSchemaMarkdown } from '../../../src/export/markdown';
+import {
+  DEFAULT_PROJECTS_ROOT,
+  makePlatform,
+  SETTINGS_PATH,
+} from '../../../src/features/app-context/test-support';
+import {
+  edge,
+  mount,
+  newStore,
+  node,
+  rowButton,
+} from '../../../src/features/contracts/test-support';
+import { contractsMarkdownLabels } from '../../../src/features/export/contracts-labels';
+import { ensureContractsNamespace, initI18n } from '../../../src/i18n';
+import type { Contract, SchemaEdge, SchemaNode } from '../../../src/model';
+import type { ContractsFile } from '../../../src/model/contracts';
+import { blankSchema } from '../../../src/model/fixtures';
+import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
+import {
+  contractsFileOf,
+  createProject,
+  createSchema,
+  saveSchema,
+} from '../../../src/storage/projects';
+import { DEFAULT_SETTINGS, saveSettings } from '../../../src/storage/settings';
+import { unwrap } from '../../../src/storage/testing/results';
+
+vi.mock('../../../src/canvas', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../../../src/canvas')>();
+  function Canvas() {
+    const select = useEditor((state) => state.select);
+    return (
+      <button data-testid="pick-e1" onClick={() => select({ nodes: [], edges: ['e1'] })}>
+        e1
+      </button>
+    );
+  }
+  return { ...original, Canvas };
+});
+
+type Raw = Record<string, unknown>;
+type Lang = 'en' | 'ru' | 'uk';
+
+beforeEach(() => {
+  Element.prototype.scrollIntoView = vi.fn();
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+const HTTP: Raw = { id: 'c1', form: 'http', method: 'POST', path: '/login' };
+const WS: Raw = { id: 'c1', form: 'websocket' };
+const GRPC: Raw = { id: 'c1', form: 'grpc', service: 'Auth', method: 'Login' };
+
+// ---- деталь
+
+/** Открытая деталь единственного контракта связи «from → to». */
+async function openDetail(type: string, contract: Raw, from: string, to: string) {
+  const user = userEvent.setup();
+  const store = newStore(
+    [node('n1', 'client', from), node('n2', 'service', to)],
+    [edge('e1', type, 'n1', 'n2')],
+    { e1: [contract as unknown as Contract] },
+  );
+  mount(store, { kind: 'edge', edgeId: 'e1' }, { lang: 'ru' });
+  await user.click(rowButton(await screen.findByTestId('contract-row')));
+  return { user, store, detail: await screen.findByTestId('contract-detail') };
+}
+
+const sectionOf = (detail: HTMLElement, key: string) =>
+  detail.querySelector<HTMLElement>(`[data-section="${key}"]`);
+/** Карточки раздела: всё, что в нём кроме заголовка. */
+const cardsOf = (detail: HTMLElement, key: string): HTMLElement[] =>
+  [...(sectionOf(detail, key)?.children ?? [])].slice(1) as HTMLElement[];
+/** Непустые тексты первой строки карточки, по порядку чтения. */
+const headOf = (card: HTMLElement): string[] =>
+  [...card.firstElementChild!.children].map((el) => el.textContent ?? '').filter((s) => s !== '');
+
+// ---- экспорт
+
+function spec(
+  type: string,
+  contract: Raw,
+  { from = 'Web App', to = 'Auth Service', lang = 'ru' as Lang, target = 'service' } = {},
+): string {
+  initI18n(lang);
+  const nodes: SchemaNode[] = [node('n1', 'client', from), node('n2', target, to)];
+  const edges: SchemaEdge[] = [edge('e1', type, 'n1', 'n2')];
+  const schema = blankSchema({
+    name: 'S',
+    nodes,
+    edges,
+    layout: { nodes: { n1: { x: 0, y: 0 }, n2: { x: 200, y: 0 } }, edges: {} },
+  });
+  const doc = { formatVersion: 1, schemaId: schema.id, edges: { e1: [contract] } };
+  return exportSchemaMarkdown(
+    schema,
+    { nodes: 'N', edges: 'E', notes: 'Z', schemas: 'S', fields: {} },
+    {
+      doc: doc as unknown as ContractsFile,
+      renderer: createContractsMarkdown(contractsMarkdownLabels()),
+    },
+  );
+}
+const count = (text: string, part: string) => text.split(part).length - 1;
+/** Строки частей «Ответы» и «Ошибки»: заголовки и подписи ответов с текстом под ними. */
+const captions = (text: string): string[] =>
+  text.split('\n').filter((l) => /^\*\*(Ответы|Ошибки|Ответ( [^*]+)?)\*\*$/.test(l));
+
+const MIXED: Raw[] = [
+  { id: 'a', status: 401 },
+  { id: 'b', status: 200, description: 'первый' },
+  { id: 'c', description: 'прочее' },
+  { id: 'd', status: 400 },
+  { id: 'e', status: 200, description: 'второй' },
+];
+
+describe('SSD-814 S-1: ответы по коду, без кода последними', () => {
+  it('деталь', async () => {
+    const { detail } = await openDetail('http', { ...HTTP, responses: MIXED }, 'Web App', 'Auth');
+    expect(cardsOf(detail, 'responses').map(headOf)).toEqual([
+      ['200', 'первый'],
+      ['200', 'второй'],
+      ['прочее'],
+    ]);
+    expect(cardsOf(detail, 'errors').map(headOf)).toEqual([['400'], ['401']]);
+    const headings = [...detail.querySelectorAll('h3')].map((h) => h.textContent);
+    expect(headings.slice(-2)).toEqual(['Ответы', 'Ошибки']);
+  });
+
+  it('экспорт', () => {
+    const text = spec('http', { ...HTTP, responses: MIXED });
+    expect(text.slice(text.indexOf('**Ответы**')).trimEnd().split('\n\n')).toEqual([
+      '**Ответы**',
+      '**Ответ 200**',
+      'первый',
+      '**Ответ 200**',
+      'второй',
+      '**Ответ**',
+      'прочее',
+      '**Ошибки**',
+      '**Ответ 400**',
+      '**Ответ 401**',
+    ]);
+  });
+});
+
+describe('SSD-814 S-3: граница ошибок одна в списке, детали и экспорте', () => {
+  it.each([
+    [99, 'ответы'],
+    [399, 'ответы'],
+    [400, 'ошибки'],
+    [599, 'ошибки'],
+    [600, 'ошибки'],
+  ])('код %i - %s', async (code, part) => {
+    const contract = {
+      ...HTTP,
+      responses: [1000, code].map((status, i) => ({ id: `r${i}`, status })),
+    };
+    const ok = part === 'ответы' ? [String(code)] : [];
+    const errors = part === 'ответы' ? ['1000'] : [String(code), '1000'];
+
+    const text = spec('http', contract);
+    expect(captions(text)).toEqual([
+      ...(ok.length > 0 ? ['**Ответы**', ...ok.map((c) => `**Ответ ${c}**`)] : []),
+      '**Ошибки**',
+      ...errors.map((c) => `**Ответ ${c}**`),
+    ]);
+
+    const user = userEvent.setup();
+    const store = newStore(
+      [node('n1', 'client', 'Web'), node('n2', 'service', 'API')],
+      [edge('e1', 'http', 'n1', 'n2')],
+      { e1: [contract as unknown as Contract] },
+    );
+    mount(store, { kind: 'edge', edgeId: 'e1' }, { lang: 'ru' });
+    const row = rowButton(await screen.findByTestId('contract-row'));
+    const name = row.getAttribute('aria-label')!.split(', ');
+    expect(name.filter((p) => p.startsWith('ответы '))).toEqual(ok.map((c) => `ответы ${c}`));
+    expect(row.getAttribute('aria-label')).toContain(`ошибки ${errors.join(', ')}`);
+    await user.click(row);
+    const detail = await screen.findByTestId('contract-detail');
+    expect(cardsOf(detail, 'responses').map(headOf)).toEqual(ok.map((c) => [c]));
+    expect(cardsOf(detail, 'errors').map(headOf)).toEqual(errors.map((c) => [c]));
+  });
+});
+
+it('SSD-814 S-4: ошибка в экспорте сохраняет описание, заголовки, тело и пример', () => {
+  const text = spec('http', {
+    ...HTTP,
+    responses: [
+      {
+        id: 'r1',
+        status: 401,
+        description: 'Абзац один.\n\nАбзац два.',
+        headers: [{ id: 'h', name: 'WWW-Authenticate', type: 'string', required: true }],
+        body: [{ id: 'f', name: 'reason', type: 'string' }],
+        example: '{"reason":"expired"}',
+      },
+      { id: 'r2', status: 200, body: [{ id: 'f', name: 'token', type: 'string' }] },
+    ],
+  });
+  const head = '| Поле | Тип | Обязательное | Описание |\n| --- | --- | --- | --- |';
+  expect(text.slice(text.indexOf('**Ответы**')).trimEnd().split('\n\n')).toEqual([
+    '**Ответы**',
+    '**Ответ 200**',
+    '**Тело ответа**',
+    `${head}\n| token | string | нет |  |`,
+    '**Ошибки**',
+    '**Ответ 401**',
+    'Абзац один.',
+    'Абзац два.',
+    '**Заголовки**',
+    `${head}\n| WWW-Authenticate | string | да |  |`,
+    '**Тело ответа**',
+    `${head}\n| reason | string | нет |  |`,
+    '**Пример**',
+    '```json\n{"reason":"expired"}\n```',
+  ]);
+});
+
+it.each<[string, Raw[] | undefined, number, number]>([
+  [
+    'только 200 и 302',
+    [
+      { id: 'a', status: 302 },
+      { id: 'b', status: 200 },
+    ],
+    1,
+    0,
+  ],
+  ['только 404', [{ id: 'a', status: 404 }], 0, 1],
+  ['списка ответов нет', undefined, 0, 0],
+  ['404 и ответ, где заполнен один id', [{ id: 'a', status: 404 }, { id: 'b' }], 0, 1],
+])('SSD-814 S-5: %s', (_name, responses, ok, errors) => {
+  const text = spec('http', { ...HTTP, ...(responses === undefined ? {} : { responses }) });
+  expect(text, 'контроль: контракт в тексте').toContain('#### POST /login');
+  expect([count(text, '**Ответы**'), count(text, '**Ошибки**')]).toEqual([ok, errors]);
+});
+
+const WORDS: Record<Lang, { from: string; to: string; requests: string; responses: string }> = {
+  ru: {
+    from: 'инициатор',
+    to: 'поставщик',
+    requests: 'поток запросов',
+    responses: 'поток ответов',
+  },
+  en: {
+    from: 'initiator',
+    to: 'provider',
+    requests: 'stream of requests',
+    responses: 'stream of responses',
+  },
+  uk: {
+    from: 'ініціатор',
+    to: 'постачальник',
+    requests: 'потік запитів',
+    responses: 'потік відповідей',
+  },
+};
+const SIDES = { from: 'API Gateway', to: 'Auth Service' };
+const partiesOf = (text: string) => text.split('\n').filter((l) => /^- (API|Auth) .*\(/.test(l));
+
+describe('SSD-814 S-6: экспорт говорит, кто шлёт поток', () => {
+  const calls: [string, boolean, boolean][] = [
+    ['unary', false, false],
+    ['server-streaming', false, true],
+    ['client-streaming', true, false],
+    ['bidi-streaming', true, true],
+  ];
+  const langs: Lang[] = ['ru', 'en', 'uk'];
+  it.each(langs.flatMap((lang) => calls.map((c) => [lang, ...c] as const)))(
+    '%s, %s',
+    async (lang, call, requests, responses) => {
+      initI18n(lang);
+      await ensureContractsNamespace();
+      const w = WORDS[lang];
+      const lines = partiesOf(spec('grpc', { ...GRPC, call }, { ...SIDES, lang })).filter(
+        (l) => l.includes(w.from) || l.includes(w.to),
+      );
+      expect(lines).toEqual([
+        `- API Gateway (${w.from}${requests ? `, ${w.requests}` : ''})`,
+        `- Auth Service (${w.to}${responses ? `, ${w.responses}` : ''})`,
+      ]);
+    },
+  );
+});
+
+describe('SSD-814 S-7: сторона потока не зависит от остального содержимого', () => {
+  it('server-streaming без запроса, ответа и статусов', () => {
+    const text = spec('grpc', { ...GRPC, call: 'server-streaming' }, SIDES);
+    expect(text).toContain('\n- Auth Service (поставщик, поток ответов)');
+    expect(text).not.toContain('**Ответ**');
+  });
+
+  it('bidi-streaming: в заголовках ответственности слов о потоке нет', () => {
+    const text = spec(
+      'grpc',
+      { ...GRPC, call: 'bidi-streaming', responsibility: { from: 'шлёт', to: 'отвечает' } },
+      SIDES,
+    );
+    expect(text).toContain('**Ответственность: API Gateway (инициатор)**');
+    expect(text).toContain('**Ответственность: Auth Service (поставщик)**');
+    expect(count(text, 'поток ')).toBe(2);
+  });
+
+  it('незнакомый вид «duplex»', () => {
+    const text = spec('grpc', { ...GRPC, title: 'Вход', call: 'duplex' }, SIDES);
+    expect(text).toContain('- API Gateway (инициатор)\n- Auth Service (поставщик)\n');
+    expect(text).not.toContain('поток ');
+    expect(text).toContain('`Auth.Login · duplex`');
+  });
+
+  it('у WebSocket и очереди слов о потоке нет', () => {
+    const socket = {
+      ...WS,
+      message: { name: 'sub', direction: 'forward' },
+      replies: [{ id: 'r', name: 'ev', direction: 'backward' }],
+    };
+    const queued = { id: 'c1', form: 'async', name: 'Paid', channel: 'o', direction: 'forward' };
+    const texts = [spec('websocket', socket), spec('async', queued, { target: 'queue' })];
+    expect(texts[0]).toContain('- Web App (открывает соединение)\n');
+    expect(texts[1]).toContain('публикует');
+    for (const text of texts) expect(text).not.toMatch(/поток (запросов|ответов)/);
+  });
+});
+
+const CHAT = ['Chat UI', 'Chat Server'] as const;
+const UP = 'Chat UI → Chat Server';
+const DOWN = 'Chat Server → Chat UI';
+
+it('SSD-814 S-8: стороны у каждого сообщения, сразу после имени, доступны диктору', async () => {
+  const { detail } = await openDetail(
+    'websocket',
+    {
+      ...WS,
+      message: { name: 'subscribe', direction: 'forward' },
+      replies: [
+        { id: 'r1', name: 'subscribed', direction: 'backward' },
+        { id: 'r2', name: 'event', direction: 'backward', when: 'на каждое событие' },
+      ],
+    },
+    ...CHAT,
+  );
+  const cards = cardsOf(detail, 'messages');
+  expect(cards.map(headOf)).toEqual([
+    ['subscribe', UP],
+    ['subscribed', DOWN],
+    ['event', DOWN, 'на каждое событие'],
+  ]);
+  for (const card of cards) {
+    const sides = within(card).getByText(/ → /);
+    expect(sides.closest('[aria-hidden], [hidden], [role="presentation"]')).toBeNull();
+  }
+});
+
+describe('SSD-814 S-9: направление берётся у самого сообщения', () => {
+  it.each([
+    ['backward', 'forward', DOWN, UP],
+    ['backward', 'backward', DOWN, DOWN],
+    ['forward', 'forward', UP, UP],
+  ])('начальное %s, ответ %s', async (first, reply, firstSides, replySides) => {
+    const contract = {
+      ...WS,
+      message: { name: 'hello', direction: first },
+      replies: [{ id: 'r1', name: 'ack', direction: reply }],
+    };
+    const text = spec('websocket', contract, { from: CHAT[0], to: CHAT[1] });
+    expect(text).toContain(`\n\`hello\` — ${firstSides}\n`);
+    expect(text).toContain(`\n\`ack\` — ${replySides}\n`);
+    const { detail } = await openDetail('websocket', contract, ...CHAT);
+    expect(cardsOf(detail, 'messages').map(headOf)).toEqual([
+      ['hello', firstSides],
+      ['ack', replySides],
+    ]);
+  });
+});
+
+it('SSD-814 S-10: сообщение без имени со сторонами, кнопка копирования без сторон', async () => {
+  const { detail } = await openDetail(
+    'websocket',
+    {
+      ...WS,
+      message: { name: '', direction: 'forward' },
+      replies: [{ id: 'r1', name: 'Ack', direction: 'backward', example: '{"a":1}' }],
+    },
+    ...CHAT,
+  );
+  expect(cardsOf(detail, 'messages').map(headOf)).toEqual([[UP], ['Ack', DOWN]]);
+  const copy = within(detail)
+    .getAllByRole('button')
+    .map((b) => b.getAttribute('aria-label'));
+  expect(copy).toEqual(['Копировать: Пример сообщения, Ack']);
+});
+
+it('SSD-814 S-12: кнопки одинаковых ответов копируют свой пример, номера сверху вниз', async () => {
+  const { user, detail } = await openDetail(
+    'http',
+    {
+      ...HTTP,
+      responses: [
+        { id: 'r1', status: 401, example: 'A' },
+        { id: 'r2', status: 200, example: 'B' },
+        { id: 'r3', status: 200, example: 'C' },
+      ],
+    },
+    'Web App',
+    'Auth',
+  );
+  const buttons = within(detail).getAllByRole('button', { name: /^Копировать/ });
+  expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual([
+    'Копировать: Пример тела ответа, 200 (1)',
+    'Копировать: Пример тела ответа, 200 (2)',
+    'Копировать: Пример тела ответа, 401',
+  ]);
+  const copied: string[] = [];
+  for (const button of buttons) {
+    await user.click(button);
+    copied.push(await navigator.clipboard.readText());
+  }
+  expect(copied).toEqual(['B', 'C', 'A']);
+});
+
+describe('SSD-814 S-13: узел без имени', () => {
+  it.each([
+    ['пустое', ''],
+    ['из пробелов', '  '],
+  ])('имя %s', async (_name, name) => {
+    const contract = { ...WS, message: { name: 'subscribe', direction: 'forward' } };
+    const text = spec('websocket', contract, { from: name, to: 'Chat Server' });
+    expect(text).toContain('\n`subscribe` — n1 → Chat Server\n');
+    const { detail } = await openDetail('websocket', contract, name, 'Chat Server');
+    expect(cardsOf(detail, 'messages').map(headOf)).toEqual([['subscribe', 'n1 → Chat Server']]);
+    // id стоит только в строке сообщения: на дорожке схемы его нет
+    expect(count(detail.textContent!, 'n1')).toBe(1);
+    expect(count(detail.textContent!, 'Chat Server')).toBeGreaterThan(1);
+  });
+
+  it('узел переименован при открытой детали: стороны новые', async () => {
+    const contract = { ...WS, message: { name: 'subscribe', direction: 'forward' } };
+    const { store, detail } = await openDetail('websocket', contract, '', 'Chat Server');
+    act(() =>
+      store.getState().dispatch({ type: 'updateNode', id: 'n1', patch: { name: 'Chat UI' } }),
+    );
+    await waitFor(() =>
+      expect(cardsOf(detail, 'messages').map(headOf)).toEqual([['subscribe', UP]]),
+    );
+  });
+});
+
+describe('SSD-814 S-14: 200 000 абзацев не роняют экспорт', () => {
+  const PARAGRAPHS = 200_000;
+  const long = `${'а\n\n'.repeat(PARAGRAPHS - 1)}а`;
+  const queued: Raw = { id: 'c1', form: 'async', name: 'Paid', channel: 'o', direction: 'forward' };
+  it.each<[string, string, Raw, string]>([
+    ['контракта HTTP на связи', 'http', { ...HTTP, description: long }, 'service'],
+    ['сообщения очереди', 'async', { ...queued, description: long }, 'queue'],
+    ['ответственности на связи', 'http', { ...HTTP, responsibility: { to: long } }, 'service'],
+    ['ответственности у очереди', 'async', { ...queued, responsibility: { from: long } }, 'queue'],
+    [
+      'ответа 401',
+      'http',
+      { ...HTTP, responses: [{ id: 'r', status: 401, description: long }] },
+      'service',
+    ],
+  ])('у %s', (_name, type, contract, target) => {
+    const lines = spec(type, contract, { target }).split('\n');
+    expect(lines.filter((l) => l === 'а')).toHaveLength(PARAGRAPHS);
+  });
+});
+
+it('SSD-814 S-2: деталь и экспорт не меняют контракт, правка идёт в порядке файла', async () => {
+  const user = userEvent.setup();
+  const storage = new MemoryStorage();
+  await storage.mkdir('/config/app');
+  await saveSettings(storage, SETTINGS_PATH, {
+    ...DEFAULT_SETTINGS,
+    language: 'ru',
+    autosave: false,
+  });
+  await storage.mkdir(DEFAULT_PROJECTS_ROOT);
+  const created = unwrap(await createProject(storage, DEFAULT_PROJECTS_ROOT, 'Shop'));
+  const added = unwrap(await createSchema(storage, created, 'Вход'));
+  const project = unwrap(
+    await saveSchema(storage, added.project, {
+      ...added.schema,
+      nodes: [node('n1', 'client', 'Web App'), node('n2', 'service', 'Auth Service')],
+      edges: [{ ...edge('e1', 'http', 'n1', 'n2'), contractCount: 1 }],
+      layout: { nodes: { n1: { x: 0, y: 0 }, n2: { x: 200, y: 0 } }, edges: {} },
+    }),
+  );
+  const file = `${project.dir}/${contractsFileOf(project.manifest.schemas[0]!.file)}`;
+  const contract: Raw = { ...HTTP, description: 'старое', responses: MIXED };
+  const before = JSON.stringify({
+    formatVersion: 1,
+    schemaId: added.schema.id,
+    edges: { e1: [contract] },
+  });
+  await storage.putFile(file, before);
+
+  const platform = makePlatform(storage);
+  render(<App platform={async () => platform} />);
+  await user.click(await screen.findByTestId('project-row'));
+  await user.click(await screen.findByTestId('btn-export'));
+  await user.click(screen.getByTestId('export-run'));
+  await screen.findByTestId('export-success');
+  const written = await storage.list(`${project.dir}/export`);
+  const md = written.find((f) => f.name.endsWith('.md'))!;
+  expect(captions(await storage.readText(`${project.dir}/export/${md.name}`))).toEqual([
+    '**Ответы**',
+    '**Ответ 200**',
+    '**Ответ 200**',
+    '**Ответ**',
+    '**Ошибки**',
+    '**Ответ 400**',
+    '**Ответ 401**',
+  ]);
+  await user.keyboard('{Escape}');
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+  fireEvent.click(await screen.findByTestId('pick-e1'));
+  fireEvent.click(await screen.findByTestId('contracts-entry'));
+  await user.click(rowButton(await screen.findByTestId('contract-row')));
+  const detail = await screen.findByTestId('contract-detail');
+  expect(cardsOf(detail, 'errors').map(headOf)).toEqual([['400'], ['401']]);
+  await user.keyboard('{Escape}');
+  await user.click(rowButton(await screen.findByTestId('contract-row')));
+  expect(await storage.readText(file)).toBe(before);
+
+  await user.click(await screen.findByRole('button', { name: 'Изменить' }));
+  const codes = screen.getAllByRole<HTMLInputElement>('textbox', { name: 'Код' });
+  expect(codes.map((c) => c.value)).toEqual(['401', '200', '', '400', '200']);
+  fireEvent.change(screen.getByLabelText('Описание поведения'), { target: { value: 'новое' } });
+  fireEvent.keyDown(window, { key: 's', code: 'KeyS', ctrlKey: true });
+  await waitFor(async () => expect(await storage.readText(file)).not.toBe(before));
+  const saved = JSON.parse(await storage.readText(file)) as { edges: Record<string, Raw[]> };
+  expect(saved.edges['e1']).toEqual([{ ...contract, description: 'новое' }]);
+});

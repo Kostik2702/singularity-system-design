@@ -3,7 +3,7 @@ import { partAddresses, partStep } from '../part-step';
 import type { HttpContract, HttpResponse } from '../types';
 import type { ContractFormDef, ContractWarning, FlowTag, FlowTone } from './def';
 import { commonShape, FieldSchema, HttpResponseSchema } from './parts';
-import { blocksWarnings, mergeArrows, missingOf, nonBlank, tag } from './shared';
+import { blocksWarnings, isBlank, mergeArrows, missingOf, nonBlank, tag } from './shared';
 
 export const HttpContractSchema = z.looseObject({
   ...commonShape('http'),
@@ -18,15 +18,38 @@ export const HttpContractSchema = z.looseObject({
   responses: z.array(HttpResponseSchema).optional(),
 });
 
-/** Responses that have a code, ascending by it; equal codes stay in the order they were added (FR-48). */
-const coded = (c: HttpContract): (HttpResponse & { status: number })[] =>
-  (c.responses ?? [])
-    .filter((r): r is HttpResponse & { status: number } => r.status !== undefined)
-    .sort((a, b) => a.status - b.status);
+/**
+ * A copy of the responses in the order they are shown: ascending by the code, equal codes in the order they were
+ * added, those without a code last (FR-48). The contract keeps its own order.
+ */
+export const byStatus = (responses: readonly HttpResponse[]): HttpResponse[] =>
+  [...responses].sort((a, b) => {
+    if (a.status === undefined || b.status === undefined) {
+      return Number(a.status === undefined) - Number(b.status === undefined);
+    }
+    return a.status - b.status;
+  });
 
-// FR-47: 400–599 are errors. Tone (ux.md §2.1): 2xx success, 1xx and 3xx neutral, from 400 danger.
-const toneOf = (status: number): FlowTone =>
-  status >= 400 ? 'danger' : status >= 200 && status < 300 ? 'success' : 'neutral';
+const coded = (c: HttpContract): (HttpResponse & { status: number })[] =>
+  byStatus(c.responses ?? []).filter(
+    (r): r is HttpResponse & { status: number } => r.status !== undefined,
+  );
+
+/** The one border of the errors for the list, the detail and the export: a code from 400 on (FR-47). */
+export const isErrorResponse = (r: { status?: number }): boolean =>
+  r.status !== undefined && r.status >= 400;
+
+/** A response with nothing filled in is shown neither in the detail nor in the export. */
+export const isFilledResponse = (r: HttpResponse): boolean =>
+  r.status !== undefined ||
+  !isBlank(r.description) ||
+  (r.headers?.length ?? 0) > 0 ||
+  (r.body?.length ?? 0) > 0 ||
+  !isBlank(r.example);
+
+// Tone (ux.md §2.1): 2xx success, 1xx and 3xx neutral, an error danger.
+export const toneOf = (status: number): FlowTone =>
+  isErrorResponse({ status }) ? 'danger' : status >= 200 && status < 300 ? 'success' : 'neutral';
 
 const validStatus = (status: number): boolean =>
   Number.isInteger(status) && status >= 100 && status <= 599;
@@ -41,8 +64,8 @@ export const httpForm: ContractFormDef<HttpContract> = {
   outcomes(c) {
     const responses = coded(c);
     return {
-      ok: responses.filter((r) => r.status < 400).map((r) => String(r.status)),
-      errors: responses.filter((r) => r.status >= 400).map((r) => String(r.status)),
+      ok: responses.filter((r) => !isErrorResponse(r)).map((r) => String(r.status)),
+      errors: responses.filter(isErrorResponse).map((r) => String(r.status)),
     };
   },
   flow(c) {

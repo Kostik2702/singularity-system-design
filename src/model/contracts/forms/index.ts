@@ -16,6 +16,7 @@ export { AsyncContractSchema } from './async';
 export { DataContractSchema } from './data';
 export { GenericContractSchema } from './generic';
 export { GrpcContractSchema } from './grpc';
-export { HttpContractSchema } from './http';
+export { byStatus, HttpContractSchema, isErrorResponse, isFilledResponse, toneOf } from './http';
 export { CONTRACT_FORMS } from './registry';
+export { isFilledError } from './shared';
 export { WebSocketContractSchema } from './websocket';

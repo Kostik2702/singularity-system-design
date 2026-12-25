@@ -89,9 +89,9 @@ const EXPORT_LABEL_KEYS: readonly string[] = Object.entries(RU_LABELS).flatMap((
   typeof value === 'string' ? [key] : Object.keys(value).map((sub) => `${key}.${sub}`),
 );
 
-describe('пространство contracts: подписи экспорта (CT-08, 62 ключа ContractsMarkdownLabels)', () => {
-  it('62 ключа без повторов', () => {
-    expect(new Set(EXPORT_LABEL_KEYS).size).toBe(62);
+describe('пространство contracts: подписи экспорта (CT-08, 65 ключей ContractsMarkdownLabels)', () => {
+  it('65 ключей без повторов', () => {
+    expect(new Set(EXPORT_LABEL_KEYS).size).toBe(65);
   });
 
   it('каждый ключ ContractsMarkdownLabels есть под export.* в трёх языках', () => {

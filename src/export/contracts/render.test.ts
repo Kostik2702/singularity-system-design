@@ -67,6 +67,62 @@ const TOKEN = {
 };
 
 describe('createContractsMarkdown', () => {
+  it('FR-47: responses by code under «Ответы», those from 400 under «Ошибки»; an empty part has no heading', () => {
+    const responses = [
+      { id: 'a', status: 401 },
+      { id: 'b', status: 1000 },
+      { id: 'c', description: 'прочее' },
+      { id: 'd', status: 399 },
+      { id: 'e', status: 200 },
+    ];
+    const out = run([LOGIN], { e_login: [{ ...TOKEN, responses }] });
+    expect(out.slice(out.indexOf('**Ответы**'))).toBe(
+      [
+        '**Ответы**',
+        '**Ответ 200**',
+        '**Ответ 399**',
+        '**Ответ**',
+        'прочее',
+        '**Ошибки**',
+        '**Ответ 401**',
+        '**Ответ 1000**',
+      ].join('\n\n'),
+    );
+    const failed = run([LOGIN], {
+      e_login: [{ ...TOKEN, responses: [{ id: 'a', status: 404 }, { id: 'b' }] }],
+    });
+    expect(failed).toContain('**Ошибки**\n\n**Ответ 404**');
+    expect(failed).not.toContain('**Ответы**');
+  });
+
+  it('FR-52: the side that sends a gRPC stream is named with its role', () => {
+    const grpc = edge('e_g', 'grpc', 'n_web', 'n_auth');
+    const sides = (call: string) =>
+      run([grpc], { e_g: [{ id: 'g', form: 'grpc', service: 'S', method: 'M', call }] })
+        .split('\n')
+        .filter((line) => line.startsWith('- '));
+    const from = '- Web App (инициатор';
+    const to = '- Auth Service (поставщик';
+    expect(sides('unary')).toEqual([`${from})`, `${to})`]);
+    expect(sides('server-streaming')).toEqual([`${from})`, `${to}, поток ответов)`]);
+    expect(sides('client-streaming')).toEqual([`${from}, поток запросов)`, `${to})`]);
+    expect(sides('bidi-streaming')).toEqual([`${from}, поток запросов)`, `${to}, поток ответов)`]);
+  });
+
+  it('a description of 200 000 paragraphs is exported whole: the edge, the responsibility, the queue', () => {
+    const long = `${'а\n\n'.repeat(199_999)}конец`;
+    const http = run([LOGIN], {
+      e_login: [{ ...TOKEN, description: long, responsibility: { from: long } }],
+    });
+    expect(http.split('конец')).toHaveLength(3);
+    const queued = run([edge('e_pub', 'async', 'n_order', 'n_q')], {
+      e_pub: [
+        { id: 'm', form: 'async', name: 'OrderPaid', direction: 'forward', description: long },
+      ],
+    });
+    expect(queued.split('конец')).toHaveLength(2);
+  });
+
   it('S-17.1: the section, the edge heading, the contract, the field table and a json example', () => {
     const out = run([LOGIN], { e_login: [TOKEN] });
     expect(out).toContain('## Контракты\n\n### Web App → Auth Service, HTTP: Вход.');

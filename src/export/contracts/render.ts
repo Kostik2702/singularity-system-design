@@ -41,6 +41,11 @@ interface Member {
 
 const mark = (value: string): string => ` (${value})`;
 
+/** One at a time: `push(...items)` passes every block as an argument, and a long text overflows the stack. */
+function append(target: Blocks, ...lists: readonly Blocks[]): void {
+  for (const list of lists) for (const block of list) target.push(block);
+}
+
 export function createContractsMarkdown(
   labels: ContractsMarkdownLabels,
 ): ContractsMarkdownRenderer {
@@ -72,7 +77,7 @@ export function createContractsMarkdown(
       const value = c.responsibility?.[end];
       if (value === undefined) continue;
       const head = `${labels.responsibility}: ${ctx.endNames[end]} (${roleOf(end)})`;
-      out.push(...text(head, value));
+      append(out, text(head, value));
     }
     return out;
   }
@@ -92,13 +97,16 @@ export function createContractsMarkdown(
       d.signature !== '' && d.signature !== d.title
         ? [[`**${labels.signature}:** ${codeSpan(d.signature)}`]]
         : [];
-    const parties: Blocks = [
-      caption(labels.parties),
-      [
-        `- ${ctx.endNames.from} (${endRole(c, 'from')})`,
-        `- ${ctx.endNames.to} (${endRole(c, 'to')})`,
-      ],
-    ];
+    // Only gRPC has stream marks: the request goes from `from`, the stream of responses comes back from `to`.
+    const side = (end: EdgeEndKey): string => {
+      const streams =
+        end === 'from'
+          ? d.flow?.request.stream
+          : d.flow?.arrows.some((a) => a.dir === 'backward' && a.stream);
+      const stream = end === 'from' ? labels.streamRequests : labels.streamResponses;
+      return `- ${ctx.endNames[end]} (${endRole(c, end)}${streams ? `, ${stream}` : ''})`;
+    };
+    const parties: Blocks = [caption(labels.parties), [side('from'), side('to')]];
     return [
       [heading],
       ...signature,
@@ -154,7 +162,7 @@ export function createContractsMarkdown(
       const member = members.get(raw);
       if (member === undefined) {
         flush();
-        blocks.push(...contract(read, edge, ctx));
+        append(blocks, contract(read, edge, ctx));
         return;
       }
       list.push(messageLine(read, edge, member));
@@ -166,7 +174,7 @@ export function createContractsMarkdown(
       );
       if (own.length > 0) {
         flush();
-        blocks.push(...own);
+        append(blocks, own);
       }
     });
     flush();
@@ -220,7 +228,7 @@ export function createContractsMarkdown(
             ? { from: nameOf(names, edge.from.node), to: nameOf(names, edge.to.node) }
             : { from: '', to: '' },
         };
-        blocks.push(...text(labels.description, c.description), ...formParts(ctx, c));
+        append(blocks, text(labels.description, c.description), formParts(ctx, c));
       }
     }
     return blocks;
@@ -255,10 +263,10 @@ export function createContractsMarkdown(
         }
       }
       const body: Blocks = [];
-      for (const edge of schema.edges) body.push(...edgeSection(edge, doc, names, members));
+      for (const edge of schema.edges) append(body, edgeSection(edge, doc, names, members));
       for (const [queueId, groups] of byQueue) {
         if (groups.length > 0)
-          body.push(...queueSection(schema, names, queueId, groups, samples, anchors));
+          append(body, queueSection(schema, names, queueId, groups, samples, anchors));
       }
       return body.length === 0 ? [] : [[`## ${labels.section}`], ...body];
     },

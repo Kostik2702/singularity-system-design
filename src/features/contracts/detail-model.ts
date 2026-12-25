@@ -1,5 +1,13 @@
-import type { Contract, ContractField, ContractFormKey } from '../../model';
-import type { ContractWarning, FlowTone } from '../../model/contracts/forms';
+import type { Contract, ContractField, ContractFormKey, MessageDirection } from '../../model';
+import {
+  byStatus,
+  isErrorResponse,
+  isFilledError,
+  isFilledResponse,
+  toneOf,
+  type ContractWarning,
+  type FlowTone,
+} from '../../model/contracts/forms';
 import type { ListRow } from './rows';
 import type { T } from './use-t';
 
@@ -14,6 +22,8 @@ export type Item =
       key: string;
       code: string;
       tone: FlowTone;
+      /** A WebSocket message: which side of the edge sends it. */
+      direction?: MessageDirection;
       description: string;
       items: readonly Item[];
     };
@@ -40,11 +50,12 @@ const codes = (c: Of<'grpc' | 'websocket' | 'async' | 'data' | 'generic'>): Item
   const list:
     readonly { id: string; code?: string; status?: string; description?: string }[] | undefined =
     c.errors;
-  return list !== undefined && list.length > 0
+  const shown = (list ?? []).filter((e) => isFilledError(e, key));
+  return shown.length > 0
     ? [
         {
           kind: 'codes',
-          rows: list.map((e) => ({
+          rows: shown.map((e) => ({
             key: e.id,
             code: e[key] ?? '',
             description: e.description ?? '',
@@ -56,30 +67,23 @@ const codes = (c: Of<'grpc' | 'websocket' | 'async' | 'data' | 'generic'>): Item
 const section = (key: string, title: string, items: readonly Item[]): Section[] =>
   items.length > 0 ? [{ key, title, items }] : [];
 
-const statusTone = (status: number | undefined): FlowTone =>
-  status === undefined || status >= 400
-    ? 'danger'
-    : status >= 200 && status < 300
-      ? 'success'
-      : 'neutral';
-
 type Of<K extends ContractFormKey> = Extract<Contract, { form: K }>;
 
 const BUILDERS: { [K in ContractFormKey]: (c: Of<K>) => Section[] } = {
   http: (c) => {
-    const responses = (c.responses ?? []).map((r): Item => ({
+    const responses = byStatus(c.responses ?? []).filter(isFilledResponse);
+    const outcome = (r: (typeof responses)[number]): Item => ({
       kind: 'outcome',
       key: r.id,
       code: r.status === undefined ? '' : String(r.status),
-      tone: statusTone(r.status),
+      tone: r.status === undefined ? 'neutral' : toneOf(r.status),
       description: r.description ?? '',
       items: [
         ...fields('block.headers', r.headers),
         ...fields('block.responseBody', r.body),
         ...example('example.response', r.example),
       ],
-    }));
-    const isError = (i: Item) => i.kind === 'outcome' && i.tone === 'danger' && i.code !== '';
+    });
     return [
       ...section('request', 'section.request', [
         ...text('form.contentType', c.contentType, true),
@@ -92,9 +96,9 @@ const BUILDERS: { [K in ContractFormKey]: (c: Of<K>) => Section[] } = {
       ...section(
         'responses',
         'section.responses',
-        responses.filter((i) => !isError(i)),
+        responses.filter((r) => !isErrorResponse(r)).map(outcome),
       ),
-      ...section('errors', 'section.errors', responses.filter(isError)),
+      ...section('errors', 'section.errors', responses.filter(isErrorResponse).map(outcome)),
     ];
   },
   grpc: (c) => [
@@ -114,13 +118,14 @@ const BUILDERS: { [K in ContractFormKey]: (c: Of<K>) => Section[] } = {
   websocket: (c) => {
     const message = (
       key: string,
-      m: { name: string; fields?: ContractField[]; example?: string },
+      m: { name: string; direction: MessageDirection; fields?: ContractField[]; example?: string },
       when?: string,
     ): Item => ({
       kind: 'outcome',
       key,
       code: m.name,
       tone: 'neutral',
+      direction: m.direction,
       description: when ?? '',
       items: [...fields('block.fields', m.fields), ...example('example.message', m.example)],
     });

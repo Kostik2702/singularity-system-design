@@ -76,6 +76,15 @@ function FieldsTable({ item, t }: { item: Extract<Item, { kind: 'fields' }>; t: 
 
 type CopyNames = ReadonlyMap<Item, string>;
 
+/** Names of the ends of the edge for the sides of a message. */
+interface Ends {
+  from: string;
+  to: string;
+}
+
+/** A node without a name is shown by its id, as the export does. */
+const shownName = (end: EndInfo): string => (end.name.trim() === '' ? end.id : end.name);
+
 /**
  * Подписи кнопок копирования примеров в порядке показа: «<подпись>[, <код исхода>]». Совпавшие на карточке
  * (в том числе с сырым JSON, ключ `raw`) получают порядковый номер « (1)», « (2)» в порядке показа, пропуская уже занятые итоговые имена; уникальные не меняются.
@@ -96,7 +105,7 @@ function copyLabels(
         const caption = t(inner.caption);
         entries.push({
           key: inner,
-          label: item.code === '' ? caption : `${caption}, ${item.code}`,
+          label: item.code.trim() === '' ? caption : `${caption}, ${item.code}`,
         });
       }
     }
@@ -125,7 +134,17 @@ function copyLabels(
   return { names, raw: rawName };
 }
 
-function ItemView({ item, t, names }: { item: Item; t: T; names: CopyNames }): ReactNode {
+function ItemView({
+  item,
+  t,
+  names,
+  ends,
+}: {
+  item: Item;
+  t: T;
+  names: CopyNames;
+  ends: Ends;
+}): ReactNode {
   switch (item.kind) {
     case 'fields':
       return (
@@ -177,7 +196,10 @@ function ItemView({ item, t, names }: { item: Item; t: T; names: CopyNames }): R
           ]}
           rows={item.rows.map((r, i) => ({
             key: keys[i]!,
-            cells: { code: <Tag tone="danger">{r.code}</Tag>, description: r.description },
+            cells: {
+              code: r.code.trim() === '' ? null : <Tag tone="danger">{r.code}</Tag>,
+              description: r.description,
+            },
           }))}
         />
       );
@@ -186,23 +208,40 @@ function ItemView({ item, t, names }: { item: Item; t: T; names: CopyNames }): R
       return (
         <div className="flex flex-col gap-2 rounded-md border border-border p-2.5">
           <div className="flex items-center gap-2">
-            {item.code === '' ? null : <Tag tone={item.tone}>{item.code}</Tag>}
+            {item.code.trim() === '' ? null : <Tag tone={item.tone}>{item.code}</Tag>}
+            {item.direction === undefined ? null : (
+              <span className="text-body text-muted">
+                {item.direction === 'forward'
+                  ? `${ends.from} → ${ends.to}`
+                  : `${ends.to} → ${ends.from}`}
+              </span>
+            )}
             <span className="text-body text-muted">{item.description}</span>
           </div>
           {item.items.map((inner, i) => (
-            <ItemView key={i} item={inner} t={t} names={names} />
+            <ItemView key={i} item={inner} t={t} names={names} ends={ends} />
           ))}
         </div>
       );
   }
 }
 
-function SectionView({ section, t, names }: { section: Section; t: T; names: CopyNames }) {
+function SectionView({
+  section,
+  t,
+  names,
+  ends,
+}: {
+  section: Section;
+  t: T;
+  names: CopyNames;
+  ends: Ends;
+}) {
   return (
     <section data-section={section.key} className="flex flex-col gap-2">
       <h3 className="text-body font-semibold text-text">{t(section.title)}</h3>
       {section.items.map((item, i) => (
-        <ItemView key={i} item={item} t={t} names={names} />
+        <ItemView key={i} item={item} t={t} names={names} ends={ends} />
       ))}
     </section>
   );
@@ -289,6 +328,7 @@ export function ContractDetail({
     { end: edge.from, text: responsibility?.from },
     { end: edge.to, text: responsibility?.to },
   ];
+  const ends = { from: shownName(edge.from), to: shownName(edge.to) };
   const described = sides.some((s) => (s.text ?? '').trim() !== '');
   return (
     <article
@@ -359,7 +399,7 @@ export function ContractDetail({
         </section>
       ) : null}
       {sections.map((s) => (
-        <SectionView key={s.key} section={s} t={t} names={copy.names} />
+        <SectionView key={s.key} section={s} t={t} names={copy.names} ends={ends} />
       ))}
       {onOpenOnEdge === undefined ? null : (
         <section data-section="chain-open" className="flex flex-wrap gap-2">

@@ -32,6 +32,9 @@ export interface ContractsMarkdownLabels {
   readonly acceptsConnection: string;
   readonly sender: string;
   readonly receiver: string;
+  /** Added to the role of the side that sends a gRPC stream (FR-52). */
+  readonly streamRequests: string;
+  readonly streamResponses: string;
   /** Roles on an edge with a queue. */
   readonly publishes: string;
   readonly reads: string;
@@ -60,6 +63,8 @@ export interface ContractsMarkdownLabels {
   readonly request: string;
   readonly response: string;
   readonly responseBody: string;
+  /** Heading of the HTTP responses that are not errors. */
+  readonly responses: string;
   readonly metadata: string;
   readonly path: string;
   readonly message: string;

@@ -1,3 +1,9 @@
+import {
+  byStatus,
+  isErrorResponse,
+  isFilledError,
+  isFilledResponse,
+} from '../../model/contracts/forms';
 import type {
   AsyncContract,
   CodeItem,
@@ -70,7 +76,7 @@ function errors(
   items: readonly { code?: string; status?: string; description?: string }[] | undefined,
   key: 'code' | 'status',
 ): Blocks {
-  const rows = (items ?? []).filter((e) => !isBlank(e[key]) || !isBlank(e.description));
+  const rows = (items ?? []).filter((e) => isFilledError(e, key));
   if (rows.length === 0) return [];
   const l = ctx.labels;
   return [
@@ -90,14 +96,17 @@ function http(ctx: PartsContext, c: HttpContract): Blocks {
   const l = ctx.labels;
   const response = (r: HttpResponse): Blocks => {
     const status = r.status === undefined ? '' : ` ${r.status}`;
-    const parts = [
+    return [
+      caption(`${l.response}${status}`),
       ...(r.description === undefined ? [] : paragraphs(r.description)),
       ...fields(ctx, l.headers, r.headers),
       ...fields(ctx, l.responseBody, r.body),
       ...example(l.example, r.example),
     ];
-    return parts.length === 0 && status === '' ? [] : [caption(`${l.response}${status}`), ...parts];
   };
+  const shown = byStatus(c.responses ?? []).filter(isFilledResponse);
+  const part = (heading: string, list: readonly HttpResponse[]): Blocks =>
+    list.length === 0 ? [] : [caption(heading), ...list.flatMap(response)];
   return [
     ...fields(ctx, l.pathParams, c.pathParams),
     ...fields(ctx, l.query, c.query),
@@ -105,7 +114,11 @@ function http(ctx: PartsContext, c: HttpContract): Blocks {
     ...code(l.contentType, c.contentType),
     ...fields(ctx, l.body, c.body),
     ...example(l.example, c.example),
-    ...(c.responses ?? []).flatMap(response),
+    ...part(
+      l.responses,
+      shown.filter((r) => !isErrorResponse(r)),
+    ),
+    ...part(l.errors, shown.filter(isErrorResponse)),
   ];
 }
 
