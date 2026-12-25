@@ -1248,3 +1248,177 @@ describe('the base `ours` remembers its file (SSD-789)', () => {
     expect(persistence.contractsSettled()).toBe(false);
   });
 });
+
+describe('after a refusal the file is read before every write until one passes (G-39)', () => {
+  const entered = async () => {
+    const w = await world({ second: true });
+    await w.open().contracts.enter();
+    const theirs = serializeContracts(DOC(w.betaId));
+    const manifest = w.storage.join(w.project.dir, 'project.json');
+    return { w, theirs, manifest };
+  };
+  /** Runs `act` right after each of the next `times` writes of the contracts of Alpha. */
+  const afterWrites = (w: World, times: number, act: () => Promise<void>) => {
+    const real = w.storage.writeText.bind(w.storage);
+    let left = times;
+    w.storage.writeText = async (path, text) => {
+      await real(path, text);
+      if (path === w.cPath && left > 0) {
+        left -= 1;
+        await act();
+      }
+    };
+  };
+  const dropEntry = async (w: World, manifest: string) => {
+    const raw = JSON.parse(await w.storage.readText(manifest)) as { schemas: { id: string }[] };
+    raw.schemas = raw.schemas.filter((entry) => entry.id !== w.alphaId);
+    await w.storage.inner.writeText(manifest, JSON.stringify(raw));
+  };
+  const readsOfC = (w: World, from: number) =>
+    w.storage.log.slice(from).filter((c) => c.path === w.cPath && c.op.startsWith('read')).length;
+
+  it('schema_mismatch: the next save does not write over the file either', async () => {
+    const { w, theirs, manifest } = await entered();
+    const { persistence } = w.open();
+    afterWrites(w, 1, async () => {
+      await dropEntry(w, manifest);
+      await w.storage.inner.writeText(w.cPath, theirs);
+    });
+    editTitle(w, 'New');
+    await persistence.save();
+    expect(persistence.lastError).toMatchObject({ projectError: { code: 'schema_mismatch' } });
+
+    await persistence.save();
+    expect(persistence.lastError).toMatchObject({ projectError: { code: 'schema_mismatch' } });
+    expect(await w.onDisk()).toBe(theirs);
+
+    // the file is taken away: the write passes, and after it nothing is read any more
+    await w.storage.remove(w.cPath);
+    await persistence.save();
+    expect(persistence.lastError).toBeNull();
+    const mark = w.storage.log.length;
+    editTitle(w, 'Newer');
+    await persistence.save();
+    expect(persistence.lastError).toBeNull();
+    expect(readsOfC(w, mark)).toBe(0);
+  });
+
+  it('io on project.json with nothing written: what appeared meanwhile is read, not written over', async () => {
+    const { w, theirs, manifest } = await entered();
+    const { persistence } = w.open();
+    afterWrites(w, 2, async () => {
+      await dropEntry(w, manifest);
+      await w.storage.inner.remove(w.cPath);
+    });
+    editTitle(w, 'New');
+    await persistence.save();
+    expect(persistence.lastError).toMatchObject({
+      projectError: { code: 'io', path: manifest },
+      contractsWritten: false,
+    });
+
+    await w.storage.inner.writeText(w.cPath, theirs);
+    await persistence.save();
+    expect(persistence.lastError).toMatchObject({ projectError: { code: 'schema_mismatch' } });
+    expect(await w.onDisk()).toBe(theirs);
+  });
+
+  it('newer_version on the repeat: the next save does not write over the newer file', async () => {
+    const { w, manifest } = await entered();
+    const { persistence } = w.open();
+    const newer = JSON.stringify({ formatVersion: 99, schemaId: 'sch_gone', edges: {} });
+    afterWrites(w, 1, async () => {
+      await dropEntry(w, manifest);
+      await w.storage.inner.writeText(w.cPath, newer);
+    });
+    editTitle(w, 'New');
+    await persistence.save();
+    expect(persistence.lastError).toMatchObject({ projectError: { code: 'newer_version' } });
+
+    await persistence.save();
+
+    expect(persistence.lastError).toMatchObject({ projectError: { code: 'newer_version' } });
+    expect(await w.onDisk()).toBe(newer);
+  });
+
+  /** The read of `project.json` that stamps the write passes, the first one of the repeat fails. */
+  const failReadOfRepeat = (w: World, manifest: string) => {
+    const real = w.storage.readText.bind(w.storage);
+    let reads = 0;
+    w.storage.readText = (path) =>
+      path === manifest && ++reads === 2
+        ? Promise.reject(new StorageError('io', 'Injected readText failure', { path }))
+        : real(path);
+  };
+
+  it.each([
+    ['another schema of the project', true],
+    ['a schema that is not in the project', false],
+  ])(
+    'project.json not read on the repeat, the file of %s at the path: not lost',
+    async (_title, live) => {
+      const { w, manifest } = await entered();
+      const { persistence } = w.open();
+      const other = serializeContracts(DOC(live ? w.betaId : 'sch_gone'));
+      afterWrites(w, 1, async () => {
+        await dropEntry(w, manifest);
+        await w.storage.inner.writeText(w.cPath, other);
+        failReadOfRepeat(w, manifest);
+      });
+      editTitle(w, 'New');
+      await persistence.save();
+      expect(persistence.lastError).toMatchObject({
+        projectError: { code: 'manifest_unreadable' },
+      });
+
+      await persistence.save();
+
+      // the bytes are still there: at their place, or in the copy made before the write
+      const names = (await w.fileNames()).filter(
+        (name) => name === 'alpha.contracts.json' || name.endsWith('.bak.json'),
+      );
+      const texts = await Promise.all(
+        names.map((name) => w.storage.readText(w.storage.join(w.project.dir, 'schemas', name))),
+      );
+      expect(texts).toContain(other);
+      if (live) expect(await w.onDisk()).toBe(other);
+    },
+  );
+
+  it('no space on the repeat: the next save reads the file before it writes', async () => {
+    const { w, manifest } = await entered();
+    const { persistence } = w.open();
+    afterWrites(w, 1, async () => {
+      await dropEntry(w, manifest);
+      await w.storage.inner.remove(w.cPath);
+      w.storage.failOn('writeText', w.cPath);
+    });
+    editTitle(w, 'New');
+    await persistence.save();
+    expect(persistence.lastError).toMatchObject({ projectError: { code: 'io', path: w.cPath } });
+
+    const mark = w.storage.log.length;
+    await persistence.save();
+
+    expect(persistence.lastError).toBeNull();
+    expect(w.storage.log.slice(mark).find((c) => c.path === w.cPath)?.op).toBe('readBytes');
+  });
+
+  it.each([
+    ['the write of the contracts fails', 'writeText'],
+    ['project.json is not read on the first pass', 'readText'],
+  ] as const)('an ordinary refusal (%s) leaves the base: nothing is read', async (_title, op) => {
+    const { w, manifest } = await entered();
+    const { persistence } = w.open();
+    w.storage.failOn(op, op === 'writeText' ? w.cPath : manifest);
+    editTitle(w, 'New');
+    await persistence.save();
+    expect(persistence.lastError).toBeInstanceOf(ProjectOpError);
+
+    const mark = w.storage.log.length;
+    await persistence.save();
+
+    expect(persistence.lastError).toBeNull();
+    expect(readsOfC(w, mark)).toBe(0);
+  });
+});

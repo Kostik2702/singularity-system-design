@@ -334,8 +334,13 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
         base = oursAt(queue.project());
         pendingAside = null;
         if (seen.failure.aside !== null && isCurrent()) onAside(seen.failure.aside, 'appeared');
-      } else if (seen.failure?.aside) {
-        pendingAside = seen.failure.aside;
+      } else {
+        // another writer had a hand in the files: the schema file is another's, or the refusal is that of a repeat.
+        // What lies at the path is read before every write until one passes (G-39). After any other refusal the
+        // base stands, no new reads
+        if (result.error.code === 'schema_mismatch' || seen.failure?.repeated)
+          base = { kind: 'unsure' };
+        if (seen.failure?.aside) pendingAside = seen.failure.aside;
       }
       // the writer reads the mark: the bytes of C are on disk, the stamp is repeated by the next cycle
       throw Object.assign(new ProjectOpError(result.error), {

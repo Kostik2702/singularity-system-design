@@ -107,27 +107,38 @@ it.each(ORDINARY)('%s', async (_name, act, expected) => {
 });
 
 // The own entry costs nothing more: its file is read once whether the entry is there or not (SSD-829, NFR-1).
-it.each<[string, number, (one: Window) => Promise<{ ok: boolean }>]>([
+// SSD-798, FR-21: a write of the contracts looks at them once before the lost entry comes back.
+it.each<[string, number, (one: Window) => Promise<{ ok: boolean }>, string?]>([
   ['saves Z', 1, (one) => one.save(Z.id, 'edit')],
   ['saves X itself', 0, (one) => one.save(X.id, 'edit')],
   ['renames Z', 1, (one) => one.rename(Z.id, 'New')],
   ['writes the contracts of Z', 1, (one) => one.contracts(Z.id, '/edit')],
-  ['writes the contracts of X itself', 0, (one) => one.contracts(X.id, '/edit')],
+  [
+    'writes the contracts of X itself',
+    0,
+    (one) => one.contracts(X.id, '/edit'),
+    'readBytes schemas/x.contracts.json',
+  ],
   ['deletes Z', 1, (one) => one.drop(Z.id)],
-])('a lost entry with its file in place: %s, %i more read(s) of it', async (label, more, act) => {
-  const run = async (lost: boolean): Promise<string[]> => {
-    const w = await memoryWorld([X, Z]);
-    const one = await w.open();
-    if (lost) await w.edit((all) => all.filter((e) => e.id !== X.id));
-    expect((await act(one)).ok, label).toBe(true);
-    expect((await w.places()).map(([id]) => id)).toContain(X.id);
-    return calls(w, one).sort();
-  };
-  const [ordinary, lost] = [await run(false), await run(true)];
-  const read = 'readBytes schemas/x.json';
-  expect(lost).toEqual([...ordinary, ...Array<string>(more).fill(read)].sort());
-  expect(lost.filter((c) => c === read)).toHaveLength(1);
-});
+])(
+  'a lost entry with its file in place: %s, %i more read(s) of it',
+  async (label, more, act, also) => {
+    const run = async (lost: boolean): Promise<string[]> => {
+      const w = await memoryWorld([X, Z]);
+      const one = await w.open();
+      if (lost) await w.edit((all) => all.filter((e) => e.id !== X.id));
+      expect((await act(one)).ok, label).toBe(true);
+      expect((await w.places()).map(([id]) => id)).toContain(X.id);
+      return calls(w, one).sort();
+    };
+    const [ordinary, lost] = [await run(false), await run(true)];
+    const read = 'readBytes schemas/x.json';
+    expect(lost).toEqual(
+      [...ordinary, ...Array<string>(more).fill(read), ...(also ? [also] : [])].sort(),
+    );
+    expect(lost.filter((c) => c === read)).toHaveLength(1);
+  },
+);
 
 it('an entry that stays only in the list costs one read per action, and no more listing', async () => {
   const w = await memoryWorld([X, Z]);

@@ -2404,6 +2404,7 @@ describe('saveSchema tells whether the schema file was written before it failed 
         path: `${DIR}/schemas/x-2.json`,
         storageCode: 'io',
         schemaWritten: true,
+        schemaLost: true,
       },
     });
   });

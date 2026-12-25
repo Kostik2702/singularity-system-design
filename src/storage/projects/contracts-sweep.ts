@@ -320,10 +320,26 @@ export async function nextFreeFile(
 }
 
 /**
+ * Whether the contracts of the schema `schemaId` lie at `path`, asked before its entry comes back to `project.json`
+ * (FR-21): no file, or one that does not name this schema, is no. A file that is there and cannot be read is taken as
+ * its own: it was written a moment ago.
+ */
+export async function holdsContractsOf(
+  adapter: StorageAdapter,
+  path: string,
+  schemaId: string,
+): Promise<boolean> {
+  const read = await attempt(path, () => adapter.readBytes(path));
+  if (!read.ok) return read.error.code !== 'not_found';
+  return keysOf(read.value).schemaId === schemaId;
+}
+
+/**
  * The file of a schema whose entry is gone from `project.json`, or whose path was given to another: `previous` while
- * it is free, else `nextFreeFile`. `schemas` are the other entries, of disk and of memory. `previous` is free when
- * none of them holds that very path and the file is the schema's own, or there is none, no entry holds its contracts
- * path and no contracts file of another lies next to it (G-54).
+ * it is free, else `nextFreeFile`. `own`: the answer is `previous` and the file there is the schema's own. `schemas`
+ * are the other entries, of disk and of memory. `previous` is free when none of them holds that very path and the file
+ * is the schema's own, or there is none, no entry holds its contracts path and no contracts file of another lies next
+ * to it (G-54).
  */
 export async function freeFileFor(
   adapter: StorageAdapter,
@@ -331,20 +347,21 @@ export async function freeFileFor(
   previous: string,
   schemas: readonly { file: string }[],
   schemaId: string,
-): Promise<ProjectResult<string>> {
+): Promise<ProjectResult<{ file: string; own: boolean }>> {
   const owner = await ownerOfCandidate(adapter, dir, previous, schemaId);
   if (!owner.ok) return owner;
   const held = heldBySchema(schemas);
   if (!held(previous)) {
-    if (owner.value.kind === 'own') return ok(previous);
+    if (owner.value.kind === 'own') return ok({ file: previous, own: true });
     if (
       owner.value.kind === 'absent' &&
       !held(contractsFileOf(previous)) &&
       (await contractsLeaveName(adapter, adapter.join(dir, contractsFileOf(previous)), schemaId))
     )
-      return ok(previous);
+      return ok({ file: previous, own: false });
   }
-  return nextFreeFile(adapter, dir, previous, schemas, schemaId);
+  const free = await nextFreeFile(adapter, dir, previous, schemas, schemaId);
+  return free.ok ? ok({ file: free.value, own: false }) : free;
 }
 
 /**

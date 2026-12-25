@@ -62,6 +62,13 @@ export interface ProjectError {
    * entry together with that file, so what the project will open is not known.
    */
   schemaMoved?: true;
+  /**
+   * The failed call was for a schema that the `project.json` read for it has no entry of, and whose file is not its
+   * own: gone, of another schema, or one that does not say whose it is. From `saveSchema` with any code of such a run.
+   * From the writes of the contracts only with a refusal the loss leads to (`schema_not_found`,
+   * `contracts_path_conflict`, `schema_mismatch` of the schema file), not with `io`, `newer_version` or a failed write.
+   */
+  schemaLost?: true;
   /** For `io`: the code of the underlying `StorageError`. */
   storageCode?: StorageErrorCode;
   /** For `schema_not_found`; for `schema_mismatch` the id found in the document or in the file at `path`. */
@@ -76,7 +83,19 @@ export interface ProjectError {
   ownerFile?: string;
 }
 
-export type ProjectResult<T> = { ok: true; value: T } | { ok: false; error: ProjectError };
+/** What a write that passed tells beside its value: it speaks of this one call, so it is no part of `Project`. */
+export interface WriteSigns {
+  /** The schema written had no entry in `project.json`, and its file was not its own (`ProjectError.schemaLost`). */
+  lost?: true;
+  /**
+   * The ids of the schemas whose entries this write of `project.json` brought back: the file had none of theirs. Absent
+   * when there is none, and when there was no `project.json` to bring them back to.
+   */
+  restored?: readonly string[];
+}
+
+export type ProjectResult<T> =
+  ({ ok: true; value: T } & WriteSigns) | { ok: false; error: ProjectError };
 
 /** One folder of the projects root: a project, or the reason it could not be read. */
 export type ProjectListing = Project | { dir: string; error: ProjectError };

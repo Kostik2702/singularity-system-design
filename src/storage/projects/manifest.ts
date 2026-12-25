@@ -41,7 +41,8 @@ type Entry = ProjectFile['schemas'][number];
 
 /**
  * Told the `file` an operation wrote to when `project.json` by now names another for its entry, or has lost the entry
- * it had at the first read together with the file: the refusal of its write (FR-19).
+ * it had at the first read together with the file: the refusal of its write (FR-19). Also when what it wrote is gone
+ * before the entry comes back (`own.stillThere`, FR-22).
  */
 export type Moved = (wrote: string) => ProjectResult<never>;
 
@@ -74,6 +75,11 @@ export interface ManifestChange {
          * entry lost since looked at (G-57).
          */
         seen: boolean;
+        /**
+         * Asked only when the entry is about to come back, whatever `seen` says: whether what the operation wrote
+         * beside the schema still lies there (FR-21). No is `moved`, and nothing is written.
+         */
+        stillThere?: () => Promise<boolean>;
       }
   );
   /**
@@ -142,7 +148,8 @@ export function mergeDiskEntries(
  * file is another's, under a free name, so it never shares a file with another entry. The own entry is judged before
  * all that. Another `file` on the disk is `own.moved` (FR-19). Gone from the disk: with its path given to another it
  * is `onTaken` (FR-16); else, when the first read saw it and its file is gone or another's by now, `own.moved` again;
- * else it is written. Both have the root `mergeDiskEntries` gives, so the caller goes on with the root that is written.
+ * else it is written, unless `own.stillThere` says no: `own.moved`. Both have the root `mergeDiskEntries` gives, so the
+ * caller goes on with the root that is written. `restored`: the ids of the entries written that the disk did not have.
  */
 async function merge(
   adapter: StorageAdapter,
@@ -151,7 +158,7 @@ async function merge(
   disk: ProjectFile,
   removedId: string | undefined,
   { own, onTaken }: ManifestChange,
-): Promise<ProjectResult<{ written: ProjectFile; kept: ProjectFile }>> {
+): Promise<ProjectResult<{ written: ProjectFile; kept: ProjectFile; restored: string[] }>> {
   const others = disk.schemas.filter((entry) => entry.id !== removedId);
   const copy = manifest.schemas.find((entry) => entry.id === own?.id);
   const theirs = others.find((entry) => entry.id === own?.id);
@@ -172,9 +179,10 @@ async function merge(
       const file = await onTaken(disk);
       if (!file.ok) return file;
       mine = { ...mine, file: file.value };
-    } else if (own?.moved && own.seen && (await missingEntry(adapter, dir, mine)) !== 'back') {
+    } else if (own?.moved) {
       // lost since the first read, and the file the operation wrote with it: no entry comes back without it (G-57)
-      return own.moved(mine.file);
+      const gone = own.seen && (await missingEntry(adapter, dir, mine)) !== 'back';
+      if (gone || (own.stillThere && !(await own.stillThere()))) return own.moved(mine.file);
     }
     claimed.add(mine.file);
   }
@@ -212,6 +220,7 @@ async function merge(
   return ok({
     written: { ...merged, schemas: written },
     kept: { ...merged, schemas: kept },
+    restored: written.slice(fromDisk.length).map((entry) => entry.id),
   });
 }
 
@@ -220,8 +229,9 @@ async function merge(
  * file as it lies on disk (`merge`): no write leaves two entries with one file. A `project.json` that cannot be read
  * or parsed is not overwritten: `manifest_unreadable`, nothing written. The root comes from that same read
  * (`mergeDiskEntries`); a missing file is written from `manifest` alone, root included: the one the caller opened or
- * last wrote. The project returned holds what was written and the entries that stay in memory only. Between the
- * re-read and the write another writer can still get in; that window is not closed here.
+ * last wrote. The project returned holds what was written and the entries that stay in memory only; `restored` beside it
+ * names the schemas whose entries came back with this write. Between the re-read and the write another writer can still
+ * get in; that window is not closed here.
  */
 export async function writeManifest(
   adapter: StorageAdapter,
@@ -233,7 +243,7 @@ export async function writeManifest(
   const path = manifestPath(adapter, dir);
   const onDisk = await readManifestOnDisk(adapter, dir);
   if (!onDisk.ok) return onDisk;
-  let next = { written: manifest, kept: manifest };
+  let next = { written: manifest, kept: manifest, restored: [] as string[] };
   if (onDisk.value !== null) {
     const removed = onDisk.value.schemas.find((entry) => entry.id === removedId);
     // the files of this entry are removed next: its path passes the check of `locate`
@@ -250,13 +260,17 @@ export async function writeManifest(
   }
   const text = serializeProject(next.written);
   const written = await attempt(path, () => adapter.writeText(path, text));
-  return written.ok ? ok({ dir, manifest: next.kept }) : written;
+  if (!written.ok) return written;
+  const { kept, restored } = next;
+  const project: ProjectResult<Project> = { ok: true, value: { dir, manifest: kept } };
+  return restored.length > 0 ? { ...project, restored } : project;
 }
 
 /**
  * FR-19: runs an operation on the schema `schemaId`; `run` hands `moved` to `writeManifest`. When `project.json` names
  * another file for the schema than the one written, or has lost, with that file, the entry that the first read of the
- * run had, the operation is run once more from the start, and a second such answer is `io` on `project.json`. Only
+ * run had, or when what was written is gone before a lost entry comes back (FR-22), the operation is run once more from
+ * the start, and a second such answer is `io` on `project.json`. Only
  * after that run succeeds (`done` gives its project) is the file left behind removed, if it still is of this schema
  * (`key`) and is not the new one in another case. `first`: the run repeated.
  */

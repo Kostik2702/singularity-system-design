@@ -290,7 +290,11 @@ export function createSchema(
         return ok(other);
       },
     });
-    return saved.ok ? ok({ project: saved.value, schema }) : saved;
+    if (!saved.ok) return saved;
+    const created = ok({ project: saved.value, schema });
+    // the new schema is not one that came back
+    const restored = saved.restored?.filter((other) => other !== id);
+    return restored?.length ? { ...created, restored } : created;
   });
 }
 
@@ -457,6 +461,10 @@ export function deleteSchema(
  * another file for this schema than the one written, or has lost the entry the first read had together with its file,
  * the save is repeated from the start: into that file, or as for a schema gone from `project.json` (FR-19).
  *
+ * A save of a schema whose entry is gone from `project.json` and whose file is not its own says so, passed or failed:
+ * `lost` of the result, `schemaLost` of the error. So does one whose path was given to another between the two reads.
+ * Each run of a repeated save answers for itself.
+ *
  * The file is read once before it is written. Under an entry that is there, or without `project.json`: a file that
  * holds another schema is refused (`schema_mismatch`; `manifest_unreadable` without `schemaWritten` when
  * `project.json` cannot be read), one of this schema in a newer format is `newer_version`, a read failure is `io`.
@@ -472,7 +480,10 @@ export async function saveSchema(
   let wrote = false;
   // `project.json` named another file after a write of this save, or lost the entry together with the file.
   let movedAway = false;
+  // The schema was found lost: asked anew by every run.
+  let lost = false;
   const save = async (moved: Moved): Promise<ProjectResult<Project>> => {
+    lost = false;
     const located = locate(adapter, project, schema.id);
     if (!located.ok) return located;
     const { index } = located.value;
@@ -500,7 +511,8 @@ export async function saveSchema(
     if (disk !== null && entry === undefined) {
       const free = await freeFile(disk);
       if (!free.ok) return free;
-      file = free.value;
+      file = free.value.file;
+      lost = !free.value.own;
     } else {
       const owner = await ownerOfCandidate(adapter, project.dir, known, schema.id);
       if (!owner.ok) return owner;
@@ -537,21 +549,24 @@ export async function saveSchema(
         seen: entry !== undefined,
       },
       onTaken: async (fresh) => {
+        lost = true;
         const free = await freeFile(fresh);
         if (!free.ok) return free;
-        const moved = await writeSchema(adapter, adapter.join(project.dir, free.value), schema);
+        const next = adapter.join(project.dir, free.value.file);
+        const moved = await writeSchema(adapter, next, schema);
         if (!moved.ok) return moved;
         await removeIfOwnedBy(adapter, path, 'id', schema.id);
-        return free;
+        return ok(free.value.file);
       },
     });
     return saved;
   };
   const saved = await onSchemaFile(adapter, project.dir, schema.id, save);
-  if (saved.ok || !wrote) return saved;
+  if (saved.ok) return lost ? { ...saved, lost: true } : saved;
   return fail({
     ...saved.error,
-    schemaWritten: true,
+    ...(wrote ? { schemaWritten: true as const } : {}),
     ...(movedAway ? { schemaMoved: true as const } : {}),
+    ...(lost ? { schemaLost: true as const } : {}),
   });
 }
