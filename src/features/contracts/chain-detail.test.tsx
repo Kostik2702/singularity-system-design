@@ -136,7 +136,7 @@ describe('цепочка: список и «Открыть на связи» (FR
     const note = await screen.findByTestId('contracts-chain-conflicts');
     expect(note.textContent).toContain('1 message matches by name but is described differently');
     await user.click(
-      within(note).getByRole('button', { name: 'Contracts Order Service — Orders Queue' }),
+      within(note).getByRole('button', { name: 'Open on connection Order Service — Orders Queue' }),
     );
     expect(onSelectionChange).toHaveBeenCalledWith({ kind: 'edge', edgeId: 'e1' });
   });

@@ -28,6 +28,8 @@ export interface ContractsMarkdownLabels {
   /** Roles of the sides of a contract. */
   readonly initiator: string;
   readonly provider: string;
+  /** The side «to» of a Data contract (FR-65). */
+  readonly storage: string;
   readonly opensConnection: string;
   readonly acceptsConnection: string;
   readonly sender: string;

@@ -86,7 +86,8 @@ export function createContractsMarkdown(
     if (c.form === 'async') {
       return (c.direction === 'forward') === (end === 'from') ? labels.sender : labels.receiver;
     }
-    return end === 'from' ? labels.initiator : labels.provider;
+    if (end === 'from') return labels.initiator;
+    return c.form === 'data' ? labels.storage : labels.provider;
   }
 
   /** Without `roleOf` the head names the node only: the role of a contract that was not read is unknown. */

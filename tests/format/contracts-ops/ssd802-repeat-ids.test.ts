@@ -635,7 +635,8 @@ describe('SSD-802 S-17: запись и её повтор - копии одно�
       ['m2'],
     ]);
     expect(queueGroupOf(graph, next, edgeId, contractId)).toMatchObject({ conflict: false });
-    expect(usageCount(graph, next, edgeId, contractId)).toBe(3);
+    // было 3 (записи), стало 2 (связи e1 и e2): SSD-815, FR-5 - повтор id лежит на той же связи
+    expect(usageCount(graph, next, edgeId, contractId)).toBe(2);
   });
 });
 

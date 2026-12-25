@@ -676,3 +676,26 @@ describe('a contract the app cannot read (SSD-806)', () => {
     }
   });
 });
+
+describe('SSD-815: the side «to» of a Data contract is a storage', () => {
+  const DATA = {
+    id: 'd',
+    form: 'data',
+    operation: 'read',
+    object: 'users',
+    responsibility: { from: 'asks', to: 'keeps' },
+  };
+
+  it('in the list of the sides and in the responsibility', () => {
+    const out = run([edge('e', 'data', 'n_web', 'n_auth')], { e: [DATA] });
+    expect(out).toContain('- Auth Service (хранилище)');
+    expect(out).toContain('Auth Service (хранилище)**');
+    expect(out).not.toContain('поставщик');
+  });
+
+  it('the form decides, not the type of the edge', () => {
+    const out = run([edge('e', 'data', 'n_web', 'n_auth')], { e: [TOKEN] });
+    expect(out).toContain('- Auth Service (поставщик)');
+    expect(out).not.toContain('хранилище');
+  });
+});

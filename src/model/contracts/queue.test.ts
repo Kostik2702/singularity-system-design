@@ -515,6 +515,23 @@ describe('a contract id that repeats on an edge (SSD-802)', () => {
   it('the group of a contract is the group of its first record, never of a repeat', () => {
     expect(usageCount(graph, doc, 'out', 'c1')).toBe(1);
     expect(usageCount(graph, doc, 'out', 'c2')).toBe(0);
-    expect(usageCount(graph, doc, 'in', 'c3')).toBe(3);
+    expect(usageCount(graph, doc, 'in', 'c3')).toBe(2);
+  });
+});
+
+describe('usageCount counts connections, not records (FR-70, SSD-815)', () => {
+  const paid = (id: string, direction = 'forward') => msg(id, 'Paid', direction);
+
+  it.each([
+    ['one connection, both roles', { out: [paid('a'), paid('b', 'backward')] }, 1],
+    ['two connections', { out: [paid('a')], in: [paid('c', 'backward')] }, 2],
+    [
+      'three connections, two roles on the first',
+      { out: [paid('a'), paid('b', 'backward')], in: [paid('c')], pay: [paid('d')] },
+      3,
+    ],
+    ['a repeated id on the second', { out: [paid('a')], in: [paid('c'), paid('c')] }, 2],
+  ])('%s', (_, edges, links) => {
+    expect(usageCount(graph, docOf(edges), 'out', 'a')).toBe(links);
   });
 });

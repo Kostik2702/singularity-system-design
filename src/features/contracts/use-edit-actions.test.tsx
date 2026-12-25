@@ -70,3 +70,37 @@ describe('SSD-550: размер группы сообщений очереди -
     expect(vi.mocked(queueMessages)).not.toHaveBeenCalled();
   });
 });
+
+describe('SSD-815: число связей сообщения и число в объявлении о слиянии', () => {
+  const named = (id: string, name: string, direction = 'forward'): Contract =>
+    ({ ...message(id, 'd'), name, direction }) as Contract;
+
+  it.each([
+    ['обе роли на одной связи', [named('a', 'P'), named('b', 'P', 'backward')], [], 1],
+    ['две связи, на первой две роли', [named('a', 'P'), named('b', 'P', 'backward')], ['c'], 2],
+  ])('%s: groupSize равен числу связей', (_, e1, other, links) => {
+    const { result } = setup(
+      e1,
+      other.map((id) => named(id, 'P')),
+    );
+    const row = { read: { known: true, contract: e1[0] }, contractId: 'a', description: {} };
+    const data = result.current.dataFor(
+      { ...row, duplicateId: false } as never,
+      { id: 'e1', queueEnd: 'to', from: { name: 'S' }, to: { name: 'Q' } } as never,
+    );
+    expect(data?.queue?.groupSize).toBe(links);
+  });
+
+  it.each([
+    ['с сообщением в двух ролях на другой связи', [], ['Paid', 'Paid'], 1],
+    ['внутри одной связи', ['Paid'], [], 1],
+    ['копия на своей связи и на другой', ['Paid'], ['Paid'], 1],
+  ])('слияние %s: N = число других связей, не меньше 1', (_, own, other, links) => {
+    const { result, announce } = setup(
+      [named('m1', 'New'), ...own.map((n, i) => named(`o${i}`, n, 'backward'))],
+      other.map((n, i) => named(`x${i}`, n, i === 0 ? 'forward' : 'backward')),
+    );
+    result.current.commandsFor('e1', 'm1').fixMessage(['name'], 'Paid');
+    expect(announce.mock.calls[0]![0]).toBe(`queue.merged:${links}`);
+  });
+});

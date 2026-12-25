@@ -222,13 +222,6 @@
     "label": "Filter",
     "empty": "Nothing found"
   },
-  "dataOp": {
-    "read": "read",
-    "create": "create",
-    "update": "update",
-    "upsert": "upsert",
-    "delete": "delete"
-  },
   "responsibleEdit": "{{node}} ({{role}}) is responsible for",
   "part": {
     "response": "Response {{n}}",
@@ -293,6 +286,7 @@
     "responsibility": "Responsibility",
     "initiator": "initiator",
     "provider": "provider",
+    "storage": "storage",
     "opensConnection": "opens the connection",
     "acceptsConnection": "accepts the connection",
     "sender": "sender",

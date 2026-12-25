@@ -1,0 +1,761 @@
+// SSD-815 (тестер): подписи контрактов говорят то же, что требования. Сценарии S-1…S-14 на настоящем экране, сторе и
+// словарях; экспорт Data (G-13); случайная сверка числа связей. Ожидания - из сценариев и посчитаны руками.
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { EditorStore } from '../../../src/editor';
+import { createContractsMarkdown } from '../../../src/export/contracts';
+import { ContractsScreen } from '../../../src/features/contracts/contracts-screen';
+import { flushContractDrafts } from '../../../src/features/contracts/draft-flush';
+import {
+  edge,
+  frame,
+  newStore,
+  node,
+  rowButton,
+} from '../../../src/features/contracts/test-support';
+import { edgesLabel } from '../../../src/features/editor/screen/edges-label';
+import { contractsMarkdownLabels } from '../../../src/features/export/contracts-labels';
+import { ensureContractsNamespace, initI18n } from '../../../src/i18n';
+import en from '../../../src/i18n/locales/contracts/en.json';
+import ru from '../../../src/i18n/locales/contracts/ru.json';
+import uk from '../../../src/i18n/locales/contracts/uk.json';
+import type { Contract, ContractSelection, ContractsFile, SchemaEdge } from '../../../src/model';
+import { usageCount } from '../../../src/model/contracts';
+
+type Raw = Record<string, unknown>;
+type Lang = 'en' | 'ru' | 'uk';
+type User = ReturnType<typeof userEvent.setup>;
+const WORDS = { en, ru, uk };
+
+beforeAll(() => {
+  Element.prototype.scrollIntoView = vi.fn();
+  Element.prototype.hasPointerCapture = vi.fn(() => false);
+  Element.prototype.setPointerCapture = vi.fn();
+  Element.prototype.releasePointerCapture = vi.fn();
+});
+afterEach(() => {
+  flushContractDrafts('release');
+  cleanup();
+});
+
+/** Экран со своей выборкой: переходы внутри вида действительно открывают другую связь. */
+function Live({ store, first }: { store: EditorStore; first: ContractSelection }) {
+  const [selection, setSelection] = useState(first);
+  return (
+    <ContractsScreen
+      store={store}
+      selection={selection}
+      renderFrame={frame}
+      onExit={vi.fn()}
+      onRetry={vi.fn()}
+      onStartOver={() => Promise.resolve({ copy: null })}
+      onSelectionChange={setSelection}
+    />
+  );
+}
+function show(store: EditorStore, first: ContractSelection | string, lang: Lang = 'ru') {
+  initI18n(lang);
+  const selection = typeof first === 'string' ? { kind: 'edge' as const, edgeId: first } : first;
+  return render(<Live store={store} first={selection} />);
+}
+const docOf = (store: EditorStore) => (store.getState().contracts as { doc: ContractsFile }).doc;
+const on = (store: EditorStore, edgeId = 'e1') =>
+  (docOf(store).edges[edgeId] ?? []) as unknown as Raw[];
+const names = (store: EditorStore) =>
+  Object.values(docOf(store).edges).map((l) => (l as unknown as Raw[]).map((c) => c['name']));
+const undo = (store: EditorStore) =>
+  act(() => {
+    store.getState().undo();
+  });
+const trail = () => screen.getByRole('navigation', { name: 'trail' }).textContent;
+const status = () => screen.getByRole('status');
+const rowsNow = () => screen.findAllByTestId('contract-row');
+
+async function openEditor(user: User, contractId: string, lang: Lang = 'ru') {
+  const row = (await rowsNow()).find((r) =>
+    rowButton(r).dataset['rowKey']!.endsWith(`/${contractId}`),
+  )!;
+  await user.click(rowButton(row));
+  await user.click(await screen.findByRole('button', { name: WORDS[lang].edit }));
+}
+/** Поле «Имя» или «Канал»: живёт в черновике до ухода с поля. */
+const field = (key: 'name' | 'channel') =>
+  document.querySelector<HTMLInputElement>(`[data-commit='["${key}"]'] input`)!;
+const type = async (user: User, key: 'name' | 'channel', text: string) => {
+  await user.clear(field(key));
+  await user.type(field(key), text);
+};
+const rename = async (user: User, key: 'name' | 'channel', text: string) => {
+  await type(user, key, text);
+  await user.tab();
+};
+
+async function markdown(store: EditorStore, lang: Lang = 'ru') {
+  initI18n(lang);
+  await ensureContractsNamespace();
+  const { schema } = store.getState();
+  const shown = new Map(schema.nodes.map((n) => [n.id, n.name]));
+  return createContractsMarkdown(contractsMarkdownLabels())
+    .render(schema, docOf(store), shown)
+    .map((block) => block.join('\n'))
+    .join('\n\n');
+}
+
+const pair = (kind: string, contracts: Raw[], a = 'A', b = 'B') =>
+  newStore([node('a', 'service', a), node('b', 'service', b)], [edge('e1', kind, 'a', 'b')], {
+    e1: contracts as unknown as Contract[],
+  });
+
+const queueEdges = [
+  edge('e1', 'async', 's1', 'q'),
+  edge('e2', 'async', 'q', 's2'),
+  edge('e3', 'async', 'q', 's3'),
+  edge('e4', 'async', 's1', 'q'), // параллельна e1
+];
+const queueStore = (contracts: Record<string, Raw[]>, edges: SchemaEdge[] = queueEdges) =>
+  newStore(
+    [
+      node('s1', 'service', 'Order Service'),
+      node('q', 'queue', 'Orders Queue'),
+      node('s2', 'service', 'Billing'),
+      node('s3', 'service', 'Stock'),
+    ],
+    edges,
+    contracts as unknown as Record<string, Contract[]>,
+  );
+/** Связь, где очередь на конце «Куда» (e1, e4): forward - публикует; «Откуда» (e2, e3): forward - читает. */
+const msg = (id: string, name: string, direction = 'forward', extra: Raw = {}): Raw => ({
+  id,
+  form: 'async',
+  name,
+  channel: 'orders',
+  direction,
+  description: 'd',
+  ...extra,
+});
+const PUB = 'forward';
+const READ = 'backward';
+/** То же имя, другое описание: совпадёт, когда в описание «d» допишут 2. */
+const other = (id: string, direction = READ) => msg(id, 'Paid', direction, { description: 'd2' });
+const used = () => screen.queryByText(/используется на/);
+const question = () => screen.queryByRole('group', { name: /^Переименовать сообщение/ });
+const MERGED_ONE = 'Сообщение совпало с сообщением на 1 связи и теперь общее с ней';
+
+describe('S-1, S-2: операция Data как в файле', () => {
+  const OPERATIONS = ['read', 'create', 'update', 'upsert', 'delete'];
+  it.each(['ru', 'uk', 'en'] as const)('S-1 %s', async (lang) => {
+    const user = userEvent.setup();
+    const store = pair('data', [{ id: 'd', form: 'data', operation: 'read', object: 'orders' }]);
+    show(store, 'e1', lang);
+    await openEditor(user, 'd', lang);
+    const radios = screen.getAllByRole('radio');
+    expect(radios.map((r) => r.textContent)).toEqual(OPERATIONS);
+    for (const [i, value] of OPERATIONS.entries())
+      expect(screen.getByRole('radio', { name: value })).toBe(radios[i]);
+    await user.click(screen.getByRole('radio', { name: 'upsert' }));
+    expect(on(store)).toEqual([{ id: 'd', form: 'data', operation: 'upsert', object: 'orders' }]);
+    await user.click(screen.getByRole('button', { name: WORDS[lang].backToList }));
+    expect(rowButton((await rowsNow())[0]!).textContent).toMatch(/^upsert orders/);
+  });
+
+  it('S-2 незнакомая операция scan', async () => {
+    const user = userEvent.setup();
+    const store = pair('data', [{ id: 'd', form: 'data', operation: 'scan', object: 'orders' }]);
+    show(store, 'e1');
+    await openEditor(user, 'd');
+    const states = screen.getAllByRole('radio').map((r) => r.getAttribute('aria-checked'));
+    expect(states).toEqual(['false', 'false', 'false', 'false', 'false']);
+    const object = screen.getByRole('textbox', { name: 'Объект данных' });
+    await user.clear(object);
+    await user.type(object, 'users');
+    await user.tab();
+    expect(on(store)).toEqual([{ id: 'd', form: 'data', operation: 'scan', object: 'users' }]);
+    await user.click(screen.getByRole('button', { name: 'К списку' }));
+    expect(rowButton((await rowsNow())[0]!).textContent).toMatch(/^scan users/);
+    expect(await markdown(store)).toContain('#### scan users');
+  });
+
+  it('ключей dataOp нет ни в одном языке (AC-6)', () => {
+    for (const words of [ru, uk, en]) {
+      expect(Object.keys(words)).not.toContain('dataOp');
+      expect(Object.keys(words)).toContain('openOnEdge'); // контроль: тот же запрос находит ключ
+    }
+  });
+});
+
+describe('S-3, S-4: кнопки цепочки', () => {
+  const chain: ContractSelection = { kind: 'chain', queueId: 'q', edges: ['e1', 'e2'] };
+  const conflict = () =>
+    queueStore({
+      e1: [msg('m1', 'Paid', PUB, { description: 'one' })],
+      e2: [msg('m2', 'Paid', PUB, { description: 'two' })],
+    });
+  it.each<[Lang, string, string]>([
+    ['ru', 'Открыть на связи Order Service — Orders Queue', 'Order Service → Orders Queue'],
+    ['ru', 'Открыть на связи Orders Queue — Billing', 'Orders Queue → Billing'],
+    ['uk', "Відкрити на зв'язку Order Service — Orders Queue", 'Order Service → Orders Queue'],
+    ['uk', "Відкрити на зв'язку Orders Queue — Billing", 'Orders Queue → Billing'],
+    ['en', 'Open on connection Order Service — Orders Queue', 'Order Service → Orders Queue'],
+    ['en', 'Open on connection Orders Queue — Billing', 'Orders Queue → Billing'],
+  ])('S-3 %s «%s»', async (lang, name, path) => {
+    const user = userEvent.setup();
+    show(conflict(), chain, lang);
+    const note = await screen.findByTestId('contracts-chain-conflicts');
+    expect(within(note).getAllByRole('button').length).toBe(2);
+    await user.click(within(note).getByRole('button', { name }));
+    expect(trail()).toBe(`Orders / ${path} · Async`);
+    expect((await rowsNow()).length).toBe(1);
+  });
+
+  it.each<[Lang, string, RegExp]>([
+    ['ru', 'Контракты', /Открыть на связи/],
+    ['uk', 'Контракти', /Відкрити на/],
+    ['en', 'Contracts', /Open on connection/],
+  ])('S-4 пустая цепочка, %s', async (lang, word, other) => {
+    const user = userEvent.setup();
+    show(queueStore({ e1: [msg('m1', 'New')], e2: [msg('m2', 'Paid')] }), chain, lang);
+    await screen.findByRole('button', { name: `${word} Order Service — Orders Queue` });
+    expect(screen.queryByRole('button', { name: other })).toBeNull();
+    await user.click(screen.getByRole('button', { name: `${word} Orders Queue — Billing` }));
+    expect(trail()).toBe('Orders / Orders Queue → Billing · Async');
+  });
+});
+
+describe('S-5, S-6: стрелка пути', () => {
+  it.each([
+    ['http', '→'],
+    ['grpc', '→'],
+    ['websocket', '↔'],
+    ['async', '→'],
+    ['data', '→'],
+    ['generic', '→'],
+    ['soap', '→'],
+    ['constructor', '→'],
+  ])('S-5 %s: путь списка и детали, отмена, экспорт', async (kind, arrow) => {
+    const user = userEvent.setup();
+    const store = pair(kind, [{ id: 'g', form: 'generic', operation: 'op' }]);
+    show(store, 'e1');
+    await rowsNow();
+    expect(trail()).toMatch(new RegExp(`^Orders / A ${arrow} B · `));
+    await openEditor(user, 'g');
+    expect(trail()).toMatch(new RegExp(`^Orders / A ${arrow} B · .* / `));
+    await user.type(screen.getByLabelText('Описание поведения'), 'text');
+    await user.tab();
+    expect(on(store)[0]!['description']).toBe('text');
+    const scope = store.getState().undoScope as unknown as { edges: string[] };
+    expect(edgesLabel(store.getState().schema, scope.edges)).toBe(`A ${arrow} B`);
+    expect(await markdown(store)).toContain(`### A ${arrow} B, `);
+  });
+
+  it('S-6 петля WebSocket', async () => {
+    const store = newStore([node('c', 'service', 'Chat')], [edge('e1', 'websocket', 'c', 'c')], {
+      e1: [{ id: 'w', form: 'websocket' } as unknown as Contract],
+    });
+    show(store, 'e1');
+    await rowsNow();
+    expect(trail()).toBe('Orders / Chat ↔ Chat · WebSocket');
+  });
+
+  it('S-6 цепочка, в том числе через связи WebSocket', async () => {
+    const both = { e1: [msg('m1', 'Paid')], e2: [msg('m2', 'Paid')] };
+    for (const kind of ['async', 'websocket']) {
+      const edges = [edge('e1', kind, 's1', 'q'), edge('e2', kind, 'q', 's2')];
+      show(queueStore(both, edges), { kind: 'chain', queueId: 'q', edges: ['e1', 'e2'] });
+      await rowsNow();
+      expect(trail()).toBe('Orders / Order Service ⇄ Billing через Orders Queue');
+      cleanup();
+    }
+  });
+});
+
+describe('S-7, S-8: роли сторон в экспорте', () => {
+  const sides = { responsibility: { from: 'asks', to: 'keeps' } };
+  const FORMS: Record<string, Raw> = {
+    http: { id: 'c', form: 'http', method: 'GET', path: '/x', ...sides },
+    grpc: { id: 'c', form: 'grpc', service: 'S', method: 'M', call: 'unary', ...sides },
+    generic: { id: 'c', form: 'generic', operation: 'op', ...sides },
+    websocket: {
+      id: 'c',
+      form: 'websocket',
+      message: { name: 'm', direction: 'forward' },
+      ...sides,
+    },
+    data: { id: 'c', form: 'data', operation: 'read', object: 'users', ...sides },
+  };
+  it.each<[Lang, string, string]>([
+    ['ru', 'инициатор', 'хранилище'],
+    ['uk', 'ініціатор', 'сховище'],
+    ['en', 'initiator', 'storage'],
+  ])('S-7 %s: %s и %s', async (lang, from, to) => {
+    const text = await markdown(pair('data', [FORMS['data']!], 'Orders', 'Users DB'), lang);
+    expect(text).toContain(`- Orders (${from})\n- Users DB (${to})`);
+    const word = WORDS[lang].export.responsibility;
+    expect(text).toContain(`**${word}: Orders (${from})**`);
+    expect(text).toContain(`**${word}: Users DB (${to})**`);
+    expect(to).toBe(WORDS[lang].role.storage); // то же слово, что в интерфейсе
+  });
+
+  it.each([
+    ['http', 'http', 'поставщик'],
+    ['grpc', 'grpc', 'поставщик'],
+    ['generic', 'generic', 'поставщик'],
+    ['websocket', 'websocket', 'принимает соединение'],
+    ['data', 'http', 'поставщик'],
+    ['http', 'data', 'хранилище'],
+  ])('S-8 связь %s, форма %s: B - %s', async (kind, form, role) => {
+    const text = await markdown(pair(kind, [FORMS[form]!]));
+    expect(text).toContain(`\n- B (${role})`);
+    expect(text).toContain(`**Ответственность: B (${role})**`);
+    expect(text.includes('хранилище')).toBe(form === 'data');
+  });
+});
+
+describe('S-9, S-10: число связей, а не записей', () => {
+  const paid = (id: string, direction = PUB) => msg(id, 'Paid', direction);
+  it.each<[string, Record<string, Raw[]>, number]>([
+    ['связь 1 публикует и читает', { e1: [paid('t'), paid('b', READ)] }, 1],
+    ['две связи', { e1: [paid('t')], e2: [paid('c')] }, 2],
+    [
+      'связь 1 в двух ролях, 2 и 3 читают',
+      { e1: [paid('t'), paid('b', READ)], e2: [paid('c')], e3: [paid('d')] },
+      3,
+    ],
+    ['две параллельные связи', { e1: [paid('t')], e4: [paid('c')] }, 2],
+    ['на связи 2 две записи с одним id', { e1: [paid('t')], e2: [paid('c'), paid('c')] }, 2],
+  ])('S-9 %s', async (_name, contracts, links) => {
+    const user = userEvent.setup();
+    const store = queueStore(contracts);
+    show(store, 'e1');
+    await openEditor(user, 't');
+    expect(usageCount(store.getState().schema, docOf(store), 'e1', 't')).toBe(links);
+    const hints = screen.queryAllByText(/^Изменится на всех/).map((h) => h.textContent);
+    if (links === 1) {
+      expect(used()).toBeNull();
+      expect(hints).toEqual([]);
+    } else {
+      expect(used()!.textContent).toContain(`Сообщение используется на ${links} связях этой`);
+      expect(hints).toEqual(Array(2).fill(`Изменится на всех ${links} связях`));
+    }
+  });
+
+  it.each<[Lang, number, string]>([
+    ['ru', 2, 'на 2 связях '],
+    ['ru', 5, 'на 5 связях '],
+    ['ru', 21, 'на 21 связи '],
+    ['uk', 5, "на 5 зв'язках "],
+    ['uk', 21, "на 21 зв'язку "],
+    ['en', 21, 'on 21 connections '],
+  ])('S-10 %s, связей %i: «%s»', async (lang, links, text) => {
+    const user = userEvent.setup();
+    const ids = Array.from({ length: links }, (_, i) => `e${i + 1}`);
+    const store = queueStore(
+      Object.fromEntries(
+        ids.map((id, i) => [id, i === 0 ? [paid('t'), paid('b', READ)] : [paid('c')]]),
+      ),
+      ids.map((id) => edge(id, 'async', 's1', 'q')),
+    );
+    show(store, 'e1', lang);
+    await openEditor(user, 't', lang);
+    expect(screen.getByTestId('contract-editor').textContent).toContain(text);
+  });
+});
+
+describe('S-11…S-14: слияние, удаление, переименование', () => {
+  it('S-11 слияние с сообщением в двух ролях на одной связи', async () => {
+    const user = userEvent.setup();
+    const store = queueStore({
+      e1: [msg('t', 'New')],
+      e2: [msg('p', 'Paid', PUB), msg('r', 'Paid', READ)],
+    });
+    const before = structuredClone(docOf(store));
+    show(store, 'e1');
+    await openEditor(user, 't');
+    await rename(user, 'name', 'Paid');
+    expect(question()).toBeNull();
+    expect(screen.getAllByText(MERGED_ONE).length).toBe(1);
+    expect(status().textContent).toContain(MERGED_ONE);
+    expect(used()!.textContent).toContain('на 2 связях');
+    await user.click(screen.getByRole('button', { name: 'Отменить' }));
+    expect(docOf(store)).toEqual(before);
+    expect(store.getState().canUndo).toBe(false);
+    expect(field('name').value).toBe('New');
+  });
+
+  it('S-12 число уменьшается, когда ушла последняя запись связи', async () => {
+    const user = userEvent.setup();
+    const store = queueStore({
+      e1: [msg('t', 'Paid')],
+      e2: [msg('p', 'Paid', PUB), msg('r', 'Paid', READ)],
+    });
+    const shown = async () => {
+      cleanup();
+      show(store, 'e1');
+      await openEditor(user, 't');
+      return used()?.textContent?.match(/на \d+ связ\S+/)?.[0] ?? null;
+    };
+    const removeOn2 = async () => {
+      cleanup();
+      show(store, 'e2');
+      const row = (await rowsNow())[0]!;
+      await user.click(within(row).getByRole('button', { name: /^Удалить/ }));
+    };
+    expect(await shown()).toBe('на 2 связях');
+    await removeOn2();
+    expect(on(store, 'e2').length).toBe(1);
+    expect(await shown()).toBe('на 2 связях');
+    await removeOn2();
+    expect(on(store, 'e2')).toEqual([]);
+    expect(await shown()).toBeNull();
+    // правка открыта: отмена обновляет число на месте
+    undo(store);
+    expect(used()!.textContent).toContain('на 2 связях');
+  });
+
+  it.each([
+    ['name', 'Settled'],
+    ['channel', 'billing'],
+  ] as const)('S-13 одна связь, две записи: %s меняется у обеих сразу', async (key, value) => {
+    const user = userEvent.setup();
+    const store = queueStore({ e1: [msg('t', 'Paid', PUB), msg('b', 'Paid', READ)] });
+    const before = structuredClone(docOf(store));
+    show(store, 'e1');
+    await openEditor(user, 't');
+    await rename(user, key, value);
+    expect(question()).toBeNull();
+    expect(on(store)).toEqual(
+      (before.edges['e1'] as unknown as Raw[]).map((c) => ({ ...c, [key]: value })),
+    );
+    expect(screen.queryByText(/Сообщение совпало|подставлено/)).toBeNull();
+    undo(store);
+    expect(docOf(store)).toEqual(before);
+    expect(store.getState().canUndo).toBe(false);
+    expect(field(key).value).toBe((before.edges['e1']![0] as unknown as Raw)[key]);
+  });
+
+  it('S-13 две связи, на первой две роли: вопрос о двух', async () => {
+    const user = userEvent.setup();
+    const store = queueStore({
+      e1: [msg('t', 'Paid', PUB), msg('b', 'Paid', READ)],
+      e2: [msg('c', 'Paid')],
+    });
+    const before = structuredClone(docOf(store));
+    show(store, 'e1');
+    await openEditor(user, 't');
+    await rename(user, 'name', 'Settled');
+    expect(question()!.textContent).toContain('Переименовать сообщение на 2 связях?');
+    expect(docOf(store)).toEqual(before);
+    await user.click(screen.getByRole('button', { name: 'Переименовать' }));
+    expect(names(store)).toEqual([['Settled', 'Settled'], ['Settled']]);
+    undo(store);
+    expect(docOf(store)).toEqual(before);
+    expect(store.getState().canUndo).toBe(false);
+  });
+
+  it('S-14 слияние внутри одной связи объявлено', async () => {
+    const user = userEvent.setup();
+    const store = queueStore({ e1: [msg('t', 'New', PUB), msg('b', 'Paid', READ)] });
+    const before = structuredClone(docOf(store));
+    show(store, 'e1');
+    await openEditor(user, 't');
+    await rename(user, 'name', 'Paid');
+    expect(status().textContent).toContain(MERGED_ONE);
+    expect(used()).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Отменить' }));
+    expect(docOf(store)).toEqual(before);
+  });
+});
+
+describe('S-14, другие пути к слиянию', () => {
+  it.each<[string, Record<string, Raw[]>, string]>([
+    ['на одной связи', { e1: [msg('t', 'Paid', PUB), other('b')] }, 'на 1 связи '],
+    [
+      'с двумя ролями на другой связи',
+      { e1: [msg('t', 'Paid', PUB)], e2: [other('c'), other('r', PUB)] },
+      'на 1 связи ',
+    ],
+    [
+      'с двумя связями, на одной две роли',
+      { e1: [msg('t', 'Paid', PUB)], e2: [other('c'), other('r', PUB)], e3: [other('s')] },
+      'на 2 связях ',
+    ],
+  ])('правка описания %s', async (_name, contracts, text) => {
+    const user = userEvent.setup();
+    const store = queueStore(contracts);
+    const before = structuredClone(docOf(store));
+    show(store, 'e1');
+    await openEditor(user, 't');
+    await user.type(screen.getByLabelText('Описание поведения'), '2');
+    await user.tab();
+    expect(status().textContent).toContain(`Сообщение совпало с сообщением ${text}`);
+    await user.click(screen.getByRole('button', { name: 'Отменить' }));
+    expect(docOf(store)).toEqual(before);
+  });
+});
+
+describe('рядом: черновик, Ctrl+S, Enter, присоединение при одной связи с двумя записями', () => {
+  const twins = () => queueStore({ e1: [msg('t', 'Paid', PUB), msg('b', 'Paid', READ)] });
+  const start = async (store: EditorStore) => {
+    const user = userEvent.setup();
+    const view = show(store, 'e1');
+    await openEditor(user, 't');
+    return { user, view };
+  };
+  const oneStep = (store: EditorStore, now: string[]) => {
+    expect(names(store)).toEqual([now]);
+    undo(store);
+    expect(names(store)).toEqual([['Paid', 'Paid']]);
+    expect(store.getState().canUndo).toBe(false);
+  };
+
+  it('Ctrl+S фиксирует имя у обеих, вопроса нет', async () => {
+    const store = twins();
+    const { user } = await start(store);
+    await type(user, 'name', 'Settled');
+    expect(names(store)).toEqual([['Paid', 'Paid']]);
+    await user.keyboard('{Control>}s{/Control}');
+    expect(question()).toBeNull();
+    oneStep(store, ['Settled', 'Settled']);
+  });
+
+  it('уход из вида без blur фиксирует имя у обеих', async () => {
+    const store = twins();
+    const { user, view } = await start(store);
+    await type(user, 'name', 'Settled');
+    view.unmount();
+    oneStep(store, ['Settled', 'Settled']);
+  });
+
+  it('вопрос о закрытии окна при двух связях держит черновик, при одной имя фиксируется', async () => {
+    const store = twins();
+    const { user } = await start(store);
+    await type(user, 'name', 'Settled');
+    act(() => flushContractDrafts('hold'));
+    fireEvent.blur(field('name'));
+    expect(question()).toBeNull();
+    oneStep(store, ['Settled', 'Settled']);
+    cleanup();
+    flushContractDrafts('release');
+    const two = queueStore({
+      e1: [msg('t', 'Paid', PUB), msg('b', 'Paid', READ)],
+      e2: [msg('c', 'Paid')],
+    });
+    const next = await start(two);
+    await type(next.user, 'name', 'Settled');
+    act(() => flushContractDrafts('hold'));
+    fireEvent.blur(field('name'));
+    expect(question()).toBeNull();
+    expect(field('name').value).toBe('Settled');
+    expect(names(two)).toEqual([['Paid', 'Paid'], ['Paid']]);
+  });
+
+  it('Enter с автоповтором: одна связь - один шаг; две - вопрос остаётся без ответа', async () => {
+    const store = twins();
+    const { user } = await start(store);
+    await type(user, 'name', 'Settled');
+    fireEvent.keyDown(field('name'), { key: 'Enter' });
+    for (let i = 0; i < 4; i++)
+      fireEvent.keyDown(document.activeElement!, { key: 'Enter', repeat: true });
+    oneStep(store, ['Settled', 'Settled']);
+    cleanup();
+    const two = queueStore({
+      e1: [msg('t', 'Paid', PUB), msg('b', 'Paid', READ)],
+      e2: [msg('c', 'Paid')],
+    });
+    const next = await start(two);
+    await type(next.user, 'name', 'Settled');
+    fireEvent.keyDown(field('name'), { key: 'Enter' });
+    const button = screen.getByRole('button', { name: 'Переименовать' });
+    expect(document.activeElement).toBe(button);
+    // `false` - автоповтор отменён и кнопку не нажмёт
+    expect(fireEvent.keyDown(button, { key: 'Enter', repeat: true })).toBe(false);
+    expect(names(two)).toEqual([['Paid', 'Paid'], ['Paid']]);
+  });
+
+  it('пустое сообщение присоединяется к записи той же связи: одно объявление, один шаг (SSD-813)', async () => {
+    const empty = msg('t', 'New');
+    delete empty['description'];
+    const store = queueStore({ e1: [empty, msg('b', 'Paid', READ)] });
+    const before = structuredClone(docOf(store));
+    const { user } = await start(store);
+    await rename(user, 'name', 'Paid');
+    expect(on(store)[0]).toEqual(msg('t', 'Paid'));
+    expect(status().textContent).toContain('описание подставлено');
+    expect(screen.queryByText(/Сообщение совпало/)).toBeNull();
+    expect(used()).toBeNull();
+    undo(store);
+    expect(docOf(store)).toEqual(before);
+    expect(store.getState().canUndo).toBe(false);
+  });
+
+  it('объявление «Отменить» уходит, когда шаг уже не последний (SSD-808)', async () => {
+    const store = queueStore({ e1: [msg('t', 'New', PUB), msg('b', 'Paid', READ)] });
+    const { user } = await start(store);
+    await rename(user, 'name', 'Paid');
+    expect(screen.getByRole('button', { name: 'Отменить' })).toBeTruthy();
+    undo(store);
+    expect(screen.queryByRole('button', { name: 'Отменить' })).toBeNull();
+    expect(names(store)).toEqual([['New', 'Paid']]);
+  });
+});
+
+// ---- случайная сверка: второй подсчёт, написанный по правилам FR-70, FR-71 и G-9
+
+function random(seed: number) {
+  let a = seed;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const EDGES = [
+  ...queueEdges,
+  { ...edge('e5', 'http', 's2', 'q') }, // тип связи не важен
+  { ...edge('e6', 'async', 's1', 's2') }, // не связь очереди
+].map((e) => ({ ...e, name: `NAME-${e.id}` }));
+
+interface Place {
+  edgeId: string;
+  at: number;
+  raw: Raw;
+}
+/** Сообщение очереди: форма async, непустой id строкой, известное направление; прочитана ли запись, не важно. */
+const messages = (edges: Record<string, unknown[]>): Place[] =>
+  EDGES.filter((e) => e.id !== 'e6').flatMap(({ id: edgeId }) =>
+    (edges[edgeId] ?? [])
+      .map((raw, at) => ({ edgeId, at, raw: raw as Raw }))
+      .filter(
+        ({ raw }) =>
+          raw !== null &&
+          typeof raw === 'object' &&
+          raw['form'] === 'async' &&
+          typeof raw['id'] === 'string' &&
+          raw['id'] !== '' &&
+          ['forward', 'backward'].includes(raw['direction'] as string),
+      ),
+  );
+const same = (a: Raw, b: Raw) =>
+  a['name'] === b['name'] &&
+  (a['channel'] ?? '') === (b['channel'] ?? '') &&
+  a['description'] === b['description'] &&
+  JSON.stringify(a['payload']) === JSON.stringify(b['payload']);
+const groupOf = (edges: Record<string, unknown[]>, me: Raw) =>
+  messages(edges).filter((m) => same(m.raw, me));
+const linksIn = (group: readonly Place[]) => new Set(group.map((m) => m.edgeId));
+
+function randomFile(rnd: () => number): Record<string, unknown[]> {
+  const pick = <V,>(list: readonly V[]): V => list[Math.floor(rnd() * list.length)]!;
+  const record = (): unknown => {
+    if (rnd() < 0.08) return pick([null, 7, 'text', { form: 'async', name: 'A' }]);
+    const raw = msg(pick(['x', 'y', 'z', 't']), pick(['A', 'A', 'B']), pick([PUB, READ]), {
+      description: pick(['d', 'd', 'd', 'other']),
+    });
+    if (rnd() < 0.15) delete raw['channel'];
+    // запись не читается, а ключ свой и в сравнение содержимого не входит: она копия того же сообщения
+    if (rnd() < 0.12) raw['responsibility'] = 5;
+    if (rnd() < 0.08) raw['payload'] = 'broken';
+    if (rnd() < 0.06) raw['direction'] = 'sideways';
+    if (rnd() < 0.06) raw['id'] = '';
+    if (rnd() < 0.06) raw['form'] = 'soap';
+    return raw;
+  };
+  const edges = Object.fromEntries(
+    EDGES.map((e) => [e.id, Array.from({ length: Math.floor(rnd() * 4) }, record)]),
+  );
+  edges['e1'] = [msg('t', 'A', pick([PUB, READ])), ...edges['e1']!];
+  return edges;
+}
+
+/** Сколько разделов связей в экспорте ссылаются на то же описание, что первое сообщение e1. */
+function linkedSections(text: string): number {
+  const sections = text.split(/^### /m).slice(1);
+  const own = sections.filter((s) => /^.*NAME-e\d/.test(s));
+  const anchor = /\]\(#([^)]+)\)/.exec(
+    own.find((s) => s.split('\n')[0]!.includes('NAME-e1'))!,
+  )![1]!;
+  expect(text.split(`<a id="${anchor}"></a>`).length, 'описание в разделе очереди одно').toBe(2);
+  return own.filter((s) => s.includes(`](#${anchor})`)).length;
+}
+
+describe('случайная сверка числа связей', () => {
+  it('2000 файлов: usageCount равен второму подсчёту', () => {
+    const seen = new Map<number, number>();
+    let repeated = 0;
+    for (let seed = 1; seed <= 2000; seed++) {
+      const edges = randomFile(random(seed));
+      const store = queueStore(edges as Record<string, Raw[]>, EDGES);
+      const group = groupOf(edges, edges['e1']![0] as Raw);
+      const links = linksIn(group).size;
+      expect(usageCount(store.getState().schema, docOf(store), 'e1', 't'), `seed ${seed}`).toBe(
+        links,
+      );
+      seen.set(links, (seen.get(links) ?? 0) + 1);
+      if (group.length > links) repeated++;
+    }
+    // контроль: выборка встретила все случаи
+    for (const n of [1, 2, 3, 4, 5]) expect(seen.get(n) ?? 0, `связей ${n}`).toBeGreaterThan(5);
+    expect(repeated).toBeGreaterThan(500);
+  });
+
+  it('80 файлов: уведомление, подсказка, вопрос и экспорт дают одно число; объявление - по записям', async () => {
+    const met = { silent: 0, one: 0, inside: 0, more: 0, asked: 0, twins: 0 };
+    for (let seed = 1; seed <= 80; seed++) {
+      const edges = randomFile(random(seed * 7919));
+      const store = queueStore(edges as Record<string, Raw[]>, EDGES);
+      const before = structuredClone(docOf(store));
+      const me = edges['e1']![0] as Raw;
+      const group = groupOf(edges, me);
+      const links = linksIn(group).size;
+      const label = `seed ${seed}`;
+      expect(linkedSections(await markdown(store)), label).toBe(links);
+
+      show(store, 'e1');
+      await rowsNow();
+      fireEvent.click(document.querySelector('[data-row-key="e1/t"]')!);
+      fireEvent.click(screen.getByRole('button', { name: 'Изменить' }));
+      const number = (el: Element | null) =>
+        Number(/на(?: всех)? (\d+) /.exec(el?.textContent ?? '')?.[1] ?? 1);
+      expect(number(used()), label).toBe(links);
+      const hints = screen.queryAllByText(/^Изменится на всех/);
+      expect(hints.map(number), label).toEqual(links > 1 ? [links, links] : []);
+
+      fireEvent.change(field('name'), { target: { value: 'B' } });
+      fireEvent.blur(field('name'));
+      if (links > 1) {
+        met.asked++;
+        expect(number(question()), label).toBe(links);
+        expect(docOf(store), label).toEqual(before);
+        fireEvent.click(screen.getByRole('button', { name: 'Переименовать' }));
+      } else {
+        expect(question(), label).toBeNull();
+        if (group.length > 1) met.twins++;
+      }
+      const after = docOf(store).edges as unknown as Record<string, unknown[]>;
+      const isOld = (m: Place) => group.some((g) => g.edgeId === m.edgeId && g.at === m.at);
+      const grown = groupOf(after, on(store)[0]!);
+      expect(grown.filter(isOld).length, `${label}: имя у всех записей`).toBe(group.length);
+      const joined = grown.filter((m) => !isOld(m));
+      const others = linksIn(joined);
+      others.delete('e1');
+      const told = screen.queryByText(/^Сообщение совпало с сообщением/);
+      if (joined.length === 0) {
+        met.silent++;
+        expect(told, label).toBeNull();
+      } else {
+        expect(number(told), label).toBe(Math.max(1, others.size));
+        if (others.size === 0) met.inside++;
+        else if (others.size === 1) met.one++;
+        else met.more++;
+      }
+      expect(number(used()), label).toBe(linksIn(grown).size);
+      undo(store);
+      expect(docOf(store), label).toEqual(before);
+      expect(store.getState().canUndo, label).toBe(false);
+      cleanup();
+    }
+    for (const [name, n] of Object.entries(met)) expect(n, name).toBeGreaterThan(2);
+  }, 60_000);
+});

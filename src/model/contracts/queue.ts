@@ -189,6 +189,10 @@ export function queueMembers(
   return out;
 }
 
+/** The connections a message is on: two records of one edge are one connection. */
+const linkCount = (copies: readonly QueueCopy[]): number =>
+  new Set(copies.map((c) => c.edgeId)).size;
+
 /**
  * Groups of the members: one key, equal shared content. Content is compared only inside a key that repeats.
  * A member without a name is a group of one copy: its bucket is its own.
@@ -286,14 +290,15 @@ export function queueGroupOf(
   return groupOfRecord(groupMembers(queueId, sameKey), edgeId, contractId) ?? null;
 }
 
-/** «Сообщение используется на N связях»: the size of the group of the copy (FR-70); 0 for a contract that is no message of a queue. */
+/** «Сообщение используется на N связях»: the connections of the group of the copy (FR-70); 0 for a contract that is no message of a queue. */
 export function usageCount(
   schema: SchemaGraph,
   contracts: ContractsFile,
   edgeId: string,
   contractId: string,
 ): number {
-  return queueGroupOf(schema, contracts, edgeId, contractId)?.copies.length ?? 0;
+  const group = queueGroupOf(schema, contracts, edgeId, contractId);
+  return group === null ? 0 : linkCount(group.copies);
 }
 
 /**

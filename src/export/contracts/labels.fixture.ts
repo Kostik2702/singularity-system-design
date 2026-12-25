@@ -23,6 +23,7 @@ export const RU_LABELS: ContractsMarkdownLabels = {
   responsibility: 'Ответственность',
   initiator: 'инициатор',
   provider: 'поставщик',
+  storage: 'хранилище',
   opensConnection: 'открывает соединение',
   acceptsConnection: 'принимает соединение',
   sender: 'отправитель',

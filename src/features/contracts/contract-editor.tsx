@@ -297,7 +297,7 @@ const FORM_EDITORS: { readonly [K in ContractFormKey]: (slots: Slots) => ReactNo
         <SegField
           path={['operation']}
           label={t('form.operation')}
-          options={DATA_OPERATIONS.map((v) => ({ value: v, label: t(`dataOp.${v}`) }))}
+          options={rawOptions(DATA_OPERATIONS)}
         />
         <TextField path={['object']} label={t('form.object')} mono />
         {common}

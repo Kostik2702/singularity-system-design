@@ -7,6 +7,7 @@ import {
   groupOfRecord,
   queueMessages,
   queueRole,
+  usageCount,
   type EdgeEndKey,
   type QueueMessageGroup,
 } from '../../model/contracts';
@@ -18,6 +19,11 @@ import { isDuplicateIdRead, type ListRow } from './rows';
 import type { ContractsSlice, SliceEdge } from './slice';
 import type { AnnouncementAction } from './use-announcer';
 import type { T } from './use-t';
+
+type Copies = QueueMessageGroup['copies'];
+
+/** Одна запись связи: повтор id различается местом. */
+const recordKey = (c: Copies[number]) => JSON.stringify([c.edgeId, c.contractId, c.index]);
 
 export interface EditActions {
   /** Данные полей правки для строки; `null`, если контракт читается не по своей форме. */
@@ -37,7 +43,7 @@ export interface EditActions {
 /**
  * Команды правки вида: каждое действие - команда стора; отказ команды - общий текст ошибки (поля дают значения
  * нужного типа сами, `invalid_path` из вида - ошибка программы). Слияние сообщений очереди (SSD-532) видно по
- * размеру группы до и после команды.
+ * числу записей группы до и после команды.
  */
 export function useEditActions(
   store: EditorStore,
@@ -56,27 +62,31 @@ export function useEditActions(
     if (!result.ok) announce(t('editFailed'));
     return result.ok;
   };
-  const sizeIn = (
+  const copiesIn = (
     groups: readonly QueueMessageGroup[] | null | undefined,
     edgeId: string,
     contractId: string,
-  ): number => groupOfRecord(groups ?? [], edgeId, contractId)?.copies.length ?? 0;
+  ): Copies => groupOfRecord(groups ?? [], edgeId, contractId)?.copies ?? [];
   const docOf = () => {
     const phase = state().contracts;
     return phase.kind === 'ready' ? phase.doc : null;
   };
-  const sizeNow = (edgeId: string, contractId: string): number => {
+  const copiesNow = (edgeId: string, contractId: string): Copies => {
     const doc = docOf();
-    if (slice.queue === null || doc === null) return 0;
-    return sizeIn(queueMessages(state().schema, doc, slice.queue.id), edgeId, contractId);
+    if (slice.queue === null || doc === null) return [];
+    return copiesIn(queueMessages(state().schema, doc, slice.queue.id), edgeId, contractId);
   };
-  // Группы среза посчитаны по документу этой отрисовки. Пока он тот же, размер «до» берётся из них: один
+  const linksOf = (edgeId: string, contractId: string): number => {
+    const doc = docOf();
+    return doc === null ? 1 : usageCount(state().schema, doc, edgeId, contractId);
+  };
+  // Группы среза посчитаны по документу этой отрисовки. Пока он тот же, копии «до» берутся из них: один
   // `queueMessages` на команду. Между двумя командами одной отрисовки (черновик, затем «Удалить») - из стора (G-15).
   const sliceDoc = docOf();
-  const sizeBefore = (edgeId: string, contractId: string): number =>
+  const copiesBefore = (edgeId: string, contractId: string): Copies =>
     docOf() === sliceDoc
-      ? sizeIn(slice.queue?.groups, edgeId, contractId)
-      : sizeNow(edgeId, contractId);
+      ? copiesIn(slice.queue?.groups, edgeId, contractId)
+      : copiesNow(edgeId, contractId);
   // Названный объявлением шаг - последний, пока обе отметки документа те же, что сразу после действия (SSD-808, G-8).
   // `historyHeld` спрашивается у последней фиксации, а не у отрисовки, где было само действие.
   const undo = (restores?: AnnouncementAction['restores']): AnnouncementAction => {
@@ -93,25 +103,30 @@ export function useEditActions(
       },
     };
   };
-  const announceMerged = (grew: number) => announce(t('queue.merged', { count: grew }), undo());
+  // Слияние - записей группы стало больше; в тексте - другие связи присоединившихся записей, но не меньше 1:
+  // слияние внутри одной связи тоже объявляется (SSD-815, G-9).
+  const announceMerged = (before: Copies, after: Copies, edgeId: string) => {
+    if (before.length === 0 || after.length <= before.length) return;
+    const was = new Set(before.map(recordKey));
+    const links = new Set(after.filter((c) => !was.has(recordKey(c))).map((c) => c.edgeId));
+    links.delete(edgeId);
+    announce(t('queue.merged', { count: Math.max(1, links.size) }), undo());
+  };
   const announceJoined = (id: string) => {
     setJoined({ id, rev: state().contractsRev });
     announce(t('queue.joined'));
   };
 
-  /** Команда над сообщением очереди; рост группы - слияние (SSD-532). */
+  /** Команда над сообщением очереди; рост числа записей группы - слияние (SSD-532). */
   const runCounting = (
     command: ContractCommand,
     edge: { id: string; queueEnd: EdgeEndKey | null },
     contractId: string,
   ): boolean => {
     const counting = edge.queueEnd !== null;
-    const before = counting ? sizeBefore(edge.id, contractId) : 0;
+    const before = counting ? copiesBefore(edge.id, contractId) : [];
     if (!run(command)) return false;
-    if (counting) {
-      const after = sizeNow(edge.id, contractId);
-      if (after > before && before > 0) announceMerged(after - before);
-    }
+    if (counting) announceMerged(before, copiesNow(edge.id, contractId), edge.id);
     return true;
   };
 
@@ -133,8 +148,8 @@ export function useEditActions(
   const api = {
     run,
     runCounting,
-    sizeBefore,
-    sizeNow,
+    copiesBefore,
+    copiesNow,
     contentOf,
     announceMerged,
     announceJoined,
@@ -185,15 +200,14 @@ export function useEditActions(
       fixMessage: (path, value) => {
         const now = latest.current;
         now.setJoined(null);
-        const before = now.sizeBefore(edgeId, contractId);
+        const before = now.copiesBefore(edgeId, contractId);
         const content = now.contentOf(edgeId, contractId);
         if (!now.run({ type: 'joinQueueMessage', ...ids, path, value })) return;
         if (now.contentOf(edgeId, contractId) !== content) {
           now.announceJoined(contractId);
           return;
         }
-        const after = now.sizeNow(edgeId, contractId);
-        if (after > before && before > 0) now.announceMerged(after - before);
+        now.announceMerged(before, now.copiesNow(edgeId, contractId), edgeId);
       },
     };
   }, []);
@@ -223,7 +237,8 @@ export function useEditActions(
             ? null
             : {
                 end,
-                groupSize: group?.copies.length ?? 1,
+                // Одна запись - одна связь: счёт по документу нужен только группе из нескольких записей.
+                groupSize: (group?.copies.length ?? 0) > 1 ? linksOf(edge.id, contractId) : 1,
                 conflict: group?.conflict === true,
                 participant: participant.name,
                 joined: joined?.id === contractId,

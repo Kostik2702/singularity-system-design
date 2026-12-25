@@ -60,11 +60,14 @@ function EdgeButtons({
   edges,
   t,
   onOpenEdge,
+  labelKey = 'openEdge',
 }: {
   model: ListModel;
   edges: readonly SliceEdge[];
   t: T;
   onOpenEdge: (edgeId: string) => void;
+  /** Под предупреждением цепочки - «Открыть на связи …» (FR-81). */
+  labelKey?: 'openEdge' | 'openOnEdge';
 }) {
   const [a, q, b] = model.lanes;
   const [e1, e2] = edges;
@@ -72,12 +75,12 @@ function EdgeButtons({
     <div className="flex flex-wrap justify-center gap-2">
       {e1 !== undefined && a !== undefined && q !== undefined ? (
         <Button onClick={() => onOpenEdge(e1.id)}>
-          {t('openEdge', { from: a.name, to: q.name })}
+          {t(labelKey, { from: a.name, to: q.name })}
         </Button>
       ) : null}
       {e2 !== undefined && q !== undefined && b !== undefined ? (
         <Button onClick={() => onOpenEdge(e2.id)}>
-          {t('openEdge', { from: q.name, to: b.name })}
+          {t(labelKey, { from: q.name, to: b.name })}
         </Button>
       ) : null}
     </div>
@@ -244,7 +247,13 @@ export function ContractList({
         <Notice view="inline" tone="warning">
           <div data-testid="contracts-chain-conflicts" className="flex flex-col gap-2">
             <span>{t('chainConflicts', { count: model.conflicts })}</span>
-            <EdgeButtons model={model} edges={edges} t={t} onOpenEdge={onOpenEdge} />
+            <EdgeButtons
+              model={model}
+              edges={edges}
+              t={t}
+              onOpenEdge={onOpenEdge}
+              labelKey="openOnEdge"
+            />
           </div>
         </Notice>
       ) : null}

@@ -12,7 +12,7 @@ import type { ContractsBlock } from '../../editor';
 import type { ProjectError } from '../../storage/projects';
 import { ensureContractsNamespace } from '../../i18n';
 import type { ContractFormKey } from '../../model';
-import { getEdgeType } from '../../model/registry';
+import { edgeArrow, getEdgeType } from '../../model/registry';
 import { Button } from '../../ui/components/button';
 import { Icon } from '../../ui/components/icon';
 import { IconButton } from '../../ui/components/icon-button';
@@ -113,7 +113,7 @@ export function ContractsScreen(props: ScreenProps): ReactElement {
 }
 
 function edgeLabel(edge: SliceEdge): string {
-  return `${edge.from.name} → ${edge.to.name} · ${getEdgeType(edge.type).label}`;
+  return `${edge.from.name} ${edgeArrow(edge.type)} ${edge.to.name} · ${getEdgeType(edge.type).label}`;
 }
 
 function LoadedScreen({

@@ -997,7 +997,8 @@ describe('SSD-802 S-15…S-17: повтор id контракта', () => {
     await user.click(screen.getByRole('button', { name: 'Rename' }));
     expect(contents(store, 'name')).toEqual([['Zed', 'Zed'], ['Zed']]);
     expect(contents(store, 'id')).toEqual([['m1', 'm1'], ['m2']]);
-    expect(screen.getByText(/used on 3 connections/)).toBeTruthy();
+    // было 3 (записи), стало 2 (связи e1 и e2): SSD-815, FR-5 - повтор id лежит на той же связи
+    expect(screen.getByText(/used on 2 connections/)).toBeTruthy();
     expect(conflict()).toBe(0);
     undo(store);
     expect(docOf(store)).toEqual(before);

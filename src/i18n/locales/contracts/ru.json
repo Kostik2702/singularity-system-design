@@ -229,13 +229,6 @@
     "label": "Фильтр",
     "empty": "Ничего не найдено"
   },
-  "dataOp": {
-    "read": "чтение",
-    "create": "создание",
-    "update": "обновление",
-    "upsert": "вставка или обновление",
-    "delete": "удаление"
-  },
   "responsibleEdit": "Отвечает {{node}} ({{role}})",
   "part": {
     "response": "Ответ {{n}}",
@@ -302,6 +295,7 @@
     "responsibility": "Ответственность",
     "initiator": "инициатор",
     "provider": "поставщик",
+    "storage": "хранилище",
     "opensConnection": "открывает соединение",
     "acceptsConnection": "принимает соединение",
     "sender": "отправитель",

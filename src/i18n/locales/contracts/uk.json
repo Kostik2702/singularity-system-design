@@ -229,13 +229,6 @@
     "label": "Фільтр",
     "empty": "Нічого не знайдено"
   },
-  "dataOp": {
-    "read": "читання",
-    "create": "створення",
-    "update": "оновлення",
-    "upsert": "вставлення або оновлення",
-    "delete": "видалення"
-  },
   "responsibleEdit": "Відповідає {{node}} ({{role}})",
   "part": {
     "response": "Відповідь {{n}}",
@@ -302,6 +295,7 @@
     "responsibility": "Відповідальність",
     "initiator": "ініціатор",
     "provider": "постачальник",
+    "storage": "сховище",
     "opensConnection": "відкриває з'єднання",
     "acceptsConnection": "приймає з'єднання",
     "sender": "відправник",

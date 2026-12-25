@@ -29,6 +29,7 @@ export function contractsMarkdownLabels(): ContractsMarkdownLabels {
     responsibility: t('export.responsibility'),
     initiator: t('export.initiator'),
     provider: t('export.provider'),
+    storage: t('export.storage'),
     opensConnection: t('export.opensConnection'),
     acceptsConnection: t('export.acceptsConnection'),
     sender: t('export.sender'),
