@@ -1,14 +1,15 @@
+import { SCHEMA_FORMAT_VERSION } from '../../model';
 import type { StorageAdapter } from '../adapter';
-import { readManifestOnDisk } from './manifest';
+import { parseProjectFile } from '../serialization';
 import { uniqueName } from './naming';
-import { attempt } from './result';
-import { SCHEMAS_DIR } from './schema-path';
-import type { Project } from './types';
+import { attempt, fail, ok, readParsed } from './result';
+import { MANIFEST_FILE, SCHEMAS_DIR } from './schema-path';
+import type { Project, ProjectResult } from './types';
 
 /**
- * The part of the contracts storage that `openProject`, `createSchema` and `deleteSchema` need: the naming of a
- * schema's contracts file and the sweep of the files of deleted schemas. It stays in the first load; reading
- * and writing a contracts file (`./contracts`) is loaded with the first entry into the contracts view (NFR-07).
+ * The part of the contracts storage that the writes of `project.json` and `openProject` need: the naming of the
+ * files of a schema, whose a file is, and the sweep of the files of deleted schemas. It stays in the first load;
+ * reading and writing a contracts file (`./contracts`) is loaded with the first entry into the contracts view (NFR-07).
  */
 
 export const SCHEMA_EXTENSION = '.json';
@@ -73,15 +74,36 @@ export const pathKey = (path: string): string => foldOnce(foldOnce(path));
 /**
  * The one rule "this path is held by a live schema" (3.2.2): the path is the file of one of `schemas` or the
  * contracts file of one of them (a schema file without `.json` and a file `X.json` share `X.contracts.json`).
- * Used by the deletion of a schema, the cleanup at open and the naming of a new schema.
+ * Used by the deletion of a schema, the cleanup at open, the naming of a file and the write of `project.json`.
  */
-function heldBySchema(schemas: readonly { file: string }[]): (path: string) => boolean {
+export function heldBySchema(schemas: readonly { file: string }[]): (path: string) => boolean {
   const held = new Set<string>();
   for (const entry of schemas) {
     held.add(pathKey(entry.file));
     held.add(pathKey(contractsFileOf(entry.file)));
   }
   return (path) => held.has(pathKey(path));
+}
+
+/**
+ * `base`, `base-2`, ... as long as no entry of `schemas` holds the name: not the schema file `schemas/<stem>.json`,
+ * not its contracts file (3.2.2). `taken` are the stems not to offer. Never ends: the caller stops at its choice.
+ */
+function* stemsNotHeld(
+  base: string,
+  schemas: readonly { file: string }[],
+  taken: readonly string[] = [],
+): Generator<string, never> {
+  const held = heldBySchema(schemas);
+  const names = new Set(schemas.map((entry) => pathKey(entry.file.split('/').pop() ?? '')));
+  const offered = new Set(taken.map((stem) => `${stem}${SCHEMA_EXTENSION}`.toLowerCase()));
+  for (;;) {
+    const stem = uniqueName(base, SCHEMA_EXTENSION, offered);
+    const file = `${stem}${SCHEMA_EXTENSION}`;
+    offered.add(file.toLowerCase());
+    const path = `${SCHEMAS_DIR}/${file}`;
+    if (!names.has(pathKey(file)) && !held(path) && !held(contractsFileOf(path))) yield stem;
+  }
 }
 
 /**
@@ -95,13 +117,14 @@ export function freeSchemaStem(
   schemas: readonly { file: string }[],
 ): string {
   const taken = new Set(onDisk.map((entry) => pathKey(entry.name)));
-  for (const entry of schemas) taken.add(pathKey(entry.file.split('/').pop() ?? ''));
-  const held = heldBySchema(schemas);
+  const stems = stemsNotHeld(base, schemas);
   for (;;) {
-    const stem = uniqueName(base, SCHEMA_EXTENSION, taken);
-    const contracts = `${stem}${CONTRACTS_SUFFIX}`;
-    if (!taken.has(pathKey(contracts)) && !held(`${SCHEMAS_DIR}/${contracts}`)) return stem;
-    taken.add(pathKey(`${stem}${SCHEMA_EXTENSION}`));
+    const stem = stems.next().value;
+    if (
+      !taken.has(pathKey(`${stem}${SCHEMA_EXTENSION}`)) &&
+      !taken.has(pathKey(`${stem}${CONTRACTS_SUFFIX}`))
+    )
+      return stem;
   }
 }
 
@@ -146,37 +169,183 @@ function sameFileAsLive(
   };
 }
 
-/** What a file says about its owner: `id` and `schemaId` of the top level of its JSON; `''` for one that is no string. */
+/**
+ * What a file says about its owner: `id` and `schemaId` of the top level of its JSON; `''` for one that is no string.
+ * `newer`: its `formatVersion` is one this build does not support yet.
+ */
 interface OwnerKeys {
   readonly id: string;
   readonly schemaId: string;
+  readonly newer: boolean;
 }
 
 /**
- * Whose the file at `path` is, by the keys of the top level of its JSON, whatever else it holds (a newer
- * `formatVersion`, broken `edges`, a BOM). A schema file names its owner in `id`, a contracts file in `schemaId`. Both
- * are `''` when the file does not say (not JSON, not an object; no schema has an empty id); `null` when it cannot be
- * read (a file that is gone too). Plain `JSON.parse`: the parsers of the two formats refuse files whose owner is plain
- * to see, and that of the contracts file is not part of the first load.
+ * Whose a file is, by the keys of the top level of its JSON, whatever else it holds (a newer `formatVersion`,
+ * broken `edges`, a BOM). A schema file names its owner in `id`, a contracts file in `schemaId`. Both are `''` when
+ * the file does not say (not JSON, not an object; no schema has an empty id). Plain `JSON.parse`: the parsers of the
+ * two formats refuse files whose owner is plain to see, and that of the contracts file is not part of the first load.
  */
-async function ownerKeysIn(adapter: StorageAdapter, path: string): Promise<OwnerKeys | null> {
-  let bytes: Uint8Array;
-  try {
-    bytes = await adapter.readBytes(path);
-  } catch {
-    return null;
-  }
+function keysOf(bytes: Uint8Array): OwnerKeys {
   const text = (value: unknown): string => (typeof value === 'string' ? value : '');
   try {
     const json = JSON.parse(new TextDecoder().decode(bytes)) as Record<string, unknown> | null;
-    return { id: text(json?.id), schemaId: text(json?.schemaId) };
+    const version = json?.formatVersion;
+    return {
+      id: text(json?.id),
+      schemaId: text(json?.schemaId),
+      newer: Number.isInteger(version) && (version as number) > SCHEMA_FORMAT_VERSION,
+    };
   } catch {
-    return { id: '', schemaId: '' };
+    return { id: '', schemaId: '', newer: false };
+  }
+}
+
+/** `keysOf` the file at `path`; `null` when it cannot be read (a file that is gone too). */
+async function ownerKeysIn(adapter: StorageAdapter, path: string): Promise<OwnerKeys | null> {
+  try {
+    return keysOf(await adapter.readBytes(path));
+  } catch {
+    return null;
   }
 }
 
 /** The key names an owner. U+FFFD stands for bytes that could not be decoded: such an id does not tell the owner. */
 const namesOwner = (key: string): boolean => key !== '' && !key.includes('\uFFFD');
+
+/**
+ * Whose the schema file is, asked by a write of the schema `schemaId` before it takes or touches the file: there is
+ * none (`absent`), the id inside is this one (`own`, or `newer` when the file is of a newer format), it is that of
+ * another schema (`foreign`, whether the project knows it or not), or the file does not say (`unknown`).
+ */
+export type SchemaOwner =
+  { kind: 'absent' | 'own' | 'newer' | 'unknown' } | { kind: 'foreign'; id: string };
+
+/** `SchemaOwner` of the bytes of a schema file that was read already. */
+export function schemaOwnerOf(bytes: Uint8Array, schemaId: string): SchemaOwner {
+  const { id, newer } = keysOf(bytes);
+  if (id === schemaId) return { kind: newer ? 'newer' : 'own' };
+  return namesOwner(id) ? { kind: 'foreign', id } : { kind: 'unknown' };
+}
+
+/** `SchemaOwner` of the file at `path`; any failure to read it, but for a file that is not there, is the error. */
+export async function schemaFileOwner(
+  adapter: StorageAdapter,
+  path: string,
+  schemaId: string,
+): Promise<ProjectResult<SchemaOwner>> {
+  const read = await attempt(path, () => adapter.readBytes(path));
+  if (read.ok) return ok(schemaOwnerOf(read.value, schemaId));
+  return read.error.code === 'not_found' ? ok({ kind: 'absent' }) : read;
+}
+
+/**
+ * Best effort: removes a file written before when it still says it is of the schema `schemaId` (`id` of a schema file,
+ * `schemaId` of a contracts file). `true` when that file may still lie there: it could not be read or removed. A file
+ * that is gone, at the read or at the removal, does not lie there (G-53).
+ */
+export async function removeIfOwnedBy(
+  adapter: StorageAdapter,
+  path: string,
+  key: 'id' | 'schemaId',
+  schemaId: string,
+): Promise<boolean> {
+  const read = await attempt(path, () => adapter.readBytes(path));
+  if (!read.ok) return read.error.code !== 'not_found';
+  if (keysOf(read.value)[key] !== schemaId) return false;
+  const removed = await attempt(path, () => adapter.remove(path));
+  return !removed.ok && removed.error.code !== 'not_found';
+}
+
+/**
+ * Whether the contracts file at `path` leaves the name of its schema file to `schemaId`: none, or that of this schema.
+ */
+async function contractsLeaveName(
+  adapter: StorageAdapter,
+  path: string,
+  schemaId: string,
+): Promise<boolean> {
+  const read = await attempt(path, () => adapter.readBytes(path));
+  if (!read.ok) return read.error.code === 'not_found';
+  return keysOf(read.value).schemaId === schemaId;
+}
+
+/** `schemaFileOwner` of a candidate for the file of the schema: a file of the schema in a newer format is refused. */
+async function ownerOfCandidate(
+  adapter: StorageAdapter,
+  dir: string,
+  file: string,
+  schemaId: string,
+): Promise<ProjectResult<SchemaOwner>> {
+  const path = adapter.join(dir, file);
+  const owner = await schemaFileOwner(adapter, path, schemaId);
+  if (owner.ok && owner.value.kind === 'newer') return fail({ code: 'newer_version', path });
+  return owner;
+}
+
+/** The stem a free name of `file` grows from: its file name without `.json`. */
+const stemOf = (file: string): string => (file.split('/').pop() ?? '').replace(/\.json$/i, '');
+
+/**
+ * The first free name in `schemas/` after `previous` (`x-2.json`, `x-3.json`, ...) for a schema that exists already:
+ * no entry of `schemas` holds it, and the file is the schema's own, or there is none and no contracts file of another
+ * next to it. A file whose owner is another or cannot be told takes the name. A read failure of a schema file is the
+ * error, and so is a file of this schema in a newer format: no further name is tried.
+ */
+export async function nextFreeFile(
+  adapter: StorageAdapter,
+  dir: string,
+  previous: string,
+  schemas: readonly { file: string }[],
+  schemaId: string,
+): Promise<ProjectResult<string>> {
+  const schemasDir = adapter.join(dir, SCHEMAS_DIR);
+  const listed = await attempt(schemasDir, () => adapter.list(schemasDir));
+  if (!listed.ok) return listed;
+  const onDisk = new Set(listed.value.map((entry) => pathKey(entry.name)));
+  const base = stemOf(previous);
+  const stems = stemsNotHeld(base, schemas, [base]);
+  for (;;) {
+    const stem = stems.next().value;
+    const file = `${SCHEMAS_DIR}/${stem}${SCHEMA_EXTENSION}`;
+    if (onDisk.has(pathKey(`${stem}${SCHEMA_EXTENSION}`))) {
+      const owner = await ownerOfCandidate(adapter, dir, file, schemaId);
+      if (!owner.ok) return owner;
+      if (owner.value.kind === 'own') return ok(file);
+    } else if (
+      !onDisk.has(pathKey(`${stem}${CONTRACTS_SUFFIX}`)) ||
+      (await contractsLeaveName(adapter, adapter.join(dir, contractsFileOf(file)), schemaId))
+    )
+      return ok(file);
+  }
+}
+
+/**
+ * The file of a schema whose entry is gone from `project.json`, or whose path was given to another: `previous` while
+ * it is free, else `nextFreeFile`. `schemas` are the other entries, of disk and of memory. `previous` is free when
+ * none of them holds that very path and the file is the schema's own, or there is none, no entry holds its contracts
+ * path and no contracts file of another lies next to it (G-54).
+ */
+export async function freeFileFor(
+  adapter: StorageAdapter,
+  dir: string,
+  previous: string,
+  schemas: readonly { file: string }[],
+  schemaId: string,
+): Promise<ProjectResult<string>> {
+  const owner = await ownerOfCandidate(adapter, dir, previous, schemaId);
+  if (!owner.ok) return owner;
+  const held = heldBySchema(schemas);
+  if (!held(previous)) {
+    if (owner.value.kind === 'own') return ok(previous);
+    if (
+      owner.value.kind === 'absent' &&
+      !held(contractsFileOf(previous)) &&
+      (await contractsLeaveName(adapter, adapter.join(dir, contractsFileOf(previous)), schemaId))
+    )
+      return ok(previous);
+  }
+  return nextFreeFile(adapter, dir, previous, schemas, schemaId);
+}
 
 /**
  * Whether `file`, one of the two files under the name of a deleted schema, stays; `other` is the second one, `liveIds`
@@ -288,8 +457,9 @@ export async function removeOrphanContracts(
   }
   if (dead.length === 0) return;
 
-  const onDisk = await readManifestOnDisk(adapter, project.dir);
-  if (!onDisk.ok || onDisk.value === null) return;
+  const manifest = adapter.join(project.dir, MANIFEST_FILE);
+  const onDisk = await readParsed(adapter, manifest, parseProjectFile);
+  if (!onDisk.ok) return;
   const now = liveIn(onDisk.value.schemas);
   for (const { name, path, owner } of dead) {
     if (now.name(name) || now.id(owner)) continue;

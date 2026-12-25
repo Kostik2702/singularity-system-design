@@ -3,8 +3,19 @@ import { fail, ok } from './result';
 import type { Project, ProjectResult } from './types';
 
 export const SCHEMAS_DIR = 'schemas';
+export const MANIFEST_FILE = 'project.json';
 
 type Located = { path: string; index: number };
+
+/** Whether a `file` of `project.json` names a file inside `schemas/`: no `..`, no `.`, no empty segment. */
+export function isSchemaPath(file: string): boolean {
+  const segments = file.split('/');
+  return (
+    segments.length > 1 &&
+    segments[0] === SCHEMAS_DIR &&
+    segments.every((segment) => segment !== '' && segment !== '.' && segment !== '..')
+  );
+}
 
 /** Where the schema file lives and where its entry is; the path is refused when it could leave `schemas/`. */
 export function locate(
@@ -16,10 +27,7 @@ export function locate(
   const entry = project.manifest.schemas[index];
   if (entry === undefined) return fail({ code: 'schema_not_found', path: project.dir, schemaId });
   const path = adapter.join(project.dir, entry.file);
-  const segments = entry.file.split('/');
-  const safe =
-    segments.length > 1 &&
-    segments[0] === SCHEMAS_DIR &&
-    segments.every((segment) => segment !== '' && segment !== '.' && segment !== '..');
-  return safe ? ok({ path, index }) : fail({ code: 'unsafe_path', path, schemaId });
+  return isSchemaPath(entry.file)
+    ? ok({ path, index })
+    : fail({ code: 'unsafe_path', path, schemaId });
 }

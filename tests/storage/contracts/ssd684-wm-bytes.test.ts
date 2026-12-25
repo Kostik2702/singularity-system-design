@@ -1,7 +1,7 @@
 // SSD-678/SSD-684: the bytes `writeManifest` leaves in project.json on 10 manifests, against an expected text written by
 // hand. The rule is docs/concept-and-poc-plan.md "Запись манифеста при внешних правках" and manifest.ts:13-18: the file on
-// disk is read; its entries whose id is not in memory (and is not `removedId`) are appended after ours, in disk order;
-// ours win for the same id; a missing file is not merged: the manifest from memory is written. A file that is there but
+// disk is read; its entries (but for `removedId`) are written as they lie, in disk order, also when memory has the same id
+// with other content (SSD-789, FR-9); a missing file is not merged: the manifest from memory is written. A file that is there but
 // cannot be read (empty, unparsable, invalid with a reserved id, of a newer format, unreadable) is never written over
 // (SSD-710, owner decision 20.12, variant A): `manifest_unreadable` with `reason` and `path`, the bytes stay as they were.
 // The text format is the canonical one of serialize.test.ts (CANONICAL_PROJECT): 2-space indent, known keys first,
@@ -60,7 +60,6 @@ interface Case {
   memory: ReturnType<typeof base>;
   removedId?: string;
   written: ReturnType<typeof e>[]; // the entries project.json holds after the write, in order
-  sameRef: boolean; // nothing merged: the project returned holds the very manifest passed in
 }
 
 const CASES: Case[] = [
@@ -70,7 +69,6 @@ const CASES: Case[] = [
     disk: text([A, B]),
     memory: base([A, B]),
     written: [A, B],
-    sameRef: true,
   },
   // two entries added on disk, in disk order after ours (the disk lists C before B)
   {
@@ -78,15 +76,13 @@ const CASES: Case[] = [
     disk: text([A, C, B]),
     memory: base([A]),
     written: [A, C, B],
-    sameRef: false,
   },
-  // the same id on disk with another file and name: ours wins; C is added
+  // the same id on disk with another file and name: the operation is not about it, the disk wins; C is added
   {
-    label: 'own entry differs on disk',
+    label: 'an entry of memory differs on disk',
     disk: text([A2, C]),
     memory: base([A]),
-    written: [A, C],
-    sameRef: false,
+    written: [A2, C],
   },
   // B is on disk but deleted by the caller: not brought back
   {
@@ -95,7 +91,6 @@ const CASES: Case[] = [
     memory: base([A, C]),
     removedId: 'sch_b',
     written: [A, C],
-    sameRef: true,
   },
   {
     label: 'removedId not on disk',
@@ -103,16 +98,14 @@ const CASES: Case[] = [
     memory: base([A]),
     removedId: 'sch_x',
     written: [A],
-    sameRef: true,
   },
-  { label: 'disk missing', disk: null, memory: base([A, B]), written: [A, B], sameRef: true },
+  { label: 'disk missing', disk: null, memory: base([A, B]), written: [A, B] },
   // a BOM at the start is accepted by the parser: the entry is merged and the BOM is not written back
   {
     label: 'disk with a BOM',
     disk: '﻿' + text([A, C]),
     memory: base([A]),
     written: [A, C],
-    sameRef: false,
   },
 ];
 
@@ -136,15 +129,16 @@ it('the helper writes the canonical text (control: one text spelt out literally)
 
 it.each(CASES.map((c) => [c.label, c] as const))(
   'writeManifest: %s',
-  async (_label, { disk, memory, removedId, written, sameRef }) => {
+  async (_label, { disk, memory, removedId, written }) => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'ssd684wm-'));
     try {
       if (disk !== null) await fs.writeFile(path.join(dir, 'project.json'), disk);
+      const passed = structuredClone(memory);
       const result = await writeManifest(new NodeFsAdapter(), dir, memory as never, removedId);
       expect(result.ok).toBe(true);
       if (!result.ok) return;
-      expect(result.value.manifest.schemas.map((s) => s.id)).toEqual(written.map((s) => s.id));
-      expect(result.value.manifest === memory).toBe(sameRef);
+      expect(result.value.manifest).toEqual(base(written));
+      expect(memory).toEqual(passed); // the manifest of the caller is not changed
       expect(await fs.readFile(path.join(dir, 'project.json'), 'utf8')).toBe(text(written));
     } finally {
       await fs.rm(dir, { recursive: true, force: true });

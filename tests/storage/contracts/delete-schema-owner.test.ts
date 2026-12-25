@@ -417,11 +417,16 @@ describe('S-8 a live schema is every one project.json has after the deletion', (
     const rest = Array.from({ length: 198 }, (_, i): Entry => [`sch_${i}`, `schemas/s${i}.json`]);
     return first ? [B, ...rest, A] : [A, ...rest, B];
   };
-  it.each<[string, Entry[], (w: World) => Promise<void>, string]>([
-    ['only project.json on disk has B', [A], (w) => w.writeEntries([A, B]), 'schemas/b.json'],
-    ['only the project in memory has B', [A, B], (w) => w.writeEntries([A]), 'schemas/b.json'],
-    ['project.json is gone', [A, B], (w) => w.st.inner.remove(w.manifest), 'schemas/b.json'],
+  const B_FILES = [AJ, 'b.json', 'b.contracts.json'];
+  // `entryB`: what project.json has for B afterwards; `left`: the files that stay
+  type Row = [string, Entry[], (w: World) => Promise<void>, Entry | null, string[]];
+  it.each<Row>([
+    ['only project.json on disk has B', [A], (w) => w.writeEntries([A, B]), B, B_FILES],
+    // SSD-789 (FR-8): in b.json there is the id of A, so the lost entry of B is not written; the window still has B
+    ['only the project in memory has B', [A, B], (w) => w.writeEntries([A]), null, B_FILES],
+    ['project.json is gone', [A, B], (w) => w.st.inner.remove(w.manifest), B, B_FILES],
     [
+      // SSD-789 (FR-9): the files to remove are those of the path on disk, where each file is with its own schema
       'the paths are swapped in project.json, not in memory',
       [A, B],
       (w) =>
@@ -429,19 +434,21 @@ describe('S-8 a live schema is every one project.json has after the deletion', (
           [A[0], B[1]],
           [B[0], A[1]],
         ]),
-      'schemas/b.json',
+      ['sch_b', 'schemas/a.json'],
+      [AJ, AC, 'b.contracts.json'],
     ],
-    ['200 schemas, B is the first', many(true), async () => {}, 'schemas/b.json'],
-    ['200 schemas, B is the last', many(false), async () => {}, 'schemas/b.json'],
-  ])('%s', async (_label, inMemory, onDisk, fileOfB) => {
+    ['200 schemas, B is the first', many(true), async () => {}, B, B_FILES],
+    ['200 schemas, B is the last', many(false), async () => {}, B, B_FILES],
+  ])('%s', async (_label, inMemory, onDisk, entryB, left) => {
     const w = await world('memory', inMemory, SWAPPED);
     const project = await w.inMemory();
     await onDisk(w);
-    await w.drop('sch_a', project);
+    const done = await w.drop('sch_a', project);
     const entries = await w.entries();
-    expect(entries.filter(([id]) => id === 'sch_b')).toEqual([['sch_b', fileOfB]]);
-    expect(entries).toHaveLength(inMemory.length === 1 ? 1 : inMemory.length - 1);
-    await w.expectOnly(pick(SWAPPED, [AJ, 'b.json', 'b.contracts.json']));
+    expect(entries.filter(([id]) => id === 'sch_b')).toEqual(entryB === null ? [] : [entryB]);
+    expect(done.manifest.schemas.map((e) => e.id)).toContain('sch_b');
+    expect(entries).toHaveLength(entryB === null ? 0 : Math.max(inMemory.length - 1, 1));
+    await w.expectOnly(pick(SWAPPED, left));
   });
 });
 

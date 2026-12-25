@@ -1,10 +1,17 @@
 import type { ProjectFile } from '../../model';
 import type { StorageAdapter } from '../adapter';
 import { parseProjectFile, serializeProject } from '../serialization';
+import {
+  contractsFileOf,
+  heldBySchema,
+  nextFreeFile,
+  pathKey,
+  removeIfOwnedBy,
+  schemaFileOwner,
+} from './contracts-sweep';
 import { attempt, fail, ok, readParsed } from './result';
+import { MANIFEST_FILE, isSchemaPath } from './schema-path';
 import type { ClockOptions, Project, ProjectResult } from './types';
-
-const MANIFEST_FILE = 'project.json';
 
 export function manifestPath(adapter: StorageAdapter, dir: string): string {
   return adapter.join(dir, MANIFEST_FILE);
@@ -30,41 +37,248 @@ export async function readManifestOnDisk(
   return read;
 }
 
+type Entry = ProjectFile['schemas'][number];
+
 /**
- * `manifest` with the schema entries another writer added to `project.json` since this copy was read: those of `disk`
- * whose id is not in `manifest` are appended after ours, in disk order. Our own entries win over the disk's for the
- * same id. `removedId` is the entry the caller deletes, so the merge does not bring it back. Without `disk` (no file)
- * or with nothing to add, `manifest` itself is returned.
+ * Told the `file` an operation wrote to when `project.json` by now names another for its entry, or has lost the entry
+ * it had at the first read together with the file: the refusal of its write (FR-19).
+ */
+export type Moved = (wrote: string) => ProjectResult<never>;
+
+/** What the operation that writes `project.json` did to the copy of the project it was given. */
+export interface ManifestChange {
+  /**
+   * The entry the operation works with. While `project.json` has it, its `file` and the fields `sets` does not name
+   * come from the disk. An entry that is new or gone from the disk is written as `manifest` has it, unless `moved`
+   * says otherwise.
+   */
+  own?: {
+    id: string;
+    sets?: readonly ('name' | 'updatedAt')[];
+    /**
+     * The operation writes the schema file alone, one that exists: its path is taken only when another entry holds
+     * that very path, whoever holds its contracts path (G-54).
+     */
+    fileAlone?: true;
+  } & (
+    | { moved?: undefined; seen?: undefined }
+    | {
+        /**
+         * The `project.json` just read names another `file` for this entry than the copy does; or it has lost the
+         * entry that `seen` says it had, its path is not given to another (that is `onTaken`) and its file is gone or
+         * another's. Nothing is written.
+         */
+        moved: Moved;
+        /**
+         * The first read of `project.json` in this run of the operation had the entry: only then is the file of an
+         * entry lost since looked at (G-57).
+         */
+        seen: boolean;
+      }
+  );
+  /** Told the `file` of the deleted entry as `project.json` has it, before the write. */
+  onRemoved?: (file: string) => void;
+  /**
+   * The `project.json` just read (`disk`) gives the file of the own entry to another schema: the new file for that
+   * entry, or the refusal of the write (FR-16).
+   */
+  onTaken?: (disk: ProjectFile) => Promise<ProjectResult<string>>;
+}
+
+/**
+ * What the file of an entry that is gone from `project.json` says about it: `back` - it is written again (its own id
+ * inside, or none can be told, or the file cannot be read), `gone` - there is no file, `foreign` - another's.
+ */
+async function missingEntry(
+  adapter: StorageAdapter,
+  dir: string,
+  entry: Entry,
+): Promise<'back' | 'gone' | 'foreign'> {
+  // nothing outside schemas/ is ever read
+  if (!isSchemaPath(entry.file)) return 'back';
+  const owner = await schemaFileOwner(adapter, adapter.join(dir, entry.file), entry.id);
+  if (!owner.ok) return 'back';
+  if (owner.value.kind === 'absent') return 'gone';
+  return owner.value.kind === 'foreign' ? 'foreign' : 'back';
+}
+
+/**
+ * The entries of `manifest`, the copy of the caller, and of `disk`, `project.json` as it lies now, as one list. The
+ * order and the content are those of the disk; the fields `own` names are taken from the copy for that entry. After
+ * them come the entries the disk does not have, in the order of `manifest`. `removedId` is the entry the caller
+ * deletes, so it is not brought back. Without `disk` (no file) `manifest` itself is returned.
  */
 export function mergeDiskEntries(
   manifest: ProjectFile,
   disk: ProjectFile | null,
   removedId?: string,
+  own?: ManifestChange['own'],
 ): ProjectFile {
   if (disk === null) return manifest;
-  const known = new Set(manifest.schemas.map((entry) => entry.id));
-  const added = disk.schemas.filter((entry) => !known.has(entry.id) && entry.id !== removedId);
-  return added.length > 0 ? { ...manifest, schemas: [...manifest.schemas, ...added] } : manifest;
+  const mine = manifest.schemas.find((entry) => entry.id === own?.id);
+  const fromDisk = disk.schemas
+    .filter((entry) => entry.id !== removedId)
+    .map((entry) => {
+      if (mine === undefined || entry.id !== mine.id) return entry;
+      return { ...entry, ...Object.fromEntries((own?.sets ?? []).map((key) => [key, mine[key]])) };
+    });
+  const known = new Set(fromDisk.map((entry) => entry.id));
+  const missing = manifest.schemas.filter(
+    (entry) => !known.has(entry.id) && entry.id !== removedId,
+  );
+  return { ...manifest, schemas: [...fromDisk, ...missing] };
 }
 
 /**
- * Writes `project.json`, keeping the schema entries another writer added since this copy was read (`mergeDiskEntries`).
- * A `project.json` that cannot be read or parsed is not overwritten: `manifest_unreadable`, nothing written. A missing
- * one is written. The project returned holds what was written. Between the re-read and the write another writer can
- * still get in; that window is not closed here.
+ * `written` (what goes to `project.json`) and `kept` (the manifest the caller goes on with): the list of
+ * `mergeDiskEntries`, where each entry the disk does not have is judged by its own file (`missingEntry`), and one
+ * whose path the disk gives to another schema is not written. An entry that is not written stays in `kept`; when its
+ * file is another's, under a free name, so it never shares a file with another entry. The own entry is judged before
+ * all that. Another `file` on the disk is `own.moved` (FR-19). Gone from the disk: with its path given to another it
+ * is `onTaken` (FR-16); else, when the first read saw it and its file is gone or another's by now, `own.moved` again;
+ * else it is written.
+ */
+async function merge(
+  adapter: StorageAdapter,
+  dir: string,
+  manifest: ProjectFile,
+  disk: ProjectFile,
+  removedId: string | undefined,
+  { own, onTaken }: ManifestChange,
+): Promise<ProjectResult<{ written: ProjectFile; kept: ProjectFile }>> {
+  const others = disk.schemas.filter((entry) => entry.id !== removedId);
+  const copy = manifest.schemas.find((entry) => entry.id === own?.id);
+  const theirs = others.find((entry) => entry.id === own?.id);
+  if (own?.moved && copy && theirs && theirs.file !== copy.file) return own.moved(copy.file);
+  const all = mergeDiskEntries(manifest, disk, removedId, own).schemas;
+  const fromDisk = all.slice(0, others.length);
+  const missing = all.slice(others.length);
+
+  const held = heldBySchema(others);
+  // for a file that is not there yet, or a write that goes beyond it, the contracts path counts too
+  const contractsHeld = (file: string): boolean => held(contractsFileOf(file));
+  // the files of the missing entries that are written: no second entry gets one
+  const claimed = new Set<string>();
+  let mine = missing.find((entry) => entry.id === own?.id);
+  if (mine !== undefined) {
+    if (onTaken && (held(mine.file) || (!own?.fileAlone && contractsHeld(mine.file)))) {
+      const file = await onTaken(disk);
+      if (!file.ok) return file;
+      mine = { ...mine, file: file.value };
+    } else if (own?.moved && own.seen && (await missingEntry(adapter, dir, mine)) !== 'back') {
+      // lost since the first read, and the file the operation wrote with it: no entry comes back without it (G-57)
+      return own.moved(mine.file);
+    }
+    claimed.add(mine.file);
+  }
+
+  const written = [...fromDisk];
+  const kept = [...fromDisk];
+  // every name in use: a free name for an entry that stays in memory is none of these
+  const named: { file: string }[] = [...disk.schemas, ...manifest.schemas];
+  if (mine !== undefined) named.push(mine);
+  for (const entry of missing) {
+    if (mine !== undefined && entry.id === mine.id) {
+      written.push(mine);
+      kept.push(mine);
+      continue;
+    }
+    let state =
+      held(entry.file) || claimed.has(entry.file)
+        ? 'foreign'
+        : await missingEntry(adapter, dir, entry);
+    if (state === 'gone' && contractsHeld(entry.file)) state = 'foreign';
+    if (state === 'back') {
+      claimed.add(entry.file);
+      written.push(entry);
+    }
+    if (state !== 'foreign') {
+      kept.push(entry);
+      continue;
+    }
+    // no name could be looked for: the entry keeps its own in memory, it is not written either way
+    const free = await nextFreeFile(adapter, dir, entry.file, named, entry.id);
+    const moved = free.ok ? { ...entry, file: free.value } : entry;
+    named.push(moved);
+    kept.push(moved);
+  }
+  return ok({
+    written: { ...manifest, schemas: written },
+    kept: { ...manifest, schemas: kept },
+  });
+}
+
+/**
+ * Writes `project.json` from `manifest`, the copy of the caller with its change made (`removedId`, `change`), and the
+ * file as it lies on disk (`merge`): no write leaves two entries with one file. A `project.json` that cannot be read
+ * or parsed is not overwritten: `manifest_unreadable`, nothing written. A missing one is written from `manifest`
+ * alone. The project returned holds what was written and the entries that stay in memory only. Between the re-read
+ * and the write another writer can still get in; that window is not closed here.
  */
 export async function writeManifest(
   adapter: StorageAdapter,
   dir: string,
   manifest: ProjectFile,
   removedId?: string,
+  change: ManifestChange = {},
 ): Promise<ProjectResult<Project>> {
   const path = manifestPath(adapter, dir);
   const onDisk = await readManifestOnDisk(adapter, dir);
   if (!onDisk.ok) return onDisk;
-  const merged = mergeDiskEntries(manifest, onDisk.value, removedId);
-  const written = await attempt(path, () => adapter.writeText(path, serializeProject(merged)));
-  return written.ok ? ok({ dir, manifest: merged }) : written;
+  let next = { written: manifest, kept: manifest };
+  if (onDisk.value !== null) {
+    const removed = onDisk.value.schemas.find((entry) => entry.id === removedId);
+    if (removed !== undefined) {
+      // the files of this entry are removed next: its path passes the check of `locate`
+      if (!isSchemaPath(removed.file))
+        return fail({
+          code: 'unsafe_path',
+          path: adapter.join(dir, removed.file),
+          schemaId: removed.id,
+        });
+      change.onRemoved?.(removed.file);
+    }
+    const merged = await merge(adapter, dir, manifest, onDisk.value, removedId, change);
+    if (!merged.ok) return merged;
+    next = merged.value;
+  }
+  const text = serializeProject(next.written);
+  const written = await attempt(path, () => adapter.writeText(path, text));
+  return written.ok ? ok({ dir, manifest: next.kept }) : written;
+}
+
+/**
+ * FR-19: runs an operation on the schema `schemaId`; `run` hands `moved` to `writeManifest`. When `project.json` names
+ * another file for the schema than the one written, or has lost, with that file, the entry that the first read of the
+ * run had, the operation is run once more from the start, and a second such answer is `io` on `project.json`. Only
+ * after that run succeeds (`done` gives its project) is the file left behind removed, if it still is of this schema
+ * (`key`) and is not the new one in another case. `first`: the run repeated.
+ */
+export async function repeatIfMoved<R>(
+  adapter: StorageAdapter,
+  dir: string,
+  key: 'id' | 'schemaId',
+  schemaId: string,
+  run: (moved: Moved) => Promise<R>,
+  done: (result: R) => Project | null,
+): Promise<{ result: R; first?: R }> {
+  const left: { file?: string } = {};
+  const refuse = () => fail({ code: 'io', path: manifestPath(adapter, dir) });
+  const first = await run((wrote) => {
+    left.file = wrote;
+    return refuse();
+  });
+  if (left.file === undefined) return { result: first };
+  const result = await run(refuse);
+  const project = done(result);
+  if (project !== null) {
+    const fileOf = key === 'id' ? (file: string) => file : contractsFileOf;
+    const old = fileOf(left.file);
+    const now = fileOf(project.manifest.schemas.find((entry) => entry.id === schemaId)!.file);
+    if (pathKey(old) !== pathKey(now))
+      await removeIfOwnedBy(adapter, adapter.join(dir, old), key, schemaId);
+  }
+  return { result, first };
 }
 
 export async function readProject(

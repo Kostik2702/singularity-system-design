@@ -1,0 +1,262 @@
+// @vitest-environment node
+// SSD-789, part 1 (tester): another writer gets in between the two reads of project.json of one operation.
+// Scenarios S-24, S-40, S-41, S-42 of the ticket, then what the ticket leaves open: the entry of X was corrected or came
+// back in between, project.json is gone or broken by the second read.
+import { describe, expect, it } from 'vitest';
+import {
+  A,
+  OF_Y,
+  X,
+  Z,
+  contractsOf,
+  markOf,
+  memoryWorld,
+  ok,
+  schemaOf,
+  text,
+  without,
+} from './support';
+import type { Window, World } from './support';
+
+const XC = 'schemas/x.contracts.json';
+const TWO = 'schemas/x-2.json';
+type When = 'before the write' | 'after the write';
+const WHEN: When[] = ['before the write', 'after the write'];
+
+/** Runs `act` inside the next operation of the window, once project.json was read: right before or after its write of `file`. */
+function during(one: Window, when: When, file: string, act: () => Promise<unknown>): () => boolean {
+  let fired = false;
+  const run = async (): Promise<void> => {
+    await act();
+    fired = true;
+  };
+  if (when === 'before the write') one.st.before('writeText', file, 1, run);
+  else one.st.before('readText', 'project.json', 2, run);
+  return () => fired;
+}
+/** Window 2 deletes X and makes Y, which takes x.json; Y has contracts. Everything through the application. */
+async function takeOver(w: World, box: { y: string; two?: Window; manifest: string }) {
+  const two = await w.open();
+  ok(await two.drop(X.id));
+  box.y = ok(await two.create('x')).schema.id;
+  box.two = two;
+  box.manifest = await w.get('project.json');
+}
+const boxOf = (): { y: string; two?: Window; manifest: string } => ({ y: '', manifest: '' });
+async function yIsWritable(w: World, box: { y: string; two?: Window }) {
+  ok(await box.two!.save(box.y, 'of Y'));
+  expect(await w.fileOf(box.y)).toBe(X.file);
+  expect(markOf(JSON.parse(await w.get(X.file)))).toBe('of Y');
+  expect(await w.markIn(box.y)).toBe('of Y');
+}
+
+it.each(['W', 'Y'])(
+  'S-24 two windows create a schema of one name at once, the id of %s is in x.json',
+  async (inside) => {
+    const w = await memoryWorld([Z]);
+    const one = await w.open();
+    const y = 'sch_y';
+    const fired = during(one, 'after the write', X.file, async () => {
+      expect(await w.has(X.file)).toBe(true);
+      if (inside === 'Y') await w.put(X.file, text(schemaOf(y, 'x')));
+      await w.edit((all) => [...all, { id: y, file: X.file, name: 'x' }]);
+    });
+
+    const made = ok(await one.create('x'));
+
+    expect(fired()).toBe(true);
+    expect(await w.places()).toEqual([
+      [Z.id, Z.file],
+      [y, X.file],
+      [made.schema.id, TWO],
+    ]);
+    expect(await w.has(X.file)).toBe(inside === 'Y');
+    if (inside === 'Y') expect(JSON.parse(await w.get(X.file)).id).toBe(y);
+    const two = await w.open();
+    ok(await two.save(y, 'of Y'));
+    await w.healthy();
+    expect(await w.markIn(y)).toBe('of Y');
+    expect(JSON.parse(await w.get(TWO)).id).toBe(made.schema.id);
+  },
+);
+
+it.each(WHEN)('S-40 the path of X is taken %s of a save: X moves to a free name', async (when) => {
+  const w = await memoryWorld();
+  const one = await w.open();
+  const box = boxOf();
+  const fired = during(one, when, X.file, () => takeOver(w, box));
+
+  ok(await one.save(X.id, 'edit'));
+
+  expect(fired()).toBe(true);
+  expect(new Map(await w.places())).toEqual(
+    new Map([
+      [Z.id, Z.file],
+      [box.y, X.file],
+      [X.id, TWO],
+    ]),
+  );
+  expect(await w.has(X.file)).toBe(when === 'after the write');
+  if (when === 'after the write') expect(JSON.parse(await w.get(X.file)).id).toBe(box.y);
+  expect(markOf(JSON.parse(await w.get(TWO)))).toBe('edit');
+  await yIsWritable(w, box);
+  await w.healthy();
+  expect(await w.markIn(X.id)).toBe('edit');
+});
+
+it.each(WHEN)('S-41 the path of X is taken %s of a rename: refused', async (when) => {
+  const w = await memoryWorld();
+  const one = await w.open();
+  const box = boxOf();
+  const fired = during(one, when, X.file, () => takeOver(w, box));
+
+  expect(await one.rename(X.id, 'Brand new')).toMatchObject({
+    ok: false,
+    error: { code: 'schema_not_found' },
+  });
+
+  expect(fired()).toBe(true);
+  expect(await w.get('project.json')).toBe(box.manifest);
+  expect(await w.has(X.file)).toBe(when === 'after the write');
+  if (when === 'after the write') expect(JSON.parse(await w.get(X.file)).id).toBe(box.y);
+  expect(Object.values(await w.snap()).filter((c) => c.includes('Brand new'))).toEqual([]);
+  expect(await w.has(TWO)).toBe(false);
+  await yIsWritable(w, box);
+  await w.healthy();
+});
+
+describe('S-42 the path of X is taken in the middle of a write of its contracts', () => {
+  const acts: [string, (one: Window) => Promise<unknown>][] = [
+    ['written', (one) => one.contracts(X.id, '/edit')],
+    ['started over', (one) => one.startOver(X.id)],
+  ];
+  it.each(acts.flatMap(([name, act]) => WHEN.map((when) => [name, when, act] as const)))(
+    'the contracts are %s, %s of the file: refused, written false, no file next to Y',
+    async (name, when, act) => {
+      const w = await memoryWorld();
+      const previous = await w.get(XC);
+      const one = await w.open();
+      const box = boxOf();
+      const fired = during(one, when, XC, () => takeOver(w, box));
+
+      const r = (await act(one)) as { aside: string | null };
+
+      expect(fired()).toBe(true);
+      expect(r).toMatchObject({ ok: false, error: { code: 'contracts_path_conflict' } });
+      expect(await w.get('project.json')).toBe(box.manifest);
+      expect(JSON.parse(await w.get(X.file)).id).toBe(box.y);
+      expect(await w.has(XC)).toBe(false);
+      if (name === 'written') expect(r.aside).toBeNull();
+      else expect(await w.inner.readText(r.aside!)).toBe(previous);
+      // nothing of the write lies on disk: `written: true` would lock the screen after a reversal (G-49)
+      expect(r).toMatchObject({ written: false });
+      await w.healthy();
+    },
+  );
+
+  it('the file that was written cannot be removed: written true', async () => {
+    const w = await memoryWorld();
+    const one = await w.open();
+    during(one, 'before the write', XC, () => takeOver(w, boxOf()));
+    one.st.break('remove', XC);
+    expect(await one.contracts(X.id, '/edit')).toMatchObject({
+      ok: false,
+      error: { code: 'contracts_path_conflict' },
+      written: true,
+    });
+    expect(await w.has(XC)).toBe(true);
+  });
+});
+
+describe('beyond the ticket: the other writer changes the entry of X itself', () => {
+  const MOVED = 'schemas/moved.json';
+  const correct = async (w: World): Promise<void> => {
+    if (await w.has(X.file)) await w.move(X.file, MOVED);
+    if (await w.has(XC)) await w.move(XC, 'schemas/moved.contracts.json');
+    await w.edit((all) => all.map((e) => (e.id === X.id ? { ...e, file: MOVED } : e)));
+  };
+
+  it.each(WHEN)('its path was corrected %s of a save: the edit is in the project', async (when) => {
+    const w = await memoryWorld();
+    const one = await w.open();
+    const fired = during(one, when, X.file, () => correct(w));
+    const r = await one.save(X.id, 'edit');
+    expect(fired()).toBe(true);
+    expect(await w.fileOf(X.id)).toBe(MOVED);
+    ok(r);
+    expect(await w.markIn(X.id)).toBe('edit');
+  });
+
+  it.each(WHEN)('its path was corrected %s of a rename: one name in both files', async (when) => {
+    const w = await memoryWorld();
+    const one = await w.open();
+    during(one, when, X.file, () => correct(w));
+    const r = await one.rename(X.id, 'New');
+    const entry = (await w.entries()).find((e) => e.id === X.id)!;
+    expect(entry.file).toBe(MOVED);
+    ok(r);
+    expect([entry.name, JSON.parse(await w.get(MOVED)).name]).toEqual(['New', 'New']);
+  });
+
+  it.each(WHEN)(
+    'its path was corrected %s of a contracts write: they are read back',
+    async (when) => {
+      const w = await memoryWorld();
+      const one = await w.open();
+      during(one, when, XC, () => correct(w));
+      ok(await one.contracts(X.id, '/edit'));
+      expect(ok(await (await w.open()).loadContracts(X.id))).toEqual({
+        kind: 'ours',
+        doc: contractsOf(X.id, '/edit'),
+      });
+    },
+  );
+
+  it.each<[string, (w: World) => Promise<void>]>([
+    ['gone', (w) => w.remove('project.json')],
+    ['not JSON', (w) => w.put('project.json', '{oops')],
+  ])('project.json is %s by the second read of a save', async (label, spoil) => {
+    const w = await memoryWorld();
+    const one = await w.open();
+    during(one, 'after the write', X.file, () => spoil(w));
+    const r = await one.save(X.id, 'edit');
+    expect(markOf(JSON.parse(await w.get(X.file)))).toBe('edit');
+    if (label === 'gone') {
+      expect(r.ok).toBe(true);
+      expect(await w.places()).toEqual([
+        [X.id, X.file],
+        [Z.id, Z.file],
+      ]);
+    } else {
+      expect(r).toMatchObject({
+        ok: false,
+        error: { code: 'manifest_unreadable', reason: 'corrupt', schemaWritten: true },
+      });
+      expect(await w.get('project.json')).toBe('{oops');
+    }
+  });
+
+  it.each(['gone', 'not JSON'])(
+    'project.json is %s by the second read of a save under a free name',
+    async (label) => {
+      const w = await memoryWorld();
+      const one = await w.open();
+      const box = boxOf();
+      await takeOver(w, box);
+      const files = await w.snap();
+      during(one, 'after the write', TWO, () =>
+        label === 'gone' ? w.remove('project.json') : w.put('project.json', '{oops'),
+      );
+      const r = await one.save(X.id, 'edit');
+      expect(r.ok).toBe(label === 'gone');
+      expect(markOf(JSON.parse(await w.get(TWO)))).toBe('edit');
+      expect(without(await w.snap(), TWO, 'project.json')).toEqual(without(files, 'project.json'));
+      if (label === 'gone') await w.healthy();
+    },
+  );
+});
+
+it('control: OF_Y and A name the files the scripts watch', () => {
+  expect(OF_Y).toEqual([X.file, XC]);
+  expect(A.file).not.toBe(X.file);
+});

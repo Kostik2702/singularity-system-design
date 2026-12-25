@@ -2,19 +2,30 @@ import { ID_PREFIX, PROJECT_FORMAT_VERSION, emptySchema, newId } from '../../mod
 import type { SchemaFile } from '../../model';
 import type { StorageAdapter } from '../adapter';
 import { parseSchemaFile, serializeSchema } from '../serialization';
-import { freeSchemaStem, removeFilesOfDeleted, removeOrphanContracts } from './contracts-sweep';
+import {
+  freeFileFor,
+  freeSchemaStem,
+  heldBySchema,
+  removeFilesOfDeleted,
+  removeIfOwnedBy,
+  removeOrphanContracts,
+  schemaFileOwner,
+  schemaOwnerOf,
+} from './contracts-sweep';
 import { removeLeftoverTempFiles } from './leftovers';
 import {
   manifestPath,
   readManifestOnDisk,
   readProject,
+  repeatIfMoved,
   timestamp,
   touched,
   writeManifest,
 } from './manifest';
+import type { Moved } from './manifest';
 import { cleanName, lowerNames, slugify, uniqueName } from './naming';
 import { attempt, fail, fromFormat, invalidName, ok, readParsed } from './result';
-import { SCHEMAS_DIR, locate } from './schema-path';
+import { SCHEMAS_DIR, isSchemaPath, locate } from './schema-path';
 import type { ClockOptions, Project, ProjectListing, ProjectResult } from './types';
 import { enqueueWrite, writesInProgress } from './write-queue';
 
@@ -180,9 +191,34 @@ export async function loadSchema(
 }
 
 /**
+ * An operation on the file of the schema `schemaId`, in the write queue of the project, run once more when the file
+ * `project.json` names for it changes under it, or the entry goes with that file (`repeatIfMoved`).
+ */
+const onSchemaFile = (
+  adapter: StorageAdapter,
+  dir: string,
+  schemaId: string,
+  run: (moved: Moved) => Promise<ProjectResult<Project>>,
+): Promise<ProjectResult<Project>> =>
+  enqueueWrite(adapter, dir, async () => {
+    const done = (result: ProjectResult<Project>) => (result.ok ? result.value : null);
+    return (await repeatIfMoved(adapter, dir, 'id', schemaId, run, done)).result;
+  });
+
+/** Writes the text of a schema into `path`. */
+const writeSchema = (
+  adapter: StorageAdapter,
+  path: string,
+  schema: SchemaFile,
+): Promise<ProjectResult<void>> =>
+  attempt(path, () => adapter.writeText(path, serializeSchema(schema)));
+
+/**
  * Adds an empty schema (kind `architecture`) at the end of the project's list. The schema file is written
  * first and `project.json` second, so a failure in between leaves an unreferenced file, never a dangling entry.
  * A `project.json` that cannot be read is refused before the first write (`manifest_unreadable`): nothing is created.
+ * The name of the file is none that the project in memory or the one on disk gives to a schema. When `project.json`
+ * has given it away by the time of its own write, the file moves to the next free name.
  */
 export function createSchema(
   adapter: StorageAdapter,
@@ -210,9 +246,14 @@ export function createSchema(
     });
     if (!onDisk.ok) return onDisk;
 
-    // a new schema takes no name whose contracts file is held by another schema or lies on disk (3.2.2)
-    const stem = freeSchemaStem(slugify(title, 'schema'), onDisk.value, project.manifest.schemas);
-    const file = `${SCHEMAS_DIR}/${stem}${SCHEMA_EXTENSION}`;
+    // a new schema takes no name whose contracts file is held by another schema or lies on disk (3.2.2), and none
+    // that an entry of another window holds, whether its file is there or not
+    const base = slugify(title, 'schema');
+    const freeFile = (names: readonly { name: string }[], disk: Project['manifest'] | null) => {
+      const schemas = [...project.manifest.schemas, ...(disk?.schemas ?? [])];
+      return `${SCHEMAS_DIR}/${freeSchemaStem(base, names, schemas)}${SCHEMA_EXTENSION}`;
+    };
+    const file = freeFile(onDisk.value, readable.value);
 
     const usedIds = new Set(project.manifest.schemas.map((entry) => entry.id));
     let id = newId(ID_PREFIX.schema);
@@ -220,9 +261,7 @@ export function createSchema(
     const schema = emptySchema({ id, name: title, kind: NEW_SCHEMA_KIND });
 
     const filePath = adapter.join(project.dir, file);
-    const written = await attempt(filePath, () =>
-      adapter.writeText(filePath, serializeSchema(schema)),
-    );
+    const written = await writeSchema(adapter, filePath, schema);
     if (!written.ok) return written;
 
     const now = timestamp(options);
@@ -231,18 +270,36 @@ export function createSchema(
       { schemas: [...project.manifest.schemas, { id, file, name: title, updatedAt: now }] },
       now,
     );
-    const saved = await writeManifest(adapter, project.dir, next);
+    const saved = await writeManifest(adapter, project.dir, next, undefined, {
+      own: { id },
+      onTaken: async (disk) => {
+        const now = await attempt(schemasDir, () => adapter.list(schemasDir));
+        if (!now.ok) return now;
+        const other = freeFile(now.value, disk);
+        const moved = await writeSchema(adapter, adapter.join(project.dir, other), schema);
+        if (!moved.ok) return moved;
+        await removeIfOwnedBy(adapter, filePath, 'id', id);
+        return ok(other);
+      },
+    });
     return saved.ok ? ok({ project: saved.value, schema }) : saved;
   });
 }
 
 /**
  * Changes the name in the schema file and in `project.json`; the file name stays. Same write order as `createSchema`.
+ * The file is the one `project.json` names now. A schema whose entry is gone from it is renamed, and its entry comes
+ * back, only when its file is still its own and no other schema holds the path (`schema_not_found` otherwise).
  * A `project.json` that cannot be read is refused before the first write (`manifest_unreadable`): nothing is written.
  * A missing one is not refused: the write brings it back. When the `project.json` write fails (the file may also break
  * after that check), the schema file is put back to the exact bytes it had before (best effort) and the original
  * `project.json` error is returned, so the two names still agree; if the rollback fails too, the original error is
- * still the one returned.
+ * still the one returned. The bytes go back only into a file that holds the id of this schema at that moment, in a
+ * format this build writes: one of another, of a newer format, one that does not say, cannot be read or is gone stays
+ * as it is (FR-21). When the path is given to another schema between the two reads of `project.json`, the file is
+ * removed if it still is of this schema and left alone otherwise. When the second read names another file for this
+ * schema than the one written, or has lost the entry the first read had together with its file, the rename is repeated
+ * from the start, after the same rollback (FR-19).
  */
 export function renameSchema(
   adapter: StorageAdapter,
@@ -251,36 +308,75 @@ export function renameSchema(
   name: string,
   options?: ClockOptions,
 ): Promise<ProjectResult<Project>> {
-  return enqueueWrite(adapter, project.dir, async () => {
+  const rename = async (moved: Moved): Promise<ProjectResult<Project>> => {
     const title = cleanName(name);
     if (title === null) return fail(invalidName(project.dir));
     const located = locate(adapter, project, schemaId);
     if (!located.ok) return located;
-    const { path, index } = located.value;
+    const { index } = located.value;
+    const gone = (): ProjectResult<never> =>
+      fail({ code: 'schema_not_found', path: project.dir, schemaId });
 
+    let { path } = located.value;
+    let file = project.manifest.schemas[index]!.file;
     // The raw bytes, not a re-serialisation: the rollback must restore the file byte for byte.
-    const read = await attempt(path, () => adapter.readBytes(path));
+    let read = await attempt(path, () => adapter.readBytes(path));
+    const readable = await readManifestOnDisk(adapter, project.dir);
+    const disk = readable.ok ? readable.value : null;
+    const entry = disk?.schemas.find((e) => e.id === schemaId);
+    if (entry !== undefined && entry.file !== file) {
+      file = entry.file;
+      path = adapter.join(project.dir, file);
+      if (!isSchemaPath(file)) return fail({ code: 'unsafe_path', path, schemaId });
+      read = await attempt(path, () => adapter.readBytes(path));
+    }
     if (!read.ok) return read;
     const before = read.value;
     // decoded the way `readText` does it (a leading BOM dropped, bad sequences replaced)
     const parsed = parseSchemaFile(new TextDecoder().decode(before));
+    if (disk !== null && entry === undefined) {
+      const held = heldBySchema(disk.schemas);
+      const another = parsed.ok
+        ? parsed.data.id !== schemaId
+        : schemaOwnerOf(before, schemaId).kind === 'foreign';
+      if (another || held(file)) return gone();
+    }
+    // the errors of the schema file come before those of project.json
     if (!parsed.ok) return fail(fromFormat(parsed, path));
-    // after the checks of the schema file, so its own errors come first
-    const readable = await readManifestOnDisk(adapter, project.dir);
     if (!readable.ok) return readable;
-    const written = await attempt(path, () =>
-      adapter.writeText(path, serializeSchema({ ...parsed.data, name: title })),
-    );
+    const written = await writeSchema(adapter, path, { ...parsed.data, name: title });
     if (!written.ok) return written;
 
     const now = timestamp(options);
-    const schemas = project.manifest.schemas.map((entry, i) =>
-      i === index ? { ...entry, name: title, updatedAt: now } : entry,
+    const schemas = project.manifest.schemas.map((e, i) =>
+      i === index ? { ...e, file, name: title, updatedAt: now } : e,
     );
-    const saved = await writeManifest(adapter, project.dir, touched(project, { schemas }, now));
-    if (!saved.ok) await attempt(path, () => adapter.writeBytes(path, before));
+    let taken = false;
+    const next = touched(project, { schemas }, now);
+    const saved = await writeManifest(adapter, project.dir, next, undefined, {
+      own: {
+        id: schemaId,
+        sets: ['name', 'updatedAt'],
+        fileAlone: true,
+        moved,
+        seen: entry !== undefined,
+      },
+      onTaken: async () => {
+        taken = true;
+        await removeIfOwnedBy(adapter, path, 'id', schemaId);
+        return gone();
+      },
+    });
+    // a file whose path was given away is not put back: it would replace the schema that has it now
+    if (!saved.ok && !taken) {
+      // the file may have changed hands since it was written: only one that still is this one's (FR-21)
+      const owner = await schemaFileOwner(adapter, path, schemaId);
+      if (owner.ok && owner.value.kind === 'own')
+        await attempt(path, () => adapter.writeBytes(path, before));
+    }
     return saved;
-  });
+  };
+  return onSchemaFile(adapter, project.dir, schemaId, rename);
 }
 
 /**
@@ -303,19 +399,21 @@ export function deleteSchema(
     const { index } = located.value;
 
     const schemas = project.manifest.schemas.filter((_, i) => i !== index);
+    let file = project.manifest.schemas[index]!.file;
     const saved = await writeManifest(
       adapter,
       project.dir,
       touched(project, { schemas }, timestamp(options)),
       schemaId,
+      {
+        // the files to remove are those `project.json` names now
+        onRemoved: (now) => {
+          file = now;
+        },
+      },
     );
     if (!saved.ok) return saved;
-    await removeFilesOfDeleted(
-      adapter,
-      saved.value,
-      project.manifest.schemas[index]!.file,
-      schemaId,
-    );
+    await removeFilesOfDeleted(adapter, saved.value, file, schemaId);
     return saved;
   });
 }
@@ -328,6 +426,13 @@ export function deleteSchema(
  * the next successful save brings `project.json` back in line. A `project.json` that cannot be read (`corrupt`, `io`)
  * is that case: it is not overwritten, the schema file is written and the error is `manifest_unreadable` with
  * `schemaWritten`. A `project.json` of a newer format (`newer_version`) is refused before the schema file: nothing is written.
+ *
+ * The file is the one `project.json` names now. A schema whose entry is gone from it (deleted in another window) is
+ * saved all the same, under its id and name, and its entry comes back: into its previous file while that is free,
+ * else under the next free name (`freeFileFor`). So is a schema whose path is given to another between the two reads
+ * of `project.json`; the file written there is then removed if it still is of this schema. When the second read names
+ * another file for this schema than the one written, or has lost the entry the first read had together with its file,
+ * the save is repeated from the start: into that file, or as for a schema gone from `project.json` (FR-19).
  */
 export function saveSchema(
   adapter: StorageAdapter,
@@ -335,25 +440,65 @@ export function saveSchema(
   schema: SchemaFile,
   options?: ClockOptions,
 ): Promise<ProjectResult<Project>> {
-  return enqueueWrite(adapter, project.dir, async () => {
+  const save = async (moved: Moved): Promise<ProjectResult<Project>> => {
     const located = locate(adapter, project, schema.id);
     if (!located.ok) return located;
-    const { path, index } = located.value;
+    const { index } = located.value;
 
     // A project.json of a newer format means a project of a newer app: its schema files are not written either.
     // Any other unreadable one still gets the schema (the user's data wins), see below.
     const before = await readManifestOnDisk(adapter, project.dir);
     if (!before.ok && before.error.reason === 'newer_version') return before;
+    const disk = before.ok ? before.value : null;
+    const entry = disk?.schemas.find((e) => e.id === schema.id);
+    const known = entry?.file ?? project.manifest.schemas[index]!.file;
+    if (!isSchemaPath(known))
+      return fail({
+        code: 'unsafe_path',
+        path: adapter.join(project.dir, known),
+        schemaId: schema.id,
+      });
+    const freeFile = (now: Project['manifest']) => {
+      const others = [...now.schemas, ...project.manifest.schemas].filter(
+        (e) => e.id !== schema.id,
+      );
+      return freeFileFor(adapter, project.dir, known, others, schema.id);
+    };
+    let file = known;
+    if (disk !== null && entry === undefined) {
+      const free = await freeFile(disk);
+      if (!free.ok) return free;
+      file = free.value;
+    }
 
-    const written = await attempt(path, () => adapter.writeText(path, serializeSchema(schema)));
+    const path = adapter.join(project.dir, file);
+    const written = await writeSchema(adapter, path, schema);
     if (!written.ok) return written;
     const now = timestamp(options);
-    const schemas = project.manifest.schemas.map((entry, i) =>
-      i === index ? { ...entry, name: schema.name, updatedAt: now } : entry,
+    const schemas = project.manifest.schemas.map((e, i) =>
+      i === index ? { ...e, file, name: schema.name, updatedAt: now } : e,
     );
-    const saved = await writeManifest(adapter, project.dir, touched(project, { schemas }, now));
+    const next = touched(project, { schemas }, now);
+    const saved = await writeManifest(adapter, project.dir, next, undefined, {
+      own: {
+        id: schema.id,
+        sets: ['name', 'updatedAt'],
+        fileAlone: true,
+        moved,
+        seen: entry !== undefined,
+      },
+      onTaken: async (fresh) => {
+        const free = await freeFile(fresh);
+        if (!free.ok) return free;
+        const moved = await writeSchema(adapter, adapter.join(project.dir, free.value), schema);
+        if (!moved.ok) return moved;
+        await removeIfOwnedBy(adapter, path, 'id', schema.id);
+        return free;
+      },
+    });
     return !saved.ok && saved.error.code === 'manifest_unreadable'
       ? fail({ ...saved.error, schemaWritten: true })
       : saved;
-  });
+  };
+  return onSchemaFile(adapter, project.dir, schema.id, save);
 }

@@ -24,10 +24,12 @@ export interface Project {
  * or `io`; `path` is the file) and is left as it is; a missing one is not this error, the write creates it.
  *
  * The contracts functions (`contracts.ts`) add `contracts_path_conflict`: the path of the schema's contracts file is
- * the file of a schema of `project.json` (`path`, `ownerName`; `ownerFile` too for a shared contracts file); nothing is
- * read or written. It is kept apart from `ProjectErrorCode` so the code tables of the consumers of the schema
- * operations stay as they are. `saveContracts` adds `schema_mismatch`: `doc.schemaId` is not the schema the call is for
- * (`path` is the contracts file, `schemaId` the id in the document); nothing is read or written.
+ * the file of a schema of `project.json` (`path`, `ownerName`; `ownerFile` too for a shared contracts file); no file
+ * of the schema is left changed. It is kept apart from `ProjectErrorCode` so the code tables of the consumers of the
+ * schema operations stay as they are. The other one is `schema_mismatch`, nothing written: `doc.schemaId` is not the
+ * schema the call is for (`path` is the contracts file, `schemaId` the id in the document); the schema is gone from
+ * `project.json` and its file holds another (`path` is the schema file, `schemaId` the id there); the contracts file
+ * the write moved to is that of another schema (`path`, `schemaId` its owner).
  */
 export type ProjectErrorCode =
   | 'not_found'
@@ -53,7 +55,7 @@ export interface ProjectError {
   schemaWritten?: true;
   /** For `io`: the code of the underlying `StorageError`. */
   storageCode?: StorageErrorCode;
-  /** For `schema_not_found`; for `schema_mismatch` the id found in the document. */
+  /** For `schema_not_found`; for `schema_mismatch` the id found in the document or in the file at `path`. */
   schemaId?: string;
   /** For `contracts_path_conflict`: the name of the schema whose file the contracts path is. */
   ownerName?: string;

@@ -154,9 +154,9 @@ describe('renameSchema on a real disk', () => {
 
       expect(result).toEqual({ ok: false, error: error() });
       expect([...(await fs.readFile(file))]).toEqual([...original]);
-      // файл действительно заменяли и вернули, а прочитали один раз
+      // файл действительно заменяли и вернули; прочитали до записи и перед откатом: чей он сейчас (SSD-789, FR-21)
       expect(writesOn(file)).toHaveLength(2);
-      expect(readsOn(file)).toHaveLength(1);
+      expect(readsOn(file)).toHaveLength(2);
       expect(await fs.readdir(path.dirname(file))).toEqual(['alpha.json']);
     });
   });
@@ -373,14 +373,14 @@ describe.each(STANDS)('renameSchema on the $name adapter', ({ name: adapterName,
     it('two renames at once, the first is rolled back: the second starts from the old bytes and wins', async () => {
       storage.failOn('writeText', manifest);
       let restored: Promise<boolean> | undefined;
-      // второе чтение файла — начало второго переименования: к нему откат первого уже закончен
+      // третье чтение файла — начало второго переименования: к нему откат первого уже закончен (второе — перед откатом)
       let reads = 0;
-      const onSecondRead = (at: string) => {
-        if (at === file && ++reads === 2) restored = isOriginal();
+      const onThirdRead = (at: string) => {
+        if (at === file && ++reads === 3) restored = isOriginal();
         return false;
       };
-      storage.failOn('readText', onSecondRead);
-      storage.failOn('readBytes', onSecondRead);
+      storage.failOn('readText', onThirdRead);
+      storage.failOn('readBytes', onThirdRead);
 
       const [first, second] = await Promise.all([rename('One'), rename('Two')]);
 

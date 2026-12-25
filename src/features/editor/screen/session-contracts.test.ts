@@ -1193,3 +1193,28 @@ describe('the fixture', () => {
     expect(loaded.kind).toBe('ours');
   });
 });
+
+describe('the base `ours` remembers its file (SSD-789)', () => {
+  it('the path of the schema was corrected onto the contracts of another schema: the write is refused', async () => {
+    const w = await world({ second: true });
+    const { contracts, persistence } = w.open();
+    await contracts.enter();
+    const schemas = (name: string) => w.storage.join(w.project.dir, 'schemas', name);
+    const manifest = w.storage.join(w.project.dir, 'project.json');
+    const theirs = serializeContracts(DOC(w.betaId));
+    // elsewhere: the schema files were swapped and project.json corrected, the contracts files stayed
+    const raw = JSON.parse(await w.storage.readText(manifest)) as { schemas: { file: string }[] };
+    const [alpha, beta] = raw.schemas;
+    [alpha!.file, beta!.file] = [beta!.file, alpha!.file];
+    await w.storage.writeText(manifest, JSON.stringify(raw));
+    await w.storage.writeText(schemas('beta.contracts.json'), theirs);
+    const ours = await w.onDisk();
+
+    editTitle(w, 'New');
+    await persistence.save();
+
+    expect(await w.storage.readText(schemas('beta.contracts.json'))).toBe(theirs);
+    expect(await w.onDisk()).toBe(ours);
+    expect(persistence.contractsSettled()).toBe(false);
+  });
+});

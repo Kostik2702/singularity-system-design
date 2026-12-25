@@ -109,10 +109,13 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
    */
   let pendingAside: string | null = null;
 
-  const pathOf = (project: Project): string => {
+  const fileOf = (project: Project): string => {
     const entry = project.manifest.schemas.find((e) => e.id === schemaId);
-    return storage.join(project.dir, contractsFileOf(entry?.file ?? ''));
+    return contractsFileOf(entry?.file ?? '');
   };
+  const pathOf = (project: Project): string => storage.join(project.dir, fileOf(project));
+  /** `ours` after a read or a write of C by `project`: with the file, so a write elsewhere reads first. */
+  const oursAt = (project: Project): ContractsBase => ({ kind: 'ours', file: fileOf(project) });
   const indexed = (): number =>
     store.getState().schema.edges.reduce((sum, edge) => sum + contractCount(edge), 0);
 
@@ -137,7 +140,7 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
     const path = pathOf(project);
     switch (loaded.kind) {
       case 'ours':
-        base = { kind: 'ours' };
+        base = oursAt(project);
         settle({ kind: 'doc', doc: loaded.doc });
         return;
       case 'foreign':
@@ -273,7 +276,7 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
           throw new ProjectOpError(seen.failure.error);
         return null;
       }
-      base = { kind: 'ours' };
+      base = oursAt(queue.project());
       pendingAside = null;
       if (isCurrent()) {
         // a file that appeared after the read is copied also when the block was "not found"; the dialog of a
@@ -324,7 +327,7 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
       // C was written and only the stamp in `project.json` failed: the file is ours, a repeat must not copy it,
       // and the copy made before it is told now, because the repeat will not make one
       if (seen.failure?.written) {
-        base = { kind: 'ours' };
+        base = oursAt(queue.project());
         pendingAside = null;
         if (seen.failure.aside !== null && isCurrent()) onAside(seen.failure.aside, 'appeared');
       } else if (seen.failure?.aside) {
@@ -335,7 +338,7 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
         contractsWritten: seen.failure?.written === true,
       });
     }
-    base = { kind: 'ours' };
+    base = oursAt(queue.project());
     pendingAside = null;
     if (result.value.aside !== null && isCurrent()) onAside(result.value.aside, 'appeared');
   };

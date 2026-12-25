@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { emptySchema } from '../../model';
 import type { SchemaFile } from '../../model';
 import { MemoryStorage } from '../adapters/memory/memory-storage';
 import type { StorageAdapter } from '../adapter';
@@ -1270,13 +1271,13 @@ describe('a project.json changed by another writer since this copy was read', ()
     expect(unwrap(await loadSchema(storage, renamed, two.id))).toEqual(two);
   });
 
-  it('createSchema keeps the schema the other writer added, ours first and theirs after', async () => {
+  it('createSchema keeps the schema the other writer added, in the order of the disk, the new one last', async () => {
     const { storage, stale, one, two } = await writerAAddedTwo(new MemoryStorage());
 
     const made = unwrap(await createSchema(storage, stale, 'Two', at(T3)));
 
-    expect(ids(made.project)).toEqual([one.id, made.schema.id, two.id]);
-    expect(await onDiskIds(storage)).toEqual([one.id, made.schema.id, two.id]);
+    expect(ids(made.project)).toEqual([one.id, two.id, made.schema.id]);
+    expect(await onDiskIds(storage)).toEqual([one.id, two.id, made.schema.id]);
     const files = made.project.manifest.schemas.map((entry) => entry.file);
     expect(new Set(files).size).toBe(3);
     expect(unwrap(await loadSchema(storage, made.project, two.id))).toEqual(two);
@@ -1363,5 +1364,744 @@ describe('a project.json changed by another writer since this copy was read', ()
 
     expect(ids(saved)).toEqual([one.id]);
     expect(await onDiskIds(storage)).toEqual([one.id]);
+  });
+});
+
+describe('a schema that another writer deleted, moved or gave the name of (SSD-789)', () => {
+  const MANIFEST = '/projects/chat-app/project.json';
+  const DIR = '/projects/chat-app';
+  type Entry = { id: string; file: string; name: string };
+
+  const onDisk = async (storage: StorageAdapter): Promise<Entry[]> =>
+    (JSON.parse(await storage.readText(MANIFEST)) as { schemas: Entry[] }).schemas;
+  const paths = async (storage: StorageAdapter): Promise<string[]> =>
+    (await onDisk(storage)).map((entry) => entry.file);
+  const putEntries = async (storage: StorageAdapter, entries: Entry[]): Promise<void> => {
+    const raw = JSON.parse(await storage.readText(MANIFEST)) as Record<string, unknown>;
+    await storage.writeText(MANIFEST, JSON.stringify({ ...raw, schemas: entries }));
+  };
+  const textOf = (storage: StorageAdapter, file: string): Promise<string> =>
+    storage.readText(`${DIR}/${file}`);
+  const files = (storage: StorageAdapter): Promise<string[]> => names(storage, `${DIR}/schemas`);
+
+  /** `stale` knows X (`schemas/x.json`) and Z. The other writer deleted X and made Y, which took `x.json`. */
+  async function namesake() {
+    const storage = scripted();
+    const { project } = await setup(storage);
+    const x = unwrap(await createSchema(storage, project, 'x', at(T1)));
+    const z = unwrap(await createSchema(storage, x.project, 'z', at(T1)));
+    const stale = z.project;
+    const without = unwrap(await deleteSchema(storage, stale, x.schema.id, at(T2)));
+    const y = unwrap(await createSchema(storage, without, 'x', at(T2)));
+    const theirs = await textOf(storage, 'schemas/x.json');
+    return { storage, stale, x: x.schema, y: y.schema, z: z.schema, theirs };
+  }
+
+  it('saveSchema puts it under the next free name and leaves the file of the taker byte for byte', async () => {
+    const { storage, stale, x, y, z, theirs } = await namesake();
+
+    const saved = unwrap(await saveSchema(storage, stale, { ...x, kind: 'changed' }, at(T3)));
+
+    expect(await textOf(storage, 'schemas/x.json')).toBe(theirs);
+    expect(await paths(storage)).toEqual(['schemas/z.json', 'schemas/x.json', 'schemas/x-2.json']);
+    expect((await onDisk(storage)).map((e) => e.id)).toEqual([z.id, y.id, x.id]);
+    const reopened = unwrap(await openProject(storage, saved.dir));
+    expect(unwrap(await loadSchema(storage, reopened, x.id)).kind).toBe('changed');
+    expect(unwrap(await loadSchema(storage, reopened, y.id))).toEqual(y);
+  });
+
+  it('a write of another schema keeps one entry per file; the lost one stays in memory under a free name', async () => {
+    const { storage, stale, x, y, z } = await namesake();
+
+    const saved = unwrap(await saveSchema(storage, stale, z, at(T3)));
+
+    expect(await paths(storage)).toEqual(['schemas/z.json', 'schemas/x.json']);
+    expect(saved.manifest.schemas.map((e) => [e.id, e.file])).toEqual([
+      [z.id, 'schemas/z.json'],
+      [y.id, 'schemas/x.json'],
+      [x.id, 'schemas/x-2.json'],
+    ]);
+  });
+
+  it('renameSchema of it is refused and writes nothing', async () => {
+    const { storage, stale, x, theirs } = await namesake();
+    const before = await storage.readText(MANIFEST);
+
+    const result = await renameSchema(storage, stale, x.id, 'New', at(T3));
+
+    expect(result).toMatchObject({ ok: false, error: { code: 'schema_not_found' } });
+    expect(await textOf(storage, 'schemas/x.json')).toBe(theirs);
+    expect(await storage.readText(MANIFEST)).toBe(before);
+  });
+
+  it.each(['schemas/x.json', 'schemas/X.json'])(
+    'createSchema takes no name an entry of the disk holds without a file (%s)',
+    async (file) => {
+      const storage = new MemoryStorage();
+      const { project } = await setup(storage);
+      await putEntries(storage, [{ id: 'sch_other', file, name: 'Other' }]);
+
+      const made = unwrap(await createSchema(storage, project, 'x', at(T3)));
+
+      expect(made.project.manifest.schemas.map((e) => e.file)).toEqual([file, 'schemas/x-2.json']);
+    },
+  );
+
+  /** The other writer acts right after the operation under test has read `project.json` for the first time. */
+  const afterFirstRead = (
+    storage: ScriptedStorage<MemoryStorage>,
+    act: () => Promise<void>,
+  ): void => {
+    const read = storage.readText.bind(storage);
+    let reads = 0;
+    storage.readText = async (path) => {
+      const text = await read(path);
+      if (path === MANIFEST && ++reads === 1) await act();
+      return text;
+    };
+  };
+
+  async function single() {
+    const storage = scripted();
+    const { project } = await setup(storage);
+    const x = unwrap(await createSchema(storage, project, 'x', at(T1)));
+    /** The other writer replaces X by Y, whose file is `x.json`. */
+    const takeOver = async (): Promise<void> => {
+      await putEntries(storage.inner as unknown as ScriptedStorage<MemoryStorage>, [
+        { id: 'sch_y', file: 'schemas/x.json', name: 'Y' },
+      ]);
+    };
+    return { storage, project: x.project, x: x.schema, takeOver };
+  }
+
+  it('the path given away between the two reads of a save: the next free name, the own file left there removed', async () => {
+    const { storage, project, x, takeOver } = await single();
+    afterFirstRead(storage, takeOver);
+
+    unwrap(await saveSchema(storage, project, { ...x, kind: 'changed' }, at(T3)));
+
+    expect(await paths(storage)).toEqual(['schemas/x.json', 'schemas/x-2.json']);
+    expect(await files(storage)).toEqual(['x-2.json']);
+  });
+
+  it('the path given away between the two reads of a rename: refused, project.json as the other left it', async () => {
+    const { storage, project, x, takeOver } = await single();
+    let theirs = '';
+    afterFirstRead(storage, async () => {
+      await takeOver();
+      theirs = await storage.inner.readText(MANIFEST);
+    });
+
+    const result = await renameSchema(storage, project, x.id, 'New', at(T3));
+
+    expect(result).toMatchObject({ ok: false, error: { code: 'schema_not_found' } });
+    expect(await storage.readText(MANIFEST)).toBe(theirs);
+    expect(await files(storage)).toEqual([]);
+  });
+
+  it('a path corrected on disk is the one written, renamed and deleted', async () => {
+    const storage = new MemoryStorage();
+    const { project } = await setup(storage);
+    const x = unwrap(await createSchema(storage, project, 'x', at(T1)));
+    await storage.writeText(`${DIR}/schemas/moved.json`, await textOf(storage, 'schemas/x.json'));
+    await storage.remove(`${DIR}/schemas/x.json`);
+    await putEntries(storage, [{ id: x.schema.id, file: 'schemas/moved.json', name: 'x' }]);
+
+    const saved = unwrap(await saveSchema(storage, x.project, { ...x.schema, kind: 'k' }, at(T3)));
+    unwrap(await renameSchema(storage, x.project, x.schema.id, 'New', at(T3)));
+
+    expect(saved.manifest.schemas[0]!.file).toBe('schemas/moved.json');
+    expect(await files(storage)).toEqual(['moved.json']);
+    unwrap(await deleteSchema(storage, x.project, x.schema.id, at(T3)));
+    expect(await files(storage)).toEqual([]);
+  });
+
+  it.each(['schemas/../../other/a.json', 'project.json'])(
+    'a path of the disk outside schemas/ is refused by save, rename and delete (%s)',
+    async (file) => {
+      const storage = scripted();
+      const { project } = await setup(storage);
+      const x = unwrap(await createSchema(storage, project, 'x', at(T1)));
+      await putEntries(storage, [{ id: x.schema.id, file, name: 'x' }]);
+      storage.log.length = 0;
+
+      for (const result of [
+        await saveSchema(storage, x.project, x.schema, at(T3)),
+        await renameSchema(storage, x.project, x.schema.id, 'New', at(T3)),
+        await deleteSchema(storage, x.project, x.schema.id, at(T3)),
+      ])
+        expect(result).toMatchObject({ ok: false, error: { code: 'unsafe_path' } });
+      expect(storage.log.filter((c) => /^(write|remove|mkdir)/.test(c.op))).toEqual([]);
+    },
+  );
+
+  /** X is gone from `project.json`; `put` are the files lying in `schemas/` besides what the save made. */
+  const gone = async (put: Record<string, string>) => {
+    const storage = scripted();
+    const { project } = await setup(storage);
+    const x = unwrap(await createSchema(storage, project, 'x', at(T1)));
+    await putEntries(storage, []);
+    for (const [name, text] of Object.entries(put))
+      await storage.writeText(`${DIR}/schemas/${name}`, text);
+    return { storage, project: x.project, x: x.schema };
+  };
+  const third = JSON.stringify({ id: 'sch_third', schemaId: 'sch_third' });
+
+  it.each<[string, Record<string, string>, string]>([
+    ['its own file', {}, 'x.json'],
+    ['the file of a third schema', { 'x.json': third }, 'x-2.json'],
+    ['a file that does not say whose it is', { 'x.json': '{' }, 'x-2.json'],
+    [
+      'a foreign contracts file under the next name',
+      { 'x.json': third, 'x-2.contracts.json': third },
+      'x-3.json',
+    ],
+    ['a foreign file under the next name', { 'x.json': third, 'x-2.json': third }, 'x-3.json'],
+  ])('gone, with %s: saved into %#', async (_, put, name) => {
+    const { storage, project, x } = await gone(put);
+
+    unwrap(await saveSchema(storage, project, x, at(T3)));
+
+    expect(await paths(storage)).toEqual([`schemas/${name}`]);
+    for (const [file, text] of Object.entries(put))
+      expect(await textOf(storage, `schemas/${file}`)).toBe(text);
+  });
+
+  it.each<[string, string]>([
+    ['a newer format', 'newer_version'],
+    ['unreadable', 'io'],
+  ])('gone and its own file is %s: %s, nothing written', async (_, code) => {
+    const { storage, project, x } = await gone({});
+    if (code === 'io') storage.failOn('readBytes', (path) => path.endsWith('/x.json'));
+    else
+      await storage.writeText(
+        `${DIR}/schemas/x.json`,
+        JSON.stringify({ ...x, formatVersion: x.formatVersion + 1 }),
+      );
+    storage.log.length = 0;
+
+    const result = await saveSchema(storage, project, x, at(T3));
+
+    expect(result).toMatchObject({ ok: false, error: { code } });
+    expect(storage.log.filter((c) => c.op.startsWith('write'))).toEqual([]);
+  });
+
+  it.each([
+    ['still holds the lost schema', null],
+    ['does not say whose it is', '{'],
+  ])(
+    'a lost entry whose path the disk gives to another is not written, though the file %s',
+    async (_, text) => {
+      const { storage, project, takeOver } = await single();
+      const z = unwrap(await createSchema(storage, project, 'z', at(T1)));
+      await takeOver();
+      if (text !== null) await storage.writeText(`${DIR}/schemas/x.json`, text);
+
+      unwrap(await saveSchema(storage, z.project, z.schema, at(T3)));
+
+      // Z is lost too and comes back with its own file
+      expect((await onDisk(storage)).map((e) => e.id)).toEqual(['sch_y', z.schema.id]);
+    },
+  );
+
+  it('a write of another schema brings back a lost entry only with its own file; names come from the disk', async () => {
+    const storage = new MemoryStorage();
+    const { project } = await setup(storage);
+    const a = unwrap(await createSchema(storage, project, 'a', at(T1)));
+    const b = unwrap(await createSchema(storage, a.project, 'b', at(T1)));
+    const c = unwrap(await createSchema(storage, b.project, 'c', at(T1)));
+    await storage.remove(`${DIR}/schemas/b.json`);
+    await putEntries(storage, [{ id: a.schema.id, file: 'schemas/a.json', name: 'Theirs' }]);
+
+    const saved = unwrap(await saveSchema(storage, c.project, c.schema, at(T3)));
+
+    expect((await onDisk(storage)).map((e) => e.name)).toEqual(['Theirs', 'c']);
+    expect(saved.manifest.schemas.map((e) => e.name)).toEqual(['Theirs', 'b', 'c']);
+  });
+});
+
+describe('project.json names another file by the second read of an operation (SSD-789, FR-19)', () => {
+  const DIR = '/projects/chat-app';
+  const MANIFEST = `${DIR}/project.json`;
+  type Entry = { id: string; file: string; name: string };
+  type Storage = ScriptedStorage<MemoryStorage>;
+
+  const entries = async (storage: Storage): Promise<Entry[]> =>
+    (JSON.parse(await storage.inner.readText(MANIFEST)) as { schemas: Entry[] }).schemas;
+  const putEntries = async (storage: Storage, schemas: Entry[]): Promise<void> => {
+    const raw = JSON.parse(await storage.inner.readText(MANIFEST)) as Record<string, unknown>;
+    await storage.inner.writeText(MANIFEST, JSON.stringify({ ...raw, schemas }));
+  };
+  const point = async (storage: Storage, id: string, file: string): Promise<void> =>
+    putEntries(
+      storage,
+      (await entries(storage)).map((e) => (e.id === id ? { ...e, file } : e)),
+    );
+  const textOf = (storage: Storage, file: string): Promise<string> =>
+    storage.inner.readText(`${DIR}/${file}`);
+  const put = (storage: Storage, file: string, text: string): Promise<void> =>
+    storage.inner.writeText(`${DIR}/${file}`, text);
+  const files = (storage: Storage): Promise<string[]> => names(storage.inner, `${DIR}/schemas`);
+  const schemaAt = async (storage: Storage, file: string): Promise<SchemaFile> =>
+    JSON.parse(await textOf(storage, file)) as SchemaFile;
+
+  /** Runs `act` right before each of the calls number `at` of `op` on `file` (of the project folder). */
+  const during = (
+    storage: Storage,
+    op: 'readText' | 'writeText',
+    file: string,
+    at: number[],
+    act: (call: number) => Promise<void>,
+  ): void => {
+    const real = storage[op].bind(storage) as (path: string, text?: string) => Promise<unknown>;
+    let calls = 0;
+    storage[op] = (async (path: string, text?: string) => {
+      if (path === `${DIR}/${file}` && at.includes(++calls)) await act(calls);
+      return real(path, text);
+    }) as never;
+  };
+
+  type When = 'before the write' | 'after the write';
+  const WHEN: When[] = ['before the write', 'after the write'];
+  /** `act` comes before the write of `file`, or between it and the second read of `project.json`. */
+  const around = (storage: Storage, when: When, file: string, act: () => Promise<void>): void => {
+    if (when === 'before the write') during(storage, 'writeText', file, [1], act);
+    else during(storage, 'readText', 'project.json', [2], act);
+  };
+
+  /** X (`schemas/x.json`) and Z. */
+  async function two() {
+    const storage = scripted();
+    const { project } = await setup(storage);
+    const x = unwrap(await createSchema(storage, project, 'x', at(T1)));
+    const z = unwrap(await createSchema(storage, x.project, 'z', at(T1)));
+    /** The other program moves the file of X to `moved.json` and corrects its entry. */
+    const move = async (): Promise<void> => {
+      await put(storage, 'schemas/moved.json', await textOf(storage, 'schemas/x.json'));
+      await storage.inner.remove(`${DIR}/schemas/x.json`);
+      await point(storage, x.schema.id, 'schemas/moved.json');
+    };
+    storage.log.length = 0;
+    return { storage, project: z.project, x: x.schema, z: z.schema, move };
+  }
+
+  it.each(WHEN)('a save, the file moved %s: the edit is where the entry points', async (when) => {
+    const { storage, project, x, z, move } = await two();
+    around(storage, when, 'schemas/x.json', move);
+
+    const saved = unwrap(await saveSchema(storage, project, { ...x, kind: 'edit' }, at(T3)));
+
+    expect((await entries(storage)).map((e) => [e.id, e.file])).toEqual([
+      [x.id, 'schemas/moved.json'],
+      [z.id, 'schemas/z.json'],
+    ]);
+    expect(saved.manifest.schemas[0]!.file).toBe('schemas/moved.json');
+    expect((await schemaAt(storage, 'schemas/moved.json')).kind).toBe('edit');
+    expect(await files(storage)).toEqual(['moved.json', 'z.json']);
+    unwrap(await openProject(storage, project.dir));
+  });
+
+  it.each(WHEN)('a rename, the file moved %s: one name in the entry and the file', async (when) => {
+    const { storage, project, x, move } = await two();
+    around(storage, when, 'schemas/x.json', async () => {
+      await move();
+      const theirs = await schemaAt(storage, 'schemas/moved.json');
+      await put(storage, 'schemas/moved.json', JSON.stringify({ ...theirs, kind: 'theirs' }));
+    });
+
+    const renamed = unwrap(await renameSchema(storage, project, x.id, 'New', at(T3)));
+
+    expect(renamed.manifest.schemas[0]).toMatchObject({ file: 'schemas/moved.json', name: 'New' });
+    expect((await entries(storage))[0]).toMatchObject({ name: 'New' });
+    expect(await schemaAt(storage, 'schemas/moved.json')).toMatchObject({
+      name: 'New',
+      kind: 'theirs',
+    });
+    expect(await files(storage)).toEqual(['moved.json', 'z.json']);
+  });
+
+  it('the file left behind is of another schema by then: it stays byte for byte', async () => {
+    const { storage, project, x, move } = await two();
+    const theirs = JSON.stringify({ ...x, id: 'sch_third' });
+    around(storage, 'after the write', 'schemas/x.json', async () => {
+      await move();
+      await put(storage, 'schemas/x.json', theirs);
+    });
+
+    unwrap(await saveSchema(storage, project, { ...x, kind: 'edit' }, at(T3)));
+
+    expect(await textOf(storage, 'schemas/x.json')).toBe(theirs);
+  });
+
+  it('the entry came back while the save was writing x-2.json: saved into x.json, x-2.json removed', async () => {
+    const { storage, project, x } = await two();
+    const all = await entries(storage);
+    const own = await textOf(storage, 'schemas/x.json');
+    await putEntries(storage, all.slice(1));
+    await put(storage, 'schemas/x.json', JSON.stringify({ ...x, id: 'sch_third' }));
+    around(storage, 'after the write', 'schemas/x-2.json', async () => {
+      await put(storage, 'schemas/x.json', own);
+      await putEntries(storage, all);
+    });
+
+    unwrap(await saveSchema(storage, project, { ...x, kind: 'edit' }, at(T3)));
+
+    expect((await entries(storage)).map((e) => e.file)).toEqual([
+      'schemas/x.json',
+      'schemas/z.json',
+    ]);
+    expect((await schemaAt(storage, 'schemas/x.json')).kind).toBe('edit');
+    expect(await files(storage)).toEqual(['x.json', 'z.json']);
+  });
+
+  it('a rename whose new path has no file: not_found, the old file as it was', async () => {
+    const { storage, project, x } = await two();
+    const before = await textOf(storage, 'schemas/x.json');
+    let theirs = '';
+    around(storage, 'before the write', 'schemas/x.json', async () => {
+      await point(storage, x.id, 'schemas/moved.json');
+      theirs = await storage.inner.readText(MANIFEST);
+    });
+
+    const result = await renameSchema(storage, project, x.id, 'New', at(T3));
+
+    expect(result).toMatchObject({ ok: false, error: { code: 'not_found' } });
+    expect(await textOf(storage, 'schemas/x.json')).toBe(before);
+    expect(await storage.inner.readText(MANIFEST)).toBe(theirs);
+    expect(await files(storage)).toEqual(['x.json', 'z.json']);
+  });
+
+  it('a save whose new path leaves schemas/: unsafe_path, the written file stays', async () => {
+    const { storage, project, x } = await two();
+    let theirs = '';
+    around(storage, 'before the write', 'schemas/x.json', async () => {
+      await point(storage, x.id, '../x.json');
+      theirs = await storage.inner.readText(MANIFEST);
+    });
+
+    const result = await saveSchema(storage, project, { ...x, kind: 'edit' }, at(T3));
+
+    expect(result).toMatchObject({ ok: false, error: { code: 'unsafe_path' } });
+    expect((await schemaAt(storage, 'schemas/x.json')).kind).toBe('edit');
+    expect(await storage.inner.readText(MANIFEST)).toBe(theirs);
+  });
+
+  it.each(['save', 'rename'])(
+    'a %s whose file changes again during the repeat: io on project.json, one repeat, no file removed',
+    async (operation) => {
+      const { storage, project, x, move } = await two();
+      const own = await textOf(storage, 'schemas/x.json');
+      let theirs = '';
+      during(storage, 'readText', 'project.json', [2, 4], async (call) => {
+        if (call === 2) await move();
+        else {
+          await put(storage, 'schemas/other.json', own);
+          await point(storage, x.id, 'schemas/other.json');
+        }
+        theirs = await storage.inner.readText(MANIFEST);
+      });
+
+      const result =
+        operation === 'save'
+          ? await saveSchema(storage, project, { ...x, kind: 'edit' }, at(T3))
+          : await renameSchema(storage, project, x.id, 'New', at(T3));
+
+      expect(result).toMatchObject({ ok: false, error: { code: 'io', path: MANIFEST } });
+      expect(await storage.inner.readText(MANIFEST)).toBe(theirs);
+      expect(storage.log.filter((c) => c.op === 'readText' && c.path === MANIFEST)).toHaveLength(4);
+      expect(storage.log.filter((c) => c.op === 'remove')).toEqual([]);
+      expect(await files(storage)).toContain('moved.json');
+    },
+  );
+
+  it('a path corrected in case only: the file of X is not removed', async () => {
+    const { storage, project, x } = await two();
+    around(storage, 'before the write', 'schemas/x.json', () =>
+      point(storage, x.id, 'schemas/X.json'),
+    );
+
+    unwrap(await saveSchema(storage, project, { ...x, kind: 'edit' }, at(T3)));
+
+    expect((await entries(storage))[0]!.file).toBe('schemas/X.json');
+    expect(await files(storage)).toContain('X.json');
+    expect((await schemaAt(storage, 'schemas/X.json')).kind).toBe('edit');
+    expect(storage.log.filter((c) => c.op === 'remove')).toEqual([]);
+  });
+
+  type Two = Awaited<ReturnType<typeof two>>;
+  const Q_TEXT = JSON.stringify({
+    ...emptySchema({ id: 'sch_q', name: 'Q', kind: 'architecture' }),
+  });
+
+  /** `x.json` goes to Q, X is moved; or X and Z trade their files. */
+  const TAKEN: [string, (t: Two) => Promise<void>][] = [
+    [
+      'given to another schema',
+      async ({ storage, move }) => {
+        await move();
+        await put(storage, 'schemas/x.json', Q_TEXT);
+        await putEntries(storage, [
+          ...(await entries(storage)),
+          { id: 'sch_q', file: 'schemas/x.json', name: 'Q' },
+        ]);
+      },
+    ],
+    [
+      'swapped with that of Z',
+      async ({ storage, x, z }) => {
+        const mine = await textOf(storage, 'schemas/x.json');
+        await put(storage, 'schemas/x.json', await textOf(storage, 'schemas/z.json'));
+        await put(storage, 'schemas/z.json', mine);
+        await point(storage, x.id, 'schemas/z.json');
+        await point(storage, z.id, 'schemas/x.json');
+      },
+    ],
+  ];
+
+  it.each(TAKEN)(
+    'a rename, its path %s after the write: that file as it was (FR-21)',
+    async (_, act) => {
+      const fixture = await two();
+      const { storage, project, x } = fixture;
+      let theirs = '';
+      around(storage, 'after the write', 'schemas/x.json', async () => {
+        await act(fixture);
+        theirs = await textOf(storage, 'schemas/x.json');
+      });
+
+      unwrap(await renameSchema(storage, project, x.id, 'New', at(T3)));
+
+      expect(await storage.inner.exists(`${DIR}/schemas/x.json`)).toBe(true);
+      expect(await textOf(storage, 'schemas/x.json')).toBe(theirs);
+    },
+  );
+
+  it.each<[string, string | null]>([
+    ['is of another schema', Q_TEXT],
+    ['has no id', '{}'],
+    ['is not JSON', 'half'],
+    ['is gone', null],
+  ])(
+    'a rename refused by the write of project.json, the file %s by then: left so (FR-21)',
+    async (_, there) => {
+      const { storage, project, x } = await two();
+      storage.failOn('writeText', MANIFEST);
+      around(storage, 'after the write', 'schemas/x.json', async () => {
+        if (there === null) await storage.inner.remove(`${DIR}/schemas/x.json`);
+        else await put(storage, 'schemas/x.json', there);
+      });
+
+      const result = await renameSchema(storage, project, x.id, 'New', at(T3));
+
+      expect(result).toMatchObject({ ok: false, error: { code: 'io', path: MANIFEST } });
+      if (there === null) expect(await files(storage)).toEqual(['z.json']);
+      else expect(await textOf(storage, 'schemas/x.json')).toBe(there);
+    },
+  );
+
+  it('a rename refused, its file cannot be read by then: not written over (FR-21)', async () => {
+    const { storage, project, x } = await two();
+    const path = `${DIR}/schemas/x.json`;
+    storage.failOn('writeText', MANIFEST);
+    around(storage, 'after the write', 'schemas/x.json', async () => {
+      storage.failOn('readBytes', path);
+    });
+
+    const result = await renameSchema(storage, project, x.id, 'New', at(T3));
+
+    expect(result).toMatchObject({ ok: false, error: { code: 'io', path: MANIFEST } });
+    expect(storage.log.filter((c) => c.op === 'writeBytes')).toEqual([]);
+    expect((await schemaAt(storage, 'schemas/x.json')).name).toBe('New');
+  });
+
+  /** Another window deletes X: its entry, then its files. */
+  const drop = async ({ storage, x }: Two): Promise<void> => {
+    await putEntries(
+      storage,
+      (await entries(storage)).filter((e) => e.id !== x.id),
+    );
+    if (await storage.inner.exists(`${DIR}/schemas/x.json`))
+      await storage.inner.remove(`${DIR}/schemas/x.json`);
+  };
+  const manifestReads = (storage: Storage): number =>
+    storage.log.filter((c) => c.op === 'readText' && c.path === MANIFEST).length;
+
+  it.each(WHEN)('a save, X deleted %s: back with its file and the edit (FR-19)', async (when) => {
+    const fixture = await two();
+    const { storage, project, x } = fixture;
+    around(storage, when, 'schemas/x.json', () => drop(fixture));
+
+    const saved = unwrap(await saveSchema(storage, project, { ...x, kind: 'edit' }, at(T3)));
+
+    expect((await entries(storage)).map((e) => e.file)).toEqual([
+      'schemas/z.json',
+      'schemas/x.json',
+    ]);
+    expect(saved.manifest.schemas.map((e) => e.id)).toContain(x.id);
+    expect((await schemaAt(storage, 'schemas/x.json')).kind).toBe('edit');
+  });
+
+  it('a rename, X deleted after the write: not_found, neither an entry nor a file (FR-19)', async () => {
+    const fixture = await two();
+    const { storage, project, x, z } = fixture;
+    around(storage, 'after the write', 'schemas/x.json', () => drop(fixture));
+
+    const result = await renameSchema(storage, project, x.id, 'New', at(T3));
+
+    expect(result).toMatchObject({ ok: false, error: { code: 'not_found' } });
+    expect((await entries(storage)).map((e) => e.id)).toEqual([z.id]);
+    expect(await files(storage)).toEqual(['z.json']);
+  });
+
+  it('X deleted again during the repeat: io on project.json, one repeat (FR-19)', async () => {
+    const fixture = await two();
+    const { storage, project, x } = fixture;
+    const all = await entries(storage);
+    during(storage, 'readText', 'project.json', [2, 3, 4], async (call) => {
+      if (call === 3) await putEntries(storage, all);
+      else await drop(fixture);
+    });
+
+    const result = await saveSchema(storage, project, { ...x, kind: 'edit' }, at(T3));
+
+    expect(result).toMatchObject({ ok: false, error: { code: 'io', path: MANIFEST } });
+    expect(manifestReads(storage)).toBe(4);
+    expect((await entries(storage)).map((e) => e.id)).not.toContain(x.id);
+  });
+
+  /** Another writer drops the entry of X alone; its files stay. */
+  const forget = async ({ storage, x }: Two): Promise<void> => {
+    await putEntries(
+      storage,
+      (await entries(storage)).filter((e) => e.id !== x.id),
+    );
+  };
+
+  it.each(['save', 'rename'])(
+    'a %s, the entry lost after the write, the file there: it comes back, one pass (FR-19)',
+    async (operation) => {
+      const fixture = await two();
+      const { storage, project, x } = fixture;
+      around(storage, 'after the write', 'schemas/x.json', () => forget(fixture));
+
+      unwrap(
+        operation === 'save'
+          ? await saveSchema(storage, project, { ...x, kind: 'edit' }, at(T3))
+          : await renameSchema(storage, project, x.id, 'New', at(T3)),
+      );
+
+      expect((await entries(storage)).map((e) => e.file)).toEqual([
+        'schemas/z.json',
+        'schemas/x.json',
+      ]);
+      expect(await schemaAt(storage, 'schemas/x.json')).toMatchObject(
+        operation === 'save' ? { kind: 'edit' } : { name: 'New' },
+      );
+      expect(manifestReads(storage)).toBe(2);
+    },
+  );
+
+  it.each(['save', 'rename'])(
+    'a %s, the entry lost and its file of another by then: that file as it was (FR-19)',
+    async (operation) => {
+      const fixture = await two();
+      const { storage, project, x, z } = fixture;
+      around(storage, 'after the write', 'schemas/x.json', async () => {
+        await forget(fixture);
+        await put(storage, 'schemas/x.json', Q_TEXT);
+      });
+
+      const result =
+        operation === 'save'
+          ? await saveSchema(storage, project, { ...x, kind: 'edit' }, at(T3))
+          : await renameSchema(storage, project, x.id, 'New', at(T3));
+
+      expect(await textOf(storage, 'schemas/x.json')).toBe(Q_TEXT);
+      if (operation === 'save') {
+        unwrap(result);
+        expect((await entries(storage)).map((e) => [e.id, e.file])).toEqual([
+          [z.id, 'schemas/z.json'],
+          [x.id, 'schemas/x-2.json'],
+        ]);
+        expect((await schemaAt(storage, 'schemas/x-2.json')).kind).toBe('edit');
+      } else {
+        expect(result).toMatchObject({ ok: false, error: { code: 'schema_not_found' } });
+        expect((await entries(storage)).map((e) => e.id)).toEqual([z.id]);
+      }
+    },
+  );
+
+  it('a rename refused, the file is of X in a newer format by then: not put back (FR-21)', async () => {
+    const { storage, project, x } = await two();
+    const newer = JSON.stringify({ ...x, formatVersion: 99 });
+    storage.failOn('writeText', MANIFEST);
+    around(storage, 'after the write', 'schemas/x.json', () =>
+      put(storage, 'schemas/x.json', newer),
+    );
+
+    const result = await renameSchema(storage, project, x.id, 'New', at(T3));
+
+    expect(result).toMatchObject({ ok: false, error: { code: 'io', path: MANIFEST } });
+    expect(await textOf(storage, 'schemas/x.json')).toBe(newer);
+  });
+
+  it('an entry gone before the first read: no repeat, two reads of project.json (FR-7)', async () => {
+    const fixture = await two();
+    const { storage, project, x } = fixture;
+    await drop(fixture);
+    storage.log.length = 0;
+
+    unwrap(await saveSchema(storage, project, { ...x, kind: 'edit' }, at(T3)));
+
+    expect(manifestReads(storage)).toBe(2);
+    expect((await entries(storage)).map((e) => e.id)).toContain(x.id);
+  });
+
+  describe('the contracts file of X is the schema file of another (FR-7, FR-8)', () => {
+    /** Q holds `schemas/x.contracts.json` as its schema file; the entry of X was rolled back. */
+    async function rolledBack() {
+      const made = await two();
+      const { storage, x } = made;
+      const theirs = JSON.stringify({ ...x, id: 'sch_q', name: 'Q' });
+      await put(storage, 'schemas/x.contracts.json', theirs);
+      const q = { id: 'sch_q', file: 'schemas/x.contracts.json', name: 'Q' };
+      const rest = (await entries(storage)).filter((e) => e.id !== x.id);
+      await putEntries(storage, [...rest, q]);
+      return { ...made, theirs };
+    }
+
+    it.each(['a save of Z', 'a save of X', 'a rename of X'])(
+      '%s brings X back to its own file',
+      async (operation) => {
+        const { storage, project, x, z, theirs } = await rolledBack();
+
+        const result =
+          operation === 'a save of Z'
+            ? await saveSchema(storage, project, z, at(T3))
+            : operation === 'a save of X'
+              ? await saveSchema(storage, project, x, at(T3))
+              : await renameSchema(storage, project, x.id, 'New', at(T3));
+
+        expect(result).toMatchObject({ ok: true });
+        expect((await entries(storage)).find((e) => e.id === x.id)?.file).toBe('schemas/x.json');
+        expect(await files(storage)).toEqual(['x.contracts.json', 'x.json', 'z.json']);
+        expect(await textOf(storage, 'schemas/x.contracts.json')).toBe(theirs);
+        expect((await entries(storage)).find((e) => e.id === 'sch_q')!.file).toBe(
+          'schemas/x.contracts.json',
+        );
+      },
+    );
+
+    it('X without a file takes a free name: in a save of it and in the list of the window', async () => {
+      const { storage, project, x, z } = await rolledBack();
+      await storage.inner.remove(`${DIR}/schemas/x.json`);
+
+      const other = unwrap(await saveSchema(storage, project, z, at(T3)));
+
+      expect((await entries(storage)).map((e) => e.id)).toEqual([z.id, 'sch_q']);
+      expect(other.manifest.schemas.find((e) => e.id === x.id)!.file).toBe('schemas/x-2.json');
+      const saved = unwrap(await saveSchema(storage, project, x, at(T3)));
+      expect(saved.manifest.schemas.find((e) => e.id === x.id)!.file).toBe('schemas/x-2.json');
+    });
   });
 });

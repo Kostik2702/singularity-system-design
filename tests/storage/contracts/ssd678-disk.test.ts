@@ -322,19 +322,26 @@ describe('X accepted behaviour next to the check (decisions of the lead and the 
     expect(Object.prototype.hasOwnProperty.call(Object.prototype, 'file')).toBe(false);
   });
 
-  it('X3 an entry that memory already has is edited on disk to point at C of another schema: memory wins, the write passes, the edit is overwritten', async () => {
+  // SSD-789 (G-10, G-40, 25.12.2026) replaced the decision of SSD-678 "memory wins": `file` is the one on disk.
+  it('X3 an entry that memory already has is edited on disk to point at C of another schema: the write is refused, the edit stays', async () => {
     const w = await world();
     const two = ok(await createSchema(w.a, w.project, 'Second', at(T0)));
     const p = two.project;
-    const secondFile = p.manifest.schemas[1]?.file;
     const m = JSON.parse(await fs.readFile(w.mAbs, 'utf8'));
     m.schemas[1].file = w.cFile;
     await fs.writeFile(w.mAbs, JSON.stringify(m, null, 2) + '\n');
     await fs.writeFile(w.cAbs, CBYTES);
+    const manifestBefore = await fs.readFile(w.mAbs, 'utf8');
+    const schemasBefore = await listing(w);
     const r = await writeOurs(w, p);
-    expect(r.ok).toBe(true);
-    expect((await cText(w)).schemaId).toBe(w.schemaId);
-    const after = JSON.parse(await fs.readFile(w.mAbs, 'utf8'));
-    expect(after.schemas[1].file).toBe(secondFile);
+    expect(r).toMatchObject({
+      ok: false,
+      error: { code: 'contracts_path_conflict', path: w.cAbs, ownerId: two.schema.id },
+      written: false,
+      aside: null,
+    });
+    expect(await fs.readFile(w.cAbs, 'utf8')).toBe(CBYTES);
+    expect(await fs.readFile(w.mAbs, 'utf8')).toBe(manifestBefore); // the edit of the person is there
+    expect(await listing(w)).toEqual(schemasBefore);
   });
 });
