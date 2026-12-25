@@ -22,6 +22,7 @@ import { ContractDetail } from './contract-detail';
 import { EditorHost } from './contract-editor';
 import { useDraftFlushTriggers } from './draft-flush';
 import { backTarget, escapeBelongsElsewhere, findTarget, placeAmong, type Target } from './focus';
+import { useHeldEnterGuard } from './held-enter';
 import { rowTitle, type RowActions } from './contract-row';
 import { ContractList } from './contract-list';
 import { PickDialog } from './pick-dialog';
@@ -90,6 +91,7 @@ type ScreenProps = ContractsScreenProps & {
 /** Вид контрактов (7.6): ленивая точка входа; строки читаются после загрузки пространства `contracts`. */
 export function ContractsScreen(props: ScreenProps): ReactElement {
   const ready = useNamespace();
+  useHeldEnterGuard();
   // Без текста: ключ `contracts.loading` лежит в ещё не загруженном пространстве, а первые 150 мс место пустое (ux.md:208).
   if (!ready)
     return (
