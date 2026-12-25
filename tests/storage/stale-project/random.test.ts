@@ -2,10 +2,11 @@
 // SSD-789, part 1 (tester): random runs of actions that do not overlap in time. S-26 of the ticket (two windows), then
 // three windows and another program that moves, swaps, drops, returns and reorders entries and files. What must hold is
 // checked after every single action, on the files, without the application. A failure is cut down to the shortest run.
+// SSD-860: the root of project.json is always the one the other program left last, with the date of the action.
 import { describe, expect, it } from 'vitest';
 import { contractsFileOf, openProject } from '../../../src/storage/projects';
 import type { ContractsBase } from '../../../src/storage/projects';
-import { Tap, memoryWorld, contractsOf, markOf, ok, schemaOf, text } from './support';
+import { T0, T9, Tap, memoryWorld, contractsOf, markOf, ok, schemaOf, text } from './support';
 import type { RawEntry, Window, World } from './support';
 
 const SEED = 20261225;
@@ -43,8 +44,10 @@ const INSIDE = [
   'forbid the reading',
   'put it right',
 ] as const;
+/** SSD-860: the name, the date of creation and the unknown keys of project.json are written anew, the entries stay. */
+const ROOT = 'change the root';
 type WindowKind = (typeof MORE_WINDOW_ACTIONS)[number];
-type Kind = WindowKind | (typeof OUTSIDE)[number] | (typeof INSIDE)[number];
+type Kind = WindowKind | (typeof OUTSIDE)[number] | (typeof INSIDE)[number] | typeof ROOT;
 /** Everything random of an action is drawn before the run, so a run without some of its actions is still the same run. */
 interface Action {
   kind: Kind;
@@ -92,7 +95,36 @@ interface Stats {
   /** Operations that ended well after a repeat. */
   repeats: number;
   codes: Map<string, number>;
+  /** Operations that ended well in a window whose root was not the one on the disk. */
+  staleRoots: number;
 }
+/** The root the other program left last, kept by the test itself: without `updatedAt` and the entries. */
+interface Theirs {
+  root: Record<string, unknown>;
+}
+const LATE = '2030-01-01T00:00:00.000Z';
+const UNKNOWN = ['team', 'gone', 'constructor', 'Name', '\u00e9'];
+const VALUES = [null, 0, '', 'text', [1], { deep: 1 }, false];
+/** A whole new root by the numbers of the action: a key that is not chosen is taken away. */
+const newRoot = ({ which, other }: Action): Record<string, unknown> => ({
+  formatVersion: 1,
+  id: 'prj_1',
+  name: ['Chat', '', 'Proj', 'Имя'][which % 4],
+  createdAt: other % 2 === 0 ? T0 : '2025-05-05T00:00:00.000Z',
+  ...Object.fromEntries(
+    UNKNOWN.filter((_key, i) => (which >> (i + 2)) & 1).map((key, i) => [
+      key,
+      VALUES[(other + i) % VALUES.length],
+    ]),
+  ),
+});
+/** The keys of a root and their values, whatever their order. */
+const flat = (manifest: Record<string, unknown>): string =>
+  JSON.stringify(
+    Object.entries(manifest)
+      .filter(([key]) => key !== 'schemas')
+      .sort(([a], [b]) => (a < b ? -1 : 1)),
+  );
 const count = (map: Map<string, number>, key: string) => map.set(key, (map.get(key) ?? 0) + 1);
 
 /** What is wrong with the project after an action of a window on the schema `target`; null when nothing is. */
@@ -226,11 +258,12 @@ async function run(
   const ones = await Promise.all(Array.from({ length: windows }, () => w.open()));
   const bases = ones.map(() => new Map<string, ContractsBase>());
   const removed: { entry: RawEntry; files: Snap }[] = [];
+  const theirs: Theirs = { root: { formatVersion: 1, id: 'prj_1', name: 'Proj', createdAt: T0 } };
   let fresh = 0;
   for (const [i, a] of actions.entries()) {
     let before = await w.snap();
-    if ([...OUTSIDE, ...INSIDE].includes(a.kind as never)) {
-      const did = await outside(w, a, removed, () => (fresh += 1), ones);
+    if ([...OUTSIDE, ...INSIDE, ROOT].includes(a.kind as never)) {
+      const did = await outside(w, a, removed, () => (fresh += 1), ones, theirs);
       if (did && stats) count(stats.done, a.kind);
       continue;
     }
@@ -247,6 +280,7 @@ async function run(
     const id = list[a.which % Math.max(list.length, 1)]?.id;
     if (id === undefined && kind !== 'create') continue;
     const mark = `m${i}`;
+    const held = flat({ ...one.project.manifest });
     let mid = false;
     /** The file the operation was about to write when the program came in: it cannot know what lies there by then. */
     let racing: string | undefined;
@@ -257,7 +291,7 @@ async function run(
       const enter = async (): Promise<void> => {
         const at = one.st.log[one.st.log.length - 1]!.path.slice(w.dir.length + 1);
         if (at === 'project.json' && when === 'before') return;
-        mid = await outside(w, act, removed, () => (fresh += 1), ones);
+        mid = await outside(w, act, removed, () => (fresh += 1), ones, theirs);
         if (when === 'before') racing = at;
         if (mid) before = await w.snap();
         if (mid && stats) count(stats.done, `mid ${act.kind}`);
@@ -329,6 +363,17 @@ async function run(
       known,
     );
     if (wrong !== null) return `action ${i}, window ${a.who}: ${wrong}`;
+    // SSD-860: accepted - the root of the other program with the date of the action, on the disk and in the window;
+    // refused - the window keeps the root it had (the file is compared above)
+    const root = flat({ ...theirs.root, updatedAt: T9 });
+    const mine = flat({ ...one.project.manifest });
+    if (r.ok) {
+      const written = flat((await w.raw()) as Record<string, unknown>);
+      if (written !== root) return `action ${i}, ${kind}: the root is ${written}, not ${root}`;
+      if (mine !== root) return `action ${i}, ${kind}: the window has ${mine}, not ${root}`;
+      if (stats && held !== root && held !== flat({ ...theirs.root, updatedAt: T0 }))
+        stats.staleRoots += 1;
+    } else if (mine !== held) return `action ${i}, refused ${kind}: the window has ${mine}`;
   }
   // the project opens at the end, and every entry with a file loads
   const tap = new Tap(w.inner);
@@ -348,6 +393,7 @@ async function outside(
   removed: { entry: RawEntry; files: Snap }[],
   next: () => number,
   ones: readonly Window[],
+  theirs: Theirs,
 ): Promise<boolean> {
   const snap = await w.snap();
   const entries = entriesIn(snap);
@@ -359,6 +405,10 @@ async function outside(
   const point = (id: string, file: string) =>
     w.edit((all) => all.map((x) => (x.id === id ? { ...x, file } : x)));
   switch (a.kind) {
+    case ROOT:
+      theirs.root = newRoot(a);
+      await w.put('project.json', text({ ...theirs.root, updatedAt: LATE, schemas: entries }));
+      return true;
     case 'move': {
       if (e === undefined) return false;
       const to = `schemas/moved${next()}.json`;
@@ -497,6 +547,7 @@ const statsOf = (): Stats => ({
   lost: 0,
   repeats: 0,
   codes: new Map(),
+  staleRoots: 0,
 });
 async function explore(
   kinds: readonly Kind[],
@@ -578,6 +629,27 @@ describe('random runs', () => {
       expect(stats.done.get(`mid ${kind}`), kind).toBeGreaterThanOrEqual(100);
     for (const code of ['schema_mismatch', 'newer_version'])
       expect(stats.codes.get(code), code).toBeGreaterThanOrEqual(100);
+  }, 120_000);
+
+  it('SSD-860 another program changes the root of project.json too, three windows, 300 runs of 30 actions', async () => {
+    const stats = await explore(
+      [...MORE_WINDOW_ACTIONS, ...MORE_WINDOW_ACTIONS, ...OUTSIDE, ...INSIDE, ROOT, ROOT, ROOT],
+      3,
+      300,
+      30,
+    );
+    for (const kind of [...MORE_WINDOW_ACTIONS, ROOT])
+      expect(stats.done.get(kind), kind).toBeGreaterThanOrEqual(100);
+    expect(stats.staleRoots).toBeGreaterThanOrEqual(500);
+  }, 120_000);
+
+  it('SSD-860 the same in the middle of the operations of two windows, 300 runs of 20 actions', async () => {
+    const middle = [ROOT, 'move', 'drop the entry'] as const;
+    const stats = await explore([...MORE_WINDOW_ACTIONS, ROOT], 2, 300, 20, SEED, middle);
+    for (const kind of middle)
+      expect(stats.done.get(`mid ${kind}`), kind).toBeGreaterThanOrEqual(100);
+    expect(stats.repeats).toBeGreaterThanOrEqual(100);
+    expect(stats.staleRoots).toBeGreaterThanOrEqual(500);
   }, 120_000);
 });
 

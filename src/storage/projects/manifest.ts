@@ -109,7 +109,9 @@ async function missingEntry(
  * The entries of `manifest`, the copy of the caller, and of `disk`, `project.json` as it lies now, as one list. The
  * order and the content are those of the disk; the fields `own` names are taken from the copy for that entry. After
  * them come the entries the disk does not have, in the order of `manifest`. `removedId` is the entry the caller
- * deletes, so it is not brought back. Without `disk` (no file) `manifest` itself is returned.
+ * deletes, so it is not brought back. Every other key of the root is that of the disk, unknown ones included: the
+ * operation owns `updatedAt` alone, taken from `manifest`. The root of a `disk` with another `id` is not taken: it is
+ * another project. Without `disk` (no file) `manifest` itself is returned.
  */
 export function mergeDiskEntries(
   manifest: ProjectFile,
@@ -129,7 +131,8 @@ export function mergeDiskEntries(
   const missing = manifest.schemas.filter(
     (entry) => !known.has(entry.id) && entry.id !== removedId,
   );
-  return { ...manifest, schemas: [...fromDisk, ...missing] };
+  const root = disk.id === manifest.id ? { ...disk, updatedAt: manifest.updatedAt } : manifest;
+  return { ...root, schemas: [...fromDisk, ...missing] };
 }
 
 /**
@@ -139,7 +142,7 @@ export function mergeDiskEntries(
  * file is another's, under a free name, so it never shares a file with another entry. The own entry is judged before
  * all that. Another `file` on the disk is `own.moved` (FR-19). Gone from the disk: with its path given to another it
  * is `onTaken` (FR-16); else, when the first read saw it and its file is gone or another's by now, `own.moved` again;
- * else it is written.
+ * else it is written. Both have the root `mergeDiskEntries` gives, so the caller goes on with the root that is written.
  */
 async function merge(
   adapter: StorageAdapter,
@@ -153,7 +156,8 @@ async function merge(
   const copy = manifest.schemas.find((entry) => entry.id === own?.id);
   const theirs = others.find((entry) => entry.id === own?.id);
   if (own?.moved && copy && theirs && theirs.file !== copy.file) return own.moved(copy.file);
-  const all = mergeDiskEntries(manifest, disk, removedId, own).schemas;
+  const merged = mergeDiskEntries(manifest, disk, removedId, own);
+  const all = merged.schemas;
   const fromDisk = all.slice(0, others.length);
   const missing = all.slice(others.length);
 
@@ -206,17 +210,18 @@ async function merge(
     kept.push(moved);
   }
   return ok({
-    written: { ...manifest, schemas: written },
-    kept: { ...manifest, schemas: kept },
+    written: { ...merged, schemas: written },
+    kept: { ...merged, schemas: kept },
   });
 }
 
 /**
  * Writes `project.json` from `manifest`, the copy of the caller with its change made (`removedId`, `change`), and the
  * file as it lies on disk (`merge`): no write leaves two entries with one file. A `project.json` that cannot be read
- * or parsed is not overwritten: `manifest_unreadable`, nothing written. A missing one is written from `manifest`
- * alone. The project returned holds what was written and the entries that stay in memory only. Between the re-read
- * and the write another writer can still get in; that window is not closed here.
+ * or parsed is not overwritten: `manifest_unreadable`, nothing written. The root comes from that same read
+ * (`mergeDiskEntries`); a missing file is written from `manifest` alone, root included: the one the caller opened or
+ * last wrote. The project returned holds what was written and the entries that stay in memory only. Between the
+ * re-read and the write another writer can still get in; that window is not closed here.
  */
 export async function writeManifest(
   adapter: StorageAdapter,
