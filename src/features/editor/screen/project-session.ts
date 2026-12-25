@@ -32,6 +32,20 @@ export interface Session {
   persistence: Persistence;
   /** The contracts of this schema: nothing of them is read or written until `enter` (NFR-23). */
   contracts: SessionContracts;
+  /**
+   * Hands over the reversal that waits for the contracts: a way out and the close of the window wait for it
+   * (SSD-822). Absent in a session put together by hand.
+   */
+  trackReversal?(ended: Promise<ReversalEnd>): void;
+}
+
+/** How a reversal that waited for the contracts ended; it settles after its notice was shown. */
+export interface ReversalEnd {
+  notice: Notice | null;
+  /** The edge is still there and is not reversed: a way out that waits for it stops. */
+  refused: boolean;
+  /** `notice` was not shown, its sheet is gone: whoever stops on the refusal shows it. */
+  untold: boolean;
 }
 
 /** The three answers of the question asked before the open schema is left with changes that would be lost. */
@@ -97,7 +111,7 @@ export interface ProjectSessionCommands {
    * outlives the screen: after `dispose` it still waits for the final write and reports its result.
    */
   unsavedWork: UnsavedWork & {
-    /** The latest failure of create / rename / delete: a new object each time, null before the first. */
+    /** The latest failure of create / rename / delete or of a waited reversal: a new object each time, null before the first. */
     operationError(): Error | null;
     /**
      * The contracts view hands over how to put the half-typed name or channel of a queue message into the
@@ -297,6 +311,40 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
       return now?.schemaRev !== before?.schemaRev || now?.contractsRev !== before?.contractsRev;
     };
   };
+  /** The reversal that waits for the contracts; null when none, also once its schema or the screen is gone. */
+  let reversing: Promise<ReversalEnd> | null = null;
+  /** The latest refused one (a postponed way out compares it with the one at its choice) and the latest notice. */
+  let refusal: ReversalEnd | null = null;
+  let reversalNotice: Notice | null = null;
+  const sayIfUntold = (end: ReversalEnd) => {
+    if (end.untold) setState({ notice: end.notice });
+  };
+  /** Its schema or the screen is gone: whoever waits for it stops at once, and nothing of it is told. */
+  let dropReversal = () => {};
+  const trackReversal = (done: Promise<ReversalEnd>) => {
+    let dropped = false;
+    const left = new Promise<null>((resolve) => {
+      dropReversal = () => {
+        dropped = true;
+        reversing = null;
+        resolve(null);
+      };
+    });
+    // noted also for a dropped one: its sheet may still show it, and `install` takes it down
+    const said = done.then((end) => {
+      reversalNotice = end.notice;
+      return end;
+    });
+    reversing = Promise.race([said, left]).then((end) => {
+      if (end === null || dropped) return { notice: null, refused: true, untold: false };
+      reversing = null;
+      if (end.refused) {
+        refusal = end;
+        operationFailure = new Error('The edge is not reversed');
+      }
+      return end;
+    });
+  };
   let keyCounter = 0;
   /** The schema that `start` opens by itself; `loading` says whether it is still awaited. */
   const firstId = initial.manifest.schemas[0]?.id;
@@ -416,7 +464,8 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
       saveContracts: parts.write,
       getAutosave: () => !discarded.has(key) && callbacks.getAutosave(),
     });
-    return { key, schemaId: schema.id, store, persistence, contracts: parts.contracts };
+    const { contracts } = parts;
+    return { key, schemaId: schema.id, store, persistence, contracts, trackReversal };
   };
 
   /**
@@ -431,8 +480,10 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
 
   const install = (next: Session | null) => {
     state.session?.persistence.dispose();
-    // one patch: an opened schema (or none left after a delete) ends the wait for the first one for good
-    setState({ session: next, loading: false });
+    // one patch: an opened schema (or none left after a delete) ends the wait for the first one for good.
+    // What a reversal said is about the schema left behind: not shown over another one.
+    const notice = state.notice === reversalNotice ? null : state.notice;
+    setState({ session: next, loading: false, notice });
   };
 
   /** `first`: the read of the first schema by `start`, which yields to what the user did meanwhile. */
@@ -607,11 +658,28 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
     }
   };
 
+  /** Waits for the reversal and for the save under way until neither is left; false: the way out stops. */
+  const settled = async (current: Session | null): Promise<boolean> => {
+    for (;;) {
+      const underWay = current?.persistence.underWay() ?? null;
+      if (reversing !== null) {
+        const end = await reversing;
+        if (end.refused) {
+          sayIfUntold(end);
+          return false;
+        }
+        // the reversal that was waited for is not an edit made during the creation (SSD-876)
+        editedSince = watchEdits();
+      } else if (underWay !== null) await underWay;
+      else return true;
+    }
+  };
+
   /**
    * Runs `go` (the way out of the open schema) after the question of its unsaved changes is settled.
-   * A save under way is waited for first, without a time limit, and the rest is decided after it, by what is
-   * unsaved and by the autosave setting of that moment (FR-5); with autosave off no save is started by the way
-   * out. Autosave off and something unsaved: ask. Otherwise save quietly, and ask only when that fails (the
+   * A waiting reversal and a save under way are waited for first, without a time limit, and the rest is decided
+   * after them, by what is unsaved and by the autosave setting of that moment (FR-5); with autosave off no save
+   * is started by the way out. Autosave off and something unsaved: ask. Otherwise save quietly, and ask only when that fails (the
    * error goes into the question). The question is asked OUTSIDE `exclusive`: `flush` of the window
    * waits for the running operation, and an operation that waits for an answer would hang the close.
    * An answer starts its operation in the same breath (`answerLeave` calls `exclusive` at once), so
@@ -627,7 +695,12 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
   ): Promise<T | null> =>
     new Promise((resolve, reject) => {
       if (state.busy && postponing && again !== undefined && state.leaveQuestion === null) {
-        postponed = again;
+        const chosenAt = refusal;
+        postponed = () => {
+          // a reversal refused since this choice keeps the user here; an earlier one does not (SSD-822)
+          if (refusal === chosenAt) again();
+          else sayIfUntold(refusal!);
+        };
         resolve(null);
         return;
       }
@@ -664,11 +737,11 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
           }, reject);
         });
       const current = state.session;
-      // the autosave setting and the unsaved changes of now decide only when no save is under way
-      const underWay = current?.persistence.underWay() ?? null;
+      // the autosave setting and the unsaved changes of now decide only when nothing is waited for
+      const waits = reversing !== null || (current?.persistence.underWay() ?? null) !== null;
       const wouldLose = () =>
         current !== null && !callbacks.getAutosave() && current.persistence.hasUnsavedChanges();
-      if (underWay === null && wouldLose()) {
+      if (!waits && wouldLose()) {
         ask(null);
         return;
       }
@@ -680,8 +753,8 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
         return null;
       };
       const quietTask = async () => {
-        if (underWay !== null) {
-          await underWay;
+        if (waits) {
+          if (!(await settled(current))) return null;
           if (wouldLose()) return askAfter();
         }
         return (await saved(current)) ? await go(false) : askAfter();
@@ -708,8 +781,11 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
     hasUnsavedChanges: () => {
       flushDrafts?.('leave');
       const current = state.session;
+      // a waiting reversal is unsaved work too: a browser tab cannot wait for it, it warns
       return (
-        current !== null && !discarded.has(current.key) && current.persistence.hasUnsavedChanges()
+        current !== null &&
+        !discarded.has(current.key) &&
+        (reversing !== null || current.persistence.hasUnsavedChanges())
       );
     },
     lastError: () => state.session?.persistence.lastError ?? null,
@@ -731,15 +807,21 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
       // queue its writes), then the queue, then the writes of the session that is current by now.
       // A way out that was postponed starts when the operation ends: wait for that one as well.
       let waited: Promise<unknown>;
+      // once more for a reversal started while a long write was waited for
       do {
-        waited = operation;
-        await waited;
-        answerLeave('cancel');
-      } while (operation !== waited);
-      await queue.idle();
-      await state.session?.persistence.flush();
+        do {
+          waited = operation;
+          await waited;
+          answerLeave('cancel');
+          // after the operation: a delete of the open schema drops the reversal
+          if (reversing !== null) sayIfUntold(await reversing);
+        } while (operation !== waited || reversing !== null);
+        await queue.idle();
+        await state.session?.persistence.flush();
+      } while (reversing !== null);
     },
     save: async () => {
+      if (reversing !== null) await reversing;
       const current = state.session;
       if (current !== null && !discarded.has(current.key)) await current.persistence.save();
     },
@@ -796,6 +878,8 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
       void open(firstId, true).then(() => setState({ loading: false }));
     },
     dispose: () => {
+      // the write is detached below: nothing can take the reversal, and the window must not wait for it
+      dropReversal();
       const current = state.session;
       if (current === null) return;
       const closing = current.persistence.close();
@@ -851,6 +935,8 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
             (value) => value,
           );
           if (!result.ok) return failOperation('delete', result.error);
+          // the reversal of a deleted schema matters to nothing
+          if (state.session?.schemaId === id) dropReversal();
           await bringContracts(result);
           // the awaited first schema counts as open: its neighbour takes its place
           if (state.session?.schemaId !== id && !(state.loading && id === firstId))

@@ -20,6 +20,7 @@ import {
   contractsFileOf,
   createProject,
   createSchema,
+  loadSchema,
   saveSchema,
   type Project,
 } from '../../../storage/projects';
@@ -862,5 +863,285 @@ describe('SSD-744 acc: the refusals of the reversal', () => {
     expect(ends(store, 'e1')).toBe('a>b');
     expect(store.getState().canUndo).toBe(false);
     expect(report).not.toHaveBeenCalled();
+  });
+});
+
+describe('SSD-822: a way out waits for the reversal that waits for the contracts', () => {
+  /** The session over the world with the real hook on its open sheet; the read of the contracts is held. */
+  async function waiting(
+    options: Parameters<typeof world>[0] & { noChunk?: boolean; autosave?: boolean } = {},
+  ) {
+    const w = await world(options);
+    const second = unwrap(await createSchema(w.storage, w.project, 'Beta', { now: NOW }));
+    const beta = second.schema.id;
+    const onLeave = vi.fn();
+    const session = createProjectSession({
+      storage: w.storage,
+      initial: second.project,
+      getAutosave: () => options.autosave ?? true,
+      onLeave,
+    });
+    session.start();
+    await settleAll();
+    const real = session.getSnapshot().session!;
+    let lose: () => void = () => {};
+    if (options.noChunk) {
+      const none = new Promise<null>((resolve) => (lose = () => resolve(null)));
+      real.contracts.withContracts = () => none;
+    }
+    const held = w.storage.hold('readText', isC);
+    const mark = w.storage.log.length;
+    const hook = renderHook(
+      () =>
+        useSessionCommands({
+          session: real,
+          busy: false,
+          report: session.report,
+          canvas: { screenToSheet: (p) => p },
+          sheetRef: { current: null },
+          cornerAt: (c) => c,
+        }),
+      {
+        wrapper: ({ children }) => <EditorProvider store={real.store}>{children}</EditorProvider>,
+      },
+    );
+    const reverse = () => act(async () => void hook.result.current.reverseEdge('e1'));
+    const release = () =>
+      act(async () => {
+        held.release();
+        lose();
+        await settleAll();
+        await settleAll();
+      });
+    const reads = () =>
+      w.storage.log.slice(mark).filter((c) => c.op === 'readText' && c.path === w.cPath).length;
+    const openId = () => session.getSnapshot().session?.schemaId;
+    const notice = () => session.getSnapshot().notice;
+    return { ...w, beta, session, real, hook, reverse, release, reads, openId, notice, onLeave };
+  }
+
+  const ways = {
+    'to the projects': {
+      go: (t: Awaited<ReturnType<typeof waiting>>) => t.session.leave(),
+      taken: (t: Awaited<ReturnType<typeof waiting>>) => t.onLeave.mock.calls.length === 1,
+    },
+    'to another schema': {
+      go: (t: Awaited<ReturnType<typeof waiting>>) => t.session.select(t.beta),
+      taken: (t: Awaited<ReturnType<typeof waiting>>) => t.openId() === t.beta,
+    },
+    'to a new schema': {
+      go: (t: Awaited<ReturnType<typeof waiting>>) => void t.session.create('Gamma'),
+      taken: (t: Awaited<ReturnType<typeof waiting>>) =>
+        t.openId() !== t.schemaId && t.openId() !== t.beta,
+    },
+  };
+
+  it.each(Object.keys(ways) as (keyof typeof ways)[])(
+    '%s: not taken until the read ends, then taken with both parts reversed on disk',
+    async (name) => {
+      const t = await waiting();
+      await t.reverse();
+      expect(t.session.unsavedWork.hasUnsavedChanges()).toBe(true);
+      await act(async () => {
+        ways[name].go(t);
+        await settleAll();
+      });
+      expect(ways[name].taken(t)).toBe(false);
+      expect(t.session.getSnapshot().leaveQuestion).toBeNull();
+      await t.release();
+      expect(ways[name].taken(t)).toBe(true);
+      expect(t.reads()).toBe(1);
+      const schema = unwrap(
+        await loadSchema(t.storage, t.session.getSnapshot().project, t.schemaId),
+      );
+      expect(schema.edges[0]!.from.node).toBe('b');
+      expect(await t.storage.readText(t.cPath)).toContain('"to": "A"');
+    },
+  );
+
+  it.each(Object.keys(ways) as (keyof typeof ways)[])(
+    '%s: a refused reversal stops it and the reason stays; the next one goes',
+    async (name) => {
+      const t = await waiting({ c: '{' });
+      await t.reverse();
+      await act(async () => ways[name].go(t));
+      await t.release();
+      expect(ways[name].taken(t)).toBe(false);
+      expect(t.openId()).toBe(t.schemaId);
+      expect(t.notice()).toMatchObject({ kind: 'reverseBlocked' });
+      expect(t.session.unsavedWork.operationError()).toBeInstanceOf(Error);
+      expect(t.session.unsavedWork.hasUnsavedChanges()).toBe(false);
+      await act(async () => {
+        ways[name].go(t);
+        await settleAll();
+      });
+      expect(ways[name].taken(t)).toBe(true);
+    },
+  );
+
+  it('autosave off: one question, only after the read', async () => {
+    const t = await waiting({ autosave: false });
+    t.real.store.getState().dispatch({ type: 'updateNode', id: 'a', patch: { name: 'Z' } });
+    await t.reverse();
+    await act(async () => t.session.leave());
+    expect(t.session.getSnapshot().leaveQuestion).toBeNull();
+    await t.release();
+    expect(t.session.getSnapshot().leaveQuestion).not.toBeNull();
+    expect(ends(t.real.store, 'e1')).toBe('b>a');
+  });
+
+  it('nothing waits: the question opens in the same call', async () => {
+    const t = await waiting({ autosave: false });
+    t.real.store.getState().dispatch({ type: 'updateNode', id: 'a', patch: { name: 'Z' } });
+    act(() => {
+      t.session.leave();
+      expect(t.session.getSnapshot().leaveQuestion).not.toBeNull();
+    });
+  });
+
+  it('the window waits in flush, and a refusal no sheet could tell is told', async () => {
+    const t = await waiting({ noChunk: true });
+    await t.reverse();
+    t.hook.unmount();
+    let flushed = false;
+    void t.session.unsavedWork.flush().then(() => (flushed = true));
+    await act(settleAll);
+    expect(flushed).toBe(false);
+    await t.release();
+    expect(flushed).toBe(true);
+    expect(t.notice()).toMatchObject({ kind: 'rejected' });
+  });
+
+  it.each([
+    [true, 'rejected'],
+    [false, undefined],
+  ])('no sheet, a way out chosen: %s; the bar is %s', async (leaves, kind) => {
+    const t = await waiting({ noChunk: true });
+    await t.reverse();
+    t.hook.unmount();
+    if (leaves) await act(async () => t.session.select(t.beta));
+    await t.release();
+    expect(t.openId()).toBe(t.schemaId);
+    expect(t.notice()?.kind).toBe(kind);
+  });
+
+  it('an edge that is gone is no refusal: the way out goes, its bar is not shown over the other schema', async () => {
+    const t = await waiting();
+    await t.reverse();
+    t.real.store.getState().dispatch({ type: 'removeEdges', ids: ['e1'] });
+    await act(async () => t.session.select(t.beta));
+    expect(t.openId()).toBe(t.schemaId);
+    await t.release();
+    expect(t.openId()).toBe(t.beta);
+    expect(t.notice()).toBeNull();
+  });
+
+  it.each(['refused first, chosen after', 'chosen first, refused after'])(
+    'a way out postponed behind a rename: %s',
+    async (order) => {
+      const after = order === 'refused first, chosen after';
+      const t = await waiting({ c: '{' });
+      await t.reverse();
+      const write = t.storage.hold('writeText', (path) => !isC(path));
+      let renamed: Promise<unknown> = Promise.resolve();
+      await act(async () => {
+        renamed = t.session.rename(t.schemaId, 'Renamed');
+        await write.reached;
+      });
+      if (!after) await act(async () => t.session.select(t.beta));
+      await t.release();
+      if (after) await act(async () => t.session.select(t.beta));
+      await act(async () => {
+        write.release();
+        await renamed;
+        await settleAll();
+      });
+      expect(t.openId()).toBe(after ? t.beta : t.schemaId);
+      expect(t.notice()?.kind).toBe(after ? undefined : 'reverseBlocked');
+    },
+  );
+
+  it('a rename that failed before the click still keeps the way out, as before (G-24)', async () => {
+    const t = await waiting();
+    await t.reverse();
+    await t.release();
+    t.storage.failOn('writeText', (path) => !isC(path));
+    await act(async () => {
+      document.dispatchEvent(new Event('pointerdown'));
+      const renamed = t.session.rename(t.schemaId, 'Renamed');
+      await settleAll();
+      t.session.select(t.beta);
+      document.dispatchEvent(new Event('pointerup'));
+      await renamed;
+      await settleAll();
+    });
+    expect(t.openId()).toBe(t.schemaId);
+    expect(t.notice()).toMatchObject({ kind: 'rename' });
+  });
+
+  it('the delete of the open schema does not wait, and nothing is told or waited for after it', async () => {
+    const t = await waiting();
+    await t.reverse();
+    let flushed = false;
+    void t.session.unsavedWork.flush().then(() => (flushed = true));
+    await act(async () => void (await t.session.remove(t.schemaId)));
+    // the screen takes the old sheet down with its session
+    t.hook.unmount();
+    await act(settleAll);
+    expect(t.openId()).toBe(t.beta);
+    expect(flushed).toBe(true);
+    await t.release();
+    expect(t.notice()).toBeNull();
+    expect(t.session.unsavedWork.operationError()).toBeNull();
+  });
+
+  it.each(['while the delete is written', 'while the neighbour is read'])(
+    'a deleted schema whose read ends %s: not written afterwards, no bar over the neighbour',
+    async (when) => {
+      const t = await waiting();
+      await t.reverse();
+      const alpha = t.project.manifest.schemas.find((e) => e.id === t.schemaId)!.file;
+      const record = t.storage.hold('writeText', (p) => p.endsWith('project.json'));
+      const next = t.storage.hold('readText', (p) => !isC(p) && /beta/i.test(p));
+      let removed: Promise<unknown> = Promise.resolve();
+      await act(async () => {
+        removed = t.session.remove(t.schemaId);
+        await record.reached;
+      });
+      // read before the files are removed it reverses, after that it finds no file and refuses
+      if (when === 'while the delete is written') await t.release();
+      await act(async () => {
+        record.release();
+        await next.reached;
+      });
+      const mark = t.storage.log.length;
+      if (when === 'while the neighbour is read') await t.release();
+      await act(async () => {
+        await t.real.persistence.save();
+        next.release();
+        await removed;
+      });
+      const written = t.storage.log
+        .slice(mark)
+        .filter((call) => call.op === 'writeText')
+        .map((call) => call.path);
+      expect(written.filter((p) => p === t.cPath || p.endsWith(alpha))).toEqual([]);
+      expect(t.openId()).toBe(t.beta);
+      expect(t.notice()).toBeNull();
+    },
+  );
+
+  it('after dispose the window does not wait for the read, and a waiting way out is dropped', async () => {
+    const t = await waiting();
+    await t.reverse();
+    await act(async () => t.session.leave());
+    t.session.dispose();
+    let flushed = false;
+    void t.session.unsavedWork.flush().then(() => (flushed = true));
+    await act(settleAll);
+    expect(flushed).toBe(true);
+    await t.release();
+    expect(t.onLeave).not.toHaveBeenCalled();
+    expect(t.notice()).toBeNull();
   });
 });

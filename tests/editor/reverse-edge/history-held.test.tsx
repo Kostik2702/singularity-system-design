@@ -494,20 +494,24 @@ describe('S-8: any outcome gives the buttons back to the history', () => {
 });
 
 describe('S-10: another schema does not inherit the wait', () => {
-  it('Beta is free while Alpha is still read, and after it', async () => {
+  // SSD-822: Beta opens only after the reversal of Alpha
+  it('Beta opens after the read of Alpha, and its buttons are free from the start', async () => {
     const world = await open();
     setName('Z');
     const held = await reverseParked(world);
     const wait = loader.last!;
     expect(states()).toEqual(['held', 'off']);
     fireEvent.click(screen.getByText('Beta'));
+    await settle();
+    expect(nameOfA()).toBe('Z');
+    expect(states()).toEqual(['held', 'off']);
+    await act(async () => held.release());
+    await waitOver(wait);
     await waitFor(() => expect(nameOfA()).toBe('BA'));
     expect(states()).toEqual(['off', 'off']);
     setName('BZ');
     expect(states()).toEqual(['on', 'off']);
     const log = record(undo());
-    await act(async () => held.release());
-    await waitOver(wait);
     await settle();
     log.stop();
     expect(log.changed).toEqual([]);

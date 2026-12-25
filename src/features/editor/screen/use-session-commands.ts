@@ -11,6 +11,7 @@ import {
 import { ModelError, type EdgePatch, type NodePatch } from '../../../model/ops';
 import { addNodeCommand } from './add-node';
 import type { Notice } from './errors';
+import type { ReversalEnd } from './project-session';
 import type { EditorSession, Session } from './use-editor-session';
 
 /**
@@ -146,14 +147,15 @@ export function useSessionCommands({
   const reverseEdge = useCallback(
     (id: string): Promise<void> | undefined => {
       if (isHeld()) return undefined;
-      const step = (phase: ContractsPhase) => {
+      const step = (phase: ContractsPhase): ReversalEnd => {
         const refusal = reversalRefusal(store.getState().dispatch, phase, id);
-        if (refusal !== null) {
-          report(refusal);
-          return;
-        }
-        const twin = duplicateOfEdge(store.getState().schema, id);
-        if (twin !== null) report({ kind: 'duplicateEdgeRetyped', ...twin });
+        const twin = refusal === null ? duplicateOfEdge(store.getState().schema, id) : null;
+        const notice: Notice | null =
+          twin === null ? refusal : { kind: 'duplicateEdgeRetyped', ...twin };
+        if (notice !== null) report(notice);
+        // an edge that is gone was removed by the user: nothing to keep them here for
+        const gone = refusal?.kind === 'rejected' && refusal.error.code === 'not_found';
+        return { notice, refused: refusal !== null && !gone, untold: false };
       };
       const phase = store.getState().contracts;
       if (
@@ -164,20 +166,24 @@ export function useSessionCommands({
         return undefined;
       }
       hold(true);
-      return session.contracts
+      const lost: Notice = {
+        kind: 'rejected',
+        error: new ModelError('contracts_unavailable', 'The contracts are not loaded'),
+      };
+      const read = session.contracts
         .withContracts(step)
-        .then((done) => {
+        .then((done): ReversalEnd => {
+          if (done) return done;
           // no result: the chunk of the contracts did not come, or the session is gone and the notice would be a stranger's
-          if (done === null && mounted.current) {
-            report({
-              kind: 'rejected',
-              error: new ModelError('contracts_unavailable', 'The contracts are not loaded'),
-            });
-          }
+          if (mounted.current) report(lost);
+          return { notice: lost, refused: true, untold: !mounted.current };
         })
         .finally(() => hold(false));
+      // a thrown read is a refusal that nothing has told
+      session.trackReversal?.(read.catch(() => ({ notice: lost, refused: true, untold: true })));
+      return read.then(() => undefined);
     },
-    [store, session.contracts, report, isHeld, hold],
+    [store, session, report, isHeld, hold],
   );
   const resetBends = useCallback(
     (id: string) => void send({ type: 'setEdgeWaypoints', id, waypoints: [] }),
