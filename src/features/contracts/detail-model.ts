@@ -34,21 +34,25 @@ const example = (caption: string, text: string | undefined): Item[] =>
   filled(text) ? [{ kind: 'example', caption, text }] : [];
 const text = (label: string, value: string | undefined, mono = false): Item[] =>
   filled(value) ? [{ kind: 'text', label, text: value, mono }] : [];
-const codes = (
-  list: readonly { id: string; code?: string; status?: string; description?: string }[] | undefined,
-): Item[] =>
-  list !== undefined && list.length > 0
+/** An error is marked by `status` in gRPC and by `code` elsewhere; the other key is not read (FR-95). */
+const codes = (c: Of<'grpc' | 'websocket' | 'async' | 'data' | 'generic'>): Item[] => {
+  const key = c.form === 'grpc' ? 'status' : 'code';
+  const list:
+    readonly { id: string; code?: string; status?: string; description?: string }[] | undefined =
+    c.errors;
+  return list !== undefined && list.length > 0
     ? [
         {
           kind: 'codes',
           rows: list.map((e) => ({
             key: e.id,
-            code: e.code ?? e.status ?? '',
+            code: e[key] ?? '',
             description: e.description ?? '',
           })),
         },
       ]
     : [];
+};
 const section = (key: string, title: string, items: readonly Item[]): Section[] =>
   items.length > 0 ? [{ key, title, items }] : [];
 
@@ -105,7 +109,7 @@ const BUILDERS: { [K in ContractFormKey]: (c: Of<K>) => Section[] } = {
       ...fields('block.fields', c.response?.fields),
       ...example('example.response', c.response?.example),
     ]),
-    ...section('errors', 'section.errors', codes(c.errors)),
+    ...section('errors', 'section.errors', codes(c)),
   ],
   websocket: (c) => {
     const message = (
@@ -125,7 +129,7 @@ const BUILDERS: { [K in ContractFormKey]: (c: Of<K>) => Section[] } = {
         message('message', c.message),
         ...(c.replies ?? []).map((r) => message(r.id, r, r.when)),
       ]),
-      ...section('errors', 'section.errors', codes(c.errors)),
+      ...section('errors', 'section.errors', codes(c)),
     ];
   },
   async: (c) => [
@@ -134,7 +138,7 @@ const BUILDERS: { [K in ContractFormKey]: (c: Of<K>) => Section[] } = {
       ...fields('block.payload', c.payload),
       ...example('example.message', c.example),
     ]),
-    ...section('errors', 'section.processingErrors', codes(c.errors)),
+    ...section('errors', 'section.processingErrors', codes(c)),
   ],
   data: (c) => [
     ...section('operation', 'section.operation', [
@@ -146,7 +150,7 @@ const BUILDERS: { [K in ContractFormKey]: (c: Of<K>) => Section[] } = {
       ...fields('block.result', c.result),
       ...example('example.generic', c.example),
     ]),
-    ...section('errors', 'section.errors', codes(c.errors)),
+    ...section('errors', 'section.errors', codes(c)),
     ...section('consistency', 'section.consistency', text('section.consistency', c.consistency)),
   ],
   generic: (c) => [
@@ -158,7 +162,7 @@ const BUILDERS: { [K in ContractFormKey]: (c: Of<K>) => Section[] } = {
       ...fields('block.output', c.output),
       ...example('example.output', c.outputExample),
     ]),
-    ...section('errors', 'section.errors', codes(c.errors)),
+    ...section('errors', 'section.errors', codes(c)),
   ],
 };
 

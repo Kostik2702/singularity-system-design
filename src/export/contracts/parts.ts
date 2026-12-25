@@ -61,27 +61,30 @@ const example = (heading: string, value: string | undefined): Blocks => {
   return block === null ? [] : [caption(heading), block];
 };
 
-/** Errors by code (`code` column) or by gRPC status (`status` column). */
+/**
+ * Errors by code or by gRPC status: `key` is the one key of the form that marks an error.
+ * The other key is unknown to the form and is never read (FR-95).
+ */
 function errors(
   ctx: PartsContext,
   items: readonly { code?: string; status?: string; description?: string }[] | undefined,
-  column: string,
+  key: 'code' | 'status',
 ): Blocks {
-  const rows = (items ?? []).filter((e) => !isBlank(e.code ?? e.status) || !isBlank(e.description));
+  const rows = (items ?? []).filter((e) => !isBlank(e[key]) || !isBlank(e.description));
   if (rows.length === 0) return [];
   const l = ctx.labels;
   return [
     caption(l.errors),
     [
-      `| ${column} | ${l.fieldDescription} |`,
+      `| ${l[key]} | ${l.fieldDescription} |`,
       '| --- | --- |',
-      ...rows.map((e) => `| ${cell(e.code ?? e.status ?? '')} | ${cell(e.description ?? '')} |`),
+      ...rows.map((e) => `| ${cell(e[key] ?? '')} | ${cell(e.description ?? '')} |`),
     ],
   ];
 }
 
 const codeItems = (ctx: PartsContext, items: readonly CodeItem[] | undefined): Blocks =>
-  errors(ctx, items, ctx.labels.code);
+  errors(ctx, items, 'code');
 
 function http(ctx: PartsContext, c: HttpContract): Blocks {
   const l = ctx.labels;
@@ -124,7 +127,7 @@ function grpc(ctx: PartsContext, c: GrpcContract): Blocks {
     ...fields(ctx, l.metadata, c.metadata),
     ...grpcPart(ctx, l.request, c.request),
     ...grpcPart(ctx, l.response, c.response),
-    ...errors(ctx, c.errors, l.status),
+    ...errors(ctx, c.errors, 'status'),
   ];
 }
 
@@ -133,14 +136,15 @@ const direction = (ctx: PartsContext, dir: MessageDirection): string =>
     ? `${ctx.endNames.from} → ${ctx.endNames.to}`
     : `${ctx.endNames.to} → ${ctx.endNames.from}`;
 
-function wsMessage(ctx: PartsContext, heading: string, m: WsMessage & { when?: string }): Blocks {
+/** `when` is a key of a reply only: the caller passes it, the first message has none. */
+function wsMessage(ctx: PartsContext, heading: string, m: WsMessage, when?: string): Blocks {
   const name = codeSpan(m.name);
   const head =
     name === '' ? direction(ctx, m.direction) : `${name} — ${direction(ctx, m.direction)}`;
   return [
     caption(heading),
     [head],
-    ...text(ctx.labels.when, m.when),
+    ...text(ctx.labels.when, when),
     ...table(ctx, m.fields),
     ...exampleOnly(m.example),
   ];
@@ -151,7 +155,7 @@ function websocket(ctx: PartsContext, c: WebSocketContract): Blocks {
   return [
     ...code(l.path, c.path),
     ...wsMessage(ctx, l.message, c.message),
-    ...(c.replies ?? []).flatMap((r) => wsMessage(ctx, l.reply, r)),
+    ...(c.replies ?? []).flatMap((r) => wsMessage(ctx, l.reply, r, r.when)),
     ...codeItems(ctx, c.errors),
   ];
 }

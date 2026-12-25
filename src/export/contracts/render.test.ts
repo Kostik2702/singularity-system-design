@@ -433,3 +433,66 @@ describe('SSD-718: a contract id that repeats on one edge', () => {
     );
   });
 });
+
+describe('error keys of the form (SSD-803)', () => {
+  const render = (contract: Record<string, unknown>) =>
+    run([LOGIN], { e_login: [{ id: 'c', ...contract }] });
+  const CODE_FORMS = {
+    data: { form: 'data', operation: 'read', object: 'users' },
+    async: { form: 'async', name: 'Created', channel: 'orders', direction: 'forward' },
+    websocket: { form: 'websocket', message: { name: 'ping', direction: 'forward' } },
+    generic: { form: 'generic', operation: 'op' },
+  };
+  const GRPC = { form: 'grpc', service: 'S', method: 'M', call: 'unary' };
+  const FOREIGN = ['404', 404, null, { a: 1 }, ['NOT_FOUND'], true];
+
+  for (const [form, base] of Object.entries(CODE_FORMS)) {
+    it(`${form}: a status of any value is not read`, () => {
+      const row = { id: 'e1', description: 'нет' };
+      const plain = render({ ...base, errors: [row] });
+      expect(plain).toContain('\n|  | нет |');
+      for (const status of FOREIGN) {
+        expect(render({ ...base, errors: [{ ...row, status }] })).toBe(plain);
+      }
+    });
+
+    it(`${form}: the own code is printed, a blank one is not replaced by status`, () => {
+      const out = (code: string) =>
+        render({ ...base, errors: [{ id: 'e1', code, status: '404', description: 'велик' }] });
+      expect(out('E_SIZE')).toContain('\n| E\\_SIZE | велик |');
+      expect(out('E_SIZE')).not.toContain('404');
+      for (const blank of ['', '  ']) expect(out(blank)).toContain('\n|  | велик |');
+    });
+
+    it(`${form}: a row with nothing but a status is not listed`, () => {
+      const only = { id: 'e1', status: '404' };
+      expect(render({ ...base, errors: [only] })).toBe(render(base));
+      const two = render({ ...base, errors: [only, { id: 'e2', code: 'DLQ' }] });
+      expect(two).toContain('| --- | --- |\n| DLQ |  |');
+    });
+  }
+
+  it('grpc: the status is printed, a code of any value is not read', () => {
+    const row = { id: 'e1', status: 'ABORTED', description: 'сбой' };
+    const plain = render({ ...GRPC, errors: [row] });
+    expect(plain).toContain('| Статус | Описание |\n| --- | --- |\n| ABORTED | сбой |');
+    for (const code of ['5', 5, '', null, { a: 1 }]) {
+      expect(render({ ...GRPC, errors: [{ ...row, code }] })).toBe(plain);
+    }
+  });
+
+  it('websocket: `when` of the first message is not read, `when` of a reply is printed', () => {
+    const ws = (extra: Record<string, unknown>) =>
+      render({
+        form: 'websocket',
+        message: { name: 'ping', direction: 'forward', ...extra },
+        replies: [{ id: 'r', name: 'pong', direction: 'backward', when: 'сразу' }],
+      });
+    const plain = ws({});
+    expect(plain.match(/\*\*Когда приходит\*\*/g)).toHaveLength(1);
+    expect(plain).toContain('**Когда приходит**\n\nсразу');
+    for (const when of ['потом', 5, null, { a: 1 }]) {
+      expect(ws({ when })).toBe(plain);
+    }
+  });
+});
