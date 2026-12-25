@@ -1330,7 +1330,7 @@ describe('unsavedWork', () => {
     expect((await onDisk()).map((e) => e.entry)).toEqual(['Alpha', 'Beta', 'Gamma']);
   });
 
-  it('a close waits for the write of the replaced session that was queued while the operation ran', async () => {
+  it('a close waits for the write of the open session that was queued while the operation ran', async () => {
     const { storage, session, requestClose } = await setup();
     const replaced = opened(session);
     const manifest = holdManifest(storage);
@@ -1342,9 +1342,9 @@ describe('unsavedWork', () => {
     void replaced.persistence.save(); // queued behind the creation, after the close was asked
     const file = holdSchemaFile(storage);
     manifest.release();
-    await file.reached; // the creation is done, the session is replaced, its write is on the disk
+    await file.reached; // the creation is done, the edited session stays (SSD-876), its write is on the disk
     await settleAll();
-    expect(opened(session)).not.toBe(replaced);
+    expect(opened(session)).toBe(replaced);
     expect(close.settled()).toBe(false);
 
     file.release();
@@ -2335,5 +2335,157 @@ describe('the first schema is still being read (SSD-868)', () => {
 
     expect(opened(session).schemaId).toBe(ids[1]);
     expect(state(session).notice).toBeNull();
+  });
+});
+
+describe('an edit of the open schema while a new one is created (SSD-876)', () => {
+  const pointerEvent = (type: string, buttons: number) =>
+    document.dispatchEvent(new MouseEvent(type, { bubbles: true, buttons }));
+  const press = () => pointerEvent('mousedown', 1);
+  const lift = () => pointerEvent('mouseup', 0);
+  const move = (buttons = 1) => pointerEvent('pointermove', buttons);
+  const addNode = (session: ProjectSession) =>
+    opened(session)
+      .store.getState()
+      .dispatch({
+        type: 'addNode',
+        args: { id: 'n1', type: 'cache', name: 'n1', position: { x: 0, y: 0 } },
+      });
+  const names = async (onDisk: () => Promise<{ entry: string }[]>) =>
+    (await onDisk()).map((e) => e.entry);
+  afterEach(() => {
+    vi.useRealTimers();
+    document.dispatchEvent(new Event('pointercancel'));
+  });
+
+  it('the schema changed: the new one is created and listed, the open one stays', async () => {
+    const { storage, session, onDisk } = await setup();
+    const first = opened(session);
+    const file = holdSchemaFile(storage);
+    const creating = session.create('Gamma');
+    await file.reached;
+    addNode(session);
+    file.release();
+
+    expect(await creating).toEqual({ ok: true });
+    expect(opened(session)).toBe(first);
+    expect(first.persistence.hasUnsavedChanges()).toBe(true);
+    expect(await names(onDisk)).toEqual(['Alpha', 'Beta', 'Gamma']);
+  });
+
+  it('nothing changed: the new one opens, the storage is asked for the same writes only', async () => {
+    const { storage, session } = await setup({ autosave: true });
+    const before = storage.log.length;
+    expect(await session.create('Gamma')).toEqual({ ok: true });
+    await settleAll();
+
+    expect(opened(session).store.getState().schema.name).toBe('Gamma');
+    const writes = storage.log.slice(before).filter((call) => call.op === 'writeText');
+    expect(writes.map((call) => call.path.split('/').pop())).toEqual([
+      'gamma.json',
+      'project.json',
+    ]);
+  });
+
+  it('only the contracts changed: the open one stays', async () => {
+    const { storage, session, onDisk } = await setup();
+    const first = opened(session);
+    await first.contracts.enter();
+    const { dispatch } = first.store.getState();
+    for (const id of ['a', 'b'])
+      dispatch({
+        type: 'addNode',
+        args: { id, type: 'cache', name: id, position: { x: 0, y: 0 } },
+      });
+    dispatch({ type: 'addEdge', args: { id: 'e1', type: 'http', from: 'a', to: 'b' } });
+    dispatch({
+      type: 'addContract',
+      edgeId: 'e1',
+      contract: { id: 'c1', form: 'http', method: 'GET', path: '/x' } as never,
+    });
+    const schemaRev = first.store.getState().schemaRev;
+    const file = holdSchemaFile(storage);
+    const creating = session.create('Gamma');
+    session.answerLeave('discard');
+    await file.reached;
+    dispatch({
+      type: 'setContractValue',
+      edgeId: 'e1',
+      contractId: 'c1',
+      path: ['title'],
+      value: 'Renamed',
+    });
+    // the name of a contract is in the contracts document only
+    expect(first.store.getState().schemaRev).toBe(schemaRev);
+    file.release();
+
+    expect(await creating).toEqual({ ok: true });
+    expect(opened(session)).toBe(first);
+    expect(await names(onDisk)).toContain('Gamma');
+  });
+
+  it('"Don\'t save" and no edit after it: the new one opens, one question', async () => {
+    const { session, ids } = await setup();
+    edit(session, 'Edited');
+    const creating = session.create('Gamma');
+    expect(state(session).leaveQuestion).not.toBeNull();
+    session.answerLeave('discard');
+
+    expect(await creating).toEqual({ ok: true });
+    expect(opened(session).schemaId).not.toBe(ids[0]);
+    expect(state(session).leaveQuestion).toBeNull();
+  });
+
+  it('a drag longer than the limit is waited for; what it moved in keeps the schema open', async () => {
+    const { session, ids } = await setup();
+    vi.useFakeTimers();
+    press();
+    const creating = session.create('Gamma');
+    move();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(state(session).busy).toBe(true);
+
+    addNode(session);
+    lift();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(state(session).busy).toBe(false);
+    expect(await creating).toEqual({ ok: true });
+    expect(opened(session).schemaId).toBe(ids[0]);
+  });
+
+  it('a second button neither ends the wait nor brings the limit back', async () => {
+    const { session, ids } = await setup();
+    vi.useFakeTimers();
+    press();
+    const creating = session.create('Gamma');
+    move();
+    pointerEvent('mousedown', 3);
+    pointerEvent('mouseup', 1);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(state(session).busy).toBe(true);
+    expect(opened(session).schemaId).toBe(ids[0]);
+
+    lift();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(await creating).toEqual({ ok: true });
+    expect(opened(session).schemaId).not.toBe(ids[0]);
+  });
+
+  it.each([
+    ['a move without buttons', () => move(0)],
+    ['the release of the next press', () => (press(), lift())],
+  ])('the release got lost after a drag: %s ends the wait', async (_, end) => {
+    const { session } = await setup();
+    vi.useFakeTimers();
+    press();
+    const renaming = session.rename(opened(session).schemaId, 'Gamma');
+    move();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(state(session).busy).toBe(true);
+
+    end();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(state(session).busy).toBe(false);
+    expect(await renaming).toEqual({ ok: true });
   });
 });

@@ -158,18 +158,22 @@ const pointer = {
   /** Until the end of the task of the press: a blur in it is caused by the press, a later one is not. */
   fresh: false,
   presses: 0,
-  waiters: new Set<() => void>(),
+  /** The pointer of the latest press. */
+  id: undefined as number | undefined,
+  /** The waits for the release, each with the timer of its limit. */
+  waiters: new Map<() => void, ReturnType<typeof setTimeout>>(),
 };
 
 const releasePointer = () => {
   pointer.pressed = false;
-  for (const wake of [...pointer.waiters]) wake();
+  for (const wake of [...pointer.waiters.keys()]) wake();
 };
 
 function watchPointer() {
   if (pointer.watching || typeof document === 'undefined') return;
   pointer.watching = true;
-  const down = () => {
+  const down = (event: Event) => {
+    if (event.type === 'pointerdown') pointer.id = (event as PointerEvent).pointerId;
     pointer.pressed = true;
     pointer.fresh = true;
     const press = (pointer.presses += 1);
@@ -179,7 +183,9 @@ function watchPointer() {
   };
   // The click follows the release in the same task: a later task is after it.
   // ... unless a newer press came meanwhile: that release is not its release.
-  const up = () => {
+  const up = (event: Event) => {
+    // another button of the same mouse is still down: it is one press
+    if ((event as MouseEvent).buttons) return;
     const press = pointer.presses;
     setTimeout(() => {
       if (pointer.presses === press) releasePointer();
@@ -190,6 +196,17 @@ function watchPointer() {
   document.addEventListener('pointerup', up, true);
   document.addEventListener('mouseup', up, true);
   document.addEventListener('pointercancel', releasePointer, true);
+  document.addEventListener(
+    'pointermove',
+    (event) => {
+      if (!pointer.pressed) return;
+      // a drag reaches the model at its release only: the waits under way lose their limit (SSD-876)
+      if (event.buttons) for (const limit of pointer.waiters.values()) clearTimeout(limit);
+      // no button and no release seen: it got lost
+      else if (event.pointerId === pointer.id) up(event);
+    },
+    true,
+  );
   // A key after the press means a blur that follows is the key's, not the press's (the timer 0 may be 13-30 ms away).
   document.addEventListener(
     'keydown',
@@ -202,8 +219,9 @@ function watchPointer() {
 
 /**
  * Settles when the press that caused the running blur is released: at once if there is none, else at the
- * release or after `POINTER_WAIT_MS`. A press that is left from an earlier task (its release never came:
- * a context menu took it) is not the cause of a write started by Enter, Tab or any key: those never wait.
+ * release, or after `POINTER_WAIT_MS` when the pointer did not move. A press that is left from an earlier
+ * task (its release never came: a context menu took it) is not the cause of a write started by Enter, Tab or
+ * any key: those never wait.
  */
 function pointerReleased(): Promise<void> {
   if (!pointer.pressed || !pointer.fresh) return Promise.resolve();
@@ -218,7 +236,7 @@ function pointerReleased(): Promise<void> {
       pointer.pressed = false;
       wake();
     }, POINTER_WAIT_MS);
-    pointer.waiters.add(wake);
+    pointer.waiters.set(wake, timer);
   });
 }
 
@@ -264,6 +282,16 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
   let postponing = false;
   /** Settles when the pointer that was down at the start of the running create / rename is released. */
   let pointerHeld: Promise<void> = Promise.resolve();
+  /** Whether the open schema changed since the running operation was asked for: at the press, or at the answer. */
+  let editedSince = () => false;
+  const watchEdits = () => {
+    const store = state.session?.store;
+    const before = store?.getState();
+    return () => {
+      const now = store?.getState();
+      return now?.schemaRev !== before?.schemaRev || now?.contractsRev !== before?.contractsRev;
+    };
+  };
   let keyCounter = 0;
   /** The schema that `start` opens by itself; `loading` says whether it is still awaited. */
   const firstId = initial.manifest.schemas[0]?.id;
@@ -485,6 +513,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
     postponing = postpones;
     pointerHeld = postpones ? pointerReleased() : Promise.resolve();
     const held = pointerHeld;
+    editedSince = watchEdits();
     setState({ busy: true, notice: null });
     const running = task();
     let completed = false;
@@ -759,8 +788,10 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
             // the new schema replaces the open one: not under a pressed pointer
             await pointerHeld;
             if (!result.ok) return failOperation('create', result.error);
-            // the schema is made but the open one stays when its contracts were not written: they are only in memory
-            if (await bringContracts(result)) install(makeSession(result.value.schema));
+            // The new one opens only if the open one did not change since it was asked for (SSD-876). The open one
+            // also stays when its contracts were not written: they are only in memory.
+            if ((await bringContracts(result)) && !editedSince())
+              install(makeSession(result.value.schema));
             return { ok: true };
           },
           { postpones: true },
