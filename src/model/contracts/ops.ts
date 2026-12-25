@@ -100,10 +100,6 @@ function assertIndex(to: unknown, length: number): asserts to is number {
 
 const invalidPath = (why: string): ModelError => new ModelError('invalid_path', why);
 
-/** A group of copies: an Async message on an edge with exactly one Queue end. */
-const isQueueMember = (graph: SchemaGraph, edge: SchemaEdge, raw: unknown): boolean =>
-  memberOf(edge, queueEndOf(graph, edge), raw) !== null;
-
 type Walk =
   { found: true; node: unknown; link: Link } | { found: false; holder: Raw; creates: string[] };
 
@@ -300,6 +296,7 @@ export function removeContract(
 /**
  * A copy right after the source with a new id (FR-126). The title becomes `<title> <titleSuffix>` (no title, no
  * change; S-21.2); a message of a queue also gets `<name><queueNameSuffix>`, a new message of the queue (FR-127).
+ * When the queue already has that name in the same channel, on any edge, a number follows: 2, 3, … (SSD-807).
  */
 export function duplicateContract(
   file: ContractsFile,
@@ -320,10 +317,19 @@ export function duplicateContract(
   copy['id'] = a.newId;
   const title = copy['title'];
   if (typeof title === 'string' && title !== '') copy['title'] = `${title} ${a.titleSuffix}`;
-  if (isQueueMember(graph, edge, copy)) {
-    const name = copy['name'];
-    // A message without a name is in no group: the copy needs no suffix to stay out of the group of the source.
-    if (typeof name === 'string' && isNamed(name)) copy['name'] = `${name}${a.queueNameSuffix}`;
+  const member = memberOf(edge, queueEndOf(graph, edge), copy);
+  // A message without a name is in no group: the copy needs no suffix to stay out of the group of the source.
+  if (member !== null && isNamed(member.name)) {
+    const queueId = member.queueEnd === 'from' ? edge.from.node : edge.to.node;
+    const taken = new Set(
+      queueMembers(graph, plain(draft) as ContractsFile, queueId)
+        .filter((m) => m.channel === member.channel)
+        .map((m) => m.name),
+    );
+    const base = `${member.name}${a.queueNameSuffix}`;
+    let name = base;
+    for (let n = 2; taken.has(name); n++) name = `${base}${n}`;
+    copy['name'] = name;
   }
   list.splice(index + 1, 0, copy);
 }

@@ -467,6 +467,59 @@ describe('duplicateContract (FR-126, FR-127)', () => {
     ]);
   });
 
+  it('each further copy of a queue message gets the next free name: <name>Copy, <name>Copy2, <name>Copy3', () => {
+    let doc = docOf({ out: [msg('a', 'Order', 'forward', { channel: 'c' })] });
+    for (const newId of ['d1', 'd2', 'd3']) {
+      doc = deepFreeze(
+        run(doc, (d) =>
+          duplicateContract(d, graph, {
+            edgeId: 'out',
+            contractId: 'a',
+            newId,
+            titleSuffix: '(копия)',
+            queueNameSuffix: 'Copy',
+          }),
+        ),
+      );
+    }
+    expect(list(doc, 'out').map((c) => c['name'])).toEqual([
+      'Order',
+      'OrderCopy3',
+      'OrderCopy2',
+      'OrderCopy',
+    ]);
+    expect(queueMessages(graph, doc, 'orders').map((g) => g.copies.length)).toEqual([1, 1, 1, 1]);
+  });
+
+  it('a name is taken by any record of the queue with the same channel: other edges, any direction, a repeat of an id', () => {
+    const doc = docOf({
+      out: [msg('a', 'Order', 'forward')],
+      in: [msg('x', 'OrderCopy', 'backward', { channel: '' }), msg('x', 'OrderCopy2', 'forward')],
+      pay: [msg('y', 'OrderCopy3', 'forward')],
+    });
+    const next = run(doc, (d) => dup('out', 'a', d));
+    expect(list(next, 'out')[1]!['name']).toBe('OrderCopy4');
+    expect(Object.keys(list(next, 'out')[1]!)).not.toContain('channel');
+  });
+
+  it('a name in another channel or another queue, or differing in case or spaces, is free', () => {
+    const doc = docOf({
+      out: [msg('a', 'Order', 'forward', { channel: 'c' })],
+      in: [
+        msg('x', 'OrderCopy', 'forward', { channel: 'other' }),
+        msg('y', 'ordercopy', 'forward', { channel: 'c' }),
+        msg('z', 'OrderCopy ', 'forward', { channel: 'c' }),
+      ],
+      elsewhere: [msg('w', 'OrderCopy', 'forward', { channel: 'c' })],
+    });
+    expect(
+      list(
+        run(doc, (d) => dup('out', 'a', d)),
+        'out',
+      )[1]!['name'],
+    ).toBe('OrderCopy');
+  });
+
   it('a message without a name stays without one (it is in no group, so no suffix is needed); a message of a plain edge keeps its name', () => {
     const noName = docOf({
       out: [{ id: 'a', form: 'async', direction: 'forward' }, msg('b', '  ', 'forward')],
