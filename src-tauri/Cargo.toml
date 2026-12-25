@@ -19,6 +19,8 @@ tauri = { version = "2.13.0", features = [] }
 tauri-plugin-dialog = "2"
 tauri-plugin-fs = "=2.8.0"
 tauri-plugin-persisted-scope = "2"
+# One running copy of the app (SSD-797). The exact version: 3.x is for Tauri 3.
+tauri-plugin-single-instance = "=2.5.5"
 serde_json = "1"
 # Same crate (0.3.x) tauri and tauri-plugin-fs match scope patterns with; the atomic write command repeats
 # the plugin's deny check with the same MatchOptions.
@@ -28,6 +30,10 @@ glob = "~0.3.4"
 objc2 = "0.6.5"
 # fcntl(F_FULLFSYNC) with a fallback to fsync (std's sync_all has none on Apple platforms).
 libc = "0.2"
+
+# The test of two processes pumps the messages of the thread that holds the single-instance lock.
+[target.'cfg(windows)'.dev-dependencies]
+windows-sys = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging"] }
 
 [dev-dependencies]
 # tauri::test::mock_builder, to run the atomic write command's scope check against a real fs scope.

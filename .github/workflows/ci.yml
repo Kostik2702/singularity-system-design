@@ -189,7 +189,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential curl wget file libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf xdg-utils
+          sudo apt-get install -y build-essential curl wget file libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf xdg-utils dbus
 
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
@@ -213,5 +213,23 @@ jobs:
       - name: Clippy
         run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 
+      # The single-instance lock on Linux is a D-Bus name: `dbus-run-session` gives the tests a session bus of
+      # their own. Without one the app starts with no lock, and the test of two processes fails.
       - name: Tests
+        if: runner.os == 'Linux'
+        run: dbus-run-session -- cargo test --manifest-path src-tauri/Cargo.toml
+
+      # The other side of the same rule: with no session bus the test of two processes must fail and name the bus,
+      # not pass without a lock. Both ways to a bus are closed: its address and the runtime folder of the user.
+      - name: The lock test fails without a session bus
+        if: runner.os == 'Linux'
+        run: |
+          status=0
+          env -u DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR=/nonexistent cargo test --manifest-path src-tauri/Cargo.toml --lib single_instance::tests > "$RUNNER_TEMP/no-bus.log" 2>&1 || status=$?
+          cat "$RUNNER_TEMP/no-bus.log"
+          if [ "$status" -eq 0 ]; then echo '::error::the lock test passed without a session bus'; exit 1; fi
+          grep -q 'NO D-BUS SESSION BUS there' "$RUNNER_TEMP/no-bus.log"
+
+      - name: Tests
+        if: runner.os != 'Linux'
         run: cargo test --manifest-path src-tauri/Cargo.toml

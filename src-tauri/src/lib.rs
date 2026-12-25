@@ -7,11 +7,11 @@ mod macos;
 mod remove_entry;
 #[cfg(debug_assertions)]
 mod selfcheck;
+mod single_instance;
 #[cfg(test)]
 mod test_support;
 
 /// The label tauri gives the only window of `tauri.conf.json` (it has no explicit label).
-#[cfg(any(target_os = "macos", debug_assertions))]
 const MAIN_WINDOW: &str = "main";
 
 /// The one list of the app's commands; the debug-only ones are passed in by the caller. A second
@@ -39,11 +39,12 @@ pub fn run() {
     selfcheck::commands::ssd_selfcheck_other_report,
     selfcheck::commands::ssd_selfcheck_note_destroy,
   ));
-  let builder = builder
-    .plugin(tauri_plugin_fs::init())
-    .plugin(tauri_plugin_dialog::init())
-    // Must come after the fs plugin: it restores and saves the fs scope that the folder dialog extends.
-    .plugin(tauri_plugin_persisted_scope::init());
+  // No lock in a debug build: it runs next to the installed app, which has the same identifier.
+  let builder = single_instance::add_plugins(
+    builder,
+    !cfg!(debug_assertions),
+    single_instance::raise_main_window,
+  );
   #[cfg(target_os = "macos")]
   let builder = macos::menu::install(builder);
   // `Builder::setup` keeps only the last handler, so everything that runs at setup is called from this one.
@@ -60,7 +61,14 @@ pub fn run() {
     builder.build(tauri::generate_context!()).expect("error while building tauri application");
   #[cfg(target_os = "macos")]
   macos::terminate_guard::install(app.handle());
-  app.run(|_, _| {});
+  app.run(|_app, _event| {
+    // The usual second launch on macOS (Finder, Dock, `open`) starts no process: the system asks the running app
+    // to open again, and the lock hears nothing of it.
+    #[cfg(target_os = "macos")]
+    if let tauri::RunEvent::Reopen { .. } = _event {
+      single_instance::raise_main_window(_app);
+    }
+  });
 }
 
 /// The devtools hotkey (Cmd+Opt+I / Ctrl+Shift+I) calls `plugin:webview|internal_toggle_devtools`, which tauri

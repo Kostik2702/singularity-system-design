@@ -10,6 +10,7 @@ Contents:
 - [macOS](#macos)
 - [Windows](#windows)
 - [Linux](#linux)
+- [Opening the app while it is already open](#opening-the-app-while-it-is-already-open)
 - [Check a downloaded file](#check-a-downloaded-file)
 - [Build from source](#build-from-source)
 - [If something goes wrong](#if-something-goes-wrong)
@@ -54,7 +55,7 @@ What it does, in order: downloads the latest release for your Mac (a few megabyt
 
 ![Placeholder: Terminal window running start.command](images/placeholder-macos-terminal-start-command.svg)
 
-Next runs: double-click `start.command` again (or open the app from `~/Applications`). The launcher checks for a newer release. If there is one it asks `Update now? [Y/n]`: Enter or `y` updates, `n` just starts the app you have. If the app is already running, an update is not possible; quit the app first.
+Next runs: double-click `start.command` again (or open the app from `~/Applications`). The launcher checks for a newer release. If there is one it asks `Update now? [Y/n]`: Enter or `y` updates, `n` just starts the app you have. If the app is already running, an update is not possible; quit the app first. With `n` the open window is brought to the front (see [Opening the app while it is already open](#opening-the-app-while-it-is-already-open)).
 
 #### `start.command` does not open on double-click
 
@@ -161,6 +162,13 @@ Then start "Singularity System Design" from the application menu. These two comm
 
 **Documents folder (required):** the app keeps projects in your Documents folder, and Linux tells it where that is through `xdg-user-dirs`. On a desktop environment (GNOME, KDE and others) this is already set up. On a minimal system, install the `xdg-user-dirs` package (on Debian and Ubuntu: `sudo apt install xdg-user-dirs`) and run `xdg-user-dirs-update` once. Without this setup the app does not start and shows "Something went wrong".
 
+## Opening the app while it is already open
+
+The app runs as one copy. Starting it again (the app icon, the Start menu, `start.command`, `start.bat`, or another copy of the program) does not open a second window: the window that is already open comes to the front. Nothing in it changes: the same screen, the same unsaved changes, the same open question. The second start does not open another project, so two projects cannot be open side by side in two windows. On Linux the open window is unfolded; whether it also comes to the front and gets the keyboard is decided by your desktop.
+
+- After an update, close all windows of the app, then open it once. A version from before this rule that is still open does not stop the new one from opening a window of its own.
+- Before an update, also close copies of the app that you started from other folders (for example one in `Applications` and one in `~/Applications`). While an old copy is open, starting the updated one brings up the old window.
+
 ## Check a downloaded file
 
 The release has a `SHA256SUMS` file: one line per file, `checksum`, two spaces, `file name`. Download it next to the file you want to check and compare.
@@ -222,6 +230,10 @@ A launcher prints its message in the console window. When something goes wrong a
 Notes on failed updates (codes 4 and 5): when an update fails after a checksum mismatch or an install error, the launcher starts the version you already have, together with the warning, so you can keep working. The exit code is still 4 or 5, which marks the problem. On the first install nothing is started. One exception on macOS: if the previous version could not be put back after a failed update, it is not started and the message says where it is kept. On Windows the installer works in place, so after a failed update the app may be only partly updated.
 
 **The launcher does nothing visible for a long time.** The download is a few megabytes, but the first install on Windows is silent and may take about a minute. If nothing is printed at all for several minutes, close the window and run it again.
+
+**The app is frozen, and starting it again shows nothing.** A second start does not open another window while the frozen one is still running. End it first, then start the app again: on macOS use the Apple menu, "Force Quit"; on Windows end the task in Task Manager; on Linux end the process with your system monitor. Changes that were not saved in the frozen window are lost.
+
+**Starting the app showed no window.** A launcher says "Starting..." also when it only calls up the window that is already open. If no window appears, the open app may have been closing at that moment: start it again. If there is still nothing, end the running app as described above, or, on Windows, if it was started "as administrator", close it and start it the usual way.
 
 **macOS blocks `start.command` or the app.** See [`start.command` does not open on double-click](#startcommand-does-not-open-on-double-click) and [First launch of the app on macOS](#first-launch-of-the-app-on-macos).
 
