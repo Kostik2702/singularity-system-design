@@ -647,11 +647,14 @@ test.describe('SSD-382 запись кончается между нажатие
     page: Page,
     target: Locator,
     written: () => Promise<void>,
+    moved = true,
   ): Promise<void> {
     const box = await target.boundingBox();
     if (box === null) throw new Error('цель клика не видна');
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.down();
+    // сдвиг на 1 px после нажатия: движение с нажатой кнопкой снимает предел ожидания отпускания (SSD-876), как в leave-reversal (SSD-890)
+    if (moved) await page.mouse.move(box.x + box.width / 2 + 1, box.y + box.height / 2);
     await written();
     await page.mouse.up();
   }
@@ -722,7 +725,14 @@ test.describe('SSD-382 запись кончается между нажатие
     await startWithSecond(page);
     await openRename(page, 'Бэ');
     await field(page).fill('Бэ новое');
-    await pressUntil(page, item(page, FIRST), () => expect(item(page, 'Бэ новое')).toHaveCount(1));
+    // без сдвига: строка с новым именем появляется только в конце записи, после предела 1 с (SSD-876);
+    // со сдвигом предела нет, и тест ждал бы того, что приходит лишь после отпускания.
+    await pressUntil(
+      page,
+      item(page, FIRST),
+      () => expect(item(page, 'Бэ новое')).toHaveCount(1),
+      false,
+    );
     await expect(item(page, FIRST)).toHaveAttribute('data-active', 'true');
     await reloadProject(page);
     await expect(items(page)).toHaveText([FIRST, 'Бэ новое']);
@@ -937,6 +947,8 @@ test.describe('SSD-382 запись кончается между нажатие
     if (box === null) throw new Error('цель клика не видна');
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.down();
+    // сдвиг на 1 px после нажатия: движение с нажатой кнопкой снимает предел ожидания отпускания (SSD-876), как в leave-reversal (SSD-890)
+    await page.mouse.move(box.x + box.width / 2 + 1, box.y + box.height / 2);
     // клавиши после нажатия: ожидание отпускания уже начато blur-ом от нажатия, клавиша его не снимает
     await page.keyboard.down('Shift');
     await page.keyboard.up('Shift');
