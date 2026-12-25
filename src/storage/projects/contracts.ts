@@ -12,8 +12,8 @@ import {
   isAsideTailKey,
   isReservedContractsName,
   pathKey,
+  ownerOfCandidate,
   removeIfOwnedBy,
-  schemaFileOwner,
 } from './contracts-sweep';
 import { locate } from './schema-path';
 import type { ClockOptions, Project, ProjectError, ProjectResult } from './types';
@@ -63,6 +63,14 @@ export type ContractsWriteResult<T> = { ok: true; value: T } | ContractsWriteFai
  */
 export interface ContractsWriteOptions extends ClockOptions {
   reuseAside?: string | null;
+}
+
+/**
+ * `file`: the contracts file the user was told about before "Start over" (relative to the project folder, as
+ * `ContractsBase.file`). When the write would go to another one by now, it is refused.
+ */
+export interface SetAsideOptions extends ContractsWriteOptions {
+  file?: string;
 }
 
 type Saved = ContractsWriteResult<{ project: Project; aside: string | null }>;
@@ -157,23 +165,27 @@ function placeOf(
 }
 
 /**
- * Whether a schema whose entry is gone from `project.json` may get contracts: only while its file (`file`) is there
- * and a save of the schema would be accepted. The refusals: `io` (not read), `schema_mismatch` (the file holds another
- * schema, `schemaId`), `newer_version`, `schema_not_found` (there is no file).
+ * Whether the schema file `file` lets contracts of the schema be written: by one read of it, as a save of the schema
+ * would be accepted, so that no half of a linked step lands on disk. The refusals: `io` (not read), `schema_mismatch`
+ * (the file holds another schema, `schemaId`), `newer_version`, and `schema_not_found` when there is no file and the
+ * entry is gone from `project.json` (`gone`).
  */
-async function checkGoneSchema(
+async function checkSchemaFile(
   adapter: StorageAdapter,
   project: Project,
   schemaId: string,
   file: string,
+  gone: boolean,
 ): Promise<ProjectResult<void>> {
-  const path = adapter.join(project.dir, file);
-  const owner = await schemaFileOwner(adapter, path, schemaId);
+  const owner = await ownerOfCandidate(adapter, project.dir, file, schemaId);
   if (!owner.ok) return owner;
   if (owner.value.kind === 'foreign')
-    return fail({ code: 'schema_mismatch', path, schemaId: owner.value.id });
-  if (owner.value.kind === 'newer') return fail({ code: 'newer_version', path });
-  if (owner.value.kind === 'absent')
+    return fail({
+      code: 'schema_mismatch',
+      path: adapter.join(project.dir, file),
+      schemaId: owner.value.id,
+    });
+  if (gone && owner.value.kind === 'absent')
     return fail({ code: 'schema_not_found', path: project.dir, schemaId });
   return ok(undefined);
 }
@@ -181,8 +193,8 @@ async function checkGoneSchema(
 /**
  * The place of C for a write, once `placeOf` passed on the manifest in memory. `project.json` may say otherwise by
  * now, so it is read and the place is worked out by it: the file of the schema is the one it names, and the paths it
- * gives to other schemas are refused. A schema that has no entry there keeps the file of memory and is checked by it
- * (`checkGoneSchema`). The project in memory is not changed here (`writeManifest` merges it). A `project.json` that
+ * gives to other schemas are refused. A schema that has no entry there keeps the file of memory. The schema file is
+ * asked last, with or without `project.json` (`checkSchemaFile`). The project in memory is not changed here (`writeManifest` merges it). A `project.json` that
  * cannot be read or parsed is refused (`manifest_unreadable`), as `writeManifest` does: this is the place before C
  * and its copy are written.
  */
@@ -197,6 +209,8 @@ async function placeWithDiskEntries(
   const mine = project.manifest.schemas.find((e) => e.id === schemaId)!;
   const disk = onDisk.value;
   if (disk === null) {
+    const checked = await checkSchemaFile(adapter, project, schemaId, mine.file, false);
+    if (!checked.ok) return checked;
     const { schemas } = project.manifest;
     return ok({
       ...inMemory,
@@ -215,13 +229,13 @@ async function placeWithDiskEntries(
     schemaId,
   );
   if (!place.ok) return place;
-  if (entry === undefined) {
-    const checked = await checkGoneSchema(adapter, project, schemaId, mine.file);
-    if (!checked.ok) return checked;
-  }
+  const { file: schemaFile } = entry ?? mine;
+  const gone = entry === undefined;
+  const checked = await checkSchemaFile(adapter, project, schemaId, schemaFile, gone);
+  if (!checked.ok) return checked;
   return ok({
     ...place.value,
-    schemaFile: (entry ?? mine).file,
+    schemaFile,
     schemas: [...disk.schemas, ...project.manifest.schemas],
     live,
     manifestOnDisk: true,
@@ -465,8 +479,8 @@ const isOtherSchema = (place: WritePlace, ownerId: string, schemaId: string): bo
  * document (`schema_mismatch` when `doc.schemaId` is not `schemaId`): no read, no write. Only then `project.json` is
  * read, and the place is that of the file it names for the schema, checked against its other entries
  * (`placeWithDiskEntries`; the project in memory is not changed). A `project.json` that cannot be read is refused there
- * (`manifest_unreadable`, `written: false`, `aside: null`): no copy, no write; so is a schema gone from it whose
- * file would not be written (`checkGoneSchema`). With base `ours` that names another file than this one, what lies
+ * (`manifest_unreadable`, `written: false`, `aside: null`): no copy, no write; so is a schema whose file would not
+ * be written by a save of it (`checkSchemaFile`). With base `ours` that names another file than this one, what lies
  * here is read: none or a file of this schema is written over, a file of another schema of the project is refused
  * (`schema_mismatch`, no copy), anything else is copied first. With a base other than `ours` the disk is compared
  * with the base before the write: a file that appeared (`absent`), changed owner
@@ -551,14 +565,22 @@ export function saveContracts(
  * `project.json` fails, the result is a failure with `written: true` and the `aside`: the empty file and the copy
  * lie on disk, so "the disk is as it was" does not hold. A repeat after a failed empty file may pass the `aside`
  * back as `options.reuseAside`: the copy is not made twice (see `ContractsWriteOptions`).
+ * The same refusals of the schema file as in `saveContracts` come before the copy. When `options.file` is not the file
+ * the call is about to write, it is refused too: `schema_mismatch` when the one there is of another schema of the
+ * project, `contracts_path_conflict` (without an owner) otherwise. Nothing is written. A file that moves while the
+ * call runs is followed (the repeat of FR-19), not refused.
  */
 export function setAsideContracts(
   adapter: StorageAdapter,
   project: Project,
   schemaId: string,
-  options?: ContractsWriteOptions,
+  options?: SetAsideOptions,
 ): Promise<SetAside> {
+  // the repeat of FR-19 follows a file moved under the call: only the first run answers for what the user was told
+  let { file: told } = options ?? {};
   const startOver = async (onMoved: Moved): Promise<SetAside> => {
+    const expected = told;
+    told = undefined;
     const inMemory = placeOf(adapter, project, schemaId);
     if (!inMemory.ok) return notWritten(inMemory.error);
     const place = await placeWithDiskEntries(adapter, project, schemaId, inMemory.value);
@@ -568,17 +590,22 @@ export function setAsideContracts(
     const current = await readFileIfPresent(adapter, path);
     if (!current.ok) return notWritten(current.error);
     let aside: string | null = null;
+    // the file the user was told about is not the one this write goes to
+    const elsewhere = expected !== undefined && expected !== file;
     if (current.value !== null) {
       const parsed = parseContractsFile(current.value.text);
       const newer = newerVersion(parsed, path);
       if (newer !== null) return notWritten(newer);
       // the path of the disk is not the one the user sees as this schema's: another's contracts stay
       if (
-        file !== inMemory.value.file &&
+        (file !== inMemory.value.file || elsewhere) &&
         parsed.ok &&
         isOtherSchema(place.value, parsed.data.schemaId, schemaId)
       )
         return notWritten({ code: 'schema_mismatch', path, schemaId: parsed.data.schemaId });
+    }
+    if (elsewhere) return notWritten({ code: 'contracts_path_conflict', path });
+    if (current.value !== null) {
       const copied = await writeAside(adapter, project, file, current.value.bytes, options);
       if (!copied.ok) return notWritten(copied.error);
       aside = copied.value;

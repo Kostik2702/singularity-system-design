@@ -62,6 +62,9 @@ export class Tap implements StorageAdapter {
   mend(): void {
     this.broken = [];
   }
+  isBroken(op: Op, ends?: string): boolean {
+    return this.broken.some((b) => b.op === op && (ends === undefined || b.ends === ends));
+  }
   /** Drops the scripts that have not run. */
   forget(): void {
     this.scripts = [];
@@ -300,8 +303,12 @@ export class Window {
       (done) => (done as unknown as { value: { project: Project } }).value.project,
     );
   }
-  async startOver(id: string) {
-    const r = await setAsideContracts(this.st, this.project, id, at);
+  /** `file`: the contracts file the user was told about (G-51). */
+  async startOver(id: string, file?: string) {
+    const r = await setAsideContracts(this.st, this.project, id, {
+      ...at,
+      ...(file === undefined ? {} : { file }),
+    });
     return this.keep(
       r,
       (done) => (done as unknown as { value: { project: Project } }).value.project,

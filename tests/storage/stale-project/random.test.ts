@@ -32,8 +32,19 @@ const OUTSIDE = [
   'reorder',
   'drop the file',
 ] as const;
+/** SSD-829: what lies in the files is not what the entries say. */
+const INSIDE = [
+  'swap the schema files',
+  'swap the entries',
+  'move, a newer format',
+  'change the id inside',
+  'raise the version',
+  'damage the file',
+  'forbid the reading',
+  'put it right',
+] as const;
 type WindowKind = (typeof MORE_WINDOW_ACTIONS)[number];
-type Kind = WindowKind | (typeof OUTSIDE)[number];
+type Kind = WindowKind | (typeof OUTSIDE)[number] | (typeof INSIDE)[number];
 /** Everything random of an action is drawn before the run, so a run without some of its actions is still the same run. */
 interface Action {
   kind: Kind;
@@ -58,7 +69,9 @@ const draw = (rand: () => number, kinds: readonly Kind[], windows: number): Acti
 };
 
 type Snap = Record<string, string>;
-const keysIn = (content: string | undefined): { id?: string; schemaId?: string } => {
+const keysIn = (
+  content: string | undefined,
+): { id?: string; schemaId?: string; formatVersion?: number } => {
   try {
     return JSON.parse(content ?? '') as never;
   } catch {
@@ -78,6 +91,7 @@ interface Stats {
   lost: number;
   /** Operations that ended well after a repeat. */
   repeats: number;
+  codes: Map<string, number>;
 }
 const count = (map: Map<string, number>, key: string) => map.set(key, (map.get(key) ?? 0) + 1);
 
@@ -91,7 +105,6 @@ function broken(
     ok: boolean;
     mark: string;
     name: string;
-    over?: string;
     /** Another program was there in the middle: `before` is what it left. */
     mid?: boolean;
   },
@@ -105,11 +118,36 @@ function broken(
   if (new Set(files).size !== files.length) return `two entries of one file: ${files.join()}`;
   for (const e of now) {
     const inside = after[e.file];
-    if (inside !== undefined && keysIn(inside).id !== e.id) return `${e.file} is not of ${e.id}`;
+    // what another program left so is not the doing of this action
+    const left =
+      was.find((o) => o.id === e.id)?.file === e.file &&
+      keysIn(before[e.file]).id === keysIn(inside).id;
+    // FR-8: a lost entry comes back when its file cannot be read or does not say whose it is
+    const holder = keysIn(inside).id;
+    const blind = one.st.isBroken('readBytes', e.file) || holder === undefined;
+    if (inside !== undefined && holder !== e.id && !left && !blind)
+      return `${e.file} is not of ${e.id}`;
+  }
+  // SSD-829: a schema file that names another schema, or is of a newer format, is not touched by a write; a deletion
+  // takes only its own files when the entry was gone (FR-20)
+  for (const [name, content] of Object.entries(before)) {
+    if (name === 'project.json' || isBak(name) || after[name] === content) continue;
+    const { id, schemaId, formatVersion } = keysIn(content);
+    if (kind === 'delete') {
+      if (!was.some((e) => e.id === target) && (isC(name) ? schemaId : id) !== target)
+        return `the entry of ${target} was gone, but ${name} of ${id ?? schemaId} went`;
+      continue;
+    }
+    if (isC(name)) continue;
+    if (id !== undefined && id !== target) return `${name} of ${id} changed by "${kind}"`;
+    if (formatVersion === 2) return `${name} of a newer format changed by "${kind}"`;
   }
   const listedIds = new Set(one.project.manifest.schemas.map((e) => e.id));
   const listed = one.project.manifest.schemas.map((e) => e.file.toLowerCase());
-  if (new Set(listed).size !== listed.length) return `one file twice in the list: ${listed.join()}`;
+  // FR-7 (SSD-789): with a file that cannot be read no free name is looked for, a lost entry keeps its own in memory
+  const forbidden = one.st.isBroken('readBytes');
+  if (!forbidden && new Set(listed).size !== listed.length)
+    return `one file twice in the list: ${listed.join()}`;
   if (!did.ok && did.mid) {
     if (before['project.json'] !== after['project.json']) return `refused ${kind}, but written`;
     for (const [name, content] of Object.entries(before)) {
@@ -144,9 +182,9 @@ function broken(
     if (owner !== undefined && !live.has(owner) && isC(name)) continue; // the remnant of a deleted schema
     // SSD-777, rule 5: a deletion removes what is of no schema of project.json or of this window
     if (kind === 'delete' && !live.has(owner ?? '') && !listedIds.has(owner ?? '')) continue;
-    // G-47: the path is the one the contracts were read from, so nothing is read before the write; that the files were
-    // swapped under entries that did not change is SSD-829
-    if (did.over === name) continue;
+    // FR-11: the own file that does not say whose it is is written over
+    if (owner === undefined && !isC(name) && now.find((e) => e.id === target)?.file === name)
+      continue;
     const copied = Object.entries(after).some(
       ([n, c]) => isBak(n) && !(n in before) && c === content,
     );
@@ -191,8 +229,8 @@ async function run(
   let fresh = 0;
   for (const [i, a] of actions.entries()) {
     let before = await w.snap();
-    if ((OUTSIDE as readonly string[]).includes(a.kind)) {
-      const did = await outside(w, a, removed, () => (fresh += 1));
+    if ([...OUTSIDE, ...INSIDE].includes(a.kind as never)) {
+      const did = await outside(w, a, removed, () => (fresh += 1), ones);
       if (did && stats) count(stats.done, a.kind);
       continue;
     }
@@ -219,7 +257,7 @@ async function run(
       const enter = async (): Promise<void> => {
         const at = one.st.log[one.st.log.length - 1]!.path.slice(w.dir.length + 1);
         if (at === 'project.json' && when === 'before') return;
-        mid = await outside(w, act, removed, () => (fresh += 1));
+        mid = await outside(w, act, removed, () => (fresh += 1), ones);
         if (when === 'before') racing = at;
         if (mid) before = await w.snap();
         if (mid && stats) count(stats.done, `mid ${act.kind}`);
@@ -229,7 +267,6 @@ async function run(
     }
     let target = id;
     let r: { ok: boolean };
-    let over: string | undefined;
     if (kind === 'create') {
       const made = await one.create(a.name);
       if (made.ok) target = made.value.schema.id;
@@ -254,7 +291,6 @@ async function run(
               : { kind: 'leftover', ownerId: value.ownerId };
         known.set(id!, base);
       }
-      if (kind === 'contracts' && base.kind === 'ours') over = base.file;
       r =
         kind === 'contracts'
           ? await one.contracts(id!, `/${mark}`, base)
@@ -266,11 +302,15 @@ async function run(
       const { id: of, schemaId } = keysIn(before[racing]);
       // the file of another was put under the pen: Р-23, the run ends here
       if ((of ?? schemaId ?? target) !== target) return null;
+      // so is a file that does not say whose it is, once its entry is another's
+      const holder = entriesIn(before).find((e) => e.file === racing)?.id ?? target;
+      if (of === undefined && schemaId === undefined && holder !== target) return null;
     }
     if (stats && one.st.log.filter((c) => c.path.endsWith('project.json')).length > 3 && mid)
       stats.repeats += r.ok ? 1 : 0;
     if (stats) {
       count(r.ok ? stats.done : stats.refused, kind);
+      if (!r.ok) count(stats.codes, (r as unknown as { error: { code: string } }).error.code);
       const was = entriesIn(before);
       const mine = one.project.manifest.schemas;
       if (list.some((e) => !was.some((d) => d.id === e.id))) stats.lost += 1;
@@ -284,7 +324,7 @@ async function run(
     const wrong = broken(
       before,
       after,
-      { kind, target, ok: r.ok, mark, name: a.name, mid, ...(over === undefined ? {} : { over }) },
+      { kind, target, ok: r.ok, mark, name: a.name, mid },
       one,
       known,
     );
@@ -307,6 +347,7 @@ async function outside(
   a: Action,
   removed: { entry: RawEntry; files: Snap }[],
   next: () => number,
+  ones: readonly Window[],
 ): Promise<boolean> {
   const snap = await w.snap();
   const entries = entriesIn(snap);
@@ -376,6 +417,58 @@ async function outside(
       if (e === undefined) return false;
       await drop(e.file);
       return true;
+    case 'swap the schema files':
+    case 'swap the entries': {
+      // of any two entries, so that a second swap may put the first right
+      const one = entries[a.which % Math.max(entries.length, 1)];
+      const two = entries[a.other % Math.max(entries.length, 1)];
+      if (one === undefined || two === undefined || one === two) return false;
+      if (a.kind === 'swap the entries') {
+        await point(one.id, two.file);
+        await point(two.id, one.file);
+        return true;
+      }
+      await drop(one.file);
+      await drop(two.file);
+      await put(one.file, snap[two.file]);
+      await put(two.file, snap[one.file]);
+      return true;
+    }
+    case 'move, a newer format': {
+      if (e === undefined) return false;
+      const to = `schemas/next${next()}.json`;
+      await put(to, text({ ...JSON.parse(snap[e.file]!), formatVersion: 2 }));
+      await point(e.id, to);
+      return true;
+    }
+    case 'change the id inside':
+      if (e === undefined) return false;
+      await put(e.file, text({ ...JSON.parse(snap[e.file]!), id: `sch_alien${next()}` }));
+      return true;
+    case 'raise the version':
+      if (e === undefined) return false;
+      await put(e.file, text({ ...JSON.parse(snap[e.file]!), formatVersion: 2 }));
+      return true;
+    case 'damage the file':
+      if (e === undefined) return false;
+      await put(e.file, '<<<<<<< HEAD');
+      return true;
+    case 'forbid the reading':
+      if (e === undefined) return false;
+      for (const one of ones)
+        for (const op of ['readBytes', 'readText'] as const) one.st.break(op, e.file);
+      return true;
+    case 'put it right':
+      // every entry gets a file that is its own, and every file can be read
+      for (const one of ones) one.st.mend();
+      for (const x of entries) {
+        const { id, formatVersion } = keysIn(snap[x.file]);
+        if (id !== x.id || formatVersion === 2) {
+          await put(x.file, text(schemaOf(x.id, x.name)));
+          await drop(contractsFileOf(x.file));
+        }
+      }
+      return entries.length > 0;
     default:
       return false;
   }
@@ -403,6 +496,7 @@ const statsOf = (): Stats => ({
   namesakes: 0,
   lost: 0,
   repeats: 0,
+  codes: new Map(),
 });
 async function explore(
   kinds: readonly Kind[],
@@ -410,7 +504,7 @@ async function explore(
   runs: number,
   length: number,
   seed = SEED,
-  middle: readonly (typeof OUTSIDE)[number][] = [],
+  middle: readonly Kind[] = [],
 ) {
   const rand = mulberry32(seed);
   const stats = statsOf();
@@ -455,6 +549,36 @@ describe('random runs', () => {
       expect(stats.done.get(`mid ${kind}`), kind).toBeGreaterThanOrEqual(30);
     expect(stats.repeats).toBeGreaterThanOrEqual(100);
   }, 120_000);
+
+  it('SSD-829 another program changes what is inside the files, three windows, 300 runs of 30 actions', async () => {
+    const outer = [...INSIDE, 'drop the entry', 'return the entry'] as const;
+    const stats = await explore(
+      [...MORE_WINDOW_ACTIONS, ...MORE_WINDOW_ACTIONS, ...outer],
+      3,
+      300,
+      30,
+    );
+    for (const kind of [...MORE_WINDOW_ACTIONS, ...outer])
+      expect(stats.done.get(kind), kind).toBeGreaterThanOrEqual(100);
+    for (const code of ['schema_mismatch', 'newer_version', 'io'])
+      expect(stats.codes.get(code), code).toBeGreaterThanOrEqual(100);
+  }, 120_000);
+
+  it('SSD-829 the same in the middle of the operations of two windows, 300 runs of 20 actions', async () => {
+    const middle = ['swap the entries', 'move, a newer format'] as const;
+    const stats = await explore(
+      [...MORE_WINDOW_ACTIONS, ...MORE_WINDOW_ACTIONS, 'put it right'],
+      2,
+      300,
+      20,
+      SEED,
+      middle,
+    );
+    for (const kind of middle)
+      expect(stats.done.get(`mid ${kind}`), kind).toBeGreaterThanOrEqual(100);
+    for (const code of ['schema_mismatch', 'newer_version'])
+      expect(stats.codes.get(code), code).toBeGreaterThanOrEqual(100);
+  }, 120_000);
 });
 
 it('control: the check sees a file that was overwritten, a doubled entry and an edit that is not there', async () => {
@@ -465,7 +589,7 @@ it('control: the check sees a file that was overwritten, a doubled entry and an 
   const check = async () => broken(before, await w.snap(), did, one, new Map());
   expect(await check()).toBe('the accepted edit is not under the entry');
   await w.put('schemas/x.json', text(schemaOf('sch_x', 'x', 'other')));
-  expect(await check()).toMatch(/x\.json of sch_x is lost/);
+  expect(await check()).toMatch(/x\.json of sch_x changed by "save"/);
   await w.put('schemas/x.contracts.json', text(contractsOf('sch_z')));
   await w.edit((all) => [...all, { id: 'sch_y', file: 'schemas/x.json', name: 'y' }]);
   expect(await check()).toMatch(/two entries of one file/);

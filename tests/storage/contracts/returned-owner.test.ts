@@ -512,8 +512,10 @@ describe('S-20: no more calls to the disk than promised', () => {
     expect(w.count('readBytes', w.path(C)) + w.count('readText', w.path(C))).toBe(file);
     expect(w.count('list')).toBe(folder);
     expect(w.count('writeBytes')).toBe(copy);
+    // the file of the schema, once (SSD-829, NFR-1)
+    expect(w.count('readBytes', w.path('b.json'))).toBe(1);
     // and nothing beside them: the contracts and the stamp
-    expect(w.st.log).toHaveLength(2 + file + folder + copy + 2);
+    expect(w.st.log).toHaveLength(2 + 1 + file + folder + copy + 2);
   });
 
   it('the own file of B: its contracts are not read again', async () => {
@@ -533,7 +535,9 @@ describe('S-20: no more calls to the disk than promised', () => {
     );
     expect(ok(saved).aside).toBeNull();
     expect(w.count('readText', w.manifest)).toBe(2);
-    expect(w.count('readBytes') + w.count('list') + w.count('writeBytes')).toBe(0);
+    // the file of the schema, once (SSD-829, NFR-1), and no other one
+    expect(w.count('readBytes', w.path('b.json'))).toBe(1);
+    expect(w.count('readBytes') + w.count('list') + w.count('writeBytes')).toBe(1);
     expect(w.count('readText', w.path(C))).toBe(0);
     await w.expectOurs();
   });

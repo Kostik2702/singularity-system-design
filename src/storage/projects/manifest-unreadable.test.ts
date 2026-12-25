@@ -362,3 +362,22 @@ describe('renameSchema and the check before its first write', () => {
     expect(refusal(result)).toMatchObject({ code: 'corrupt', path });
   });
 });
+
+describe('another schema inside the file and a project.json that cannot be read (SSD-829)', () => {
+  it.each(BREAKAGES.filter((b) => b.reason !== 'newer_version'))(
+    '$name: the save is refused without schemaWritten, nothing changes',
+    async ({ reason, apply }) => {
+      const { storage, project, schema, good } = await setup();
+      const path = `${DIR}/${project.manifest.schemas[0]!.file}`;
+      await storage.writeText(path, serializeSchema({ ...schema, id: 'sch_other' }));
+      await apply(storage, good);
+      storage.log.length = 0;
+
+      const result = await saveSchema(storage, project, schema, at(T1));
+
+      expect(result).toMatchObject({ ok: false, error: { code: 'manifest_unreadable', reason } });
+      expect((result as { error: object }).error).not.toHaveProperty('schemaWritten');
+      expect(storage.log.filter((c) => MUTATIONS.includes(c.op))).toEqual([]);
+    },
+  );
+});

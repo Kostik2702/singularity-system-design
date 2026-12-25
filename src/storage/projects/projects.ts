@@ -6,6 +6,7 @@ import {
   freeFileFor,
   freeSchemaStem,
   heldBySchema,
+  ownerOfCandidate,
   removeFilesOfDeleted,
   removeIfOwnedBy,
   removeOrphanContracts,
@@ -290,6 +291,8 @@ export function createSchema(
  * Changes the name in the schema file and in `project.json`; the file name stays. Same write order as `createSchema`.
  * The file is the one `project.json` names now. A schema whose entry is gone from it is renamed, and its entry comes
  * back, only when its file is still its own and no other schema holds the path (`schema_not_found` otherwise).
+ * A file that holds another schema is not written (`schema_mismatch`), after the errors of the file itself and of
+ * `project.json`.
  * A `project.json` that cannot be read is refused before the first write (`manifest_unreadable`): nothing is written.
  * A missing one is not refused: the write brings it back. When the `project.json` write fails (the file may also break
  * after that check), the schema file is put back to the exact bytes it had before (best effort) and the original
@@ -344,6 +347,10 @@ export function renameSchema(
     // the errors of the schema file come before those of project.json
     if (!parsed.ok) return fail(fromFormat(parsed, path));
     if (!readable.ok) return readable;
+    // the name of this schema never goes into the file of another; asked of the bytes read above
+    const owner = parsed.data.id === schemaId ? null : schemaOwnerOf(before, schemaId);
+    if (owner?.kind === 'foreign')
+      return fail({ code: 'schema_mismatch', path, schemaId: owner.id });
     const written = await writeSchema(adapter, path, { ...parsed.data, name: title });
     if (!written.ok) return written;
 
@@ -385,7 +392,7 @@ export function renameSchema(
  * files are is said by the ids inside them, not by the name: a file of a schema that stays is not removed, nor is one
  * that cannot be read (`removeFilesOfDeleted`). A schema file left behind stays in the folder for good, and so does the
  * contracts file next to it; a contracts file left alone is removed by the next `openProject` if its `schemaId` is that
- * of no schema.
+ * of no schema. When `project.json` has lost the entry already, only a file that says it is of this schema goes.
  */
 export function deleteSchema(
   adapter: StorageAdapter,
@@ -400,6 +407,8 @@ export function deleteSchema(
 
     const schemas = project.manifest.schemas.filter((_, i) => i !== index);
     let file = project.manifest.schemas[index]!.file;
+    // another writer deleted it first: what lies under its names by now may be all there is of another schema
+    let gone = false;
     const saved = await writeManifest(
       adapter,
       project.dir,
@@ -408,12 +417,13 @@ export function deleteSchema(
       {
         // the files to remove are those `project.json` names now
         onRemoved: (now) => {
-          file = now;
+          if (now === null) gone = true;
+          else file = now;
         },
       },
     );
     if (!saved.ok) return saved;
-    await removeFilesOfDeleted(adapter, saved.value, file, schemaId);
+    await removeFilesOfDeleted(adapter, saved.value, file, schemaId, gone);
     return saved;
   });
 }
@@ -433,6 +443,11 @@ export function deleteSchema(
  * of `project.json`; the file written there is then removed if it still is of this schema. When the second read names
  * another file for this schema than the one written, or has lost the entry the first read had together with its file,
  * the save is repeated from the start: into that file, or as for a schema gone from `project.json` (FR-19).
+ *
+ * The file is read once before it is written. Under an entry that is there, or without `project.json`: a file that
+ * holds another schema is refused (`schema_mismatch`; `manifest_unreadable` without `schemaWritten` when
+ * `project.json` cannot be read), one of this schema in a newer format is `newer_version`, a read failure is `io`.
+ * None of these writes anything. A file that is not there or does not say whose it is gets written.
  */
 export function saveSchema(
   adapter: StorageAdapter,
@@ -469,6 +484,18 @@ export function saveSchema(
       const free = await freeFile(disk);
       if (!free.ok) return free;
       file = free.value;
+    } else {
+      const owner = await ownerOfCandidate(adapter, project.dir, known, schema.id);
+      if (!owner.ok) return owner;
+      // with `project.json` unreadable that is the error told, and nothing is written for it either
+      if (owner.value.kind === 'foreign')
+        return before.ok
+          ? fail({
+              code: 'schema_mismatch',
+              path: adapter.join(project.dir, known),
+              schemaId: owner.value.id,
+            })
+          : before;
     }
 
     const path = adapter.join(project.dir, file);

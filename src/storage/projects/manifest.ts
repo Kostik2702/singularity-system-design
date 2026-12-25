@@ -76,8 +76,11 @@ export interface ManifestChange {
         seen: boolean;
       }
   );
-  /** Told the `file` of the deleted entry as `project.json` has it, before the write. */
-  onRemoved?: (file: string) => void;
+  /**
+   * Told the `file` of the deleted entry as `project.json` has it, `null` when it has no such entry, before the write.
+   * Not called without `project.json`.
+   */
+  onRemoved?: (file: string | null) => void;
   /**
    * The `project.json` just read (`disk`) gives the file of the own entry to another schema: the new file for that
    * entry, or the refusal of the write (FR-16).
@@ -228,16 +231,14 @@ export async function writeManifest(
   let next = { written: manifest, kept: manifest };
   if (onDisk.value !== null) {
     const removed = onDisk.value.schemas.find((entry) => entry.id === removedId);
-    if (removed !== undefined) {
-      // the files of this entry are removed next: its path passes the check of `locate`
-      if (!isSchemaPath(removed.file))
-        return fail({
-          code: 'unsafe_path',
-          path: adapter.join(dir, removed.file),
-          schemaId: removed.id,
-        });
-      change.onRemoved?.(removed.file);
-    }
+    // the files of this entry are removed next: its path passes the check of `locate`
+    if (removed !== undefined && !isSchemaPath(removed.file))
+      return fail({
+        code: 'unsafe_path',
+        path: adapter.join(dir, removed.file),
+        schemaId: removed.id,
+      });
+    change.onRemoved?.(removed?.file ?? null);
     const merged = await merge(adapter, dir, manifest, onDisk.value, removedId, change);
     if (!merged.ok) return merged;
     next = merged.value;

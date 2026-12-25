@@ -91,6 +91,8 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
 
   /** What lay on disk when the document was loaded; `ours` after a write of it (3.2.5, item 3). */
   let base: ContractsBase = { kind: 'ours' };
+  /** The contracts file the last load read, so the one a block speaks of: "Start over" is about it (G-51). */
+  let told: string | undefined;
   /** The token of the load that may still settle; null when none runs or it was cancelled. */
   let active: number | null = null;
   let loading: Promise<void> | null = null;
@@ -132,6 +134,7 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
     }
     // the session is gone, or the user went back and the load was cancelled: nothing of it reaches the store
     if (!isCurrent() || active !== token) return;
+    told = fileOf(project);
     if (!result.ok) {
       settle({ kind: 'blocked', block: contractsBlockOf(result.error, project) });
       return;
@@ -255,6 +258,7 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
         async (current) => {
           const outcome = await setAsideContracts(storage, current, schemaId, {
             reuseAside: pendingAside,
+            file: told,
           });
           if (!outcome.ok) seen.failure = outcome;
           return outcome;

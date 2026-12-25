@@ -25,11 +25,12 @@ export interface Project {
  *
  * The contracts functions (`contracts.ts`) add `contracts_path_conflict`: the path of the schema's contracts file is
  * the file of a schema of `project.json` (`path`, `ownerName`; `ownerFile` too for a shared contracts file); no file
- * of the schema is left changed. It is kept apart from `ProjectErrorCode` so the code tables of the consumers of the
- * schema operations stay as they are. The other one is `schema_mismatch`, nothing written: `doc.schemaId` is not the
- * schema the call is for (`path` is the contracts file, `schemaId` the id in the document); the schema is gone from
- * `project.json` and its file holds another (`path` is the schema file, `schemaId` the id there); the contracts file
- * the write moved to is that of another schema (`path`, `schemaId` its owner).
+ * of the schema is left changed; "Start over" gives it without `ownerName` when the file it was told about is another
+ * by now. The other one is `schema_mismatch`, nothing written: `doc.schemaId` is not the schema the call is for
+ * (`path` is the contracts file, `schemaId` the id in the document); the schema file holds another schema (`path` is
+ * that file, `schemaId` the id there); the contracts file the write moved to is that of another schema (`path`,
+ * `schemaId` its owner). The two are kept apart from `ProjectErrorCode`, but `saveSchema` and `renameSchema` give
+ * `schema_mismatch` too, for the schema file.
  */
 export type ProjectErrorCode =
   | 'not_found'

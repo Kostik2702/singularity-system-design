@@ -1,8 +1,12 @@
 // @vitest-environment node
 // SSD-789, part 1 (tester): the screen of a project (window 1) while another window deletes, renames or moves schemas.
 // Scenarios S-5, S-7, S-9, S-18, S-21, S-38 of the ticket, S-50, S-51, S-57 and S-58 through the session, and the
-// half-written step. Expectations come from the ticket. The files are read past the application.
+// half-written step; S-22, S-39 and S-47 of SSD-829 and the file "Start over" is about (G-51). Expectations come from the
+// tickets. The files are read past the application.
 import { describe, expect, it, vi } from 'vitest';
+import { createInstance } from 'i18next';
+import ru from '../../../src/i18n/locales/ru.json';
+import { errorReason } from '../../../src/features/app-context';
 import { createCloseGuard } from '../../../src/app/close-guard';
 import { contractsFileOf } from '../../../src/storage/projects';
 import { createProjectSession } from '../../../src/features/editor/screen/project-session';
@@ -722,6 +726,274 @@ it('S-57 through the session: a rename, x.json is of D by the second read: D is 
   expect(JSON.parse(await s.w.get(MX)).name).toBe('New');
   expect(await s.w.get(X.file)).toBe(theirs);
   await s.w.healthy();
+});
+
+describe('SSD-829 the file of X holds another schema, X of a newer format, or cannot be read', () => {
+  const swapped = (s: Screen) => s.w.swap(X.file, Z.file);
+  const newer = (s: Screen) => s.w.put(X.file, text({ ...schemaOf(X.id, 'x'), formatVersion: 2 }));
+  const unreadable = async (s: Screen) => {
+    s.st.break('readBytes', X.file);
+    s.st.break('readText', X.file);
+  };
+  const folder = async (s: Screen) => {
+    await s.w.remove(X.file);
+    await s.w.inner.mkdir(s.w.path(X.file));
+  };
+  /** The autosave has had its answer, whichever. */
+  const ended = (s: Screen) => until(() => expect(['saved', 'error']).toContain(s.status()));
+  /** The words of the red strip. */
+  const strip = async (s: Screen): Promise<string> => {
+    const i18n = createInstance();
+    await i18n.init({ lng: 'ru', resources: { ru: { translation: ru } } });
+    return errorReason(i18n.t, s.open().persistence.lastError);
+  };
+
+  it('S-22 the refusal is seen, the edit stays and is saved when the files are back', async () => {
+    const s = await screen({ autosave: true, seeds: [A, B] });
+    await s.w.swap(A.file, B.file);
+    const before = await s.w.snap();
+    s.mark('edit', 'n_edit');
+    await ended(s);
+    expect(s.status()).toBe('error');
+    expect(await strip(s)).toContain(`Файл ${s.w.path(A.file)} записан для другой схемы`);
+    const nodes = () =>
+      s
+        .open()
+        .store.getState()
+        .schema.nodes.map((n) => n.name);
+    expect(nodes()).toContain('edit');
+    s.session.select(B.id);
+    await until(() => expect(s.question()).not.toBeNull());
+    s.session.answerLeave('cancel');
+    await settle();
+    expect(s.question()).toBeNull();
+    expect(s.open().schemaId).toBe(A.id);
+    expect(nodes()).toContain('edit');
+    expect(await s.w.snap()).toEqual(before);
+    await s.w.swap(A.file, B.file);
+    const ofB = await s.w.get(B.file);
+    await s.open().persistence.save();
+    expect(s.status()).toBe('saved');
+    expect(await nodesIn(s.w, A.file)).toContain('edit');
+    expect(JSON.parse(await s.w.get(A.file)).id).toBe(A.id);
+    expect(await s.w.get(B.file)).toBe(ofB);
+  });
+
+  it.each(
+    (
+      [
+        ['S-39 of a newer format', newer, 'newer_version'],
+        ['S-39 cannot be read', unreadable, 'io'],
+        ['S-39 a folder is there', folder, 'io'],
+        ['S-47 the files of X and Z are swapped', swapped, 'schema_mismatch'],
+      ] as [string, (s: Screen) => Promise<unknown>, string][]
+    ).flatMap(([l, a, code]) =>
+      (['leave', 'close'] as const).flatMap((way) =>
+        [false, true].map((auto) => [l, way, auto, code, a] as const),
+      ),
+    ),
+  )(
+    '%s: the reversal is refused, "Don’t save" lets the user out (%s, autosave %s)',
+    async (_l, way, auto, code, arrange) => {
+      const s = await screen({ autosave: auto });
+      const before = await reversed(s, arrange);
+      if (auto) {
+        await ended(s);
+        expect(s.status()).toBe('error');
+      }
+      // pressed twice: the repeat is refused in the same way and leaves nothing either
+      for (let i = 0; i < 2; i += 1) {
+        await s.open().persistence.save();
+        expect(s.status()).toBe('error');
+        expect(s.open().persistence.lastError).toMatchObject({ projectError: { code } });
+        expect(await s.w.snap()).toEqual(before);
+      }
+      await out[way](s);
+      expect(await s.w.snap()).toEqual(before);
+    },
+  );
+
+  it('S-47 the files are back before the user leaves: both halves are written', async () => {
+    const s = await screen({ autosave: false });
+    await reversed(s, swapped);
+    await s.open().persistence.save();
+    expect(s.status()).toBe('error');
+    await swapped(s);
+    await s.open().persistence.save();
+    expect(s.status()).toBe('saved');
+    expect(JSON.parse(await s.w.get(X.file)).edges[0]).toMatchObject({ from: { node: 'n_2' } });
+    expect(JSON.parse(await s.w.get(XC)).edges.e_1[0].responsibility).toEqual({ to: 'A' });
+  });
+
+  it.each([
+    ['Z', 'schema_mismatch', text(schemaOf(Z.id, 'z', 'theirs'))],
+    ['X of a newer format', 'newer_version', text({ ...schemaOf(X.id, 'x'), formatVersion: 2 })],
+  ])(
+    'the path is corrected in the middle of the reversal, %s is there: no half under the entry, the user gets out',
+    async (_l, code, there) => {
+      for (const side of SIDES)
+        for (const way of ['leave', 'close'] as const) {
+          const s = await screen({ autosave: false });
+          await reversed(s, async () => {});
+          let left: Record<string, string> = {};
+          inTheMiddle(s, side, XC, async () => {
+            await s.w.put(MX, there);
+            await s.w.put(MXC, text(contractsOf(Z.id, '/theirs')));
+            await moveX(s.w, MX, false);
+            left = await s.w.snap();
+          });
+          await s.open().persistence.save();
+          expect(s.status()).toBe('error');
+          expect(s.open().persistence.lastError).toMatchObject({ projectError: { code } });
+          const names = [MX, MXC, X.file, 'project.json'];
+          expect(part(await s.w.snap(), names)).toEqual(part(left, names));
+          await out[way](s);
+          expect(part(await s.w.snap(), names)).toEqual(part(left, names));
+        }
+    },
+  );
+
+  it('a rename from the list: refused with the reason, the window keeps the name', async () => {
+    const s = await screen({ autosave: false });
+    await swapped(s);
+    const before = await s.w.snap();
+    expect(await s.session.rename(X.id, 'New')).toMatchObject({ ok: false });
+    expect(await s.w.snap()).toEqual(before);
+    expect(s.session.getSnapshot().project.manifest.schemas.find((e) => e.id === X.id)?.name).toBe(
+      'x',
+    );
+  });
+});
+
+describe('G-51 "Start over" is about the file the user was told about', () => {
+  const kindOf = (s: Screen) => s.open().store.getState().contracts.kind;
+  const startOver = (s: Screen) =>
+    s
+      .open()
+      .contracts.startOver()
+      .catch(() => null);
+  const learns = async (s: Screen) =>
+    expect(await s.session.rename(D.id, 'New')).toEqual({ ok: true });
+  const blockedA = async (content = '{told') => {
+    const s = await screen({ autosave: false, seeds: [A, B, D] });
+    await s.w.put(AC, content);
+    await s.open().contracts.enter();
+    expect(kindOf(s)).toBe('blocked');
+    return s;
+  };
+  const refusedNow = async (s: Screen) => {
+    const before = await s.w.snap();
+    expect(await startOver(s)).toBeNull();
+    expect(await s.w.snap()).toEqual(before);
+    expect(kindOf(s)).toBe('blocked');
+  };
+
+  it('the entries of A and B were swapped with their files, a third schema was renamed: B keeps its contracts', async () => {
+    const s = await blockedA();
+    await swapSchemas(s.w);
+    await learns(s);
+    await refusedNow(s);
+    // and once more: the refusal does not make the new file the one that was told
+    await refusedNow(s);
+  });
+
+  it('the swap comes in the middle of that rename', async () => {
+    const s = await blockedA();
+    s.st.before('readText', 'project.json', 2, () => swapSchemas(s.w));
+    await learns(s);
+    expect(s.session.getSnapshot().project.manifest.schemas.find((e) => e.id === A.id)?.file).toBe(
+      B.file,
+    );
+    await refusedNow(s);
+  });
+
+  const MA = 'schemas/moved.json';
+  const MAC = 'schemas/moved.contracts.json';
+  /** A moved, its broken contracts with it; another broken file lies at the new path. */
+  const moveA = async (s: Screen, there: string | null) => {
+    await s.w.move(A.file, MA);
+    if (there !== null) await s.w.put(MAC, there);
+    await s.w.edit((all) => all.map((e) => (e.id === A.id ? { ...e, file: MA } : e)));
+  };
+
+  it.each<[string, (s: Screen) => Promise<unknown>]>([
+    ['"Retry"', (s) => s.open().contracts.retry()],
+    [
+      'the way back to the sheet and in again',
+      async (s) => {
+        s.open().contracts.leave();
+        await s.open().contracts.enter();
+      },
+    ],
+    [
+      'the export of the contracts for memory (withContracts)',
+      (s) => s.open().contracts.withContracts(() => null),
+    ],
+    [
+      'another schema and back',
+      async (s) => {
+        s.session.select(B.id);
+        await until(() => expect(s.open().schemaId).toBe(B.id));
+        s.session.select(A.id);
+        await until(() => expect(s.open().schemaId).toBe(A.id));
+        await s.open().contracts.enter();
+      },
+    ],
+  ])('told anew by %s: the file of now is started over', async (_l, again) => {
+    const s = await blockedA();
+    await moveA(s, '{there');
+    await learns(s);
+    await refusedNow(s);
+    await again(s);
+    expect(kindOf(s)).toBe('blocked');
+    const done = await startOver(s);
+    expect(done).not.toBeNull();
+    expect(await s.w.inner.readText(done!.copy!)).toBe('{there');
+    expect(JSON.parse(await s.w.get(MAC))).toMatchObject({ schemaId: A.id, edges: {} });
+    expect(await s.w.get(AC)).toBe('{told');
+  });
+
+  it('a load that did not reach the screen does not change what was told', async () => {
+    const s = await blockedA();
+    await moveA(s, '{there');
+    await learns(s);
+    // the user goes in and back before the file is read: the last word on the screen is still that of a.contracts.json
+    let release = (): void => {};
+    s.st.before(
+      'readText',
+      'moved.contracts.json',
+      1,
+      () => new Promise<void>((r) => (release = r)),
+    );
+    const loading = s.open().contracts.retry();
+    await settle();
+    s.open().contracts.leave();
+    release();
+    await loading;
+    if (kindOf(s) === 'blocked') await refusedNow(s);
+    else expect(await startOver(s)).toBeNull();
+    expect(await s.w.get(MAC)).toBe('{there');
+  });
+
+  it('the export reads the file without telling about it: what was told stays', async () => {
+    const s = await blockedA();
+    await moveA(s, '{there');
+    await learns(s);
+    expect(await s.open().contracts.readForExport()).toMatchObject({ ok: false });
+    await refusedNow(s);
+  });
+
+  it('nobody interferes: the file told about is started over, twice in a row', async () => {
+    const s = await blockedA();
+    expect((await startOver(s))?.copy).toMatch(/a\.contracts\..*\.bak\.json$/);
+    expect(kindOf(s)).toBe('ready');
+    s.open().contracts.leave();
+    await s.w.put(AC, '{again');
+    await s.open().contracts.enter();
+    expect(kindOf(s)).toBe('blocked');
+    expect(await startOver(s)).not.toBeNull();
+    expect(await copies(s.w)).toHaveLength(2);
+  });
 });
 
 it('control: `markOf` reads the node by which the storage suites know an edit', () => {

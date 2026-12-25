@@ -1,6 +1,7 @@
 // @vitest-environment node
 // SSD-789, FR-19 (tester): what another program does to the entry of X in the middle of an operation, and once more in the
-// middle of its repeat. Every pair is run; what must hold is judged on the files, without the application.
+// middle of its repeat. Every pair is run; what must hold is judged on the files, without the application. SSD-829: the
+// file at the new path is of another schema or of a newer format.
 import { describe, expect, it } from 'vitest';
 import { contractsFileOf } from '../../../src/storage/projects';
 import { Q, X, Z, contractsOf, markOf, memoryWorld, schemaOf, text } from './support';
@@ -96,6 +97,25 @@ const ACTS: Record<string, (w: World, n: number) => Promise<unknown>> = {
     await w.put(mine.file, text(schemaOf('sch_third', 'third')));
     await w.edit((all) => all.filter((e) => e.id !== X.id));
   },
+  'corrects the path of X, a file of another without an entry is there': async (w, n) => {
+    await w.put(`schemas/alien${n}.json`, text(schemaOf(`sch_alien${n}`, 'alien')));
+    await w.put(`schemas/alien${n}.contracts.json`, text(contractsOf(`sch_alien${n}`)));
+    await point(w, X.id, `schemas/alien${n}.json`);
+  },
+  'corrects the path of X, X of a newer format is there': async (w, n) => {
+    await w.put(`schemas/next${n}.json`, text({ ...schemaOf(X.id, 'x'), formatVersion: 2 }));
+    await point(w, X.id, `schemas/next${n}.json`);
+  },
+  'swaps the entries of X and Z, the files stay': async (w) => {
+    const mine = await mineIn(w);
+    const other = (await w.entries()).find((e) => e.id === Z.id)!;
+    if (mine === undefined) return;
+    await w.edit((all) =>
+      all.map((e) =>
+        e.id === X.id ? { ...e, file: other.file } : e.id === Z.id ? { ...e, file: mine.file } : e,
+      ),
+    );
+  },
   'returns the entry of X with its first file': async (w) => {
     if ((await w.entries()).some((e) => e.id !== X.id && e.file === X.file)) return;
     if (keysIn((await w.has(X.file)) ? await w.get(X.file) : '').id !== X.id) {
@@ -159,10 +179,22 @@ async function trial(op: OpName, gone: boolean, steps: readonly Step[]) {
     const theirs = entriesIn(then).filter((e) => e.id !== X.id);
     const now = entriesIn(after).filter((e) => e.id !== X.id);
     if (JSON.stringify(now) !== JSON.stringify(theirs)) wrong.push('the entry of another changed');
+    // SSD-829: a file of X under the entry of another stays that of X, so its rollback is no loss of the other
+    const ofXThen = (f: string) => {
+      const { id, schemaId } = keysIn(then[f]);
+      return (id ?? schemaId) === X.id;
+    };
     for (const e of theirs)
       for (const f of pairOf(e.file))
-        if (!racing.has(f) && then[f] !== undefined && after[f] !== then[f])
+        if (!racing.has(f) && !ofXThen(f) && then[f] !== undefined && after[f] !== then[f])
           wrong.push(`${f} of ${e.id} is ${after[f] === undefined ? 'gone' : 'overwritten'}`);
+  }
+  // SSD-829: whatever the entries say, a schema file that names another owner, or a newer format, is not touched
+  for (const [f, content] of Object.entries(then ?? {})) {
+    if (f === 'project.json' || f.includes('.contracts.') || racing.has(f)) continue;
+    const inside = keysIn(content) as { id?: string; formatVersion?: number };
+    if (inside.id === undefined || (inside.id === X.id && inside.formatVersion === 1)) continue;
+    if (after[f] !== content) wrong.push(`${f} with ${inside.id} inside is not whole`);
   }
   const files = entriesIn(after).map((e) => e.file);
   if (new Set(files).size !== files.length) wrong.push('two entries of one file');

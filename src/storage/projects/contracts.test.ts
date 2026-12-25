@@ -1671,6 +1671,7 @@ describe('the first write over a remnant asks again whose it is (SSD-778)', () =
     expect(unwrap(await save()).aside).toBeNull();
     expect(storage.log).toEqual([
       { op: 'readText', path: MANIFEST },
+      { op: 'readBytes', path: `${SCHEMAS}/orders.json` },
       { op: 'readBytes', path: cPath },
       { op: 'writeText', path: cPath },
       { op: 'readText', path: MANIFEST },
@@ -1686,6 +1687,7 @@ describe('the first write over a remnant asks again whose it is (SSD-778)', () =
     unwrap(await save());
     expect(storage.log).toEqual([
       { op: 'readText', path: MANIFEST },
+      { op: 'readBytes', path: `${SCHEMAS}/orders.json` },
       { op: 'readBytes', path: cPath },
       { op: 'list', path: SCHEMAS },
       { op: 'writeBytes', path: COPY },
@@ -2184,6 +2186,82 @@ describe('the contracts and a project.json that changes by the second read (SSD-
       expect(m.storage.log.filter((c) => c.op === 'readText' && c.path === MANIFEST)).toHaveLength(
         2,
       );
+    },
+  );
+});
+
+describe('the schema file under an entry that is whole (SSD-829)', () => {
+  const writes = (storage: ScriptedStorage) =>
+    storage.log.filter((c) => c.op.startsWith('write') || c.op === 'remove');
+  type Made = Awaited<ReturnType<typeof setup>>;
+  const file = `${SCHEMAS}/orders.json`;
+  const rows: [string, string, (made: Made) => Promise<void> | void][] = [
+    ['another schema', 'schema_mismatch', (m) => m.storage.writeText(file, '{"id":"sch_third"}')],
+    [
+      'a newer format',
+      'newer_version',
+      (m) => m.storage.writeText(file, JSON.stringify({ ...m.schema, formatVersion: 99 })),
+    ],
+    ['a failed read', 'io', (m) => m.storage.failOn('readBytes', (p) => p === file, Infinity)],
+  ];
+
+  it.each(rows)('%s: %s, no copy and nothing written', async (_n, code, apply) => {
+    for (const manifest of ['whole', 'absent']) {
+      const made = await setup();
+      const { storage, project, schema, cPath } = made;
+      await put(storage, cPath, textOf(docOf(schema.id)));
+      if (manifest === 'absent') await storage.remove(`${DIR}/project.json`);
+      await apply(made);
+      storage.log.length = 0;
+
+      for (const result of [
+        await saveContracts(storage, project, schema.id, docOf(schema.id), { kind: 'ours' }),
+        await setAsideContracts(storage, project, schema.id),
+      ])
+        expect(result, manifest).toMatchObject({
+          ok: false,
+          error: { code },
+          written: false,
+          aside: null,
+        });
+      expect(writes(storage), manifest).toEqual([]);
+    }
+  });
+
+  it('no project.json and no schema file: the write passes', async () => {
+    const { storage, project, schema } = await setup();
+    await storage.remove(`${DIR}/project.json`);
+    await storage.remove(file);
+    unwrap(await saveContracts(storage, project, schema.id, docOf(schema.id), { kind: 'ours' }));
+  });
+
+  /** "Start over" told about another file than `project.json` names now; `there` is what lies at the new one. */
+  it.each([
+    ['nothing', null, 'contracts_path_conflict'],
+    ['its own contracts', null, 'contracts_path_conflict'],
+    ['the contracts of a live schema', 'sch_live', 'schema_mismatch'],
+  ])(
+    'the file the user was told about is another now, %s there: refused',
+    async (name, owner, code) => {
+      const { storage, project, schema, cPath } = await setup();
+      const moved = `${SCHEMAS}/moved.contracts.json`;
+      await storage.writeText(`${SCHEMAS}/moved.json`, await storage.readText(file));
+      if (name !== 'nothing') await put(storage, moved, textOf(docOf(owner ?? schema.id)));
+      const entry = project.manifest.schemas[0]!;
+      const now = withSchemas(project, [
+        { ...entry, file: 'schemas/moved.json' },
+        ...(owner ? [{ id: owner, file: 'schemas/live.json', name: 'Live' }] : []),
+      ]);
+      await onDiskToo(storage, now);
+      await put(storage, cPath, textOf(docOf(schema.id)));
+      storage.log.length = 0;
+
+      const result = await setAsideContracts(storage, now, schema.id, {
+        file: 'schemas/orders.contracts.json',
+      });
+
+      expect(result).toMatchObject({ ok: false, error: { code }, written: false, aside: null });
+      expect(writes(storage)).toEqual([]);
     },
   );
 });

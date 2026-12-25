@@ -680,6 +680,36 @@ describe('startOver', () => {
     expect(JSON.parse(await w.onDisk()).edges).toHaveProperty('e1');
   });
 
+  it('the file the block told about is another by now: refused, nothing written (SSD-829)', async () => {
+    const w = await world({ second: true, c: 'not json' });
+    const { contracts } = w.open();
+    await contracts.enter();
+    // another window moved Alpha; a rename of Beta brings the new path into the copy of this one
+    const manifest = w.storage.join(w.project.dir, 'project.json');
+    const raw = JSON.parse(await w.storage.readText(manifest)) as {
+      schemas: { id: string; file: string }[];
+    };
+    const entry = raw.schemas.find((e) => e.id === w.alphaId)!;
+    await w.storage.writeText(
+      w.storage.join(w.project.dir, 'schemas/moved.json'),
+      await w.storage.readText(w.storage.join(w.project.dir, entry.file)),
+    );
+    entry.file = 'schemas/moved.json';
+    await w.storage.writeText(manifest, JSON.stringify(raw));
+    await w.session.rename(w.betaId, 'Gamma');
+    const moved = w.session.getSnapshot().project.manifest.schemas.find((e) => e.id === w.alphaId);
+    expect(moved!.file).toBe('schemas/moved.json');
+    const names = await w.fileNames();
+
+    expect(await contracts.startOver()).toBeNull();
+    expect(await w.fileNames()).toEqual(names);
+
+    // told again, about the file of now: it starts over
+    await contracts.retry();
+    expect(w.phase()).toMatchObject({ kind: 'blocked', block: { code: 'missing' } });
+    expect(await contracts.startOver()).toEqual({ copy: null });
+  });
+
   it('a failed copy: the phase and the file are as they were, null', async () => {
     const w = await world({ c: 'not json' });
     const { contracts } = w.open();

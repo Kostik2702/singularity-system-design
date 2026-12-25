@@ -2,6 +2,7 @@
 // the ticket, in the same order. REFERENCE was recorded by this very file's `runPath` on commit
 // 42eb96cd0bd3510ffc49f540727efb4aa2748d5b, the last one before SSD-801, and is written here literally. It is never
 // recomputed by the code under test: a ticket that adds an operation changes the lines here by hand and says so.
+// SSD-829 (NFR-1) added `readBytes schema`: one before each write of the schema or of its contracts.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AUTOSAVE_DELAY_MS } from '../../../src/editor/persistence/persistence';
 import type { StorageAdapter } from '../../../src/storage/adapter';
@@ -10,60 +11,72 @@ import { calm, closeWindow, leaveQ, reverse, untilReal, world, type World } from
 const REFERENCE: Record<string, readonly string[]> = {
   'a node renamed, "Save"': [
     'readText project.json',
+    'readBytes schema',
     'writeText schema',
     'readText project.json',
     'writeText project.json',
   ],
   'a contract edited, "Save"': [
     'readText project.json',
+    'readBytes schema',
     'writeText contracts',
     'readText project.json',
     'writeText project.json',
   ],
   'the schema and a contract edited, "Save"': [
     'readText project.json',
+    'readBytes schema',
     'writeText schema',
     'readText project.json',
     'writeText project.json',
     'readText project.json',
+    'readBytes schema',
     'writeText contracts',
     'readText project.json',
     'writeText project.json',
   ],
   'reversed, "Save", undone, "Save"': [
     'readText project.json',
+    'readBytes schema',
     'writeText contracts',
     'readText project.json',
     'writeText project.json',
     'readText project.json',
+    'readBytes schema',
     'writeText schema',
     'readText project.json',
     'writeText project.json',
     'readText project.json',
+    'readBytes schema',
     'writeText contracts',
     'readText project.json',
     'writeText project.json',
     'readText project.json',
+    'readBytes schema',
     'writeText schema',
     'readText project.json',
     'writeText project.json',
   ],
   'reversed, autosave after 1 s, to the projects': [
     'readText project.json',
+    'readBytes schema',
     'writeText contracts',
     'readText project.json',
     'writeText project.json',
     'readText project.json',
+    'readBytes schema',
     'writeText schema',
     'readText project.json',
     'writeText project.json',
   ],
   'reversed, the other schema opened, the answer "Save"': [
     'readText project.json',
+    'readBytes schema',
     'writeText contracts',
     'readText project.json',
     'writeText project.json',
     'readText project.json',
+    'readBytes schema',
     'writeText schema',
     'readText project.json',
     'writeText project.json',

@@ -270,7 +270,7 @@ async function contractsLeaveName(
 }
 
 /** `schemaFileOwner` of a candidate for the file of the schema: a file of the schema in a newer format is refused. */
-async function ownerOfCandidate(
+export async function ownerOfCandidate(
   adapter: StorageAdapter,
   dir: string,
   file: string,
@@ -376,13 +376,16 @@ function staysAfterDeletion(
  * the project without it, `deletedId` its id. A path held by a schema still in the project (its file or its contracts
  * file), or one the file system takes for such a file (`sameFileAsLive`), is neither read nor removed. Both files are
  * read before the first removal, and the ids inside them, not the name, say whose they are (`staysAfterDeletion`): the
- * user may have swapped or renamed the files by hand. A failure leaves the file.
+ * user may have swapped or renamed the files by hand. A failure leaves the file. With `ownOnly` (the entry was gone
+ * from `project.json` before this deletion) only a file with the deleted id inside goes: `id` of the schema file,
+ * `schemaId` of the contracts file.
  */
 export async function removeFilesOfDeleted(
   adapter: StorageAdapter,
   remaining: Project,
   schemaFile: string,
   deletedId: string,
+  ownOnly: boolean,
 ): Promise<void> {
   const { schemas } = remaining.manifest;
   const held = heldBySchema(schemas);
@@ -395,11 +398,14 @@ export async function removeFilesOfDeleted(
   const schema = await read(schemaFile);
   const contracts = await read(contractsFileOf(schemaFile));
   const liveIds = new Set(schemas.map((entry) => entry.id));
-  for (const [file, other] of [
-    [schema, contracts],
-    [contracts, schema],
+  for (const [file, other, key] of [
+    [schema, contracts, 'id'],
+    [contracts, schema, 'schemaId'],
   ] as const) {
-    if (staysAfterDeletion(file.keys, other.keys, liveIds, deletedId)) continue;
+    const stays = ownOnly
+      ? file.keys?.[key] !== deletedId
+      : staysAfterDeletion(file.keys, other.keys, liveIds, deletedId);
+    if (stays) continue;
     await attempt(file.path, () => adapter.remove(file.path));
   }
 }

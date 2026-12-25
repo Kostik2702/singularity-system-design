@@ -2105,3 +2105,113 @@ describe('project.json names another file by the second read of an operation (SS
     });
   });
 });
+
+describe('the id inside the schema file, with the entry whole (SSD-829)', () => {
+  const MANIFEST = '/projects/chat-app/project.json';
+
+  async function world() {
+    const { storage, project: empty } = await setup(scripted());
+    const { project, schema } = unwrap(await createSchema(storage, empty, 'Orders', at(T1)));
+    const path = `/projects/chat-app/${project.manifest.schemas[0]!.file}`;
+    const save = () => saveSchema(storage, project, { ...schema, name: 'Edited' }, at(T2));
+    /** Every file of the project with its text. */
+    const files = async () => {
+      const paths = (await names(storage, '/projects/chat-app/schemas')).map(
+        (name) => `/projects/chat-app/schemas/${name}`,
+      );
+      if (await storage.exists(MANIFEST)) paths.push(MANIFEST);
+      return Promise.all(paths.map(async (p) => [p, await storage.readText(p)]));
+    };
+    const holding = (patch: object) =>
+      storage.writeText(path, JSON.stringify({ ...schema, ...patch }));
+    return { storage, project, schema, path, save, files, holding };
+  }
+
+  it.each([
+    ['another schema', (id: string) => ({ id: `${id}x` }), 'schema_mismatch'],
+    ['the id in another case', (id: string) => ({ id: id.toUpperCase() }), 'schema_mismatch'],
+    [
+      'another schema of a newer format',
+      () => ({ id: 'sch_other', formatVersion: 2 }),
+      'schema_mismatch',
+    ],
+    ['this schema in a newer format', () => ({ formatVersion: 2 }), 'newer_version'],
+  ])('the file holds %s: the save is refused, nothing is written', async (_n, patch, code) => {
+    for (const manifest of ['whole', 'absent']) {
+      const w = await world();
+      await w.holding(patch(w.schema.id));
+      if (manifest === 'absent') await w.storage.remove(MANIFEST);
+      const before = await w.files();
+
+      expect(await w.save(), manifest).toMatchObject({ ok: false, error: { code, path: w.path } });
+      expect(await w.files(), manifest).toEqual(before);
+    }
+  });
+
+  it('a file that cannot be read: io, nothing is written', async () => {
+    const w = await world();
+    const before = await w.files();
+    w.storage.failOn('readBytes', (p) => p === w.path);
+    expect(await w.save()).toMatchObject({ ok: false, error: { code: 'io', path: w.path } });
+    expect(await w.files()).toEqual(before);
+  });
+
+  it.each(['not JSON', '{}', '{"id":""}', '{"id":1}', '{"id":"a\uFFFD"}', null])(
+    'a file that does not tell its owner (%s) is written',
+    async (content) => {
+      const w = await world();
+      if (content === null) await w.storage.remove(w.path);
+      else await w.storage.writeText(w.path, content);
+      unwrap(await w.save());
+      expect(unwrap(await loadSchema(w.storage, w.project, w.schema.id)).name).toBe('Edited');
+    },
+  );
+
+  it('one read of the schema file and two of project.json', async () => {
+    const w = await world();
+    w.storage.log.length = 0;
+    unwrap(await w.save());
+    expect(w.storage.log).toEqual([
+      { op: 'readText', path: MANIFEST },
+      { op: 'readBytes', path: w.path },
+      { op: 'writeText', path: w.path },
+      { op: 'readText', path: MANIFEST },
+      { op: 'writeText', path: MANIFEST },
+    ]);
+  });
+
+  it('a rename of a schema whose file holds another is refused, nothing is written', async () => {
+    const w = await world();
+    await w.holding({ id: 'sch_other' });
+    const before = await w.files();
+
+    expect(await renameSchema(w.storage, w.project, w.schema.id, 'New', at(T2))).toMatchObject({
+      ok: false,
+      error: { code: 'schema_mismatch', path: w.path, schemaId: 'sch_other' },
+    });
+    expect(await w.files()).toEqual(before);
+  });
+
+  it.each([
+    ['another', 'sch_other', 'sch_other', false],
+    ['unknown', '', 'no-id', false],
+    ['of the deleted schema', null, null, true],
+  ])(
+    'deletion of a schema whose entry is gone: files that are %s',
+    async (_n, id, schemaId, removed) => {
+      const w = await world();
+      const cPath = w.path.replace(/json$/, 'contracts.json');
+      await w.holding({ id: id ?? w.schema.id });
+      await w.storage.writeText(
+        cPath,
+        schemaId === 'no-id' ? '{}' : JSON.stringify({ schemaId: schemaId ?? w.schema.id }),
+      );
+      const raw = JSON.parse(await w.storage.readText(MANIFEST)) as object;
+      await w.storage.writeText(MANIFEST, JSON.stringify({ ...raw, schemas: [] }));
+
+      unwrap(await deleteSchema(w.storage, w.project, w.schema.id, at(T2)));
+      expect(await w.storage.exists(w.path)).toBe(!removed);
+      expect(await w.storage.exists(cPath)).toBe(!removed);
+    },
+  );
+});
