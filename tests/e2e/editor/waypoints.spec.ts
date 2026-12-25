@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
-// Ручки изломов выделенной связи в собранном приложении. Решения: стрелка = 12, Shift = 48, каждая
-// стрелка — отдельный шаг истории, двойной щелчок по линии не меняет её форму, Delete на ручке
+// Ручки изломов выделенной связи в собранном приложении. Решения: стрелка = 12, Shift = 48, серия
+// стрелок на одной ручке — один шаг истории, двойной щелчок по линии не меняет её форму, Delete на ручке
 // удаляет только излом.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { blank, connect, edges, nodes, openEmptySheet, place, tid } from './support';
@@ -317,14 +317,25 @@ test.describe('Ручки изломов', () => {
     await expect(handles(page)).toHaveCount(2);
     // перетащить первую ручку
     const first = handles(page).nth(0);
+    const from = await bend(first);
+    const other = await bend(handles(page).nth(1));
+    const zoom = await edgePath(page).evaluate(
+      (el) => (el as unknown as SVGPathElement).getScreenCTM()!.a,
+    );
     const c = await centre(first);
     await page.mouse.move(c.x, c.y);
     await page.mouse.down();
-    await page.mouse.move(c.x + 60, c.y + 30, { steps: 8 });
+    await page.mouse.move(c.x + 60, c.y + 36, { steps: 8 });
     await page.mouse.up();
-    const dragged = await bend(handles(page).nth(0));
-    const second = await bend(handles(page).nth(1));
-    const pair = [dragged, second];
+    // ожидание: сетка 12, излом в ближайшей клетке к указателю (сдвиг мыши делится на масштаб листа)
+    const cell = (v: number) => Math.round(v / 12) * 12;
+    const dragged = { x: cell(from.x + 60 / zoom), y: cell(from.y + 36 / zoom) };
+    expect(
+      await bend(handles(page).nth(0)),
+      'перетащенный излом встал в клетку у указателя',
+    ).toEqual(dragged);
+    expect(await bend(handles(page).nth(1)), 'второй излом не двигался').toEqual(other);
+    const pair = [dragged, other];
     // удалить вторую ручку клавишей Delete
     await handles(page).nth(1).focus();
     await page.keyboard.press('Delete');
