@@ -13,6 +13,7 @@ import {
   contractsFileOf,
   loadContracts,
   loadSchema,
+  pathKey,
   type Project,
   type ProjectError,
   type ProjectResult,
@@ -48,7 +49,7 @@ export type ContractsReadFailure =
 
 /**
  * `read`: a schema file of the project, or (with `contracts`) the contracts file of a schema; `write`: the export
- * folder or a file in it; `render`: the picture.
+ * folder or a file in it; `render`: the picture or the text of a schema, `path` is its export file.
  */
 export class ExportError extends Error {
   readonly kind: 'read' | 'write' | 'render' | 'load';
@@ -93,6 +94,39 @@ const EXTENSION: Record<ExportFormat, string> = { markdown: 'md', png: 'png', sv
 /** The schema file name with the extension of the format: `schemas/overview.json` -> `overview.png`. */
 function exportFileName(entry: Pick<ProjectSchemaEntry, 'file'>, format: ExportFormat) {
   return `${schemaFileStem(entry)}.${EXTENSION[format]}`;
+}
+
+/** The file of a whole-project Markdown export that lists the schemas; no schema gets this name. */
+const INDEX_NAME = 'index.md';
+
+/**
+ * The file names of a whole-project export, all different for the disk too (`pathKey`). In project order: the
+ * first schema of a name keeps it, the next ones get `-2`, `-3`, ... skipping every name some schema asks for.
+ */
+function projectFileNames(entries: readonly ProjectSchemaEntry[], format: ExportFormat) {
+  const asked = new Set(entries.map((entry) => pathKey(exportFileName(entry, format))));
+  const given = new Set(format === 'markdown' ? [pathKey(INDEX_NAME)] : []);
+  const names = new Map<ProjectSchemaEntry, string>();
+  for (const entry of entries) {
+    let name = exportFileName(entry, format);
+    if (given.has(pathKey(name))) {
+      let n = 1;
+      do {
+        n += 1;
+        name = `${schemaFileStem(entry)}-${n}.${EXTENSION[format]}`;
+      } while (asked.has(pathKey(name)) || given.has(pathKey(name)));
+    }
+    given.add(pathKey(name));
+    names.set(entry, name);
+  }
+  return names;
+}
+
+/** The names of this export, one per schema; a single schema keeps the name of its own file. */
+function exportNames({ project, scope, format }: ExportRequest) {
+  const names =
+    scope === 'wholeProject' ? projectFileNames(project.manifest.schemas, format) : undefined;
+  return (entry: ProjectSchemaEntry): string => names?.get(entry) ?? exportFileName(entry, format);
 }
 
 interface Item {
@@ -253,6 +287,7 @@ const hasContracts = (doc: ContractsFile): boolean =>
 async function exportMarkdown(request: ExportRequest): Promise<string[]> {
   const { storage, project, schema, scope, folder, labels, readContracts } = request;
   const texts: { name: string; text: string }[] = [];
+  const nameOf = exportNames(request);
 
   // Each `import()` is a task boundary and the export of a schema without contracts must not cross it (NFR-08):
   // the renderer and its strings come only with a document that has something to render.
@@ -276,12 +311,15 @@ async function exportMarkdown(request: ExportRequest): Promise<string[]> {
   };
 
   const render = async (entry: ProjectSchemaEntry, from: SchemaFile, doc: ContractsFile | null) => {
-    const text = exportSchemaMarkdown(
-      from,
-      labels,
-      doc !== null && hasContracts(doc) ? { doc, renderer: await rendererOnce() } : undefined,
-    );
-    texts.push({ name: exportFileName(entry, 'markdown'), text });
+    const name = nameOf(entry);
+    // outside the `try`: a chunk that does not load is not a failure of this schema's text
+    const contracts =
+      doc !== null && hasContracts(doc) ? { doc, renderer: await rendererOnce() } : undefined;
+    try {
+      texts.push({ name, text: exportSchemaMarkdown(from, labels, contracts) });
+    } catch (cause) {
+      throw new ExportError('render', storage.join(folder, name), cause);
+    }
   };
   const renderCurrent = async (entry: ProjectSchemaEntry) => {
     const doc =
@@ -311,8 +349,8 @@ async function exportMarkdown(request: ExportRequest): Promise<string[]> {
       );
       await render(entry, loaded.value, doc);
     }
-    const index = exportProjectIndexMarkdown(project.manifest, labels);
-    texts.push({ name: 'index.md', text: index });
+    const index = exportProjectIndexMarkdown(project.manifest, labels, nameOf);
+    texts.push({ name: INDEX_NAME, text: index });
   }
 
   const out = folderWriter(storage, folder);
@@ -328,10 +366,11 @@ export async function runExport(request: ExportRequest): Promise<string[]> {
   const { storage, project, format, folder, renderer } = request;
   const items = await collectItems(request);
   const total = project.manifest.schemas.length;
+  const nameOf = exportNames(request);
 
   const files: { name: string; write(path: string): Promise<void> }[] = [];
   for (const { entry, schema, index } of items) {
-    const name = exportFileName(entry, format);
+    const name = nameOf(entry);
     const job: SheetJob = {
       schema,
       stamp: {

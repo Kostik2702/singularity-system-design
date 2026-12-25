@@ -422,3 +422,29 @@ describe('exportSchemaMarkdown: contracts (FR-102, FR-110)', () => {
     );
   });
 });
+
+describe('SSD-809', () => {
+  it('a node name with 100 000 spaces is flattened in no more than 50 ms', () => {
+    const name = `x${' '.repeat(100_000)}y`;
+    const spaced = schema('S', [{ id: 'n', type: 'service', name }]);
+    let best = Infinity;
+    let text = '';
+    for (let i = 0; i < 3 && best > 50; i += 1) {
+      const start = performance.now();
+      text = exportSchemaMarkdown(spaced, LABELS);
+      best = Math.min(best, performance.now() - start);
+    }
+    expect(text).toContain(name);
+    expect(best).toBeLessThanOrEqual(50);
+  }, 60_000);
+
+  it('the index links the names it is given', () => {
+    const entry = { id: 's', file: 'schemas/index.json', name: '', updatedAt: '' };
+    const text = exportProjectIndexMarkdown(
+      { formatVersion: 1, id: 'p', name: 'P', createdAt: '', updatedAt: '', schemas: [entry] },
+      LABELS,
+      () => 'index-2.md',
+    );
+    expect(text).toContain('- [index-2.md](index-2.md)');
+  });
+});

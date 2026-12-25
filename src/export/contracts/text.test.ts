@@ -45,3 +45,42 @@ describe('text helpers', () => {
     expect(anchorId('a b"<', 'c 1')).toBe('msg-a.20.b.22..3c.-c.20.1');
   });
 });
+
+/** The best of up to three runs, in ms: a slow machine gets another try, a quadratic pass never gets under. */
+function fastest(run: () => unknown): number {
+  let best = Infinity;
+  for (let i = 0; i < 3 && best > 50; i += 1) {
+    const start = performance.now();
+    run();
+    best = Math.min(best, performance.now() - start);
+  }
+  return best;
+}
+
+describe('long foreign texts (SSD-809)', () => {
+  const spaced = `x${' '.repeat(100_000)}y`;
+
+  it.each([
+    ['inline', inline],
+    ['codeSpan', codeSpan],
+    ['codeBlock', codeBlock],
+  ] as const)(
+    '%s takes no longer than 50 ms on 100 000 spaces',
+    (_name, transform) => {
+      expect(fastest(() => transform(spaced))).toBeLessThanOrEqual(50);
+    },
+    60_000,
+  );
+
+  it('flattens a whitespace run only when it holds a line break', () => {
+    expect(inline('a\n\n   b')).toBe('a b');
+    expect(inline('a   b')).toBe('a   b');
+    expect(codeSpan(' a\u00a0\u2028b\tc\n')).toBe('`a b\tc`');
+    expect(codeBlock('\n \n  a  b\n\n c \u00a0\n\n')).toEqual(['```', '  a  b\n\n c', '```']);
+  });
+
+  it('fences 300 000 separate backticks by the longest run, wherever it is', () => {
+    const example = `${'`a'.repeat(300_000)}${'`'.repeat(4)}`;
+    expect(codeBlock(example)).toEqual(['`````', example, '`````']);
+  });
+});

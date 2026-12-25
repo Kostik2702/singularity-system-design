@@ -13,9 +13,16 @@ export function escapeLine(line: string): string {
     .replace(/^(\d+)([.)])/, '$1\\$2');
 }
 
+/**
+ * The text on one line: a whitespace run with a line break in it becomes one space, the ends are trimmed. Whole
+ * runs are matched: a pattern with the break between two `\s*` rescans a run from each of its characters.
+ */
+const flatten = (text: string): string =>
+  text.replace(/\s+/g, (run) => (/[\r\n\u2028\u2029]/.test(run) ? ' ' : run)).trim();
+
 /** One line of Markdown-safe text: line breaks become spaces, specials are escaped. */
 export function inline(text: string): string {
-  return escapeLine(text.replace(/\s*[\r\n\u2028\u2029]+\s*/g, ' ').trim());
+  return escapeLine(flatten(text));
 }
 
 /** `text` closed with a period unless it already ends with terminal punctuation. */
@@ -48,12 +55,16 @@ export function paragraphs(text: string): string[][] {
   return blocks;
 }
 
-const longestRun = (text: string): number =>
-  Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length));
+/** A loop, not `Math.max(...runs)`: a long list of arguments overflows the stack. */
+function longestRun(text: string): number {
+  let longest = 0;
+  for (const run of text.match(/`+/g) ?? []) longest = Math.max(longest, run.length);
+  return longest;
+}
 
 /** Inline code; empty for a blank text. The fence is longer than any run of backticks inside. */
 export function codeSpan(text: string): string {
-  const flat = text.replace(/\s*[\r\n\u2028\u2029]+\s*/g, ' ').trim();
+  const flat = flatten(text);
   if (flat === '') return '';
   const fence = '`'.repeat(longestRun(flat) + 1);
   const pad = flat.startsWith('`') || flat.endsWith('`') ? ' ' : '';
@@ -74,7 +85,7 @@ export function codeBlock(example: string): string[] | null {
   const body = example
     .replace(LINE_BREAK, '\n')
     .replace(/^(?:[ \t]*\n)+/, '')
-    .replace(/\s+$/, '');
+    .trimEnd();
   if (body === '') return null;
   const fence = '`'.repeat(Math.max(3, longestRun(body) + 1));
   return [`${fence}${isJson(body) ? 'json' : ''}`, body, fence];

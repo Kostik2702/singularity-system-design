@@ -77,6 +77,92 @@ describe('the names of the exported files', () => {
   });
 });
 
+/** A whole-project export of `files`, one node per schema named after its position. */
+async function wholeProject(format: ExportFormat, files: string[]) {
+  const storage = new MemoryStorage();
+  const schemas = files.map((_, i): SchemaFile => {
+    const node = { id: 'n', type: 'service', name: `node-${i}` };
+    return { ...sampleSchema(), id: `sch_${i}`, name: `S${i}`, nodes: [node], edges: [] };
+  });
+  await storage.putFile('/p/project.json', JSON.stringify(manifest(files)));
+  for (const [i, file] of files.entries()) {
+    await storage.putFile(`/p/${file}`, JSON.stringify(schemas[i]));
+  }
+  const request = {
+    storage,
+    project: { dir: '/p', manifest: manifest(files) },
+    schema: schemas[0]!,
+    scope: 'wholeProject' as const,
+    format,
+    folder: '/out',
+    labels: LABELS,
+    renderer: {
+      ...renderer,
+      svg: async (job: { schema: SchemaFile }) => job.schema.nodes[0]!.name,
+    },
+  };
+  return { storage, schemas, request };
+}
+
+describe('the names of a whole-project export (SSD-809)', () => {
+  it.each([
+    [
+      ['schemas/index.json', 'schemas/orders.json'],
+      ['index-2.md', 'orders.md', 'index.md'],
+    ],
+    [
+      ['schemas/index.json', 'schemas/index-2.json'],
+      ['index-3.md', 'index-2.md', 'index.md'],
+    ],
+    [
+      ['schemas/a/Index.json', 'schemas/b/index.json'],
+      ['Index-2.md', 'index-3.md', 'index.md'],
+    ],
+    [
+      ['schemas/a/a.json', 'schemas/b/a.json', 'schemas/a-2.json'],
+      ['a.md', 'a-3.md', 'a-2.md', 'index.md'],
+    ],
+    [
+      ['schemas/a/straße.json', 'schemas/b/STRASSE.json'],
+      ['straße.md', 'STRASSE-2.md', 'index.md'],
+    ],
+    [['schemas/constructor.json'], ['constructor.md', 'index.md']],
+  ])('%j is written as %j, the index linking those names', async (files, names) => {
+    const { storage, request } = await wholeProject('markdown', files);
+    const written = await runExport(request);
+    expect(written).toEqual(names.map((name) => `/out/${name}`));
+    const index = await storage.readText('/out/index.md');
+    const links = [...index.matchAll(/\]\((.*)\)$/gm)].map((m) => decodeURIComponent(m[1]!));
+    expect(links).toEqual(names.slice(0, -1));
+    for (const [i, name] of names.slice(0, -1).entries()) {
+      expect(await storage.readText(`/out/${name}`)).toContain(`node-${i}`);
+    }
+  });
+
+  it('a picture keeps the name index and suffixes only a clash', async () => {
+    const files = ['schemas/index.json', 'schemas/a/x.json', 'schemas/b/x.json'];
+    const { storage, request } = await wholeProject('svg', files);
+    expect(await runExport(request)).toEqual(['/out/index.svg', '/out/x.svg', '/out/x-2.svg']);
+    expect(await storage.readText('/out/x-2.svg')).toBe('node-2');
+  });
+
+  it('a text that fails to build is a render error with the name of its file, nothing written', async () => {
+    const { storage, schemas, request } = await wholeProject('markdown', [
+      'schemas/a.json',
+      'schemas/index.json',
+    ]);
+    const broken = { ...schemas[1]! };
+    Object.defineProperty(broken, 'nodes', {
+      get: () => {
+        throw new Error('boom');
+      },
+    });
+    const failure = await runExport({ ...request, schema: broken }).catch((e: unknown) => e);
+    expect(failure).toMatchObject({ kind: 'render', path: '/out/index-2.md' });
+    expect(await storage.exists('/out')).toBe(false);
+  });
+});
+
 // NFR-08: every `import()` is a task boundary; the export of a schema without contracts crosses none. The factory
 // of a mock runs when the module is evaluated for the first time, so a counter of 0 means nothing was imported.
 const contractEdge: SchemaEdge = {

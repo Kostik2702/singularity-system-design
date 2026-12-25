@@ -127,10 +127,11 @@ export function ExportDialog({
       });
       return `${t('export.result.failure')} ${blocked}`;
     }
-    if (cause instanceof ExportError && cause.kind === 'load') {
-      return `${t('export.result.failure')} ${t('export.result.loadFailed')}`;
-    }
-    if (cause instanceof ExportError && cause.kind !== 'render' && cause.kind !== 'load') {
+    if (cause instanceof ExportError) {
+      if (cause.kind === 'load') {
+        return `${t('export.result.failure')} ${t('export.result.loadFailed')}`;
+      }
+      if (cause.kind === 'render') return `${t('export.result.failure')} ${cause.path}`;
       return `${t('export.result.failure')} ${failedPathText(t, cause.kind, cause.path)}`;
     }
     return t('export.result.failure');

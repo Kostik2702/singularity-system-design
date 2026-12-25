@@ -337,7 +337,9 @@ describe('ExportDialog', () => {
     const { storage, user, dir } = await setup({ renderer });
     await user.click(screen.getByTestId('export-format-png'));
     await user.click(screen.getByTestId('export-run'));
-    expect((await screen.findByTestId('export-error')).textContent).toBe('Export failed.');
+    expect((await screen.findByTestId('export-error')).textContent).toBe(
+      `Export failed. ${dir}/overview.png`,
+    );
     expect(await storage.exists(dir)).toBe(false);
   });
 
@@ -635,7 +637,7 @@ describe('ExportDialog when a part of the app does not load (SSD-566)', () => {
     expect(await storage.exists(dir)).toBe(false);
   });
 
-  it('a drawing failure stays the bare failure text', async () => {
+  it('a drawing failure names its file, not the chunk that did not load', async () => {
     nsFailure.on = true;
     const renderer: SheetRenderer = {
       png: async () => {
@@ -643,10 +645,12 @@ describe('ExportDialog when a part of the app does not load (SSD-566)', () => {
       },
       svg: async () => '',
     };
-    const { user } = await setup({ renderer });
+    const { user, dir } = await setup({ renderer });
     await user.click(screen.getByTestId('export-format-png'));
     await user.click(screen.getByTestId('export-run'));
-    expect((await screen.findByTestId('export-error')).textContent).toBe('Export failed.');
+    expect((await screen.findByTestId('export-error')).textContent).toBe(
+      `Export failed. ${dir}/overview.png`,
+    );
   });
 });
 

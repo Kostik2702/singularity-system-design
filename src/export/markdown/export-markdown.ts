@@ -31,7 +31,8 @@ const TERMINAL = /[.!?…]$/;
 
 /** One line of Markdown-safe text: line breaks become spaces, specials are escaped. */
 function inline(text: string): string {
-  const flat = text.replace(/\s*[\r\n\u2028\u2029]+\s*/g, ' ').trim();
+  // whole whitespace runs: a pattern with the break between two `\s*` rescans a run from each of its characters
+  const flat = text.replace(/\s+/g, (run) => (/[\r\n\u2028\u2029]/.test(run) ? ' ' : run)).trim();
   return flat.replace(SPECIAL, '\\$&').replace(/^#/, '\\#');
 }
 
@@ -158,10 +159,17 @@ export function schemaMarkdownFileName(entry: Pick<ProjectSchemaEntry, 'file'>):
   return `${schemaFileStem(entry)}.md`;
 }
 
-/** Markdown index of a project: its title and the schemas in manifest order, linked to their spec files. */
-export function exportProjectIndexMarkdown(project: ProjectFile, labels: MarkdownLabels): string {
+/**
+ * Markdown index of a project: its title and the schemas in manifest order, linked to their spec files.
+ * `fileNameOf` gives the name a spec was written under, when it is not the one of the schema file.
+ */
+export function exportProjectIndexMarkdown(
+  project: ProjectFile,
+  labels: MarkdownLabels,
+  fileNameOf: (entry: ProjectSchemaEntry) => string = schemaMarkdownFileName,
+): string {
   const items = project.schemas.map((entry) => {
-    const fileName = schemaMarkdownFileName(entry);
+    const fileName = fileNameOf(entry);
     const text = inline(entry.name) || inline(fileName);
     const target = encodeURIComponent(fileName).replace(/\(/g, '%28').replace(/\)/g, '%29');
     return `- [${text}](${target})`;
