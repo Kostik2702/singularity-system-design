@@ -12,6 +12,7 @@ import {
   loadSchema,
   renameSchema,
   saveSchema,
+  trackProjectWrite,
   type Project,
   type ProjectError,
 } from '../../../storage/projects';
@@ -701,7 +702,12 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
     dispose: () => {
       const current = state.session;
       if (current === null) return;
-      void current.persistence.close().then((result) => {
+      const closing = current.persistence.close();
+      // The contracts reach the storage queue only after the schema is written, so the storage is told of the whole
+      // final save in this very task: a project opened again right now waits for all of it (SSD-805). Never
+      // `operation`: the `loadSchema` inside it waits for the writes told here, and the open would not end.
+      trackProjectWrite(storage, queue.project().dir, closing);
+      void closing.then((result) => {
         if (!result.ok) console.error('The final save of the schema failed', result.error);
       });
     },

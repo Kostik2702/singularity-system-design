@@ -2472,3 +2472,61 @@ describe('saveSchema tells whether the schema file was written before it failed 
     expect(await textOf(w.storage, 'schemas/moved.json')).toContain('Edited');
   });
 });
+
+/**
+ * A disk whose text write goes through a temporary file next to the target, as the desktop command does: the write
+ * fails when its temporary file is gone by the time of the rename. `park` stops the next write in between.
+ */
+class TempFileStorage extends MemoryStorage {
+  private parked: Promise<void> | null = null;
+
+  park(): () => void {
+    let release = () => {};
+    this.parked = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    return release;
+  }
+
+  override async writeText(path: string, text: string): Promise<void> {
+    const cut = path.lastIndexOf('/') + 1;
+    const temp = `${path.slice(0, cut)}.${path.slice(cut)}.k1a.tmp`;
+    await super.writeText(temp, text);
+    const parked = this.parked;
+    this.parked = null;
+    await parked;
+    await super.remove(temp);
+    await super.writeText(path, text);
+  }
+}
+
+describe('the cleanup at open and a write of the project started after the open (SSD-805)', () => {
+  it.each([
+    ['the read of project.json', 'readText', '/projects/chat-app/project.json'],
+    ['the listing of the project folder', 'list', '/projects/chat-app'],
+  ] as const)(
+    'an open parked on %s removes no temporary file of that write',
+    async (_at, op, held) => {
+      const disk = new TempFileStorage();
+      const storage = new ScriptedStorage(disk);
+      const { project } = await setup(storage);
+      const created = unwrap(await createSchema(storage, project, 'X', at(T1)));
+
+      const parked = storage.hold(op, (path) => path === held);
+      const opening = openProject(storage, project.dir);
+      await parked.reached;
+      const finishWrite = disk.park();
+      const renaming = renameSchema(storage, created.project, created.schema.id, 'Y', at(T2));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      parked.release();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      finishWrite();
+
+      await expect(renaming).resolves.toMatchObject({ ok: true });
+      await expect(opening).resolves.toMatchObject({ ok: true });
+      expect(storage.log.filter((call) => call.op === 'remove')).toEqual([]);
+      const reopened = unwrap(await openProject(storage, project.dir));
+      expect(reopened.manifest.schemas.map((entry) => entry.name)).toEqual(['Y']);
+    },
+  );
+});

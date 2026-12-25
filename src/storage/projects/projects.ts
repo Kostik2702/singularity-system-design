@@ -37,10 +37,14 @@ const NEW_SCHEMA_KIND = 'architecture';
  * Reads `<dir>/project.json`, then clears leftover temporary files from `<dir>` and `<dir>/schemas`, and the contracts
  * files of schemas that are gone (`removeOrphanContracts`: judged by the name and by the `schemaId` inside).
  *
- * Storage contract: the read waits for every write of this project (`saveSchema`, `createSchema`, `renameSchema`,
- * `deleteSchema`) that was started before this call, so it never returns what a write still running is about to
- * replace, and the cleanup never removes the temporary file of such a write. A write started after the call is
- * not waited for. Other projects are not waited for.
+ * Storage contract: the read waits for every write of this project that is queued, or told of by `trackProjectWrite`
+ * (the whole final save of a screen that has closed), when this call is made, so it never returns what such a write
+ * is about to replace. The read does not wait for a write that comes later. The cleanup of the temporary files goes
+ * through the write queue of the project: it waits for the writes queued by then, also for those that came after
+ * the call, and never runs together with one. Accepted risk: a write that does not use this queue (an export into
+ * the project folder) or comes from another computer (a shared or synchronised folder) may lose its temporary file
+ * and then fails with an error. The removal of the contracts files is not in the queue. Other projects are not
+ * waited for.
  */
 export async function openProject(
   adapter: StorageAdapter,
@@ -49,8 +53,11 @@ export async function openProject(
   await writesInProgress(adapter, dir);
   const opened = await readProject(adapter, dir);
   if (opened.ok) {
-    await removeLeftoverTempFiles(adapter, dir);
-    await removeLeftoverTempFiles(adapter, adapter.join(dir, SCHEMAS_DIR));
+    // in the write queue: no write of this project has a temporary file while the leftovers are removed
+    await enqueueWrite(adapter, dir, async () => {
+      await removeLeftoverTempFiles(adapter, dir);
+      await removeLeftoverTempFiles(adapter, adapter.join(dir, SCHEMAS_DIR));
+    });
     await removeOrphanContracts(adapter, opened.value);
   }
   return opened;

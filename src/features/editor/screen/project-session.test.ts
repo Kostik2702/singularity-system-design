@@ -2172,3 +2172,81 @@ describe('a way out and a save under way (SSD-801)', () => {
     expect(await nodesOnDisk(ids[0]!)).toEqual(['mine']);
   });
 });
+
+describe('dispose: a project opened in the same task waits for the whole final save (SSD-805)', () => {
+  /** `openProject` called now, and whether it has settled. */
+  const reopen = (storage: ScriptedStorage, dir: string) => {
+    let done = false;
+    const result = openProject(storage, dir).then((value) => {
+      done = true;
+      return value;
+    });
+    return { result, settled: () => done };
+  };
+
+  it.each(['lands', 'fails'] as const)(
+    'the contracts, written after the schema, are waited for: their write %s',
+    async (outcome) => {
+      const { session, storage } = await setup({ autosave: true });
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const dir = state(session).project.dir;
+      await opened(session).contracts.enter();
+      const { dispatch } = opened(session).store.getState();
+      for (const id of ['a', 'b'])
+        dispatch({
+          type: 'addNode',
+          args: { id, type: 'cache', name: id, position: { x: 0, y: 0 } },
+        });
+      dispatch({ type: 'addEdge', args: { id: 'e1', type: 'http', from: 'a', to: 'b' } });
+      dispatch({
+        type: 'addContract',
+        edgeId: 'e1',
+        contract: { id: 'c1', form: 'http', method: 'GET', path: '/x' } as never,
+      });
+      const schema = holdSchemaFile(storage);
+      const contracts = storage.hold('writeText', (path) => path.endsWith('.contracts.json'));
+
+      session.dispose();
+      const open = reopen(storage, dir);
+      await schema.reached;
+      schema.release();
+      await contracts.reached;
+      await settleAll();
+      expect(open.settled()).toBe(false);
+
+      if (outcome === 'lands') contracts.release();
+      else contracts.fail();
+      await expect(open.result).resolves.toMatchObject({ ok: true });
+      const written = await storage.exists(storage.join(dir, 'schemas', 'alpha.contracts.json'));
+      expect(written).toBe(outcome === 'lands');
+      expect(error).toHaveBeenCalledTimes(outcome === 'lands' ? 0 : 1);
+    },
+  );
+
+  it('the repeat for an edit made while an earlier write ran is waited for', async () => {
+    const { session, storage, ids, nodesOnDisk } = await setup({ autosave: true });
+    const dir = state(session).project.dir;
+    edit(session, 'One');
+    const manifest = holdManifest(storage);
+    void opened(session).persistence.save();
+    await manifest.reached;
+    opened(session)
+      .store.getState()
+      .dispatch({
+        type: 'addNode',
+        args: { id: 'two', type: 'cache', name: 'two', position: { x: 0, y: 0 } },
+      });
+    const repeat = holdSchemaFile(storage);
+
+    session.dispose();
+    const open = reopen(storage, dir);
+    manifest.release();
+    await repeat.reached;
+    await settleAll();
+    expect(open.settled()).toBe(false);
+
+    repeat.release();
+    await expect(open.result).resolves.toMatchObject({ ok: true });
+    expect(await nodesOnDisk(ids[0]!)).toEqual(['two']);
+  });
+});

@@ -3,8 +3,10 @@ import { isTempFileName } from '../adapters/temp-file-name';
 
 /**
  * Deletes the temporary files an interrupted write left in `dir` (only names of our own template, only files).
- * Best effort: nothing here can fail the caller. A write of another process in progress right now loses its
- * temporary file and fails with an error (no silent loss); accepted for now.
+ * Best effort: nothing here can fail the caller. The temporary file of a running write looks like a leftover, so the
+ * caller runs this in the write queue of the project (`openProject`): no write of that queue runs meanwhile. A write
+ * outside it (an export) or of another process or computer in progress right now loses its temporary file and fails
+ * with an error (no silent loss); accepted for now.
  */
 export async function removeLeftoverTempFiles(adapter: StorageAdapter, dir: string): Promise<void> {
   try {
