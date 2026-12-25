@@ -466,8 +466,6 @@ function noEnterRepeat(event: KeyboardEvent): void {
   if (event.repeat && event.key === 'Enter') event.preventDefault();
 }
 
-const AT_EDGE = 'aria-disabled:cursor-not-allowed aria-disabled:opacity-50';
-
 /**
  * Кнопки порядка части: вверх, вниз (FR-40, Should). На краю не `disabled`, а `aria-disabled`: часть, дошедшая до
  * края, оставляет фокус на своей кнопке (SSD-808, G-5).
@@ -489,7 +487,7 @@ function MoveButtons({
         icon="chevron-down"
         size={24}
         aria-label={t('moveUp')}
-        className={`rotate-180 ${AT_EDGE}`}
+        className="rotate-180"
         aria-disabled={index <= 0 || undefined}
         onClick={() => {
           if (index > 0) onMove(index - 1);
@@ -499,7 +497,6 @@ function MoveButtons({
         icon="chevron-down"
         size={24}
         aria-label={t('moveDown')}
-        className={AT_EDGE}
         aria-disabled={index >= total - 1 || undefined}
         onClick={() => {
           if (index < total - 1) onMove(index + 1);

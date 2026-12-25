@@ -1,11 +1,57 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { createRef } from 'react';
+import { compile } from 'tailwindcss';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Button, buttonVariantClass } from './button';
 import { focusRing } from '../styles';
 
 afterEach(cleanup);
+
+// jsdom does not apply the Tailwind CSS, so the styles of the app are built here and their selectors are matched
+// against the rendered button: the check does not depend on how a variant is called (SSD-856).
+async function utilityRules(classes: string) {
+  // Of the packages only Tailwind is read: the other imports are fonts, which have no utilities.
+  const load = async (id: string, base: string) => {
+    let path = id === 'tailwindcss' ? 'node_modules/tailwindcss/index.css' : '';
+    if (id.startsWith('.')) path = resolve(base, id);
+    return { path, base: dirname(path), content: path && readFileSync(path, 'utf8') };
+  };
+  const { content, base } = await load('./src/ui/styles.css', '.');
+  const compiler = await compile(content, { base, loadStylesheet: load });
+  const rules: { selector: string; declaration: string }[] = [];
+  const open: string[] = [];
+  const css = compiler.build(classes.split(' ')).replace(/\/\*[\s\S]*?\*\//g, '');
+  for (const [, text = '', mark] of css.matchAll(/([^{};]*)([{};])/g)) {
+    if (mark === '{') {
+      open.push(text.trim());
+      continue;
+    }
+    if (open[0] === '@layer utilities' && text.trim() !== '') {
+      const selector = open
+        .filter((part) => !part.startsWith('@'))
+        .reduce((parent, part) => part.replaceAll('&', `:is(${parent})`));
+      rules.push({ selector, declaration: text.trim() });
+    }
+    if (mark === '}') open.pop();
+  }
+  return rules;
+}
+
+type Rules = Awaited<ReturnType<typeof utilityRules>>;
+
+// An escaped `\:hover` is a part of a class name, not the pseudo-class.
+const POINTER = /(?<!\\):hover\b/g;
+const PREVIEW = '[data-preview-hover]';
+
+/** The declarations of the hover rules which act on the element while the pointer is over it. */
+const hovered = (rules: Rules, element: Element) =>
+  rules
+    .filter((r) => r.selector.search(POINTER) >= 0 || r.selector.includes(PREVIEW))
+    .filter((r) => element.matches(r.selector.replace(POINTER, '')))
+    .map((r) => r.declaration);
 
 describe('Button', () => {
   it('вызывает обработчик по клику', async () => {
@@ -80,25 +126,58 @@ describe('Button', () => {
 
   const variants = ['primary', 'default', 'quiet', 'danger'] as const;
 
-  // jsdom does not apply the Tailwind CSS, so the names of the variants stand for the look (SSD-841).
-  it('aria-disabled has the look of the unavailable button, and the focus stays', () => {
-    render(<Button aria-disabled>Off</Button>);
-    const button = screen.getByRole('button');
-    expect(button.classList.contains('aria-disabled:cursor-not-allowed')).toBe(true);
-    expect(button.classList.contains('aria-disabled:opacity-50')).toBe(true);
-    button.focus();
-    expect(document.activeElement).toBe(button);
+  it('aria-disabled has the look of the unavailable button, and the focus stays', async () => {
+    render(
+      <>
+        <Button>On</Button>
+        <Button disabled>Off</Button>
+        <Button aria-disabled>Held</Button>
+      </>,
+    );
+    const [on, off, held] = screen.getAllByRole('button') as [Element, Element, HTMLElement];
+    const rules = await utilityRules(held.className);
+    const added = (element: Element) =>
+      rules
+        .filter((r) => element.matches(r.selector) && !on.matches(r.selector))
+        .map((r) => r.declaration)
+        .sort();
+    expect(added(off)).toEqual(['cursor: not-allowed', 'opacity: 50%']);
+    expect(added(held)).toEqual(added(off));
+    held.focus();
+    expect(document.activeElement).toBe(held);
   });
 
-  it.each(variants)('variant %s: no hover colours under aria-disabled or disabled', (variant) => {
-    const hover = buttonVariantClass[variant].split(' ').filter((c) => c.includes('hover:'));
-    expect(hover.length).toBeGreaterThan(0);
-    for (const token of hover) {
-      expect(token).toMatch(
-        /^(enabled:not-aria-disabled:hover|not-aria-disabled:data-preview-hover):/,
+  it.each(variants)(
+    'variant %s: no hover colours under aria-disabled or disabled',
+    async (variant) => {
+      render(
+        <>
+          <Button variant={variant}>On</Button>
+          <Button variant={variant} disabled>
+            Off
+          </Button>
+          <Button variant={variant} aria-disabled>
+            Held
+          </Button>
+        </>,
       );
-    }
-  });
+      const [on, off, held] = screen.getAllByRole('button') as [
+        HTMLElement,
+        HTMLElement,
+        HTMLElement,
+      ];
+      const rules = await utilityRules(on.className);
+      // The pointer: a control first, so that an empty result below means something.
+      expect(hovered(rules, on)).not.toEqual([]);
+      expect(hovered(rules, off)).toEqual([]);
+      expect(hovered(rules, held)).toEqual([]);
+      // The hover look which the gallery draws without a pointer.
+      const still = rules.filter((r) => r.selector.includes(PREVIEW));
+      for (const element of [on, held]) element.setAttribute('data-preview-hover', '');
+      expect(still.filter((r) => on.matches(r.selector))).not.toEqual([]);
+      expect(still.filter((r) => held.matches(r.selector))).toEqual([]);
+    },
+  );
 
   it.each(variants)(
     'вариант %s: свои классы из buttonVariantClass, кнопка остаётся рабочей',

@@ -115,7 +115,6 @@ export function EdgePanel({
             aria-disabled={loop || reversePending ? true : undefined}
             aria-busy={reversePending ? true : undefined}
             aria-describedby={loop ? loopHintId : undefined}
-            className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
             onClick={reverse}
           >
             {t('editor.inspector.reverseEdge')}

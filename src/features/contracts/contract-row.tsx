@@ -180,7 +180,7 @@ export function ContractRow({
           <IconButton
             icon="chevron-down"
             size={24}
-            className="rotate-180 aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+            className="rotate-180"
             aria-label={t('moveUp')}
             aria-describedby={titleId}
             // не `disabled`: кнопка строки, дошедшей до края, оставляет фокус на себе (SSD-808, G-5)
@@ -190,7 +190,6 @@ export function ContractRow({
           <IconButton
             icon="chevron-down"
             size={24}
-            className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
             aria-label={t('moveDown')}
             aria-describedby={titleId}
             aria-disabled={actions.onDown === undefined || undefined}
