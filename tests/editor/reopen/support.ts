@@ -191,9 +191,20 @@ export class TempDisk implements StorageAdapter {
 const realTimeout = globalThis.setTimeout;
 const turn = (): Promise<void> => new Promise((done) => setImmediate(done));
 export const wait = (ms: number): Promise<void> => new Promise((done) => realTimeout(done, ms));
-/** Everything that is not held has run: the disk is in memory, so a few turns of the event loop are enough. */
-export async function calm(turns = 60): Promise<void> {
+async function spin(turns: number): Promise<void> {
   for (let i = 0; i < turns; i += 1) await turn();
+}
+/**
+ * Everything that is not held has run: the disk is in memory, so a few turns of the event loop are enough. The turns
+ * take less than 1 ms, and the application notices a release by `setTimeout(…, 0)`: a real timer of that length, set
+ * after the action, runs after it; then what it has woken runs. A fake clock is not moved. With `turns` given, only
+ * the turns are made: a walk stops the work half-way.
+ */
+export async function calm(turns?: number): Promise<void> {
+  await spin(turns ?? 60);
+  if (turns !== undefined) return;
+  await wait(1);
+  await spin(60);
 }
 /** Turns first, then real time (for the files of the real disk). */
 async function until(done: () => boolean): Promise<void> {
