@@ -950,6 +950,62 @@ describe('Canvas delete', () => {
     expect(store.getState().canUndo).toBe(false);
   });
 
+  // the screen shows the sheet as unavailable by an attribute on an element around it
+  describe.each(['inert', 'hidden'])('on a sheet under %s', (attr) => {
+    function mountAround() {
+      const store = createEditorStore(sampleSchema());
+      render(
+        <EditorProvider store={store}>
+          <div data-testid="around">
+            <Canvas />
+          </div>
+        </EditorProvider>,
+      );
+      return { store, around: screen.getByTestId('around') };
+    }
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+    it.each(['{Delete}', '{Backspace}'])(
+      '%s removes nothing, and a new press removes the same selection in one step',
+      async (key) => {
+        const { store, around } = mountAround();
+        act(() => store.getState().select({ nodes: ['n_ui'], edges: ['e_1'] }));
+        around.setAttribute(attr, '');
+        await userEvent.keyboard(key);
+        await settle();
+        expect(store.getState().schema.nodes).toHaveLength(4);
+        expect(store.getState().schema.edges).toHaveLength(1);
+        expect(store.getState().canUndo).toBe(false);
+        expect(store.getState().selection).toEqual({ nodes: ['n_ui'], edges: ['e_1'] });
+
+        around.removeAttribute(attr);
+        await userEvent.keyboard(key);
+        await waitFor(() => expect(store.getState().schema.nodes).toHaveLength(3));
+        act(() => store.getState().undo());
+        expect(store.getState().schema.nodes).toHaveLength(4);
+        expect(store.getState().canUndo).toBe(false);
+      },
+    );
+
+    it('a key held until the sheet is back removes nothing, its repeats neither', async () => {
+      const { store, around } = mountAround();
+      act(() => store.getState().select({ nodes: ['n_ui'], edges: [] }));
+      around.setAttribute(attr, '');
+      const user = userEvent.setup();
+      await user.keyboard('{Delete>}');
+      await settle();
+      around.removeAttribute(attr);
+      fireEvent.keyDown(document.body, { key: 'Delete', code: 'Delete', repeat: true });
+      await settle();
+      expect(store.getState().schema.nodes).toHaveLength(4);
+      expect(store.getState().canUndo).toBe(false);
+
+      // the release is heard: the next press is a press again
+      await user.keyboard('{/Delete}{Delete}');
+      await waitFor(() => expect(store.getState().schema.nodes).toHaveLength(3));
+    });
+  });
+
   describe('under an overlay', () => {
     const covers: [string, Record<string, string>][] = [
       ['a dialog', { role: 'dialog' }],

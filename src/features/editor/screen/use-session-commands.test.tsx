@@ -27,7 +27,7 @@ function twoNodes(): SchemaFile {
   });
 }
 
-function setup() {
+function setup(busy = false) {
   const store = createEditorStore(twoNodes());
   const report = vi.fn<(notice: Notice | null) => void>();
   const session = { store, persistence: { save: vi.fn() } } as unknown as Session;
@@ -38,7 +38,7 @@ function setup() {
     () =>
       useSessionCommands({
         session,
-        busy: false,
+        busy,
         report,
         canvas: { screenToSheet: (p) => p },
         sheetRef: { current: null },
@@ -86,6 +86,14 @@ describe('addNode', () => {
     const added = store.getState().schema.nodes.at(-1);
     expect(added?.type).toBe('service');
     expect(store.getState().selection).toEqual({ nodes: [added?.id], edges: [] });
+  });
+
+  it('adds nothing while the screen is busy', () => {
+    const { store, commands } = setup(true);
+    commands.addNode('service');
+    expect(store.getState().schema.nodes).toHaveLength(2);
+    expect(store.getState().canUndo).toBe(false);
+    expect(store.getState().selection).toEqual({ nodes: [], edges: [] });
   });
 
   it('selects nothing for a type that is not in the registry', () => {

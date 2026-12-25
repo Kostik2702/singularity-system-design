@@ -1,5 +1,6 @@
 import {
   useReactFlow,
+  useReactFlowStoreApi,
   type IsValidConnection,
   type OnBeforeDelete,
   type OnConnect,
@@ -24,7 +25,7 @@ import { canConnect, handleConnect, handleConnectionEnd } from './connect';
 import { nodeIdAtRelease } from './connection-end';
 import type { CommandDeps } from './command-deps';
 import { handleDelete } from './delete';
-import { isOverlayOpen } from './delete-keys';
+import { isOverlayOpen, isSheetUnavailable } from './delete-keys';
 import { labelLayer as labelLayerOf } from './edge-style';
 import type { Viewport } from './canvas-api';
 import { createFlowEdges } from './flow-edges';
@@ -79,6 +80,7 @@ export function useSheetController(
   const dispatch = useEditor((state) => state.dispatch);
   const select = useEditor((state) => state.select);
   const { screenToFlowPosition } = useReactFlow();
+  const flow = useReactFlowStoreApi();
   // React Flow keeps `fitView` queued until the first node is measured, so on an empty sheet it
   // would fit the view around the first node dropped and move it away from the pointer. A sheet
   // is built per opened schema, so the choice is made once, when it opens. A given view is kept as it is.
@@ -191,17 +193,19 @@ export function useSheetController(
   );
 
   // React Flow would remove the nodes itself; the editor owns the schema, so it is told instead.
-  // It listens for the key on the document, so a window above the sheet must be checked here.
+  // It listens for the key on the document, so a window above the sheet and a sheet that is shown as
+  // unavailable must be checked here. The key itself stays listened to: React Flow remembers a held
+  // key, and one that stopped being listened to would delete on its repeat or stay stuck.
   const onBeforeDelete = useCallback<OnBeforeDelete<SchemaFlowNode>>(
     async ({ nodes: doomed, edges: removed }) => {
-      if (isOverlayOpen()) return false;
+      if (isOverlayOpen() || isSheetUnavailable(flow.optionsStore.getState().domNode)) return false;
       handleDelete(
         { nodes: doomed.map((node) => node.id), edges: removed.map((edge) => edge.id) },
         { ...deps, getSchema },
       );
       return false;
     },
-    [deps, getSchema],
+    [deps, getSchema, flow],
   );
 
   const onDragOver = useCallback((event: DragEvent) => {

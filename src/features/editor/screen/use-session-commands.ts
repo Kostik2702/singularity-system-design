@@ -36,7 +36,7 @@ export function useReversalGate(): ReversalGate {
 
 export interface SessionCommandsInput {
   session: Session;
-  /** A switch of the sheet is under way: no history moves meanwhile. */
+  /** A switch of the sheet is under way: no history moves and no node is added meanwhile. */
   busy: boolean;
   report: EditorSession['report'];
   canvas: Pick<CanvasApi, 'screenToSheet'>;
@@ -105,6 +105,8 @@ export function useSessionCommands({
   };
 
   const addNode = (type: string) => {
+    // the palette is not under the `inert` of the sheet: nothing is added while the screen is busy
+    if (busy) return;
     const rect = sheetRef.current?.getBoundingClientRect();
     const center = canvas.screenToSheet({
       x: (rect?.left ?? 0) + (rect?.width ?? 0) / 2,

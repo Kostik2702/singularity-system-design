@@ -12,3 +12,12 @@ export function isOverlayOpen(doc: Document = document): boolean {
     ) !== null
   );
 }
+
+/**
+ * The sheet is shown as unavailable: an element around it is `inert` (the screen is busy) or
+ * `hidden` (the contracts view lies over it). Read from the document at the moment of the key: the
+ * sheet is not drawn anew when the screen gets busy.
+ */
+export function isSheetUnavailable(sheet: Element | null): boolean {
+  return sheet !== null && sheet.closest('[inert], [hidden]') !== null;
+}

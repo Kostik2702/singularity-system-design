@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { isOverlayOpen } from './delete-keys';
+import { isOverlayOpen, isSheetUnavailable } from './delete-keys';
 
 const added: Element[] = [];
 afterEach(() => {
@@ -33,5 +33,21 @@ describe('isOverlayOpen', () => {
     add('<div aria-modal="false"></div>');
     add('<div><svg aria-hidden="true"></svg></div>');
     expect(isOverlayOpen()).toBe(false);
+  });
+});
+
+describe('isSheetUnavailable', () => {
+  const sheetIn = (attrs: string) => {
+    add(`<div ${attrs}><div><section></section></div></div>`);
+    return added.at(-1)!.querySelector('section');
+  };
+
+  it.each(['inert', 'hidden'])('is true under an ancestor with %s', (attr) => {
+    expect(isSheetUnavailable(sheetIn(attr))).toBe(true);
+  });
+
+  it('is false for a sheet that is shown, and for a sheet not yet drawn', () => {
+    expect(isSheetUnavailable(sheetIn('class="contents"'))).toBe(false);
+    expect(isSheetUnavailable(null)).toBe(false);
   });
 });
