@@ -133,7 +133,9 @@ function LoadedScreen({
   const slice = useContractsSlice(store, selection);
   const phase = usePhaseKind(store);
   const block = useBlock(store);
-  const schemaName = useSchemaName(store);
+  // SSD-872: the record of the project names the open schema, as in the top bar; a rename leaves the document as it was
+  const documentName = useSchemaName(store);
+  const schemaName = schemaNameOf?.(store.getState().schema.id) ?? documentName;
   const { announcement, announce, dismiss, last, spoken } = useAnnouncer();
   useDraftFlushTriggers();
   const edit = useEditActions(store, slice, t, announce, historyHeld);
