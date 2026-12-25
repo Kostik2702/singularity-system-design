@@ -301,6 +301,24 @@ test('NFR-03б на PERF500-C куча вида контрактов − куч�
     `NFR-03б PERF500-C schema min=${mb(schema.min)} all=${list(schema.all)} contracts min=${mb(view.min)} all=${list(view.all)} diff=${mb(diff)} limit=${mb(limit)}`,
   );
   expect(diff, 'NFR-03б: куча вида контрактов − вида схемы, байт').toBeLessThanOrEqual(limit);
+
+  // SSD-824. Разность выше включает выгрузку листа (около 30 МБ), и в этом запасе прячутся лишние копии контрактов.
+  // Здесь лист снят с обеих сторон: PERF500-C1 — та же схема с 5 контрактами, замеры тем же порядком.
+  const one = await open(browser, 'PERF500-C1');
+  await minHeap(one.cdp, M, (k) => (k > 0 ? reopen(one.page) : Promise.resolve()));
+  const small = await minHeap(one.cdp, M, async (k) => {
+    if (k > 0) await back(one.page);
+    await enter(one.page, one.placed, 5);
+  });
+  await one.close();
+  const contracts = view.min - small.min;
+  console.log(
+    `NFR-03б контракты PERF500-C min=${mb(view.min)} all=${list(view.all)} PERF500-C1 min=${mb(small.min)} all=${list(small.all)} diff=${mb(contracts)} limit=${mb(limit)}`,
+  );
+  expect(
+    contracts,
+    'NFR-03б: куча вида контрактов PERF500-C − PERF500-C1, байт',
+  ).toBeLessThanOrEqual(limit);
 });
 
 // Счётчик стеков React закреплён (`openPinned`), иначе первая точка скачет: после первого возврата лист хранит от 54 до
