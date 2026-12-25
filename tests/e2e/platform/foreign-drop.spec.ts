@@ -703,9 +703,15 @@ test.describe('S-13 the guard is there on every start and every screen', () => {
     await page.goto(APP_URL, { waitUntil: 'commit' });
     await expect(page.locator('#root')).toBeAttached();
     const cargo = file('a.txt');
-    await sendDrag(page, MIDDLE, cargo, ['dragEnter', 'dragOver']);
-    const early = await drags(page);
-    expect(early.length).toBeGreaterThan(0);
+    const early: Seen[] = [];
+    // The browser drops a drag while the style sheet still holds rendering back, so it is sent until the page sees it.
+    await expect
+      .poll(async () => {
+        await sendDrag(page, MIDDLE, cargo, ['dragEnter', 'dragOver']);
+        early.push(...(await drags(page)));
+        return early.length;
+      })
+      .toBeGreaterThan(0);
     expect(
       early.filter((s) => s.refused),
       'nobody refuses it yet',
