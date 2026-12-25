@@ -1,5 +1,6 @@
 import { createContext, useContext, useRef, useSyncExternalStore } from 'react';
 import type { ContractPath, EdgeEndKey } from '../../model';
+import type { PartAddress } from '../../model/contracts';
 import type { ContractWarning } from '../../model/contracts/forms';
 import type { Raw } from './edit-support';
 import { sameValue } from './same-value';
@@ -22,8 +23,8 @@ export interface QueueInfo {
 export interface EditCommands {
   set(path: ContractPath, value: unknown): void;
   addPart(path: ContractPath, part: { id: string } & Raw): void;
-  removePart(path: ContractPath, partId: string): void;
-  movePart(path: ContractPath, partId: string, to: number): void;
+  removePart(path: ContractPath, partId: PartAddress): void;
+  movePart(path: ContractPath, partId: PartAddress, to: number): void;
   /** Имя или канал сообщения очереди: одна команда, затем проверка совпадения (FR-71, Н-2 B). */
   fixMessage(path: ContractPath, value: string): void;
 }

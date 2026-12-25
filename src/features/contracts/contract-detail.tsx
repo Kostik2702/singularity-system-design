@@ -1,4 +1,5 @@
 import { memo, type ReactNode } from 'react';
+import { partKeys } from '../../model/contracts';
 import { getNodeType } from '../../model/registry';
 import { Button } from '../../ui/components/button';
 import { CodeBlock } from '../../ui/components/code-block';
@@ -34,10 +35,12 @@ const isJson = (text: string): boolean => {
 };
 
 function FieldsTable({ item, t }: { item: Extract<Item, { kind: 'fields' }>; t: T }) {
-  const rows: DataTableRow[] = item.fields.map((f) => {
+  // id части может повториться (файл правили руками или слили), а ключ строки - нет.
+  const keys = partKeys(item.fields.map((f) => f.id));
+  const rows: DataTableRow[] = item.fields.map((f, i) => {
     const name = fieldName(f.name);
     return {
-      key: f.id,
+      key: keys[i]!,
       depth: name.depth,
       cells: {
         name: (
@@ -163,7 +166,8 @@ function ItemView({ item, t, names }: { item: Item; t: T; names: CopyNames }): R
           )}
         </p>
       );
-    case 'codes':
+    case 'codes': {
+      const keys = partKeys(item.rows.map((r) => r.key));
       return (
         <DataTable
           label={t('field.code')}
@@ -171,12 +175,13 @@ function ItemView({ item, t, names }: { item: Item; t: T; names: CopyNames }): R
             { key: 'code', header: t('field.code'), mono: true, width: '160px' },
             { key: 'description', header: t('field.description'), muted: true },
           ]}
-          rows={item.rows.map((r) => ({
-            key: r.key,
+          rows={item.rows.map((r, i) => ({
+            key: keys[i]!,
             cells: { code: <Tag tone="danger">{r.code}</Tag>, description: r.description },
           }))}
         />
       );
+    }
     case 'outcome':
       return (
         <div className="flex flex-col gap-2 rounded-md border border-border p-2.5">

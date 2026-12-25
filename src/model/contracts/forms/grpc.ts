@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { GRPC_STATUSES } from '../keys';
+import { partAddresses, partStep } from '../part-step';
 import type { GrpcContract } from '../types';
 import type { ContractFormDef, ContractWarning } from './def';
 import { commonShape, FieldSchema, GrpcErrorSchema, GrpcPartSchema } from './parts';
@@ -77,12 +78,13 @@ export const grpcForm: ContractFormDef<GrpcContract> = {
       if (status !== '') counts.set(status, (counts.get(status) ?? 0) + 1);
     }
     const out: ContractWarning[] = [];
-    for (const e of errors) {
+    const addresses = partAddresses(errors.map((e) => e.id));
+    for (const [i, e] of errors.entries()) {
       const status = e.status.trim();
       if (counts.get(status)! > 1) {
         out.push({
           code: 'duplicate_status',
-          path: ['errors', { id: e.id }, 'status'],
+          path: ['errors', partStep(addresses[i]!), 'status'],
           params: { status },
         });
       }

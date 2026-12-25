@@ -52,6 +52,11 @@ export interface QueueCopy {
   contractId: string;
   participantId: string;
   role: QueueRole;
+  /**
+   * The place of the record in the list of its edge, only for a repeat: a record whose id an earlier record of the
+   * edge already has. Its id names the earlier one, so this copy is found by the place.
+   */
+  index?: number;
 }
 
 export interface QueueMessageGroup {
@@ -171,9 +176,14 @@ export function queueMembers(
     const queueEnd = endOf((id) => queues.has(id), edge);
     if (queueEnd === null) continue;
     if ((queueEnd === 'from' ? edge.from.node : edge.to.node) !== queueId) continue;
-    for (const raw of contractsOf(contracts, edge.id)) {
+    const taken = new Set<unknown>();
+    for (const [index, raw] of contractsOf(contracts, edge.id).entries()) {
       const member = memberOf(edge, queueEnd, raw);
-      if (member !== null) out.push(member);
+      if (member !== null) {
+        if (taken.has(member.copy.contractId)) member.copy.index = index;
+        out.push(member);
+      }
+      if (isRecord(raw)) taken.add(raw['id']);
     }
   }
   return out;
@@ -238,6 +248,22 @@ export function queueMessages(
   return groupMembers(queueId, queueMembers(schema, contracts, queueId));
 }
 
+/**
+ * The group of the record that `edgeId` and `contractId` name: the first record of the edge with this id, the one
+ * the operations read and write. A repeat of the id is another record and never stands for it.
+ */
+export function groupOfRecord(
+  groups: readonly QueueMessageGroup[],
+  edgeId: string,
+  contractId: string,
+): QueueMessageGroup | undefined {
+  return groups.find((g) =>
+    g.copies.some(
+      (c) => c.edgeId === edgeId && c.contractId === contractId && c.index === undefined,
+    ),
+  );
+}
+
 /** The group a copy belongs to, or null when the contract is not a message of a queue. Groups only its own key. */
 export function queueGroupOf(
   schema: SchemaGraph,
@@ -251,14 +277,13 @@ export function queueGroupOf(
   if (queueEnd === null) return null;
   const queueId = queueEnd === 'from' ? edge.from.node : edge.to.node;
   const members = queueMembers(schema, contracts, queueId);
-  const mine = members.find((m) => m.copy.edgeId === edgeId && m.copy.contractId === contractId);
+  const mine = members.find(
+    ({ copy }) =>
+      copy.edgeId === edgeId && copy.contractId === contractId && copy.index === undefined,
+  );
   if (mine === undefined) return null;
   const sameKey = members.filter((m) => m.channel === mine.channel && m.name === mine.name);
-  return (
-    groupMembers(queueId, sameKey).find((g) =>
-      g.copies.some((c) => c.edgeId === edgeId && c.contractId === contractId),
-    ) ?? null
-  );
+  return groupOfRecord(groupMembers(queueId, sameKey), edgeId, contractId) ?? null;
 }
 
 /** «Сообщение используется на N связях»: the size of the group of the copy (FR-70); 0 for a contract that is no message of a queue. */

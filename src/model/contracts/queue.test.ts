@@ -488,3 +488,33 @@ describe('duplicateMessageIds (FR-61)', () => {
     expect([...duplicateMessageIds(doc, 'plain')]).toEqual([]);
   });
 });
+
+describe('a contract id that repeats on an edge (SSD-802)', () => {
+  const doc = docOf({
+    out: [
+      null,
+      msg('c1', 'Paid', 'forward'),
+      msg('c1', 'Order', 'forward'),
+      { id: 'c2', form: 'http' },
+      msg('c2', 'Order', 'forward'),
+    ],
+    in: [msg('c3', 'Order', 'forward')],
+  });
+
+  it('only a repeat has its place in the list of the edge, whatever the earlier record is', () => {
+    const copies = queueMessages(graph, doc, 'orders').flatMap((g) => g.copies);
+    const places = copies.map((c) => [c.edgeId, c.contractId, 'index' in c ? c.index : 'none']);
+    expect(places).toEqual([
+      ['out', 'c1', 2],
+      ['out', 'c2', 4],
+      ['in', 'c3', 'none'],
+      ['out', 'c1', 'none'],
+    ]);
+  });
+
+  it('the group of a contract is the group of its first record, never of a repeat', () => {
+    expect(usageCount(graph, doc, 'out', 'c1')).toBe(1);
+    expect(usageCount(graph, doc, 'out', 'c2')).toBe(0);
+    expect(usageCount(graph, doc, 'in', 'c3')).toBe(3);
+  });
+});

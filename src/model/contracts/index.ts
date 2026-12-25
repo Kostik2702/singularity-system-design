@@ -16,10 +16,12 @@ export {
   reverseEdgeContracts,
   setContractValue,
 } from './ops';
+export { partAddresses, partKeys, partStep, type PartAddress } from './part-step';
 export {
   directionFor,
   duplicateMessageIds,
   groupMembers,
+  groupOfRecord,
   queueEndOf,
   queueMembers,
   queueMessages,

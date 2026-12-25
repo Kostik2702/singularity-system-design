@@ -6,9 +6,11 @@ import {
   useState,
   type ComponentProps,
   type FunctionComponent,
+  type KeyboardEvent,
   type ReactNode,
 } from 'react';
 import { FIELD_TYPES, ID_PREFIX, newId, type ContractPath } from '../../model';
+import { partAddresses, partKeys, partStep, type PartAddress } from '../../model/contracts';
 import type { ContractWarning } from '../../model/contracts/forms';
 import { Button } from '../../ui/components/button';
 import { DataTable, type DataTableRow } from '../../ui/components/data-table';
@@ -77,6 +79,17 @@ function flushTextDraft(ref: { current: TextDraft }): void {
 }
 
 /**
+ * Черновики смонтированных полей. «Удалить», «Выше», «Ниже» до своей команды зовут `settleDrafts`: набранное уходит в
+ * свою строку, пока поле ещё стоит на ней, и поле его забывает. После сдвига списка то же поле может показать соседа с
+ * тем же значением: черновик остался бы на экране и ушёл бы в соседа или в удалённую строку.
+ */
+const draftSettlers = new Set<() => void>();
+
+function settleDrafts(): void {
+  for (const settle of [...draftSettlers]) settle();
+}
+
+/**
  * Текст поля контракта. Сообщение очереди (`deferred`): набранное живёт в черновике и уходит в модель одной командой
  * при уходе с поля, а при исчезновении поля и Ctrl+S - через черновые сбрасыватели (FR-98): совпадение содержимого
  * копий проверяется при уходе, не на каждое нажатие (FR-71, Д-06). Остальные контракты пишут на каждое нажатие.
@@ -95,9 +108,18 @@ function useFieldText(value: string, deferred: boolean, commit: (text: string) =
   });
   useEffect(() => {
     const flush = () => flushTextDraft(latest);
+    const settle = () => {
+      const now = latest.current;
+      if (!now.deferred || now.draft === now.value) return;
+      latest.current = { ...now, draft: now.value };
+      setDraft(now.value);
+      now.commit(now.draft);
+    };
     const unregister = registerDraftFlusher(flush);
+    draftSettlers.add(settle);
     return () => {
       unregister();
+      draftSettlers.delete(settle);
       flush();
     };
   }, []);
@@ -404,6 +426,36 @@ export function SegField({
 
 const rawOptions = (values: readonly string[]) => values.map((v) => ({ value: v, label: v }));
 
+/**
+ * Части списка по пути с адресом (`at`, part-step.ts) и ключом строки; повторы id считаются одним проходом по списку.
+ * Контракт формы читается по своей схеме, так что `partsAt` ничего не выбрасывает и место в нём равно месту в списке.
+ */
+function partRows(root: unknown, path: ContractPath) {
+  const parts = partsAt(root, path);
+  const ids = parts.map((part) => part['id'] as string);
+  const addresses = partAddresses(ids);
+  const keys = partKeys(ids);
+  return parts.map((part, i) => ({ part, at: addresses[i]!, key: keys[i]! }));
+}
+
+function removeRow(commands: EditCommandsCtx, path: ContractPath, at: PartAddress): void {
+  settleDrafts();
+  commands.removePart(path, at);
+}
+
+function moveRow(commands: EditCommandsCtx, path: ContractPath, at: PartAddress, to: number): void {
+  settleDrafts();
+  commands.movePart(path, at, to);
+}
+
+/**
+ * Зажатый Enter нажимает кнопку на каждом автоповторе. Кнопка «Удалить» может пережить удаление (следующая часть с тем
+ * же id занимает ключ строки), поэтому автоповтор на ней ничего не делает: одно нажатие - не больше одной строки.
+ */
+function noEnterRepeat(event: KeyboardEvent): void {
+  if (event.repeat && event.key === 'Enter') event.preventDefault();
+}
+
 /** Кнопки порядка части: вверх, вниз (FR-40, Should). */
 function MoveButtons({
   index,
@@ -438,7 +490,8 @@ function MoveButtons({
 }
 
 interface FieldRowData {
-  id: string;
+  at: PartAddress;
+  key: string;
   name: string;
   type: string;
   required: boolean;
@@ -448,18 +501,18 @@ interface FieldRowData {
 /** Ячейки строки блока полей: каждая под `memo`, так что набор в одной строке не трогает остальные (NFR-06). */
 interface CellProps {
   path: ContractPath;
-  id: string;
+  at: PartAddress;
   commands: EditCommandsCtx;
 }
-const cellPath = (path: ContractPath, id: string, key: string): ContractPath => [
+const cellPath = (path: ContractPath, at: PartAddress, key: string): ContractPath => [
   ...path,
-  { id },
+  partStep(at),
   key,
 ];
 
 const NameCell = memoByValue(function NameCell({
   path,
-  id,
+  at,
   name,
   deferred,
   warnings,
@@ -472,10 +525,10 @@ const NameCell = memoByValue(function NameCell({
         label={t('field.name')}
         hideLabel
         className="font-mono"
-        data-field-name={id}
+        data-field-name={at}
         value={name}
         deferred={deferred}
-        onCommit={(text) => commands.set(cellPath(path, id, 'name'), text)}
+        onCommit={(text) => commands.set(cellPath(path, at, 'name'), text)}
       />
       <WarningNotices warnings={warnings} t={t} />
     </div>
@@ -484,7 +537,7 @@ const NameCell = memoByValue(function NameCell({
 
 const TypeCell = memoByValue(function TypeCell({
   path,
-  id,
+  at,
   type,
   commands,
 }: CellProps & { type: string }) {
@@ -494,14 +547,14 @@ const TypeCell = memoByValue(function TypeCell({
       hideLabel
       options={rawOptions(FIELD_TYPES)}
       value={type}
-      onValueChange={(v) => commands.set(cellPath(path, id, 'type'), v)}
+      onValueChange={(v) => commands.set(cellPath(path, at, 'type'), v)}
     />
   );
 });
 
 const RequiredCell = memoByValue(function RequiredCell({
   path,
-  id,
+  at,
   required,
   commands,
 }: CellProps & { required: boolean }) {
@@ -510,14 +563,14 @@ const RequiredCell = memoByValue(function RequiredCell({
       size="sm"
       aria-label={commands.t('field.required')}
       checked={required}
-      onCheckedChange={(on) => commands.set(cellPath(path, id, 'required'), on ? true : undefined)}
+      onCheckedChange={(on) => commands.set(cellPath(path, at, 'required'), on ? true : undefined)}
     />
   );
 });
 
 const DescriptionCell = memoByValue(function DescriptionCell({
   path,
-  id,
+  at,
   description,
   deferred,
   commands,
@@ -528,14 +581,14 @@ const DescriptionCell = memoByValue(function DescriptionCell({
       hideLabel
       value={description}
       deferred={deferred}
-      onCommit={(text) => commands.set(cellPath(path, id, 'description'), text)}
+      onCommit={(text) => commands.set(cellPath(path, at, 'description'), text)}
     />
   );
 });
 
 const ActionsCell = memoByValue(function ActionsCell({
   path,
-  id,
+  at,
   name,
   index,
   total,
@@ -548,13 +601,14 @@ const ActionsCell = memoByValue(function ActionsCell({
         index={index}
         total={total}
         t={t}
-        onMove={(to) => commands.movePart(path, id, to)}
+        onMove={(to) => moveRow(commands, path, at, to)}
       />
       <IconButton
         icon="trash"
         size={24}
         aria-label={t('field.delete', { name })}
-        onClick={() => commands.removePart(path, id)}
+        onKeyDown={noEnterRepeat}
+        onClick={() => removeRow(commands, path, at)}
       />
     </div>
   );
@@ -596,9 +650,9 @@ const FieldBlockView = memoByValue(function FieldBlockView({
   const kept = useRef(new Map<string, { inputs: unknown[]; cells: DataTableRow['cells'] }>());
   const nextKept = new Map<string, { inputs: unknown[]; cells: DataTableRow['cells'] }>();
   const rows: DataTableRow[] = fields.map((f, i) => {
-    const nameWarnings = warningsAt(warnings, cellPath(path, f.id, 'name'));
+    const nameWarnings = warningsAt(warnings, cellPath(path, f.at, 'name'));
     const inputs = [f, i, fields.length, deferred, nameWarnings, path, commands];
-    const hit = kept.current.get(f.id);
+    const hit = kept.current.get(f.key);
     const cells =
       hit !== undefined && sameValue(hit.inputs, inputs)
         ? hit.cells
@@ -606,21 +660,21 @@ const FieldBlockView = memoByValue(function FieldBlockView({
             name: (
               <NameCell
                 path={path}
-                id={f.id}
+                at={f.at}
                 name={f.name}
                 deferred={deferred}
                 warnings={nameWarnings}
                 commands={commands}
               />
             ),
-            type: <TypeCell path={path} id={f.id} type={f.type} commands={commands} />,
+            type: <TypeCell path={path} at={f.at} type={f.type} commands={commands} />,
             required: (
-              <RequiredCell path={path} id={f.id} required={f.required} commands={commands} />
+              <RequiredCell path={path} at={f.at} required={f.required} commands={commands} />
             ),
             description: (
               <DescriptionCell
                 path={path}
-                id={f.id}
+                at={f.at}
                 description={f.description}
                 deferred={deferred}
                 commands={commands}
@@ -629,7 +683,7 @@ const FieldBlockView = memoByValue(function FieldBlockView({
             actions: (
               <ActionsCell
                 path={path}
-                id={f.id}
+                at={f.at}
                 name={f.name}
                 index={i}
                 total={fields.length}
@@ -637,8 +691,8 @@ const FieldBlockView = memoByValue(function FieldBlockView({
               />
             ),
           };
-    nextKept.set(f.id, { inputs, cells });
-    return { key: f.id, cells };
+    nextKept.set(f.key, { inputs, cells });
+    return { key: f.key, cells };
   });
   kept.current = nextKept;
   return (
@@ -681,8 +735,9 @@ export function FieldBlock({ path, label }: { path: ContractPath; label: string 
   const own = pathKey(path).slice(0, -1);
   const commands = useEditCommands();
   const view = useEditSelect((d) => ({
-    fields: partsAt(d.raw, path).map((f): FieldRowData => ({
-      id: f['id'] as string,
+    fields: partRows(d.raw, path).map(({ part: f, at, key }): FieldRowData => ({
+      at,
+      key,
       name: str(f['name']),
       type: str(f['type']),
       required: f['required'] === true,
@@ -714,15 +769,15 @@ export function PartCards({
   children: (at: (key: string) => ContractPath) => ReactNode;
 }) {
   // карточки зависят только от состава списка: набор в поле части карточки не трогает
-  const ids = useEditSelect((d) => partsAt(d.raw, path).map((part) => part['id'] as string));
+  const cards = useEditSelect((d) => partRows(d.raw, path).map(({ at, key }) => ({ at, key })));
   const current = useEditGet();
   const commands = useEditCommands();
   const { t } = commands;
   return (
     <div data-parts={path.join('.')} className="flex flex-col gap-2">
-      {ids.map((id, i) => (
+      {cards.map(({ at, key: cardKey }, i) => (
         <div
-          key={id}
+          key={cardKey}
           role="group"
           aria-label={t(titleKey, { n: i + 1 })}
           className="flex flex-col gap-2 rounded-md border border-border p-2.5"
@@ -733,18 +788,19 @@ export function PartCards({
             </span>
             <MoveButtons
               index={i}
-              total={ids.length}
+              total={cards.length}
               t={t}
-              onMove={(to) => commands.movePart(path, id, to)}
+              onMove={(to) => moveRow(commands, path, at, to)}
             />
             <IconButton
               icon="trash"
               size={24}
               aria-label={`${t(deleteKey)}: ${t(titleKey, { n: i + 1 })}`}
-              onClick={() => commands.removePart(path, id)}
+              onKeyDown={noEnterRepeat}
+              onClick={() => removeRow(commands, path, at)}
             />
           </div>
-          {children((key) => [...path, { id }, key])}
+          {children((key) => [...path, partStep(at), key])}
         </div>
       ))}
       <div>

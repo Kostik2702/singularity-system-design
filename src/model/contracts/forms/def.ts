@@ -11,7 +11,8 @@ export interface CreateContext {
 export type MissingPart = string; // ключ обязательной части формы: 'method', 'path', 'service', …
 export interface ContractWarning {
   code: string; // 'path_no_slash' | 'duplicate_field' | 'status_range' | 'duplicate_message' | 'queue_conflict' | …
-  path: readonly (string | { id: string })[];
+  /** A number is the place of a repeat of a part id (part-step.ts). */
+  path: readonly (string | number | { id: string })[];
   params?: Readonly<Record<string, string | number>>;
 }
 /** Тон тега исхода (ux.md §2.1): success — успешный, neutral — HTTP 1xx/3xx, danger — ошибка. */

@@ -77,14 +77,15 @@ export type ContractCommand =
       edgeId: string;
       contractId: string;
       path: ContractPath;
-      partId: string;
+      /** The id of the part, or its place in the list for a repeat of an id. */
+      partId: string | number;
     }
   | {
       type: 'moveContractPart';
       edgeId: string;
       contractId: string;
       path: ContractPath;
-      partId: string;
+      partId: string | number;
       to: number;
     }
   | { type: 'joinQueueMessage'; edgeId: string; contractId: string }

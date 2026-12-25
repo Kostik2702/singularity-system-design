@@ -13,9 +13,11 @@ import {
   queueGroupOf,
   queueMembers,
   sharedContent,
+  type QueueCopy,
   type QueueRole,
 } from './queue';
 import { CONTRACT_FORM_KEYS } from './keys';
+import type { PartAddress } from './part-step';
 import { requirementOf } from './required';
 import type { SchemaGraph } from './selection';
 import type { Contract } from './types';
@@ -26,8 +28,9 @@ import type { Contract } from './types';
 //
 // A message of a queue exists as copies (3.1): a change of its shared content, of its name or of its channel is
 // written to every copy of the group found BEFORE the change (Р-03), inside the same recipe. The copies of a group
-// are equal in data, but the ids of their parts may differ (SSD-526): a part is found by id in the copy that is
-// edited, and the other copies get the change at the same position of the list.
+// are equal in data, but the ids of their parts may differ (SSD-526): a part is found in the copy that is edited, by
+// its id or, for a repeat of an id (part-step.ts), by its place, and the other copies get the change at the same
+// position of the list.
 
 /** Шаг пути: имя ключа, индекс или часть по id. */
 export type ContractPath = readonly (string | number | { id: string })[];
@@ -170,6 +173,14 @@ function indexPath(own: Found, path: ContractPath): (string | number)[] {
   return out;
 }
 
+/** The record of a copy of a group: a repeat of an id is found by its place, any other record by the id. */
+function findCopy(doc: Doc, copy: QueueCopy): Found {
+  if (copy.index === undefined) return findContract(doc, copy.edgeId, copy.contractId);
+  const list = listOf(doc, copy.edgeId)!;
+  const index = copy.index;
+  return { list, index, raw: list[index] as Raw, link: { container: list, key: index } };
+}
+
 /** Roots to write to: the contract itself, or every copy of its group when the key is shared content (Р-03). */
 function affectedRoots(
   doc: Doc,
@@ -183,8 +194,7 @@ function affectedRoots(
   if (!shared) return [own];
   const group = queueGroupOf(graph, plain(doc) as ContractsFile, edgeId, contractId);
   if (group === null || group.copies.length < 2) return [own];
-  const roots = group.copies.map((c) => findContract(doc, c.edgeId, c.contractId));
-  return roots.filter((r, i) => roots.findIndex((o) => o.raw === r.raw) === i);
+  return group.copies.map((c) => findCopy(doc, c));
 }
 
 function assertRootPath(path: ContractPath): string {
@@ -357,10 +367,19 @@ function partRoots(
   return { own: listTarget(mine, at), targets: roots.map((r) => listTarget(r, at)) };
 }
 
-/** The position of a part in the list of the copy that is edited; the other copies of the group get the same one. */
-function ownPartAt(own: ListTarget, partId: string): number {
-  const at = 'list' in own ? partIndex(own.list, partId) : -1;
-  if (at < 0) throw new ModelError('part_not_found', `Part "${partId}" is not there`);
+/**
+ * The position of a part in the list of the copy that is edited; the other copies of the group get the same one.
+ * A string is always an id; anything else is the place of the part and has to be an item of the list.
+ */
+function ownPartAt(own: ListTarget, part: PartAddress): number {
+  if (typeof part !== 'string') {
+    if (!('list' in own) || !Number.isInteger(part) || part < 0 || part >= own.list.length) {
+      throw invalidPath(`Index ${String(part)} is not an item of the list`);
+    }
+    return part;
+  }
+  const at = 'list' in own ? partIndex(own.list, part) : -1;
+  if (at < 0) throw new ModelError('part_not_found', `Part "${part}" is not there`);
   return at;
 }
 
@@ -397,11 +416,11 @@ export function addContractPart(
   for (const w of writes) w();
 }
 
-/** Removes the part with the id from the list at the path (FR-33). */
+/** Removes the part from the list at the path (FR-33): `partId` is its id, or its place for a repeat of an id. */
 export function removeContractPart(
   file: ContractsFile,
   graph: SchemaGraph,
-  a: { edgeId: string; contractId: string; path: ContractPath; partId: string },
+  a: { edgeId: string; contractId: string; path: ContractPath; partId: PartAddress },
 ): void {
   const draft = file as Doc;
   const { own, targets } = partRoots(draft, graph, a);
@@ -415,11 +434,11 @@ export function removeContractPart(
   for (const w of writes) w();
 }
 
-/** Moves the part with the id to the index `to` of its list (FR-40). */
+/** Moves the part (named as for removal) to the index `to` of its list (FR-40). */
 export function moveContractPart(
   file: ContractsFile,
   graph: SchemaGraph,
-  a: { edgeId: string; contractId: string; path: ContractPath; partId: string; to: number },
+  a: { edgeId: string; contractId: string; path: ContractPath; partId: PartAddress; to: number },
 ): void {
   const draft = file as Doc;
   const { own, targets } = partRoots(draft, graph, a);

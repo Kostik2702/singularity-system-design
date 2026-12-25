@@ -4,6 +4,7 @@ import { ID_PREFIX, formOfEdgeType, newId } from '../../model';
 import {
   contractsOf,
   duplicateMessageIds,
+  groupOfRecord,
   queueMessages,
   queueRole,
   type EdgeEndKey,
@@ -57,9 +58,7 @@ export function useEditActions(
     groups: readonly QueueMessageGroup[] | null | undefined,
     edgeId: string,
     contractId: string,
-  ): number =>
-    groups?.find((g) => g.copies.some((c) => c.edgeId === edgeId && c.contractId === contractId))
-      ?.copies.length ?? 0;
+  ): number => groupOfRecord(groups ?? [], edgeId, contractId)?.copies.length ?? 0;
   // Размер до команды берётся из среза экрана (группы уже посчитаны), после - одним `queueMessages` на команду.
   const sizeBefore = (edgeId: string, contractId: string): number =>
     sizeIn(slice.queue?.groups, edgeId, contractId);
@@ -170,9 +169,7 @@ export function useEditActions(
       const group =
         edge.queueEnd === null || raw['form'] !== 'async'
           ? null
-          : (slice.queue?.groups?.find((g) =>
-              g.copies.some((c) => c.edgeId === edge.id && c.contractId === contractId),
-            ) ?? null);
+          : (groupOfRecord(slice.queue?.groups ?? [], edge.id, contractId) ?? null);
       const end = edge.queueEnd;
       const participant = end === 'from' ? edge.to : edge.from;
       return {

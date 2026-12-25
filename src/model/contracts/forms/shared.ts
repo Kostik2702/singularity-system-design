@@ -1,3 +1,4 @@
+import { partAddresses, partStep } from '../part-step';
 import type { CodeItem, ContractField, MessageDirection } from '../types';
 import type { ContractFlow, ContractWarning, FlowTag, FlowTone, MissingPart } from './def';
 
@@ -78,9 +79,10 @@ export function fieldWarnings(
     if (name !== '') counts.set(name, (counts.get(name) ?? 0) + 1);
   }
   const out: ContractWarning[] = [];
-  for (const f of block) {
+  const addresses = partAddresses(block.map((f) => f.id));
+  for (const [i, f] of block.entries()) {
     const name = f.name.trim();
-    const path = [...base, { id: f.id }, 'name'];
+    const path = [...base, partStep(addresses[i]!), 'name'];
     if (name === '') out.push({ code: 'field_no_name', path });
     else if (counts.get(name)! > 1) out.push({ code: 'duplicate_field', path, params: { name } });
   }

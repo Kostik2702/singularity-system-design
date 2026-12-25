@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { partAddresses, partStep } from '../part-step';
 import type { HttpContract, HttpResponse } from '../types';
 import type { ContractFormDef, ContractWarning, FlowTag, FlowTone } from './def';
 import { commonShape, FieldSchema, HttpResponseSchema } from './parts';
@@ -74,9 +75,10 @@ export const httpForm: ContractFormDef<HttpContract> = {
     for (const r of responses) {
       if (r.status !== undefined) sameStatus.set(r.status, (sameStatus.get(r.status) ?? 0) + 1);
     }
-    for (const r of responses) {
+    const steps = partAddresses(responses.map((r) => r.id)).map(partStep);
+    for (const [i, r] of responses.entries()) {
       if (r.status === undefined) continue;
-      const at = ['responses', { id: r.id }, 'status'];
+      const at = ['responses', steps[i]!, 'status'];
       if (!validStatus(r.status)) {
         out.push({ code: 'status_range', path: at, params: { status: r.status } });
       }
@@ -91,9 +93,9 @@ export const httpForm: ContractFormDef<HttpContract> = {
         [['query'], c.query],
         [['headers'], c.headers],
         [['body'], c.body],
-        ...responses.flatMap((r) => [
-          [['responses', { id: r.id }, 'headers'], r.headers] as const,
-          [['responses', { id: r.id }, 'body'], r.body] as const,
+        ...responses.flatMap((r, i) => [
+          [['responses', steps[i]!, 'headers'], r.headers] as const,
+          [['responses', steps[i]!, 'body'], r.body] as const,
         ]),
       ]),
     ];

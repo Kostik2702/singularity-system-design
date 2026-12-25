@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { partAddresses, partStep } from '../part-step';
 import type { MessageDirection, WebSocketContract } from '../types';
 import type { ContractFormDef } from './def';
 import { CodeItemSchema, commonShape, WsMessageSchema, WsReplySchema } from './parts';
@@ -50,10 +51,13 @@ export const webSocketForm: ContractFormDef<WebSocketContract> = {
     };
   },
   missing: (c) => missingOf([['message', c.message.name]]),
-  warnings: (c) =>
-    blocksWarnings([
+  warnings(c) {
+    const replies = c.replies ?? [];
+    const addresses = partAddresses(replies.map((r) => r.id));
+    return blocksWarnings([
       [['message', 'fields'], c.message.fields],
-      ...(c.replies ?? []).map((r) => [['replies', { id: r.id }, 'fields'], r.fields] as const),
-    ]),
+      ...replies.map((r, i) => [['replies', partStep(addresses[i]!), 'fields'], r.fields] as const),
+    ]);
+  },
   examples: (c) => nonBlank([c.message.example, ...(c.replies ?? []).map((r) => r.example)]),
 };

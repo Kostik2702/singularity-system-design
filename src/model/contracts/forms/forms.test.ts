@@ -754,3 +754,59 @@ describe('what every form promises about flow (ux.md 2.2)', () => {
     },
   );
 });
+
+describe('warnings of parts with a repeated id (SSD-802)', () => {
+  const twin = (a: string, b: string) => [field('p', a), field('p', b)];
+  const paths = (c: Contract) =>
+    (CONTRACT_FORMS[c.form] as ContractFormDef<Contract>).warnings(c).map((w) => [w.code, w.path]);
+  const first = { id: 'p' };
+
+  it('a field: the first one is named by the id, the second by its place', () => {
+    expect(paths(http({ body: twin('a', ' ') }))).toEqual([['field_no_name', ['body', 1, 'name']]]);
+    expect(paths(http({ body: twin('a', 'a') }))).toEqual([
+      ['duplicate_field', ['body', first, 'name']],
+      ['duplicate_field', ['body', 1, 'name']],
+    ]);
+  });
+
+  it('a response of HTTP: its code and its blocks of fields', () => {
+    const c = http({
+      responses: [res('p', 200), res('p', 99, { body: [field('f', ' ')] })],
+    });
+    expect(paths(c)).toEqual([
+      ['status_range', ['responses', 1, 'status']],
+      ['field_no_name', ['responses', 1, 'body', { id: 'f' }, 'name']],
+    ]);
+  });
+
+  it('an error of gRPC and a reply of WebSocket', () => {
+    const grpc: GrpcContract = {
+      id: 'c_g',
+      form: 'grpc',
+      service: 's',
+      method: 'm',
+      call: 'unary',
+      errors: [
+        { id: 'p', status: 'INTERNAL' },
+        { id: 'p', status: 'INTERNAL' },
+      ],
+    };
+    expect(paths(grpc)).toEqual([
+      ['duplicate_status', ['errors', first, 'status']],
+      ['duplicate_status', ['errors', 1, 'status']],
+    ]);
+    const reply = (fields: ContractField[]) => ({
+      id: 'p',
+      name: 'r',
+      direction: 'forward' as const,
+      fields,
+    });
+    const ws: WebSocketContract = {
+      id: 'c_w',
+      form: 'websocket',
+      message: { name: 'm', direction: 'forward' },
+      replies: [reply([]), reply([field('f', ' ')])],
+    };
+    expect(paths(ws)).toEqual([['field_no_name', ['replies', 1, 'fields', { id: 'f' }, 'name']]]);
+  });
+});
