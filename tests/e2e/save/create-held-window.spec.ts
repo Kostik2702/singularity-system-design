@@ -211,3 +211,37 @@ for (const kind of ['новой схемы', 'переименования'])
         .poll(() => names(page))
         .toEqual(kind === 'новой схемы' ? [A, X, name] : [name, X]);
     });
+
+// Нажатие в самом поле - не нажатие мимо него: кнопка ещё нажата или только что отпущена, а вопрос встал сам.
+for (const kind of ['новой схемы', 'переименования'])
+  for (const when of ['кнопка нажата в поле', 'сразу после щелчка, которым поле открыли'])
+    test(`G-39: вопрос о закрытии, ${when} ${kind}: ничего не записано, поле прежнее`, async ({
+      page,
+    }) => {
+      await open(page, false);
+      await key(page, 'queue').click();
+      const held = when.startsWith('кнопка');
+      if (kind === 'новой схемы') await pressPlus(page);
+      else await pencil(page, A);
+      if (held) {
+        await expect(field(page)).toBeFocused();
+        await page.keyboard.type('Новое');
+        // щелчок, которым открыли поле, давно кончился
+        await pause(page, 300);
+        const b = (await field(page).boundingBox())!;
+        await page.mouse.move(b.x + 20, b.y + b.height / 2);
+        await page.mouse.down();
+      }
+      await requestClose(page);
+      await expect(guard(page)).toHaveCount(1);
+      await pause(page, 400);
+      if (held) await page.mouse.up();
+      await pause(page, 300);
+      await expect(dialogs(page)).toHaveCount(1);
+      await expect(tid(page, 'leave-dialog')).toHaveCount(0);
+      expect(await names(page)).toEqual([A, X]);
+      await tid(page, 'close-guard-cancel').click();
+      await expect(field(page)).toBeFocused();
+      await expect(field(page)).toHaveValue(held ? 'Новое' : kind === 'новой схемы' ? Z : A);
+      expect(await names(page)).toEqual([A, X]);
+    });

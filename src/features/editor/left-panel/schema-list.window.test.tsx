@@ -89,6 +89,42 @@ describe('a window that comes up over a name field (SSD-905, G-39)', () => {
     expect(world.onCreate.mock.calls.length + world.onRename.mock.calls.length).toBe(1);
   });
 
+  // the button is still down when the window comes, unlike in the tests above
+  it.each([
+    ['of a new schema', newField],
+    ['of a renaming', renameField],
+  ])('a press held in the field %s confirms nothing', async (_, begin) => {
+    const world = show();
+    await begin(world);
+    await world.user.keyboard('New');
+    await world.user.pointer({ keys: '[MouseLeft>]', target: field() });
+    act(() => world.window(true));
+    await settle();
+
+    expect(world.onCreate).not.toHaveBeenCalled();
+    expect(world.onRename).not.toHaveBeenCalled();
+    expect(document.querySelector('input')).not.toBeNull();
+  });
+
+  it.each([
+    ['"+"', 'New diagram'],
+    ['the pencil', 'Rename'],
+  ])('a window right after a click on %s leaves the field', async (_, name) => {
+    const world = show();
+    const button = screen.getByRole('button', { name });
+    // no tick between the release and the window: the press still counts as under way
+    fireEvent.pointerDown(button);
+    fireEvent.mouseDown(button);
+    fireEvent.mouseUp(button);
+    fireEvent.click(button);
+    act(() => world.window(true));
+    await settle();
+
+    expect(world.onCreate).not.toHaveBeenCalled();
+    expect(world.onRename).not.toHaveBeenCalled();
+    expect(document.querySelector('input')).not.toBeNull();
+  });
+
   it('a field with nothing to write is not cancelled either', async () => {
     const world = show();
     await renameField(world);

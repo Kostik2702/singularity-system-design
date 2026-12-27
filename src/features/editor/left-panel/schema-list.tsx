@@ -115,6 +115,8 @@ function NameEditor({
   const closed = useRef(false);
   const wasPending = useRef(false);
   const mounted = useRef(false);
+  // the latest press since the field is there was past it: only such a one confirms under a window
+  const pressedPast = useRef(false);
   // the selection of the field while a window that nobody pressed for has its focus (SSD-905, G-39)
   const [under, setUnder] = useState<[number | null, number | null] | null>(null);
 
@@ -150,6 +152,14 @@ function NameEditor({
   useEffect(() => {
     ref.current?.focus();
     ref.current?.select();
+  }, []);
+
+  useEffect(() => {
+    const press = (event: Event) => {
+      pressedPast.current = event.target !== ref.current;
+    };
+    document.addEventListener('pointerdown', press, true);
+    return () => document.removeEventListener('pointerdown', press, true);
   }, []);
 
   useEffect(() => {
@@ -212,7 +222,7 @@ function NameEditor({
   const onBlur = (event: FocusEvent<HTMLInputElement>) => {
     if (closed.current || running.current) return;
     // a window that came over the field by itself or by a key confirms and cancels nothing; a press does
-    if (isOverlayOpen() && !pointerPressed()) {
+    if (isOverlayOpen() && !(pressedPast.current && pointerPressed())) {
       setUnder([event.target.selectionStart, event.target.selectionEnd]);
       return;
     }
