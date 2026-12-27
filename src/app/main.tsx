@@ -1,5 +1,6 @@
 import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
+import { detectLanguage, setLanguage, STARTUP_LIMIT_MS } from '../i18n';
 import { App } from './App';
 import { installForeignDropGuard } from './foreign-drop';
 import { isTauri } from './platform';
@@ -19,14 +20,18 @@ installForeignDropGuard();
 // The built app only, and before anything is drawn. A developer and a browser keep the whole menu.
 if (isTauri() && !import.meta.env.DEV) installSystemMenuGuard();
 
-createRoot(root).render(
-  <StrictMode>
-    {selectView(window.location.search) === 'gallery' ? (
-      <Suspense fallback={null}>
-        <Gallery />
-      </Suspense>
-    ) : (
-      <App />
-    )}
-  </StrictMode>,
-);
+// The page stays blank until the strings of the system language are here, so that English never flashes
+// first. `then`, not a top-level await: a chunk that imports from this one would wait for it forever.
+void setLanguage(detectLanguage(), STARTUP_LIMIT_MS).then(() => {
+  createRoot(root).render(
+    <StrictMode>
+      {selectView(window.location.search) === 'gallery' ? (
+        <Suspense fallback={null}>
+          <Gallery />
+        </Suspense>
+      ) : (
+        <App />
+      )}
+    </StrictMode>,
+  );
+});

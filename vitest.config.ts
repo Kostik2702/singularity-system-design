@@ -5,7 +5,8 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     include: ['**/*.test.{ts,tsx}'],
-    // Registers the contract commands of the store, which in the app the chunk of the contracts registers (NFR-07).
-    setupFiles: ['./src/editor/core/vitest-setup.ts'],
+    // Registers the contract commands of the store, which in the app the chunk of the contracts registers (NFR-07),
+    // and the ru and uk strings, which the app loads as separate chunks: tests switch the language without waiting.
+    setupFiles: ['./src/editor/core/vitest-setup.ts', './src/i18n/vitest-setup.ts'],
   },
 });

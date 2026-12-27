@@ -1,6 +1,7 @@
 // SSD-610 (CT-T7c): NFR-07 — начальный чанк и запуск (architecture.md §5.1, §5.3 «Бандл»; requirements.md §6).
 // Решение владельца 24.12.2026 (SSD-768): порог один — gzip index ≤ 328,57 КБ (решение 19.12.2026, SSD-589); прирост к
-// версии до эпика отдельно не ограничивается. Холодный старт — ≤ 103 % запуска до эпика.
+// версии до эпика отдельно не ограничивается. С SSD-895 переводы ru и uk лежат отдельными файлами, и порог сравнивается
+// с суммой index и большего из них, как в check:size: владелец утверждал его, когда они были внутри. Холодный старт — ≤ 103 % запуска до эпика.
 // Сборка дерева, в котором лежит эта спека (`vite build --outDir` в каталог прогона, не в dist/), и, для холодного старта,
 // сборка базы до эпика `cab63e5` из `git archive` (не checkout: дерево репозитория не трогается) в каталоге прогона.
 // Зависимости у обеих —
@@ -9,7 +10,7 @@
 // Запуск: обе сборки отдаются странице перехватом запросов (без сервера и порта), холодный старт до кнопки
 // «Создать проект» (окно со списком проектов) по очереди база/после, усечённые средние (`typical`).
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, symlinkSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync } from 'node:fs';
 import { basename, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Browser } from '@playwright/test';
@@ -19,7 +20,7 @@ const ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 /** Откуда брать базу `git archive`: по умолчанию это же дерево; частная копия без .git задаёт репозиторий. */
 const GIT_DIR = process.env.NFR_GIT_DIR ?? ROOT;
 const BEFORE_EPIC = 'cab63e5';
-/** Порог index из scripts/check-index-size.mjs (решение владельца 19.12.2026, SSD-589). */
+/** Порог index вместе с большим файлом перевода из scripts/check-index-size.mjs (решение владельца 19.12.2026, SSD-589). */
 const INDEX_LIMIT_KB = 328.57;
 const STARTUP = 1.03;
 /**
@@ -28,9 +29,34 @@ const STARTUP = 1.03;
  */
 const RUNS = 100;
 
-type Built = { dir: string; entry: string; rawKb: number; gzipKb: number };
+type Built = { dir: string; entry: string; rawKb: number; gzipKb: number; report: string };
 
 const workDir = () => join(test.info().project.outputDir, 'nfr-bundle');
+
+/** Размеры файла сборки `name` из её отчёта. */
+function sizeOf(report: string, name: string): { rawKb: number; gzipKb: number } {
+  const line = report.split('\n').find((l) => l.includes(`/${name} `));
+  const m = line?.match(/([\d,.]+) kB\s*│\s*gzip:\s*([\d,.]+) kB/);
+  if (!m) throw new Error(`в отчёте сборки нет строки ${name}`);
+  return { rawKb: Number(m[1]!.replaceAll(',', '')), gzipKb: Number(m[2]!.replaceAll(',', '')) };
+}
+
+const leaves = (value: unknown): string[] =>
+  typeof value === 'string' ? [value] : Object.values(value as object).flatMap(leaves);
+
+/**
+ * Файлы сборки, кроме входного, в которых лежит весь основной перевод `lang`. Ищутся по строкам, а не по имени (у
+ * переводов контрактов имена такие же) и не по манифесту: им пользуется check:size, а это независимый счёт.
+ */
+function packsOf(b: Built, lang: 'ru' | 'uk'): string[] {
+  const source = readFileSync(join(ROOT, 'src', 'i18n', 'locales', `${lang}.json`), 'utf8');
+  const strings = leaves(JSON.parse(source)).filter((s) => !/["'`\\\n]/.test(s));
+  return readdirSync(join(b.dir, 'assets')).filter((name) => {
+    if (!name.endsWith('.js') || name === b.entry) return false;
+    const code = readFileSync(join(b.dir, 'assets', name), 'utf8');
+    return strings.every((s) => code.includes(s));
+  });
+}
 
 async function build(src: string, out: string): Promise<Built> {
   const stdout = await viteBuild(src, out);
@@ -38,15 +64,7 @@ async function build(src: string, out: string): Promise<Built> {
   const src0 = /<script\b[^>]*\btype="module"[^>]*\bsrc="([^"]+)"/.exec(html)?.[1];
   if (src0 === undefined) throw new Error('в index.html нет <script type="module" src>');
   const entry = basename(src0);
-  const line = stdout.split('\n').find((l) => l.includes(`/${entry} `));
-  const m = line?.match(/([\d,.]+) kB\s*│\s*gzip:\s*([\d,.]+) kB/);
-  if (!m) throw new Error(`в отчёте сборки нет строки ${entry}`);
-  return {
-    dir: out,
-    entry,
-    rawKb: Number(m[1]!.replaceAll(',', '')),
-    gzipKb: Number(m[2]!.replaceAll(',', '')),
-  };
+  return { dir: out, entry, report: stdout, ...sizeOf(stdout, entry) };
 }
 
 const builds = new Map<string, Built>();
@@ -73,12 +91,21 @@ async function built(rev: string): Promise<Built> {
   return b;
 }
 
-test('NFR-07 gzip index ≤ 328,57 КБ (порог check:size)', async () => {
+test('NFR-07 gzip index и большего файла перевода ≤ 328,57 КБ (порог check:size)', async () => {
   test.setTimeout(600_000);
   const script = readFileSync(join(ROOT, 'scripts', 'check-index-size.mjs'), 'utf8');
   expect(Number(/LIMIT_GZIP_KB = ([\d.]+)/.exec(script)?.[1])).toBe(INDEX_LIMIT_KB);
+  // Тот же файл, что и здесь: основной перевод, а не `locales/contracts`.
+  expect(script).toContain('`src/i18n/locales/${lang}.json`');
   const after = await built('tree');
-  expect(after.gzipKb, 'NFR-07: gzip index, КБ').toBeLessThanOrEqual(INDEX_LIMIT_KB);
+  const packs = (['ru', 'uk'] as const).map((lang) => {
+    const files = packsOf(after, lang);
+    expect(files, `отдельный файл перевода ${lang}`).toHaveLength(1);
+    return sizeOf(after.report, files[0]!).gzipKb;
+  });
+  const total = after.gzipKb + Math.max(...packs);
+  console.log(`NFR-07 index ${after.gzipKb} + перевод ${Math.max(...packs)} = ${total.toFixed(2)}`);
+  expect(total, 'NFR-07: gzip index и перевода, КБ').toBeLessThanOrEqual(INDEX_LIMIT_KB);
 });
 
 const TYPES: Record<string, string> = {
