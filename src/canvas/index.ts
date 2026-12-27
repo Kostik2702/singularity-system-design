@@ -20,5 +20,6 @@ export {
 } from './palette-drop';
 export { NODE_WIDTH, SHEET_LAST, SNAP_STEP, snapToGrid } from './metrics';
 export { clampPoint } from './sheet-limit';
+export { useBeyondLimit } from './use-beyond-limit';
 export { keepClear, placeClear, type CornerAt, type SheetRect } from './keep-clear';
 export { useClearPlacement } from './use-clear-placement';

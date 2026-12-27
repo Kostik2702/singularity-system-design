@@ -1,9 +1,9 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createEditorStore, EditorProvider } from '../../../editor';
 import { initI18n } from '../../../i18n';
 import { blankSchema } from '../../../model/fixtures';
-import { FrameAlerts, ProjectBars, SharedFilesProvider } from './frame-alerts';
+import { FrameAlerts, LostSchemaBar, ProjectBars, SharedFilesProvider } from './frame-alerts';
 import type { Notice } from './errors';
 import type { EditorSession, Session } from './use-editor-session';
 
@@ -162,5 +162,86 @@ describe('WarningBar: the screen is gone (SSD-835)', () => {
     expect(active).not.toHaveBeenCalled();
     vi.restoreAllMocks();
     vi.useRealTimers();
+  });
+});
+
+describe('the bar of the sheet limit (SSD-910)', () => {
+  const far = (id: string, x: number) => ({
+    node: { id, type: 'service', name: id },
+    place: { x, y: 0 },
+  });
+  const storeWith = (...items: ReturnType<typeof far>[]) =>
+    createEditorStore(
+      blankSchema({
+        nodes: items.map((item) => item.node),
+        layout: {
+          nodes: Object.fromEntries(items.map((item) => [item.node.id, item.place])),
+          edges: {},
+        },
+      }),
+    );
+  const move = (store: ReturnType<typeof createEditorStore>, id: string, x: number) =>
+    act(() => {
+      store.getState().dispatch({ type: 'moveNodes', moves: [{ id, x, y: 0 }] });
+    });
+  const text = (count: number) => `Nodes and bends beyond the sheet limit: ${count}.`;
+  const bar = () => screen.queryByRole('status');
+  const close = () => fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+
+  it('follows the edits of the store, goes at zero and comes back with undo', () => {
+    const store = storeWith(far('a', 8001), far('b', 9000));
+    render(<ProjectBars store={store} />);
+    expect(bar()!.textContent).toContain(text(2));
+    move(store, 'a', 8000);
+    expect(bar()!.textContent).toContain(text(1));
+    move(store, 'b', 0);
+    expect(bar()).toBeNull();
+    act(() => store.getState().undo());
+    expect(bar()!.textContent).toContain(text(1));
+  });
+
+  it('closed, it stays closed for this store when drawn anew, and is back for a new one', () => {
+    const store = storeWith(far('a', 9000), far('b', 9000));
+    const view = render(<ProjectBars store={store} />);
+    close();
+    expect(bar()).toBeNull();
+    move(store, 'a', 0);
+    expect(bar()).toBeNull();
+    view.unmount();
+    const again = render(<ProjectBars store={store} />);
+    expect(bar()).toBeNull();
+    again.rerender(<ProjectBars store={storeWith(far('a', 9000))} />);
+    expect(bar()!.textContent).toContain(text(1));
+    close();
+    expect(bar()).toBeNull();
+  });
+
+  it('without a schema there is no bar', () => {
+    render(<ProjectBars />);
+    expect(bar()).toBeNull();
+  });
+
+  it('stands after the shared files, above the lost schema, the notice and the failed write', () => {
+    const store = storeWith(far('a', 9000));
+    const session = {
+      store,
+      persistence: { status: 'error', lastError: new Error('x'), subscribe: () => () => {} },
+    } as unknown as Session;
+    const model = { notice: { kind: 'viewFailed' }, report: vi.fn() } as unknown as EditorSession;
+    const view = render(
+      <SharedFilesProvider initial={[{ file: 'schemas/x.json', kept: 'X', removed: ['Y'] }]}>
+        <LostSchemaBar value={<p>lost</p>}>
+          <FrameAlerts model={model} session={session} />
+        </LostSchemaBar>
+      </SharedFilesProvider>,
+    );
+    const texts = [...view.container.querySelectorAll('[role="status"], [role="alert"], p')]
+      .filter((el) => !el.parentElement!.closest('[role="status"], [role="alert"]'))
+      .map((el) => el.textContent);
+    expect(texts).toHaveLength(5);
+    expect(texts[0]).toContain('schemas/x.json');
+    expect(texts[1]).toContain(text(1));
+    expect(texts[2]).toBe('lost');
+    expect(texts[4]).toContain('Could not save the diagram.');
   });
 });

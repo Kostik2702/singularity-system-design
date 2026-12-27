@@ -1,11 +1,14 @@
 import {
   createContext,
   useContext,
+  useReducer,
   useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
+import { useBeyondLimit } from '../../../canvas';
+import type { EditorStore } from '../../../editor';
 import { useTranslation } from '../../../i18n';
 import type { SharedFile } from '../../../storage/projects';
 import { Notice } from '../../../ui/components/notice';
@@ -114,14 +117,36 @@ function SharedFileBars() {
   ));
 }
 
+/** A store lives from one opening of a schema to the next: a bar closed for it stays closed that long (SSD-910). */
+const closedLimitBars = new WeakSet<EditorStore>();
+
+function SheetLimitBar({ store }: { store: EditorStore }) {
+  const { t } = useTranslation();
+  // the number, not the layout: drawn again only when the number changes
+  const count = useBeyondLimit(store);
+  const [, redraw] = useReducer((times: number) => times + 1, 0);
+  if (count === 0 || closedLimitBars.has(store)) return null;
+  return (
+    <WarningBar
+      onDismiss={() => {
+        closedLimitBars.add(store);
+        redraw();
+      }}
+    >
+      {t('editor.screen.alerts.beyondLimit', { count })}
+    </WarningBar>
+  );
+}
+
 /**
  * The bars that stand above every other message, with a schema open or not. A new one is a line here, top to
  * bottom: shared file, links of Note, extra records, sheet limit, lost schema (SSD-835, SSD-186, SSD-198).
  */
-export function ProjectBars() {
+export function ProjectBars({ store }: { store?: EditorStore }) {
   return (
     <>
       <SharedFileBars />
+      {store ? <SheetLimitBar store={store} /> : null}
       {useContext(LostSchemaBar)}
     </>
   );
@@ -150,7 +175,7 @@ export function FrameAlerts({ model, session }: { model: EditorSession; session:
   }
   return (
     <>
-      <ProjectBars />
+      <ProjectBars store={session.store} />
       {notice?.kind === 'contractsAside' || notice?.kind === 'contractsStartedOver' ? (
         <Notice
           view="bar"

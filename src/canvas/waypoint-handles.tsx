@@ -1,4 +1,5 @@
 import { useReactFlow } from '@xyflow/react';
+import { holdBendDrag } from './bend-drag';
 import {
   useEffect,
   useLayoutEffect,
@@ -145,7 +146,9 @@ export function WaypointHandles({ edgeId, waypoints, send, onMoving }: WaypointH
   useEffect(() => {
     const current = drag;
     return () => {
-      if (current.current?.moving) onMoving(false);
+      if (!current.current?.moving) return;
+      holdBendDrag(false);
+      onMoving(false);
     };
   }, [onMoving]);
   useEffect(() => {
@@ -158,7 +161,10 @@ export function WaypointHandles({ edgeId, waypoints, send, onMoving }: WaypointH
   }, []);
 
   const endDrag = () => {
-    if (drag.current?.moving) onMoving(false);
+    if (drag.current?.moving) {
+      holdBendDrag(false);
+      onMoving(false);
+    }
     drag.current = null;
     sheetWatch.current?.end();
   };
@@ -246,6 +252,7 @@ export function WaypointHandles({ edgeId, waypoints, send, onMoving }: WaypointH
     current.y = event.clientY;
     if (!current.moving) {
       current.moving = true;
+      holdBendDrag(true);
       onMoving(true);
     }
     const next = movedWaypoint(current.start, current.index, at(event));

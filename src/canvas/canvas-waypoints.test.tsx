@@ -5,6 +5,7 @@ import { createEditorStore, type EditorStore } from '../editor';
 import { initI18n, setLanguage } from '../i18n';
 import type { SchemaFile } from '../model';
 import { ModelError } from '../model/ops';
+import { bendDragged } from './bend-drag';
 import { sampleSchema } from './fixtures';
 import { SHEET_HEIGHT, SHEET_WIDTH, mountSheet, stubSheetDom } from './fixtures-dom';
 import { HANDLE_SIZE, SNAP_STEP, WAYPOINT_LARGE_STEP, snapToGrid } from './metrics';
@@ -1176,5 +1177,35 @@ describe('bends and the limit of the sheet', () => {
     to({ x: 240, y: 72 });
     expect(bends(store)).toEqual([{ x: 240, y: 72 }]);
     fireEvent.pointerUp(el, { pointerId: 1 });
+  });
+});
+
+// SSD-910: the number of the sheet limit is held while this says so
+describe('Canvas bend handles: a drag that is on is told', () => {
+  const start = () => {
+    const store = mount();
+    select(store, ['e_1']);
+    fireEvent.pointerDown(handleAt(0), {
+      pointerId: 1,
+      button: 0,
+      buttons: 1,
+      ...client(BENDS[0]!),
+    });
+    expect(bendDragged()).toBe(false);
+    fireEvent.pointerMove(handleAt(0), { pointerId: 1, buttons: 1, ...client({ x: 300, y: 300 }) });
+    expect(bendDragged()).toBe(true);
+    return store;
+  };
+
+  it.each([
+    ['the release', () => fireEvent.pointerUp(handleAt(0), { pointerId: 1 })],
+    ['a cancel', () => fireEvent.pointerCancel(handleAt(0), { pointerId: 1 })],
+    ['the handles going away', (store: EditorStore) => select(store, [])],
+    ['undo', (store: EditorStore) => act(() => store.getState().undo())],
+    ['the sheet going away', () => cleanup()],
+  ])('until %s', (_, finish) => {
+    const store = start();
+    finish(store);
+    expect(bendDragged()).toBe(false);
   });
 });

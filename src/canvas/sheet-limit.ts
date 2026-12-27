@@ -3,6 +3,8 @@
  * the sheet's only: the model and the files take any place, and what stands beyond the limit stays
  * there until it is moved.
  */
+import { edgeWaypoints, type SchemaFile } from '../model';
+import { layoutPosition } from './geometry';
 import { SHEET_LAST, SHEET_LIMIT } from './metrics';
 import type { Point } from './point';
 
@@ -11,6 +13,20 @@ const clamp = (value: number) => Math.min(Math.max(value, -SHEET_LAST), SHEET_LA
 
 /** The place for something new: inside the limit on both axes. */
 export const clampPoint = ({ x, y }: Point): Point => ({ x: clamp(x), y: clamp(y) });
+
+/**
+ * How many nodes and bends stand beyond the limit, each counted once. The bends of a loop are not on
+ * the sheet and nothing can move them, so they are left out, as is a layout entry without its object.
+ */
+export function countBeyondLimit(schema: SchemaFile): number {
+  const points = [
+    ...schema.nodes.map((node) => layoutPosition(schema, node.id)),
+    ...schema.edges.flatMap((edge) =>
+      edge.from.node === edge.to.node ? [] : edgeWaypoints(schema, edge.id),
+    ),
+  ];
+  return points.filter(({ x, y }) => beyond(x) || beyond(y)).length;
+}
 
 /** One object of a move: where it was when the move began, and where the pointer or the key asks it to go. */
 export interface Move {

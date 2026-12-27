@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SHEET_LAST, SHEET_LIMIT, SNAP_STEP } from './metrics';
-import { clampPoint, limitedMoves } from './sheet-limit';
+import { abcSchema, blankSchema } from '../model/fixtures';
+import { clampPoint, countBeyondLimit, limitedMoves } from './sheet-limit';
 
 const move = (fx: number, fy: number, tx: number, ty: number) => ({
   from: { x: fx, y: fy },
@@ -80,5 +81,52 @@ describe('limitedMoves', () => {
       { x: 7200, y: 0 },
       { x: -600, y: 120 },
     ]);
+  });
+});
+
+describe('countBeyondLimit', () => {
+  const at = (x: number, y: number) =>
+    blankSchema({
+      nodes: [{ id: 'a', type: 'service', name: 'A' }],
+      layout: { nodes: { a: { x, y } }, edges: {} },
+    });
+
+  it.each([
+    [8000, 8000, 0],
+    [-8000, -8000, 0],
+    [8001, 0, 1],
+    [-8001, 0, 1],
+    [0, 8001, 1],
+    [0, -8001, 1],
+    [9000, -9000, 1],
+  ])('a node at %i, %i counts %i', (x, y, count) => {
+    expect(countBeyondLimit(at(x, y))).toBe(count);
+  });
+
+  it('an empty schema and a node without a place count nothing', () => {
+    expect(countBeyondLimit(blankSchema())).toBe(0);
+    expect(countBeyondLimit(blankSchema({ nodes: [{ id: 'a', type: 'db', name: 'A' }] }))).toBe(0);
+  });
+
+  it('counts nodes and bends together, each once', () => {
+    const schema = abcSchema();
+    schema.layout.nodes.a = { x: 9000, y: 9000 };
+    schema.layout.edges.e2 = {
+      waypoints: [
+        { x: 15000, y: 300 },
+        { x: 8000, y: -8000 },
+        { x: 0, y: -12000 },
+      ],
+    };
+    expect(countBeyondLimit(schema)).toBe(3);
+  });
+
+  it('leaves out the bends of a loop and of a layout entry without an edge', () => {
+    const schema = abcSchema();
+    schema.edges.push({ id: 'loop', type: 'http', from: { node: 'a' }, to: { node: 'a' } });
+    schema.layout.edges.loop = { waypoints: [{ x: 20000, y: 0 }] };
+    schema.layout.edges.gone = { waypoints: [{ x: 20000, y: 0 }] };
+    schema.layout.nodes.gone = { x: 20000, y: 0 };
+    expect(countBeyondLimit(schema)).toBe(0);
   });
 });
