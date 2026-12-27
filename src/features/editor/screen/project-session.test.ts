@@ -2602,3 +2602,97 @@ describe('the first schema is held by a name field or a question (SSD-870)', () 
     expect(opened(session).schemaId).toBe(ids[0]);
   });
 });
+
+// SSD-903: the notice "unsaved" lives only while the open schema has unsaved changes.
+describe('the unsaved notice once nothing is unsaved', () => {
+  /** An edit, the way out with "save", and the write refused: the notice is shown. */
+  async function refused(open: 0 | 1 = 0) {
+    const ctx = await setup();
+    const { storage, session, ids } = ctx;
+    if (open === 1) {
+      session.select(ids[1]!);
+      await settleAll();
+    }
+    edit(session, 'Edited');
+    const fail = vi.spyOn(storage, 'writeText').mockRejectedValue(new Error('disk full'));
+    session.leave();
+    session.answerLeave('save');
+    await settleAll();
+    expect(state(session).notice).toEqual({ kind: 'unsaved' });
+    return { ...ctx, repair: () => fail.mockRestore() };
+  }
+
+  it('a save by the button takes it down, a later edit does not bring it back', async () => {
+    const { session, repair } = await refused();
+    repair();
+
+    await session.unsavedWork.save();
+
+    expect(state(session).notice).toBeNull();
+    edit(session, 'Again');
+    expect(state(session).notice).toBeNull();
+  });
+
+  it('a save that is refused again leaves it', async () => {
+    const { session } = await refused();
+
+    await session.unsavedWork.save();
+
+    expect(state(session).notice).toEqual({ kind: 'unsaved' });
+  });
+
+  it('only the stamp of project.json refused: an undo leaves it, the changes are not written', async () => {
+    const { storage, session } = await setup();
+    edit(session, 'Edited');
+    storage.failOn('writeText', (path) => path.endsWith('/project.json'), Infinity);
+    session.leave();
+    session.answerLeave('save');
+    await settleAll();
+
+    opened(session).store.getState().undo();
+
+    expect(opened(session).persistence.status).toBe('error');
+    expect(state(session).notice).toEqual({ kind: 'unsaved' });
+  });
+
+  it('the edit undone down to what is written takes it down, with no write', async () => {
+    const { storage, session } = await refused();
+    const before = storage.log.length;
+
+    opened(session).store.getState().undo();
+
+    expect(state(session).notice).toBeNull();
+    expect(storage.log.length).toBe(before);
+  });
+
+  it('autosave switched on takes it down once the changes are written', async () => {
+    const { session, onLeave, repair } = await refused();
+    repair();
+    session.setCallbacks({ getAutosave: () => true, onLeave });
+
+    await opened(session).persistence.flush();
+
+    expect(state(session).notice).toBeNull();
+  });
+
+  it('the second schema opened is followed too', async () => {
+    const { session, ids, repair } = await refused(1);
+    expect(opened(session).schemaId).toBe(ids[1]);
+    repair();
+
+    await opened(session).persistence.save();
+
+    expect(state(session).notice).toBeNull();
+  });
+
+  it('another notice that took its place stays', async () => {
+    const { session, repair } = await refused();
+    session.report({ kind: 'settings' });
+    repair();
+
+    await session.unsavedWork.save();
+
+    expect(opened(session).persistence.hasUnsavedChanges()).toBe(false);
+    expect(state(session).notice).toEqual({ kind: 'settings' });
+  });
+});

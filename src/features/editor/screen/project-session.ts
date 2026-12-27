@@ -464,6 +464,13 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
       saveContracts: parts.write,
       getAutosave: () => !discarded.has(key) && callbacks.getAutosave(),
     });
+    // The notice "unsaved" holds only while something is unsaved (SSD-903). The state is followed, not the end of a
+    // write: an undo down to what is written writes nothing. `dispose` of the persistence drops the listener.
+    persistence.subscribe(() => {
+      if (persistence.status === 'saved' && state.notice?.kind === 'unsaved') {
+        setState({ notice: null });
+      }
+    });
     const { contracts } = parts;
     return { key, schemaId: schema.id, store, persistence, contracts, trackReversal };
   };
