@@ -567,6 +567,51 @@ test.describe('S-27: нажатие, что вызвало окно, его не
     });
 });
 
+// SSD-921, S-5: своей защиты от повтора у окна нет, его держит правило экрана проекта. Enter сам вызывает сохранение;
+// пробел нажимает кнопку на отпускании, поэтому окно под ним приносит автосохранение.
+test.describe('SSD-921: окно, появившееся под зажатой клавишей, ею не отвечается', () => {
+  for (const key of ['Enter', ' '] as const)
+    test(key === ' ' ? 'пробел' : key, async ({ page }) => {
+      const paths = await start(page, key === ' ');
+      await takeOut(page, paths);
+      await nudge(page);
+      await saveButton(page).focus();
+      await page.keyboard.down(key);
+      const repeat = async () => {
+        await page.keyboard.down(key);
+        await page.evaluate(() => new Promise((done) => setTimeout(done, 33)));
+      };
+      for (let i = 0; i < 300 && (await apart(page).count()) === 0; i += 1) await repeat();
+      await expect(button(page, 'Keep')).toBeFocused();
+      // контроль: повторы и отпускание получает кнопка окна
+      await page.evaluate(() => {
+        const got = { repeats: 0, ups: 0 };
+        Object.assign(window, { __GOT__: got });
+        const keep = document.activeElement;
+        window.addEventListener(
+          'keydown',
+          (e) => e.repeat && e.target === keep && got.repeats++,
+          true,
+        );
+        window.addEventListener('keyup', (e) => e.target === keep && got.ups++, true);
+      });
+      for (let i = 0; i < 6; i += 1) await repeat();
+      await page.keyboard.up(key);
+      expect(await page.evaluate(() => (window as unknown as { __GOT__: object }).__GOT__)).toEqual(
+        { repeats: 6, ups: 1 },
+      );
+      await page.evaluate(() => new Promise((done) => setTimeout(done, 500)));
+      await expect(apart(page)).toHaveCount(1);
+      await expect(schemaItem(page, FIRST_SCHEMA)).toHaveCount(1);
+      expect(await live(page, paths.sPath)).toBe(true);
+      expect(await entries(page, paths)).toHaveLength(2);
+      await page.keyboard.press('Enter');
+      await expect(apart(page)).toHaveCount(0);
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await expect(schemaItem(page, FIRST_SCHEMA)).toHaveCount(1);
+    });
+});
+
 test('S-28: «Удалить схему» спрашивает и удаляет именно её, одноимённая цела', async ({ page }) => {
   const paths = await start(page);
   const row = schemaItem(page, OTHER);

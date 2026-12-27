@@ -6,7 +6,7 @@ import {
   type ProjectError,
   type SharedFile,
 } from '../../../storage/projects';
-import { projectErrorText, useAppContext } from '../../app-context';
+import { projectErrorText, useAppContext, useHeldKeyGuard } from '../../app-context';
 import { TopBar } from '../top-bar';
 import { AlertBar } from './alert-bar';
 import { EditorLayout } from './editor-layout';
@@ -35,6 +35,8 @@ export function EditorScreen({ dir, onBack }: EditorScreenProps) {
   const { t } = useTranslation();
   const { storage, openSettings } = useAppContext();
   const [read, setRead] = useState<ProjectRead>({ status: 'loading' });
+  // the whole screen, its windows and lists: a held key acts only where it was pressed
+  useHeldKeyGuard();
 
   useEffect(() => {
     let cancelled = false;

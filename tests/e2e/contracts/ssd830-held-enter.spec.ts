@@ -467,7 +467,7 @@ test('после ухода из вида слушателей клавиш на
   await button(page, 'Back to schema').first().focus();
   await page.keyboard.down('Enter');
   await expect(tid(page, 'contracts-entry')).toBeFocused();
-  expect(await listeners()).toBe(before + 2); // клавиша ещё зажата: нажатие и отпускание
+  expect(await listeners()).toBe(before); // клавиша зажата, но правило держит и экран проекта: лишних нет (SSD-921)
   await page.keyboard.up('Enter');
   expect(await listeners()).toBe(before);
 });

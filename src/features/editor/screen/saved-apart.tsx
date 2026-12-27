@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { isOverlayOpen } from '../../../canvas';
 import { useTranslation } from '../../../i18n';
 import type { Project } from '../../../storage/projects';
@@ -33,11 +33,6 @@ function hindered(model: EditorSession, id: string): boolean {
     isOverlayOpen()
   );
 }
-
-/** A held key or the second click of a double one does not answer the window (FR-17). */
-const ignoreRepeat = (event: KeyboardEvent) => {
-  if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault();
-};
 
 interface Shown {
   id: string;
@@ -159,16 +154,13 @@ export function SavedApartWindow({
             {shown?.lacks ? ` ${t('editor.screen.savedApart.noContracts')}` : null}
           </>
         }
+        // the second click of a double one does not answer the window (FR-17)
         actions={
           <>
-            <Button onKeyDown={ignoreRepeat} onClick={(event) => event.detail < 2 && keep()}>
+            <Button onClick={(event) => event.detail < 2 && keep()}>
               {t('editor.screen.savedApart.keep')}
             </Button>
-            <Button
-              variant="danger"
-              onKeyDown={ignoreRepeat}
-              onClick={(event) => event.detail < 2 && askDelete()}
-            >
+            <Button variant="danger" onClick={(event) => event.detail < 2 && askDelete()}>
               {t('editor.left.deleteDiagram')}
             </Button>
           </>

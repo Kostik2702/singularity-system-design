@@ -184,3 +184,23 @@ describe('Switch', () => {
     },
   );
 });
+
+describe('Switch under a held Enter (SSD-921)', () => {
+  it.each([5, 6])('toggles once, whatever the number of repeats (%i)', async (presses) => {
+    const onChange = vi.fn();
+    render(<Controlled onChange={onChange} />);
+    screen.getByRole('switch').focus();
+    await userEvent.setup().keyboard(`{Enter>${presses}/}`);
+    expect(onChange.mock.calls).toEqual([[true]]);
+  });
+
+  it('a new press toggles again and the handler of the caller sees every keydown', async () => {
+    const onChange = vi.fn();
+    const onKeyDown = vi.fn();
+    render(<Switch aria-label="Snap" onCheckedChange={onChange} onKeyDown={onKeyDown} />);
+    screen.getByRole('switch').focus();
+    await userEvent.setup().keyboard('{Enter>3/}{Enter}');
+    expect(onChange).toHaveBeenCalledTimes(2);
+    expect(onKeyDown).toHaveBeenCalledTimes(4);
+  });
+});
