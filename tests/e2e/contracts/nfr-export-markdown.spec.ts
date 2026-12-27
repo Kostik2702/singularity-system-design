@@ -180,20 +180,21 @@ test('NFR-08 экспорт схемы без контрактов (PERF500) ≤
   const now = await openBuild(browser, await dist('tree'));
   const machine = await calibrateClean(old.page, old.cdp, { label: 'NFR-08-010' });
   await now.cdp.send('Emulation.setCPUThrottlingRate', { rate: machine.applied });
-  const series = async () => {
+  // 18 пар и вторая серия 27; после двух серий — медиана отношений соседних замеров. Перевыборка 28 серий GitHub
+  // (SSD-894): ложное красное 0,011 % на прогон (было 0,63 % при 9+9), +6 мс красные в 82 % прогонов (было 80 %).
+  const series = async (pairs: number) => {
     const a: number[] = [];
     const b: number[] = [];
     await exportOnce(old.page, old.cdp, 'Current diagram');
     await exportOnce(now.page, now.cdp, 'Current diagram');
-    // 9 замеров на сборку: время квантовано (~110 / ~125 мс), шаг больше допуска 5 %; медиана из 5 переключалась
-    // между уровнями (серия 3 SSD-610: 117 > 116,03)
-    for (let k = 0; k < 9; k++) {
+    // не меньше 9 замеров на сборку: медиана из 5 переключалась между уровнями времени (серия 3 SSD-610)
+    for (let k = 0; k < pairs; k++) {
       a.push(await exportOnce(old.page, old.cdp, 'Current diagram'));
       b.push(await exportOnce(now.page, now.cdp, 'Current diagram'));
     }
     return { a, b };
   };
-  const first = await series();
+  const first = await series(18);
   console.log(
     `NFR-08 vs-0.1.0 series=1 v010=[${first.a.join(', ')}] now=[${first.b.join(', ')}] median ${median(first.a)} / ${median(first.b)}`,
   );
@@ -203,13 +204,12 @@ test('NFR-08 экспорт схемы без контрактов (PERF500) ≤
     );
     return;
   }
-  const second = await series();
+  const second = await series(27);
   const a = [...first.a, ...second.a];
   const b = [...first.b, ...second.b];
+  const ratio = pooledMedian(b.map((t, k) => t / a[k]!));
   console.log(
-    `NFR-08 vs-0.1.0 series=2 v010=[${second.a.join(', ')}] now=[${second.b.join(', ')}] pooled ${pooledMedian(a)} / ${pooledMedian(b)}`,
+    `NFR-08 vs-0.1.0 series=2 v010=[${second.a.join(', ')}] now=[${second.b.join(', ')}] pair-ratio ${ratio.toFixed(3)}`,
   );
-  expect(pooledMedian(b), 'NFR-08: экспорт без контрактов к 0.1.0, две серии').toBeLessThanOrEqual(
-    VS_010 * pooledMedian(a),
-  );
+  expect(ratio, 'NFR-08: экспорт без контрактов к 0.1.0, две серии').toBeLessThanOrEqual(VS_010);
 });
