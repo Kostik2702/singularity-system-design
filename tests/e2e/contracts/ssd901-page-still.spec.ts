@@ -227,15 +227,14 @@ test('S-4 клавиши прокрутки двигают вид, за его �
 test('S-5 строка действий прижата к верху прокрученного вида', async ({ page }) => {
   await openEdit(page, WIDE);
   const back = page.getByRole('button', { name: /^Back to / });
-  // Строка липнет к верху содержимого вида: его край плюс поле вида.
+  // SSD-911: строка липнет к самому краю области, её поле над строкой не остаётся.
   const gap = () =>
     back.evaluate((el) => {
       let bar: Element = el;
       while (getComputedStyle(bar).position !== 'sticky') bar = bar.parentElement!;
       let area = bar.parentElement!;
       while (!/auto|scroll/.test(getComputedStyle(area).overflowY)) area = area.parentElement!;
-      const edge = area.getBoundingClientRect().top + parseFloat(getComputedStyle(area).paddingTop);
-      return bar.getBoundingClientRect().top - edge;
+      return bar.getBoundingClientRect().top - area.getBoundingClientRect().top;
     });
   await wheelDown(page, view(page), 2);
   await expect.poll(async () => (await placeOf(view(page))).area.top).toBeGreaterThan(1000);

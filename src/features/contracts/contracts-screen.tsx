@@ -559,7 +559,7 @@ function LoadedScreen({
 
   const content = (
     // relative: скрытые подписи sr-only отсчитываются от этой области, иначе они прокручивают всю страницу.
-    <div ref={rootRef} className="relative min-h-0 flex-1 overflow-auto bg-canvas p-5">
+    <div ref={rootRef} className="relative min-h-0 flex-1 overflow-auto scroll-pt-12 bg-canvas p-5">
       <div
         data-testid="contracts-view"
         data-level={level}
@@ -675,7 +675,7 @@ function ActionRow({
   return (
     <div
       data-actions
-      className="sticky top-0 z-10 -mx-4 -mt-4 flex items-center gap-2 rounded-t-lg border-b border-border bg-panel px-4 py-2"
+      className="sticky -top-5 z-10 -mx-4 -mt-4 flex items-center gap-2 rounded-t-lg border-b border-border bg-panel px-4 py-2"
     >
       <Button variant="quiet" data-focus="back" onClick={onBack}>
         <Icon name="arrow-left" size="sm" />

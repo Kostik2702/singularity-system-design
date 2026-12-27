@@ -586,6 +586,7 @@ const RequiredCell = memoByValue(function RequiredCell({
     <Switch
       size="sm"
       aria-label={commands.t('field.required')}
+      className="my-2 align-top"
       checked={required}
       onCheckedChange={(on) => commands.set(cellPath(path, at, 'required'), on ? true : undefined)}
     />
@@ -624,7 +625,7 @@ const ActionsCell = memoByValue(function ActionsCell({
 }: CellProps & { name: string; index: number; total: number }) {
   const { t } = commands;
   return (
-    <div className="flex items-center gap-0.5">
+    <div className="flex h-8 items-center gap-0.5">
       <MoveButtons
         index={index}
         total={total}
