@@ -249,6 +249,8 @@ async function run(
    */
   let bare: { from: number; schema: number; contracts: number } | null = null;
   let left: { there: string; doc: string } | null = null;
+  /** The clock at the start of every step. */
+  const starts: number[] = [];
   const saveAsked = () => {
     const { schemaDirty, contractsDirty, schemaRev, contractsRev } = s.editor();
     const idle = s.open().persistence.underWay() === null;
@@ -471,6 +473,20 @@ async function run(
         return 'saved, the contracts on the disk are others';
       note(back > outside ? 'saved, X came back' : 'saved');
     }
+    // SSD-931: with X in the project "saved" means that the contracts of the window lie beside it. Another file there is
+    // of a program that put it after all this window did with that file and after the record of X came back, or right
+    // after the window wrote it in the same action (the gap before the write of project.json, Р-23)
+    if (doc !== null && flat(json(files.get(C))) !== flat(doc)) {
+      const ours = st.events.filter((e) => e.who === 'window' && e.path === C && !e.failed);
+      const wrote = ours.findLast((e) => e.op === 'writeText')?.at ?? 0;
+      const raced =
+        put?.who === 'outside' &&
+        put.at > wrote &&
+        wrote > 0 &&
+        !starts.some((at) => at >= wrote && at < put.at);
+      if (!raced && (put?.at ?? 0) < Math.max(back, last(ours)?.at ?? 0))
+        return 'saved, the contracts of the window are not beside X';
+    } else if (doc !== null) note('saved, the contracts lie beside X');
     return null;
   };
   /** Rule (b): after "Don't save" the disk has no half of a reversal that this window wrote. */
@@ -514,6 +530,7 @@ async function run(
   for (const [i, step] of steps.entries()) {
     const label = `step ${i} (${step.kind})`;
     st.arm([], []);
+    starts.push(st.now());
     if (step.between !== undefined) await st.outside(() => act(step.between!));
     const from = st.events.length;
     const doc = docOf(s);
@@ -684,6 +701,9 @@ async function run(
       return half === null ? null : `${label}: ${half}`;
     }
     note(s.status());
+    const { contractsDirty } = s.editor();
+    if (docOf(s) !== null && !contractsDirty && !s.open().persistence.contractsSettled())
+      note('unedited contracts wait');
     if (s.status() === 'saved') {
       const why = await judgeSaved(docOf(s));
       bare = null;
@@ -760,6 +780,8 @@ const REACHED: readonly (readonly [string, number, 'rare'?])[] = [
   ['X removed here', 20],
   ['to the end', 20],
   ['saved, what lay there stays', 5],
+  ['saved, the contracts lie beside X', 200],
+  ['unedited contracts wait', 1],
 ];
 it.each([false, true])(
   `${RUNS} random runs keep every rule, the user acts meanwhile: %s`,

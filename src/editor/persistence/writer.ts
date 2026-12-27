@@ -45,6 +45,11 @@ export interface PartsWriter extends Writer {
    * this call the writes only add what the disk lacks: `onlyGone`, and `keep` beside a schema file left as it lay (SSD-835, FR-20, G-53).
    */
   demand(): void;
+  /**
+   * The disk lacks the loaded contracts: they stay unsaved until a write of them passes, also after an undo. A write
+   * that finds no edit of theirs, and every repeat of it, is one of unedited contracts (SSD-931).
+   */
+  holdContracts(): void;
   /** Some part is unsaved: dirty in the store, or stale on disk. A contracts document that is not `ready` is not a part. */
   readonly unsaved: boolean;
   /** No unsaved changes of the contracts and no write of them is running. */
@@ -84,6 +89,8 @@ export function createWriter({ store, saveSchema, saveContracts }: WriterOptions
   let contractsWriting = false;
   /** The revision of the contracts that had nothing unsaved when the record of the schema came back (FR-3). */
   let untouchedRev: number | null = null;
+  /** `holdContracts`, until a write of the contracts passes. */
+  let held = false;
   /** The last write of the schema asked for the contracts to go beside it (`bringContracts`). */
   let brought = false;
   let inFlight: Promise<boolean> | null = null;
@@ -106,7 +113,8 @@ export function createWriter({ store, saveSchema, saveContracts }: WriterOptions
     if (state.contracts.kind !== 'ready') return;
     brought = true;
     if (!contractsUnsaved()) untouchedRev = state.contractsRev;
-    if (mark !== undefined) state.markLinkedWritten?.('contracts', mark, true);
+    // held ones are unsaved already, and `recordFailed` would make them read as edited after an undo (G-8)
+    if (mark !== undefined) state.markLinkedWritten?.('contracts', mark, !held);
   };
 
   /** Writes the schema; the part is saved when its revision did not change during the write (К-08). */
@@ -160,6 +168,7 @@ export function createWriter({ store, saveSchema, saveContracts }: WriterOptions
     const mark = before.linkedMark?.();
     const bare = unedited(before);
     const keep = bare && demanded?.sheetKept === true;
+    if (held && !before.contractsDirty) untouchedRev = rev;
     const untouched = untouchedRev === rev;
     let answer: unknown;
     contractsWriting = true;
@@ -184,6 +193,7 @@ export function createWriter({ store, saveSchema, saveContracts }: WriterOptions
       contractsWriting = false;
     }
     untouchedRev = null;
+    held = false;
     const after = store.getState();
     // G-26: written beside a schema that has no record. Set before anything is marked: nothing may look saved between
     if (says(answer, 'schemaLost') && after.schemaEpoch === epoch) staleSchema = true;
@@ -282,6 +292,10 @@ export function createWriter({ store, saveSchema, saveContracts }: WriterOptions
       demanded = { schema: schemaRev, contracts: contractsRev };
       staleSchema = true;
     },
+    holdContracts: () => {
+      staleContracts = true;
+      held = true;
+    },
     forgetStale: (part) => {
       if (part !== 'contracts') {
         staleSchema = false;
@@ -290,6 +304,7 @@ export function createWriter({ store, saveSchema, saveContracts }: WriterOptions
       if (part !== 'schema') {
         staleContracts = false;
         untouchedRev = null;
+        held = false;
       }
     },
     clearError: () => {

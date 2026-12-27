@@ -79,8 +79,8 @@ export interface Persistence {
   /**
    * Another action wrote `project.json` and brought the record of the schema back: the loaded contracts go beside it
    * at once, by a cycle of their own that neither autosave off nor `hold` stops and that writes no sheet (FR-25,
-   * G-41, K-9). Unsaved edits of the contracts wait for their save. False: the contracts are still not written, or
-   * the schema waits for a write. Never rejects.
+   * G-41, K-9). Unsaved edits of the contracts wait for their save and stay unsaved until it, also after an undo
+   * (SSD-931). False: the contracts are still not written, or the schema waits for a write. Never rejects.
    */
   bringContracts(): Promise<boolean>;
   /** Calls `listener` after every change of `status` or `lastError`. Returns the unsubscribe function. */
@@ -237,7 +237,11 @@ export function createPersistence(options: PersistenceOptions): Persistence {
     bringContracts: async () => {
       while (writer.inFlight !== null) await writer.inFlight;
       const loaded = store.getState().contracts.kind === 'ready';
-      if (scheduler.disposed || !loaded || !writer.contractsSettled) return true;
+      if (scheduler.disposed || !loaded) return true;
+      if (!writer.contractsSettled) {
+        writer.holdContracts();
+        return true;
+      }
       scheduler.writeContracts();
       // with the cycle the autosave may have asked for meanwhile
       await idle();
