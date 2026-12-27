@@ -120,4 +120,11 @@ describe('SegmentedControl', () => {
     await userEvent.click(screen.getByRole('radio', { name: 'Beta' }));
     expect(picked).toEqual(['b']);
   });
+
+  it('в покое рамка цвета элементов ввода', () => {
+    render(<Controlled />);
+    const classes = screen.getByRole('radiogroup').className.split(' ');
+    expect(classes).toContain('border-control');
+    expect(classes).not.toContain('border-border');
+  });
 });

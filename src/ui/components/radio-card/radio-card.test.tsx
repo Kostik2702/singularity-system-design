@@ -130,4 +130,11 @@ describe('RadioCard', () => {
     await userEvent.click(screen.getByRole('radio', { name: 'SVG' }));
     expect(picked).toEqual(['svg']);
   });
+
+  it('в покое рамка цвета элементов ввода', () => {
+    render(<RadioCard aria-label="Format" options={options} />);
+    const classes = screen.getAllByRole('radio')[0]!.className.split(' ');
+    expect(classes).toContain('border-control');
+    expect(classes).not.toContain('border-border');
+  });
 });

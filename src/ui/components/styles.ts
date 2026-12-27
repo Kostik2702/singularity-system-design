@@ -7,7 +7,7 @@ export const focusRing =
 
 /** Общие классы текстового поля (Input, Textarea); высота и отступы задаёт сам компонент. */
 export const fieldClass =
-  'rounded-md border border-border bg-field px-2 text-body text-text outline-accent outline-offset-1 placeholder:text-faint enabled:hover:border-edge focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-50 data-preview-hover:border-edge data-preview-focus:outline-2';
+  'rounded-md border border-control bg-field px-2 text-body text-text outline-accent outline-offset-1 placeholder:text-faint enabled:hover:border-edge focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-50 data-preview-hover:border-edge data-preview-focus:outline-2';
 
 /** Сетка «подпись 160px + поле»; выравнивание по вертикали (items-*) добавляет вызывающий. */
 export const labelledRowClass = 'grid grid-cols-[--spacing(40)_minmax(0,1fr)] gap-x-4';

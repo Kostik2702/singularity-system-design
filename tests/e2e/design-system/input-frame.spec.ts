@@ -1,0 +1,361 @@
+// SSD-811: рамка элементов ввода в приложении, в обеих темах. Сценарии S-1…S-6 тикета, каждая строка Examples - свой тест.
+// Ожидания: порог 3:1 из AC-1 (расчёт WCAG по вычисленным цветам и настоящему фону под элементом), прежние цвета
+// линий - значения токенов до правки (OLD), размеры и места - запись на ea23468, числа выключателя - из S-5.
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { tid } from '../editor/support';
+import {
+  CONTROLS,
+  OLD,
+  contrast,
+  inputBoxes,
+  lookOf,
+  openGalleryAt,
+  openPlace,
+  turnOff,
+  type Place,
+  type Rgb,
+} from './input-frame-support';
+import { THEMES, item } from './support';
+
+test.use({ locale: 'en-US' });
+
+type Name = keyof typeof CONTROLS;
+const SWITCHES: readonly Name[] = ['required', 'autosave'];
+
+/** Открывает экран элемента; выключатель переводит в выключенное положение, мышь убирает в угол. */
+async function rest(page: Page, name: Name, theme: 'dark' | 'light'): Promise<Locator> {
+  const { place, at } = CONTROLS[name];
+  await openPlace(page, place, theme);
+  const el = at(page);
+  await expect(el).toHaveCount(1);
+  await expect(el).toBeEnabled();
+  if (SWITCHES.includes(name)) await turnOff(page, el);
+  return el;
+}
+
+test('контроль расчёта: контраст известных пар', () => {
+  expect(contrast([0, 0, 0], [255, 255, 255])).toBeCloseTo(21, 5);
+  // #767676 на белом - известная граница 4,54
+  expect(contrast([0x76, 0x76, 0x76], [255, 255, 255])).toBeCloseTo(4.54, 2);
+});
+
+const S1: [title: string, name: Name][] = [
+  ['правка контракта, однострочное поле', 'input'],
+  ['правка контракта, многострочное поле', 'textarea'],
+  ['правка контракта, закрытый список', 'select'],
+  ['правка контракта, выключенный «Обяз.»', 'required'],
+  ['строка состояния, выключенный выключатель', 'autosave'],
+  ['настройки, переключатель из сегментов', 'segmented'],
+  ['экспорт, невыбранная карточка', 'card'],
+  ['список схем, поле переименования', 'rename'],
+];
+const S2: [title: string, place: Place, at: (p: Page) => Locator][] = [
+  ['обычная кнопка', 'export', (p) => tid(p, 'export-choose-folder')],
+  ['строка палитры', 'edge', (p) => tid(p, 'palette-item').first()],
+  ['кнопка узла в панели связи', 'edge', (p) => tid(p, 'inspector-from')],
+  ['таблица полей', 'edit', (p) => p.getByRole('region', { name: 'Request body', exact: true })],
+  [
+    'карточка ответа в правке',
+    'edit',
+    (p) => p.getByRole('group', { name: 'Response 1', exact: true }),
+  ],
+  [
+    'карточка ответа в чтении',
+    'read',
+    (p) => p.getByRole('article').getByText('Token issued', { exact: true }).locator('xpath=../..'),
+  ],
+  ['окно настроек', 'settings', (p) => p.getByRole('dialog')],
+  [
+    'метка «Тип содержимого»',
+    'read',
+    (p) => p.getByRole('article').getByText('application/json', { exact: true }),
+  ],
+];
+const S3: [title: string, name: Name][] = [
+  ['однострочное поле', 'input'],
+  ['многострочное поле', 'textarea'],
+  ['закрытый список', 'select'],
+  ['выключенный выключатель', 'required'],
+  ['невыбранная карточка', 'card'],
+];
+
+test('цвет рамки: согласованные значения в каждой теме (G-3)', async ({ page }) => {
+  for (const [theme, rgb] of [
+    ['dark', [0x6e, 0x7a, 0x8e]],
+    ['light', [0x7f, 0x8b, 0xa1]],
+  ] as const) {
+    await openGalleryAt(page, theme);
+    const look = await lookOf(item(page, 'Input / normal').getByRole('textbox'));
+    expect(look.frame, theme).toEqual(rgb);
+  }
+});
+
+for (const theme of THEMES) {
+  const old = OLD[theme];
+
+  test.describe(`тема ${theme}`, () => {
+    for (const [title, name] of S1) {
+      test(`S-1 ${title}: рамка не меньше 3:1`, async ({ page }) => {
+        const look = await lookOf(await rest(page, name, theme));
+        expect(look.opacity).toBe(1);
+        expect(look.frame, 'рамка есть').not.toBeNull();
+        expect(contrast(look.frame!, look.under), 'к фону под ним').toBeGreaterThanOrEqual(3);
+        // у выключателя считается только фон под ним (G-5)
+        if (!SWITCHES.includes(name))
+          expect(contrast(look.frame!, look.own), 'к своему фону').toBeGreaterThanOrEqual(3);
+      });
+    }
+
+    for (const [title, place, at] of S2) {
+      test(`S-2 ${title}: линия прежняя`, async ({ page }) => {
+        await openPlace(page, place, theme);
+        await expect(at(page)).toHaveCount(1);
+        const look = await lookOf(at(page));
+        expect([look.kind, look.frame]).toEqual(['border', old.border]);
+      });
+    }
+
+    test('S-2 линия между строками таблицы полей прежняя', async ({ page }) => {
+      await openPlace(page, 'edit', theme);
+      const row = page
+        .getByRole('region', { name: 'Request body', exact: true })
+        .locator('tbody tr')
+        .first();
+      const line = await row.evaluate((e) => {
+        const s = getComputedStyle(e);
+        return `${s.borderBottomWidth} ${s.borderBottomStyle} ${s.borderBottomColor}`;
+      });
+      expect(line).toBe(`1px solid rgb(${old.border.join(', ')})`);
+    });
+
+    test('S-2 раскрытый перечень списка: линия прежняя', async ({ page }) => {
+      await openPlace(page, 'settings', theme);
+      await tid(page, 'settings-language').click();
+      const look = await lookOf(page.getByRole('listbox'));
+      expect([look.kind, look.frame]).toEqual(['border', old.border]);
+    });
+
+    for (const [title, name] of S3) {
+      test(`S-3 ${title}: под мышью рамка заметнее`, async ({ page }) => {
+        const el = await rest(page, name, theme);
+        const before = await lookOf(el);
+        await el.hover();
+        await expect.poll(async () => (await lookOf(el)).frame).toEqual(old.edge);
+        const after = await lookOf(el);
+        expect(contrast(after.frame!, after.under)).toBeGreaterThan(
+          before.frame ? contrast(before.frame, before.under) : 1,
+        );
+      });
+    }
+
+    test('S-3 переключатель из сегментов: рамка на мышь не отвечает (G-7)', async ({ page }) => {
+      const el = await rest(page, 'segmented', theme);
+      const before = await lookOf(el);
+      const other = el.getByRole('radio', { checked: false }).first();
+      const text = (await lookOf(other)).color;
+      await other.hover();
+      await expect.poll(async () => (await lookOf(other)).color).not.toEqual(text);
+      expect((await lookOf(el)).frame).toEqual(before.frame);
+    });
+
+    test('S-4 поле в фокусе с клавиатуры: контур прежний', async ({ page }) => {
+      const el = await rest(page, 'input', theme);
+      const outline = () =>
+        el.evaluate((e) => {
+          const s = getComputedStyle(e);
+          return `${s.outlineStyle} ${s.outlineWidth} ${s.outlineOffset} ${s.outlineColor}`;
+        });
+      expect(await outline()).toMatch(/^none /);
+      await tid(page, 'contract-editor')
+        .getByRole('textbox', { name: 'Path', exact: true })
+        .click();
+      await page.keyboard.press('Tab');
+      await expect(el).toBeFocused();
+      const expected = `solid 2px 1px rgb(${old.accent.join(', ')})`;
+      expect(await outline()).toBe(expected);
+      await el.hover();
+      await expect.poll(async () => (await lookOf(el)).frame).toEqual(old.edge);
+      expect(await outline()).toBe(expected);
+    });
+
+    test('S-4 выбранная карточка: рамка прежняя', async ({ page }) => {
+      await openPlace(page, 'export', theme);
+      const card = page
+        .getByRole('dialog')
+        .locator('[data-testid^=export-format-]')
+        .and(page.getByRole('radio', { checked: true }));
+      await expect(card).toHaveCount(1);
+      expect((await lookOf(card)).frame).toEqual(old.accent);
+      await card.hover();
+      await expect.poll(async () => (await lookOf(card)).frame).toEqual(old.accentHover);
+    });
+
+    test('S-4 выбранный сегмент: фон и текст прежние', async ({ page }) => {
+      await openPlace(page, 'settings', theme);
+      const seg = tid(page, 'settings-theme').getByRole('radio', { checked: true });
+      const onAccent: Rgb = theme === 'dark' ? [0x0e, 0x16, 0x22] : [255, 255, 255];
+      const look = async () => {
+        const { own, color } = await lookOf(seg);
+        return { own, color };
+      };
+      expect(await look()).toEqual({ own: old.accent, color: onAccent });
+      await seg.hover();
+      expect(await seg.evaluate((e) => e.matches(':hover'))).toBe(true);
+      expect(await look()).toEqual({ own: old.accent, color: onAccent });
+    });
+
+    test('S-4 включённый выключатель: дорожка прежняя, линии по краю нет', async ({ page }) => {
+      await openPlace(page, 'edit', theme);
+      const on = tid(page, 'contract-editor').getByRole('switch', { checked: true });
+      await expect(on).toHaveCount(1);
+      const look = async () => {
+        const { own, kind } = await lookOf(on);
+        return { own, kind };
+      };
+      expect(await look()).toEqual({ own: old.accent, kind: 'none' });
+      await on.hover();
+      await expect.poll(look).toEqual({ own: old.accentHover, kind: 'none' });
+    });
+
+    // В приложении недоступное поле живёт доли секунды (идёт запись), поэтому берётся образец галереи.
+    test('S-4 недоступное поле: прозрачность 0,5, рамка на мышь не отвечает', async ({ page }) => {
+      await openGalleryAt(page, theme);
+      const el = item(page, 'Input / disabled').getByRole('textbox');
+      await expect(el).toBeDisabled();
+      const before = await lookOf(el);
+      expect(before.opacity).toBe(0.5);
+      await el.hover({ force: true });
+      expect(await el.evaluate((e) => e.matches(':hover'))).toBe(true);
+      expect(await lookOf(el)).toEqual(before);
+    });
+  });
+}
+
+const S5 = [
+  { size: 'обычный', place: 'settings', id: 'settings-autosave', w: 36, h: 20, on: 18, grow: 0 },
+  { size: 'малый', place: 'sheet', id: 'autosave-switch', w: 30, h: 16, on: 16, grow: 4 },
+] as const;
+for (const { size, place, id, w, h, on, grow } of S5) {
+  test(`S-5 выключатель ${size}: дорожка ${w} x ${h}, кружок на месте, область нажатия ${w} x ${h + 2 * grow}`, async ({
+    page,
+  }) => {
+    await openPlace(page, place, 'dark');
+    const sw = tid(page, id);
+    const state = () => sw.getAttribute('aria-checked');
+    const geometry = () =>
+      sw.evaluate((e) => {
+        const t = e.getBoundingClientRect();
+        const k = e.firstElementChild!.getBoundingClientRect();
+        return [t.width, t.height, k.x - t.x, k.y - t.y, k.width, k.height];
+      });
+    const near = async (want: number[]) => {
+      const got = await geometry();
+      return got.length === want.length && got.every((v, i) => Math.abs(v - want[i]!) <= 0.5);
+    };
+    const knob = h - 4;
+    for (let i = 0; i < 2; i++) {
+      const x = (await state()) === 'true' ? on : 2;
+      await expect
+        .poll(() => near([w, h, x, 2, knob, knob]), { message: `кружок на ${x} px` })
+        .toBe(true);
+      const was = await state();
+      await sw.click();
+      await expect.poll(state).not.toBe(was);
+    }
+    const box = (await sw.boundingBox())!;
+    const cx = box.x + w / 2;
+    for (const [dy, hits] of [
+      [-3.5, grow > 0],
+      [h + 3.5, grow > 0],
+      [-5.5, false],
+      [h + 5.5, false],
+      [h / 2, true], // контроль: нажатие по самой дорожке переключает
+    ] as const) {
+      const was = await state();
+      await page.mouse.click(cx, box.y + dy);
+      if (hits) await expect.poll(state, { message: `нажатие на ${dy} px` }).not.toBe(was);
+      else expect(await state(), `нажатие на ${dy} px`).toBe(was);
+    }
+  });
+}
+
+// Окно 1440 x 900, macOS: места зависят от ширины букв, на других платформах числа были бы другими.
+const S6: Record<
+  'edit' | 'settings dark' | 'settings light' | 'export',
+  [string, number, number, number, number][]
+> = {
+  edit: [
+    ['combobox', 257, 373.38, 926, 32],
+    ['input', 257, 442.17, 926, 32],
+    ['input', 257, 510.97, 926, 32],
+    ['textarea', 257, 579.77, 926, 64.56],
+    ['textarea', 257, 707.31, 926, 64.56],
+    ['textarea', 257, 800.67, 926, 64.56],
+    ['input', 257, 932.22, 926, 32],
+    ['input', 268, 1204.2, 201.75, 32],
+    ['combobox', 489.75, 1204.2, 100, 32],
+    ['switch', 609.75, 1204.2, 30, 16],
+    ['span', 611.75, 1206.2, 12, 12],
+    ['input', 673.75, 1204.2, 402.25, 32],
+    ['input', 268, 1249.2, 201.75, 32],
+    ['combobox', 489.75, 1249.2, 100, 32],
+    ['switch', 609.75, 1249.2, 30, 16],
+    ['span', 625.75, 1251.2, 12, 12],
+    ['input', 673.75, 1249.2, 402.25, 32],
+    ['textarea', 257, 1349, 926, 82.75],
+    ['input', 268, 1541.73, 904, 32],
+    ['input', 268, 1602.53, 904, 32],
+    ['textarea', 268, 1768.92, 904, 82.75],
+    ['switch', 138.8, 878.48, 30, 16],
+    ['span', 154.8, 880.48, 12, 12],
+  ],
+  'settings dark': [
+    ['combobox', 613, 339.7, 220, 32],
+    ['radiogroup', 613, 391.7, 220, 30],
+    ['radio', 616, 394.7, 52.64, 24],
+    ['radio', 670.64, 394.7, 52.58, 24],
+    ['radio', 725.22, 394.7, 104.78, 24],
+    ['switch', 613, 441.7, 36, 20],
+    ['span', 631, 443.7, 16, 16],
+  ],
+  'settings light': [
+    ['combobox', 613, 339.7, 220, 32],
+    ['radiogroup', 613, 391.7, 220.03, 30],
+    ['radio', 616, 394.7, 51.3, 24],
+    ['radio', 669.3, 394.7, 53.95, 24],
+    ['radio', 725.25, 394.7, 104.78, 24],
+    ['switch', 613, 441.7, 36, 20],
+    ['span', 631, 443.7, 16, 16],
+  ],
+  export: [
+    ['radiogroup', 437, 278.63, 235.64, 30],
+    ['radio', 440, 281.63, 122.63, 24],
+    ['radio', 564.63, 281.63, 105.02, 24],
+    ['radiogroup', 437, 351.42, 566, 210.95],
+    ['radio', 437, 351.42, 566, 64.98],
+    ['radio', 437, 424.41, 566, 64.98],
+    ['radio', 437, 497.39, 566, 64.98],
+  ],
+};
+for (const theme of THEMES) {
+  for (const place of ['edit', 'settings', 'export'] as const) {
+    test(`S-6 элементы ввода не сдвинулись: ${place}, тема ${theme}`, async ({ page }) => {
+      test.skip(
+        process.platform !== 'darwin',
+        'места сняты на macOS, ширина букв у платформ разная',
+      );
+      await openPlace(page, place, theme);
+      // выбранный сегмент полужирный, поэтому в настройках ширина сегментов зависит от темы
+      const was = S6[place === 'settings' ? (`settings ${theme}` as const) : place];
+      const moved = async () => {
+        const got = await inputBoxes(page);
+        expect(got.map((b) => b.what)).toEqual(was.map(([what]) => what));
+        return got.filter((b, i) => {
+          const [, x, y, w, h] = was[i]!;
+          return [b.x - x, b.y - y, b.w - w, b.h - h].some((d) => Math.abs(d) > 0.5);
+        });
+      };
+      await expect.poll(moved).toEqual([]);
+    });
+  }
+}

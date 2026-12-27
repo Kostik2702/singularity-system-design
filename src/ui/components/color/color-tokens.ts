@@ -8,6 +8,7 @@ export const COLOR_TOKENS = [
   'field',
   'node',
   'border',
+  'control',
   'grid',
   'edge',
   'scrim',

@@ -18,9 +18,9 @@ describe('tokens: the same keys in both themes', () => {
   });
 
   // Явный перечень вместо числа: потеря или добавление токена видно по имени.
-  // Поверхности и линии 8, текст 3, акцент и опасность 4, успех 1, текстовые токены тона 2, предупреждение 1, заметка 3, цвета типов узлов 7 = 29.
+  // Поверхности и линии 9, текст 3, акцент и опасность 4, успех 1, текстовые токены тона 2, предупреждение 1, заметка 3, цвета типов узлов 7 = 30.
   const expectedColorKeys = [
-    ...['canvas', 'panel', 'field', 'node', 'border', 'grid', 'edge', 'scrim'],
+    ...['canvas', 'panel', 'field', 'node', 'border', 'control', 'grid', 'edge', 'scrim'],
     ...['text', 'muted', 'faint'],
     ...['accent', 'accent-hover', 'on-accent', 'danger'],
     ['success'],
@@ -32,8 +32,8 @@ describe('tokens: the same keys in both themes', () => {
     ),
   ].map((name) => `--color-${name}`);
 
-  it('the colour set is exactly the listed 29 tokens (guards against silent loss)', () => {
-    expect(expectedColorKeys).toHaveLength(29);
+  it('the colour set is exactly the listed 30 tokens (guards against silent loss)', () => {
+    expect(expectedColorKeys).toHaveLength(30);
     expect(colorKeys(darkTokens).sort()).toEqual([...expectedColorKeys].sort());
   });
 
@@ -95,6 +95,12 @@ describe('tokens: contrast of the remaining pairs used by components', () => {
       // Значок и граница предупреждения - не текст: порог 3:1 (WCAG 1.4.11).
       it(`${name}: warning icon and border on ${s} are at least 3:1`, () => {
         expect(ratio('warning', s)).toBeGreaterThanOrEqual(3);
+      });
+    }
+    // Рамка элемента ввода - не текст: порог 3:1 (WCAG 1.4.11); лежит на поле, панели и листе (canvas).
+    for (const s of ['field', 'panel', 'canvas']) {
+      it(`${name}: input control border on ${s} is at least 3:1`, () => {
+        expect(ratio('control', s)).toBeGreaterThanOrEqual(3);
       });
     }
     it(`${name}: note text on note background is at least 4.5:1`, () => {

@@ -19,6 +19,11 @@ describe('styles', () => {
     for (const token of focusRing.split(' ')) expect(fieldClass.split(' ')).toContain(token);
   });
 
+  it('поле в покое берёт рамку цвета элементов ввода', () => {
+    expect(fieldClass.split(' ')).toContain('border-control');
+    expect(fieldClass.split(' ')).not.toContain('border-border');
+  });
+
   it('строка с подписью не задаёт выравнивание сама', () => {
     expect(labelledRowClass.split(' ')).not.toContain('items-center');
     expect(labelledRowClass.split(' ')).not.toContain('items-start');

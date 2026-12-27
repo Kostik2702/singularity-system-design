@@ -39,7 +39,7 @@ export function SegmentedControl<V extends string = string>({
         if (chosen) onValueChange?.(chosen.value);
       }}
       className={cx(
-        'inline-flex gap-0.5 rounded-md border border-border bg-field p-0.5 data-preview-hover:border-edge data-preview-focus:outline-2 data-preview-focus:outline-offset-1 data-preview-focus:outline-accent',
+        'inline-flex gap-0.5 rounded-md border border-control bg-field p-0.5 data-preview-hover:border-edge data-preview-focus:outline-2 data-preview-focus:outline-offset-1 data-preview-focus:outline-accent',
         className,
       )}
     >

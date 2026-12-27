@@ -18,6 +18,7 @@
   --color-field: #2a2f37;
   --color-node: #2d323b;
   --color-border: #363c46;
+  --color-control: #6e7a8e;
   --color-grid: #343a44;
   --color-edge: #8d96a5;
   --color-scrim: #0b0d10;
@@ -96,6 +97,7 @@
   --color-field: #f3f4f7;
   --color-node: #ffffff;
   --color-border: #d5d9e0;
+  --color-control: #7f8ba1;
   --color-grid: #c3c9d2;
   --color-edge: #6b7482;
   --color-scrim: #000000;

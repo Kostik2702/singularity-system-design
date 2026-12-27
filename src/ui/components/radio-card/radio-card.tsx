@@ -31,7 +31,7 @@ function Card({ option }: { option: RadioCardOption }) {
       data-testid={option['data-testid']}
       aria-labelledby={titleId}
       aria-describedby={option.description ? descriptionId : undefined}
-      className={`group flex w-full cursor-pointer items-start gap-3 rounded-md border border-border bg-field p-3 text-left enabled:hover:border-edge data-[state=checked]:border-accent data-[state=checked]:enabled:hover:border-accent-hover disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`}
+      className={`group flex w-full cursor-pointer items-start gap-3 rounded-md border border-control bg-field p-3 text-left enabled:hover:border-edge data-[state=checked]:border-accent data-[state=checked]:enabled:hover:border-accent-hover disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`}
     >
       <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border border-edge group-data-[state=checked]:border-accent">
         <RadixRadioGroup.Indicator className="block size-2 rounded-full bg-accent" />

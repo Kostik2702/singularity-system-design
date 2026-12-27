@@ -15,6 +15,9 @@ const hitArea: Record<SwitchSize, string> = {
   md: '',
   sm: ' relative after:absolute after:inset-x-0 after:-inset-y-1',
 };
+// An inset shadow, not a border: a 1px border would move the thumb and shrink the sm hit area.
+const offFrame =
+  'data-[state=unchecked]:inset-ring data-[state=unchecked]:inset-ring-control data-[state=unchecked]:enabled:hover:inset-ring-edge data-[state=unchecked]:data-preview-hover:inset-ring-edge';
 const thumbSize: Record<SwitchSize, string> = {
   md: 'size-4 data-[state=checked]:translate-x-4.5',
   sm: 'size-3 data-[state=checked]:translate-x-4',
@@ -29,7 +32,7 @@ export function Switch({ size = 'md', className, ...rest }: SwitchProps) {
     <RadixSwitch.Root
       {...rest}
       className={cx(
-        `inline-flex ${trackSize[size]}${hitArea[size]} shrink-0 cursor-pointer items-center rounded-full bg-border enabled:hover:bg-edge data-[state=checked]:bg-accent data-[state=checked]:enabled:hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50 data-preview-hover:bg-edge data-[state=checked]:data-preview-hover:bg-accent-hover ${focusRing}`,
+        `inline-flex ${trackSize[size]}${hitArea[size]} shrink-0 cursor-pointer items-center rounded-full bg-border enabled:hover:bg-edge data-[state=checked]:bg-accent data-[state=checked]:enabled:hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50 data-preview-hover:bg-edge data-[state=checked]:data-preview-hover:bg-accent-hover ${offFrame} ${focusRing}`,
         className,
       )}
     >

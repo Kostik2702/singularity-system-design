@@ -161,4 +161,11 @@ describe('Select layout', () => {
     render(<Select label="Тип" options={options} />);
     expect(screen.getByText('Тип').className).not.toContain('sr-only');
   });
+
+  it('в покое рамка цвета элементов ввода', () => {
+    render(<Select label="Type" options={options} />);
+    const classes = screen.getByRole('combobox').className.split(' ');
+    expect(classes).toContain('border-control');
+    expect(classes).not.toContain('border-border');
+  });
 });

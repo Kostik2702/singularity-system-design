@@ -109,4 +109,19 @@ describe('Switch', () => {
     for (const c of ['relative', 'after:absolute', 'after:inset-x-0', 'after:-inset-y-1'])
       expect(md.classList.contains(c), c).toBe(false);
   });
+
+  it('рамка нового цвета только в выключенном положении, внутренней тенью', () => {
+    render(<Switch aria-label="Snap" />);
+    const classes = screen.getByRole('switch').className.split(' ');
+    const off = 'data-[state=unchecked]';
+    for (const c of [
+      `${off}:inset-ring`,
+      `${off}:inset-ring-control`,
+      `${off}:enabled:hover:inset-ring-edge`,
+      `${off}:data-preview-hover:inset-ring-edge`,
+    ])
+      expect(classes, c).toContain(c);
+    // Настоящая рамка сдвинула бы кружок и сжала область нажатия малого.
+    expect(classes.filter((c) => /(^|:)border(-|$)/.test(c))).toEqual([]);
+  });
 });
