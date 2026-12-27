@@ -12,7 +12,8 @@ afterEach(cleanup);
 
 function setup(
   notice: Notice | null,
-  persistence: { status?: string; lastError?: Error | null } = {},
+  persistence: { status?: string; lastError?: Error | null; contractsRefused?: boolean } = {},
+  edit?: (store: ReturnType<typeof createEditorStore>) => void,
 ) {
   const report = vi.fn();
   const session = {
@@ -20,9 +21,11 @@ function setup(
     persistence: {
       status: persistence.status ?? 'saved',
       lastError: persistence.lastError ?? null,
+      contractsRefused: persistence.contractsRefused,
       subscribe: () => () => {},
     },
   } as unknown as Session;
+  edit?.(session.store);
   render(
     <EditorProvider store={session.store}>
       <FrameAlerts model={{ notice, report } as unknown as EditorSession} session={session} />
@@ -65,6 +68,21 @@ describe('FrameAlerts', () => {
     const { report } = setup(null, { status: 'error', lastError: new Error('x') });
     expect(screen.getByRole('alert').textContent).toContain('Could not save the diagram.');
     expect(report).not.toHaveBeenCalled();
+  });
+
+  // SSD-938: the text follows the write that was refused, not the edits in the window
+  it('refused contracts, nothing edited: the text of the contracts', () => {
+    setup(null, { status: 'error', lastError: new Error('x'), contractsRefused: true });
+    expect(screen.getByRole('alert').textContent).toContain(
+      "Could not save the schema's contracts.",
+    );
+  });
+
+  it('a refused sheet, the contracts alone edited: the text of the schema', () => {
+    setup(null, { status: 'error', lastError: new Error('x'), contractsRefused: false }, (store) =>
+      store.setState({ contractsDirty: true, schemaDirty: false }),
+    );
+    expect(screen.getByRole('alert').textContent).toContain('Could not save the diagram.');
   });
 });
 

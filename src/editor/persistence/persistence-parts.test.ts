@@ -737,3 +737,175 @@ describe('writer cycle', () => {
     expect(writer.diskStale).toBe(false);
   });
 });
+
+describe('which write the standing error speaks of (SSD-938)', () => {
+  type Setup = ReturnType<typeof setup>;
+
+  /** Saves and refuses every write the save asks for. */
+  async function saveRefused({ p, fn }: Setup) {
+    const saving = p.save();
+    for (;;) {
+      await tick(0);
+      if (!fn.next()) return saving;
+      fn.fail('no space');
+    }
+  }
+
+  /** The contracts alone, as after the record of the schema came back; `during` runs while they are written. */
+  async function alone({ p, fn }: Setup, ok: boolean, during?: () => void) {
+    const bringing = p.bringContracts();
+    await tick(0);
+    expect(fn.next().part).toBe('contracts');
+    during?.();
+    if (ok) fn.finish();
+    else fn.fail('no space');
+    await tick(0);
+    await bringing;
+  }
+
+  /** A reversal not saved yet, refused: the contracts went first, the sheet was not written. */
+  async function reversalRefused() {
+    const s = setup(false);
+    s.set({ linkedUnsaved: true });
+    s.editSchema();
+    s.editContracts();
+    await saveRefused(s);
+    expect(s.fn.log).toEqual(['contracts']);
+    return s;
+  }
+
+  const undoSchema = (s: Setup) => s.set({ schemaDirty: false });
+  const undoContracts = (s: Setup) => s.set({ contractsDirty: false });
+
+  it('a reversal whose contracts were refused: the contracts', async () => {
+    const s = await reversalRefused();
+    expect(s.p.contractsRefused).toBe(true);
+  });
+
+  it('contracts unsaved although their edit is undone: the contracts', async () => {
+    const s = setup(false);
+    s.editContracts();
+    await s.p.bringContracts();
+    undoContracts(s);
+    await saveRefused(s);
+    expect(s.p.status).toBe('error');
+    expect(s.p.contractsRefused).toBe(true);
+  });
+
+  it('nothing failed: not the contracts', () => {
+    expect(setup().p.contractsRefused).toBe(false);
+  });
+
+  it('the sheet refused, alone or with the contracts: the sheet, whatever is edited after', async () => {
+    const s = setup(false);
+    s.editSchema();
+    s.editContracts();
+    await saveRefused(s);
+    expect(s.p.contractsRefused).toBe(false);
+    undoSchema(s);
+    expect(s.p.contractsRefused).toBe(false);
+  });
+
+  it('the sheet refused without an edit of it: the sheet', async () => {
+    const s = partsStore();
+    const fn = saves();
+    const p = createPersistence({
+      store: s.store,
+      saveSchema: fn.saveSchema,
+      saveContracts: fn.saveContracts,
+      getAutosave: () => false,
+      gone: () => true,
+    });
+    await saveRefused({ ...s, fn, flag: { autosave: false }, p });
+    expect(fn.log).toEqual(['schema']);
+    expect(p.status).toBe('error');
+    expect(p.contractsRefused).toBe(false);
+  });
+
+  it('a sheet edited after the contracts were refused: still the contracts', async () => {
+    const s = setup(false);
+    s.editContracts();
+    await saveRefused(s);
+    s.editSchema();
+    expect(s.p.contractsRefused).toBe(true);
+  });
+
+  it('the sheet refused and still unsaved, then the contracts alone refused: the sheet', async () => {
+    const s = setup(false);
+    s.editSchema();
+    await saveRefused(s);
+    await alone(s, false);
+    expect(s.p.status).toBe('error');
+    expect(s.p.contractsRefused).toBe(false);
+  });
+
+  it('both refused, the sheet edit undone, the contracts refused again: the contracts', async () => {
+    const s = setup(false);
+    s.editSchema();
+    s.editContracts();
+    await saveRefused(s);
+    undoSchema(s);
+    await saveRefused(s);
+    expect(s.p.contractsRefused).toBe(true);
+  });
+
+  it('the bar left with the undone sheet edit: a later refusal of the contracts is theirs', async () => {
+    const s = setup(false);
+    s.editSchema();
+    await saveRefused(s);
+    undoSchema(s);
+    expect(s.p.lastError).toBeNull();
+    s.editSchema();
+    await alone(s, false);
+    expect(s.p.contractsRefused).toBe(true);
+  });
+
+  it('an edit of the sheet during the write does not revive its earlier refusal', async () => {
+    const s = setup(false);
+    s.editSchema();
+    s.editContracts();
+    await saveRefused(s);
+    undoSchema(s);
+    undoContracts(s);
+    s.editContracts();
+    const saving = s.p.save();
+    await tick(0);
+    s.editSchema();
+    s.fn.fail('no space');
+    await saving;
+    expect(s.p.contractsRefused).toBe(true);
+  });
+
+  it('a retry that passes ends it; the next refusal is judged anew', async () => {
+    const s = setup(false);
+    s.editContracts();
+    await saveRefused(s);
+    const saving = s.p.save();
+    await tick(0);
+    s.fn.finish();
+    await saving;
+    expect(s.p.lastError).toBeNull();
+    expect(s.p.contractsRefused).toBe(false);
+    s.editSchema();
+    await saveRefused(s);
+    expect(s.p.contractsRefused).toBe(false);
+  });
+
+  it('the contracts alone written: their refusal is gone although the sheet is unsaved', async () => {
+    const s = await reversalRefused();
+    undoContracts(s);
+    await alone(s, true);
+    expect(s.p.lastError).toBeNull();
+    expect(s.p.status).toBe('dirty');
+  });
+
+  it('the contracts alone written: the refusal of the unsaved sheet stays', async () => {
+    const s = setup(false);
+    s.editSchema();
+    await saveRefused(s);
+    await alone(s, true);
+    expect(s.p.status).toBe('error');
+    expect(s.p.lastError?.message).toBe('no space');
+    expect(s.p.contractsRefused).toBe(false);
+  });
+});

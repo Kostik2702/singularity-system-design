@@ -14,7 +14,10 @@ export interface WriterOptions {
 export interface Writer {
   /** Resolves to whether every write of the running cycle succeeded; never rejects. Null when idle. */
   readonly inFlight: Promise<boolean> | null;
-  /** The error of the last failed write of the last cycle; null after a cycle without a failure. */
+  /**
+   * The error of the last failed write. Null after a cycle without a failure, except that a cycle of the contracts
+   * alone keeps the error while a refused sheet is unsaved; null too once nothing is unsaved (`clearError`).
+   */
   readonly lastError: Error | null;
   /**
    * The store looks clean or moved on although the disk holds another state: a write that finished
@@ -50,6 +53,11 @@ export interface PartsWriter extends Writer {
    * that finds no edit of theirs, and every repeat of it, is one of unedited contracts (SSD-931).
    */
   holdContracts(): void;
+  /**
+   * The standing error speaks of the contracts: only their write was refused. False while it speaks of the sheet:
+   * refused in that cycle, or before and unsaved ever since. False without an error.
+   */
+  readonly contractsRefused: boolean;
   /** Some part is unsaved: dirty in the store, or stale on disk. A contracts document that is not `ready` is not a part. */
   readonly unsaved: boolean;
   /** No unsaved changes of the contracts and no write of them is running. */
@@ -78,6 +86,8 @@ const says = (answer: unknown, sign: Sign): boolean =>
 
 export function createWriter({ store, saveSchema, saveContracts }: WriterOptions): PartsWriter {
   let lastError: Error | null = null;
+  /** `lastError` speaks of the sheet (`contractsRefused`). */
+  let sheetRefused = false;
   let staleSchema = false;
   let staleContracts = false;
   /**
@@ -207,6 +217,8 @@ export function createWriter({ store, saveSchema, saveContracts }: WriterOptions
   };
 
   const start = (afterWrite: (ok: boolean) => void, contractsOnly?: boolean) => {
+    // an earlier refusal of the sheet counts only if it is still unsaved as the cycle begins
+    sheetRefused &&= schemaUnsaved();
     inFlight = (async () => {
       const failures: Error[] = [];
       const record = (failure: Error | null) => {
@@ -224,6 +236,7 @@ export function createWriter({ store, saveSchema, saveContracts }: WriterOptions
         schemaTried = true;
         schemaGone = says(failure, 'schemaLost');
         record(failure);
+        sheetRefused = failure !== null;
         return failure === null;
       };
       /** The contracts, and the one pass "schema, then contracts" that their refusal for a lost schema asks for. */
@@ -264,7 +277,10 @@ export function createWriter({ store, saveSchema, saveContracts }: WriterOptions
       // that save is over, also when no write of the contracts ran (they are not loaded)
       if (ok && !schemaUnsaved() && !contractsUnsaved()) demanded = null;
       // the contracts alone say nothing of a refused sheet: its reason stays while it is unsaved (FR-6)
-      if (ok && !(contractsOnly && schemaUnsaved())) lastError = null;
+      if (ok && !(contractsOnly && sheetRefused && schemaUnsaved())) {
+        lastError = null;
+        sheetRefused = false;
+      }
       afterWrite(ok);
       return ok;
     })();
@@ -276,6 +292,9 @@ export function createWriter({ store, saveSchema, saveContracts }: WriterOptions
     },
     get lastError() {
       return lastError;
+    },
+    get contractsRefused() {
+      return lastError !== null && !sheetRefused;
     },
     get diskStale() {
       return staleSchema || staleContracts;
@@ -309,6 +328,7 @@ export function createWriter({ store, saveSchema, saveContracts }: WriterOptions
     },
     clearError: () => {
       lastError = null;
+      sheetRefused = false;
     },
   };
 }

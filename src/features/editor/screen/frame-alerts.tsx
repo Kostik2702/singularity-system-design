@@ -6,7 +6,6 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
-import { useEditor } from '../../../editor';
 import { useTranslation } from '../../../i18n';
 import type { SharedFile } from '../../../storage/projects';
 import { Notice } from '../../../ui/components/notice';
@@ -138,10 +137,14 @@ export function FrameAlerts({ model, session }: { model: EditorSession; session:
   const { notice, report } = model;
   const saveState = useSyncExternalStore(persistence.subscribe, () => persistence.status);
   const saveError = useSyncExternalStore(persistence.subscribe, () => persistence.lastError);
-  // Both files failed: the text of the schema covers it. Only the contracts are unsaved: their own text.
-  const contractsOnly = useEditor((state) => state.contractsDirty && !state.schemaDirty);
+  // Both files failed: the text of the schema covers it. Only the contracts were refused: their own text.
+  const contractsRefused = useSyncExternalStore(
+    persistence.subscribe,
+    // strictly true: a stand-in without the field gets the text of the schema
+    () => persistence.contractsRefused === true,
+  );
   let saveText = saveErrorText(t, saveError);
-  if (contractsOnly) {
+  if (contractsRefused) {
     const reason = errorReason(t, saveError);
     saveText = `${t('contracts.saveFailed')}${reason === '' ? '' : ` ${reason}`}`;
   }

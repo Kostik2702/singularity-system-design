@@ -42,8 +42,13 @@ export interface PersistenceOptions {
 
 export interface Persistence {
   readonly status: PersistenceStatus;
-  /** The error of the last failed write; null after a successful write or when nothing is unsaved. */
+  /**
+   * The error of the last failed write; null after a successful write or when nothing is unsaved. A write of the
+   * contracts alone keeps it while a refused sheet is unsaved.
+   */
   readonly lastError: Error | null;
+  /** `lastError` speaks of the contracts alone, not of the sheet (`PartsWriter.contractsRefused`). */
+  readonly contractsRefused: boolean;
   /**
    * Writes the unsaved changes now (also when autosave is off) and resolves when no write is left
    * to do. Never rejects: read `status` / `lastError` for the result. Nothing unsaved: no write.
@@ -202,6 +207,9 @@ export function createPersistence(options: PersistenceOptions): Persistence {
     },
     get lastError() {
       return writer.lastError;
+    },
+    get contractsRefused() {
+      return writer.contractsRefused;
     },
     save: () => {
       if (holds === 0 && options.gone?.() && writer.inFlight === null) {
