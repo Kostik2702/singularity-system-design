@@ -153,6 +153,8 @@ export interface ProjectSessionCommands {
   holdOpen?(newer?: (closing?: true) => void): () => void;
   /** Keeps a type of the palette for the schema that is open after the running create / rename; false: add it now. */
   addLater?(node: LaterNode): boolean;
+  /** Whether `addLater` would keep a type at this moment; keeps nothing. */
+  takesLater?(): boolean;
   /** The kept types for the open session `key`, handed out once; null: none were handed to it. */
   takeLater?(key: number): LaterNode[] | null;
   /** Takes `id` out of `returned`: it was told, or is not to be. */
@@ -519,6 +521,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
   /** A create, or a renaming begun by a press: only these keep a type of the palette for later (SSD-837). */
   let takesNodes = false;
   let waiting: LaterNode[] = [];
+  const takesLater = () => state.busy && takesNodes && !worked();
   /** The kept types, given to the session that is open once it is decided which one that is. */
   let handed: { key: number; nodes: LaterNode[] } | null = null;
   const hand = () => {
@@ -1307,8 +1310,9 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
     leave,
     holdFirst,
     holdOpen,
+    takesLater,
     addLater: (node) => {
-      if (!state.busy || !takesNodes || worked()) return false;
+      if (!takesLater()) return false;
       waiting.push(node);
       return true;
     },

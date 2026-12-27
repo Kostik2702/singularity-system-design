@@ -56,6 +56,7 @@ export function useEditorSession({
       holdFirst: controller.holdFirst,
       holdOpen: controller.holdOpen,
       addLater: controller.addLater,
+      takesLater: controller.takesLater,
       takeLater: controller.takeLater,
       takeReturned: controller.takeReturned,
       hush: controller.hush,

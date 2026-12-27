@@ -487,11 +487,12 @@ function SchemaBranch({
       }
       alerts={<FrameAlerts model={model} session={session} />}
       center={
-        // around the sheet, not on it: an inert sheet gets no drop
+        // around the sheet, not on it: an inert sheet gets no drop. "copy" here only while a type would be kept
+        // for later; otherwise the sheet answers, or the guard of the window when it is closed (SSD-947)
         <div
           className="flex min-h-0 flex-1 flex-col"
           onDragOver={(event) => {
-            if (!acceptsNodeDrag(event)) return;
+            if (!acceptsNodeDrag(event) || !model.takesLater?.()) return;
             event.preventDefault();
             event.dataTransfer.dropEffect = 'copy';
           }}
