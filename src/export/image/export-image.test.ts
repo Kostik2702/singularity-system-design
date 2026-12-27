@@ -27,11 +27,16 @@ const EMBED_CSS = `FONTS\n${CLAMP_RULE}`;
 
 let element: HTMLElement;
 
-/** The fake library echoes what it was given inside the data URL, so the options show up in the function's result. */
+const PNG_SIGNATURE = PNG_BYTES.slice(0, 8);
+
+const base64Of = (bytes: ArrayLike<number>): string =>
+  btoa(String.fromCharCode(...Array.from(bytes)));
+
+/** The fake library echoes what it was given inside the data URL (after the PNG signature), so the options show up in the function's result. */
 function echoPng(): void {
   vi.mocked(toPng).mockImplementation(async (node, options) => {
     const echo = JSON.stringify({ sameElement: node === element, options });
-    return `data:image/png;base64,${btoa(String.fromCharCode(...new TextEncoder().encode(echo)))}`;
+    return `data:image/png;base64,${base64Of([...PNG_SIGNATURE, ...new TextEncoder().encode(echo)])}`;
   });
 }
 
@@ -42,7 +47,8 @@ function echoSvg(): void {
   });
 }
 
-const decodeEcho = (bytes: Uint8Array): unknown => JSON.parse(new TextDecoder().decode(bytes));
+const decodeEcho = (bytes: Uint8Array): unknown =>
+  JSON.parse(new TextDecoder().decode(bytes.subarray(PNG_SIGNATURE.length)));
 const decodeSvgEcho = (svg: string): unknown =>
   JSON.parse(svg.slice('<svg>'.length, -'</svg>'.length));
 
@@ -122,6 +128,26 @@ describe('exportElementToPng', () => {
     expect(error).toBeInstanceOf(Error);
     expect((error as Error).message).toMatch(/PNG/);
     expect((error as Error).cause).toBe(original);
+  });
+
+  // SSD-896: a browser that could not draw the canvas answers `data:,` instead of throwing.
+  it.each([
+    ['an empty answer', 'data:,'],
+    ['a PNG header without data', 'data:image/png;base64,'],
+    ['another picture type', `data:image/webp;base64,${btoa('RIFF\x1a\0\0\0WEBPVP8L')}`],
+    [
+      'seven bytes of the signature',
+      `data:image/png;base64,${base64Of(PNG_SIGNATURE.slice(0, 7))}`,
+    ],
+    ['the start of the signature and text', `data:image/png;base64,${btoa('\x89PNG and text')}`],
+  ])('rejects %s', async (_name, dataUrl) => {
+    vi.mocked(toPng).mockResolvedValue(dataUrl);
+    await expect(exportElementToPng(element)).rejects.toThrow(/not a PNG/);
+  });
+
+  it('accepts the bare signature whatever the header says: the bytes decide', async () => {
+    vi.mocked(toPng).mockResolvedValue(`data:,${base64Of(PNG_SIGNATURE)}`);
+    expect(Array.from(await exportElementToPng(element))).toEqual(PNG_SIGNATURE);
   });
 
   it('rejects a result that is not a data URL', async () => {

@@ -12,6 +12,8 @@ const PNG_PIXEL_RATIO = 2;
 
 const CANVAS_COLOR_VARIABLE = '--color-canvas';
 
+const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+
 function resolveBackground(element: HTMLElement, options?: ImageExportOptions): string | undefined {
   if (options?.backgroundColor) return options.backgroundColor;
   // The export layer must not import src/ui, so the theme color is read from the computed style.
@@ -83,7 +85,12 @@ function splitDataUrl(dataUrl: string): { header: string; payload: string } {
 }
 
 function decodePngDataUrl(dataUrl: string): Uint8Array {
-  return decodeBase64(splitDataUrl(dataUrl).payload);
+  const bytes = decodeBase64(splitDataUrl(dataUrl).payload);
+  // A canvas the browser could not draw comes back as `data:,` without an error; the header is not trusted.
+  if (PNG_SIGNATURE.some((byte, i) => bytes[i] !== byte)) {
+    throw new Error('Image export: the browser returned something that is not a PNG picture');
+  }
+  return bytes;
 }
 
 function decodeSvgDataUrl(dataUrl: string): string {
