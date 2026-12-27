@@ -62,10 +62,11 @@ async function scrollArea(page: Page, to: number | 'end'): Promise<void> {
 /**
  * Что лежит сверху в точках полосы области: от `from` до `to` px от её верха, по всей ширине листа без боковых рамок.
  * `gap` - зазор над строкой действий; `foreign` - точки, где сверху не строка действий, не фон листа и не фон области.
+ * `step` - шаг по высоте: 1 там, где чужих точек быть не должно; реже - только для контроля.
  */
-function strip(page: Page, from: number, to: number) {
+function strip(page: Page, from: number, to: number, step = 1) {
   return bar(page).evaluate(
-    (el, [from, to]) => {
+    (el, [from, to, step]) => {
       let area = el.parentElement!;
       while (!/auto|scroll/.test(getComputedStyle(area).overflowY)) area = area.parentElement!;
       const sheet = el.parentElement!;
@@ -75,21 +76,52 @@ function strip(page: Page, from: number, to: number) {
       for (let x = s.left + 12; x < s.right - 10; x += 7) xs.push(x);
       const seen = { bar: 0, sheet: 0, area: 0 };
       const foreign: string[] = [];
-      for (let y = a.top + from! + 0.5; y < a.top + to!; y += 1)
+      for (let y = a.top + from! + 0.5; y < a.top + to!; y += step!)
         for (const x of xs) {
-          const top = document.elementsFromPoint(x, y)[0]!;
+          // один верхний элемент, без всего стека под точкой: на этом тест не укладывался в срок на CI (SSD-950)
+          const top = document.elementFromPoint(x, y)!;
           if (el.contains(top)) seen.bar++;
           else if (top === sheet) seen.sheet++;
           else if (top === area) seen.area++;
           else
+            // подпись нужна только первым точкам (в сообщении о падении): textContent крупного предка дорог
             foreign.push(
-              `${Math.round(x)},${Math.round(y - a.top)} ${top.tagName} ${top.textContent.slice(0, 20)}`,
+              foreign.length < 5
+                ? `${Math.round(x)},${Math.round(y - a.top)} ${top.tagName} ${top.textContent.slice(0, 20)}`
+                : '',
             );
         }
       return { gap: el.getBoundingClientRect().top - a.top, seen, foreign };
     },
-    [from, to],
+    [from, to, step],
   );
+}
+
+/**
+ * Непрозрачность фона строки действий (0-255) в обеих палитрах: попадание по точке прозрачности не видит.
+ * Палитра выбирается тем же атрибутом, что ставит приложение, и возвращается в том же кадре.
+ */
+function barBackground(page: Page) {
+  return bar(page).evaluate((el) => {
+    const root = document.documentElement;
+    const was = root.getAttribute('data-theme')!;
+    // цвет рисуется на холсте, поэтому запись любая: rgb, oklch, color(), transparent
+    const paint = document.createElement('canvas').getContext('2d')!;
+    const read = (theme: string) => {
+      root.setAttribute('data-theme', theme);
+      paint.clearRect(0, 0, 1, 1);
+      paint.fillStyle = 'transparent'; // непонятая холстом запись оставит его, и проверка покраснеет
+      paint.fillStyle = getComputedStyle(el).backgroundColor;
+      paint.fillRect(0, 0, 1, 1);
+      return {
+        token: getComputedStyle(root).getPropertyValue('--color-panel'),
+        alpha: paint.getImageData(0, 0, 1, 1).data[3]!,
+      };
+    };
+    const got = { dark: read('dark'), light: read('light') };
+    root.setAttribute('data-theme', was);
+    return got;
+  });
 }
 
 async function expectStuck(page: Page, at: number | 'end') {
@@ -100,8 +132,12 @@ async function expectStuck(page: Page, at: number | 'end') {
   expect(top.seen.bar).toBeGreaterThan(1000);
   // фон листа виден только в скруглённых углах прилипшей строки (G-7)
   expect(top.seen.sheet + top.seen.area, 'фон сверх углов строки').toBeLessThan(60);
-  // контроль: та же выборка точек ниже строки действий находит содержимое вида
-  expect((await strip(page, 52, 200)).foreign.length).toBeGreaterThan(50);
+  // контроль: та же выборка точек ниже строки действий находит содержимое вида (по высоте реже: полнота тут не нужна)
+  expect((await strip(page, 52, 200, 8)).foreign.length).toBeGreaterThan(50);
+  // фон строки непрозрачный в обеих палитрах (AC-4): иначе вид виден сквозь неё
+  const { dark, light } = await barBackground(page);
+  expect(dark.token, 'контроль: палитра переключилась').not.toBe(light.token);
+  expect([dark.alpha, light.alpha], 'фон строки действий: тёмная, светлая').toEqual([255, 255]);
 }
 
 test('S-1 список из 200 контрактов: строка действий у самого верха, над ней ничего', async ({
