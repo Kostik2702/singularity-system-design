@@ -76,7 +76,7 @@ const PROJECTS: SeedProject[] = [
       ),
       schema('empty', 'Пустая'),
       schema('wide', 'Широкая', pair, (doc) => (doc.layout.nodes.p2 = { x: 9072, y: 96 })),
-      schema('high', 'Высокая', pair, (doc) => (doc.layout.nodes.p2 = { x: 72, y: 7091 })),
+      schema('high', 'Высокая', pair, (doc) => (doc.layout.nodes.p2 = { x: 72, y: 9072 })),
     ],
   },
 ];
