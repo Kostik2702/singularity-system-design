@@ -6,16 +6,37 @@ import type {
 
 /**
  * Reading and writing a contracts file, behind `import()` (NFR-07): the barrel of the storage must not import
- * `./contracts` statically, or its code would be part of the first load. The editor session imports
- * `./contracts` itself, from the chunk of the contracts view; these are for the other callers of the barrel.
+ * `./contracts` statically, or its code would be part of the first load. All callers of the barrel come here,
+ * the editor session included. Only the calls made before the code is loaded wait for it.
  */
+type Contracts = typeof import('./contracts');
+
+let loaded: Contracts | null = null;
+let loading: Promise<Contracts> | null = null;
+
+/** The calls that wait share one promise, so they run in the order they were made. A failure is not kept. */
+const code = (): Promise<Contracts> =>
+  (loading ??= import('./contracts').then(
+    (module) => (loaded = module),
+    (error: unknown) => {
+      loading = null;
+      throw error;
+    },
+  ));
+
+/**
+ * Once the code is loaded this is a plain call. An `import()` of a loaded module is still a task of its own in
+ * the browser, and a frame fits between the click that asks for an export and its result (SSD-915).
+ */
+const withContracts = <T>(run: (module: Contracts) => Promise<T>): Promise<T> =>
+  loaded ? run(loaded) : code().then(run);
+
 export const loadContracts = (...args: Parameters<typeof load>): ReturnType<typeof load> =>
-  import('./contracts').then((module) => module.loadContracts(...args));
+  withContracts((module) => module.loadContracts(...args));
 
 export const saveContracts = (...args: Parameters<typeof save>): ReturnType<typeof save> =>
-  import('./contracts').then((module) => module.saveContracts(...args));
+  withContracts((module) => module.saveContracts(...args));
 
 export const setAsideContracts = (
   ...args: Parameters<typeof setAside>
-): ReturnType<typeof setAside> =>
-  import('./contracts').then((module) => module.setAsideContracts(...args));
+): ReturnType<typeof setAside> => withContracts((module) => module.setAsideContracts(...args));
