@@ -159,10 +159,22 @@
         "contractsStartedOver": "Contracts started over. The previous file has been kept next to it as {{path}}.",
         "reverseBlocked": "The edge was not reversed: the contracts file {{path}} could not be read. Open Contracts of this edge to see why.",
         "reverseNewerVersion": "The edge was not reversed: the contracts were written by a newer version of the app. Update the app.",
-        "reverseUnknownForm": "The edge was not reversed: it has contracts of an unknown kind from a newer version of the app."
+        "reverseUnknownForm": "The edge was not reversed: it has contracts of an unknown kind from a newer version of the app.",
+        "sharedFile": "In project.json, several diagrams pointed to the file {{file}}. “{{kept}}” was kept: it is the one in the file. Removed from the list: {{names}}. The diagram file was not changed; project.json will be corrected on the next save.",
+        "schemaRemoved": "Diagram “{{name}}” was removed from the project outside this window. It is open only here and will be gone if you leave without saving.",
+        "orphanLayout_one": "Opening the diagram removed {{count}} saved position of a node or an edge that is not in it.",
+        "orphanLayout_other": "Opening the diagram removed {{count}} saved positions of nodes or edges that are not in it.",
+        "beyondLimit": "Nodes and bends beyond the sheet limit: {{count}}. The PNG image will come out smaller because of them. Move them: each will stop at the limit."
       },
       "loadingProject": "Opening the project…",
-      "heading": "Diagram “{{schema}}”, project “{{project}}”"
+      "heading": "Diagram “{{schema}}”, project “{{project}}”",
+      "savedApart": {
+        "title": "Diagram saved separately",
+        "text": "Diagram “{{name}}” was removed from the project outside this window. Your changes were saved as a separate diagram with the same name.",
+        "noContracts": "Its contracts were not restored: they were not open in this window.",
+        "keep": "Keep"
+      },
+      "saveSchema": "Save diagram"
     }
   },
   "settings": {
@@ -233,7 +245,13 @@
     "manifestIo": "project.json could not be read, so it was not overwritten. Your changes are still open in the app. Check that the file is in place and readable, then save again. File: {{path}}",
     "manifestSchemaSaved": "The changes to the diagram were written to its own file, but project.json cannot be read, so it was not overwritten. Its list of diagrams and modified times stay as they were. Fix or restore project.json, for example from git or a sync copy, then save again. File: {{path}}",
     "folderUnavailable": "The projects folder is unavailable: {{path}}. Choose another folder or check access to it.",
-    "folderHint": "Check that the projects folder is writable and try again."
+    "folderHint": "Check that the projects folder is writable and try again.",
+    "schemaRemoved": "It is no longer in the project: the diagram was removed outside this window.",
+    "projectMismatch": "This folder now holds a different project, so the app wrote nothing to it. Any unsaved changes exist only in this window. To save them, rename the new folder, put the original one back in its place and press Save. To work with the new project, go back to the project list and open it. File: {{path}}",
+    "reservedId": "The “{{section}}” section has the id “{{id}}”, which is a reserved word. Replace it throughout the file and open the diagram again. Path: {{path}}",
+    "sectionNodes": "Nodes",
+    "sectionEdges": "Edges",
+    "sectionLayout": "Layout"
   },
   "registry": {
     "field": {
@@ -265,6 +283,12 @@
       "hint": "This screen failed to open. Try again or go back to the project list.",
       "bootHint": "The app failed to start. Try again; if it keeps failing, close the app and open it again.",
       "retry": "Try again"
+    },
+    "restarted": {
+      "title": "The app started over",
+      "text": "Something went wrong and the app restarted. Changes that had not been saved are lost. Open the project and check your latest changes.",
+      "back": "Back to projects",
+      "open": "Open project"
     }
   },
   "contracts": {
