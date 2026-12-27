@@ -338,3 +338,28 @@ describe('Dialog data-testid', () => {
     expect(screen.getByRole('dialog').hasAttribute('data-testid')).toBe(false);
   });
 });
+
+describe('Dialog: длинное слово и высокое окно', () => {
+  const panels: [string, boolean][] = [
+    ['в портале', false],
+    ['inline', true],
+  ];
+
+  it.each(panels)('%s: панель переносит слово, которое не помещается', (_name, inline) => {
+    render(<Dialog inline={inline} open title="T" />);
+    const cls = screen.getByRole('dialog').className.split(' ');
+    expect(cls).toContain('break-words');
+    // Обычные слова не рвутся
+    expect(cls).not.toContain('break-all');
+    expect(cls).not.toContain('wrap-anywhere');
+  });
+
+  it.each(panels)('%s: панель не выше экрана и прокручивается целиком', (_name, inline) => {
+    render(<Dialog inline={inline} open title="T" />);
+    const cls = screen.getByRole('dialog').className.split(' ');
+    expect(cls).toContain('max-h-full');
+    expect(cls).toContain('overflow-y-auto');
+    // Колонка не сжимает содержимое, когда окно упирается в высоту экрана
+    expect(cls).toContain('*:shrink-0');
+  });
+});

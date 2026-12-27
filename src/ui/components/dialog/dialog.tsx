@@ -28,8 +28,10 @@ export type DialogProps = {
 /** Кнопку внутри окна, которая его закрывает, оборачивают так: <DialogClose asChild>. */
 export const DialogClose = RadixDialog.Close;
 
+// Слово шире окна переносится (break-words, не break-all: обычные слова не рвутся). Окно выше экрана
+// прокручивается целиком; shrink-0 не даёт колонке вместо этого сжимать своё содержимое.
 const panelClass =
-  'flex max-w-full flex-col gap-3 rounded-lg border border-border bg-panel p-4 text-text';
+  'flex max-h-full max-w-full flex-col gap-3 overflow-y-auto rounded-lg border border-border bg-panel p-4 break-words text-text *:shrink-0';
 
 const sizeClass = { md: 'w-96', lg: 'w-150' } as const;
 
