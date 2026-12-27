@@ -13,9 +13,11 @@ import { useProjectList } from './use-project-list';
 
 export interface ProjectsScreenProps {
   onOpen(project: Project): void;
+  /** A window is open above the screen: the focus is its own. */
+  covered?: boolean;
 }
 
-export function ProjectsScreen({ onOpen }: ProjectsScreenProps) {
+export function ProjectsScreen({ onOpen, covered = false }: ProjectsScreenProps) {
   const { t } = useTranslation();
   const { projectsRoot, openSettings } = useAppContext();
   const { list } = useProjectList();
@@ -31,9 +33,10 @@ export function ProjectsScreen({ onOpen }: ProjectsScreenProps) {
   const repeated = repeatedNameKeys(names);
 
   // Once per visit, when the list is known: the first row you can open (the project you just left is on
-  // top), else a create button. Not `body`, so the keyboard starts from content.
+  // top), else a create button. Not `body`, so the keyboard starts from content. A window above the
+  // screen puts this off until it is gone.
   useEffect(() => {
-    if (list.status === 'loading' || focused.current) return;
+    if (list.status === 'loading' || covered || focused.current) return;
     focused.current = true;
     const main = mainRef.current;
     const target =
@@ -41,7 +44,7 @@ export function ProjectsScreen({ onOpen }: ProjectsScreenProps) {
       main?.querySelector<HTMLElement>('[data-testid="create-project-empty"]') ??
       main?.querySelector<HTMLElement>('[data-testid="create-project"]');
     target?.focus();
-  }, [list.status]);
+  }, [list.status, covered]);
 
   const isEmpty = list.status === 'ready' && list.listings.length === 0;
 
