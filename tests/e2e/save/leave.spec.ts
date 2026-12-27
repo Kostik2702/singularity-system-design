@@ -270,6 +270,11 @@ test.describe('UX-11, решение владельца C-02: автосохра
     await expect(dialog(page).getByRole('alert')).toContainText('Could not save the diagram.');
   }
 
+  async function expectNoLeftWindow(page: Page) {
+    await expect(page.getByText('Changes were not saved')).toHaveCount(0);
+    await expect(tid(page, 'left-unsaved-dialog')).toHaveCount(0);
+  }
+
   test('L12 «Отмена»: остаёмся, правка на листе', async ({ page }) => {
     await failedThenLeave(page);
     await answer(page, 'cancel');
@@ -282,11 +287,13 @@ test.describe('UX-11, решение владельца C-02: автосохра
     await failedThenLeave(page);
     await answer(page, 'discard');
     await expect(projectRow(page)).toHaveCount(1);
+    // отброшенная правка не считается «не сохранённой при уходе»: окна «Changes were not saved» нет.
+    // Сначала над списком проектов (там окно закрыло бы строку проекта), потом в открытом заново проекте
+    await expectNoLeftWindow(page);
     await reopen(page);
     await expect(nodeByName(page, 'One')).toHaveCount(1);
     await expect(nodeByName(page, 'Two')).toHaveCount(0);
-    // отброшенная правка не считается «не сохранённой при уходе»: окна «The diagram was not saved» нет
-    await expect(page.getByText('The diagram was not saved')).toHaveCount(0);
+    await expectNoLeftWindow(page);
   });
 
   test('L14 «Сохранить»: запись проходит, уходим, правка на диске', async ({ page }) => {

@@ -270,8 +270,8 @@
     "closeAnyway": "Close anyway",
     "keepWaiting": "Keep waiting",
     "operationDescription": "The last action in the project did not finish, so the project may not be as you left it.",
-    "leftTitle": "The diagram was not saved",
-    "leftDescription": "The last changes to the diagram could not be saved when you left the editor.",
+    "leftTitle": "Changes were not saved",
+    "leftDescription": "The last changes could not be saved when you left the editor.",
     "leaveTitle": "Save changes?",
     "leaveDescription": "Diagram “{{name}}” has unsaved changes.",
     "linkedHalfSavedDescription": "The contracts file of the reversed edge is already written, but the diagram is not. You cannot leave without saving: the direction of the edge and of its contracts would no longer match. “Save” will retry writing the diagram."

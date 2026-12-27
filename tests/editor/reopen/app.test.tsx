@@ -75,13 +75,13 @@ async function enterContracts() {
 }
 
 /** The application with P open, N and C not written yet, the write of the schema file held. */
-async function editing() {
+async function editing(language: 'ru' | 'en' | 'uk' = 'en') {
   const disk = new TempDisk();
   await disk.inner.mkdir(SETTINGS_DIR);
   await saveSettings(disk.inner, SETTINGS_PATH, {
     ...DEFAULT_SETTINGS,
     autosave: true,
-    language: 'en',
+    language,
   });
   await putProject(disk.inner, DIR);
   let handler: CloseRequestHandler | null = null;
@@ -179,7 +179,7 @@ it('S-4 the contracts are refused: the project opens, and the window says what w
   const dialog = (await screen.findByTestId('left-unsaved-dialog')).closest<HTMLElement>(
     '[role=dialog]',
   )!;
-  expect(dialog.textContent).toContain('The diagram was not saved');
+  expect(dialog.textContent).toContain('Changes were not saved');
   expect(within(dialog).getByRole('alert').textContent).toContain(X.contracts.split('/')[1]);
   await userEvent.click(within(dialog).getByRole('button', { name: i18n.t('common.done') }));
   await waitFor(() => expect(screen.queryByTestId('left-unsaved-dialog')).toBeNull());
@@ -216,4 +216,73 @@ it('the window asked to close meanwhile waits for the contracts and closes witho
   expect(await files.contracts()).toEqual(['c_1', 'C']);
   expect(await files.nodes()).toContain('N');
   expect(disk.stolen).toEqual([]);
+});
+
+// SSD-843 (tester), S-1 and S-2. The texts are those of G-1, word for word, not `i18n.t` (G-4); the reason and the button
+// are what the window said before the change of the texts.
+const LEFT = {
+  ru: {
+    title: 'Правки не сохранены',
+    text: 'Последние правки не удалось сохранить при выходе из редактора.',
+    reason: 'Проверьте, что папка доступна для записи, и попробуйте ещё раз. Файл: ',
+    done: 'Готово',
+  },
+  en: {
+    title: 'Changes were not saved',
+    text: 'The last changes could not be saved when you left the editor.',
+    reason: 'Check that the folder is writable and try again. File: ',
+    done: 'Done',
+  },
+  uk: {
+    title: 'Зміни не збережено',
+    text: 'Останні зміни не вдалося зберегти під час виходу з редактора.',
+    reason: 'Перевірте, що тека доступна для запису, і спробуйте ще раз. Файл: ',
+    done: 'Готово',
+  },
+} as const;
+
+async function expectLeftWindow(language: keyof typeof LEFT, file: string) {
+  const want = LEFT[language];
+  const text = await screen.findByTestId('left-unsaved-dialog');
+  const dialog = text.closest<HTMLElement>('[role=dialog]')!;
+  // the reason and the button first: on the version before the change they already hold
+  expect(within(dialog).getByRole('alert').textContent).toBe(`${want.reason}${DIR}/${file}`);
+  expect(within(dialog).getByRole('button', { name: want.done })).toBeTruthy();
+  expect(within(dialog).getByRole('heading').textContent).toBe(want.title);
+  expect(text.textContent).toBe(want.text);
+}
+
+describe('SSD-843 the window about the changes that were not saved', () => {
+  it.each(['ru', 'en', 'uk'] as const)(
+    'S-1 %s: only the contracts are refused, the window speaks of the changes',
+    async (language) => {
+      const { disk, schema, fall, files } = await editing(language);
+      disk.failOn('writeText', '/x.contracts.json', 1);
+      await fall();
+      await retry();
+      await arrive(schema, 'x.json');
+      schema.release();
+      await screen.findByTestId('title-block');
+      expect(nodesShown()).toContain('N');
+      expect(await files.contracts()).toEqual(['c_1']);
+      await expectLeftWindow(language, X.contracts);
+    },
+  );
+
+  it.each([
+    ['the schema file', ['/x.json'], X.file],
+    // which of the two files the reason names is taken from the version before the change (HEAD baseline)
+    ['both files', ['/x.json', '/x.contracts.json'], X.contracts],
+  ] as const)('S-2 ru: %s refused, the same text', async (_what, refused, named) => {
+    const { disk, schema, fall, files } = await editing('ru');
+    await fall();
+    await retry();
+    await arrive(schema, 'x.json');
+    // refused from the write that is held on: the later ones are refused before they start
+    for (const path of refused) disk.failOn('writeText', path);
+    schema.fail();
+    await screen.findByTestId('title-block');
+    await expectLeftWindow('ru', named);
+    expect(await files.nodes()).not.toContain('N');
+  });
 });
