@@ -7,7 +7,7 @@ import {
   SNAPSHOT_KEY,
   tid,
 } from '../editor/support';
-import { expectState, PERSIST_URL, recordDialogs } from './support';
+import { alerts, expectState, FIRST_SCHEMA, PERSIST_URL, recordDialogs } from './support';
 
 test.use({ locale: 'en-US' });
 test.beforeEach(({ page }) => {
@@ -43,13 +43,15 @@ async function seed(page: Page, s: Spec): Promise<string> {
   };
   return replaceEmptySheet(page, JSON.stringify(doc, null, 2) + '\n');
 }
-const storedData = (page: Page): Promise<string> =>
+const storedFile = (page: Page): Promise<{ path: string; data: string }> =>
   page.evaluate((key) => {
     const snap = JSON.parse(sessionStorage.getItem(key)!) as {
       nodes: { path: string; kind: string; data?: string }[];
     };
-    return snap.nodes.find((n) => n.kind === 'file' && /\/schemas\/[^/]+\.json$/.test(n.path))!
-      .data!;
+    const { path, data } = snap.nodes.find(
+      (n) => n.kind === 'file' && /\/schemas\/[^/]+\.json$/.test(n.path),
+    )!;
+    return { path, data: data! };
   }, SNAPSHOT_KEY);
 
 async function prepare(page: Page, spec: Spec): Promise<string> {
@@ -64,7 +66,7 @@ async function prepare(page: Page, spec: Spec): Promise<string> {
 
 for (const id of ['constructor', 'prototype']) {
   for (const role of ['node', 'edge'] as const) {
-    test(`reserved ${role} id "${id}": the diagram is not opened, the user is told the file is damaged, the file is not changed`, async ({
+    test(`reserved ${role} id "${id}": the diagram is not opened, the user is told which word to replace, the file is not changed`, async ({
       page,
     }) => {
       const errors: string[] = [];
@@ -74,11 +76,14 @@ for (const id of ['constructor', 'prototype']) {
           ? { nodes: ['n_a', id], edges: ['e_1'] }
           : { nodes: ['n_a', 'n_b'], edges: [id] };
       const written = await prepare(page, spec);
-      const alert = page.getByRole('alert').filter({ hasText: 'The file is damaged' });
-      await expect(alert).toHaveCount(1);
-      await expect(alert).toContainText('Could not open the diagram');
+      const { path } = await storedFile(page);
+      const section = role === 'node' ? 'Nodes' : 'Edges';
+      // SSD-201: the text is the one the owner approved, typed by hand
+      await expect(alerts(page)).toHaveText([
+        `Could not open the diagram “${FIRST_SCHEMA}”. The “${section}” section has the id “${id}”, which is a reserved word. Replace it throughout the file and open the diagram again. Path: ${path}`,
+      ]);
       await expect(nodes(page)).toHaveCount(0);
-      expect(await storedData(page)).toBe(written);
+      expect((await storedFile(page)).data).toBe(written);
       expect(errors).toEqual([]);
     });
   }
@@ -90,7 +95,8 @@ test('control: the same seeding with ordinary ids opens (so the alert above is c
   await prepare(page, { nodes: ['n_a', 'n_b'], edges: ['e_1'] });
   await expect(nodes(page)).toHaveCount(2);
   await expect(edges(page)).toHaveCount(1);
-  await expect(page.getByRole('alert').filter({ hasText: 'The file is damaged' })).toHaveCount(0);
+  // SSD-201: no refusal in any words, not only the former ones
+  await expect(alerts(page)).toHaveCount(0);
 });
 
 test('lookalikes ("Constructor", " constructor", zero-width) are ordinary ids: open and edit', async ({
@@ -164,5 +170,6 @@ test('Object.prototype keys as ids: open, drag, delete + undo + redo, reload kee
   await tid(page, 'project-row').filter({ hasText: 'Chat' }).click();
   await expect(nodes(page)).toHaveCount(4);
   for (const id of ids) await expect(byId(id)).toHaveCount(1);
-  await expect(page.getByRole('alert').filter({ hasText: 'The file is damaged' })).toHaveCount(0);
+  // SSD-201: no refusal in any words, not only the former ones
+  await expect(alerts(page)).toHaveCount(0);
 });

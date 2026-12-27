@@ -24,6 +24,28 @@ const MANIFEST_TEXT = {
   io: 'errors.manifestIo',
 } as const;
 
+const SECTIONS = {
+  nodes: 'errors.sectionNodes',
+  edges: 'errors.sectionEdges',
+  layout: 'errors.sectionLayout',
+} as const;
+const SECTION_ORDER = Object.keys(SECTIONS);
+
+/**
+ * The reserved word to replace, when the file is refused for such words only: nodes before edges before layout,
+ * by element number, the id of an element before its keys. Null: the file has another error too.
+ */
+function reservedText(t: TFunction, { formatErrors, path }: ProjectError): string | null {
+  if (!formatErrors?.every((e) => e.reserved)) return null;
+  const rank = (e: (typeof formatErrors)[number]) =>
+    SECTION_ORDER.indexOf(e.reserved!.section) * 1e9 +
+    e.reserved!.at * 2 +
+    (e.code === 'reserved_id' ? 0 : 1);
+  const first = [...formatErrors].sort((a, b) => rank(a) - rank(b))[0]?.reserved;
+  if (!first) return null;
+  return t('errors.reservedId', { section: t(SECTIONS[first.section]), id: first.word, path });
+}
+
 /** What the user is told is wrong with the file. */
 export function projectErrorText(
   t: TFunction,
@@ -38,7 +60,7 @@ export function projectErrorText(
   }
   switch (error.code) {
     case 'corrupt':
-      return t('errors.fileCorrupted', { path });
+      return reservedText(t, error) ?? t('errors.fileCorrupted', { path });
     case 'newer_version':
       return t('errors.fileTooNew', { path });
     case 'manifest_unreadable':

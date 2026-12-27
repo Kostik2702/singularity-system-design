@@ -21,6 +21,13 @@ export interface ModelIssue<C extends ModelIssueCode = ModelIssueCode> {
   code: C;
   path: string;
   message: string;
+  /** A reserved word in a section of a schema file; only `parseSchemaFile` sets it. */
+  reserved?: {
+    section: 'nodes' | 'edges' | 'layout';
+    word: string;
+    /** Index of the node or edge; 0 in `layout`. */
+    at: number;
+  };
 }
 
 export type ParseResult<T> =
@@ -42,7 +49,11 @@ const RESERVED_KEY = '__proto__';
 
 /** Shared with the contracts file: its parser forbids the same key for the same reason. */
 export function reservedKeyIssues(input: unknown): ModelIssue<ModelErrorCode>[] {
-  const issues: ModelIssue<ModelErrorCode>[] = [];
+  return reservedKeys(input).map(({ issue }) => issue);
+}
+
+function reservedKeys(input: unknown) {
+  const found: { issue: ModelIssue<ModelErrorCode>; at: PropertyKey[] }[] = [];
   const stack: { value: unknown; path: PropertyKey[] }[] = [{ value: input, path: [] }];
   while (stack.length > 0) {
     const { value, path } = stack.pop()!;
@@ -55,14 +66,27 @@ export function reservedKeyIssues(input: unknown): ModelIssue<ModelErrorCode>[] 
       stack.push({ value: (value as Record<string, unknown>)[key], path: [...path, child] });
     }
     if (!Array.isArray(value) && Object.hasOwn(value, RESERVED_KEY)) {
-      issues.push({
-        code: 'reserved_key',
-        path: formatPath([...path, RESERVED_KEY]),
-        message: `Key "${RESERVED_KEY}" is reserved`,
+      found.push({
+        issue: {
+          code: 'reserved_key',
+          path: formatPath([...path, RESERVED_KEY]),
+          message: `Key "${RESERVED_KEY}" is reserved`,
+        },
+        at: path,
       });
     }
   }
-  return issues;
+  return found;
+}
+
+/** The section is the first part of the path as a whole: a key "layoutOld" or "nodes.x" is none. */
+function inSection(
+  issue: ModelIssue<ModelErrorCode>,
+  [section, index]: PropertyKey[],
+  word: string,
+): ModelIssue<ModelErrorCode> {
+  if (section !== 'nodes' && section !== 'edges' && section !== 'layout') return issue;
+  return { ...issue, reserved: { section, word, at: typeof index === 'number' ? index : 0 } };
 }
 
 export function formatPath(path: readonly PropertyKey[]): string {
@@ -101,7 +125,7 @@ function withoutBadContractCount(file: SchemaFile): SchemaFile {
 
 /** Validates the structure only; integrity checks (unique ids, edge ends, layout) are in parseSchemaFile. */
 export function parseSchemaFile(input: unknown): ParseResult<SchemaFile> {
-  const keyIssues = reservedKeyIssues(input);
+  const keyIssues = reservedKeys(input).map(({ issue, at }) => inSection(issue, at, RESERVED_KEY));
   const parsed = SchemaFileSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, errors: [...keyIssues, ...structuralErrors(parsed.error)] };
@@ -110,8 +134,9 @@ export function parseSchemaFile(input: unknown): ParseResult<SchemaFile> {
 
   const errors: ModelIssue<ModelErrorCode>[] = [...keyIssues];
   const owners = new Map<string, string>();
-  const register = (id: string, path: string) => {
-    if (isReservedId(id)) errors.push(reservedIdIssue(path, id));
+  const register = (id: string, section: 'nodes' | 'edges', i: number) => {
+    const path = `${section}[${i}].id`;
+    if (isReservedId(id)) errors.push(inSection(reservedIdIssue(path, id), [section, i], id));
     const first = owners.get(id);
     if (first === undefined) owners.set(id, path);
     else
@@ -121,8 +146,8 @@ export function parseSchemaFile(input: unknown): ParseResult<SchemaFile> {
         message: `Duplicate id "${id}" (first used at ${first})`,
       });
   };
-  file.nodes.forEach((n, i) => register(n.id, `nodes[${i}].id`));
-  file.edges.forEach((e, i) => register(e.id, `edges[${i}].id`));
+  file.nodes.forEach((n, i) => register(n.id, 'nodes', i));
+  file.edges.forEach((e, i) => register(e.id, 'edges', i));
 
   const nodeIds = new Set(file.nodes.map((n) => n.id));
   file.edges.forEach((e, i) => {

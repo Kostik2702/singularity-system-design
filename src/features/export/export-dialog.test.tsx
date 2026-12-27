@@ -715,3 +715,23 @@ describe('ExportDialog and the drawing code (SSD-851)', () => {
     expect(await storage.readText(`${dir}/overview.svg`)).toBe('<svg>lazy</svg>');
   });
 });
+
+describe('ExportDialog and a schema file with a reserved word (SSD-201)', () => {
+  it.each(['markdown', 'png', 'svg'] as const)(
+    'says which word to replace and writes nothing, %s',
+    async (format) => {
+      const { storage, project, user, dir } = await setup();
+      const path = storage.join(project.dir, project.manifest.schemas[1]!.file);
+      const file = JSON.parse(await storage.readText(path)) as SchemaFile;
+      const nodes = [{ id: 'prototype', type: 'client', name: 'A' }];
+      await storage.writeText(path, JSON.stringify({ ...file, nodes, edges: [] }));
+      await user.click(screen.getByRole('radio', { name: 'Whole project' }));
+      await user.click(screen.getByTestId(`export-format-${format}`));
+      await user.click(screen.getByTestId('export-run'));
+      expect((await screen.findByTestId('export-error')).textContent).toBe(
+        `Export failed. The “Nodes” section has the id “prototype”, which is a reserved word. Replace it throughout the file and open the diagram again. Path: ${path}`,
+      );
+      expect(await storage.exists(dir)).toBe(false);
+    },
+  );
+});

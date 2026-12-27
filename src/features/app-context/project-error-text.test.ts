@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { i18n, initI18n, setLanguage } from '../../i18n';
-import type { ProjectErrorCode } from '../../storage/projects';
+import type { ProjectError, ProjectErrorCode } from '../../storage/projects';
 import {
   errorReason,
   failedPathText,
@@ -422,5 +422,45 @@ describe('manifest_unreadable', () => {
         ),
       ).toBe(VERBATIM[lang].a2);
     });
+  });
+});
+
+describe('a schema file refused for reserved words only (SSD-201)', () => {
+  const word = (section: 'nodes' | 'edges' | 'layout', at: number, name: string, id = true) => ({
+    code: id ? ('reserved_id' as const) : ('reserved_key' as const),
+    message: '',
+    reserved: { section, word: name, at },
+  });
+  const corrupt = (...formatErrors: ProjectError['formatErrors'] & object) =>
+    ({ code: 'corrupt', path: PATH, formatErrors }) as const;
+  const say = (error: ProjectError, phase: ProjectErrorPhase = 'read') => {
+    initI18n('en');
+    setLanguage('en');
+    return projectErrorText(i18n.t as TFunction, error, phase);
+  };
+  const text = (section: string, name: string) =>
+    `The “${section}” section has the id “${name}”, which is a reserved word. Replace it throughout the file and open the diagram again. Path: ${PATH}`;
+  const damaged = `The file is damaged. Restore it from a copy or delete it. Path: ${PATH}`;
+
+  it.each(['read', 'write'] as const)('names the section and the word, phase %s', (phase) => {
+    expect(say(corrupt(word('edges', 0, 'prototype')), phase)).toBe(text('Edges', 'prototype'));
+  });
+
+  it('names one word: nodes, edges, layout; by element number; the id before a key', () => {
+    const layout = word('layout', 0, '__proto__', false);
+    const edge = word('edges', 0, '__proto__', false);
+    const tenth = word('nodes', 10, 'constructor');
+    const key = word('nodes', 2, '__proto__', false);
+    const second = word('nodes', 2, 'prototype');
+    expect(say(corrupt(layout, edge, tenth, key, second))).toBe(text('Nodes', 'prototype'));
+    expect(say(corrupt(layout, edge, tenth))).toBe(text('Nodes', 'constructor'));
+    expect(say(corrupt(layout, edge))).toBe(text('Edges', '__proto__'));
+    expect(say(corrupt(layout))).toBe(text('Layout', '__proto__'));
+  });
+
+  it('keeps the old text when another error stands beside it, or there are no errors', () => {
+    const other = { code: 'dangling_edge' as const, message: '' };
+    expect(say(corrupt(word('nodes', 0, 'constructor'), other))).toBe(damaged);
+    expect(say(corrupt())).toBe(damaged);
   });
 });

@@ -138,9 +138,10 @@ export function ExportDialog({
         return `${t('export.result.failure')} ${t('export.result.loadFailed')}`;
       }
       if (cause.kind === 'render') return `${t('export.result.failure')} ${cause.path}`;
-      // another project lies in the folder: the file is fine, the reason is told in its own words (SSD-799)
-      const refused = cause.cause instanceof ProjectOpError ? cause.cause.projectError.code : null;
-      if (refused === 'project_mismatch')
+      // another project in the folder (SSD-799) or reserved words in a schema file (SSD-201): the file is not
+      // damaged, the reason is told in its own words
+      const refused = cause.cause instanceof ProjectOpError ? cause.cause.projectError : null;
+      if (refused?.code === 'project_mismatch' || refused?.formatErrors?.every((e) => e.reserved))
         return `${t('export.result.failure')} ${errorReason(t, cause.cause)}`;
       return `${t('export.result.failure')} ${failedPathText(t, cause.kind, cause.path)}`;
     }

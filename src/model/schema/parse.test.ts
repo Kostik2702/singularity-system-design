@@ -484,3 +484,38 @@ describe('contractCount, the index of the contracts of an edge', () => {
     expect(f.edges[0]).toHaveProperty('contractCount', 0);
   });
 });
+
+// SSD-201: only a schema file says in which section a reserved word stands.
+describe('the reserved word of a schema file', () => {
+  const found = (input: unknown) => {
+    const r = parseSchemaFile(input);
+    return r.ok ? [] : r.errors.map((e) => e.reserved);
+  };
+  const file = (from: string, to: string) =>
+    JSON.parse(JSON.stringify(specExample()).replace(from, to)) as unknown;
+
+  it('names section, word and element of a reserved id', () => {
+    expect(found(file('"id":"e_ws"', '"id":"prototype"'))).toEqual([
+      { section: 'edges', word: 'prototype', at: 0 },
+    ]);
+  });
+
+  it.each([
+    ['"props":{', '"props":{"__proto__":1,', { section: 'nodes', word: '__proto__', at: 1 }],
+    ['"from":{', '"from":{"__proto__":1,', { section: 'edges', word: '__proto__', at: 0 }],
+    ['"layout":{', '"layout":{"__proto__":1,', { section: 'layout', word: '__proto__', at: 0 }],
+    ['"layout":{', '"layoutOld":{"__proto__":1},"layout":{', undefined],
+    ['"layout":{', '"nodes.x":{"__proto__":1},"layout":{', undefined],
+    ['"formatVersion":1,', '"__proto__":1,"formatVersion":1,', undefined],
+  ])('takes the section of a "__proto__" key from where it stands: %s -> %s', (from, to, want) => {
+    expect(found(file(from, to))).toEqual([want]);
+  });
+
+  it('is absent in a project file', () => {
+    const r = parseProjectFile(
+      JSON.parse('{"formatVersion":1,"id":"p","name":"P","schemas":[],"edges":{"__proto__":1}}'),
+    );
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.errors.every((e) => !('reserved' in e))).toBe(true);
+  });
+});

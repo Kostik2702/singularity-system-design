@@ -9,6 +9,8 @@ export interface FormatError {
   /** 1-based line of the first syntax error; only for `invalid_json`, computed by the app, not read from the engine message. */
   line?: number;
   message: string;
+  /** Same as `ModelIssue.reserved`. */
+  reserved?: ModelIssue['reserved'];
 }
 
 export type FormatResult<T> =

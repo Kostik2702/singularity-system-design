@@ -290,3 +290,12 @@ describe('migrations through parse', () => {
     ]);
   });
 });
+
+describe('the reserved word of a schema file (SSD-201)', () => {
+  it('reaches the format error', () => {
+    const nodes = [{ id: 'constructor', type: 'client', name: 'A' }];
+    expect(errorsOf(parseSchemaFile(schemaJson({ nodes, edges: [] })))).toEqual([
+      expect.objectContaining({ reserved: { section: 'nodes', word: 'constructor', at: 0 } }),
+    ]);
+  });
+});

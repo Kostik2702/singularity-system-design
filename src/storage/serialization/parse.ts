@@ -36,6 +36,7 @@ const fromModelIssue = (issue: ModelIssue<ModelErrorCode>): FormatError => ({
   code: issue.code,
   path: issue.path,
   message: issue.message,
+  ...(issue.reserved && { reserved: issue.reserved }),
 });
 
 class JsonErrorAt {
