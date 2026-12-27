@@ -32,6 +32,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Starting the app while it is already open no longer opens a second window: the open window is brought to the front, and nothing in it changes. Two projects can no longer be open side by side in two windows. After updating, close all windows of the app and open it once: next to a still open earlier version the new one opens a window of its own.
 - The page inside the app window can no longer be reloaded by accident and lose unsaved work: on Windows F5 and Ctrl+R do nothing, and the right-click menu, which offered “Reload”, now opens only in text fields and on selected text. On Windows the browser’s own page search (Ctrl+F) and printing (Ctrl+P) are gone together with the reload keys.
 - A series of arrow presses on a bend handle is undone in one step, like moving a node.
+- The sheet now has a limit of 8000 px from its origin in every direction: dragging, arrow keys, new nodes and new bends stop there. A diagram that already goes further opens unchanged, and each node or bend beyond the limit stays where it is until you move it; a yellow bar says how many there are.
 - On Windows, a projects folder typed into the settings by hand without a drive letter (for example `\Users\me\Documents`) is no longer accepted: saving and removing there fail.
 - `start.command` (macOS) now finds a running copy of the app in any folder before it installs or updates, and stops instead of updating a copy that is not the one you are using.
 
@@ -51,17 +52,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Large or very precise numbers in fields the app does not know are no longer changed when it rewrites a diagram file or `project.json`.
 - With autosave off, going back to the projects or opening another diagram while a save is under way now waits for it, and asks about unsaved changes only if some are left.
 - Asking the app to close again while its window is still on the way out no longer repeats the question about unsaved changes, and the screen takes no edits until every attempt to close the window has failed.
-- Enter and Esc that finish composed (IME) input no longer create a project, save a diagram name or cancel typing it; holding Enter or Esc in a diagram name, or Enter in a new project name, no longer repeats the command.
+- Enter and Esc that finish composed (IME) input no longer create a project, save a diagram name or cancel typing it; holding Enter or Esc in a diagram name, or Enter in a new project name, no longer repeats the command. A held Enter or Space no longer opens and closes a question or a list over and over, or flips a switch back and forth.
 - Dragging a bend is no longer cut short by another mouse button, the middle button no longer moves the sheet meanwhile, and a bend removed during the drag does not come back.
 - While the screen is busy (a diagram is being opened, created, renamed or deleted, or saved before you leave it), Delete and Backspace no longer remove anything and the palette adds no node.
 - A first diagram that is slow to load no longer replaces the one you have opened or created meanwhile, losing its unsaved edits, and no longer closes an open name field or delete question.
-- Changes made while a new diagram is being created, such as dragging a node right after “New diagram”, are no longer lost: the diagram you are editing stays open, and the new one is added to the list.
+- Changes made while a new diagram is being created, such as dragging a node right after “New diagram”, are no longer lost: the diagram you are editing stays open, and the new one is added to the list. A node type taken from the palette meanwhile is no longer lost: it goes into the diagram that is open afterwards. An open name field, delete question or export window is no longer closed by the new diagram.
 - “Undo” and “Redo” keep the keyboard focus after the last step.
 - Export no longer overwrites one file with another (a diagram called “Index”, or a single diagram exported into the project's export folder), no longer freezes on very long runs of spaces, and a failure while preparing a file now names it.
-- When there is not enough memory to draw the picture, PNG export now reports the failure instead of writing an empty file and reporting success; an earlier file stays as it was.
+- When the picture cannot be drawn (not enough memory, or the browser cannot read it), export now reports the failure instead of writing an empty PNG and reporting success or waiting forever; an earlier file stays as it was. PNG export from a minimized window no longer waits for the window to be shown.
 - A diagram file that is refused only for using a reserved word (`constructor`, `prototype`, `__proto__`) is no longer called damaged: opening, renaming and export name the section, the word and the file, and ask you to replace the word.
 - Renaming a diagram near the bottom of a long list no longer scrolls the whole window and moves the header out of view.
 - An automatic route no longer gains an extra crossing with itself when a hairpin turn is straightened.
+- A PNG of a large diagram is no longer shrunk by the empty space around it: the picture is framed by what is drawn.
+- A new node no longer lands exactly on top of another one.
+- The “changes could not be saved” bar now goes away by itself once nothing is left unsaved.
+- A project list that finishes loading no longer takes the focus from an open window or a button, so a project name being typed is not lost and Enter does not open another project.
+- In Windows high contrast mode switches can be seen.
+- A long name without spaces now wraps inside a window, and a window taller than the screen can be scrolled to its buttons.
 
 ## [0.1.0] - 2026-12-18
 
