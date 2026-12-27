@@ -3,7 +3,6 @@ import { AppContextProvider } from '../features/app-context';
 import type { AppContextValue } from '../features/app-context';
 import { EditorScreen } from '../features/editor';
 import { ProjectsScreen } from '../features/projects';
-import { SettingsDialog } from '../features/settings';
 import { useTranslation } from '../i18n';
 import { boot } from './boot';
 import type { BootResult } from './boot';
@@ -14,6 +13,7 @@ import { PageRestartDialog } from './page-restart-dialog';
 import { loadPlatform } from './platform';
 import type { PlatformLoader } from './platform';
 import { ErrorPanel, ScreenBoundary } from './screen-boundary';
+import { SettingsHost } from './settings-host';
 import { useCloseGuard } from './use-close-guard';
 import { useSettingsStore } from './use-settings-store';
 import { useUnsavedWorkRegistry } from './use-unsaved-work-registry';
@@ -139,7 +139,7 @@ function AppShell({ result, leftOpen }: { result: BootResult; leftOpen: string |
           if (crashedDir !== null) openProject(crashedDir);
         }}
       />
-      <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <SettingsHost open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </AppContextProvider>
   );
 }

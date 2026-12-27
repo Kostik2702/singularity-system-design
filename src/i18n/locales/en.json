@@ -7,7 +7,9 @@
     "create": "Create",
     "backToProjects": "Back to projects",
     "changeFolder": "Change folder",
-    "changeFolderFailed": "Could not save the new projects folder."
+    "changeFolderFailed": "Could not save the new projects folder.",
+    "close": "Close",
+    "windowLoadFailed": "Part of the app needed for this window did not load. Try again; if it keeps failing, close the app and open it again."
   },
   "count": {
     "nodes_one": "{{count}} node",

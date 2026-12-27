@@ -260,6 +260,24 @@ module.exports = {
       },
     },
     {
+      name: 'export-settings-windows-lazy',
+      severity: 'error',
+      comment:
+        'Окна «Экспорт» и «Настройки» (src/features/export и src/features/settings, через index.ts и мимо него) берутся только динамическим import() (и import type): статический импорт вернул бы их в первую загрузку (SSD-920). Размер проверяет npm run check:size.',
+      from: {
+        path: '^src/',
+        pathNot: [
+          '^src/features/(export|settings)/',
+          '\\.test\\.tsx?$',
+          '(^|/)test-support\\.tsx?$',
+        ],
+      },
+      to: {
+        path: '^src/features/(export|settings)/',
+        dependencyTypesNot: ['dynamic-import', 'type-only'],
+      },
+    },
+    {
       name: 'storage-light-contracts',
       severity: 'error',
       comment:

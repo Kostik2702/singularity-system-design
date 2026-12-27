@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createEditorStore, type EditorCommand, type EditorSelection } from '../../../editor';
 import { AppContextProvider } from '../../app-context';
@@ -157,6 +157,13 @@ async function setup() {
 
 const counts = () => ({ ...seen });
 
+/** The code of the export window comes with its first opening; only then is there a window that could be drawn. */
+async function exportOpenedOnce() {
+  act(() => seen.props.topBar?.onExport?.());
+  await waitFor(() => expect(seen.props.exportDialog?.open).toBe(true));
+  act(() => seen.props.exportDialog?.onClose());
+}
+
 describe('SessionView: entry to the settings', () => {
   it('the top bar gets onOpenSettings, and calling it opens the settings of the app context', async () => {
     openSettings.mockClear();
@@ -175,6 +182,7 @@ describe('SessionView: what follows an edit of the schema', () => {
     act(() => {
       store.getState().dispatch({ type: 'moveNodes', moves: [{ id: 'a', x: 10, y: 10 }] });
     });
+    await exportOpenedOnce();
     const before = counts();
     expect(before.inspector).toBeGreaterThan(0);
 
@@ -192,6 +200,7 @@ describe('SessionView: what follows an edit of the schema', () => {
 
   it('a change of the selection draws the inspector only', async () => {
     const store = await setup();
+    await exportOpenedOnce();
     const before = counts();
 
     act(() => store.getState().select({ nodes: ['a'], edges: [] }));
@@ -228,7 +237,7 @@ describe('SessionView: what follows an edit of the schema', () => {
     // the first edit of all turns undo on, which the top bar shows: after it only the dialog is left to follow a move
     move(10);
     act(() => seen.props.topBar?.onExport?.());
-    expect(seen.props.exportDialog?.open).toBe(true);
+    await waitFor(() => expect(seen.props.exportDialog?.open).toBe(true));
     const openDraws = seen.exportDialog;
 
     move(20);

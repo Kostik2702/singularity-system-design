@@ -1,19 +1,23 @@
-import { useMemo, useSyncExternalStore, type ComponentProps } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 import type { EditorStore } from '../../../editor';
-import { ExportDialog } from '../../export';
+import { useTranslation } from '../../../i18n';
+import { LazyWindow } from '../../app-context';
+import type { ExportDialogProps } from '../../export';
 
 const NEVER_CHANGES = () => () => {};
+const loadWindow = () => import('../../export');
 
 /**
  * The export dialog takes the schema to write out. It is subscribed to the schema only while it is
- * open: a closed dialog is not drawn again for every edit of the sheet.
+ * open: a closed dialog is not drawn again for every edit of the sheet. Its code comes with its first
+ * opening (SSD-920).
  */
 export function ExportHost({
   open,
   store,
   schemaName,
   ...props
-}: Omit<ComponentProps<typeof ExportDialog>, 'schema'> & {
+}: Omit<ExportDialogProps, 'schema'> & {
   store: EditorStore;
   schemaName: string;
 }) {
@@ -22,5 +26,10 @@ export function ExportHost({
     () => store.getState().schema,
   );
   const exportSchema = useMemo(() => ({ ...schema, name: schemaName }), [schema, schemaName]);
-  return <ExportDialog open={open} schema={exportSchema} {...props} />;
+  const { t } = useTranslation();
+  return (
+    <LazyWindow open={open} onClose={props.onClose} title={t('export.title')} load={loadWindow}>
+      {({ ExportDialog }) => <ExportDialog open={open} schema={exportSchema} {...props} />}
+    </LazyWindow>
+  );
 }

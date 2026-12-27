@@ -97,6 +97,8 @@ async function open() {
 }
 
 const titleOf = async () => {
+  // the code of the window comes with its first opening
+  await waitFor(() => expect(seen.dialog?.open).toBe(true));
   const read = seen.dialog?.readContracts;
   if (read === undefined) throw new Error('the export dialog got no source of contracts');
   const result = await read();

@@ -101,3 +101,4 @@ export {
   projectErrorText,
 } from './project-error-text';
 export type { ProjectErrorPhase } from './project-error-text';
+export { LazyWindow } from './lazy-window';
