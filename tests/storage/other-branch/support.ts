@@ -1,0 +1,96 @@
+// SSD-804 (tester): a project folder with two branches. Another program (git) changes project.json and the schema files;
+// the contracts files are not committed, so a checkout leaves them. Everything is put and read past the application,
+// the bytes compared as latin-1. The expectations of the suites come from the ticket, never from the code under test.
+import { promises as fs } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { expect } from 'vitest';
+import type { StorageAdapter } from '../../../src/storage/adapter';
+import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
+import { NodeFsAdapter } from '../node-fs-adapter';
+import { contractsOf, makeWorld, schemaOf, text } from '../stale-project/support';
+import type { Seed, Window, World } from '../stale-project/support';
+
+export const KINDS = ['memory', 'disk'] as const;
+export type Kind = (typeof KINDS)[number];
+
+export const SHEET = 'schemas/billing.json';
+export const PLACE = 'schemas/billing.contracts.json';
+/** Billing of the branch feature; it is not in the project of the branch main. */
+export const F: Seed = { id: 'sch_f', name: 'Billing', file: SHEET, contracts: false };
+/** Billing of the branch main: the same file name, another id. */
+export const M: Seed = { id: 'sch_m', name: 'Billing', file: SHEET, contracts: false };
+/** A schema both branches have. */
+export const O: Seed = { id: 'sch_o', name: 'Orders', file: 'schemas/orders.json' };
+
+export const latin = (content: string | Uint8Array): string =>
+  Buffer.from(content as string).toString('latin1');
+/** Contracts of three edges, with a key the application does not know, a BOM and CRLF line ends. */
+export const theirs = (schemaId: string, tag = 'feature'): Uint8Array =>
+  Buffer.from(
+    `\uFEFF${JSON.stringify(
+      {
+        formatVersion: 1,
+        'x-team': 'платежи',
+        schemaId,
+        edges: Object.fromEntries(
+          ['e_1', 'e_2', 'e_3'].map((e, i) => [
+            e,
+            [{ id: `c_${i}`, form: 'http', method: 'GET', path: `/${tag}/${i}` }],
+          ]),
+        ),
+      },
+      null,
+      2,
+    ).replaceAll('\n', '\r\n')}\r\n`,
+  );
+export const FILE_F = theirs(F.id);
+export const pathsOf = (doc: { edges: Record<string, unknown> }): string[] =>
+  Object.values(doc.edges).flatMap((list) => (list as { path: string }[]).map((c) => c.path));
+
+const roots: string[] = [];
+export async function cleanup(): Promise<void> {
+  for (const root of roots.splice(0)) await fs.rm(root, { recursive: true, force: true });
+}
+export async function shop(kind: Kind, seeds: readonly Seed[]): Promise<World> {
+  let inner: StorageAdapter = new MemoryStorage();
+  let root = '/work';
+  if (kind === 'disk') {
+    inner = new NodeFsAdapter();
+    root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'ssd-804-')));
+    roots.push(root);
+  } else await inner.mkdir(root);
+  return makeWorld(inner, root, seeds);
+}
+export const putBytes = (w: World, rel: string, content: string | Uint8Array): Promise<void> =>
+  w.inner.writeBytes(w.path(rel), Buffer.from(content as string));
+/** What `git checkout` does to the files it tracks: project.json and the schema files. The contracts files stay. */
+export async function checkout(w: World, seeds: readonly Seed[]): Promise<void> {
+  for (const name of await w.names())
+    if (!name.includes('.contracts.')) await w.remove(`schemas/${name}`);
+  for (const seed of seeds) await w.put(seed.file, text(schemaOf(seed.id, seed.name)));
+  await w.edit(() => seeds.map(({ id, file, name }) => ({ id, file, name })));
+}
+
+export const copyNames = async (w: World): Promise<string[]> =>
+  (await w.names()).filter((n) => n.endsWith('.bak.json'));
+/** The bytes of every copy, in the order of the names. */
+export async function copies(w: World): Promise<string[]> {
+  const snap = await w.snap();
+  return (await copyNames(w)).map((n) => snap[`schemas/${n}`]!);
+}
+export const bytesAt = async (w: World, rel: string): Promise<string | undefined> =>
+  (await w.snap())[rel];
+/** The contracts at the place are those of the schema, with the one path the test wrote. */
+export async function expectMine(w: World, id: string, mark: string, rel = PLACE): Promise<void> {
+  expect(JSON.parse(await w.get(rel))).toEqual(contractsOf(id, mark));
+}
+/** The window reads the contracts of the schema; gives the base of its first write. */
+export async function read(one: Window, id: string) {
+  const answer = await one.loadContracts(id);
+  if (!answer.ok) return expect.fail(JSON.stringify(answer.error));
+  one.st.log = [];
+  return answer.value;
+}
+export const callsOf = (w: World, one: Window): string[] =>
+  one.st.log.map((c) => `${c.op} ${c.path.slice(w.dir.length + 1) || '.'}`);

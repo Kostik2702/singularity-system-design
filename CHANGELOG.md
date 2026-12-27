@@ -20,6 +20,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A selected connection can be turned around with “⇄ Reverse”, and its contracts turn with it; changing a node to a type without connections says how many contracts will be removed.
 - Contracts are kept next to the diagram in `schemas/<name>.contracts.json`; a diagram without contracts gets no such file, and the format is described in `schema/contracts.schema.json`.
 - A damaged contracts file or one from a newer version does not stop the diagram from opening and is not changed on its own; “Start over” on a damaged file keeps a `.bak.json` copy, and a contract of an unknown form is shown read-only and kept.
+- Switching git branches no longer makes a diagram’s contracts disappear: opening the project leaves contracts files alone. Before a save would overwrite another diagram’s contracts file, that file is copied next to it as `<name>.contracts.<UTC time>.bak.json`; to bring its contracts back, rename the copy without the time and `.bak`.
+- Deleting a diagram keeps a contracts file whose `schemaId` names another diagram.
 - The Markdown spec gets a section with the contracts and queue messages.
 - Contracts work from the keyboard and with a screen reader, in English, Ukrainian and Russian.
 

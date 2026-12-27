@@ -119,7 +119,7 @@ describe('R-A deleteSchema: a C held by a live schema stays (A)+(E)', () => {
 const CAFE = [`${NFC}.contracts.json`, `${NFD}.contracts.json`] as const;
 const LONG_S = ['ſ.contracts.json', 's.contracts.json'] as const;
 
-describe('R-E cleanup at open by key NFC + lower case (E)', () => {
+describe('R-E the open leaves C under any spelling of the name (E)', () => {
   // SSD-761: a store that tells the two spellings apart (ext4; the memory one always) has no C for the schema, and the
   // file with the other spelling still must not be removed (3.2.2, the safe side of the key).
   for (const kind of ['memory', 'disk'] as const) {
@@ -149,13 +149,18 @@ describe('R-E cleanup at open by key NFC + lower case (E)', () => {
     await expectNameKeepsAtOpen(w.a, w.dir, w.a.join(w.schemas, `${NFD}.contracts.json`));
   });
   for (const kind of ['memory', 'disk'] as const) {
-    it(`[${kind}] R-E2n control: NFD-named orphan C with no live entry is still removed`, async () => {
+    it(`[${kind}] R-E2n an NFD-named C with no live entry stays too (SSD-804)`, async () => {
       const w = await world(kind);
       const p = await projectWith(w, ['schemas/live.json']);
       await put(w, `${NFD}.contracts.json`, cText('gone-id'));
       await put(w, 'live.contracts.json', cText(p.manifest.schemas[0]!.id));
       ok(await openProject(w.a, w.dir));
-      expect(await names(w)).toEqual(['live.contracts.json', 'live.json']);
+      expect(await names(w)).toEqual(
+        [`${NFD}.contracts.json`, 'live.contracts.json', 'live.json'].sort(),
+      );
+      expect(await w.a.readText(w.a.join(w.schemas, `${NFD}.contracts.json`))).toBe(
+        cText('gone-id'),
+      );
       await expectNameKeepsAtOpen(w.a, w.dir, w.a.join(w.schemas, 'live.contracts.json'));
     });
   }

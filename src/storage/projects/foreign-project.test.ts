@@ -6,14 +6,13 @@ import type { StorageAdapter } from '../adapter';
 import { unwrap } from '../testing/results';
 import { ScriptedStorage } from '../testing/scripted-storage';
 import { loadSchema, createProject, createSchema, deleteSchema } from './projects';
-import { openProject, renameSchema, saveSchema } from './projects';
+import { renameSchema, saveSchema } from './projects';
 import { saveContracts, setAsideContracts } from './contracts';
 import type { Project } from './types';
 
 const DIR = '/p/chat';
 const MANIFEST = `${DIR}/project.json`;
 const SCHEMAS = `${DIR}/schemas`;
-const ORPHAN = `${SCHEMAS}/w.contracts.json`;
 
 const docOf = (schemaId: string): ContractsFile => ({
   formatVersion: 1,
@@ -203,23 +202,6 @@ describe('the folder is swapped between two reads of project.json (SSD-799)', ()
     if (/contracts|start/.test(name)) expect(result).toMatchObject({ written: false });
     if (name === 'start over X') expect(result).toHaveProperty('aside', expect.any(String));
     expect(await tree(c.storage)).toStrictEqual(after);
-  });
-
-  it.each([
-    [true, true],
-    [false, false],
-  ])('the cleanup of an open, swapped %s: the orphan stays %s', async (swapping, stays) => {
-    const c = await setup();
-    const orphan = JSON.stringify(docOf('sch_gone'));
-    await c.storage.writeText(ORPHAN, orphan);
-    c.storage.trigger = { op: 'readBytes', path: ORPHAN };
-    c.storage.after = async () => {
-      if (!swapping) return;
-      await c.swap();
-      await c.storage.writeText(ORPHAN, orphan);
-    };
-    await openProject(c.storage, DIR);
-    expect(await c.storage.exists(ORPHAN)).toBe(stays);
   });
 });
 

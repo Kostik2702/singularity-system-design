@@ -79,7 +79,7 @@ const FOLDS = [
   ['capital sharp s / ß', 'ẞ', 'ß'],
 ] as const;
 
-describe.each(FOLDS)('R2-C cleanup at open, %s', (_label, x, y) => {
+describe.each(FOLDS)('R2-C the open, %s', (_label, x, y) => {
   for (const [entry, onDisk] of [
     [x, y],
     [y, x],
@@ -186,22 +186,19 @@ describe.each(ASCII_FOLDS)('R2-N createSchema, %s', (_label, entryStem, title) =
 });
 
 describe('R2-O observation (safe side of (H)): dotless i folds in the key, not on APFS', () => {
-  it('[memory] entry "schemas/dı.json": "di.contracts.json" is kept by the cleanup (removes less)', async () => {
+  it('[memory] live "schemas/dı.json", delete "schemas/di": di.contracts.json is kept (removes less)', async () => {
     const w = await world('memory');
-    const p = await projectWith(w, ['schemas/dı.json']);
-    await put(w, 'di.contracts.json', cText(p.manifest.schemas[0]!.id));
-    await put(w, 'dz.contracts.json', cText('gone'));
-    ok(await openProject(w.a, w.dir));
-    const left = await names(w);
-    // control: an orphan that folds onto nothing is removed in the same open
-    expect({
-      kept: left.includes('di.contracts.json'),
-      orphan: left.includes('dz.contracts.json'),
-    }).toEqual({
-      kept: true,
-      orphan: false,
-    });
-    await expectNameKeepsAtOpen(w.a, w.dir, w.a.join(w.schemas, 'di.contracts.json'));
+    const p = await projectWith(w, ['schemas/di', 'schemas/dı.json', 'schemas/dz.json']);
+    const [di, , dz] = p.manifest.schemas.map((s) => s.id) as [string, string, string];
+    await put(w, 'di.contracts.json', cText(di));
+    await put(w, 'dz.contracts.json', cText(dz));
+    await expectNameKeepsAtDelete(w.a, p, di, w.a.join(w.schemas, 'di.contracts.json'));
+    const next = ok(await deleteSchema(w.a, p, di, at(T1)));
+    // control: a name that folds onto nothing goes with its schema
+    ok(await deleteSchema(w.a, next, dz, at(T1)));
+    expect((await names(w)).filter((n) => n.includes('.contracts.'))).toEqual([
+      'di.contracts.json',
+    ]);
   });
 });
 
@@ -217,7 +214,7 @@ describe.each([
     const made = ok(await createSchema(w.a, p, `e${y}`, at(T1))).project;
     expect(made.manifest.schemas[0]!.file).not.toBe(`schemas/e${y}.json`);
   });
-  it(`[memory] cleanup: "schemas/f${x}.json" on disk, no entry: "f${y}.contracts.json" is kept (3.2.2 X.json exists)`, async () => {
+  it(`[memory] the open: "schemas/f${x}.json" on disk, no entry: "f${y}.contracts.json" is kept (3.2.2 X.json exists)`, async () => {
     const w = await world('memory');
     await projectWith(w, []);
     await put(w, `f${x}.json`, '{}');

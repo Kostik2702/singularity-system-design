@@ -1,15 +1,15 @@
 import { SCHEMA_FORMAT_VERSION } from '../../model';
 import type { StorageAdapter } from '../adapter';
-import { parseProjectFile } from '../serialization';
 import { slugify, uniqueName } from './naming';
-import { attempt, fail, ok, readParsed } from './result';
-import { MANIFEST_FILE, SCHEMAS_DIR } from './schema-path';
+import { attempt, fail, ok } from './result';
+import { SCHEMAS_DIR } from './schema-path';
 import type { Project, ProjectResult } from './types';
 
 /**
- * The part of the contracts storage that the writes of `project.json` and `openProject` need: the naming of the
- * files of a schema, whose a file is, and the sweep of the files of deleted schemas. It stays in the first load;
- * reading and writing a contracts file (`./contracts`) is loaded with the first entry into the contracts view (NFR-07).
+ * The part of the contracts storage that the operations on schemas and the writes of `project.json` need: the naming
+ * of the files of a schema, whose a file is, and the removal of the files of a deleted schema. It stays in the first
+ * load; reading and writing a contracts file (`./contracts`) is loaded with the first entry into the contracts view
+ * (NFR-07).
  */
 
 export const SCHEMA_EXTENSION = '.json';
@@ -43,8 +43,7 @@ export function contractsFileOf(schemaFile: string): string {
 
 /**
  * The name is kept for a contracts file: `*.contracts.json` or a copy `*.contracts.<stamp>[-n].bak.json`. A copy is
- * recognised without case, as `pathKey` compares names: a new schema errs to the side of avoiding more. Only the
- * keeping of a name uses this; the cleanup at open removes `*.contracts.json` alone and never a copy.
+ * recognised without case, as `pathKey` compares names: a new schema errs to the side of avoiding more.
  */
 export function isReservedContractsName(fileName: string): boolean {
   if (fileName.endsWith(CONTRACTS_SUFFIX)) return true;
@@ -66,7 +65,7 @@ const foldOnce = (path: string): string =>
  * and lower-cases to `ß`, which only the second pass turns into `ss`, as APFS does (`ẞ`, `ß` and `ss` are one name).
  * `A.contracts.json` and `a.contracts.json`, `café` typed as one code point or as two, are one file there too. The
  * fold also joins what APFS keeps apart (`ı` and `i`), and NTFS and ext4 fold less or not at all; that errs to the safe
- * side: cleanup and deletion remove less, a new schema avoids more, and two live entries that fold together show up as
+ * side: deletion removes less, a new schema avoids more, and two live entries that fold together show up as
  * a `contracts_path_conflict` instead of losing a file.
  */
 export const pathKey = (path: string): string => foldOnce(foldOnce(path));
@@ -74,7 +73,7 @@ export const pathKey = (path: string): string => foldOnce(foldOnce(path));
 /**
  * The one rule "this path is held by a live schema" (3.2.2): the path is the file of one of `schemas` or the
  * contracts file of one of them (a schema file without `.json` and a file `X.json` share `X.contracts.json`).
- * Used by the deletion of a schema, the cleanup at open, the naming of a file and the write of `project.json`.
+ * Used by the deletion of a schema, the naming of a file and the write of `project.json`.
  */
 export function heldBySchema(schemas: readonly { file: string }[]): (path: string) => boolean {
   const held = new Set<string>();
@@ -398,12 +397,14 @@ export async function freeFileFor(
 }
 
 /**
- * Whether `file`, one of the two files under the name of a deleted schema, stays; `other` is the second one, `liveIds`
- * are the ids of the schemas still in the project, `deletedId` that of the deleted one. `null` is a file that was not
- * read: its path is held by a live schema, or the read failed. The first rule that fits decides.
+ * Whether `file`, one of the two files under the name of a deleted schema, stays; `key` is the one that names its owner,
+ * `other` is the second file, `liveIds` are the ids of the schemas still in the project, `deletedId` that of the deleted
+ * one. `null` is a file that was not read: its path is held by a live schema, or the read failed. The first rule that
+ * fits decides.
  */
 function staysAfterDeletion(
   file: OwnerKeys | null,
+  key: 'id' | 'schemaId',
   other: OwnerKeys | null,
   liveIds: ReadonlySet<string>,
   deletedId: string,
@@ -413,6 +414,8 @@ function staysAfterDeletion(
   const isKnown = (key: string): boolean => key === deletedId || namesOwner(key);
   // Not read: it stays, and says nothing about the other file.
   if (file === null) return true;
+  // Contracts of another schema, in the project or not: their `schemaId` alone says so.
+  if (key === 'schemaId' && namesOwner(file.schemaId) && file.schemaId !== deletedId) return true;
   // Of a live schema, by either key, whatever the second key says.
   if (isLive(file)) return true;
   // Of a known owner that is not live: the deleted schema, or one that is not in the project.
@@ -426,7 +429,8 @@ function staysAfterDeletion(
  * the project without it, `deletedId` its id. A path held by a schema still in the project (its file or its contracts
  * file), or one the file system takes for such a file (`sameFileAsLive`), is neither read nor removed. Both files are
  * read before the first removal, and the ids inside them, not the name, say whose they are (`staysAfterDeletion`): the
- * user may have swapped or renamed the files by hand. A failure leaves the file. With `ownOnly` (the entry was gone
+ * user may have swapped or renamed the files by hand, or the contracts are of a schema of another branch. A failure
+ * leaves the file. With `ownOnly` (the entry was gone
  * from `project.json` before this deletion, or the name is from the id) only a file with the deleted id inside goes: `id` of the schema file,
  * `schemaId` of the contracts file.
  */
@@ -454,76 +458,8 @@ export async function removeFilesOfDeleted(
   ] as const) {
     const stays = ownOnly
       ? file.keys?.[key] !== deletedId
-      : staysAfterDeletion(file.keys, other.keys, liveIds, deletedId);
+      : staysAfterDeletion(file.keys, key, other.keys, liveIds, deletedId);
     if (stays) continue;
     await attempt(file.path, () => adapter.remove(file.path));
-  }
-}
-
-/**
- * Removes the contracts files `schemas/<name>` of deleted schemas (3.2.2). A file goes only when ALL hold: the whole
- * name ends with `.contracts.json` (copies `.bak.json` do not); the path is not held by a schema (the file or the
- * contracts file of an entry of `project.json`); no entry points at `schemas/X.json` and `schemas/X.json` does not exist
- * (`X` is the name without the suffix); the file system does not take it for a file of an entry; and its `schemaId`,
- * read only after all that, is one of no schema. A file that cannot be read or does not say whose it is stays.
- * Before the first removal `project.json` is read once more, as a schema may have been created meanwhile: the name and
- * the id are judged by it too, and when it cannot be read, is gone or is that of another project, nothing is removed.
- * Paths compare by `pathKey`.
- * Best effort: nothing here fails the caller.
- */
-export async function removeOrphanContracts(
-  adapter: StorageAdapter,
-  project: Project,
-): Promise<void> {
-  const dir = adapter.join(project.dir, SCHEMAS_DIR);
-  let entries;
-  try {
-    entries = await adapter.list(dir);
-  } catch {
-    return;
-  }
-  const names = new Set(entries.map((entry) => pathKey(entry.name)));
-  /** What `schemas` and the files on disk say about a contracts file: by its name and by the id inside it. */
-  const liveIn = (schemas: Project['manifest']['schemas']) => {
-    const files = new Set(schemas.map((entry) => pathKey(entry.file)));
-    const held = heldBySchema(schemas);
-    const ids = new Set(schemas.map((entry) => entry.id));
-    return {
-      name: (name: string): boolean => {
-        const schemaName = `${name.slice(0, -CONTRACTS_SUFFIX.length)}${SCHEMA_EXTENSION}`;
-        return (
-          held(`${SCHEMAS_DIR}/${name}`) ||
-          files.has(pathKey(`${SCHEMAS_DIR}/${schemaName}`)) ||
-          names.has(pathKey(schemaName))
-        );
-      },
-      id: (id: string): boolean => ids.has(id),
-    };
-  };
-  const listed = liveIn(project.manifest.schemas);
-  const sameFile = sameFileAsLive(adapter, project.dir, project.manifest.schemas);
-  const dead: { name: string; path: string; owner: string }[] = [];
-  for (const entry of entries) {
-    if (entry.kind !== 'file' || !entry.name.endsWith(CONTRACTS_SUFFIX)) continue;
-    if (listed.name(entry.name)) continue;
-    const path = adapter.join(dir, entry.name);
-    if (await sameFile(path)) continue;
-    const owner = (await ownerKeysIn(adapter, path))?.schemaId ?? '';
-    if (listed.id(owner) || !namesOwner(owner)) continue;
-    dead.push({ name: entry.name, path, owner });
-  }
-  if (dead.length === 0) return;
-
-  const manifest = adapter.join(project.dir, MANIFEST_FILE);
-  const onDisk = await readParsed(adapter, manifest, parseProjectFile);
-  if (!onDisk.ok || onDisk.value.id !== project.manifest.id) return;
-  const now = liveIn(onDisk.value.schemas);
-  for (const { name, path, owner } of dead) {
-    if (now.name(name) || now.id(owner)) continue;
-    try {
-      await adapter.remove(path);
-    } catch {
-      // Left for the next open.
-    }
   }
 }

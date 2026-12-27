@@ -105,8 +105,19 @@ describe('S-8: the message with the path of the copy is shown once', () => {
     expect(await onlyCopy(w)).toBe(path);
   });
 
-  it('the control: the owner is not back, neither a copy nor a message', async () => {
+  it('the owner is not back: the copy and the message all the same (SSD-804)', async () => {
     const w = await world({ index: {}, c: REMNANT });
+    await w.open().contracts.enter();
+    expect(notice(w)).toBeNull();
+    add(w);
+    await w.open().persistence.save();
+    expect(status(w)).toBe('saved');
+    expect(await idsOnDisk(w)).toEqual({ e1: ['new_1'] });
+    expect(notice(w)).toEqual({ kind: 'contractsAside', path: await onlyCopy(w) });
+  });
+
+  it('the control: nothing lies there, neither a copy nor a message', async () => {
+    const w = await world({ index: {}, c: null });
     await w.open().contracts.enter();
     add(w);
     await w.open().persistence.save();

@@ -139,30 +139,30 @@ describe.runIf(FOLDS)('Greek aliases on APFS', () => {
       it(`deleteSchema of the entry "a${other}.json" keeps S and C of the live entry "a${entry}.json"`, async () => {
         const w = await world();
         const p = await projectWith(w, [`a${entry}.json`, `a${other}.json`], [`a${entry}.json`]);
-        await fs.writeFile(path.join(w.schemas, `a${entry}.contracts.json`), cText('live'));
+        // the id of the deleted schema: only the identity of the file keeps it (SSD-804)
+        const own = cText(p.manifest.schemas[1]!.id);
+        await fs.writeFile(path.join(w.schemas, `a${entry}.contracts.json`), own);
         const sBefore = await fs.readFile(path.join(w.schemas, `a${entry}.json`), 'utf8');
         const deleted = ok(await deleteSchema(w.a, p, p.manifest.schemas[1]!.id, at(T0)));
         expect(deleted.manifest.schemas.map((s) => s.file)).toEqual([`schemas/a${entry}.json`]);
         expect(await readOrMissing(path.join(w.schemas, `a${entry}.json`))).toBe(sBefore);
-        expect(await readOrMissing(path.join(w.schemas, `a${entry}.contracts.json`))).toBe(
-          cText('live'),
-        );
+        expect(await readOrMissing(path.join(w.schemas, `a${entry}.contracts.json`))).toBe(own);
         ok(await openProject(w.a, w.dir));
-        expect(await readOrMissing(path.join(w.schemas, `a${entry}.contracts.json`))).toBe(
-          cText('live'),
-        );
+        expect(await readOrMissing(path.join(w.schemas, `a${entry}.contracts.json`))).toBe(own);
       });
     }
   });
 
-  it('open: an alias is kept and a true orphan next to it is removed in one pass', async () => {
+  it('open: an alias and the contracts of no schema next to it both stay', async () => {
     const [, x, y] = GREEK[0];
     const w = await world();
     await projectWith(w, [`a${x}.json`]);
     await fs.writeFile(path.join(w.schemas, `a${y}.contracts.json`), cText('live'));
     await fs.writeFile(path.join(w.schemas, 'gone.contracts.json'), cText('gone'));
     ok(await openProject(w.a, w.dir));
-    expect(await listing(w)).toEqual([`a${x}.json`, `a${y}.contracts.json`].sort());
+    expect(await listing(w)).toEqual(
+      [`a${x}.json`, `a${y}.contracts.json`, 'gone.contracts.json'].sort(),
+    );
   });
 });
 
@@ -191,36 +191,52 @@ describe('identity on any POSIX disk: a hard link is one file with two names', (
     expect(await listing(w)).toEqual(['a.json', 'zz.contracts.json']);
   });
 
-  it('regression: a true orphan C (a file of its own, no entry, no S) is removed at open', async () => {
+  it('open: C of no schema (a file of its own, no entry, no S) stays (SSD-804)', async () => {
     const w = await world();
     await projectWith(w, ['a.json']);
     await fs.writeFile(path.join(w.schemas, 'a.contracts.json'), cText('live'));
     await fs.writeFile(path.join(w.schemas, 'gone.contracts.json'), cText('gone'));
     ok(await openProject(w.a, w.dir));
-    expect(await listing(w)).toEqual(['a.contracts.json', 'a.json']);
+    expect(await listing(w)).toEqual(['a.contracts.json', 'a.json', 'gone.contracts.json']);
   });
 
   it('deleteSchema of one of two entries whose files differ in case only keeps that S and its C (a key holds them)', async () => {
     const w = await world();
     const p = await projectWith(w, ['a.json', 'A.json'], ['a.json']);
-    await fs.writeFile(path.join(w.schemas, 'a.contracts.json'), cText('live'));
+    const own = cText(p.manifest.schemas[1]!.id);
+    await fs.writeFile(path.join(w.schemas, 'a.contracts.json'), own);
     const sBefore = await fs.readFile(path.join(w.schemas, 'a.json'), 'utf8');
     ok(await deleteSchema(w.a, p, p.manifest.schemas[1]!.id, at(T0)));
     expect(await readOrMissing(path.join(w.schemas, 'a.json'))).toBe(sBefore);
-    expect(await readOrMissing(path.join(w.schemas, 'a.contracts.json'))).toBe(cText('live'));
+    expect(await readOrMissing(path.join(w.schemas, 'a.contracts.json'))).toBe(own);
   });
+
+  it.each(['a.contracts.json', 'a.json'])(
+    'deleteSchema: the contracts file of the deleted schema is a hard link of the live %s and stays',
+    async (live) => {
+      const w = await world();
+      const p = await projectWith(w, ['a.json', 'b.json']);
+      // the text names the deleted schema: without the link the file would go
+      const own = cText(p.manifest.schemas[1]!.id);
+      await fs.writeFile(path.join(w.schemas, live), own);
+      await fs.link(path.join(w.schemas, live), path.join(w.schemas, 'b.contracts.json'));
+      ok(await deleteSchema(w.a, p, p.manifest.schemas[1]!.id, at(T0)));
+      expect(await listing(w)).toEqual([...new Set(['a.json', live, 'b.contracts.json'])].sort());
+      expect(await readOrMissing(path.join(w.schemas, 'b.contracts.json'))).toBe(own);
+    },
+  );
 
   it('regression: deleteSchema of an ordinary entry removes its S and C and leaves the other entry whole', async () => {
     const w = await world();
     const p = await projectWith(w, ['a.json', 'b.json']);
     await fs.writeFile(path.join(w.schemas, 'a.contracts.json'), cText('a'));
-    await fs.writeFile(path.join(w.schemas, 'b.contracts.json'), cText('b'));
+    await fs.writeFile(path.join(w.schemas, 'b.contracts.json'), cText(p.manifest.schemas[1]!.id));
     ok(await deleteSchema(w.a, p, p.manifest.schemas[1]!.id, at(T0)));
     expect(await listing(w)).toEqual(['a.contracts.json', 'a.json']);
     expect(await readOrMissing(path.join(w.schemas, 'a.contracts.json'))).toBe(cText('a'));
   });
 
-  it('cost: an open with no candidate asks the file system for no id', async () => {
+  it('cost: an open asks the file system for no id', async () => {
     const w = await world();
     await projectWith(w, ['a.json', 'b.json']);
     await fs.writeFile(path.join(w.schemas, 'a.contracts.json'), cText('a'));
@@ -231,20 +247,24 @@ describe('identity on any POSIX disk: a hard link is one file with two names', (
     expect(await listing(w)).toEqual(['a.contracts.json', 'a.json', 'b.contracts.json', 'b.json']);
   });
 
-  it('cost: with candidates, each live S and C is asked at most once in a pass', async () => {
+  it('cost: an open with the contracts of three other schemas asks for no id, a deletion asks each live S and C once at most', async () => {
     const w = await world();
-    await projectWith(w, ['a.json', 'b.json']);
-    for (const n of ['x', 'y', 'z'])
-      await fs.writeFile(path.join(w.schemas, `${n}.contracts.json`), cText(n));
+    const p = await projectWith(w, ['a.json', 'b.json', 'c.json']);
+    const others = ['x', 'y', 'z'].map((n) => `${n}.contracts.json`);
+    for (const n of others) await fs.writeFile(path.join(w.schemas, n), cText(n));
+    await fs.writeFile(path.join(w.schemas, 'c.contracts.json'), cText(p.manifest.schemas[2]!.id));
     w.a.asked.length = 0;
     ok(await openProject(w.a, w.dir));
-    expect(await listing(w)).toEqual(['a.json', 'b.json']);
+    expect(w.a.asked).toEqual([]);
+    ok(await deleteSchema(w.a, p, p.manifest.schemas[2]!.id, at(T0)));
+    expect(await listing(w)).toEqual(['a.json', 'b.json', ...others]);
     const live = ['a.json', 'a.contracts.json', 'b.json', 'b.contracts.json'].map((n) =>
       path.join(w.schemas, n),
     );
-    for (const p of live) expect(w.a.asked.filter((q) => q === p).length).toBeLessThanOrEqual(1);
+    for (const one of live)
+      expect(w.a.asked.filter((q) => q === one).length).toBeLessThanOrEqual(1);
     expect(w.a.asked.filter((q) => !live.includes(q)).sort()).toEqual(
-      ['x', 'y', 'z'].map((n) => path.join(w.schemas, `${n}.contracts.json`)),
+      ['c.contracts.json', 'c.json'].map((n) => path.join(w.schemas, n)),
     );
   });
 });

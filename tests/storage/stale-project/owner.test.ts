@@ -382,9 +382,10 @@ describe.each(KINDS)('[%s]', (kind) => {
   it.each<[string, (w: World) => Promise<unknown>]>([
     ['the entry is there', async () => {}],
     ['no project.json', (w) => w.remove('project.json')],
-  ])('SSD-777 is as it was, %s', async (_l, arrange) => {
+  ])('SSD-777 is as it was but for the contracts of others (SSD-804), %s', async (_l, arrange) => {
     const rows: [string, string, boolean, boolean][] = [
-      [third, text(contractsOf('sch_third')), false, false],
+      // SSD-804: the contracts of a schema that is not in the project stay
+      [third, text(contractsOf('sch_third')), false, true],
       ['{oops', '{oops', false, false],
       [text(schemaOf(X.id, 'x')), text(contractsOf(X.id)), false, false],
       [text(schemaOf(Z.id, 'z')), text(contractsOf(X.id)), true, false],

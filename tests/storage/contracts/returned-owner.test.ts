@@ -327,22 +327,22 @@ describe('S-5: a file that changed after the read still goes to a copy, the owne
   });
 });
 
-describe('S-6: no copy too many when the owner is not back', () => {
+describe('S-6: the owner is not back, its contracts go to a copy as well (SSD-804)', () => {
   it.each<[string, (w: World) => Promise<void>]>([
     ['nothing happened', async () => {}],
     ['an unrelated schema was added', (w) => w.entries([B, ['sch_c', 'schemas/c.json']])],
     ['the id SCH_A was added', (w) => w.entries([B, ['SCH_A', 'schemas/a2.json']])],
     ['the id "sch_a " was added', (w) => w.entries([B, ['sch_a ', 'schemas/a2.json']])],
-    [
-      'A is back and the file is gone',
-      async (w) => {
-        await bringBack(w);
-        await w.st.inner.remove(w.path(C));
-      },
-    ],
   ])('%s', async (_name, change) => {
     const { w, save } = await remnantRead('memory');
     await change(w);
+    await expectCopied(w, ok(await save()), REMNANT);
+  });
+
+  it('A is back and the file is gone: there is nothing to copy', async () => {
+    const { w, save } = await remnantRead('memory');
+    await bringBack(w);
+    await w.st.inner.remove(w.path(C));
     expect(ok(await save()).aside).toBeNull();
     expect(await w.copies()).toEqual([]);
     await w.expectOurs();
@@ -408,13 +408,10 @@ describe('S-14, S-15: the repeat after the contracts file itself was not written
     await expectCopied(w, ok(await save(again(w))), REMNANT);
   });
 
-  it('S-15: A left the project again, no new copy, the first one is whole', async () => {
+  it('S-15: A left the project again, the copy is used again and told, no new one', async () => {
     const { w, save } = await failedOnce();
     await w.entries([B]);
-    expect(ok(await save(again(w))).aside).toBeNull();
-    expect(await w.copies()).toEqual([COPY]);
-    expect(await w.raw(COPY)).toBe(raw(REMNANT));
-    await w.expectOurs();
+    await expectCopied(w, ok(await save(again(w))), REMNANT);
   });
 });
 
@@ -502,7 +499,7 @@ describe.each<Kind>(['memory', 'disk'])(
 
 describe('S-20: no more calls to the disk than promised', () => {
   it.each([
-    ['a remnant, A is not back', false, 1, 0, 0],
+    ['a remnant, A is not back', false, 1, 1, 1],
     ['a remnant, A is back', true, 1, 1, 1],
   ])('%s', async (_name, back, file, folder, copy) => {
     const { w, save } = await remnantRead('memory');

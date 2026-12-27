@@ -43,8 +43,8 @@ export type ContractsLoad =
   | { kind: 'ours'; doc: ContractsFile }
   | { kind: 'absent' }
   /**
-   * The file of a schema that is not in the project: read as absent. The first write replaces it, after a copy when
-   * that schema is back by then or cannot be checked (`saveContracts`).
+   * The file of a schema that is not in the project: read as absent. The first write replaces it after a copy
+   * (`saveContracts`).
    */
   | { kind: 'leftover'; ownerId: string }
   /** The file of another live schema of the project: not touched. */
@@ -126,12 +126,8 @@ interface Place {
 interface WritePlace extends Place {
   /** The `file` of the schema: the one of `project.json`, of memory when it has no entry there. */
   schemaFile: string;
-  /** The entries of `project.json` and of memory: whose absence makes the owner of a file a deleted schema. */
-  schemas: Project['manifest']['schemas'];
   /** The schemas of the project now: those of `project.json` and the one the call is for. */
   live: Project['manifest']['schemas'];
-  /** False when there is no `project.json`: both lists are then of memory alone. */
-  manifestOnDisk: boolean;
   /** `project.json` had an entry of the schema at this read (`ManifestChange.own.seen`). */
   seen: boolean;
 }
@@ -244,8 +240,7 @@ async function placeWithDiskEntries(
   };
   if (disk === null) {
     const { schemas } = project.manifest;
-    const found = { ...inMemory, schemaFile: mine.file, schemas, live: schemas };
-    return askSheet({ ...found, manifestOnDisk: false, seen: false }, false);
+    return askSheet({ ...inMemory, schemaFile: mine.file, live: schemas, seen: false }, false);
   }
   const entry = disk.schemas.find((e) => e.id === schemaId);
   const live = entry ? disk.schemas : [...disk.schemas, mine];
@@ -269,9 +264,7 @@ async function placeWithDiskEntries(
   const found: WritePlace = {
     ...place.value,
     schemaFile,
-    schemas: [...disk.schemas, ...project.manifest.schemas],
     live,
-    manifestOnDisk: true,
     seen: entry !== undefined,
   };
   return askSheet(found, gone, owner);
@@ -293,21 +286,6 @@ async function holdsOwnContracts(
   if (parsed.ok) return ok(parsed.data.schemaId === schemaId);
   const newer = newerVersion(parsed, path);
   return newer !== null && namesSchema(read.value.bytes, schemaId) ? fail(newer) : ok(false);
-}
-
-/**
- * Whether the file of the schema `ownerId` is the remnant of a deleted schema, which is replaced without a copy
- * (FR-94): it was one when it was loaded (`base`), and its schema is still not in the project. Not so when the owner
- * cannot be told: no `project.json` to check with, or an id with U+FFFD (bytes that could not be decoded).
- */
-function isRemnant(base: ContractsBase, ownerId: string, place: WritePlace): boolean {
-  return (
-    base.kind === 'leftover' &&
-    ownerId === base.ownerId &&
-    !ownerId.includes('\uFFFD') &&
-    place.manifestOnDisk &&
-    !place.schemas.some((entry) => entry.id === ownerId)
-  );
 }
 
 /** The text of a file, or null when it is not there. */
@@ -577,16 +555,15 @@ const isOtherSchema = (place: WritePlace, ownerId: string, schemaId: string): bo
  * be written by a save of it (`checkSchemaFile`). With base `ours` that names another file than this one, with base
  * `unsure`, and on the repeat with base `ours` (FR-24), what lies here is read: none or a file of this schema is written
  * over, a file of another schema of the project is refused (`schema_mismatch`, no copy), anything else is copied first.
- * On the repeat that refusal holds for every base. With `untouched` (FR-3) a file of this schema that differs from `doc`
- * is copied first, and one that says the same as `doc` is left as it is when `project.json` has the entry: nothing is
+ * On the repeat that refusal holds for every base. No file but one of this schema that the window worked with (base
+ * `ours` or `unsure`) is replaced without a copy (SSD-804). With `untouched` (FR-3) a file of this schema that differs
+ * from `doc` is copied first, and one that says the same as `doc` is left as it is when `project.json` has the entry: nothing is
  * written. A schema whose file is not there is not taken for saved: refused (`schema_not_found`, `schemaLost`), with or
  * without an entry or `project.json`, so that the schema is saved first. When its contracts lie at the path, they get
  * `doc` and `project.json` is left alone: success with `lost` and the project as it was (G-26). The repeat takes the copy
- * of the first run for the same bytes (G-44). With any other base the disk is compared
- * with the base before the write: a file that appeared (`absent`), changed owner
- * (`leftover`), or whose owner is back in the project by now or cannot be checked (`isRemnant`) is copied next to the
- * contracts file first (`aside` is the copy's path), and when the copy fails nothing is written and the error is
- * returned (3.2.5 item 3, С-21). A file of a newer version that appeared is
+ * of the first run for the same bytes (G-44). With any other base (`absent`, `leftover`) whatever lies there is copied
+ * next to the contracts file first (`aside` is the copy's path), the remnant that was read at the load too, and when the
+ * copy fails nothing is written and the error is returned (3.2.5 item 3, С-21). A file of a newer version that appeared is
  * not copied over and not replaced: `newer_version` (С-09 outranks С-21). After a successful write the caller's
  * base is `ours`. When only the stamp in `project.json` fails, the result is a failure with `written: true` and
  * the `aside` that was made: the file and the copy lie on disk, the caller's base is `ours` and the copy is told.
@@ -641,9 +618,8 @@ export function saveContracts(
           return notWritten({ code: 'schema_mismatch', path, schemaId: parsed.data.schemaId });
         let replaced =
           parsed.ok &&
-          (base.kind === 'ours' || base.kind === 'unsure'
-            ? parsed.data.schemaId === schemaId
-            : isRemnant(base, parsed.data.schemaId, place.value));
+          parsed.data.schemaId === schemaId &&
+          (base.kind === 'ours' || base.kind === 'unsure');
         if (replaced && parsed.ok && base.kind === 'unsure' && base.untouched) {
           replaced =
             (await serializeContractsSliced(parsed.data)) === (await serializeContractsSliced(doc));

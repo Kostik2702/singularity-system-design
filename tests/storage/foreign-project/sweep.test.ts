@@ -80,7 +80,8 @@ const CASES: Record<string, Case> = {
 /**
  * By the call the swap came before: how the operation ended and the files of the other project that differ after it.
  * Every line is one of: the file the operation was about to write when the folder went (Р-31); project.json written
- * after its last reading (Р-31); the files of a deleted schema, whose names the other project has too (Р-31).
+ * after its last reading (Р-31); the files of a deleted schema, whose names the other project has too (Р-31). Its
+ * contracts name another schema and stay (SSD-804), unless the removal was decided before the folder went.
  */
 const UNDER_WAY: Record<string, Record<string, string[]>> = {
   'saves X': {
@@ -106,16 +107,16 @@ const UNDER_WAY: Record<string, Record<string, string[]>> = {
     'writeText project.json': ['ok', 'project.json'],
   },
   'deletes X': {
-    'writeText project.json': ['ok', 'project.json', 'schemas/x.contracts.json', 'schemas/x.json'],
-    'readBytes schemas/x.json': ['ok', 'schemas/x.contracts.json', 'schemas/x.json'],
-    'readBytes schemas/x.contracts.json': ['ok', 'schemas/x.contracts.json', 'schemas/x.json'],
+    'writeText project.json': ['ok', 'project.json', 'schemas/x.json'],
+    'readBytes schemas/x.json': ['ok', 'schemas/x.json'],
+    'readBytes schemas/x.contracts.json': ['ok', 'schemas/x.json'],
     'remove schemas/x.json': ['ok', 'schemas/x.contracts.json', 'schemas/x.json'],
     'remove schemas/x.contracts.json': ['ok', 'schemas/x.contracts.json'],
   },
   'deletes Z': {
-    'writeText project.json': ['ok', 'project.json', 'schemas/z.contracts.json', 'schemas/z.json'],
-    'readBytes schemas/z.json': ['ok', 'schemas/z.contracts.json', 'schemas/z.json'],
-    'readBytes schemas/z.contracts.json': ['ok', 'schemas/z.contracts.json', 'schemas/z.json'],
+    'writeText project.json': ['ok', 'project.json', 'schemas/z.json'],
+    'readBytes schemas/z.json': ['ok', 'schemas/z.json'],
+    'readBytes schemas/z.contracts.json': ['ok', 'schemas/z.json'],
     'remove schemas/z.json': ['ok', 'schemas/z.contracts.json', 'schemas/z.json'],
     'remove schemas/z.contracts.json': ['ok', 'schemas/z.contracts.json'],
   },
@@ -296,7 +297,7 @@ describe.each(KINDS)('%s: the folder is swapped before every call', (kind) => {
       });
       if (n > 1 && differs.length > 0) under[calls[n - 1]!.replace(`${s.dir}/`, '')] = differs;
     }
-    // the orphan was about to be removed when the folder went; its namesake in the other project goes instead
-    expect(under).toEqual({ [`remove ${orphan}`]: [orphan] });
+    // SSD-804: the opening changes no contracts file, in whichever folder
+    expect(under).toEqual({});
   });
 });

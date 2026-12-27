@@ -10,7 +10,6 @@ import {
   ownerOfCandidate,
   removeFilesOfDeleted,
   removeIfOwnedBy,
-  removeOrphanContracts,
   schemaFileOwner,
   schemaOwnerOf,
 } from './contracts-sweep';
@@ -35,8 +34,8 @@ const SCHEMA_EXTENSION = '.json';
 const NEW_SCHEMA_KIND = 'architecture';
 
 /**
- * Reads `<dir>/project.json`, then clears leftover temporary files from `<dir>` and `<dir>/schemas`, and the contracts
- * files of schemas that are gone (`removeOrphanContracts`: judged by the name and by the `schemaId` inside).
+ * Reads `<dir>/project.json`, then clears leftover temporary files from `<dir>` and `<dir>/schemas`. No contracts file
+ * is touched: one of a schema that is not in `project.json` may be of another branch of the project (SSD-804).
  *
  * Storage contract: the read waits for every write of this project that is queued, or told of by `trackProjectWrite`
  * (the whole final save of a screen that has closed), when this call is made, so it never returns what such a write
@@ -44,8 +43,7 @@ const NEW_SCHEMA_KIND = 'architecture';
  * through the write queue of the project: it waits for the writes queued by then, also for those that came after
  * the call, and never runs together with one. Accepted risk: a write that does not use this queue (an export into
  * the project folder) or comes from another computer (a shared or synchronised folder) may lose its temporary file
- * and then fails with an error. The removal of the contracts files is not in the queue. Other projects are not
- * waited for.
+ * and then fails with an error. Other projects are not waited for.
  */
 export async function openProject(
   adapter: StorageAdapter,
@@ -59,7 +57,6 @@ export async function openProject(
       await removeLeftoverTempFiles(adapter, dir);
       await removeLeftoverTempFiles(adapter, adapter.join(dir, SCHEMAS_DIR));
     });
-    await removeOrphanContracts(adapter, opened.value);
   }
   return opened;
 }
@@ -412,11 +409,10 @@ export function renameSchema(
 /**
  * Drops the schema from `project.json`, then deletes its file and its contracts file. `project.json` goes first: a file
  * left behind (the removals are best effort and independent) is harmless, an entry without a file is not. Whose the two
- * files are is said by the ids inside them, not by the name: a file of a schema that stays is not removed, nor is one
- * that cannot be read (`removeFilesOfDeleted`). A schema file left behind stays in the folder for good, and so does the
- * contracts file next to it; a contracts file left alone is removed by the next `openProject` if its `schemaId` is that
- * of no schema. When `project.json` has lost the entry already, or the file is named by the id of the schema
- * (`namedByOwnId`), only a file that says it is of this schema goes.
+ * files are is said by the ids inside them, not by the name: a file of a schema that stays is not removed, nor are
+ * contracts whose `schemaId` names another schema, nor a file that cannot be read (`removeFilesOfDeleted`). A file
+ * left behind stays in the folder for good. When `project.json` has lost the entry already, or the file is named by
+ * the id of the schema (`namedByOwnId`), only a file that says it is of this schema goes.
  */
 export function deleteSchema(
   adapter: StorageAdapter,

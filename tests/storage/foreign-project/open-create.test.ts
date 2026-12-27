@@ -216,21 +216,22 @@ describe.each(KINDS)('S-14 the tidying at the opening: %s', (kind) => {
     const s = await scene(kind, { tree: { ...theirTree(), [orphan]: latin(content) } });
     await s.w.put(orphan, content);
     const st = new Tap(s.inner);
-    let swapped = false;
-    st.before('readText', MANIFEST, 2, async () => {
+    let reached = false;
+    st.before('list', '/schemas', 1, async () => {
       if (what === 'swapped') await s.swap();
-      swapped = true;
+      reached = true;
     });
+    const before = await s.now();
     await openProject(st, s.dir);
-    expect(swapped).toBe(true);
-    // not `intact`: the opening there would tidy the orphan as that project's own
-    if (what === 'swapped') expect(await s.now()).toEqual(s.theirs);
-    // the control: in the own project the orphan does not stay under its name
-    else expect(await s.w.has(orphan)).toBe(false);
+    expect(reached).toBe(true);
+    // SSD-804: the contracts of a schema that is in no project stay in either folder, and nobody asks for them
+    if (what === 'swapped') await s.intact();
+    else expect(await s.now()).toEqual(before);
+    expect(st.log.filter((c) => c.path.includes('.contracts.'))).toEqual([]);
   });
 });
 
-// The lists were taken on ea23468, before the ticket, by this very file. The other rows of S-24 (save, create, rename,
+// The lists were taken on ea23468, before the ticket, by this very file; the opening has one `list` less since SSD-804. The other rows of S-24 (save, create, rename,
 // delete, contracts, "Start over", a new project) are typed in ../stale-project/journal.test.ts and root.test.ts.
 describe('S-24 the calls to the disk in the own project', () => {
   it('opens the project', async () => {
@@ -240,7 +241,6 @@ describe('S-24 the calls to the disk in the own project', () => {
     expect(st.log.map((c) => `${c.op} ${c.path.slice(s.dir.length + 1) || '.'}`)).toEqual([
       'readText project.json',
       'list .',
-      'list schemas',
       'list schemas',
     ]);
   });

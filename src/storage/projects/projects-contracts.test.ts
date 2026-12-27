@@ -49,208 +49,54 @@ async function projectWith(
   return { dir: created.dir, manifest: { ...created.manifest, schemas } };
 }
 
-describe('openProject removes the contracts files of deleted schemas (С-14)', () => {
-  it('removes a file whose schema is gone, and nothing else', async () => {
-    const storage = new MemoryStorage();
+describe('openProject leaves every contracts file alone (SSD-804)', () => {
+  it.each([
+    ['of a schema that is not in the project', ORPHAN],
+    ['of a schema of the project under another name', contractsText('sch_0')],
+    ['that is not JSON', 'not json'],
+    ['without schemaId', '{"edges":{}}'],
+    ['with U+FFFD in schemaId', contractsText('sch_\uFFFD')],
+    ['of a newer format', '{"formatVersion":9,"schemaId":"sch_gone","edges":{}}'],
+  ])('a file %s stays and is not touched, the temporary file goes', async (_label, content) => {
+    const storage = new ScriptedStorage(new MemoryStorage());
+    const bak = 'old.contracts.20261218T102030Z.bak.json';
     await projectWith(
       storage,
       ['schemas/b.json'],
-      ['b.json', 'a.contracts.json', 'b.contracts.json'],
+      ['b.json', bak, '.old.contracts.json.k3j9x.tmp'],
     );
+    await storage.writeText(`${SCHEMAS}/old.contracts.json`, content);
+    storage.log.length = 0;
     unwrap(await openProject(storage, DIR));
-    expect(await names(storage)).toEqual(['b.contracts.json', 'b.json']);
+    const touched = storage.log.filter(
+      (c) => c.path.includes('.contracts.') && !c.path.endsWith('.tmp'),
+    );
+    expect(touched).toEqual([]);
+    expect(await names(storage)).toEqual(['b.json', bak, 'old.contracts.json']);
+    expect(await storage.readText(`${SCHEMAS}/old.contracts.json`)).toBe(content);
   });
 
-  it('keeps the copies .bak.json of "Start over"', async () => {
-    const storage = new MemoryStorage();
-    const bak = [
-      'a.contracts.20261218T102030Z.bak.json',
-      'a.contracts.20261218T102030Z-2.bak.json',
-    ];
-    await projectWith(storage, [], [...bak, 'a.contracts.json']);
-    unwrap(await openProject(storage, DIR));
-    expect(await names(storage)).toEqual([...bak].sort());
-  });
-
-  it('keeps the copies .bak.json in another case too: the sweep removes no more than before', async () => {
-    const storage = new MemoryStorage();
-    const bak = [
-      'a.contracts.20261218t102030z.bak.json',
-      'A.CONTRACTS.20261218T102030Z-2.BAK.JSON',
-    ];
-    await projectWith(storage, [], [...bak, 'a.contracts.json']);
-    unwrap(await openProject(storage, DIR));
-    expect(await names(storage)).toEqual([...bak].sort());
-  });
-
-  it('keeps a name that does not end in exactly .contracts.json', async () => {
-    const storage = new MemoryStorage();
-    const kept = ['a.contracts.JSON', 'a.contracts.json.old', 'contracts.json'];
-    await projectWith(storage, [], kept);
-    unwrap(await openProject(storage, DIR));
-    expect(await names(storage)).toEqual([...kept].sort());
-  });
-
-  it('keeps a folder that has such a name', async () => {
-    const storage = new MemoryStorage();
-    await projectWith(storage, [], []);
-    await storage.mkdir(`${SCHEMAS}/a.contracts.json`);
-    unwrap(await openProject(storage, DIR));
-    expect(await names(storage)).toEqual(['a.contracts.json']);
-  });
-
-  it('keeps the file of a live schema when its schema file is missing (Gherkin: file of a live schema)', async () => {
-    const storage = new MemoryStorage();
-    await projectWith(storage, ['schemas/foo.json'], ['foo.contracts.json']);
-    unwrap(await openProject(storage, DIR));
-    expect(await names(storage)).toEqual(['foo.contracts.json']);
-  });
-
-  it('keeps a file that project.json names as a schema file, whatever the case', async () => {
-    for (const [entry, onDisk] of [
-      ['schemas/foo.contracts.json', 'foo.contracts.json'],
-      ['schemas/Foo.Contracts.json', 'foo.contracts.json'],
-      ['schemas/foo.contracts.json', 'Foo.Contracts.json'],
-    ] as const) {
-      const storage = new MemoryStorage();
-      await projectWith(storage, [entry], [onDisk]);
+  it.each([0, 1, 50])(
+    'three calls, however many contracts files (%i): project.json and two listings',
+    async (count) => {
+      const storage = new ScriptedStorage(new MemoryStorage());
+      const files = Array.from({ length: count }, (_, i) => `gone-${i}.contracts.json`);
+      await projectWith(storage, [], files);
+      storage.log.length = 0;
       unwrap(await openProject(storage, DIR));
-      expect(await names(storage), `${entry} / ${onDisk}`).toEqual([onDisk]);
-    }
-  });
-
-  it('keeps the contracts file of an entry whose file has no .json', async () => {
-    const storage = new MemoryStorage();
-    await projectWith(storage, ['schemas/a'], ['a', 'a.contracts.json']);
-    unwrap(await openProject(storage, DIR));
-    expect(await names(storage)).toEqual(['a', 'a.contracts.json']);
-  });
-
-  it('keeps both files when the schema file exists without an entry (it stays, as it does now)', async () => {
-    for (const schemaFile of ['a.json', 'A.json']) {
-      const storage = new MemoryStorage();
-      await projectWith(storage, [], [schemaFile, 'a.contracts.json']);
-      unwrap(await openProject(storage, DIR));
-      expect(await names(storage)).toEqual([schemaFile, 'a.contracts.json'].sort());
-    }
-  });
-
-  it('a removal that fails does not fail the open and leaves the file for the next one', async () => {
-    const storage = new ScriptedStorage(new MemoryStorage());
-    await projectWith(storage, [], ['a.contracts.json']);
-    storage.failOn('remove', (path) => path.endsWith('a.contracts.json'));
-    const opened = unwrap(await openProject(storage, DIR));
-    expect(opened.manifest.schemas).toEqual([]);
-    expect(await names(storage)).toEqual(['a.contracts.json']);
-    unwrap(await openProject(storage, DIR));
-    expect(await names(storage)).toEqual([]);
-  });
+      expect(storage.log.map((c) => `${c.op} ${c.path}`)).toEqual([
+        `readText ${DIR}/project.json`,
+        `list ${DIR}`,
+        `list ${SCHEMAS}`,
+      ]);
+    },
+  );
 
   it('a missing schemas folder is not an error', async () => {
     const storage = new MemoryStorage();
     await projectWith(storage, [], []);
     await storage.remove(SCHEMAS);
     expect(unwrap(await openProject(storage, DIR)).dir).toBe(DIR);
-  });
-
-  it('still removes the temporary file of an interrupted write of a contracts file (С-02)', async () => {
-    const storage = new MemoryStorage();
-    await projectWith(
-      storage,
-      ['schemas/a.json'],
-      ['a.json', 'a.contracts.json', '.a.contracts.json.k3j9x.tmp'],
-    );
-    unwrap(await openProject(storage, DIR));
-    expect(await names(storage)).toEqual(['a.contracts.json', 'a.json']);
-  });
-
-  // The rule of 3.2.2 against an oracle written the other way round: for every combination of entries of project.json
-  // and files on disk, the contracts file `a.contracts.json` goes only if nothing of a live schema can be it.
-  it('never removes anything alive: every combination of entries and files', async () => {
-    const entryChoices = [
-      'schemas/a.json',
-      'schemas/a.contracts.json',
-      'schemas/a',
-      'schemas/A.JSON',
-      'schemas/A.CONTRACTS.JSON',
-      'schemas/b.json',
-      'schemas/c.json',
-    ];
-    const diskChoices = [
-      'a.json',
-      'A.json',
-      'b.json',
-      'a.contracts.json',
-      'a.contracts.20261218T102030Z.bak.json',
-    ];
-    let removed = 0;
-    let kept = 0;
-    for (let e = 0; e < 2 ** entryChoices.length; e += 1) {
-      for (let d = 0; d < 2 ** diskChoices.length; d += 1) {
-        const listed = entryChoices.filter((_, i) => (e >> i) & 1);
-        const onDisk = diskChoices.filter((_, i) => (d >> i) & 1);
-        const storage = new MemoryStorage();
-        await projectWith(storage, listed, onDisk);
-        unwrap(await openProject(storage, DIR));
-        const after = await names(storage);
-
-        const lowerFiles = listed.map((file) => file.toLowerCase());
-        const alive =
-          lowerFiles.includes('schemas/a.contracts.json') ||
-          lowerFiles.includes('schemas/a.json') ||
-          listed.some(
-            (file) => contractsFileOf(file).toLowerCase() === 'schemas/a.contracts.json',
-          ) ||
-          onDisk.some((name) => name.toLowerCase() === 'a.json');
-        const expected = onDisk.filter((name) => alive || name !== 'a.contracts.json');
-        expect(after, `entries ${listed.join(',')} disk ${onDisk.join(',')}`).toEqual(
-          [...expected].sort(),
-        );
-        if (onDisk.includes('a.contracts.json')) {
-          if (alive) kept += 1;
-          else removed += 1;
-        }
-      }
-    }
-    // the oracle met both outcomes many times: it is not vacuous
-    expect(removed).toBeGreaterThanOrEqual(8);
-    expect(kept).toBeGreaterThan(100);
-  });
-});
-
-describe('openProject: paths compare as NFC and lower case', () => {
-  it('keeps the contracts file of a live schema stored with the other Unicode form (NFD on disk, NFC in project.json)', async () => {
-    const storage = new MemoryStorage();
-    await projectWith(
-      storage,
-      ['schemas/caf\u00e9.json'],
-      ['caf\u00e9.json', 'cafe\u0301.contracts.json', 'gone.contracts.json'],
-    );
-    unwrap(await openProject(storage, DIR));
-    expect((await names(storage)).sort()).toEqual(
-      ['caf\u00e9.json', 'cafe\u0301.contracts.json'].sort(),
-    );
-  });
-
-  it('keeps the file named in project.json in the other form, and the file of the entry without .json', async () => {
-    const storage = new MemoryStorage();
-    await projectWith(
-      storage,
-      ['schemas/cafe\u0301.contracts.json', 'schemas/\u00c9clair'],
-      ['caf\u00e9.contracts.json', '\u00e9clair.contracts.json'],
-    );
-    unwrap(await openProject(storage, DIR));
-    expect(await names(storage)).toEqual([
-      'caf\u00e9.contracts.json',
-      '\u00e9clair.contracts.json',
-    ]);
-  });
-
-  it('removes a contracts file whose schema is gone also when named in another form', async () => {
-    const storage = new MemoryStorage();
-    await projectWith(storage, ['schemas/other.json'], ['other.json', 'cafe\u0301.contracts.json']);
-    unwrap(await openProject(storage, DIR));
-    expect(await names(storage)).toEqual(['other.json']);
   });
 });
 
@@ -264,44 +110,6 @@ const FOLDED_PAIRS = [
 ] as const;
 
 describe.each(FOLDED_PAIRS)('paths compare as APFS folds them: %s and %s', (wide, plain) => {
-  it.each([
-    [
-      'the entry in the wide form, the file in the plain one',
-      `${wide}.json`,
-      `${plain}.contracts.json`,
-    ],
-    [
-      'the entry in the plain form, the file in the wide one',
-      `${plain}.json`,
-      `${wide}.contracts.json`,
-    ],
-  ])('openProject keeps the contracts file of a live schema: %s', async (_, entry, contracts) => {
-    const storage = new MemoryStorage();
-    await projectWith(storage, [`schemas/${entry}`], [entry, contracts, 'gone.contracts.json']);
-    unwrap(await openProject(storage, DIR));
-    expect((await names(storage)).sort()).toEqual([entry, contracts].sort());
-  });
-
-  it('openProject keeps the file of an entry without .json held in the other form', async () => {
-    const storage = new MemoryStorage();
-    await projectWith(storage, [`schemas/${wide}`], [`${plain}.contracts.json`]);
-    unwrap(await openProject(storage, DIR));
-    expect(await names(storage)).toEqual([`${plain}.contracts.json`]);
-  });
-
-  it('openProject keeps the contracts file of a schema file that exists without an entry, in the other form', async () => {
-    const storage = new MemoryStorage();
-    await projectWith(
-      storage,
-      ['schemas/other.json'],
-      ['other.json', `${wide}.json`, `${plain}.contracts.json`],
-    );
-    unwrap(await openProject(storage, DIR));
-    expect((await names(storage)).sort()).toEqual(
-      ['other.json', `${wide}.json`, `${plain}.contracts.json`].sort(),
-    );
-  });
-
   it.each([
     ['plain deleted, wide staying', `${plain}.json`, `${wide}.json`],
     ['wide deleted, plain staying', `${wide}.json`, `${plain}.json`],
@@ -355,19 +163,6 @@ const ALIASES: (readonly [string, string])[] = [
 ];
 
 describe.each(ALIASES)('one name on APFS: %s and %s', (entryForm, fileForm) => {
-  it('openProject keeps the contracts file of a live schema', async () => {
-    const storage = new MemoryStorage();
-    await projectWith(
-      storage,
-      [`schemas/${entryForm}.json`],
-      [`${entryForm}.json`, `${fileForm}.contracts.json`, 'gone.contracts.json'],
-    );
-    unwrap(await openProject(storage, DIR));
-    expect((await names(storage)).sort()).toEqual(
-      [`${entryForm}.json`, `${fileForm}.contracts.json`].sort(),
-    );
-  });
-
   it('deleteSchema keeps the contracts file of the other live schema', async () => {
     const storage = new ScriptedStorage(new MemoryStorage());
     const project = await projectWith(
@@ -475,6 +270,8 @@ describe('deleteSchema and the contracts file', () => {
       ['schemas/orders.json', 'schemas/other.json'],
       [...onDisk, 'other.json'],
     );
+    if (onDisk.includes('orders.contracts.json'))
+      await storage.writeText(`${SCHEMAS}/orders.contracts.json`, contractsText('sch_0'));
     storage.log.length = 0;
     return { storage, project };
   };
@@ -497,7 +294,7 @@ describe('deleteSchema and the contracts file', () => {
     expect(await names(storage)).toEqual(['other.json']);
   });
 
-  it('a failed removal of the contracts file does not fail the deletion; the next open removes it', async () => {
+  it('a failed removal of the contracts file does not fail the deletion; the next open leaves it (SSD-804)', async () => {
     const { storage, project } = await setup();
     storage.failOn('remove', (path) => path.endsWith('orders.contracts.json'));
     const result = unwrap(await deleteSchema(storage, project, 'sch_0', at(T0)));
@@ -505,7 +302,7 @@ describe('deleteSchema and the contracts file', () => {
     expect(await names(storage)).toEqual(['orders.contracts.json', 'other.json']);
     const reopened = unwrap(await openProject(storage, DIR));
     expect(reopened.manifest.schemas.map((entry) => entry.id)).toEqual(['sch_1']);
-    expect(await names(storage)).toEqual(['other.json']);
+    expect(await names(storage)).toEqual(['orders.contracts.json', 'other.json']);
   });
 
   it('a failed removal of the schema file does not keep the contracts file', async () => {
@@ -529,6 +326,8 @@ describe('deleteSchema and the contracts file', () => {
       ['schemas/orders.json', 'schemas/orders.contracts.json'],
       ['orders.json', 'orders.contracts.json'],
     );
+    // the contracts of the deleted schema itself: the name alone keeps them
+    await storage.writeText(`${SCHEMAS}/orders.contracts.json`, contractsText('sch_0'));
     unwrap(await deleteSchema(storage, project, 'sch_0', at(T0)));
     expect(await names(storage)).toEqual(['orders.contracts.json']);
   });
@@ -540,6 +339,8 @@ describe('deleteSchema and the contracts file', () => {
       ['schemas/orders.json', 'schemas/Orders.Contracts.json'],
       ['orders.json', 'orders.contracts.json'],
     );
+    // the contracts of the deleted schema itself: the name alone keeps them
+    await storage.writeText(`${SCHEMAS}/orders.contracts.json`, contractsText('sch_0'));
     unwrap(await deleteSchema(storage, project, 'sch_0', at(T0)));
     expect(await names(storage)).toEqual(['orders.contracts.json']);
   });
@@ -570,40 +371,6 @@ describe('deleteSchema keeps a contracts file that a schema still in the project
     await storage.writeText(`${SCHEMAS}/a.contracts.json`, 'x');
     unwrap(await deleteSchema(storage, project, 'sch_0', at(T0)));
     expect(await names(storage)).toEqual([]);
-  });
-
-  it('the cleanup at open and the deletion agree on every pair: one rule', async () => {
-    const files = [
-      'schemas/a.json',
-      'schemas/a',
-      'schemas/A',
-      'schemas/b.json',
-      'schemas/a.contracts.json',
-    ];
-    const verdicts = new Set<boolean>();
-    for (const deleted of files)
-      for (const staying of files) {
-        if (deleted === staying) continue;
-        const c = contractsFileOf(deleted).slice('schemas/'.length);
-        const viaDelete = new MemoryStorage();
-        const project = await projectWith(viaDelete, [deleted, staying], []);
-        await viaDelete.writeText(`${SCHEMAS}/${c}`, ORPHAN);
-        unwrap(await deleteSchema(viaDelete, project, 'sch_0', at(T0)));
-
-        const viaOpen = new MemoryStorage();
-        await projectWith(viaOpen, [staying], []);
-        await viaOpen.writeText(`${SCHEMAS}/${c}`, ORPHAN);
-        unwrap(await openProject(viaOpen, DIR));
-
-        const keptByDelete = (await names(viaDelete)).includes(c);
-        verdicts.add(keptByDelete);
-        expect([deleted, staying, keptByDelete]).toEqual([
-          deleted,
-          staying,
-          (await names(viaOpen)).includes(c),
-        ]);
-      }
-    expect([...verdicts].sort()).toEqual([false, true]);
   });
 });
 
@@ -661,8 +428,7 @@ describe('deleteSchema looks inside the contracts file before it removes it (FR-
 
   it.each([
     ['of the deleted schema', contractsText('sch_1')],
-    ['of a schema that is gone', ORPHAN],
-    ['of an id that differs in case', contractsText('SCH_0')],
+    ['of the deleted schema in a newer format', '{"formatVersion":9,"schemaId":"sch_1"}'],
     ['that is not JSON', 'not json'],
     ['that is empty', ''],
     ['that is an array', `[${contractsText('sch_0')}]`],
@@ -677,17 +443,32 @@ describe('deleteSchema looks inside the contracts file before it removes it (FR-
   });
 
   it.each([
-    ['sch_1', false],
-    ['sch_0', true],
-  ])('a file that cannot be read stays for the next open (schemaId %s)', async (id, kept) => {
-    const { storage, project } = await setup(contractsText(id));
-    storage.failOn('readBytes', C);
+    ['of a schema that is gone', ORPHAN],
+    ['of an id that differs in case', contractsText('SCH_1')],
+    ['of the deleted id with a trailing space', contractsText('sch_1 ')],
+    ['of "constructor"', contractsText('constructor')],
+    ['of a gone schema in a newer format', '{"formatVersion":9,"schemaId":"sch_gone"}'],
+    ['of a gone schema with the deleted id as `id`', '{"id":"sch_1","schemaId":"sch_gone"}'],
+  ])('a file %s stays byte for byte, no copy (FR-4, SSD-804)', async (_label, content) => {
+    const { storage, project } = await setup(content);
     const deleted = unwrap(await deleteSchema(storage, project, 'sch_1', at(T0)));
     expect(deleted.manifest.schemas.map((e) => e.id)).toEqual(['sch_0']);
     expect(await names(storage)).toEqual(['a.json', 'b.contracts.json']);
-    unwrap(await openProject(storage, DIR));
-    expect(await storage.exists(C)).toBe(kept);
+    expect(await storage.readText(C)).toBe(content);
   });
+
+  it.each(['sch_1', 'sch_0'])(
+    'a file that cannot be read stays, also through the next open (schemaId %s)',
+    async (id) => {
+      const { storage, project } = await setup(contractsText(id));
+      storage.failOn('readBytes', C);
+      const deleted = unwrap(await deleteSchema(storage, project, 'sch_1', at(T0)));
+      expect(deleted.manifest.schemas.map((e) => e.id)).toEqual(['sch_0']);
+      expect(await names(storage)).toEqual(['a.json', 'b.contracts.json']);
+      unwrap(await openProject(storage, DIR));
+      expect(await storage.exists(C)).toBe(true);
+    },
+  );
 
   it('a folder of that name keeps what is in it', async () => {
     const { storage, project } = await setup('x');

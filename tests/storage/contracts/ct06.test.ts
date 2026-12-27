@@ -16,7 +16,7 @@ import {
 import type { Project } from '../../../src/storage/projects';
 import { ScriptedStorage } from '../../../src/storage/testing/scripted-storage';
 import { createBackend, type Backend } from '../support';
-import { expectNameKeepsAtOpen } from './held-by-name';
+import { expectNameKeepsAtDelete, expectNameKeepsAtOpen } from './held-by-name';
 
 const T0 = '2026-01-01T00:00:00.000Z';
 const T1 = '2026-12-18T10:20:30.456Z';
@@ -98,14 +98,17 @@ const put = (w: World, name: string, text: string) =>
   w.a.writeText(w.a.join(w.schemas, name), text);
 
 for (const kind of ['memory', 'disk'] as const) {
-  describe(`[${kind}] K6 openProject removes X.contracts.json only when all five conditions hold (3.2.2)`, () => {
-    it('K6.1 C of a deleted schema (no entry, no X.json) is removed; control: live schema C stays', async () => {
+  describe(`[${kind}] K6 openProject leaves every contracts file (3.2.2, SSD-804)`, () => {
+    it('K6.1 C of a schema that is not in the project (no entry, no X.json) stays whole, live schema C too', async () => {
       const w = await world(kind);
       const p = await projectWith(w, ['schemas/live.json']);
       await put(w, 'gone.contracts.json', cText('sch_gone'));
       await put(w, 'live.contracts.json', cText(p.manifest.schemas[0]!.id));
       ok(await openProject(w.a, w.dir));
-      expect(await names(w)).toEqual(['live.contracts.json', 'live.json']);
+      expect(await names(w)).toEqual(['gone.contracts.json', 'live.contracts.json', 'live.json']);
+      expect(await w.a.readText(w.a.join(w.schemas, 'gone.contracts.json'))).toBe(
+        cText('sch_gone'),
+      );
       await expectNameKeepsAtOpen(w.a, w.dir, w.a.join(w.schemas, 'live.contracts.json'));
     });
     it('K6.2 (a) only the exact suffix: .bak.json copies and look-alikes stay', async () => {
@@ -165,14 +168,19 @@ for (const kind of ['memory', 'disk'] as const) {
       ok(await openProject(w.a, w.dir));
       expect(await names(w)).toEqual(['QUX.JSON', 'foo.contracts.json', 'qux.contracts.json']);
     });
-    it('K6.10 prototype names: orphans removed, no throw; live "constructor" keeps C', async () => {
+    it('K6.10 prototype names: nothing is removed, no throw', async () => {
       const w = await world(kind);
       await projectWith(w, ['schemas/constructor.json']);
       await put(w, 'constructor.contracts.json', cText('sch_c'));
       await put(w, '__proto__.contracts.json', cText('sch_p'));
       await put(w, 'toString.contracts.json', cText('sch_t'));
       ok(await openProject(w.a, w.dir));
-      expect(await names(w)).toEqual(['constructor.contracts.json', 'constructor.json']);
+      expect(await names(w)).toEqual([
+        '__proto__.contracts.json',
+        'constructor.contracts.json',
+        'constructor.json',
+        'toString.contracts.json',
+      ]);
     });
     it('K6.7 nested: C of a live nested schema stays; C of a deleted nested schema is not touched by the top-level rule', async () => {
       const w = await world(kind);
@@ -212,14 +220,15 @@ for (const kind of ['memory', 'disk'] as const) {
     it('K8.3 С-20: deleting schema "a" never removes "a.contracts.json" that is the file of schema "c"', async () => {
       const w = await world(kind);
       const p = await projectWith(w, ['schemas/a.json', 'schemas/a.contracts.json']);
+      const file = w.a.join(w.schemas, 'a.contracts.json');
+      await expectNameKeepsAtDelete(w.a, p, p.manifest.schemas[0]!.id, file);
       ok(await deleteSchema(w.a, p, p.manifest.schemas[0]!.id, at(T1)));
       expect(await names(w)).toEqual(['a.contracts.json']);
-      await expectNameKeepsAtOpen(w.a, w.dir, w.a.join(w.schemas, 'a.contracts.json'));
     });
   });
 }
 
-describe('K8.2 deleteSchema: a failed C removal does not fail the delete; next open removes C', () => {
+describe('K8.2 deleteSchema: a failed C removal does not fail the delete; C stays for good', () => {
   it('memory, ScriptedStorage fails remove of *.contracts.json', async () => {
     const inner = new MemoryStorage();
     const st = new ScriptedStorage(inner);
@@ -235,7 +244,8 @@ describe('K8.2 deleteSchema: a failed C removal does not fail the delete; next o
     const pm = JSON.parse(await inner.readText('/w/p/project.json'));
     expect(pm.schemas).toEqual([]);
     ok(await openProject(inner, '/w/p'));
-    expect((await inner.list('/w/p/schemas')).map((e) => e.name)).toEqual([]);
+    expect((await inner.list('/w/p/schemas')).map((e) => e.name)).toEqual(['a.contracts.json']);
+    expect(await inner.readText('/w/p/schemas/a.contracts.json')).toBe(cText(id));
   });
 });
 
@@ -403,19 +413,21 @@ describe('K4 saveContracts base and copy (С-21)', () => {
       'b.json',
     ]);
   });
-  it('leftover base, same leftover on disk -> replaced without copy; changed owner -> copy', async () => {
+  it('leftover base: the same leftover on disk -> copy; changed owner -> copy too', async () => {
     const { inner, st, p, idA, idB, cA } = await one();
     await inner.writeText(cA, cText('sch_gone'));
     const r1 = ok(
       await saveContracts(st, p, idA, doc(idA), { kind: 'leftover', ownerId: 'sch_gone' }, at(T1)),
     );
-    expect(r1.aside).toBeNull();
+    expect(r1.aside).toBe(`/w/p/schemas/a.contracts.${STAMP}.bak.json`);
+    expect(await inner.readText(r1.aside!)).toBe(cText('sch_gone'));
     await inner.writeText(cA, cText(idB));
     const r2 = ok(
       await saveContracts(st, p, idA, doc(idA), { kind: 'leftover', ownerId: 'sch_gone' }, at(T1)),
     );
-    expect(r2.aside).toBe(`/w/p/schemas/a.contracts.${STAMP}.bak.json`);
+    expect(r2.aside).toBe(`/w/p/schemas/a.contracts.${STAMP}-2.bak.json`);
     expect(await inner.readText(r2.aside!)).toBe(cText(idB));
+    expect(await inner.readText(r1.aside!)).toBe(cText('sch_gone'));
   });
   it('absent base, a corrupt file appeared -> copy keeps its bytes before C is written', async () => {
     const { inner, st, p, idA, cA } = await one();

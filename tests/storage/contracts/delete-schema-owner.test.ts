@@ -285,7 +285,7 @@ describe('the pair under the name of the deleted schema', () => {
     ['schema B | contracts B', S('sch_b'), C('sch_b'), [AJ, AC]],
     ['schema B | contracts D', S('sch_b'), C('sch_d'), [AJ, AC]],
     ['schema B | contracts A', S('sch_b'), C('sch_a'), [AJ]],
-    ['schema B | contracts sch_gone', S('sch_b'), C('sch_gone'), [AJ]],
+    ['schema B | contracts sch_gone', S('sch_b'), C('sch_gone'), [AJ, AC]],
     ['schema B | not JSON', S('sch_b'), NOT_JSON, [AJ, AC]],
     ['schema B | schemaId with U+FFFD', S('sch_b'), C('sch_\uFFFD'), [AJ, AC]],
     ['schema B | no file', S('sch_b'), null, [AJ]],
@@ -308,13 +308,13 @@ describe('the pair under the name of the deleted schema', () => {
   it.each<[string, ...Row]>([
     ['schema A | contracts B', S('sch_a'), C('sch_b'), [AC]],
     ['schema A | not JSON', S('sch_a'), NOT_JSON, []],
-    ['schema A | contracts sch_gone', S('sch_a'), C('sch_gone'), []],
+    ['schema A | contracts sch_gone', S('sch_a'), C('sch_gone'), [AC]],
     ['schema A | no file', S('sch_a'), null, []],
     ['schema sch_gone | contracts B', S('sch_gone'), C('sch_b'), [AC]],
     ['schema sch_gone | contracts A', S('sch_gone'), C('sch_a'), []],
     ['schema sch_gone | not JSON', S('sch_gone'), NOT_JSON, []],
     ['not JSON | contracts A', NOT_JSON, C('sch_a'), []],
-    ['not JSON | contracts sch_gone', NOT_JSON, C('sch_gone'), []],
+    ['not JSON | contracts sch_gone', NOT_JSON, C('sch_gone'), [AC]],
     ['not JSON | not JSON', NOT_JSON, NOT_JSON, []],
     ['no file | contracts B', null, C('sch_b'), [AC]],
     ['no file | not JSON', null, NOT_JSON, []],
@@ -322,9 +322,12 @@ describe('the pair under the name of the deleted schema', () => {
     // AC-10: the owner is known by the key of the other kind
     ['AC-10 contracts A | contracts B', C('sch_a'), C('sch_b'), [AC]],
     ['AC-10 schema B | schema A', S('sch_b'), S('sch_a'), [AJ]],
-  ])('S-5 only what is of a live schema stays: %s', async (_label, ...row) => {
-    await pair(row);
-  });
+  ])(
+    'S-5 only what is of a live schema and the contracts of another one stay: %s',
+    async (_label, ...row) => {
+      await pair(row);
+    },
+  );
 
   it.each<[string, Content]>([
     ['schema A', S('sch_a')],
@@ -557,7 +560,7 @@ describe('project.json, failures and repeats', () => {
 
   it.each<[string, string[], string[]]>([
     ['a.json', [AJ], [AJ]],
-    ['a.contracts.json', [AC], []],
+    ['a.contracts.json', [AC], [AC]],
     ['both files', [AJ, AC], [AJ, AC]],
   ])('S-14 the removal of %s fails: the schema is deleted all the same', async (_l, now, later) => {
     const files = { ...OWN_B, [AJ]: S('sch_a'), [AC]: C('sch_a') };

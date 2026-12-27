@@ -166,7 +166,7 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
         settle({ kind: 'blocked', block: { code: 'foreign', path, ownerId: loaded.ownerId } });
         return;
       case 'leftover':
-        // the file of a deleted schema is read as absent; the first write replaces it
+        // the file of a schema that is not in the project is read as absent; the first write replaces it after a copy
         base = loaded;
         settle({ kind: 'absent', path });
         return;

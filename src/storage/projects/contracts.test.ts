@@ -599,7 +599,7 @@ describe('saveContracts', () => {
     },
   );
 
-  it('base leftover: the same remnant is replaced without a copy (FR-94)', async () => {
+  it('base leftover: the same remnant goes to a copy before ours is written (SSD-804)', async () => {
     const { storage, project, schema, cPath } = await setup();
     await put(storage, cPath, textOf(docOf('sch_gone')));
     const saved = unwrap(
@@ -612,8 +612,8 @@ describe('saveContracts', () => {
         at(T1),
       ),
     );
-    expect(saved.aside).toBeNull();
-    expect(await names(storage)).toEqual(['orders.contracts.json', 'orders.json']);
+    expect(saved.aside).toBe(`${SCHEMAS}/orders.contracts.${STAMP}.bak.json`);
+    expect(await storage.readText(saved.aside!)).toBe(textOf(docOf('sch_gone')));
   });
 
   it.each([
@@ -1667,19 +1667,12 @@ describe('the first write over a remnant asks again whose it is (SSD-778)', () =
     ['an unrelated schema', [{ ...GONE, id: 'sch_c' }]],
     ['an id in another case', [{ ...GONE, id: 'SCH_GONE' }]],
     ['an id with a trailing space', [{ ...GONE, id: 'sch_gone ' }]],
-  ])('the owner is not back, %s was added: no copy, not one call more', async (_n, added) => {
-    const { storage, schema, cPath, save } = await withRemnant();
+  ])('the owner is not back, %s was added: copied all the same (SSD-804)', async (_n, added) => {
+    const { storage, schema, cPath, bytes, save } = await withRemnant();
     await editManifest(storage, (all) => [...all, ...added]);
-    expect(unwrap(await save()).aside).toBeNull();
-    expect(storage.log).toEqual([
-      { op: 'readText', path: MANIFEST },
-      { op: 'readBytes', path: `${SCHEMAS}/orders.json` },
-      { op: 'readBytes', path: cPath },
-      { op: 'writeText', path: cPath },
-      { op: 'readText', path: MANIFEST },
-      { op: 'writeText', path: MANIFEST },
-    ]);
-    expect(await copies(storage)).toEqual([]);
+    expect(unwrap(await save()).aside).toBe(COPY);
+    expect(await storage.readBytes(COPY)).toEqual(bytes);
+    expect(await copies(storage)).toHaveLength(1);
     expect(await storage.readText(cPath)).toBe(textOf(docOf(schema.id)));
   });
 
@@ -1738,7 +1731,7 @@ describe('the first write over a remnant asks again whose it is (SSD-778)', () =
 
   it.each([
     ['is still there: the copy is reused and told', false, COPY],
-    ['is gone again: no copy is needed, the first one stays', true, null],
+    ['is gone again: the same copy all the same (SSD-804)', true, COPY],
   ])('the repeat after a failed file, the owner %s', async (_n, goneAgain, aside) => {
     const { storage, schema, cPath, bytes, save } = await withRemnant();
     await editManifest(storage, (all) => [...all, GONE]);
@@ -2473,4 +2466,38 @@ describe('the schema file under an entry that is whole (SSD-829)', () => {
       expect(writes(storage)).toEqual([]);
     },
   );
+});
+
+describe('contracts of another schema are not replaced without a copy (SSD-804)', () => {
+  const COPY = `${SCHEMAS}/orders.contracts.${STAMP}.bak.json`;
+  /** A BOM, CRLF line ends and a key the app does not know. */
+  const FOREIGN = new TextEncoder().encode(
+    '\uFEFF{\r\n"formatVersion":1,\r\n"schemaId":"sch_gone",\r\n"edges":{},\r\n"mine":1\r\n}\r\n',
+  );
+
+  it('the bytes go to one copy; the next write reads nothing and copies nothing', async () => {
+    const { storage, project, schema, cPath } = await setup();
+    await storage.writeBytes(cPath, FOREIGN);
+    const base = unwrap(await loadContracts(storage, project, schema.id));
+    if (base.kind !== 'leftover') throw new Error(`expected a leftover, got ${base.kind}`);
+
+    storage.log.length = 0;
+    const doc = docOf(schema.id);
+    const first = unwrap(await saveContracts(storage, project, schema.id, doc, base, at(T1)));
+    expect(first.aside).toBe(COPY);
+    expect(storage.log).toHaveLength(8);
+    expect(storage.log.filter((c) => c.op === 'list' || c.op === 'writeBytes')).toHaveLength(2);
+    expect(await storage.readBytes(COPY)).toEqual(FOREIGN);
+
+    storage.log.length = 0;
+    const second = docOf(schema.id, { e_2: [] });
+    const own = { kind: 'ours', file: 'schemas/orders.contracts.json' } as const;
+    const again = unwrap(
+      await saveContracts(storage, first.project, schema.id, second, own, at(T1)),
+    );
+    expect(again.aside).toBeNull();
+    expect(storage.log).toHaveLength(5);
+    expect((await names(storage)).filter((n) => n.endsWith('.bak.json'))).toHaveLength(1);
+    expect(await storage.readBytes(COPY)).toEqual(FOREIGN);
+  });
 });

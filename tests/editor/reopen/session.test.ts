@@ -212,12 +212,7 @@ it('S-7 the creation of Z began after the screen had gone', async () => {
 });
 
 describe('S-8 the screen closes twice, or before the schema is loaded', () => {
-  const NEXT_OPEN = [
-    `readText ${DIR}/project.json`,
-    `list ${DIR}`,
-    `list ${DIR}/schemas`,
-    `list ${DIR}/schemas`,
-  ];
+  const NEXT_OPEN = [`readText ${DIR}/project.json`, `list ${DIR}`, `list ${DIR}/schemas`];
 
   it('X has N: it is written once', async () => {
     const s = await openScreen({ autosave: true });

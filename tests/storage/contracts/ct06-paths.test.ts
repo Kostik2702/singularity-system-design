@@ -183,10 +183,10 @@ describe('[disk APFS] (A/E) deleteSchema by the NFC + case key', () => {
 
 // SSD-761: where the store tells the two spellings apart (ext4; the memory one always) the NFD file is not the C of the
 // NFC entry. The deletion removes the paths of the schema only (3.2.2: S, then its C), so that file stays byte for
-// byte; the next open removes it as the C of a gone schema (3.2.2: no entry holds it, no "café.json"), as in RE3.
+// byte, after the next open too (SSD-804).
 for (const kind of ['memory', 'disk'] as const) {
   describe(`[${kind}] (A/E) NFC entry, NFD-named C`, () => {
-    it('RA3c control: café.json alone (NFC entry, NFD-named C) — deletion removes its C (a file of another name stays until the next open)', async () => {
+    it('RA3c control: café.json alone (NFC entry, NFD-named C) — deletion removes its C (a file of another name stays, after an open too)', async () => {
       const w = await world(kind);
       const folds = await foldsNames(w.a, w.schemas, ...CAFE);
       const p = await projectWith(w, [`schemas/${NFC}.json`]);
@@ -198,7 +198,7 @@ for (const kind of ['memory', 'disk'] as const) {
       );
       expect(left).toEqual(folds ? [] : [[`${NFD}.contracts.json`, text]]);
       ok(await openProject(w.a, w.dir));
-      expect(await names(w)).toEqual([]);
+      expect(await names(w)).toEqual(left.map(([n]) => n));
     });
   });
 }
@@ -210,8 +210,8 @@ describe('[disk] control of the probe', () => {
   });
 });
 
-// ---------- (E) cleanup at open by the NFC + case key ----------
-describe('[disk APFS] (E) openProject cleanup', () => {
+// ---------- (E) the open leaves every contracts file, whatever its spelling ----------
+describe('[disk APFS] (E) openProject', () => {
   it('RE2 entry NFD, C stored NFC: survives open (ours; absent where the disk tells the names apart)', async () => {
     const w = await world('disk');
     const kind = (await foldsNames(w.a, w.schemas, ...CAFE)) ? 'ours' : 'absent';
@@ -225,13 +225,15 @@ describe('[disk APFS] (E) openProject cleanup', () => {
     expect(await fs.readFile(c, 'utf8')).toBe(cText(id));
     await expectNameKeepsAtOpen(w.a, w.dir, c);
   });
-  it('RE3 control: C of a gone non-ASCII schema (no entry, no S) is removed', async () => {
+  it('RE3 C of a non-ASCII schema that is not in the project (no entry, no S) stays', async () => {
     const w = await world('disk');
     await projectWith(w, ['schemas/keep.json']);
     await fs.writeFile(path.join(w.schemas, `${NFD}.contracts.json`), cText('sch_gone'));
     ok(await openProject(w.a, w.dir));
-    expect(await has(w, `${NFC}.contracts.json`)).toBe(false);
-    expect(await names(w)).toEqual(['keep.json']);
+    expect(await has(w, `${NFC}.contracts.json`)).toBe(true);
+    expect(await names(w)).toHaveLength(2);
+    const c = path.join(w.schemas, `${NFD}.contracts.json`);
+    expect(await fs.readFile(c, 'utf8')).toBe(cText('sch_gone'));
   });
   it('RE4 condition 4: S file "café.json" on disk in NFD (no entry), C named NFC -> kept', async () => {
     const w = await world('disk');
@@ -397,13 +399,14 @@ describe('(C/F) saveContracts with a file that appeared', () => {
     expect(await w.a.readText(r.aside!)).toBe(cText(b, 'B'));
     expect(ok(await loadContracts(w.a, r.project, a)).kind).toBe('ours');
   });
-  it('RC5 boundary formatVersion 1 with the same owner as leftover -> written without a copy', async () => {
+  it('RC5 boundary formatVersion 1 with the same owner as leftover -> copy (SSD-804), then written', async () => {
     const { w, p, a } = await setup();
     await put(w, 'a.contracts.json', cText('sch_gone'));
     const r = ok(
       await saveContracts(w.a, p, a, docOf(a), { kind: 'leftover', ownerId: 'sch_gone' }, at(T1)),
     );
-    expect(r.aside).toBeNull();
+    expect(r.aside).toBe(w.a.join(w.schemas, `a.contracts.${STAMP}.bak.json`));
+    expect(await w.a.readText(r.aside!)).toBe(cText('sch_gone'));
     expect(ok(await loadContracts(w.a, r.project, a)).kind).toBe('ours');
   });
   it('RC6 setAsideContracts still refuses a newer file (no copy, no write)', async () => {

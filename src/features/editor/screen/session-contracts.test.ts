@@ -899,8 +899,9 @@ describe('the first write of the contracts (С-21)', () => {
     expect(w.session.getSnapshot().notice).toBeNull();
   });
 
-  it('base leftover of a deleted schema: replaced without a copy, no message', async () => {
-    const w = await world({ index: noIndex, c: DOC('sch_deleted', { e1: [http('old')] }) });
+  it('base leftover: the file of the other schema goes to a copy, the path is told (SSD-804)', async () => {
+    const other = DOC('sch_deleted', { e1: [http('old')] });
+    const w = await world({ index: noIndex, c: other });
     const { contracts, persistence } = w.open();
     await contracts.enter();
     expect(w.phase()).toEqual({ kind: 'ready', doc: DOC(w.alphaId, {}) });
@@ -908,9 +909,12 @@ describe('the first write of the contracts (С-21)', () => {
       .store.getState()
       .dispatch({ type: 'addContract', edgeId: 'e1', contract: http('n1') as never });
     await persistence.save();
-    expect((await w.fileNames()).filter((name) => name.endsWith('.bak.json'))).toEqual([]);
+    const copies = (await w.fileNames()).filter((name) => name.endsWith('.bak.json'));
+    expect(copies).toHaveLength(1);
+    const copy = w.storage.join(w.project.dir, 'schemas', copies[0]!);
+    expect(await w.storage.readText(copy)).toBe(serializeContracts(other));
     expect(JSON.parse(await w.onDisk()).schemaId).toBe(w.alphaId);
-    expect(w.session.getSnapshot().notice).toBeNull();
+    expect(w.session.getSnapshot().notice).toEqual({ kind: 'contractsAside', path: copy });
   });
 
   it('the file was written and only project.json failed: the repeat makes no copy of our own file', async () => {

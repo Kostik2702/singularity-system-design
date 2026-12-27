@@ -299,7 +299,7 @@ for (const kind of ['memory', 'disk'] as const) {
   });
 
   describe(`[${kind}] С-12 C left by a deleted schema reads as absent`, () => {
-    it('С-12 (Gherkin): schemaId of a schema not in project.json -> leftover with its ownerId; the first write replaces it without a copy', async () => {
+    it('С-12 (Gherkin): schemaId of a schema not in project.json -> leftover with its ownerId; the first write copies it, then replaces it (SSD-804)', async () => {
       const w = await world(kind);
       await putRaw(w, w.cA, cText('sch_gone'));
       const mark = w.st.log.length;
@@ -318,8 +318,10 @@ for (const kind of ['memory', 'disk'] as const) {
           at(T1),
         ),
       );
-      expect(r.aside).toBeNull();
-      expect(await namesIn(w)).toEqual(['a.contracts.json', 'a.json']);
+      const copy = `a.contracts.${STAMP}.bak.json`;
+      expect(r.aside).toBe(w.st.join(w.schemas, copy));
+      expect(await namesIn(w)).toEqual([copy, 'a.contracts.json', 'a.json'].sort());
+      expect(await readRaw(w, r.aside!)).toBe(cText('sch_gone'));
       expect(await readRaw(w, w.cA)).toContain('"/mine"');
     });
   });
@@ -348,8 +350,8 @@ for (const kind of ['memory', 'disk'] as const) {
     });
   });
 
-  describe(`[${kind}] С-14 C of a deleted schema is removed at open`, () => {
-    it('С-14: deletion whose C removal failed keeps the delete; the next open removes C; a live C stays (control)', async () => {
+  describe(`[${kind}] С-14 C that a deletion left stays at open`, () => {
+    it('С-14: deletion whose C removal failed keeps the delete; the next open leaves C and the live C', async () => {
       const w = await world(kind);
       const madeB = ok(await createSchema(w.st, w.p, 'B', at(T0)));
       let p = madeB.project;
@@ -368,10 +370,10 @@ for (const kind of ['memory', 'disk'] as const) {
       ok(await deleteSchema(w.st, p, w.idA, at(T1)));
       expect(await namesIn(w)).toEqual(['a.contracts.json', 'b.contracts.json', 'b.json']);
       ok(await openProject(w.st, w.dir));
-      expect(await namesIn(w)).toEqual(['b.contracts.json', 'b.json']);
+      expect(await namesIn(w)).toEqual(['a.contracts.json', 'b.contracts.json', 'b.json']);
       await expectNameKeepsAtOpen(w.st, w.dir, w.st.join(w.schemas, 'b.contracts.json'));
     });
-    it('С-14: deleted by 0.1.0 (entry and S gone, C left) -> removed at open', async () => {
+    it('С-14: deleted by 0.1.0 (entry and S gone, C left) -> C stays byte for byte', async () => {
       const w = await world(kind);
       ok(await saveContracts(w.st, w.p, w.idA, doc(w.idA), { kind: 'absent' }, at(T0)));
       const pjPath = w.st.join(w.dir, 'project.json');
@@ -379,8 +381,10 @@ for (const kind of ['memory', 'disk'] as const) {
       m.schemas = [];
       await putRaw(w, pjPath, JSON.stringify(m, null, 2) + '\n');
       await w.st.inner.remove(w.st.join(w.schemas, 'a.json'));
+      const left = await readRaw(w, w.cA);
       ok(await openProject(w.st, w.dir));
-      expect(await namesIn(w)).toEqual([]);
+      expect(await namesIn(w)).toEqual(['a.contracts.json']);
+      expect(await readRaw(w, w.cA)).toBe(left);
     });
   });
 

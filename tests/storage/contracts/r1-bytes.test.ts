@@ -219,19 +219,21 @@ describe.each(['disk', 'memory'] as const)('R1-1 copy byte for byte, %s', (kind)
       expect(await w.baks()).toEqual([]);
     });
 
-    it('B8 regression: leftover of the same owner with a BOM is still recognised (no copy, C replaced)', async () => {
+    it('B8 leftover of the same owner with a BOM: the copy holds the BOM (SSD-804), C replaced', async () => {
       const w = await world(kind);
       // a second schema B, deleted: its id is the owner of a leftover file put on A's place
       let p = ok(await createSchema(w.st, w.p, 'B', at(T0))).project;
       const ownerId = p.manifest.schemas[1]!.id;
       p = ok(await deleteSchema(w.st, p, ownerId, at(T0)));
       const text = JSON.stringify({ formatVersion: 1, schemaId: ownerId, edges: {} });
-      await w.put(w.cPath, [0xef, 0xbb, 0xbf, ...new TextEncoder().encode(text)]);
+      const bytes = [0xef, 0xbb, 0xbf, ...new TextEncoder().encode(text)];
+      await w.put(w.cPath, bytes);
       const r = ok(
         await saveContracts(w.st, p, w.id, doc(w.id), { kind: 'leftover', ownerId }, at(T1)),
       );
-      expect(r.aside).toBeNull();
-      expect(await w.baks()).toEqual([]);
+      expect(await w.baks()).toHaveLength(1);
+      expect(await w.raw(r.aside!)).toEqual(bytes);
+      expect(await w.raw(w.cPath)).not.toEqual(bytes);
     });
 
     it('B9 regression С-09: a newer-version file with a BOM is refused, no copy, C the same', async () => {

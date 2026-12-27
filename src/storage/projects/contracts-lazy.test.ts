@@ -18,7 +18,7 @@ beforeEach(() => {
 });
 
 describe('the storage of contracts is loaded on the first call', () => {
-  it('the project operations never load it, openProject included (the sweep of orphans is in contracts-sweep)', async () => {
+  it('the project operations never load it, openProject included', async () => {
     const { createProject, createSchema, deleteSchema, openProject, renameSchema, saveSchema } =
       await import('./index');
     const storage = new MemoryStorage();
@@ -33,7 +33,9 @@ describe('the storage of contracts is loaded on the first call', () => {
     const opened = unwrap(await openProject(storage, created.dir));
     unwrap(await deleteSchema(storage, opened, made.schema.id, at));
 
-    expect((await storage.list(`${created.dir}/schemas`)).map((entry) => entry.name)).toEqual([]);
+    expect((await storage.list(`${created.dir}/schemas`)).map((entry) => entry.name)).toEqual([
+      'gone.contracts.json',
+    ]);
     expect(evaluated.count).toBe(0);
   });
 

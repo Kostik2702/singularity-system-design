@@ -1,0 +1,337 @@
+/// <reference lib="dom" />
+// SSD-804 (tester): what the person sees when the folder of the project keeps the contracts of a schema of another git
+// branch: S-1, S-4, S-12, S-13, S-14, S-15, S-18. The page is the built application with a fake Tauri, whose disk is
+// changed past the application, as `git checkout` does. The texts of the strip are typed by hand.
+import { expect, test, type Page } from '@playwright/test';
+import {
+  APP_URL,
+  buildPage,
+  diskFiles,
+  expectFakeComplete,
+  fakeTauri,
+  putOnDisk,
+  serveBuilt,
+} from '../platform/support';
+import { alerts, expectState, schemaItem, tid } from '../save/support';
+import { enterContracts, selectEdge } from './support/world';
+
+const DIR = '/home/user/Documents/singularity-system-design/shop';
+const SETTINGS_FILE = '/home/user/.config/com.singularity.systemdesign/settings.json';
+const MANIFEST = `${DIR}/project.json`;
+const at = (name: string) => `${DIR}/schemas/${name}`;
+const SHEET = at('billing.json');
+const PLACE = at('billing.contracts.json');
+const COPY = /^billing\.contracts\.\d{8}T\d{6}Z(-\d+)?\.bak\.json$/;
+
+const LANGS = ['ru', 'en', 'uk'] as const;
+type Lang = (typeof LANGS)[number];
+const T = {
+  ru: {
+    aside: (p: string) =>
+      `Файл контрактов появился на диске после того, как контракты были прочитаны. Он сохранён рядом как ${p}; записаны контракты из приложения.`,
+    dismiss: 'Закрыть',
+    add: 'Добавить контракт',
+    path: 'Путь',
+    empty: 'Контрактов пока нет',
+    toSchema: 'К схеме',
+    toList: 'К списку',
+    drop: 'Удалить схему',
+    confirm: 'Удалить',
+  },
+  en: {
+    aside: (p: string) =>
+      `The contracts file appeared on disk after the contracts were read. It has been kept next to it as ${p}; the contracts from the app were saved.`,
+    dismiss: 'Dismiss',
+    add: 'Add contract',
+    path: 'Path',
+    empty: 'No contracts yet',
+    toSchema: 'Back to schema',
+    toList: 'Back to list',
+    drop: 'Delete diagram',
+    confirm: 'Delete',
+  },
+  uk: {
+    aside: (p: string) =>
+      `Файл контрактів з’явився на диску після того, як контракти було прочитано. Його збережено поруч як ${p}; записано контракти із застосунку.`,
+    dismiss: 'Закрити',
+    add: 'Додати контракт',
+    path: 'Шлях',
+    empty: 'Контрактів поки немає',
+    toSchema: 'До схеми',
+    toList: 'До списку',
+    drop: 'Видалити схему',
+    confirm: 'Видалити',
+  },
+} satisfies Record<Lang, object>;
+
+type Files = Record<string, string>;
+type Row = [id: string, name: string, file: string];
+const ORDERS: Row = ['sch_o', 'Orders', 'schemas/orders.json'];
+const OF_F: Row = ['sch_f', 'Billing', 'schemas/billing.json'];
+const OF_M: Row = ['sch_m', 'Billing', 'schemas/billing.json'];
+const manifest = (rows: Row[]) =>
+  JSON.stringify({
+    formatVersion: 1,
+    id: 'prj_shop',
+    name: 'Shop',
+    createdAt: '2026-06-01T00:00:00.000Z',
+    updatedAt: '2026-06-02T00:00:00.000Z',
+    schemas: rows.map(([id, name, file]) => ({ id, name, file })),
+  });
+const sheet = (id: string, name: string, count = 0) =>
+  JSON.stringify({
+    formatVersion: 1,
+    id,
+    kind: 'architecture',
+    name,
+    nodes: [
+      { id: 'n_1', type: 'client', name: `Web ${id}` },
+      { id: 'n_2', type: 'service', name: 'Ledger' },
+    ],
+    edges: [
+      {
+        id: 'e_1',
+        type: 'http',
+        from: { node: 'n_1' },
+        to: { node: 'n_2' },
+        ...(count > 0 ? { contractCount: count } : {}),
+      },
+    ],
+    layout: {
+      nodes: { n_1: { x: 120, y: 120 }, n_2: { x: 480, y: 120 } },
+      edges: { e_1: { waypoints: [] } },
+    },
+  });
+const contracts = (schemaId: string) =>
+  JSON.stringify({
+    formatVersion: 1,
+    'x-team': 'payments',
+    schemaId,
+    edges: {
+      e_1: ['a', 'b', 'c'].map((n) => ({ id: n, form: 'http', method: 'GET', path: `/${n}` })),
+    },
+  });
+const FILE_F = contracts('sch_f');
+const orders = { [at('orders.json')]: sheet('sch_o', 'Orders') };
+/** What git tracks on each branch; the contracts are in no commit. */
+const BRANCH = {
+  feature: {
+    [MANIFEST]: manifest([ORDERS, OF_F]),
+    ...orders,
+    [SHEET]: sheet('sch_f', 'Billing', 3),
+  },
+  without: { [MANIFEST]: manifest([ORDERS]), ...orders },
+  main: { [MANIFEST]: manifest([ORDERS, OF_M]), ...orders, [SHEET]: sheet('sch_m', 'Billing') },
+} satisfies Record<string, Files>;
+
+type Fake = Window & {
+  __FAKE_TAURI__: { put(path: string, text: string): void };
+  __TAURI_INTERNALS__: { invoke(cmd: string, args: unknown): Promise<unknown> };
+};
+let built = '';
+test.use({ colorScheme: 'light' });
+test.beforeAll(async () => {
+  test.setTimeout(180_000);
+  built = await buildPage();
+});
+
+const files = async (page: Page): Promise<Files> =>
+  Object.fromEntries(Object.entries(await diskFiles(page)).filter(([p]) => p.startsWith(DIR)));
+const copies = async (page: Page) =>
+  Object.keys(await files(page)).filter((p) => p.endsWith('.bak.json'));
+async function checkout(page: Page, branch: keyof typeof BRANCH): Promise<void> {
+  const tracked: Files = BRANCH[branch];
+  if (!(SHEET in tracked) && SHEET in (await files(page)))
+    await page.evaluate(
+      (path) => (window as unknown as Fake).__TAURI_INTERNALS__.invoke('remove_entry', { path }),
+      SHEET,
+    );
+  for (const [path, text] of Object.entries(tracked)) await putOnDisk(page, path, text);
+}
+async function start(page: Page, disk: Files, language: Lang = 'ru'): Promise<void> {
+  await serveBuilt(page, built);
+  await fakeTauri(page);
+  await page.addInitScript(
+    (all) => {
+      const w = window as unknown as Fake;
+      for (const [path, text] of Object.entries(all)) w.__FAKE_TAURI__.put(path, text);
+    },
+    { ...disk, [SETTINGS_FILE]: JSON.stringify({ formatVersion: 1, language, autosave: true }) },
+  );
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(APP_URL);
+  await openShop(page);
+}
+async function openShop(page: Page): Promise<void> {
+  await tid(page, 'project-row').filter({ hasText: 'Shop' }).click();
+  await expect(schemaItem(page, 'Orders')).toHaveCount(1);
+}
+async function openSchema(page: Page, name: string, node: string): Promise<void> {
+  await schemaItem(page, name).click();
+  await expect(tid(page, 'canvas-node').filter({ hasText: node })).toBeVisible();
+}
+async function leave(page: Page): Promise<void> {
+  await tid(page, 'btn-back').click();
+  await expect(tid(page, 'project-row').filter({ hasText: 'Shop' })).toHaveCount(1);
+}
+const view = (page: Page) => tid(page, 'contracts-view');
+async function addContract(page: Page, lang: Lang, path: string): Promise<void> {
+  await view(page).getByRole('button', { name: T[lang].add, exact: true }).first().click();
+  await page.getByRole('textbox', { name: T[lang].path, exact: true }).fill(path);
+  await expect
+    .poll(async () => (await files(page))[PLACE] ?? '', { timeout: 10_000 })
+    .toContain(path);
+  await expectState(page, 'saved', 10_000);
+}
+async function drop(page: Page, lang: Lang, name: string): Promise<void> {
+  await schemaItem(page, name).hover();
+  await schemaItem(page, name).getByRole('button', { name: T[lang].drop }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: T[lang].confirm, exact: true })
+    .click();
+  await expect(schemaItem(page, name)).toHaveCount(0);
+}
+async function create(page: Page, name: string): Promise<void> {
+  await tid(page, 'create-schema').click();
+  await page.keyboard.type(name);
+  await page.keyboard.press('Enter');
+  await expect(schemaItem(page, name)).toHaveAttribute('data-active', 'true');
+  await expectState(page, 'saved');
+}
+const fileOf = async (page: Page, name: string) =>
+  (
+    JSON.parse((await files(page))[MANIFEST]!) as { schemas: { name: string; file: string }[] }
+  ).schemas.find((s) => s.name === name)?.file;
+
+test('S-1 ветку переключили, проект открыли и вернулись: контракты на месте и видны', async ({
+  page,
+}) => {
+  await start(page, { ...BRANCH.feature, [PLACE]: FILE_F });
+  await leave(page);
+  await checkout(page, 'without');
+  await openShop(page);
+  await expect(schemaItem(page, 'Billing')).toHaveCount(0);
+  await leave(page);
+  expect(await files(page)).toEqual({ ...BRANCH.without, [PLACE]: FILE_F });
+  await checkout(page, 'feature');
+  await openShop(page);
+  await openSchema(page, 'Billing', 'Web sch_f');
+  await selectEdge(page, 'Web sch_f', 'Ledger');
+  await enterContracts(page);
+  await expect(tid(page, 'contract-row')).toHaveCount(3);
+  for (const path of ['/a', '/b', '/c'])
+    await expect(tid(page, 'contract-row').filter({ hasText: path })).toHaveCount(1);
+  expect((await files(page))[PLACE]).toBe(FILE_F);
+  expect(await copies(page)).toEqual([]);
+  await expectFakeComplete(page);
+});
+
+test('S-4 новая схема с тем же названием получает своё имя файла', async ({ page }) => {
+  await start(page, { ...BRANCH.without, [PLACE]: FILE_F });
+  await create(page, 'Billing');
+  expect(await fileOf(page, 'Billing')).toBe('schemas/billing-2.json');
+  expect((await files(page))[PLACE]).toBe(FILE_F);
+  expect(await copies(page)).toEqual([]);
+  await expectFakeComplete(page);
+});
+
+for (const lang of LANGS) {
+  test(`S-15 ${lang}: полоса один раз называет настоящий путь копии`, async ({ page }) => {
+    await start(page, { ...BRANCH.main, [PLACE]: FILE_F }, lang);
+    await openSchema(page, 'Billing', 'Web sch_m');
+    await selectEdge(page, 'Web sch_m', 'Ledger');
+    await enterContracts(page);
+    await expect(view(page)).toContainText(T[lang].empty);
+    await expect(alerts(page)).toHaveCount(0);
+    expect(await copies(page)).toEqual([]);
+
+    await addContract(page, lang, '/mine');
+    const [copy, ...more] = await copies(page);
+    expect(more).toEqual([]);
+    expect(copy!.slice(`${DIR}/schemas/`.length)).toMatch(COPY);
+    const strip = page.getByText(T[lang].aside(copy!), { exact: true });
+    await expect(strip).toBeVisible();
+    const now = await files(page);
+    expect(now[copy!]).toBe(FILE_F);
+    expect(JSON.parse(now[PLACE]!)).toMatchObject({
+      schemaId: 'sch_m',
+      edges: { e_1: [{ path: '/mine' }] },
+    });
+
+    await page.getByRole('button', { name: T[lang].dismiss, exact: true }).first().click();
+    await expect(strip).toHaveCount(0);
+    await page.getByRole('textbox', { name: T[lang].path, exact: true }).fill('/mine/again');
+    await expect
+      .poll(async () => (await files(page))[PLACE], { timeout: 10_000 })
+      .toContain('/mine/again');
+    await expectState(page, 'saved', 10_000);
+    await expect(page.getByText(copy!)).toHaveCount(0);
+    await view(page).getByRole('button', { name: T[lang].toList, exact: true }).click();
+    await view(page).getByRole('button', { name: T[lang].toSchema, exact: true }).first().click();
+    await expect(tid(page, 'canvas-node').filter({ hasText: 'Web sch_m' })).toBeVisible();
+    await expect(page.getByText(copy!)).toHaveCount(0);
+    expect(await copies(page)).toEqual([copy]);
+    await expectFakeComplete(page);
+  });
+
+  test(`S-12, S-13, S-14 ${lang}: удаление оставляет контракты другой схемы и убирает свои; новая схема их не видит`, async ({
+    page,
+  }) => {
+    const old = { [at('old.contracts.json')]: contracts('sch_old') };
+    await start(page, { ...BRANCH.main, ...old, [PLACE]: FILE_F }, lang);
+    await drop(page, lang, 'Billing');
+    await expect
+      .poll(async () => Object.keys(await files(page)).sort())
+      .toEqual([MANIFEST, PLACE, ...Object.keys(old), at('orders.json')].sort());
+    expect(await files(page)).toMatchObject({ ...old, ...orders, [PLACE]: FILE_F });
+
+    await create(page, 'Billing');
+    expect(await fileOf(page, 'Billing')).toBe('schemas/billing-2.json');
+    // the sheet of the new schema gets an edge past the application: its contracts view is what is asked about
+    await leave(page);
+    const made = at('billing-2.json');
+    const { id } = JSON.parse((await files(page))[made]!) as { id: string };
+    await putOnDisk(page, made, sheet(id, 'Billing'));
+    await openShop(page);
+    await openSchema(page, 'Billing', `Web ${id}`);
+    await selectEdge(page, `Web ${id}`, 'Ledger');
+    await enterContracts(page);
+    await expect(view(page)).toContainText(T[lang].empty);
+    await expect(tid(page, 'contract-row')).toHaveCount(0);
+    await view(page).getByRole('button', { name: T[lang].toSchema, exact: true }).first().click();
+
+    // its own contracts go with it, the others stay
+    await putOnDisk(page, at('billing-2.contracts.json'), contracts(id));
+    await drop(page, lang, 'Billing');
+    await expect
+      .poll(async () => Object.keys(await files(page)).sort())
+      .toEqual([MANIFEST, PLACE, ...Object.keys(old), at('orders.json')].sort());
+    expect(await files(page)).toMatchObject({ ...old, [PLACE]: FILE_F });
+    await expectFakeComplete(page);
+  });
+}
+
+test('S-18 вид контрактов открыли и вернулись к схеме, узел сдвинули: файл цел, копий нет', async ({
+  page,
+}) => {
+  await start(page, { ...BRANCH.main, [PLACE]: FILE_F });
+  await openSchema(page, 'Billing', 'Web sch_m');
+  await selectEdge(page, 'Web sch_m', 'Ledger');
+  await enterContracts(page);
+  await expect(view(page)).toContainText(T.ru.empty);
+  await view(page).getByRole('button', { name: T.ru.toSchema, exact: true }).first().click();
+  await tid(page, 'canvas-node').filter({ hasText: 'Web sch_m' }).click();
+  await page.keyboard.press('ArrowRight');
+  await expect
+    .poll(
+      async () => (await files(page))[SHEET] === (BRANCH.main as Record<string, string>)[SHEET],
+      { timeout: 10_000 },
+    )
+    .toBe(false);
+  await expectState(page, 'saved', 10_000);
+  await leave(page);
+  expect((await files(page))[PLACE]).toBe(FILE_F);
+  expect(await copies(page)).toEqual([]);
+  await expectFakeComplete(page);
+});
