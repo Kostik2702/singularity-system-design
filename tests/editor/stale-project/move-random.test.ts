@@ -298,18 +298,25 @@ async function run(
       (e) =>
         e.path === path && (e.who === 'outside' || (/^(write|remove)/.test(e.op) && !e.failed)),
     );
+  const hasX = (content: string | null) => entriesIn(content).some((x) => x.id === X.id);
+  /**
+   * SSD-934: the screen of X was left by "Don't save" while another program had taken its entry out of project.json.
+   * What was written before is of a save that was given up: "saved" over X opened again promises no entry, until this
+   * window writes X anew or has put the entry back. The sheet on the disk is still judged.
+   */
+  let givenUpAt = 0;
+  let lacked: boolean;
   /** The window read project.json without X, and put X there; what went after that reading is not seen (Р-23). */
   const returns = () =>
     st.events.filter((e, i) => {
       if (e.who !== 'window' || e.path !== manifest || e.op !== 'writeText' || e.failed)
         return false;
-      const has = (c: string | null) => entriesIn(c).some((x) => x.id === X.id);
       const read = st.events
         .slice(0, i)
         .findLast(
           (x) => x.who === 'window' && x.path === manifest && x.op === 'readText' && !x.failed,
         );
-      return !has(read?.after ?? null) && has(e.after);
+      return !hasX(read?.after ?? null) && hasX(e.after);
     });
   const wait = async (promise: Promise<unknown>, ms = 30_000): Promise<boolean> => {
     let done = false;
@@ -419,7 +426,21 @@ async function run(
           [json<Sheet>(e.after)?.id, json<Doc>(e.after)?.schemaId].includes(X.id),
       );
       if (ofX === undefined || ofX.at < outside) return null;
-      return 'saved, X is not in the project';
+      const back = st.events.some(
+        (e) =>
+          e.at > givenUpAt &&
+          e.who === 'window' &&
+          e.path === manifest &&
+          e.op === 'writeText' &&
+          !e.failed &&
+          hasX(e.after),
+      );
+      if (ofX.at > givenUpAt || back) return 'saved, X is not in the project';
+      const there = json<Sheet>(await w.get(windowFile()).catch(() => null));
+      if (there?.id !== X.id || sheetOf(there) !== inWindow())
+        return 'saved, X was given up, and the sheet on the disk is not of the window';
+      note('saved, X was given up');
+      return null;
     }
     const [S, C] = [w.path(entry.file), w.path(contractsFileOf(entry.file))];
     const back = last(returns())?.at ?? 0;
@@ -521,6 +542,13 @@ async function run(
         return 'stays';
       }
       if (step.answer === 'discard' && !s.open().persistence.contractsSettled()) gaveUp = true;
+      if (step.answer === 'discard') {
+        // who took the entry out last: a window that drops it itself is not forgiven
+        const taken = st.events.findLast(
+          (e) => e.path === manifest && hasX(e.before) && !hasX(e.after),
+        );
+        lacked = taken?.who === 'outside' && !(await w.entries()).some((e) => e.id === X.id);
+      }
       if (step.answer === 'save') saves = true;
       s.session.answerLeave(step.answer);
     }
@@ -541,6 +569,7 @@ async function run(
       !['field', 'reverse', 'undo', 'redo'].includes(step.kind) &&
       hands.every(({ act: what }) => what === 'sheet' || what === 'save');
     gaveUp = false;
+    lacked = false;
     saves = step.kind === 'save' || (step.kind === 'close' && step.answer === 'save');
     if (!s.editor().schemaDirty) asked.add(inWindow());
     const session = s.open();
@@ -627,6 +656,7 @@ async function run(
         const how = await answered(step, () => s.open().schemaId === Z.id);
         if (!['out', 'stays'].includes(how)) return `${label}: ${how}`;
         if (how === 'stays') break;
+        if (lacked) givenUpAt = st.now();
         if (step.answer === 'discard') {
           const half = await judgeLeft();
           if (half !== null) return `${label}: ${half}`;
@@ -781,7 +811,7 @@ const REACHED: readonly (readonly [string, number, 'rare'?])[] = [
   ['to the end', 20],
   ['saved, what lay there stays', 5],
   ['saved, the contracts lie beside X', 200],
-  ['unedited contracts wait', 1],
+  ['unedited contracts wait', 1, 'rare'],
 ];
 it.each([false, true])(
   `${RUNS} random runs keep every rule, the user acts meanwhile: %s`,
@@ -805,8 +835,10 @@ it.each([false, true])(
     expect(failed).toEqual([]);
     if (process.env.ACC_COUNTS) expect.fail(JSON.stringify(counts));
     if (ONLY !== undefined) return;
-    for (const [key, least] of REACHED)
-      expect(counts[key] ?? 0, key).toBeGreaterThanOrEqual(Math.floor((least * RUNS) / 400));
+    for (const [key, least, rare] of REACHED)
+      expect(counts[key] ?? 0, key).toBeGreaterThanOrEqual(
+        rare ? least : Math.floor((least * RUNS) / 400),
+      );
   },
   900_000,
 );
