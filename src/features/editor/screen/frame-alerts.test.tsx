@@ -3,6 +3,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createEditorStore, EditorProvider } from '../../../editor';
 import { initI18n } from '../../../i18n';
 import { blankSchema } from '../../../model/fixtures';
+import { ProjectOpError } from '../../app-context';
 import { FrameAlerts, LostSchemaBar, ProjectBars, SharedFilesProvider } from './frame-alerts';
 import type { Notice } from './errors';
 import type { EditorSession, Session } from './use-editor-session';
@@ -12,7 +13,11 @@ afterEach(cleanup);
 
 function setup(
   notice: Notice | null,
-  persistence: { status?: string; lastError?: Error | null; contractsRefused?: boolean } = {},
+  persistence: {
+    status?: string;
+    lastError?: Error | null;
+    failure?: { error: Error; contracts: boolean };
+  } = {},
   edit?: (store: ReturnType<typeof createEditorStore>) => void,
 ) {
   const report = vi.fn();
@@ -21,7 +26,7 @@ function setup(
     persistence: {
       status: persistence.status ?? 'saved',
       lastError: persistence.lastError ?? null,
-      contractsRefused: persistence.contractsRefused,
+      failure: persistence.failure,
       subscribe: () => () => {},
     },
   } as unknown as Session;
@@ -72,17 +77,33 @@ describe('FrameAlerts', () => {
 
   // SSD-938: the text follows the write that was refused, not the edits in the window
   it('refused contracts, nothing edited: the text of the contracts', () => {
-    setup(null, { status: 'error', lastError: new Error('x'), contractsRefused: true });
+    const error = new Error('x');
+    setup(null, { status: 'error', lastError: error, failure: { error, contracts: true } });
     expect(screen.getByRole('alert').textContent).toContain(
       "Could not save the schema's contracts.",
     );
   });
 
   it('a refused sheet, the contracts alone edited: the text of the schema', () => {
-    setup(null, { status: 'error', lastError: new Error('x'), contractsRefused: false }, (store) =>
+    const error = new Error('x');
+    const failure = { error, contracts: false };
+    setup(null, { status: 'error', lastError: error, failure }, (store) =>
       store.setState({ contractsDirty: true, schemaDirty: false }),
     );
     expect(screen.getByRole('alert').textContent).toContain('Could not save the diagram.');
+  });
+
+  // SSD-943: the reason and the path are those of the refusal the bar speaks of, not the last one
+  it('both files refused: the path of the diagram file', () => {
+    const at = (path: string) => new ProjectOpError({ code: 'io', path });
+    setup(null, {
+      status: 'error',
+      lastError: at('/p/x.contracts.json'),
+      failure: { error: at('/p/x.json'), contracts: false },
+    });
+    const text = screen.getByRole('alert').textContent;
+    expect(text).toContain('/p/x.json');
+    expect(text).not.toContain('x.contracts.json');
   });
 });
 

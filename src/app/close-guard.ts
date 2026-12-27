@@ -20,6 +20,8 @@ export interface CloseGuardState {
   kind?: CloseQuestion;
   /** Present (true) only for the usual question while half of a linked step is on disk (С-27): no "discard". */
   linkedHalfSaved?: true;
+  /** Present (true) only when `error` is of a write of the contracts alone. */
+  contractsRefused?: true;
 }
 
 /** The answers each question accepts; others are ignored, so that a stray click cannot close the window. */
@@ -62,6 +64,14 @@ export interface CloseGuard {
 
 const CLOSED: CloseGuardState = { open: false, busy: false, error: null };
 
+type Failure = ReturnType<NonNullable<UnsavedWork['failure']>>;
+
+/** The failed write as the question tells it; work without `failure` speaks of the schema. */
+const failureOf = (work: UnsavedWork): Failure => {
+  const error = work.lastError();
+  return work.failure?.() ?? (error && { error, contracts: false });
+};
+
 /** The decision logic of closing the window; no React, no Tauri. */
 export function createCloseGuard({
   getWork,
@@ -83,20 +93,23 @@ export function createCloseGuard({
   };
 
   /** The usual question about unsaved changes, or (with `busy`) the wait for its answer to be done. */
-  const usual = (error: Error | null, halfSaved: boolean, busy = false): CloseGuardState => ({
+  const usual = (failure: Failure, halfSaved: boolean, busy = false): CloseGuardState => ({
     open: true,
     busy,
-    error,
+    error: failure?.error ?? null,
     ...(halfSaved ? { linkedHalfSaved: true as const } : {}),
+    ...(failure?.contracts ? { contractsRefused: true as const } : {}),
   });
 
   const ask = (
-    error: Error | null,
+    failure: Failure,
     kind?: CloseQuestion,
     linkedHalfSaved = false,
   ): Promise<CloseAnswer> => {
     set(
-      kind === undefined ? usual(error, linkedHalfSaved) : { open: true, busy: false, error, kind },
+      kind === undefined
+        ? usual(failure, linkedHalfSaved)
+        : { open: true, busy: false, error: failure?.error ?? null, kind },
     );
     return new Promise((resolve) => {
       waiting = resolve;
@@ -181,7 +194,7 @@ export function createCloseGuard({
     // An operation that failed after the request: its notice is on a screen that is about to go away.
     const failed = work === asked ? (work.operationError?.() ?? null) : null;
     if (failed !== null && failed !== failedBefore) {
-      const answer = await ask(failed, 'operation');
+      const answer = await ask({ error: failed, contracts: false }, 'operation');
       if (answer === 'cancel') {
         request.preventDefault();
         return;
@@ -192,16 +205,16 @@ export function createCloseGuard({
       return;
     }
 
-    let error = getAutosave() ? work.lastError() : null;
+    let failure = getAutosave() ? failureOf(work) : null;
     for (;;) {
       // Read at each question: a failed save may leave half of a linked step, or the retry may finish it
       let halfSaved = work.linkedHalfSaved?.() === true;
-      const answered = ask(error, undefined, halfSaved);
+      const answered = ask(failure, undefined, halfSaved);
       // A save may run under the question (Ctrl+S, the timer): its end changes what the question says (FR-8)
       const unwatch = work.onWritesEnd?.(() => {
         if (waiting === null) return;
         halfSaved = work.linkedHalfSaved?.() === true;
-        set(usual(work.lastError(), halfSaved));
+        set(usual(failureOf(work), halfSaved));
       });
       const answer = await answered;
       unwatch?.();
@@ -227,7 +240,7 @@ export function createCloseGuard({
         }
         // half of a linked step is on disk now: asked again, without "Don't save"
         hold?.release();
-        error = work.lastError();
+        failure = failureOf(work);
         continue;
       }
       set(busy);
@@ -235,7 +248,7 @@ export function createCloseGuard({
         closing(work);
         return;
       }
-      error = work.lastError();
+      failure = failureOf(work);
     }
   };
 

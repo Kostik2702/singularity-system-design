@@ -390,6 +390,7 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
       throw Object.assign(new ProjectOpError(result.error), {
         contractsWritten: seen.failure?.written === true,
         schemaLost: result.error.schemaLost === true,
+        foreignProject: result.error.code === 'project_mismatch',
       });
     }
     base = oursAt(queue.project());

@@ -161,13 +161,13 @@ describe('S-2 the sheet was refused: the bar speaks of the schema', () => {
     expect(await saveRefused(room)).toEqual(['sheet']);
     barOfSchema();
   });
-  it('both edited, both refused (the path is of the last refusal, G-10)', async () => {
+  it('both edited, both refused: the path is that of the sheet (SSD-943, FR-2)', async () => {
     const room = await open();
     await edit(room, 't1');
     move();
     refuse(room, X.file, XC);
     expect(await saveRefused(room)).toEqual(['sheet', 'contracts']);
-    barOfSchema(XC);
+    barOfSchema();
   });
   it('the sheet written, its record in project.json refused', async () => {
     const room = await open();
@@ -208,7 +208,7 @@ describe('S-3 an edit after the refusal does not change the text', () => {
     move();
     refuse(room, X.file, XC);
     await saveRefused(room);
-    barOfSchema(XC);
+    barOfSchema();
     const before = alerts();
     const from = room.tap.log.length;
     await undo(room);
@@ -228,7 +228,7 @@ describe('S-4 how long an earlier refusal of the sheet counts', () => {
     await edit(room, 't1');
     refuse(room, XC);
     expect(await saveRefused(room)).toEqual(['contracts']);
-    barOfSchema(XC);
+    barOfSchema();
   });
   it('both refused, the edit of the sheet undone; then the contracts refused: the contracts', async () => {
     const room = await open();
@@ -363,7 +363,7 @@ describe('beyond the scenarios', () => {
     move();
     await waitFor(() => expect(wrote(room, from)).toEqual(['sheet', 'contracts']));
     await is('error');
-    barOfSchema(XC);
+    barOfSchema();
     mend(room);
     move();
     await is('saved');

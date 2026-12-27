@@ -126,3 +126,48 @@ describe('CloseGuardDialog without the flag', () => {
     await done;
   });
 });
+
+describe('what the window says was not saved (SSD-943)', () => {
+  const CONTRACTS = {
+    ru: 'Не удалось сохранить контракты схемы. Правки остались несохранёнными.',
+    en: "Could not save the diagram's contracts. The changes are still unsaved.",
+    uk: 'Не вдалося зберегти контракти схеми. Зміни залишилися незбереженими.',
+  };
+  const SCHEMA_EN = 'Could not save the diagram. The changes are still unsaved.';
+
+  const at = (path: string) => new ProjectOpError({ code: 'io', path });
+
+  /** The last refusal is that of the contracts; `contracts`: they alone were refused. */
+  const refused = (contracts: boolean, halfSaved = false): UnsavedWork => {
+    const last = at('/p/x.contracts.json');
+    const error = contracts ? last : at('/p/x.json');
+    return { ...work(halfSaved, last), failure: () => ({ error, contracts }) };
+  };
+
+  it.each(['ru', 'en', 'uk'] as const)('the contracts alone, in %s', async (language) => {
+    await setLanguage(language);
+    const { guard, done } = await open(refused(true), true);
+    expect(screen.getByRole('alert').textContent).toContain(`${CONTRACTS[language]} `);
+    expect(screen.getByRole('alert').textContent).toContain('/p/x.contracts.json');
+    guard.answer('cancel');
+    await done;
+  });
+
+  it('both files: the diagram and its file', async () => {
+    const { guard, done } = await open(refused(false), true);
+    expect(screen.getByRole('alert').textContent).toContain(`${SCHEMA_EN} `);
+    expect(screen.getByRole('alert').textContent).toContain('/p/x.json');
+    expect(screen.getByRole('alert').textContent).not.toContain('x.contracts.json');
+    expect(guard.getState()).not.toHaveProperty('contractsRefused');
+    guard.answer('cancel');
+    await done;
+  });
+
+  it('half of a reversal on disk: the words of the diagram, the reason as it is', async () => {
+    const { guard, done } = await open(refused(true, true), true);
+    expect(screen.getByRole('alert').textContent).toContain(`${SCHEMA_EN} `);
+    expect(screen.getByRole('alert').textContent).toContain('/p/x.contracts.json');
+    guard.answer('cancel');
+    await done;
+  });
+});

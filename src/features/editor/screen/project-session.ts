@@ -71,6 +71,8 @@ export interface LeaveQuestion {
    * Absent counts as false.
    */
   linkedHalfSaved?: boolean;
+  /** `error` is of a write of the contracts alone. Absent counts as false. */
+  contractsRefused?: boolean;
 }
 
 /**
@@ -621,6 +623,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
             schemaWritten: result.error.schemaWritten === true,
             schemaMoved: result.error.schemaMoved === true,
             schemaLost: result.error.schemaLost === true,
+            foreignProject: result.error.code === 'project_mismatch',
             sheetKept: result.error.sheetKept === true,
           });
         }
@@ -818,24 +821,25 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
   /** Stops following the saves made under the open question. */
   let unwatchSaves = () => {};
 
-  const questionWith = (error: Error | null): LeaveQuestion => {
+  const questionWith = (failure: Persistence['failure']): LeaveQuestion => {
     const current = state.session;
     const entry = state.project.manifest.schemas.find((e) => e.id === current?.schemaId);
     return {
       name: entry?.name ?? current?.store.getState().schema.name ?? '',
-      error,
+      error: failure?.error ?? null,
       ...(halfSaved() ? { linkedHalfSaved: true } : {}),
+      ...(failure?.contracts ? { contractsRefused: true } : {}),
     };
   };
 
-  const askLeave = (error: Error | null, answered: (answer: LeaveAnswer) => void) => {
+  const askLeave = (failure: Persistence['failure'], answered: (answer: LeaveAnswer) => void) => {
     const persistence = state.session?.persistence;
     onAnswer = answered;
-    setState({ leaveQuestion: questionWith(error) });
+    setState({ leaveQuestion: questionWith(failure) });
     // A save may run under the question (Ctrl+S, the timer): its end changes what the question says (FR-8)
     unwatchSaves =
       persistence?.onSaveEnd(() =>
-        setState({ leaveQuestion: questionWith(persistence.lastError) }),
+        setState({ leaveQuestion: questionWith(persistence.failure) }),
       ) ?? (() => {});
   };
 
@@ -1015,8 +1019,8 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
         resolve(null);
         return;
       }
-      const ask = (error: Error | null) =>
-        askLeave(error, (answer) => {
+      const ask = (failure: Persistence['failure']) =>
+        askLeave(failure, (answer) => {
           if (answer === 'cancel') {
             resolve(null);
             return;
@@ -1026,7 +1030,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
           let reasked = false;
           const askAgain = () => {
             reasked = true;
-            ask(state.session?.persistence.lastError ?? null);
+            ask(state.session?.persistence.failure ?? null);
             return null;
           };
           const answeredTask = async () => {
@@ -1067,7 +1071,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
           }
         }
         asked = true;
-        ask(current?.persistence.lastError ?? null);
+        ask(current?.persistence.failure ?? null);
         return null;
       };
       const quietTask = async () => {
@@ -1119,6 +1123,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
       );
     },
     lastError: () => state.session?.persistence.lastError ?? null,
+    failure: () => state.session?.persistence.failure ?? null,
     linkedHalfSaved: halfSaved,
     holdWrites: () => {
       const persistence = state.session?.persistence;

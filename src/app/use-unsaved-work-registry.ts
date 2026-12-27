@@ -29,7 +29,7 @@ export function useUnsavedWorkRegistry(): UnsavedWorkRegistry {
       await gone.flush();
       const error = gone.lastError();
       if (unsavedWork.current === gone || error === null || !gone.hasUnsavedChanges()) return;
-      setLeftover({ error });
+      setLeftover({ error: gone.failure?.()?.error ?? error });
     })();
     departing.current.add(final);
     void final.finally(() => departing.current.delete(final));

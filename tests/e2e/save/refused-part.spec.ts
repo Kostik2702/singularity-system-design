@@ -145,10 +145,10 @@ test('S-4: отказали обе записи - о схеме; правку л
   await nudge(page);
   await refuseAll(page, paths.sPath, paths.cPath);
   await saveButton(page).click();
-  // путь последнего отказа, а он у контрактов (G-10)
-  await barIs(page, OF_SCHEMA, paths.cPath);
+  // путь того файла, о котором полоса говорит (SSD-943, FR-2)
+  await barIs(page, OF_SCHEMA, paths.sPath);
   await undo(page);
-  await barIs(page, OF_SCHEMA, paths.cPath);
+  await barIs(page, OF_SCHEMA, paths.sPath);
   await saveButton(page).click();
   await barIs(page, OF_CONTRACTS, paths.cPath);
 });

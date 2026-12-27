@@ -66,3 +66,27 @@ describe('LeaveDialog', () => {
     expect(alert.textContent).toBe('Не удалось сохранить схему. Правки остались несохранёнными.');
   });
 });
+
+describe('LeaveDialog: что не записалось (SSD-943)', () => {
+  const error = new ProjectOpError({ code: 'io', path: '/p/x.contracts.json' });
+  const said = () => screen.getByRole('alert').textContent;
+
+  it('одни контракты: о контрактах', () => {
+    setup({ name: 'Alpha', error, contractsRefused: true });
+    expect(said()).toContain(
+      'Не удалось сохранить контракты схемы. Правки остались несохранёнными. ',
+    );
+    expect(said()).toContain('/p/x.contracts.json');
+    expect(said()).not.toContain('сохранить схему');
+  });
+
+  it('разворот записан наполовину: о схеме', () => {
+    setup({ name: 'Alpha', error, contractsRefused: true, linkedHalfSaved: true });
+    expect(said()).toContain('Не удалось сохранить схему. Правки остались несохранёнными. ');
+  });
+
+  it('отказ без описания: только первая фраза', () => {
+    setup({ name: 'Alpha', error: new Error('x'), contractsRefused: true });
+    expect(said()).toBe('Не удалось сохранить контракты схемы. Правки остались несохранёнными.');
+  });
+});

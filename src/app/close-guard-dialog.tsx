@@ -20,6 +20,10 @@ export function CloseGuardDialog({ guard }: { guard: CloseGuard }) {
         : t('closing.description');
   // Half of a linked step is on disk (С-27): only "Cancel" and "Save" (the usual question only)
   const halfSaved = state.linkedHalfSaved === true;
+  // Beside the half of a reversal the contracts are said to be written: the words stay those of the diagram
+  const failed = t(
+    state.contractsRefused && !halfSaved ? 'closing.failedContracts' : 'closing.failed',
+  );
   return (
     <Dialog
       open={state.open}
@@ -92,11 +96,7 @@ export function CloseGuardDialog({ guard }: { guard: CloseGuard }) {
     >
       {state.error ? (
         <p role="alert" className="text-body text-danger">
-          {kind === 'operation'
-            ? reason
-            : reason
-              ? `${t('closing.failed')} ${reason}`
-              : t('closing.failed')}
+          {kind === 'operation' ? reason : reason ? `${failed} ${reason}` : failed}
         </p>
       ) : null}
     </Dialog>

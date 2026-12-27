@@ -1,0 +1,453 @@
+// SSD-943 (tester), S-1 to S-6: the window of the way out, the window of the close and the red bar tell what was not
+// saved, with the reason and the path of that very refusal. The application itself over a project in memory, only the
+// storage refuses. The texts are typed by hand from the ticket (G-1) and from docs/contracts/ux.md.
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { setLanguage } from '../../../src/i18n';
+import {
+  X,
+  XC,
+  alerts,
+  ctrlS,
+  enter,
+  hold,
+  is,
+  listed,
+  move,
+  ready,
+  rename,
+  retitle,
+  shut,
+  store,
+} from './apart-room';
+import type { Lang, Options, Room } from './apart-room';
+import { text } from '../../storage/stale-project/support';
+import type { World } from '../../storage/stale-project/support';
+
+/** Answers the window that a failed test left open: an unanswered close would hold up the tests after it. */
+let answerLeft: (() => Promise<void>) | null = null;
+afterEach(async () => {
+  await answerLeft?.();
+  answerLeft = null;
+  shut();
+});
+
+const MANIFEST = 'project.json';
+type Part = 'contracts' | 'schema';
+const WINDOW: Record<Lang, Record<Part, string>> = {
+  ru: {
+    contracts: 'Не удалось сохранить контракты схемы. Правки остались несохранёнными.',
+    schema: 'Не удалось сохранить схему. Правки остались несохранёнными.',
+  },
+  en: {
+    contracts: "Could not save the diagram's contracts. The changes are still unsaved.",
+    schema: 'Could not save the diagram. The changes are still unsaved.',
+  },
+  uk: {
+    contracts: 'Не вдалося зберегти контракти схеми. Зміни залишилися незбереженими.',
+    schema: 'Не вдалося зберегти схему. Зміни залишилися незбереженими.',
+  },
+};
+/** The bar keeps the words of SSD-938 (G-7). */
+const BAR: Record<Lang, Record<Part, string>> = {
+  ru: {
+    contracts: 'Не удалось сохранить контракты схемы.',
+    schema: 'Не удалось сохранить схему.',
+  },
+  en: {
+    contracts: "Could not save the schema's contracts.",
+    schema: 'Could not save the diagram.',
+  },
+  uk: { contracts: 'Не вдалося зберегти контракти схеми.', schema: 'Не вдалося зберегти схему.' },
+};
+const REASON: Record<Lang, string> = {
+  ru: 'Проверьте, что папка доступна для записи, и попробуйте ещё раз. Файл: ',
+  en: 'Check that the folder is writable and try again. File: ',
+  uk: 'Перевірте, що тека доступна для запису, і спробуйте ще раз. Файл: ',
+};
+const FOREIGN =
+  'В этой папке теперь другой проект, поэтому приложение ничего в неё не записало. Несохранённые правки, если они есть, остались только в этом окне. Чтобы сохранить их, переименуйте новую папку, верните на её место прежнюю и нажмите «Сохранить». Чтобы работать с новым проектом, вернитесь к списку проектов и откройте его. Файл: ';
+const HALF = 'Файл контрактов развёрнутой связи уже записан, а схема — нет.';
+const ANSWERS: Record<Lang, string[]> = {
+  ru: ['Отмена', 'Не сохранять', 'Сохранить'],
+  en: ['Cancel', "Don't save", 'Save'],
+  uk: ['Скасувати', 'Не зберігати', 'Зберегти'],
+};
+
+const twoSided = async (w: World) => {
+  const doc = JSON.parse(await w.get(XC)) as { edges: { e_1: object[] } };
+  doc.edges.e_1[0] = { ...doc.edges.e_1[0], responsibility: { from: 'A' } };
+  await w.put(XC, text(doc));
+};
+const open = (options: Options = {}): Promise<Room> =>
+  enter({ autosave: false, prepare: twoSided, ...options });
+
+const BACK: Record<Lang, string> = { ru: 'К схеме', en: 'Back to schema', uk: 'До схеми' };
+/** The title of the contract is edited in the contracts view, and the person is back at the sheet. */
+async function edit({ user }: Room, title: string, language: Lang = 'ru') {
+  act(() => store().select({ nodes: [], edges: ['e_1'] }));
+  fireEvent.click(await screen.findByTestId('contracts-entry'));
+  const back = () => screen.findAllByRole('button', { name: BACK[language], hidden: true });
+  await back();
+  await ready();
+  retitle(title);
+  await user.click((await back())[0]!);
+  await screen.findByTestId('title-block');
+}
+async function reverse({ user }: Room) {
+  act(() => store().select({ nodes: [], edges: ['e_1'] }));
+  await user.click(await screen.findByTestId('inspector-reverse'));
+  await waitFor(() => expect(store().linkedUnsaved).toBe(true));
+}
+/** From now on exactly these files refuse. */
+const refuse = ({ tap }: Room, ...ends: string[]) => {
+  tap.mend();
+  for (const one of ends) tap.break('writeText', one);
+};
+const wrote = ({ tap }: Room, from: number): string[] =>
+  tap.log
+    .slice(from)
+    .filter((one) => one.op === 'writeText')
+    .flatMap(({ path }) =>
+      path.endsWith(XC) ? ['contracts'] : path.endsWith(X.file) ? ['sheet'] : [],
+    );
+/** `act` that ends with a refusal; gives the parts it asked to write. */
+async function refused(room: Room, run: () => Promise<unknown>): Promise<string[]> {
+  const from = room.tap.log.length;
+  let ended = 0;
+  const look = new MutationObserver(() => (ended += 1));
+  look.observe(screen.getByTestId('save-status'), { attributes: true });
+  await run();
+  await waitFor(() => expect(ended).toBeGreaterThan(0));
+  await is('error');
+  look.disconnect();
+  return wrote(room, from);
+}
+const press = ({ user }: Room) => user.click(screen.getByTestId('btn-save'));
+
+const WAYS = ['the way out', 'the close'] as const;
+type Way = (typeof WAYS)[number];
+const ID: Record<Way, string> = { 'the way out': 'leave', 'the close': 'close-guard' };
+/** The person asks for the way; the window of it is up. */
+async function go(room: Room, way: Way) {
+  const closing = way === 'the close' ? room.close() : null;
+  if (!closing) await room.user.click(screen.getByTestId('btn-back'));
+  await screen.findByTestId(`${ID[way]}-save`);
+  answerLeft = async () => {
+    const cancel = screen.queryByTestId(`${ID[way]}-cancel`);
+    if (cancel) fireEvent.click(cancel);
+    await closing?.done;
+  };
+  return {
+    dialog: () => screen.getByTestId(`${ID[way]}-save`).closest<HTMLElement>('[role=dialog]')!,
+    answer: (what: 'save' | 'cancel' | 'discard') =>
+      room.user.click(screen.getByTestId(`${ID[way]}-${what}`)),
+    async cancel() {
+      await room.user.click(screen.getByTestId(`${ID[way]}-cancel`));
+      await closing?.done;
+      answerLeft = null;
+      if (closing) expect(closing.stopped()).toBe(true);
+    },
+  };
+}
+type Asked = Awaited<ReturnType<typeof go>>;
+const buttons = (at: Asked) =>
+  [...at.dialog().querySelectorAll('button')].map((one) => one.textContent);
+const reasonsIn = (at: Asked) =>
+  [...at.dialog().querySelectorAll('[role=alert]')].map((one) => one.textContent!);
+
+/** One text: the words, the reason, the file, and nothing else but the folder before the file. */
+function tells(all: string[], words: string, reason: string, file: string) {
+  expect(all).toHaveLength(1);
+  expect(all[0]!.slice(0, words.length + 1 + reason.length)).toBe(`${words} ${reason}`);
+  expect(all[0]!.slice(words.length + 1 + reason.length)).toMatch(/^\/[^ ]*$/);
+  expect(all[0]!.slice(-file.length - 1)).toBe(`/${file}`);
+}
+const windowTells = (at: Asked, part: Part, file: string, lang: Lang = 'ru', why = REASON[lang]) =>
+  tells(reasonsIn(at), WINDOW[lang][part], why, file);
+/** The bar of the sheet, not the text of the window. */
+const barTells = (part: Part, file: string, lang: Lang = 'ru', why = REASON[lang]) =>
+  tells(
+    alerts().filter((one) => !Object.values(WINDOW[lang]).some((words) => one.startsWith(words))),
+    BAR[lang][part],
+    why,
+    file,
+  );
+
+describe('S-1 the contracts alone were refused: the window speaks of them', () => {
+  it.each(
+    (['ru', 'en', 'uk'] as const).flatMap((language) =>
+      WAYS.map((way) => [language, way] as const),
+    ),
+  )('%s, %s', async (language, way) => {
+    const room = await open({ autosave: true, language });
+    refuse(room, XC);
+    await edit(room, 't1', language);
+    await is('error');
+    const at = await go(room, way);
+    windowTells(at, 'contracts', XC, language);
+    expect(at.dialog().textContent).not.toContain(BAR[language].schema);
+    expect(buttons(at)).toEqual(ANSWERS[language]);
+    barTells('contracts', XC, language);
+    await at.cancel();
+  });
+  it.each(WAYS)('the file is written, its record is refused: the contracts, %s', async (way) => {
+    const room = await open({ autosave: true });
+    refuse(room, MANIFEST);
+    await edit(room, 't1');
+    await is('error');
+    const at = await go(room, way);
+    windowTells(at, 'contracts', MANIFEST);
+    barTells('contracts', MANIFEST);
+    await at.cancel();
+  });
+});
+
+describe('S-2 the sheet was refused: its words, its path', () => {
+  it.each(WAYS)('both files, %s', async (way) => {
+    const room = await open({ autosave: true });
+    refuse(room, X.file, XC);
+    await edit(room, 't1');
+    move();
+    await is('error');
+    const at = await go(room, way);
+    windowTells(at, 'schema', X.file);
+    barTells('schema', X.file);
+    expect(buttons(at)).toEqual(ANSWERS.ru);
+    await at.cancel();
+  });
+  it.each(WAYS)('both files are written, project.json refuses, %s', async (way) => {
+    const room = await open({ autosave: true });
+    refuse(room, MANIFEST);
+    await edit(room, 't1');
+    move();
+    await is('error');
+    const at = await go(room, way);
+    windowTells(at, 'schema', MANIFEST);
+    barTells('schema', MANIFEST);
+    await at.cancel();
+  });
+  it.each(WAYS)('the sheet alone (as before), %s', async (way) => {
+    const room = await open({ autosave: true });
+    refuse(room, X.file);
+    move();
+    await is('error');
+    const at = await go(room, way);
+    windowTells(at, 'schema', X.file);
+    barTells('schema', X.file);
+    expect(buttons(at)).toEqual(ANSWERS.ru);
+    await at.cancel();
+  });
+});
+
+describe('S-3 after the refusal of the sheet the contracts were written alone', () => {
+  it('beside the returned X, they pass: the bar and the close speak of the sheet', async () => {
+    const room = await open();
+    move();
+    await edit(room, 't1');
+    refuse(room, X.file, XC);
+    expect(await refused(room, () => press(room))).toEqual(['sheet', 'contracts']);
+    await room.user.click(screen.getByTestId('btn-undo'));
+    expect(store()).toMatchObject({ contractsDirty: false, schemaDirty: true });
+    refuse(room, X.file);
+    await room.w.edit((all) => all.filter((e) => e.id !== X.id));
+    await room.w.remove(XC);
+    const from = room.tap.log.length;
+    await rename(room.user, 'Доставка', 'Склады');
+    await waitFor(() => expect(listed()).toContain('Склады'));
+    await waitFor(async () => expect(await room.w.has(XC)).toBe(true));
+    await is('error');
+    expect(new Set(wrote(room, from))).toEqual(new Set(['contracts']));
+    barTells('schema', X.file);
+    const at = await go(room, 'the close');
+    expect(reasonsIn(at)).toEqual([]);
+    await at.answer('save');
+    await waitFor(() => expect(reasonsIn(at)).toHaveLength(1));
+    windowTells(at, 'schema', X.file);
+    await at.cancel();
+  });
+  it('a reversal with the sheet refused, then the contracts refused', async () => {
+    const room = await open();
+    await reverse(room);
+    refuse(room, X.file);
+    expect(await refused(room, () => press(room))).toEqual(['contracts', 'sheet']);
+    await edit(room, 't1');
+    refuse(room, XC);
+    expect(await refused(room, () => press(room))).toEqual(['contracts']);
+    barTells('schema', X.file);
+    const at = await go(room, 'the close');
+    await at.answer('save');
+    await waitFor(() => expect(reasonsIn(at)).toHaveLength(1));
+    windowTells(at, 'schema', X.file);
+    barTells('schema', X.file);
+    expect(buttons(at)).toEqual(['Отмена', 'Сохранить']);
+    await at.cancel();
+  });
+});
+
+describe('S-4 a save under the open window changes its text', () => {
+  /** Ctrl+S with the first write held: until its end the window says what it said. */
+  async function saveUnder(room: Room, at: Asked, first: string): Promise<string[]> {
+    const before = at.dialog().textContent;
+    const gate = hold(room.tap, 'writeText', first);
+    return refused(room, async () => {
+      await ctrlS(room.user);
+      await waitFor(() => expect(gate.reached()).toBe(true));
+      expect(at.dialog().textContent).toBe(before);
+      await gate.release();
+    });
+  }
+  async function inEnglish(at: Asked, part: Part, file: string) {
+    await act(async () => void (await setLanguage('en')));
+    windowTells(at, part, file, 'en');
+    barTells(part, file, 'en');
+  }
+  it('the close: the contracts, then both', async () => {
+    const room = await open();
+    await edit(room, 't1');
+    move();
+    const at = await go(room, 'the close');
+    expect(reasonsIn(at)).toEqual([]);
+    refuse(room, XC);
+    expect(await saveUnder(room, at, X.file)).toEqual(['sheet', 'contracts']);
+    windowTells(at, 'contracts', XC);
+    barTells('contracts', XC);
+    move();
+    refuse(room, X.file, XC);
+    expect(await saveUnder(room, at, X.file)).toEqual(['sheet', 'contracts']);
+    windowTells(at, 'schema', X.file);
+    barTells('schema', X.file);
+    await inEnglish(at, 'schema', X.file);
+    await at.cancel();
+  });
+  it('the way out: both, then the contracts', async () => {
+    const room = await open();
+    await edit(room, 't1');
+    move();
+    const at = await go(room, 'the way out');
+    expect(reasonsIn(at)).toEqual([]);
+    refuse(room, X.file, XC);
+    expect(await saveUnder(room, at, X.file)).toEqual(['sheet', 'contracts']);
+    windowTells(at, 'schema', X.file);
+    barTells('schema', X.file);
+    refuse(room, XC);
+    expect(await saveUnder(room, at, X.file)).toEqual(['sheet', 'contracts']);
+    windowTells(at, 'contracts', XC);
+    barTells('contracts', XC);
+    await inEnglish(at, 'contracts', XC);
+    await at.cancel();
+  });
+});
+
+/** Another project lies in the folder; gives the way to put the former one back. */
+async function swap({ w }: Room) {
+  const was = await w.get(MANIFEST);
+  await w.put(MANIFEST, text({ ...(JSON.parse(was) as object), id: 'prj_other' }));
+  return () => w.put(MANIFEST, was);
+}
+
+describe('S-5 another project in the folder: the reason and «Не сохранять» agree', () => {
+  it.each(WAYS)('the contracts were the last to be refused, %s', async (way) => {
+    const room = await open();
+    await reverse(room);
+    refuse(room, X.file);
+    expect(await refused(room, () => press(room))).toEqual(['contracts', 'sheet']);
+    await edit(room, 't1');
+    const at = await go(room, way);
+    expect(buttons(at)).toEqual(['Отмена', 'Сохранить']);
+    refuse(room);
+    const back = await swap(room);
+    await refused(room, () => ctrlS(room.user));
+    await waitFor(() => expect(buttons(at)).toEqual(ANSWERS.ru));
+    windowTells(at, 'schema', MANIFEST, 'ru', FOREIGN);
+    barTells('schema', MANIFEST, 'ru', FOREIGN);
+    await back();
+    refuse(room, XC);
+    expect(await refused(room, () => ctrlS(room.user))).toEqual(['contracts']);
+    await waitFor(() => expect(buttons(at)).toEqual(['Отмена', 'Сохранить']));
+    windowTells(at, 'schema', X.file);
+    barTells('schema', X.file);
+    await at.cancel();
+  });
+  it('the sheet was refused for it, then the contracts for the write (G-4): the last reason', async () => {
+    const room = await open();
+    await reverse(room);
+    refuse(room, X.file);
+    await refused(room, () => press(room));
+    refuse(room);
+    const back = await swap(room);
+    // the contracts are on disk: the sheet alone is left, and it is the one refused
+    await refused(room, () => press(room));
+    barTells('schema', MANIFEST, 'ru', FOREIGN);
+    await back();
+    await edit(room, 't1');
+    refuse(room, XC);
+    expect(await refused(room, () => press(room))).toEqual(['contracts']);
+    barTells('schema', XC);
+    const at = await go(room, 'the way out');
+    expect(buttons(at)).toEqual(['Отмена', 'Сохранить']);
+    await at.answer('save');
+    await waitFor(() => expect(reasonsIn(at)).toHaveLength(1));
+    windowTells(at, 'schema', XC);
+    await at.cancel();
+  });
+  it.each(WAYS)(
+    'the contracts alone were refused for it: their words, that reason, %s',
+    async (way) => {
+      const room = await open({ autosave: true });
+      await swap(room);
+      await edit(room, 't1');
+      await is('error');
+      const at = await go(room, way);
+      windowTells(at, 'contracts', MANIFEST, 'ru', FOREIGN);
+      barTells('contracts', MANIFEST, 'ru', FOREIGN);
+      expect(buttons(at)).toEqual(ANSWERS.ru);
+      await at.cancel();
+    },
+  );
+});
+
+describe('S-6 a reversal: the contracts are written, their record is not', () => {
+  it.each(WAYS)('the window speaks of the schema, %s', async (way) => {
+    const room = await open();
+    await reverse(room);
+    refuse(room, MANIFEST);
+    expect(await refused(room, () => press(room))).toEqual(['contracts']);
+    const at = await go(room, way);
+    await at.answer('save');
+    await waitFor(() => expect(reasonsIn(at)).toHaveLength(1));
+    windowTells(at, 'schema', MANIFEST);
+    expect(at.dialog().textContent).toContain(HALF);
+    expect(at.dialog().textContent).not.toContain(BAR.ru.contracts);
+    expect(buttons(at)).toEqual(['Отмена', 'Сохранить']);
+    // the bar stays as SSD-938 made it (G-11)
+    barTells('contracts', MANIFEST);
+    await at.cancel();
+  });
+});
+
+describe('beyond the scenarios: the close waits for a write', () => {
+  it('«Сохранение…», the long write and «Ждать дальше», then the refusal of the contracts', async () => {
+    const room = await open();
+    await edit(room, 't1');
+    const at = await go(room, 'the close');
+    refuse(room, XC);
+    const gate = hold(room.tap, 'writeText', XC);
+    await at.answer('save');
+    const saving = () => screen.getByTestId<HTMLButtonElement>('close-guard-save');
+    await waitFor(() => expect(saving().textContent).toBe('Сохранение…'));
+    expect(saving().disabled).toBe(true);
+    expect(reasonsIn(at)).toEqual([]);
+    const wait = await screen.findByTestId('close-guard-wait', {}, { timeout: 12_000 });
+    const slow = wait.closest<HTMLElement>('[role=dialog]')!;
+    expect(slow.textContent).toContain('Запись идёт дольше обычного.');
+    expect(slow.querySelectorAll('[role=alert]')).toHaveLength(0);
+    await room.user.click(wait);
+    await waitFor(() => expect(saving().textContent).toBe('Сохранение…'));
+    await gate.release();
+    await waitFor(() => expect(reasonsIn(at)).toHaveLength(1));
+    windowTells(at, 'contracts', XC);
+    expect(buttons(at)).toEqual(ANSWERS.ru);
+    await at.cancel();
+  });
+});

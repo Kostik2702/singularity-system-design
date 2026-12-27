@@ -22,6 +22,11 @@ export interface UnsavedWork {
   /** Error of the last failed write; null when the last write passed or nothing was written. */
   lastError(): Error | null;
   /**
+   * What a question says of the failed write: the error whose reason it shows, and whether the contracts alone
+   * failed. Null without an error. Optional: without it the question speaks of the schema and of `lastError`.
+   */
+  failure?(): { error: Error; contracts: boolean } | null;
+  /**
    * True while the contracts file of a linked step is on disk and the schema file is not (С-27): the guard then
    * never offers "Don't save". During a save it may be true for a moment: an answer is checked after the save
    * has ended (`holdWrites`). Optional: work without linked steps does not declare it.

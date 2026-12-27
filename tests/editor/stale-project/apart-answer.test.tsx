@@ -240,7 +240,9 @@ describe('S-32: the close was cancelled: the message comes', () => {
     tap.break('writeText', XC);
     await user.click(await screen.findByTestId('close-guard-save'));
     await waitFor(() =>
-      expect(screen.getByRole('dialog').textContent).toContain('Не удалось сохранить схему.'),
+      expect(screen.getByRole('dialog').textContent).toContain(
+        'Не удалось сохранить контракты схемы.',
+      ),
     );
     expect(await placeOf(w, X.file)).toBe(x);
     await settle();

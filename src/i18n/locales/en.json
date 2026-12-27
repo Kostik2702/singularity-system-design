@@ -267,6 +267,7 @@
     "discard": "Don't save",
     "cancel": "Cancel",
     "failed": "Could not save the diagram. The changes are still unsaved.",
+    "failedContracts": "Could not save the diagram's contracts. The changes are still unsaved.",
     "saving": "Saving…",
     "slowDescription": "Saving is taking longer than usual. Close the window without waiting? What is not written yet may be lost.",
     "closeAnyway": "Close anyway",

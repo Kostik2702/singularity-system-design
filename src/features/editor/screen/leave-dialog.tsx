@@ -17,6 +17,10 @@ export function LeaveDialog({ question, onAnswer }: LeaveDialogProps) {
   const reason = question?.error ? errorReason(t, question.error) : '';
   // Half of a linked step is on disk (С-27): leaving without saving would keep the halves apart
   const halfSaved = question?.linkedHalfSaved === true;
+  // Beside that half the contracts are said to be written: the words stay those of the diagram
+  const failed = t(
+    question?.contractsRefused && !halfSaved ? 'closing.failedContracts' : 'closing.failed',
+  );
   return (
     <Dialog
       open={question !== null}
@@ -65,7 +69,7 @@ export function LeaveDialog({ question, onAnswer }: LeaveDialogProps) {
     >
       {question?.error ? (
         <p role="alert" className="text-body text-danger">
-          {reason ? `${t('closing.failed')} ${reason}` : t('closing.failed')}
+          {reason ? `${failed} ${reason}` : failed}
         </p>
       ) : null}
     </Dialog>

@@ -271,8 +271,8 @@ describe('SSD-843 the window about the changes that were not saved', () => {
 
   it.each([
     ['the schema file', ['/x.json'], X.file],
-    // which of the two files the reason names is taken from the version before the change (HEAD baseline)
-    ['both files', ['/x.json', '/x.contracts.json'], X.contracts],
+    // the reason and the path are those of the refused sheet (SSD-943, FR-2)
+    ['both files', ['/x.json', '/x.contracts.json'], X.file],
   ] as const)('S-2 ru: %s refused, the same text', async (_what, refused, named) => {
     const { disk, schema, fall, files } = await editing('ru');
     await fall();

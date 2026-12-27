@@ -3,7 +3,7 @@ import type { ContractsFile } from '../../model/contracts';
 import type { PersistableState, PersistableStore } from './persistable-store';
 import { createScheduler } from './scheduler';
 import { deriveStatus, type PersistenceStatus } from './status';
-import { createWriter } from './writer';
+import { createWriter, type SaveFailure } from './writer';
 
 export type { PersistenceStatus };
 
@@ -49,6 +49,8 @@ export interface Persistence {
   readonly lastError: Error | null;
   /** `lastError` speaks of the contracts alone, not of the sheet (`PartsWriter.contractsRefused`). */
   readonly contractsRefused: boolean;
+  /** The error to show and whether it is of the contracts alone (`PartsWriter.failure`). */
+  readonly failure: SaveFailure | null;
   /**
    * Writes the unsaved changes now (also when autosave is off) and resolves when no write is left
    * to do. Never rejects: read `status` / `lastError` for the result. Nothing unsaved: no write.
@@ -210,6 +212,9 @@ export function createPersistence(options: PersistenceOptions): Persistence {
     },
     get contractsRefused() {
       return writer.contractsRefused;
+    },
+    get failure() {
+      return writer.failure;
     },
     save: () => {
       if (holds === 0 && options.gone?.() && writer.inFlight === null) {

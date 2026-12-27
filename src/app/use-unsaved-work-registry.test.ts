@@ -106,4 +106,21 @@ describe('useUnsavedWorkRegistry', () => {
     act(() => result.current.setUnsavedWork(null));
     expect(result.current.getDeparting().size).toBe(0);
   });
+
+  it('reports the error of the diagram when the contracts failed after it (SSD-943)', async () => {
+    const { result } = renderHook(() => useUnsavedWorkRegistry());
+    const sheet = new Error('x.json');
+    const failed = failedWork(undefined, new Error('x.contracts.json'));
+    act(() =>
+      result.current.setUnsavedWork({
+        ...failed,
+        failure: () => ({ error: sheet, contracts: false }),
+      }),
+    );
+    act(() => result.current.setUnsavedWork(null));
+    await act(async () => {
+      await Promise.all(result.current.getDeparting());
+    });
+    expect(result.current.leftover).toEqual({ error: sheet });
+  });
 });

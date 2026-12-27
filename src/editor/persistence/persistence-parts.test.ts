@@ -120,10 +120,10 @@ function saves() {
       done.add(target);
       target.resolve();
     },
-    fail: (message: string, call?: Call) => {
+    fail: (message: string | Error, call?: Call) => {
       const target = call ?? calls.find((c) => !done.has(c))!;
       done.add(target);
-      target.reject(new Error(message));
+      target.reject(typeof message === 'string' ? new Error(message) : message);
     },
   };
 }
@@ -907,5 +907,73 @@ describe('which write the standing error speaks of (SSD-938)', () => {
     expect(s.p.status).toBe('error');
     expect(s.p.lastError?.message).toBe('no space');
     expect(s.p.contractsRefused).toBe(false);
+  });
+
+  // SSD-943: what the leave and close windows and the bar say, as one value
+  const elsewhere = () => Object.assign(new Error('other project'), { foreignProject: true });
+
+  /** Saves and refuses the sheet with the first error, the contracts with the second. */
+  async function bothRefused({ p, fn }: Setup, sheet: string | Error, contracts: string | Error) {
+    const saving = p.save();
+    await tick(0);
+    fn.fail(sheet);
+    await tick(0);
+    fn.fail(contracts);
+    await saving;
+  }
+
+  const said = ({ p }: Setup) => [p.failure?.error.message, p.failure?.contracts];
+
+  it('both refused: the error of the sheet, the same object until it changes', async () => {
+    const s = setup(false);
+    expect(s.p.failure).toBeNull();
+    s.editSchema();
+    s.editContracts();
+    await bothRefused(s, 'sheet', 'contracts');
+    expect(s.p.lastError?.message).toBe('contracts');
+    expect(said(s)).toEqual(['sheet', false]);
+    expect(s.p.failure).toBe(s.p.failure);
+  });
+
+  it('the contracts alone refused: theirs', async () => {
+    const s = setup(false);
+    s.editContracts();
+    await saveRefused(s);
+    expect(said(s)).toEqual(['no space', true]);
+    expect(s.p.failure?.error).toBe(s.p.lastError);
+  });
+
+  it('the sheet refused and still unsaved: its error after the contracts alone, refused or written', async () => {
+    const s = setup(false);
+    s.editSchema();
+    const saving = s.p.save();
+    await tick(0);
+    s.fn.fail('sheet');
+    await saving;
+    await alone(s, false);
+    expect(said(s)).toEqual(['sheet', false]);
+    await alone(s, true);
+    expect(said(s)).toEqual(['sheet', false]);
+  });
+
+  it('another project is told only while the last refusal says so', async () => {
+    const s = setup(false);
+    s.editSchema();
+    s.editContracts();
+    await bothRefused(s, 'sheet', elsewhere());
+    expect(said(s)).toEqual(['other project', false]);
+    await bothRefused(s, elsewhere(), 'contracts');
+    expect(said(s)).toEqual(['contracts', false]);
+  });
+
+  it('a retry that passes: nothing to say', async () => {
+    const s = setup(false);
+    s.editSchema();
+    await saveRefused(s);
+    const saving = s.p.save();
+    await tick(0);
+    s.fn.finish();
+    await saving;
+    expect(s.p.failure).toBeNull();
   });
 });
