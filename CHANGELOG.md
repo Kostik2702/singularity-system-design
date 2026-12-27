@@ -15,7 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Contracts describe fields with types, nesting, required marks and descriptions, examples, errors and who is responsible for what; an “Interaction” diagram shows the exchange between the two sides.
 - An unfinished contract can be saved: warnings under the fields point at what is missing or looks wrong.
 - A queue message is shared by all connections of that queue that have the same channel and name: its content is edited once, renaming it asks first, and a merge with an existing message is announced with “Undo”.
-- Two Async connections through one queue can be selected together to read the chain of messages that one side publishes and the other reads.
+- Two Async connections through one queue can be selected together to read the chain of messages that one side publishes and the other reads. A message with the same channel and name that is described differently on the two connections is reported there, even when the two share no message.
 - Contracts can be filtered, reordered, duplicated and deleted with “Undo”; undo and redo are shared with the sheet.
 - A selected connection can be turned around with “⇄ Reverse”, and its contracts turn with it; changing a node to a type without connections says how many contracts will be removed.
 - Contracts are kept next to the diagram in `schemas/<name>.contracts.json`; a diagram without contracts gets no such file, and the format is described in `schema/contracts.schema.json`.
@@ -27,6 +27,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- The frames of text fields, lists, segmented controls, choice cards and switches can now be seen in both the dark and the light theme.
+- The window that reports unsaved changes after you leave the editor now says that changes were not saved, not that the diagram was not saved.
 - Starting the app while it is already open no longer opens a second window: the open window is brought to the front, and nothing in it changes. Two projects can no longer be open side by side in two windows. After updating, close all windows of the app and open it once: next to a still open earlier version the new one opens a window of its own.
 - The page inside the app window can no longer be reloaded by accident and lose unsaved work: on Windows F5 and Ctrl+R do nothing, and the right-click menu, which offered “Reload”, now opens only in text fields and on selected text. On Windows the browser’s own page search (Ctrl+F) and printing (Ctrl+P) are gone together with the reload keys.
 - A series of arrow presses on a bend handle is undone in one step, like moving a node.
@@ -38,7 +40,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - When another project takes the place of the open project's folder (sync, an archive, git), the app now writes, creates and deletes nothing in it and says why. Before, the first save replaced that project's `project.json`.
 - A node can be dragged from the palette onto the sheet in the app window on Windows and macOS. In 0.1.0 the window kept the drop for itself there, and only a click or Enter added a node.
 - A file or a link dropped into the window from outside opens nothing and changes nothing. Dragged text is inserted only into a text field.
-- When the page inside the app window crashed on Windows or Linux, the window could be left showing an error or nothing, with no way to close it. Now the app loads the page again, on the list of projects, and the window closes as usual. Edits that were not saved are lost. If the page cannot be loaded again, the window closes on the first request, without a question.
+- When the page inside the app window crashed on Windows or Linux, the window could be left showing an error or nothing, with no way to close it. Now the app loads the page again, on the list of projects, and the window closes as usual. Edits that were not saved are lost. If a project was open when the page crashed (on macOS too), a message says so once and offers to open that project again; it does not open on its own. If the page cannot be loaded again, the window closes on the first request, without a question.
 - Saving, renaming or deleting a diagram no longer overwrites or removes the file of another diagram, when the files were swapped by hand or the project was changed by another window or program.
 - Saving edits to a diagram that was removed from the project outside the window brings it back under the same name, in a new file if its old one is taken, and no longer leaves a project that does not open.
 - A `project.json` that cannot be read (damaged, or written by a newer version) is no longer overwritten by the app: the save fails and says why.
@@ -54,6 +56,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Changes made while a new diagram is being created, such as dragging a node right after “New diagram”, are no longer lost: the diagram you are editing stays open, and the new one is added to the list.
 - “Undo” and “Redo” keep the keyboard focus after the last step.
 - Export no longer overwrites one file with another (a diagram called “Index”, or a single diagram exported into the project's export folder), no longer freezes on very long runs of spaces, and a failure while preparing a file now names it.
+- When there is not enough memory to draw the picture, PNG export now reports the failure instead of writing an empty file and reporting success; an earlier file stays as it was.
+- A diagram file that is refused only for using a reserved word (`constructor`, `prototype`, `__proto__`) is no longer called damaged: opening, renaming and export name the section, the word and the file, and ask you to replace the word.
+- Renaming a diagram near the bottom of a long list no longer scrolls the whole window and moves the header out of view.
 - An automatic route no longer gains an extra crossing with itself when a hairpin turn is straightened.
 
 ## [0.1.0] - 2026-12-18
