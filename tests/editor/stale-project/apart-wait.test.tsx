@@ -1,7 +1,7 @@
 // SSD-835 (tester), FR-16 and NFR-3 in jsdom: every hindrance alone and in pairs, the end that got lost, the read of
 // the disk under the window. The real presses are in tests/e2e/save/saved-apart.spec.ts.
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   X,
   XC,
@@ -30,6 +30,13 @@ import type { Room } from './apart-room';
 
 afterEach(shut);
 
+/** The code of the window «Экспорт» comes when `come` says so; without that, at once. */
+const code = vi.hoisted(() => ({ come: Promise.resolve() }));
+vi.mock('../../../src/features/export', async (importOriginal) => {
+  await code.come;
+  return importOriginal();
+});
+
 /** What a native drag carries: jsdom has none of its own. */
 const CARRIED = { dataTransfer: { setData: () => undefined, effectAllowed: '' } };
 type Hindrance = { start(room: Room): Promise<unknown>; end(room: Room): Promise<unknown> };
@@ -57,14 +64,16 @@ const HINDRANCES: Record<string, Hindrance> = {
   'the settings': {
     start: async () => {
       click(screen.getByTestId('btn-settings'));
-      await screen.findByRole('dialog');
+      // the window itself: the layer shown while its code comes is a dialog too
+      await screen.findByTestId('settings-done');
     },
     end: async () => click(await screen.findByTestId('settings-done')),
   },
   'the export': {
     start: async () => {
       click(screen.getByTestId('btn-export'));
-      await screen.findByRole('dialog');
+      // the window itself: the layer shown while its code comes is a dialog too
+      await screen.findByTestId('export-run');
     },
     end: escape,
   },
@@ -77,6 +86,28 @@ const back = async (room: Room) => {
     await is('saved');
   };
 };
+
+// Stands before every other opening of «Экспорт»: the code of a window is read once in a file.
+it('the layer shown while the code of a window comes is waited for as well', async () => {
+  const room = await enter();
+  const written = await back(room);
+  let come = () => {};
+  code.come = new Promise<void>((done) => (come = done));
+  click(screen.getByTestId('btn-export'));
+  await screen.findByTestId('window-pending');
+  await written();
+  await settle();
+  expect(screen.queryByTestId('window-pending')).not.toBeNull();
+  expect(screen.queryByTestId('export-run')).toBeNull();
+  expect(room.seen.windows).toEqual([]);
+  await act(async () => come());
+  // the opening was not cancelled: the window itself came
+  await screen.findByTestId('export-run');
+  await settle();
+  expect(room.seen.windows).toEqual([]);
+  await escape(room);
+  await comes();
+});
 
 describe('each hindrance alone', () => {
   it.each(Object.keys(HINDRANCES))('%s', async (name) => {
