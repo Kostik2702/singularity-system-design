@@ -264,6 +264,8 @@ test.describe('S-5 другие правки место не меняют', () =
     await openSheet(page, old);
     await pickBent(page);
     await tid(page, 'inspector-reverse').click();
+    // разворот ждёт загрузки кода контрактов (FR-138): до неё правки нет, и save() прочёл бы прежний файл
+    await expectBends(page, [Q, P], 'развёрнуто на листе');
     const saved = await save(page);
     expect(saved.nodes.A).toEqual({ x: 20000, y: 0 });
     expect(saved.edges.e1!.waypoints, 'порядок обратный, места прежние').toEqual([Q, P]);
