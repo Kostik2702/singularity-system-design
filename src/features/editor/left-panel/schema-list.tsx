@@ -7,6 +7,7 @@ import { Input, isComposingKey } from '../../../ui/components/input';
 import { ListItem } from '../../../ui/components/list-item';
 import { cx } from '../../../ui/components/styles';
 import { DeleteSchemaDialog } from './delete-dialog';
+import { whenReleased } from '../screen/project-session';
 import { focusRow, neighbours, screenOf } from './focus-row';
 
 export interface SchemaListProps {
@@ -72,6 +73,7 @@ function NameEditor({
   otherNames,
   onSubmit,
   onCancel,
+  onLeaving,
 }: {
   initial: string;
   /** Потеря фокуса с этим названием ничего не сохраняет (переименование без правки). */
@@ -81,6 +83,8 @@ function NameEditor({
   /** `false` — не вышло: поле остаётся. При успехе его закрывает вызывающий. */
   onSubmit(name: string): Promise<boolean>;
   onCancel(): void;
+  /** The field lost the focus to a press and leaves at its release. */
+  onLeaving?(): void;
 }) {
   const { t } = useTranslation();
   const [value, setValue] = useState(initial);
@@ -96,6 +100,7 @@ function NameEditor({
   const running = useRef(false);
   const closed = useRef(false);
   const wasPending = useRef(false);
+  const mounted = useRef(false);
 
   const duplicate =
     value.trim() !== '' &&
@@ -104,6 +109,13 @@ function NameEditor({
   useEffect(() => {
     ref.current?.focus();
     ref.current?.select();
+  }, []);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
   }, []);
 
   // After a failed write the field is enabled again and gets the focus back. Not inside the commit (a
@@ -159,8 +171,15 @@ function NameEditor({
   const onBlur = () => {
     if (closed.current || running.current) return;
     const name = value.trim();
-    if (name === '' || name === unchanged) cancel();
-    else void submit(name);
+    if (name !== '' && name !== unchanged) void submit(name);
+    else if (name !== '' && !duplicate) cancel();
+    else {
+      // the field and its words leave the column: not while the palette below is pressed (SSD-878)
+      onLeaving?.();
+      whenReleased(() => {
+        if (mounted.current && document.activeElement !== ref.current) cancel();
+      });
+    }
   };
 
   return (
@@ -215,6 +234,12 @@ export function SchemaList({
   const [renaming, setRenaming] = useState<Held | null>(null);
   const [deleting, setDeleting] = useState<Held | null>(null);
   const section = useRef<HTMLElement>(null);
+  // The rows there were when the new name was sent. A later one is not drawn while the field is there: it would
+  // move the palette below under a pressed pointer (SSD-878).
+  const [sentOver, setSentOver] = useState<ReadonlySet<string> | null>(null);
+  // "+" pressed on a field that is about to leave opens a new one in its place
+  const leaving = useRef(false);
+  const [round, setRound] = useState(0);
   // такая строка не уходит из-под рук, когда схему убрали из проекта (G-39)
   const rows = [renaming, deleting].reduce(
     (list, held) =>
@@ -260,6 +285,8 @@ export function SchemaList({
           onClick={() => {
             setRenaming(null);
             setCreating(true);
+            if (leaving.current) setRound((n) => n + 1);
+            leaving.current = false;
           }}
         />
       </div>
@@ -292,7 +319,10 @@ export function SchemaList({
               data-testid="schema-item"
               data-schema-id={schema.id}
               data-active={active ? 'true' : 'false'}
-              className="group relative"
+              className={cx(
+                'group relative',
+                creating && sentOver !== null && !sentOver.has(schema.id) && 'hidden',
+              )}
               // cleanup зовётся до удаления узла: фокус ещё в нём
               ref={(el) => () => {
                 if (el?.contains(document.activeElement))
@@ -331,14 +361,21 @@ export function SchemaList({
         })}
         {creating ? (
           <NameEditor
+            key={round}
             initial={suggestedName(names, (n) => t('editor.left.newDiagramName', { n }))}
             otherNames={names}
             onSubmit={async (name) => {
+              leaving.current = false;
+              setSentOver(new Set(schemas.map((schema) => schema.id)));
               const ok = (await onCreate(name)) !== false;
+              setSentOver(null);
               if (ok) setCreating(false);
               return ok;
             }}
             onCancel={() => setCreating(false)}
+            onLeaving={() => {
+              leaving.current = true;
+            }}
           />
         ) : null}
       </div>

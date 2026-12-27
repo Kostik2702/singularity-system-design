@@ -11,6 +11,7 @@ export {
 export { nodeHeight } from './node-look';
 export { duplicateOfEdge, DuplicateEdgeError, type DuplicateEdge } from './connect';
 export {
+  acceptsNodeDrag,
   clearCorner,
   freeCorner,
   newNodeCommand,

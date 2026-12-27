@@ -4,14 +4,18 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
   type ComponentProps,
+  type RefObject,
 } from 'react';
 import {
+  acceptsNodeDrag,
   Canvas,
   CanvasProvider,
+  NODE_TYPE_MIME,
   useCanvasApi,
   useClearPlacement,
   type Viewport,
@@ -46,11 +50,27 @@ export interface SessionViewProps {
   onToggleAutosave(): void;
 }
 
+interface ColumnFocus {
+  /** The type of the palette item of the left column that holds the focus. */
+  item: string | null;
+  /** The latest input of the left column was a key. */
+  byKey: boolean;
+}
+
+interface ColumnRefs {
+  columnScrollRef: RefObject<number>;
+  columnFocusRef: RefObject<ColumnFocus>;
+}
+
 /** The editor with an open schema. The key makes every opening start from a clean subtree. */
 export function SessionView(props: SessionViewProps) {
+  // above the key: the left column of a schema just created keeps the scroll of the one before it (SSD-878)
+  const columnScrollRef = useRef(0);
+  // and the focus that stands on an item of its palette, when the keyboard put it there
+  const columnFocusRef = useRef<ColumnFocus>({ item: null, byKey: false });
   return (
     <EditorProvider key={props.session.key} store={props.session.store}>
-      <ViewSwitch {...props} />
+      <ViewSwitch {...props} columnScrollRef={columnScrollRef} columnFocusRef={columnFocusRef} />
     </EditorProvider>
   );
 }
@@ -103,7 +123,7 @@ const loadContractsView = () =>
  * has none (FR-123). The state of the switch is the React state of the subtree of the session: a switch of
  * the schema starts again from the schema view (FR-09).
  */
-function ViewSwitch(props: SessionViewProps) {
+function ViewSwitch(props: SessionViewProps & ColumnRefs) {
   const { model, session } = props;
   const [state, setState] = useState<SwitchState>({
     view: { kind: 'schema' },
@@ -248,7 +268,7 @@ const InspectorPane = memo(function InspectorPane({ store, ...props }: Inspector
 
 const ANNOUNCEMENT_MS = 6000;
 
-interface SchemaBranchProps extends SessionViewProps {
+interface SchemaBranchProps extends SessionViewProps, ColumnRefs {
   /** False while the branch is only kept for one more task under the contracts view: its keys are not its own then. */
   active: boolean;
   initialViewport: Viewport | undefined;
@@ -267,10 +287,14 @@ function SchemaBranch({
   returns,
   onEnterContracts,
   reversal,
+  columnScrollRef,
+  columnFocusRef,
 }: SchemaBranchProps) {
   const { t } = useTranslation();
   const { openSettings } = useAppContext();
-  const { project, busy, report } = model;
+  const { project, report, takeLater } = model;
+  // closed to the pointer and the keys: an operation runs and the press that began it is not being carried through
+  const busy = model.busy && !model.unlocked;
   const { store, persistence } = session;
   // Only what the screen itself shows: the schema and the selection are read where they are used.
   const sheetName = useEditor((state) => state.schema.name);
@@ -284,6 +308,7 @@ function SchemaBranch({
   const [announcement, setAnnouncement] = useState<{ id: number; text: string } | null>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
   const stampRef = useRef<HTMLDListElement>(null);
+  const columnRef = useRef<HTMLDivElement>(null);
   const measureCorner = useClearPlacement(sheetRef, stampRef);
 
   const schemas = project.manifest.schemas;
@@ -353,16 +378,48 @@ function SchemaBranch({
       : {},
   );
 
+  // `inert` takes the focus off only at the next frame: a key before it would still reach the node
+  useLayoutEffect(() => {
+    if (busy && sheetRef.current?.contains(document.activeElement))
+      (document.activeElement as HTMLElement).blur();
+  }, [busy]);
+
   // The handler keeps its identity: the inspector is memoised on it.
-  const latest = useRef({ canvas, onEnterContracts });
+  const latest = useRef({ canvas, onEnterContracts, addNode: commands.addNode });
   useEffect(() => {
-    latest.current = { canvas, onEnterContracts };
+    latest.current = { canvas, onEnterContracts, addNode: commands.addNode };
   });
   const openContracts = useCallback(
     (selection: ContractSelection) =>
       latest.current.onEnterContracts(selection, latest.current.canvas.getViewport()),
     [],
   );
+
+  // True until the screen of this schema first stands with nothing running: its left column is a new one till then.
+  const newColumnRef = useRef(true);
+  // the types of the palette chosen while this schema was being created or renamed
+  useEffect(() => {
+    if (model.busy) return;
+    const isNew = newColumnRef.current;
+    newColumnRef.current = false;
+    const nodes = takeLater?.(session.key);
+    const left = columnRef.current;
+    const column = left?.firstElementChild;
+    if (column && isNew) {
+      // only a column built for the schema just created takes over the scroll of the one before it (FR-16)
+      if (nodes && column.scrollTop === 0) column.scrollTop = columnScrollRef.current;
+      // what was noted is of the column before: it says nothing from here on
+      columnScrollRef.current = column.scrollTop;
+    }
+    if (!nodes) return;
+    for (const { type, at } of nodes) latest.current.addNode(type, at);
+    // the item the keyboard left the focus on, chosen or not: the next Enter must not leave the project
+    const { item, byKey } = columnFocusRef.current;
+    if (isNew && item !== null && byKey)
+      left
+        ?.querySelector<HTMLElement>(`[data-node-type="${item}"]`)
+        ?.focus({ preventScroll: true });
+  }, [model.busy, takeLater, session.key, columnScrollRef, columnFocusRef]);
 
   // back from the contracts view: the button that led there takes the focus (FR-119)
   useEffect(() => {
@@ -388,34 +445,78 @@ function SchemaBranch({
         />
       }
       left={
-        <LeftColumn
-          schemas={schemas}
-          activeId={session.schemaId}
-          onSelect={model.select}
-          onCreate={model.create}
-          onRename={model.rename}
-          onDelete={model.remove}
-          onAdd={commands.addNode}
-        />
+        <div
+          ref={columnRef}
+          className="contents"
+          onScrollCapture={(event) => {
+            // the column's own scroll only: a long text in the name field scrolls the field, and that comes here too
+            const column = event.currentTarget.firstElementChild;
+            if (column && event.target === column) columnScrollRef.current = column.scrollTop;
+          }}
+          onKeyDownCapture={() => {
+            columnFocusRef.current.byKey = true;
+          }}
+          onMouseDownCapture={() => {
+            columnFocusRef.current.byKey = false;
+          }}
+          onFocusCapture={(event) => {
+            columnFocusRef.current.item = event.target.getAttribute('data-node-type');
+          }}
+          // Where the focus goes is taken at the blur: a fast disk opens the new schema before it lands there. An item
+          // that goes away with its screen sends no blur (React is silent during a commit) and stays noted.
+          onBlurCapture={(event) => {
+            columnFocusRef.current.item =
+              (event.relatedTarget as Element | null)?.getAttribute('data-node-type') ?? null;
+          }}
+        >
+          <LeftColumn
+            schemas={schemas}
+            activeId={session.schemaId}
+            onSelect={model.select}
+            onCreate={model.create}
+            onRename={model.rename}
+            onDelete={model.remove}
+            onAdd={(type) => {
+              if (!model.addLater?.({ type })) commands.addNode(type);
+            }}
+          />
+        </div>
       }
       alerts={<FrameAlerts model={model} session={session} />}
       center={
-        <div ref={sheetRef} inert={busy} className="relative min-h-0 flex-1">
-          <div className="absolute inset-0">
-            <Canvas
-              onCommandRejected={commands.onCommandRejected}
-              keepClearOf={stampRef}
-              initialViewport={initialViewport}
+        // around the sheet, not on it: an inert sheet gets no drop
+        <div
+          className="flex min-h-0 flex-1 flex-col"
+          onDragOver={(event) => {
+            if (!acceptsNodeDrag(event)) return;
+            event.preventDefault();
+            event.dataTransfer.dropEffect = 'copy';
+          }}
+          onDropCapture={(event) => {
+            const type = event.dataTransfer.getData(NODE_TYPE_MIME);
+            const at = { x: event.clientX, y: event.clientY };
+            if (type === '' || !model.addLater?.({ type, at })) return;
+            event.preventDefault();
+            event.stopPropagation();
+          }}
+        >
+          <div ref={sheetRef} inert={busy} className="relative min-h-0 flex-1">
+            <div className="absolute inset-0">
+              <Canvas
+                onCommandRejected={commands.onCommandRejected}
+                keepClearOf={stampRef}
+                initialViewport={initialViewport}
+              />
+            </div>
+            <TitleBlock
+              ref={stampRef}
+              projectName={project.manifest.name}
+              schemaName={schemaName}
+              index={entryIndex + 1}
+              total={schemas.length}
+              modified={schemas[entryIndex]?.updatedAt ?? project.manifest.updatedAt}
             />
           </div>
-          <TitleBlock
-            ref={stampRef}
-            projectName={project.manifest.name}
-            schemaName={schemaName}
-            index={entryIndex + 1}
-            total={schemas.length}
-            modified={schemas[entryIndex]?.updatedAt ?? project.manifest.updatedAt}
-          />
         </div>
       }
       right={

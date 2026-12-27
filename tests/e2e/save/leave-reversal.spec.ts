@@ -22,7 +22,6 @@ test.use({ locale: 'en-US' });
 const ALPHA = 'Diagram 1';
 const reverse = (page: Page) => tid(page, 'inspector-reverse');
 const inspector = (page: Page) => tid(page, 'inspector');
-const active = (page: Page) => page.locator('[data-testid=schema-item][data-active=true]');
 const field = (page: Page) => page.getByRole('textbox', { name: 'Diagram name' });
 const edge = (page: Page) => page.locator('[data-testid=canvas-edge][data-edge-id="e_web_auth"]');
 const FORWARD = 'Edge from Web App to Auth Service';
@@ -152,22 +151,24 @@ for (const { id, how, delay } of [
     // нажатие без движения дольше 1 с само открывает новую схему (SSD-876): рука дрогнула, и лист ждёт отпускания,
     // сколько бы ни шли проверки на медленной машине (SSD-889)
     await page.mouse.move(p.x + 1, p.y);
-    // то же нажатие увело фокус из поля и начало создание: панель закрыта до отпускания
-    expect(await reverse(page).evaluate((el) => el.closest('[inert]') !== null)).toBe(true);
+    // то же нажатие увело фокус из поля и начало создание, но панель открыта: начатое действует в прежней схеме
+    // (SSD-878, FR-6; раньше щелчок пропадал, и открывалась новая)
+    expect(await reverse(page).evaluate((el) => el.closest('[inert]') !== null)).toBe(false);
     if (delay === 0) await expect(schemaItem(page, 'Delta')).toHaveCount(1);
     await expect(schemaItem(page, ALPHA)).toHaveAttribute('data-active', 'true');
     await page.mouse.up();
-    // пока создание пишет, и клавишами: фокуса на кнопке нет, пробел её не нажимает.
-    // В R3 к отпусканию создание кончено: открыта новая схема, и кнопки уже нет
-    if (delay > 0) {
-      await reverse(page).evaluate((el) => (el as HTMLElement).focus());
-      expect(await reverse(page).evaluate((el) => el === document.activeElement)).toBe(false);
-      await setDelay(page, 0);
-    }
-    await expect(active(page)).toHaveText(/Delta/, { timeout: 20_000 });
-    expect(await page.evaluate(() => (window as unknown as { __seen: string[] }).__seen)).toEqual(
-      [],
+    if (delay > 0) await setDelay(page, 0);
+    await expect(edge(page)).not.toHaveAttribute('aria-label', FORWARD, { timeout: 20_000 });
+    await expect(schemaItem(page, 'Delta')).toHaveCount(1, { timeout: 20_000 });
+    await expect(field(page)).toHaveCount(0);
+    const turned = before.edges.map((e) =>
+      e.id === 'e_web_auth' ? { ...e, from: e.to, to: e.from } : e,
     );
-    expect(await docOf(page, sPath)).toEqual(before);
+    await expect
+      .poll(async () => ({ ...(await docOf(page, sPath)), updatedAt: null }), { timeout: 20_000 })
+      .toEqual({ ...before, updatedAt: null, edges: turned });
+    const seen = await page.evaluate(() => (window as unknown as { __seen: string[] }).__seen);
+    expect(seen.filter((what) => what === 'click')).toEqual(['click']);
+    await expect(schemaItem(page, ALPHA)).toHaveAttribute('data-active', 'true');
   });
 }

@@ -33,7 +33,12 @@ export function EditorLayout({
           {center}
         </main>
         {right === undefined ? null : (
-          <div inert={rightInert} className="flex min-w-75 flex-1 overflow-y-auto">
+          // a press on a control of this column works on the open schema (project-session.ts)
+          <div
+            data-keeps-schema
+            inert={rightInert}
+            className="flex min-w-75 flex-1 overflow-y-auto"
+          >
             {right}
           </div>
         )}

@@ -54,6 +54,13 @@ export type DraftRequest = 'leave' | 'hold' | 'release';
 
 export type LeaveAnswer = 'save' | 'discard' | 'cancel';
 
+/** A type of the palette chosen while a schema was being created or renamed (SSD-878). */
+export interface LaterNode {
+  type: string;
+  /** The point of the screen where the type was let go; absent: the middle of the sheet. */
+  at?: { x: number; y: number };
+}
+
 export interface LeaveQuestion {
   /** The current name of the open schema. */
   name: string;
@@ -83,6 +90,11 @@ export interface ProjectSessionState {
   loading: boolean;
   /** A switch, creation, deletion or leaving is under way: the sheet must not be edited meanwhile. */
   busy: boolean;
+  /**
+   * The sheet and the right column are open although `busy`: what the press that began the running create / rename
+   * started is carried through (SSD-878).
+   */
+  unlocked?: boolean;
   notice: Notice | null;
   /** Open while the user decides what happens to the unsaved changes of a schema about to be left. */
   leaveQuestion: LeaveQuestion | null;
@@ -133,6 +145,10 @@ export interface ProjectSessionCommands {
    * open, and the screen rebuilt at the opening would lose it (SSD-870). Returns the release.
    */
   holdFirst(): () => void;
+  /** Keeps a type of the palette for the schema that is open after the running create / rename; false: add it now. */
+  addLater?(node: LaterNode): boolean;
+  /** The kept types for the open session `key`, handed out once; null: none were handed to it. */
+  takeLater?(key: number): LaterNode[] | null;
   /** Takes `id` out of `returned`: it was told, or is not to be. */
   takeReturned(id: string): void;
   /** Closes the bar of the lost open schema. */
@@ -201,6 +217,9 @@ const REMOVALS: ReadonlySet<string> = new Set(['removeNodes', 'removeEdges', 're
 /** How long a write waits for a pressed pointer to be released; a release that never comes must not hold the screen. */
 const POINTER_WAIT_MS = 1000;
 
+/** The controls of the right column (`data-keeps-schema`): a press on one works on the open schema. */
+const CONTROL = 'button, input, textarea, select, label, [role=combobox]';
+
 /** How long after the latest press, release or key a window may come up: the second click of a double one is over. */
 const INPUT_QUIET_MS = 350;
 
@@ -215,10 +234,14 @@ const pointer = {
   /** Until the end of the task of the press: a blur in it is caused by the press, a later one is not. */
   fresh: false,
   presses: 0,
+  /** What the latest press hit. */
+  target: null as Element | null,
   /** The pointer of the latest press. */
   id: undefined as number | undefined,
   /** A native drag (a type from the palette) is under way. */
   dragging: false,
+  /** The presses seen when it began: its end is not the release of a later one. */
+  dragPress: 0,
   /** When the latest press, release or key came. */
   at: 0,
   /** The waits for the release, each with the timer of its limit. */
@@ -240,6 +263,7 @@ function watchPointer() {
   pointer.watching = true;
   const down = (event: Event) => {
     if (event.type === 'pointerdown') pointer.id = (event as PointerEvent).pointerId;
+    pointer.target = event.target as Element | null;
     pointer.pressed = true;
     pointer.fresh = true;
     pointer.at = Date.now();
@@ -250,29 +274,48 @@ function watchPointer() {
   };
   // The click follows the release in the same task: a later task is after it.
   // ... unless a newer press came meanwhile: that release is not its release.
-  const up = (event: Event) => {
-    // another button of the same mouse is still down: it is one press
-    if ((event as MouseEvent).buttons) return;
+  const released = () => {
     const press = pointer.presses;
     setTimeout(() => {
       if (pointer.presses === press) releasePointer();
     }, 0);
   };
+  const up = (event: Event) => {
+    // another button of the same mouse is still down: it is one press
+    if (!(event as MouseEvent).buttons) released();
+  };
   document.addEventListener('pointerdown', down, true);
   document.addEventListener('mousedown', down, true);
   document.addEventListener('pointerup', up, true);
   document.addEventListener('mouseup', up, true);
-  document.addEventListener('pointercancel', releasePointer, true);
+  // a native drag cancels its pointer at once and goes on: its end is `dragend` (SSD-878)
+  document.addEventListener(
+    'pointercancel',
+    () => {
+      if (!pointer.dragging) releasePointer();
+    },
+    true,
+  );
   const dragged = (event: Event) => {
     pointer.dragging = event.type === 'dragstart';
+    if (pointer.dragging) {
+      // the button is down, whatever the limit said meanwhile, and the waits under way lose their limit
+      pointer.pressed = true;
+      pointer.dragPress = pointer.presses;
+      for (const limit of pointer.waiters.values()) clearTimeout(limit);
+    } else if (event.type === 'dragend' && pointer.presses === pointer.dragPress) released();
   };
   for (const type of ['dragstart', 'dragend', 'drop'])
     document.addEventListener(type, dragged, true);
   document.addEventListener(
     'pointermove',
     (event) => {
-      // a move without a button: the end of a drag got lost
-      if (!event.buttons) pointer.dragging = false;
+      // a move without a button: the end of a drag got lost, and its press with it
+      if (!event.buttons && pointer.dragging) {
+        pointer.dragging = false;
+        released();
+        return;
+      }
       if (!pointer.pressed) return;
       // a drag reaches the model at its release only: the waits under way lose their limit (SSD-876)
       if (event.buttons) for (const limit of pointer.waiters.values()) clearTimeout(limit);
@@ -296,10 +339,10 @@ function watchPointer() {
  * Settles when the press that caused the running blur is released: at once if there is none, else at the
  * release, or after `POINTER_WAIT_MS` when the pointer did not move. A press that is left from an earlier
  * task (its release never came: a context menu took it) is not the cause of a write started by Enter, Tab or
- * any key: those never wait.
+ * any key: those never wait. `any`: the press under way, whenever it began. A native drag has no limit.
  */
-function pointerReleased(): Promise<void> {
-  if (!pointer.pressed || !pointer.fresh) return Promise.resolve();
+function pointerReleased(any = false): Promise<void> {
+  if (!pointer.pressed || !(any || pointer.fresh)) return Promise.resolve();
   return new Promise((resolve) => {
     const wake = () => {
       clearTimeout(timer);
@@ -307,12 +350,26 @@ function pointerReleased(): Promise<void> {
       resolve();
     };
     // a release that never came (outside the window): do not take the next press for this one
-    const timer = setTimeout(() => {
+    const limit = () => {
       pointer.pressed = false;
       wake();
-    }, POINTER_WAIT_MS);
+    };
+    const timer = setTimeout(limit, pointer.dragging ? undefined : POINTER_WAIT_MS);
     pointer.waiters.set(wake, timer);
+    if (pointer.dragging) clearTimeout(timer);
   });
+}
+
+/** Waits out a drag under way and the presses made after the `presses`-th one (SSD-878). */
+async function laterPressesReleased(presses: number): Promise<void> {
+  while (pointer.pressed && (pointer.dragging || pointer.presses !== presses))
+    await pointerReleased(true);
+}
+
+/** Runs `run` now, or once the press under way is let go (SSD-878): what `run` changes would move what is pressed. */
+export function whenReleased(run: () => void): void {
+  if (!pointer.pressed || !pointer.fresh) run();
+  else void pointerReleased().then(run);
 }
 
 /** `project` without the lost schemas; the open one stays while it is open (SSD-835). */
@@ -409,6 +466,20 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
   let pointerHeld: Promise<void> = Promise.resolve();
   /** Whether the open schema changed since the running operation was asked for: at the press, or at the answer. */
   let editedSince = () => false;
+  /** The press that began the running create / rename went to a control of the right column. */
+  let kept = false;
+  /** The open schema stays: the new one is not opened over the work of the user (SSD-876, SSD-878). */
+  const stays = () => kept || editedSince();
+  /** The presses seen when the latest creation was asked for: a later one is waited for before the schema changes. */
+  let pressesAtCreate = 0;
+  /** A create, or a renaming begun by a press: only these keep a type of the palette for later (SSD-837). */
+  let takesNodes = false;
+  let waiting: LaterNode[] = [];
+  /** The kept types, given to the session that is open once it is decided which one that is. */
+  let handed: { key: number; nodes: LaterNode[] } | null = null;
+  const hand = () => {
+    if (state.session !== null) handed = { key: state.session.key, nodes: waiting.splice(0) };
+  };
   const watchEdits = () => {
     const store = state.session?.store;
     const before = store?.getState();
@@ -556,7 +627,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
     store.setState({
       // `ok`: a refusal would put a notice on a screen that is going away
       dispatch: (command, options) =>
-        frozen || (departing && REMOVALS.has(command.type))
+        frozen || (departing && !state.unlocked && REMOVALS.has(command.type))
           ? { ok: true }
           : dispatch(command, options),
       undo: () => {
@@ -743,14 +814,19 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
    * the click of that press then comes while it still runs, and lands in the waiting slot.
    * `operation` covers the hold and the postponed way out that starts at the end.
    */
-  const exclusive = async (task: () => Promise<void>, postpones = false) => {
+  const exclusive = async (task: () => Promise<void>, postpones?: 'create' | 'rename') => {
     if (state.busy) return;
     const failuresBefore = failures;
-    postponing = postpones;
-    pointerHeld = postpones ? pointerReleased() : Promise.resolve();
+    postponing = postpones !== undefined;
+    pointerHeld = postponing ? pointerReleased() : Promise.resolve();
     const held = pointerHeld;
+    // what the press that began it started goes on on a live screen (SSD-878)
+    const pressed = postponing && pointer.pressed && pointer.fresh;
+    kept = pressed && pointer.target?.closest?.(CONTROL)?.closest('[data-keeps-schema]') != null;
+    takesNodes = pressed || postpones === 'create';
     editedSince = watchEdits();
-    setState({ busy: true, notice: null });
+    setState({ busy: true, unlocked: pressed, notice: null });
+    if (pressed) void held.then(() => setState({ unlocked: stays() }));
     const running = task();
     let completed = false;
     let thrown: { error: unknown } | null = null;
@@ -763,10 +839,16 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
         thrown = { error };
       }
       await held;
+      // The open schema takes every type kept during its renaming, however late it came (the write may end long
+      // before the release) and however the write ended.
+      if (postpones === 'rename') hand();
       const next = postponed;
       postponed = null;
       postponing = false;
-      setState({ busy: false });
+      setState({ busy: false, unlocked: false });
+      // the screen adds the kept types before the schema is left or written by the guard of the window
+      if (handed !== null && handed.nodes.length > 0)
+        await new Promise((resolve) => setTimeout(resolve, 0));
       if (completed && next !== null && failures === failuresBefore && !frozen) next();
     })();
     operation = ended;
@@ -778,7 +860,10 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
    * `exclusive` for a task with a result. `null` when the task did not run: another operation was running.
    * Started in the same tick (`exclusive` takes the `busy` flag before its first wait).
    */
-  const attempt = async <T>(task: () => Promise<T>, postpones = false): Promise<T | null> => {
+  const attempt = async <T>(
+    task: () => Promise<T>,
+    postpones?: 'create' | 'rename',
+  ): Promise<T | null> => {
     let result = null as T | null;
     await exclusive(async () => {
       result = await task();
@@ -845,7 +930,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
    */
   const depart = <T = void>(
     go: (discard: boolean) => Promise<T> | T,
-    { again, postpones = false }: { again?: () => void; postpones?: boolean } = {},
+    { again, postpones }: { again?: () => void; postpones?: 'create' } = {},
   ): Promise<T | null> =>
     new Promise((resolve, reject) => {
       if (state.busy && postponing && again !== undefined && state.leaveQuestion === null) {
@@ -895,22 +980,33 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
       const waits = reversing !== null || (current?.persistence.underWay() ?? null) !== null;
       const wouldLose = () =>
         current !== null && !callbacks.getAutosave() && current.persistence.hasUnsavedChanges();
-      if (!waits && wouldLose()) {
+      // a creation asks only once the pointer is let go (SSD-878)
+      if (!waits && wouldLose() && !(postpones && pointer.pressed && pointer.fresh)) {
         ask(null);
         return;
       }
       // when the question is asked from the operation below, its answer settles the promise
       let asked = false;
-      const askAfter = () => {
+      const askAfter = async () => {
+        if (postpones) {
+          await pointerHeld;
+          await laterPressesReleased(pressesAtCreate);
+          // nobody leaves the open schema: nothing to ask
+          if (stays()) return go(false);
+        }
         asked = true;
         ask(current?.persistence.lastError ?? null);
         return null;
       };
       const quietTask = async () => {
-        if (waits) {
+        if (waits && !(await settled(current))) return null;
+        if (postpones && wouldLose()) {
+          await pointerHeld;
+          await laterPressesReleased(pressesAtCreate);
+          // the click of that press may have saved the schema or switched the autosave on: decided anew (FR-7)
           if (!(await settled(current))) return null;
-          if (wouldLose()) return askAfter();
         }
+        if (wouldLose()) return askAfter();
         return (await saved(current)) ? await go(false) : askAfter();
       };
       void attempt(() => whileDeparting(quietTask), postpones).then((done) => {
@@ -1053,8 +1149,12 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
     },
     report: (notice) => setState({ notice }),
     select,
-    create: async (name) =>
-      outcome(
+    create: async (name) => {
+      if (!state.busy) {
+        waiting = [];
+        pressesAtCreate = pointer.presses;
+      }
+      return outcome(
         await depart<OperationResult>(
           async () => {
             const result = await queue.change(
@@ -1063,18 +1163,24 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
             );
             // the new schema replaces the open one: not under a pressed pointer
             await pointerHeld;
+            await laterPressesReleased(pressesAtCreate);
             if (!result.ok) return failOperation('create', result.error);
-            // The new one opens only if the open one did not change since it was asked for (SSD-876). The open one
-            // also stays when its contracts were not written: they are only in memory.
-            if ((await bringContracts(result)) && !editedSince())
-              install(makeSession(result.value.schema));
+            // The one place that decides what is open after a creation, and so where the kept types of the palette
+            // go. No new schema to open (a failure above, or the contracts of the open one not written: they are
+            // only in memory): they are handed to nobody and forgotten (SSD-878).
+            if (await bringContracts(result)) {
+              if (!stays()) install(makeSession(result.value.schema));
+              hand();
+            }
             return { ok: true };
           },
-          { postpones: true },
+          { postpones: 'create' },
         ),
-      ),
-    rename: async (id, name) =>
-      outcome(
+      );
+    },
+    rename: async (id, name) => {
+      if (!state.busy) waiting = [];
+      return outcome(
         await attempt<OperationResult>(async () => {
           const result = await queue.change(
             (current) => renameSchema(storage, current, id, name),
@@ -1083,8 +1189,9 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
           if (!result.ok) return failOperation('rename', result.error);
           await bringContracts(result);
           return { ok: true };
-        }, true),
-      ),
+        }, 'rename'),
+      );
+    },
     remove: async (id) =>
       outcome(
         await attempt<OperationResult>(async () => {
@@ -1117,6 +1224,17 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
       ),
     leave,
     holdFirst,
+    addLater: (node) => {
+      if (!state.busy || !takesNodes || stays()) return false;
+      waiting.push(node);
+      return true;
+    },
+    takeLater: (key) => {
+      if (handed?.key !== key) return null;
+      const { nodes } = handed;
+      handed = null;
+      return nodes;
+    },
     takeReturned: (id) => {
       if (state.returned.includes(id))
         setState({ returned: state.returned.filter((other) => other !== id) });

@@ -168,7 +168,7 @@ function mountHook(
         report,
         canvas: { screenToSheet: (p) => p },
         sheetRef: { current: null },
-        cornerAt: (c) => ({ x: c.x, y: c.y }),
+        measureCorner: () => (c) => ({ x: c.x, y: c.y }),
       }),
     { wrapper },
   );
@@ -899,7 +899,7 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
           report: session.report,
           canvas: { screenToSheet: (p) => p },
           sheetRef: { current: null },
-          cornerAt: (c) => c,
+          measureCorner: () => (c) => c,
         }),
       {
         wrapper: ({ children }) => <EditorProvider store={real.store}>{children}</EditorProvider>,

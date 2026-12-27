@@ -4,6 +4,7 @@ import {
   duplicateOfEdge,
   type CanvasApi,
   type CornerAt,
+  type Point,
 } from '../../../canvas';
 import {
   createCommandRunner,
@@ -49,9 +50,7 @@ export interface SessionCommandsInput {
   /** The element whose middle is where a new node goes. */
   sheetRef: RefObject<HTMLElement | null>;
   /** Measures the page and gives `cornerAt` for one added node (`useClearPlacement`). */
-  measureCorner?: () => CornerAt;
-  /** The corner of a node centred on a point, for a caller with nothing to measure; `measureCorner` goes first. */
-  cornerAt?: CornerAt;
+  measureCorner: () => CornerAt;
   /** The gate of the session; without one the hook keeps its own, which lasts only as long as the hook. */
   reversal?: ReversalGate;
 }
@@ -67,7 +66,6 @@ export function useSessionCommands({
   canvas,
   sheetRef,
   measureCorner,
-  cornerAt,
   reversal,
 }: SessionCommandsInput) {
   const { store, persistence } = session;
@@ -113,27 +111,25 @@ export function useSessionCommands({
     return true;
   };
 
-  const addNode = (type: string) => {
+  /** Adds a node centred on the point of the screen `at`; without it, in the middle of the visible part of the sheet. */
+  const addNode = (type: string, at?: Point) => {
     // the palette is not under the `inert` of the sheet: nothing is added while the screen is busy
     if (busy) return;
     const rect = sheetRef.current?.getBoundingClientRect();
-    const center = canvas.screenToSheet({
-      x: (rect?.left ?? 0) + (rect?.width ?? 0) / 2,
-      y: (rect?.top ?? 0) + (rect?.height ?? 0) / 2,
-    });
+    const center = canvas.screenToSheet(
+      at ?? {
+        x: (rect?.left ?? 0) + (rect?.width ?? 0) / 2,
+        y: (rect?.top ?? 0) + (rect?.height ?? 0) / 2,
+      },
+    );
     const topLeft = canvas.screenToSheet({ x: rect?.left ?? 0, y: rect?.top ?? 0 });
     const bottomRight = canvas.screenToSheet({ x: rect?.right ?? 0, y: rect?.bottom ?? 0 });
+    // a given point is kept as it is: no rows of the view, as at a drop on the open sheet
     const view =
-      rect === undefined
+      rect === undefined || at !== undefined
         ? undefined
         : { left: topLeft.x, top: topLeft.y, right: bottomRight.x, bottom: bottomRight.y };
-    const command = addNodeCommand(
-      store.getState().schema,
-      center,
-      type,
-      measureCorner?.() ?? cornerAt,
-      view,
-    );
+    const command = addNodeCommand(store.getState().schema, center, type, measureCorner(), view);
     if (command !== null && send(command) && command.type === 'addNode') {
       store.getState().select({ nodes: [command.args.id], edges: [] });
     }

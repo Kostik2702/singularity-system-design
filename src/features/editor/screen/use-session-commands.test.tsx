@@ -1,7 +1,7 @@
-import { renderHook } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { DuplicateEdgeError } from '../../../canvas';
+import { DuplicateEdgeError, SNAP_STEP } from '../../../canvas';
 import { createEditorStore, EditorProvider } from '../../../editor';
 import type { SchemaFile } from '../../../model';
 import { blankSchema } from '../../../model/fixtures';
@@ -42,7 +42,7 @@ function setup(busy = false) {
         report,
         canvas: { screenToSheet: (p) => p },
         sheetRef: { current: null },
-        cornerAt: (c) => ({ x: c.x, y: c.y }),
+        measureCorner: () => (c) => ({ x: c.x, y: c.y }),
       }),
     { wrapper },
   );
@@ -86,6 +86,16 @@ describe('addNode', () => {
     const added = store.getState().schema.nodes.at(-1);
     expect(added?.type).toBe('service');
     expect(store.getState().selection).toEqual({ nodes: [added?.id], edges: [] });
+  });
+
+  it('centres the node on the point of the screen it is given', () => {
+    const { store, commands } = setup();
+    act(() => commands.addNode('service', { x: 600, y: 400 }));
+    const added = store.getState().selection.nodes[0]!;
+    // the stub of `measureCorner` puts the corner onto the point it is asked about
+    const corner = store.getState().schema.layout.nodes[added]!;
+    expect(Math.abs(corner.x - 600)).toBeLessThanOrEqual(SNAP_STEP);
+    expect(Math.abs(corner.y - 400)).toBeLessThanOrEqual(SNAP_STEP);
   });
 
   it('adds nothing while the screen is busy', () => {
