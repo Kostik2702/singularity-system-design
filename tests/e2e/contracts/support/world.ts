@@ -267,10 +267,26 @@ export async function clickEdge(
   modifier?: 'Shift' | 'Meta' | 'Control',
 ): Promise<void> {
   const edge = page.locator(`[data-testid=canvas-edge][data-edge-id="${edgeId}"]`);
-  await edge
-    .locator('path')
-    .first()
-    .click({ force: true, modifiers: modifier ? [modifier] : [] });
+  const line = edge.locator('path').first();
+  // `force` пропускает ожидание неподвижности самого Playwright, а только что открытый лист ещё подгоняет вид:
+  // место, посчитанное до подгонки, после неё приходится на пустое поле (SSD-948). Ждём два кадра без сдвига.
+  await line.evaluate(
+    (path) =>
+      new Promise<void>((done) => {
+        const place = () => JSON.stringify(path.getBoundingClientRect());
+        let last = place();
+        let still = 0;
+        const frame = () => {
+          const now = place();
+          still = now === last ? still + 1 : 0;
+          last = now;
+          if (still === 2) done();
+          else requestAnimationFrame(frame);
+        };
+        requestAnimationFrame(frame);
+      }),
+  );
+  await line.click({ force: true, modifiers: modifier ? [modifier] : [] });
 }
 
 export const QUEUE_WORLD: World = {
