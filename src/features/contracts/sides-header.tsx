@@ -24,8 +24,9 @@ function NodeCard({ end, role, t }: { end: EndInfo; role: string; t: T }) {
   );
 }
 
+// forced-colors paints the transparent borders too, so the arrowheads are clipped back to triangles
 const lineClass = (dashed: boolean, both: boolean) =>
-  `relative h-0 w-full border-t-[1.5px] border-edge ${dashed ? 'border-dashed' : ''} after:absolute after:top-[-6px] after:right-[-1px] after:border-y-[5px] after:border-y-transparent after:border-l-[8px] after:border-l-edge after:content-[''] ${both ? "before:absolute before:top-[-6px] before:left-[-1px] before:border-y-[5px] before:border-y-transparent before:border-r-[8px] before:border-r-edge before:content-['']" : ''}`;
+  `relative h-0 w-full border-t-[1.5px] border-edge ${dashed ? 'border-dashed' : ''} after:absolute after:top-[-6px] after:right-[-1px] after:border-y-[5px] after:border-y-transparent after:border-l-[8px] after:border-l-edge forced-colors:after:[clip-path:polygon(0_0,100%_50%,0_100%)] after:content-[''] ${both ? "before:absolute before:top-[-6px] before:left-[-1px] before:border-y-[5px] before:border-y-transparent before:border-r-[8px] before:border-r-edge forced-colors:before:[clip-path:polygon(100%_0,0_50%,100%_100%)] before:content-['']" : ''}`;
 
 function Link({ edge, label }: { edge: SliceEdge; label: string }) {
   const def = getEdgeType(edge.type);

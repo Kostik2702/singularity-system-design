@@ -63,6 +63,19 @@ describe('Sequence', () => {
     expect(arrow(two)).toContain('border-dashed');
   });
 
+  it('в forced-colors наконечник обрезан в треугольник к получателю: система красит прозрачные рамки, выходит квадрат (SSD-932)', () => {
+    render(<Sequence label="Flow" lanes={lanes} steps={steps} />);
+    const [right, left] = screen
+      .getAllByRole('listitem')
+      .map((li) => li.querySelector<HTMLElement>('span[aria-hidden="true"]')?.className ?? '');
+    const toRight = 'forced-colors:after:[clip-path:polygon(0_0,100%_50%,0_100%)]';
+    const toLeft = 'forced-colors:after:[clip-path:polygon(100%_0,0_50%,100%_100%)]';
+    expect(right?.split(' ')).toContain(toRight);
+    expect(right?.split(' ')).not.toContain(toLeft);
+    expect(left?.split(' ')).toContain(toLeft);
+    expect(left?.split(' ')).not.toContain(toRight);
+  });
+
   it('без SVG и без классов react-flow; нет шагов и нет дорожек не падают', () => {
     const { container, rerender } = render(<Sequence label="Flow" lanes={lanes} steps={steps} />);
     expect(container.querySelector('svg')).toBeNull();
