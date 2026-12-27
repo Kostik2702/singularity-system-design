@@ -558,7 +558,8 @@ function LoadedScreen({
   }
 
   const content = (
-    <div ref={rootRef} className="min-h-0 flex-1 overflow-auto bg-canvas p-5">
+    // relative: скрытые подписи sr-only отсчитываются от этой области, иначе они прокручивают всю страницу.
+    <div ref={rootRef} className="relative min-h-0 flex-1 overflow-auto bg-canvas p-5">
       <div
         data-testid="contracts-view"
         data-level={level}

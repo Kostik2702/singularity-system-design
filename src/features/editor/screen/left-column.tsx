@@ -28,9 +28,10 @@ export function LeftColumn({
 }: LeftColumnProps): ReactNode {
   const { t } = useTranslation();
   return (
+    // relative: hidden sr-only labels are placed against this column, otherwise they make the page scroll.
     <aside
       aria-label={t('editor.left.diagramsLabel')}
-      className="flex min-w-60 flex-1 flex-col gap-5 overflow-y-auto border-r border-border bg-panel p-3"
+      className="relative flex min-w-60 flex-1 flex-col gap-5 overflow-y-auto border-r border-border bg-panel p-3"
     >
       <SchemaList
         {...list}

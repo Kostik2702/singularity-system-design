@@ -93,11 +93,15 @@ const DataTableRowView = memo(
  */
 export function DataTable({ label, columns, rows, className }: DataTableProps) {
   return (
+    // relative: скрытые подписи sr-only отсчитываются от обёртки, иначе они растягивают то, что вокруг таблицы.
     <div
       role="region"
       aria-label={label}
       tabIndex={0}
-      className={cx(`overflow-x-auto rounded-md border border-border ${focusRing}`, className)}
+      className={cx(
+        `relative overflow-x-auto rounded-md border border-border ${focusRing}`,
+        className,
+      )}
     >
       <table className="w-full border-collapse text-body">
         <thead>
