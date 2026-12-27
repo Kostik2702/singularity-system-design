@@ -1,11 +1,11 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Project } from '../../storage/projects';
 import { Button } from '../../ui/components/button';
 import { IconButton } from '../../ui/components/icon-button';
 import { useTranslation } from '../../i18n';
 import { useAppContext } from '../app-context';
 import { useChangeProjectsFolder } from '../app-context/use-change-projects-folder';
-import { CreateProjectDialog } from './create-project-dialog';
+import { CreateProjectButton, CreateProjectDialog } from './create-project-dialog';
 import { ProjectRow } from './project-row';
 import { repeatedNameKeys } from './same-names';
 import { alertClass } from './styles';
@@ -25,6 +25,8 @@ export function ProjectsScreen({ onOpen, covered = false }: ProjectsScreenProps)
 
   const mainRef = useRef<HTMLElement>(null);
   const focused = useRef(false);
+  const [createdBy, setCreatedBy] = useState<HTMLButtonElement | null>(null);
+  const windowOpen = covered || createdBy !== null;
 
   const names =
     list.status === 'ready'
@@ -32,19 +34,40 @@ export function ProjectsScreen({ onOpen, covered = false }: ProjectsScreenProps)
       : [];
   const repeated = repeatedNameKeys(names);
 
-  // Once per visit, when the list is known: the first row you can open (the project you just left is on
-  // top), else a create button. Not `body`, so the keyboard starts from content. A window above the
-  // screen puts this off until it is gone.
+  // Once per visit, when the list is known, and only a focus that is nowhere: the first row you can open
+  // (the project you just left is on top), else a create button. Not `body`, so the keyboard starts from
+  // content. A window above the screen puts this off until it is gone, and after it the question is
+  // asked again: it may have had nowhere to return the focus to.
   useEffect(() => {
-    if (list.status === 'loading' || covered || focused.current) return;
-    focused.current = true;
-    const main = mainRef.current;
-    const target =
-      main?.querySelector<HTMLElement>('[data-testid="project-row"]:not(:disabled)') ??
-      main?.querySelector<HTMLElement>('[data-testid="create-project-empty"]') ??
-      main?.querySelector<HTMLElement>('[data-testid="create-project"]');
-    target?.focus();
-  }, [list.status, covered]);
+    if (windowOpen) {
+      focused.current = false;
+      return;
+    }
+    if (list.status === 'loading' || focused.current) return;
+    const place = () => {
+      focused.current = true;
+      const active = document.activeElement;
+      if (active !== null && active !== document.body) return;
+      const main = mainRef.current;
+      const target =
+        main?.querySelector<HTMLElement>('[data-testid="project-row"]:not(:disabled)') ??
+        main?.querySelector<HTMLElement>('[data-testid="create-project-empty"]') ??
+        main?.querySelector<HTMLElement>('[data-testid="create-project"]');
+      // A long list scrolled by hand stays where it is: in WebKit this also runs after a window opened by
+      // a click, which gave its button no focus.
+      target?.focus({ preventScroll: true });
+    };
+    if (document.querySelector('[role="dialog"]') === null) {
+      place();
+      return;
+    }
+    // A closing window is still here with the focus in it, and returns the focus in a zero timer of its
+    // own. Two timers in a row come after that one, whichever was set first.
+    let timer = setTimeout(() => {
+      timer = setTimeout(place);
+    });
+    return () => clearTimeout(timer);
+  }, [list.status, windowOpen]);
 
   const isEmpty = list.status === 'ready' && list.listings.length === 0;
 
@@ -60,7 +83,12 @@ export function ProjectsScreen({ onOpen, covered = false }: ProjectsScreenProps)
             <h1 className="text-display">{t('projects.title')}</h1>
             <p className="text-lead text-muted">{t('projects.subtitle')}</p>
           </div>
-          <CreateProjectDialog existingNames={names} onCreated={onOpen} />
+          <CreateProjectDialog
+            existingNames={names}
+            onCreated={onOpen}
+            openedBy={createdBy}
+            onOpenedByChange={setCreatedBy}
+          />
         </div>
 
         {list.status === 'loading' ? (
@@ -75,10 +103,10 @@ export function ProjectsScreen({ onOpen, covered = false }: ProjectsScreenProps)
           >
             <h2 className="text-title text-text">{t('projects.emptyTitle')}</h2>
             <p className="text-body text-muted">{t('projects.emptyHint')}</p>
-            <CreateProjectDialog
-              existingNames={names}
-              onCreated={onOpen}
-              triggerTestId="create-project-empty"
+            <CreateProjectButton
+              testId="create-project-empty"
+              openedBy={createdBy}
+              onOpen={setCreatedBy}
             />
           </div>
         ) : null}

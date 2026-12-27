@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { AppContextProvider } from '../features/app-context';
 import type { AppContextValue } from '../features/app-context';
 import { EditorScreen } from '../features/editor';
@@ -80,6 +80,7 @@ function AppShell({ result, leftOpen }: { result: BootResult; leftOpen: string |
   const { settings, updateSettings } = settingsStore;
   const registry = useUnsavedWorkRegistry();
   const closeGuard = useCloseGuard(platform, registry, settingsStore);
+  const closeAsked = useSyncExternalStore(closeGuard.subscribe, () => closeGuard.getState().open);
 
   const openSettings = useCallback(() => setSettingsOpen(true), []);
   const { setUnsavedWork } = registry;
@@ -121,7 +122,9 @@ function AppShell({ result, leftOpen }: { result: BootResult; leftOpen: string |
         {screen.name === 'projects' ? (
           <ProjectsScreen
             onOpen={(project) => openProject(project.dir)}
-            covered={crashedDir !== null || registry.leftover !== null}
+            covered={
+              crashedDir !== null || registry.leftover !== null || settingsOpen || closeAsked
+            }
           />
         ) : (
           <EditorScreen dir={screen.dir} onBack={toProjects} />
