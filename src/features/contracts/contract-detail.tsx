@@ -179,7 +179,7 @@ function ItemView({
         <p className="m-0 text-body">
           <span className="text-caption text-faint">{t(item.label)}: </span>
           {item.mono ? (
-            <Tag>{item.text}</Tag>
+            <Tag wrap={item.wrap}>{item.text}</Tag>
           ) : (
             <span className="whitespace-pre-wrap">{item.text}</span>
           )}
@@ -337,7 +337,12 @@ export function ContractDetail({
       className="flex flex-col gap-4"
     >
       <header className="flex flex-col gap-1">
-        <h2 data-focus="detail" tabIndex={-1} className="text-title text-text outline-none">
+        {/* безымянный gRPC или длинный путь в заголовке переносятся, а не растягивают вид */}
+        <h2
+          data-focus="detail"
+          tabIndex={-1}
+          className="text-title wrap-anywhere text-text outline-none"
+        >
           {title}
         </h2>
         <div className="flex flex-wrap items-center gap-2 text-caption text-muted">

@@ -1,7 +1,7 @@
 // SSD-609 (CT-T7b): пороги времени на одной длинной связи EDGE200 (200 контрактов, у первого 50 полей тела и пример
 // 1000 строк; tests/fixtures/performance/generate-contracts.ts) — NFR-06 (ввод) и NFR-09 (прокрутка), architecture.md
 // §5.1, методика §5.3, требования NFR-06/NFR-09 (requirements.md, таблица НФТ): busy на одно нажатие в поле описания
-// и в поле имени блока из 50 полей — медиана ≤ 16 мс для описания и ≤ 22 мс для имени поля (решение владельца
+// и в полях имени и описания блока из 50 полей — медиана ≤ 16 мс для описания контракта и ≤ 22 мс для ячеек (решение владельца
 // 2026-12-20, лента SSD-446: браузерная раскладка и живая подпись шага, SSD-634/637/640), 95-й процентиль ≤ 50 мс,
 // ни одной задачи > 100 мс за 50 нажатий;
 // прокрутка списка сверху вниз колесом за ≈ 2 с — 0 задач > 50 мс. Калибровка ×4; пороги растягиваются на stretch.
@@ -18,7 +18,7 @@ import {
   verdict,
   type Machine,
 } from './support/nfr';
-import { editor, rows, saved } from '../../fixtures/contracts/two-files';
+import { blockOf, editor, rows, saved } from '../../fixtures/contracts/two-files';
 import { tid } from '../editor/support';
 
 test.use({ locale: 'en-US', actionTimeout: 30_000, navigationTimeout: 30_000 });
@@ -72,6 +72,15 @@ const FIELDS: [string, (page: Page) => Locator, number][] = [
   [
     'имя поля в блоке из 50 полей',
     (page) => editor(page).getByRole('textbox', { name: 'Field', exact: true }).first(),
+    LIMIT.medianField,
+  ],
+  // ячейка той же таблицы, что и имя поля: порог тот же (SSD-816, G-12)
+  [
+    'описание поля в блоке из 50 полей',
+    (page) =>
+      blockOf(editor(page), 'Request body')
+        .getByRole('textbox', { name: 'Description', exact: true })
+        .first(),
     LIMIT.medianField,
   ],
 ];

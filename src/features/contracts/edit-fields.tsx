@@ -599,13 +599,17 @@ const DescriptionCell = memoByValue(function DescriptionCell({
   deferred,
   commands,
 }: CellProps & { description: string; deferred: boolean }) {
+  const text = useFieldText(description, deferred, (next) =>
+    commands.set(cellPath(path, at, 'description'), next),
+  );
   return (
-    <DraftInput
+    <Textarea
       label={commands.t('field.description')}
       hideLabel
-      value={description}
-      deferred={deferred}
-      onCommit={(text) => commands.set(cellPath(path, at, 'description'), text)}
+      autoGrow
+      value={text.value}
+      onChange={(e) => text.onChange(e.target.value)}
+      onBlur={text.onBlur}
     />
   );
 });

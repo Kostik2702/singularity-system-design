@@ -94,7 +94,8 @@ export function StatusLine({
   return (
     <span
       data-testid="contracts-announcement"
-      className={announcement.quiet ? 'sr-only' : undefined}
+      // в объявлении имя контракта: длинное без пробелов переносится, а не растягивает вид
+      className={announcement.quiet ? 'sr-only' : 'min-w-0 wrap-anywhere'}
     >
       {announcement.text}
       {announcement.action === undefined ? null : (

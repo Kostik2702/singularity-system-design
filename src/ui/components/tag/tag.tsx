@@ -5,6 +5,8 @@ export type TagTone = 'neutral' | 'success' | 'danger' | 'accent' | 'warning';
 
 export type TagProps = ComponentProps<'span'> & {
   tone?: TagTone;
+  /** Длинное значение без пробелов (путь, имя сервиса) переносится внутри метки, а не выходит за край. */
+  wrap?: boolean;
 };
 
 const toneClass: Record<TagTone, string> = {
@@ -16,13 +18,17 @@ const toneClass: Record<TagTone, string> = {
 };
 
 /** Короткая моно-метка с тоном: код ответа, метод, роль, тип содержимого. Не интерактивная. */
-export function Tag({ tone = 'neutral', className, ...rest }: TagProps) {
+export function Tag({ tone = 'neutral', wrap = false, className, ...rest }: TagProps) {
   return (
     <span
       {...rest}
       data-tone={tone}
       className={cx(
-        'inline-flex h-4.5 shrink-0 items-center rounded-sm border px-1.5 font-mono text-mono leading-none font-medium whitespace-nowrap',
+        'inline-flex items-center rounded-sm border px-1.5 font-mono text-mono font-medium',
+        // строка переносимой метки 16px: в одну строку она той же высоты 18px, что и обычная
+        wrap
+          ? 'min-h-4.5 max-w-full leading-4 wrap-anywhere'
+          : 'h-4.5 shrink-0 leading-none whitespace-nowrap',
         toneClass[tone],
         className,
       )}

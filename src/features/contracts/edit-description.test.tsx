@@ -1,0 +1,79 @@
+import { cleanup, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { EditorStore } from '../../editor';
+import type { ContractsFile } from '../../model';
+import { edge, http, mount, newStore, node, rowButton } from './test-support';
+
+afterEach(cleanup);
+
+const docOf = (store: EditorStore) => (store.getState().contracts as { doc: ContractsFile }).doc;
+const stored = (store: EditorStore) =>
+  (docOf(store).edges['e1']![0] as unknown as { body: { description?: string }[] }).body.map(
+    (f) => f.description,
+  );
+
+async function openWith(description: string) {
+  const user = userEvent.setup();
+  const store = newStore(
+    [node('a', 'client', 'A'), node('b', 'service', 'B')],
+    [edge('e1', 'http', 'a', 'b')],
+    {
+      e1: [
+        http('c1', {
+          title: 'one',
+          body: [
+            { id: 'p_1', name: 'x', type: 'string', description },
+            { id: 'p_2', name: 'y', type: 'string' },
+          ],
+        }),
+      ],
+    },
+  );
+  mount(store, { kind: 'edge', edgeId: 'e1' });
+  await user.click(rowButton((await screen.findAllByTestId('contract-row'))[0]!));
+  await user.click(await screen.findByRole('button', { name: 'Edit' }));
+  const row = () => screen.getAllByRole('row').slice(1)[0]!;
+  const box = () =>
+    within(row()).getByRole('textbox', { name: 'Description' }) as HTMLTextAreaElement;
+  const name = () => within(row()).getByRole('textbox', { name: 'Field' });
+  return { user, store, box, name };
+}
+
+describe('описание поля в таблице правки: несколько строк (SSD-816)', () => {
+  it('многострочное поле без ручки размера, копия для высоты следует за текстом', async () => {
+    const { user, box } = await openWith('one\r\ntwo');
+    expect(box().tagName).toBe('TEXTAREA');
+    expect(box().className).toContain('resize-none');
+    expect(box().parentElement!.dataset['copy']).toBe('one\ntwo');
+    await user.type(box(), '{Enter}three');
+    expect(box().parentElement!.dataset['copy']).toBe('one\ntwo\nthree');
+  });
+
+  it('Enter начинает новую строку и перенос доходит до модели', async () => {
+    const { user, store, box } = await openWith('one');
+    await user.type(box(), '{Enter}{Enter}two');
+    expect(stored(store)).toEqual(['one\n\ntwo', undefined]);
+  });
+
+  it.each(['one\ntwo', 'one\r\ntwo'])(
+    'описание %j: заход без набора и правка имени оставляют его прежним, дописанное не склеивает строк',
+    async (description) => {
+      const { user, store, box, name } = await openWith(description);
+      await user.click(box());
+      await user.tab();
+      await user.type(name(), '2');
+      expect(stored(store)).toEqual([description, undefined]);
+      await user.type(box(), '!');
+      expect(stored(store)).toEqual(['one\ntwo!', undefined]);
+    },
+  );
+
+  it('Tab из описания уходит на следующий элемент и не пишет табуляцию', async () => {
+    const { user, store, box } = await openWith('one');
+    await user.click(box());
+    await user.tab();
+    expect(document.activeElement).not.toBe(box());
+    expect(stored(store)).toEqual(['one', undefined]);
+  });
+});

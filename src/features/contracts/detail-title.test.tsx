@@ -1,0 +1,32 @@
+import { cleanup, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { Contract } from '../../model';
+import { edge, mount, newStore, node, rowButton } from './test-support';
+
+afterEach(cleanup);
+
+const service = Array.from({ length: 20 }, () => 'abcdefghi').join('.');
+
+describe('длинное имя безымянного gRPC не растягивает вид (SSD-816, AC-8)', () => {
+  it('заголовок и объявление переносят значение без пробелов', async () => {
+    const user = userEvent.setup();
+    const contract = { id: 'c1', form: 'grpc', service, method: 'Login', call: 'unary' };
+    mount(
+      newStore(
+        [node('a', 'client', 'A'), node('b', 'service', 'B')],
+        [edge('e1', 'grpc', 'a', 'b')],
+        { e1: [contract as Contract] },
+      ),
+      { kind: 'edge', edgeId: 'e1' },
+    );
+    await user.click(rowButton((await screen.findAllByTestId('contract-row'))[0]!));
+    // jsdom не считает вёрстку: перенос закреплён классом, ширина проверена в браузере
+    const title = screen.getByRole('heading', { level: 2 });
+    expect(title.textContent).toBe(`${service}.Login`);
+    expect(title.classList.contains('wrap-anywhere')).toBe(true);
+    const said = screen.getByTestId('contracts-announcement');
+    expect(said.textContent).toContain(service);
+    expect(said.classList.contains('wrap-anywhere')).toBe(true);
+  });
+});

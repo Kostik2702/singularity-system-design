@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest';
+import type { Contract } from '../../model';
+import { detailSections } from './detail-model';
+
+const ws = (extra: Record<string, unknown>) =>
+  ({
+    id: 'c1',
+    form: 'websocket',
+    message: { name: 'ping', direction: 'forward' },
+    ...extra,
+  }) as Contract;
+const grpc = (extra: Record<string, unknown>) =>
+  ({ id: 'c1', form: 'grpc', service: '', method: 'Login', ...extra }) as Contract;
+const first = (c: Contract, section: string) =>
+  detailSections(c).find((s) => s.key === section)?.items[0];
+
+describe('путь WebSocket и сервис gRPC в чтении (SSD-816)', () => {
+  it('путь - первая строка раздела «Сообщения»', () => {
+    expect(first(ws({ path: '/ws/chat' }), 'messages')).toEqual({
+      kind: 'text',
+      label: 'form.wsPath',
+      text: '/ws/chat',
+      mono: true,
+      wrap: true,
+    });
+  });
+
+  it.each([undefined, '', '   '])('путь %j не показывается: первым идёт сообщение', (path) => {
+    expect(first(ws({ path }), 'messages')?.kind).toBe('outcome');
+  });
+
+  it('сервис - первая строка «Запроса», раздел есть и с одной этой строкой', () => {
+    expect(detailSections(grpc({ service: 'auth.AuthService' }))).toEqual([
+      {
+        key: 'request',
+        title: 'section.request',
+        items: [
+          {
+            kind: 'text',
+            label: 'form.service',
+            text: 'auth.AuthService',
+            mono: true,
+            wrap: true,
+          },
+        ],
+      },
+    ]);
+  });
+
+  it.each(['', '   '])('сервис %j: строки и пустого раздела нет', (service) => {
+    expect(detailSections(grpc({ service }))).toEqual([]);
+  });
+});

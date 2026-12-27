@@ -37,6 +37,23 @@ describe('Tag', () => {
     expect(tag.getAttribute('tabindex')).toBeNull();
     expect(tag.getAttribute('role')).toBeNull();
   });
+
+  it('wrap: длинное значение переносится внутри метки; без него метка в одну строку', () => {
+    render(
+      <>
+        <Tag wrap>long</Tag>
+        <Tag>short</Tag>
+      </>,
+    );
+    const long = screen.getByText('long').className;
+    expect(long).toContain('wrap-anywhere');
+    expect(long).not.toContain('whitespace-nowrap');
+    expect(long).not.toContain('shrink-0');
+    expect(screen.getByText('long').hasAttribute('wrap')).toBe(false);
+    const short = screen.getByText('short').className;
+    expect(short).toContain('whitespace-nowrap');
+    expect(short).not.toContain('wrap-anywhere');
+  });
 });
 
 // Ожидания - вычисленные коэффициенты WCAG (две цифры) для текста тона на поверхности.

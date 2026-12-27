@@ -80,4 +80,32 @@ describe('Textarea', () => {
     for (const token of focusRing.split(' '))
       expect(el.classList.contains(token), token).toBe(true);
   });
+
+  it('hideLabel оставляет подпись доступным именем, но убирает с экрана', () => {
+    render(<Textarea label="Name" hideLabel />);
+    expect(screen.getByLabelText('Name').tagName).toBe('TEXTAREA');
+    expect(screen.getByText('Name').className).toBe('sr-only');
+  });
+
+  it('autoGrow: копия текста для высоты лежит в атрибуте, переносы приведены к одному виду', () => {
+    const value = 'a\r\nb\rc\n';
+    render(<Textarea label="Name" autoGrow value={value} readOnly />);
+    const field = screen.getByLabelText('Name');
+    expect(field.parentElement!.dataset['copy']).toBe('a\nb\nc\n');
+    expect(field.parentElement!.textContent).toBe(field.textContent);
+    expect(field.className).toContain('resize-none');
+    expect(field.className).not.toContain('resize-y');
+    expect(field.getAttribute('rows')).toBe('1');
+    // jsdom не считает вёрстку: поле вне потока и `contain` (отклик набора) закреплены классами
+    expect(field.classList.contains('absolute')).toBe(true);
+    expect(field.parentElement!.classList.contains('[contain:layout]')).toBe(true);
+  });
+
+  it('без autoGrow ручка размера и три строки на месте, копии нет', () => {
+    render(<Textarea label="Name" />);
+    const field = screen.getByLabelText('Name');
+    expect(field.className).toContain('resize-y');
+    expect(field.getAttribute('rows')).toBe('3');
+    expect(field.parentElement!.hasAttribute('data-copy')).toBe(false);
+  });
 });

@@ -15,7 +15,7 @@ import type { T } from './use-t';
 export type Item =
   | { kind: 'fields'; label: string; fields: readonly ContractField[] }
   | { kind: 'example'; caption: string; text: string }
-  | { kind: 'text'; label: string; text: string; mono?: boolean }
+  | { kind: 'text'; label: string; text: string; mono?: boolean; wrap?: boolean }
   | { kind: 'codes'; rows: readonly { key: string; code: string; description: string }[] }
   | {
       kind: 'outcome';
@@ -44,6 +44,9 @@ const example = (caption: string, text: string | undefined): Item[] =>
   filled(text) ? [{ kind: 'example', caption, text }] : [];
 const text = (label: string, value: string | undefined, mono = false): Item[] =>
   filled(value) ? [{ kind: 'text', label, text: value, mono }] : [];
+/** An address in a tag: it has no spaces to break at, so a long one breaks inside the tag. */
+const address = (label: string, value: string | undefined): Item[] =>
+  filled(value) ? [{ kind: 'text', label, text: value, mono: true, wrap: true }] : [];
 /** An error is marked by `status` in gRPC and by `code` elsewhere; the other key is not read (FR-95). */
 const codes = (c: Of<'grpc' | 'websocket' | 'async' | 'data' | 'generic'>): Item[] => {
   const key = c.form === 'grpc' ? 'status' : 'code';
@@ -103,6 +106,7 @@ const BUILDERS: { [K in ContractFormKey]: (c: Of<K>) => Section[] } = {
   },
   grpc: (c) => [
     ...section('request', 'section.request', [
+      ...address('form.service', c.service),
       ...text('form.message', c.request?.message, true),
       ...fields('block.metadata', c.metadata),
       ...fields('block.fields', c.request?.fields),
@@ -131,6 +135,7 @@ const BUILDERS: { [K in ContractFormKey]: (c: Of<K>) => Section[] } = {
     });
     return [
       ...section('messages', 'section.messages', [
+        ...address('form.wsPath', c.path),
         message('message', c.message),
         ...(c.replies ?? []).map((r) => message(r.id, r, r.when)),
       ]),

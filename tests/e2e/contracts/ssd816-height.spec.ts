@@ -1,0 +1,348 @@
+// SSD-816, высота описания поля: S-3…S-6, сверка невидимой копии с полем, фокус и состояния. Высота сверяется со второй
+// меркой (support/ssd816.ts, fitOf), а не с копией, на которой её держит код.
+import { expect, test, type Page } from '@playwright/test';
+import { box, editor } from '../../fixtures/contracts/two-files';
+import { tid } from '../editor/support';
+import { setTheme } from './support/world';
+import { bodyOf, descriptionAt, expectFits, fieldRow, fitOf, openEdit } from './support/ssd816';
+
+test.use({ locale: 'en-US' });
+
+const lines = (n: number) => Array.from({ length: n }, (_, i) => `line ${i + 1}`).join('\n');
+const LONG = 'several words of text '.repeat(19).slice(0, 400).trimEnd().padEnd(400, 'x');
+const URL200 = `https://example.com/${'a'.repeat(180)}`;
+const WIDE = { width: 1280, height: 800 };
+const noFieldSizing = (page: Page) =>
+  page.addStyleTag({ content: 'textarea { field-sizing: fixed !important }' });
+const columns = (page: Page) =>
+  editor(page)
+    .locator('[data-block="body"] th')
+    .evaluateAll((ths) => ths.map((th) => Math.round(th.getBoundingClientRect().width * 10) / 10));
+const regionOverflow = (page: Page) =>
+  editor(page)
+    .locator('[data-block="body"] [role=region]')
+    .evaluate((el) => el.scrollWidth - el.clientWidth);
+
+for (const [name, text, tall] of [
+  ['пусто', '', 32],
+  ['одна строка', 'one line', 32],
+  ['три строки', lines(3), null],
+  ['двенадцать строк', lines(12), null],
+  ['400 знаков с пробелами', LONG, null],
+  ['адрес в 200 знаков', URL200, null],
+  ['one и пустая строка', 'one\n', null],
+] as const)
+  test(`S-3 ${name}: видно целиком, колонки прежние`, async ({ page }) => {
+    await openEdit(page, bodyOf([text, 'x']), WIDE);
+    const field = descriptionAt(page, 0);
+    await expect(field).toHaveValue(text);
+    const fit = await expectFits(field, name);
+    if (tall !== null) expect(fit.height).toBe(tall);
+    else expect(fit.height).toBeGreaterThan(32 + 10);
+    const wide = await columns(page);
+    expect(await regionOverflow(page)).toBe(0);
+    if (name === 'три строки') {
+      // на две строки текста больше: высота строки из вычисленного стиля поля
+      const line = await field.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight));
+      expect(fit.height - 32).toBeCloseTo(2 * line, 0);
+    }
+    if (name === 'одна строка') {
+      const tops = await fieldRow(page, 0).evaluate((tr) =>
+        Array.from(tr.querySelectorAll('input,textarea'), (el) => {
+          const [r, s] = [el.getBoundingClientRect(), getComputedStyle(el)];
+          const line = parseFloat(s.lineHeight);
+          // первая строка: у однострочного поля текст по центру, у многострочного - от верхнего отступа
+          return el.tagName === 'INPUT'
+            ? r.top + r.height / 2
+            : r.top + parseFloat(s.borderTopWidth) + parseFloat(s.paddingTop) + line / 2;
+        }),
+      );
+      expect(tops).toHaveLength(2);
+      expect(Math.abs(tops[0]! - tops[1]!)).toBeLessThanOrEqual(1);
+    }
+    await field.fill('x');
+    expect((await fitOf(field)).height).toBe(32);
+    expect(await columns(page)).toEqual(wide);
+  });
+
+// Мерка - однострочное поле в той же странице: подписи и шрифты на разных машинах дают разные ширины. На базе e83c4ee
+// (Mac) колонки были 184/120/64/260/96 при 800, 184/104.6/55.4/184/96 при 700, 184/95.1/50/184/96 при 640, поле
+// описания - 240, 164 и 164.
+// Допуск: своя ширина однострочного поля зависит от шрифта машины, а `min-w-41` снят на Mac. Без минимума поле уже
+// на 24 и 84 px, так что 8 px проверку не ослабляют.
+const NEAR = 8;
+for (const width of [800, 700, 640])
+  test(`S-3 узкое окно ${width}: описание не уже однострочного, колонки те же`, async ({
+    page,
+  }) => {
+    await openEdit(page, bodyOf(['x', 'y']), WIDE);
+    await page.setViewportSize({ width, height: 800 });
+    const block = editor(page).locator('[data-block="body"]');
+    const own = await descriptionAt(page, 0).evaluate((el) => el.getBoundingClientRect().width);
+    const now = await columns(page);
+    // каждая ячейка описания получает копию поля имени своей строки (подпись и ввод), шрифт - обычный, как у описания
+    const single = await block.locator('tbody tr').evaluateAll((trs) =>
+      trs
+        .map((tr) => {
+          const copy = tr.querySelector('input')!.parentElement!.cloneNode(true) as HTMLElement;
+          const input = copy.querySelector('input')!;
+          input.classList.remove('font-mono');
+          tr.querySelector('textarea')!.closest('td')!.replaceChildren(copy);
+          return input;
+        })
+        .map((input) => input.getBoundingClientRect().width),
+    );
+    await expect(block.locator('textarea'), 'контроль: описания подменены').toHaveCount(0);
+    expect(single).toHaveLength(2);
+    const before = await columns(page);
+    expect(own, 'ширина описания').toBeGreaterThanOrEqual(single[0]! - NEAR);
+    expect(now).toHaveLength(5);
+    now.forEach((w, i) =>
+      expect(Math.abs(w - before[i]!), `колонка ${i}: ${now} против ${before}`).toBeLessThanOrEqual(
+        NEAR,
+      ),
+    );
+  });
+
+test('S-4 без field-sizing: одна, три и двенадцать строк, дописали и стёрли строку', async ({
+  page,
+}) => {
+  await openEdit(page, bodyOf(['one line', lines(3), lines(12)]), WIDE);
+  await noFieldSizing(page);
+  const heights: number[] = [];
+  for (const i of [0, 1, 2])
+    heights.push((await expectFits(descriptionAt(page, i), `поле ${i}`)).height);
+  expect(heights[0]).toBe(32);
+  expect(heights[2]).toBeGreaterThan(heights[1]!);
+  const middle = descriptionAt(page, 1);
+  await middle.click();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  const grown = await expectFits(middle, 'пустая новая строка');
+  expect(grown.height).toBeGreaterThan(heights[1]! + 10);
+  await page.keyboard.type('more');
+  expect((await expectFits(middle, 'дописали')).height).toBe(grown.height);
+  for (let i = 0; i < 5; i++) await page.keyboard.press('Backspace');
+  expect((await expectFits(middle, 'стёрли')).height).toBe(heights[1]);
+});
+
+test.describe('S-5 текст сменился не набором', () => {
+  test('отмена вернула одну строку, возврат - три', async ({ page }) => {
+    await openEdit(page, bodyOf(['one']), WIDE);
+    const field = descriptionAt(page, 0);
+    await field.click();
+    await page.keyboard.press('End');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('two');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('three');
+    const tall = (await expectFits(field, 'три строки')).height;
+    while ((await field.inputValue()) !== 'one') await tid(page, 'btn-undo').click();
+    expect((await expectFits(field, 'после отмены')).height).toBe(32);
+    while (await tid(page, 'btn-redo').isEnabled()) await tid(page, 'btn-redo').click();
+    await expect(field).toHaveValue('one\ntwo\nthree');
+    expect((await expectFits(field, 'после возврата')).height).toBe(tall);
+  });
+
+  test('окно сузили вдвое и вернули', async ({ page }) => {
+    await openEdit(page, bodyOf([LONG, 'x']), { width: 1440, height: 800 });
+    const field = descriptionAt(page, 0);
+    const wide = (await expectFits(field, '1440')).height;
+    await page.setViewportSize({ width: 720, height: 800 });
+    expect((await expectFits(field, '720')).height).toBeGreaterThan(wide + 10);
+    await page.setViewportSize({ width: 1440, height: 800 });
+    expect((await expectFits(field, 'снова 1440')).height).toBe(wide);
+  });
+
+  test('поле в три строки переставили вниз', async ({ page }) => {
+    await openEdit(page, bodyOf([lines(3), 'x']), WIDE);
+    await fieldRow(page, 0).getByRole('button', { name: 'Move down' }).click();
+    await expect(descriptionAt(page, 0)).toHaveValue('x');
+    expect((await expectFits(descriptionAt(page, 0), 'первое')).height).toBe(32);
+    expect((await expectFits(descriptionAt(page, 1), 'второе')).height).toBeGreaterThan(50);
+  });
+
+  test('поле в три строки удалили, на его месте одна строка', async ({ page }) => {
+    await openEdit(page, bodyOf([lines(3), 'x']), WIDE);
+    await page.getByRole('button', { name: 'Delete field f1' }).click();
+    await expect(descriptionAt(page, 0)).toHaveValue('x');
+    expect((await expectFits(descriptionAt(page, 0), 'первое')).height).toBe(32);
+  });
+});
+
+test('S-6 набор в последнем из 50 полей не дёргает экран', async ({ page }) => {
+  await openEdit(page, bodyOf(Array.from({ length: 50 }, () => 'text')), WIDE);
+  const field = descriptionAt(page, 49);
+  await field.click();
+  await page.keyboard.press('End');
+  // вид прокручен до конца и устоялся: вход в правку и щелчок сами двигают его ещё сотни мс
+  let still = 0;
+  await expect
+    .poll(
+      async () => {
+        const moved = await editor(page).evaluate((el) => {
+          let p = el.parentElement!;
+          while (!/auto|scroll/.test(getComputedStyle(p).overflowY)) p = p.parentElement!;
+          const was = p.scrollTop;
+          p.scrollTop = p.scrollHeight;
+          return Math.abs(p.scrollTop - was);
+        });
+        return (still = moved < 1 ? still + 1 : 0);
+      },
+      { intervals: [150] },
+    )
+    .toBeGreaterThan(5);
+  const place = () =>
+    field.evaluate((el) => {
+      const at = [Math.round(el.getBoundingClientRect().top)];
+      for (let p = el.parentElement; p; p = p.parentElement)
+        if (p.scrollHeight > p.clientHeight) at.push(Math.round(p.scrollTop));
+      return at;
+    });
+  const before = await place();
+  expect(before[1], 'контроль: вид прокручен').toBeGreaterThan(1000);
+  for (const key of 'abcdefghij') {
+    await page.keyboard.type(key);
+    await expect.poll(() => field.inputValue()).toMatch(new RegExp(`${key}$`));
+    const now = await place();
+    expect(now).toHaveLength(before.length);
+    now.forEach((v, i) =>
+      expect(Math.abs(v - before[i]!), `${key}: ${now} против ${before}`).toBeLessThanOrEqual(1),
+    );
+  }
+  // отложенная прокрутка (запаздывает на сотни мс): место держится и после набора
+  let calm = 0;
+  await expect
+    .poll(
+      async () => {
+        const now = await place();
+        now.forEach((v, i) => expect(Math.abs(v - before[i]!), `${now}`).toBeLessThanOrEqual(1));
+        return ++calm;
+      },
+      { intervals: [150] },
+    )
+    .toBeGreaterThan(5);
+});
+
+// Тексты, на которых копия (псевдоэлемент) и поле могли бы переноситься по-разному.
+const HARD: [string, string][] = [
+  ['хвостовые переносы', 'one\n\n\n'],
+  ['перенос в начале', '\none'],
+  ['табуляции', `a\tb\t\tc\t${'word\t'.repeat(30)}`],
+  ['пробелы на краю строки', `${'word '.repeat(30)}${' '.repeat(120)}`],
+  ['длинное слово', 'W'.repeat(300)],
+  ['кириллица', 'Широкая электрификация южных губерний '.repeat(8)],
+  ['слово кириллицей без пробелов', 'Щ'.repeat(150)],
+  ['иероглифы', '漢字仮名交じり文'.repeat(20)],
+  ['эмодзи и склейки', '👩‍👩‍👧‍👦🇺🇦é́ '.repeat(25)],
+  ['неразрывные пробелы', 'слово\u00a0слово\u00a0'.repeat(20)],
+  ['мягкие переносы и дефисы', 'пере\u00adнос-слова/путь?a=b&c '.repeat(12)],
+  ['нулевая ширина', 'abc\u200bdef\u2060ghi'.repeat(30)],
+  ['разделители строк Юникода', 'one\u2028two\u2029three\u0085four'],
+  ['одиночный \\r и \\r\\n', 'one\rtwo\r\nthree'],
+  ['справа налево', 'שלום עולם '.repeat(30)],
+  ['кавычки и косые', "\"\\a \\'attr(x)\\' ".repeat(20)],
+];
+
+async function sweep(page: Page, widths: number[], height = 900) {
+  await openEdit(page, bodyOf(HARD.map(([, text]) => text)), { width: widths[0]!, height });
+  const bad: string[] = [];
+  for (const width of widths) {
+    await page.setViewportSize({ width, height });
+    for (const [i, [name]] of HARD.entries()) {
+      const f = await fitOf(descriptionAt(page, i));
+      if (f.hiddenY > 0 || f.hiddenX > 0 || f.scrolled !== 0 || Math.abs(f.height - f.need) > 1)
+        bad.push(`${width} ${name}: ${JSON.stringify(f)}`);
+    }
+  }
+  expect(bad).toEqual([]);
+}
+
+test('копия и поле переносят трудные тексты одинаково, ширина окна 640-1440', async ({ page }) => {
+  test.setTimeout(120_000);
+  await sweep(page, [640, 701, 777, 853, 960, 1024, 1111, 1280, 1337, 1440]);
+});
+for (const [zoom, scale] of [
+  ['90', 0.9],
+  ['150', 1.5],
+] as const)
+  test.describe(`масштаб ${zoom} %`, () => {
+    test.use({ deviceScaleFactor: scale });
+    test('копия и поле переносят одинаково', async ({ page }) => {
+      test.setTimeout(120_000);
+      const css = (px: number) => Math.round(px / scale);
+      await sweep(page, [css(1024), css(1280), css(1440)], css(900));
+    });
+  });
+
+test('набор по одному знаку через край строки: на каждом нажатии видно всё', async ({ page }) => {
+  await openEdit(page, bodyOf(['one']), { width: 1024, height: 800 });
+  const field = descriptionAt(page, 0);
+  await field.click();
+  await page.keyboard.press('End');
+  const seen = new Set<number>();
+  for (const key of `${' wide words and more words'.repeat(4)} ${'x'.repeat(20)}`) {
+    await page.keyboard.type(key);
+    seen.add((await expectFits(field, `после «${key}»`)).height);
+  }
+  expect(seen.size, 'контроль: строка переносилась').toBeGreaterThan(1);
+});
+
+for (const theme of ['light', 'dark'] as const)
+  test(`рамка, наведение и фокус как у имени поля, тема ${theme}`, async ({ page }, info) => {
+    await openEdit(page, bodyOf([lines(3), 'x']), WIDE);
+    await page.getByRole('button', { name: 'Back to list' }).click();
+    await page.getByRole('button', { name: 'Back to schema' }).click();
+    await setTheme(page, theme);
+    await tid(page, 'contracts-entry').click();
+    await tid(page, 'contract-row').first().locator('[data-row-key]').click();
+    await page.getByRole('button', { name: 'Edit', exact: true }).click();
+    const field = descriptionAt(page, 0);
+    const name = box(fieldRow(page, 0), 'Field');
+    const look = (el: typeof field) =>
+      el.evaluate((node) => {
+        const s = getComputedStyle(node);
+        return {
+          border: `${s.borderTopWidth} ${s.borderTopStyle} ${s.borderTopColor} ${s.borderTopLeftRadius}`,
+          outline: `${s.outlineStyle} ${s.outlineWidth} ${s.outlineColor} ${s.outlineOffset}`,
+          back: s.backgroundColor,
+          color: s.color,
+          opacity: s.opacity,
+          cursor: s.cursor,
+        };
+      });
+    const block = editor(page).locator('[data-block="body"]');
+    const shot = (state: string) => block.screenshot({ path: info.outputPath(`${state}.png`) });
+    const calm = await look(field);
+    expect(calm).toEqual(await look(name));
+    await name.hover();
+    const hoverName = await look(name);
+    await field.hover();
+    expect(await look(field)).toEqual(hoverName);
+    expect(hoverName.border).not.toBe(calm.border); // контроль: наведение меняет рамку
+    await shot('hover');
+    await page.mouse.move(2, 2);
+    await name.focus();
+    const focusName = await look(name);
+    await field.focus();
+    expect(await look(field)).toEqual(focusName);
+    expect(focusName.outline).not.toBe(calm.outline);
+    await shot('focus');
+    // рамка фокуса (2px и отступ 1px) не обрезана ни одним предком
+    const cut = await field.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      for (let p = el.parentElement; p; p = p.parentElement) {
+        const s = getComputedStyle(p);
+        if (s.overflowX === 'visible' && !/paint|strict|content/.test(s.contain)) continue;
+        const b = p.getBoundingClientRect();
+        if (r.left - 3 < b.left || r.right + 3 > b.right || r.top - 3 < b.top) return p.className;
+      }
+      return null;
+    });
+    expect(cut).toBeNull();
+    for (const el of [field, name])
+      await el.evaluate((node) => ((node as HTMLInputElement).disabled = true));
+    expect(await look(field)).toEqual(await look(name));
+    await shot('disabled');
+  });
