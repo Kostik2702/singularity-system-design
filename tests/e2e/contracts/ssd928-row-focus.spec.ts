@@ -1,0 +1,315 @@
+/// <reference lib="dom" />
+// SSD-928 (тестер): рамка фокуса строки списка контрактов видна со всех четырёх сторон. Сценарии S-1, S-2, S-3 (строка
+// под нажатой кнопкой мыши), S-4. Рамка ищется по точкам снимка: класс в `className` есть и тогда, когда он проигрывает
+// другому, а рамка срезана. Ожидания: 2 px и просвет 1 px из FR-1 и S-4; места - от краёв самого элемента на странице,
+// поэтому шрифт системы на них не влияет.
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { tid } from '../editor/support';
+import { clickEdge, enterContracts, http, openWorld, setTheme, type World } from './support/world';
+
+const SCALE = 4;
+test.use({ locale: 'en-US', deviceScaleFactor: SCALE });
+
+const message = (id: string) => ({
+  id,
+  form: 'async',
+  name: 'Made',
+  channel: 'made',
+  direction: 'forward',
+});
+const WORLD: World = {
+  nodes: [
+    { id: 'a', type: 'client', name: 'Web', x: 60, y: 60 },
+    { id: 'b', type: 'service', name: 'Auth', x: 460, y: 60 },
+    { id: 'o', type: 'service', name: 'Order', x: 60, y: 360 },
+    { id: 'q', type: 'queue', name: 'Orders', x: 380, y: 360 },
+    { id: 'n', type: 'service', name: 'Bill', x: 700, y: 360 },
+  ],
+  edges: [
+    { id: 'eh', type: 'http', from: 'a', to: 'b' },
+    { id: 'e1', type: 'async', from: 'o', to: 'q' },
+    { id: 'e2', type: 'async', from: 'q', to: 'n' },
+  ],
+  contracts: {
+    eh: Array.from({ length: 12 }, (_, i) =>
+      http(`c${i}`, {
+        method: 'POST',
+        title: `Call ${i}`,
+        path: `/p${i}`,
+        responses: [
+          { id: 'r1', status: 200, description: 'ok' },
+          { id: 'r2', status: 401, description: 'no' },
+        ],
+      }),
+    ),
+    e1: [message('m1')],
+    e2: [message('m2')],
+  },
+};
+
+type Theme = 'dark' | 'light';
+const rows = (page: Page): Locator => page.locator('[data-row-key]');
+
+async function openSheet(page: Page, theme: Theme, forced = false): Promise<void> {
+  await openWorld(page, WORLD, { viewport: { width: 1440, height: 900 } });
+  await setTheme(page, theme);
+  if (forced) await page.emulateMedia({ forcedColors: 'active', colorScheme: theme });
+}
+async function openList(page: Page, theme: Theme, forced = false): Promise<void> {
+  await openSheet(page, theme, forced);
+  await clickEdge(page, 'eh');
+  await enterContracts(page);
+  await expect(rows(page)).toHaveCount(12);
+}
+
+/** Нажимает `key`, пока фокус не встанет на `target`: фокус приходит с клавиатуры, как у пользователя. */
+async function tabTo(page: Page, target: Locator, key: 'Tab' | 'Shift+Tab' = 'Tab') {
+  for (let i = 0; i < 120; i++) {
+    await page.keyboard.press(key);
+    if (await target.evaluate((el) => el === document.activeElement)) return;
+  }
+  throw new Error(`${key}: фокус не дошёл до элемента`);
+}
+
+/** Место элемента, когда оно перестало меняться (невиденные строки получают высоту при прокрутке). */
+async function settled(el: Locator) {
+  return el.evaluate(async (e) => {
+    let last = '';
+    for (let i = 0, still = 0; i < 300 && still < 5; i++) {
+      await new Promise((done) => requestAnimationFrame(done));
+      const now = JSON.stringify(e.getBoundingClientRect());
+      still = now === last ? still + 1 : 0;
+      last = now;
+    }
+    const { x, y, width, height } = e.getBoundingClientRect();
+    return { x, y, width, height, radius: parseFloat(getComputedStyle(e).borderTopLeftRadius) };
+  });
+}
+
+/** Цвет `css` на этой странице: `rgb(...)`; системные цвета берутся как есть, без подмены режимом. */
+const colorOf = (page: Page, css: string): Promise<string> =>
+  page.evaluate((css) => {
+    const i = document.createElement('i');
+    i.style.cssText = `forced-color-adjust:none;background-color:${css}`;
+    document.body.append(i);
+    const got = getComputedStyle(i).backgroundColor;
+    i.remove();
+    return got;
+  }, css);
+
+interface Side {
+  /** Цвет посередине линии рамки, если он один на всей стороне. */
+  color: string;
+  /** Доля точек стороны, где линия идёт на всю толщину 2 px этим цветом. */
+  solid: number;
+  /** Доля точек стороны, где линия не толще: сразу за обоими её краями другой цвет. */
+  thin: number;
+  /** Самый частый цвет на 3 px внутри от края элемента. */
+  inside: string;
+}
+
+/**
+ * Четыре стороны рамки 2 px, наружный край которой отстоит от края элемента на `at` px внутрь (снаружи - минус).
+ * Скруглённые углы не в счёт; у каждого края линии пропускается одна точка снимка: она бывает сглаженной.
+ */
+async function ring(page: Page, el: Locator, at: number): Promise<Side[]> {
+  const box = await settled(el);
+  const view = page.viewportSize()!;
+  const x0 = Math.max(0, Math.floor(box.x) - 5);
+  const y0 = Math.max(0, Math.floor(box.y) - 5);
+  const clip = {
+    x: x0,
+    y: y0,
+    width: Math.min(view.width, Math.ceil(box.x + box.width) + 5) - x0,
+    height: Math.min(view.height, Math.ceil(box.y + box.height) + 5) - y0,
+  };
+  const png = await page.screenshot({ clip, animations: 'disabled' });
+  return page.evaluate(
+    async ([base64, box, clip, at, scale]) => {
+      const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+      const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+      const canvas = new OffscreenCanvas(image.width, image.height);
+      const context = canvas.getContext('2d')!;
+      context.drawImage(image, 0, 0);
+      const { data, width, height } = context.getImageData(0, 0, image.width, image.height);
+      const left = box.x - clip.x;
+      const top = box.y - clip.y;
+      const point = (x: number, y: number): string => {
+        const [i, j] = [Math.floor(x * scale), Math.floor(y * scale)];
+        if (i < 0 || j < 0 || i >= width || j >= height) return 'за краем снимка';
+        const k = (j * width + i) * 4;
+        return `rgb(${data[k]}, ${data[k + 1]}, ${data[k + 2]})`;
+      };
+      const common = (all: string[]): string => {
+        const count = new Map<string, number>();
+        for (const one of all) count.set(one, (count.get(one) ?? 0) + 1);
+        return [...count].sort((a, b) => b[1] - a[1])[0]![0];
+      };
+      const px = 1 / scale;
+      const inset = box.radius + 4;
+      /** `d` - расстояние от края внутрь, `t` - вдоль стороны. */
+      const sides: [number, (t: number, d: number) => string][] = [
+        [box.width, (t, d) => point(left + t, top + d)],
+        [box.height, (t, d) => point(left + box.width - d, top + t)],
+        [box.width, (t, d) => point(left + t, top + box.height - d)],
+        [box.height, (t, d) => point(left + d, top + t)],
+      ];
+      return sides.map(([length, look]) => {
+        const along: number[] = [];
+        for (let t = inset; t < length - inset; t += px) along.push(t);
+        const color = common(along.map((t) => look(t, at + 1)));
+        const across: number[] = [];
+        for (let d = at + 1.5 * px; d < at + 2 - px; d += px) across.push(d);
+        const part = (ok: (t: number) => boolean) => along.filter(ok).length / along.length;
+        // браузер рисует край на целом пикселе, а место элемента бывает дробным: сдвиг до половины пикселя
+        const shifted = [0, 1, -1, 2, -2].map((n) => {
+          const by = n * px;
+          const beyond = [at - 1.5 * px + by, at + 2 + 1.5 * px + by];
+          return {
+            color,
+            solid: part((t) => across.every((d) => look(t, d + by) === color)),
+            thin: part((t) => beyond.every((d) => look(t, d) !== color)),
+            inside: common(along.map((t) => look(t, 3))),
+          };
+        });
+        return shifted.sort((a, b) => b.solid + b.thin - a.solid - a.thin)[0]!;
+      });
+    },
+    [png.toString('base64'), box, clip, at, SCALE] as const,
+  );
+}
+
+/** Рамка 2 px одного цвета `color` со всех сторон; `at` как в `ring`. */
+async function expectRing(page: Page, el: Locator, name: string, color: string, at = 0) {
+  const got = await ring(page, el, at);
+  expect(
+    got.map(({ color, solid, thin }) => ({ color, solid, thin })),
+    `${name}: сверху, справа, снизу, слева`,
+  ).toEqual(Array.from({ length: 4 }, () => ({ color, solid: 1, thin: 1 })));
+  for (const side of got) expect(side.inside, `${name}: фон у рамки`).not.toBe(color);
+  return got;
+}
+const accent = (page: Page) => colorOf(page, 'var(--color-accent)');
+
+for (const theme of ['dark', 'light'] as const) {
+  test(`S-1, S-2 рамка строки со всех сторон, ${theme}`, async ({ page }) => {
+    await openList(page, theme);
+    const color = await accent(page);
+    if (theme === 'dark') {
+      await tabTo(page, rows(page).first());
+      await expectRing(page, rows(page).first(), 'первая', color);
+    }
+    const middle = rows(page).nth(5);
+    await tabTo(page, middle);
+    const [rest] = await expectRing(page, middle, 'средняя', color);
+    await middle.hover({ position: { x: 60, y: 20 } });
+    const [hovered] = await expectRing(page, middle, 'средняя под указателем', color);
+    // контроль: указатель и правда меняет фон строки
+    expect(hovered!.inside).not.toBe(rest!.inside);
+    if (theme === 'dark') {
+      await page.mouse.move(0, 0);
+      await tabTo(page, rows(page).last());
+      await expectRing(page, rows(page).last(), 'последняя', color);
+    }
+  });
+
+  test(`S-1 рамка строки в forced-colors, палитра ${theme}`, async ({ page }) => {
+    await openList(page, theme, true);
+    const middle = rows(page).nth(5);
+    await tabTo(page, middle);
+    const [top] = await ring(page, middle, 0);
+    // режим действует в самом снимке: фон строки и цвет рамки системные
+    const system = await Promise.all(['Canvas', 'ButtonFace'].map((name) => colorOf(page, name)));
+    expect(system).toContain(top!.inside);
+    expect(top!.color, 'цвет рамки задаёт система, а не тема').not.toBe(await accent(page));
+    await expectRing(page, middle, 'средняя', top!.color);
+  });
+}
+
+test('S-2 рамка строки после возврата из контракта клавишей Esc', async ({ page }) => {
+  await openList(page, 'dark');
+  await tabTo(page, rows(page).nth(5));
+  await page.keyboard.press('Enter');
+  await expect(tid(page, 'contract-detail')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(rows(page).nth(5)).toBeFocused();
+  await expectRing(page, rows(page).nth(5), 'после Esc', await accent(page));
+});
+
+test('S-2 рамка строки в цепочке через очередь, она только для чтения', async ({ page }) => {
+  await openSheet(page, 'dark');
+  await clickEdge(page, 'e1');
+  await clickEdge(page, 'e2', 'Shift');
+  await enterContracts(page);
+  await expect(rows(page).first()).toBeVisible();
+  await expect(tid(page, 'row-actions')).toHaveCount(0);
+  await tabTo(page, rows(page).first());
+  await expectRing(page, rows(page).first(), 'цепочка', await accent(page));
+});
+
+test('S-2 ход назад Shift+Tab по прокрученному списку: рамка каждой строки видна', async ({
+  page,
+}) => {
+  test.slow();
+  await openList(page, 'dark');
+  const color = await accent(page);
+  await tabTo(page, rows(page).last());
+  const scrolled = () =>
+    page.locator('[data-actions]').evaluate((el) => {
+      let area = el.parentElement!;
+      while (!/auto|scroll/.test(getComputedStyle(area).overflowY)) area = area.parentElement!;
+      return area.scrollTop;
+    });
+  const end = await scrolled();
+  expect(end).toBeGreaterThan(100);
+  for (let i = 10; i >= 0; i--) {
+    await tabTo(page, rows(page).nth(i), 'Shift+Tab');
+    await expectRing(page, rows(page).nth(i), `вверх, строка ${i}`, color);
+  }
+  expect(await scrolled()).toBeLessThan(end);
+});
+
+test('S-3 у строки, на которой держат кнопку мыши, рамки нет', async ({ page }) => {
+  await openList(page, 'dark');
+  const color = await accent(page);
+  const row = rows(page).nth(2);
+  await row.hover({ position: { x: 60, y: 20 } });
+  await page.mouse.down();
+  await expect(row).toBeFocused();
+  for (const side of await ring(page, row, 0)) {
+    // сплошной фон от края внутрь, цвета фокуса нет
+    expect(side.color).toBe(side.inside);
+    expect(side.color).not.toBe(color);
+    expect(side.solid).toBe(1);
+  }
+  // контроль: с клавиатуры та же выборка находит рамку на той же строке
+  await page.mouse.move(0, 0);
+  await page.mouse.up();
+  await tabTo(page, rows(page).nth(3));
+  await tabTo(page, row, 'Shift+Tab');
+  await expectRing(page, row, 'та же строка с клавиатуры', color);
+});
+
+test('S-4 рамка кнопок строки, списка схем и связи узла снаружи, просвет 1 px', async ({
+  page,
+}) => {
+  await openSheet(page, 'dark');
+  const color = await accent(page);
+  await tid(page, 'canvas-node').first().click();
+  const edge = tid(page, 'inspector-edge-row').first();
+  await tabTo(page, edge);
+  await expectRing(page, edge, 'связь узла', color, -3);
+  const schema = page.locator('button[aria-current="true"]').first();
+  await tabTo(page, schema, 'Shift+Tab');
+  await expectRing(page, schema, 'строка списка схем', color, -3);
+
+  await clickEdge(page, 'eh');
+  await enterContracts(page);
+  const item = tid(page, 'contract-row').nth(5);
+  const buttons = item.getByTestId('row-actions').getByRole('button');
+  await tabTo(page, buttons.first());
+  await expectRing(page, buttons.first(), 'первая кнопка строки', color, -3);
+  await tabTo(page, buttons.last());
+  await expectRing(page, buttons.last(), 'последняя кнопка строки', color, -3);
+  expect(await item.evaluate((li) => getComputedStyle(li).contentVisibility)).toBe('auto');
+});

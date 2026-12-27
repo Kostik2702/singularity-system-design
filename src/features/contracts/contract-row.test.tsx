@@ -295,3 +295,12 @@ describe('подсказка подписи стрелки (FR-17, SSD-873)', ()
     expect(titlesOf(button)).toEqual([null]);
   });
 });
+
+describe('рамка фокуса строки (SSD-928)', () => {
+  it('рисуется внутри строки: content-visibility срезает всё за её краем; простой класс отступа проигрывает focusRing', async () => {
+    const button = await buttonOf(HTTP_TITLED);
+    expect(button.classList).toContain('focus-visible:-outline-offset-2');
+    expect(button.classList).not.toContain('-outline-offset-2');
+    expect(button.closest('li')?.style.contentVisibility).toBe('auto');
+  });
+});

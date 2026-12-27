@@ -145,6 +145,8 @@ export function ContractRow({
     >
       <ListItem
         size="auto"
+        // the ring goes inside: content-visibility on the li clips anything outside the row
+        className="focus-visible:-outline-offset-2"
         data-row-key={row.key}
         aria-label={rowAccessibleName(row, edge, t)}
         onClick={onOpen}
