@@ -1,0 +1,560 @@
+// SSD-796 (tester): what the person sees when project.json had several entries of one schema file: the list of projects,
+// the yellow bar, its close button and the focus after it. The application itself over a storage in memory. The texts are
+// those the owner approved on 25.12 (SSD-836, T-1), typed by hand; the scenarios are those of the ticket.
+import { act, cleanup, configure, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { App } from '../../../src/app/App';
+import type { Platform } from '../../../src/app/platform';
+import { stubSheetDom } from '../../../src/canvas/fixtures-dom';
+import type { EditorCommand, EditorProvider, EditorStore } from '../../../src/editor';
+import {
+  SETTINGS_DIR,
+  SETTINGS_PATH,
+  makePlatform,
+} from '../../../src/features/app-context/test-support';
+import { DEFAULT_SETTINGS, saveSettings } from '../../../src/storage/settings';
+import {
+  SHARED,
+  X,
+  Y,
+  Z,
+  broken,
+  bytesAt,
+  copies,
+  entryOf,
+  ids,
+  latin,
+  put,
+  putBytes,
+  putContracts,
+  seed,
+  setEntries,
+  sheet,
+} from '../../storage/shared-file/support';
+import type { Shop } from '../../storage/shared-file/support';
+import { Tap, contractsOf, text } from '../../storage/stale-project/support';
+import type { Seed, World } from '../../storage/stale-project/support';
+
+configure({ asyncUtilTimeout: 15_000 });
+vi.setConfig({ testTimeout: 60_000 });
+
+const probe: { store: EditorStore | null } = { store: null };
+vi.mock('../../../src/editor', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../../../src/editor')>();
+  return {
+    ...original,
+    EditorProvider: (props: Parameters<typeof EditorProvider>[0]) => {
+      probe.store = props.store;
+      return original.EditorProvider(props);
+    },
+  };
+});
+beforeAll(() => stubSheetDom());
+afterAll(() => void vi.unstubAllGlobals());
+beforeEach(() => {
+  probe.store = null;
+});
+afterEach(cleanup);
+
+type Lang = 'ru' | 'en' | 'uk';
+/** T-1 of SSD-836. */
+const BAR: Record<Lang, (file: string, kept: string, names: string) => string> = {
+  ru: (file, kept, names) =>
+    `В project.json на файл ${file} указывало несколько схем. Оставлена «${kept}»: в файле лежит она. Убрано из списка: ${names}. Файл схемы не изменён; project.json исправится при следующем сохранении.`,
+  en: (file, kept, names) =>
+    `In project.json, several diagrams pointed to the file ${file}. “${kept}” was kept: it is the one in the file. Removed from the list: ${names}. The diagram file was not changed; project.json will be corrected on the next save.`,
+  uk: (file, kept, names) =>
+    `У project.json на файл ${file} вказувало кілька схем. Залишено «${kept}»: у файлі лежить саме вона. Прибрано зі списку: ${names}. Файл схеми не змінено; project.json виправиться під час наступного збереження.`,
+};
+const USUAL = BAR.ru(SHARED, Y.name, X.name);
+const CLOSE: Record<Lang, string> = { ru: 'Закрыть', en: 'Dismiss', uk: 'Закрити' };
+
+interface Stage {
+  w: World;
+  tap: Tap;
+  user: ReturnType<typeof userEvent.setup>;
+}
+/** The application at the list of projects, «Shop» in it. */
+async function start(
+  shop: Shop = {},
+  { language = 'ru', prepare }: { language?: Lang; prepare?: (w: World) => Promise<unknown> } = {},
+): Promise<Stage> {
+  const w = await broken(shop);
+  await w.put('project.json', text({ ...(await w.raw()), name: 'Shop' }));
+  await prepare?.(w);
+  await w.inner.mkdir(SETTINGS_DIR);
+  await saveSettings(w.inner, SETTINGS_PATH, {
+    ...DEFAULT_SETTINGS,
+    autosave: false,
+    language,
+    projectsRoot: w.root,
+  });
+  const tap = new Tap(w.inner);
+  const platform: Platform = {
+    ...makePlatform(tap),
+    onCloseRequested: async () => () => undefined,
+  };
+  render(<App platform={async () => platform} />);
+  await screen.findAllByTestId('project-row');
+  return { w, tap, user: userEvent.setup() };
+}
+const rowOf = (name: string): HTMLElement =>
+  screen.getAllByTestId('project-row').find((row) => row.textContent!.includes(name))!;
+const enter = (user: Stage['user'], name = 'Shop') => user.click(rowOf(name));
+async function open(...args: Parameters<typeof start>): Promise<Stage> {
+  const stage = await start(...args);
+  await enter(stage.user);
+  await screen.findByTestId('title-block');
+  return stage;
+}
+const listed = (): string[] =>
+  screen
+    .queryAllByTestId('schema-item')
+    .map((item) => within(item).getAllByRole('button')[0]!.textContent!);
+const item = (name: string): HTMLElement =>
+  screen.getAllByTestId('schema-item').find((one) => one.textContent!.includes(name))!;
+const pick = async (user: Stage['user'], name: string) => {
+  await user.click(within(item(name)).getAllByRole('button')[0]!);
+  await waitFor(() => expect(item(name).dataset['active']).toBe('true'));
+};
+/** The bars that speak of project.json, wherever they are; not those of the sheet kept hidden under the contracts. */
+const bars = (): string[] =>
+  screen
+    .queryAllByText(/project\.json (исправится|will be corrected|виправиться)/)
+    .map((one) => one.closest('[role]')!)
+    .filter((bar) => bar.closest('[hidden]') === null)
+    .map((bar) => {
+      expect(bar.getAttribute('role')).toBe('status');
+      return bar.textContent!;
+    });
+const closerOf = (part: string, language: Lang = 'ru'): HTMLElement => {
+  const bar = [...document.querySelectorAll<HTMLElement>('[role=status],[role=alert]')].find(
+    (one) => one.textContent!.includes(part),
+  )!;
+  return within(bar).getByRole('button', { name: CLOSE[language] });
+};
+const alerts = (): string[] => screen.queryAllByRole('alert').map((one) => one.textContent!);
+const move = () =>
+  act(() => {
+    expect(
+      probe.store!.getState().dispatch({
+        type: 'moveNodes',
+        moves: [{ id: 'n_1', x: 40, y: 80 }],
+      } as EditorCommand),
+    ).toMatchObject({ ok: true });
+  });
+const state = () => screen.getByTestId('save-status').dataset['state'];
+const save = async (user: Stage['user'], end = 'saved') => {
+  await user.keyboard('{Control>}s{/Control}');
+  await waitFor(() => expect(state()).toBe(end));
+};
+const moved = async (w: World, rel: string): Promise<boolean> =>
+  (JSON.parse(await w.get(rel)) as { layout: { nodes: { n_1: { x: number } } } }).layout.nodes.n_1
+    .x === 40;
+const leave = async (user: Stage['user']) => {
+  await user.click(screen.getByTestId('btn-back'));
+  await screen.findAllByTestId('project-row');
+};
+const reopen = async (user: Stage['user'], name = 'Shop') => {
+  await leave(user);
+  await enter(user, name);
+  await screen.findByTestId('title-block');
+};
+async function contracts(user: Stage['user']) {
+  act(() => probe.store!.getState().select({ nodes: [], edges: ['e_1'] }));
+  await user.click(await screen.findByTestId('contracts-entry'));
+  await screen.findByTestId('contracts-view');
+  await screen.findByRole('button', { name: 'К схеме' });
+}
+/** Another project in the same folder of projects, sound and older. */
+async function sound(w: World): Promise<void> {
+  const dir = w.inner.join(w.root, 'calm');
+  await w.inner.mkdir(w.inner.join(dir, 'schemas'));
+  await w.inner.writeText(w.inner.join(dir, 'schemas', 'c.json'), sheet({ id: 'sch_c' }));
+  await w.inner.writeText(
+    w.inner.join(dir, 'project.json'),
+    text({
+      ...(await w.raw()),
+      id: 'prj_c',
+      name: 'Calm',
+      updatedAt: '2020-01-01T00:00:00.000Z',
+      schemas: [entryOf(seed('sch_c', 'Тихая', 'schemas/c.json'))],
+    }),
+  );
+}
+const [A, B] = [seed('sch_a', 'А1', 'schemas/a.json'), seed('sch_b', 'Б1', 'schemas/a.json')];
+const TWO: Shop = { entries: [Z, X, Y, A, B] };
+const twoOwners = (w: World) => w.put(A.file, sheet(B));
+
+describe('the list of projects', () => {
+  it('S-5 the shared file cannot be read: the text of a project that was not read, and back again', async () => {
+    const { w, tap, user } = await start({}, { prepare: sound });
+    expect(rowOf('Shop').textContent).toContain('2 схемы');
+    // the same folder, read when it is refused
+    cleanup();
+    tap.break('readBytes', SHARED);
+    const before = await w.snap();
+    const platform: Platform = {
+      ...makePlatform(tap),
+      onCloseRequested: async () => () => undefined,
+    };
+    render(<App platform={async () => platform} />);
+    const error = await screen.findByTestId('project-error');
+    expect(error.textContent).toBe('Не удалось прочитать проект. Проверьте доступ к папке.');
+    expect(document.body.textContent).not.toMatch(/поврежд|удалите/i);
+    expect(await w.snap()).toEqual(before);
+    cleanup();
+    tap.mend();
+    render(<App platform={async () => platform} />);
+    await waitFor(() => expect(rowOf('Shop').textContent).toContain('2 схемы'));
+    await enter(user);
+    await screen.findByTestId('title-block');
+    expect(listed()).toEqual([Z.name, Y.name]);
+  });
+
+  it('S-9 a broken project is a common row, first by its date, and opens', async () => {
+    const { user } = await start(TWO, {
+      prepare: async (w) => (await twoOwners(w), await sound(w)),
+    });
+    const rows = screen.getAllByTestId('project-row');
+    expect(rows.map((row) => /Shop|Calm/.exec(row.textContent!)?.[0])).toEqual(['Shop', 'Calm']);
+    expect(rows[0]!.textContent).toContain('3 схемы');
+    expect(rows[0]!.textContent).toContain('2026');
+    expect(rows[0]!.hasAttribute('disabled')).toBe(false);
+    expect(screen.queryByTestId('project-error')).toBeNull();
+    expect(document.body.textContent).not.toMatch(/поврежд/i);
+    await enter(user);
+    await screen.findByTestId('title-block');
+    expect(listed()).toEqual([Z.name, Y.name, B.name]);
+  });
+});
+
+it('S-10 looking, and a save without edits, writes nothing; the bar comes at every opening', async () => {
+  const { w, tap, user } = await start({}, { prepare: (at) => putContracts(at, Y) });
+  await w.put('schemas/.x.json.0123abcd.tmp', 'half');
+  const before = await w.snap();
+  delete before['schemas/.x.json.0123abcd.tmp'];
+  await enter(user);
+  await screen.findByTestId('title-block');
+  expect(bars()).toEqual([USUAL]);
+  await pick(user, Y.name);
+  await contracts(user);
+  await user.click(screen.getByRole('button', { name: 'К схеме' }));
+  await pick(user, Z.name);
+  await user.keyboard('{Control>}s{/Control}');
+  await reopen(user);
+  expect(bars()).toEqual([USUAL]);
+  await leave(user);
+  expect(await w.snap()).toEqual(before);
+  expect(tap.log.filter((c) => /^write/.test(c.op))).toEqual([]);
+  // the control: the same journal sees a write
+  await enter(user);
+  await screen.findByTestId('title-block');
+  move();
+  await save(user);
+  expect(tap.log.filter((c) => /^write/.test(c.op))).not.toEqual([]);
+});
+
+it('S-11 Y is saved: project.json is put right, the bar stays till the project is left and never comes again', async () => {
+  const { w, user } = await open();
+  await pick(user, Y.name);
+  move();
+  await save(user);
+  expect(await ids(w)).toEqual([Z.id, Y.id]);
+  expect(await moved(w, SHARED)).toBe(true);
+  expect(bars()).toEqual([USUAL]);
+  await reopen(user);
+  expect(bars()).toEqual([]);
+  expect(listed()).toEqual([Z.name, Y.name]);
+});
+
+it('S-13 the rename is refused: the common error beside the bar, and the bar at the next opening', async () => {
+  const { w, tap, user } = await open();
+  const before = await w.snap();
+  tap.break('writeText', 'project.json');
+  await user.click(within(item(Z.name)).getByRole('button', { name: 'Переименовать' }));
+  const field = screen.getByRole('textbox', { name: 'Название схемы' });
+  await user.clear(field);
+  await user.type(field, 'Новая{Enter}');
+  await waitFor(() => expect(alerts().join()).toContain('Не удалось переименовать схему.'));
+  expect(bars()).toEqual([USUAL]);
+  expect(await w.snap()).toEqual(before);
+  tap.mend();
+  await user.keyboard('{Escape}');
+  await reopen(user);
+  expect(listed()).toEqual([Z.name, Y.name]);
+  expect(bars()).toEqual([USUAL]);
+});
+
+it.each<[string, Seed, Seed, string[]]>([
+  ['Y is in the file, X in the window', Y, X, [Z.id, Y.id, X.id]],
+  ['X is in the file, Y in the window', X, Y, [X.id, Z.id, Y.id]],
+])('S-16 %s: the edits go to a schema of their own', async (_l, inside, held, left) => {
+  const { w, user } = await open({ entries: held === X ? [X, Z] : [Z, Y], inside: held });
+  expect(bars()).toEqual([]);
+  await pick(user, held.name);
+  await setEntries(w, [X, Z, Y]);
+  await put(w, inside);
+  move();
+  await save(user);
+  expect(await ids(w)).toEqual(left);
+  expect(await w.get(SHARED)).toBe(sheet(inside));
+  expect(await w.fileOf(held.id)).toBe('schemas/x-2.json');
+  expect(await moved(w, 'schemas/x-2.json')).toBe(true);
+  expect(alerts()).toEqual([]);
+  await reopen(user);
+  expect(listed().sort()).toEqual([X.name, Y.name, Z.name].sort());
+  expect(bars()).toEqual([]);
+});
+
+it('S-18 the contracts of Y beside the sheet of X: not shown, then in a copy told once, the bar stays', async () => {
+  const theirs = `\uFEFF${text({ 'x-team': 'платежи', ...contractsOf(Y.id, '/of/other') })}`;
+  const { w, user } = await open(
+    { inside: X },
+    { prepare: (at) => putBytes(at, 'schemas/x.contracts.json', theirs) },
+  );
+  const bar = BAR.ru(SHARED, X.name, Y.name);
+  expect(listed()).toEqual([X.name, Z.name]);
+  await contracts(user);
+  expect(screen.getByTestId('contracts-view').textContent).not.toContain('/of/other');
+  expect(bars()).toEqual([bar]);
+  expect(await bytesAt(w, 'schemas/x.contracts.json')).toBe(latin(theirs));
+  expect(await copies(w)).toEqual([]);
+  const add = (id: string) =>
+    act(() => {
+      probe.store!.getState().dispatch({
+        type: 'addContract',
+        edgeId: 'e_1',
+        contract: { id, form: 'http', method: 'GET', path: `/${id}` },
+      } as EditorCommand);
+    });
+  add('one');
+  await save(user);
+  expect(await copies(w)).toEqual([latin(theirs)]);
+  expect(document.body.textContent).toContain('Он сохранён рядом как');
+  expect(bars()).toEqual([bar]);
+  await user.click(closerOf('Он сохранён рядом как'));
+  add('two');
+  await save(user);
+  expect(await copies(w)).toEqual([latin(theirs)]);
+  expect(document.body.textContent).not.toContain('Он сохранён рядом как');
+  expect(bars()).toEqual([bar]);
+});
+
+describe('the bar', () => {
+  it.each<[Lang, string, string[]]>([
+    ['ru', 'Оплата', ['Заказы']],
+    ['en', '<b>Pay</b> {{file}}', ['Orders', '$t(common.delete)']],
+    ['uk', 'Замовлення', ['Замовлення', 'Замовлення']],
+  ])('S-20 %s: the text letter by letter', async (language, kept, removed) => {
+    const entries = [
+      ...removed.map((name, i) => seed(`sch_r${i}`, name, SHARED)),
+      { ...Y, name: kept },
+      Z,
+    ];
+    await open({ entries }, { language });
+    expect(bars()).toEqual([BAR[language](SHARED, kept, removed.join(', '))]);
+    expect(alerts()).toEqual([]);
+    expect(document.querySelector('b')).toBeNull();
+    expect(closerOf('project.json', language)).toBeTruthy();
+  });
+
+  it.each([
+    ['is there', 1],
+    ['was closed', 0],
+  ])(
+    'S-21 the bar %s: no other action changes that; another project has none',
+    async (_l, count) => {
+      const { w, user } = await start({}, { prepare: sound });
+      await enter(user);
+      await screen.findByTestId('title-block');
+      if (count === 0) await user.click(closerOf('project.json'));
+      const same = () => expect(bars()).toEqual(count === 1 ? [USUAL] : []);
+      same();
+      await pick(user, Y.name);
+      same();
+      await user.click(screen.getByTestId('create-schema'));
+      await user.clear(screen.getByRole('textbox', { name: 'Название схемы' }));
+      await user.type(screen.getByRole('textbox', { name: 'Название схемы' }), 'Ещё{Enter}');
+      await waitFor(() => expect(listed()).toEqual([Z.name, Y.name, 'Ещё']));
+      same();
+      await pick(user, Z.name);
+      await user.click(within(item(Z.name)).getByRole('button', { name: 'Переименовать' }));
+      await user.clear(screen.getByRole('textbox', { name: 'Название схемы' }));
+      await user.type(screen.getByRole('textbox', { name: 'Название схемы' }), 'Новая{Enter}');
+      await waitFor(() => expect(listed()).toEqual(['Новая', Y.name, 'Ещё']));
+      same();
+      move();
+      await save(user);
+      expect(await moved(w, Z.file)).toBe(true);
+      same();
+      await contracts(user);
+      same();
+      await user.click(screen.getByRole('button', { name: 'К схеме' }));
+      await screen.findByTestId('title-block');
+      same();
+      await leave(user);
+      await enter(user, 'Calm');
+      await screen.findByTestId('title-block');
+      expect(bars()).toEqual([]);
+      expect(listed()).toEqual(['Тихая']);
+    },
+  );
+
+  it('S-22 the first schema does not open: the red bar with the reason, the yellow one above it', async () => {
+    const bad = sheet(Y, {
+      edges: [{ id: 'e_1', type: 'http', from: { node: 'n_1' }, to: { node: 'n_404' } }],
+    });
+    const { user } = await start({ entries: [X, Y, Z], inside: bad });
+    await enter(user);
+    await waitFor(() => expect(alerts()).toHaveLength(1));
+    expect(alerts()[0]).toContain(`Не удалось открыть схему «${Y.name}».`);
+    expect(screen.queryByTestId('title-block')).toBeNull();
+    expect(bars()).toEqual([USUAL]);
+    const [yellow, red] = [closerOf('исправится'), closerOf('Не удалось открыть')];
+    expect(yellow.compareDocumentPosition(red)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    await user.click(yellow);
+    expect(bars()).toEqual([]);
+    expect(alerts()).toHaveLength(1);
+  });
+
+  it('S-22 the first schema is still being read', async () => {
+    const { tap, user } = await start({ entries: [Z, X, Y] });
+    let go = () => {};
+    const held = new Promise<void>((resolve) => (go = resolve));
+    tap.before('readText', Z.file, 1, () => held);
+    await enter(user);
+    await waitFor(() => expect(bars()).toEqual([USUAL]));
+    expect(screen.queryByTestId('title-block')).toBeNull();
+    expect(document.body.textContent).toMatch(/Открываем схему/i);
+    await user.click(closerOf('исправится'));
+    expect(bars()).toEqual([]);
+    expect(document.body.textContent).toMatch(/Открываем схему/i);
+    go();
+    await screen.findByTestId('title-block');
+    expect(bars()).toEqual([]);
+  });
+
+  it('S-22 the last schema is deleted: the offer to make the first one, the bar above it', async () => {
+    const { w, user } = await open({ entries: [X, Y] });
+    await user.click(within(item(Y.name)).getByRole('button', { name: 'Удалить схему' }));
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Удалить' }),
+    );
+    await screen.findByTestId('create-first-schema');
+    expect(await ids(w)).toEqual([]);
+    expect(bars()).toEqual([USUAL]);
+    closerOf('исправится').focus();
+    await user.keyboard('{Enter}');
+    expect(bars()).toEqual([]);
+    expect(screen.queryByTestId('create-first-schema')).not.toBeNull();
+    // no row is left: the "+" of the list, as after a deletion
+    expect(document.activeElement).toBe(screen.getByTestId('create-schema'));
+  });
+
+  it('S-23 two files, a message about Note and a failed save: each on its own', async () => {
+    const note = text({
+      ...(JSON.parse(sheet(Z)) as object),
+      nodes: [
+        { id: 'n_1', type: 'client', name: 'A' },
+        { id: 'n_2', type: 'note', name: 'N' },
+      ],
+    });
+    const { tap, user } = await open(TWO, {
+      prepare: async (w) => (await twoOwners(w), await w.put(Z.file, note)),
+    });
+    const [first, second] = [USUAL, BAR.ru(A.file, B.name, A.name)];
+    const NOTE = 'убрана 1 связь, подключённая к узлу Note';
+    tap.break('writeText', 'project.json');
+    move();
+    await save(user, 'error');
+    const order = () =>
+      [...document.querySelectorAll('[role=status],[role=alert]')]
+        .map((one) => one.textContent!)
+        .filter((one) => /исправится|Note|Не удалось сохранить/.test(one))
+        .map((one) =>
+          one === first
+            ? 'x.json'
+            : one === second
+              ? 'a.json'
+              : one.includes(NOTE)
+                ? 'note'
+                : 'save',
+        );
+    expect(order()).toEqual(['x.json', 'a.json', 'note', 'save']);
+    await user.click(closerOf(SHARED));
+    expect(order()).toEqual(['a.json', 'note', 'save']);
+    await user.click(closerOf(NOTE));
+    expect(order()).toEqual(['a.json', 'save']);
+    await user.click(closerOf(A.file));
+    expect(order()).toEqual(['save']);
+  });
+
+  it('S-27 the entry of X comes while the project is open: put right by the save, no bar', async () => {
+    const { w, user } = await open({ entries: [Z, Y] });
+    await setEntries(w, [Z, Y, X]);
+    move();
+    await save(user);
+    expect(await ids(w)).toEqual([Z.id, Y.id]);
+    expect(await moved(w, Z.file)).toBe(true);
+    expect(await w.get(SHARED)).toBe(sheet(Y));
+    expect(bars()).toEqual([]);
+    await reopen(user);
+    expect(listed()).toEqual([Z.name, Y.name]);
+    expect(bars()).toEqual([]);
+  });
+});
+
+describe('S-25 the focus after the close button', () => {
+  const press = async (user: Stage['user'], part = SHARED) => {
+    closerOf(part).focus();
+    await user.keyboard('{Enter}');
+  };
+  const rowButton = (name: string) => within(item(name)).getAllByRole('button')[0]!;
+
+  it('Z is open: its row', async () => {
+    const { user } = await open({ entries: [X, Y, Z] });
+    await pick(user, Z.name);
+    await press(user);
+    expect(bars()).toEqual([]);
+    expect(document.activeElement).toBe(rowButton(Z.name));
+  });
+
+  it('two bars: the row of the open schema, the second bar stays', async () => {
+    const { user } = await open(TWO, { prepare: twoOwners });
+    await press(user, A.file);
+    expect(bars()).toEqual([USUAL]);
+    expect(document.activeElement).toBe(rowButton(Z.name));
+  });
+
+  it('the contracts, the list: «К схеме»; one contract: «К списку»', async () => {
+    const { user } = await open(TWO, {
+      prepare: async (w) => (await twoOwners(w), await putContracts(w, Z)),
+    });
+    await contracts(user);
+    await press(user);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'К схеме' }));
+    await user.click(within(screen.getAllByTestId('contract-row')[0]!).getAllByRole('button')[0]!);
+    const back = await screen.findByRole('button', { name: 'К списку' });
+    await press(user, A.file);
+    expect(bars()).toEqual([]);
+    expect(document.activeElement).toBe(back);
+  });
+
+  it('no schema has opened: the first row', async () => {
+    const { user } = await start({ entries: [X, Y, Z], inside: sheet(Y, { formatVersion: 99 }) });
+    await enter(user);
+    await waitFor(() => expect(alerts()).toHaveLength(1));
+    await press(user);
+    expect(document.activeElement).toBe(rowButton(Y.name));
+  });
+
+  it('the focus elsewhere is not touched', async () => {
+    await open();
+    rowButton(Y.name).focus();
+    act(() => closerOf(SHARED).click());
+    expect(bars()).toEqual([]);
+    expect(document.activeElement).toBe(rowButton(Y.name));
+  });
+});

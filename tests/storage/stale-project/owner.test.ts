@@ -121,8 +121,12 @@ describe.each(KINDS)('[%s]', (kind) => {
 
   it.each<[string, (w: World, one: Window, y: Seed) => Promise<unknown>]>([
     [
-      'has entries of X and Y with one file',
-      (w) => w.edit((all) => [{ id: X.id, file: X.file, name: 'x' }, ...all]),
+      // SSD-796: with a file of X or of Y the entries are put right, see below
+      'has entries of X and Y with one file, and that file is of neither',
+      async (w) => {
+        await w.put(X.file, third);
+        await w.edit((all) => [{ id: X.id, file: X.file, name: 'x' }, ...all]);
+      },
     ],
     ['is not JSON', (w) => w.put('project.json', '<<<<<<< HEAD\n')],
     ['cannot be read', async (_w, one) => one.st.break('readText', 'project.json')],
@@ -135,6 +139,29 @@ describe.each(KINDS)('[%s]', (kind) => {
     const r = await refused(w, 'manifest_unreadable', () => one.save(Y.id, 'edit'));
     expect(r.error).not.toHaveProperty('schemaWritten');
     expect(r.error.path).toBe(w.path('project.json'));
+  });
+
+  it('S-11 project.json has entries of X and Y with one file, the file is of X: Y goes beside (SSD-796)', async () => {
+    const Y: Seed = { id: 'sch_y', name: 'x', file: X.file };
+    const w = await world(kind, [Y, Z]);
+    const one = await w.open();
+    const theirs = text(schemaOf(X.id, 'x', 'work of X'));
+    await w.put(X.file, theirs);
+    await w.edit((all) => [{ id: X.id, file: X.file, name: 'x' }, ...all]);
+    const before = await w.snap();
+    expect(await one.save(Y.id, 'edit')).toMatchObject({ ok: true, lost: true });
+    expect(await w.places()).toEqual([
+      [X.id, X.file],
+      [Z.id, Z.file],
+      [Y.id, 'schemas/x-2.json'],
+    ]);
+    expect(await w.markIn(Y.id)).toBe('edit');
+    expect(await w.get(X.file)).toBe(theirs);
+    const after = await w.snap();
+    expect(without(after, 'project.json', 'schemas/x-2.json')).toEqual(
+      without(before, 'project.json'),
+    );
+    await w.healthy();
   });
 
   it.each<[string, number, number, (one: Window) => Promise<{ ok: boolean }>]>([

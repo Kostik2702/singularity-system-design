@@ -27,7 +27,7 @@ import type { Moved } from './manifest';
 import { cleanName, lowerNames, slugify, uniqueName } from './naming';
 import { attempt, fail, fromFormat, invalidName, ok, readParsed } from './result';
 import { SCHEMAS_DIR, isSchemaPath, locate } from './schema-path';
-import type { ClockOptions, Project, ProjectListing, ProjectResult } from './types';
+import type { ClockOptions, Project, ProjectListing, OpenResult, ProjectResult } from './types';
 import { enqueueWrite, writesInProgress } from './write-queue';
 
 const SCHEMA_EXTENSION = '.json';
@@ -45,10 +45,7 @@ const NEW_SCHEMA_KIND = 'architecture';
  * the project folder) or comes from another computer (a shared or synchronised folder) may lose its temporary file
  * and then fails with an error. Other projects are not waited for.
  */
-export async function openProject(
-  adapter: StorageAdapter,
-  dir: string,
-): Promise<ProjectResult<Project>> {
+export async function openProject(adapter: StorageAdapter, dir: string): Promise<OpenResult> {
   await writesInProgress(adapter, dir);
   const opened = await readProject(adapter, dir);
   if (opened.ok) {

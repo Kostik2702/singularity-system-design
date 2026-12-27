@@ -1746,21 +1746,26 @@ describe('the first write over a remnant asks again whose it is (SSD-778)', () =
     expect(await storage.readText(cPath)).toBe(textOf(docOf(schema.id)));
   });
 
-  it.each([
-    ['its old file, both entries in project.json', 'manifest_unreadable', false],
-    ['its old file, only its entry in project.json', 'contracts_path_conflict', true],
-  ])('the owner is back with %s: refused before the copy (%s)', async (_n, code, alone) => {
+  it('the owner is back with its old file, only its entry in project.json: refused before the copy', async () => {
     const { storage, save } = await withRemnant();
-    const back = { ...GONE, file: 'schemas/orders.json' };
-    await editManifest(storage, (all) => (alone ? [back] : [...all, back]));
+    await editManifest(storage, () => [{ ...GONE, file: 'schemas/orders.json' }]);
     const before = await snapshot(storage);
     expect(await save()).toMatchObject({
       ok: false,
-      error: { code },
+      error: { code: 'contracts_path_conflict' },
       written: false,
       aside: null,
     });
     expect(await snapshot(storage)).toEqual(before);
+  });
+
+  it('the owner is back with its old file, both entries: left out, its contracts copied (SSD-796)', async () => {
+    const { storage, schema, cPath, bytes, save } = await withRemnant();
+    await editManifest(storage, (all) => [...all, { ...GONE, file: 'schemas/orders.json' }]);
+    expect(unwrap(await save()).aside).toBe(COPY);
+    expect(await storage.readBytes(COPY)).toEqual(bytes);
+    expect(await storage.readText(cPath)).toBe(textOf(docOf(schema.id)));
+    expect(await storage.readText(MANIFEST)).not.toContain(GONE.id);
   });
 
   it('the owner is back and the file became one of a newer version: newer_version, no copy', async () => {

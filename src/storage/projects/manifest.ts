@@ -11,12 +11,86 @@ import {
   removeIfOwnedBy,
   schemaFileOwner,
 } from './contracts-sweep';
-import { attempt, fail, ok, readParsed } from './result';
+import { attempt, fail, fromFormat, ok } from './result';
 import { MANIFEST_FILE, isSchemaPath } from './schema-path';
-import type { ClockOptions, Project, ProjectResult } from './types';
+import type {
+  ClockOptions,
+  Project,
+  ProjectError,
+  OpenResult,
+  ProjectResult,
+  SharedFile,
+} from './types';
 
 export function manifestPath(adapter: StorageAdapter, dir: string): string {
   return adapter.join(dir, MANIFEST_FILE);
+}
+
+type Entry = ProjectFile['schemas'][number];
+
+type ManifestRead = ProjectResult<ProjectFile> & Pick<OpenResult, 'shared'>;
+
+/**
+ * Of the entries that name one file, the one whose id lies in that file stays. When that cannot be told for some file
+ * (none there, no id, that of another schema), the answer is `damaged`, the refusal of the format; a file that cannot
+ * be read is its own error. Every file is asked anew, and none outside `schemas/` is read.
+ */
+async function leaveOwners(
+  adapter: StorageAdapter,
+  dir: string,
+  manifest: ProjectFile,
+  damaged: ProjectError,
+): Promise<ManifestRead> {
+  const byFile = new Map<string, Entry[]>();
+  for (const entry of manifest.schemas)
+    byFile.set(entry.file, [...(byFile.get(entry.file) ?? []), entry]);
+  const groups = [...byFile].filter(([, entries]) => entries.length > 1);
+  if (!groups.every(([file]) => isSchemaPath(file))) return fail(damaged);
+
+  const removed = new Set<Entry>();
+  const shared: SharedFile[] = [];
+  for (const [file, entries] of groups) {
+    const first = entries[0]!;
+    const read = await schemaFileOwner(adapter, adapter.join(dir, file), first.id);
+    if (!read.ok) return read;
+    const owner = read.value;
+    const kept =
+      owner.kind === 'own' || owner.kind === 'newer'
+        ? first
+        : owner.kind === 'foreign'
+          ? entries.find((entry) => entry.id === owner.id)
+          : undefined;
+    if (kept === undefined) return fail(damaged);
+    const others = entries.filter((entry) => entry !== kept);
+    for (const entry of others) removed.add(entry);
+    shared.push({ file, kept: kept.name, removed: others.map((entry) => entry.name) });
+  }
+  const schemas = manifest.schemas.filter((entry) => !removed.has(entry));
+  return { ok: true, value: { ...manifest, schemas }, shared };
+}
+
+/**
+ * `project.json`, parsed: the one rule for the read that opens a project and the read before a write of it. Entries
+ * with one file are the one damage it is read with (`leaveOwners`, SSD-796). `id`, that of the project the caller
+ * holds, is compared first: of another project no schema file is read.
+ */
+async function parseManifest(
+  adapter: StorageAdapter,
+  path: string,
+  dir: string,
+  id?: string,
+): Promise<ManifestRead> {
+  const text = await attempt(path, () => adapter.readText(path));
+  if (!text.ok) return text;
+  let parsed = parseProjectFile(text.value);
+  let damaged: ProjectError | undefined;
+  if (!parsed.ok && parsed.errors.every((error) => error.code === 'duplicate_file')) {
+    damaged = fromFormat(parsed, path);
+    parsed = parseProjectFile(text.value, undefined, true);
+  }
+  if (!parsed.ok) return fail(fromFormat(parsed, path));
+  if (id !== undefined && parsed.data.id !== id) return fail({ code: 'project_mismatch', path });
+  return damaged ? leaveOwners(adapter, dir, parsed.data, damaged) : ok(parsed.data);
 }
 
 /**
@@ -34,17 +108,14 @@ export async function readManifestOnDisk(
   id: string,
 ): Promise<ProjectResult<ProjectFile | null>> {
   const path = manifestPath(adapter, dir);
-  const read = await readParsed(adapter, path, parseProjectFile);
-  if (read.ok)
-    return read.value.id === id ? ok(read.value) : fail({ code: 'project_mismatch', path });
+  const read = await parseManifest(adapter, path, dir, id);
+  if (read.ok) return ok(read.value);
   const { code } = read.error;
   if (code === 'not_found') return ok(null);
   if (code === 'corrupt' || code === 'newer_version' || code === 'io')
     return fail({ code: 'manifest_unreadable', reason: code, path });
   return read;
 }
-
-type Entry = ProjectFile['schemas'][number];
 
 /**
  * Told the `file` an operation wrote to when `project.json` by now names another for its entry, or has lost the entry
@@ -315,12 +386,11 @@ export async function repeatIfMoved<R>(
   return { result, first };
 }
 
-export async function readProject(
-  adapter: StorageAdapter,
-  dir: string,
-): Promise<ProjectResult<Project>> {
-  const read = await readParsed(adapter, manifestPath(adapter, dir), parseProjectFile);
-  return read.ok ? ok({ dir, manifest: read.value }) : read;
+export async function readProject(adapter: StorageAdapter, dir: string): Promise<OpenResult> {
+  const read = await parseManifest(adapter, manifestPath(adapter, dir), dir);
+  if (!read.ok) return read;
+  const opened = ok({ dir, manifest: read.value });
+  return read.shared ? { ...opened, shared: read.shared } : opened;
 }
 
 export function touched(project: Project, changes: Partial<ProjectFile>, now: string): ProjectFile {

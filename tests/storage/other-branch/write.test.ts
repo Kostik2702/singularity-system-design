@@ -143,20 +143,39 @@ describe.each(KINDS)('%s', (kind) => {
     expect(await copyNames(s.w)).toEqual([]);
   });
 
-  // the criterion says one file; project.json with two entries of one file is refused as a whole
-  it('S-7 two entries of project.json name one schema file: refused, no copy', async () => {
+  // SSD-796, G-32: the schema file is of M, so its entry stays and the write passes with a copy, as for any other M
+  it('S-7 two entries of project.json name one schema file, that of M: F goes to a copy', async () => {
     const { w, one, base } = await stage(kind);
     await w.edit((all) => [...all, { id: 'sch_t', file: SHEET, name: 'T' }]);
     const before = await w.snap();
-    const answer = await one.contracts(M.id, '/m', base);
-    expect(answer).toMatchObject({
-      ok: false,
-      error: { code: 'manifest_unreadable' },
-      written: false,
-      aside: null,
-    });
-    expect(await w.snap()).toEqual(before);
+    expect(ok(await one.contracts(M.id, '/m', base)).aside).toBe(w.path(COPY));
+    expect(await copies(w)).toEqual([latin(FILE_F)]);
+    await expectMine(w, M.id, '/m');
+    expect((await w.entries()).map((e) => e.id)).toEqual([M.id, O.id]);
+    expect(await bytesAt(w, SHEET)).toBe(before[SHEET]);
   });
+
+  it.each<[string, (w: World) => Promise<unknown>]>([
+    ['of a schema not in the project', (w) => w.put(SHEET, text(schemaOf('sch_q', 'Q')))],
+    ['gone', (w) => w.remove(SHEET)],
+    ['not JSON', (w) => w.put(SHEET, '<<<<')],
+  ])(
+    'S-7 two entries of project.json name one schema file, %s: refused, no copy',
+    async (_l, spoil) => {
+      const { w, one, base } = await stage(kind);
+      await spoil(w);
+      await w.edit((all) => [...all, { id: 'sch_t', file: SHEET, name: 'T' }]);
+      const before = await w.snap();
+      const answer = await one.contracts(M.id, '/m', base);
+      expect(answer).toMatchObject({
+        ok: false,
+        error: { code: 'manifest_unreadable' },
+        written: false,
+        aside: null,
+      });
+      expect(await w.snap()).toEqual(before);
+    },
+  );
 
   it.each<[string, (st: Tap) => void]>([
     ['the write of the copy fails', (st) => st.break('writeBytes', '.bak.json')],

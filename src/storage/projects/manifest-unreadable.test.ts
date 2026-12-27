@@ -83,7 +83,8 @@ const BREAKAGES: Breakage[] = [
     ),
   },
   {
-    name: 'duplicate_file',
+    // no `schemas/d.json`: the entry to keep cannot be told (SSD-796)
+    name: 'duplicate_file with no owner',
     reason: 'corrupt',
     apply: text((good) =>
       withEntries(good, [
@@ -360,6 +361,19 @@ describe('renameSchema and the check before its first write', () => {
     const result = await renameSchema(storage, project, schema.id, 'Orders v2', at(T1));
 
     expect(refusal(result)).toMatchObject({ code: 'corrupt', path });
+  });
+});
+
+describe('two entries of one file, the one to keep inside it (SSD-796)', () => {
+  it('is not unreadable: the write passes and leaves one entry of the file', async () => {
+    const { storage, project, good } = await setup();
+    const file = project.manifest.schemas[0]!.file;
+    await storage.writeText(MANIFEST, withEntries(good, [{ id: 'sch_d2', file, name: 'D2' }]));
+
+    const created = unwrap(await createSchema(storage, project, 'Billing', at(T1)));
+
+    expect(created.project.manifest.schemas.map((e) => e.name)).toEqual(['Orders', 'Billing']);
+    expect(await storage.readText(MANIFEST)).not.toContain('sch_d2');
   });
 });
 

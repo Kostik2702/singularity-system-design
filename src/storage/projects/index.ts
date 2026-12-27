@@ -15,9 +15,11 @@ export { trackProjectWrite } from './write-queue';
 export type {
   ClockOptions,
   ContractsErrorCode,
+  OpenResult,
   Project,
   ProjectError,
   ProjectErrorCode,
   ProjectListing,
   ProjectResult,
+  SharedFile,
 } from './types';

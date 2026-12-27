@@ -3,7 +3,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createEditorStore, EditorProvider } from '../../../editor';
 import { initI18n } from '../../../i18n';
 import { blankSchema } from '../../../model/fixtures';
-import { FrameAlerts } from './frame-alerts';
+import { FrameAlerts, ProjectBars, SharedFilesProvider } from './frame-alerts';
 import type { Notice } from './errors';
 import type { EditorSession, Session } from './use-editor-session';
 
@@ -65,5 +65,64 @@ describe('FrameAlerts', () => {
     const { report } = setup(null, { status: 'error', lastError: new Error('x') });
     expect(screen.getByRole('alert').textContent).toContain('Could not save the diagram.');
     expect(report).not.toHaveBeenCalled();
+  });
+});
+
+describe('the bars of shared schema files (SSD-796)', () => {
+  const text = (file: string, kept: string, names: string) =>
+    `In project.json, several diagrams pointed to the file ${file}. “${kept}” was kept: it is the one in the file. Removed from the list: ${names}. The diagram file was not changed; project.json will be corrected on the next save.`;
+
+  const two = [
+    {
+      file: 'schemas/x.json',
+      kept: '<b>Pay</b> {{file}}',
+      removed: ['Orders', '$t(common.delete)'],
+    },
+    { file: 'schemas/a.json', kept: 'A', removed: ['B', 'B'] },
+  ];
+
+  const renderBars = () =>
+    render(
+      <SharedFilesProvider initial={two}>
+        <ProjectBars />
+        <div data-testid="schema-item" data-active="false">
+          <button type="button">first</button>
+        </div>
+        <div data-testid="schema-item" data-active="true">
+          <button type="button">open</button>
+        </div>
+      </SharedFilesProvider>,
+    );
+
+  const closers = () => screen.getAllByRole('button', { name: 'Dismiss' });
+
+  it('one warning per file, the names as they are written', () => {
+    renderBars();
+    expect(screen.getAllByRole('status').map((bar) => bar.textContent)).toEqual([
+      text('schemas/x.json', '<b>Pay</b> {{file}}', 'Orders, $t(common.delete)'),
+      text('schemas/a.json', 'A', 'B, B'),
+    ]);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('a bar closed with the focus inside hands it to the row of the open schema', () => {
+    renderBars();
+    closers()[0]!.focus();
+    fireEvent.click(closers()[0]!);
+    expect(screen.getAllByRole('status')).toHaveLength(1);
+    expect(screen.getByRole('status').textContent).toContain('schemas/a.json');
+    expect(document.activeElement?.textContent).toBe('open');
+  });
+
+  it('a bar closed with the focus elsewhere leaves it there', () => {
+    renderBars();
+    screen.getByText('first').focus();
+    fireEvent.click(closers()[0]!);
+    expect(document.activeElement?.textContent).toBe('first');
+  });
+
+  it('without the provider there is no bar', () => {
+    render(<ProjectBars />);
+    expect(screen.queryByRole('status')).toBeNull();
   });
 });

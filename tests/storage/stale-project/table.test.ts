@@ -59,7 +59,7 @@ const FILES: Record<Row, Record<string, Arrange>> = {
   },
 };
 
-const COLUMNS = ['entry', 'lost', 'taken', 'absent', 'broken'] as const;
+const COLUMNS = ['entry', 'lost', 'taken', 'absent', 'broken', 'shared'] as const;
 type Column = (typeof COLUMNS)[number];
 const lose = (w: World) => w.edit((all) => all.filter((e) => e.id !== X.id));
 /** What project.json says. */
@@ -74,8 +74,13 @@ const MANIFESTS: Record<Column | 'future', Record<string, Arrange>> = {
   broken: {
     'not JSON': (w) => w.put('project.json', '{oops'),
     'a failed reading': async (_w, one) => one.st.break('readText', 'project.json'),
+  },
+  // SSD-796: put right by the id inside the file; when that is of neither, the same as `broken`
+  shared: {
     'two entries of one file': (w) =>
       w.edit((all) => [...all, { id: Q.id, file: X.file, name: 'q' }]),
+    'two entries of one file, that of X the last': (w) =>
+      w.edit((all) => [{ id: Q.id, file: X.file, name: 'q' }, ...all]),
   },
   future: {
     'a newer format': async (w) =>
@@ -92,24 +97,55 @@ const no = (...codes: string[]): readonly string[] => codes;
 type Table = Record<Row, Record<Column, Outcome>>;
 
 const SAVE: Table = {
-  none: { entry: 'here', lost: 'here', taken: 'free', absent: 'here', broken: 'half' },
-  own: { entry: 'here', lost: 'here', taken: 'free', absent: 'here', broken: 'half' },
+  // a save puts the file there, and with it the owner (SSD-796, G-26)
+  none: {
+    entry: 'here',
+    lost: 'here',
+    taken: 'free',
+    absent: 'here',
+    broken: 'half',
+    shared: 'here',
+  },
+  own: {
+    entry: 'here',
+    lost: 'here',
+    taken: 'free',
+    absent: 'here',
+    broken: 'half',
+    shared: 'here',
+  },
   foreign: {
     entry: no('schema_mismatch'),
     lost: 'free',
     taken: 'free',
     absent: no('schema_mismatch'),
     broken: no('manifest_unreadable'),
+    shared: no('manifest_unreadable'),
   },
-  unknown: { entry: 'here', lost: 'free', taken: 'free', absent: 'here', broken: 'half' },
+  unknown: {
+    entry: 'here',
+    lost: 'free',
+    taken: 'free',
+    absent: 'here',
+    broken: 'half',
+    shared: 'here',
+  },
   newer: {
     entry: no('newer_version'),
     lost: no('newer_version'),
     taken: no('newer_version'),
     absent: no('newer_version'),
     broken: no('newer_version'),
+    shared: no('newer_version'),
   },
-  unread: { entry: no('io'), lost: no('io'), taken: no('io'), absent: no('io'), broken: no('io') },
+  unread: {
+    entry: no('io'),
+    lost: no('io'),
+    taken: no('io'),
+    absent: no('io'),
+    broken: no('io'),
+    shared: no('io'),
+  },
 };
 
 /** The order of FR-14: project.json, the path, the file of the schema, the lost entry without a file. */
@@ -119,6 +155,8 @@ const everywhere = (code: string): Record<Column, Outcome> => ({
   taken: no('contracts_path_conflict'),
   absent: no(code),
   broken: no('manifest_unreadable'),
+  // the owner is asked with project.json: only its own file, newer or not, gets past that
+  shared: no(code === 'newer_version' ? code : 'manifest_unreadable'),
 });
 const passes: Record<Column, Outcome> = {
   entry: 'here',
@@ -126,10 +164,11 @@ const passes: Record<Column, Outcome> = {
   taken: no('contracts_path_conflict'),
   absent: 'here',
   broken: no('manifest_unreadable'),
+  shared: no('manifest_unreadable'),
 };
 const CONTRACTS: Table = {
   none: { ...passes, entry: 'beside', lost: 'beside', absent: 'beside' },
-  own: passes,
+  own: { ...passes, shared: 'here' },
   foreign: everywhere('schema_mismatch'),
   // SSD-798, G-29: no entry comes back to a file that does not say whose it is
   unknown: { ...passes, lost: no('schema_not_found') },
@@ -150,6 +189,7 @@ const RENAME: Table = {
     taken: no('not_found', 'schema_not_found'),
     absent: no('not_found'),
     broken: no('not_found'),
+    shared: no('not_found'),
   },
   own: {
     entry: 'here',
@@ -157,6 +197,7 @@ const RENAME: Table = {
     taken: no('schema_not_found'),
     absent: 'here',
     broken: no('manifest_unreadable'),
+    shared: 'here',
   },
   foreign: {
     entry: no('schema_mismatch'),
@@ -164,6 +205,7 @@ const RENAME: Table = {
     taken: no('schema_not_found'),
     absent: no('schema_mismatch'),
     broken: no('manifest_unreadable'),
+    shared: no('manifest_unreadable'),
   },
   unknown: {
     entry: no('corrupt'),
@@ -171,6 +213,7 @@ const RENAME: Table = {
     taken: no('corrupt', 'schema_not_found'),
     absent: no('corrupt'),
     broken: no('corrupt'),
+    shared: no('corrupt'),
   },
   newer: {
     entry: no('newer_version'),
@@ -178,6 +221,7 @@ const RENAME: Table = {
     taken: no('newer_version', 'schema_not_found'),
     absent: no('newer_version'),
     broken: no('newer_version'),
+    shared: no('newer_version'),
   },
   unread: {
     entry: no('io'),
@@ -185,6 +229,7 @@ const RENAME: Table = {
     taken: no('io', 'schema_not_found'),
     absent: no('io'),
     broken: no('io'),
+    shared: no('io'),
   },
 };
 /** A rename reads the whole schema, so what is damaged or newer answers for itself before its owner is asked. */
@@ -290,8 +335,8 @@ async function cell(op: string, row: Row, file: string, column: Column | 'future
 
 const CELLS = ROWS.flatMap((row) => COLUMNS.map((column) => [row, column] as const));
 
-it('the table has 30 cells', () => {
-  expect(CELLS).toHaveLength(30);
+it('the table has 36 cells', () => {
+  expect(CELLS).toHaveLength(36);
 });
 
 it.each(Object.keys(OPS).flatMap((op) => CELLS.map(([row, column]) => [op, row, column] as const)))(

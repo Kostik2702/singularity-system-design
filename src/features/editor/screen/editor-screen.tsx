@@ -1,11 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from '../../../i18n';
-import { openProject, type Project, type ProjectError } from '../../../storage/projects';
+import {
+  openProject,
+  type Project,
+  type ProjectError,
+  type SharedFile,
+} from '../../../storage/projects';
 import { projectErrorText, useAppContext } from '../../app-context';
 import { TopBar } from '../top-bar';
 import { AlertBar } from './alert-bar';
 import { EditorLayout } from './editor-layout';
 import { noticeText } from './errors';
+import { ProjectBars, SharedFilesProvider } from './frame-alerts';
 import { LeaveDialog } from './leave-dialog';
 import { LeftColumn } from './left-column';
 import { NoSession } from './no-session';
@@ -20,7 +26,7 @@ export interface EditorScreenProps {
 
 type ProjectRead =
   | { status: 'loading' }
-  | { status: 'ready'; project: Project }
+  | { status: 'ready'; project: Project; shared?: readonly SharedFile[] }
   | { status: 'failed'; error: ProjectError };
 
 /** Opens the project from the disk on every mount: the schema list changes inside this screen. */
@@ -35,7 +41,7 @@ export function EditorScreen({ dir, onBack }: EditorScreenProps) {
       if (cancelled) return;
       setRead(
         result.ok
-          ? { status: 'ready', project: result.value }
+          ? { status: 'ready', project: result.value, shared: result.shared }
           : { status: 'failed', error: result.error },
       );
     });
@@ -44,7 +50,12 @@ export function EditorScreen({ dir, onBack }: EditorScreenProps) {
     };
   }, [storage, dir]);
 
-  if (read.status === 'ready') return <LoadedEditorScreen project={read.project} onBack={onBack} />;
+  if (read.status === 'ready')
+    return (
+      <SharedFilesProvider initial={read.shared}>
+        <LoadedEditorScreen project={read.project} onBack={onBack} />
+      </SharedFilesProvider>
+    );
   return (
     <EditorLayout
       top={<TopBar projectName="" onOpenSettings={openSettings} onBack={onBack} />}
@@ -124,9 +135,12 @@ function LoadedEditorScreen({ project: initial, onBack }: { project: Project; on
         />
       }
       alerts={
-        model.notice ? (
-          <AlertBar message={noticeText(t, model.notice)} onDismiss={() => report(null)} />
-        ) : null
+        <>
+          <ProjectBars />
+          {model.notice ? (
+            <AlertBar message={noticeText(t, model.notice)} onDismiss={() => report(null)} />
+          ) : null}
+        </>
       }
       center={
         <NoSession

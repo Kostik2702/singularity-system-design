@@ -188,7 +188,8 @@ export function parseSchemaFile(input: unknown): ParseResult<SchemaFile> {
   return { ok: true, data: { ...file, layout }, warnings };
 }
 
-export function parseProjectFile(input: unknown): ParseResult<ProjectFile> {
+/** `sharedFiles`: entries that name one `file` pass; only for a caller that leaves but one of them (SSD-796). */
+export function parseProjectFile(input: unknown, sharedFiles?: boolean): ParseResult<ProjectFile> {
   const keyIssues = reservedKeyIssues(input);
   const parsed = ProjectFileSchema.safeParse(input);
   if (!parsed.success) {
@@ -201,7 +202,7 @@ export function parseProjectFile(input: unknown): ParseResult<ProjectFile> {
     for (const key of ['id', 'file'] as const) {
       const first = seen[key].get(entry[key]);
       if (first === undefined) seen[key].set(entry[key], i);
-      else {
+      else if (!sharedFiles || key === 'id') {
         errors.push({
           code: key === 'id' ? 'duplicate_id' : 'duplicate_file',
           path: `schemas[${i}].${key}`,

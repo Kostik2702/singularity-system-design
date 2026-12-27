@@ -1,0 +1,393 @@
+/// <reference lib="dom" />
+// SSD-796 (tester): a project whose project.json has several entries of one schema file, in the built application with a
+// fake Tauri: S-1, S-9, S-11, S-21, S-24, S-25 of the ticket and what the ticket leaves to a look in Chromium, three and
+// more files in the smallest window. The texts are those the owner approved on 25.12 (SSD-836, T-1), typed by hand.
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { clickEdge, enterContracts } from '../contracts/support/world';
+import {
+  APP_URL,
+  buildPage,
+  diskFiles,
+  expectFakeComplete,
+  fakeTauri,
+  serveBuilt,
+} from '../platform/support';
+import { LANGS, THEMES, axeScan, describeViolations, tid } from './support';
+import type { Lang, Theme } from './support';
+
+const ROOT = '/home/user/Documents/singularity-system-design';
+const DIR = `${ROOT}/shop`;
+const MANIFEST = `${DIR}/project.json`;
+const SETTINGS_FILE = '/home/user/.config/com.singularity.systemdesign/settings.json';
+type Entry = [id: string, name: string, file: string];
+
+const T: Record<
+  Lang,
+  {
+    bar: (f: string, kept: string, names: string) => string;
+    close: string;
+    toSchema: string;
+    toList: string;
+    count: string;
+  }
+> = {
+  ru: {
+    bar: (file, kept, names) =>
+      `В project.json на файл ${file} указывало несколько схем. Оставлена «${kept}»: в файле лежит она. Убрано из списка: ${names}. Файл схемы не изменён; project.json исправится при следующем сохранении.`,
+    close: 'Закрыть',
+    toSchema: 'К схеме',
+    toList: 'К списку',
+    count: '2 схемы',
+  },
+  en: {
+    bar: (file, kept, names) =>
+      `In project.json, several diagrams pointed to the file ${file}. “${kept}” was kept: it is the one in the file. Removed from the list: ${names}. The diagram file was not changed; project.json will be corrected on the next save.`,
+    close: 'Dismiss',
+    toSchema: 'Back to schema',
+    toList: 'Back to list',
+    count: '2 diagrams',
+  },
+  uk: {
+    bar: (file, kept, names) =>
+      `У project.json на файл ${file} вказувало кілька схем. Залишено «${kept}»: у файлі лежить саме вона. Прибрано зі списку: ${names}. Файл схеми не змінено; project.json виправиться під час наступного збереження.`,
+    close: 'Закрити',
+    toSchema: 'До схеми',
+    toList: 'До списку',
+    count: '2 схеми',
+  },
+};
+
+const sheet = (id: string, node: string): string =>
+  JSON.stringify({
+    formatVersion: 1,
+    id,
+    kind: 'architecture',
+    name: 'Old',
+    nodes: [
+      { id: 'n_1', type: 'client', name: node },
+      { id: 'n_2', type: 'service', name: 'Billing' },
+    ],
+    edges: [
+      { id: 'e_1', type: 'http', from: { node: 'n_1' }, to: { node: 'n_2' }, contractCount: 1 },
+    ],
+    layout: {
+      nodes: { n_1: { x: 60, y: 60 }, n_2: { x: 300, y: 60 } },
+      edges: { e_1: { waypoints: [] } },
+    },
+  });
+const contracts = (schemaId: string): string =>
+  JSON.stringify({
+    formatVersion: 1,
+    schemaId,
+    edges: { e_1: [{ id: 'c_1', form: 'http', method: 'GET', path: `/of/${schemaId}` }] },
+  });
+
+const X: Entry = ['sch_x', 'Orders', 'schemas/x.json'];
+const Z: Entry = ['sch_z', 'Delivery', 'schemas/z.json'];
+const Y: Entry = ['sch_y', 'Payment', 'schemas/x.json'];
+/** The files of the folder; of the entries of one file the last one is inside it. */
+function folderOf(entries: readonly Entry[]): Record<string, string> {
+  const files: Record<string, string> = {
+    [MANIFEST]: JSON.stringify({
+      formatVersion: 1,
+      id: 'prj_1',
+      name: 'Shop',
+      createdAt: '2026-06-01T00:00:00.000Z',
+      updatedAt: '2026-06-02T00:00:00.000Z',
+      schemas: entries.map(([id, name, file]) => ({ id, name, file })),
+    }),
+  };
+  for (const [id, , file] of entries) {
+    files[`${DIR}/${file}`] = sheet(id, `Node ${id}`);
+    files[`${DIR}/${file.replace('.json', '.contracts.json')}`] = contracts(id);
+  }
+  return files;
+}
+
+let built = '';
+test.beforeAll(async () => {
+  test.setTimeout(180_000);
+  built = await buildPage();
+});
+
+interface Start {
+  lang?: Lang;
+  theme?: Theme;
+  entries?: readonly Entry[];
+  small?: boolean;
+}
+async function start(
+  page: Page,
+  { lang = 'en', theme = 'light', entries = [X, Z, Y], small }: Start = {},
+) {
+  const files = folderOf(entries);
+  await serveBuilt(page, built);
+  await fakeTauri(page);
+  await page.addInitScript(
+    (all) => {
+      const w = window as unknown as { __FAKE_TAURI__: { put(path: string, text: string): void } };
+      for (const [path, text] of Object.entries(all)) w.__FAKE_TAURI__.put(path, text);
+    },
+    {
+      ...files,
+      [SETTINGS_FILE]: JSON.stringify({ formatVersion: 1, language: lang, theme, autosave: false }),
+    },
+  );
+  await page.setViewportSize(small ? { width: 960, height: 600 } : { width: 1440, height: 900 });
+  await page.goto(APP_URL);
+  await expect(tid(page, 'project-row')).toHaveCount(1);
+  return files;
+}
+async function open(page: Page, options: Start = {}) {
+  const files = await start(page, options);
+  await tid(page, 'project-row').click();
+  await expect(tid(page, 'canvas-node').first()).toBeVisible();
+  return files;
+}
+const folder = async (page: Page): Promise<Record<string, string>> =>
+  Object.fromEntries(Object.entries(await diskFiles(page)).filter(([p]) => p.startsWith(DIR)));
+const bars = (page: Page): Locator =>
+  page.getByRole('status').filter({ hasText: /project\.json (will be|исправится|виправиться)/ });
+const closer = (page: Page, file: string, lang: Lang): Locator =>
+  bars(page).filter({ hasText: file }).getByRole('button', { name: T[lang].close, exact: true });
+const item = (page: Page, name: string): Locator =>
+  tid(page, 'schema-item').filter({ hasText: name });
+const rowButton = (page: Page, name: string): Locator =>
+  item(page, name).getByRole('button').first();
+
+for (const lang of LANGS) {
+  test(`S-1, S-9 ${lang}: a common row, the schemas that stay open with what is theirs, the bar`, async ({
+    page,
+  }) => {
+    const files = await start(page, { lang });
+    const row = tid(page, 'project-row');
+    await expect(row).toBeEnabled();
+    await expect(row).toContainText('Shop');
+    await expect(row).toContainText(T[lang].count);
+    await expect(tid(page, 'project-error')).toHaveCount(0);
+    await row.click();
+    await expect(tid(page, 'canvas-node').filter({ hasText: 'Node sch_z' })).toBeVisible();
+    await expect(bars(page)).toHaveText([T[lang].bar('schemas/x.json', 'Payment', 'Orders')]);
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    await expect(tid(page, 'schema-item')).toHaveCount(2);
+    await rowButton(page, 'Payment').click();
+    await expect(tid(page, 'canvas-node').filter({ hasText: 'Node sch_y' })).toBeVisible();
+    await clickEdge(page, 'e_1');
+    await enterContracts(page);
+    await expect(tid(page, 'contracts-view')).toContainText('/of/sch_y');
+    await expect(bars(page)).toHaveCount(1);
+    expect(await folder(page)).toEqual(files);
+    await expectFakeComplete(page);
+  });
+}
+
+test('S-21, S-11: only the close button takes the bar away; after a save the next opening has none', async ({
+  page,
+}) => {
+  await open(page);
+  const text = T.en.bar('schemas/x.json', 'Payment', 'Orders');
+  await rowButton(page, 'Payment').click();
+  await expect(tid(page, 'canvas-node').filter({ hasText: 'Node sch_y' })).toBeVisible();
+  await expect(bars(page)).toHaveText([text]);
+  await tid(page, 'canvas-node').filter({ hasText: 'Node sch_y' }).click();
+  await page.keyboard.press('ArrowRight');
+  await expect(tid(page, 'save-status')).toHaveAttribute('data-state', 'dirty');
+  await tid(page, 'btn-save').click();
+  await expect(tid(page, 'save-status')).toHaveAttribute('data-state', 'saved');
+  await expect(bars(page)).toHaveText([text]);
+  const manifest = JSON.parse((await folder(page))[MANIFEST]!) as { schemas: { id: string }[] };
+  expect(manifest.schemas.map((one) => one.id)).toEqual(['sch_z', 'sch_y']);
+  await closer(page, 'x.json', 'en').click();
+  await expect(bars(page)).toHaveCount(0);
+  await rowButton(page, 'Delivery').click();
+  await expect(tid(page, 'canvas-node').filter({ hasText: 'Node sch_z' })).toBeVisible();
+  await expect(bars(page)).toHaveCount(0);
+  await tid(page, 'btn-back').click();
+  await tid(page, 'project-row').click();
+  await expect(tid(page, 'schema-item')).toHaveCount(2);
+  await expect(tid(page, 'canvas-node').first()).toBeVisible();
+  await expect(bars(page)).toHaveCount(0);
+});
+
+const long = (letter: string): string => letter.repeat(120);
+/** `n` files, each named by two entries, all the names of 120 characters without a space. */
+const many = (n: number): Entry[] => [
+  Z,
+  ...Array.from({ length: n }, (_, i): Entry[] => [
+    [`sch_a${i}`, long('Щ'), `schemas/f${i}.json`],
+    [`sch_b${i}`, long('W'), `schemas/f${i}.json`],
+  ]).flat(),
+];
+/** Whole in the window, on top at its middle, and no text of the bar under it. */
+async function reachable(page: Page, button: Locator): Promise<void> {
+  const seen = await button.evaluate((el) => {
+    const b = el.getBoundingClientRect();
+    const text = document.createRange();
+    text.selectNodeContents(el.parentElement!.querySelector('span')!);
+    return {
+      whole: b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight,
+      size: [b.width, b.height],
+      onTop: el.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)),
+      covered: [...text.getClientRects()].some((r) => r.right > b.left + 0.5),
+      page: document.documentElement.scrollWidth > innerWidth,
+      main: (() => {
+        const main = el.closest('main')!;
+        return main.scrollWidth > main.clientWidth;
+      })(),
+    };
+  });
+  expect(seen).toEqual({
+    whole: true,
+    size: [24, 24],
+    onTop: true,
+    covered: false,
+    page: false,
+    main: false,
+  });
+}
+
+for (const theme of THEMES)
+  for (const [lang, view] of [
+    ['ru', 'schema'],
+    ['uk', 'contracts'],
+    ['en', 'schema'],
+  ] as const) {
+    test(`S-24 ${lang}, ${view}, ${theme}: long names in the window 960x600`, async ({
+      page,
+    }, info) => {
+      await open(page, { lang, theme, entries: many(2) });
+      if (view === 'contracts') {
+        await clickEdge(page, 'e_1');
+        await enterContracts(page);
+      }
+      await page.setViewportSize({ width: 960, height: 600 });
+      await expect(bars(page)).toHaveCount(2);
+      await info.attach('bars.png', { body: await page.screenshot(), contentType: 'image/png' });
+      for (const file of ['f0.json', 'f1.json']) await reachable(page, closer(page, file, lang));
+      const { blocking } = await axeScan(page);
+      expect(blocking.length, describeViolations(blocking)).toBe(0);
+      await closer(page, 'f1.json', lang).click();
+      await expect(bars(page)).toHaveCount(1);
+      await reachable(page, closer(page, 'f0.json', lang));
+      await closer(page, 'f0.json', lang).click();
+      await expect(bars(page)).toHaveCount(0);
+    });
+  }
+
+for (const view of ['schema', 'contracts'] as const)
+  test(`five files with long names, a failed save, ${view}: from the top down every button is reached, then the error`, async ({
+    page,
+  }) => {
+    const n = 5;
+    await open(page, { lang: 'ru', entries: many(n) });
+    // the disk refuses every write from now on
+    await page.evaluate(() => {
+      type Invoke = (cmd: string, args: unknown, options: unknown) => Promise<unknown>;
+      const tauri = (window as unknown as { __TAURI_INTERNALS__: { invoke: Invoke } })
+        .__TAURI_INTERNALS__;
+      const real = tauri.invoke;
+      tauri.invoke = (cmd, args, options) =>
+        cmd === 'write_file_atomic'
+          ? Promise.reject(new Error('Permission denied (os error 13)'))
+          : real(cmd, args, options);
+    });
+    await tid(page, 'canvas-node').first().click();
+    await page.keyboard.press('ArrowRight');
+    await tid(page, 'btn-save').click();
+    await expect(tid(page, 'save-status')).toHaveAttribute('data-state', 'error');
+    if (view === 'contracts') {
+      await clickEdge(page, 'e_1');
+      await enterContracts(page);
+    }
+    await page.setViewportSize({ width: 960, height: 600 });
+    await expect(bars(page)).toHaveCount(n);
+    for (let i = 0; i < n; i += 1) {
+      const button = closer(page, `f${i}.json`, 'ru');
+      await reachable(page, button);
+      await button.click();
+      await expect(bars(page)).toHaveCount(n - 1 - i);
+    }
+    const error = page.getByRole('alert');
+    await expect(error).toContainText('Не удалось сохранить схему.');
+    await expect(error).toBeInViewport({ ratio: 1 });
+    await expect(tid(page, 'save-status')).toBeInViewport({ ratio: 1 });
+  });
+
+test('S-25 the close button pressed with Enter: where the focus goes', async ({ page }) => {
+  await open(page, {
+    entries: [
+      Z,
+      X,
+      Y,
+      ['sch_a', 'A', 'schemas/a.json'],
+      ['sch_b', 'B', 'schemas/a.json'],
+      ['sch_c', 'C', 'schemas/c.json'],
+      ['sch_d', 'D', 'schemas/c.json'],
+    ],
+  });
+  await expect(bars(page)).toHaveCount(3);
+  await closer(page, 'x.json', 'en').focus();
+  await page.keyboard.press('Enter');
+  await expect(bars(page)).toHaveCount(2);
+  await expect(rowButton(page, 'Delivery')).toBeFocused();
+  await clickEdge(page, 'e_1');
+  await enterContracts(page);
+  await closer(page, 'a.json', 'en').focus();
+  await page.keyboard.press('Enter');
+  await expect(bars(page)).toHaveCount(1);
+  await expect(page.getByRole('button', { name: T.en.toSchema })).toBeFocused();
+  await tid(page, 'contract-row').getByRole('button').first().click();
+  await expect(page.getByRole('button', { name: T.en.toList })).toBeVisible();
+  await closer(page, 'c.json', 'en').focus();
+  await page.keyboard.press('Enter');
+  await expect(bars(page)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: T.en.toList })).toBeFocused();
+});
+
+test('S-25 no schema has opened: the first row takes the focus', async ({ page }) => {
+  await start(page, { entries: [X, Y, Z] });
+  await page.evaluate(
+    ([path, text]) =>
+      (
+        window as unknown as { __FAKE_TAURI__: { put(p: string, t: string): void } }
+      ).__FAKE_TAURI__.put(path!, text!),
+    [
+      `${DIR}/schemas/x.json`,
+      JSON.stringify({ ...JSON.parse(sheet('sch_y', 'N')), formatVersion: 99 }),
+    ],
+  );
+  await tid(page, 'project-row').click();
+  await expect(page.getByRole('alert')).toHaveCount(1);
+  await expect(bars(page)).toHaveCount(1);
+  await closer(page, 'x.json', 'en').focus();
+  await page.keyboard.press('Enter');
+  await expect(rowButton(page, 'Payment')).toBeFocused();
+  await expect(page.getByRole('alert')).toHaveCount(1);
+});
+
+test('the export of the whole project: the schemas that stay, and project.json as it was', async ({
+  page,
+}) => {
+  const files = await open(page);
+  await tid(page, 'btn-export').first().click();
+  await expect(tid(page, 'export-folder')).not.toBeEmpty();
+  await tid(page, 'export-scope').getByText('Whole project', { exact: true }).click();
+  await tid(page, 'export-format-markdown').click();
+  await tid(page, 'export-run').click();
+  const written = async () =>
+    Object.entries(await diskFiles(page)).filter(([path]) => path.endsWith('.md'));
+  // the index and a file for each of the two
+  await expect.poll(async () => (await written()).length, { timeout: 30_000 }).toBe(3);
+  const all = (await written()).map(([, text]) => text).join('\n');
+  // Markdown escapes the underscore of the node names
+  for (const part of ['[Delivery](z.md)', '[Payment](x.md)', 'Node sch\\_z', 'Node sch\\_y'])
+    expect(all).toContain(part);
+  expect(all).not.toContain('Orders');
+  expect(await folder(page)).toMatchObject(files);
+  // the window of the export hides what is behind it from the roles until it is closed
+  await expect(page.getByRole('dialog')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(bars(page)).toHaveCount(1);
+  await expectFakeComplete(page);
+});

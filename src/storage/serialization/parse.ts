@@ -284,12 +284,19 @@ export function parseSchemaFile(
   return read;
 }
 
-/** Text of project.json -> model. */
+/** Text of project.json -> model. `sharedFiles`: see the model parser. */
 export function parseProjectFile(
   text: string,
   migrations: MigrationTable = PROJECT_MIGRATIONS,
+  sharedFiles?: boolean,
 ): FormatResult<ProjectFile> {
-  return readFile(text, migrations, PROJECT_FORMAT_VERSION, parseProjectModel, isProjectNumber);
+  return readFile(
+    text,
+    migrations,
+    PROJECT_FORMAT_VERSION,
+    (input) => parseProjectModel(input, sharedFiles),
+    isProjectNumber,
+  );
 }
 
 /**

@@ -108,6 +108,18 @@ export interface WriteSigns {
 export type ProjectResult<T> =
   ({ ok: true; value: T } & WriteSigns) | { ok: false; error: ProjectError };
 
+/** A schema file that several entries of `project.json` named: which schema stayed, which were left out (SSD-796). */
+export interface SharedFile {
+  /** As `project.json` writes it. */
+  file: string;
+  kept: string;
+  /** In the order of `project.json`. */
+  removed: readonly string[];
+}
+
+/** A project as it was read; `shared`: absent when no entry was left out. */
+export type OpenResult = ProjectResult<Project> & { shared?: readonly SharedFile[] };
+
 /** One folder of the projects root: a project, or the reason it could not be read. */
 export type ProjectListing = Project | { dir: string; error: ProjectError };
 
