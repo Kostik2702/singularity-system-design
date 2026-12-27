@@ -1,4 +1,4 @@
-import { getFontEmbedCSS, toPng, toSvg } from 'html-to-image';
+import { getFontEmbedCSS, toSvg } from 'html-to-image';
 import type { Options } from 'html-to-image/lib/types';
 import { normalizeSvg } from './normalize-svg';
 
@@ -9,6 +9,10 @@ export interface ImageExportOptions {
 
 // Fixed density so the file does not depend on the screen the export runs on.
 const PNG_PIXEL_RATIO = 2;
+// The largest side of the canvas, the same as in html-to-image.
+const PNG_SIDE_LIMIT = 16384;
+// A hidden window gives no frames: the picture does not wait for one longer than this.
+const FRAME_WAIT_MS = 1000;
 
 const CANVAS_COLOR_VARIABLE = '--color-canvas';
 
@@ -101,18 +105,69 @@ function decodeSvgDataUrl(dataUrl: string): string {
   return decodeURIComponent(payload);
 }
 
+function loadPicture(url: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const picture = new Image();
+    picture.onload = () => resolve(picture);
+    picture.onerror = () => reject(new Error('Image export: the browser did not load the picture'));
+    picture.crossOrigin = 'anonymous';
+    picture.decoding = 'async';
+    picture.src = url;
+  });
+}
+
+function waitForFrame(): Promise<void> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, FRAME_WAIT_MS);
+    requestAnimationFrame(() => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
+}
+
+// The longer side becomes the limit. The canvas drops the fraction of the other one by itself: rounding
+// here would change the file.
+function fitToSideLimit(canvas: HTMLCanvasElement): void {
+  if (canvas.width <= PNG_SIDE_LIMIT && canvas.height <= PNG_SIDE_LIMIT) return;
+  if (canvas.width > canvas.height) {
+    canvas.height *= PNG_SIDE_LIMIT / canvas.width;
+    canvas.width = PNG_SIDE_LIMIT;
+  } else {
+    canvas.width *= PNG_SIDE_LIMIT / canvas.height;
+    canvas.height = PNG_SIDE_LIMIT;
+  }
+}
+
+// The last step of `toPng` of html-to-image 1.11.13, done here: the library has no rejection branch on
+// `decode`, so a picture the browser refuses would never settle. The same steps keep the same bytes.
+async function drawPng(svgUrl: string, backgroundColor: string | undefined): Promise<string> {
+  const picture = await loadPicture(svgUrl);
+  await picture.decode();
+  await waitForFrame();
+  const canvas = document.createElement('canvas');
+  const context = canvas.getContext('2d')!;
+  canvas.width = picture.naturalWidth * PNG_PIXEL_RATIO;
+  canvas.height = picture.naturalHeight * PNG_PIXEL_RATIO;
+  fitToSideLimit(canvas);
+  if (backgroundColor !== undefined) {
+    context.fillStyle = backgroundColor;
+    context.fillRect(0, 0, canvas.width, canvas.height);
+  }
+  context.drawImage(picture, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL();
+}
+
 export async function exportElementToPng(
   element: HTMLElement,
   options?: ImageExportOptions,
 ): Promise<Uint8Array> {
   let dataUrl: string;
   try {
-    dataUrl = await withInlinedPatternPaint(element, async () =>
-      toPng(element, {
-        ...(await buildLibraryOptions(element, options)),
-        pixelRatio: PNG_PIXEL_RATIO,
-      }),
-    );
+    dataUrl = await withInlinedPatternPaint(element, async () => {
+      const libraryOptions = await buildLibraryOptions(element, options);
+      return drawPng(await toSvg(element, libraryOptions), libraryOptions.backgroundColor);
+    });
   } catch (cause) {
     throw new Error('Failed to export the element to PNG', { cause });
   }

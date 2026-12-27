@@ -1,8 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 
-vi.mock('html-to-image', () => ({ toPng: vi.fn(), toSvg: vi.fn(), getFontEmbedCSS: vi.fn() }));
+vi.mock('html-to-image', () => ({ toSvg: vi.fn(), getFontEmbedCSS: vi.fn() }));
 
-import { getFontEmbedCSS, toPng, toSvg } from 'html-to-image';
+import { getFontEmbedCSS, toSvg } from 'html-to-image';
 import { exportElementToPng, exportElementToSvg } from './index';
 
 // 1x1 transparent PNG; the expected bytes are written by hand, not derived from the code under test.
@@ -32,14 +32,6 @@ const PNG_SIGNATURE = PNG_BYTES.slice(0, 8);
 const base64Of = (bytes: ArrayLike<number>): string =>
   btoa(String.fromCharCode(...Array.from(bytes)));
 
-/** The fake library echoes what it was given inside the data URL (after the PNG signature), so the options show up in the function's result. */
-function echoPng(): void {
-  vi.mocked(toPng).mockImplementation(async (node, options) => {
-    const echo = JSON.stringify({ sameElement: node === element, options });
-    return `data:image/png;base64,${base64Of([...PNG_SIGNATURE, ...new TextEncoder().encode(echo)])}`;
-  });
-}
-
 function echoSvg(): void {
   vi.mocked(toSvg).mockImplementation(async (node, options) => {
     const echo = `<svg>${JSON.stringify({ sameElement: node === element, options })}</svg>`;
@@ -47,17 +39,80 @@ function echoSvg(): void {
   });
 }
 
-const decodeEcho = (bytes: Uint8Array): unknown =>
-  JSON.parse(new TextDecoder().decode(bytes.subarray(PNG_SIGNATURE.length)));
 const decodeSvgEcho = (svg: string): unknown =>
   JSON.parse(svg.slice('<svg>'.length, -'</svg>'.length));
+const decodeEcho = (bytes: Uint8Array): unknown =>
+  decodeSvgEcho(new TextDecoder().decode(bytes.subarray(PNG_SIGNATURE.length)));
+
+// jsdom neither loads pictures nor draws on a canvas: both are replaced, and the canvas records its calls.
+let pictureSize: { width: number; height: number };
+let canvasCalls: unknown[][];
+let drawnUrl: string;
+let loadPicture: (picture: FakeImage) => void;
+let decodePicture: () => Promise<void>;
+let toDataUrl: MockInstance<HTMLCanvasElement['toDataURL']>;
+
+class FakeImage {
+  onload: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  url = '';
+  get naturalWidth(): number {
+    return pictureSize.width;
+  }
+  get naturalHeight(): number {
+    return pictureSize.height;
+  }
+  set src(url: string) {
+    this.url = url;
+    loadPicture(this);
+  }
+  decode(): Promise<void> {
+    return decodePicture();
+  }
+}
+
+const context = {
+  set fillStyle(color: string) {
+    canvasCalls.push(['fillStyle', color]);
+  },
+  fillRect: (...area: number[]) => canvasCalls.push(['fillRect', ...area]),
+  drawImage: (picture: FakeImage, ...area: number[]) => {
+    drawnUrl = picture.url;
+    canvasCalls.push(['drawImage', ...area]);
+  },
+};
+
+/** The PNG the canvas answers carries the drawn picture after the signature, so the options the library got show up in the result. */
+function echoPng(): void {
+  echoSvg();
+  toDataUrl.mockImplementation(() => {
+    const picture = decodeURIComponent(drawnUrl.slice(drawnUrl.indexOf(',') + 1));
+    return `data:image/png;base64,${base64Of([...PNG_SIGNATURE, ...new TextEncoder().encode(picture)])}`;
+  });
+}
+
+const fills = (): unknown[] =>
+  canvasCalls.filter(([name]) => name === 'fillStyle').map(([, color]) => color);
 
 beforeEach(() => {
   element = document.createElement('div');
   document.body.appendChild(element);
   document.documentElement.style.setProperty('--color-canvas', ' #1a1d22 ');
   vi.mocked(getFontEmbedCSS).mockResolvedValue('FONTS');
-  vi.mocked(toPng).mockResolvedValue(`data:image/png;base64,${PNG_BASE64}`);
+  pictureSize = { width: 300, height: 200 };
+  canvasCalls = [];
+  drawnUrl = '';
+  loadPicture = (picture) => queueMicrotask(() => picture.onload?.());
+  decodePicture = () => Promise.resolve();
+  vi.stubGlobal('Image', FakeImage);
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as never);
+  toDataUrl = vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockImplementation(function (
+    this: HTMLCanvasElement,
+    ...args: unknown[]
+  ) {
+    canvasCalls.push(['toDataURL', this.width, this.height, ...args]);
+    return `data:image/png;base64,${PNG_BASE64}`;
+  });
   vi.mocked(toSvg).mockResolvedValue(
     `data:image/svg+xml;charset=utf-8,${encodeURIComponent(SVG_TEXT)}`,
   );
@@ -67,6 +122,9 @@ afterEach(() => {
   element.remove();
   document.documentElement.style.removeProperty('--color-canvas');
   vi.resetAllMocks();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 describe('exportElementToPng', () => {
@@ -75,14 +133,16 @@ describe('exportElementToPng', () => {
     const bytes = await exportElementToPng(element, { backgroundColor: '#ffffff' });
     expect(decodeEcho(bytes)).toEqual({
       sameElement: true,
-      options: { backgroundColor: '#ffffff', pixelRatio: 2, fontEmbedCSS: EMBED_CSS },
+      options: { backgroundColor: '#ffffff', fontEmbedCSS: EMBED_CSS },
     });
-    expect(toPng).toHaveBeenCalledTimes(1);
-    expect(toPng).toHaveBeenCalledWith(element, {
+    expect(toSvg).toHaveBeenCalledTimes(1);
+    expect(toSvg).toHaveBeenCalledWith(element, {
       backgroundColor: '#ffffff',
-      pixelRatio: 2,
       fontEmbedCSS: EMBED_CSS,
     });
+    expect(toDataUrl).toHaveBeenCalledTimes(1);
+    expect(toDataUrl).toHaveBeenCalledWith();
+    expect(canvasCalls).toContainEqual(['drawImage', 0, 0, 600, 400]);
   });
 
   it('takes the sheet color from --color-canvas when no color is passed', async () => {
@@ -90,9 +150,11 @@ describe('exportElementToPng', () => {
     const bytes = await exportElementToPng(element);
     expect(decodeEcho(bytes)).toEqual({
       sameElement: true,
-      options: { backgroundColor: '#1a1d22', pixelRatio: 2, fontEmbedCSS: EMBED_CSS },
+      options: { backgroundColor: '#1a1d22', fontEmbedCSS: EMBED_CSS },
     });
-    expect(toPng).toHaveBeenCalledTimes(1);
+    expect(toSvg).toHaveBeenCalledTimes(1);
+    expect(fills()).toEqual(['#1a1d22']);
+    expect(canvasCalls).toContainEqual(['drawImage', 0, 0, 600, 400]);
   });
 
   it('draws without backgroundColor when the variable is empty', async () => {
@@ -103,16 +165,61 @@ describe('exportElementToPng', () => {
     // the exact call arguments are checked below.
     expect(decodeEcho(bytes)).toEqual({
       sameElement: true,
-      options: { pixelRatio: 2, fontEmbedCSS: EMBED_CSS },
+      options: { fontEmbedCSS: EMBED_CSS },
     });
-    expect(toPng).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(toPng).mock.calls[0]?.[1]).not.toHaveProperty('backgroundColor');
+    expect(toSvg).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(toSvg).mock.calls[0]?.[1]).not.toHaveProperty('backgroundColor');
+    expect(canvasCalls).toContainEqual(['drawImage', 0, 0, 600, 400]);
   });
 
   it('prefers the passed color over --color-canvas', async () => {
     echoPng();
     const bytes = await exportElementToPng(element, { backgroundColor: 'rgb(1, 2, 3)' });
     expect(decodeEcho(bytes)).toMatchObject({ options: { backgroundColor: 'rgb(1, 2, 3)' } });
+    expect(fills()).toEqual(['rgb(1, 2, 3)']);
+  });
+
+  it.each([
+    [
+      'on the sheet color',
+      '#1a1d22',
+      [
+        ['fillStyle', '#1a1d22'],
+        ['fillRect', 0, 0, 600, 400],
+        ['drawImage', 0, 0, 600, 400],
+        ['toDataURL', 600, 400],
+      ],
+    ],
+    [
+      'with nothing under the picture when the variable is empty',
+      '',
+      [
+        ['drawImage', 0, 0, 600, 400],
+        ['toDataURL', 600, 400],
+      ],
+    ],
+  ])('draws at twice the size of the picture, %s', async (_name, color, calls) => {
+    document.documentElement.style.setProperty('--color-canvas', color);
+    await exportElementToPng(element);
+    expect(canvasCalls).toEqual(calls);
+  });
+
+  // The expected sides are computed by hand: 16384 on the longer side, the fraction of the other one is dropped.
+  it.each([
+    ['exactly the limit', [8192, 100], [16384, 200]],
+    ['one step over the limit in width', [8193, 100], [16384, 199]],
+    ['too wide: 227.56 is not rounded up', [9000, 125], [16384, 227]],
+    ['too high', [125, 9000], [227, 16384]],
+    ['both over, wider', [10000, 9000], [16384, 14745]],
+    ['both over, higher', [9000, 10000], [14745, 16384]],
+    ['both over, square', [9000, 9000], [16384, 16384]],
+  ])('keeps the canvas within 16384: %s', async (_name, [width, height], sides) => {
+    pictureSize = { width: width!, height: height! };
+    await exportElementToPng(element);
+    expect(canvasCalls.slice(-2)).toEqual([
+      ['drawImage', 0, 0, ...sides],
+      ['toDataURL', ...sides],
+    ]);
   });
 
   it('returns the decoded PNG bytes', async () => {
@@ -123,7 +230,7 @@ describe('exportElementToPng', () => {
 
   it('wraps a library rejection with the original error as cause', async () => {
     const original = new Error('boom');
-    vi.mocked(toPng).mockRejectedValue(original);
+    vi.mocked(toSvg).mockRejectedValue(original);
     const error = await exportElementToPng(element).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(Error);
     expect((error as Error).message).toMatch(/PNG/);
@@ -141,18 +248,83 @@ describe('exportElementToPng', () => {
     ],
     ['the start of the signature and text', `data:image/png;base64,${btoa('\x89PNG and text')}`],
   ])('rejects %s', async (_name, dataUrl) => {
-    vi.mocked(toPng).mockResolvedValue(dataUrl);
+    toDataUrl.mockReturnValue(dataUrl);
     await expect(exportElementToPng(element)).rejects.toThrow(/not a PNG/);
   });
 
   it('accepts the bare signature whatever the header says: the bytes decide', async () => {
-    vi.mocked(toPng).mockResolvedValue(`data:,${base64Of(PNG_SIGNATURE)}`);
+    toDataUrl.mockReturnValue(`data:,${base64Of(PNG_SIGNATURE)}`);
     expect(Array.from(await exportElementToPng(element))).toEqual(PNG_SIGNATURE);
   });
 
   it('rejects a result that is not a data URL', async () => {
-    vi.mocked(toPng).mockResolvedValue('nonsense');
+    toDataUrl.mockReturnValue('nonsense');
     await expect(exportElementToPng(element)).rejects.toThrow(/data URL/);
+  });
+});
+
+// SSD-899: the library had no rejection branch on `decode`, and the export never ended.
+describe('the answers of the browser about the picture', () => {
+  const settledFlag = (promise: Promise<unknown>): (() => boolean) => {
+    let settled = false;
+    void promise.finally(() => (settled = true)).catch(() => {});
+    return () => settled;
+  };
+
+  it('a refusal to decode is an export error with the cause, and nothing is drawn', async () => {
+    const refusal = new DOMException('The source image cannot be decoded.', 'EncodingError');
+    decodePicture = () => Promise.reject(refusal);
+    const error = await exportElementToPng(element).catch((e: unknown) => e);
+    expect((error as Error).message).toMatch(/PNG/);
+    expect((error as Error).cause).toBe(refusal);
+    expect(canvasCalls).toEqual([]);
+  });
+
+  it('a picture that does not load is an export error, and it is not decoded', async () => {
+    loadPicture = (picture) => queueMicrotask(() => picture.onerror?.());
+    decodePicture = vi.fn(() => Promise.resolve());
+    const error = await exportElementToPng(element).catch((e: unknown) => e);
+    expect((error as Error).message).toMatch(/PNG/);
+    expect(decodePicture).not.toHaveBeenCalled();
+    expect(canvasCalls).toEqual([]);
+  });
+
+  it('load and decode have no time limit', async () => {
+    vi.useFakeTimers();
+    loadPicture = (picture) => setTimeout(() => picture.onload?.(), 40_000);
+    decodePicture = () => new Promise((resolve) => setTimeout(resolve, 40_000));
+    const result = exportElementToPng(element);
+    const settled = settledFlag(result);
+    await vi.advanceTimersByTimeAsync(79_999);
+    expect(settled()).toBe(false);
+    await vi.runAllTimersAsync();
+    expect(Array.from(await result)).toEqual(PNG_BYTES);
+  });
+
+  it('draws after the next frame, and leaves no timer behind', async () => {
+    vi.useFakeTimers();
+    const frames: Array<() => void> = [];
+    vi.stubGlobal('requestAnimationFrame', (frame: () => void) => frames.push(frame));
+    const result = exportElementToPng(element);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(frames).toHaveLength(1);
+    expect(canvasCalls).toEqual([]);
+    frames[0]!();
+    expect(Array.from(await result)).toEqual(PNG_BYTES);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('waits one second for a frame that does not come', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('requestAnimationFrame', () => 1);
+    const result = exportElementToPng(element);
+    const settled = settledFlag(result);
+    await vi.advanceTimersByTimeAsync(999);
+    expect(settled()).toBe(false);
+    expect(canvasCalls).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(settled()).toBe(true);
+    expect(Array.from(await result)).toEqual(PNG_BYTES);
   });
 });
 
@@ -171,6 +343,7 @@ describe('the picture follows the theme', () => {
     expect(decodeEcho(await exportElementToPng(element))).toMatchObject({
       options: { backgroundColor: DARK },
     });
+    expect(fills()).toEqual([LIGHT, DARK]);
   });
 
   it('SVG: the same, light then dark', async () => {
@@ -193,15 +366,16 @@ describe('the picture follows the theme', () => {
     expect(decodeEcho(await exportElementToPng(inner))).toMatchObject({
       options: { backgroundColor: LIGHT },
     });
+    expect(fills()).toEqual([LIGHT]);
   });
 
   it('an own color wins over the theme in both formats', async () => {
     echoPng();
-    echoSvg();
     document.documentElement.style.setProperty('--color-canvas', LIGHT);
     expect(
       decodeEcho(await exportElementToPng(element, { backgroundColor: '#000' })),
     ).toMatchObject({ options: { backgroundColor: '#000' } });
+    expect(fills()).toEqual(['#000']);
     expect(
       decodeSvgEcho(await exportElementToSvg(element, { backgroundColor: '#000' })),
     ).toMatchObject({ options: { backgroundColor: '#000' } });
@@ -213,7 +387,7 @@ describe('the ellipsis of a clamped text in the picture', () => {
   it('PNG: the fonts the library finds stay, and the rule that restores -webkit-box follows them', async () => {
     await exportElementToPng(element);
     expect(getFontEmbedCSS).toHaveBeenCalledWith(element, expect.any(Object));
-    const css = vi.mocked(toPng).mock.calls[0]?.[1]?.fontEmbedCSS;
+    const css = vi.mocked(toSvg).mock.calls[0]?.[1]?.fontEmbedCSS;
     expect(css).toBe(EMBED_CSS);
     expect(css).toContain('display:-webkit-box!important');
   });
@@ -229,7 +403,7 @@ describe('the ellipsis of a clamped text in the picture', () => {
     const error = await exportElementToPng(element).catch((e: unknown) => e);
     expect((error as Error).message).toMatch(/PNG/);
     expect((error as Error).cause).toBe(original);
-    expect(toPng).not.toHaveBeenCalled();
+    expect(toSvg).not.toHaveBeenCalled();
   });
 });
 
@@ -321,9 +495,9 @@ describe('the paint of shapes inside an SVG pattern', () => {
 
   it('PNG: the dot has its resolved fill inline at capture time, and the element is left as it was', async () => {
     const seen: string[] = [];
-    vi.mocked(toPng).mockImplementation(async () => {
+    vi.mocked(toSvg).mockImplementation(async () => {
       seen.push(dot.style.getPropertyValue('fill'));
-      return `data:image/png;base64,${PNG_BASE64}`;
+      return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(SVG_TEXT)}`;
     });
     await exportElementToPng(element);
     expect(seen).toEqual([DOT_COLOR]);
@@ -344,7 +518,7 @@ describe('the paint of shapes inside an SVG pattern', () => {
   it('a shape outside a pattern is not touched; an own inline fill comes back after a failed capture', async () => {
     dot.style.setProperty('fill', 'red');
     const seen: string[] = [];
-    vi.mocked(toPng).mockImplementation(async () => {
+    vi.mocked(toSvg).mockImplementation(async () => {
       seen.push(outside.style.getPropertyValue('fill'));
       throw new Error('boom');
     });
