@@ -1,0 +1,213 @@
+/// <reference lib="dom" />
+// SSD-905, S-9: окно приложения закрывают, пока новая схема Z создаётся. Окно ждёт записей и подтверждённого, но не ответа
+// человека. Tauri поддельный (tests/e2e/platform/support.ts): записи держат руками, закрытие шлют как событие окна.
+import { expect, test, type Page } from '@playwright/test';
+import {
+  diskFiles,
+  expectFakeComplete,
+  fakeTauri,
+  holdWrites,
+  releaseWrites,
+  requestClose,
+} from '../platform/support';
+import { createProject, openSheet } from '../projects/support';
+import { createSchema, setAutosave } from './support';
+import { answer, dialogs, field, key, pause } from './gesture-support';
+import {
+  answerDelete,
+  exportWindow,
+  pencil,
+  plusEnter,
+  pressPlus,
+  rename,
+  trash,
+} from './held-support';
+import { tid } from './support';
+
+test.use({ locale: 'en-US' });
+
+const A = 'Diagram 1';
+const X = 'Xray';
+const Z = 'Diagram 3';
+const destroyed = (page: Page) =>
+  page.evaluate(
+    () => (window as unknown as { __FAKE_TAURI__: { destroyed: number } }).__FAKE_TAURI__.destroyed,
+  );
+/** Названия по project.json; у каждой схемы есть её файл с тем же названием. */
+async function names(page: Page): Promise<string[]> {
+  const files = await diskFiles(page);
+  const root = Object.keys(files).find((f) => f.endsWith('/project.json'))!;
+  const { schemas } = JSON.parse(files[root]!) as { schemas: { name: string; file: string }[] };
+  for (const s of schemas)
+    expect(JSON.parse(files[root.replace(/project\.json$/, s.file)]!)).toMatchObject({
+      name: s.name,
+    });
+  return schemas.map((s) => s.name);
+}
+async function open(page: Page, autosave = true): Promise<void> {
+  await fakeTauri(page);
+  await page.goto('/');
+  await createProject(page, 'Chat');
+  await openSheet(page);
+  await createSchema(page, X);
+  await setAutosave(page, autosave);
+  await expect.poll(() => names(page)).toEqual([A, X]);
+}
+const guard = (page: Page) => tid(page, 'close-guard-dialog');
+
+const ROWS: Record<string, { act(page: Page): Promise<unknown>; disk: string[] }> = {
+  'открыто поле имени A с буквами': { act: (p) => rename(p, A, 'Нов'), disk: [A, X, Z] },
+  'открыт вопрос об удалении A': { act: (p) => trash(p, A), disk: [A, X, Z] },
+  'открыто окно экспорта': {
+    act: async (p) => {
+      await tid(p, 'btn-export').click();
+      await expect(exportWindow(p)).toBeVisible();
+    },
+    disk: [A, X, Z],
+  },
+  'A переименовали, Enter': {
+    act: async (p) => (await rename(p, A, 'Нов'), await p.keyboard.press('Enter')),
+    disk: ['Нов', X, Z],
+  },
+  'A переименовали и удалили X': {
+    act: async (p) => {
+      await rename(p, A, 'Нов');
+      await p.keyboard.press('Enter');
+      await trash(p, X);
+      await answerDelete(p, 'Delete');
+    },
+    disk: ['Нов', Z],
+  },
+  'нажат второй «+»': { act: (p) => pressPlus(p), disk: [A, X, Z] },
+};
+for (const [name, row] of Object.entries(ROWS))
+  test(`S-9: ${name}: окно закрылось само после записи`, async ({ page }) => {
+    await open(page);
+    await holdWrites(page);
+    await plusEnter(page);
+    await row.act(page);
+    await requestClose(page);
+    await pause(page, 500);
+    expect(await destroyed(page), 'пока Z пишется, окно ждёт').toBe(0);
+    expect(await names(page)).toEqual([A, X]);
+    await releaseWrites(page);
+    await expect.poll(() => destroyed(page)).toBe(1);
+    await expect(guard(page)).toHaveCount(0);
+    expect(await names(page)).toEqual(row.disk);
+    // окно ещё живо в проверке: больше ничего не записано
+    await pause(page, 500);
+    expect(await names(page)).toEqual(row.disk);
+    await expectFakeComplete(page);
+  });
+
+// Повторная проверка: G-36, G-39 ------------------------------------------------------------------------
+
+/** Вопрос о закрытии один, поле под ним не открылось и ничего не записало; после «Отмены» экран живой. */
+async function oneQuestion(page: Page, list: string[]): Promise<void> {
+  await expect(guard(page)).toHaveCount(1);
+  await pause(page, 600);
+  expect(await names(page)).toEqual(list);
+  await expect(dialogs(page)).toHaveCount(1);
+  await expect(tid(page, 'leave-dialog')).toHaveCount(0);
+  await tid(page, 'close-guard-cancel').click();
+  await expect(dialogs(page)).toHaveCount(0);
+  expect(await destroyed(page)).toBe(0);
+  await expect(field(page)).toHaveCount(0);
+  await pressPlus(page);
+  await expect(field(page)).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(field(page)).toHaveCount(0);
+  expect(await names(page)).toEqual(list);
+}
+test('G-36: X не сохранена, автосохранения нет, второй «+», окно закрывают: лишней схемы нет', async ({
+  page,
+}) => {
+  await open(page, false);
+  await key(page, 'queue').click();
+  await holdWrites(page);
+  await pressPlus(page);
+  await expect(field(page)).toBeFocused();
+  await pressPlus(page);
+  await requestClose(page);
+  await releaseWrites(page);
+  await oneQuestion(page, [A, X, Z]);
+});
+test('G-36: имя A подтвердили, второй «+», окно закрывают, запись имени отказала: лишней схемы нет', async ({
+  page,
+}) => {
+  await open(page);
+  await holdWrites(page);
+  await plusEnter(page);
+  await rename(page, A, 'Нов');
+  await page.keyboard.press('Enter');
+  await pressPlus(page);
+  await requestClose(page);
+  await page.evaluate(() => {
+    type Invoke = (
+      c: string,
+      a: unknown,
+      i?: { headers?: Record<string, string> },
+    ) => Promise<unknown>;
+    const tauri = (window as unknown as { __TAURI_INTERNALS__: { invoke: Invoke } })
+      .__TAURI_INTERNALS__;
+    const real = tauri.invoke;
+    tauri.invoke = (c, a, i) =>
+      c === 'write_file_atomic' &&
+      decodeURIComponent(i?.headers?.['path'] ?? '').endsWith('/diagram-1.json')
+        ? Promise.reject(new Error('no space left'))
+        : real(c, a, i);
+  });
+  await releaseWrites(page);
+  await expect(guard(page)).toHaveCount(1);
+  await pause(page, 600);
+  // поле имени с набранным остаётся: запись отказала
+  expect(await names(page)).toEqual([A, X, Z]);
+  await expect(dialogs(page)).toHaveCount(1);
+  await expect(tid(page, 'leave-dialog')).toHaveCount(0);
+});
+
+for (const kind of ['новой схемы', 'переименования'])
+  for (const text of ['с буквами', 'нетронутое'])
+    test(`G-39: вопрос о закрытии над полем ${kind}, ${text}: ничего не записано, курсор прежний`, async ({
+      page,
+    }) => {
+      await open(page, false);
+      await key(page, 'queue').click();
+      if (kind === 'новой схемы') await pressPlus(page);
+      else await pencil(page, A);
+      await expect(field(page)).toBeFocused();
+      // щелчок, которым открыли поле, давно кончился
+      await pause(page, 300);
+      if (text === 'с буквами') {
+        await page.keyboard.type('Новое');
+        for (let i = 0; i < 2; i += 1) await page.keyboard.press('ArrowLeft');
+      }
+      const now = () =>
+        field(page).evaluate((el: HTMLInputElement) => [
+          el.value,
+          el.selectionStart,
+          el.selectionEnd,
+        ]);
+      const before = await now();
+      for (const close of ['мышью', 'клавишей']) {
+        await requestClose(page);
+        await expect(guard(page)).toBeVisible();
+        await pause(page, 300);
+        await expect(dialogs(page), close).toHaveCount(1);
+        expect(await names(page)).toEqual([A, X]);
+        if (close === 'мышью') await tid(page, 'close-guard-cancel').click();
+        else await page.keyboard.press('Escape');
+        await expect(guard(page)).toHaveCount(0);
+        await expect(field(page)).toBeFocused();
+        await expect.poll(now).toEqual(before);
+      }
+      await page.keyboard.type('ю');
+      // нетронутое название выделено целиком, буква заменяет его, как и до вопроса
+      const name = text === 'с буквами' ? 'Новюое' : 'ю';
+      await expect(field(page)).toHaveValue(name);
+      await page.keyboard.press('Enter');
+      if (kind === 'новой схемы') await answer(page, 'save');
+      await expect
+        .poll(() => names(page))
+        .toEqual(kind === 'новой схемы' ? [A, X, name] : [name, X]);
+    });

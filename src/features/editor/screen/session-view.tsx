@@ -292,7 +292,7 @@ function SchemaBranch({
 }: SchemaBranchProps) {
   const { t } = useTranslation();
   const { openSettings } = useAppContext();
-  const { project, report, takeLater } = model;
+  const { project, report, takeLater, holdOpen } = model;
   // closed to the pointer and the keys: an operation runs and the press that began it is not being carried through
   const busy = model.busy && !model.unlocked;
   const { store, persistence } = session;
@@ -305,6 +305,8 @@ function SchemaBranch({
   const canvas = useCanvasApi();
   const saveState = useSyncExternalStore(persistence.subscribe, () => persistence.status);
   const [exportOpen, setExportOpen] = useState(false);
+  // from the press, the loading of the window and its failure included (SSD-905)
+  useEffect(() => (exportOpen ? holdOpen?.() : undefined), [exportOpen, holdOpen]);
   const [announcement, setAnnouncement] = useState<{ id: number; text: string } | null>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
   const stampRef = useRef<HTMLDListElement>(null);
@@ -476,6 +478,7 @@ function SchemaBranch({
             onCreate={model.create}
             onRename={model.rename}
             onDelete={model.remove}
+            holdOpen={holdOpen}
             onAdd={(type) => {
               if (!model.addLater?.({ type })) commands.addNode(type);
             }}

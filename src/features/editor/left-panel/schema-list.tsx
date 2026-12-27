@@ -1,4 +1,13 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FocusEvent,
+  type KeyboardEvent,
+} from 'react';
+import { isOverlayOpen } from '../../../canvas';
 import { useTranslation } from '../../../i18n';
 import type { ProjectSchemaEntry } from '../../../model';
 import { Icon } from '../../../ui/components/icon';
@@ -7,7 +16,7 @@ import { Input, isComposingKey } from '../../../ui/components/input';
 import { ListItem } from '../../../ui/components/list-item';
 import { cx } from '../../../ui/components/styles';
 import { DeleteSchemaDialog } from './delete-dialog';
-import { whenReleased } from '../screen/project-session';
+import { pointerPressed, whenReleased } from '../screen/project-session';
 import { focusRow, neighbours, screenOf } from './focus-row';
 
 export interface SchemaListProps {
@@ -25,6 +34,11 @@ export interface SchemaListProps {
   onDelete(id: string): Promise<boolean> | boolean;
   /** Taken while a name field or the delete question is open; the returned function lets go. */
   holdFirst?: () => () => void;
+  /**
+   * Taken while something here would be lost with the open schema: all but the field of a new one (SSD-905).
+   * `newer`: something else was chosen since; `closing`: the window is being closed.
+   */
+  holdOpen?: (newer: (closing?: true) => void) => () => void;
 }
 
 /** Как `nameKey` в features/projects/same-names.ts: регистр и краевые пробелы не считаются. */
@@ -101,6 +115,33 @@ function NameEditor({
   const closed = useRef(false);
   const wasPending = useRef(false);
   const mounted = useRef(false);
+  // the selection of the field while a window that nobody pressed for has its focus (SSD-905, G-39)
+  const [under, setUnder] = useState<[number | null, number | null] | null>(null);
+
+  useEffect(() => {
+    if (under === null) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const back = () => {
+      if (timer !== undefined || isOverlayOpen()) return;
+      // two ticks: the window gives the focus back after the first one, and may select the whole text
+      timer = setTimeout(() => {
+        timer = setTimeout(() => {
+          timer = undefined;
+          if (isOverlayOpen()) return;
+          setUnder(null);
+          ref.current?.focus();
+          ref.current?.setSelectionRange(...under);
+        }, 0);
+      }, 0);
+    };
+    const observer = new MutationObserver(back);
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true });
+    back();
+    return () => {
+      observer.disconnect();
+      clearTimeout(timer);
+    };
+  }, [under]);
 
   const duplicate =
     value.trim() !== '' &&
@@ -168,8 +209,13 @@ function NameEditor({
     }
   };
 
-  const onBlur = () => {
+  const onBlur = (event: FocusEvent<HTMLInputElement>) => {
     if (closed.current || running.current) return;
+    // a window that came over the field by itself or by a key confirms and cancels nothing; a press does
+    if (isOverlayOpen() && !pointerPressed()) {
+      setUnder([event.target.selectionStart, event.target.selectionEnd]);
+      return;
+    }
     const name = value.trim();
     if (name !== '' && name !== unchanged) void submit(name);
     else if (name !== '' && !duplicate) cancel();
@@ -228,6 +274,7 @@ export function SchemaList({
   onRename,
   onDelete,
   holdFirst,
+  holdOpen,
 }: SchemaListProps) {
   const { t } = useTranslation();
   const [creating, setCreating] = useState(false);
@@ -251,6 +298,25 @@ export function SchemaList({
   const names = rows.map((schema) => schema.name);
   const busy = creating || renaming !== null || deleting !== null;
   useEffect(() => (busy ? holdFirst?.() : undefined), [busy, holdFirst]);
+  // "+" pressed while a schema is being created: its field opens after that, unless something else is chosen
+  const [again, setAgain] = useState(false);
+  const wanted = useRef(false);
+  const want = useCallback((next: boolean) => {
+    wanted.current = next;
+    setAgain(next);
+  }, []);
+  const over = renaming !== null || deleting !== null || again;
+  useEffect(
+    () =>
+      over
+        ? holdOpen?.((closing) => {
+            // the close may come before the creation has decided: the second "+" keeps its hold till then
+            if (closing) wanted.current = false;
+            else want(false);
+          })
+        : undefined,
+    [over, holdOpen, want],
+  );
 
   /** Поле или вопрос закрыты: строка, которую они одни держали, уходит. */
   const letGo = (held: Held | null) => {
@@ -270,7 +336,12 @@ export function SchemaList({
     );
     // после такта: удаление открытой схемы открывает другую, и экран рисуется заново вместе со списком
     // (кнопка проекта новой шапки берёт фокус первой, это — после неё)
-    if (ok) setTimeout(() => alive?.() && focusRow(ids), 0);
+    if (ok)
+      setTimeout(() => {
+        // not out of a name field or a window begun meanwhile (SSD-905)
+        if (isOverlayOpen() || document.activeElement?.matches('input, textarea')) return;
+        if (alive?.()) focusRow(ids);
+      }, 0);
   };
 
   return (
@@ -282,8 +353,13 @@ export function SchemaList({
           size={24}
           aria-label={t('editor.left.createDiagram')}
           data-testid="create-schema"
-          onClick={() => {
+          onClick={(event) => {
             setRenaming(null);
+            if (sentOver !== null) {
+              // the second click of a double one is not a second "+" (G-35)
+              if (event.detail <= 1) want(true);
+              return;
+            }
             setCreating(true);
             if (leaving.current) setRound((n) => n + 1);
             leaving.current = false;
@@ -345,6 +421,7 @@ export function SchemaList({
                   size={24}
                   aria-label={t('editor.left.rename')}
                   onClick={() => {
+                    want(false);
                     setCreating(false);
                     setRenaming({ entry: schema, at });
                   }}
@@ -353,7 +430,10 @@ export function SchemaList({
                   icon="trash"
                   size={24}
                   aria-label={t('editor.left.deleteDiagram')}
-                  onClick={() => setDeleting({ entry: schema, at })}
+                  onClick={() => {
+                    want(false);
+                    setDeleting({ entry: schema, at });
+                  }}
                 />
               </div>
             </div>
@@ -369,7 +449,14 @@ export function SchemaList({
               setSentOver(new Set(schemas.map((schema) => schema.id)));
               const ok = (await onCreate(name)) !== false;
               setSentOver(null);
-              if (ok) setCreating(false);
+              // not under a window: the field would lose the focus to it and write its suggested name
+              const more = wanted.current && !isOverlayOpen();
+              want(false);
+              if (more) {
+                // after a failure the field that is still there stays; a closed one gives way to a new one
+                setCreating(true);
+                if (ok) setRound((n) => n + 1);
+              } else if (ok) setCreating(false);
               return ok;
             }}
             onCancel={() => setCreating(false)}

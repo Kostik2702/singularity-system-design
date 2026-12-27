@@ -5,7 +5,7 @@
 // opened; X is read once by itself and once for each ordinary opening; everything ends.
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import type { EditorCommand } from '../../../src/editor';
-import type { Session } from '../../../src/features/editor/screen/project-session';
+import type { OperationResult, Session } from '../../../src/features/editor/screen/project-session';
 import { createProjectSession } from '../../../src/features/editor/screen/project-session';
 import { createSchema, deleteSchema, openProject } from '../../../src/storage/projects';
 import { DIR, LateDisk, X, Y, calm, folder, ok, refused } from './support';
@@ -44,6 +44,7 @@ const met = {
   strictMode: 0,
   clickWaited: 0,
   windowWhileRead: 0,
+  deletedBehindACreation: 0,
 };
 
 beforeAll(async () => {
@@ -243,13 +244,31 @@ async function run(seed: number): Promise<void> {
   const begin = () => {
     if (idle()) asked = { chosen: new Set(), created: false, removed: new Set() };
   };
+  // SSD-905, FR-4: a renaming or a deletion confirmed while a creation, or what was confirmed behind it, runs is carried
+  // out in its turn; behind any other action it is refused as before.
+  let creating = false;
+  let behind = 0;
+  const inTurn = () => now().leaveQuestion === null && (creating || behind > 0);
+  const takesItsTurn = (what: string, done: Promise<OperationResult>) => {
+    behind += 1;
+    void done.then((result) => {
+      behind -= 1;
+      check(result.ok || result.error !== null, `${what} behind a creation is lost`);
+    });
+  };
   const remove = (id: string) => {
-    const runs = idle() || (!now().busy && now().leaveQuestion !== null);
+    const queued = now().busy && inTurn();
+    const runs = idle() || queued || (!now().busy && now().leaveQuestion !== null);
     begin();
     if (!runs) return void track(session.remove(id));
     if (id === X.id && now().loading) met.deletedWhileAwaited += 1;
     asked.removed.add(id);
-    void track(session.remove(id)).then((result) => {
+    const done = track(session.remove(id));
+    if (queued) {
+      met.deletedBehindACreation += 1;
+      takesItsTurn(`the deletion of ${id}`, done);
+    }
+    void done.then((result) => {
       if (result.ok) removed.add(id);
       else asked.removed.delete(id);
     });
@@ -283,6 +302,8 @@ async function run(seed: number): Promise<void> {
         // when the way out does not happen after all, the schema stays open and must still show its edits
         discarded.add(current!);
       }
+      // a creation that asked and is answered while another action runs is refused, nothing is behind it
+      if (busy) creating = false;
       session.answerLeave(answer);
       return;
     }
@@ -305,8 +326,10 @@ async function run(seed: number): Promise<void> {
         trace.push('create');
         const runs = idle();
         begin();
-        if (runs) asked.created = true;
-        thenTheClick(runs, track(session.create(`Z${count}`)));
+        if (runs) asked.created = creating = true;
+        const done = track(session.create(`Z${count}`));
+        if (runs) void done.finally(() => (creating = false));
+        thenTheClick(runs, done);
         return;
       }
       case 4:
@@ -319,9 +342,12 @@ async function run(seed: number): Promise<void> {
           down = true;
         }
         trace.push(`rename ${id}${down ? ' pressed' : ''}`);
+        const queued = now().busy && inTurn();
         const runs = !now().busy;
         begin();
-        thenTheClick(runs, track(session.rename(id, `R${count}`)));
+        const done = track(session.rename(id, `R${count}`));
+        if (queued) takesItsTurn(`the renaming of ${id}`, done);
+        thenTheClick(runs, done);
         return;
       }
       case 6: {

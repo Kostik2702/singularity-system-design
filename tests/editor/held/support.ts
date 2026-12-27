@@ -1,0 +1,72 @@
+// SSD-905 (tester): the session of a project whose disk stops at any call the test names. X is open, A and B are the
+// other schemas, Z is being created. Expectations come from FR-1…FR-10 and G-1…G-34 of the ticket.
+import { expect, vi } from 'vitest';
+import { createCloseGuard } from '../../../src/app/close-guard';
+import type { EditorCommand } from '../../../src/editor';
+import { createProjectSession } from '../../../src/features/editor/screen/project-session';
+import { createSchema, openProject } from '../../../src/storage/projects';
+import { DIR, TempDisk, X, Y, arrive, calm, folder, ok, putProject } from '../reopen/support';
+
+export { X, Y as A, arrive, calm };
+
+export async function world({ autosave = true }: { autosave?: boolean } = {}) {
+  const disk = new TempDisk();
+  await putProject(disk.inner, DIR);
+  const made = ok(await createSchema(disk.inner, ok(await openProject(disk.inner, DIR)), 'Beta'));
+  const b = made.project.manifest.schemas.at(-1)!;
+  const settings = { autosave };
+  const onLeave = vi.fn();
+  const session = createProjectSession({
+    storage: disk,
+    initial: ok(await openProject(disk, DIR)),
+    getAutosave: () => settings.autosave,
+    onLeave,
+  });
+  session.start();
+  await calm();
+  const now = () => session.getSnapshot();
+  expect(now().session?.schemaId).toBe(X.id);
+  const files = folder(disk.inner, DIR);
+  const nameOf = (id?: string) => now().project.manifest.schemas.find((e) => e.id === id)?.name;
+  disk.log.length = 0;
+  const guard = createCloseGuard({
+    getWork: () => session.unsavedWork,
+    getAutosave: () => settings.autosave,
+  });
+  return {
+    disk,
+    session,
+    settings,
+    onLeave,
+    b,
+    files,
+    guard,
+    now,
+    nameOf,
+    open: () => nameOf(now().session?.schemaId) ?? null,
+    names: () => now().project.manifest.schemas.map((e) => e.name),
+    onDisk: async () => (await files.manifest()).schemas.map((e) => e.name),
+    calls: () => disk.log.map((c) => `${c.op} ${c.path.slice(DIR.length + 1) || '.'}`),
+    /** The next call of the kind stops until `release` or `fail`. */
+    stop: (op: 'writeText' | 'remove' | 'readText' | 'readBytes', ends: string) =>
+      disk.hold(op, (path) => path.endsWith(ends)),
+    addNode: (name: string) =>
+      expect(
+        now()
+          .session!.store.getState()
+          .dispatch({
+            type: 'addNode',
+            args: { id: `n_${name}`, type: 'service', name, position: { x: 900, y: 0 } },
+          } as EditorCommand),
+      ).toMatchObject({ ok: true }),
+    close: () => {
+      let stopped = false;
+      let done = false;
+      void guard
+        .onCloseRequest({ preventDefault: () => (stopped = true) } as never)
+        .then(() => (done = true));
+      return { done: () => done, stopped: () => stopped };
+    },
+  };
+}
+export type World = Awaited<ReturnType<typeof world>>;

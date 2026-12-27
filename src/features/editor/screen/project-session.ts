@@ -145,6 +145,12 @@ export interface ProjectSessionCommands {
    * open, and the screen rebuilt at the opening would lose it (SSD-870). Returns the release.
    */
   holdFirst(): () => void;
+  /**
+   * The open schema stays after a creation while this is held: something begun over it would be lost (SSD-905).
+   * `newer` is told that something else was chosen since: another holder, or a way out; `closing`: the close of the
+   * window, where what already holds goes on holding. Returns the release.
+   */
+  holdOpen?(newer?: (closing?: true) => void): () => void;
   /** Keeps a type of the palette for the schema that is open after the running create / rename; false: add it now. */
   addLater?(node: LaterNode): boolean;
   /** The kept types for the open session `key`, handed out once; null: none were handed to it. */
@@ -366,6 +372,9 @@ async function laterPressesReleased(presses: number): Promise<void> {
     await pointerReleased(true);
 }
 
+/** A button of the pointer is down, whenever it was pressed (SSD-905). */
+export const pointerPressed = () => pointer.pressed;
+
 /** Runs `run` now, or once the press under way is let go (SSD-878): what `run` changes would move what is pressed. */
 export function whenReleased(run: () => void): void {
   if (!pointer.pressed || !pointer.fresh) run();
@@ -468,8 +477,43 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
   let editedSince = () => false;
   /** The press that began the running create / rename went to a control of the right column. */
   let kept = false;
-  /** The open schema stays: the new one is not opened over the work of the user (SSD-876, SSD-878). */
-  const stays = () => kept || editedSince();
+  /** The user has worked on the open schema since the running operation was asked for (SSD-876, SSD-878). */
+  const worked = () => kept || editedSince();
+  /** The holders of `holdOpen`. */
+  const over = new Set<{ newer?: (closing?: true) => void }>();
+  const supersede = (closing?: true) => {
+    for (const held of [...over]) held.newer?.(closing);
+  };
+  const holdOpen = (newer?: (closing?: true) => void) => {
+    supersede();
+    const held = { newer };
+    over.add(held);
+    return () => void over.delete(held);
+  };
+  /** Renamings and deletions confirmed during a creation, run after it one by one (SSD-905). `drop`: never. */
+  const confirmed: ((drop?: true) => void)[] = [];
+  /** From a creation to the end of the last confirmed one, the ticks between them included. */
+  let following = false;
+  /** `failures` before the running operation; for the confirmed ones, before their creation. */
+  let failuresAt = 0;
+  /** A way out chosen now goes after what runs and what was confirmed with it. */
+  const takesWayOut = () => following || (state.busy && postponing);
+  /** Runs a renaming or a deletion, after the creation under way if there is one. */
+  const inTurn = (run: () => Promise<OperationResult>): Promise<OperationResult> => {
+    if (!following) return run();
+    return new Promise((resolve, reject) => {
+      confirmed.push((drop) => {
+        if (drop) resolve({ ok: false, error: null });
+        else run().then(resolve, reject);
+      });
+    });
+  };
+  /** The new schema is not opened over what the user does with the open one. */
+  const stays = () => worked() || over.size > 0 || confirmed.length > 0;
+  /** The running creation asked nothing about the unsaved changes: the open schema stayed then (SSD-905). */
+  let unasked = false;
+  /** Schemas this window has deleted: a second yes to the same question is done already (SSD-905). */
+  const deleted = new Set<string>();
   /** The presses seen when the latest creation was asked for: a later one is waited for before the schema changes. */
   let pressesAtCreate = 0;
   /** A create, or a renaming begun by a press: only these keep a type of the palette for later (SSD-837). */
@@ -813,10 +857,17 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
    * Such an operation started with a pointer button down does not end before the release (`pointerHeld`):
    * the click of that press then comes while it still runs, and lands in the waiting slot.
    * `operation` covers the hold and the postponed way out that starts at the end.
+   * What was confirmed during a creation runs after it (SSD-905), each started by the end of the one before in
+   * the same tick, so `operation` covers them too; the way out goes after the last, and any failure since the
+   * creation cancels it. Their start keeps the notice of the creation.
    */
   const exclusive = async (task: () => Promise<void>, postpones?: 'create' | 'rename') => {
     if (state.busy) return;
-    const failuresBefore = failures;
+    if (!following) failuresAt = failures;
+    const failuresBefore = failuresAt;
+    const notice = following ? state.notice : null;
+    following ||= postpones === 'create';
+    unasked = false;
     postponing = postpones !== undefined;
     pointerHeld = postponing ? pointerReleased() : Promise.resolve();
     const held = pointerHeld;
@@ -825,31 +876,44 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
     kept = pressed && pointer.target?.closest?.(CONTROL)?.closest('[data-keeps-schema]') != null;
     takesNodes = pressed || postpones === 'create';
     editedSince = watchEdits();
-    setState({ busy: true, unlocked: pressed, notice: null });
-    if (pressed) void held.then(() => setState({ unlocked: stays() }));
+    setState({ busy: true, unlocked: pressed, notice });
+    if (pressed) void held.then(() => setState({ unlocked: worked() }));
     const running = task();
-    let completed = false;
     let thrown: { error: unknown } | null = null;
     // Settles also when the task failed; the failure is reported by the task itself (a notice).
     const ended = (async () => {
       try {
         await running;
-        completed = true;
       } catch (error) {
         thrown = { error };
+        failures += 1;
       }
       await held;
       // The open schema takes every type kept during its renaming, however late it came (the write may end long
       // before the release) and however the write ended.
       if (postpones === 'rename') hand();
-      const next = postponed;
-      postponed = null;
+      const chained = following;
+      const takeWayOut = () => {
+        const way = postponed;
+        postponed = null;
+        return way;
+      };
+      let next = chained ? null : takeWayOut();
       postponing = false;
       setState({ busy: false, unlocked: false });
       // the screen adds the kept types before the schema is left or written by the guard of the window
       if (handed !== null && handed.nodes.length > 0)
         await new Promise((resolve) => setTimeout(resolve, 0));
-      if (completed && next !== null && failures === failuresBefore && !frozen) next();
+      if (chained) {
+        const step = confirmed.shift();
+        if (step !== undefined) {
+          step();
+          return;
+        }
+        following = false;
+        next = takeWayOut();
+      }
+      if (next !== null && failures === failuresBefore && !frozen) next();
     })();
     operation = ended;
     await ended;
@@ -933,7 +997,8 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
     { again, postpones }: { again?: () => void; postpones?: 'create' } = {},
   ): Promise<T | null> =>
     new Promise((resolve, reject) => {
-      if (state.busy && postponing && again !== undefined && state.leaveQuestion === null) {
+      if (takesWayOut() && again !== undefined && state.leaveQuestion === null) {
+        supersede();
         const chosenAt = refusal;
         postponed = () => {
           // a reversal refused since this choice keeps the user here; an earlier one does not (SSD-822)
@@ -992,7 +1057,11 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
           await pointerHeld;
           await laterPressesReleased(pressesAtCreate);
           // nobody leaves the open schema: nothing to ask
-          if (stays()) return go(false);
+          if (stays()) {
+            // so it stays even if what held it is closed by the end: its changes would be dropped
+            unasked = true;
+            return go(false);
+          }
         }
         asked = true;
         ask(current?.persistence.lastError ?? null);
@@ -1027,6 +1096,8 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
       flushDrafts = flush;
     },
     holdDrafts: () => {
+      // the close of the window is a way out: a second "+" is not opened under its question (SSD-905)
+      supersede(true);
       setState({ closing: true });
       flushDrafts?.('hold');
     },
@@ -1094,7 +1165,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
     // A running create replaces the open schema: a click on the open one is a way out then, taken at the end.
     // The awaited first schema counts as open: it is being read, a second read is not started.
     const opening = state.loading && id === firstId;
-    if ((state.session?.schemaId === id || opening) && !(state.busy && postponing)) return;
+    if ((state.session?.schemaId === id || opening) && !takesWayOut()) return;
     // the old schema is gone from the editor after the switch: whatever must be saved is decided first
     void depart(
       async () => {
@@ -1117,6 +1188,55 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
       { again: leave },
     );
 
+  const rename = async (id: string, name: string): Promise<OperationResult> => {
+    if (!state.busy) waiting = [];
+    return outcome(
+      await attempt<OperationResult>(async () => {
+        const result = await queue.change(
+          (current) => renameSchema(storage, current, id, name),
+          (value) => value,
+        );
+        if (!result.ok) return failOperation('rename', result.error);
+        await bringContracts(result);
+        return { ok: true };
+      }, 'rename'),
+    );
+  };
+
+  const remove = async (id: string): Promise<OperationResult> =>
+    outcome(
+      await attempt<OperationResult>(async () => {
+        if (deleted.has(id) && !queue.project().manifest.schemas.some((e) => e.id === id))
+          return { ok: true };
+        const before = state.project.manifest.schemas;
+        const index = before.findIndex((e) => e.id === id);
+        const result = await queue.change(
+          (current) => deleteSchema(storage, current, id),
+          (value) => value,
+        );
+        if (!result.ok) return failOperation('delete', result.error);
+        deleted.add(id);
+        // the reversal of a deleted schema matters to nothing
+        if (state.session?.schemaId === id) dropReversal();
+        await bringContracts(result);
+        // the awaited first schema counts as open: its neighbour takes its place
+        if (state.session?.schemaId !== id && !(state.loading && id === firstId))
+          return { ok: true };
+        // the next schema that is left, else the nearest previous one; a lost one is passed over (FR-14)
+        const near = [...before.slice(index + 1), ...before.slice(0, index).reverse()];
+        const left = new Set(state.project.manifest.schemas.map((e) => e.id));
+        let opened = false;
+        for (const next of new Set([...near.map((e) => e.id), ...left])) {
+          if (!left.has(next) || state.removed.has(next)) continue;
+          opened = await open(next, false, true);
+          // any other failure is told, and nothing else is tried
+          if (opened || !state.removed.has(next)) break;
+        }
+        if (!opened) install(null);
+        return { ok: true };
+      }),
+    );
+
   return {
     getSnapshot: () => state,
     subscribe: (listener) => {
@@ -1136,6 +1256,8 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
     dispose: () => {
       // the write is detached below: nothing can take the reversal, and the window must not wait for it
       dropReversal();
+      // nothing confirmed starts after the screen: the project may be open again by then (SSD-905)
+      for (const step of confirmed.splice(0)) step(true);
       const current = state.session;
       if (current === null) return;
       const closing = current.persistence.close();
@@ -1150,6 +1272,8 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
     report: (notice) => setState({ notice }),
     select,
     create: async (name) => {
+      // not ahead of what was confirmed, also in a tick between two of them (SSD-905)
+      if (following) return { ok: false, error: null };
       if (!state.busy) {
         waiting = [];
         pressesAtCreate = pointer.presses;
@@ -1169,7 +1293,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
             // go. No new schema to open (a failure above, or the contracts of the open one not written: they are
             // only in memory): they are handed to nobody and forgotten (SSD-878).
             if (await bringContracts(result)) {
-              if (!stays()) install(makeSession(result.value.schema));
+              if (!stays() && !unasked) install(makeSession(result.value.schema));
               hand();
             }
             return { ok: true };
@@ -1178,54 +1302,13 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
         ),
       );
     },
-    rename: async (id, name) => {
-      if (!state.busy) waiting = [];
-      return outcome(
-        await attempt<OperationResult>(async () => {
-          const result = await queue.change(
-            (current) => renameSchema(storage, current, id, name),
-            (value) => value,
-          );
-          if (!result.ok) return failOperation('rename', result.error);
-          await bringContracts(result);
-          return { ok: true };
-        }, 'rename'),
-      );
-    },
-    remove: async (id) =>
-      outcome(
-        await attempt<OperationResult>(async () => {
-          const before = state.project.manifest.schemas;
-          const index = before.findIndex((e) => e.id === id);
-          const result = await queue.change(
-            (current) => deleteSchema(storage, current, id),
-            (value) => value,
-          );
-          if (!result.ok) return failOperation('delete', result.error);
-          // the reversal of a deleted schema matters to nothing
-          if (state.session?.schemaId === id) dropReversal();
-          await bringContracts(result);
-          // the awaited first schema counts as open: its neighbour takes its place
-          if (state.session?.schemaId !== id && !(state.loading && id === firstId))
-            return { ok: true };
-          // the next schema that is left, else the nearest previous one; a lost one is passed over (FR-14)
-          const near = [...before.slice(index + 1), ...before.slice(0, index).reverse()];
-          const left = new Set(state.project.manifest.schemas.map((e) => e.id));
-          let opened = false;
-          for (const next of new Set([...near.map((e) => e.id), ...left])) {
-            if (!left.has(next) || state.removed.has(next)) continue;
-            opened = await open(next, false, true);
-            // any other failure is told, and nothing else is tried
-            if (opened || !state.removed.has(next)) break;
-          }
-          if (!opened) install(null);
-          return { ok: true };
-        }),
-      ),
+    rename: (id, name) => inTurn(() => rename(id, name)),
+    remove: (id) => inTurn(() => remove(id)),
     leave,
     holdFirst,
+    holdOpen,
     addLater: (node) => {
-      if (!state.busy || !takesNodes || stays()) return false;
+      if (!state.busy || !takesNodes || worked()) return false;
       waiting.push(node);
       return true;
     },
