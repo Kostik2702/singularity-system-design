@@ -231,6 +231,86 @@ describe('S-41: at the place of X lies not all of X', () => {
   });
 });
 
+describe('FR-20: whose sheet lies there is asked of this very save and of the refused one (SSD-930)', () => {
+  const copies = async ({ w }: Room) => (await w.names()).filter((n) => n.endsWith('.bak.json'));
+
+  it('the save wrote the sheet, its repeat found it: other contracts beside it go into a copy', async () => {
+    const room = await stand(true);
+    const { w, tap, user, taken } = room;
+    const theirs = OTHER(taken.files[XC]!);
+    expect(theirs).not.toBe(taken.files[XC]);
+    // the entry is back without the sheet, beside it lie other contracts
+    await w.edit((all) => [...taken.entries, ...all]);
+    await w.put(XC, theirs);
+    const done: string[] = [];
+    tap.before('readText', 'project.json', 2, async () => {
+      expect(await w.has(X.file)).toBe(true);
+      await w.edit((all) =>
+        all.map((e) => (e.id === X.id ? { ...e, file: 'schemas/x2.json' } : e)),
+      );
+      done.push('another file');
+    });
+    tap.before('readText', 'project.json', 3, async () => {
+      await w.edit((all) => all.filter((e) => e.id !== X.id));
+      done.push('no entry');
+    });
+    await user.click(barButton());
+    await over(room);
+    expect(done).toEqual(['another file', 'no entry']);
+    expect(JSON.parse(await w.get(X.file))).toEqual(JSON.parse(taken.files[X.file]!));
+    expect(JSON.parse(await w.get(XC))).toEqual(JSON.parse(taken.files[XC]!));
+    const [copy, ...more] = await copies(room);
+    expect(more).toEqual([]);
+    expect(await w.get(`schemas/${copy}`)).toBe(theirs);
+    expect(document.body.textContent).toContain(copy);
+    // the next edit of the contracts
+    await toContracts();
+    await ready();
+    retitle('дальше');
+    await ctrlS(user);
+    await waitFor(async () => expect(await titleOf(w)).toBe('дальше'));
+    await is('saved');
+    expect(await copies(room)).toEqual([copy]);
+    expect(await w.get(`schemas/${copy}`)).toBe(theirs);
+  });
+
+  it('the refused record remembers that the sheet lay there: the repeat leaves both files', async () => {
+    const room = await stand(true);
+    const { w, tap, user, taken } = room;
+    // the first press wrote the sheet itself: what it says of the file must not outlive the second one
+    tap.break('writeText', 'project.json');
+    await user.click(barButton());
+    await is('error');
+    expect(JSON.parse(await w.get(X.file))).toEqual(JSON.parse(taken.files[X.file]!));
+    expect(await w.has(XC)).toBe(false);
+    // another program lays another sheet and other contracts there, without an entry
+    const theirs = Object.entries(taken.files).map(([f, c]) => [f, OTHER(c)] as const);
+    for (const [file, content] of theirs) await w.put(file, content);
+    const lie = async (when: string) => {
+      for (const [file, content] of theirs)
+        expect(await w.get(file), `${file} ${when}`).toBe(content);
+      expect(await copies(room), when).toEqual([]);
+    };
+    tap.log = [];
+    await user.click(barButton());
+    await waitFor(() =>
+      expect(tap.log.some((c) => c.op === 'writeText' && c.path.endsWith('project.json'))).toBe(
+        true,
+      ),
+    );
+    await is('error');
+    await settle();
+    await lie('after the refusal');
+    expect((await w.entries()).some((e) => e.id === X.id)).toBe(false);
+    expect(bars()).toHaveLength(1);
+    tap.mend();
+    await user.click(barButton());
+    await over(room);
+    await lie('after the repeat');
+    await again(room);
+  });
+});
+
 describe('G-54: only a save of X itself keeps its window away', () => {
   /** X came back with an edit while a mouse button was down, and then `next` is on the sheet, edited. */
   const waiting = async (next: 'X' | 'Y') => {
