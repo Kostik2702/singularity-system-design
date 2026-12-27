@@ -1,0 +1,84 @@
+import { describe, expect, it } from 'vitest';
+import { SHEET_LAST, SHEET_LIMIT, SNAP_STEP } from './metrics';
+import { clampPoint, limitedMoves } from './sheet-limit';
+
+const move = (fx: number, fy: number, tx: number, ty: number) => ({
+  from: { x: fx, y: fy },
+  to: { x: tx, y: ty },
+});
+
+describe('the limit of the sheet', () => {
+  it('is 8000, and its last place on the grid is 7992', () => {
+    expect(SHEET_LIMIT).toBe(8000);
+    expect(SHEET_LAST).toBe(7992);
+    expect(SHEET_LAST % SNAP_STEP).toBe(0);
+  });
+
+  it('brings a point inside it on each axis', () => {
+    expect(clampPoint({ x: 8004, y: -9000 })).toEqual({ x: 7992, y: -7992 });
+    expect(clampPoint({ x: 7992, y: -7992 })).toEqual({ x: 7992, y: -7992 });
+  });
+});
+
+describe('limitedMoves', () => {
+  it.each([
+    ['a move inside is as asked', move(0, 0, 7992, -7992), { x: 7992, y: -7992 }],
+    ['a move past it stops at the last place', move(7800, 0, 10800, -9000), { x: 7992, y: -7992 }],
+    [
+      '8000 is not beyond: an axis that does not move stays',
+      move(8000, 0, 8000, 12),
+      {
+        x: 8000,
+        y: 12,
+      },
+    ],
+    ['8000 pushed outward goes to the last place', move(8000, 0, 8016, 0), { x: 7992, y: 0 }],
+    ['8000 pushed inward goes where it is asked', move(8000, 0, 7980, 0), { x: 7980, y: 0 }],
+    [
+      'beyond on an axis it was not moved along',
+      move(20004, 120, 20004, 132),
+      {
+        x: 7992,
+        y: 132,
+      },
+    ],
+    ['beyond and put back where it was', move(-8004, 0, -8004, 0), { x: -7992, y: 0 }],
+  ])('%s', (_name, one, expected) => {
+    expect(limitedMoves([one])).toEqual([expected]);
+  });
+
+  it('stops a group as one, each axis on its own', () => {
+    expect(
+      limitedMoves([
+        move(7800, 0, 10800, 600),
+        move(7500, 120, 10500, 720),
+        move(7200, 240, 10200, 840),
+      ]),
+    ).toEqual([
+      { x: 7992, y: 600 },
+      { x: 7692, y: 720 },
+      { x: 7392, y: 840 },
+    ]);
+    expect(limitedMoves([move(-7800, 0, -9000, 0), move(0, 0, -1200, 0)])).toEqual([
+      { x: -7992, y: 0 },
+      { x: -192, y: 0 },
+    ]);
+  });
+
+  it('is not held by a node that stood beyond, which goes to the limit itself', () => {
+    expect(limitedMoves([move(20004, 0, 20016, 0), move(600, 0, 612, 0)])).toEqual([
+      { x: 7992, y: 0 },
+      { x: 612, y: 0 },
+    ]);
+  });
+
+  it('keeps the distances of a group that a move brings inside', () => {
+    expect(
+      limitedMoves([move(9000, 0, 7800, 0), move(8400, 0, 7200, 0), move(600, 120, -600, 120)]),
+    ).toEqual([
+      { x: 7800, y: 0 },
+      { x: 7200, y: 0 },
+      { x: -600, y: 120 },
+    ]);
+  });
+});

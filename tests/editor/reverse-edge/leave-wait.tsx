@@ -88,7 +88,7 @@ function CommandsOf({ model, onCommands }: SheetProps) {
     report: model.report,
     canvas: { screenToSheet: (p) => p },
     sheetRef: { current: null },
-    cornerAt: (c) => c,
+    measureCorner: () => (c) => c,
     reversal,
   });
   useLayoutEffect(() => onCommands(commands));

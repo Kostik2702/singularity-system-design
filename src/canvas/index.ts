@@ -10,7 +10,14 @@ export {
 } from './geometry';
 export { nodeHeight } from './node-look';
 export { duplicateOfEdge, DuplicateEdgeError, type DuplicateEdge } from './connect';
-export { NODE_TYPE_MIME, freeCorner, newNodeCommand, placedNodes } from './palette-drop';
-export { NODE_WIDTH, SNAP_STEP, snapToGrid } from './metrics';
-export { keepClear, placeClear, type SheetRect } from './keep-clear';
+export {
+  clearCorner,
+  freeCorner,
+  newNodeCommand,
+  NODE_TYPE_MIME,
+  placedNodes,
+} from './palette-drop';
+export { NODE_WIDTH, SHEET_LAST, SNAP_STEP, snapToGrid } from './metrics';
+export { clampPoint } from './sheet-limit';
+export { keepClear, placeClear, type CornerAt, type SheetRect } from './keep-clear';
 export { useClearPlacement } from './use-clear-placement';

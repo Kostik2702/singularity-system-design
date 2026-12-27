@@ -284,7 +284,7 @@ function SchemaBranch({
   const [announcement, setAnnouncement] = useState<{ id: number; text: string } | null>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
   const stampRef = useRef<HTMLDListElement>(null);
-  const cornerAt = useClearPlacement(sheetRef, stampRef);
+  const measureCorner = useClearPlacement(sheetRef, stampRef);
 
   const schemas = project.manifest.schemas;
   const entryIndex = schemas.findIndex((entry) => entry.id === session.schemaId);
@@ -297,7 +297,7 @@ function SchemaBranch({
     report,
     canvas,
     sheetRef,
-    cornerAt,
+    measureCorner,
     reversal,
   });
   const selectAll = useCallback(() => {

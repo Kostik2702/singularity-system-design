@@ -1138,3 +1138,43 @@ describe('Canvas bend handles: another pointer is pressed', () => {
     },
   );
 });
+
+describe('bends and the limit of the sheet', () => {
+  function atLimit(): SchemaFile {
+    const schema = bentSchema();
+    schema.layout.edges = { e_1: { waypoints: [{ x: 7992, y: 72 }] } };
+    return schema;
+  }
+
+  it('a key at the limit sends nothing', () => {
+    const store = mount(atLimit());
+    select(store, ['e_1']);
+    const before = store.getState().schema;
+    fireEvent.keyDown(handleAt(0), { key: 'ArrowRight', shiftKey: true });
+    expect(store.getState().schema).toBe(before);
+    expect(store.getState().canUndo).toBe(false);
+  });
+
+  it('a drag past the limit stops the bend at it and goes on from the pointer on the way back', () => {
+    const schema = bentSchema();
+    schema.layout.edges = { e_1: { waypoints: [{ x: 192, y: 72 }] } };
+    const store = mount(schema);
+    select(store, ['e_1']);
+    const el = handleAt(0);
+    fireEvent.pointerDown(el, {
+      pointerId: 1,
+      button: 0,
+      buttons: 1,
+      ...client({ x: 192, y: 72 }),
+    });
+    const to = (p: { x: number; y: number }) =>
+      fireEvent.pointerMove(el, { pointerId: 1, buttons: 1, ...client(p) });
+    to({ x: 10800, y: -9000 });
+    expect(bends(store)).toEqual([{ x: 7992, y: -7992 }]);
+    to({ x: 12000, y: -9600 });
+    expect(bends(store)).toEqual([{ x: 7992, y: -7992 }]);
+    to({ x: 240, y: 72 });
+    expect(bends(store)).toEqual([{ x: 240, y: 72 }]);
+    fireEvent.pointerUp(el, { pointerId: 1 });
+  });
+});

@@ -1,6 +1,7 @@
 import { samePoints } from '../model';
 import { orthogonalPath, polylineLength, type PathAnchor } from './edge-path';
 import type { Point } from './point';
+import { clampPoint, limitedMoves } from './sheet-limit';
 import { SNAP_STEP, WAYPOINT_LARGE_STEP, snapToGrid } from './metrics';
 import { smoothStepCorners } from './xyflow-adapter';
 
@@ -25,16 +26,17 @@ const ARROWS: Record<string, readonly [number, number]> = {
 /**
  * Where an arrow key takes a bend: one grid step (`large`: `WAYPOINT_LARGE_STEP`) along the arrow,
  * snapped to the grid on that axis only, so that a bend that is off the grid on the other axis keeps
- * its line. `null` for a key that is not an arrow.
+ * its line, and no further than the sheet's limit (`limitedMoves`). `null` for a key that is not an arrow.
  */
 export function nudgedWaypoint(p: Point, key: string, large: boolean): Point | null {
   const dir = ARROWS[key];
   if (dir === undefined) return null;
   const step = large ? WAYPOINT_LARGE_STEP : SNAP_STEP;
-  return {
+  const to = {
     x: dir[0] === 0 ? p.x : snapToGrid(p.x + dir[0] * step),
     y: dir[1] === 0 ? p.y : snapToGrid(p.y + dir[1] * step),
   };
+  return limitedMoves([{ from: p, to }])[0]!;
 }
 
 /**
@@ -129,6 +131,25 @@ function pinned(
   return null;
 }
 
+const placeOf = ({ x, y }: Point) => `${x} ${y}`;
+
+/**
+ * The bends of `next` that are not among `had` brought inside the sheet's limit; those that come to the
+ * place of another bend that way are left out. The bends the edge had stay where they are.
+ */
+function insideLimit(next: readonly Point[], had: readonly Point[]): Point[] {
+  const old = new Set(had.map(placeOf));
+  const clamped = next.map((p) => (old.has(placeOf(p)) ? p : clampPoint(p)));
+  if (clamped.every((p, i) => placeOf(p) === placeOf(next[i]!))) return clamped;
+  const taken = new Set(old);
+  return clamped.filter((p, i) => {
+    if (old.has(placeOf(next[i]!))) return true;
+    const free = !taken.has(placeOf(p));
+    taken.add(placeOf(p));
+    return free;
+  });
+}
+
 /**
  * The bends of an edge with one more, put where `at` (a point of the sheet, not snapped) meets the
  * line that is drawn: on the nearest leg, at its own height or column and snapped to the grid along
@@ -145,8 +166,20 @@ function pinned(
  * `orthogonalPath` does not give for an empty list. The rule there: the point alone, when
  * `orthogonalPath` through it draws the same corners as the automatic route; otherwise the corners of
  * the automatic route become bends too, with the new one among them.
+ *
+ * Beyond the sheet's limit the new bends stand at it (`insideLimit`), and the line changes its shape.
  */
 export function insertedWaypoints(
+  source: PathAnchor,
+  target: PathAnchor,
+  waypoints: readonly Point[],
+  at: Point,
+): Point[] | null {
+  const next = bendOnLine(source, target, waypoints, at);
+  return next === null ? null : insideLimit(next, waypoints);
+}
+
+function bendOnLine(
   source: PathAnchor,
   target: PathAnchor,
   waypoints: readonly Point[],

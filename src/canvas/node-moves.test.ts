@@ -356,3 +356,49 @@ describe('handleEdgeChanges', () => {
     expect(modified.selection()).toEqual({ nodes: ['n_ui'], edges: ['e_1'] });
   });
 });
+
+describe('handleNodeChanges: the limit of the sheet', () => {
+  function limited(x: number) {
+    const schema = sampleSchema();
+    schema.layout.nodes.n_ui = { x, y: 0 };
+    const resync = vi.fn();
+    const ctx = nodeChangeDeps({ getSchema: () => schema, resync });
+    return { ...ctx, resync };
+  }
+
+  it('shows a dragged node at the limit, and sends the same place when it is let go', () => {
+    const ctx = limited(7800);
+    handleNodeChanges([position('n_ui', { x: 10800, y: 0 }, true)], ctx.deps);
+    expect(ctx.dragged().get('n_ui')).toEqual({ x: 7992, y: 0 });
+    handleNodeChanges([position('n_ui', { x: 10800, y: 0 }, false)], ctx.deps);
+    expect(ctx.commands).toEqual([{ type: 'moveNodes', moves: [{ id: 'n_ui', x: 7992, y: 0 }] }]);
+  });
+
+  it('brings a node from beyond to the limit when it is put back under the pointer', () => {
+    const ctx = limited(20004);
+    handleNodeChanges([position('n_ui', { x: 20124, y: 0 }, true)], ctx.deps);
+    handleNodeChanges([position('n_ui', { x: 20004, y: 0 }, true)], ctx.deps);
+    expect(ctx.dragged().get('n_ui')).toEqual({ x: 7992, y: 0 });
+    handleNodeChanges([position('n_ui', { x: 20004, y: 0 }, false)], ctx.deps);
+    expect(ctx.commands).toEqual([{ type: 'moveNodes', moves: [{ id: 'n_ui', x: 7992, y: 0 }] }]);
+  });
+
+  it('leaves a node beyond the limit that did not move where it is', () => {
+    const ctx = limited(20004);
+    handleNodeChanges([position('n_ui', { x: 20004, y: 0 }, false)], ctx.deps);
+    expect(ctx.commands).toEqual([]);
+  });
+
+  it('sends nothing for a key at the limit, and hands the node to the canvas anew', () => {
+    const ctx = limited(7992);
+    handleNodeChanges([position('n_ui', { x: 8004, y: 0 }, false)], ctx.deps);
+    expect(ctx.commands).toEqual([]);
+    expect(ctx.resync).toHaveBeenCalledWith(['n_ui']);
+  });
+
+  it('does not hand a node anew when it went where it was asked', () => {
+    const ctx = limited(7800);
+    handleNodeChanges([position('n_ui', { x: 7812, y: 0 }, false)], ctx.deps);
+    expect(ctx.resync).not.toHaveBeenCalled();
+  });
+});

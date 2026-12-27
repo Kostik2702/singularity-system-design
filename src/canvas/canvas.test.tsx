@@ -769,6 +769,20 @@ describe('Canvas drag', () => {
       return steps;
     };
 
+    it('turns back at once at the limit of the sheet: the press after one that moved nothing', async () => {
+      const schema = sampleSchema();
+      schema.layout.nodes['n_ui'] = { x: 7992, y: 0 };
+      const store = mount(createEditorStore(schema));
+      const wrapper = nodeEl('n_ui').parentElement as HTMLElement;
+      await viewFitted(store, ['n_ui']);
+      arrow(wrapper, 'ArrowRight');
+      arrow(wrapper, 'ArrowRight');
+      expect(place(store)).toEqual({ x: 7992, y: 0 });
+      expect(store.getState().canUndo).toBe(false);
+      arrow(wrapper, 'ArrowLeft');
+      expect(place(store)).toEqual({ x: 7992 - SNAP_STEP, y: 0 });
+    });
+
     it('moves the selected node by one grid step a press, as one history entry for five presses', async () => {
       const store = mount();
       const wrapper = nodeEl('n_ui').parentElement as HTMLElement;
@@ -1165,6 +1179,27 @@ describe('Canvas palette drop', () => {
     // the corner the pointer alone gives is (864, 744), clamped to (804, 720): under the stamp, so
     // it goes up above the stamp's margin (700 - 12 - 64 = 624)
     expect(layout.nodes[nodes[0]?.id ?? '']).toEqual({ x: 804, y: 624 });
+  });
+
+  it('measures the stamp once for a drop, however long the search for a place is', () => {
+    const measure = vi.fn(() => new DOMRect(680, 700, 304, 84));
+    const stamp = document.createElement('div');
+    stamp.getBoundingClientRect = measure;
+    const store = mount(
+      createEditorStore({
+        ...sampleSchema(),
+        nodes: [],
+        edges: [],
+        layout: { nodes: {}, edges: {} },
+      }),
+      { keepClearOf: { current: stamp } },
+    );
+    drop(screen.getByTestId('canvas'), 'gateway', 500, 400);
+    measure.mockClear();
+    // the place is taken now: the search asks about many places
+    drop(screen.getByTestId('canvas'), 'gateway', 500, 400);
+    expect(store.getState().schema.nodes).toHaveLength(2);
+    expect(measure).toHaveBeenCalledOnce();
   });
 
   it.each(['', 'teleporter', 'constructor'])('creates nothing for the value "%s"', (value) => {

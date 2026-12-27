@@ -4,7 +4,7 @@ import { sampleSchema } from '../../canvas/fixtures';
 import { stubSheetDom } from '../../canvas/fixtures-dom';
 import { initI18n } from '../../i18n';
 import type { SchemaFile } from '../../model';
-import { domSheetRenderer, paneSize, settle, SETTLE_TIMEOUT_MS } from './sheet-image';
+import { denseFrame, domSheetRenderer, paneSize, settle, SETTLE_TIMEOUT_MS } from './sheet-image';
 
 const captured: {
   sheet: HTMLElement;
@@ -222,5 +222,66 @@ describe('paneSize with bends of edges', () => {
     empty.nodes = [];
     empty.edges = [];
     expect(size(empty)).toEqual({ width: 352, height: 192 });
+  });
+});
+
+// A side over 16384 px of the sheet (at the density of 2 the picture is over it from 8192) is scaled below 1:1.
+describe('the tight frame of a long sheet', () => {
+  const box = (width: number, height: number) => ({
+    left: -8000,
+    top: -8000,
+    right: -8000 + width,
+    bottom: -8000 + height,
+  });
+
+  it('is what is drawn with the margin of 48, at 100%', () => {
+    expect(denseFrame(box(16176, 400), 112)).toEqual({
+      width: 16272,
+      height: 496,
+      viewport: { x: 8048, y: 8048, zoom: 1 },
+    });
+  });
+
+  it('gives the margin up before the side goes over 16384, the stamp counted into the height', () => {
+    expect(denseFrame(box(16360, 400), 112).width).toBe(16384);
+    expect(denseFrame(box(400, 16200), 112).height).toBe(16384 - 112);
+  });
+
+  it('does not cut what is longer than that', () => {
+    const frame = denseFrame(box(16476, 400), 112);
+    expect(frame.width).toBe(16476);
+    expect(frame.viewport.x).toBe(8000);
+  });
+
+  it('is never narrower than the stamp or lower than the smallest pane, the content in its middle', () => {
+    expect(denseFrame({ left: 0, top: 0, right: 100, bottom: 40 }, 112)).toEqual({
+      width: 352,
+      height: 192,
+      viewport: { x: 126, y: 76, zoom: 1 },
+    });
+  });
+});
+
+describe('which sheet is framed tight', () => {
+  function apart(x: number): SchemaFile {
+    const schema = schemaWith('service');
+    schema.layout.nodes = { n_top: { x: 0, y: 0 }, n_bottom: { x, y: 0 } };
+    return schema;
+  }
+  const widthOfPicture = async (schema: SchemaFile) => {
+    await domSheetRenderer.png({ schema, stamp });
+    expect(captured).toHaveLength(1);
+    return parseInt(captured[0]!.sheet.style.width, 10);
+  };
+
+  it('a sheet of 8186 is drawn as before', async () => {
+    expect(await widthOfPicture(apart(6288))).toBe(8186);
+  });
+
+  it('a sheet over 8192 is drawn without the room of a quarter', async () => {
+    const schema = apart(19800);
+    expect(paneSize({ schema, stamp }).width).toBeGreaterThan(24000);
+    // jsdom lays nothing out: the frame is the one of what it reports, far below the room of a quarter
+    expect(await widthOfPicture(schema)).toBeLessThan(8192);
   });
 });

@@ -104,9 +104,18 @@ export function useSheetController(
   const spoken = useMemo(() => spokenNames(t), [t]);
   const flowNodes = useMemo(() => createFlowNodes(spoken), [spoken]);
   const flowEdges = useMemo(() => createFlowEdges(spoken), [spoken]);
+  // how many times each node has been handed to React Flow anew (`NodeChangeDeps.resync`)
+  const [renewed, setRenewed] = useState<ReadonlyMap<string, number>>(() => new Map());
+  const resync = useCallback((ids: readonly string[]) => {
+    setRenewed((previous) => {
+      const next = new Map(previous);
+      for (const id of ids) next.set(id, (next.get(id) ?? 0) + 1);
+      return next;
+    });
+  }, []);
   const nodes = useMemo(
-    () => flowNodes(schema, new Set(selection.nodes), dragged),
-    [flowNodes, schema, selection, dragged],
+    () => flowNodes(schema, new Set(selection.nodes), dragged, renewed),
+    [flowNodes, schema, selection, dragged, renewed],
   );
   const edges = useMemo(
     () => flowEdges(schema, new Set(selection.edges), dragged),
@@ -157,8 +166,9 @@ export function useSheetController(
         getSchema,
         getDragged: () => draggedRef.current,
         setDragged: updateDragged,
+        resync,
       }),
-    [deps, selectionDeps, getSchema, updateDragged],
+    [deps, selectionDeps, getSchema, updateDragged, resync],
   );
 
   const onEdgesChange = useCallback<OnEdgesChange>(
@@ -227,14 +237,11 @@ export function useSheetController(
         toFlowPosition,
         newId: () => newId(ID_PREFIX.node),
         // the sheet is the element the handler is on; whatever lies over it hides a node under it
-        cornerAt: (center, typeKey) =>
-          placeClear(
-            center,
-            typeKey,
-            event.currentTarget,
-            keepClearRef.current?.current ?? null,
-            toFlowPosition,
-          ),
+        cornerAt: placeClear(
+          event.currentTarget,
+          keepClearRef.current?.current ?? null,
+          toFlowPosition,
+        ),
       });
     },
     [deps, getSchema, selectionDeps, screenToFlowPosition, keepClearRef],

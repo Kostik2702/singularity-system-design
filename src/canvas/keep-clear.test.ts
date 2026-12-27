@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { nodeCornerAt, type Point } from './geometry';
 import { keepClear, placeClear, type SheetRect } from './keep-clear';
 import { NODE_HEIGHT, NODE_WIDTH, NOTE_HEIGHT, SNAP_STEP } from './metrics';
@@ -139,28 +139,37 @@ describe('placeClear', () => {
 
   it('measures both elements in the sheet and agrees with keepClear', () => {
     const point = { x: 544, y: 570 };
-    expect(placeClear(point, 'service', view, stamp, toSheet)).toEqual(
+    expect(placeClear(view, stamp, toSheet)(point, 'service')).toEqual(
       keepClear(point, 'service', VIEW, STAMP),
     );
   });
 
   it('works without a stamp', () => {
-    expect(placeClear({ x: 720, y: 0 }, 'service', view, null, toSheet)).toEqual({
+    expect(placeClear(view, null, toSheet)({ x: 720, y: 0 }, 'service')).toEqual({
       x: 516,
       y: 12,
     });
   });
 
   it('gives the corner of nodeCornerAt when the view is not drawn', () => {
-    expect(placeClear({ x: 720, y: 0 }, 'service', null, stamp, toSheet)).toEqual(
+    expect(placeClear(null, stamp, toSheet)({ x: 720, y: 0 }, 'service')).toEqual(
       nodeCornerAt({ x: 720, y: 0 }, 'service'),
     );
   });
 
   it('gives the corner of nodeCornerAt for a view with no size (jsdom)', () => {
     const empty = document.createElement('div');
-    expect(placeClear({ x: 720, y: 0 }, 'service', empty, empty, toSheet)).toEqual(
+    expect(placeClear(empty, empty, toSheet)({ x: 720, y: 0 }, 'service')).toEqual(
       nodeCornerAt({ x: 720, y: 0 }, 'service'),
     );
+  });
+
+  it('measures the view and the stamp once, however many places are asked about', () => {
+    const seen = vi.spyOn(view, 'getBoundingClientRect');
+    const over = vi.spyOn(stamp, 'getBoundingClientRect');
+    const cornerAt = placeClear(view, stamp, toSheet);
+    for (let i = 0; i < 50; i++) cornerAt({ x: 24 * i, y: 24 * i }, 'service');
+    expect(seen).toHaveBeenCalledOnce();
+    expect(over).toHaveBeenCalledOnce();
   });
 });

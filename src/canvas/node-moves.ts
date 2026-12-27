@@ -4,6 +4,7 @@ import type { SchemaFile } from '../model';
 import type { CommandDeps } from './command-deps';
 import { layoutPosition, type Point } from './geometry';
 import { applySelectionChanges, type SelectionDeps } from './selection-changes';
+import { limitedMoves } from './sheet-limit';
 
 export interface NodeChangeDeps extends CommandDeps, SelectionDeps {
   getSchema: () => SchemaFile;
@@ -12,6 +13,28 @@ export interface NodeChangeDeps extends CommandDeps, SelectionDeps {
   setDragged: (
     update: (previous: ReadonlyMap<string, Point>) => ReadonlyMap<string, Point>,
   ) => void;
+  /**
+   * Hands these nodes to React Flow anew. For a key press it keeps the place it reported, and a node
+   * the sheet puts elsewhere would be moved on from there at the next press.
+   */
+  resync?: (ids: readonly string[]) => void;
+}
+
+/**
+ * The reported places brought inside the sheet's limit, each counted from the place in the layout, which
+ * is where the move began. A node reported where it began has not been moved, unless `wasMoved` says so.
+ */
+function limited(
+  schema: SchemaFile,
+  reported: ReadonlyMap<string, Point>,
+  wasMoved: (id: string) => boolean,
+): Map<string, Point> {
+  const places = new Map(reported);
+  const moved = [...reported]
+    .map(([id, to]) => ({ id, to, from: layoutPosition(schema, id) }))
+    .filter(({ id, from, to }) => from.x !== to.x || from.y !== to.y || wasMoved(id));
+  limitedMoves(moved).forEach((place, i) => places.set(moved[i]!.id, place));
+  return places;
 }
 
 /**
@@ -32,19 +55,21 @@ export function handleNodeChanges(changes: readonly NodeChange[], deps: NodeChan
 
   const wasDragged = deps.getDragged();
   const streaming = new Map<string, Point>();
-  const settled = new Map<string, Point>();
+  const reported = new Map<string, Point>();
   for (const change of changes) {
     if (change.type !== 'position' || change.position === undefined) continue;
-    (change.dragging === true ? streaming : settled).set(change.id, change.position);
+    (change.dragging === true ? streaming : reported).set(change.id, change.position);
   }
 
   if (streaming.size > 0) {
-    deps.setDragged((previous) => new Map([...previous, ...streaming]));
+    const shown = limited(deps.getSchema(), streaming, () => true);
+    deps.setDragged((previous) => new Map([...previous, ...shown]));
   }
-  if (settled.size === 0) return;
+  if (reported.size === 0) return;
 
   const schema = deps.getSchema();
   const known = new Set(schema.nodes.map((node) => node.id));
+  const settled = limited(schema, reported, (id) => wasDragged.has(id));
   const moves = [...settled]
     .filter(([id]) => known.has(id))
     .filter(([id, { x, y }]) => {
@@ -64,4 +89,8 @@ export function handleNodeChanges(changes: readonly NodeChange[], deps: NodeChan
     for (const id of settled.keys()) next.delete(id);
     return next;
   });
+  const held = [...reported]
+    .filter(([id, { x, y }]) => settled.get(id)!.x !== x || settled.get(id)!.y !== y)
+    .map(([id]) => id);
+  if (held.length > 0) deps.resync?.(held);
 }

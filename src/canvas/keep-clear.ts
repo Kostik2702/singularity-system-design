@@ -1,5 +1,5 @@
 import { nodeCornerAt, type Point } from './geometry';
-import { NODE_WIDTH, SNAP_STEP } from './metrics';
+import { NODE_WIDTH, SHEET_LAST, SNAP_STEP } from './metrics';
 import { nodeHeight } from './node-look';
 
 /** A rectangle of the sheet, in px of the sheet at 100%. */
@@ -15,14 +15,18 @@ const noNegativeZero = (value: number) => (value === 0 ? 0 : value);
 const floorToGrid = (value: number) => noNegativeZero(Math.floor(value / SNAP_STEP) * SNAP_STEP);
 const ceilToGrid = (value: number) => noNegativeZero(Math.ceil(value / SNAP_STEP) * SNAP_STEP);
 
+/** The corner of a node of a type centred on a point of the sheet. */
+export type CornerAt = (center: Point, typeKey: string) => Point;
+
 /**
  * The top-left corner for a node of this type centred on `center`, moved to where it is neither
- * partly outside `view` (the visible part of the sheet) nor partly under `stamp` (what lies over it),
- * and still on the grid. A node keeps `SNAP_STEP` from the edges of the view and from the stamp. A
- * corner that is already fine is the one `nodeCornerAt` gives; otherwise it moves by the least: into
- * the view first, then, if that lands it under the stamp, to the nearest side of the stamp (left,
- * right, above or below) that is inside the view. A view with no room for the node (or no side of
- * the stamp with room) leaves the corner as `nodeCornerAt` gives it.
+ * partly outside `view` (the visible part of the sheet) nor partly under `stamp` (what lies over it)
+ * nor beyond the sheet's limit, and still on the grid. A node keeps `SNAP_STEP` from the edges of the
+ * view and from the stamp. A corner that is already fine is the one `nodeCornerAt` gives; otherwise
+ * it moves by the least: into the view first, then, if that lands it under the stamp, to the nearest
+ * side of the stamp (left, right, above or below) that is inside the view. A view with no room for
+ * the node inside the limit (or no side of the stamp with room) leaves the corner as `nodeCornerAt`
+ * gives it, which may be beyond the limit.
  */
 export function keepClear(
   center: Point,
@@ -32,10 +36,11 @@ export function keepClear(
 ): Point {
   const start = nodeCornerAt(center, typeKey);
   const height = nodeHeight(typeKey);
-  const minX = ceilToGrid(view.left + SNAP_STEP);
-  const maxX = floorToGrid(view.right - SNAP_STEP - NODE_WIDTH);
-  const minY = ceilToGrid(view.top + SNAP_STEP);
-  const maxY = floorToGrid(view.bottom - SNAP_STEP - height);
+  // what is seen of the sheet ends at its limit: a corner brought back to it later could land under the stamp
+  const minX = Math.max(ceilToGrid(view.left + SNAP_STEP), -SHEET_LAST);
+  const maxX = Math.min(floorToGrid(view.right - SNAP_STEP - NODE_WIDTH), SHEET_LAST);
+  const minY = Math.max(ceilToGrid(view.top + SNAP_STEP), -SHEET_LAST);
+  const maxY = Math.min(floorToGrid(view.bottom - SNAP_STEP - height), SHEET_LAST);
   if (minX > maxX || minY > maxY) return start;
 
   const base = {
@@ -80,16 +85,17 @@ function sheetRect(element: Element, toSheet: (screen: Point) => Point): SheetRe
 
 /**
  * `keepClear` for the elements on the screen: `view` is the element that shows the sheet, `stamp` the
- * one that lies over it. `toSheet` turns a client point into a sheet point and must not snap it. No
- * view (it is not drawn yet) leaves the corner as `nodeCornerAt` gives it.
+ * one that lies over it. `toSheet` turns a client point into a sheet point and must not snap it. Both
+ * elements are measured here, once: the function returned is good for one action, however many places
+ * it is asked about. No view (it is not drawn yet) gives `nodeCornerAt`.
  */
 export function placeClear(
-  center: Point,
-  typeKey: string,
   view: Element | null,
   stamp: Element | null,
   toSheet: (screen: Point) => Point,
-): Point {
-  if (view === null) return nodeCornerAt(center, typeKey);
-  return keepClear(center, typeKey, sheetRect(view, toSheet), stamp && sheetRect(stamp, toSheet));
+): CornerAt {
+  if (view === null) return nodeCornerAt;
+  const seen = sheetRect(view, toSheet);
+  const over = stamp && sheetRect(stamp, toSheet);
+  return (center, typeKey) => keepClear(center, typeKey, seen, over);
 }

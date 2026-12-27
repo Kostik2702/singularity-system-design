@@ -16,6 +16,7 @@ interface NodeEntry {
   x: number;
   y: number;
   selected: boolean;
+  renewal: number;
   flow: SchemaFlowNode;
 }
 
@@ -23,7 +24,10 @@ export type FlowNodes = (
   schema: SchemaFile,
   selectedIds: ReadonlySet<string>,
   dragged?: ReadonlyMap<string, Point>,
+  renewed?: ReadonlyMap<string, number>,
 ) => SchemaFlowNode[];
+
+const NONE_RENEWED: ReadonlyMap<string, number> = new Map();
 
 /**
  * A converter of editor state to React Flow nodes that remembers what it returned: a node whose
@@ -32,16 +36,18 @@ export type FlowNodes = (
  * The inputs are compared by value, not by the reference of the schema node: an undo hands out
  * copies of untouched nodes. Only the latest call is remembered, so removed nodes are not kept.
  * `dragged` holds positions of nodes that are being dragged right now; they live only in the canvas
- * until the drag ends. When no node changed, the previous array itself is returned.
+ * until the drag ends. A node whose count in `renewed` went up comes back as a new object with nothing
+ * else changed. When no node changed, the previous array itself is returned.
  */
 export function createFlowNodes(spoken: SpokenNames = currentLanguage): FlowNodes {
   let entries = new Map<string, NodeEntry>();
   let previous: SchemaFlowNode[] = [];
-  return (schema, selectedIds, dragged = NO_DRAG) => {
+  return (schema, selectedIds, dragged = NO_DRAG, renewed = NONE_RENEWED) => {
     const next = new Map<string, NodeEntry>();
     const flows = schema.nodes.map((node) => {
       const { x, y } = dragged.get(node.id) ?? layoutPosition(schema, node.id);
       const selected = selectedIds.has(node.id);
+      const renewal = renewed.get(node.id) ?? 0;
       const entry = entries.get(node.id);
       if (
         entry !== undefined &&
@@ -49,13 +55,14 @@ export function createFlowNodes(spoken: SpokenNames = currentLanguage): FlowNode
         entry.type === node.type &&
         entry.x === x &&
         entry.y === y &&
-        entry.selected === selected
+        entry.selected === selected &&
+        entry.renewal === renewal
       ) {
         next.set(node.id, entry);
         return entry.flow;
       }
       const flow = buildFlowNode(node, { x, y }, selected, spoken);
-      next.set(node.id, { name: node.name, type: node.type, x, y, selected, flow });
+      next.set(node.id, { name: node.name, type: node.type, x, y, selected, renewal, flow });
       return flow;
     });
     entries = next;

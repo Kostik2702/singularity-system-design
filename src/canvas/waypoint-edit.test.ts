@@ -368,3 +368,46 @@ function keepsOrder(list: readonly Point[], bends: readonly Point[]): boolean {
   for (const p of list) if (k < bends.length && p.x === bends[k]!.x && p.y === bends[k]!.y) k++;
   return k === bends.length;
 }
+
+describe('bends and the limit of the sheet', () => {
+  it.each([
+    [7980, 'ArrowRight', false, 7992],
+    [7992, 'ArrowRight', true, 7992],
+    [8000, 'ArrowRight', false, 7992],
+    [-7968, 'ArrowLeft', true, -7992],
+  ])('a key takes a bend at x = %i no further than the limit (%s)', (x, key, large, expected) => {
+    expect(nudgedWaypoint({ x, y: 0 }, key, large)).toEqual({ x: expected, y: 0 });
+  });
+
+  it('a key across brings a bend from beyond to the limit', () => {
+    expect(nudgedWaypoint({ x: 15000, y: 300 }, 'ArrowDown', false)).toEqual({ x: 7992, y: 312 });
+  });
+
+  it('a new bend on a line beyond the limit is one bend at the limit, with the corners in it', () => {
+    const source = at(15190, 9032, 'right');
+    const target = at(15594, 9632, 'left');
+    expect(insertedWaypoints(source, target, [], { x: 15392, y: 9332 })).toEqual([
+      { x: 7992, y: 7992 },
+    ]);
+  });
+
+  it('a new bend beyond the limit stands at it, and the bends there were stay', () => {
+    const source = at(15190, 32, 'right');
+    const target = at(15594, 32, 'left');
+    const had = [{ x: 15396, y: 300 }];
+    expect(insertedWaypoints(source, target, had, { x: 15480, y: 300 })).toEqual(
+      expect.arrayContaining([had[0]!]),
+    );
+    for (const p of insertedWaypoints(source, target, had, { x: 15480, y: 300 })!) {
+      if (p.x !== had[0]!.x) expect(Math.max(Math.abs(p.x), Math.abs(p.y))).toBeLessThan(7993);
+    }
+  });
+
+  it('a new bend does not land on a bend that is at the limit already', () => {
+    const source = at(15190, 9032, 'right');
+    const target = at(15594, 9632, 'left');
+    const had = [{ x: 7992, y: 7992 }];
+    const next = insertedWaypoints(source, target, had, { x: 15594, y: 9332 })!;
+    expect(next.filter((p) => p.x === 7992 && p.y === 7992)).toHaveLength(1);
+  });
+});

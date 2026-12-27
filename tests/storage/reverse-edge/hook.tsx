@@ -34,7 +34,7 @@ export async function setup(o: WorldOptions) {
         report,
         canvas: { screenToSheet: (p) => p },
         sheetRef: { current: null },
-        cornerAt: (c) => ({ x: c.x, y: c.y }),
+        measureCorner: () => (c) => ({ x: c.x, y: c.y }),
       }),
     { wrapper },
   );

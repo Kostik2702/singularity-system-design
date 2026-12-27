@@ -1,7 +1,12 @@
+import { renderHook } from '@testing-library/react';
+import { createElement, type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { keepClear, NODE_WIDTH, nodeHeight, type SheetRect } from '../../../canvas';
+import { keepClear, NODE_WIDTH, nodeHeight, placedNodes, type SheetRect } from '../../../canvas';
+import { createEditorStore, EditorProvider } from '../../../editor';
 import type { SchemaFile } from '../../../model';
 import { addNodeCommand } from './add-node';
+import type { Session } from './use-editor-session';
+import { useSessionCommands } from './use-session-commands';
 
 function emptySchema(taken: Record<string, { x: number; y: number }> = {}): SchemaFile {
   return {
@@ -80,9 +85,8 @@ describe('addNodeCommand', () => {
     const schema = emptySchema({ n1: { x: 60, y: 24 } });
     const cornerAt = vi.fn(() => ({ x: 60, y: 24 }));
     const args = addedAt(addNodeCommand(schema, center, 'service', cornerAt));
-    expect(args.position).toEqual({ x: 60, y: 24 });
-    expect(cornerAt.mock.calls.length).toBeGreaterThan(1);
-    expect(cornerAt.mock.calls.length).toBeLessThan(100);
+    // one step of 24 towards the origin, past the only node: never on its very corner
+    expect(args.position).toEqual({ x: 36, y: 0 });
   });
 
   it('in a view too tight for a free place, six adds in a row give six different corners', () => {
@@ -251,5 +255,115 @@ describe('addNodeCommand', () => {
       const args = addedAt(addNodeCommand(emptySchema(), center, 'service', cornerAt, view));
       expect(args.position).toEqual({ x: 60, y: 24 });
     });
+  });
+});
+
+describe('addNodeCommand at the limit of the sheet', () => {
+  const view = (left: number, top: number): SheetRect => ({
+    left,
+    top,
+    right: left + 800,
+    bottom: top + 600,
+  });
+  const centre = (v: SheetRect) => ({ x: (v.left + v.right) / 2, y: (v.top + v.bottom) / 2 });
+
+  it.each([
+    [12000, 12000],
+    [-14000, 0],
+    [7600, 0],
+  ])('two nodes added with the view from %i, %i are inside it and apart', (left, top) => {
+    const v = view(left, top);
+    const first = addedAt(addNodeCommand(emptySchema(), centre(v), 'service', undefined, v));
+    const second = addedAt(
+      addNodeCommand(emptySchema({ n1: first.position }), centre(v), 'service', undefined, v),
+    );
+    for (const { x, y } of [first.position, second.position]) {
+      expect(Math.abs(x)).toBeLessThanOrEqual(7992);
+      expect(Math.abs(y)).toBeLessThanOrEqual(7992);
+    }
+    expect(second.position).not.toEqual(first.position);
+  });
+});
+
+describe('sixty Enter in a row at the limit of the sheet, with the stamp', () => {
+  const height = nodeHeight('service');
+  const viewAt = (left: number, top: number): SheetRect => ({
+    left,
+    top,
+    right: left + 920,
+    bottom: top + 852,
+  });
+
+  it.each([
+    ['rows inside the sheet', 0, 0, 30],
+    ['beyond the top left', -14000, -14000, 0],
+    ['beyond the top right', 12000, -14000, 0],
+    ['beyond the bottom left', -14000, 12000, 0],
+    ['beyond the bottom right', 12000, 12000, 0],
+    ['the top left corner of the sheet in sight', -8250, -8200, 20],
+    ['the bottom right corner of the sheet in sight', 7600, 7600, 6],
+  ])('%s: no two on one point, all inside the limit', (_name, left, top, seen) => {
+    const view = viewAt(left, top);
+    const stamp = {
+      left: view.right - 336,
+      top: view.bottom - 106,
+      right: view.right - 16,
+      bottom: view.bottom - 16,
+    };
+    const mid = { x: (view.left + view.right) / 2, y: (view.top + view.bottom) / 2 };
+    const schema = emptySchema();
+    for (let i = 0; i < 60; i++) {
+      const { position } = addedAt(
+        addNodeCommand(schema, mid, 'service', (c, key) => keepClear(c, key, view, stamp), view),
+      );
+      schema.nodes.push({ id: `n${i}`, type: 'service', name: 'x' });
+      schema.layout.nodes[`n${i}`] = position;
+    }
+    const places = placedNodes(schema).map((n) => n.position);
+    expect(new Set(places.map((p) => `${p.x},${p.y}`)).size).toBe(60);
+    for (const { x, y } of places) {
+      expect(Math.abs(x)).toBeLessThanOrEqual(7992);
+      expect(Math.abs(y)).toBeLessThanOrEqual(7992);
+    }
+    for (const p of places.slice(0, seen)) {
+      expect(p.x >= view.left && p.x + NODE_WIDTH <= view.right).toBe(true);
+      expect(p.y >= view.top && p.y + height <= view.bottom).toBe(true);
+      const onStamp =
+        p.x < stamp.right &&
+        p.x + NODE_WIDTH > stamp.left &&
+        p.y < stamp.bottom &&
+        p.y + height > stamp.top;
+      expect(onStamp).toBe(false);
+    }
+  });
+});
+
+describe('a click on the palette', () => {
+  it('measures the page once for the node it adds, and not before', () => {
+    // the place at the centre of a view with no size is taken: the search asks about many places
+    const store = createEditorStore(emptySchema({ n1: { x: -96, y: -36 } }));
+    const session = { store, persistence: { save: vi.fn() } } as unknown as Session;
+    const cornerAt = vi.fn(() => ({ x: -96, y: -36 }));
+    const measureCorner = vi.fn(() => cornerAt);
+    const { result } = renderHook(
+      () =>
+        useSessionCommands({
+          session,
+          busy: false,
+          report: vi.fn(),
+          canvas: { screenToSheet: (p) => p },
+          sheetRef: { current: null },
+          measureCorner,
+        }),
+      {
+        wrapper: ({ children }: { children: ReactNode }) =>
+          createElement(EditorProvider, { store, children }),
+      },
+    );
+    expect(measureCorner).not.toHaveBeenCalled();
+    result.current.addNode('service');
+    expect(store.getState().schema.nodes).toHaveLength(2);
+    expect(cornerAt.mock.calls.length).toBeGreaterThan(1);
+    expect(measureCorner).toHaveBeenCalledOnce();
   });
 });

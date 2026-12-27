@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import { DuplicateEdgeError, duplicateOfEdge, type CanvasApi, type Point } from '../../../canvas';
+import {
+  DuplicateEdgeError,
+  duplicateOfEdge,
+  type CanvasApi,
+  type CornerAt,
+} from '../../../canvas';
 import {
   createCommandRunner,
   deleteSelection,
@@ -43,8 +48,10 @@ export interface SessionCommandsInput {
   canvas: Pick<CanvasApi, 'screenToSheet'>;
   /** The element whose middle is where a new node goes. */
   sheetRef: RefObject<HTMLElement | null>;
-  /** The corner of a node of a type centred on a point of the sheet, kept out from under the stamp. */
-  cornerAt: (center: Point, typeKey: string) => Point;
+  /** Measures the page and gives `cornerAt` for one added node (`useClearPlacement`). */
+  measureCorner?: () => CornerAt;
+  /** The corner of a node centred on a point, for a caller with nothing to measure; `measureCorner` goes first. */
+  cornerAt?: CornerAt;
   /** The gate of the session; without one the hook keeps its own, which lasts only as long as the hook. */
   reversal?: ReversalGate;
 }
@@ -59,6 +66,7 @@ export function useSessionCommands({
   report,
   canvas,
   sheetRef,
+  measureCorner,
   cornerAt,
   reversal,
 }: SessionCommandsInput) {
@@ -119,7 +127,13 @@ export function useSessionCommands({
       rect === undefined
         ? undefined
         : { left: topLeft.x, top: topLeft.y, right: bottomRight.x, bottom: bottomRight.y };
-    const command = addNodeCommand(store.getState().schema, center, type, cornerAt, view);
+    const command = addNodeCommand(
+      store.getState().schema,
+      center,
+      type,
+      measureCorner?.() ?? cornerAt,
+      view,
+    );
     if (command !== null && send(command) && command.type === 'addNode') {
       store.getState().select({ nodes: [command.args.id], edges: [] });
     }

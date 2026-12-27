@@ -12,6 +12,7 @@ import { useTranslation } from '../i18n';
 import type { PathPoint } from './edge-path';
 import { HANDLE_SIZE } from './metrics';
 import { focusAfterRemoval } from './sheet-controller';
+import { clampPoint } from './sheet-limit';
 import type { WaypointCommandSender } from './sheet-context';
 import { movedWaypoint, nudgedWaypoint, snapPoint, withoutWaypoint } from './waypoint-edit';
 
@@ -176,8 +177,13 @@ export function WaypointHandles({ edgeId, waypoints, send, onMoving }: WaypointH
     else current.sent.splice(0, own + 1);
   });
 
+  // no further than the sheet's limit, and clamped before it is sent: `sent` holds what will be shown
   const at = (event: { clientX: number; clientY: number }) =>
-    snapPoint(screenToFlowPosition({ x: event.clientX, y: event.clientY }, { snapToGrid: false }));
+    clampPoint(
+      snapPoint(
+        screenToFlowPosition({ x: event.clientX, y: event.clientY }, { snapToGrid: false }),
+      ),
+    );
   const set = (next: readonly PathPoint[], options?: Parameters<WaypointCommandSender>[1]) =>
     send({ type: 'setEdgeWaypoints', id: edgeId, waypoints: next }, options);
 
@@ -279,6 +285,8 @@ export function WaypointHandles({ edgeId, waypoints, send, onMoving }: WaypointH
     if (moved === null) return;
     event.preventDefault();
     event.stopPropagation();
+    // at the limit the key moves nothing, and nothing is sent
+    if (moved.x === point.x && moved.y === point.y) return;
     set(movedWaypoint(waypoints, index, moved), { arrowBend: index });
   };
 

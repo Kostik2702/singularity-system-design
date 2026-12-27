@@ -13,6 +13,10 @@ export const NODE_HEIGHT = 16 * SPACING_STEP;
 export const NOTE_HEIGHT = 22 * SPACING_STEP;
 /** Node positions snap to this grid: 3 steps. */
 export const SNAP_STEP = 3 * SPACING_STEP;
+/** How far from the origin of the sheet a node's corner and a bend can be taken, on each axis. */
+export const SHEET_LIMIT = 8000;
+/** The last place of the grid inside that limit. */
+export const SHEET_LAST = Math.floor(SHEET_LIMIT / SNAP_STEP) * SNAP_STEP;
 /** Side of a connection point: 3 steps (`size-3` on the handle in schema-node.tsx). */
 export const HANDLE_SIZE = 3 * SPACING_STEP;
 /** Distance between the background dots: 6 steps. */
