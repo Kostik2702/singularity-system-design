@@ -1,6 +1,14 @@
 // SSD-803: a key of an error row that the form does not know, in the real app (project list -> editor -> contracts ->
 // detail, the storage in memory; only the sheet is replaced). Expectations come from FR-3, FR-5 and S-1, S-9…S-11.
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  cleanup,
+  configure,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../../src/app/App';
@@ -19,6 +27,10 @@ import {
 } from '../../../src/storage/projects';
 import { DEFAULT_SETTINGS, saveSettings } from '../../../src/storage/settings';
 import { unwrap } from '../../../src/storage/testing/results';
+
+// SSD-936: окна «Экспорт» и «Настройки» читают свой код при первом открытии; на медленной машине это дольше 1 с.
+configure({ asyncUtilTimeout: 15_000 });
+vi.setConfig({ testTimeout: 60_000 });
 
 vi.mock('../../../src/canvas', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../../src/canvas')>();

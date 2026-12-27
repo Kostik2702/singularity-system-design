@@ -1,7 +1,16 @@
 // SSD-814 (тестер): ответы HTTP по коду и часть «Ошибки», сторона потока gRPC, стороны сообщений WebSocket, длинные
 // тексты. Деталь - настоящий экран со стором, S-2 - всё приложение с хранилищем в памяти, экспорт - модуль с
 // настоящими подписями языка. Ожидания выписаны из FR-1…FR-5 и S-1…S-14 тикета (FR-47, 48, 52, 57), не из кода.
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  configure,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../../src/app/App';
@@ -34,6 +43,10 @@ import {
 } from '../../../src/storage/projects';
 import { DEFAULT_SETTINGS, saveSettings } from '../../../src/storage/settings';
 import { unwrap } from '../../../src/storage/testing/results';
+
+// SSD-936: окна «Экспорт» и «Настройки» читают свой код при первом открытии; на медленной машине это дольше 1 с.
+configure({ asyncUtilTimeout: 15_000 });
+vi.setConfig({ testTimeout: 60_000 });
 
 vi.mock('../../../src/canvas', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../../src/canvas')>();
@@ -513,7 +526,7 @@ it('SSD-814 S-2: деталь и экспорт не меняют контрак
   render(<App platform={async () => platform} />);
   await user.click(await screen.findByTestId('project-row'));
   await user.click(await screen.findByTestId('btn-export'));
-  await user.click(screen.getByTestId('export-run'));
+  await user.click(await screen.findByTestId('export-run'));
   await screen.findByTestId('export-success');
   const written = await storage.list(`${project.dir}/export`);
   const md = written.find((f) => f.name.endsWith('.md'))!;
