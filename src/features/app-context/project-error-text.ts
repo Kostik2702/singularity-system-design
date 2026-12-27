@@ -58,6 +58,8 @@ export function projectErrorText(
         : t('errors.contractsPathConflictNoOwner', { path });
     case 'schema_mismatch':
       return t('errors.contractsSchemaMismatch', { path });
+    case 'project_mismatch':
+      return t('errors.projectMismatch', { path });
     default:
       return failedPathText(t, phase, path);
   }

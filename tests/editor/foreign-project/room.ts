@@ -1,0 +1,114 @@
+// SSD-799 (tester): the screen of a project whose folder is swapped for that of another project, in memory or on a real
+// disk. X is open, its edge has one contract, whose responsibility a reversal turns round.
+import { expect, vi } from 'vitest';
+import { createCloseGuard } from '../../../src/app/close-guard';
+import { createProjectSession } from '../../../src/features/editor/screen/project-session';
+import { X, Z, contractsOf, schemaOf, text } from '../../storage/stale-project/support';
+import type { Seed } from '../../storage/stale-project/support';
+import { XC, scene } from '../../storage/foreign-project/support';
+import type { Kind } from '../../storage/foreign-project/support';
+
+export const until = (check: () => void | Promise<void>) =>
+  vi.waitFor(check, { timeout: 6000, interval: 10 });
+export const FORWARD = { from: 'n_1', side: { from: 'A' } };
+export const REVERSED = { from: 'n_2', side: { to: 'A' } };
+
+export async function room(kind: Kind = 'memory', options: { autosave?: boolean } = {}) {
+  const autosave = options.autosave ?? false;
+  const s = await scene(kind);
+  const { w } = s;
+  for (const seed of [X, Z] as Seed[]) {
+    const schema = schemaOf(seed.id, seed.name) as unknown as { edges: object[] };
+    const edges = schema.edges.map((e) => ({ ...e, contractCount: 1 }));
+    await w.put(seed.file, text({ ...schema, edges }));
+    const doc = contractsOf(seed.id) as unknown as { edges: { e_1: object[] } };
+    const e_1 = doc.edges.e_1.map((c) => ({ ...c, responsibility: { from: 'A' } }));
+    await w.put(seed.file.replace('.json', '.contracts.json'), text({ ...doc, edges: { e_1 } }));
+  }
+  const start = async () => {
+    const { st, project } = await w.open();
+    const onLeave = vi.fn();
+    const session = createProjectSession({
+      storage: st,
+      initial: project,
+      getAutosave: () => autosave,
+      onLeave,
+    });
+    session.start();
+    await until(() => expect(session.getSnapshot().session).not.toBeNull());
+    const open = () => session.getSnapshot().session!;
+    const codeOf = (error: unknown) =>
+      (error as { projectError?: { code: string } } | null)?.projectError?.code ?? null;
+    const guard = createCloseGuard({
+      getWork: () => session.unsavedWork,
+      getAutosave: () => autosave,
+    });
+    const dispatch = (command: unknown) =>
+      expect(
+        open()
+          .store.getState()
+          .dispatch(command as never),
+      ).toMatchObject({ ok: true });
+    return {
+      st,
+      session,
+      onLeave,
+      open,
+      guard,
+      codeOf,
+      editor: () => open().store.getState(),
+      status: () => open().persistence.status,
+      failure: () => codeOf(open().persistence.lastError),
+      save: () => open().persistence.save(),
+      question: () => session.getSnapshot().leaveQuestion,
+      list: () =>
+        session
+          .getSnapshot()
+          .project.manifest.schemas.map(({ id, name, file }) => [id, name, file]),
+      move: (x: number) => dispatch({ type: 'moveNodes', moves: [{ id: 'n_1', x, y: 7 }] }),
+      retitle: (value: string) =>
+        dispatch({
+          type: 'setContractValue',
+          edgeId: 'e_1',
+          contractId: 'c_1',
+          path: ['title'],
+          value,
+        }),
+      reverse: () => dispatch({ type: 'reverseEdge', id: 'e_1' }),
+      async asked() {
+        await until(() => expect(session.getSnapshot().leaveQuestion).not.toBeNull());
+        return session.getSnapshot().leaveQuestion!;
+      },
+      /** The window is asked to close; `stopped` says that it stays. */
+      close() {
+        const preventDefault = vi.fn();
+        const done = guard.onCloseRequest({ preventDefault } as never);
+        return { done, stopped: () => preventDefault.mock.calls.length > 0 };
+      },
+      async closing() {
+        await until(() => expect(guard.getState()).toMatchObject({ open: true, busy: false }));
+        return guard.getState();
+      },
+    };
+  };
+  const json = async (rel: string) => JSON.parse(await w.get(rel)) as never;
+  return {
+    ...s,
+    start,
+    async nodeOnDisk() {
+      const doc: { layout: { nodes: { n_1: { x: number } } } } = await json(X.file);
+      return doc.layout.nodes.n_1.x;
+    },
+    async titleOnDisk() {
+      const doc: { edges: { e_1: { title?: string }[] } } = await json(XC);
+      return doc.edges.e_1[0]!.title;
+    },
+    /** Both files of X: which way the edge goes and which end the contract names. */
+    async pair() {
+      const schema: { edges: { from: { node: string } }[] } = await json(X.file);
+      const doc: { edges: { e_1: { responsibility: object }[] } } = await json(XC);
+      return { from: schema.edges[0]!.from.node, side: doc.edges.e_1[0]!.responsibility };
+    },
+  };
+}
+export type Room = Awaited<ReturnType<typeof room>>;

@@ -406,8 +406,10 @@ function LoadedScreen({
     try {
       done = await onStartOver();
     } catch (error) {
-      // project.json is unreadable: the refusal's own text instead of "check the folder" (SSD-715)
-      if (!(error instanceof ProjectOpError) || error.projectError.code !== 'manifest_unreadable')
+      // project.json is unreadable or of another project: the refusal's own text instead of "check the folder"
+      // (SSD-715, SSD-799)
+      const told = ['manifest_unreadable', 'project_mismatch'];
+      if (!(error instanceof ProjectOpError) || !told.includes(error.projectError.code))
         throw error;
       setStartRefusal(error.projectError);
       done = null;

@@ -8,7 +8,7 @@ import { Dialog } from '../../ui/components/dialog';
 import { Icon } from '../../ui/components/icon';
 import { RadioCard } from '../../ui/components/radio-card';
 import { SegmentedControl } from '../../ui/components/segmented';
-import { failedPathText, useAppContext } from '../app-context';
+import { errorReason, failedPathText, ProjectOpError, useAppContext } from '../app-context';
 import {
   ExportError,
   runExport,
@@ -138,6 +138,10 @@ export function ExportDialog({
         return `${t('export.result.failure')} ${t('export.result.loadFailed')}`;
       }
       if (cause.kind === 'render') return `${t('export.result.failure')} ${cause.path}`;
+      // another project lies in the folder: the file is fine, the reason is told in its own words (SSD-799)
+      const refused = cause.cause instanceof ProjectOpError ? cause.cause.projectError.code : null;
+      if (refused === 'project_mismatch')
+        return `${t('export.result.failure')} ${errorReason(t, cause.cause)}`;
       return `${t('export.result.failure')} ${failedPathText(t, cause.kind, cause.path)}`;
     }
     return t('export.result.failure');

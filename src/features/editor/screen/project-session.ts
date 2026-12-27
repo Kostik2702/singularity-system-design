@@ -533,12 +533,17 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
   const saved = async (current: Session | null): Promise<boolean> =>
     current === null || (await current.persistence.saveAll());
 
-  /** The contracts of a linked step are on disk and the schema is not (С-27): the session must not be discarded. */
+  /**
+   * The contracts of a linked step are on disk and the schema is not (С-27): the session must not be discarded.
+   * Not when the last failure says the folder holds another project: nothing there is left to keep (SSD-799).
+   */
   const halfSaved = (): boolean => {
     const current = state.session;
-    return (
-      current !== null && !discarded.has(current.key) && current.store.getState().linkedHalfSaved
-    );
+    if (current === null || discarded.has(current.key)) return false;
+    const failure = current.persistence.lastError;
+    const foreign =
+      failure instanceof ProjectOpError && failure.projectError.code === 'project_mismatch';
+    return !foreign && current.store.getState().linkedHalfSaved;
   };
 
   /** The one open question: what to do with its answer. Null while none is open. */

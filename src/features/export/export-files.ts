@@ -18,6 +18,7 @@ import {
   type ProjectError,
   type ProjectResult,
 } from '../../storage/projects';
+import { ProjectOpError } from '../app-context';
 
 export type ExportScope = 'currentDiagram' | 'wholeProject';
 export type ExportFormat = 'markdown' | 'png' | 'svg';
@@ -178,7 +179,8 @@ async function collectItems(request: ExportRequest): Promise<Item[]> {
       continue;
     }
     const loaded = await loadSchema(storage, project, entry.id);
-    if (!loaded.ok) throw new ExportError('read', loaded.error.path);
+    if (!loaded.ok)
+      throw new ExportError('read', loaded.error.path, new ProjectOpError(loaded.error));
     items.push({ entry, schema: loaded.value, index });
   }
   return items;
@@ -357,7 +359,8 @@ async function exportMarkdown(request: ExportRequest): Promise<string[]> {
         continue;
       }
       const loaded = await loadSchema(storage, project, entry.id);
-      if (!loaded.ok) throw new ExportError('read', loaded.error.path);
+      if (!loaded.ok)
+        throw new ExportError('read', loaded.error.path, new ProjectOpError(loaded.error));
       const path = storage.join(project.dir, contractsFileOf(entry.file));
       const doc = await contractsOrFail(
         () => readContractsOf(storage, project, loaded.value, path),

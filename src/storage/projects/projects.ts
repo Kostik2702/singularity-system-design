@@ -155,7 +155,10 @@ export async function createProject(
     updatedAt: now,
     schemas: [],
   });
-  if (!written.ok && absent.value) await removeCreatedDir(adapter, dir);
+  // refused for a `project.json` that was found there: the folder is another writer's, nothing of it is removed
+  const found = ['project_mismatch', 'manifest_unreadable'];
+  if (!written.ok && absent.value && !found.includes(written.error.code))
+    await removeCreatedDir(adapter, dir);
   return written;
 }
 
@@ -194,9 +197,14 @@ export async function loadSchema(
   await pending;
   const read = await readParsed(adapter, located.value.path, parseSchemaFile);
   // A save finds the entry by the id inside the file; a mismatch would make it overwrite another schema's file.
-  if (read.ok && read.value.id !== schemaId)
-    return fail({ code: 'corrupt', path: located.value.path });
-  return read;
+  const result =
+    read.ok && read.value.id !== schemaId
+      ? fail({ code: 'corrupt', path: located.value.path })
+      : read;
+  if (result.ok) return result;
+  // a file of another project is not one to repair or delete: that the folder holds it is told instead (SSD-799)
+  const disk = await readManifestOnDisk(adapter, project.dir, project.manifest.id);
+  return !disk.ok && disk.error.code === 'project_mismatch' ? disk : result;
 }
 
 /**
@@ -245,7 +253,7 @@ export function createSchema(
     if (!present.ok) return present;
     if (!present.value) return fail({ code: 'not_found', path: manifest });
     // an unreadable project.json is refused before anything is created: no schemas/ folder, no orphan schema file
-    const readable = await readManifestOnDisk(adapter, project.dir);
+    const readable = await readManifestOnDisk(adapter, project.dir, project.manifest.id);
     if (!readable.ok) return readable;
 
     const schemasDir = adapter.join(project.dir, SCHEMAS_DIR);
@@ -336,7 +344,9 @@ export function renameSchema(
     let file = project.manifest.schemas[index]!.file;
     // The raw bytes, not a re-serialisation: the rollback must restore the file byte for byte.
     let read = await attempt(path, () => adapter.readBytes(path));
-    const readable = await readManifestOnDisk(adapter, project.dir);
+    const readable = await readManifestOnDisk(adapter, project.dir, project.manifest.id);
+    // another project in the folder is told before anything its schema files could say
+    if (!readable.ok && readable.error.code === 'project_mismatch') return readable;
     const disk = readable.ok ? readable.value : null;
     const entry = disk?.schemas.find((e) => e.id === schemaId);
     if (entry !== undefined && entry.file !== file) {
@@ -386,8 +396,9 @@ export function renameSchema(
         return gone();
       },
     });
-    // a file whose path was given away is not put back: it would replace the schema that has it now
-    if (!saved.ok && !taken) {
+    // a file whose path was given away is not put back: it would replace the schema that has it now; nor is one
+    // in a folder that holds another project by now
+    if (!saved.ok && !taken && saved.error.code !== 'project_mismatch') {
       // the file may have changed hands since it was written: only one that still is this one's (FR-21)
       const owner = await schemaFileOwner(adapter, path, schemaId);
       if (owner.ok && owner.value.kind === 'own')
@@ -500,8 +511,13 @@ export async function saveSchema(
 
     // A project.json of a newer format means a project of a newer app: its schema files are not written either.
     // Any other unreadable one still gets the schema (the user's data wins), see below.
-    const before = await readManifestOnDisk(adapter, project.dir);
-    if (!before.ok && before.error.reason === 'newer_version') return before;
+    // Nor is anything written into a folder that holds another project: no schema of this one is lost there.
+    const before = await readManifestOnDisk(adapter, project.dir, project.manifest.id);
+    if (
+      !before.ok &&
+      (before.error.code === 'project_mismatch' || before.error.reason === 'newer_version')
+    )
+      return before;
     const disk = before.ok ? before.value : null;
     const entry = disk?.schemas.find((e) => e.id === schema.id);
     const known = entry?.file ?? project.manifest.schemas[index]!.file;
@@ -583,10 +599,12 @@ export async function saveSchema(
       ? { ...answer, restored: [...new Set([...(saved.restored ?? []), schema.id])] }
       : answer;
   }
+  // in a folder of another project no schema counts as lost
+  const gone = (lost || filled) && saved.error.code !== 'project_mismatch';
   return fail({
     ...saved.error,
     ...(wrote ? { schemaWritten: true as const } : {}),
     ...(movedAway ? { schemaMoved: true as const } : {}),
-    ...(lost || filled ? { schemaLost: true as const } : {}),
+    ...(gone ? { schemaLost: true as const } : {}),
   });
 }

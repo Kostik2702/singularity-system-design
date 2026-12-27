@@ -24,14 +24,19 @@ export function manifestPath(adapter: StorageAdapter, dir: string): string {
  * is none (a new project, or one whose `project.json` was deleted: the write brings it back); or `manifest_unreadable`
  * (`reason`: `corrupt`, `newer_version` or `io`, `path` the file) when the file is there and cannot be read or parsed.
  * Such a file is never written over: it may hold what this copy does not, and the user can still repair it.
+ *
+ * `id` is that of the project the caller holds. A file with another one, compared as written, is `project_mismatch`:
+ * another project lies in the folder by now, and nothing in it is to be written, created or removed (SSD-799).
  */
 export async function readManifestOnDisk(
   adapter: StorageAdapter,
   dir: string,
+  id: string,
 ): Promise<ProjectResult<ProjectFile | null>> {
   const path = manifestPath(adapter, dir);
   const read = await readParsed(adapter, path, parseProjectFile);
-  if (read.ok) return ok(read.value);
+  if (read.ok)
+    return read.value.id === id ? ok(read.value) : fail({ code: 'project_mismatch', path });
   const { code } = read.error;
   if (code === 'not_found') return ok(null);
   if (code === 'corrupt' || code === 'newer_version' || code === 'io')
@@ -233,7 +238,8 @@ async function merge(
 /**
  * Writes `project.json` from `manifest`, the copy of the caller with its change made (`removedId`, `change`), and the
  * file as it lies on disk (`merge`): no write leaves two entries with one file. A `project.json` that cannot be read
- * or parsed is not overwritten: `manifest_unreadable`, nothing written. The root comes from that same read
+ * or parsed is not overwritten: `manifest_unreadable`, nothing written; nor is that of another project
+ * (`project_mismatch`). The root comes from that same read
  * (`mergeDiskEntries`); a missing file is written from `manifest` alone, root included: the one the caller opened or
  * last wrote. The project returned holds what was written and the entries that stay in memory only; `restored` beside it
  * names the schemas whose entries came back with this write, all of them when there was no file. Between the re-read
@@ -247,7 +253,7 @@ export async function writeManifest(
   change: ManifestChange = {},
 ): Promise<ProjectResult<Project>> {
   const path = manifestPath(adapter, dir);
-  const onDisk = await readManifestOnDisk(adapter, dir);
+  const onDisk = await readManifestOnDisk(adapter, dir, manifest.id);
   if (!onDisk.ok) return onDisk;
   // without `project.json` every entry comes back with this write
   const all = manifest.schemas.map((entry) => entry.id);

@@ -28,6 +28,7 @@ const EXPECTED: Record<ProjectErrorPhase, Record<ProjectErrorCode, string>> = {
     schema_not_found: `errors.readFailed|${PATH}`,
     unsafe_path: `errors.readFailed|${PATH}`,
     manifest_unreadable: `errors.manifestIo|${PATH}`,
+    project_mismatch: `errors.projectMismatch|${PATH}`,
   },
   write: {
     not_found: `errors.writeFailed|${PATH}`,
@@ -38,6 +39,7 @@ const EXPECTED: Record<ProjectErrorPhase, Record<ProjectErrorCode, string>> = {
     schema_not_found: `errors.writeFailed|${PATH}`,
     unsafe_path: `errors.writeFailed|${PATH}`,
     manifest_unreadable: `errors.manifestIo|${PATH}`,
+    project_mismatch: `errors.projectMismatch|${PATH}`,
   },
   list: {
     not_found: 'projects.unreadable|',
@@ -48,6 +50,7 @@ const EXPECTED: Record<ProjectErrorPhase, Record<ProjectErrorCode, string>> = {
     schema_not_found: 'projects.unreadable|',
     unsafe_path: 'projects.unreadable|',
     manifest_unreadable: 'projects.unreadable|',
+    project_mismatch: 'projects.unreadable|',
   },
 };
 
@@ -72,6 +75,7 @@ describe('projectErrorText', () => {
         'manifest_unreadable',
         'newer_version',
         'not_found',
+        'project_mismatch',
         'schema_not_found',
         'unsafe_path',
       ]);

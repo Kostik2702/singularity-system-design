@@ -225,7 +225,7 @@ async function placeWithDiskEntries(
   inMemory: Place,
   besideOwn = false,
 ): Promise<ProjectResult<WritePlace & { unrecorded?: true }>> {
-  const onDisk = await readManifestOnDisk(adapter, project.dir);
+  const onDisk = await readManifestOnDisk(adapter, project.dir, project.manifest.id);
   if (!onDisk.ok) return onDisk;
   const mine = project.manifest.schemas.find((e) => e.id === schemaId)!;
   const disk = onDisk.value;
@@ -500,6 +500,8 @@ async function stampSchema(
       );
     },
   });
+  // another project came between the two reads: C is not taken for saved, whatever landed (SSD-799)
+  if (!stamped.ok && stamped.error.code === 'project_mismatch') written = false;
   return { stamped, written };
 }
 
@@ -537,14 +539,16 @@ function writeContracts<T extends { project: Project; aside: string | null }>(
     const aside = asideOf(first) ?? asideOf(result);
     if (result.ok) return { ...result, value: { ...result.value, aside } };
     const { move } = trail;
-    const written = move
-      ? isSchemaPath(move.file) &&
-        (await holds(
-          adapter,
-          adapter.join(dir, ...contractsFileOf(move.file).split('/')),
-          move.text,
-        ))
-      : result.written;
+    // nothing is asked of a folder that holds another project by now
+    const written =
+      move && result.error.code !== 'project_mismatch'
+        ? isSchemaPath(move.file) &&
+          (await holds(
+            adapter,
+            adapter.join(dir, ...contractsFileOf(move.file).split('/')),
+            move.text,
+          ))
+        : result.written;
     return { ...result, written, aside, repeated: true };
   });
 }

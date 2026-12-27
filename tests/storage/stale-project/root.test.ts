@@ -171,12 +171,25 @@ describe('S-1 the action keeps the root of the other program and puts its own da
   });
 });
 
+// SSD-799 (FR-1, FR-3, FR-4): a file of another project is not written over any more, the action is refused. That its
+// root is not taken is seen where it still can be: in the window after the refusal, and in the first file the window
+// writes after that, when its own file is back and when there is none.
 describe('S-5 the file of another project does not become the one that is open', () => {
   const other: Root = { ...FOREIGN, id: 'prj_2' };
-  // the etalon is the root of the window: on the commit before the ticket this block is green as it stands
-  it.each(SIX)('another id: %s', async (_label, act, entries) => {
+  const refused = (w: World, label: string) => ({
+    ok: false,
+    error: { code: 'project_mismatch', path: w.path('project.json') },
+    ...(label.includes('contracts') ? { written: false, aside: null } : {}),
+  });
+
+  it.each(SIX)('another id: %s', async (label, act, entries) => {
     const { w, one } = await opened();
     await w.put('project.json', file(other, BOTH));
+    const before = await w.snap();
+    expect(await act(one)).toStrictEqual(refused(w, label));
+    expect(await w.snap()).toEqual(before);
+    expect(rootOf(one)).toStrictEqual(inWindow(OPENED));
+    await w.put('project.json', file(OPENED, BOTH));
     expect(await act(one)).toMatchObject({ ok: true });
     expect(await settled(w)).toBe(file(now(OPENED), entries));
     expect(rootOf(one)).toStrictEqual(inWindow(now(OPENED)));
@@ -185,6 +198,12 @@ describe('S-5 the file of another project does not become the one that is open',
   it('the same id in another case: saves X', async () => {
     const { w, one } = await opened();
     await w.put('project.json', file({ ...FOREIGN, id: 'PRJ_1' }, BOTH));
+    const before = await w.snap();
+    expect(await one.save(X.id, 'edit')).toStrictEqual(refused(w, ''));
+    expect(await w.snap()).toEqual(before);
+    expect(rootOf(one)).toStrictEqual(inWindow(OPENED));
+    // no file at all: the one written is made of what the window holds, and that is its own root
+    await w.remove('project.json');
     ok(await one.save(X.id, 'edit'));
     expect(await manifest(w)).toBe(file(now(OPENED), [X9, ENTRY_Z]));
     expect(rootOf(one)).toStrictEqual(inWindow(now(OPENED)));
@@ -195,15 +214,21 @@ describe('S-5 the file of another project does not become the one that is open',
     const st = new Tap(w.inner);
     const path = '/work/chat/project.json';
     st.before('readText', 'chat/project.json', 1, () => w.inner.writeText(path, file(other, BOTH)));
+    expect(await createProject(st, '/work', 'Chat', at)).toStrictEqual({
+      ok: false,
+      error: { code: 'project_mismatch', path },
+    });
+    expect(await w.inner.readText(path)).toBe(file(other, BOTH));
     const project = ok(await createProject(st, '/work', 'Chat', at));
     const { id } = project.manifest;
     expect(id).not.toBe('prj_2');
     const mine: Root = { id, name: 'Chat', createdAt: T9, updatedAt: T9 };
-    expect(await w.inner.readText(path)).toBe(file(mine, BOTH));
+    expect(await w.inner.readText('/work/chat-2/project.json')).toBe(file(mine, []));
     expect(project).toStrictEqual({
-      dir: '/work/chat',
-      manifest: { ...inWindow(mine), schemas: BOTH },
+      dir: '/work/chat-2',
+      manifest: { ...inWindow(mine), schemas: [] },
     });
+    expect(await w.inner.readText(path)).toBe(file(other, BOTH));
   });
 });
 

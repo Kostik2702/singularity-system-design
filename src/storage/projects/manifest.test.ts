@@ -57,9 +57,17 @@ describe('the root of project.json', () => {
   it.each(['prj_2', 'PRJ_1'])('the root of the project %s is not taken', async (id) => {
     const other = { ...theirs, id };
     expect(mergeDiskEntries(mine, other)).toStrictEqual(mine);
-    const { file, kept } = await write(other);
-    expect(file).toStrictEqual(mine);
-    expect(kept).toStrictEqual(mine);
+    // SSD-799: and the file of another project is not written over at all
+    const storage = new MemoryStorage();
+    await storage.mkdir('/p');
+    const text = JSON.stringify(other);
+    await storage.writeText(PATH, text);
+    expect(await writeManifest(storage, '/p', mine)).toStrictEqual({
+      ok: false,
+      error: { code: 'project_mismatch', path: PATH },
+    });
+    expect(await storage.readText(PATH)).toBe(text);
+    expect((await storage.list('/p')).map((entry) => entry.name)).toEqual(['project.json']);
   });
 });
 

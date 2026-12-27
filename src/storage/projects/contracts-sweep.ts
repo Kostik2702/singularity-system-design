@@ -467,7 +467,8 @@ export async function removeFilesOfDeleted(
  * (`X` is the name without the suffix); the file system does not take it for a file of an entry; and its `schemaId`,
  * read only after all that, is one of no schema. A file that cannot be read or does not say whose it is stays.
  * Before the first removal `project.json` is read once more, as a schema may have been created meanwhile: the name and
- * the id are judged by it too, and when it cannot be read, or is gone, nothing is removed. Paths compare by `pathKey`.
+ * the id are judged by it too, and when it cannot be read, is gone or is that of another project, nothing is removed.
+ * Paths compare by `pathKey`.
  * Best effort: nothing here fails the caller.
  */
 export async function removeOrphanContracts(
@@ -515,7 +516,7 @@ export async function removeOrphanContracts(
 
   const manifest = adapter.join(project.dir, MANIFEST_FILE);
   const onDisk = await readParsed(adapter, manifest, parseProjectFile);
-  if (!onDisk.ok) return;
+  if (!onDisk.ok || onDisk.value.id !== project.manifest.id) return;
   const now = liveIn(onDisk.value.schemas);
   for (const { name, path, owner } of dead) {
     if (now.name(name) || now.id(owner)) continue;

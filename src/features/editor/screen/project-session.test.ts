@@ -2551,7 +2551,9 @@ describe('the first schema is held by a name field or a question (SSD-870)', () 
     release();
     await settleAll();
     expect(state(session).session).toBeNull();
-    expect(storage.log.filter((call) => call.op === 'readText')).toEqual([]);
+    // the one read of the failed open: it asks whose the folder is (SSD-799)
+    const reads = storage.log.filter((call) => call.op === 'readText');
+    expect(reads.map((call) => call.path)).toEqual([expect.stringMatching(/\/project\.json$/)]);
   });
 
   it('the way out and the close of the window do not wait; after it nothing opens', async () => {

@@ -23,6 +23,10 @@ export interface Project {
  * The writers add `manifest_unreadable`: `project.json` is there but cannot be read (`reason`: `corrupt`, `newer_version`
  * or `io`; `path` is the file) and is left as it is; a missing one is not this error, the write creates it.
  *
+ * The writers, and a failed `loadSchema`, give `project_mismatch`: the `project.json` in the folder has another `id`,
+ * so another project lies there (`path` is that file). Nothing in the folder is written, created or removed; only what
+ * an operation wrote before that file appeared stays.
+ *
  * The contracts functions (`contracts.ts`) add `contracts_path_conflict`: the path of the schema's contracts file is
  * the file of a schema of `project.json` (`path`, `ownerName`; `ownerFile` too for a shared contracts file); no file
  * of the schema is left changed; "Start over" gives it without `ownerName` when the file it was told about is another
@@ -40,7 +44,8 @@ export type ProjectErrorCode =
   | 'invalid_name'
   | 'schema_not_found'
   | 'unsafe_path'
-  | 'manifest_unreadable';
+  | 'manifest_unreadable'
+  | 'project_mismatch';
 
 export type ContractsErrorCode = 'contracts_path_conflict' | 'schema_mismatch';
 

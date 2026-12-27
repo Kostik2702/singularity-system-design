@@ -617,7 +617,12 @@ async function writeManifestOf(
 ): Promise<void> {
   const created = await projectWith(new MemoryStorage(), [], []);
   const schemas = listed.map(([id, file]) => ({ id, file, name: id }));
-  await inner.writeText(`${DIR}/project.json`, serializeProject({ ...created.manifest, schemas }));
+  // the same project rewritten by another writer: its id stays (SSD-799)
+  const { id } = JSON.parse(await inner.readText(`${DIR}/project.json`)) as { id: string };
+  await inner.writeText(
+    `${DIR}/project.json`,
+    serializeProject({ ...created.manifest, id, schemas }),
+  );
 }
 
 describe('the cleanup at open reads project.json again before it removes', () => {
