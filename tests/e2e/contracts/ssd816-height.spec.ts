@@ -65,20 +65,24 @@ for (const [name, text, tall] of [
     expect(await columns(page)).toEqual(wide);
   });
 
-// Мерка - однострочное поле в той же странице: подписи и шрифты на разных машинах дают разные ширины. На базе e83c4ee
-// (Mac) колонки были 184/120/64/260/96 при 800, 184/104.6/55.4/184/96 при 700, 184/95.1/50/184/96 при 640, поле
-// описания - 240, 164 и 164.
-// Допуск: своя ширина однострочного поля зависит от шрифта машины, а `min-w-41` снят на Mac. Без минимума поле уже
-// на 24 и 84 px, так что 8 px проверку не ослабляют.
+// Минимум описания - число из кода (`min-w-41`, ui/components/textarea), а не ширина однострочного поля в браузере: та
+// зависит от машины (Chromium на Mac - 164 px, на Linux - 184). Подставленное однострочное поле - мерка колонок: таблица
+// не добавляет описанию сдвига сверх разницы самих полей.
+// Допуск роста прочих колонок включает freed: поле описания уже однострочного отдаёт освободившееся место соседним, но
+// не больше разницы их минимумов - иначе описание, сжатое разросшейся соседней колонкой, само оправдывало бы её рост.
+const MIN_DESCRIPTION = 164;
+// Допуск прочих колонок: их доли зависят от ширины подставленного поля и шрифта машины.
 const NEAR = 8;
 for (const width of [800, 700, 640])
-  test(`S-3 узкое окно ${width}: описание не уже однострочного, колонки те же`, async ({
+  test(`S-3 узкое окно ${width}: описание не уже своего минимума, колонки те же`, async ({
     page,
   }) => {
     await openEdit(page, bodyOf(['x', 'y']), WIDE);
     await page.setViewportSize({ width, height: 800 });
     const block = editor(page).locator('[data-block="body"]');
-    const own = await descriptionAt(page, 0).evaluate((el) => el.getBoundingClientRect().width);
+    const field = descriptionAt(page, 0);
+    const own = await field.evaluate((el) => el.getBoundingClientRect().width);
+    const column = await field.evaluate((el) => el.closest('td')!.cellIndex);
     const now = await columns(page);
     // каждая ячейка описания получает копию поля имени своей строки (подпись и ввод), шрифт - обычный, как у описания
     const single = await block.locator('tbody tr').evaluateAll((trs) =>
@@ -95,13 +99,37 @@ for (const width of [800, 700, 640])
     await expect(block.locator('textarea'), 'контроль: описания подменены').toHaveCount(0);
     expect(single).toHaveLength(2);
     const before = await columns(page);
-    expect(own, 'ширина описания').toBeGreaterThanOrEqual(single[0]! - NEAR);
+    // собственная ширина однострочного поля на этой машине: копия вне таблицы, где её ничто не растягивает
+    const natural = await block
+      .locator(`tbody tr:first-child td:nth-child(${column + 1}) input`)
+      .evaluate((el) => {
+        const loose = el.cloneNode() as HTMLInputElement;
+        loose.style.width = 'auto';
+        document.body.append(loose);
+        const { width } = loose.getBoundingClientRect();
+        loose.remove();
+        return width;
+      });
+    const seen = `колонки есть ${now.join(' ')} / с однострочным ${before.join(' ')}, поле ${own} / ${single[0]}, своя ${natural}`;
+    expect(own, `ширина описания: ${seen}`).toBeGreaterThanOrEqual(MIN_DESCRIPTION - 1);
     expect(now).toHaveLength(5);
-    now.forEach((w, i) =>
-      expect(Math.abs(w - before[i]!), `колонка ${i}: ${now} против ${before}`).toBeLessThanOrEqual(
-        NEAR,
-      ),
-    );
+    expect(before).toHaveLength(5);
+    const freed = Math.max(0, Math.min(single[0]! - own, natural - MIN_DESCRIPTION));
+    let gained = 0;
+    now.forEach((w, i) => {
+      const gain = w - before[i]!;
+      if (i === column)
+        expect(
+          Math.abs(-gain - (single[0]! - own)),
+          `колонка описания: ${seen}`,
+        ).toBeLessThanOrEqual(1);
+      else {
+        expect(gain, `колонка ${i} уже: ${seen}`).toBeGreaterThanOrEqual(-NEAR);
+        expect(gain, `колонка ${i} шире: ${seen}`).toBeLessThanOrEqual(NEAR + freed);
+        gained += Math.max(0, gain);
+      }
+    });
+    expect(gained, `прибавка прочих колонок: ${seen}`).toBeLessThanOrEqual(freed + NEAR);
   });
 
 test('S-4 без field-sizing: одна, три и двенадцать строк, дописали и стёрли строку', async ({
