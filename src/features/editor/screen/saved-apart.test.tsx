@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { useEditor } from '../../../editor';
@@ -157,6 +157,25 @@ describe('the window "saved separately" (FR-11, FR-16 to FR-18)', () => {
       expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Z' })),
     );
   });
+
+  it.each(['Keep', 'Delete diagram'])(
+    '"%s" ignores the second click of a double one (FR-17)',
+    async (name) => {
+      const s = await stage();
+      await s.drop();
+      await s.editAndSave();
+      const button = await screen.findByRole('button', { name }, { timeout: 2000 });
+      fireEvent.click(button, { detail: 2 });
+      // the delete question comes some ticks after the click
+      await quiet();
+      expect(screen.getByRole('button', { name })).toBe(button);
+      expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+      await s.user.click(button);
+      await quiet();
+      expect(screen.queryByRole('button', { name })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Delete' }) !== null).toBe(name !== 'Keep');
+    },
+  );
 });
 
 describe('a write holds the window only when its own schema is open (SSD-835, G-54)', () => {
