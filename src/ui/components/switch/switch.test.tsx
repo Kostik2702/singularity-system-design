@@ -7,6 +7,10 @@ import { Switch } from './switch';
 
 afterEach(cleanup);
 
+/** Классы режима высокой контрастности, по алфавиту. */
+const forcedColorsOf = (el: Element) =>
+  [...el.classList].filter((c) => c.startsWith('forced-colors:')).sort();
+
 function Controlled({ onChange }: { onChange?: (value: boolean) => void }) {
   const [checked, setChecked] = useState(false);
   return (
@@ -124,4 +128,59 @@ describe('Switch', () => {
     // Настоящая рамка сдвинула бы кружок и сжала область нажатия малого.
     expect(classes.filter((c) => /(^|:)border(-|$)/.test(c))).toEqual([]);
   });
+
+  // jsdom не считает CSS: сверяются классы режима и атрибуты, по которым их выбирают селекторы.
+  it.each(['md', 'sm'] as const)(
+    'высокая контрастность, %s: рамка, дорожка и кружок системными цветами',
+    (size) => {
+      render(<Switch aria-label="Snap" size={size} />);
+      const el = screen.getByRole('switch');
+      expect(forcedColorsOf(el)).toEqual(
+        [
+          // выключен
+          'forced-colors:bg-[Canvas]!',
+          'forced-colors:before:outline-[ButtonText]',
+          // включён
+          'forced-colors:data-[state=checked]:enabled:bg-[Highlight]!',
+          'forced-colors:data-[state=checked]:enabled:before:outline-[Highlight]',
+          // недоступен в обоих положениях
+          'forced-colors:disabled:before:outline-[GrayText]',
+          'forced-colors:disabled:opacity-100',
+          // рамка поверх дорожки, контуром внутрь: кружок и область нажатия не меняются
+          'forced-colors:relative',
+          'forced-colors:before:absolute',
+          'forced-colors:before:inset-0',
+          'forced-colors:before:rounded-full',
+          'forced-colors:before:outline-1',
+          'forced-colors:before:-outline-offset-1',
+        ].sort(),
+      );
+      expect(forcedColorsOf(el.firstElementChild!)).toEqual(
+        [
+          'forced-colors:bg-[ButtonText]',
+          'forced-colors:data-[state=checked]:not-data-disabled:bg-[HighlightText]',
+          'forced-colors:data-disabled:bg-[GrayText]',
+        ].sort(),
+      );
+    },
+  );
+
+  it.each([
+    { checked: false, disabled: false },
+    { checked: true, disabled: false },
+    { checked: false, disabled: true },
+    { checked: true, disabled: true },
+  ])(
+    'кнопка и кружок несут атрибуты своего состояния: checked $checked, disabled $disabled',
+    ({ checked, disabled }) => {
+      render(<Switch aria-label="Snap" checked={checked} disabled={disabled} />);
+      const el = screen.getByRole('switch') as HTMLButtonElement;
+      const state = checked ? 'checked' : 'unchecked';
+      expect(el.disabled).toBe(disabled);
+      for (const node of [el, el.firstElementChild!]) {
+        expect(node.getAttribute('data-state')).toBe(state);
+        expect(node.hasAttribute('data-disabled')).toBe(disabled);
+      }
+    },
+  );
 });

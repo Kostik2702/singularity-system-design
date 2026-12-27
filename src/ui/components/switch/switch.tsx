@@ -18,6 +18,13 @@ const hitArea: Record<SwitchSize, string> = {
 // An inset shadow, not a border: a 1px border would move the thumb and shrink the sm hit area.
 const offFrame =
   'data-[state=unchecked]:inset-ring data-[state=unchecked]:inset-ring-control data-[state=unchecked]:enabled:hover:inset-ring-edge data-[state=unchecked]:data-preview-hover:inset-ring-edge';
+// High contrast (Windows) paints the track and the thumb as the window background: system colours
+// bring them back. The frame is an inward outline of ::before, so nothing moves or shrinks.
+// `!` beats the ordinary hover fills.
+const forcedTrack =
+  'forced-colors:relative forced-colors:bg-[Canvas]! forced-colors:data-[state=checked]:enabled:bg-[Highlight]! forced-colors:disabled:opacity-100 forced-colors:before:absolute forced-colors:before:inset-0 forced-colors:before:rounded-full forced-colors:before:outline-1 forced-colors:before:-outline-offset-1 forced-colors:before:outline-[ButtonText] forced-colors:data-[state=checked]:enabled:before:outline-[Highlight] forced-colors:disabled:before:outline-[GrayText]';
+const forcedThumb =
+  'forced-colors:bg-[ButtonText] forced-colors:data-[state=checked]:not-data-disabled:bg-[HighlightText] forced-colors:data-disabled:bg-[GrayText]';
 const thumbSize: Record<SwitchSize, string> = {
   md: 'size-4 data-[state=checked]:translate-x-4.5',
   sm: 'size-3 data-[state=checked]:translate-x-4',
@@ -32,12 +39,12 @@ export function Switch({ size = 'md', className, ...rest }: SwitchProps) {
     <RadixSwitch.Root
       {...rest}
       className={cx(
-        `inline-flex ${trackSize[size]}${hitArea[size]} shrink-0 cursor-pointer items-center rounded-full bg-border enabled:hover:bg-edge data-[state=checked]:bg-accent data-[state=checked]:enabled:hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50 data-preview-hover:bg-edge data-[state=checked]:data-preview-hover:bg-accent-hover ${offFrame} ${focusRing}`,
+        `inline-flex ${trackSize[size]}${hitArea[size]} shrink-0 cursor-pointer items-center rounded-full bg-border enabled:hover:bg-edge data-[state=checked]:bg-accent data-[state=checked]:enabled:hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50 data-preview-hover:bg-edge data-[state=checked]:data-preview-hover:bg-accent-hover ${offFrame} ${forcedTrack} ${focusRing}`,
         className,
       )}
     >
       <RadixSwitch.Thumb
-        className={`block ${thumbSize[size]} translate-x-0.5 rounded-full bg-muted transition-transform data-[state=checked]:bg-on-accent`}
+        className={`block ${thumbSize[size]} translate-x-0.5 rounded-full bg-muted transition-transform data-[state=checked]:bg-on-accent ${forcedThumb}`}
       />
     </RadixSwitch.Root>
   );
