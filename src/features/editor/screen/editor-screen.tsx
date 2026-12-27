@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from '../../../i18n';
 import {
   openProject,
@@ -11,10 +11,11 @@ import { TopBar } from '../top-bar';
 import { AlertBar } from './alert-bar';
 import { EditorLayout } from './editor-layout';
 import { noticeText } from './errors';
-import { ProjectBars, SharedFilesProvider } from './frame-alerts';
+import { LostSchemaBar, ProjectBars, SharedFilesProvider } from './frame-alerts';
 import { LeaveDialog } from './leave-dialog';
 import { LeftColumn } from './left-column';
 import { NoSession } from './no-session';
+import { useSavedApart } from './saved-apart-host';
 import { SessionView } from './session-view';
 import { useEditorSession } from './use-editor-session';
 
@@ -90,6 +91,7 @@ function LoadedEditorScreen({ project: initial, onBack }: { project: Project; on
     return () => setUnsavedWork(null);
   }, [setUnsavedWork, unsavedWork]);
   const persistence = session?.persistence;
+  const apart = useSavedApart(model);
 
   const toggleAutosave = useCallback(async () => {
     const next = !autosave.current;
@@ -99,8 +101,15 @@ function LoadedEditorScreen({ project: initial, onBack }: { project: Project; on
     if (!(await saved).ok) report({ kind: 'settings' });
   }, [updateSettings, persistence, report]);
 
+  const withLost = (screen: ReactNode) => (
+    <LostSchemaBar value={apart.bar}>
+      {screen}
+      {apart.window}
+    </LostSchemaBar>
+  );
+
   if (session !== null) {
-    return (
+    return withLost(
       <>
         <SessionView
           model={model}
@@ -109,12 +118,12 @@ function LoadedEditorScreen({ project: initial, onBack }: { project: Project; on
           onToggleAutosave={() => void toggleAutosave()}
         />
         <LeaveDialog question={model.leaveQuestion} onAnswer={model.answerLeave} />
-      </>
+      </>,
     );
   }
 
   const schemas = model.project.manifest.schemas;
-  return (
+  return withLost(
     <EditorLayout
       top={
         <TopBar
@@ -149,6 +158,6 @@ function LoadedEditorScreen({ project: initial, onBack }: { project: Project; on
           onBack={model.leave}
         />
       }
-    />
+    />,
   );
 }

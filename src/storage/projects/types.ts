@@ -62,6 +62,8 @@ export interface ProjectError {
    * hold what was given; mostly only the record in `project.json` is missing.
    */
   schemaWritten?: true;
+  /** `saveSchema` with `onlyGone` left the schema file as it lay (G-56). */
+  sheetKept?: true;
   /**
    * With `schemaWritten`: `project.json` names another file for this schema than the one written, or has lost the
    * entry together with that file, so what the project will open is not known.
@@ -76,8 +78,23 @@ export interface ProjectError {
    * `newer_version` or a failed write.
    */
   schemaLost?: true;
+  /**
+   * The ids of the schemas of the caller's copy that this call found lost: `project.json` reads and has no entry of
+   * them, and their file is gone or another's (SSD-835). Absent when none was found, also when nothing was judged.
+   */
+  gone?: readonly string[];
+  /**
+   * From `loadSchema` and `renameSchema`: the schema asked for is one of `gone`, it was removed from the project
+   * outside this window. Not so for one whose file alone is erased while `project.json` keeps the entry.
+   */
+  removed?: true;
   /** For `io`: the code of the underlying `StorageError`. */
   storageCode?: StorageErrorCode;
+  /**
+   * For `io` from `setAsideContracts`: a read before the first write failed (`path` is the unread file). Without it
+   * the failure is of a write, or of an operation that does not tell the two apart.
+   */
+  reading?: true;
   /** For `schema_not_found`; for `schema_mismatch` the id found in the document or in the file at `path`. */
   schemaId?: string;
   /** For `contracts_path_conflict`: the name of the schema whose file the contracts path is. */
@@ -103,6 +120,13 @@ export interface WriteSigns {
    * there is none.
    */
   restored?: readonly string[];
+  /** `saveSchema` with `onlyGone` left the schema file as it lay (G-56). */
+  sheetKept?: true;
+  /**
+   * The ids of the schemas of the caller's copy that are lost (SSD-835): this write of `project.json` left them out,
+   * and the project returned keeps them in memory only. A write of `project.json` without it found none.
+   */
+  gone?: readonly string[];
 }
 
 export type ProjectResult<T> =

@@ -2,7 +2,15 @@ import { emptyContractsFile } from '../../model';
 import type { ContractsFile } from '../../model';
 import type { StorageAdapter } from '../adapter';
 import { parseContractsFile, serializeContracts, serializeContractsSliced } from '../serialization';
-import { readManifestOnDisk, repeatIfMoved, timestamp, touched, writeManifest } from './manifest';
+import {
+  lostSchemas,
+  readManifestOnDisk,
+  repeatIfMoved,
+  timestamp,
+  touched,
+  withLost,
+  writeManifest,
+} from './manifest';
 import type { Moved } from './manifest';
 import { attempt, fail, fromFormat, ok } from './result';
 import {
@@ -31,13 +39,14 @@ export { contractsFileOf, isReservedContractsName };
  * to another path reads what lies there first. Without `file` no read is made. `unsure`: a write was refused and what
  * lies there may be another's by now, so it is read by the rules of a write that moved to another path (G-39).
  * With `untouched` (FR-3) the window has no edits of the contracts of its own: a file of this schema that says the same
- * is not written again, one that says otherwise is copied first.
+ * is not written again, one that says otherwise is copied first. With `keep` (G-53, G-56) nothing is edited at all and the sheet on the disk is left, so a file
+ * of this schema is not written whatever it says.
  */
 export type ContractsBase =
   | { kind: 'ours'; file?: string }
   | { kind: 'absent' }
   | { kind: 'leftover'; ownerId: string }
-  | { kind: 'unsure'; untouched?: true };
+  | { kind: 'unsure'; untouched?: true; keep?: true };
 
 export type ContractsLoad =
   | { kind: 'ours'; doc: ContractsFile }
@@ -246,6 +255,11 @@ async function placeWithDiskEntries(
   const live = entry ? disk.schemas : [...disk.schemas, mine];
   const { file: schemaFile } = entry ?? mine;
   const gone = entry === undefined;
+  // a refusal the loss led to names every schema that is lost (SSD-835)
+  const told = async <R extends ProjectResult<unknown>>(result: R) =>
+    !result.ok && result.error.schemaLost
+      ? withLost(result, await lostSchemas(adapter, project.dir, project.manifest, disk))
+      : result;
   // a schema that is gone is asked of its file before its path, so that a refused path can say the loss too
   const owner = gone
     ? await ownerOfCandidate(adapter, project.dir, schemaFile, schemaId)
@@ -258,7 +272,7 @@ async function placeWithDiskEntries(
   if (!place.ok) {
     const lost = owner?.ok === true && owner.value.kind !== 'own';
     return lost && place.error.code === 'contracts_path_conflict'
-      ? fail(lostBy(place.error))
+      ? told(fail(lostBy(place.error)))
       : place;
   }
   const found: WritePlace = {
@@ -267,7 +281,7 @@ async function placeWithDiskEntries(
     live,
     seen: entry !== undefined,
   };
-  return askSheet(found, gone, owner);
+  return told(await askSheet(found, gone, owner));
 }
 
 /**
@@ -558,7 +572,8 @@ const isOtherSchema = (place: WritePlace, ownerId: string, schemaId: string): bo
  * On the repeat that refusal holds for every base. No file but one of this schema that the window worked with (base
  * `ours` or `unsure`) is replaced without a copy (SSD-804). With `untouched` (FR-3) a file of this schema that differs
  * from `doc` is copied first, and one that says the same as `doc` is left as it is when `project.json` has the entry: nothing is
- * written. A schema whose file is not there is not taken for saved: refused (`schema_not_found`, `schemaLost`), with or
+ * written. With `keep` any file of this schema is left so, without a copy; with no entry the answer is
+ * `lost`, so that the schema brings its record back (G-53). A schema whose file is not there is not taken for saved: refused (`schema_not_found`, `schemaLost`), with or
  * without an entry or `project.json`, so that the schema is saved first. When its contracts lie at the path, they get
  * `doc` and `project.json` is left alone: success with `lost` and the project as it was (G-26). The repeat takes the copy
  * of the first run for the same bytes (G-44). With any other base (`absent`, `leftover`) whatever lies there is copied
@@ -620,13 +635,17 @@ export function saveContracts(
           parsed.ok &&
           parsed.data.schemaId === schemaId &&
           (base.kind === 'ours' || base.kind === 'unsure');
-        if (replaced && parsed.ok && base.kind === 'unsure' && base.untouched) {
+        if (replaced && parsed.ok && base.kind === 'unsure' && (base.untouched || base.keep)) {
+          const { keep } = base;
           replaced =
+            keep === true ||
             (await serializeContractsSliced(parsed.data)) === (await serializeContractsSliced(doc));
-          // it says what the window holds and the record is where it was looked for: nothing to write
-          if (replaced && (place.value.seen || unrecorded)) {
+          // it stays as it is, and the record is where it was looked for or is not the business of this write
+          if (replaced && (keep || place.value.seen || unrecorded)) {
             const value = { project, aside: null };
-            return unrecorded ? { ok: true, value, lost: true } : { ok: true, value };
+            return unrecorded || !place.value.seen
+              ? { ok: true, value, lost: true }
+              : { ok: true, value };
           }
         }
         if (!replaced) {
@@ -667,6 +686,10 @@ export function saveContracts(
   return writeContracts(adapter, project.dir, schemaId, stillHolds, write);
 }
 
+/** An `io` of a step that only reads is marked so: "check the folder is writable" is not said of it (FR-25). */
+const unread = (error: ProjectError): ProjectError =>
+  error.code === 'io' ? { ...error, reading: true } : error;
+
 /**
  * "Start over": a copy of the present contracts file next to it (if there is one; name per 3.2.2, never over an
  * existing file), then an empty one. When the copy fails nothing on disk changes. A file of a newer version is
@@ -701,11 +724,11 @@ export function setAsideContracts(
     const inMemory = placeOf(adapter, project, schemaId);
     if (!inMemory.ok) return notWritten(inMemory.error);
     const place = await placeWithDiskEntries(adapter, project, schemaId, inMemory.value);
-    if (!place.ok) return notWritten(place.error);
+    if (!place.ok) return notWritten(unread(place.error));
     const { file, path } = place.value;
 
     const current = await readFileIfPresent(adapter, path);
-    if (!current.ok) return notWritten(current.error);
+    if (!current.ok) return notWritten(unread(current.error));
     let aside: string | null = null;
     // the file the user was told about is not the one this write goes to
     const elsewhere = expected !== undefined && expected !== file;

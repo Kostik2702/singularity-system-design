@@ -404,7 +404,7 @@ function LoadedScreen({
     setStartRefusal(null);
     let done: Awaited<ReturnType<typeof onStartOver>>;
     try {
-      done = await onStartOver();
+      done = await onStartOver(setStartRefusal);
     } catch (error) {
       // project.json is unreadable or of another project: the refusal's own text instead of "check the folder"
       // (SSD-715, SSD-799)

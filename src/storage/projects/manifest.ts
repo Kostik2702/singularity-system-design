@@ -230,7 +230,8 @@ export function mergeDiskEntries(
  * all that. Another `file` on the disk is `own.moved` (FR-19). Gone from the disk: with its path given to another it
  * is `onTaken` (FR-16); else, when the first read saw it and its file is gone or another's by now, `own.moved` again;
  * else it is written, unless `own.stillThere` says no: `own.moved`. Both have the root `mergeDiskEntries` gives, so the
- * caller goes on with the root that is written. `restored`: the ids of the entries written that the disk did not have.
+ * caller goes on with the root that is written. `restored`: the ids of the entries written that the disk did not have;
+ * `gone`: of those that stay in `kept` alone, the lost ones.
  */
 async function merge(
   adapter: StorageAdapter,
@@ -239,7 +240,9 @@ async function merge(
   disk: ProjectFile,
   removedId: string | undefined,
   { own, onTaken }: ManifestChange,
-): Promise<ProjectResult<{ written: ProjectFile; kept: ProjectFile; restored: string[] }>> {
+): Promise<
+  ProjectResult<{ written: ProjectFile; kept: ProjectFile; restored: string[]; gone: string[] }>
+> {
   const others = disk.schemas.filter((entry) => entry.id !== removedId);
   const copy = manifest.schemas.find((entry) => entry.id === own?.id);
   const theirs = others.find((entry) => entry.id === own?.id);
@@ -271,6 +274,7 @@ async function merge(
 
   const written = [...fromDisk];
   const kept = [...fromDisk];
+  const gone: string[] = [];
   // every name in use: a free name for an entry that stays in memory is none of these
   const named: { file: string }[] = [...disk.schemas, ...manifest.schemas];
   if (mine !== undefined) named.push(mine);
@@ -285,6 +289,7 @@ async function merge(
         ? 'foreign'
         : await missingEntry(adapter, dir, entry);
     if (state === 'gone' && contractsHeld(entry.file)) state = 'foreign';
+    if (state !== 'back') gone.push(entry.id);
     if (state === 'back') {
       claimed.add(entry.file);
       written.push(entry);
@@ -303,7 +308,40 @@ async function merge(
     written: { ...merged, schemas: written },
     kept: { ...merged, schemas: kept },
     restored: written.slice(fromDisk.length).map((entry) => entry.id),
+    gone,
   });
+}
+
+/**
+ * The ids of the entries of `manifest` that are lost by `disk`, `project.json` as it lies now: it has no entry of
+ * them, and their file is gone or another's (`missingEntry`). For a refusal: a write that passes is told by `merge`.
+ */
+export async function lostSchemas(
+  adapter: StorageAdapter,
+  dir: string,
+  manifest: ProjectFile,
+  disk: ProjectFile,
+): Promise<string[]> {
+  const held = heldBySchema(disk.schemas);
+  const known = new Set(disk.schemas.map((entry) => entry.id));
+  const lost: string[] = [];
+  for (const entry of manifest.schemas) {
+    if (known.has(entry.id)) continue;
+    if (held(entry.file) || (await missingEntry(adapter, dir, entry)) !== 'back')
+      lost.push(entry.id);
+  }
+  return lost;
+}
+
+/** A refusal with what was found lost for it; `removed` when `asked`, the schema of the call, is among them. */
+export function withLost<R extends ProjectResult<unknown>>(
+  result: R,
+  gone: readonly string[],
+  asked?: string,
+): R | ProjectResult<never> {
+  if (result.ok || gone.length === 0) return result;
+  const removed = asked !== undefined && gone.includes(asked);
+  return fail({ ...result.error, gone, ...(removed ? { removed: true as const } : {}) });
 }
 
 /**
@@ -313,7 +351,8 @@ async function merge(
  * (`project_mismatch`). The root comes from that same read
  * (`mergeDiskEntries`); a missing file is written from `manifest` alone, root included: the one the caller opened or
  * last wrote. The project returned holds what was written and the entries that stay in memory only; `restored` beside it
- * names the schemas whose entries came back with this write, all of them when there was no file. Between the re-read
+ * names the schemas whose entries came back with this write, all of them when there was no file, and `gone` the lost
+ * ones, also beside a failed write of the file. Between the re-read
  * and the write another writer can still get in; that window is not closed here.
  */
 export async function writeManifest(
@@ -328,7 +367,7 @@ export async function writeManifest(
   if (!onDisk.ok) return onDisk;
   // without `project.json` every entry comes back with this write
   const all = manifest.schemas.map((entry) => entry.id);
-  let next = { written: manifest, kept: manifest, restored: all };
+  let next = { written: manifest, kept: manifest, restored: all, gone: [] as string[] };
   if (onDisk.value !== null) {
     const removed = onDisk.value.schemas.find((entry) => entry.id === removedId);
     // the files of this entry are removed next: its path passes the check of `locate`
@@ -345,10 +384,14 @@ export async function writeManifest(
   }
   const text = serializeProject(next.written);
   const written = await attempt(path, () => adapter.writeText(path, text));
-  if (!written.ok) return written;
-  const { kept, restored } = next;
-  const project: ProjectResult<Project> = { ok: true, value: { dir, manifest: kept } };
-  return restored.length > 0 ? { ...project, restored } : project;
+  const { kept, restored, gone } = next;
+  if (!written.ok) return withLost(written, gone);
+  return {
+    ok: true,
+    value: { dir, manifest: kept },
+    ...(restored.length > 0 ? { restored } : {}),
+    ...(gone.length > 0 ? { gone } : {}),
+  };
 }
 
 /**

@@ -5,7 +5,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { THEMES, describeViolations, itemsOf, openGallery } from './support';
 
-const NEW: Record<string, number> = { Tag: 5, DataTable: 2, CodeBlock: 3, Sequence: 4, Notice: 12 };
+const NEW: Record<string, number> = { Tag: 5, DataTable: 2, CodeBlock: 3, Sequence: 4, Notice: 13 };
 const TONES = ['danger', 'warning', 'info', 'neutral'];
 const KINDS = ['bar', 'inline', 'panel'];
 
@@ -23,6 +23,16 @@ for (const theme of THEMES) {
           await expect(
             page.locator(`[data-gallery-item="Notice / ${tone} / ${kind}"]`),
           ).toBeVisible();
+      // SSD-835: the bar with a button, the button before the cross
+      const bar = page.locator('[data-gallery-item="Notice / warning / bar with a button"]');
+      await expect(bar.getByRole('status')).toBeVisible();
+      expect(
+        await bar
+          .getByRole('button')
+          .evaluateAll((all) =>
+            all.map((one) => one.getAttribute('aria-label') ?? one.textContent),
+          ),
+      ).toEqual(['Save diagram', 'Dismiss']);
       for (const label of ['Input / hideLabel', 'Select / hideLabel', 'ListItem / auto / selected'])
         await expect(page.locator(`[data-gallery-item="${label}"]`)).toBeVisible();
       await expect(page.locator('[data-gallery-item="Color / --color-warning"]')).toBeVisible();

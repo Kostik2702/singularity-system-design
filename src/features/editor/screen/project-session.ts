@@ -75,6 +75,7 @@ export type OperationResult = { ok: true } | { ok: false; error: ProjectError | 
 
 /** What the screen draws; a new object whenever one of the fields changes. */
 export interface ProjectSessionState {
+  /** As the list shows it: without the schemas of `removed`, the open one excepted (SSD-835). */
   project: Project;
   /** The open schema; null while one is loading, when the project has none, or when opening failed. */
   session: Session | null;
@@ -85,6 +86,34 @@ export interface ProjectSessionState {
   notice: Notice | null;
   /** Open while the user decides what happens to the unsaved changes of a schema about to be left. */
   leaveQuestion: LeaveQuestion | null;
+  /**
+   * The schemas known to be lost: removed from the project outside this window and not back yet (SSD-835). The open
+   * one can be among them.
+   */
+  removed: ReadonlySet<string>;
+  /**
+   * The lost schemas that a write of their sheet by this window brought back, oldest first, each until `takeReturned`;
+   * one that is deleted or lost again drops out.
+   */
+  returned: readonly string[];
+  /** The lost schema whose bar was closed: no bar for it until it is lost again (FR-12). */
+  hushed: string | null;
+  /** The guard of the window is deciding, or the window is going: nothing new comes up over it (FR-21). */
+  closing: boolean;
+}
+
+/**
+ * The bar of the lost open schema stands: with autosave on and unsaved edits it does not, the write brings the
+ * window (G-37).
+ */
+export function barStands(
+  { removed, hushed, session }: ProjectSessionState,
+  autosave: boolean,
+): boolean {
+  if (session === null || !removed.has(session.schemaId) || hushed === session.schemaId)
+    return false;
+  const { schemaDirty, contractsDirty } = session.store.getState();
+  return !(autosave && (schemaDirty || contractsDirty));
 }
 
 export interface ProjectSessionCommands {
@@ -104,6 +133,12 @@ export interface ProjectSessionCommands {
    * open, and the screen rebuilt at the opening would lose it (SSD-870). Returns the release.
    */
   holdFirst(): () => void;
+  /** Takes `id` out of `returned`: it was told, or is not to be. */
+  takeReturned(id: string): void;
+  /** Closes the bar of the lost open schema. */
+  hush(): void;
+  /** The button of that bar: writes the lost open schema, and its return is not told (FR-20, G-27). */
+  saveLost(): void;
   /** The answer to `leaveQuestion`; ignored while no question is open. */
   answerLeave(answer: LeaveAnswer): void;
   /**
@@ -166,6 +201,9 @@ const REMOVALS: ReadonlySet<string> = new Set(['removeNodes', 'removeEdges', 're
 /** How long a write waits for a pressed pointer to be released; a release that never comes must not hold the screen. */
 const POINTER_WAIT_MS = 1000;
 
+/** How long after the latest press, release or key a window may come up: the second click of a double one is over. */
+const INPUT_QUIET_MS = 350;
+
 /**
  * Whether a pointer button is down, as the document sees it. A name field that loses focus to a press
  * starts its write at once; if the write ended and the open schema changed before the button is released,
@@ -179,12 +217,21 @@ const pointer = {
   presses: 0,
   /** The pointer of the latest press. */
   id: undefined as number | undefined,
+  /** A native drag (a type from the palette) is under way. */
+  dragging: false,
+  /** When the latest press, release or key came. */
+  at: 0,
   /** The waits for the release, each with the timer of its limit. */
   waiters: new Map<() => void, ReturnType<typeof setTimeout>>(),
 };
 
+/** No button is down, nothing is dragged, and the latest input is a while ago (FR-16). */
+export const pointerIdle = () =>
+  !pointer.pressed && !pointer.dragging && Date.now() - pointer.at >= INPUT_QUIET_MS;
+
 const releasePointer = () => {
   pointer.pressed = false;
+  pointer.at = Date.now();
   for (const wake of [...pointer.waiters.keys()]) wake();
 };
 
@@ -195,6 +242,7 @@ function watchPointer() {
     if (event.type === 'pointerdown') pointer.id = (event as PointerEvent).pointerId;
     pointer.pressed = true;
     pointer.fresh = true;
+    pointer.at = Date.now();
     const press = (pointer.presses += 1);
     setTimeout(() => {
       if (pointer.presses === press) pointer.fresh = false;
@@ -215,9 +263,16 @@ function watchPointer() {
   document.addEventListener('pointerup', up, true);
   document.addEventListener('mouseup', up, true);
   document.addEventListener('pointercancel', releasePointer, true);
+  const dragged = (event: Event) => {
+    pointer.dragging = event.type === 'dragstart';
+  };
+  for (const type of ['dragstart', 'dragend', 'drop'])
+    document.addEventListener(type, dragged, true);
   document.addEventListener(
     'pointermove',
     (event) => {
+      // a move without a button: the end of a drag got lost
+      if (!event.buttons) pointer.dragging = false;
       if (!pointer.pressed) return;
       // a drag reaches the model at its release only: the waits under way lose their limit (SSD-876)
       if (event.buttons) for (const limit of pointer.waiters.values()) clearTimeout(limit);
@@ -231,6 +286,7 @@ function watchPointer() {
     'keydown',
     () => {
       pointer.fresh = false;
+      pointer.at = Date.now();
     },
     true,
   );
@@ -259,6 +315,14 @@ function pointerReleased(): Promise<void> {
   });
 }
 
+/** `project` without the lost schemas; the open one stays while it is open (SSD-835). */
+function listed(project: Project, removed: ReadonlySet<string>, openId?: string): Project {
+  const all = project.manifest.schemas;
+  const schemas = all.filter((entry) => !removed.has(entry.id) || entry.id === openId);
+  if (schemas.length === all.length) return project;
+  return { ...project, manifest: { ...project.manifest, schemas } };
+}
+
 /**
  * Holds the project and the open schema, without React. Every change of the project goes through one queue
  * (`project-write-queue.ts`), and select / create / rename / remove / leave run one at a time.
@@ -275,6 +339,10 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
     busy: false,
     notice: null,
     leaveQuestion: null,
+    removed: new Set(),
+    returned: [],
+    hushed: null,
+    closing: false,
   };
   const listeners = new Set<() => void>();
 
@@ -282,13 +350,51 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
     const keys = Object.keys(patch) as (keyof ProjectSessionState)[];
     if (keys.every((key) => patch[key] === state[key])) return;
     state = { ...state, ...patch };
+    if ('project' in patch || 'session' in patch || 'removed' in patch)
+      state.project = listed(queue.project(), state.removed, state.session?.schemaId);
     for (const listener of [...listeners]) listener();
+  };
+
+  /** Lost schemas whose sheet this window has written while `project.json` still has no entry of them (G-30). */
+  const unlisted = new Set<string>();
+  /** The lost schema that the user asked to save: its return is not told (G-27). */
+  let asked: string | null = null;
+
+  /** Forgets what was said about a schema that is not lost any more. */
+  const settleLost = (removed: ReadonlySet<string>) => {
+    if (asked !== null && !removed.has(asked)) asked = null;
+    if (state.hushed !== null && !removed.has(state.hushed)) setState({ hushed: null });
+  };
+
+  /** Takes in what an answer of the storage says of lost schemas; `wrote`: see `onAnswer` of the queue. */
+  const learn = (result: ProjectResult<unknown>, wrote: boolean) => {
+    let removed: ReadonlySet<string>;
+    let returned = state.returned;
+    if (!result.ok) {
+      // a refusal only adds: the next write that passes judges every schema anew
+      if (result.error.gone === undefined) return;
+      removed = new Set([...state.removed, ...result.error.gone]);
+    } else if (wrote) {
+      removed = new Set(result.gone);
+      const back = result.restored?.filter((id) => unlisted.has(id) && id !== asked) ?? [];
+      returned = [...new Set([...returned, ...back])];
+      unlisted.clear();
+    } else return;
+    const known = new Set(queue.project().manifest.schemas.map((entry) => entry.id));
+    returned = returned.filter((id) => known.has(id) && !removed.has(id));
+    // as before while there is nothing lost and nothing to tell: no change of the state for those
+    setState({
+      removed: removed.size + state.removed.size > 0 ? removed : state.removed,
+      returned: returned.length + state.returned.length > 0 ? returned : state.returned,
+    });
+    settleLost(state.removed);
   };
 
   const queue = createProjectWriteQueue({
     storage,
     initial,
     onProject: (project) => setState({ project }),
+    onAnswer: learn,
   });
   /** The running select / create / rename / remove / leave; settles also when it failed. */
   let operation: Promise<unknown> = Promise.resolve();
@@ -370,28 +476,51 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
     };
   };
 
-  const writeSchema = (schema: SchemaFile) =>
-    queue
+  const writeSchema = (schema: SchemaFile, onlyGone?: true) => {
+    // read before the answer is taken in (`learn`), which forgets it
+    let silent = false;
+    let given: Project | null = null;
+    return queue
       .change(
         (current) => {
           // A rename goes around the editor state, so the name in `project.json` is the current one.
           const entry = current.manifest.schemas.find((e) => e.id === schema.id);
           const named = entry === undefined ? schema : { ...schema, name: entry.name };
-          return saveSchema(storage, current, named);
+          silent = asked === schema.id;
+          given = current;
+          return saveSchema(storage, current, named, { onlyGone });
         },
         (value) => value,
       )
       .then((result) => {
         // the writer reads the flags: the file is on disk (maybe not the one `project.json` names), the next cycle
         // repeats it with the stamp
-        if (!result.ok)
+        if (!result.ok) {
+          // the sheet is on disk and only its record is not: the write that brings that returns the schema
+          if (result.error.schemaWritten && result.error.gone?.includes(schema.id))
+            unlisted.add(schema.id);
           throw Object.assign(new ProjectOpError(result.error), {
             schemaWritten: result.error.schemaWritten === true,
             schemaMoved: result.error.schemaMoved === true,
             schemaLost: result.error.schemaLost === true,
+            sheetKept: result.error.sheetKept === true,
           });
-        return result.restored?.includes(schema.id) ? { schemaReturned: true } : undefined;
+        }
+        const sheetKept = result.sheetKept === true;
+        // found on disk (G-44): nothing is written, and it is not lost
+        if (result.value === given) {
+          const removed = new Set(state.removed);
+          removed.delete(schema.id);
+          setState({ removed });
+          settleLost(removed);
+          return { sheetKept };
+        }
+        // lost, and back with this very write
+        if (result.lost && !silent && !state.returned.includes(schema.id))
+          setState({ returned: [...state.returned, schema.id] });
+        return { schemaReturned: result.restored?.includes(schema.id) === true, sheetKept };
       });
+  };
 
   /**
    * Set once the way out is decided (the window closes, or `leave` has saved and is about to hand over).
@@ -463,6 +592,14 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
       saveSchema: writeSchema,
       saveContracts: parts.write,
       getAutosave: () => !discarded.has(key) && callbacks.getAutosave(),
+      // "Save" of the header and of the keys is the button of the bar while nothing is edited (G-45)
+      gone: () => {
+        const { schemaDirty, contractsDirty } = store.getState();
+        if (schemaDirty || contractsDirty || !barStands(state, callbacks.getAutosave()))
+          return false;
+        asked = schema.id;
+        return true;
+      },
     });
     // The notice "unsaved" holds only while something is unsaved (SSD-903). The state is followed, not the end of a
     // write: an undo down to what is written writes nothing. `dispose` of the persistence drops the listener.
@@ -493,9 +630,13 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
     setState({ session: next, loading: false, notice });
   };
 
-  /** `first`: the read of the first schema by `start`, which yields to what the user did meanwhile. */
-  const open = async (id: string, first = false): Promise<boolean> => {
+  /**
+   * `first`: the read of the first schema by `start`, which yields to what the user did meanwhile. `quiet`: a schema
+   * found to be removed from the project is passed over without a notice (FR-14).
+   */
+  const open = async (id: string, first = false, quiet = false): Promise<boolean> => {
     const result = await loadSchema(storage, queue.project(), id);
+    if (!result.ok) learn(result, false);
     if (first) {
       // after the running operation and the way out postponed behind it (SSD-382: not under a pressed pointer),
       // and after whoever holds it back (not in `operation`: a way out and `flush` do not wait for a field).
@@ -511,6 +652,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
       if (!state.loading || departed) return false;
     }
     if (!result.ok) {
+      if (quiet && result.error.removed) return false;
       // the notice of a failed action of the user stays in front of them
       if (first && state.notice !== null) return false;
       const name = queue.project().manifest.schemas.find((e) => e.id === id)?.name ?? id;
@@ -788,8 +930,14 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
     setDraftFlusher: (flush) => {
       flushDrafts = flush;
     },
-    holdDrafts: () => flushDrafts?.('hold'),
-    releaseDrafts: () => flushDrafts?.('release'),
+    holdDrafts: () => {
+      setState({ closing: true });
+      flushDrafts?.('hold');
+    },
+    releaseDrafts: () => {
+      setState({ closing: false });
+      flushDrafts?.('release');
+    },
     hasUnsavedChanges: () => {
       flushDrafts?.('leave');
       const current = state.session;
@@ -940,7 +1088,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
     remove: async (id) =>
       outcome(
         await attempt<OperationResult>(async () => {
-          const before = queue.project().manifest.schemas;
+          const before = state.project.manifest.schemas;
           const index = before.findIndex((e) => e.id === id);
           const result = await queue.change(
             (current) => deleteSchema(storage, current, id),
@@ -953,14 +1101,31 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
           // the awaited first schema counts as open: its neighbour takes its place
           if (state.session?.schemaId !== id && !(state.loading && id === firstId))
             return { ok: true };
-          // the next schema, or the previous one when the deleted one was last
-          const neighbour = before[index + 1] ?? before[index - 1];
-          if (neighbour === undefined || !(await open(neighbour.id))) install(null);
+          // the next schema that is left, else the nearest previous one; a lost one is passed over (FR-14)
+          const near = [...before.slice(index + 1), ...before.slice(0, index).reverse()];
+          const left = new Set(state.project.manifest.schemas.map((e) => e.id));
+          let opened = false;
+          for (const next of new Set([...near.map((e) => e.id), ...left])) {
+            if (!left.has(next) || state.removed.has(next)) continue;
+            opened = await open(next, false, true);
+            // any other failure is told, and nothing else is tried
+            if (opened || !state.removed.has(next)) break;
+          }
+          if (!opened) install(null);
           return { ok: true };
         }),
       ),
     leave,
     holdFirst,
+    takeReturned: (id) => {
+      if (state.returned.includes(id))
+        setState({ returned: state.returned.filter((other) => other !== id) });
+    },
+    hush: () => setState({ hushed: state.session?.schemaId ?? null }),
+    saveLost: () => {
+      asked = state.session?.schemaId ?? null;
+      void state.session?.persistence.save();
+    },
     answerLeave,
     unsavedWork,
   };

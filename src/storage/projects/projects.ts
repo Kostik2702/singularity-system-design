@@ -15,12 +15,14 @@ import {
 } from './contracts-sweep';
 import { removeLeftoverTempFiles } from './leftovers';
 import {
+  lostSchemas,
   manifestPath,
   readManifestOnDisk,
   readProject,
   repeatIfMoved,
   timestamp,
   touched,
+  withLost,
   writeManifest,
 } from './manifest';
 import type { Moved } from './manifest';
@@ -198,7 +200,11 @@ export async function loadSchema(
   if (result.ok) return result;
   // a file of another project is not one to repair or delete: that the folder holds it is told instead (SSD-799)
   const disk = await readManifestOnDisk(adapter, project.dir, project.manifest.id);
-  return !disk.ok && disk.error.code === 'project_mismatch' ? disk : result;
+  if (!disk.ok) return disk.error.code === 'project_mismatch' ? disk : result;
+  if (disk.value === null) return result;
+  // one that was removed from the project is told as that, with every other that is lost (SSD-835)
+  const gone = await lostSchemas(adapter, project.dir, project.manifest, disk.value);
+  return withLost(result, gone, schemaId);
 }
 
 /**
@@ -294,10 +300,13 @@ export function createSchema(
       },
     });
     if (!saved.ok) return saved;
-    const created = ok({ project: saved.value, schema });
     // the new schema is not one that came back
     const restored = saved.restored?.filter((other) => other !== id);
-    return restored?.length ? { ...created, restored } : created;
+    return {
+      ...ok({ project: saved.value, schema }),
+      ...(restored?.length ? { restored } : {}),
+      ...(saved.gone ? { gone: saved.gone } : {}),
+    };
   });
 }
 
@@ -343,13 +352,19 @@ export function renameSchema(
     if (!readable.ok && readable.error.code === 'project_mismatch') return readable;
     const disk = readable.ok ? readable.value : null;
     const entry = disk?.schemas.find((e) => e.id === schemaId);
+    // a refusal for a schema that was removed from the project says so (SSD-835)
+    const lost =
+      disk !== null && entry === undefined
+        ? await lostSchemas(adapter, project.dir, project.manifest, disk)
+        : [];
+    const told = <R extends ProjectResult<unknown>>(result: R) => withLost(result, lost, schemaId);
     if (entry !== undefined && entry.file !== file) {
       file = entry.file;
       path = adapter.join(project.dir, file);
       if (!isSchemaPath(file)) return fail({ code: 'unsafe_path', path, schemaId });
       read = await attempt(path, () => adapter.readBytes(path));
     }
-    if (!read.ok) return read;
+    if (!read.ok) return told(read);
     const before = read.value;
     // decoded the way `readText` does it (a leading BOM dropped, bad sequences replaced)
     const parsed = parseSchemaFile(new TextDecoder().decode(before));
@@ -358,10 +373,10 @@ export function renameSchema(
       const another = parsed.ok
         ? parsed.data.id !== schemaId
         : schemaOwnerOf(before, schemaId).kind === 'foreign';
-      if (another || held(file)) return gone();
+      if (another || held(file)) return told(gone());
     }
     // the errors of the schema file come before those of project.json
-    if (!parsed.ok) return fail(fromFormat(parsed, path));
+    if (!parsed.ok) return told(fail(fromFormat(parsed, path)));
     if (!readable.ok) return readable;
     // the name of this schema never goes into the file of another; asked of the bytes read above
     const owner = parsed.data.id === schemaId ? null : schemaOwnerOf(before, schemaId);
@@ -387,7 +402,7 @@ export function renameSchema(
       onTaken: async () => {
         taken = true;
         await removeIfOwnedBy(adapter, path, 'id', schemaId);
-        return gone();
+        return withLost(gone(), [schemaId], schemaId);
       },
     });
     // a file whose path was given away is not put back: it would replace the schema that has it now; nor is one
@@ -485,7 +500,14 @@ export async function saveSchema(
   adapter: StorageAdapter,
   project: Project,
   schema: SchemaFile,
-  options?: ClockOptions,
+  /**
+   * `onlyGone` (SSD-835, G-44, G-53): the save of an unedited schema that the window holds as removed; only what the disk
+   * lacks is written. Its own file and its entry are there: nothing, and the value is the `project` given. Its own file
+   * without an entry: the entry alone, the schema is in `restored`, and a refusal carries no `schemaWritten`. Both
+   * answers, passed or failed, carry `sheetKept`: the file stays as it lay. A file that does not say whose it is is not
+   * its own (G-57): saved as without `onlyGone`.
+   */
+  options?: ClockOptions & { onlyGone?: boolean },
 ): Promise<ProjectResult<Project>> {
   // Whether this save wrote a file of the schema, in the first run or in the repeat: said with every later failure.
   let wrote = false;
@@ -495,9 +517,12 @@ export async function saveSchema(
   let lost = false;
   // The schema file was put where there was none, so its contracts follow: asked anew by every run, as `lost`.
   let filled = false;
+  // The file of the schema was left as it lay: asked anew by every run.
+  let kept = false;
   const save = async (moved: Moved): Promise<ProjectResult<Project>> => {
     lost = false;
     filled = false;
+    kept = false;
     const located = locate(adapter, project, schema.id);
     if (!located.ok) return located;
     const { index } = located.value;
@@ -528,11 +553,14 @@ export async function saveSchema(
     };
     let file = known;
     let absent: boolean;
+    // the file of the schema lies there and only its entry is to be written
+    let recordOnly = false;
     if (disk !== null && entry === undefined) {
       const free = await freeFile(disk);
       if (!free.ok) return free;
       file = free.value.file;
       lost = !free.value.own;
+      recordOnly = options?.onlyGone === true && !lost;
       // the entry may be back by the second read: the contracts follow then too
       absent = lost;
     } else {
@@ -548,12 +576,22 @@ export async function saveSchema(
             })
           : before;
       absent = owner.value.kind === 'absent';
+      if (options?.onlyGone && owner.value.kind === 'own') {
+        kept = true;
+        if (!before.ok) return before;
+        if (disk !== null) return ok(project);
+        // without `project.json` the entry is missing too
+        recordOnly = true;
+      }
     }
 
     const path = adapter.join(project.dir, file);
-    const written = await writeSchema(adapter, path, schema);
-    if (!written.ok) return written;
-    wrote = true;
+    kept = recordOnly;
+    if (!recordOnly) {
+      const written = await writeSchema(adapter, path, schema);
+      if (!written.ok) return written;
+      wrote = true;
+    }
     filled = absent;
     movedAway = false;
     const now = timestamp(options);
@@ -562,16 +600,19 @@ export async function saveSchema(
     );
     const next = touched(project, { schemas }, now);
     const saved = await writeManifest(adapter, project.dir, next, undefined, {
-      own: {
-        id: schema.id,
-        sets: ['name', 'updatedAt'],
-        fileAlone: true,
-        moved: (file) => {
-          movedAway = true;
-          return moved(file);
-        },
-        seen: entry !== undefined,
-      },
+      // the entry alone takes no `moved`: its repeat would remove the file of the first run, not written by this save
+      own: recordOnly
+        ? { id: schema.id, sets: ['name', 'updatedAt'], fileAlone: true }
+        : {
+            id: schema.id,
+            sets: ['name', 'updatedAt'],
+            fileAlone: true,
+            moved: (file) => {
+              movedAway = true;
+              return moved(file);
+            },
+            seen: entry !== undefined,
+          },
       onTaken: async (fresh) => {
         lost = true;
         const free = await freeFile(fresh);
@@ -579,25 +620,31 @@ export async function saveSchema(
         const next = adapter.join(project.dir, free.value.file);
         const moved = await writeSchema(adapter, next, schema);
         if (!moved.ok) return moved;
-        await removeIfOwnedBy(adapter, path, 'id', schema.id);
+        if (recordOnly) wrote = true;
+        else await removeIfOwnedBy(adapter, path, 'id', schema.id);
         return ok(free.value.file);
       },
     });
     return saved;
   };
   const saved = await onSchemaFile(adapter, project.dir, schema.id, save);
+  // not when a run of this save wrote the file that is left
+  const sheet = kept && !wrote ? { sheetKept: true as const } : {};
   if (saved.ok) {
-    const answer = lost ? { ...saved, lost: true as const } : saved;
+    const answer = { ...saved, ...sheet, ...(lost ? { lost: true as const } : {}) };
     return filled
       ? { ...answer, restored: [...new Set([...(saved.restored ?? []), schema.id])] }
       : answer;
   }
   // in a folder of another project no schema counts as lost
-  const gone = (lost || filled) && saved.error.code !== 'project_mismatch';
+  const elsewhere = saved.error.code === 'project_mismatch';
   return fail({
     ...saved.error,
+    ...sheet,
     ...(wrote ? { schemaWritten: true as const } : {}),
     ...(movedAway ? { schemaMoved: true as const } : {}),
-    ...(gone ? { schemaLost: true as const } : {}),
+    ...((lost || filled) && !elsewhere ? { schemaLost: true as const } : {}),
+    // removed from the project, not only its file erased: named beside the others that are lost (SSD-835)
+    ...(lost && !elsewhere ? { gone: [...new Set([...(saved.error.gone ?? []), schema.id])] } : {}),
   });
 }

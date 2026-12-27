@@ -12,7 +12,7 @@ export type NoticeProps = {
   children: ReactNode;
   /** panel: заголовок. Уровень и tabIndex задаёт вызывающий (передаёт готовый элемент). */
   title?: ReactNode;
-  /** panel: слот кнопок под текстом. */
+  /** panel: слот кнопок под текстом; bar: кнопка перед «Закрыть», на узкой полосе переносится вниз. */
   actions?: ReactNode;
   /** bar: показывает кнопку «Закрыть»; нужна и dismissLabel. */
   onDismiss?: () => void;
@@ -85,11 +85,13 @@ export function Notice({
         role={tone === 'danger' ? 'alert' : 'status'}
         className={cx(
           `flex items-center gap-2 border-b ${t.border} bg-panel px-3 py-1.5 text-body ${t.text}`,
+          actions ? 'flex-wrap' : undefined,
           className,
         )}
       >
         {iconName ? <Icon name={iconName} size="xs" /> : null}
-        <span className="min-w-0 flex-1">{children}</span>
+        <span className={cx('min-w-0 flex-1', actions ? 'basis-50' : undefined)}>{children}</span>
+        {actions}
         {onDismiss ? (
           <IconButton icon="close" size={24} aria-label={dismissLabel ?? ''} onClick={onDismiss} />
         ) : null}

@@ -464,3 +464,15 @@ describe('a schema file refused for reserved words only (SSD-201)', () => {
     expect(say(corrupt())).toBe(damaged);
   });
 });
+
+describe('a schema removed outside this window (SSD-835, FR-13)', () => {
+  it.each(['read', 'write'] as const)('%s: the reason instead of the advice to check', (phase) => {
+    const error: ProjectError = { code: 'not_found', path: PATH, removed: true };
+    expect(projectErrorText(t, error, phase)).toBe('errors.schemaRemoved|');
+  });
+
+  it('a save that lost its schema keeps the reason of its failed write', () => {
+    const error: ProjectError = { code: 'io', path: PATH, schemaLost: true, gone: ['sch'] };
+    expect(projectErrorText(t, error, 'write')).toBe(`errors.writeFailed|${PATH}`);
+  });
+});

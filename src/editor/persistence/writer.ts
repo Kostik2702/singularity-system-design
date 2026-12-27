@@ -5,9 +5,9 @@ import type { PersistableStore, PersistedPart } from './persistable-store';
 export interface WriterOptions {
   store: PersistableStore;
   /** Write one part. Never called concurrently with each other or with themselves: `start` is called only while idle. */
-  saveSchema: (schema: SchemaFile) => Promise<unknown>;
-  /** `untouched`: see `PersistenceOptions.saveContracts`; passed only when true. */
-  saveContracts: (doc: ContractsFile, untouched?: true) => Promise<unknown>;
+  saveSchema: (schema: SchemaFile, onlyGone?: true) => Promise<unknown>;
+  /** `untouched`, `keep`: see `PersistenceOptions.saveContracts`; passed only when true. */
+  saveContracts: (doc: ContractsFile, untouched?: true, keep?: true) => Promise<unknown>;
 }
 
 /** Writes the unsaved parts of the store and records the outcome in the store; knows nothing of timers. */
@@ -40,6 +40,11 @@ export interface Writer {
 
 /** What the persistence layer reads of the writer beyond what the scheduler needs. */
 export interface PartsWriter extends Writer {
+  /**
+   * The schema is unsaved although nothing of it is edited, until a write of it passes; while nothing is edited since
+   * this call the writes only add what the disk lacks: `onlyGone`, and `keep` beside a schema file left as it lay (SSD-835, FR-20, G-53).
+   */
+  demand(): void;
   /** Some part is unsaved: dirty in the store, or stale on disk. A contracts document that is not `ready` is not a part. */
   readonly unsaved: boolean;
   /** No unsaved changes of the contracts and no write of them is running. */
@@ -54,6 +59,8 @@ type Sign =
   | 'schemaWritten'
   | 'schemaMoved'
   | 'contractsWritten'
+  /** The write of an unedited schema left its file as it lay. */
+  | 'sheetKept'
   /** The schema is gone from the project, or its file is: an error of either part, or a success of the contracts. */
   | 'schemaLost'
   /** The write of the schema brought its record back into `project.json`, or put its file where there was none. */
@@ -68,6 +75,12 @@ export function createWriter({ store, saveSchema, saveContracts }: WriterOptions
   let lastError: Error | null = null;
   let staleSchema = false;
   let staleContracts = false;
+  /**
+   * The revisions at `demand`. While both stand nothing is edited, whatever else holds a part unsaved (a refused
+   * record). Dropped when an edit reaches the disk, or a cycle passes with nothing left unsaved. `sheetKept`: what the
+   * last write of the schema that said anything of its file said; only beside a kept one do the contracts stay (G-56).
+   */
+  let demanded: { schema: number; contracts: number; sheetKept?: boolean } | null = null;
   let contractsWriting = false;
   /** The revision of the contracts that had nothing unsaved when the record of the schema came back (FR-3). */
   let untouchedRev: number | null = null;
@@ -75,6 +88,8 @@ export function createWriter({ store, saveSchema, saveContracts }: WriterOptions
   let brought = false;
   let inFlight: Promise<boolean> | null = null;
 
+  const unedited = ({ schemaRev, contractsRev }: { schemaRev: number; contractsRev: number }) =>
+    demanded?.schema === schemaRev && demanded.contracts === contractsRev;
   const schemaUnsaved = () => store.getState().schemaDirty || staleSchema;
   // contracts that are not loaded cannot be dirty or stale: there is nothing to write
   const contractsUnsaved = () => {
@@ -101,13 +116,17 @@ export function createWriter({ store, saveSchema, saveContracts }: WriterOptions
     // a write started for the old schema must not make the loaded one look unsaved
     const { schemaEpoch: epoch, schemaRev: rev } = before;
     const mark = before.linkedMark?.();
+    const onlyGone = unedited(before);
     let answer: unknown;
     try {
       // the wrapper turns a synchronous throw of `saveSchema` into a rejection
-      answer = await (async () => saveSchema(snapshot))();
+      answer = await (async () => (onlyGone ? saveSchema(snapshot, true) : saveSchema(snapshot)))();
     } catch (error) {
       // as for the contracts below: the part stays unsaved, also after an undo, and the next cycle writes it
       const now = store.getState();
+      if (!onlyGone && says(error, 'schemaWritten')) demanded = null;
+      else if (demanded && (says(error, 'sheetKept') || says(error, 'schemaWritten')))
+        demanded.sheetKept = says(error, 'sheetKept');
       if (says(error, 'schemaWritten') && now.schemaEpoch === epoch) {
         // `project.json` names another file: which steps of a reversal that one holds is not known, so they stay as
         // they were, and only the part is marked unsaved. Else the written file is the named one
@@ -119,12 +138,15 @@ export function createWriter({ store, saveSchema, saveContracts }: WriterOptions
       }
       return asError(error);
     }
+    if (!onlyGone) demanded = null;
+    else if (demanded) demanded.sheetKept = says(answer, 'sheetKept');
     const after = store.getState();
     const sameEpoch = after.schemaEpoch === epoch;
     staleSchema = sameEpoch && after.schemaRev !== rev;
     if (sameEpoch && after.schemaRev === rev) after.markSaved('schema');
     else if (sameEpoch && mark !== undefined) after.markLinkedWritten?.('schema', mark);
-    if (sameEpoch && says(answer, 'schemaReturned')) bringContracts(mark);
+    // with nothing edited the contracts file may be missing although the schema was found: it is looked for
+    if (sameEpoch && (onlyGone || says(answer, 'schemaReturned'))) bringContracts(mark);
     return null;
   };
 
@@ -136,11 +158,16 @@ export function createWriter({ store, saveSchema, saveContracts }: WriterOptions
     const rev = before.contractsRev;
     const epoch = before.schemaEpoch;
     const mark = before.linkedMark?.();
+    const bare = unedited(before);
+    const keep = bare && demanded?.sheetKept === true;
     const untouched = untouchedRev === rev;
     let answer: unknown;
     contractsWriting = true;
     try {
-      answer = await (async () => (untouched ? saveContracts(doc, true) : saveContracts(doc)))();
+      answer = await (async () => {
+        if (keep) return saveContracts(doc, undefined, true);
+        return untouched ? saveContracts(doc, true) : saveContracts(doc);
+      })();
     } catch (error) {
       // the file is on disk and only the stamp failed: the part stays unsaved (the next cycle repeats the stamp),
       // but the store has to know what the disk holds (the reversal steps) and keep the part dirty, so that the next
@@ -151,6 +178,7 @@ export function createWriter({ store, saveSchema, saveContracts }: WriterOptions
           now.markLinkedWritten?.('contracts', mark, true);
         }
       }
+      if (!bare && says(error, 'contractsWritten')) demanded = null;
       return asError(error);
     } finally {
       contractsWriting = false;
@@ -164,6 +192,7 @@ export function createWriter({ store, saveSchema, saveContracts }: WriterOptions
     staleContracts = loaded && after.contractsRev !== rev;
     if (loaded && after.contractsRev === rev) after.markSaved('contracts');
     else if (loaded && mark !== undefined) after.markLinkedWritten?.('contracts', mark);
+    if (!bare) demanded = null;
     return null;
   };
 
@@ -222,6 +251,8 @@ export function createWriter({ store, saveSchema, saveContracts }: WriterOptions
       }
       inFlight = null;
       const ok = failures.length === 0;
+      // that save is over, also when no write of the contracts ran (they are not loaded)
+      if (ok && !schemaUnsaved() && !contractsUnsaved()) demanded = null;
       // the contracts alone say nothing of a refused sheet: its reason stays while it is unsaved (FR-6)
       if (ok && !(contractsOnly && schemaUnsaved())) lastError = null;
       afterWrite(ok);
@@ -246,8 +277,16 @@ export function createWriter({ store, saveSchema, saveContracts }: WriterOptions
       return !contractsUnsaved() && !contractsWriting;
     },
     start,
+    demand: () => {
+      const { schemaRev, contractsRev } = store.getState();
+      demanded = { schema: schemaRev, contracts: contractsRev };
+      staleSchema = true;
+    },
     forgetStale: (part) => {
-      if (part !== 'contracts') staleSchema = false;
+      if (part !== 'contracts') {
+        staleSchema = false;
+        demanded = null;
+      }
       if (part !== 'schema') {
         staleContracts = false;
         untouchedRev = null;

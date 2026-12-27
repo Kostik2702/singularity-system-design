@@ -147,6 +147,12 @@ for (const { act, from, direction, name, label } of [
       await tid(page, 'inspector-reverse').click();
     }
     await expect.poll(() => live(page, paths.cPath), { timeout: 10_000 }).toBe(true);
+    // SSD-835: схема вернулась с правками, и об этом говорит окно; контракты на месте, второй фразы нет
+    const apart = page.getByRole('dialog', { name: 'Diagram saved separately' });
+    await expect(apart).toHaveCount(1);
+    await expect(apart).toContainText('Your changes were saved as a separate diagram');
+    await expect(apart).not.toContainText('contracts were not restored');
+    await apart.getByRole('button', { name: 'Keep' }).click();
     await quiet(page);
     const files = await filesOf(page, paths);
     expect(files).toMatchObject({ from, direction, names: [name] });

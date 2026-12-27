@@ -126,3 +126,23 @@ describe('the bars of shared schema files (SSD-796)', () => {
     expect(screen.queryByRole('status')).toBeNull();
   });
 });
+
+describe('WarningBar: the screen is gone (SSD-835)', () => {
+  it('the focus was in the bar: the timer does not touch the document', () => {
+    vi.useFakeTimers();
+    const view = render(
+      <SharedFilesProvider initial={[{ file: 'schemas/x.json', kept: 'X', removed: ['Y'] }]}>
+        <ProjectBars />
+      </SharedFilesProvider>,
+    );
+    screen.getByRole('button', { name: 'Dismiss' }).focus();
+    view.unmount();
+    const query = vi.spyOn(document, 'querySelector');
+    const active = vi.spyOn(document, 'activeElement', 'get');
+    vi.runAllTimers();
+    expect(query).not.toHaveBeenCalled();
+    expect(active).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+});

@@ -15,8 +15,14 @@ export type CloseResult = { ok: true } | { ok: false; error: Error };
 
 export interface PersistenceOptions {
   store: PersistableStore;
-  /** Write one part. Never called concurrently with each other or with themselves; in a cycle the schema goes first, except with `linkedUnsaved`: the contracts first, and the schema only after they were written. */
-  saveSchema: (schema: SchemaFile) => Promise<unknown>;
+  /** Write one part. Never called concurrently with each other or with themselves; in a cycle the schema goes first, except with `linkedUnsaved`: the contracts first, and the schema only after they were written. `onlyGone` (only when true): nothing is edited, write only what of the schema the disk lacks (G-53); `sheetKept: true` on the answer or the error says that its file was left as it lay. */
+  saveSchema: (schema: SchemaFile, onlyGone?: true) => Promise<unknown>;
+  /**
+   * Asked by every `save()`: the schema was removed from the project outside and the screen offers to save it (SSD-835,
+   * FR-20, G-45). True with nothing edited: the schema is saved all the same, and until an edit that save, its
+   * repeats included, only adds what the disk lacks: the schema file, the loaded contracts, the record (G-53).
+   */
+  gone?: () => boolean;
   /**
    * Either may reject with `schemaWritten` / `contractsWritten: true` on the error: the file is on disk, only the
    * stamp of `project.json` failed. With `schemaWritten` there may be `schemaMoved: true`: `project.json` names another
@@ -25,9 +31,11 @@ export interface PersistenceOptions {
    * either or on the value the contracts resolve with; a schema whose record the write brought back, or whose file it
    * put where there was none, as `schemaReturned: true` on the value of `saveSchema`: the contracts follow.
    * The order of a cycle after them: `Writer.start`. `untouched` (only when true): the contracts have no edits of their
-   * own and are written because the schema came back (FR-3).
+   * own and are written because the schema came back (FR-3). `keep` (only when true, without `untouched`): nothing at
+   * all is edited and the schema file was left as it lay, so a file of this schema stays as it is even when it says
+   * otherwise (G-53, G-56).
    */
-  saveContracts: (doc: ContractsFile, untouched?: true) => Promise<unknown>;
+  saveContracts: (doc: ContractsFile, untouched?: true, keep?: true) => Promise<unknown>;
   /** Read at the moment of every decision, not once. */
   getAutosave: () => boolean;
 }
@@ -195,7 +203,13 @@ export function createPersistence(options: PersistenceOptions): Persistence {
     get lastError() {
       return writer.lastError;
     },
-    save: saveNow,
+    save: () => {
+      if (holds === 0 && options.gone?.() && writer.inFlight === null) {
+        const { schemaDirty, contractsDirty } = store.getState();
+        if (!schemaDirty && !contractsDirty) writer.demand();
+      }
+      return saveNow();
+    },
     flush,
     underWay: () => (writer.inFlight === null ? null : idle()),
     onSaveEnd: (listener) => {

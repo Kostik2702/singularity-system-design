@@ -11,6 +11,7 @@ import { useTranslation } from '../../../i18n';
 import type { SharedFile } from '../../../storage/projects';
 import { Notice } from '../../../ui/components/notice';
 import { errorReason } from '../../app-context';
+import { screenOf } from '../left-panel';
 import { AlertBar } from './alert-bar';
 import { noticeText, saveErrorText } from './errors';
 import type { EditorSession, Session } from './use-editor-session';
@@ -33,16 +34,37 @@ function focusAfterBar() {
   }
 }
 
-/** A warning bar with long names wrapped. Closed with the focus inside it, it hands the focus on. */
-function WarningBar({ children, onDismiss }: { children: ReactNode; onDismiss(): void }) {
+/** A warning bar with long names wrapped. Gone with the focus inside it, closed or not, it hands the focus on. */
+export function WarningBar({
+  children,
+  actions,
+  onDismiss,
+}: {
+  children: ReactNode;
+  actions?: ReactNode;
+  onDismiss(): void;
+}) {
   const { t } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
   return (
-    <div ref={ref}>
+    <div
+      ref={(el) => {
+        ref.current = el;
+        // the cleanup runs before the node is taken out: the focus is still in it (G-46)
+        return () => {
+          if (!el?.contains(document.activeElement)) return;
+          const alive = screenOf(el);
+          setTimeout(() => {
+            if (alive() && document.activeElement === document.body) focusAfterBar();
+          }, 0);
+        };
+      }}
+    >
       <Notice
         view="bar"
         tone="warning"
         className="[overflow-wrap:anywhere]"
+        actions={actions}
         onDismiss={() => {
           if (ref.current?.contains(document.activeElement)) focusAfterBar();
           onDismiss();
@@ -54,6 +76,9 @@ function WarningBar({ children, onDismiss }: { children: ReactNode; onDismiss():
     </div>
   );
 }
+
+/** The bar of a lost schema, the last of `ProjectBars` (SSD-835): made above the views, shown in any of them. */
+export const LostSchemaBar = createContext<ReactNode>(null);
 
 const SharedFiles = createContext<{ files: readonly SharedFile[]; close(file: SharedFile): void }>({
   files: [],
@@ -98,6 +123,7 @@ export function ProjectBars() {
   return (
     <>
       <SharedFileBars />
+      {useContext(LostSchemaBar)}
     </>
   );
 }

@@ -634,6 +634,26 @@ describe('SchemaList: клик, на котором поле потеряло ф
   });
 });
 
+describe('SchemaList: a lost row with an id that is not selector-safe (SSD-835)', () => {
+  it('hands the focus on', async () => {
+    const odd = entry('a"b\\', 'Odd');
+    const next = entry('n', 'Next');
+    const props = {
+      activeId: null,
+      onSelect: () => {},
+      onCreate: () => true,
+      onRename: () => true,
+      onDelete: () => true,
+    };
+    const view = render(<SchemaList {...props} schemas={[odd, next]} />);
+    screen.getByRole('button', { name: 'Odd' }).focus();
+    view.rerender(<SchemaList {...props} schemas={[next]} />);
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Next' })),
+    );
+  });
+});
+
 describe('SchemaList: a long name', () => {
   it('gives the cut name of a row a title with the whole name', () => {
     const name = 'Схема репликации хранилища истории сообщений между регионами';
@@ -803,5 +823,99 @@ describe('SchemaList: повтор названия, пока идёт запи�
     await act(async () => write.resolve(false));
     expect(screen.getByRole<HTMLInputElement>('textbox').disabled).toBe(false);
     expect(screen.getByRole('status').textContent).toBe(WARNING);
+  });
+});
+
+describe('SchemaList: a schema that left the project (SSD-835, FR-10)', () => {
+  const list = (schemas: readonly ProjectSchemaEntry[]) => (
+    <SchemaList
+      schemas={schemas}
+      activeId="sch_a"
+      onSelect={() => {}}
+      onCreate={() => true}
+      onRename={() => false}
+      onDelete={() => true}
+    />
+  );
+  const [a, b, c] = SCHEMAS as [ProjectSchemaEntry, ProjectSchemaEntry, ProjectSchemaEntry];
+  const names = () => screen.getAllByTestId('schema-item').map((el) => el.textContent);
+  const focusedRow = () => document.activeElement?.closest('[data-schema-id]')?.textContent;
+
+  it.each([
+    ['the next one', [a, b, c], 1, c.name],
+    ['else the previous one', [a, b], 1, a.name],
+  ])('the focus of its row goes to %s', async (_name, schemas, at, expected) => {
+    const view = render(list(schemas));
+    row(at).querySelector('button')!.focus();
+    view.rerender(list(schemas.filter((_, i) => i !== at)));
+    await waitFor(() => expect(focusedRow()).toBe(expected));
+  });
+
+  it('with no row left the focus goes to "+"', async () => {
+    const view = render(list([b]));
+    row(0).querySelector('button')!.focus();
+    view.rerender(list([]));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('create-schema')));
+  });
+
+  it('a focus that left the row is not moved', async () => {
+    const view = render(list([a, b]));
+    row(1).querySelector('button')!.focus();
+    screen.getByTestId('create-schema').focus();
+    await act(async () => {});
+    view.rerender(list([a]));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(document.activeElement).toBe(screen.getByTestId('create-schema'));
+  });
+
+  it('a row with an open name field stays until the field closes (G-39)', async () => {
+    const user = userEvent.setup();
+    const view = render(list([a, b, c]));
+    await user.click(within(row(1)).getByRole('button', { name: 'Переименовать' }));
+    await user.clear(screen.getByRole('textbox'));
+    await user.type(screen.getByRole('textbox'), 'Счета');
+    view.rerender(list([a, c]));
+    expect(screen.getByRole<HTMLInputElement>('textbox').value).toBe('Счета');
+    expect(document.activeElement).toBe(screen.getByRole('textbox'));
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(names()).toEqual([a.name, c.name]);
+    await waitFor(() => expect(focusedRow()).toBe(c.name));
+  });
+
+  it('a row with an open delete question stays, counted, until the answer', async () => {
+    const user = userEvent.setup();
+    const view = render(list([a, b, c]));
+    await user.click(within(row(1)).getByRole('button', { name: 'Удалить схему' }));
+    view.rerender(list([a, c]));
+    expect(screen.getByRole('dialog').textContent).toContain('2 из 3');
+    await user.click(screen.getByRole('button', { name: 'Отмена' }));
+    expect(names()).toEqual([a.name, c.name]);
+    await waitFor(() => expect(focusedRow()).toBe(c.name));
+  });
+});
+
+describe('SchemaList: экран снят (SSD-835)', () => {
+  it('фокус был в строке: таймеры отрабатывают и не трогают document', () => {
+    vi.useFakeTimers();
+    const view = render(
+      <SchemaList
+        schemas={SCHEMAS}
+        activeId="sch_a"
+        onSelect={vi.fn()}
+        onCreate={vi.fn()}
+        onRename={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
+    within(row(1)).getAllByRole('button')[0]!.focus();
+    view.unmount();
+    const query = vi.spyOn(document, 'querySelectorAll');
+    const active = vi.spyOn(document, 'activeElement', 'get');
+    vi.runAllTimers();
+    expect(query).not.toHaveBeenCalled();
+    expect(active).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+    vi.useRealTimers();
   });
 });

@@ -13,32 +13,50 @@ const views: NoticeView[] = ['bar', 'inline', 'panel'];
 
 const gallery: GalleryDefinition = {
   title: 'Notice',
-  examples: views.flatMap((view) =>
-    tones.map(({ tone, text }) => ({
-      name: `${tone} / ${view}`,
+  examples: [
+    {
+      name: 'warning / bar with a button',
       render: () => (
         <div className="w-120 max-w-full">
           <Notice
-            tone={tone}
-            view={view}
-            title={view === 'panel' ? <h3>Contracts file is unavailable</h3> : undefined}
-            actions={
-              view === 'panel' ? (
-                <>
-                  <Button>Retry</Button>
-                  <Button variant="quiet">Back</Button>
-                </>
-              ) : undefined
-            }
-            onDismiss={view === 'bar' ? () => {} : undefined}
-            dismissLabel={view === 'bar' ? 'Dismiss' : undefined}
+            tone="warning"
+            view="bar"
+            actions={<Button size="xs">Save diagram</Button>}
+            onDismiss={() => {}}
+            dismissLabel="Dismiss"
           >
-            {text}
+            The diagram was removed from the project outside this window.
           </Notice>
         </div>
       ),
-    })),
-  ),
+    },
+    ...views.flatMap((view) =>
+      tones.map(({ tone, text }) => ({
+        name: `${tone} / ${view}`,
+        render: () => (
+          <div className="w-120 max-w-full">
+            <Notice
+              tone={tone}
+              view={view}
+              title={view === 'panel' ? <h3>Contracts file is unavailable</h3> : undefined}
+              actions={
+                view === 'panel' ? (
+                  <>
+                    <Button>Retry</Button>
+                    <Button variant="quiet">Back</Button>
+                  </>
+                ) : undefined
+              }
+              onDismiss={view === 'bar' ? () => {} : undefined}
+              dismissLabel={view === 'bar' ? 'Dismiss' : undefined}
+            >
+              {text}
+            </Notice>
+          </div>
+        ),
+      })),
+    ),
+  ],
 };
 
 export default gallery;

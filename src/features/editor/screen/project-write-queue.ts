@@ -6,6 +6,11 @@ export interface ProjectWriteQueueOptions {
   initial: Project;
   /** Called with the new project after every successful `change`, before its promise settles. */
   onProject: (project: Project) => void;
+  /**
+   * Every answer of a `change`, before `onProject`; `wrote`: it passed and gave a new project, so `project.json`
+   * was written and what it says of lost schemas is complete (SSD-835).
+   */
+  onAnswer?: (result: ProjectResult<unknown>, wrote: boolean) => void;
 }
 
 /**
@@ -27,7 +32,7 @@ export interface ProjectWriteQueue {
 }
 
 export function createProjectWriteQueue(options: ProjectWriteQueueOptions): ProjectWriteQueue {
-  const { storage, onProject } = options;
+  const { storage, onProject, onAnswer } = options;
   let project = options.initial;
   let tail: Promise<void> = Promise.resolve();
 
@@ -50,9 +55,11 @@ export function createProjectWriteQueue(options: ProjectWriteQueueOptions): Proj
       enqueue(async () => {
         const result = await call(project);
         if (result.ok) {
+          const before = project;
           project = toProject(result.value);
+          onAnswer?.(result, project !== before);
           onProject(project);
-        }
+        } else onAnswer?.(result, false);
         return result;
       }),
     idle: () => tail,

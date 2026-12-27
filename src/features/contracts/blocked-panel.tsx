@@ -69,7 +69,7 @@ export function BlockedPanel({
   ownerName: string | undefined;
   retrying: boolean;
   startFailed: boolean;
-  /** Отказ «Начать заново» из-за нечитаемого project.json: вместо общей фразы - его причина (SSD-715). */
+  /** Отказ «Начать заново» с причиной (не сбой записи): она вместо общей фразы о папке (SSD-715, SSD-835). */
   startRefusal?: ProjectError | null;
   t: T;
   onRetry: () => void;
@@ -170,7 +170,16 @@ export function BlockedPanel({
           <Notice view="inline" tone="danger">
             {startRefusal != null
               ? withPath(
-                  projectErrorText(mainT(t), { ...startRefusal, path: SENTINEL }, 'write'),
+                  // пропажу схемы и один стёртый файл листа здесь называют одними словами (G-29)
+                  projectErrorText(
+                    mainT(t),
+                    {
+                      ...startRefusal,
+                      path: SENTINEL,
+                      ...(startRefusal.schemaLost && { removed: true }),
+                    },
+                    startRefusal.reading ? 'read' : 'write',
+                  ),
                   startRefusal.path,
                 )
               : withPath(t('startOver.failed', { path: SENTINEL }), block.path)}

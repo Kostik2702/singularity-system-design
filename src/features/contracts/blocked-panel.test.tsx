@@ -243,3 +243,31 @@ describe('SSD-715: строка сбоя «Начать заново»', () => {
     );
   });
 });
+
+describe('SSD-835: отказ чтения в «Начать заново»', () => {
+  it.each([
+    [true, 'the file is in place and readable'],
+    [false, 'check that the folder is writable'],
+  ])('reading=%s', async (reading, words) => {
+    await setLanguage('en');
+    const t = ((key: string, options?: Record<string, unknown>) =>
+      i18n.t(key, { ns: 'contracts', ...options } as never)) as unknown as T;
+    const block = { code: 'corrupt', path: 'schemas/a.contracts.json' } as ContractsBlock;
+    const { container } = render(
+      <BlockedPanel
+        block={block}
+        schemaName="A"
+        ownerName={undefined}
+        retrying={false}
+        startFailed
+        startRefusal={reading ? { code: 'io', path: 'schemas/a.json', reading } : null}
+        t={t}
+        onRetry={vi.fn()}
+        onStartOver={vi.fn()}
+        onExit={vi.fn()}
+      />,
+    );
+    expect(container.textContent).toContain(words);
+    if (reading) expect(container.textContent).not.toContain('writable');
+  });
+});

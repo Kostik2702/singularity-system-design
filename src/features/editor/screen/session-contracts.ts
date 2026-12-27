@@ -15,6 +15,7 @@ import {
   setAsideContracts,
   type ContractsBase,
   type Project,
+  type ProjectError,
   type ProjectResult,
 } from '../../../storage/projects';
 import { contractsBlockOf, ProjectOpError } from './errors';
@@ -42,11 +43,12 @@ export interface SessionContracts {
    * it was refused (the session is gone, another start is running, the phase is not blocked) or failed before
    * the empty file was written: the phase and the disk are as they were. A refusal because `project.json` is
    * unreadable (`manifest_unreadable`) or of another project (`project_mismatch`) rejects with a `ProjectOpError`
-   * carrying it. When only the stamp in `project.json`
+   * carrying it. Every other refusal with words of its own - any but a failed write (`io`) - is told to `refused`
+   * before the `null` (SSD-835). When only the stamp in `project.json`
    * failed, the disk is already changed (the empty file and the copy lie there): the start counts as done and
    * the stamp is made by the next write of the project.
    */
-  startOver(): Promise<{ copy: string | null } | null>;
+  startOver(refused?: (error: ProjectError) => void): Promise<{ copy: string | null } | null>;
   /**
    * The document of the store when it is `ready` (with unsaved edits, as the schema), else a read around the
    * store. A file that is not usable is an error with its path: `corrupt`, `newer_version`, `io`,
@@ -91,10 +93,16 @@ export interface SessionContractsParts {
   /**
    * The write of the contracts part for the persistence: through the queue of the project, with the base of the write.
    * `untouched` (FR-3): the document has no edits of its own; an empty one is then not written at all, another leaves a
-   * file that says the same as it is and copies one that says otherwise. Resolves with `schemaLost` when the file was
+   * file that says the same as it is and copies one that says otherwise. `keep` (G-53, G-56): nothing at all is edited and the
+   * sheet on the disk was left as it lay, so any file of
+   * this schema is left as it is, and an empty document is not written either. Resolves with `schemaLost` when the file was
    * written for a schema that has no record in `project.json` (G-26). A refusal may carry `schemaLost` as well.
    */
-  write: (doc: ContractsFile, untouched?: true) => Promise<{ schemaLost?: true } | void>;
+  write: (
+    doc: ContractsFile,
+    untouched?: true,
+    keep?: true,
+  ) => Promise<{ schemaLost?: true } | void>;
 }
 
 /** No contracts in it and no key this format does not know (G-30): such a document is not worth a file of its own. */
@@ -262,7 +270,7 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
     }
   };
 
-  const startOver = async (): Promise<{ copy: string | null } | null> => {
+  const startOver: SessionContracts['startOver'] = async (refused) => {
     if (!isCurrent() || starting) return null;
     const phase = store.getState().contracts;
     if (phase.kind !== 'blocked') return null;
@@ -296,6 +304,9 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
         const code = seen.failure?.error.code;
         if (code === 'manifest_unreadable' || code === 'project_mismatch')
           throw new ProjectOpError(seen.failure!.error);
+        // the panel's own words are about a folder that is not writable: only a failed write is that (G-41)
+        const error = seen.failure?.error;
+        if (error && (error.code !== 'io' || error.reading)) refused?.(error);
         return null;
       }
       // after a repeat the file is read before the next write (SSD-864)
@@ -343,15 +354,15 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
     if (copy !== null && isCurrent()) onAside(copy, 'appeared');
   };
 
-  const write: SessionContractsParts['write'] = async (doc, untouched) => {
-    if (untouched) {
-      if (isBlank(doc)) return;
-      base = { kind: 'unsure', untouched };
-    }
+  const write: SessionContractsParts['write'] = async (doc, untouched, keep) => {
+    if ((untouched || keep) && isBlank(doc)) return;
+    if (untouched) base = { kind: 'unsure', untouched };
+    // of this call only: left in `base`, `keep` would keep a later edit off the disk
+    const from: ContractsBase = keep ? { kind: 'unsure', keep } : base;
     const seen: { failure?: WriteFailure } = {};
     const result = await queue.change(
       async (current) => {
-        const outcome = await saveContracts(storage, current, schemaId, doc, base, {
+        const outcome = await saveContracts(storage, current, schemaId, doc, from, {
           reuseAside: pendingAside,
         });
         if (!outcome.ok) seen.failure = outcome;

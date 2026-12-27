@@ -58,6 +58,8 @@ export function projectErrorText(
     if (error.code === 'corrupt') return t('projects.corrupted');
     return error.code === 'newer_version' ? t('projects.newerVersion') : t('projects.unreadable');
   }
+  // whatever the storage said of the file: there is nothing to check, the schema was removed (SSD-835)
+  if (error.removed) return t('errors.schemaRemoved');
   switch (error.code) {
     case 'corrupt':
       return reservedText(t, error) ?? t('errors.fileCorrupted', { path });

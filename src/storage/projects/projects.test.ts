@@ -2405,6 +2405,8 @@ describe('saveSchema tells whether the schema file was written before it failed 
         storageCode: 'io',
         schemaWritten: true,
         schemaLost: true,
+        // SSD-835: the loss is named apart from that of the file alone
+        gone: [w.id],
       },
     });
   });

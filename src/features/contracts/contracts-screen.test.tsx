@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ContractsBlock } from '../../editor';
 import type { Contract } from '../../model';
+import type { ProjectError } from '../../storage/projects';
 import { ProjectOpError } from '../app-context';
 import { http, mount, newStore, rowButton, webApi } from './test-support';
 
@@ -378,6 +379,40 @@ describe('вид контрактов: загрузка и блокировка'
         /Could not start over|Не удалось начать заново|Не вдалося почати/,
       );
       expect([...panel.querySelectorAll('code')].at(-1)?.textContent).toBe(MANIFEST);
+    },
+  );
+
+  it.each([
+    [
+      'a lost schema',
+      { code: 'schema_not_found', schemaLost: true },
+      'It is no longer in the project: the diagram was removed outside this window.',
+    ],
+    [
+      'a taken path',
+      { code: 'contracts_path_conflict', ownerName: 'Q' },
+      'The path schemas/a.contracts.json is taken by the file of the schema “Q”.',
+    ],
+    [
+      'another schema in the file',
+      { code: 'schema_mismatch' },
+      'The file schemas/a.contracts.json was written for another schema.',
+    ],
+  ] as const)(
+    'SSD-835: "Start over" refused for %s says why, not "check the folder"',
+    async (_name, refusal, text) => {
+      const user = userEvent.setup();
+      const onStartOver = vi.fn(async (told?: (error: ProjectError) => void) => {
+        told?.({ path: 'schemas/a.contracts.json', ...refusal });
+        return null;
+      });
+      mount(newStore([...nodes], [...edges], blocks['corrupt']!), sel, { onStartOver });
+      await user.click(await screen.findByRole('button', { name: 'Start over' }));
+      const dialog = await screen.findByRole('dialog');
+      await user.click(within(dialog).getByRole('button', { name: 'Start over' }));
+      const panel = await screen.findByTestId('contracts-block-text');
+      await waitFor(() => expect(panel.textContent).toContain(text));
+      expect(panel.textContent).not.toContain('Could not start over');
     },
   );
 

@@ -1605,3 +1605,245 @@ describe('after a repeat that was refused (SSD-864)', () => {
     expect(w.session.getSnapshot().notice).toBeNull();
   });
 });
+
+describe('startOver: a refused read is told, a refused write is left to the panel (SSD-835)', () => {
+  it.each([
+    ['the sheet file', (w: Awaited<ReturnType<typeof world>>) => w.cPath.replace('.contracts', '')],
+    ['the contracts file', (w: Awaited<ReturnType<typeof world>>) => w.cPath],
+  ])('%s cannot be read: told with its path', async (_label, pathOf) => {
+    const w = await world({ c: 'not json' });
+    const { contracts } = w.open();
+    await contracts.enter();
+    const path = pathOf(w);
+    w.storage.failOn('readBytes', path);
+    const refused = vi.fn();
+    expect(await contracts.startOver(refused)).toBeNull();
+    expect(refused).toHaveBeenCalledWith(
+      expect.objectContaining({ code: 'io', reading: true, path }),
+    );
+  });
+
+  it('the copy cannot be written: nothing is told', async () => {
+    const w = await world({ c: 'not json' });
+    const { contracts } = w.open();
+    await contracts.enter();
+    w.storage.failOn('writeBytes', (path) => path.endsWith('.bak.json'));
+    const refused = vi.fn();
+    expect(await contracts.startOver(refused)).toBeNull();
+    expect(refused).not.toHaveBeenCalled();
+  });
+});
+
+describe('the save of a removed schema with nothing edited only adds what the disk lacks (SSD-835, G-53)', () => {
+  /** Alpha is taken out of the project, record and files; the window learns of it. */
+  async function lost(loaded: boolean) {
+    const w = await world({ second: true, c: ({ alpha }) => DOC(alpha) });
+    const { dir } = w.session.getSnapshot().project;
+    const disk = w.storage.inner;
+    const path = {
+      manifest: `${dir}/project.json`,
+      sheet: `${dir}/schemas/alpha.json`,
+      contracts: `${dir}/${contractsFileOf('schemas/alpha.json')}`,
+    };
+    const manifest = await disk.readText(path.manifest);
+    const sheet = await disk.readText(path.sheet);
+    const contracts = await disk.readText(path.contracts);
+    if (loaded) {
+      await w.open().contracts.enter();
+      expect(w.phase().kind).toBe('ready');
+    }
+    const raw = JSON.parse(manifest) as { schemas: { id: string }[] };
+    raw.schemas = raw.schemas.filter((e) => e.id !== w.alphaId);
+    await disk.writeText(path.manifest, JSON.stringify(raw));
+    await disk.remove(path.sheet);
+    await disk.remove(path.contracts);
+    await w.session.rename(w.betaId, 'Other');
+    expect(w.session.getSnapshot().removed.has(w.alphaId)).toBe(true);
+    const other = {
+      sheet: sheet.replace('"Alpha"', '"Returned"'),
+      contracts: contracts.replaceAll('/x', '/returned'),
+    };
+    const press = () => w.open().persistence.save();
+    const status = () => w.open().persistence.status;
+    /** The press whose write of `project.json` is refused. */
+    const refused = async () => {
+      w.storage.failOn('writeText', path.manifest);
+      await press();
+      expect(status()).toBe('error');
+    };
+    const bring = async (files: ('sheet' | 'contracts')[], record = false) => {
+      for (const file of files) await disk.writeText(path[file], other[file]);
+      if (record) await disk.writeText(path.manifest, manifest);
+    };
+    const read = (file: keyof typeof path) => disk.readText(path[file]);
+    const listed = async () =>
+      (JSON.parse(await read('manifest')) as { schemas: { id: string }[] }).schemas.some(
+        (e) => e.id === w.alphaId,
+      );
+    return { w, disk, path, other, press, refused, bring, read, listed, status };
+  }
+
+  it.each([true, false])(
+    'refused half way, then all of it came back: nothing changes (contracts loaded: %s)',
+    async (loaded) => {
+      const s = await lost(loaded);
+      await s.refused();
+      await s.bring(['sheet', 'contracts'], true);
+      const record = await s.read('manifest');
+      await s.press();
+      expect(await s.read('sheet')).toBe(s.other.sheet);
+      expect(await s.read('contracts')).toBe(s.other.contracts);
+      expect(await s.read('manifest')).toBe(record);
+      expect(s.status()).toBe('saved');
+      expect(s.w.session.getSnapshot().removed.size).toBe(0);
+      expect((await s.disk.list(`${s.w.session.getSnapshot().project.dir}/schemas`)).length).toBe(
+        3,
+      );
+    },
+  );
+
+  it('the files alone came back: the record is written, they stay', async () => {
+    const s = await lost(true);
+    await s.bring(['sheet', 'contracts']);
+    await s.press();
+    expect(await s.listed()).toBe(true);
+    expect(await s.read('sheet')).toBe(s.other.sheet);
+    expect(await s.read('contracts')).toBe(s.other.contracts);
+    expect(s.status()).toBe('saved');
+    expect(s.w.session.getSnapshot().project.manifest.schemas).toHaveLength(2);
+    expect(s.w.session.getSnapshot().returned).toEqual([]);
+  });
+
+  it('the sheet alone came back: the loaded contracts are written beside it', async () => {
+    const s = await lost(true);
+    await s.bring(['sheet']);
+    await s.press();
+    expect(await s.listed()).toBe(true);
+    expect(await s.read('sheet')).toBe(s.other.sheet);
+    expect(await s.read('contracts')).toContain('/x');
+    expect(s.status()).toBe('saved');
+  });
+
+  it('refused and nothing came back: the next press adds the rest and keeps the written sheet', async () => {
+    const s = await lost(true);
+    await s.refused();
+    await s.press();
+    expect(await s.listed()).toBe(true);
+    expect(await s.read('contracts')).toContain('/x');
+    expect(s.status()).toBe('saved');
+    // the one of the first press
+    expect(s.w.calls('writeText', s.path.sheet)).toHaveLength(1);
+    expect(s.w.session.getSnapshot().returned).toEqual([]);
+  });
+
+  it('refused on the record alone: no file is touched, and the next press writes it', async () => {
+    const s = await lost(true);
+    await s.bring(['sheet', 'contracts']);
+    await s.refused();
+    expect(await s.listed()).toBe(false);
+    await s.press();
+    expect(await s.listed()).toBe(true);
+    expect(await s.read('sheet')).toBe(s.other.sheet);
+    expect(await s.read('contracts')).toBe(s.other.contracts);
+    expect(s.status()).toBe('saved');
+  });
+
+  it('edited between the presses: the save is the usual one', async () => {
+    const s = await lost(true);
+    await s.refused();
+    await s.bring(['sheet', 'contracts'], true);
+    moveNode(s.w);
+    await s.press();
+    expect(await s.read('sheet')).not.toContain('"Returned"');
+    // the contracts of the window replace those that came back, after a copy (FR-3 of SSD-798)
+    expect(await s.read('contracts')).not.toContain('/returned');
+    expect((await s.disk.list(`${s.w.session.getSnapshot().project.dir}/schemas`)).length).toBe(4);
+  });
+
+  it('an edit undone to the pressed state is no edit', async () => {
+    const s = await lost(true);
+    await s.refused();
+    await s.bring(['sheet', 'contracts'], true);
+    const store = s.w.open().store;
+    moveNode(s.w);
+    store.getState().undo();
+    await s.press();
+    expect(await s.read('sheet')).toBe(s.other.sheet);
+    expect(await s.read('contracts')).toBe(s.other.contracts);
+  });
+
+  const DAMAGED = '<<<<<<< HEAD\n{"id": "sc';
+  const names = async (s: Awaited<ReturnType<typeof lost>>) =>
+    (await s.disk.list(`${s.w.session.getSnapshot().project.dir}/schemas`)).map((e) => e.name);
+  const copies = async (s: Awaited<ReturnType<typeof lost>>) =>
+    (await names(s)).filter((name) => name.endsWith('.bak.json'));
+  /** A circle of the schema and the contracts never lets a timer run: stop it. */
+  const guard = (s: Awaited<ReturnType<typeof lost>>) => {
+    const { log } = s.w.storage;
+    const from = log.length;
+    const push = log.push.bind(log);
+    log.push = (...calls) => {
+      if (log.length - from > 300) throw new Error('more than 300 calls');
+      return push(...calls);
+    };
+  };
+  /** The sheet that the project names for Alpha. */
+  const named = async (s: Awaited<ReturnType<typeof lost>>) => {
+    const raw = JSON.parse(await s.read('manifest')) as {
+      schemas: { id: string; file: string }[];
+    };
+    const { file } = raw.schemas.find((e) => e.id === s.w.alphaId)!;
+    return s.disk.readText(`${s.w.session.getSnapshot().project.dir}/${file}`);
+  };
+
+  it.each(['entry', 'no entry', 'no project.json'])(
+    'a sheet file that does not say whose it is is not X (G-57): %s',
+    async (how) => {
+      const s = await lost(true);
+      await s.disk.writeText(s.path.sheet, DAMAGED);
+      await s.bring(['contracts'], how === 'entry');
+      if (how === 'no project.json') await s.disk.remove(s.path.manifest);
+      guard(s);
+      await s.press();
+      expect(s.status()).toBe('saved');
+      expect(JSON.parse(await named(s))).toMatchObject({ id: s.w.alphaId });
+      if (how === 'no entry') expect(await s.read('sheet')).toBe(DAMAGED);
+    },
+  );
+
+  it('a damaged sheet, project.json refused: the next press passes', async () => {
+    const s = await lost(true);
+    await s.disk.writeText(s.path.sheet, DAMAGED);
+    await s.bring(['contracts'], true);
+    guard(s);
+    await s.refused();
+    await s.press();
+    expect(s.status()).toBe('saved');
+    expect(JSON.parse(await named(s))).toMatchObject({ id: s.w.alphaId });
+    expect(await s.read('contracts')).toBe(s.other.contracts);
+  });
+
+  it('no sheet, other contracts beside: they are copied, then written from the window (G-56)', async () => {
+    const s = await lost(true);
+    await s.bring(['contracts']);
+    await s.press();
+    expect(s.status()).toBe('saved');
+    expect(await s.read('contracts')).not.toContain('/returned');
+    const [copy, ...more] = await copies(s);
+    expect(more).toEqual([]);
+    const dir = s.w.session.getSnapshot().project.dir;
+    expect(await s.disk.readText(`${dir}/schemas/${copy}`)).toBe(s.other.contracts);
+  });
+
+  it('the write of those contracts refused: the next press makes no second copy', async () => {
+    const s = await lost(true);
+    await s.bring(['contracts']);
+    s.w.storage.failOn('writeText', s.path.contracts);
+    await s.press();
+    expect(s.status()).toBe('error');
+    await s.press();
+    expect(s.status()).toBe('saved');
+    expect(await s.read('contracts')).not.toContain('/returned');
+    expect(await copies(s)).toHaveLength(1);
+  });
+});

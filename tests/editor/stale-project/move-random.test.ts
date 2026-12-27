@@ -4,8 +4,11 @@
 // leaves or closes the window; before any call of the storage another program takes the entry of X out or puts it back,
 // erases, replaces or returns its two files, and any call may fail. The rules are judged by the events and the disk
 // alone. In the second test the user also acts in the middle of an action: edits, turns the edge, undoes, saves.
+// One save may say "saved" over other contracts: that of an unedited X that is gone, when it finds the sheet of X on the
+// disk (G-53, S-38 of SSD-835): what lies there stays. The model tells it by the events, not by what the window says.
 // A failure is cut down to the shortest run. ACC_RUNS and ACC_SEED ask for more, ACC_ONLY for some runs by number.
 import { afterEach, expect, it, vi } from 'vitest';
+import { barStands } from '../../../src/features/editor/screen/project-session';
 import { contractsFileOf } from '../../../src/storage/projects';
 import { D, X, Z, contractsOf, schemaOf, text } from '../../storage/stale-project/support';
 import type { RawEntry } from '../../storage/stale-project/support';
@@ -58,6 +61,7 @@ const OUTSIDE = [
   'C goes',
   'C returns',
   'C changes',
+  'S returns, C changes',
   'the entry goes, C changes',
   'the entry goes, C is of Z',
   'the entry goes, C is of a gone schema',
@@ -96,6 +100,31 @@ const drawHands = (rand: () => number): NonNullable<Step['hands']> =>
     n: 1 + Math.floor(rand() * 16),
     act: HANDS[Math.floor(rand() * HANDS.length)]!,
   }));
+/** The way to an unedited save over what lies there, too long for chance: saved, X goes, Z is renamed, a half returns. */
+const drawScene = (rand: () => number): Step[] => {
+  const pick = <T>(all: readonly T[]): T => all[Math.floor(rand() * all.length)]!;
+  const plain = { mid: [], failures: [], answer: 'save' } as const;
+  const save = (between?: Outside): Step => ({
+    ...plain,
+    mid: [],
+    kind: 'save',
+    between,
+    failures: rand() < 0.5 ? [1 + Math.floor(rand() * 10)] : [],
+  });
+  const back = [
+    'S returns, C changes',
+    'S returns, C changes',
+    'C changes',
+    'S returns',
+    'X returns whole',
+  ] as const;
+  return [
+    { ...plain, mid: [], failures: [], kind: 'save' },
+    { ...plain, mid: [], failures: [], kind: 'rename Z', between: 'X goes with its files' },
+    save(pick(back)),
+    save(rand() < 0.5 ? pick(back) : undefined),
+  ];
+};
 type Counts = Record<string, number>;
 const last = <T>(all: readonly T[]): T | undefined => all[all.length - 1];
 const json = <T>(content: string | null | undefined): T | null => {
@@ -181,6 +210,9 @@ async function run(
         return back();
       case 'S returns':
         return w.put(S, first.S);
+      case 'S returns, C changes':
+        await w.put(S, first.S);
+        return put(C, mine(`theirs ${n}`));
       case 'C returns':
         return w.put(C, first.C);
       case 'C changes':
@@ -211,6 +243,40 @@ async function run(
   const sheetOf = (of: Sheet) => `${of.edges[0]!.from.node} ${of.layout.nodes.n_1.x}`;
   const inWindow = () => sheetOf(s.editor().schema as unknown as Sheet);
   asked.add(inWindow()).add(sheetOf(json<Sheet>(first.S)!));
+  /**
+   * A save asked for while X was gone and nothing of it was edited (the bar stood): the event it began with and the
+   * revisions. It goes on, refused or not, until something is edited or a save has passed.
+   */
+  let bare: { from: number; schema: number; contracts: number } | null = null;
+  let left: { there: string; doc: string } | null = null;
+  const saveAsked = () => {
+    const { schemaDirty, contractsDirty, schemaRev, contractsRev } = s.editor();
+    const idle = s.open().persistence.underWay() === null;
+    if (idle && !schemaDirty && !contractsDirty && barStands(s.session.getSnapshot(), autosave))
+      bare = { from: st.events.length, schema: schemaRev, contracts: contractsRev };
+    return s.save();
+  };
+  /** Nothing is edited since that save was asked for. */
+  const unedited = () =>
+    bare?.schema === s.editor().schemaRev && bare.contracts === s.editor().contractsRev;
+  /** A save wrote the sheet; a rename only puts the name into the one that lies there. */
+  const wroteSheet = (S: string) => (e: Event) =>
+    e.who === 'window' && e.path === S && e.op === 'writeText' && !e.failed && !renames.has(e);
+  /** The last pass of that save has found the sheet of X on the disk; what it wrote there after is an edit made since. */
+  const foundSheet = (S: string, still = unedited()): boolean => {
+    const wrote = wroteSheet(S);
+    if (bare === null) return false;
+    const own = st.events.slice(bare.from).filter((e) => e.who === 'window');
+    return own.some((e, i) => {
+      if (e.path !== S || !e.op.startsWith('read') || json<Sheet>(e.after)?.id !== X.id)
+        return false;
+      // a sheet written by this very save counts as found only by the pass that comes after a refusal of project.json
+      const mineAt = own.slice(0, i).findLastIndex(wrote);
+      if (mineAt !== -1 && !own.slice(mineAt, i).some((x) => x.path === manifest && x.failed))
+        return false;
+      return !still || !own.slice(i).some(wrote);
+    });
+  };
   /** The user in the middle of an action; `saves` while one that asks for a save runs. */
   let saves = false;
   const hand = (what: Hand) => {
@@ -222,7 +288,7 @@ async function run(
     if (what === 'undo') s.editor().undo();
     if (what !== 'save') return;
     saves = true;
-    void s.save();
+    void saveAsked();
   };
 
   const changes = (path: string): Event | undefined =>
@@ -373,6 +439,32 @@ async function run(
       )
         return 'saved, the sheet on the disk is another';
     }
+    const put = changes(C);
+    // as that save left it, until the contracts are edited or written
+    if (
+      doc !== null &&
+      put?.who === 'outside' &&
+      left !== null &&
+      left.there === files.get(C) &&
+      left.doc === flat(doc)
+    )
+      return null;
+    if (doc !== null && bare !== null && put?.who === 'outside') {
+      const there = files.get(C);
+      if (json<Doc>(there)?.schemaId === X.id) {
+        if (bare.contracts === s.editor().contractsRev && foundSheet(S)) {
+          if (flat(json(there)) === flat(doc)) return null;
+          note('saved, what lay there stays');
+          left = { there: there!, doc: flat(doc) };
+          return null;
+        }
+        // the sheet is of this save, and these contracts lay there when it began (G-56)
+        const lay = st.events.indexOf(put) < bare.from;
+        const wrote = st.events.slice(bare.from).some(wroteSheet(S));
+        if (unedited() && lay && wrote && flat(json(there)) !== flat(doc))
+          return 'saved, other contracts lie beside the sheet of this save';
+      }
+    }
     if (doc !== null && (changes(C)?.who === 'window' || (back > outside && !unseen(C)))) {
       const blind = st.events.some((e) => e.failed && e.path === C && e.at > outside);
       if (flat(json(files.get(C))) !== flat(doc) && !blind)
@@ -435,6 +527,7 @@ async function run(
     saves = step.kind === 'save' || (step.kind === 'close' && step.answer === 'save');
     if (!s.editor().schemaDirty) asked.add(inWindow());
     const session = s.open();
+    const pressed = bare !== null && unedited();
     st.arm(
       [
         ...step.mid.map(({ n: at, act: what }) => [at, () => act(what)] as const),
@@ -461,7 +554,7 @@ async function run(
         s.editor().redo();
         break;
       case 'save':
-        if (!(await wait(s.save()))) return `${label}: the save does not end`;
+        if (!(await wait(saveAsked()))) return `${label}: the save does not end`;
         break;
       case 'rename X':
       case 'rename Z':
@@ -498,7 +591,14 @@ async function run(
             at >= (st.events[from]?.at ?? Infinity)
           ) {
             const there = json(await w.get(contractsFileOf(entry.file)).catch(() => null));
-            if (flat(there) !== flat(doc))
+            const S = w.path(entry.file);
+            // refused before, that save goes on here: over the sheet of X what lies there stays
+            const stays =
+              pressed &&
+              changes(w.path(contractsFileOf(entry.file)))?.who === 'outside' &&
+              foundSheet(S, true);
+            if (stays) note('created, what lay there stays');
+            else if (flat(there) !== flat(doc))
               return `${label}: X came back without its contracts, and is closed`;
             note('created, X came back whole');
           }
@@ -586,6 +686,7 @@ async function run(
     note(s.status());
     if (s.status() === 'saved') {
       const why = await judgeSaved(docOf(s));
+      bare = null;
       if (why !== null) return `${label}: ${why}`;
     } else if (s.status() === 'saving') return `${label}: still saving`;
   }
@@ -645,6 +746,8 @@ async function shorten(steps: Step[], autosave: boolean) {
 
 const RUNS = Number(process.env.ACC_RUNS ?? 400);
 const SEED = Number(process.env.ACC_SEED ?? 798);
+/** More runs, each with `drawScene` in it; the ones before them are what they were. */
+const SCENES = Math.ceil(RUNS / 4);
 const ONLY = process.env.ACC_ONLY?.split(',').map(Number);
 /** What the runs are for, and how often 400 of them reach it at the least; the rare ones once, however many runs. */
 const REACHED: readonly (readonly [string, number, 'rare'?])[] = [
@@ -656,18 +759,23 @@ const REACHED: readonly (readonly [string, number, 'rare'?])[] = [
   ['created, X came back whole', 3],
   ['X removed here', 20],
   ['to the end', 20],
+  ['saved, what lay there stays', 5],
 ];
 it.each([false, true])(
   `${RUNS} random runs keep every rule, the user acts meanwhile: %s`,
   async (meanwhile) => {
     const rand = mulberry32(SEED);
     const randHands = mulberry32(SEED + 1);
+    const randScenes = mulberry32(SEED + 2);
     const counts: Counts = {};
     const failed: string[] = [];
-    for (let i = 0; i < RUNS && failed.length < (process.env.ACC_ALL ? 40 : 1); i += 1) {
+    for (let i = 0; i < RUNS + SCENES && failed.length < (process.env.ACC_ALL ? 40 : 1); i += 1) {
       const steps = Array.from({ length: 9 }, () => draw(rand));
       const autosave = rand() < 0.4;
       if (meanwhile) for (const step of steps) step.hands = drawHands(randHands);
+      if (i >= RUNS)
+        // near the start: a run may end with any way out
+        steps.splice(Math.floor(randScenes() * 2), 0, ...drawScene(randScenes));
       if (ONLY !== undefined && !ONLY.includes(i)) continue;
       if ((await run(steps, autosave, counts)) === null) continue;
       failed.push(`run ${i}: ${await shorten(steps, autosave)}`);

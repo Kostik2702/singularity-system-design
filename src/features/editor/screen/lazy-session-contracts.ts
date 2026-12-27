@@ -86,7 +86,7 @@ export function createLazySessionContracts(
       loaded?.contracts.leave();
     },
     retry: enter,
-    startOver: () => withParts((parts) => parts.contracts.startOver()),
+    startOver: (refused) => withParts((parts) => parts.contracts.startOver(refused)),
     // a chunk that does not come is an error of the read like any other, not an exception (Q1)
     readForExport: (): Promise<ProjectResult<ContractsFile | null>> =>
       withParts((parts) => parts.contracts.readForExport()).catch(() => ({

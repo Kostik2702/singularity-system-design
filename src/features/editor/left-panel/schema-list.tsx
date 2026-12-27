@@ -1,13 +1,13 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from '../../../i18n';
 import type { ProjectSchemaEntry } from '../../../model';
-import { Button } from '../../../ui/components/button';
-import { Dialog, DialogClose } from '../../../ui/components/dialog';
 import { Icon } from '../../../ui/components/icon';
 import { IconButton } from '../../../ui/components/icon-button';
 import { Input, isComposingKey } from '../../../ui/components/input';
 import { ListItem } from '../../../ui/components/list-item';
 import { cx } from '../../../ui/components/styles';
+import { DeleteSchemaDialog } from './delete-dialog';
+import { focusRow, neighbours, screenOf } from './focus-row';
 
 export interface SchemaListProps {
   schemas: readonly ProjectSchemaEntry[];
@@ -38,19 +38,27 @@ function suggestedName(names: readonly string[], template: (n: number) => string
 }
 
 /**
- * Фокус на соседнюю строку после удаления или на «+», если схем не осталось. Ищется в документе и
- * после такта: удаление открытой схемы открывает другую, и экран рисуется заново вместе со списком
- * (кнопка проекта новой шапки берёт фокус первой, это — после неё).
+ * Строка `id` ушла из списка, а с ней фокус: он переходит на соседнюю, как после удаления (SSD-835, FR-10).
+ * Ждёт два такта: окно вопроса возвращает фокус туда, откуда его взяло, только после первого.
  */
-function focusAfterDelete(neighbourId: string | null) {
+function rowLeft(el: Element, id: string, ids: readonly string[]) {
+  const alive = screenOf(el);
   setTimeout(() => {
-    const rows = document.querySelectorAll<HTMLElement>('[data-testid="schema-item"]');
-    const row = [...rows].find((el) => el.dataset.schemaId === neighbourId);
-    const target =
-      row?.querySelector<HTMLElement>('button') ??
-      document.querySelector<HTMLElement>('[data-testid="create-schema"]');
-    target?.focus();
+    setTimeout(() => {
+      if (!alive()) return;
+      const active = document.activeElement;
+      if (active !== null && active !== document.body) return;
+      // не селектором: id в project.json - любая строка
+      const rows = [...document.querySelectorAll<HTMLElement>('[data-schema-id]')];
+      if (!rows.some((row) => row.dataset.schemaId === id)) focusRow(ids);
+    }, 0);
   }, 0);
+}
+
+/** Строка, которую держит открытое поле названия или вопрос об удалении, и её место при открытии. */
+interface Held {
+  entry: ProjectSchemaEntry;
+  at: number;
 }
 
 /**
@@ -204,24 +212,44 @@ export function SchemaList({
 }: SchemaListProps) {
   const { t } = useTranslation();
   const [creating, setCreating] = useState(false);
-  const [renamingId, setRenamingId] = useState<string | null>(null);
-  const [deleting, setDeleting] = useState<ProjectSchemaEntry | null>(null);
-  const names = schemas.map((schema) => schema.name);
-  const busy = creating || renamingId !== null || deleting !== null;
+  const [renaming, setRenaming] = useState<Held | null>(null);
+  const [deleting, setDeleting] = useState<Held | null>(null);
+  const section = useRef<HTMLElement>(null);
+  // такая строка не уходит из-под рук, когда схему убрали из проекта (G-39)
+  const rows = [renaming, deleting].reduce(
+    (list, held) =>
+      held === null || list.some((schema) => schema.id === held.entry.id)
+        ? list
+        : [...list.slice(0, held.at), held.entry, ...list.slice(held.at)],
+    schemas,
+  );
+  const names = rows.map((schema) => schema.name);
+  const busy = creating || renaming !== null || deleting !== null;
   useEffect(() => (busy ? holdFirst?.() : undefined), [busy, holdFirst]);
 
+  /** Поле или вопрос закрыты: строка, которую они одни держали, уходит. */
+  const letGo = (held: Held | null) => {
+    if (held === null || schemas.some((schema) => schema.id === held.entry.id)) return;
+    if (section.current) rowLeft(section.current, held.entry.id, neighbours(rows, held.entry.id));
+  };
+  const closeName = (id: string) =>
+    setRenaming((current) => (current?.entry.id === id ? null : current));
+
   const confirmDelete = async (entry: ProjectSchemaEntry) => {
-    const index = schemas.findIndex((schema) => schema.id === entry.id);
-    const neighbour = schemas[index + 1] ?? schemas[index - 1];
+    const ids = neighbours(rows, entry.id);
+    // до записи: после неё экрана может уже не быть
+    const alive = section.current && screenOf(section.current);
     const ok = await Promise.resolve(onDelete(entry.id)).then(
       (result) => result !== false,
       () => false,
     );
-    if (ok) focusAfterDelete(neighbour?.id ?? null);
+    // после такта: удаление открытой схемы открывает другую, и экран рисуется заново вместе со списком
+    // (кнопка проекта новой шапки берёт фокус первой, это — после неё)
+    if (ok) setTimeout(() => alive?.() && focusRow(ids), 0);
   };
 
   return (
-    <section className="flex flex-col gap-1.5">
+    <section ref={section} className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between">
         <h2 className="text-caption font-semibold text-muted">{t('editor.left.diagrams')}</h2>
         <IconButton
@@ -230,30 +258,31 @@ export function SchemaList({
           aria-label={t('editor.left.createDiagram')}
           data-testid="create-schema"
           onClick={() => {
-            setRenamingId(null);
+            setRenaming(null);
             setCreating(true);
           }}
         />
       </div>
       <div data-testid="schema-list" className="flex flex-col gap-1.5">
-        {schemas.map((schema) => {
+        {rows.map((schema, at) => {
           const active = schema.id === activeId;
-          if (schema.id === renamingId) {
+          if (schema.id === renaming?.entry.id) {
             return (
               <NameEditor
                 key={schema.id}
                 initial={schema.name}
                 unchanged={schema.name}
-                otherNames={schemas.filter((other) => other.id !== schema.id).map((o) => o.name)}
+                otherNames={rows.filter((other) => other.id !== schema.id).map((o) => o.name)}
                 onSubmit={async (name) => {
                   const ok = (await onRename(schema.id, name)) !== false;
                   // the user may have moved on to another row while the write ran
-                  if (ok) setRenamingId((current) => (current === schema.id ? null : current));
+                  if (ok) closeName(schema.id);
                   return ok;
                 }}
-                onCancel={() =>
-                  setRenamingId((current) => (current === schema.id ? null : current))
-                }
+                onCancel={() => {
+                  letGo(renaming);
+                  closeName(schema.id);
+                }}
               />
             );
           }
@@ -264,6 +293,11 @@ export function SchemaList({
               data-schema-id={schema.id}
               data-active={active ? 'true' : 'false'}
               className="group relative"
+              // cleanup зовётся до удаления узла: фокус ещё в нём
+              ref={(el) => () => {
+                if (el?.contains(document.activeElement))
+                  rowLeft(el, schema.id, neighbours(rows, schema.id));
+              }}
             >
               <ListItem
                 selected={active}
@@ -282,14 +316,14 @@ export function SchemaList({
                   aria-label={t('editor.left.rename')}
                   onClick={() => {
                     setCreating(false);
-                    setRenamingId(schema.id);
+                    setRenaming({ entry: schema, at });
                   }}
                 />
                 <IconButton
                   icon="trash"
                   size={24}
                   aria-label={t('editor.left.deleteDiagram')}
-                  onClick={() => setDeleting(schema)}
+                  onClick={() => setDeleting({ entry: schema, at })}
                 />
               </div>
             </div>
@@ -308,33 +342,14 @@ export function SchemaList({
           />
         ) : null}
       </div>
-      <Dialog
-        open={deleting !== null}
-        onOpenChange={(open) => {
-          if (!open) setDeleting(null);
+      <DeleteSchemaDialog
+        schemas={rows}
+        schema={deleting?.entry ?? null}
+        onConfirm={(entry) => void confirmDelete(entry)}
+        onClose={() => {
+          letGo(deleting);
+          setDeleting(null);
         }}
-        title={t('editor.left.deleteDiagram')}
-        description={t('editor.left.deleteDiagramConfirm', {
-          name: deleting?.name ?? '',
-          index: schemas.findIndex((schema) => schema.id === deleting?.id) + 1,
-          total: schemas.length,
-        })}
-        actions={
-          <>
-            <DialogClose asChild>
-              <Button>{t('common.cancel')}</Button>
-            </DialogClose>
-            <Button
-              variant="danger"
-              onClick={() => {
-                if (deleting) void confirmDelete(deleting);
-                setDeleting(null);
-              }}
-            >
-              {t('common.delete')}
-            </Button>
-          </>
-        }
       />
     </section>
   );

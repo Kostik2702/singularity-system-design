@@ -1,0 +1,93 @@
+// SSD-835 (tester), S-33: the code of the window does not come: its text stands as a yellow bar with a cross alone.
+import { screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  PHRASE,
+  TEXT,
+  X,
+  barButton,
+  barComes,
+  barGoes,
+  enter,
+  is,
+  learn,
+  move,
+  placed,
+  ready,
+  recorded,
+  retitle,
+  settle,
+  shut,
+  takeOut,
+  titleOf,
+  toContracts,
+  toSheet,
+} from './apart-room';
+
+const refused = vi.hoisted(() => ({ times: 0 }));
+vi.mock('../../../src/features/editor/screen/saved-apart', () => {
+  refused.times += 1;
+  throw new Error('the chunk did not come');
+});
+afterEach(shut);
+
+const told = (): HTMLElement[] =>
+  screen
+    .queryAllByRole('status')
+    .filter((one) => /Ваши правки сохранены отдельной схемой/.test(one.textContent!));
+
+describe('S-33: the code of the window did not come', () => {
+  it.each([
+    ['opened and edited', false],
+    ['not opened', true],
+  ])('contracts %s', async (contracts, phrase) => {
+    const { w, user, seen } = await enter();
+    if (!phrase) {
+      await toContracts();
+      await ready();
+      retitle('правлен');
+      await toSheet(user);
+      await is('saved');
+    }
+    await takeOut(w, X);
+    if (!phrase) {
+      await toContracts();
+      retitle('ещё');
+      await toSheet(user);
+    }
+    const x = move();
+    await placed(w, X.file, x);
+    await waitFor(() => expect(told()).toHaveLength(1));
+    await settle();
+    expect(refused.times).toBeGreaterThan(0);
+    expect(told()[0]!.querySelector('span')!.textContent).toBe(
+      TEXT.ru('Заказы') + (phrase ? ` ${PHRASE.ru}` : ''),
+    );
+    const buttons = within(told()[0]!).getAllByRole('button');
+    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(['Закрыть']);
+    expect(screen.getByTestId('title-block')).toBeDefined();
+    expect(seen.windows).toEqual([]);
+    if (!phrase) expect(await titleOf(w)).toBe('ещё');
+    const next = move();
+    await placed(w, X.file, next);
+    await is('saved');
+    await user.click(buttons[0]!);
+    await settle();
+    expect(told()).toEqual([]);
+    await recorded(w);
+  });
+
+  it('the bar of the lost schema keeps its button, and it saves', async () => {
+    const { w, user } = await enter({ autosave: false });
+    await takeOut(w, X);
+    await learn(user);
+    await barComes();
+    await settle();
+    await user.click(barButton());
+    await barGoes();
+    await recorded(w);
+    expect(await w.has(X.file)).toBe(true);
+    await settle();
+    expect(told()).toEqual([]);
+  });
+});
