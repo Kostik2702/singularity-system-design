@@ -6,6 +6,7 @@
 // alone. In the second test the user also acts in the middle of an action: edits, turns the edge, undoes, saves.
 // One save may say "saved" over other contracts: that of an unedited X that is gone, when it finds the sheet of X on the
 // disk (G-53, S-38 of SSD-835): what lies there stays. The model tells it by the events, not by what the window says.
+// SSD-944 narrowed five rules, each only by what the events show; every case let through is counted by `note('let: …')`.
 // A failure is cut down to the shortest run. ACC_RUNS and ACC_SEED ask for more, ACC_ONLY for some runs by number.
 import { afterEach, expect, it, vi } from 'vitest';
 import { barStands } from '../../../src/features/editor/screen/project-session';
@@ -274,10 +275,44 @@ async function run(
         return false;
       // a sheet written by this very save counts as found only by the pass that comes after a refusal of project.json
       const mineAt = own.slice(0, i).findLastIndex(wrote);
-      if (mineAt !== -1 && !own.slice(mineAt, i).some((x) => x.path === manifest && x.failed))
-        return false;
+      if (mineAt !== -1 && !own.slice(mineAt, i).some((x) => x.path === manifest && x.failed)) {
+        // unless another program has replaced it since
+        const replaced = st.events.some(
+          (x) => x.who === 'outside' && x.path === S && x.at > own[mineAt]!.at && x.at < e.at,
+        );
+        if (!replaced) return false;
+        note('let: the sheet of this save was replaced before it was read');
+      }
       return !still || !own.slice(i).some(wrote);
     });
+  };
+  /**
+   * When a save began (the status says it) and whether the sheet was edited by then. With the autosave off a silent pass
+   * that brings the lost X back takes an edit made inside it along (G-7 of SSD-944); one that begins over an edited
+   * sheet must not.
+   */
+  const passes: { at: number; dirty: boolean }[] = [];
+  let followed: unknown = null;
+  const follow = () => {
+    const { persistence, store } = s.open();
+    if (followed === persistence) return;
+    followed = persistence;
+    persistence.subscribe(() => {
+      if (persistence.status === 'saving')
+        passes.push({ at: st.now(), dirty: store.getState().schemaDirty });
+    });
+  };
+  const bringsBack = (e: Event) => {
+    const pass = passes.findLast((x) => x.at < e.at);
+    if (pass === undefined || pass.dirty) return false;
+    const looks = st.events.filter(
+      (x) => x.who === 'window' && x.at > pass.at && x.at < e.at && !x.failed,
+    );
+    return looks.some(
+      (x) =>
+        (x.path === manifest && x.op === 'readText' && !hasX(x.after)) ||
+        (x.path === e.path && x.op.startsWith('read') && x.after === null),
+    );
   };
   /** The user in the middle of an action; `saves` while one that asks for a save runs. */
   let saves = false;
@@ -347,8 +382,10 @@ async function run(
       if (e.who !== 'window' || e.failed || !/^(write|remove)/.test(e.op)) continue;
       const sheetNow = json<Sheet>(e.after);
       if (e.op === 'writeText' && sheetNow?.id === X.id && sheetNow.layout !== undefined) {
-        if (!autosave && !saves && kind !== 'rename X' && !asked.has(sheetOf(sheetNow)))
-          return 'an unsaved sheet was written unasked';
+        if (!autosave && !saves && kind !== 'rename X' && !asked.has(sheetOf(sheetNow))) {
+          if (!bringsBack(e)) return 'an unsaved sheet was written unasked';
+          note('let: the sheet was edited inside the pass that brings X back');
+        }
         asked.add(sheetOf(sheetNow));
       }
       if (e.path === manifest) {
@@ -400,6 +437,12 @@ async function run(
       }
       if (owner === Z.id || newer) return `${newer ? 'a newer file' : 'the file of Z'} was changed`;
       if (owner === X.id && !settled) continue; // the edited contracts of X replace the ones of X
+      // the same document in other bytes: nothing of it is lost
+      const after = json<object>(e.after);
+      if (isC && after !== null && flat(after) === flat(json(e.before))) {
+        note('let: the same contracts in other bytes');
+        continue;
+      }
       if (![...files].some(([p, c]) => p.endsWith('.bak.json') && c === e.before))
         return `${e.path} of ${owner} is lost`;
       note('copied');
@@ -416,6 +459,15 @@ async function run(
     const outside = st.events.findLast((e) => e.who === 'outside')?.at ?? 0;
     const entry = (await w.entries()).find((e) => e.id === X.id);
     if (entry === undefined) {
+      // the record went after that save: what lay beside the sheet and stayed is remembered all the same
+      const [S, C] = [w.path(windowFile()), w.path(contractsFileOf(windowFile()))];
+      const lies = (await st.files()).get(C);
+      const same = bare !== null && bare.contracts === s.editor().contractsRev;
+      if (doc !== null && same && json<Doc>(lies)?.schemaId === X.id && foundSheet(S))
+        if (changes(C)?.who === 'outside' && flat(json(lies)) !== flat(doc)) {
+          note('let: what lay there stays, the record is gone since');
+          left = { there: lies!, doc: flat(doc) };
+        }
       const ofX = st.events.findLast(
         (e) =>
           e.who === 'window' &&
@@ -510,6 +562,13 @@ async function run(
     } else if (doc !== null) note('saved, the contracts lie beside X');
     return null;
   };
+  /**
+   * The pair this window loaded was a half already: another program turned one of the files. Both ends of it change sides
+   * together all the same, so a half of a reversal of this window is what looks like a whole pair.
+   */
+  let halfLoaded = false;
+  const isHalf = (sheet: Sheet, doc: Doc) =>
+    (sheet.edges[0]!.from.node !== 'n_1') !== (doc.edges.e_1?.[0]?.responsibility.from !== 'A');
   /** Rule (b): after "Don't save" the disk has no half of a reversal that this window wrote. */
   const judgeLeft = async (): Promise<string | null> => {
     const file = windowFile();
@@ -518,10 +577,14 @@ async function run(
     const files = await st.files();
     const [sheet, doc] = [json<Sheet>(files.get(S)), json<Doc>(files.get(C))];
     if (sheet === null || doc === null) return null;
-    const turned = sheet.edges[0]!.from.node !== 'n_1';
-    const side = doc.edges.e_1?.[0]?.responsibility.from !== 'A';
+    if (halfLoaded && isHalf(sheet, doc)) {
+      note('let: the pair was a half when it was loaded');
+      return null;
+    }
     note('left with a whole pair');
-    return turned === side ? null : 'left, and a half of the reversal is on the disk';
+    return isHalf(sheet, doc) === halfLoaded
+      ? null
+      : 'left, and a half of the reversal is on the disk';
   };
 
   const answered = async (step: Step, out: () => boolean): Promise<'out' | 'stays' | string> => {
@@ -558,6 +621,7 @@ async function run(
   for (const [i, step] of steps.entries()) {
     const label = `step ${i} (${step.kind})`;
     st.arm([], []);
+    follow();
     starts.push(st.now());
     if (step.between !== undefined) await st.outside(() => act(step.between!));
     const from = st.events.length;
@@ -643,10 +707,18 @@ async function run(
               pressed &&
               changes(w.path(contractsFileOf(entry.file)))?.who === 'outside' &&
               foundSheet(S, true);
+            // changed right at the write of project.json that brings X back: no call of the window lies between (Р-23)
+            const C = w.path(contractsFileOf(entry.file));
+            const calls = st.events.filter((e) => e.who === 'window' && e.at < at);
+            const seen = last(calls)?.at ?? 0;
+            const raced = st.events.some(
+              (e) => e.who === 'outside' && e.path === C && e.at > seen && e.at < at,
+            );
             if (stays) note('created, what lay there stays');
-            else if (flat(there) !== flat(doc))
-              return `${label}: X came back without its contracts, and is closed`;
-            note('created, X came back whole');
+            else if (flat(there) !== flat(doc)) {
+              if (!raced) return `${label}: X came back without its contracts, and is closed`;
+              note('let: the contracts were changed right at the write of project.json');
+            } else note('created, X came back whole');
           }
         }
         break;
@@ -670,6 +742,7 @@ async function run(
         if (docOf(s) === null) return judgeEvents(from, settled, step.kind);
         // the window has now what the disk had
         theirSheet = true;
+        halfLoaded = isHalf(s.editor().schema as unknown as Sheet, docOf(s) as unknown as Doc);
         break;
       }
       case 'leave': {

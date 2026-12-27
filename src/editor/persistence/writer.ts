@@ -96,6 +96,8 @@ export function createWriter({ store, saveSchema, saveContracts }: WriterOptions
    * last write of the schema that said anything of its file said; only beside a kept one do the contracts stay (G-56).
    */
   let demanded: { schema: number; contracts: number; sheetKept?: boolean } | null = null;
+  /** A write of the contracts found the schema gone (SSD-944): the sheet is owed until a write of it passes. */
+  let owed = false;
   let contractsWriting = false;
   /** The revision of the contracts that had nothing unsaved when the record of the schema came back (FR-3). */
   let untouchedRev: number | null = null;
@@ -128,17 +130,23 @@ export function createWriter({ store, saveSchema, saveContracts }: WriterOptions
   };
 
   /** Writes the schema; the part is saved when its revision did not change during the write (К-08). */
-  const writeSchema = async (): Promise<Error | null> => {
+  const writeSchema = async (found?: boolean): Promise<Error | null> => {
     const before = store.getState();
     const snapshot = before.schema;
     // a write started for the old schema must not make the loaded one look unsaved
     const { schemaEpoch: epoch, schemaRev: rev } = before;
     const mark = before.linkedMark?.();
+    // nothing is edited any more: what is owed only adds what the disk lacks, as after `demand` (G-53)
+    if (owed && !before.schemaDirty && !before.contractsDirty && !unedited(before))
+      demanded = { schema: rev, contracts: before.contractsRev };
     const onlyGone = unedited(before);
+    // a repeat of what is owed never changes a sheet nobody edited, whatever the contracts hold (G-13); the pass of
+    // the cycle that found the loss writes it as usual
+    const adds = onlyGone || (owed && !found && !before.schemaDirty);
     let answer: unknown;
     try {
       // the wrapper turns a synchronous throw of `saveSchema` into a rejection
-      answer = await (async () => (onlyGone ? saveSchema(snapshot, true) : saveSchema(snapshot)))();
+      answer = await (async () => (adds ? saveSchema(snapshot, true) : saveSchema(snapshot)))();
     } catch (error) {
       // as for the contracts below: the part stays unsaved, also after an undo, and the next cycle writes it
       const now = store.getState();
@@ -156,6 +164,7 @@ export function createWriter({ store, saveSchema, saveContracts }: WriterOptions
       }
       return asError(error);
     }
+    owed = false;
     if (!onlyGone) demanded = null;
     else if (demanded) demanded.sheetKept = says(answer, 'sheetKept');
     const after = store.getState();
@@ -198,6 +207,9 @@ export function createWriter({ store, saveSchema, saveContracts }: WriterOptions
         }
       }
       if (!bare && says(error, 'contractsWritten')) demanded = null;
+      // the sheet is unsaved also when the edit that found the loss is undone (SSD-944)
+      if (says(error, 'schemaLost') && store.getState().schemaEpoch === epoch)
+        staleSchema = owed = true;
       return asError(error);
     } finally {
       contractsWriting = false;
@@ -230,9 +242,9 @@ export function createWriter({ store, saveSchema, saveContracts }: WriterOptions
       // the schema was written (or tried) in this cycle; its refusal was that of a schema that is gone
       let schemaTried = false;
       let schemaGone = false;
-      const trySchema = async (): Promise<boolean> => {
+      const trySchema = async (found?: boolean): Promise<boolean> => {
         brought = false;
-        const failure = await writeSchema();
+        const failure = await writeSchema(found);
         schemaTried = true;
         schemaGone = says(failure, 'schemaLost');
         record(failure);
@@ -246,7 +258,7 @@ export function createWriter({ store, saveSchema, saveContracts }: WriterOptions
           says(failure, 'schemaLost') && !schemaTried && (schemaUnsaved() || contractsUnsaved());
         // the refusal of the pass is not an error of the cycle: what follows it answers
         if (!pass) record(failure);
-        else if ((await trySchema()) && contractsUnsaved()) record(await writeContracts());
+        else if ((await trySchema(true)) && contractsUnsaved()) record(await writeContracts());
       };
       if (contractsOnly) {
         // after `inFlight` is set: the mark changes the store, and that must read as a write under way
@@ -319,6 +331,7 @@ export function createWriter({ store, saveSchema, saveContracts }: WriterOptions
       if (part !== 'contracts') {
         staleSchema = false;
         demanded = null;
+        owed = false;
       }
       if (part !== 'schema') {
         staleContracts = false;

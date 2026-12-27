@@ -19,6 +19,8 @@ const editContracts = (store: Store) =>
     value: 'Edited',
   });
 
+const undo = (store: Store) => store.getState().undo();
+
 function setup(schema: Step[] = [], contracts: Step[] = []) {
   const { store } = readyStore();
   const log: string[] = [];
@@ -356,5 +358,168 @@ describe('the cycle of the contracts alone (`bringContracts`, G-41)', () => {
     await s.persistence.save();
     expect(s.persistence.lastError).toBeNull();
     expect(s.persistence.status).toBe('saved');
+  });
+});
+
+describe('a loss found by the contracts is not undone with the edit (SSD-944)', () => {
+  /** As `setup`, but the log says how each part was asked: `onlyGone`, `untouched`, `keep`. */
+  function told(schema: Step[] = [], contracts: Step[] = []) {
+    const { store } = readyStore();
+    const log: string[] = [];
+    const answer = (call: string, steps: Step[]) => {
+      log.push(call);
+      const step = steps.shift() ?? {};
+      step.during?.();
+      if (step.fail) throw Object.assign(new Error(call.split(' ')[0]), step.fail);
+      return step.ok;
+    };
+    const persistence = createPersistence({
+      store,
+      saveSchema: async (_schema, onlyGone) =>
+        answer(onlyGone ? 'schema onlyGone' : 'schema', schema),
+      saveContracts: async (_doc, untouched, keep) =>
+        answer(
+          keep ? 'contracts keep' : untouched ? 'contracts untouched' : 'contracts',
+          contracts,
+        ),
+      getAutosave: () => false,
+    });
+    const save = async () => {
+      log.length = 0;
+      await persistence.save();
+      return log;
+    };
+    return { store, persistence, save };
+  }
+  const RETURNED = { ok: { schemaReturned: true } };
+  const REFUSED = { fail: {} };
+
+  it.each([
+    ['a contracts edit', editContracts],
+    ['a reversal', reverse],
+  ])('%s undone while the contracts are written: X goes back whole', async (_n, edit) => {
+    const steps: Step[] = [];
+    const s = told([RETURNED], steps);
+    steps.push({ ...LOST, during: () => undo(s.store) });
+    edit(s.store);
+    expect(await s.save()).toEqual(['contracts', 'schema onlyGone', 'contracts untouched']);
+    expect(s.persistence.status).toBe('saved');
+    expect(s.persistence.hasUnsavedChanges()).toBe(false);
+  });
+
+  it('refused return, undone while the contracts are written: unsaved until a write passes', async () => {
+    const steps: Step[] = [];
+    const s = told([REFUSED, RETURNED], steps);
+    steps.push({ ...LOST, during: () => undo(s.store) });
+    editContracts(s.store);
+    expect(await s.save()).toEqual(['contracts', 'schema onlyGone']);
+    expect(s.persistence.status).toBe('error');
+    expect(s.persistence.hasUnsavedChanges()).toBe(true);
+    expect(s.persistence.contractsRefused).toBe(false);
+    expect(await s.save()).toEqual(['schema onlyGone', 'contracts untouched']);
+    expect(s.persistence.status).toBe('saved');
+    expect(await s.save()).toEqual([]);
+  });
+
+  it.each([
+    ['while the sheet is written', true],
+    ['after the refusal (G-11)', false],
+  ])('refused return, undone %s: the error stands, the repeat adds only', async (_n, during) => {
+    const steps: Step[] = [];
+    const s = told(steps, [LOST]);
+    steps.push({ ...REFUSED, during: during ? () => undo(s.store) : undefined }, RETURNED);
+    editContracts(s.store);
+    expect(await s.save()).toEqual(['contracts', 'schema']);
+    if (!during) undo(s.store);
+    expect(s.persistence.status).toBe('error');
+    expect(s.persistence.hasUnsavedChanges()).toBe(true);
+    expect(await s.save()).toEqual(['schema onlyGone', 'contracts untouched']);
+    expect(s.persistence.status).toBe('saved');
+  });
+
+  it('the sheet came back from outside: the repeat keeps it and its contracts (FR-5)', async () => {
+    const steps: Step[] = [];
+    const s = told([REFUSED, { ok: { sheetKept: true } }], steps);
+    steps.push({ ...LOST, during: () => undo(s.store) });
+    editContracts(s.store);
+    await s.save();
+    expect(await s.save()).toEqual(['schema onlyGone', 'contracts keep']);
+    expect(s.persistence.status).toBe('saved');
+  });
+
+  it('an edit of the contracts stands: the pass writes the sheet, a repeat only adds it (G-13)', async () => {
+    const s = told([REFUSED, { ok: { sheetKept: true } }], [LOST]);
+    editContracts(s.store);
+    expect(await s.save()).toEqual(['contracts', 'schema']);
+    // the edited contracts are written by the usual rules, not as kept ones
+    expect(await s.save()).toEqual(['schema onlyGone', 'contracts']);
+    expect(s.persistence.status).toBe('saved');
+  });
+
+  it('an edit of the sheet stands: the repeat is an ordinary write', async () => {
+    const s = told([REFUSED, RETURNED], [LOST]);
+    editSheet(s.store);
+    editContracts(s.store);
+    await s.save();
+    expect(await s.save()).toEqual(['schema', 'contracts']);
+  });
+
+  /** The sheet of the cycle is written, then the contracts are refused: no second pass, the sheet is owed. */
+  it.each([
+    ['undone', true, 'contracts untouched'],
+    ['standing', false, 'contracts'],
+  ])(
+    'the sheet of the cycle is written, the edit of the contracts %s (S-12)',
+    async (_n, off, then) => {
+      const steps: Step[] = [];
+      const s = told([{}, RETURNED], steps);
+      steps.push({ ...LOST, during: off ? () => undo(s.store) : undefined });
+      editSheet(s.store);
+      editContracts(s.store);
+      expect(await s.save()).toEqual(['schema', 'contracts']);
+      expect(s.persistence.status).toBe('error');
+      expect(s.persistence.hasUnsavedChanges()).toBe(true);
+      expect(await s.save()).toEqual(['schema onlyGone', then]);
+      expect(s.persistence.status).toBe('saved');
+    },
+  );
+
+  it('refused again after the pass, then undone: the sheet is still owed', async () => {
+    const steps: Step[] = [LOST];
+    const s = told([RETURNED, RETURNED], steps);
+    steps.push({ ...LOST, during: () => undo(s.store) });
+    editContracts(s.store);
+    expect(await s.save()).toEqual(['contracts', 'schema', 'contracts']);
+    expect(s.persistence.status).toBe('error');
+    // the record came back in the pass, so the store holds the contracts as edited whatever the undo
+    expect(await s.save()).toEqual(['schema onlyGone', 'contracts']);
+  });
+
+  it('a write of the sheet that passed ends it: a later one of a clean sheet is ordinary', async () => {
+    const s = told([RETURNED, RETURNED], [LOST, {}, { ok: { schemaLost: true } }]);
+    editContracts(s.store);
+    await s.save();
+    undo(s.store);
+    expect(await s.save()).toEqual(['contracts', 'schema', 'contracts untouched']);
+  });
+
+  it('a refusal without the sign, undone: nothing is owed (FR-4)', async () => {
+    const steps: Step[] = [];
+    const s = told([], steps);
+    steps.push({ ...REFUSED, during: () => undo(s.store) });
+    editContracts(s.store);
+    expect(await s.save()).toEqual(['contracts']);
+    expect(s.persistence.hasUnsavedChanges()).toBe(false);
+    expect(s.persistence.status).toBe('saved');
+  });
+
+  it('a schema replaced while the contracts are written: nothing is owed by the new one', async () => {
+    const steps: Step[] = [];
+    const s = told([], steps);
+    const { schema, replaceSchema } = s.store.getState();
+    steps.push({ ...LOST, during: () => replaceSchema(schema) });
+    editContracts(s.store);
+    expect(await s.save()).not.toContain('schema onlyGone');
+    expect(s.persistence.hasUnsavedChanges()).toBe(false);
   });
 });

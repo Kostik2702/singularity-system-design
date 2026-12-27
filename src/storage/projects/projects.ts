@@ -313,7 +313,8 @@ export function createSchema(
 /**
  * Changes the name in the schema file and in `project.json`; the file name stays. Same write order as `createSchema`.
  * The file is the one `project.json` names now. A schema whose entry is gone from it is renamed, and its entry comes
- * back, only when its file is still its own and no other schema holds the path (`schema_not_found` otherwise).
+ * back, only when its file is still its own and no other schema holds the path (`schema_not_found` otherwise); that
+ * file is read once more, after the lost ones, and judged by that read alone (SSD-944).
  * A file that holds another schema is not written (`schema_mismatch`), after the errors of the file itself and of
  * `project.json`.
  * A `project.json` that cannot be read is refused before the first write (`manifest_unreadable`): nothing is written.
@@ -363,6 +364,14 @@ export function renameSchema(
       path = adapter.join(project.dir, file);
       if (!isSchemaPath(file)) return fail({ code: 'unsafe_path', path, schemaId });
       read = await attempt(path, () => adapter.readBytes(path));
+    } else if (disk !== null && entry === undefined) {
+      // the entry is gone: the file is judged by what it holds after the lost ones were read (SSD-944)
+      read = await attempt(path, () => adapter.readBytes(path));
+      // gone or another's by now, though `lostSchemas` saw it in place: lost all the same
+      const away = read.ok
+        ? schemaOwnerOf(read.value, schemaId).kind === 'foreign'
+        : read.error.code === 'not_found';
+      if (away && !lost.includes(schemaId)) lost.push(schemaId);
     }
     if (!read.ok) return told(read);
     const before = read.value;

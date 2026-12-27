@@ -185,3 +185,138 @@ describe('the unedited save of a schema held as removed writes only what is miss
     expect((await s.read()).schemas).toHaveLength(3);
   });
 });
+
+describe('rename of a schema whose entry is gone: the file read last decides (SSD-944)', () => {
+  type Stage = Awaited<ReturnType<typeof stage>>;
+  const bytes = async (s: Stage, path: string) =>
+    (await s.storage.inner.exists(path)) ? await s.storage.inner.readText(path) : null;
+  /** Renames X; `change` comes before the `nth` read of `path`. */
+  async function renameAround(s: Stage, path: string, nth: number, change: () => Promise<void>) {
+    let reads = 0;
+    const held = s.storage.hold('readBytes', (p) => p === path && ++reads === nth);
+    const renamed = renameSchema(s.storage, s.project, s.ids.x, 'New');
+    const at = await Promise.race([
+      held.reached.then(() => 'reached'),
+      renamed.then(() => 'the rename ended before that read'),
+    ]);
+    expect(at).toBe('reached');
+    await change();
+    const put = { x: await bytes(s, s.file('x')), manifest: await bytes(s, s.manifest) };
+    const from = s.storage.log.length;
+    held.release();
+    const result = await renamed;
+    const writes = s.storage.log.slice(from).filter((call) => /^(write|remove)/.test(call.op));
+    return { result, put, writes };
+  }
+  const sheetOfY = async (s: Stage) => (await s.storage.inner.readText(s.file('y'))) as string;
+  const untouched = async (s: Stage, r: Awaited<ReturnType<typeof renameAround>>) => {
+    expect(r.writes).toEqual([]);
+    expect(await bytes(s, s.file('x'))).toBe(r.put.x);
+    expect(await bytes(s, s.manifest)).toBe(r.put.manifest);
+  };
+
+  it.each([
+    [2, 'Y with a record', true],
+    [2, 'Y without one', false],
+    [3, 'Y without a record', false],
+    [3, 'Y with a BOM', false],
+    [3, 'Y of a newer format', false],
+  ] as const)('before read %i of x.json lies %s: refused, X removed', async (nth, what, entry) => {
+    const s = await stage();
+    await s.drop(s.ids.x);
+    let text = await sheetOfY(s);
+    if (what === 'Y with a BOM') text = `\uFEFF${text}`;
+    if (what === 'Y of a newer format')
+      text = JSON.stringify({ ...JSON.parse(text), formatVersion: 999 });
+    const r = await renameAround(s, s.file('x'), nth, async () => {
+      await s.storage.inner.writeText(s.file('x'), text);
+      if (entry)
+        await s.edit((raw) => {
+          raw.schemas.find((e) => e.id === s.ids.y)!.file = 'schemas/x.json';
+        });
+    });
+    expect(r.result).toMatchObject({
+      ok: false,
+      error: { code: 'schema_not_found', removed: true, gone: [s.ids.x] },
+    });
+    await untouched(s, r);
+  });
+
+  it('the file is erased before the last read: not created, X removed', async () => {
+    const s = await stage();
+    await s.drop(s.ids.x);
+    const r = await renameAround(s, s.file('x'), 3, () => s.storage.inner.remove(s.file('x')));
+    expect(r.result).toMatchObject({ ok: false, error: { code: 'not_found', removed: true } });
+    await untouched(s, r);
+  });
+
+  it.each([
+    ['a sheet without an id', '{"formatVersion":1}', 'corrupt'],
+    ['text that is no JSON', 'not json', 'corrupt'],
+    ['nothing', '', 'corrupt'],
+    ['X of a newer format', 'newer', 'newer_version'],
+  ])('before the last read lies %s: refused, X not told as removed', async (_n, text, code) => {
+    const s = await stage();
+    await s.drop(s.ids.x);
+    const put =
+      text === 'newer'
+        ? JSON.stringify({
+            ...JSON.parse(await s.storage.inner.readText(s.file('x'))),
+            formatVersion: 999,
+          })
+        : text;
+    const r = await renameAround(s, s.file('x'), 3, () =>
+      s.storage.inner.writeText(s.file('x'), put),
+    );
+    expect(r.result).toMatchObject({ ok: false, error: { code } });
+    expect(r.result.ok ? null : r.result.error).not.toHaveProperty('removed');
+    await untouched(s, r);
+  });
+
+  it('the last read fails: refused, nothing written', async () => {
+    const s = await stage();
+    await s.drop(s.ids.x);
+    let reads = 0;
+    s.storage.failOn('readBytes', (p) => p === s.file('x') && ++reads === 3);
+    const from = s.storage.log.length;
+    const renamed = await renameSchema(s.storage, s.project, s.ids.x, 'New');
+    expect(renamed).toMatchObject({ ok: false, error: { code: 'io' } });
+    expect(renamed.ok ? null : renamed.error).not.toHaveProperty('removed');
+    expect(s.storage.log.slice(from).filter((c) => /^(write|remove)/.test(c.op))).toEqual([]);
+  });
+
+  it('with other lost schemas: Y put at x.json while they are read stays, all are named', async () => {
+    const s = await stage();
+    await s.drop(s.ids.x);
+    const text = await sheetOfY(s);
+    await s.drop(s.ids.y, 'y');
+    await s.drop(s.ids.z, 'z');
+    const r = await renameAround(s, s.file('z'), 1, () =>
+      s.storage.inner.writeText(s.file('x'), text),
+    );
+    expect(r.result).toMatchObject({
+      ok: false,
+      error: { code: 'schema_not_found', removed: true },
+    });
+    // the one found by the last read is named after the others
+    const gone = r.result.ok ? [] : r.result.error.gone;
+    expect([...(gone ?? [])].sort()).toEqual([s.ids.x, s.ids.y, s.ids.z].sort());
+    await untouched(s, r);
+  });
+
+  it.each([
+    ['its entry is there', 1, false],
+    ['its entry is gone', 3, true],
+  ])('%s: x.json is read %i times before it is written (NFR-1)', async (_n, reads, dropped) => {
+    const s = await stage();
+    if (dropped) await s.drop(s.ids.x);
+    const from = s.storage.log.length;
+    expect((await renameSchema(s.storage, s.project, s.ids.x, 'New')).ok).toBe(true);
+    const made = s.storage.log.slice(from);
+    const write = made.findIndex((c) => c.op === 'writeText' && c.path === s.file('x'));
+    const before = made.slice(0, write);
+    expect(before.filter((c) => c.op === 'readBytes' && c.path === s.file('x'))).toHaveLength(
+      reads,
+    );
+  });
+});

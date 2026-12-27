@@ -25,17 +25,19 @@ function setup(schema: Answer[], contracts: Answer[]) {
   store.getState().settleContractsLoad(token, { kind: 'doc', doc: doc as never });
   expect(store.getState().contracts.kind).toBe('ready');
   const log: string[] = [];
-  const answer = (name: string, all: Answer[]) => {
+  const answer = (name: string, all: Answer[], part = name) => {
     log.push(name);
     const next = all.shift() ?? {};
     next.during?.();
-    if (next.fail) throw Object.assign(new Error(name), next.fail);
+    if (next.fail) throw Object.assign(new Error(part), next.fail);
     return next.ok;
   };
   const persistence = createPersistence({
     store,
     getAutosave: () => false,
-    saveSchema: async () => answer('schema', schema),
+    // a write that puts the sheet only where there is none is told from the ordinary one (SSD-944, FR-5)
+    saveSchema: async (_schema, onlyGone?: true) =>
+      answer(onlyGone ? 'schema, only if gone' : 'schema', schema, 'schema'),
     saveContracts: async (_doc, untouched?: true) =>
       answer(untouched ? 'contracts, untouched' : 'contracts', contracts),
   });
@@ -244,7 +246,8 @@ describe('the dangerous places of the plan', () => {
     s.retitle();
     expect(await s.save()).toEqual(['schema', 'contracts']);
     expect(s.seen()).toMatchObject({ status: 'error', contracts: true, half: false });
-    expect(await s.save()).toEqual(['contracts']);
+    // the sheet nobody edited since is looked for first, and never written over another one (G-13, G-14 of SSD-944)
+    expect(await s.save()).toEqual(['schema, only if gone', 'contracts']);
     expect(s.seen()).toMatchObject({ status: 'saved', contracts: false });
   });
 
