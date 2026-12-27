@@ -1,0 +1,119 @@
+// SSD-892 (tester): S-1 and S-7 in a real browser; place of the warning in the empty chain (mockup, question 14 A).
+import { expect, test, type Page } from '@playwright/test';
+import { box, editor, saved } from '../../fixtures/contracts/two-files';
+import { tid } from '../editor/support';
+import { clickEdge, openWorld, setTheme, type World } from './support/world';
+
+test.use({ locale: 'en-US', viewport: { width: 1280, height: 800 } });
+
+const msg = (id: string, direction: string, description: string) => ({
+  id,
+  form: 'async',
+  name: 'OrderCreated',
+  channel: 'orders',
+  direction,
+  description,
+});
+const WORLD: World = {
+  nodes: [
+    { id: 'n_o', type: 'service', name: 'Orders', x: 60, y: 80 },
+    { id: 'n_q', type: 'queue', name: 'order-events', x: 380, y: 80 },
+    { id: 'n_b', type: 'service', name: 'Billing', x: 700, y: 80 },
+  ],
+  edges: [
+    { id: 'e_oq', type: 'async', from: 'n_o', to: 'n_q' },
+    { id: 'e_qb', type: 'async', from: 'n_q', to: 'n_b' },
+  ],
+  contracts: {
+    e_oq: [msg('m1', 'forward', 'first text')],
+    e_qb: [msg('m2', 'backward', 'second text')],
+  },
+};
+const WARN = '1 message matches by name but is described differently';
+const openers = (page: Page) =>
+  page.getByRole('button', { name: /^(Contracts|Open on connection) / });
+const warning = (page: Page) => tid(page, 'contracts-chain-conflicts');
+
+async function openChain(page: Page) {
+  await clickEdge(page, 'e_oq');
+  await clickEdge(page, 'e_qb', 'Shift');
+  await tid(page, 'contracts-entry').click();
+  await expect(tid(page, 'contracts-empty')).toBeVisible();
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`layout of the warning, ${theme}`, async ({ page }) => {
+    const logs: string[] = [];
+    page.on('console', (m) => m.type() === 'error' && logs.push(m.text()));
+    page.on('pageerror', (e) => logs.push(e.message));
+    await openWorld(page, WORLD);
+    await setTheme(page, theme);
+    await openChain(page);
+    await expect(warning(page)).toContainText(WARN);
+    const g = await page.evaluate(() => {
+      const empty = document.querySelector('[data-testid=contracts-empty]') as HTMLElement;
+      const notice = document
+        .querySelector('[data-testid=contracts-chain-conflicts]')!
+        .closest('.border') as HTMLElement;
+      const r = (e: Element) => {
+        const b = e.getBoundingClientRect();
+        return {
+          x: Math.round(b.x),
+          y: Math.round(b.y),
+          w: Math.round(b.width),
+          h: Math.round(b.height),
+        };
+      };
+      const view = document.querySelector('[data-testid=contracts-view]')!;
+      return {
+        view: r(view),
+        empty: r(empty),
+        text: r(empty.querySelector('p')!),
+        notice: r(notice),
+        buttons: [...notice.querySelectorAll('button')].map(r),
+        span: r(notice.querySelector('span')!),
+        border: getComputedStyle(notice).borderColor,
+        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      };
+    });
+    // Under the explanation, a sibling of the empty block, over its whole width, no horizontal overflow.
+    expect(g.notice.y).toBeGreaterThanOrEqual(g.empty.y + g.empty.h);
+    expect(Math.abs(g.notice.x - g.empty.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(g.notice.w - g.empty.w)).toBeLessThanOrEqual(1);
+    expect(g.overflow).toBe(0);
+    for (const b of g.buttons) {
+      expect(b.x).toBeGreaterThanOrEqual(g.notice.x);
+      expect(b.x + b.w).toBeLessThanOrEqual(g.notice.x + g.notice.w);
+    }
+    expect(logs).toEqual([]);
+  });
+}
+
+test('S-1 focus and Tab, S-7 the warning goes away once the descriptions match', async ({
+  page,
+}) => {
+  await openWorld(page, WORLD);
+  await openChain(page);
+  await expect(warning(page)).toContainText(WARN);
+  await expect(tid(page, 'contracts-empty').getByRole('heading')).toBeFocused();
+  await expect(openers(page)).toHaveCount(2);
+  await expect(warning(page).getByRole('button')).toHaveCount(2);
+  await page.keyboard.press('Tab');
+  await expect(openers(page).nth(0)).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(openers(page).nth(1)).toBeFocused();
+  await page.getByRole('button', { name: 'Contracts order-events — Billing', exact: true }).click();
+  await page.locator('[data-row-key="e_qb/m2"]').click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await box(editor(page), 'Behavior').fill('first text');
+  await saved(page);
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await page.getByRole('button', { name: 'Back to list', exact: true }).click();
+  await page.getByRole('button', { name: 'Back to schema', exact: true }).first().click();
+  await openChain(page);
+  await expect(warning(page)).toHaveCount(0);
+  await expect(openers(page)).toHaveCount(2);
+  await expect(
+    tid(page, 'contracts-empty').getByRole('button', { name: /^Contracts / }),
+  ).toHaveCount(2);
+});

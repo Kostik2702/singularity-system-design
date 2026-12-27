@@ -231,4 +231,56 @@ describe('chainMessages (FR-77, FR-78, FR-81)', () => {
       conflicts: 0,
     });
   });
+
+  const say = (id: string, name: string, direction: string, d: string, channel?: string) =>
+    msg(id, name, direction, { description: d, ...(channel === undefined ? {} : { channel }) });
+  // `forward` publishes on `out` and reads on `in`; `backward` is the other way.
+  it.each([
+    ['both read', [say('a', 'M', 'backward', 'x')], [say('b', 'M', 'forward', 'y')], 1],
+    ['both publish', [say('a', 'M', 'forward', 'x')], [say('b', 'M', 'backward', 'y')], 1],
+    [
+      'two channels',
+      [say('a', 'M', 'forward', 'x', 'a'), say('b', 'M', 'forward', 'x', 'b')],
+      [say('c', 'M', 'backward', 'y', 'a'), say('d', 'M', 'backward', 'y', 'b')],
+      2,
+    ],
+    [
+      'publishes and reads on both edges: once',
+      [say('a', 'M', 'forward', 'x'), say('b', 'M', 'backward', 'x')],
+      [say('c', 'M', 'forward', 'y'), say('d', 'M', 'backward', 'y')],
+      1,
+    ],
+    [
+      'only the second role of an edge differs',
+      [say('a', 'M', 'forward', 'x')],
+      [say('b', 'M', 'backward', 'x'), say('c', 'M', 'forward', 'y')],
+      1,
+    ],
+    [
+      'two roles of one edge are not compared',
+      [say('a', 'M', 'forward', 'x'), say('b', 'M', 'backward', 'y')],
+      [],
+      0,
+    ],
+    [
+      'a repeat is represented by the first record',
+      [say('a', 'M', 'forward', 'x'), say('b', 'M', 'forward', 'y')],
+      [say('c', 'M', 'backward', 'x')],
+      0,
+    ],
+    [
+      'separator characters in channel and name',
+      [say('a', 'b:c', 'forward', 'x', 'a'), say('b', 'c', 'forward', 'x', 'a:b')],
+      [say('c', 'b:c', 'backward', 'y', 'a'), say('d', 'c', 'backward', 'y', 'a:b')],
+      2,
+    ],
+    [
+      'names of object members',
+      [say('a', '__proto__', 'forward', 'x'), say('b', 'constructor', 'forward', 'x')],
+      [say('c', '__proto__', 'backward', 'y'), say('d', 'constructor', 'backward', 'y')],
+      2,
+    ],
+  ])('FR-81 in any roles: %s', (_, out, inbound, conflicts) => {
+    expect(chainMessages(graph, docOf({ out, in: inbound }), chain).conflicts).toBe(conflicts);
+  });
 });

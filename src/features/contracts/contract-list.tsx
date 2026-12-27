@@ -87,6 +87,21 @@ function EdgeButtons({
   );
 }
 
+/** FR-81: жёлтая строка о расхождении - под списком цепочки и под пояснением пустой. */
+function ChainConflicts({
+  count,
+  ...buttons
+}: { count: number } & React.ComponentProps<typeof EdgeButtons>) {
+  return (
+    <Notice view="inline" tone="warning">
+      <div data-testid="contracts-chain-conflicts" className="flex flex-col gap-2">
+        <span>{buttons.t('chainConflicts', { count })}</span>
+        <EdgeButtons {...buttons} />
+      </div>
+    </Notice>
+  );
+}
+
 function Group({
   group,
   label,
@@ -161,10 +176,15 @@ export function ContractList({
   const count = model.rows.length;
   if (count === 0 && (edit === undefined || edit.total === 0)) {
     if (model.kind === 'chain') {
+      const buttons = { model, edges, t, onOpenEdge };
+      const differs = model.conflicts > 0;
       return (
-        <Empty title={t('emptyChain.title')} text={t('emptyChain.text')}>
-          <EdgeButtons model={model} edges={edges} t={t} onOpenEdge={onOpenEdge} />
-        </Empty>
+        <div className="flex flex-col gap-2">
+          <Empty title={t('emptyChain.title')} text={t('emptyChain.text')}>
+            {differs ? null : <EdgeButtons {...buttons} />}
+          </Empty>
+          {differs ? <ChainConflicts count={model.conflicts} {...buttons} /> : null}
+        </div>
       );
     }
     return (
@@ -244,18 +264,14 @@ export function ContractList({
         </Fragment>
       ))}
       {model.kind === 'chain' && model.conflicts > 0 ? (
-        <Notice view="inline" tone="warning">
-          <div data-testid="contracts-chain-conflicts" className="flex flex-col gap-2">
-            <span>{t('chainConflicts', { count: model.conflicts })}</span>
-            <EdgeButtons
-              model={model}
-              edges={edges}
-              t={t}
-              onOpenEdge={onOpenEdge}
-              labelKey="openOnEdge"
-            />
-          </div>
-        </Notice>
+        <ChainConflicts
+          count={model.conflicts}
+          model={model}
+          edges={edges}
+          t={t}
+          onOpenEdge={onOpenEdge}
+          labelKey="openOnEdge"
+        />
       ) : null}
     </div>
   );
