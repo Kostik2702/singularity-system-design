@@ -348,28 +348,36 @@ test.describe('en', () => {
     expect(await mdOf(page)).toEqual([]);
   });
 
-  test('S-17.10 / S-17.14 PNG и SVG: с контрактами, с повреждённым C и без контрактов — те же байты, без ошибки', async ({
+  /** PNG и SVG открытой схемы: без ошибки, по одному файлу. */
+  const shots = async (p: Page) => {
+    const r: Record<string, number[]> = {};
+    for (const f of ['svg', 'png'] as const) {
+      const out = await exportVia(p, 'currentDiagram', f);
+      expect(out.error).toBeNull();
+      const files = await writtenFiles(p, `.${f}`);
+      expect(files).toHaveLength(1);
+      r[f] = files[0]!.bytes;
+    }
+    return r;
+  };
+
+  test('S-17.10 / S-17.14 PNG и SVG: с повреждённым C — те же байты, что с контрактами, без ошибки', async ({
     page,
-    browser,
   }) => {
-    const shots = async (p: Page) => {
-      const r: Record<string, number[]> = {};
-      for (const f of ['svg', 'png'] as const) {
-        const out = await exportVia(p, 'currentDiagram', f);
-        expect(out.error).toBeNull();
-        const files = await writtenFiles(p, `.${f}`);
-        expect(files).toHaveLength(1);
-        r[f] = files[0]!.bytes;
-      }
-      return r;
-    };
     const { cPath } = await openWorld(page, tokenWorld());
     const withC = await shots(page);
     await put(page, cPath, CORRUPT);
     const corrupt = await shots(page);
     expect(corrupt.svg).toEqual(withC.svg);
     expect(corrupt.png).toEqual(withC.png);
+  });
 
+  test('S-17.10 / S-17.14 PNG и SVG: без контрактов — те же байты, что с контрактами, без ошибки', async ({
+    page,
+    browser,
+  }) => {
+    await openWorld(page, tokenWorld());
+    const withC = await shots(page);
     const plain = await freshPage(browser);
     await openWorld(plain, { ...tokenWorld(), contracts: null });
     const none = await shots(plain);

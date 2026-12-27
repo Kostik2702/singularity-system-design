@@ -19,6 +19,8 @@ test.use({ locale: 'en-US' });
 
 /** Одна запись разворота - восемь операций хранилища, каждая с этой задержкой. */
 const DELAY = 800;
+/** W2, W3: имя набирают, пока идёт первая запись (около 2 с при этой задержке), уход ждёт и вторую, с этим именем. */
+const TYPING_DELAY = 250;
 const SAVING = { timeout: 30_000 };
 
 const back = (page: Page) => page.getByRole('button', { name: /Back to projects/ });
@@ -96,7 +98,7 @@ for (const { id, two, names } of [
     await page.getByRole('button', { name: 'Edit' }).click();
     const name = page.getByRole('textbox', { name: 'Message name', exact: true }).first();
     await expect(name).toHaveValue('Order created');
-    await setDelay(page, DELAY);
+    await setDelay(page, TYPING_DELAY);
     await saveButton(page).click();
     await name.click();
     await name.press('End');

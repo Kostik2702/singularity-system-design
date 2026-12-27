@@ -581,7 +581,13 @@ test.describe('SSD-921: окно, появившееся под зажатой �
         await page.keyboard.down(key);
         await page.evaluate(() => new Promise((done) => setTimeout(done, 33)));
       };
-      for (let i = 0; i < 300 && (await apart(page).count()) === 0; i += 1) await repeat();
+      // Окно не приходит, пока идут повторы (ввод не затих): их конец и приносит окно под зажатой клавишей. Повторы
+      // идут, пока запись не вернула убранную схему (это и ставит окно в очередь), и ещё 15 после неё.
+      let after = 0;
+      for (let i = 0; i < 300 && after < 15 && (await apart(page).count()) === 0; i += 1) {
+        await repeat();
+        if (await live(page, paths.sPath)) after += 1;
+      }
       await expect(button(page, 'Keep')).toBeFocused();
       // контроль: повторы и отпускание получает кнопка окна
       await page.evaluate(() => {
