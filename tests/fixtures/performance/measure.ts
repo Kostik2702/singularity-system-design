@@ -86,6 +86,53 @@ export function speedProbe(): number {
 }
 
 /**
+ * Части эталона `speedProbe` по отдельности, только для справочной печати (SSD-966): `js` — объекты, сортировка и
+ * JSON, `dom` — 400 блоков и 120 чтений раскладки; раундов и объёма столько же. Выполняется в странице, функция
+ * самодостаточна (поэтому повторяет код эталона, а сам эталон не меняется).
+ */
+export function speedProbeParts(): { js: number; dom: number } {
+  let js = 0;
+  let dom = 0;
+  let acc = 0;
+  for (let round = 0; round < 5; round++) {
+    const t0 = performance.now();
+    const items: { id: number; name: string; x: number; y: number; tags: string[] }[] = [];
+    for (let i = 0; i < 12000; i++)
+      items.push({
+        id: i,
+        name: `node-${(i * 7919) % 10007}`,
+        x: (i * 31) % 997,
+        y: (i * 17) % 991,
+        tags: ['a', 'b', String(i % 13)],
+      });
+    items.sort((a, b) => a.x - b.x || a.name.localeCompare(b.name));
+    const copy = JSON.parse(JSON.stringify(items.slice(0, 4000))) as typeof items;
+    for (const it of copy) acc += it.tags.join('|').length + it.name.length;
+    const t1 = performance.now();
+    const box = document.createElement('div');
+    box.style.cssText = 'position:fixed;left:-5000px;top:0;width:900px;contain:layout;';
+    document.body.appendChild(box);
+    const els: HTMLElement[] = [];
+    for (let i = 0; i < 400; i++) {
+      const el = document.createElement('div');
+      el.style.cssText = `position:absolute;left:${(i % 20) * 40}px;top:${Math.floor(i / 20) * 24}px;padding:2px;border:1px solid #888;`;
+      el.textContent = `Service ${i} ${acc % 7}`;
+      box.appendChild(el);
+      els.push(el);
+    }
+    for (let r = 0; r < 120; r++) {
+      const el = els[(r * 37) % els.length]!;
+      el.style.width = `${30 + (r % 9)}px`;
+      acc += el.getBoundingClientRect().width;
+    }
+    box.remove();
+    js += t1 - t0;
+    dom += performance.now() - t1;
+  }
+  return { js: js + (acc < 0 ? 1 : 0), dom };
+}
+
+/**
  * Измеряет скорость машины и выбирает замедление CPU так, чтобы эффективная скорость была как у
  * машины разработчика при замедлении x4: на медленной машине замедление меньше, на быстрой больше.
  * Печатает `<label> calibration runs=[…] min=…`. `sim` — имитация медленной машины (замедление до калибровки).

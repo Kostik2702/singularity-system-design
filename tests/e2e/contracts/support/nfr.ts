@@ -15,6 +15,8 @@ import {
   median,
   pooledMedian,
   settle,
+  simSlowdown,
+  speedProbeParts,
   startLongTasks,
   stopLongTasks,
   type Machine,
@@ -84,11 +86,88 @@ export async function runSeries<T>(
 /** Допуск различия замедлений двух серий, при котором их медианы можно объединять (SSD-620). */
 export const POOL_TOLERANCE = 0.05;
 
+/** Эталон «ввод» (SSD-966): строк таблицы, ячеек с текстом в строке, прогревочных и замеренных нажатий. */
+const REFERENCE_ROWS = 50;
+const REFERENCE_CELLS = 20;
+const REFERENCE_WARM = 5;
+const REFERENCE_PRESSES = 30;
+
+/**
+ * Busy настоящих нажатий в поле нейтральной страницы без кода приложения (SSD-966): таблица из полей с подписями,
+ * обработчик `input` на каждое нажатие пишет текст в 12 подписей и один раз читает размер. Меряется так же, как
+ * ввод в приложении (`typing` в nfr-time-edge200). Заменяет содержимое `page`.
+ */
+async function typingReference(page: Page, cdp: CDPSession): Promise<number[]> {
+  await cdp.send('Performance.enable');
+  await page.evaluate(
+    ([rows, cells]) => {
+      const table = document.createElement('table');
+      // без переносов: иначе объём работы скачет в разы, как только таблица перестаёт помещаться в окно
+      table.style.whiteSpace = 'nowrap';
+      const labels: HTMLElement[] = [];
+      for (let r = 0; r < rows!; r++) {
+        const row = table.insertRow();
+        const label = document.createElement('label');
+        label.htmlFor = `reference-${r}`;
+        label.textContent = `Field ${r}`;
+        labels.push(label);
+        row.insertCell().appendChild(label);
+        const input = document.createElement('input');
+        input.id = `reference-${r}`;
+        row.insertCell().appendChild(input);
+        for (let c = 0; c < cells!; c++) row.insertCell().textContent = `value ${r}.${c}`;
+      }
+      let height = 0;
+      table.addEventListener('input', (e) => {
+        // текст постоянной длины: иначе подписи растут и работа на нажатие дрейфует внутри серии
+        const { value } = e.target as HTMLInputElement;
+        const text = `${value.slice(-5)} ${value.length}`;
+        for (let i = 0; i < 12; i++) labels[i * 4]!.textContent = text;
+        height = table.getBoundingClientRect().height;
+        table.dataset.height = String(height);
+      });
+      document.body.replaceChildren(table);
+    },
+    [REFERENCE_ROWS, REFERENCE_CELLS],
+  );
+  await page.locator('input').first().click();
+  await page.keyboard.press('End');
+  for (let i = 0; i < REFERENCE_WARM; i++) await page.keyboard.type('w');
+  await settle(page);
+  const busy: number[] = [];
+  for (let i = 0; i < REFERENCE_PRESSES; i++) {
+    await settle(page);
+    const b0 = await busyMs(cdp);
+    await page.keyboard.type('w');
+    await settle(page);
+    busy.push((await busyMs(cdp)) - b0);
+  }
+  return busy;
+}
+
+/**
+ * Справочная строка `NFR reference …` (SSD-966): части эталона `speedProbe` (медиана пяти после прогрева) и нажатия
+ * эталона «ввод», всё без замедления (только имитация `PERF_SIM_SLOWDOWN`, как при калибровке). Ни на замедление,
+ * ни на вердикты не влияет.
+ */
+async function printReference(page: Page, cdp: CDPSession, label: string): Promise<void> {
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: simSlowdown() });
+  await page.evaluate(speedProbeParts);
+  const parts: { js: number; dom: number }[] = [];
+  for (let i = 0; i < 5; i++) parts.push(await page.evaluate(speedProbeParts));
+  const runs = await typingReference(page, cdp);
+  const ms = (x: number): number => Math.round(x * 10) / 10;
+  console.log(
+    `NFR reference label=${label} js=${ms(median(parts.map((p) => p.js)))} dom=${ms(median(parts.map((p) => p.dom)))} typing=${ms(median(runs))} typing-runs=${JSON.stringify(runs.map(ms))}`,
+  );
+}
+
 /**
  * Повторная калибровка на ЧИСТОЙ странице того же браузерного контекста (SSD-620): проба на странице с открытым
  * тяжёлым видом медленнее (114–129 мс против 87–91, SSD-619) и занижает замедление. Новая страница `about:blank`,
  * своя CDP-сессия, `calibrate` на ней, затем выбранное замедление выставляется основной странице (`cdp`);
  * чистая страница закрывается. Возвращает `Machine` с `applied`, уже применённым к `cdp`.
+ * В проекте `nfr-prod` на той же чистой странице после калибровки печатается справочная строка (`printReference`).
  */
 export async function calibrateClean(
   page: Page,
@@ -100,6 +179,9 @@ export async function calibrateClean(
     await clean.goto('about:blank');
     const cleanCdp = await clean.context().newCDPSession(clean);
     const machine = await calibrate(clean, cleanCdp, options);
+    // до замедления основной страницы: у страниц одного браузера может быть общий процесс отрисовки
+    if (test.info().project.name === 'nfr-prod')
+      await printReference(clean, cleanCdp, options.label ?? 'NFR');
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: machine.applied });
     // отдельная строка: по журналу видно, что калибровка шла на чистой странице (SSD-609, находка SSD-629)
     console.log(
