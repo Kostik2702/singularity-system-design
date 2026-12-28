@@ -298,45 +298,86 @@ test.describe('the place of the bars', () => {
       top: el.scrollTop,
       scroll: el.scrollHeight,
       client: el.clientHeight,
-      height: el.getBoundingClientRect().height,
     }));
     console.log('MEASURE-TWO', JSON.stringify(measure));
     expect(measure.scroll).toBe(measure.client);
     expect(measure.top).toBe(0);
-    const before = await page.screenshot();
+    // The look is told by the geometry and by what lies on top, not by the pixels: with subpixel antialiasing the
+    // same text is painted differently in a box that scrolls and in one that does not (SSD-957).
+    const view = await area(page).evaluate((el) => ({
+      overflow: getComputedStyle(el).overflowY,
+      scrollbar: (el as HTMLElement).offsetWidth - el.clientWidth,
+      bottom: el.getBoundingClientRect().bottom,
+      lastBar: [...el.querySelectorAll('[role=status]')].at(-1)!.getBoundingClientRect().bottom,
+    }));
+    // a headless browser hides the scroll bars: `scroll` shows only in the style
+    expect(view.overflow).not.toBe('scroll');
+    expect(view.scrollbar).toBe(0);
+    expect(view.lastBar).toBeCloseTo(view.bottom, 1);
+    expect((await tid(page, 'canvas').boundingBox())!.y).toBeCloseTo(view.bottom, 1);
+
+    // on top of every text and button of the two bars there is the bar itself
+    const hits = await area(page).evaluate((el) => {
+      // an overlay that lets the clicks through still hides the bar
+      const style = document.createElement('style');
+      style.textContent = '*, *::before, *::after { pointer-events: auto !important }';
+      document.head.append(style);
+      const targets: [Element, DOMRect][] = [];
+      let [texts, buttons] = [0, 0];
+      for (const bar of el.querySelectorAll('[role=status]')) {
+        const walker = document.createTreeWalker(bar, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          for (const rect of range.getClientRects()) {
+            targets.push([node.parentElement!, rect]);
+            texts += 1;
+          }
+        }
+        for (const button of bar.querySelectorAll('button')) {
+          targets.push([button, button.getBoundingClientRect()]);
+          buttons += 1;
+        }
+      }
+      const covered: string[] = [];
+      for (const [own, { left, top, width, height }] of targets)
+        for (const across of [0.02, 0.25, 0.5, 0.75, 0.98])
+          for (const down of [0.2, 0.5, 0.8]) {
+            const [x, y] = [left + width * across, top + height * down];
+            if (!own.contains(document.elementFromPoint(x, y)))
+              covered.push(`${Math.round(x)},${Math.round(y)}`);
+          }
+      style.remove();
+      return { texts, buttons, covered };
+    });
+    expect(hits.texts).toBeGreaterThanOrEqual(2);
+    expect(hits.buttons).toBe(2);
+    expect(hits.covered).toEqual([]);
+
+    // every element and line of text stays where it was when the box no longer cuts anything
+    const geometry = () =>
+      page.evaluate(() => {
+        const main = document.querySelector('main')!;
+        const box = ({ x, y, width, height }: DOMRect) => [x, y, width, height];
+        const lines: number[][] = [];
+        const walker = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          lines.push(...[...range.getClientRects()].map(box));
+        }
+        return {
+          bars: main.querySelectorAll('[data-testid=warning-bars] [role=status]').length,
+          elements: [...main.querySelectorAll('*')].map((e) => box(e.getBoundingClientRect())),
+          lines,
+        };
+      });
+    const before = await geometry();
+    expect(before.bars).toBe(2);
     await area(page).hover();
     await page.mouse.wheel(0, 500);
     expect(await area(page).evaluate((el) => el.scrollTop)).toBe(0);
     await area(page).evaluate((el) => (el.style.overflow = 'visible'));
-    expect(await area(page).evaluate((el) => el.getBoundingClientRect().height)).toBe(
-      measure.height,
-    );
-    const after = await page.screenshot();
-    const diff = await page.evaluate(
-      async ([a, b]) => {
-        const pixels = async (data: string) => {
-          const image = new Image();
-          image.src = `data:image/png;base64,${data}`;
-          await image.decode();
-          const canvas = document.createElement('canvas');
-          [canvas.width, canvas.height] = [image.width, image.height];
-          const context = canvas.getContext('2d')!;
-          context.drawImage(image, 0, 0);
-          return context.getImageData(0, 0, image.width, image.height).data;
-        };
-        const [x, y] = [await pixels(a!), await pixels(b!)];
-        let [count, worst] = [0, 0];
-        for (let i = 0; i < x.length; i += 4) {
-          const by = Math.max(...[0, 1, 2].map((c) => Math.abs(x[i + c]! - y[i + c]!)));
-          if (by > 0) count += 1;
-          worst = Math.max(worst, by);
-        }
-        return { count, worst };
-      },
-      [before.toString('base64'), after.toString('base64')],
-    );
-    console.log('MEASURE-DIFF', JSON.stringify(diff));
-    expect(diff.worst).toBeLessThanOrEqual(10);
-    expect(diff.count).toBeLessThanOrEqual(100);
+    expect(await geometry()).toEqual(before);
   });
 });
