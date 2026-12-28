@@ -18,7 +18,7 @@ import {
   type ProjectResult,
 } from '../../../storage/projects';
 import type { UnsavedWork } from '../../app-context';
-import { ProjectOpError, type Notice } from './errors';
+import { ProjectOpError, type Notice, type OpeningRemoval } from './errors';
 import { createProjectWriteQueue } from './project-write-queue';
 import { createLazySessionContracts } from './lazy-session-contracts';
 import type { SessionContracts } from './session-contracts';
@@ -32,6 +32,8 @@ export interface Session {
   persistence: Persistence;
   /** The contracts of this schema: nothing of them is read or written until `enter` (NFR-23). */
   contracts: SessionContracts;
+  /** How much the opening of the file left out; absent for a schema that was just created. */
+  opened?: Readonly<Record<OpeningRemoval, number>>;
   /**
    * Hands over the reversal that waits for the contracts: a way out and the close of the window wait for it
    * (SSD-822). Absent in a session put together by hand.
@@ -690,7 +692,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
     return store;
   };
 
-  const makeSession = (schema: SchemaFile): Session => {
+  const makeSession = (schema: SchemaFile, opened?: Session['opened']): Session => {
     const store = freezable(createEditorStore(schema));
     keyCounter += 1;
     const key = keyCounter;
@@ -730,7 +732,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
       }
     });
     const { contracts } = parts;
-    return { key, schemaId: schema.id, store, persistence, contracts, trackReversal };
+    return { key, schemaId: schema.id, store, persistence, contracts, trackReversal, opened };
   };
 
   /**
@@ -783,8 +785,8 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
     // An old file edited by hand may hold an edge at a note. The cleaned schema is the opened state, not
     // an edit: no history entry, no dirty flag; the file is rewritten by the next ordinary save.
     const { schema, removed } = dropNoteEdges(result.value);
-    install(makeSession(schema));
-    if (removed > 0) setState({ notice: { kind: 'noteEdgesDropped', count: removed } });
+    const orphanLayout = result.orphanLayout ?? 0;
+    install(makeSession(schema, { noteEdgesDropped: removed, orphanLayout }));
     return true;
   };
 

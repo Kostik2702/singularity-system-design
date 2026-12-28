@@ -59,11 +59,14 @@ export interface Seen {
 type Controller = ReturnType<typeof createProjectSession>;
 
 const noticeOf = (session: Controller): string | null => {
-  const { notice } = session.getSnapshot();
-  if (notice === null) return null;
-  if (notice.kind === 'load') return `load ${notice.name}`;
-  if (notice.kind === 'noteEdgesDropped') return `dropped ${notice.count}`;
-  return notice.kind;
+  const { notice, session: open } = session.getSnapshot();
+  // the edges at a note are told by a bar of their own, kept with the opened schema (SSD-186)
+  const count = open?.opened?.noteEdgesDropped ?? 0;
+  const told = [
+    count > 0 ? `dropped ${count}` : null,
+    notice === null ? null : notice.kind === 'load' ? `load ${notice.name}` : notice.kind,
+  ].filter((one) => one !== null);
+  return told.length === 0 ? null : told.join(' + ');
 };
 
 export interface WorldOptions {

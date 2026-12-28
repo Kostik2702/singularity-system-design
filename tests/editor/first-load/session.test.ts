@@ -443,7 +443,8 @@ it('S-17 Y failed, and X that opened then has lost edges at a note (G-15)', asyn
   await t.choose(Y.id);
   expect(t.now()).toEqual({ open: null, loading: true, notice: 'load Y' });
   await t.xEnds();
-  expect(t.now()).toEqual({ open: X.id, loading: false, notice: 'dropped 2' });
+  // both are told: the bar of the opening does not replace the refusal (SSD-186)
+  expect(t.now()).toEqual({ open: X.id, loading: false, notice: 'dropped 2 + load Y' });
 });
 
 describe('S-18 leaving does not wait for the read of X', () => {

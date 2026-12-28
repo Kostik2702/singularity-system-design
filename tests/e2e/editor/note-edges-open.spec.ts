@@ -95,6 +95,9 @@ async function reopen(page: Page): Promise<void> {
   await expect(nodes(page)).toHaveCount(4);
 }
 
+/** The bar of the dropped edges: yellow, in the area of the bars (SSD-186). */
+const noteBar = (page: Page) => tid(page, 'warning-bars').getByRole('status');
+
 test.describe('SSD-266: opening a schema with edges at a note', () => {
   test.use({ locale: 'en-US' });
 
@@ -110,7 +113,7 @@ test.describe('SSD-266: opening a schema with edges at a note', () => {
     await selectNode(page, nodeByName(page, 'Alpha'));
     await expect(tid(page, 'inspector-edge-row')).toHaveCount(1);
     await blank(page);
-    const message = page.getByRole('alert');
+    const message = noteBar(page);
     await expect(message).toHaveCount(1);
     await expect(message).toBeVisible();
     await expect(message).toContainText('Opening the diagram removed 4 edges attached to notes');
@@ -121,7 +124,7 @@ test.describe('SSD-266: opening a schema with edges at a note', () => {
     // a second opening of the untouched file: the same message, and still no write
     await reopen(page);
     await expect(edges(page)).toHaveCount(1);
-    await expect(page.getByRole('alert')).toContainText('removed 4 edges');
+    await expect(noteBar(page)).toContainText('removed 4 edges');
     await expectState(page, 'saved');
     expect(await storedData(page)).toBe(written);
 
@@ -138,6 +141,7 @@ test.describe('SSD-266: opening a schema with edges at a note', () => {
     // and the next opening has nothing to tell
     await reopen(page);
     await expect(edges(page)).toHaveCount(1);
+    await expect(noteBar(page)).toHaveCount(0);
     await expect(page.getByRole('alert')).toHaveCount(0);
   });
 
@@ -152,6 +156,7 @@ test.describe('SSD-266: opening a schema with edges at a note', () => {
       ]),
     );
     await expect(edges(page)).toHaveCount(2);
+    await expect(noteBar(page)).toHaveCount(0);
     await expect(page.getByRole('alert')).toHaveCount(0);
     await expectState(page, 'saved');
     expect(await storedData(page)).toBe(written);
@@ -165,7 +170,7 @@ test.describe('SSD-266: the message in Russian', () => {
     // the language follows the browser locale; the sheet is prepared by the same steps as in English
     const written = await openWithFile(page, sheet(WITH_NOTE_EDGES));
     await expect(edges(page)).toHaveCount(1);
-    await expect(page.getByRole('alert')).toContainText('убраны 4 связи');
+    await expect(noteBar(page)).toContainText('убраны 4 связи');
     expect(await storedData(page)).toBe(written);
   });
 });

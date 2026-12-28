@@ -1,0 +1,342 @@
+import { expect, test, type Page } from '@playwright/test';
+import {
+  SNAPSHOT_KEY,
+  connect,
+  dropNode,
+  nodeByName,
+  nodes,
+  openEmptySheet,
+  replaceEmptySheet,
+  tid,
+} from '../editor/support';
+import { chooseTheme, closeSettings, openSettings, themeAttr } from '../projects/support';
+import { PERSIST_URL, expectState, failNextWrite, recordDialogs, setAutosave } from './support';
+
+// SSD-186: the bar of the removed `layout` entries in a real browser: languages, themes, its place among the other
+// yellow bars and in a 960x600 window. Expectations come from the scenarios of the ticket.
+
+test.beforeEach(({ page }) => {
+  recordDialogs(page);
+});
+
+interface Extra {
+  orphans: number;
+  noteEdges?: number;
+  beyond?: boolean;
+}
+
+function sheet({ orphans, noteEdges = 0, beyond }: Extra): string {
+  const list = (n: number) => Array.from({ length: n }, (_, i) => i);
+  const edges = [
+    { id: 'e_1', type: 'http', from: { node: 'n_1' }, to: { node: 'n_2' } },
+    ...list(noteEdges).map((i) => ({
+      id: `e_n${i}`,
+      type: 'http',
+      from: { node: 'n_1' },
+      to: { node: 'n_note' },
+    })),
+  ];
+  return JSON.stringify({
+    formatVersion: 1,
+    kind: 'architecture',
+    nodes: [
+      { id: 'n_1', type: 'client', name: 'Alpha' },
+      { id: 'n_2', type: 'service', name: 'Beta' },
+      { id: 'n_note', type: 'note', name: 'Memo' },
+    ],
+    edges,
+    layout: {
+      nodes: {
+        n_1: { x: 40, y: 80 },
+        n_2: { x: beyond ? 9000 : 360, y: 80 },
+        n_note: { x: 40, y: 240 },
+        ...Object.fromEntries(list(orphans).map((i) => [`gone${i}`, { x: 1, y: 1 }])),
+      },
+      edges: Object.fromEntries(edges.map((e) => [e.id, { waypoints: [] }])),
+    },
+  });
+}
+
+type Snap = { nodes: { path: string; kind: string; data?: string }[] };
+
+/** The file of the schema in the stored snapshot is replaced; its id and name stay. */
+const rewrite = (page: Page, text: string) =>
+  page.evaluate(
+    ([key, body]) => {
+      const snap = JSON.parse(sessionStorage.getItem(key!)!) as Snap;
+      const file = snap.nodes.find((n) => /\/schemas\/[^/]+\.json$/.test(n.path))!;
+      const old = JSON.parse(atob(file.data!)) as { id: string; name: string };
+      file.data = btoa(JSON.stringify({ ...JSON.parse(body!), id: old.id, name: old.name }));
+      sessionStorage.setItem(key!, JSON.stringify(snap));
+    },
+    [SNAPSHOT_KEY, text] as const,
+  );
+
+async function enter(page: Page): Promise<void> {
+  await page.reload();
+  await tid(page, 'project-row').filter({ hasText: 'Chat' }).click();
+  await expect(nodes(page)).toHaveCount(3);
+}
+
+async function prepare(page: Page, extra: Extra): Promise<void> {
+  await openEmptySheet(page, 'Chat', PERSIST_URL);
+  await setAutosave(page, false);
+  await expectState(page, 'saved');
+  await replaceEmptySheet(page, sheet(extra));
+}
+
+const area = (page: Page) => tid(page, 'warning-bars');
+const yellow = (page: Page) => area(page).getByRole('status');
+
+const WORDS = {
+  ru: ['убрана 1 запись ', 'убраны 2 записи ', 'убрано 5 записей ', 'убрана 21 запись '],
+  uk: ['прибрано 1 запис ', 'прибрано 2 записи ', 'прибрано 5 записів ', 'прибрано 21 запис '],
+  en: [
+    'removed 1 saved position ',
+    'removed 2 saved positions ',
+    'removed 5 saved positions ',
+    'removed 21 saved positions ',
+  ],
+};
+const CLOSE = { ru: 'Закрыть', uk: 'Закрити', en: 'Dismiss' };
+
+for (const [lang, locale] of [
+  ['ru', 'ru-RU'],
+  ['uk', 'uk-UA'],
+  ['en', 'en-US'],
+] as const) {
+  for (const colorScheme of ['light', 'dark'] as const) {
+    test.describe(`${lang} ${colorScheme}`, () => {
+      test.use({ locale, colorScheme });
+
+      test('one yellow bar with 1, 2, 5 and 21', async ({ page }, info) => {
+        // the storage helpers of the sheet are in English; the language of the app follows the locale
+        await prepare(page, { orphans: 1 });
+        await enter(page);
+        // the theme of the app is a setting of its own, `colorScheme` does not choose it
+        await openSettings(page, lang);
+        await chooseTheme(page, lang, colorScheme);
+        await closeSettings(page);
+        for (const [at, count] of [1, 2, 5, 21].entries()) {
+          await rewrite(page, sheet({ orphans: count }));
+          await enter(page);
+          expect(await themeAttr(page)).toBe(colorScheme);
+          await expect(yellow(page)).toHaveCount(1);
+          await expect(yellow(page)).toContainText(WORDS[lang][at]!);
+          await expect(yellow(page)).toHaveClass(/border-warning/);
+          await expect(yellow(page).locator('svg')).toHaveCount(2);
+        }
+        await page.screenshot({ path: info.outputPath(`bar-${lang}-${colorScheme}.png`) });
+        await yellow(page).getByRole('button', { name: CLOSE[lang] }).click();
+        await expect(yellow(page)).toHaveCount(0);
+      });
+    });
+  }
+}
+
+test.describe('the place of the bars', () => {
+  test.use({ locale: 'en-US', colorScheme: 'light' });
+
+  test('S-2 a repeated edge is told beside the bar', async ({ page }) => {
+    await prepare(page, { orphans: 2 });
+    await enter(page);
+    await connect(page, nodeByName(page, 'Alpha'), 'right', nodeByName(page, 'Beta'), 'left');
+    await connect(page, nodeByName(page, 'Alpha'), 'right', nodeByName(page, 'Beta'), 'left');
+    await expect(page.getByRole('alert')).toHaveCount(1);
+    await expect(yellow(page)).toContainText('removed 2 saved positions');
+  });
+
+  test('all the bars at once: the order, each cross for its own, 960x600', async ({
+    page,
+  }, info) => {
+    test.slow();
+    // the handle of the page cannot erase a file: the maps of the storage are caught (as in schema-gone.spec.ts)
+    await page.addInitScript(() => {
+      const w = window as unknown as { maps: Set<Map<unknown, unknown>> };
+      w.maps = new Set();
+      const set = Map.prototype.set;
+      Map.prototype.set = function (key: unknown, value: unknown) {
+        if (typeof key === 'string' && key.startsWith('/projects')) w.maps.add(this);
+        return set.call(this, key, value);
+      };
+    });
+    await prepare(page, { orphans: 3, noteEdges: 2, beyond: true });
+    // a second entry of the same file (SSD-796) and a second schema, to be renamed
+    await page.evaluate((key) => {
+      const snap = JSON.parse(sessionStorage.getItem(key)!) as Snap;
+      const manifest = snap.nodes.find((n) => n.path.endsWith('/project.json'))!;
+      const schema = snap.nodes.find((n) => /\/schemas\/[^/]+\.json$/.test(n.path))!;
+      const raw = JSON.parse(atob(manifest.data!)) as {
+        schemas: { id: string; name: string; file: string }[];
+      };
+      raw.schemas.push({ id: 'sch_dup', name: 'Payment', file: raw.schemas[0]!.file });
+      raw.schemas.push({ id: 'sch_z', name: 'Delivery', file: 'schemas/z.json' });
+      manifest.data = btoa(JSON.stringify(raw));
+      snap.nodes.push({
+        ...schema,
+        path: schema.path.replace(/[^/]+$/, 'z.json'),
+        data: btoa(
+          JSON.stringify({
+            ...JSON.parse(atob(schema.data!)),
+            id: 'sch_z',
+            name: 'Delivery',
+          }),
+        ),
+      });
+      sessionStorage.setItem(key, JSON.stringify(snap));
+    }, SNAPSHOT_KEY);
+    await page.setViewportSize({ width: 960, height: 600 });
+    await enter(page);
+    await expect(yellow(page)).toHaveCount(4);
+    // there from the start: the area is not scrolled
+    expect(await area(page).evaluate((el) => el.scrollTop)).toBe(0);
+
+    // the edits are made in a wide window, where the properties panel has room
+    await page.setViewportSize({ width: 1280, height: 800 });
+    // the refusal of a creation first, while nothing is unsaved: afterwards a question would come
+    await failNextWrite(page);
+    await tid(page, 'create-schema').click();
+    await page.getByRole('textbox', { name: 'Diagram name' }).fill('Refused');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('alert')).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await failNextWrite(page);
+    await dropNode(page, 'service', 200, 300);
+    await page.keyboard.press('ControlOrMeta+s');
+    await expectState(page, 'error');
+    await expect(page.getByRole('alert')).toHaveCount(2);
+    await expect(yellow(page)).toHaveCount(4);
+
+    await page.evaluate(async (key) => {
+      const snap = JSON.parse(sessionStorage.getItem(key)!) as Snap;
+      const manifest = snap.nodes.find((n) => n.path.endsWith('/project.json'))!;
+      const raw = JSON.parse(atob(manifest.data!)) as { schemas: { id: string; name: string }[] };
+      raw.schemas = raw.schemas.filter((s) => s.name === 'Delivery');
+      await window.__SSD_TEST__!.putFile(manifest.path, JSON.stringify(raw));
+      const { maps } = window as unknown as { maps: Set<Map<unknown, unknown>> };
+      for (const map of maps)
+        for (const key of [...map.keys()])
+          if (String(key).includes('/schemas/') && !String(key).endsWith('z.json')) map.delete(key);
+    }, SNAPSHOT_KEY);
+    const row = tid(page, 'schema-item').filter({ hasText: 'Delivery' });
+    await row.hover();
+    await row.getByRole('button', { name: 'Rename' }).click();
+    await page.getByRole('textbox', { name: 'Diagram name' }).fill('Delivery 2');
+    await page.keyboard.press('Enter');
+    await expect(yellow(page)).toHaveCount(5);
+    await page.setViewportSize({ width: 960, height: 600 });
+
+    const ORDER = [
+      /pointed to the file/,
+      /removed 2 edges attached/,
+      /removed 3 saved positions/,
+      /beyond|limit|outside/i,
+    ];
+    const all = await yellow(page).allTextContents();
+    ORDER.forEach((text, at) => expect(all[at]).toMatch(text));
+    const bottom = (await area(page).boundingBox())!;
+    for (const red of await page.getByRole('alert').all())
+      expect((await red.boundingBox())!.y).toBeGreaterThanOrEqual(bottom.y + bottom.height - 1);
+    expect(bottom.height).toBeLessThanOrEqual(191);
+    expect(await page.evaluate(() => [scrollX, scrollY])).toEqual([0, 0]);
+    info.annotations.push({
+      type: 'measure',
+      description: JSON.stringify({
+        all,
+        area: bottom,
+        canvas: await tid(page, 'canvas').boundingBox(),
+      }),
+    });
+    console.log('MEASURE-ALL', info.annotations.at(-1)!.description);
+    await page.screenshot({ path: info.outputPath('all-bars.png') });
+
+    // the two bars of the opening, one by one: the others stay
+    let left = all;
+    for (const own of [ORDER[2]!, ORDER[1]!, ORDER[0]!]) {
+      await yellow(page).filter({ hasText: own }).getByRole('button', { name: 'Dismiss' }).click();
+      left = left.filter((t) => !own.test(t));
+      expect(await yellow(page).allTextContents()).toEqual(left);
+      // the save error stays; the refusal of the creation went with the renaming, as any notice does
+      await expect(page.getByRole('alert')).toHaveCount(1);
+    }
+  });
+
+  test('a bar of a shared file and the two of the opening at 960x600', async ({ page }, info) => {
+    await prepare(page, { orphans: 3, noteEdges: 2 });
+    await page.evaluate((key) => {
+      const snap = JSON.parse(sessionStorage.getItem(key)!) as Snap;
+      const manifest = snap.nodes.find((n) => n.path.endsWith('/project.json'))!;
+      const raw = JSON.parse(atob(manifest.data!)) as {
+        schemas: { id: string; name: string; file: string }[];
+      };
+      raw.schemas.push({ id: 'sch_dup', name: 'Payment', file: raw.schemas[0]!.file });
+      manifest.data = btoa(JSON.stringify(raw));
+      sessionStorage.setItem(key, JSON.stringify(snap));
+    }, SNAPSHOT_KEY);
+    await page.setViewportSize({ width: 960, height: 600 });
+    await enter(page);
+    await expect(yellow(page)).toHaveCount(3);
+    const measure = await area(page).evaluate((el) => ({
+      top: el.scrollTop,
+      scroll: el.scrollHeight,
+      client: el.clientHeight,
+      bars: [...el.querySelectorAll('[role=status]')].map((b) => b.getBoundingClientRect().height),
+    }));
+    console.log('MEASURE-THREE', JSON.stringify(measure));
+    await page.screenshot({ path: info.outputPath('three-bars.png') });
+    expect(measure.top).toBe(0);
+  });
+
+  test('the two bars of the opening alone at 960x600 fit: no scroll, the sheet right under them', async ({
+    page,
+  }) => {
+    await prepare(page, { orphans: 3, noteEdges: 2 });
+    await page.setViewportSize({ width: 960, height: 600 });
+    await enter(page);
+    await expect(yellow(page)).toHaveCount(2);
+    const measure = await area(page).evaluate((el) => ({
+      top: el.scrollTop,
+      scroll: el.scrollHeight,
+      client: el.clientHeight,
+      height: el.getBoundingClientRect().height,
+    }));
+    console.log('MEASURE-TWO', JSON.stringify(measure));
+    expect(measure.scroll).toBe(measure.client);
+    expect(measure.top).toBe(0);
+    const before = await page.screenshot();
+    await area(page).hover();
+    await page.mouse.wheel(0, 500);
+    expect(await area(page).evaluate((el) => el.scrollTop)).toBe(0);
+    await area(page).evaluate((el) => (el.style.overflow = 'visible'));
+    expect(await area(page).evaluate((el) => el.getBoundingClientRect().height)).toBe(
+      measure.height,
+    );
+    const after = await page.screenshot();
+    const diff = await page.evaluate(
+      async ([a, b]) => {
+        const pixels = async (data: string) => {
+          const image = new Image();
+          image.src = `data:image/png;base64,${data}`;
+          await image.decode();
+          const canvas = document.createElement('canvas');
+          [canvas.width, canvas.height] = [image.width, image.height];
+          const context = canvas.getContext('2d')!;
+          context.drawImage(image, 0, 0);
+          return context.getImageData(0, 0, image.width, image.height).data;
+        };
+        const [x, y] = [await pixels(a!), await pixels(b!)];
+        let [count, worst] = [0, 0];
+        for (let i = 0; i < x.length; i += 4) {
+          const by = Math.max(...[0, 1, 2].map((c) => Math.abs(x[i + c]! - y[i + c]!)));
+          if (by > 0) count += 1;
+          worst = Math.max(worst, by);
+        }
+        return { count, worst };
+      },
+      [before.toString('base64'), after.toString('base64')],
+    );
+    console.log('MEASURE-DIFF', JSON.stringify(diff));
+    expect(diff.worst).toBeLessThanOrEqual(10);
+    expect(diff.count).toBeLessThanOrEqual(100);
+  });
+});

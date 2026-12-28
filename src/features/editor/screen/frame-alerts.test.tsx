@@ -380,3 +380,63 @@ describe('the area of the yellow bars (SSD-914)', () => {
     expect(area().scrollTop).toBe(300);
   });
 });
+
+describe('the bars of what opening a schema took out of it (SSD-186)', () => {
+  const newStore = () => createEditorStore(blankSchema({ id: 's', name: 'S' }));
+  const both = { noteEdgesDropped: 2, orphanLayout: 3 };
+  // yellow as the other bars of the project; the notice of the screen is an `alert`
+  const texts = () => screen.queryAllByRole('status').map((bar) => bar.textContent);
+  const notes = expect.stringContaining('removed 2 edges') as unknown;
+  const records = expect.stringContaining('removed 3 saved positions') as unknown;
+  const close = (at: number) =>
+    fireEvent.click(screen.getAllByRole('button', { name: 'Dismiss' })[at]!);
+
+  it('two yellow bars, the edges above the positions, in the area and with long words wrapped', () => {
+    render(<ProjectBars store={newStore()} opened={both} />);
+    expect(texts()).toEqual([notes, records]);
+    for (const bar of screen.getAllByRole('status')) {
+      expect(screen.getByTestId('warning-bars').contains(bar)).toBe(true);
+      expect(bar.className).toContain('border-warning');
+      expect(bar.className).toContain('[overflow-wrap:anywhere]');
+      expect(bar.querySelectorAll('svg')).toHaveLength(2); // the icon of the tone and the cross
+    }
+  });
+
+  it('each cross closes its own bar, for this store only', () => {
+    const store = newStore();
+    const view = render(<ProjectBars store={store} opened={both} />);
+    close(0);
+    expect(texts()).toEqual([records]);
+    view.unmount();
+    const again = render(<ProjectBars store={store} opened={both} />);
+    expect(texts()).toEqual([records]);
+    close(0);
+    expect(texts()).toEqual([]);
+    again.rerender(<ProjectBars store={newStore()} opened={both} />);
+    expect(texts()).toEqual([notes, records]);
+  });
+
+  it('no bar for a zero, nor for a schema that was not read from a file', () => {
+    const view = render(
+      <ProjectBars store={newStore()} opened={{ noteEdgesDropped: 0, orphanLayout: 3 }} />,
+    );
+    expect(texts()).toEqual([records]);
+    view.rerender(<ProjectBars store={newStore()} />);
+    expect(texts()).toEqual([]);
+  });
+
+  it('a notice of the screen stands beside them, and `FrameAlerts` takes them from the session', () => {
+    const session = {
+      store: newStore(),
+      opened: both,
+      persistence: { status: 'saved', lastError: null, subscribe: () => () => {} },
+    } as unknown as Session;
+    const model = { notice: { kind: 'settings' }, report: vi.fn() } as unknown as EditorSession;
+    render(<FrameAlerts model={model} session={session} />);
+    expect(texts()).toEqual([notes, records]);
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    close(2);
+    expect(model.report).toHaveBeenCalledWith(null);
+    expect(texts()).toEqual([notes, records]);
+  });
+});

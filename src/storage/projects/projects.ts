@@ -29,7 +29,14 @@ import type { Moved } from './manifest';
 import { cleanName, lowerNames, slugify, uniqueName } from './naming';
 import { attempt, fail, fromFormat, invalidName, ok, readParsed } from './result';
 import { SCHEMAS_DIR, isSchemaPath, locate } from './schema-path';
-import type { ClockOptions, Project, ProjectListing, OpenResult, ProjectResult } from './types';
+import type {
+  ClockOptions,
+  Project,
+  ProjectListing,
+  OpenResult,
+  ProjectResult,
+  ReadResult,
+} from './types';
 import { enqueueWrite, writesInProgress } from './write-queue';
 
 const SCHEMA_EXTENSION = '.json';
@@ -185,7 +192,7 @@ export async function loadSchema(
   adapter: StorageAdapter,
   project: Project,
   schemaId: string,
-): Promise<ProjectResult<SchemaFile>> {
+): Promise<ReadResult<SchemaFile>> {
   // taken before the first await: a write queued after this call is not this read's business
   const pending = writesInProgress(adapter, project.dir);
   const located = locate(adapter, project, schemaId);

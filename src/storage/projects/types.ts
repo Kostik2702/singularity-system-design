@@ -132,6 +132,12 @@ export interface WriteSigns {
 export type ProjectResult<T> =
   ({ ok: true; value: T } & WriteSigns) | { ok: false; error: ProjectError };
 
+/**
+ * A file as it was read; `orphanLayout`: how many entries of `layout` without a node or an edge were left out of the
+ * schema, absent when none (SSD-186).
+ */
+export type ReadResult<T> = ProjectResult<T> & { orphanLayout?: number };
+
 /** A schema file that several entries of `project.json` named: which schema stayed, which were left out (SSD-796). */
 export interface SharedFile {
   /** As `project.json` writes it. */

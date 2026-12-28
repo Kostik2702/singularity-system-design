@@ -18,7 +18,12 @@ import { Notice } from '../../../ui/components/notice';
 import { errorReason } from '../../app-context';
 import { screenOf } from '../left-panel';
 import { AlertBar } from './alert-bar';
-import { noticeText, saveErrorText, type Notice as ScreenNotice } from './errors';
+import {
+  noticeText,
+  saveErrorText,
+  type OpeningRemoval,
+  type Notice as ScreenNotice,
+} from './errors';
 import type { EditorSession, Session } from './use-editor-session';
 
 /**
@@ -160,23 +165,58 @@ function SharedFileBars() {
 }
 
 /** A store lives from one opening of a schema to the next: a bar closed for it stays closed that long (SSD-910). */
+function StoreBar({
+  store,
+  closed,
+  children,
+}: {
+  store: EditorStore;
+  closed: WeakSet<EditorStore>;
+  children: ReactNode;
+}) {
+  const [, redraw] = useReducer((times: number) => times + 1, 0);
+  if (closed.has(store)) return null;
+  return (
+    <WarningBar
+      onDismiss={() => {
+        closed.add(store);
+        redraw();
+      }}
+    >
+      {children}
+    </WarningBar>
+  );
+}
+
+/** What the opening of a schema left out, top to bottom: the loss of content above that of places (SSD-186). */
+const openingBars: readonly { kind: OpeningRemoval; closed: WeakSet<EditorStore> }[] = [
+  { kind: 'noteEdgesDropped', closed: new WeakSet() },
+  { kind: 'orphanLayout', closed: new WeakSet() },
+];
+
+function OpeningBars({ store, opened }: { store: EditorStore; opened: Session['opened'] }) {
+  const { t } = useTranslation();
+  return openingBars.map(({ kind, closed }) => {
+    const count = opened?.[kind] ?? 0;
+    return count > 0 ? (
+      <StoreBar key={kind} store={store} closed={closed}>
+        {noticeText(t, { kind, count })}
+      </StoreBar>
+    ) : null;
+  });
+}
+
 const closedLimitBars = new WeakSet<EditorStore>();
 
 function SheetLimitBar({ store }: { store: EditorStore }) {
   const { t } = useTranslation();
   // the number, not the layout: drawn again only when the number changes
   const count = useBeyondLimit(store);
-  const [, redraw] = useReducer((times: number) => times + 1, 0);
-  if (count === 0 || closedLimitBars.has(store)) return null;
+  if (count === 0) return null;
   return (
-    <WarningBar
-      onDismiss={() => {
-        closedLimitBars.add(store);
-        redraw();
-      }}
-    >
+    <StoreBar store={store} closed={closedLimitBars}>
       {t('editor.screen.alerts.beyondLimit', { count })}
-    </WarningBar>
+    </StoreBar>
   );
 }
 
@@ -185,11 +225,20 @@ function SheetLimitBar({ store }: { store: EditorStore }) {
  * is a line here, top to bottom: shared file, links of Note, extra records, sheet limit, lost schema (SSD-835,
  * SSD-186, SSD-198); `children` stand last.
  */
-export function ProjectBars({ store, children }: { store?: EditorStore; children?: ReactNode }) {
+export function ProjectBars({
+  store,
+  opened,
+  children,
+}: {
+  store?: EditorStore;
+  opened?: Session['opened'];
+  children?: ReactNode;
+}) {
   const lost = useContext(LostSchemaBar);
   return (
     <BarArea>
       <SharedFileBars />
+      {store ? <OpeningBars store={store} opened={opened} /> : null}
       {store ? <SheetLimitBar store={store} /> : null}
       {lost}
       {children}
@@ -240,7 +289,7 @@ export function FrameAlerts({ model, session }: { model: EditorSession; session:
     notice?.kind === 'contractsAside' || notice?.kind === 'contractsStartedOver' ? notice : null;
   return (
     <>
-      <ProjectBars store={session.store}>
+      <ProjectBars store={session.store} opened={session.opened}>
         {copy ? <CopyBar notice={copy} onDismiss={() => report(null)} /> : null}
       </ProjectBars>
       {notice && !copy ? (

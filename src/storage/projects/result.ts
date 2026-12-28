@@ -1,7 +1,7 @@
 import type { StorageAdapter } from '../adapter';
 import { StorageError } from '../errors';
 import type { FormatResult } from '../serialization';
-import type { ProjectError, ProjectResult } from './types';
+import type { ProjectError, ProjectResult, ReadResult } from './types';
 
 export const ok = <T>(value: T): ProjectResult<T> => ({ ok: true, value });
 export const fail = (error: ProjectError): { ok: false; error: ProjectError } => ({
@@ -42,9 +42,11 @@ export async function readParsed<T>(
   adapter: StorageAdapter,
   path: string,
   parse: (text: string) => FormatResult<T>,
-): Promise<ProjectResult<T>> {
+): Promise<ReadResult<T>> {
   const read = await attempt(path, () => adapter.readText(path));
   if (!read.ok) return read;
   const parsed = parse(read.value);
-  return parsed.ok ? ok(parsed.data) : fail(fromFormat(parsed, path));
+  if (!parsed.ok) return fail(fromFormat(parsed, path));
+  const orphanLayout = parsed.warnings.filter((warning) => warning.code === 'orphan_layout').length;
+  return orphanLayout > 0 ? { ...ok(parsed.data), orphanLayout } : ok(parsed.data);
 }

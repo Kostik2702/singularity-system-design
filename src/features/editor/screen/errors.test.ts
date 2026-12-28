@@ -86,6 +86,23 @@ describe('the plural of the dropped edges text', () => {
   });
 });
 
+describe('the plural of the removed layout entries text (SSD-186)', () => {
+  it.each([
+    ['en', 1, 'removed 1 saved position '],
+    ['en', 2, 'removed 2 saved positions'],
+    ['en', 5, 'removed 5 saved positions'],
+    ['ru', 1, 'убрана 1 запись'],
+    ['ru', 2, 'убраны 2 записи'],
+    ['ru', 5, 'убрано 5 записей'],
+    ['uk', 1, 'прибрано 1 запис '],
+    ['uk', 2, 'прибрано 2 записи'],
+    ['uk', 5, 'прибрано 5 записів'],
+  ] as const)('%s, %i', async (lang, count, expected) => {
+    await setLanguage(lang);
+    expect(text({ kind: 'orphanLayout', count })).toContain(expected);
+  });
+});
+
 describe('the phase of the failure in a notice and in the save text', () => {
   const PATH = '/notes/p/schemas/a.json';
   const io = { code: 'io', path: PATH } as const;

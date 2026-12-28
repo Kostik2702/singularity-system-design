@@ -7,13 +7,19 @@ import { errorReason, ProjectOpError, projectErrorText } from '../../app-context
 // tests/storage imports the class from here
 export { ProjectOpError };
 
+/**
+ * What the opening of a schema took out of it. Told by bars of their own, never in `notice`, where any other action
+ * or message would replace it (SSD-186).
+ */
+export type OpeningRemoval = 'noteEdgesDropped' | 'orphanLayout';
+
 /** A message for the user above the sheet; text is made at render time so a language switch applies. */
 export type Notice =
   | { kind: 'unsaved' }
   | { kind: 'load'; name: string; error: ProjectError }
   | { kind: 'create' | 'rename' | 'delete'; error: ProjectError }
   | { kind: 'rejected'; error: ModelError }
-  | { kind: 'noteEdgesDropped'; count: number }
+  | { kind: OpeningRemoval; count: number }
   | { kind: 'duplicateEdge' | 'duplicateEdgeRetyped'; from: string; to: string; type: string }
   | { kind: 'settings' }
   /** The contracts view failed to load or to draw; the screen went back to the schema. */
@@ -54,7 +60,8 @@ export function noticeText(t: TFunction, notice: Notice): string {
     case 'reverseUnknownForm':
       return t('editor.screen.alerts.reverseUnknownForm');
     case 'noteEdgesDropped':
-      return t('editor.screen.alerts.noteEdgesDropped', { count: notice.count });
+    case 'orphanLayout':
+      return t(`editor.screen.alerts.${notice.kind}`, { count: notice.count });
     case 'duplicateEdge':
     case 'duplicateEdgeRetyped':
       return t(`editor.screen.alerts.${notice.kind}`, {

@@ -87,7 +87,10 @@ describe('opening a schema that has edges at a note', () => {
 
     const state = hook.result.current.session!.store.getState();
     expect(state.schema).toEqual(expectedClean(base));
-    expect(hook.result.current.notice).toEqual({ kind: 'noteEdgesDropped', count: 3 });
+    expect(hook.result.current.session!.opened).toEqual({
+      noteEdgesDropped: 3,
+      orphanLayout: 0,
+    });
   });
 
   it('the opened state is not an edit: not dirty, nothing to undo or redo, nothing unsaved', async () => {
@@ -157,6 +160,7 @@ describe('opening a schema without edges at a note', () => {
     }));
 
     expect(hook.result.current.notice).toBeNull();
+    expect(hook.result.current.session!.opened!.noteEdgesDropped).toBe(0);
     const state = hook.result.current.session!.store.getState();
     expect(state.schema.edges.map((e) => e.id)).toEqual(['e1', 'e2']);
     expect(state.isDirty).toBe(false);
@@ -170,6 +174,7 @@ describe('opening a schema without edges at a note', () => {
     }));
 
     expect(hook.result.current.notice).toBeNull();
+    expect(hook.result.current.session!.opened!.noteEdgesDropped).toBe(0);
     expect(hook.result.current.session!.store.getState().schema.nodes).toHaveLength(3);
   });
 });
@@ -177,18 +182,47 @@ describe('opening a schema without edges at a note', () => {
 describe('switching to another schema', () => {
   it('a message is made when the schema with edges at a note is opened by a switch, and goes when the next one opens', async () => {
     const { hook, schemaId } = await setup(withNoteEdges);
-    expect(hook.result.current.notice).toEqual({ kind: 'noteEdgesDropped', count: 3 });
+    expect(hook.result.current.session!.opened).toEqual({
+      noteEdgesDropped: 3,
+      orphanLayout: 0,
+    });
 
     await act(async () => {
       hook.result.current.create('Gamma');
     });
     await waitFor(() => expect(hook.result.current.session?.schemaId).not.toBe(schemaId));
     expect(hook.result.current.notice).toBeNull();
+    expect(hook.result.current.session!.opened).toBeUndefined();
 
     await act(async () => {
       hook.result.current.select(schemaId);
     });
     await waitFor(() => expect(hook.result.current.session?.schemaId).toBe(schemaId));
-    expect(hook.result.current.notice).toEqual({ kind: 'noteEdgesDropped', count: 3 });
+    expect(hook.result.current.session!.opened).toEqual({
+      noteEdgesDropped: 3,
+      orphanLayout: 0,
+    });
+  });
+});
+
+describe('opening a schema that has layout entries of nothing (SSD-186)', () => {
+  const withOrphans = (base: SchemaFile): SchemaFile => ({
+    ...withNoteEdges(base),
+    layout: {
+      nodes: { ...withNoteEdges(base).layout.nodes, gone: { x: 4, y: 4 } },
+      edges: { ...withNoteEdges(base).layout.edges, gone: { waypoints: [] } },
+    },
+  });
+
+  it('counts them apart from the edges at a note, whose entries are not among them', async () => {
+    const { hook, base } = await setup(withOrphans);
+
+    const { store, persistence, opened } = hook.result.current.session!;
+    expect(opened).toEqual({ noteEdgesDropped: 3, orphanLayout: 2 });
+    expect(hook.result.current.notice).toBeNull();
+    expect(store.getState().schema).toEqual(expectedClean(base));
+    expect(store.getState().isDirty).toBe(false);
+    expect(store.getState().canUndo).toBe(false);
+    expect(persistence.hasUnsavedChanges()).toBe(false);
   });
 });
