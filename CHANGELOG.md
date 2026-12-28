@@ -71,6 +71,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A project list that finishes loading no longer takes the focus from an open window or a button, so a project name being typed is not lost and Enter does not open another project.
 - In Windows high contrast mode switches can be seen.
 - A long name without spaces now wraps inside a window and in a red message above the sheet, where it used to make the page scroll sideways, and a window taller than the screen can be scrolled to its buttons.
+- Choosing another diagram, or deleting the open one, no longer throws away what you began in the meantime: a name field or delete question in the diagram list stays open, and an export window opens for the new diagram.
+- After you choose another diagram, Enter no longer takes you back to the projects: the keyboard focus stays on the chosen diagram.
+- While the app is still opening, renaming or deleting a diagram, what you do next is no longer silently ignored: a name or a deletion you confirm, and another diagram or the way back to the projects you choose, are carried out right after it.
+- A node you are still dragging, or a connection you are still drawing, is no longer lost when you choose another diagram or go back to the projects from the keyboard: the app waits until you release the mouse button.
 
 ## [0.1.0] - 2026-12-18
 
