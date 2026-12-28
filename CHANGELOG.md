@@ -35,6 +35,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The sheet now has a limit of 8000 px from its origin in every direction: dragging, arrow keys, new nodes and new bends stop there. A diagram that already goes further opens unchanged, and each node or bend beyond the limit stays where it is until you move it; a yellow bar says how many there are.
 - On Windows, a projects folder typed into the settings by hand without a drive letter (for example `\Users\me\Documents`) is no longer accepted: saving and removing there fail.
 - `start.command` (macOS) now finds a running copy of the app in any folder before it installs or updates, and stops instead of updating a copy that is not the one you are using.
+- Opening a diagram now says in a yellow bar how many saved positions of missing nodes or edges it removed, and the message about edges removed from notes is such a bar too: both stay until you close them or leave the diagram. Opening itself does not rewrite the file.
+- Yellow bars above the sheet take at most a third of the window and scroll inside that area, so the sheet and the red error bars below them stay visible.
 
 ### Fixed
 
@@ -68,7 +70,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The “changes could not be saved” bar now goes away by itself once nothing is left unsaved.
 - A project list that finishes loading no longer takes the focus from an open window or a button, so a project name being typed is not lost and Enter does not open another project.
 - In Windows high contrast mode switches can be seen.
-- A long name without spaces now wraps inside a window, and a window taller than the screen can be scrolled to its buttons.
+- A long name without spaces now wraps inside a window and in a red message above the sheet, where it used to make the page scroll sideways, and a window taller than the screen can be scrolled to its buttons.
 
 ## [0.1.0] - 2026-12-18
 
