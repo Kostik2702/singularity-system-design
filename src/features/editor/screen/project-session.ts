@@ -253,7 +253,7 @@ const pointer = {
   /** Until the end of the task of the press: a blur in it is caused by the press, a later one is not. */
   fresh: false,
   presses: 0,
-  /** What the latest press hit. */
+  /** What the latest press hit: its first button, another one pressed meanwhile is not told apart. */
   target: null as Element | null,
   /** The pointer of the latest press. */
   id: undefined as number | undefined,
@@ -282,7 +282,8 @@ function watchPointer() {
   pointer.watching = true;
   const down = (event: Event) => {
     if (event.type === 'pointerdown') pointer.id = (event as PointerEvent).pointerId;
-    pointer.target = event.target as Element | null;
+    if (!pointer.pressed || event.type === 'pointerdown')
+      pointer.target = event.target as Element | null;
     pointer.pressed = true;
     pointer.fresh = true;
     pointer.at = Date.now();
@@ -358,9 +359,10 @@ function watchPointer() {
  * Settles when the press that caused the running blur is released: at once if there is none, else at the
  * release, or after `POINTER_WAIT_MS` when the pointer did not move. A press that is left from an earlier
  * task (its release never came: a context menu took it) is not the cause of a write started by Enter, Tab or
- * any key: those never wait. `any`: the press under way, whenever it began. A native drag has no limit.
+ * any key: those never wait. `any`: the press under way, whenever it began. A native drag has no limit, nor has
+ * `endless`: a move without a button ends it when the release got lost.
  */
-function pointerReleased(any = false): Promise<void> {
+function pointerReleased(any = false, endless = false): Promise<void> {
   if (!pointer.pressed || !(any || pointer.fresh)) return Promise.resolve();
   return new Promise((resolve) => {
     const wake = () => {
@@ -375,7 +377,7 @@ function pointerReleased(any = false): Promise<void> {
     };
     const timer = setTimeout(limit, pointer.dragging ? undefined : POINTER_WAIT_MS);
     pointer.waiters.set(wake, timer);
-    if (pointer.dragging) clearTimeout(timer);
+    if (pointer.dragging || endless) clearTimeout(timer);
   });
 }
 
@@ -715,6 +717,26 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
    * anything off a sheet that is shown as unavailable (FR-7).
    */
   let departing = false;
+  /**
+   * A button held on the sheet: what is being dragged or connected reaches the document at the release only, so a
+   * way out decides what to save after it, however long it is held (SSD-952). The sheet stays live for that.
+   * A creation and a renaming wait by their own rules (`pointerHeld`). True: it waited, so a write or a reversal
+   * may have been started meanwhile.
+   */
+  const gestureEnds = async (): Promise<boolean> => {
+    if (postponing || !pointer.pressed || pointer.target?.closest?.('.react-flow') == null)
+      return false;
+    setState({ unlocked: true });
+    await pointerReleased(true, true);
+    setState({ unlocked: false });
+    return true;
+  };
+  /** A reversal was refused since `chosenAt`: it has ended, so `settled` cannot see it (SSD-822). */
+  const refusedSince = (chosenAt: ReversalEnd | null): boolean => {
+    if (refusal === chosenAt) return false;
+    sayIfUntold(refusal!);
+    return true;
+  };
   const whileDeparting = async <T>(task: () => Promise<T>): Promise<T> => {
     departing = true;
     try {
@@ -1156,8 +1178,11 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
             }
             const answeredTask = async () => {
               if (!stopped) heads(way.to);
+              const chosenAt = refusal;
+              const held = await gestureEnds();
               const goOn = way.go as typeof go;
               if (answer === 'discard') return await discardThen(goOn, askAgain);
+              if (held && (refusedSince(chosenAt) || !(await settled(state.session)))) return null;
               if (!(await saved(state.session))) {
                 callOff();
                 if (halfSaved()) return askAgain();
@@ -1208,7 +1233,10 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
       };
       const quietTask = async () => {
         heads(to);
-        if (waits && !(await settled(current))) return null;
+        const chosenAt = refusal;
+        const held = await gestureEnds();
+        if (held && refusedSince(chosenAt)) return null;
+        if ((held || waits) && !(await settled(current))) return null;
         if (postpones && wouldLose()) {
           await pointerHeld;
           await laterPressesReleased(pressesAtCreate);

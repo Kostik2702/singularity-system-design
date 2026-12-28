@@ -6,6 +6,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { StorageError } from '../../../src/storage/errors';
 import { A, calm, world } from './support';
+import { mouse } from './sheet-press';
 
 const RUNS = 1500;
 const STEPS = 14;
@@ -479,3 +480,279 @@ it(`${RUNS} random runs with unsaved changes`, async () => {
   for (const [what, times] of Object.entries(kept))
     expect(times, `${what}: ${JSON.stringify(kept)}`).toBeGreaterThan(RUNS / 100);
 }, 240_000);
+
+/** How often the runs with a gesture on the sheet met what they are for (SSD-952). */
+const drawn = {
+  wayOutInHand: 0,
+  secondWay: 0,
+  toProjects: 0,
+  backToOpen: 0,
+  savedInHand: 0,
+  discardedInHand: 0,
+  cancelled: 0,
+  askedAfterRelease: 0,
+  renamedInHand: 0,
+  editedInHand: 0,
+  writeInHand: 0,
+  writingAtRelease: 0,
+  secondButton: 0,
+  releaseLost: 0,
+  beside: 0,
+  refused: 0,
+  diskWaits: 0,
+  autosaveOn: 0,
+  autosaveOff: 0,
+  arrived: 0,
+};
+
+/**
+ * SSD-952: a button is pressed on the sheet of X, then ways out are chosen, questions answered, and at the release the
+ * gesture puts its change into X. While the button is held X stays open and takes the change; the change is on the
+ * screen or on the disk, or given up by "Don't save"; nothing is written unasked with autosave off; the last way out
+ * is reached. A button held beside the sheet keeps nobody. A write may be started by a key during the wait: it is
+ * waited for, so a question never stands over a write under way, nor over a schema with nothing unsaved.
+ */
+async function runDrawn(seed: number): Promise<void> {
+  const rand = mulberry32(seed);
+  const pick = (n: number) => Math.floor(rand() * n);
+  const trace: string[] = [];
+  const say = (what: string) => `seed ${seed}: ${what}\n${trace.join(' | ')}`;
+  const autosave = rand() < 0.5;
+  const refuses = rand() < 0.2;
+  const w = await world({ autosave });
+  const x = w.now().session!.schemaId;
+  const m = mouse();
+  trace.push(`autosave ${autosave}, X refused ${refuses}`);
+  drawn[autosave ? 'autosaveOn' : 'autosaveOff'] += 1;
+  const parked: (() => void)[] = [];
+  let chaos = true;
+  let refused = false;
+  w.disk.before = async (op, path, stage) => {
+    if (stage !== 'call') return;
+    if (chaos && rand() < 0.4) {
+      drawn.diskWaits += 1;
+      await new Promise<void>((go) => parked.push(go));
+    }
+    if (op !== 'writeText' || !path.endsWith('schemas/x.json')) return;
+    if (!refuses && !(chaos && rand() < 0.05)) return;
+    refused = true;
+    drawn.refused += 1;
+    throw new StorageError('io', 'refused', { path });
+  };
+
+  let owed: string[] = [];
+  let given = 0;
+  let left = false;
+  /** "Don't save" was the last word about the changes of X. */
+  let givenUp = false;
+  let saves = false;
+  /** The way out chosen last; null when "Cancel" has called it off. */
+  let goal: string | null = null;
+  const inX = () => !left && w.now().session?.schemaId === x;
+  const live = () => inX() && (!w.now().busy || w.now().unlocked === true);
+  const add = (what: string) => {
+    given += 1;
+    const name = `M${given}`;
+    trace.push(`${what} ${name}`);
+    expect(live(), say(`the sheet of X does not take the ${what}`)).toBe(true);
+    w.addNode(name);
+    owed.push(name);
+  };
+  const beside = rand() < 0.1;
+  let inHand = false;
+  const problems: string[] = [];
+  let before = w.now().session;
+  let asked = false;
+  w.session.subscribe(() => {
+    const { session, leaveQuestion } = w.now();
+    if (leaveQuestion !== null && !asked) {
+      trace.push('ASKED');
+      const { persistence } = session!;
+      if (persistence.underWay() !== null) problems.push(say('asked over a write under way'));
+      if (!persistence.hasUnsavedChanges()) problems.push(say('asked about nothing'));
+    }
+    asked = leaveQuestion !== null;
+    if (session === before) return;
+    trace.push(`OPEN ${w.nameOf(session?.schemaId)}`);
+    expect(inHand, say('X is replaced under the hand')).toBe(false);
+    if (before?.schemaId === x && givenUp) owed = [];
+    before = session;
+  });
+  w.onLeave.mockImplementation(() => {
+    trace.push('LEFT');
+    expect(inHand, say('the project is left under the hand')).toBe(false);
+    left = true;
+    if (givenUp) owed = [];
+  });
+  const answer = () => {
+    if (w.now().leaveQuestion === null) return;
+    const what = (['save', 'discard', 'cancel'] as const)[pick(3)]!;
+    trace.push(what);
+    if (inHand && what === 'save') drawn.savedInHand += 1;
+    if (inHand && what === 'discard') drawn.discardedInHand += 1;
+    if (!inHand) drawn.askedAfterRelease += 1;
+    if (what === 'cancel') {
+      drawn.cancelled += 1;
+      goal = null;
+    }
+    if (what === 'save') saves = true;
+    givenUp = what === 'discard';
+    w.session.answerLeave(what);
+  };
+  let ways = 0;
+  const wayOut = () => {
+    const to = [A.id, w.b.id, x, 'projects'][pick(4)]!;
+    // the open one, chosen first, is no way out
+    if (to === x && ways === 0) return;
+    // under a question no row can be pressed
+    if (w.now().leaveQuestion !== null) return;
+    ways += 1;
+    if (inHand) drawn.wayOutInHand += 1;
+    if (ways > 1) drawn.secondWay += 1;
+    if (to === 'projects') drawn.toProjects += 1;
+    if (to === x) drawn.backToOpen += 1;
+    trace.push(`choose ${w.nameOf(to) ?? to}`);
+    goal = to;
+    if (to === 'projects') w.session.leave();
+    else w.session.select(to);
+  };
+
+  if (rand() < 0.3) add('edit');
+  // a new link needs the sheet live at the release; a renaming closes it by its own rule (design-952.md, part 6)
+  const link = rand() < 0.4;
+  trace.push(beside ? 'a press beside the sheet' : link ? 'a link in hand' : 'a node in hand');
+  await m.down(beside ? 'list' : 'node');
+  if (beside) {
+    drawn.beside += 1;
+    chaos = false;
+    w.session.select(A.id);
+    for (let i = 0; i < 10; i += 1) {
+      while (parked.length > 0) parked.shift()!();
+      await calm(12);
+    }
+    if (w.now().leaveQuestion === null)
+      expect(w.open(), say('a press beside the sheet keeps X')).toBe('Y');
+    else expect(owed.length, say('a question about nothing')).toBeGreaterThan(0);
+    await m.up();
+    w.session.dispose();
+    return;
+  }
+  inHand = true;
+  const steps = 3 + pick(6);
+  for (let step = 0; step < steps; step += 1) {
+    switch (step === 0 ? 0 : pick(10)) {
+      case 0:
+      case 1:
+        wayOut();
+        break;
+      case 2:
+      case 3:
+        answer();
+        break;
+      case 4:
+        if (link) break;
+        trace.push('rename Y');
+        drawn.renamedInHand += 1;
+        void w.session.rename(A.id, `N${step}`);
+        break;
+      case 5:
+        // a key on the sheet; a renaming under way may have closed it
+        if (!live() || w.now().leaveQuestion !== null) break;
+        drawn.editedInHand += 1;
+        // after "Don't save" it goes with the rest (G-6, G-8)
+        add('key');
+        break;
+      case 6:
+        trace.push('the right button beside the sheet');
+        drawn.secondButton += 1;
+        await m.down('list', 'right');
+        m.move('node');
+        await m.up(undefined, 'right');
+        break;
+      case 7:
+        if (!live() || w.now().leaveQuestion !== null) break;
+        trace.push('Ctrl+S');
+        if (ways > 0) drawn.writeInHand += 1;
+        saves = true;
+        void w.session.unsavedWork.save();
+        break;
+      default:
+        m.move();
+    }
+    await calm(1 + pick(4));
+    while (parked.length > 0 && rand() < 0.6) parked.splice(pick(parked.length), 1)[0]!();
+  }
+  expect(inX(), say('X is not open at the release')).toBe(true);
+  if (ways > 0 && w.now().session!.persistence.underWay() !== null) drawn.writingAtRelease += 1;
+  if (rand() < 0.1) {
+    // the change of a lost release is lost without a way out too (G-11)
+    trace.push('the release is lost, a move');
+    drawn.releaseLost += 1;
+    m.lose();
+    await calm(20);
+    expect(inX(), say('X is not open before the move')).toBe(true);
+    inHand = false;
+    m.move();
+  } else
+    await m.up(() => {
+      if (link) add('link');
+      else {
+        // a node that is dragged gets there past a closed sheet
+        given += 1;
+        trace.push(`drop M${given}`);
+        expect(inX(), say('X does not take the node')).toBe(true);
+        w.addNode(`M${given}`);
+        owed.push(`M${given}`);
+      }
+      inHand = false;
+    });
+
+  chaos = false;
+  const settle = async () => {
+    for (let i = 0; i < 60; i += 1) {
+      while (parked.length > 0) parked.shift()!();
+      await calm(12);
+      if (!w.now().busy) break;
+    }
+    await calm();
+  };
+  await settle();
+  for (let i = 0; i < 4 && w.now().leaveQuestion !== null; i += 1) {
+    answer();
+    await settle();
+  }
+  expect(problems).toEqual([]);
+  const { session, busy, unlocked, leaveQuestion, notice } = w.now();
+  expect([busy, unlocked === true], say('something never ended')).toEqual([false, false]);
+  const file = (await w.files.json('schemas/x.json')) as { nodes: { name: string }[] };
+  const written = file.nodes.map((n) => n.name);
+  const shown = inX()
+    ? Object.values(session!.store.getState().schema.nodes).map((n) => n.name)
+    : [];
+  expect(
+    owed.filter((name) => ![...written, ...shown].includes(name)),
+    say('changes of X are gone without a word'),
+  ).toEqual([]);
+  if (!autosave && !saves)
+    expect(
+      written.filter((name) => name.startsWith('M')),
+      say('written unasked with autosave off'),
+    ).toEqual([]);
+  if (goal !== null && !refused && leaveQuestion === null) {
+    drawn.arrived += 1;
+    if (goal === 'projects') expect(left, say('has not left')).toBe(true);
+    else expect(session?.schemaId, say(`the last choice is not open, ${notice?.kind}`)).toBe(goal);
+  }
+  w.session.dispose();
+}
+
+it.each([1, 100_001, 200_001])(
+  `${RUNS} random runs with a gesture on the sheet, from seed %i`,
+  async (from) => {
+    for (const what of Object.keys(drawn) as (keyof typeof drawn)[]) drawn[what] = 0;
+    for (let seed = from; seed < from + RUNS; seed += 1) await runDrawn(seed);
+    for (const [what, times] of Object.entries(drawn))
+      expect(times, `${what}: ${JSON.stringify(drawn)}`).toBeGreaterThan(RUNS / 100);
+  },
+  240_000,
+);
