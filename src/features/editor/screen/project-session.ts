@@ -519,10 +519,32 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
   let awaited: (() => boolean) | null = null;
   /** The chosen schema that is on its way: the same one is not chosen twice (G-32). */
   let heading: string | null = null;
+  /** The deletions confirmed and not ended yet, one entry each. */
+  const deleting = new Set<{ id: string }>();
+  /** The schema that the way out under way opens: nothing calls it off but its own end. */
+  let beingOpened: string | null = null;
+  /**
+   * The chosen schema that waits is off. The sign goes at once, unless one is being opened or the open one is still to
+   * be deleted (SSD-959). `silent`: passed over, nothing is missed.
+   */
+  const stopAwaiting = (silent?: true) => {
+    if (awaited === null) return;
+    // the awaited first schema counts as open
+    const open = state.session?.schemaId ?? (state.loading ? firstId : undefined);
+    const next = beingOpened;
+    if (next !== null && next !== open) awaited = () => state.session?.schemaId === next;
+    else if ([...deleting].some((entry) => entry.id === open))
+      awaited = () => state.session?.schemaId !== open;
+    else if (silent) {
+      awaited = null;
+      setState({ switching: false, missed: false });
+    } else arrive();
+  };
   /** An operation failed: the ways out chosen before it are off, so their schema is chosen anew by a click (FR-4). */
   const callOff = () => {
     failures += 1;
     heading = null;
+    stopAwaiting();
   };
   const headFor = (arrived: () => boolean, to: string | null = null) => {
     awaited = arrived;
@@ -625,6 +647,8 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
         refusal = end;
         operationFailure = new Error('The edge is not reversed');
         heading = null;
+        // the schema chosen and still waiting will not be opened; a way out under way says so itself
+        if (postponed?.to !== undefined) stopAwaiting();
       }
       return end;
     });
@@ -745,6 +769,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
       return await task();
     } finally {
       departing = false;
+      beingOpened = null;
     }
   };
 
@@ -1135,14 +1160,30 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
       const heads = (target: string | undefined) => {
         if (target !== undefined) headFor(() => state.session?.schemaId === target, target);
       };
+      /** The way out to `target` stops here; a schema chosen meanwhile stays on its way. */
+      const dropped = (target: string | undefined) => {
+        beingOpened = null;
+        if (heading === null || heading === target) {
+          heading = null;
+          stopAwaiting();
+        }
+        return null;
+      };
       if (off?.()) {
         resolve(null);
         return;
       }
       if (following && again !== undefined && state.leaveQuestion === null) {
         supersede();
-        // the latest choice stands: a way out of the project puts an end to the wait for a schema
-        if (to === undefined) arrive();
+        const failed = begunByPress?.presses === pointer.presses ? begunByPress.failures : failures;
+        // the latest choice stands: a way out of the project calls the chosen schema off (the open one still to be
+        // deleted stays awaited)
+        if (to === undefined) {
+          heading = null;
+          stopAwaiting();
+        }
+        // chosen before a failure (at the press): off already, so it is not on its way
+        else if (failed !== failures) heading = null;
         // the open one, chosen while nothing replaces it, is not on its way
         else if (awaited !== null || postponing || to !== state.session?.schemaId) heads(to);
         const chosenAt = refusal;
@@ -1150,14 +1191,13 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
           go,
           to,
           off,
-          failed: begunByPress?.presses === pointer.presses ? begunByPress.failures : failures,
+          failed,
           run: () => {
             // a reversal refused since this choice keeps the user here; an earlier one does not (SSD-822)
             if (refusal === chosenAt) again();
             else sayIfUntold(refusal!);
           },
         };
-        if (postponed.failed !== failures) heading = null;
         resolve(null);
         return;
       }
@@ -1172,6 +1212,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
             // the way out chosen after the one asked about goes with it (G-25)
             postponed = null;
             heading = null;
+            stopAwaiting();
             resolve(null);
             return;
           }
@@ -1198,13 +1239,18 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
               return;
             }
             const answeredTask = async () => {
-              if (!stopped) heads(way.to);
+              if (!stopped) {
+                heads(way.to);
+                beingOpened = way.to ?? null;
+              }
               const chosenAt = refusal;
               const held = await gestureEnds();
               const goOn = way.go as typeof go;
               if (answer === 'discard') return await discardThen(goOn, askAgain);
-              if (held && (refusedSince(chosenAt) || !(await settled(state.session)))) return null;
+              if (held && (refusedSince(chosenAt) || !(await settled(state.session))))
+                return dropped(way.to);
               if (!(await saved(state.session))) {
+                beingOpened = null;
                 callOff();
                 if (halfSaved()) return askAgain();
                 setState({ notice: { kind: 'unsaved' } });
@@ -1254,15 +1300,16 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
       };
       const quietTask = async () => {
         heads(to);
+        beingOpened = to ?? null;
         const chosenAt = refusal;
         const held = await gestureEnds();
-        if (held && refusedSince(chosenAt)) return null;
-        if ((held || waits) && !(await settled(current))) return null;
+        if (held && refusedSince(chosenAt)) return dropped(to);
+        if ((held || waits) && !(await settled(current))) return dropped(to);
         if (postpones && wouldLose()) {
           await pointerHeld;
           await laterPressesReleased(pressesAtCreate);
           // the click of that press may have saved the schema or switched the autosave on: decided anew (FR-7)
-          if (!(await settled(current))) return null;
+          if (!(await settled(current))) return dropped(to);
         }
         if (wouldLose()) return askAfter();
         return (await saved(current)) ? await go(false) : askAfter();
@@ -1354,10 +1401,11 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
   /** Deleted here since it was chosen, or its row is still to go: passed over without a word (G-26). */
   const passedOver = (id: string): boolean => {
     if (!deleted.has(id) || queue.project().manifest.schemas.some((e) => e.id === id)) return false;
-    if (heading === id) {
-      awaited = null;
+    if (beingOpened === id) beingOpened = null;
+    // not over a third one chosen meanwhile
+    if (heading === id || heading === null) {
       heading = null;
-      setState({ switching: false, missed: false });
+      stopAwaiting(true);
     }
     return true;
   };
@@ -1376,9 +1424,14 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
       async (discard) => {
         // asked again: it can be deleted while the question of the unsaved changes is open
         if (passedOver(id)) return;
-        await open(id, false, false, () => saveEnded(discard));
+        const opened = await open(id, false, false, () => saveEnded(discard));
         // not on its way any more, opened or not: it may be chosen again while the queue goes on
-        if (heading === id) heading = null;
+        beingOpened = null;
+        // not over a third one chosen meanwhile
+        if (heading === id || heading === null) {
+          heading = null;
+          if (!opened) stopAwaiting();
+        }
       },
       { again: () => select(id), to: id },
     );
@@ -1417,7 +1470,8 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
     );
   };
 
-  const remove = async (id: string): Promise<OperationResult> =>
+  /** `end`: this deletion is over; told before its failure calls the choice off. */
+  const remove = async (id: string, end: () => void): Promise<OperationResult> =>
     outcome(
       await attempt<OperationResult>(
         async () => {
@@ -1432,7 +1486,10 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
             (current) => deleteSchema(storage, current, id),
             (value) => value,
           );
-          if (!result.ok) return failOperation('delete', result.error);
+          if (!result.ok) {
+            end();
+            return failOperation('delete', result.error);
+          }
           deleted.add(id);
           // the reversal of a deleted schema matters to nothing
           if (state.session?.schemaId === id) dropReversal();
@@ -1547,7 +1604,12 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
       // the deletion of the open one that waits its turn: the neighbour is on its way already
       if (following && state.session?.schemaId === id)
         headFor(() => state.session?.schemaId !== id);
-      return inTurn(() => remove(id));
+      const entry = { id };
+      deleting.add(entry);
+      const end = () => void deleting.delete(entry);
+      const done = inTurn(() => remove(id, end));
+      void done.then(end, end);
+      return done;
     },
     leave,
     holdFirst,

@@ -418,3 +418,235 @@ describe('the same schema chosen again after its way out was called off (SSD-949
     expect(s.onLeave).not.toHaveBeenCalled();
   });
 });
+
+describe('the sign goes when the choice is called off, not at the end of the queue (SSD-959)', () => {
+  /** X is open, Y to be chosen, V and W. The name of W stands in the queue behind what is done first. */
+  async function four() {
+    const s = await setup(['X', 'Y', 'V', 'W']);
+    const w = state(s.session).project.manifest.schemas[3]!.id;
+    return { ...s, x: s.first, y: s.alpha, v: s.beta, w };
+  }
+
+  /** The write of the deletion fails while the name of W is being written. */
+  async function refused(s: Awaited<ReturnType<typeof four>>, act: () => void) {
+    const deletion = s.write();
+    act();
+    void s.session.rename(s.w, 'W2');
+    const name = s.write();
+    deletion.fail(new Error('full'));
+    await settle();
+    expect(state(s.session).busy).toBe(true);
+    return name;
+  }
+
+  it('a refused deletion', async () => {
+    const s = await four();
+    const name = await refused(s, () => {
+      void s.session.remove(s.v);
+      s.session.select(s.y);
+    });
+    expect(state(s.session)).toMatchObject({ switching: false, missed: true });
+    name.release();
+    await settle();
+    expect(openId(s.session)).toBe(s.x);
+    expect(s.seen).toEqual([true, false]);
+  });
+
+  it('a refused deletion of the open one', async () => {
+    const s = await four();
+    const name = await refused(s, () => void s.session.remove(s.x));
+    expect(state(s.session)).toMatchObject({ switching: false, missed: true });
+    name.release();
+    await settle();
+  });
+
+  it.each(['before', 'after'] as const)(
+    'but not while the deletion of the open one waits, confirmed %s the choice',
+    async (order) => {
+      const s = await four();
+      const name = await refused(s, () => {
+        void s.session.remove(s.v);
+        if (order === 'before') void s.session.remove(s.x);
+        s.session.select(s.y);
+        if (order === 'after') void s.session.remove(s.x);
+      });
+      expect(state(s.session).switching).toBe(true);
+      name.release();
+      await settle();
+      expect(openId(s.session)).toBe(s.y);
+      expect(state(s.session)).toMatchObject({ switching: false, missed: false });
+      expect(s.seen).toEqual([true, false]);
+    },
+  );
+
+  it.each(['refused', 'done'] as const)(
+    'nor after "To the projects" while the deletion of the open one waits, that of V %s',
+    async (ending) => {
+      const s = await four();
+      const deletion = s.write();
+      void s.session.remove(s.v);
+      void s.session.remove(s.x);
+      s.session.leave();
+      expect(state(s.session).switching).toBe(true);
+      void s.session.rename(s.w, 'W2');
+      const name = s.write();
+      if (ending === 'refused') deletion.fail(new Error('full'));
+      else deletion.release();
+      await settle();
+      expect(state(s.session)).toMatchObject({ busy: true, switching: true });
+      name.release();
+      await settle();
+      expect(state(s.session).switching).toBe(false);
+    },
+  );
+
+  it('"Cancel" of the question', async () => {
+    const s = await four();
+    state(s.session).session!.store.getState().dispatch({ type: 'renameSchema', name: 'Edited' });
+    const file = state(s.session).project.manifest.schemas[0]!.file;
+    const sheet = (path: string) => path.endsWith(file);
+    const held = s.storage.hold('writeText', sheet);
+    s.session.select(s.y);
+    await settle();
+    const name = s.write();
+    void s.session.rename(s.w, 'W2');
+    s.storage.failOn('writeText', sheet, Infinity);
+    held.fail(new Error('full'));
+    await settle();
+    expect(state(s.session).switching).toBe(true);
+    s.session.answerLeave('cancel');
+    expect(state(s.session)).toMatchObject({ busy: true, switching: false, missed: true });
+    s.storage.clearFailures();
+    name.release();
+    await settle();
+  });
+
+  it.each(['chosen before', 'postponed'] as const)('a refused reversal, Y %s', async (when) => {
+    const s = await four();
+    let end: (value: ReversalEnd) => void = () => {};
+    state(s.session).session!.trackReversal!(new Promise((resolve) => (end = resolve)));
+    const name = s.write();
+    if (when === 'chosen before') s.session.select(s.y);
+    void s.session.rename(s.w, 'W2');
+    await settle();
+    if (when === 'postponed') s.session.select(s.y);
+    end({ notice: null, refused: true, untold: false });
+    await settle();
+    expect(state(s.session)).toMatchObject({ busy: true, switching: false, missed: true });
+    name.release();
+    await settle();
+    expect(openId(s.session)).toBe(s.x);
+  });
+
+  it.each([
+    { then: 'nothing else', switching: false },
+    { then: 'V chosen', switching: true },
+  ])('a schema that cannot be read, $then', async ({ then, switching }) => {
+    const s = await four();
+    const read = s.read();
+    s.session.select(s.y);
+    await settle();
+    const name = s.write();
+    void s.session.rename(s.w, 'W2');
+    if (then === 'V chosen') s.session.select(s.v);
+    read.fail(new Error('broken'));
+    await settle();
+    expect(state(s.session)).toMatchObject({ busy: true, switching });
+    name.release();
+    await settle();
+    expect(openId(s.session)).toBe(then === 'V chosen' ? s.v : s.x);
+  });
+
+  /** Y is being read by the way out to it. */
+  async function reading() {
+    const s = await four();
+    const read = s.read();
+    s.session.select(s.y);
+    await settle();
+    return { ...s, read };
+  }
+
+  it('"To the projects" leaves the schema being read on its way', async () => {
+    const s = await reading();
+    s.session.leave();
+    somethingBegun();
+    expect(state(s.session).switching).toBe(true);
+    s.read.release();
+    await settle();
+    expect(openId(s.session)).toBe(s.y);
+    expect(state(s.session)).toMatchObject({ switching: false, missed: false });
+    expect(s.onLeave).not.toHaveBeenCalled();
+  });
+
+  it('and over it while its deletion waits behind a name', async () => {
+    const s = await reading();
+    s.session.leave();
+    somethingBegun();
+    const name = s.write();
+    void s.session.rename(s.w, 'W2');
+    void s.session.remove(s.y);
+    s.read.release();
+    await settle();
+    expect(openId(s.session)).toBe(s.y);
+    expect(state(s.session)).toMatchObject({ switching: true, missed: false });
+    name.release();
+    await settle();
+    expect(openId(s.session)).toBe(s.v);
+    expect(state(s.session)).toMatchObject({ switching: false, missed: false });
+  });
+
+  it('"To the projects" calls off the third one, not the one being read', async () => {
+    const s = await reading();
+    s.session.select(s.v);
+    s.session.leave();
+    somethingBegun();
+    expect(state(s.session).switching).toBe(true);
+    s.read.release();
+    await settle();
+    expect(openId(s.session)).toBe(s.y);
+    expect(state(s.session)).toMatchObject({ switching: false, missed: false });
+  });
+
+  it.each(['nothing', 'V chosen'] as const)(
+    'the one being read cannot be read after "To the projects", then %s',
+    async (then) => {
+      const s = await reading();
+      const name = s.write();
+      void s.session.rename(s.w, 'W2');
+      s.session.leave();
+      if (then === 'V chosen') s.session.select(s.v);
+      s.read.fail(new Error('broken'));
+      await settle();
+      const still = then === 'V chosen';
+      expect(state(s.session)).toMatchObject({ busy: true, switching: still, missed: !still });
+      expect(openId(s.session)).toBe(s.x);
+      name.release();
+      await settle();
+      expect(openId(s.session)).toBe(still ? s.v : s.x);
+      expect(state(s.session)).toMatchObject({ switching: false, missed: !still });
+    },
+  );
+
+  it('"Cancel" after "To the projects", the write of X on the way to Y refused', async () => {
+    const s = await four();
+    state(s.session).session!.store.getState().dispatch({ type: 'renameSchema', name: 'Edited' });
+    const file = state(s.session).project.manifest.schemas[0]!.file;
+    const sheet = (path: string) => path.endsWith(file);
+    const held = s.storage.hold('writeText', sheet);
+    s.session.select(s.y);
+    await settle();
+    s.session.leave();
+    expect(state(s.session).switching).toBe(true);
+    const name = s.write();
+    void s.session.rename(s.w, 'W2');
+    s.storage.failOn('writeText', sheet, Infinity);
+    held.fail(new Error('full'));
+    await settle();
+    s.session.answerLeave('cancel');
+    expect(state(s.session)).toMatchObject({ busy: true, switching: false, missed: true });
+    expect(openId(s.session)).toBe(s.x);
+    s.storage.clearFailures();
+    name.release();
+    await settle();
+  });
+});

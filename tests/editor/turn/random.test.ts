@@ -2,7 +2,7 @@
 // The rules are of the ticket: what is confirmed is carried out once and in order, or its failure is told (FR-3); the
 // latest way out goes last, one chosen before a refused name or deletion does not go, one chosen after it does (FR-4);
 // "to the projects" is off once something is begun (FR-10); no change of a schema or of its contracts is gone without
-// "Don't save" or the deletion of the schema. RUNS=2000 for a long one.
+// "Don't save" or the deletion of the schema; the sign "a schema is on its way" goes with what called it off (SSD-959). RUNS=2000 for a long one.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as controller from '../../../src/features/editor/screen/project-session';
 import { StorageError } from '../../../src/storage/errors';
@@ -56,6 +56,10 @@ const nobody = () => ({
   autosaveOff: 0,
   xRefused: 0,
   windowClosed: 0,
+  signOn: 0,
+  signOffAfterACancel: 0,
+  signKeptByADeletion: 0,
+  signOnAgain: 0,
   createdInTheQueue: 0,
 });
 type Met = ReturnType<typeof nobody>;
@@ -130,6 +134,34 @@ async function run(seed: number, met: Met): Promise<void> {
   const forgive = (id: string | null | undefined) => {
     for (let i = owed.length - 1; i >= 0; i -= 1) if (owed[i]!.of === id) owed.splice(i, 1);
   };
+  /** Something called the choice off, and nothing was on its way since (SSD-959). */
+  let calledOff = false;
+  /**
+   * SSD-959: the sign "a schema is on its way" stands while a schema is, and from a failure or "Cancel" on it stands
+   * only then. Looked at when nothing moves: every call of the disk under way is parked. Not under a question: what
+   * is chosen then is decided by the answer.
+   */
+  const signRule = () => {
+    const now = w.now();
+    if (left || now.leaveQuestion !== null) return;
+    const open = now.session?.schemaId;
+    const chosen =
+      way !== null && way.to !== 'projects' && way.refused === refused && way.to !== open;
+    const removal = open !== undefined && waiting.some((l) => takes.get(l) === open);
+    const sign = now.switching ?? false;
+    if (chosen || removal) {
+      met.signOn += 1;
+      if (calledOff && removal) met.signKeptByADeletion += 1;
+      if (chosen && refused > 0) met.signOnAgain += 1;
+      check(
+        sign,
+        `${chosen ? `${name(way!.to)} is chosen` : 'the open one is to be deleted'}, no sign`,
+      );
+    } else if (calledOff && now.busy) {
+      met.signOffAfterACancel += 1;
+      check(!sign, 'nothing is on its way, and the sign stands');
+    }
+  };
   /** "Don't save" was the last word about the open schema. */
   let given = false;
 
@@ -171,16 +203,22 @@ async function run(seed: number, met: Met): Promise<void> {
         way !== null &&
         fileOf.get(way.to) !== undefined &&
         reading?.endsWith(fileOf.get(way.to)!)
-      )
+      ) {
         way = null;
+        calledOff = true;
+      }
     }
     // "Save" that did not go through leaves the schema open, and says so
-    if (now.notice?.kind === 'unsaved' && now.notice !== last.notice) way = null;
+    if (now.notice?.kind === 'unsaved' && now.notice !== last.notice) {
+      way = null;
+      calledOff = true;
+    }
     if (last.busy && !now.busy) begins();
     if (now.session === last.session) return;
     const id = now.session?.schemaId ?? null;
     trace.push(`OPEN ${name(id)}`);
     queueMicrotask(() => startedTo === id && (startedTo = null));
+    calledOff = false;
     met.opened += 1;
     if (given) forgive(last.session?.schemaId);
     given = false;
@@ -238,7 +276,9 @@ async function run(seed: number, met: Met): Promise<void> {
     if (waiting.length > 1) met.twoOrMore += 1;
     if (what === 'remove') {
       if (goingAway.has(id)) met.deletedTwice += 1;
-      if (id === w.now().session?.schemaId) met.deletedOpen += 1;
+      if (id === w.now().session?.schemaId) {
+        met.deletedOpen += 1;
+      }
       goingAway.add(id);
       takes.set(label, id);
     }
@@ -252,6 +292,7 @@ async function run(seed: number, met: Met): Promise<void> {
       if (!result.ok) {
         met.confirmedRefused += 1;
         refused += 1;
+        calledOff = true;
         check(result.error !== null, `${label} is lost without a word`);
         check(w.now().notice !== null, `${label} is refused and nothing is told`);
         if (way !== null && way.refused < refused) met.stoppedByARefusal += 1;
@@ -288,6 +329,8 @@ async function run(seed: number, met: Met): Promise<void> {
     // the row of a schema that is gone by now is passed over, and the choice before it stands
     if (model.has(id))
       way = { to: id, refused, queued: busy, started: way?.to === id && way.started };
+    // chosen anew: from now on it is its own way, also when it is the open one (SSD-924)
+    calledOff = false;
     if (!busy) startedTo = id;
     running ??= 'open';
     w.session.select(id);
@@ -300,6 +343,7 @@ async function run(seed: number, met: Met): Promise<void> {
     if (what === 'cancel') {
       met.cancelled += 1;
       way = null;
+      calledOff = true;
     }
     if (what === 'discard') {
       met.discarded += 1;
@@ -384,6 +428,12 @@ async function run(seed: number, met: Met): Promise<void> {
       if (isFree() && parked.length === 0) await onDisk('at rest');
     }
     if (left) break;
+    // not at every step: the wait lets the steps under way go on to their next call
+    if (seed % 2 === 0) {
+      await calm(30);
+      signRule();
+      if (left) break;
+    }
     // the question is over everything else
     const act = w.now().leaveQuestion !== null ? 99 : pick(13);
     // what did not go because of a refusal is asked for again, and sometimes that is the last word
@@ -482,7 +532,7 @@ async function run(seed: number, met: Met): Promise<void> {
 }
 
 describe('random runs (SSD-949)', () => {
-  it.each([949, 924, 446])('seed %i', { timeout: 900_000 }, async (first) => {
+  it.each([949, 924, 446, 959])('seed %i', { timeout: 900_000 }, async (first) => {
     const met = nobody();
     const bad: string[] = [];
     for (let i = 0; i < RUNS; i += 1) {

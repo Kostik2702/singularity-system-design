@@ -1,0 +1,99 @@
+// @vitest-environment jsdom
+// SSD-959 (tester), S-4 on the screen: the window "Export" opened over X after the choice of Y was called off stands
+// through whatever the queue still does, and what is chosen in it is kept. Session: called-off.test.ts here.
+import { cleanup } from '@testing-library/react';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { initI18n } from '../../../src/i18n';
+import { at, screenWorld } from './support';
+
+vi.mock('../../../src/canvas', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../../../src/canvas')>();
+  return { ...original, Canvas: () => <div data-testid="canvas" /> };
+});
+
+const real = globalThis.setImmediate;
+beforeAll(async () => {
+  await initI18n('en');
+  await import('../../../src/features/export');
+});
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+const get = (id: string) => document.querySelector<HTMLElement>(`[data-testid=${id}]`);
+const button = (name: string, within: ParentNode) =>
+  [...within.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent === name)!;
+/** What is chosen in the window: the scope and the format, as the screen readers are told. */
+const chosen = () =>
+  [...get('export-dialog')!.querySelectorAll('[role=radio]')].map(
+    (el) => `${el.textContent} ${el.getAttribute('aria-checked')}`,
+  );
+
+describe('S-4: the window over X, the queue goes on', () => {
+  it.each([
+    ['the name of W', 'X,Y,W2,V'],
+    ['the name of W, and it is refused', 'X,Y,W,V'],
+    ['the deletion of W', 'X,Y,V'],
+  ])('%s', async (step, left) => {
+    const deletes = step.startsWith('the deletion');
+    const refused = step.endsWith('refused');
+    const w: Awaited<ReturnType<typeof screenWorld>> = await screenWorld(
+      // the list is written in a second, a schema in three
+      () =>
+        /project\.json/.test(w.log.at(-1)!) ? 1000 : /writeText/.test(w.log.at(-1)!) ? 3000 : 10,
+      ['X', 'Y', 'W', 'V'],
+    );
+    const [x, y, third, last] = at.rows().map((el) => el.dataset.schemaId!);
+    expect(at.open()).toBe(x);
+    const remove = async (id: string) => {
+      await w.user.click(at.tool(id, 2)!);
+      await w.user.click(button('Delete', at.dialog()!));
+      await w.pass(5);
+    };
+    w.failNext(/writeText .*project\.json/);
+    await remove(last!);
+    await w.user.click(at.rowButton(y!)!);
+    if (deletes) await remove(third!);
+    else {
+      await w.user.click(at.tool(third!, 1)!);
+      await w.user.clear(at.field()!);
+      await w.user.keyboard('W2{Enter}');
+    }
+    expect(at.alert()).toBe('');
+    for (let i = 0; i < 30 && at.alert() === ''; i += 1) await w.pass(100);
+    expect(w.failed(), 'the deletion of V is refused').toBe(true);
+    const told = at.alert();
+    expect(told).not.toBe('');
+    expect(at.dialog()).toBeNull();
+    const names = await w.names();
+    expect(names.join()).toBe('X,Y,W,V');
+    if (refused) w.failNext(/writeText .*schemas/);
+
+    await w.user.click(at.header('btn-export')!);
+    for (let i = 0; i < 20 && get('export-dialog') === null; i += 1) {
+      await w.pass(1);
+      await new Promise((done) => real(done));
+    }
+    const dialog = get('export-dialog');
+    expect(dialog, 'at once').not.toBeNull();
+    expect(await w.names(), 'the queue has not ended').toEqual(names);
+    await w.user.click(button('Current diagram', get('export-scope')!));
+    await w.user.click(get('export-format-markdown')!);
+    const was = chosen();
+    expect(was.some((c) => c === 'Current diagram true')).toBe(true);
+
+    // every moment until the end and after it
+    for (let i = 0; i < 80; i += 1) {
+      await w.pass(100);
+      expect(get('export-dialog'), 'the same window').toBe(dialog);
+    }
+    expect((await w.names()).join()).toBe(left);
+    expect(document.querySelectorAll('[role=dialog]')).toHaveLength(1);
+    expect(chosen()).toEqual(was);
+    expect(at.open() ?? x, 'X is open').toBe(x);
+    if (refused) expect(at.alert()).not.toBe(told);
+    else expect(at.alert()).toBe(told);
+  });
+});
