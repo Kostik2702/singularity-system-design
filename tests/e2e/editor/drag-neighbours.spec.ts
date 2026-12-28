@@ -549,10 +549,33 @@ test('another diagram is opened in the middle of a drag: its sheet is not touche
   page,
 }) => {
   await sheet(page);
-  const at = await hold(page, 0);
+  // SSD-958: a creation waits for the button now, so another diagram comes under a drag by the deletion of the open one
   await click(page, 'create-schema');
   await tid(page, 'schema-name-editor').locator('input').fill('Another');
   await page.keyboard.press('Enter');
+  await expect(tid(page, 'title-block-schema')).toHaveText('Another');
+  const row = (name: string) => tid(page, 'schema-item').filter({ hasText: name });
+  await row('Diagram 1').getByText('Diagram 1', { exact: true }).click();
+  // the handles of the bends come with the selection of the link
+  const on = await edges(page)
+    .first()
+    .locator('.react-flow__edge-path')
+    .first()
+    .evaluate((el) => {
+      const p = el as unknown as SVGPathElement;
+      const m = p.getScreenCTM()!;
+      const q = p.getPointAtLength(p.getTotalLength() * 0.1);
+      return { x: q.x * m.a + q.y * m.c + m.e, y: q.x * m.b + q.y * m.d + m.f };
+    });
+  await page.mouse.click(on.x, on.y);
+  await expect(handles(page)).toHaveCount(2);
+  const at = await hold(page, 0);
+  const press = (el: Element) => (el as HTMLElement).click();
+  await row('Diagram 1').getByRole('button', { name: 'Delete diagram' }).evaluate(press);
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Delete', exact: true })
+    .evaluate(press);
   await expect(tid(page, 'title-block-schema')).toHaveText('Another');
   await expect(tid(page, 'node-count')).toContainText('0');
   await twoMovesAndRelease(page, at);

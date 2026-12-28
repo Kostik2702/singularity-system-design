@@ -756,3 +756,202 @@ it.each([1, 100_001, 200_001])(
   },
   240_000,
 );
+
+/** How often the runs with an operation confirmed under a gesture met what they are for (SSD-958). */
+const inHandMet = {
+  renamed: 0,
+  removedOther: 0,
+  removedOpen: 0,
+  created: 0,
+  createdUnderPress: 0,
+  queued: 0,
+  releasedInOperation: 0,
+  pressedAgain: 0,
+  lost: 0,
+  refused: 0,
+  otherButton: 0,
+  keptX: 0,
+  openedNew: 0,
+  changed: 0,
+};
+
+/**
+ * SSD-958: gestures on the sheet of X while names, deletions and a creation are confirmed by keys over a slow disk.
+ * While a button is held on the sheet, and the open schema is not to be deleted, X is open and takes the mouse
+ * (FR-1, FR-2); with no button the sheet is closed under an operation that X was not changed under (FR-4); what the
+ * gesture has put into X is on the disk at the end; the new schema is open exactly when nothing changed X (G-2).
+ */
+async function runOperations(seed: number): Promise<void> {
+  const rand = mulberry32(seed);
+  const pick = (n: number) => Math.floor(rand() * n);
+  const trace: string[] = [];
+  const say = (what: string) => `seed ${seed}: ${what}\n${trace.join(' | ')}`;
+  const w = await world();
+  const x = w.now().session!.schemaId;
+  const m = mouse();
+  const parked: (() => void)[] = [];
+  let chaos = true;
+  let refused = false;
+  w.disk.before = async (op, path, stage) => {
+    if (!chaos || stage !== 'call') return;
+    if (rand() < 0.5) await new Promise<void>((go) => parked.push(go));
+    if (op === 'writeText' && path.endsWith('project.json') && rand() < 0.05) {
+      trace.push('refuse');
+      refused = true;
+      inHandMet.refused += 1;
+      throw new StorageError('io', 'refused', { path });
+    }
+  };
+  let held = false;
+  let gone = false;
+  let creation = false;
+  let changedSince = false;
+  // the new schema is not opened over what is confirmed during the creation (SSD-905)
+  let confirmedSince = false;
+  let creating = false;
+  let pending = 0;
+  const owed: string[] = [];
+  const problems: string[] = [];
+  const check = (holds: boolean, what: string) => void (holds || problems.push(say(what)));
+  const open = () => w.now().session?.schemaId;
+  const live = () => !w.now().busy || w.now().unlocked === true;
+  w.session.subscribe(() => {
+    if (!held || gone) return;
+    check(open() === x, 'X is replaced under the button');
+    check(live(), 'the sheet is closed under the button');
+  });
+  const press = async () => {
+    if (w.now().busy) inHandMet.pressedAgain += 1;
+    held = true;
+    trace.push('press');
+    await m.down('node');
+  };
+  const change = () => {
+    const name = `M${owed.length}`;
+    w.addNode(name);
+    owed.push(name);
+    inHandMet.changed += 1;
+    if (creation) changedSince = true;
+  };
+  const release = async () => {
+    const edits = rand() < 0.5 && !gone && open() === x;
+    held = false;
+    if (pending > 0) inHandMet.releasedInOperation += 1;
+    trace.push(edits ? 'release with a change' : 'release');
+    await m.up(edits ? change : undefined);
+  };
+  const confirm = (label: string, run: () => Promise<{ ok: boolean }>) => {
+    trace.push(label);
+    if (pending > 0) inHandMet.queued += 1;
+    if (creating) confirmedSince = true;
+    pending += 1;
+    void run().then((result) => {
+      pending -= 1;
+      trace.push(`${label}: ${result.ok}`);
+    });
+  };
+
+  await press();
+  const steps = 4 + pick(8);
+  for (let step = 0; step < steps; step += 1) {
+    switch (pick(10)) {
+      case 0:
+      case 1:
+        inHandMet.renamed += 1;
+        confirm(`rename ${step}`, () => w.session.rename([x, A.id, w.b.id][pick(3)]!, `N${step}`));
+        break;
+      case 2:
+        inHandMet.removedOther += 1;
+        confirm('remove another', () => w.session.remove(rand() < 0.5 ? A.id : w.b.id));
+        break;
+      case 3:
+        if (rand() < 0.3) {
+          inHandMet.removedOpen += 1;
+          gone = true;
+          confirm('remove X', () => w.session.remove(x));
+        }
+        break;
+      case 4:
+      case 5:
+        // a creation is taken only when nothing runs
+        if (creation || pending > 0 || w.now().busy) break;
+        creation = true;
+        inHandMet.created += 1;
+        if (held) inHandMet.createdUnderPress += 1;
+        confirm('create', () => w.session.create('Zulu').finally(() => (creating = false)));
+        creating = true;
+        break;
+      case 6:
+        if (held) await release();
+        break;
+      case 7:
+        // a sheet that is closed takes no press
+        if (!held && live() && open() === x) await press();
+        break;
+      case 8:
+        if (!held) break;
+        inHandMet.otherButton += 1;
+        await m.down('list', 'right');
+        m.move('node');
+        await m.up(undefined, 'right');
+        break;
+      default:
+        if (held) m.move();
+    }
+    await calm(1 + pick(4));
+    if (held && !gone) {
+      check(open() === x, 'X is not open under the button');
+      check(live(), 'the sheet does not take the mouse under the button');
+    }
+    while (parked.length > 0 && rand() < 0.5) parked.splice(pick(parked.length), 1)[0]!();
+  }
+  chaos = false;
+  if (held) {
+    if (rand() < 0.1) {
+      trace.push('lost, a move');
+      inHandMet.lost += 1;
+      held = false;
+      m.lose();
+      m.move();
+    } else await release();
+  }
+  for (let i = 0; i < 60; i += 1) {
+    while (parked.length > 0) parked.shift()!();
+    await calm(12);
+    if (!w.now().busy && pending === 0) break;
+  }
+  await calm();
+  check(pending === 0 && !w.now().busy && w.now().unlocked !== true, 'something never ended');
+  // the autosave waits a while after the last change
+  await w.session.unsavedWork.flush();
+  await calm();
+  if (!gone) {
+    const file = (await w.files.json('schemas/x.json')) as { nodes: { name: string }[] };
+    const written = file.nodes.map((n) => n.name);
+    check(
+      owed.every((name) => written.includes(name)),
+      'a change of the gesture is not on the disk',
+    );
+  }
+  const made = w.names().includes('Zulu');
+  if (creation && !gone && !refused && made) {
+    if (changedSince || confirmedSince) {
+      inHandMet.keptX += 1;
+      check(open() === x, 'X with a change or a confirmed operation behind is left');
+    } else if (open() !== x) inHandMet.openedNew += 1;
+    else check(false, 'nothing changed X and the new schema is not open');
+  }
+  expect(problems[0], problems[0]).toBeUndefined();
+  w.session.dispose();
+}
+
+it.each([1, 100_001, 958_000])(
+  `${RUNS} random runs with operations under a gesture, from seed %i`,
+  async (from) => {
+    for (const what of Object.keys(inHandMet) as (keyof typeof inHandMet)[]) inHandMet[what] = 0;
+    for (let seed = from; seed < from + RUNS; seed += 1) await runOperations(seed);
+    for (const [what, times] of Object.entries(inHandMet))
+      expect(times, `${what}: ${JSON.stringify(inHandMet)}`).toBeGreaterThan(RUNS / 100);
+  },
+  240_000,
+);

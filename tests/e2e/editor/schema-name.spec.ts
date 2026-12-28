@@ -880,7 +880,7 @@ test.describe('SSD-382 запись кончается между нажатие
     expect(ms).toBeLessThan(1000);
   });
 
-  test('F1real (настоящее нажатие на листе без отпускания, сразу «+» и Enter с клавиатуры): схема создаётся без ожидания отпускания', async ({
+  test('F1real (настоящее нажатие на листе без отпускания, сразу «+» и Enter с клавиатуры): схема записана без ожидания отпускания, открыта по отпусканию (SSD-958)', async ({
     page,
   }) => {
     await start(page);
@@ -906,7 +906,7 @@ test.describe('SSD-382 запись кончается между нажатие
       });
       const obs = new MutationObserver(() => {
         const on = [...document.querySelectorAll<HTMLElement>('[data-testid="schema-item"]')].some(
-          (e) => e.dataset['active'] === 'true' && (e.textContent ?? '').trim() === 'Клавиатура',
+          (e) => (e.textContent ?? '').trim() === 'Клавиатура',
         );
         if (on && w.__t.start > 0 && !w.__t.end) {
           w.__t.end = performance.now();
@@ -916,12 +916,16 @@ test.describe('SSD-382 запись кончается между нажатие
       obs.observe(document.body, { subtree: true, childList: true, attributes: true });
     });
     await page.keyboard.press('Enter');
-    await expect(item(page, 'Клавиатура')).toHaveAttribute('data-active', 'true');
+    await expect(item(page, 'Клавиатура')).toHaveCount(1);
+    // G-7: кнопку, нажатую на листе, ждут без срока: новая схема под неё не встаёт
+    await page.evaluate(() => new Promise((done) => setTimeout(done, 1200)));
+    await expect(item(page, 'Клавиатура')).toHaveAttribute('data-active', 'false');
     const ms = await page.evaluate(() => {
       const t = (window as unknown as { __t: { start: number; end: number } }).__t;
       return t.end - t.start;
     });
     await page.mouse.up();
+    await expect(item(page, 'Клавиатура')).toHaveAttribute('data-active', 'true');
     // ограничитель ожидания отпускания — 1000 мс (решение SSD-382); без ожидания запись идёт десятки мс
     expect(ms).toBeLessThan(200);
   });

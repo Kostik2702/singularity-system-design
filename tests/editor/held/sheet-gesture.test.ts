@@ -444,7 +444,8 @@ describe('a write started during the wait', () => {
 });
 
 // NFR-2: a creation and a renaming keep their own rule (SSD-382, SSD-878). They are written at once, whatever is pressed;
-// the end waits for the release of the press that confirmed them, 1 s at most when the mouse stands still.
+// the end waits for the release of the press that confirmed them, 1 s at most when the mouse stands still. SSD-958: a
+// creation confirmed by a key waits for a button held on the sheet without a limit.
 describe('NFR-2: a name is confirmed, the button is held on the node and never let go', () => {
   const acts: [what: string, name: string, act: (w: World) => Promise<unknown>][] = [
     ['a creation', 'Zulu', (w) => w.session.create('Zulu')],
@@ -471,10 +472,34 @@ describe('NFR-2: a name is confirmed, the button is held on the node and never l
 
       await vi.advanceTimersByTimeAsync(600);
       expect(m.held()).toBe(true);
+      // SSD-958, G-7: a creation confirmed by a key shows the new schema at the release only, however late
+      if (what === 'a creation' && how === 'Enter') {
+        await vi.advanceTimersByTimeAsync(600_000);
+        expect(end).not.toHaveBeenCalled();
+        expect([w.open(), w.now().busy, w.now().unlocked === true]).toEqual(['X', true, true]);
+        void m.up();
+        await vi.advanceTimersByTimeAsync(50);
+      }
       expect(end).toHaveBeenCalledWith({ ok: true });
       free(w);
       expect(w.open()).toBe(what === 'a renaming of another one' ? 'X' : name);
       expect([w.now().leaveQuestion, w.now().notice]).toEqual([null, null]);
     },
   );
+});
+
+describe('NFR-2 and SSD-958: a button held beside the sheet holds a creation by Enter 1 s at most', () => {
+  it.each(['header', 'list', 'inspector'] as const)('held on the %s', async (place) => {
+    const w = await world();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    void m.down(place);
+    await vi.advanceTimersByTimeAsync(50);
+    const end = vi.fn();
+    void w.session.create('Zulu').then(end);
+    await vi.advanceTimersByTimeAsync(1100);
+    expect(m.held()).toBe(true);
+    expect(end).toHaveBeenCalledWith({ ok: true });
+    expect(w.open()).toBe('Zulu');
+    free(w);
+  });
 });
