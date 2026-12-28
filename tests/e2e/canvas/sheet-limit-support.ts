@@ -153,6 +153,33 @@ export async function grab(page: Page, l: Locator): Promise<Pt> {
   return { x: c.x + 2, y: c.y };
 }
 
+/**
+ * Ставит указатель в точку, где React Flow не прокручивает лист сам (дальше 40 px от краёв), и ждёт,
+ * пока вид перестанет меняться: после этого место под указателем не зависит от скорости машины.
+ */
+export async function moveAndSettle(page: Page, p: Pt): Promise<void> {
+  const c = (await canvasOf(page).boundingBox())!;
+  const edge = Math.min(p.x - c.x, p.y - c.y, c.x + c.width - p.x, c.y + c.height - p.y);
+  expect(edge, 'указатель вне полос прокрутки у края').toBeGreaterThan(40);
+  await page.mouse.move(p.x, p.y);
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () =>
+            new Promise<boolean>((done) => {
+              const view = document.querySelector<HTMLElement>('.react-flow__viewport')!;
+              const before = view.style.transform;
+              requestAnimationFrame(() =>
+                requestAnimationFrame(() => done(view.style.transform === before)),
+              );
+            }),
+        ),
+      { message: 'лист стоит' },
+    )
+    .toBe(true);
+}
+
 /** Выделяет связь щелчком по видимому месту её линии, не занятому ручкой или подписью. */
 export async function pickEdge(page: Page, id: string): Promise<void> {
   const edge = page.locator(`[data-testid=canvas-edge][data-edge-id="${id}"]`);

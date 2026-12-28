@@ -10,6 +10,7 @@ import {
   expectNode,
   expectUntouched,
   grab,
+  moveAndSettle,
   nodeAt,
   nodeEl,
   openSheet,
@@ -163,7 +164,8 @@ test.describe('S-3 группа останавливается целиком', 
   for (const how of ['мышь', 'клавиши'] as const) {
     test(how, async ({ page }) => {
       await openSheet(page, group);
-      await panTo(page, { x: 7500, y: 120 }, MIDDLE);
+      // мышью: узел A левее и выше середины, чтобы цель указателя лежала вне полос прокрутки у края
+      await panTo(page, { x: 7500, y: 120 }, how === 'мышь' ? { x: 200, y: 200 } : MIDDLE);
       await selectAll(page, 'A', 3);
       const y = how === 'мышь' ? 600 : 0;
       if (how === 'мышь') {
@@ -171,13 +173,15 @@ test.describe('S-3 группа останавливается целиком', 
         await page.mouse.move(c.x + 24, c.y, { steps: 2 });
         const v = await centre(nodeEl(page, 'A'));
         expect(v.x - c.x, 'контроль: группа пошла').toBeGreaterThan(10);
-        // вниз на 600 от начала: лист мог прокрутиться, поэтому цель ищется по месту узла
+        // далеко за правую границу и на 600 вниз: вправо лист прокручивается сам, по высоте стоит
         await page.mouse.move(c.x + 3000, c.y + 600);
-        for (let i = 0; i < 40 && (await nodeAt(page, 'A')).y !== 600; i++) {
-          const now = await nodeAt(page, 'A');
-          const at = await centre(nodeEl(page, 'A'));
-          await page.mouse.move(c.x + 200 + (i % 2), at.y + (600 - now.y));
-        }
+        await expectNode(page, 'A', { x: 7992, y }, 'на границе, указатель далеко');
+        // назад на лист, всё ещё дальше границы (240 при запасе 192): место сверяют, когда лист стоит
+        await moveAndSettle(page, { x: c.x + 240, y: c.y + y });
+        const held = await centre(nodeEl(page, 'A'));
+        expect(Math.abs(held.y - (c.y + y)), 'узел под указателем по высоте').toBeLessThanOrEqual(
+          8,
+        );
       } else {
         for (let i = 0; i < 16 + 10; i++) await page.keyboard.press('ArrowRight');
       }
