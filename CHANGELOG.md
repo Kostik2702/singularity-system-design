@@ -74,7 +74,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Choosing another diagram, or deleting the open one, no longer throws away what you began in the meantime: a name field or delete question in the diagram list stays open, and an export window opens for the new diagram.
 - After you choose another diagram, Enter no longer takes you back to the projects: the keyboard focus stays on the chosen diagram.
 - While the app is still opening, renaming or deleting a diagram, what you do next is no longer silently ignored: a name or a deletion you confirm, and another diagram or the way back to the projects you choose, are carried out right after it.
-- A node you are still dragging, or a connection you are still drawing, is no longer lost when you choose another diagram or go back to the projects from the keyboard: the app waits until you release the mouse button.
+- A node you are still dragging, or a connection you are still drawing, is no longer lost when you choose another diagram, go back to the projects, rename or delete another diagram, or create a new one from the keyboard: the sheet stays usable until you release the mouse button.
 
 ## [0.1.0] - 2026-12-18
 
