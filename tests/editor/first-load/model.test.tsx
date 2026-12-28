@@ -53,6 +53,9 @@ const met = {
   left: 0,
 };
 
+/** Met about once in 2000 runs: the two runs at the end of the file are kept so that the set meets them. */
+const rare = { clickedADeleted: 0, deletedUnderTheQuestionBehind: 0 };
+
 beforeAll(async () => {
   // the lazy parts are loaded beforehand, so a run takes the same course every time
   await import('../../../src/features/editor/screen/session-contracts');
@@ -183,6 +186,9 @@ async function run(seed: number): Promise<void> {
       check(before.notice === null, 'the failed read of X took away the notice of an action');
       check(xRead.failed, 'a failure is told although X was read');
     }
+    // no name of a schema in these runs is an id: an id here is a schema no longer in the list (SSD-949, G-26)
+    if (state.notice?.kind === 'load' && state.notice !== before.notice)
+      check(!known.has(state.notice.name), 'a deleted schema is reported as failed to open');
     if (state.session === before.session) return;
     const id = state.session?.schemaId ?? null;
     trace.push(`OPEN ${id}${state.busy ? ' busy' : ''}`);
@@ -233,6 +239,11 @@ async function run(seed: number): Promise<void> {
       const id = waiting;
       waiting = null;
       if (!went || id === null) return;
+      // gone by the time its turn comes: passed over, the open schema stays (SSD-949, FR-4, G-26)
+      if (removed.has(id)) {
+        rare.clickedADeleted += 1;
+        return;
+      }
       met.clickWaited += 1;
       const { busy, session: open, loading, leaveQuestion, notice } = now();
       const carried =
@@ -255,9 +266,9 @@ async function run(seed: number): Promise<void> {
     if (idle()) asked = { chosen: new Set(), created: false, removed: new Set() };
   };
   // SSD-905, SSD-949: a renaming or a deletion confirmed while any action, or what was confirmed behind it, runs is
-  // carried out in its turn.
+  // carried out in its turn, the question about the open schema standing or not (SSD-949, FR-3, G-24).
   let behind = 0;
-  const inTurn = () => now().leaveQuestion === null && (now().busy || behind > 0);
+  const inTurn = () => now().busy || behind > 0;
   const takesItsTurn = (what: string, done: Promise<OperationResult>) => {
     behind += 1;
     void done.then((result) => {
@@ -268,7 +279,7 @@ async function run(seed: number): Promise<void> {
   const deletions = new Map<string, number>();
   const remove = (id: string) => {
     const queued = inTurn();
-    const runs = idle() || queued || (!now().busy && now().leaveQuestion !== null);
+    const runs = idle() || queued || now().leaveQuestion !== null;
     begin();
     if (!runs) return void track(session.remove(id));
     if (id === X.id && now().loading) met.deletedWhileAwaited += 1;
@@ -276,12 +287,15 @@ async function run(seed: number): Promise<void> {
     const done = track(session.remove(id));
     if (queued) {
       met.deletedBehindAnAction += 1;
+      if (now().leaveQuestion !== null) rare.deletedUnderTheQuestionBehind += 1;
       takesItsTurn(`the deletion of ${id}`, done);
     }
     // two deletions of one schema may wait: the refusal of the first leaves the second asked for
     deletions.set(id, (deletions.get(id) ?? 0) + 1);
     void done.then((result) => {
       deletions.set(id, deletions.get(id)! - 1);
+      // a second yes about a schema that is deleted already is passed over (SSD-949, G-12)
+      check(result.ok || !removed.has(id), `the second deletion of ${id} is not passed over`);
       if (result.ok) removed.add(id);
       else if (deletions.get(id) === 0) asked.removed.delete(id);
     });
@@ -470,6 +484,9 @@ async function run(seed: number): Promise<void> {
     { pending: pending.size, busy: now().busy, loading: now().loading, parked: parked.length },
     say('something never ended'),
   ).toEqual({ pending: 0, busy: false, loading: false, parked: 0 });
+  // a deletion that was carried out stays carried out
+  const listedDeleted = now().project.manifest.schemas.filter((e) => removed.has(e.id));
+  expect(listedDeleted, say('a deleted schema is still in the list')).toEqual([]);
   // X that was read opens when nothing else ever did and it is still in the list
   if (!everOpened && left === 0 && !removed.has(X.id)) {
     expect(xRead.failed, say('X was read and nothing is open')).toBe(true);
@@ -505,3 +522,13 @@ it(`${RUNS} random runs`, async () => {
   for (const [what, times] of Object.entries(met))
     expect(times, `${what}: ${JSON.stringify(met)}`).toBeGreaterThan(RUNS / 100);
 }, 240_000);
+
+// SSD-960: two runs outside the set above where a rule is met that its seeds hardly ever meet
+it.each([
+  [501_244, 'clickedADeleted'],
+  [900_943, 'deletedUnderTheQuestionBehind'],
+] as const)('the run %i, kept for what it meets: %s', async (seed, what) => {
+  const before = rare[what];
+  await run(seed);
+  expect(rare[what], what).toBeGreaterThan(before);
+});
