@@ -331,10 +331,12 @@ test.describe('S-7: нажатие на тип, которое не щелчок
       }
       await ended(page, Z);
       await pause(page, 400);
-      expect(await typesOn(page)).toEqual([]);
+      // неподвижно удержанный тип ложится в Z: пункт под рукой больше не пересоздаётся (SSD-924, G-16)
+      const held = how === 'правой кнопкой' ? [] : ['queue'];
+      expect(await typesOn(page)).toEqual(held);
       await usable(page);
       await key(page, 'queue').click();
-      await nodesOfZ(page, ['queue']);
+      await nodesOfZ(page, [...held, 'queue']);
     });
 });
 

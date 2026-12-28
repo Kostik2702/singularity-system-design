@@ -261,6 +261,27 @@ describe('SessionView: the entry button in the panel (criterion 2)', () => {
 });
 
 describe('SessionView: the two views (criterion 1)', () => {
+  it('the left column, which stands above the session, is not in the contracts view (SSD-924)', async () => {
+    await open();
+    const column = () => screen.queryAllByTestId('create-schema');
+    expect(column()).toHaveLength(1);
+    // the sheet is held hidden for one more task: its top bar must not be drawn beside the one of the view
+    let most = 0;
+    const watch = new MutationObserver(() => {
+      most = Math.max(most, screen.queryAllByTestId('btn-back').length);
+    });
+    watch.observe(document.body, { childList: true, subtree: true });
+    await enterContracts();
+    watch.disconnect();
+    expect(most).toBe(1);
+    await waitFor(() => expect(column()).toHaveLength(0));
+    expect(screen.getAllByTestId('btn-back')).toHaveLength(1);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(inContracts()).toBeNull());
+    expect(column()).toHaveLength(1);
+    expect(screen.getAllByTestId('btn-back')).toHaveLength(1);
+  });
+
   it('the contracts view has no sheet; the sheet is taken down a task after the view is shown (Р-01)', async () => {
     await open();
     pick('e1');

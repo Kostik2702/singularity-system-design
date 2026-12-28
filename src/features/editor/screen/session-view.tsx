@@ -9,6 +9,7 @@ import {
   useState,
   useSyncExternalStore,
   type ComponentProps,
+  type ReactNode,
   type RefObject,
 } from 'react';
 import {
@@ -29,7 +30,7 @@ import { Inspector, useInspectorView, type EntryBlocked } from '../inspector';
 import { StatusBar } from '../status-bar';
 import { TopBar } from '../top-bar';
 import { edgesLabel } from './edges-label';
-import { EditorLayout } from './editor-layout';
+import { EditorFrame, EditorLayout } from './editor-layout';
 import { ExportHost } from './export-host';
 import { FrameAlerts } from './frame-alerts';
 import { LeftColumn } from './left-column';
@@ -50,28 +51,100 @@ export interface SessionViewProps {
   onToggleAutosave(): void;
 }
 
-interface ColumnFocus {
-  /** The type of the palette item of the left column that holds the focus. */
-  item: string | null;
-  /** The latest input of the left column was a key. */
-  byKey: boolean;
+/** What stands above the key of the session, for the subtree below it. */
+interface Kept {
+  /** How the palette of the column adds a type to the open sheet. */
+  addRef: RefObject<((type: string) => void) | null>;
+  exportOpen: boolean;
+  onExportOpen(open: boolean): void;
+  /** The session `key` shows its contracts (no left column there); null: back on the sheet. */
+  onContracts(key: number | null): void;
 }
 
-interface ColumnRefs {
-  columnScrollRef: RefObject<number>;
-  columnFocusRef: RefObject<ColumnFocus>;
-}
-
-/** The editor with an open schema. The key makes every opening start from a clean subtree. */
-export function SessionView(props: SessionViewProps) {
-  // above the key: the left column of a schema just created keeps the scroll of the one before it (SSD-878)
-  const columnScrollRef = useRef(0);
-  // and the focus that stands on an item of its palette, when the keyboard put it there
-  const columnFocusRef = useRef<ColumnFocus>({ item: null, byKey: false });
+/**
+ * The editor. The key makes every opening start from a clean subtree; the left column and the wish to export stand
+ * above it, so what is begun there outlives a change of the schema (SSD-924). `children`: shown with no schema open.
+ */
+export function SessionView({
+  session,
+  children,
+  ...props
+}: Omit<SessionViewProps, 'session'> & { session: Session | null; children?: ReactNode }) {
+  const { model } = props;
+  const { holdOpen } = model;
+  const addRef = useRef<((type: string) => void) | null>(null);
+  const [contractsOf, onContracts] = useState<number | null>(null);
+  const [exportOpen, onExportOpen] = useState(false);
+  // "Export" was pressed while another schema was on its way: it is of that one, and of none that did not come
+  const [exportWaits, setExportWaits] = useState(false);
+  if (model.switching) {
+    if (exportOpen && !exportWaits) setExportWaits(true);
+  } else if (exportWaits) {
+    setExportWaits(false);
+    if (model.missed) onExportOpen(false);
+  }
+  if (exportOpen && session === null) onExportOpen(false);
+  // from the press, the loading of the window and its failure included (SSD-905)
+  useEffect(() => (exportOpen ? holdOpen?.() : undefined), [exportOpen, holdOpen]);
+  // Where the focus was going inside the column when the schema changed: a fast disk opens the new one between the blur
+  // of a field and the focus of what comes next, and the project button of the new top bar takes it on the way (SSD-878).
+  const headingRef = useRef<HTMLElement | null>(null);
+  const key = session?.key;
+  useEffect(() => {
+    if (headingRef.current?.isConnected) headingRef.current.focus({ preventScroll: true });
+    headingRef.current = null;
+  }, [key]);
   return (
-    <EditorProvider key={props.session.key} store={props.session.store}>
-      <ViewSwitch {...props} columnScrollRef={columnScrollRef} columnFocusRef={columnFocusRef} />
-    </EditorProvider>
+    <EditorFrame
+      left={
+        session !== null && contractsOf === session.key ? null : (
+          <div
+            className="contents"
+            onBlurCapture={(event) => {
+              const to = event.relatedTarget;
+              headingRef.current =
+                to instanceof HTMLElement && event.currentTarget.contains(to) ? to : null;
+            }}
+            onFocusCapture={() => {
+              headingRef.current = null;
+            }}
+          >
+            <LeftColumn
+              schemas={model.project.manifest.schemas}
+              activeId={session?.schemaId ?? null}
+              onSelect={model.select}
+              onCreate={model.create}
+              onRename={model.rename}
+              onDelete={model.remove}
+              holdFirst={session === null ? model.holdFirst : undefined}
+              holdOpen={holdOpen}
+              onAdd={
+                session === null
+                  ? undefined
+                  : (type) => {
+                      if (!model.addLater?.({ type })) addRef.current?.(type);
+                    }
+              }
+            />
+          </div>
+        )
+      }
+    >
+      {session === null ? (
+        children
+      ) : (
+        <EditorProvider key={session.key} store={session.store}>
+          <ViewSwitch
+            {...props}
+            session={session}
+            addRef={addRef}
+            exportOpen={exportOpen}
+            onExportOpen={onExportOpen}
+            onContracts={onContracts}
+          />
+        </EditorProvider>
+      )}
+    </EditorFrame>
   );
 }
 
@@ -123,8 +196,8 @@ const loadContractsView = () =>
  * has none (FR-123). The state of the switch is the React state of the subtree of the session: a switch of
  * the schema starts again from the schema view (FR-09).
  */
-function ViewSwitch(props: SessionViewProps & ColumnRefs) {
-  const { model, session } = props;
+function ViewSwitch(props: SessionViewProps & Kept) {
+  const { model, session, onContracts } = props;
   const [state, setState] = useState<SwitchState>({
     view: { kind: 'schema' },
     holdSheet: false,
@@ -150,7 +223,8 @@ function ViewSwitch(props: SessionViewProps & ColumnRefs) {
     session.contracts.leave();
     session.store.getState().select({ nodes: [], edges: [...selectionEdges(was.selection)] });
     setState((s) => ({ ...s, view: { kind: 'schema' }, holdSheet: false, returns: s.returns + 1 }));
-  }, [session]);
+    onContracts(null);
+  }, [session, onContracts]);
 
   const enter = useCallback(
     (selection: ContractSelection, viewport: Viewport) => {
@@ -168,6 +242,7 @@ function ViewSwitch(props: SessionViewProps & ColumnRefs) {
           holdSheet: true,
           returnViewport: viewport,
         }));
+        onContracts(session.key);
       };
       if (viewCodeLoaded) show();
       else
@@ -183,7 +258,7 @@ function ViewSwitch(props: SessionViewProps & ColumnRefs) {
           },
         );
     },
-    [session, model],
+    [session, model, onContracts],
   );
 
   const select = useCallback((next: ContractSelection) => {
@@ -268,7 +343,7 @@ const InspectorPane = memo(function InspectorPane({ store, ...props }: Inspector
 
 const ANNOUNCEMENT_MS = 6000;
 
-interface SchemaBranchProps extends SessionViewProps, ColumnRefs {
+interface SchemaBranchProps extends SessionViewProps, Kept {
   /** False while the branch is only kept for one more task under the contracts view: its keys are not its own then. */
   active: boolean;
   initialViewport: Viewport | undefined;
@@ -287,12 +362,13 @@ function SchemaBranch({
   returns,
   onEnterContracts,
   reversal,
-  columnScrollRef,
-  columnFocusRef,
+  addRef,
+  exportOpen,
+  onExportOpen,
 }: SchemaBranchProps) {
   const { t } = useTranslation();
   const { openSettings } = useAppContext();
-  const { project, report, takeLater, holdOpen } = model;
+  const { project, report, takeLater } = model;
   // closed to the pointer and the keys: an operation runs and the press that began it is not being carried through
   const busy = model.busy && !model.unlocked;
   const { store, persistence } = session;
@@ -304,13 +380,9 @@ function SchemaBranch({
   const canRedo = useEditor((state) => state.canRedo);
   const canvas = useCanvasApi();
   const saveState = useSyncExternalStore(persistence.subscribe, () => persistence.status);
-  const [exportOpen, setExportOpen] = useState(false);
-  // from the press, the loading of the window and its failure included (SSD-905)
-  useEffect(() => (exportOpen ? holdOpen?.() : undefined), [exportOpen, holdOpen]);
   const [announcement, setAnnouncement] = useState<{ id: number; text: string } | null>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
   const stampRef = useRef<HTMLDListElement>(null);
-  const columnRef = useRef<HTMLDivElement>(null);
   const measureCorner = useClearPlacement(sheetRef, stampRef);
 
   const schemas = project.manifest.schemas;
@@ -391,37 +463,24 @@ function SchemaBranch({
   useEffect(() => {
     latest.current = { canvas, onEnterContracts, addNode: commands.addNode };
   });
+  // the palette stands above the key: it adds to the sheet that is open at the moment of the press
+  useLayoutEffect(() => {
+    addRef.current = commands.addNode;
+    return () => {
+      addRef.current = null;
+    };
+  });
   const openContracts = useCallback(
     (selection: ContractSelection) =>
       latest.current.onEnterContracts(selection, latest.current.canvas.getViewport()),
     [],
   );
 
-  // True until the screen of this schema first stands with nothing running: its left column is a new one till then.
-  const newColumnRef = useRef(true);
   // the types of the palette chosen while this schema was being created or renamed
   useEffect(() => {
     if (model.busy) return;
-    const isNew = newColumnRef.current;
-    newColumnRef.current = false;
-    const nodes = takeLater?.(session.key);
-    const left = columnRef.current;
-    const column = left?.firstElementChild;
-    if (column && isNew) {
-      // only a column built for the schema just created takes over the scroll of the one before it (FR-16)
-      if (nodes && column.scrollTop === 0) column.scrollTop = columnScrollRef.current;
-      // what was noted is of the column before: it says nothing from here on
-      columnScrollRef.current = column.scrollTop;
-    }
-    if (!nodes) return;
-    for (const { type, at } of nodes) latest.current.addNode(type, at);
-    // the item the keyboard left the focus on, chosen or not: the next Enter must not leave the project
-    const { item, byKey } = columnFocusRef.current;
-    if (isNew && item !== null && byKey)
-      left
-        ?.querySelector<HTMLElement>(`[data-node-type="${item}"]`)
-        ?.focus({ preventScroll: true });
-  }, [model.busy, takeLater, session.key, columnScrollRef, columnFocusRef]);
+    for (const { type, at } of takeLater?.(session.key) ?? []) latest.current.addNode(type, at);
+  }, [model.busy, takeLater, session.key]);
 
   // back from the contracts view: the button that led there takes the focus (FR-119)
   useEffect(() => {
@@ -431,59 +490,23 @@ function SchemaBranch({
 
   return (
     <EditorLayout
+      // the top and the bottom go past the hidden wrapper of a sheet held under the contracts view: not drawn then
       top={
-        <TopBar
-          projectName={project.manifest.name}
-          schemaName={schemaName}
-          canUndo={canUndo}
-          canRedo={canRedo}
-          historyHeld={reversal.pending}
-          onUndo={() => stepWithMessage('undo')}
-          onRedo={() => stepWithMessage('redo')}
-          onSave={commands.save}
-          onExport={() => setExportOpen(true)}
-          onOpenSettings={openSettings}
-          onBack={model.leave}
-        />
-      }
-      left={
-        <div
-          ref={columnRef}
-          className="contents"
-          onScrollCapture={(event) => {
-            // the column's own scroll only: a long text in the name field scrolls the field, and that comes here too
-            const column = event.currentTarget.firstElementChild;
-            if (column && event.target === column) columnScrollRef.current = column.scrollTop;
-          }}
-          onKeyDownCapture={() => {
-            columnFocusRef.current.byKey = true;
-          }}
-          onMouseDownCapture={() => {
-            columnFocusRef.current.byKey = false;
-          }}
-          onFocusCapture={(event) => {
-            columnFocusRef.current.item = event.target.getAttribute('data-node-type');
-          }}
-          // Where the focus goes is taken at the blur: a fast disk opens the new schema before it lands there. An item
-          // that goes away with its screen sends no blur (React is silent during a commit) and stays noted.
-          onBlurCapture={(event) => {
-            columnFocusRef.current.item =
-              (event.relatedTarget as Element | null)?.getAttribute('data-node-type') ?? null;
-          }}
-        >
-          <LeftColumn
-            schemas={schemas}
-            activeId={session.schemaId}
-            onSelect={model.select}
-            onCreate={model.create}
-            onRename={model.rename}
-            onDelete={model.remove}
-            holdOpen={holdOpen}
-            onAdd={(type) => {
-              if (!model.addLater?.({ type })) commands.addNode(type);
-            }}
+        !active ? null : (
+          <TopBar
+            projectName={project.manifest.name}
+            schemaName={schemaName}
+            canUndo={canUndo}
+            canRedo={canRedo}
+            historyHeld={reversal.pending}
+            onUndo={() => stepWithMessage('undo')}
+            onRedo={() => stepWithMessage('redo')}
+            onSave={commands.save}
+            onExport={() => onExportOpen(true)}
+            onOpenSettings={openSettings}
+            onBack={model.leave}
           />
-        </div>
+        )
       }
       alerts={<FrameAlerts model={model} session={session} />}
       center={
@@ -539,30 +562,33 @@ function SchemaBranch({
       }
       rightInert={busy}
       bottom={
-        <>
-          <StatusBar
-            saveState={saveState}
-            autosave={autosave}
-            onToggleAutosave={onToggleAutosave}
-            announcement={announcement?.text}
-            nodeCount={nodeCount}
-            edgeCount={edgeCount}
-            zoomPercent={canvas.zoomPercent}
-            canZoomIn={canvas.canZoomIn}
-            canZoomOut={canvas.canZoomOut}
-            onZoomIn={canvas.zoomIn}
-            onZoomOut={canvas.zoomOut}
-            onFit={canvas.fitView}
-          />
-          <ExportHost
-            open={exportOpen}
-            onClose={() => setExportOpen(false)}
-            project={project}
-            store={store}
-            schemaName={schemaName}
-            readContracts={session.contracts.readForExport}
-          />
-        </>
+        !active ? null : (
+          <>
+            <StatusBar
+              saveState={saveState}
+              autosave={autosave}
+              onToggleAutosave={onToggleAutosave}
+              announcement={announcement?.text}
+              nodeCount={nodeCount}
+              edgeCount={edgeCount}
+              zoomPercent={canvas.zoomPercent}
+              canZoomIn={canvas.canZoomIn}
+              canZoomOut={canvas.canZoomOut}
+              onZoomIn={canvas.zoomIn}
+              onZoomOut={canvas.zoomOut}
+              onFit={canvas.fitView}
+            />
+            <ExportHost
+              // while another schema is on its way the window waits for it
+              open={exportOpen && !model.switching}
+              onClose={() => onExportOpen(false)}
+              project={project}
+              store={store}
+              schemaName={schemaName}
+              readContracts={session.contracts.readForExport}
+            />
+          </>
+        )
       }
     />
   );

@@ -257,7 +257,7 @@ describe('the palette while a schema is created (SSD-878)', () => {
   });
 
   it.each(['renaming', 'creation'])(
-    'a schema chosen from the scrolled list, then a %s: the old scroll does not come back',
+    'a schema chosen from the scrolled list, then a %s: the column keeps its scroll (SSD-924)',
     async (what) => {
       const world = await open();
       await world.user.click(screen.getByTestId('create-schema'));
@@ -266,8 +266,8 @@ describe('the palette while a schema is created (SSD-878)', () => {
       scrollTo(leftColumn(), 300);
       await world.user.click(screen.getByRole('button', { name: /Alpha$/ }));
       await waitFor(() => expect(activeRow()).toContain('Alpha'));
-      // the column of the chosen schema is a new one and stands at the top
-      expect(leftColumn().scrollTop).toBe(0);
+      // the column stands above the schema and is not built anew with it
+      expect(leftColumn().scrollTop).toBe(300);
 
       if (what === 'renaming') await renameActive(world, 'Bills');
       else {
@@ -276,27 +276,30 @@ describe('the palette while a schema is created (SSD-878)', () => {
         await waitFor(() => expect(activeRow()).toContain('Diagram 3'));
       }
 
-      expect(leftColumn().scrollTop).toBe(0);
+      expect(leftColumn().scrollTop).toBe(300);
     },
   );
 
   it.each([
     [
-      'clicked with the mouse',
+      // SSD-924, G-16: the item under the hand is the same one after the creation
+      'clicked with the mouse keeps the focus',
       async (world: Awaited<ReturnType<typeof open>>) => {
         await world.user.click(paletteItem('queue'));
       },
+      'queue',
     ],
     [
-      'left by the keyboard',
+      'left by the keyboard is not given it back',
       async (world: Awaited<ReturnType<typeof open>>) => {
         paletteItem('queue').focus();
         await world.user.keyboard('{Enter}');
         await world.user.tab({ shift: true });
         act(() => screen.getByTestId('btn-back').focus());
       },
+      undefined,
     ],
-  ])('a palette item %s is not given the focus', async (_name, act_) => {
+  ])('a palette item %s', async (_name, act_, focused) => {
     const world = await open();
     const write = await creating(world);
     await act_(world);
@@ -304,7 +307,7 @@ describe('the palette while a schema is created (SSD-878)', () => {
     await act(async () => write.release());
 
     await waitFor(() => expect(nodes()).toContain('1'));
-    expect((document.activeElement as HTMLElement).dataset.nodeType).toBeUndefined();
+    expect((document.activeElement as HTMLElement).dataset.nodeType).toBe(focused);
   });
 });
 

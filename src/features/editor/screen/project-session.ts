@@ -99,6 +99,13 @@ export interface ProjectSessionState {
    * started is carried through (SSD-878).
    */
   unlocked?: boolean;
+  /**
+   * Another schema is on its way: from the choice of it, or the deletion of the open one, until it opens or does
+   * not, the wait for a creation included (SSD-924).
+   */
+  switching?: boolean;
+  /** The latest such change did not happen: the schema chosen is not open, or the deleted one still is. */
+  missed?: boolean;
   notice: Notice | null;
   /** Open while the user decides what happens to the unsaved changes of a schema about to be left. */
   leaveQuestion: LeaveQuestion | null;
@@ -477,6 +484,18 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
   let postponed: (() => void) | null = null;
   /** The running operation takes a way out meanwhile (create, rename: the write of a name field that lost focus). */
   let postponing = false;
+  /** Whether the schema on its way has come; null: none is on its way (SSD-924). */
+  let awaited: (() => boolean) | null = null;
+  const headFor = (arrived: () => boolean) => {
+    awaited = arrived;
+    setState({ switching: true, missed: false });
+  };
+  const arrive = () => {
+    if (awaited === null) return;
+    const missed = !awaited();
+    awaited = null;
+    setState({ switching: false, missed });
+  };
   /** Settles when the pointer that was down at the start of the running create / rename is released. */
   let pointerHeld: Promise<void> = Promise.resolve();
   /** Whether the open schema changed since the running operation was asked for: at the press, or at the answer. */
@@ -786,6 +805,9 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
     // an edit: no history entry, no dirty flag; the file is rewritten by the next ordinary save.
     const { schema, removed } = dropNoteEdges(result.value);
     const orphanLayout = result.orphanLayout ?? 0;
+    // the header is built anew with the next schema: not under a button pressed there, or its click is lost
+    if (!first && pointer.pressed && pointer.target?.closest?.('[data-top-bar]'))
+      await pointerReleased(true);
     install(makeSession(schema, { noteEdgesDropped: removed, orphanLayout }));
     return true;
   };
@@ -923,6 +945,8 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
         next = takeWayOut();
       }
       if (next !== null && failures === failuresBefore && !frozen) next();
+      // nothing runs that could still bring it
+      if (!state.busy && !following) arrive();
     })();
     operation = ended;
     await ended;
@@ -1003,11 +1027,17 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
    */
   const depart = <T = void>(
     go: (discard: boolean) => Promise<T> | T,
-    { again, postpones }: { again?: () => void; postpones?: 'create' } = {},
+    { again, postpones, to }: { again?: () => void; postpones?: 'create'; to?: string } = {},
   ): Promise<T | null> =>
     new Promise((resolve, reject) => {
+      const heads = () => {
+        if (to !== undefined) headFor(() => state.session?.schemaId === to);
+      };
       if (takesWayOut() && again !== undefined && state.leaveQuestion === null) {
         supersede();
+        // the latest choice stands: a way out of the project puts an end to the wait for a schema
+        if (to === undefined) arrive();
+        else heads();
         const chosenAt = refusal;
         postponed = () => {
           // a reversal refused since this choice keeps the user here; an earlier one does not (SSD-822)
@@ -1036,6 +1066,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
             return null;
           };
           const answeredTask = async () => {
+            heads();
             if (answer === 'discard') return await discardThen(go, askAgain);
             if (!(await saved(state.session))) {
               failures += 1;
@@ -1077,6 +1108,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
         return null;
       };
       const quietTask = async () => {
+        heads();
         if (waits && !(await settled(current))) return null;
         if (postpones && wouldLose()) {
           await pointerHeld;
@@ -1181,7 +1213,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
       async () => {
         await open(id);
       },
-      { again: () => select(id) },
+      { again: () => select(id), to: id },
     );
   };
 
@@ -1218,6 +1250,9 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
       await attempt<OperationResult>(async () => {
         if (deleted.has(id) && !queue.project().manifest.schemas.some((e) => e.id === id))
           return { ok: true };
+        // the awaited first schema counts as open here and below
+        if (state.session?.schemaId === id || (state.loading && id === firstId))
+          headFor(() => state.session?.schemaId !== id);
         const before = state.project.manifest.schemas;
         const index = before.findIndex((e) => e.id === id);
         const result = await queue.change(
@@ -1313,7 +1348,12 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
       );
     },
     rename: (id, name) => inTurn(() => rename(id, name)),
-    remove: (id) => inTurn(() => remove(id)),
+    remove: (id) => {
+      // the deletion of the open one that waits for a creation: the neighbour is on its way already
+      if (following && state.session?.schemaId === id)
+        headFor(() => state.session?.schemaId !== id);
+      return inTurn(() => remove(id));
+    },
     leave,
     holdFirst,
     holdOpen,

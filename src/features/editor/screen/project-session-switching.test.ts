@@ -1,0 +1,231 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MemoryStorage } from '../../../storage/adapters/memory/memory-storage';
+import { createProject, createSchema, type Project } from '../../../storage/projects';
+import { ScriptedStorage } from '../../../storage/testing/scripted-storage';
+import { createProjectSession, type ProjectSession } from './project-session';
+
+// SSD-924: "another schema is on its way" (`switching`), how it ended (`missed`), and the wait for a press in the header.
+
+const settle = () => vi.advanceTimersByTimeAsync(0);
+const mouse = (type: string, buttons: number, target: Element | Document = document) =>
+  target.dispatchEvent(new MouseEvent(type, { bubbles: true, buttons }));
+
+beforeEach(() => vi.useFakeTimers());
+afterEach(async () => {
+  mouse('mouseup', 0);
+  await settle();
+  vi.useRealTimers();
+  document.body.replaceChildren();
+});
+
+async function setup() {
+  const storage = new ScriptedStorage(new MemoryStorage());
+  const created = await createProject(storage, '/p', 'Chat');
+  if (!created.ok) throw new Error('setup');
+  let project: Project = created.value;
+  for (const name of ['Alpha', 'Beta']) {
+    const next = await createSchema(storage, project, name);
+    if (!next.ok) throw new Error('setup');
+    project = next.value.project;
+  }
+  const onLeave = vi.fn();
+  const session = createProjectSession({
+    storage,
+    initial: project,
+    getAutosave: () => true,
+    onLeave,
+  });
+  session.start();
+  await settle();
+  const [first, alpha, beta] = project.manifest.schemas.map((entry) => entry.id);
+  /** Every value `switching` takes from now on, one per change. */
+  const seen: boolean[] = [];
+  session.subscribe(() => {
+    const now = session.getSnapshot().switching === true;
+    if (now !== (seen.at(-1) ?? false)) seen.push(now);
+  });
+  const read = () => storage.hold('readText', (path) => path.includes('/schemas/'));
+  const write = () => storage.hold('writeText', (path) => path.endsWith('/project.json'));
+  const failWrite = () =>
+    storage.failOn('writeText', (path) => path.endsWith('/project.json'), 1, new Error('full'));
+  return {
+    storage,
+    session,
+    onLeave,
+    first: first!,
+    alpha: alpha!,
+    beta: beta!,
+    seen,
+    read,
+    write,
+    failWrite,
+  };
+}
+
+const state = (session: ProjectSession) => session.getSnapshot();
+const openId = (session: ProjectSession) => state(session).session?.schemaId;
+
+describe('another schema is on its way (SSD-924)', () => {
+  it('from the choice to the opening', async () => {
+    const { session, alpha, seen, read } = await setup();
+    const held = read();
+    session.select(alpha);
+    expect(state(session).switching).toBe(true);
+    held.release();
+    await settle();
+    expect(openId(session)).toBe(alpha);
+    expect(seen).toEqual([true, false]);
+    expect(state(session).missed).toBe(false);
+  });
+
+  it('a choice that waits for a creation keeps the sign, with no gap between the two (G-31)', async () => {
+    const { session, alpha, seen, write } = await setup();
+    const held = write();
+    void session.create('Gamma');
+    await settle();
+    expect(state(session).switching).toBeFalsy();
+    session.select(alpha);
+    expect(state(session)).toMatchObject({ busy: true, switching: true });
+    held.release();
+    await settle();
+    expect(openId(session)).toBe(alpha);
+    expect(seen).toEqual([true, false]);
+    expect(state(session).missed).toBe(false);
+  });
+
+  it('a failed creation drops the choice: missed (G-4, G-31)', async () => {
+    const { storage, session, first, alpha } = await setup();
+    storage.failOn('writeText', (path) => path.includes('/schemas/'), 1, new Error('full'));
+    const held = storage.hold('readText', (path) => path.endsWith('/project.json'));
+    void session.create('Gamma');
+    await settle();
+    session.select(alpha);
+    held.release();
+    await settle();
+    expect(openId(session)).toBe(first);
+    expect(state(session)).toMatchObject({ switching: false, missed: true });
+  });
+
+  it('a schema that cannot be read: missed (G-4)', async () => {
+    const { storage, session, first, alpha } = await setup();
+    storage.failOn('readText', (path) => path.includes('/schemas/'), 1, new Error('broken'));
+    session.select(alpha);
+    await settle();
+    expect(openId(session)).toBe(first);
+    expect(state(session)).toMatchObject({ switching: false, missed: true });
+  });
+
+  it('the deletion of the open one, until the neighbour is open', async () => {
+    const { session, first, alpha, seen, read } = await setup();
+    const held = read();
+    void session.remove(first);
+    expect(state(session).switching).toBe(true);
+    await settle();
+    expect(state(session).switching).toBe(true);
+    held.release();
+    await settle();
+    expect(openId(session)).toBe(alpha);
+    expect(seen).toEqual([true, false]);
+    expect(state(session).missed).toBe(false);
+  });
+
+  it('a deletion that fails: missed (G-4)', async () => {
+    const { session, first, failWrite } = await setup();
+    failWrite();
+    void session.remove(first);
+    await settle();
+    expect(openId(session)).toBe(first);
+    expect(state(session)).toMatchObject({ switching: false, missed: true });
+  });
+
+  it('the deletion of another schema changes nothing', async () => {
+    const { session, beta, seen } = await setup();
+    void session.remove(beta);
+    await settle();
+    expect(seen).toEqual([]);
+  });
+
+  it('a deletion of the open one confirmed during a creation is on its way at once', async () => {
+    const { session, first, alpha, seen, write } = await setup();
+    const held = write();
+    void session.create('Gamma');
+    await settle();
+    void session.remove(first);
+    expect(state(session).switching).toBe(true);
+    held.release();
+    await settle();
+    expect(openId(session)).toBe(alpha);
+    expect(seen).toEqual([true, false]);
+    expect(state(session).missed).toBe(false);
+  });
+
+  it('"To projects" chosen after it puts an end to it', async () => {
+    const { session, onLeave, alpha, write } = await setup();
+    const held = write();
+    void session.create('Gamma');
+    await settle();
+    session.select(alpha);
+    session.leave();
+    expect(state(session).switching).toBe(false);
+    held.release();
+    await settle();
+    expect(onLeave).toHaveBeenCalledOnce();
+  });
+});
+
+describe('a button pressed in the header while the schema changes (SSD-924, G-27)', () => {
+  const button = (inHeader: boolean) => {
+    const slot = document.createElement('div');
+    if (inHeader) slot.setAttribute('data-top-bar', '');
+    const pressed = document.createElement('button');
+    slot.append(pressed);
+    document.body.append(slot);
+    return pressed;
+  };
+
+  it('the next schema waits for its release', async () => {
+    const { session, first, alpha, read } = await setup();
+    const held = read();
+    session.select(alpha);
+    mouse('mousedown', 1, button(true));
+    held.release();
+    await settle();
+    expect(openId(session)).toBe(first);
+    expect(state(session).switching).toBe(true);
+
+    mouse('mouseup', 0);
+    await settle();
+    expect(openId(session)).toBe(alpha);
+    expect(state(session).switching).toBe(false);
+  });
+
+  it('but no longer than a second', async () => {
+    const { session, first, alpha } = await setup();
+    mouse('mousedown', 1, button(true));
+    session.select(alpha);
+    await vi.advanceTimersByTimeAsync(999);
+    expect(openId(session)).toBe(first);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(openId(session)).toBe(alpha);
+  });
+
+  it('the neighbour of a deleted schema waits for it too', async () => {
+    const { session, first, alpha } = await setup();
+    mouse('mousedown', 1, button(true));
+    void session.remove(first);
+    await settle();
+    expect(openId(session)).toBe(first);
+    mouse('mouseup', 0);
+    await settle();
+    expect(openId(session)).toBe(alpha);
+  });
+
+  it('a press anywhere else holds nothing', async () => {
+    const { session, alpha } = await setup();
+    mouse('mousedown', 1, button(false));
+    session.select(alpha);
+    await settle();
+    expect(openId(session)).toBe(alpha);
+  });
+});

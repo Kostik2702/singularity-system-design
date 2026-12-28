@@ -328,6 +328,20 @@ export function SchemaList({
     [over, holdOpen, want],
   );
 
+  // the row chosen here takes the focus on its screen when nothing holds it: a click in WebKit leaves it nowhere, and
+  // the project button of the new top bar, whose effect runs after this one, would take it (SSD-945)
+  const chosen = useRef<string | null>(null);
+  useEffect(() => {
+    if (activeId === null || chosen.current !== activeId) return;
+    chosen.current = null;
+    const active = document.activeElement;
+    if (active !== null && active !== document.body) return;
+    // not `focusRow`: the list keeps its scroll here (FR-8). By dataset, not a selector: an id is any string
+    const rows = [...(section.current?.querySelectorAll<HTMLElement>('[data-schema-id]') ?? [])];
+    const row = rows.find((el) => el.dataset.schemaId === activeId);
+    row?.querySelector('button')?.focus({ preventScroll: true });
+  }, [activeId]);
+
   /** Поле или вопрос закрыты: строка, которую они одни держали, уходит. */
   const letGo = (held: Held | null) => {
     if (held === null || schemas.some((schema) => schema.id === held.entry.id)) return;
@@ -417,7 +431,10 @@ export function SchemaList({
             >
               <ListItem
                 selected={active}
-                onClick={() => onSelect(schema.id)}
+                onClick={() => {
+                  chosen.current = schema.id;
+                  onSelect(schema.id);
+                }}
                 className={active ? 'pr-14' : 'group-focus-within:pr-14 group-hover:pr-14'}
               >
                 <Icon name="sheet" className={active ? 'text-accent' : undefined} />

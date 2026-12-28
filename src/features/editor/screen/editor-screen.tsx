@@ -13,7 +13,6 @@ import { EditorLayout } from './editor-layout';
 import { noticeText } from './errors';
 import { LostSchemaBar, ProjectBars, SharedFilesProvider } from './frame-alerts';
 import { LeaveDialog } from './leave-dialog';
-import { LeftColumn } from './left-column';
 import { NoSession } from './no-session';
 import { useSavedApart } from './saved-apart-host';
 import { SessionView } from './session-view';
@@ -110,57 +109,42 @@ function LoadedEditorScreen({ project: initial, onBack }: { project: Project; on
     </LostSchemaBar>
   );
 
-  if (session !== null) {
-    return withLost(
-      <>
-        <SessionView
-          model={model}
-          session={session}
-          autosave={settings.autosave}
-          onToggleAutosave={() => void toggleAutosave()}
-        />
-        <LeaveDialog question={model.leaveQuestion} onAnswer={model.answerLeave} />
-      </>,
-    );
-  }
-
+  // one `SessionView` with a schema open and without one: its left column stays the same (SSD-924)
   const schemas = model.project.manifest.schemas;
   return withLost(
-    <EditorLayout
-      top={
-        <TopBar
-          projectName={model.project.manifest.name}
-          onOpenSettings={openSettings}
-          onBack={model.leave}
+    <>
+      <SessionView
+        model={model}
+        session={session}
+        autosave={settings.autosave}
+        onToggleAutosave={() => void toggleAutosave()}
+      >
+        <EditorLayout
+          top={
+            <TopBar
+              projectName={model.project.manifest.name}
+              onOpenSettings={openSettings}
+              onBack={model.leave}
+            />
+          }
+          alerts={
+            <>
+              <ProjectBars />
+              {model.notice ? (
+                <AlertBar message={noticeText(t, model.notice)} onDismiss={() => report(null)} />
+              ) : null}
+            </>
+          }
+          center={
+            <NoSession
+              kind={model.loading ? 'loading' : schemas.length === 0 ? 'empty' : 'none-open'}
+              onCreateFirst={() => model.create(t('editor.screen.firstDiagramName'))}
+              onBack={model.leave}
+            />
+          }
         />
-      }
-      left={
-        <LeftColumn
-          schemas={schemas}
-          activeId={null}
-          onSelect={model.select}
-          onCreate={model.create}
-          onRename={model.rename}
-          onDelete={model.remove}
-          holdFirst={model.holdFirst}
-          holdOpen={model.holdOpen}
-        />
-      }
-      alerts={
-        <>
-          <ProjectBars />
-          {model.notice ? (
-            <AlertBar message={noticeText(t, model.notice)} onDismiss={() => report(null)} />
-          ) : null}
-        </>
-      }
-      center={
-        <NoSession
-          kind={model.loading ? 'loading' : schemas.length === 0 ? 'empty' : 'none-open'}
-          onCreateFirst={() => model.create(t('editor.screen.firstDiagramName'))}
-          onBack={model.leave}
-        />
-      }
-    />,
+      </SessionView>
+      <LeaveDialog question={model.leaveQuestion} onAnswer={model.answerLeave} />
+    </>,
   );
 }
