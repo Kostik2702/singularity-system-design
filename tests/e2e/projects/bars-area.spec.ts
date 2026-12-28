@@ -3,6 +3,7 @@
 // built application with a fake Tauri: real wheel, mouse and keys. The numbers are those of the criteria (a third of
 // the window, 220 and 112 px), what is on the screen is asked from the points of the page. The scenarios are S-1, S-2
 // and S-4…S-10 of the ticket; S-3 (the same pixels as before) needs the tree before the change and is no test.
+// SSD-954 (tester), the last block: a word wider than a bar wraps in every yellow bar. Its S-4 (pixels) is no test.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { clickEdge, enterContracts } from '../contracts/support/world';
 import {
@@ -11,6 +12,7 @@ import {
   expectFakeComplete,
   fakeTauri,
   holdWrites,
+  diskFiles,
   putOnDisk,
   releaseWrites,
   serveBuilt,
@@ -23,6 +25,14 @@ const SMALL = { width: 960, height: 600 };
 /** Everything is prepared in a window where every bar fits, before the change too. */
 const ROOMY = { width: 1280, height: 1900 };
 const WIDE = 'W'.repeat(120);
+
+type Language = 'en' | 'ru' | 'uk';
+/** The names of the close button of a bar and of the button that starts the contracts over. */
+const WORDS: Record<Language, { dismiss: string; over: string }> = {
+  en: { dismiss: 'Dismiss', over: 'Start over' },
+  ru: { dismiss: 'Закрыть', over: 'Начать заново' },
+  uk: { dismiss: 'Закрити', over: 'Почати заново' },
+};
 
 interface World {
   /** How many yellow bars about a shared file, the first `long` of them with two names of 120 wide letters. */
@@ -38,6 +48,9 @@ interface World {
   damaged?: boolean;
   /** The first schema of the list cannot be read: no schema is open. */
   unreadable?: boolean;
+  /** The first schema has no contracts file yet. */
+  noContracts?: boolean;
+  language?: Language;
   /** The name of the schema file of the first schema, without the extension. */
   fileName?: string;
   /** The name of the folder of the project. */
@@ -78,7 +91,7 @@ function folderOf(w: World) {
           type: 'http',
           from: { node: 'n_1' },
           to: { node: 'n_2' },
-          contractCount: 1,
+          contractCount: i === 0 && w.noContracts ? 0 : 1,
         },
       ],
       layout: {
@@ -86,6 +99,7 @@ function folderOf(w: World) {
         edges: { e_1: { waypoints: [] } },
       },
     });
+    if (i === 0 && w.noContracts) continue;
     files[`${dirOf(w)}/schemas/${stem}.contracts.json`] =
       i === 0 && w.damaged
         ? '{"formatVersion": 1, "edges": [oops'
@@ -137,7 +151,7 @@ async function open(page: Page, w: World): Promise<Item[]> {
       [`${dirOf(w)}/project.json`]: manifestOf(schemas),
       [SETTINGS]: JSON.stringify({
         formatVersion: 1,
-        language: 'en',
+        language: w.language ?? 'en',
         theme: 'light',
         autosave: false,
       }),
@@ -148,18 +162,19 @@ async function open(page: Page, w: World): Promise<Item[]> {
   await tid(page, 'project-row').click();
   if (w.unreadable) await expect(page.getByRole('alert')).toHaveCount(1);
   else await expect(tid(page, 'canvas-node')).toHaveCount(2);
-  await expect(bars(page)).toHaveCount(w.bars + (w.beyond === 0 ? 1 : 0));
+  await expect(bars(page, w.language)).toHaveCount(w.bars + (w.beyond === 0 ? 1 : 0));
   return schemas;
 }
 
 /** The yellow bars: every one has a close button. */
-const bars = (page: Page): Locator =>
+const bars = (page: Page, language: Language = 'en'): Locator =>
   page
     .locator('main')
     .getByRole('status')
-    .filter({ has: page.getByLabel('Dismiss') });
+    .filter({ has: page.getByLabel(WORDS[language].dismiss) });
 const red = (page: Page): Locator => page.locator('main').getByRole('alert');
-const cross = (bar: Locator): Locator => bar.getByRole('button', { name: 'Dismiss', exact: true });
+const cross = (bar: Locator, language: Language = 'en'): Locator =>
+  bar.getByRole('button', { name: WORDS[language].dismiss, exact: true });
 const area = (page: Page): Locator => tid(page, 'warning-bars');
 const scrolled = (page: Page): Promise<number> => area(page).evaluate((el) => el.scrollTop);
 const node = (page: Page, i: number): Locator => tid(page, 'canvas-node').nth(i);
@@ -564,7 +579,10 @@ test.describe('S-6: a bar that appears later is seen at once', () => {
     await expect(bars(page)).toHaveCount(5);
     const a = (await area(page).boundingBox())!;
     const b = (await bars(page).last().boundingBox())!;
-    expect(b.y + b.height).toBeCloseTo(a.y + a.height, 0);
+    const past = b.y + b.height - (a.y + a.height);
+    expect(-past, 'an empty place under the last bar').toBeLessThan(0.5);
+    // the scroll stops at a whole pixel, the bars are not whole pixels high: up to one pixel of the last may be left
+    expect(past, 'the last bar past the edge').toBeLessThanOrEqual(1);
     await page.keyboard.press('ControlOrMeta+z');
     await expect(limit).toHaveCount(1);
     await expect(bars(page).nth(4)).toContainText('beyond the sheet limit');
@@ -679,4 +697,156 @@ test('the height of the window changes: the area follows it, the last bar is sti
     await wheelToEnd(page);
     await expect.poll(() => whole(cross(bars(page).last()))).toBe(true);
   }
+});
+
+/**
+ * SSD-954. The text of the bar, line by line: the area is scrolled down to the line, as a person does it, and the line
+ * must lie inside the area with the text on top of it at its start, middle and end. Returns the lines that do not.
+ */
+const linesHidden = (bar: Locator): Promise<string[]> =>
+  bar.evaluate((el) => {
+    const text = el.querySelector('span')!;
+    const box = el.closest<HTMLElement>('[data-testid="warning-bars"]')!;
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    const count = range.getClientRects().length;
+    if (count === 0) return ['no text'];
+    const was = box.scrollTop;
+    const hidden: string[] = [];
+    for (let i = 0; i < count; i += 1) {
+      box.scrollTop = 0;
+      const a = box.getBoundingClientRect();
+      box.scrollTop = Math.max(0, range.getClientRects()[i]!.bottom - a.bottom + 2);
+      const line = range.getClientRects()[i]!;
+      const y = (line.top + line.bottom) / 2;
+      const xs = [line.left + 1, (line.left + line.right) / 2, line.right - 1];
+      const inside =
+        line.left >= a.left &&
+        line.right <= a.left + box.clientWidth &&
+        line.top >= a.top - 1 &&
+        line.bottom <= a.bottom + 1;
+      const seen = xs.every((x) => {
+        const top = document.elementFromPoint(x, y);
+        return top !== null && text.contains(top);
+      });
+      if (!inside || !seen)
+        hidden.push(`line ${i} of ${count}: ${line.left}..${line.right} in ${a.left}..${a.right}`);
+    }
+    box.scrollTop = was;
+    return hidden;
+  });
+/** The area has nothing to scroll sideways to: `frame` measures `main` and does not see this. */
+const areaSideways = (page: Page): Promise<number> =>
+  area(page).evaluate((el) => el.scrollWidth - el.clientWidth);
+/** Everything the criterion says about a bar with a long word. Soft: a red run tells which parts failed. */
+async function wrapped(page: Page, bar: Locator, where: string): Promise<void> {
+  expect.soft(await linesHidden(bar), `${where}: hidden lines`).toEqual([]);
+  expect.soft(await areaSideways(page), `${where}: the area sideways`).toBe(0);
+  expect.soft(await frame(page), `${where}: the page`).toMatchObject(STILL);
+}
+const pathIn = async (bar: Locator): Promise<string | undefined> =>
+  /\S+\.bak\.json/.exec((await bar.textContent()) ?? '')?.[0];
+/** The only copy on the disk. */
+async function copyOnDisk(page: Page): Promise<string> {
+  const copies = Object.keys(await diskFiles(page)).filter((path) => path.endsWith('.bak.json'));
+  expect(copies).toHaveLength(1);
+  return copies[0]!;
+}
+const LONG_FILE = 'abcdefghij'.repeat(15);
+
+test.describe('SSD-954: a word wider than a bar wraps', () => {
+  for (const language of ['en', 'ru', 'uk'] as const)
+    for (const fileName of ['payments', LONG_FILE])
+      test(`S-1 ${language}, a file name of ${fileName.length} letters: the path of the copy is seen whole`, async ({
+        page,
+      }) => {
+        await open(page, { bars: 1, damaged: true, fileName, language });
+        const all = bars(page, language);
+        await cross(all, language).click();
+        await expect(all).toHaveCount(0);
+        await toContracts(page);
+        await page.locator('[data-focus="startOver"]').click();
+        await page
+          .getByRole('dialog')
+          .getByRole('button', { name: WORDS[language].over, exact: true })
+          .click();
+        await expect(all).toHaveCount(1);
+        await page.setViewportSize(SMALL);
+        const path = await copyOnDisk(page);
+        expect(path).toContain(`/${fileName}.`);
+        expect(await pathIn(all)).toBe(path);
+        await wrapped(page, all, 'the contracts');
+        // between the two panels the bar is narrower: there even the short name is wider than the bar
+        await page.locator('[data-focus="back"]').first().click();
+        await expect(node(page, 0)).toBeVisible();
+        expect(await pathIn(all)).toBe(path);
+        await wrapped(page, all, 'the sheet');
+        expect(await whole(cross(all, language))).toBe(true);
+        await cross(all, language).click();
+        await expect(all).toHaveCount(0);
+        await expectFakeComplete(page);
+      });
+
+  test('S-2 the contracts file appeared on disk: the path and the words after it are seen whole', async ({
+    page,
+  }) => {
+    await open(page, { bars: 1, noContracts: true, fileName: LONG_FILE });
+    await cross(bars(page)).click();
+    await expect(bars(page)).toHaveCount(0);
+    await toContracts(page);
+    const add = page.getByRole('button', { name: 'Add contract', exact: true });
+    await expect(add).toBeVisible();
+    await putOnDisk(
+      page,
+      `${DIR}/schemas/${LONG_FILE}.contracts.json`,
+      JSON.stringify({ formatVersion: 1, schemaId: 'b0', edges: {} }),
+    );
+    await add.click();
+    await page.getByRole('textbox', { name: 'Path', exact: true }).fill('/me');
+    await page.keyboard.press('ControlOrMeta+s');
+    await expect(bars(page)).toHaveCount(1);
+    await expect(bars(page)).toContainText('appeared on disk');
+    await expect(bars(page)).toContainText('; the contracts from the app were saved.');
+    await page.setViewportSize(SMALL);
+    expect(await pathIn(bars(page))).toBe(await copyOnDisk(page));
+    await wrapped(page, bars(page), 'the contracts');
+    // from the contract to the list, then to the sheet
+    await page.locator('[data-focus="back"]').first().click();
+    await page.getByRole('button', { name: 'Back to schema', exact: true }).first().click();
+    await expect(node(page, 0)).toBeVisible();
+    await wrapped(page, bars(page), 'the sheet');
+    expect(await whole(cross(bars(page)))).toBe(true);
+  });
+
+  test('S-3 a shared file, two names of 120 letters: the bar wraps as before', async ({ page }) => {
+    await open(page, { bars: 1, long: 1 });
+    await page.setViewportSize(SMALL);
+    expect((await bars(page).textContent())!.split(WIDE)).toHaveLength(3);
+    await wrapped(page, bars(page), 'the sheet');
+    await expect(bars(page).getByRole('button')).toHaveCount(1);
+  });
+
+  test('S-3 a lost schema with a name of 120 letters: the bar wraps, its button is seen whole', async ({
+    page,
+  }) => {
+    const schemas = await open(page, { bars: 2, openName: WIDE });
+    for (let left = 1; left >= 0; left -= 1) {
+      await cross(bars(page).first()).click();
+      await expect(bars(page)).toHaveCount(left);
+    }
+    await loseOpen(page, schemas, async () => {});
+    await expect(bars(page)).toHaveCount(1);
+    await expect(lost(page)).toContainText(WIDE);
+    await page.setViewportSize(SMALL);
+    await wrapped(page, lost(page), 'the sheet');
+    await saveIt(page).scrollIntoViewIfNeeded();
+    expect(await whole(saveIt(page))).toBe(true);
+    const button = (await saveIt(page).boundingBox())!;
+    const text = (await lost(page).locator('span').first().boundingBox())!;
+    const apart =
+      button.x >= text.x + text.width ||
+      button.y >= text.y + text.height ||
+      button.y + button.height <= text.y;
+    expect(apart, 'the button does not lie on the text').toBe(true);
+  });
 });

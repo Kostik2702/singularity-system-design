@@ -82,7 +82,7 @@ function BarArea({ children }: { children: ReactNode }) {
   );
 }
 
-/** A warning bar with long names wrapped. Gone with the focus inside it, closed or not, it hands the focus on. */
+/** A warning bar. Gone with the focus inside it, closed or not, it hands the focus on. */
 export function WarningBar({
   children,
   actions,
@@ -112,7 +112,6 @@ export function WarningBar({
       <Notice
         view="bar"
         tone="warning"
-        className="[overflow-wrap:anywhere]"
         actions={actions}
         onDismiss={() => {
           if (ref.current?.contains(document.activeElement)) focusAfterBar();

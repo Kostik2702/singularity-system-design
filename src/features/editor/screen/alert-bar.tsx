@@ -9,8 +9,6 @@ export function AlertBar({ message, onDismiss }: { message: string; onDismiss?: 
       view="bar"
       tone="danger"
       showIcon={false}
-      // a name without spaces must not widen the page (SSD-914)
-      className="[overflow-wrap:anywhere]"
       onDismiss={onDismiss}
       dismissLabel={t('editor.screen.dismiss')}
     >

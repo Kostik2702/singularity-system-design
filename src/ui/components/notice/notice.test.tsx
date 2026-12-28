@@ -29,11 +29,23 @@ describe('Notice bar', () => {
     );
     const bar = screen.getByRole('alert');
     expect(bar.className).toBe(
-      'flex items-center gap-2 border-b border-danger bg-panel px-3 py-1.5 text-body text-danger',
+      'flex items-center gap-2 border-b border-danger bg-panel px-3 py-1.5 text-body [overflow-wrap:anywhere] text-danger',
     );
     expect(bar.querySelector('svg')).toBeNull();
     expect(bar.children).toHaveLength(1);
     expect(bar.children[0]?.tagName).toBe('SPAN');
+  });
+
+  it.each([
+    ['без actions', undefined],
+    ['с actions', <button type="button">Retry</button>],
+  ])('длинное слово переносится без className, %s', (_, actions) => {
+    render(
+      <Notice view="bar" tone="warning" actions={actions}>
+        /home/user/payments.contracts.bak.json
+      </Notice>,
+    );
+    expect(screen.getByRole('status').classList).toContain('[overflow-wrap:anywhere]');
   });
 
   it.each<NoticeView>(['bar', 'inline', 'panel'])('%s: значок по тону и отключение', (view) => {

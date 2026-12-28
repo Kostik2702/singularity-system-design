@@ -64,7 +64,7 @@ const panelTone: Record<NoticeTone, { box: string; icon: string }> = {
  * Сообщение с тоном. bar - полоса во всю ширину с нижней рамкой (role="alert" у danger, у
  * остальных role="status"); inline - сообщение у поля, role не задаётся; panel - панель с
  * заголовком, текстом и слотом actions. Значок по тону: warning, warning, info, у neutral нет;
- * showIcon={false} его отключает.
+ * showIcon={false} его отключает. Слово шире сообщения переносится в любом виде.
  */
 export function Notice({
   tone = 'neutral',
@@ -84,7 +84,7 @@ export function Notice({
       <div
         role={tone === 'danger' ? 'alert' : 'status'}
         className={cx(
-          `flex items-center gap-2 border-b ${t.border} bg-panel px-3 py-1.5 text-body ${t.text}`,
+          `flex items-center gap-2 border-b ${t.border} bg-panel px-3 py-1.5 text-body [overflow-wrap:anywhere] ${t.text}`,
           actions ? 'flex-wrap' : undefined,
           className,
         )}
