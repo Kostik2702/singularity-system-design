@@ -463,7 +463,8 @@ test.describe('G-27: кнопку шапки нажали до открытия 
     await pause(page, ms);
     const open = await openOrNone(page);
     await page.mouse.up();
-    await opened(page, Y);
+    // «К проектам» после открытия Y уводит: Y видна миг (SSD-949, G-6)
+    if (button !== 'btn-back') await opened(page, Y);
     await pause(page, 400);
     return open;
   }
@@ -482,7 +483,7 @@ test.describe('G-27: кнопку шапки нажали до открытия 
     expect(await over(page, 'btn-export', 1500)).toBe(Y);
   });
   for (const button of ['btn-undo', 'btn-redo', 'btn-save', 'btn-back'])
-    test(`${button}: ни X, ни Y не изменились, проект на экране`, async ({ page }) => {
+    test(`${button}: ни X, ни Y не изменились`, async ({ page }) => {
       await twoSheets(page);
       // у X есть что отменить и что вернуть
       await shiftAlpha(page);
@@ -496,6 +497,11 @@ test.describe('G-27: кнопку шапки нажали до открытия 
       expect(await over(page, button, 500)).toBe(X);
       await pause(page, 700);
       expect((await disk(page)).texts).toEqual(before);
+      if (button === 'btn-back') {
+        // уход, выбранный во время смены, выполняется после неё (SSD-949, G-6)
+        await expect(tid(page, 'project-row')).toHaveCount(1);
+        return;
+      }
       expect(await openName(page)).toBe(Y);
       expect(await typesOn(page)).toEqual(['queue']);
     });
@@ -561,7 +567,8 @@ test.describe('S-11: начатое после выбора схемы её от
     });
 });
 
-test.describe('S-12: подтверждённое во время чужой операции не выполняется, буквы целы', () => {
+// имя ждёт очереди и записывается само (SSD-949, G-5); создание во время чужой операции по-прежнему не принимается
+test.describe('S-12: подтверждённое во время чужой операции', () => {
   const ROWS: [string, Begin, string | null, string[], string][] = [
     ['открытие Y, «+»', byMouse, null, [...ALL, 'New'], 'New'],
     [
@@ -588,19 +595,28 @@ test.describe('S-12: подтверждённое во время чужой о�
       await page.keyboard.press('Enter');
       await pause(page, 100);
       await expect(field(page)).toHaveValue('New');
+      if (what !== null) {
+        await expect(field(page)).toBeDisabled();
+        const file = await fileOf(page, what);
+        expect(await namesEver(page)).not.toContain('New');
+        await release(page);
+        await settled(page, list);
+        await opened(page, open);
+        await expect(field(page)).toHaveCount(0);
+        expect(await writesOf(page, file)).toBe(1);
+        return;
+      }
       await expect(field(page)).toBeEnabled();
       await release(page);
       await expect(page.locator('main [inert]')).toHaveCount(0);
       await pause(page, 700);
       expect(await namesEver(page)).not.toContain('New');
       expect(await caret(page)).toEqual(['New', 3, 3, true]);
-      const file = what === null ? '' : await fileOf(page, what);
       await slow(page, 0);
       await page.keyboard.press('Enter');
       await settled(page, list);
       await opened(page, open);
       await expect(field(page)).toHaveCount(0);
-      if (what !== null) expect(await writesOf(page, file)).toBe(1);
     });
 });
 

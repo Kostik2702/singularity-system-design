@@ -16,7 +16,7 @@ import { Input, isComposingKey } from '../../../ui/components/input';
 import { ListItem } from '../../../ui/components/list-item';
 import { cx } from '../../../ui/components/styles';
 import { DeleteSchemaDialog } from './delete-dialog';
-import { pointerPressed, whenReleased } from '../screen/project-session';
+import { pointerPressed, somethingBegun, whenReleased } from '../screen/project-session';
 import { focusRow, neighbours, screenOf } from './focus-row';
 
 export interface SchemaListProps {
@@ -354,16 +354,25 @@ export function SchemaList({
     const ids = neighbours(rows, entry.id);
     // до записи: после неё экрана может уже не быть
     const alive = section.current && screenOf(section.current);
+    // a row or a type of the palette pressed while the deletion runs: the focus is theirs (SSD-949, FR-7)
+    let pressed = false;
+    const press = () => {
+      pressed = true;
+    };
+    document.addEventListener('pointerdown', press, true);
     const ok = await Promise.resolve(onDelete(entry.id)).then(
       (result) => result !== false,
       () => false,
     );
+    document.removeEventListener('pointerdown', press, true);
     // после такта: удаление открытой схемы открывает другую, и экран рисуется заново вместе со списком
     // (кнопка проекта новой шапки берёт фокус первой, это — после неё)
     if (ok)
       setTimeout(() => {
         // not out of a name field or a window begun meanwhile (SSD-905)
         if (isOverlayOpen() || document.activeElement?.matches('input, textarea')) return;
+        // nor from where the keys went meanwhile in this column (SSD-949)
+        if (pressed || section.current?.parentElement?.contains(document.activeElement)) return;
         if (alive?.()) focusRow(ids);
       }, 0);
   };
@@ -378,6 +387,7 @@ export function SchemaList({
           aria-label={t('editor.left.createDiagram')}
           data-testid="create-schema"
           onClick={(event) => {
+            somethingBegun();
             setRenaming(null);
             if (sentOver !== null) {
               // the second click of a double one is not a second "+" (G-35)
@@ -448,6 +458,7 @@ export function SchemaList({
                   size={24}
                   aria-label={t('editor.left.rename')}
                   onClick={() => {
+                    somethingBegun();
                     want(false);
                     setCreating(false);
                     setRenaming({ entry: schema, at });
@@ -458,6 +469,7 @@ export function SchemaList({
                   size={24}
                   aria-label={t('editor.left.deleteDiagram')}
                   onClick={() => {
+                    somethingBegun();
                     want(false);
                     setDeleting({ entry: schema, at });
                   }}

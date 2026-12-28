@@ -3,7 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryStorage } from '../../../storage/adapters/memory/memory-storage';
 import { createProject, createSchema, type Project } from '../../../storage/projects';
 import { ScriptedStorage } from '../../../storage/testing/scripted-storage';
-import { createProjectSession, type ProjectSession } from './project-session';
+import {
+  createProjectSession,
+  somethingBegun,
+  type ProjectSession,
+  type ReversalEnd,
+} from './project-session';
 
 // SSD-924: "another schema is on its way" (`switching`), how it ended (`missed`), and the wait for a press in the header.
 
@@ -19,12 +24,12 @@ afterEach(async () => {
   document.body.replaceChildren();
 });
 
-async function setup() {
+async function setup(names = ['Alpha', 'Beta']) {
   const storage = new ScriptedStorage(new MemoryStorage());
   const created = await createProject(storage, '/p', 'Chat');
   if (!created.ok) throw new Error('setup');
   let project: Project = created.value;
-  for (const name of ['Alpha', 'Beta']) {
+  for (const name of names) {
     const next = await createSchema(storage, project, name);
     if (!next.ok) throw new Error('setup');
     project = next.value.project;
@@ -227,5 +232,134 @@ describe('a button pressed in the header while the schema changes (SSD-924, G-27
     session.select(alpha);
     await settle();
     expect(openId(session)).toBe(alpha);
+  });
+});
+
+describe('the chosen schema is deleted before the answer is given (SSD-949, G-26)', () => {
+  it.each([
+    { answer: 'save', gone: ['alpha'], open: 'first' },
+    { answer: 'discard', gone: ['alpha'], open: 'first' },
+    { answer: 'save', gone: ['alpha', 'first'], open: 'beta' },
+    { answer: 'discard', gone: ['alpha', 'first'], open: 'beta' },
+  ] as const)('$answer after deleting $gone: passed over', async ({ answer, gone, open }) => {
+    const s = await setup(['Alpha', 'Beta', 'Gamma']);
+    state(s.session).session!.store.getState().dispatch({ type: 'renameSchema', name: 'Edited' });
+    const sheet = (path: string) => path.includes('/schemas/');
+    const held = s.storage.hold('writeText', sheet);
+    s.session.select(s.alpha);
+    await settle();
+    for (const name of gone) void s.session.remove(s[name]);
+    s.storage.failOn('writeText', sheet, Infinity);
+    held.fail(new Error('full'));
+    await settle();
+    expect(state(s.session).leaveQuestion).not.toBeNull();
+    s.storage.clearFailures();
+    s.session.answerLeave(answer);
+    await settle();
+    expect(openId(s.session)).toBe(s[open]);
+    expect(state(s.session).notice?.kind).not.toBe('load');
+    expect(state(s.session)).toMatchObject({ busy: false, switching: false, missed: false });
+  });
+});
+
+describe('the same schema chosen again after its way out was called off (SSD-949, FR-4)', () => {
+  /** X is open, Y is to be chosen, V deleted, and W renamed twice. */
+  async function four() {
+    const s = await setup(['X', 'Y', 'V', 'W']);
+    const w = state(s.session).project.manifest.schemas[3]!.id;
+    return { ...s, x: s.first, y: s.alpha, v: s.beta, w };
+  }
+
+  it('after a refused deletion', async () => {
+    const s = await four();
+    const deletion = s.write();
+    void s.session.remove(s.v);
+    await settle();
+    s.session.select(s.y);
+    void s.session.rename(s.w, 'W2');
+    const name = s.write();
+    deletion.fail(new Error('full'));
+    await settle();
+    s.session.select(s.y);
+    name.release();
+    await settle();
+    expect(openId(s.session)).toBe(s.y);
+  });
+
+  it('after the press that chose it came before the failure', async () => {
+    const s = await four();
+    const first = s.write();
+    mouse('mousedown', 1);
+    void s.session.rename(s.w, 'W2');
+    void s.session.rename(s.w, 'W3');
+    const second = s.write();
+    first.fail(new Error('full'));
+    await settle();
+    s.session.select(s.y);
+    mouse('mouseup', 0);
+    await settle();
+    mouse('mousedown', 1);
+    mouse('mouseup', 0);
+    s.session.select(s.y);
+    second.release();
+    await settle();
+    expect(openId(s.session)).toBe(s.y);
+  });
+
+  it('after a refused reversal', async () => {
+    const s = await four();
+    let end: (value: ReversalEnd) => void = () => {};
+    state(s.session).session!.trackReversal!(new Promise((resolve) => (end = resolve)));
+    s.session.select(s.y);
+    await settle();
+    const name = s.write();
+    void s.session.rename(s.w, 'W2');
+    end({ notice: null, refused: true, untold: false });
+    await settle();
+    s.session.select(s.y);
+    name.release();
+    await settle();
+    expect(openId(s.session)).toBe(s.y);
+  });
+
+  /** The write of X on the way to Y fails and the question stands; the name of W is being written. */
+  async function asked(then?: (s: Awaited<ReturnType<typeof four>>) => void) {
+    const s = await four();
+    state(s.session).session!.store.getState().dispatch({ type: 'renameSchema', name: 'Edited' });
+    const file = state(s.session).project.manifest.schemas[0]!.file;
+    const sheet = (path: string) => path.endsWith(file);
+    const held = s.storage.hold('writeText', sheet);
+    s.session.select(s.y);
+    await settle();
+    then?.(s);
+    const name = s.write();
+    void s.session.rename(s.w, 'W2');
+    s.storage.failOn('writeText', sheet, Infinity);
+    held.fail(new Error('full'));
+    await settle();
+    expect(state(s.session).leaveQuestion).not.toBeNull();
+    return { ...s, name };
+  }
+
+  it('after "Cancel"', async () => {
+    const s = await asked();
+    s.session.answerLeave('cancel');
+    s.storage.clearFailures();
+    s.session.select(s.y);
+    s.name.release();
+    await settle();
+    expect(openId(s.session)).toBe(s.y);
+  });
+
+  it('"To the projects" called off does not take the answer from Y (FR-10)', async () => {
+    const s = await asked(({ session }) => {
+      session.leave();
+      somethingBegun();
+    });
+    s.session.answerLeave('discard');
+    s.name.release();
+    await settle();
+    expect(openId(s.session)).toBe(s.y);
+    expect(s.onLeave).not.toHaveBeenCalled();
   });
 });

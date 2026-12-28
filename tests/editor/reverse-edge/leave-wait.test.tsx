@@ -2,6 +2,7 @@
 // contracts takes place after the reversal, by the rules of an ordinary edit; a refused reversal keeps the user here.
 import { cleanup } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { somethingBegun } from '../../../src/features/editor/screen/project-session';
 import {
   ALL_WAYS,
   DIRECT,
@@ -411,7 +412,7 @@ describe('S-8, S-25: a way out postponed behind another operation', () => {
   });
 });
 
-describe('S-17: the first way out counts, the second does nothing', () => {
+describe('S-17: the latest way out counts (SSD-949, G-6)', () => {
   const second: Record<string, (t: Stand) => void> = {
     'open Gamma': (t) => t.session.select(t.ids.gamma),
     'to the projects': (t) => t.session.leave(),
@@ -432,10 +433,11 @@ describe('S-17: the first way out counts, the second does nothing', () => {
     await calm();
     await t.release(held);
     expect(await t.pair()).toEqual(REVERSED);
-    expect(t.reads(t.paths.gamma)).toBe(0);
+    expect(t.reads(t.paths.gamma)).toBe(then === 'open Gamma' ? 1 : 0);
     expect(t.reads(t.paths.beta)).toBe(first === 'open Beta' ? 1 : 0);
-    expect(t.onLeave).toHaveBeenCalledTimes(first === 'open Beta' ? 0 : 1);
-    if (first === 'open Beta') expect(t.openId()).toBe(t.ids.beta);
+    const left = first === 'to the projects' || then === 'to the projects';
+    expect(t.onLeave).toHaveBeenCalledTimes(left ? 1 : 0);
+    if (!left) expect(t.openId()).toBe(then === 'open Gamma' ? t.ids.gamma : t.ids.beta);
     expect(await t.schemas()).toEqual([
       'Alpha',
       'Beta',
@@ -616,7 +618,7 @@ describe('S-22: the save after the wait fails', () => {
   });
 });
 
-describe('S-29: a delete or a rename while the way out waits is not taken', () => {
+describe('S-29: a delete or a rename while the way out waits is done after it (SSD-949, G-5)', () => {
   it.each([
     ['open Beta', 'deletes Alpha'],
     ['open Beta', 'deletes Beta'],
@@ -626,19 +628,34 @@ describe('S-29: a delete or a rename while the way out waits is not taken', () =
     const held = await t.wait();
     await t.go(way);
     const mark = t.mark();
+    // the pencil and the bin: "to the projects" pressed before them is off (G-23)
+    somethingBegun();
     const result =
       what === 'renames Alpha'
         ? t.session.rename(t.ids.alpha, 'New')
         : t.session.remove(what === 'deletes Alpha' ? t.ids.alpha : t.ids.beta);
-    expect(await result).toEqual({ ok: false, error: null });
     await calm();
     expect(t.calls(mark)).toEqual([]);
     expect(t.notices).toEqual([]);
     await t.release(held);
-    expect(t.taken(way)).toBe(true);
-    if (way === 'to the projects') expect(t.onLeave).toHaveBeenCalledTimes(1);
-    expect(await t.pair()).toEqual(REVERSED);
-    expect(await t.schemas()).toEqual(['Alpha', 'Beta', 'Gamma']);
+    expect(await result).toEqual({ ok: true });
+    await calm();
+    expect(t.notices).toEqual([]);
+    expect(t.onLeave).not.toHaveBeenCalled();
+    if (what !== 'deletes Alpha') expect(await t.pair()).toEqual(REVERSED);
+    expect(await t.schemas()).toEqual(
+      {
+        'deletes Alpha': ['Beta', 'Gamma'],
+        'deletes Beta': ['Alpha', 'Gamma'],
+        'renames Alpha': ['New', 'Beta', 'Gamma'],
+      }[what],
+    );
+    // Beta opens, and once deleted gives its place to the next one
+    expect(t.openId()).toBe(
+      { 'deletes Alpha': t.ids.beta, 'deletes Beta': t.ids.gamma, 'renames Alpha': t.ids.alpha }[
+        what
+      ],
+    );
   });
 });
 

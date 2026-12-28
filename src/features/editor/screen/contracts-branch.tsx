@@ -46,6 +46,9 @@ export interface ContractsBranchProps {
   reversalHeld?(): boolean;
   /** The same wait as a value, to draw the buttons of the history. */
   reversalPending?: boolean;
+  /** One state of the export window for both views, held above them (SSD-949). */
+  exportOpen?: boolean;
+  onExportOpen?(open: boolean): void;
 }
 
 /** The number the status bar shows: the contracts of the selection, the messages of a queue or of a chain; null while there is nothing to count. */
@@ -165,6 +168,8 @@ function ContractsFrame({
   parts,
   reversalHeld,
   reversalPending,
+  exportOpen = false,
+  onExportOpen,
   onStep,
 }: ContractsBranchProps & {
   parts: ContractsFrameParts;
@@ -174,7 +179,6 @@ function ContractsFrame({
   const { openSettings } = useAppContext();
   const { project, busy } = model;
   const { store, persistence } = session;
-  const [exportOpen, setExportOpen] = useState(false);
   const saveState = useSyncExternalStore(persistence.subscribe, () => persistence.status);
   const edges = selectionEdges(selection);
   // FR-84: a step counts here only when it changes the contracts of the selection
@@ -218,7 +222,7 @@ function ContractsFrame({
           onUndo={undo}
           onRedo={redo}
           onSave={save}
-          onExport={() => setExportOpen(true)}
+          onExport={() => onExportOpen?.(true)}
           onOpenSettings={openSettings}
           onBack={model.leave}
         />
@@ -243,7 +247,7 @@ function ContractsFrame({
           />
           <ExportHost
             open={exportOpen}
-            onClose={() => setExportOpen(false)}
+            onClose={() => onExportOpen?.(false)}
             project={project}
             store={store}
             schemaName={name}

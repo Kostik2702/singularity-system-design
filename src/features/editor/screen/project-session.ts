@@ -394,12 +394,25 @@ export function whenReleased(run: () => void): void {
   else void pointerReleased().then(run);
 }
 
+/** Presses that began something: a way out of the project chosen before one is off (SSD-949, FR-10). */
+let begun = 0;
+export const somethingBegun = () => void (begun += 1);
+
 /** `project` without the lost schemas; the open one stays while it is open (SSD-835). */
 function listed(project: Project, removed: ReadonlySet<string>, openId?: string): Project {
   const all = project.manifest.schemas;
   const schemas = all.filter((entry) => !removed.has(entry.id) || entry.id === openId);
   if (schemas.length === all.length) return project;
   return { ...project, manifest: { ...project.manifest, schemas } };
+}
+
+/** Where a way out goes, as the answer to the question of the unsaved changes needs it. */
+interface WayOut {
+  go(discard: boolean): unknown;
+  /** The schema it opens; absent: out of the project. */
+  to?: string;
+  /** It was called off after it was chosen. */
+  off?(): boolean;
 }
 
 /**
@@ -480,20 +493,39 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
   let operationFailure: Error | null = null;
   /** Counts the operations that ended without doing what was asked; a postponed way out reads it (SSD-382). */
   let failures = 0;
-  /** The way out clicked while a create / rename ran: it goes after that operation, when it succeeded. */
-  let postponed: (() => void) | null = null;
-  /** The running operation takes a way out meanwhile (create, rename: the write of a name field that lost focus). */
+  /**
+   * The way out clicked while an operation ran: it goes after it and what was confirmed, unless a renaming or a
+   * deletion failed since it was chosen (`failed`: `failures` at that moment).
+   */
+  let postponed: (WayOut & { failed: number; run(): void }) | null = null;
+  /**
+   * Set while the running operation is one a press began. The click of that press was chosen at the press, so
+   * before a failure that came in between (SSD-382).
+   */
+  let begunByPress: { presses: number; failures: number } | null = null;
+  /** The answer to the question, waiting for the end of what runs and was confirmed (SSD-949, G-24). */
+  let answeredLater: (() => void) | null = null;
+  /** The running operation is a create / rename, so it may hold its end for a release of the pointer. */
   let postponing = false;
   /** Whether the schema on its way has come; null: none is on its way (SSD-924). */
   let awaited: (() => boolean) | null = null;
-  const headFor = (arrived: () => boolean) => {
+  /** The chosen schema that is on its way: the same one is not chosen twice (G-32). */
+  let heading: string | null = null;
+  /** An operation failed: the ways out chosen before it are off, so their schema is chosen anew by a click (FR-4). */
+  const callOff = () => {
+    failures += 1;
+    heading = null;
+  };
+  const headFor = (arrived: () => boolean, to: string | null = null) => {
     awaited = arrived;
+    heading = to;
     setState({ switching: true, missed: false });
   };
   const arrive = () => {
     if (awaited === null) return;
     const missed = !awaited();
     awaited = null;
+    heading = null;
     setState({ switching: false, missed });
   };
   /** Settles when the pointer that was down at the start of the running create / rename is released. */
@@ -515,15 +547,11 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
     over.add(held);
     return () => void over.delete(held);
   };
-  /** Renamings and deletions confirmed during a creation, run after it one by one (SSD-905). `drop`: never. */
+  /** Renamings and deletions confirmed during an operation, run after it one by one (SSD-905). `drop`: never. */
   const confirmed: ((drop?: true) => void)[] = [];
-  /** From a creation to the end of the last confirmed one, the ticks between them included. */
+  /** From an operation to the end of the last confirmed one, the ticks between them included. */
   let following = false;
-  /** `failures` before the running operation; for the confirmed ones, before their creation. */
-  let failuresAt = 0;
-  /** A way out chosen now goes after what runs and what was confirmed with it. */
-  const takesWayOut = () => following || (state.busy && postponing);
-  /** Runs a renaming or a deletion, after the creation under way if there is one. */
+  /** Runs a renaming or a deletion, after the operation under way if there is one. */
   const inTurn = (run: () => Promise<OperationResult>): Promise<OperationResult> => {
     if (!following) return run();
     return new Promise((resolve, reject) => {
@@ -588,6 +616,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
       if (end.refused) {
         refusal = end;
         operationFailure = new Error('The edge is not reversed');
+        heading = null;
       }
       return end;
     });
@@ -818,7 +847,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
     error: ProjectError,
   ): OperationResult => {
     operationFailure = new ProjectOpError(error);
-    failures += 1;
+    callOff();
     setState({ notice: { kind, error } });
     return { ok: false, error };
   };
@@ -880,24 +909,23 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
   };
 
   /**
-   * `postpones`: a way out (`select`, `leave`) asked meanwhile waits for the end instead of being refused.
+   * A way out (`select`, `leave`) asked while an operation runs waits for its end.
    * Only the last one waits: it is the latest intent of the user, and a second click on the same thing
-   * must not run twice. It does not run when the operation failed (the notice or the question of the
-   * failure must stay in front of the user, and `select` would clear the notice), or when the way out
-   * was decided meanwhile (the window closes).
-   * Such an operation started with a pointer button down does not end before the release (`pointerHeld`):
-   * the click of that press then comes while it still runs, and lands in the waiting slot.
+   * must not run twice. It does not run when a rename or a deletion failed after it was chosen (the notice or
+   * the question of the failure must stay in front of the user, and `select` would clear the notice); one chosen
+   * after the failure runs as any click made over the notice. Nor does it run when the way out was decided
+   * meanwhile (the window closes). While the question of the unsaved changes is open it is kept for the answer.
+   * `postpones`: such an operation started with a pointer button down does not end before the release
+   * (`pointerHeld`): the click of that press then comes while it still runs, and lands in the waiting slot.
    * `operation` covers the hold and the postponed way out that starts at the end.
-   * What was confirmed during a creation runs after it (SSD-905), each started by the end of the one before in
-   * the same tick, so `operation` covers them too; the way out goes after the last, and any failure since the
-   * creation cancels it. Their start keeps the notice of the creation.
+   * What was confirmed during an operation runs after it (SSD-905, SSD-949), each started by the end of the
+   * one before in the same tick, so `operation` covers them too; the way out goes after the last. Their start
+   * keeps the notice of the one before.
    */
   const exclusive = async (task: () => Promise<void>, postpones?: 'create' | 'rename') => {
     if (state.busy) return;
-    if (!following) failuresAt = failures;
-    const failuresBefore = failuresAt;
     const notice = following ? state.notice : null;
-    following ||= postpones === 'create';
+    following = true;
     unasked = false;
     postponing = postpones !== undefined;
     pointerHeld = postponing ? pointerReleased() : Promise.resolve();
@@ -905,6 +933,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
     // what the press that began it started goes on on a live screen (SSD-878)
     const pressed = postponing && pointer.pressed && pointer.fresh;
     kept = pressed && pointer.target?.closest?.(CONTROL)?.closest('[data-keeps-schema]') != null;
+    begunByPress = pressed ? { presses: pointer.presses, failures } : null;
     takesNodes = pressed || postpones === 'create';
     editedSince = watchEdits();
     setState({ busy: true, unlocked: pressed, notice });
@@ -917,34 +946,31 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
         await running;
       } catch (error) {
         thrown = { error };
-        failures += 1;
+        callOff();
       }
       await held;
       // The open schema takes every type kept during its renaming, however late it came (the write may end long
       // before the release) and however the write ended.
       if (postpones === 'rename') hand();
-      const chained = following;
-      const takeWayOut = () => {
-        const way = postponed;
-        postponed = null;
-        return way;
-      };
-      let next = chained ? null : takeWayOut();
       postponing = false;
       setState({ busy: false, unlocked: false });
       // the screen adds the kept types before the schema is left or written by the guard of the window
       if (handed !== null && handed.nodes.length > 0)
         await new Promise((resolve) => setTimeout(resolve, 0));
-      if (chained) {
-        const step = confirmed.shift();
-        if (step !== undefined) {
-          step();
-          return;
-        }
-        following = false;
-        next = takeWayOut();
+      const step = confirmed.shift();
+      if (step !== undefined) {
+        step();
+        return;
       }
-      if (next !== null && failures === failuresBefore && !frozen) next();
+      following = false;
+      const answered = answeredLater;
+      answeredLater = null;
+      if (answered !== null) answered();
+      else if (state.leaveQuestion === null) {
+        const next = postponed;
+        postponed = null;
+        if (next !== null && failures === next.failed && !frozen) next.run();
+      }
       // nothing runs that could still bring it
       if (!state.busy && !following) arrive();
     })();
@@ -1018,32 +1044,51 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
    * is started by the way out. Autosave off and something unsaved: ask. Otherwise save quietly, and ask only when that fails (the
    * error goes into the question). The question is asked OUTSIDE `exclusive`: `flush` of the window
    * waits for the running operation, and an operation that waits for an answer would hang the close.
-   * An answer starts its operation in the same breath (`answerLeave` calls `exclusive` at once), so
-   * no moment exists where the answer is given and `operation` does not hold it yet.
+   * An answer starts its operation in the same breath (`answerLeave` calls `exclusive` at once), or at the
+   * end of what runs and was confirmed, so `operation` holds it either way. It goes where the latest way out
+   * chosen meanwhile goes, and nowhere when a rename or a deletion failed since that one was chosen (since the
+   * question, if none).
    * Settles with what `go` returned, or `null` when `go` did not run (busy, "Cancel", unsaved changes left).
-   * `again` runs the same way out once more; with it, a call that meets a running create / rename
+   * `again` runs the same way out once more; with it, a call that meets a running operation
    * is postponed to the end of that operation instead of being refused (SSD-382). `postpones`: this
-   * departure is itself such an operation (create).
+   * departure is a creation: no way out takes its place.
    */
   const depart = <T = void>(
     go: (discard: boolean) => Promise<T> | T,
-    { again, postpones, to }: { again?: () => void; postpones?: 'create'; to?: string } = {},
+    {
+      again,
+      postpones,
+      to,
+      off,
+    }: { again?: () => void; postpones?: 'create' } & Pick<WayOut, 'to' | 'off'> = {},
   ): Promise<T | null> =>
     new Promise((resolve, reject) => {
-      const heads = () => {
-        if (to !== undefined) headFor(() => state.session?.schemaId === to);
+      const heads = (target: string | undefined) => {
+        if (target !== undefined) headFor(() => state.session?.schemaId === target, target);
       };
-      if (takesWayOut() && again !== undefined && state.leaveQuestion === null) {
+      if (off?.()) {
+        resolve(null);
+        return;
+      }
+      if (following && again !== undefined && state.leaveQuestion === null) {
         supersede();
         // the latest choice stands: a way out of the project puts an end to the wait for a schema
         if (to === undefined) arrive();
-        else heads();
+        // the open one, chosen while nothing replaces it, is not on its way
+        else if (awaited !== null || postponing || to !== state.session?.schemaId) heads(to);
         const chosenAt = refusal;
-        postponed = () => {
-          // a reversal refused since this choice keeps the user here; an earlier one does not (SSD-822)
-          if (refusal === chosenAt) again();
-          else sayIfUntold(refusal!);
+        postponed = {
+          go,
+          to,
+          off,
+          failed: begunByPress?.presses === pointer.presses ? begunByPress.failures : failures,
+          run: () => {
+            // a reversal refused since this choice keeps the user here; an earlier one does not (SSD-822)
+            if (refusal === chosenAt) again();
+            else sayIfUntold(refusal!);
+          },
         };
+        if (postponed.failed !== failures) heading = null;
         resolve(null);
         return;
       }
@@ -1051,9 +1096,13 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
         resolve(null);
         return;
       }
-      const ask = (failure: Persistence['failure']) =>
+      const ask = (failure: Persistence['failure']) => {
+        const failedBefore = failures;
         askLeave(failure, (answer) => {
           if (answer === 'cancel') {
+            // the way out chosen after the one asked about goes with it (G-25)
+            postponed = null;
+            heading = null;
             resolve(null);
             return;
           }
@@ -1065,21 +1114,43 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
             ask(state.session?.persistence.failure ?? null);
             return null;
           };
-          const answeredTask = async () => {
-            heads();
-            if (answer === 'discard') return await discardThen(go, askAgain);
-            if (!(await saved(state.session))) {
-              failures += 1;
-              if (halfSaved()) return askAgain();
-              setState({ notice: { kind: 'unsaved' } });
-              return null;
+          const answered = () => {
+            let way: WayOut & { failed: number } = { go, to, off, failed: failedBefore };
+            // a creation is confirmed itself: no way out takes its place, and no failure stops it
+            if (!postpones) {
+              // one that was called off does not take the place of the one asked about (FR-10)
+              if (!postponed?.off?.()) way = postponed ?? way;
+              postponed = null;
             }
-            return await go(false);
+            const stopped = !postpones && (failures !== way.failed || way.off?.() === true);
+            // the changes are given up only for the way out they were given up for
+            if (stopped && answer === 'discard') {
+              resolve(null);
+              return;
+            }
+            const answeredTask = async () => {
+              if (!stopped) heads(way.to);
+              const goOn = way.go as typeof go;
+              if (answer === 'discard') return await discardThen(goOn, askAgain);
+              if (!(await saved(state.session))) {
+                callOff();
+                if (halfSaved()) return askAgain();
+                setState({ notice: { kind: 'unsaved' } });
+                return null;
+              }
+              return stopped ? null : await goOn(false);
+            };
+            const said = state.notice;
+            attempt(() => whileDeparting(answeredTask), postpones).then((done) => {
+              if (!reasked) resolve(done);
+            }, reject);
+            // what failed stays said: nothing new was chosen
+            if (stopped) setState({ notice: said });
           };
-          attempt(() => whileDeparting(answeredTask), postpones).then((done) => {
-            if (!reasked) resolve(done);
-          }, reject);
+          if (following) answeredLater = answered;
+          else answered();
         });
+      };
       const current = state.session;
       // the autosave setting and the unsaved changes of now decide only when nothing is waited for
       const waits = reversing !== null || (current?.persistence.underWay() ?? null) !== null;
@@ -1103,12 +1174,14 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
             return go(false);
           }
         }
+        // a way out that was called off asks nothing (G-30)
+        if (off?.()) return null;
         asked = true;
         ask(current?.persistence.failure ?? null);
         return null;
       };
       const quietTask = async () => {
-        heads();
+        heads(to);
         if (waits && !(await settled(current))) return null;
         if (postpones && wouldLose()) {
           await pointerHeld;
@@ -1203,23 +1276,45 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
     },
   };
 
+  /** Deleted here since it was chosen, or its row is still to go: passed over without a word (G-26). */
+  const passedOver = (id: string): boolean => {
+    if (!deleted.has(id) || queue.project().manifest.schemas.some((e) => e.id === id)) return false;
+    if (heading === id) {
+      awaited = null;
+      heading = null;
+      setState({ switching: false, missed: false });
+    }
+    return true;
+  };
+
   const select = (id: string) => {
+    if (passedOver(id)) return;
+    if (following && id === heading) return;
     // A running create replaces the open schema: a click on the open one is a way out then, taken at the end.
     // The awaited first schema counts as open: it is being read, a second read is not started.
     const opening = state.loading && id === firstId;
-    if ((state.session?.schemaId === id || opening) && !takesWayOut()) return;
+    if ((state.session?.schemaId === id || opening) && !following) return;
+    // a schema chosen is something begun: "to the projects" pressed before it is off (FR-10)
+    somethingBegun();
     // the old schema is gone from the editor after the switch: whatever must be saved is decided first
     void depart(
       async () => {
+        // asked again: it can be deleted while the question of the unsaved changes is open
+        if (passedOver(id)) return;
         await open(id);
+        // not on its way any more, opened or not: it may be chosen again while the queue goes on
+        if (heading === id) heading = null;
       },
       { again: () => select(id), to: id },
     );
   };
 
-  const leave = () =>
+  const leaveAt = (at: number): void => {
+    /** Something was begun since "to the projects" was pressed: the user stays (FR-10). */
+    const off = () => begun !== at;
     void depart(
       (discard) => {
+        if (off()) return;
         const current = state.session;
         if (discard && current !== null) discarded.add(current.key);
         // The way out is decided. A failed save returned before and left the screen editable.
@@ -1227,8 +1322,10 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
         departed = true;
         callbacks.onLeave();
       },
-      { again: leave },
+      { again: () => leaveAt(at), off },
     );
+  };
+  const leave = () => leaveAt(begun);
 
   const rename = async (id: string, name: string): Promise<OperationResult> => {
     if (!state.busy) waiting = [];
@@ -1302,6 +1399,8 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
       // the write is detached below: nothing can take the reversal, and the window must not wait for it
       dropReversal();
       // nothing confirmed starts after the screen: the project may be open again by then (SSD-905)
+      postponed = null;
+      answeredLater = null;
       for (const step of confirmed.splice(0)) step(true);
       const current = state.session;
       if (current === null) return;
@@ -1317,7 +1416,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
     report: (notice) => setState({ notice }),
     select,
     create: async (name) => {
-      // not ahead of what was confirmed, also in a tick between two of them (SSD-905)
+      // not ahead of what runs or was confirmed, also in a tick between two of them (SSD-905)
       if (following) return { ok: false, error: null };
       if (!state.busy) {
         waiting = [];
@@ -1349,7 +1448,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
     },
     rename: (id, name) => inTurn(() => rename(id, name)),
     remove: (id) => {
-      // the deletion of the open one that waits for a creation: the neighbour is on its way already
+      // the deletion of the open one that waits its turn: the neighbour is on its way already
       if (following && state.session?.schemaId === id)
         headFor(() => state.session?.schemaId !== id);
       return inTurn(() => remove(id));

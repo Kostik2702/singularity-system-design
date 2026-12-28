@@ -34,6 +34,7 @@ import { EditorFrame, EditorLayout } from './editor-layout';
 import { ExportHost } from './export-host';
 import { FrameAlerts } from './frame-alerts';
 import { LeftColumn } from './left-column';
+import { somethingBegun } from './project-session';
 import { useEditorShortcuts } from './shortcuts';
 import type { EditorSession, Session } from './use-editor-session';
 import { useReversalGate, useSessionCommands, type ReversalGate } from './use-session-commands';
@@ -74,7 +75,12 @@ export function SessionView({
   const { holdOpen } = model;
   const addRef = useRef<((type: string) => void) | null>(null);
   const [contractsOf, onContracts] = useState<number | null>(null);
-  const [exportOpen, onExportOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const onExportOpen = useCallback((open: boolean) => {
+    // "Export" begins something: a way out of the project chosen before it is off (SSD-949)
+    if (open) somethingBegun();
+    setExportOpen(open);
+  }, []);
   // "Export" was pressed while another schema was on its way: it is of that one, and of none that did not come
   const [exportWaits, setExportWaits] = useState(false);
   if (model.switching) {

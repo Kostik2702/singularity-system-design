@@ -1,7 +1,8 @@
 // SSD-905 (tester): random runs of what the user confirms, begins and chooses from a creation to the end of the queue
 // behind it, over a disk where any call may stop or be refused. What must hold comes from FR-1…FR-5, FR-9, G-14, G-26,
 // G-32 and G-34: everything confirmed is carried out once, in the order of the presses, or its failure is told; the new
-// schema is not opened over what is begun or confirmed; the latest way out goes last, and only when nothing failed.
+// schema is not opened over what is begun or confirmed; the latest way out goes last. SSD-949, FR-4: one chosen before a
+// failure does not go, one chosen after it does.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { StorageError } from '../../../src/storage/errors';
 import { A, calm, world } from './support';
@@ -32,6 +33,9 @@ const met = {
   left: 0,
   chosen: 0,
   wayOutCancelled: 0,
+  chosenAfterAFailure: 0,
+  sameAfterARefusal: 0,
+  wentAfterAFailure: 0,
   createdInQueue: 0,
   windowClosed: 0,
 };
@@ -64,14 +68,29 @@ async function run(seed: number): Promise<void> {
   const problems: string[] = [];
   const check = (holds: boolean, what: string) => void (holds || problems.push(say(what)));
   /** The last of the queue may be told a few turns after it is done; that it was done is seen at the end. */
-  const toldLate = () => waiting.length <= 1;
-  let failed = false;
+  const toldLate = () => waiting.filter((label) => !again.has(label)).length <= 1;
+  /** Second deletions of one schema: nothing is done for them. */
+  const again = new Set<string>();
+  /** The failures told so far, and how many of them there were when the way out was chosen. */
+  let failures = 0;
+  let chosenAt = 0;
+  const failed = () => failures > 0;
+  const stopped = () => failures > chosenAt;
+  let told = w.now().notice;
   let wayOut: string | null = null;
+  const chooses = (way: string) => {
+    wayOut = way;
+    chosenAt = failures;
+    if (failures > 0) met.chosenAfterAFailure += 1;
+  };
   let creation: 'runs' | 'ok' | 'failed' = 'runs';
   let zed: string | null = null;
   let before = w.now().session;
   w.session.subscribe(() => {
-    const { session, project } = w.now();
+    const { session, project, notice } = w.now();
+    if (notice !== told && ['create', 'rename', 'delete'].includes(notice?.kind ?? ''))
+      failures += 1;
+    told = notice;
     zed ??= project.manifest.schemas.find((e) => e.name === 'Zulu')?.id ?? null;
     if (session === before) return;
     const from = before?.schemaId;
@@ -85,7 +104,8 @@ async function run(seed: number): Promise<void> {
     } else if (!byDeletion) {
       check(session?.schemaId === wayOut, 'a schema nobody has chosen is opened');
       check(toldLate(), 'the way out does not go last');
-      check(!failed, 'the way out goes after a failure');
+      check(!stopped(), 'the way out goes after a failure that came later than the choice');
+      if (failed()) met.wentAfterAFailure += 1;
       met.chosen += 1;
     }
   });
@@ -95,7 +115,8 @@ async function run(seed: number): Promise<void> {
     trace.push('LEFT');
     check(wayOut === 'projects', 'left, though something else was chosen later');
     check(toldLate(), 'left before what was confirmed');
-    check(!failed, 'left after a failure');
+    check(!stopped(), 'left after a failure that came later than the choice');
+    if (failed()) met.wentAfterAFailure += 1;
     met.left += 1;
   });
 
@@ -110,7 +131,10 @@ async function run(seed: number): Promise<void> {
     waiting.push(label);
     if (waiting.length > 1) met.twoOrMore += 1;
     if (what === 'remove') {
-      if (asked.has(id)) met.deletedTwice += 1;
+      if (asked.has(id)) {
+        met.deletedTwice += 1;
+        again.add(label);
+      }
       asked.add(id);
       if (id === x) met.deletedOpen += 1;
     }
@@ -121,7 +145,6 @@ async function run(seed: number): Promise<void> {
       waiting.splice(waiting.indexOf(label), 1);
       if (!result.ok) {
         met.confirmedFailed += 1;
-        failed = true;
         check(result.error !== null, `${label} is lost without a word`);
         check(w.now().notice !== null, `${label} failed and nothing is told`);
       } else if (what === 'remove') model.delete(id);
@@ -136,10 +159,7 @@ async function run(seed: number): Promise<void> {
     creation = result.ok ? 'ok' : 'failed';
     trace.push(`created: ${result.ok}`);
     if (result.ok) model.set(zed!, model.get(zed!) ?? 'Zulu');
-    else {
-      failed = true;
-      met.creationFailed += 1;
-    }
+    else met.creationFailed += 1;
     if (holds.length > 0) met.heldToTheEnd += 1;
   });
   const free = () => creation !== 'runs' && waiting.length === 0;
@@ -161,18 +181,22 @@ async function run(seed: number): Promise<void> {
         holds.shift()?.();
         break;
       case 5: {
-        const id = [x, A.id, w.b.id][pick(3)]!;
+        const row = [x, A.id, w.b.id][pick(3)]!;
+        // what did not open because of a failure is mostly clicked again
+        const same: boolean = stopped() && wayOut !== null && wayOut !== 'projects' && step % 3 > 0;
+        const id: string = same ? wayOut! : row;
         trace.push(`choose ${w.nameOf(id) ?? 'gone'}`);
         // a schema that is to be deleted by then is another story
         if (asked.has(id)) break;
-        wayOut = id;
+        if (wayOut === id && stopped()) met.sameAfterARefusal += 1;
+        chooses(id);
         w.session.select(id);
         break;
       }
       case 6:
         if (rand() < 0.4) {
           trace.push('leave');
-          wayOut = 'projects';
+          chooses('projects');
           w.session.leave();
         }
         break;
@@ -218,19 +242,24 @@ async function run(seed: number): Promise<void> {
   expect(w.names(), say('the list')).toEqual([...model.values()]);
   expect(await w.onDisk(), say('the disk')).toEqual([...model.values()]);
   const now = w.now().session?.schemaId ?? null;
-  if (wayOut !== null && failed) met.wayOutCancelled += 1;
-  if (wayOut !== null && wayOut !== 'projects' && !failed && model.has(wayOut) && !asked.has(x))
+  if (wayOut !== null && stopped()) met.wayOutCancelled += 1;
+  if (wayOut !== null && wayOut !== 'projects' && !stopped() && model.has(wayOut) && !asked.has(x))
     expect(now, say('the chosen schema is not open')).toBe(wayOut);
-  if (wayOut === 'projects' && !failed)
+  if (wayOut === 'projects' && !stopped())
     expect(w.onLeave, say('has not left')).toHaveBeenCalledTimes(1);
-  if (failed) expect(w.now().notice, say('a failure is not on the screen')).not.toBeNull();
+  // a way out that went over the notice takes it off, as any click does
+  if (stopped() || (failed() && wayOut === null))
+    expect(w.now().notice, say('a failure is not on the screen')).not.toBeNull();
   if (now !== null) expect(model.has(now), say('a deleted schema is open')).toBe(true);
 }
 
 it(`${RUNS} random runs`, async () => {
   for (let seed = 1; seed <= RUNS; seed += 1) await run(seed);
+  // a failure, the end of its choice and the same choice again rarely fit in one queue: turn/random.test.ts has more
   for (const [what, times] of Object.entries(met))
-    expect(times, `${what}: ${JSON.stringify(met)}`).toBeGreaterThan(RUNS / 100);
+    expect(times, `${what}: ${JSON.stringify(met)}`).toBeGreaterThan(
+      what === 'sameAfterARefusal' ? 0 : RUNS / 100,
+    );
 }, 240_000);
 
 /** How often the runs with unsaved changes met what they are for. */

@@ -6,7 +6,10 @@
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import type { EditorCommand } from '../../../src/editor';
 import type { OperationResult, Session } from '../../../src/features/editor/screen/project-session';
-import { createProjectSession } from '../../../src/features/editor/screen/project-session';
+import {
+  createProjectSession,
+  somethingBegun,
+} from '../../../src/features/editor/screen/project-session';
 import { createSchema, deleteSchema, openProject } from '../../../src/storage/projects';
 import { DIR, LateDisk, X, Y, calm, folder, ok, refused } from './support';
 import { putProject } from '../reopen/support';
@@ -44,7 +47,10 @@ const met = {
   strictMode: 0,
   clickWaited: 0,
   windowWhileRead: 0,
-  deletedBehindACreation: 0,
+  deletedBehindAnAction: 0,
+  renamedBehindAnAction: 0,
+  wayOutCalledOff: 0,
+  left: 0,
 };
 
 beforeAll(async () => {
@@ -128,12 +134,16 @@ async function run(seed: number): Promise<void> {
 
   const settings = { autosave: rand() < 0.5 };
   let left = 0;
+  /** "To the projects" is the latest choice, and nothing was begun after it (SSD-949, FR-10). */
+  let leaving = false;
   const session = createProjectSession({
     storage: disk,
     initial,
     getAutosave: () => settings.autosave,
     onLeave: () => {
       left += 1;
+      met.left += 1;
+      check(leaving, 'left, though something was begun or chosen after "to the projects"');
     },
   });
   const now = () => session.getSnapshot();
@@ -240,24 +250,24 @@ async function run(seed: number): Promise<void> {
     const { schemas } = now().project.manifest;
     return schemas[pick(schemas.length)]?.id;
   };
-  const idle = () => !now().busy && now().leaveQuestion === null;
+  const idle = () => !now().busy && behind === 0 && now().leaveQuestion === null;
   const begin = () => {
     if (idle()) asked = { chosen: new Set(), created: false, removed: new Set() };
   };
-  // SSD-905, FR-4: a renaming or a deletion confirmed while a creation, or what was confirmed behind it, runs is carried
-  // out in its turn; behind any other action it is refused as before.
-  let creating = false;
+  // SSD-905, SSD-949: a renaming or a deletion confirmed while any action, or what was confirmed behind it, runs is
+  // carried out in its turn.
   let behind = 0;
-  const inTurn = () => now().leaveQuestion === null && (creating || behind > 0);
+  const inTurn = () => now().leaveQuestion === null && (now().busy || behind > 0);
   const takesItsTurn = (what: string, done: Promise<OperationResult>) => {
     behind += 1;
     void done.then((result) => {
       behind -= 1;
-      check(result.ok || result.error !== null, `${what} behind a creation is lost`);
+      check(result.ok || result.error !== null, `${what} behind an action is lost`);
     });
   };
+  const deletions = new Map<string, number>();
   const remove = (id: string) => {
-    const queued = now().busy && inTurn();
+    const queued = inTurn();
     const runs = idle() || queued || (!now().busy && now().leaveQuestion !== null);
     begin();
     if (!runs) return void track(session.remove(id));
@@ -265,12 +275,15 @@ async function run(seed: number): Promise<void> {
     asked.removed.add(id);
     const done = track(session.remove(id));
     if (queued) {
-      met.deletedBehindACreation += 1;
+      met.deletedBehindAnAction += 1;
       takesItsTurn(`the deletion of ${id}`, done);
     }
+    // two deletions of one schema may wait: the refusal of the first leaves the second asked for
+    deletions.set(id, (deletions.get(id) ?? 0) + 1);
     void done.then((result) => {
+      deletions.set(id, deletions.get(id)! - 1);
       if (result.ok) removed.add(id);
-      else asked.removed.delete(id);
+      else if (deletions.get(id) === 0) asked.removed.delete(id);
     });
   };
   const letGo = (at: number, well: boolean) => {
@@ -302,13 +315,11 @@ async function run(seed: number): Promise<void> {
         // when the way out does not happen after all, the schema stays open and must still show its edits
         discarded.add(current!);
       }
-      // a creation that asked and is answered while another action runs is refused, nothing is behind it
-      if (busy) creating = false;
       session.answerLeave(answer);
       return;
     }
     count += 1;
-    switch (pick(14)) {
+    switch (pick(15)) {
       case 0:
       case 1:
       case 2: {
@@ -319,6 +330,11 @@ async function run(seed: number): Promise<void> {
         asked.chosen.add(id);
         if (id === X.id && loading) met.clickedWhileAwaited += 1;
         if (now().busy && now().leaveQuestion === null) waiting = id;
+        // a row pressed while the way out still writes keeps the user in the project
+        if (now().busy && now().leaveQuestion === null && !removed.has(id)) {
+          if (leaving) met.wayOutCalledOff += 1;
+          leaving = false;
+        }
         session.select(id);
         return;
       }
@@ -326,9 +342,9 @@ async function run(seed: number): Promise<void> {
         trace.push('create');
         const runs = idle();
         begin();
-        if (runs) asked.created = creating = true;
+        // the end of the last confirmed one may be told a few turns after the queue is free again
+        if (!now().busy && now().leaveQuestion === null) asked.created = true;
         const done = track(session.create(`Z${count}`));
-        if (runs) void done.finally(() => (creating = false));
         thenTheClick(runs, done);
         return;
       }
@@ -342,11 +358,14 @@ async function run(seed: number): Promise<void> {
           down = true;
         }
         trace.push(`rename ${id}${down ? ' pressed' : ''}`);
-        const queued = now().busy && inTurn();
-        const runs = !now().busy;
+        const queued = inTurn();
+        const runs = !now().busy && behind === 0;
         begin();
         const done = track(session.rename(id, `R${count}`));
-        if (queued) takesItsTurn(`the renaming of ${id}`, done);
+        if (queued) {
+          met.renamedBehindAnAction += 1;
+          takesItsTurn(`the renaming of ${id}`, done);
+        }
         thenTheClick(runs, done);
         return;
       }
@@ -393,6 +412,12 @@ async function run(seed: number): Promise<void> {
           check(closed, 'the window waits for the first read');
         }
         return;
+      case 13:
+        trace.push('begin');
+        if (leaving && busy) met.wayOutCalledOff += 1;
+        leaving = false;
+        somethingBegun();
+        return;
       case 12:
         trace.push('time');
         vi.advanceTimersByTime(1000);
@@ -402,6 +427,7 @@ async function run(seed: number): Promise<void> {
           trace.push('leave');
           begin();
           waiting = null;
+          if (now().leaveQuestion === null) leaving = true;
           session.leave();
         } else if (current !== null) void track(current.persistence.save());
     }

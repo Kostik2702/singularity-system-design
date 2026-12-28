@@ -493,35 +493,66 @@ describe('S-19: autosave is switched while the save runs', () => {
   });
 });
 
-describe('S-20: a second way out while the first one waits', () => {
-  it.each(['select + select', 'leave + select', 'create + leave'] as const)('%s', async (pair) => {
+// The outcomes are those of SSD-949 (FR-4, FR-10, G-6, G-21): the latest choice of the user counts. The rule of SSD-801
+// "the first way out counts, the next one does nothing" (FR-7, G-23) is taken back.
+describe('S-20: a second way out while the first one waits: the latest one counts', () => {
+  it.each([
+    { pair: 'select + select', opened: 'third' },
+    { pair: 'leave + select', opened: 'other' },
+    { pair: 'select + leave', opened: null },
+    { pair: 'create + leave', opened: null },
+  ] as const)('$pair', async ({ pair, opened }) => {
     const w = await world({ other: true, third: true });
     const questions = countQuestions(w);
     const { held } = await heldSave(w, 'C');
-    const otherFile = snapshot(w).project.manifest.schemas.find((e) => e.id === w.otherId)!.file;
+    const fileNamed = (id: string | null) =>
+      snapshot(w).project.manifest.schemas.find((e) => e.id === id)!.file;
+    const files = { other: fileNamed(w.otherId), third: fileNamed(w.thirdId) };
     const reads: string[] = [];
     w.a.beforeRead = async (p) => void reads.push(p);
+    const timesRead = (which: 'other' | 'third') =>
+      reads.filter((p) => p.endsWith(files[which])).length;
+    const newOnes = () =>
+      snapshot(w).project.manifest.schemas.filter((e) => e.name === 'New one').length;
+    /** How many new schemas the project had at each way out to the projects. */
+    const newAtLeave: number[] = [];
+    w.onLeave.mockImplementation(() => void newAtLeave.push(newOnes()));
+
     const [first, second] = pair.split(' + ') as [Way, Way];
     go(w, first);
     if (pair === 'select + select') w.session.select(w.thirdId!);
     else go(w, second);
     await calm();
+    // both wait for the save under way
+    expect(w.open().schemaId).toBe(w.id);
+    expect(w.onLeave).not.toHaveBeenCalled();
     held.release();
-    await untilReal(() => expect(timesDone(w, first === 'create' ? 'leave' : first)).toBe(1));
+    if (opened === null) await untilReal(() => expect(w.onLeave).toHaveBeenCalledTimes(1));
+    else {
+      const id = opened === 'third' ? w.thirdId : w.otherId;
+      await untilReal(() => expect(w.open().schemaId).toBe(id));
+    }
     await calm();
-    if (pair === 'select + select') {
-      expect(w.open().schemaId).toBe(w.otherId);
-      expect(w.onLeave).not.toHaveBeenCalled();
-    } else {
+
+    if (opened === null) {
       expect(w.onLeave).toHaveBeenCalledTimes(1);
+      // what was confirmed before the way out is done before it, and once
+      expect(newAtLeave).toEqual([pair === 'create + leave' ? 1 : 0]);
+    } else {
+      expect(w.onLeave).not.toHaveBeenCalled();
+      expect(w.open().schemaId).toBe(opened === 'third' ? w.thirdId : w.otherId);
+      expect(timesRead(opened)).toBe(1);
     }
-    if (pair === 'leave + select') expect(reads.filter((p) => p.endsWith(otherFile))).toEqual([]);
-    if (pair === 'create + leave') {
-      const manifest = JSON.parse(await fs.readFile(w.mAbs, 'utf8')) as {
-        schemas: { name: string }[];
-      };
-      expect(manifest.schemas.filter((s) => s.name === 'New one')).toHaveLength(1);
-    }
+    // the schema chosen first may open for a moment (G-6), and is not read again; one nobody chose is not read
+    expect(timesRead('other')).toBeLessThanOrEqual(pair === 'create + leave' ? 0 : 1);
+    if (opened !== 'third') expect(timesRead('third')).toBe(0);
+    const manifest = JSON.parse(await fs.readFile(w.mAbs, 'utf8')) as {
+      schemas: { name: string }[];
+    };
+    expect(manifest.schemas.filter((s) => s.name === 'New one')).toHaveLength(
+      pair === 'create + leave' ? 1 : 0,
+    );
+    expect(snapshot(w).notice).toBeNull();
     expect(questions.asked).toBe(0);
     expect(await direction(w)).toEqual(REVERSED);
   });
@@ -900,18 +931,35 @@ describe('Delete while a way out is under way', () => {
     expect(has(w)).toBe(true);
   });
 
-  it('a way out refused while the first one waits does not let Delete in', async () => {
+  it('neither a second way out nor a refused creation lets Delete in while the way out waits', async () => {
     const w = await world({ other: true });
+    const questions = countQuestions(w);
     const { held } = await heldSave(w, 'C');
     w.session.leave();
+    remove(w);
+    expect(has(w)).toBe(true);
     w.session.select(w.otherId!);
-    void w.session.create('Refused');
+    remove(w);
+    expect(has(w)).toBe(true);
+    const refused = w.session.create('Refused');
+    remove(w);
+    expect(has(w)).toBe(true);
+    expect((await refused).ok).toBe(false);
     await calm();
     remove(w);
     expect(has(w)).toBe(true);
+    expect(w.open().schemaId).toBe(w.id);
     held.release();
-    await untilReal(() => expect(w.onLeave).toHaveBeenCalledTimes(1));
-    expect(has(w)).toBe(true);
+    // the schema chosen after "to the projects" opens (SSD-949, FR-10), so what became of the node is read in the file
+    await untilReal(() => expect(timesDone(w, 'select')).toBe(1));
+    await calm();
+    expect(w.open().schemaId).toBe(w.otherId);
+    expect(w.onLeave).not.toHaveBeenCalled();
+    expect(questions.asked).toBe(0);
+    const onDisk = JSON.parse(await fs.readFile(w.sAbs, 'utf8')) as SchemaFile;
+    expect(onDisk.nodes.map((n) => n.id)).toContain(REMOVED);
+    expect(await direction(w)).toEqual(REVERSED);
+    expect(await fs.readFile(w.mAbs, 'utf8')).not.toContain('Refused');
   });
 
   it('works on the schema that opened, and on the one that stayed when the other did not open', async () => {

@@ -9,7 +9,7 @@ import {
 } from '../../../storage/projects';
 import { ScriptedStorage } from '../../../storage/testing/scripted-storage';
 import { ProjectOpError } from './errors';
-import { createProjectSession, type ProjectSession } from './project-session';
+import { createProjectSession, somethingBegun, type ProjectSession } from './project-session';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -223,7 +223,7 @@ describe('select', () => {
 });
 
 describe('the exclusive operation', () => {
-  it('while one runs the state is busy, its notice is cleared, and another command is ignored', async () => {
+  it('while one runs the state is busy, its notice is cleared, a creation is ignored, the rest waits (SSD-949, G-5)', async () => {
     const { storage, session, ids, onLeave } = await setup();
     session.report({ kind: 'settings' });
     edit(session, 'Edited');
@@ -241,9 +241,12 @@ describe('the exclusive operation', () => {
     await settleAll();
 
     expect(state(session).busy).toBe(false);
-    expect(onLeave).not.toHaveBeenCalled();
-    expect(state(session).project.manifest.schemas.map((e) => e.name)).toEqual(['Alpha', 'Beta']);
+    expect(state(session).project.manifest.schemas.map((e) => e.name)).toEqual([
+      'Alpha',
+      'Renamed',
+    ]);
     expect(opened(session).schemaId).toBe(ids[1]);
+    expect(onLeave).toHaveBeenCalledTimes(1);
   });
 
   it('a new command is taken again after the operation has ended, also after a failed one', async () => {
@@ -551,7 +554,7 @@ describe('a way out asked while a name is being written', () => {
     expect(opened(session).schemaId).not.toBe(ids[1]);
   });
 
-  it('control: during a remove or a select the way out is refused as before, not postponed', async () => {
+  it('during a remove the way out waits for its end, and the latest one counts (SSD-949, G-6)', async () => {
     const { storage, session, ids, onLeave } = await setup({ schemas: ['Alpha', 'Beta', 'Gamma'] });
     const file = holdManifest(storage);
     const removing = session.remove(ids[2]!);
@@ -564,7 +567,7 @@ describe('a way out asked while a name is being written', () => {
     await settleAll();
 
     expect(onLeave).not.toHaveBeenCalled();
-    expect(opened(session).schemaId).toBe(ids[0]);
+    expect(opened(session).schemaId).toBe(ids[1]);
     expect(names(session)).toEqual(['Alpha', 'Beta']);
   });
 
@@ -1075,7 +1078,7 @@ describe('the result of create, rename and remove', () => {
     expect(state(session).notice).toBeNull();
   });
 
-  it('refused while another operation runs: not done, no error, nothing written for it', async () => {
+  it('while another operation runs a creation is refused, a name and a deletion wait (SSD-949, G-5)', async () => {
     const { storage, session, ids } = await setup();
     const file = holdSchemaFile(storage);
     const running = session.rename(ids[0]!, 'Gamma');
@@ -1083,13 +1086,16 @@ describe('the result of create, rename and remove', () => {
     const writesBefore = storage.log.filter((c) => c.op === 'writeText').length;
 
     expect(await session.create('Delta')).toEqual({ ok: false, error: null });
-    expect(await session.rename(ids[1]!, 'Other')).toEqual({ ok: false, error: null });
-    expect(await session.remove(ids[1]!)).toEqual({ ok: false, error: null });
+    const renamed = session.rename(ids[1]!, 'Other');
+    const removed = session.remove(ids[1]!);
+    await settleAll();
     expect(storage.log.filter((c) => c.op === 'writeText').length).toBe(writesBefore);
 
     file.release();
     expect(await running).toEqual({ ok: true });
-    expect(state(session).project.manifest.schemas.map((e) => e.name)).toEqual(['Gamma', 'Beta']);
+    expect(await renamed).toEqual({ ok: true });
+    expect(await removed).toEqual({ ok: true });
+    expect(state(session).project.manifest.schemas.map((e) => e.name)).toEqual(['Gamma']);
     expect(state(session).notice).toBeNull();
   });
 
@@ -1575,10 +1581,11 @@ describe('the freeze after the way out is decided', () => {
       expect(nameOf(session)).toBe('Still editing');
     });
 
-    it('a leave that does nothing because another operation runs does not freeze', async () => {
+    it('a leave called off by what was begun after it does not freeze (SSD-949, FR-10)', async () => {
       const { session, ids } = await setup();
       session.select(ids[1]!);
       session.leave();
+      somethingBegun();
       await settleAll();
       edit(session, 'After');
       expect(nameOf(session)).toBe('After');

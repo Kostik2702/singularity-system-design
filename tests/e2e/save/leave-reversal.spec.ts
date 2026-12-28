@@ -1,7 +1,8 @@
 /// <reference lib="dom" />
 // SSD-822: уход к другой схеме, пока «⇄ Развернуть» ждёт чтения контрактов. S-16 тикета: лист и правая панель недоступны
-// настоящим клавишам и мыши, второй уход ничего не меняет. И вопрос лида: «⇄ Развернуть» нельзя нажать, пока новая схема
-// уже создаётся. Остальные сценарии - на уровне сессии и экрана, tests/editor/reverse-edge/leave-*.test.tsx.
+// настоящим клавишам и мыши, из двух уходов действует последний (SSD-949, FR-4). И вопрос лида: «⇄ Развернуть» нельзя
+// нажать, пока новая схема уже создаётся. Остальные сценарии - на уровне сессии и экрана,
+// tests/editor/reverse-edge/leave-*.test.tsx.
 import { expect, test, type Page } from '@playwright/test';
 import { AUTH_WORLD, fileText, openWorld, selectEdge } from '../contracts/support/world';
 import {
@@ -52,7 +53,7 @@ async function start(page: Page): Promise<string> {
   return cPath.replace(/\.contracts\.json$/, '.json');
 }
 
-test('R1: S-16, пока уход ждёт чтения, клавиши, мышь и второй уход ничего не меняют', async ({
+test('R1: S-16, пока уход ждёт чтения, клавиши и мышь ничего не меняют, из двух уходов действует последний (SSD-949)', async ({
   page,
 }) => {
   const errors: string[] = [];
@@ -107,7 +108,7 @@ test('R1: S-16, пока уход ждёт чтения, клавиши, мыш�
   await expect(schemaItem(page, ALPHA)).toHaveAttribute('data-active', 'true');
   await setDelay(page, 20); // чтение уже идёт со своей задержкой, записи после него - с этой
 
-  await expect(schemaItem(page, 'Beta')).toHaveAttribute('data-active', 'true', {
+  await expect(schemaItem(page, 'Gamma')).toHaveAttribute('data-active', 'true', {
     timeout: 20_000,
   });
   await expect(alerts(page)).toHaveCount(0);
@@ -117,7 +118,7 @@ test('R1: S-16, пока уход ждёт чтения, клавиши, мыш�
   );
   expect({ ...after, updatedAt: null }).toEqual({ ...before, updatedAt: null, edges: turned });
   await page.waitForLoadState('networkidle');
-  await expect(schemaItem(page, 'Beta')).toHaveAttribute('data-active', 'true');
+  await expect(schemaItem(page, 'Gamma')).toHaveAttribute('data-active', 'true');
   expect(errors).toEqual([]);
 });
 
