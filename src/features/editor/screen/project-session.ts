@@ -379,10 +379,13 @@ function pointerReleased(any = false): Promise<void> {
   });
 }
 
+/** A drag is under way, or a button pressed after the `presses`-th press is still down. */
+const pressedSince = (presses: number) =>
+  pointer.pressed && (pointer.dragging || pointer.presses !== presses);
+
 /** Waits out a drag under way and the presses made after the `presses`-th one (SSD-878). */
 async function laterPressesReleased(presses: number): Promise<void> {
-  while (pointer.pressed && (pointer.dragging || pointer.presses !== presses))
-    await pointerReleased(true);
+  while (pressedSince(presses)) await pointerReleased(true);
 }
 
 /** A button of the pointer is down, whenever it was pressed (SSD-905). */
@@ -793,6 +796,18 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
     return discarded.has(current.key) || current.persistence.bringContracts();
   };
 
+  /**
+   * A save asked for while the next schema was made or read (Ctrl+S on a lost one) ends before the open one is
+   * closed. False: it was refused, and what it did not write is only in memory (SSD-946). After "Don't save"
+   * (`discard`) its error holds nothing.
+   */
+  const saveEnded = async (discard: boolean): Promise<boolean> => {
+    const persistence = state.session?.persistence;
+    const underWay = persistence?.underWay() ?? null;
+    if (underWay !== null) await underWay;
+    return discard || (persistence?.lastError ?? null) === null;
+  };
+
   const install = (next: Session | null) => {
     state.session?.persistence.dispose();
     // one patch: an opened schema (or none left after a delete) ends the wait for the first one for good.
@@ -803,9 +818,15 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
 
   /**
    * `first`: the read of the first schema by `start`, which yields to what the user did meanwhile. `quiet`: a schema
-   * found to be removed from the project is passed over without a notice (FR-14).
+   * found to be removed from the project is passed over without a notice (FR-14). `ready`: asked once the schema is
+   * read, right before it replaces the open one; false keeps that one.
    */
-  const open = async (id: string, first = false, quiet = false): Promise<boolean> => {
+  const open = async (
+    id: string,
+    first = false,
+    quiet = false,
+    ready?: () => Promise<boolean>,
+  ): Promise<boolean> => {
     const result = await loadSchema(storage, queue.project(), id);
     if (!result.ok) learn(result, false);
     if (first) {
@@ -835,8 +856,13 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
     const { schema, removed } = dropNoteEdges(result.value);
     const orphanLayout = result.orphanLayout ?? 0;
     // the header is built anew with the next schema: not under a button pressed there, or its click is lost
-    if (!first && pointer.pressed && pointer.target?.closest?.('[data-top-bar]'))
-      await pointerReleased(true);
+    const headerPressed = () =>
+      !first && pointer.pressed && pointer.target?.closest?.('[data-top-bar]');
+    do {
+      if (headerPressed()) await pointerReleased(true);
+      // after that wait: the click of the press may have asked for a save
+      if (ready !== undefined && !(await ready())) return false;
+    } while (headerPressed());
     install(makeSession(schema, { noteEdgesDropped: removed, orphanLayout }));
     return true;
   };
@@ -1298,10 +1324,10 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
     somethingBegun();
     // the old schema is gone from the editor after the switch: whatever must be saved is decided first
     void depart(
-      async () => {
+      async (discard) => {
         // asked again: it can be deleted while the question of the unsaved changes is open
         if (passedOver(id)) return;
-        await open(id);
+        await open(id, false, false, () => saveEnded(discard));
         // not on its way any more, opened or not: it may be chosen again while the queue goes on
         if (heading === id) heading = null;
       },
@@ -1424,7 +1450,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
       }
       return outcome(
         await depart<OperationResult>(
-          async () => {
+          async (discard) => {
             const result = await queue.change(
               (current) => createSchema(storage, current, name),
               (value) => value.project,
@@ -1435,8 +1461,19 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
             if (!result.ok) return failOperation('create', result.error);
             // The one place that decides what is open after a creation, and so where the kept types of the palette
             // go. No new schema to open (a failure above, or the contracts of the open one not written: they are
-            // only in memory): they are handed to nobody and forgotten (SSD-878).
-            if (await bringContracts(result)) {
+            // only in memory): they are handed to nobody and forgotten (SSD-878). An open one that stays anyway takes
+            // them, whatever its write said.
+            let free = await bringContracts(result);
+            // the new one is to replace the open one, and a button pressed meanwhile is not let go yet
+            const underPress = () => !stays() && !unasked && pressedSince(pressesAtCreate);
+            if (free) {
+              do {
+                if (underPress()) await laterPressesReleased(pressesAtCreate);
+                // after that wait: the click of the press may have asked for a save
+                free = stays() || unasked || (await saveEnded(discard));
+              } while (free && underPress());
+            }
+            if (free) {
               if (!stays() && !unasked) install(makeSession(result.value.schema));
               hand();
             }

@@ -1373,12 +1373,13 @@ describe('unsavedWork', () => {
     read.release();
     await file.reached;
     await settleAll();
-    expect(opened(session)).not.toBe(replaced);
+    expect(opened(session)).toBe(replaced); // it is replaced only after that write (SSD-946)
     expect(close.settled()).toBe(false);
 
     file.release();
     await close.result;
     expect(close.settled()).toBe(true);
+    expect(opened(session)).not.toBe(replaced);
     expect(replaced.persistence.hasUnsavedChanges()).toBe(false);
   });
 

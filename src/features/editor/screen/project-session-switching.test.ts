@@ -262,6 +262,61 @@ describe('the chosen schema is deleted before the answer is given (SSD-949, G-26
   });
 });
 
+describe('a button pressed while a creation waits for the save of the open one (SSD-946)', () => {
+  /** A creation whose end waits for a save of the open schema, with the button of the header pressed then. */
+  async function pressed() {
+    const s = await setup();
+    const open = state(s.session).session!;
+    let under: Promise<void> | null = null;
+    /** A save of the open schema under way from now until the returned call. */
+    const save = () => {
+      let end = () => {};
+      under = new Promise<void>((resolve) => {
+        end = () => {
+          under = null;
+          resolve();
+        };
+      });
+      return () => end();
+    };
+    const held = s.write();
+    void s.session.create('Gamma');
+    await settle();
+    vi.spyOn(open.persistence, 'underWay').mockImplementation(() => under);
+    const written = save();
+    held.release();
+    await settle();
+    const button = document.body.appendChild(document.createElement('button'));
+    mouse('mousedown', 1, button);
+    return { ...s, save, written, button };
+  }
+
+  it('the new schema waits for its release', async () => {
+    const { session, first, written } = await pressed();
+    written();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(openId(session)).toBe(first);
+    mouse('mouseup', 0);
+    await settle();
+    expect(openId(session)).not.toBe(first);
+  });
+
+  it('and for a save that its click asks for', async () => {
+    const { session, first, save, written, button } = await pressed();
+    let again = () => {};
+    button.addEventListener('click', () => (again = save()));
+    written();
+    await settle();
+    mouse('mouseup', 0);
+    button.click();
+    await settle();
+    expect(openId(session)).toBe(first);
+    again();
+    await settle();
+    expect(openId(session)).not.toBe(first);
+  });
+});
+
 describe('the same schema chosen again after its way out was called off (SSD-949, FR-4)', () => {
   /** X is open, Y is to be chosen, V deleted, and W renamed twice. */
   async function four() {

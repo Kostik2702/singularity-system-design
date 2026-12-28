@@ -284,3 +284,152 @@ describe('the write of the contracts after another action is a cycle of the writ
     expect(await s.has(s.XC)).toBe(true);
   });
 });
+
+describe('a save asked for while the next schema is made or read (SSD-946)', () => {
+  type Stage = Awaited<ReturnType<typeof stage>>;
+  type Way = 'create' | 'select';
+
+  const until = async (done: () => boolean) => {
+    for (let i = 0; i < 50 && !done(); i += 1) await settle();
+    expect(done()).toBe(true);
+  };
+
+  const answer = async (s: Stage, choice: 'discard') => {
+    await until(() => s.session.getSnapshot().leaveQuestion !== null);
+    s.session.answerLeave(choice);
+  };
+
+  /** X is out of the project with both its files, and the window knows it: nothing is unsaved. */
+  async function lost() {
+    const s = await stage();
+    await s.drop();
+    await s.storage.inner.remove(s.X);
+    await s.storage.inner.remove(s.XC);
+    await s.session.rename(s.zId, 'Y');
+    expect(s.session.getSnapshot().removed.has(s.id)).toBe(true);
+    return s;
+  }
+
+  /** The way to the next schema, stopped before that one is written (create) or read (select). */
+  function going(s: Stage, way: Way) {
+    const sheet = (name: string) => (path: string) => path.endsWith(`/schemas/${name}.json`);
+    if (way === 'create') {
+      const held = s.storage.hold('writeText', sheet('new'));
+      void s.session.create('New');
+      return held;
+    }
+    const held = s.storage.hold('readText', sheet('z'));
+    s.session.select(s.zId);
+    return held;
+  }
+
+  const idle = (s: Stage) => until(() => !s.session.getSnapshot().busy);
+
+  it.each(['create', 'select'] as const)(
+    '%s: X is closed only when its contracts are written',
+    async (way) => {
+      const s = await lost();
+      const before = s.open();
+      const next = going(s, way);
+      await next.reached;
+      const write = s.storage.hold('writeText', (path) => path === s.XC);
+      void s.save();
+      void s.save();
+      next.release();
+      await write.reached;
+      for (let i = 0; i < 10; i += 1) await settle();
+      expect(s.open()).toBe(before);
+      write.release();
+      await idle(s);
+      expect(s.open()).not.toBe(before);
+      expect(await s.has(s.XC)).toBe(true);
+      expect(s.session.getSnapshot().notice).toBeNull();
+    },
+  );
+
+  it('a save clicked in the header while the read schema waits for the release is waited for too', async () => {
+    const s = await lost();
+    const before = s.open();
+    const header = document.createElement('div');
+    header.setAttribute('data-top-bar', '');
+    document.body.append(header);
+    const next = going(s, 'select');
+    await next.reached;
+    header.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, buttons: 1 }));
+    next.release();
+    for (let i = 0; i < 10; i += 1) await settle();
+    const write = s.storage.hold('writeText', (path) => path === s.XC);
+    header.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+    void s.save();
+    await write.reached;
+    for (let i = 0; i < 10; i += 1) await settle();
+    expect(s.open()).toBe(before);
+    write.fail();
+    await idle(s);
+    expect(s.open()).toBe(before);
+    expect(before.persistence.status).toBe('error');
+    header.remove();
+  });
+
+  it.each([
+    ['create', 'contracts'],
+    ['create', 'sheet'],
+    ['select', 'contracts'],
+    ['select', 'sheet'],
+  ] as const)('%s, the write of the %s is refused: X stays open', async (way, file) => {
+    const s = await lost();
+    const before = s.open();
+    const next = going(s, way);
+    await next.reached;
+    const path = file === 'sheet' ? s.X : s.XC;
+    s.storage.failOn('writeText', (written) => written === path, Infinity);
+    void s.save();
+    next.release();
+    await idle(s);
+    expect(s.open()).toBe(before);
+    expect(before.persistence.status).toBe('error');
+    expect(before.persistence.failure).not.toBeNull();
+    expect(before.store.getState().contracts.kind).toBe('ready');
+    expect((await s.entries()).length).toBe(
+      (way === 'create' ? 2 : 1) + (file === 'sheet' ? 0 : 1),
+    );
+
+    s.storage.clearFailures();
+    await s.save();
+    expect(before.persistence.status).toBe('saved');
+    expect(await s.listed()).toBe(true);
+    expect(await s.has(s.XC)).toBe(true);
+  });
+
+  it.each(['create', 'select'] as const)(
+    '%s after "Don\'t save": the failed write of X holds nothing',
+    async (way) => {
+      const s = await stage();
+      const before = s.open();
+      s.retitle();
+      s.storage.failOn('writeText', (path) => path === s.XC, Infinity);
+      await s.save();
+      expect(before.persistence.status).toBe('error');
+      if (way === 'create') void s.session.create('New');
+      else s.session.select(s.zId);
+      await answer(s, 'discard');
+      await until(() => s.open() !== before);
+    },
+  );
+
+  it('X is kept for an edit made during the creation: it takes the kept type also when its write fails', async () => {
+    const s = await stage();
+    const before = s.open();
+    const next = going(s, 'create');
+    await next.reached;
+    expect(s.session.addLater!({ type: 'service' })).toBe(true);
+    s.retitle();
+    s.storage.failOn('writeText', (path) => path === s.XC, Infinity);
+    void s.save();
+    next.release();
+    await idle(s);
+    expect(s.open()).toBe(before);
+    expect(before.persistence.status).toBe('error');
+    expect(s.session.takeLater!(before.key)).toEqual([{ type: 'service' }]);
+  });
+});

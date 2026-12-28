@@ -449,7 +449,31 @@ async function run(
     }
     const copies = [...files].filter(([p]) => p.endsWith('.bak.json')).map(([, c]) => c);
     const theirs = copies.filter((c) => foreign.has(c));
-    if (new Set(theirs).size !== theirs.length) return 'two copies of the same bytes';
+    if (new Set(theirs).size !== theirs.length) {
+      // SSD-946, G-8: a second copy is let through only when the last thing the window did before writing it, the listing
+      // of the folder aside, was a refused read of an earlier copy of the same bytes: it could not know them
+      const made = st.events.filter(
+        (e) =>
+          e.who === 'window' &&
+          e.op === 'writeBytes' &&
+          !e.failed &&
+          e.path.endsWith('.bak.json') &&
+          foreign.has(e.after!) &&
+          files.has(e.path),
+      );
+      if (made.length !== theirs.length) return 'two copies of the same bytes';
+      for (const [i, e] of made.entries()) {
+        const twins = made.slice(0, i).filter((x) => x.after === e.after);
+        if (twins.length === 0) continue;
+        const prior = st.events.findLast(
+          (x) => x.who === 'window' && x.op !== 'list' && x.at < e.at,
+        );
+        const unread = prior?.op === 'readBytes' && prior.failed;
+        if (!unread || !twins.some((x) => x.path === prior.path))
+          return 'two copies of the same bytes';
+        note('let: the earlier copy could not be read');
+      }
+    }
     if ((await w.get(OF_Z[1])) !== ofZ) return 'the contracts of Z changed';
     return null;
   };

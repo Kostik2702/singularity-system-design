@@ -505,7 +505,8 @@ describe('the copy of the first pass is named once (FR-5, G-16)', () => {
   });
 });
 
-describe('the write of X ends when Z is open: nothing is said over Z', () => {
+// SSD-946: Z opens only after the write of X, so the copy that write made or found is named, by its full path, over Z
+describe('X is saved while Z is read: Z opens after that write, and the copy is named', () => {
   it.each<[string, string, () => Promise<{ s: Stage; told: Told[] }>]>([
     [
       'the write made the copy itself',
@@ -540,15 +541,17 @@ describe('the write of X ends when Z is open: nothing is said over Z', () => {
     const saving = x.persistence.save();
     await parkedIn(writing, saving);
     reading.go();
-    await until(() => expect(s.open().schemaId).toBe(Z.id));
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(s.open()).toBe(x);
     writing.go();
     await saving;
+    await until(() => expect(s.open().schemaId).toBe(Z.id));
     // the write did land, and its copy is there
     expect((await jsonAt(s, file)).edges.e_1.map((c) => c.id)).toEqual(['c_late']);
-    expect(await s.w.get(`schemas/${await theOnlyCopy(s)}`)).toBe(JUNK);
-    expect(s.open().schemaId).toBe(Z.id);
-    expect(told).toEqual([]);
-    expect(s.session.getSnapshot().notice).toBeNull();
+    const copy = await theOnlyCopy(s);
+    expect(await s.w.get(`schemas/${copy}`)).toBe(JUNK);
+    expect(told).toEqual([appearedAs(s, copy)]);
+    expect(s.session.getSnapshot().notice).toEqual(appearedAs(s, copy));
   });
 });
 
