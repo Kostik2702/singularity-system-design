@@ -5,6 +5,7 @@ import en from './locales/en.json';
 import type contractsEn from './locales/contracts/en.json';
 import { LANGUAGES, isLanguage } from './languages';
 import type { Language } from './languages';
+import { changeSettled, contractsWait } from './namespaces';
 
 const FALLBACK = 'en' satisfies Language;
 const PSEUDO = 'qps';
@@ -122,14 +123,22 @@ function within(pending: Promise<void>, lang: Language, limitMs: number): Promis
 }
 
 /**
- * Единственный вход для смены языка. Уже загруженный язык включается в этом же вызове; иначе сначала
- * приходят строки, потом меняется язык (и `<html lang>`), из нескольких выборов остаётся последний.
- * Не отклоняется: без файла на экране остаётся прежний язык, причина - в консоли. `limitMs` задаёт
- * только запуск; опоздавший файл экран не меняет, но следующий выбор этого языка мгновенный.
+ * Единственный вход для смены языка. Язык, у которого загружено всё нужное, включается в этом же вызове;
+ * иначе сначала приходят строки (и контрактов, если их уже просили), потом меняется язык (и `<html lang>`),
+ * из нескольких выборов остаётся последний. Не отклоняется: без основного файла на экране остаётся прежний
+ * язык, без файла контрактов язык меняется; причина - в консоли. `limitMs` задаёт только запуск; опоздавший
+ * файл экран не меняет, но следующий выбор этого языка мгновенный.
  */
 export function setLanguage(lang: Language, limitMs?: number): Promise<unknown> {
   const mine = ++choice;
-  if (lang === FALLBACK || i18next.hasResourceBundle(lang, NS)) return i18next.changeLanguage(lang);
+  // Спрашивается в миг смены, а не выбора: вид контрактов могли открыть, пока шёл основной файл.
+  const change = (): Promise<unknown> | undefined => {
+    if (mine !== choice) return undefined;
+    const waiting = contractsWait(lang);
+    if (waiting === null) return changeSettled(lang);
+    return waiting.then(() => (mine === choice ? changeSettled(lang) : undefined));
+  };
+  if (lang === FALLBACK || i18next.hasResourceBundle(lang, NS)) return Promise.resolve(change());
   const refused = (reason: unknown): void => {
     console.error(`Translation "${lang}" is not loaded`, reason);
   };
@@ -139,7 +148,7 @@ export function setLanguage(lang: Language, limitMs?: number): Promise<unknown> 
   }
   const pending = load(lang);
   const awaited = limitMs === undefined ? pending : within(pending, lang, limitMs);
-  return awaited.then(() => (mine === choice ? i18next.changeLanguage(lang) : undefined), refused);
+  return awaited.then(change, refused);
 }
 
 // Экраны загрузки и ошибки показывают тексты до того, как известны настройки. Импорт модуля даёт en;

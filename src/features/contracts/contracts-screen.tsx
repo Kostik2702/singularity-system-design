@@ -10,7 +10,7 @@ import {
 import { ProjectOpError } from '../app-context';
 import type { ContractsBlock } from '../../editor';
 import type { ProjectError } from '../../storage/projects';
-import { ensureContractsNamespace } from '../../i18n';
+import { CONTRACTS_NS, ensureContractsNamespace, i18n } from '../../i18n';
 import type { ContractFormKey } from '../../model';
 import { edgeArrow, getEdgeType } from '../../model/registry';
 import { Button } from '../../ui/components/button';
@@ -78,8 +78,13 @@ function useNamespace(): boolean {
   const [ready, setReady] = useState(false);
   useEffect(() => {
     let alive = true;
-    void ensureContractsNamespace().then(() => {
+    const show = () => {
       if (alive) setReady(true);
+    };
+    ensureContractsNamespace().then(show, (reason: unknown) => {
+      console.error(`Contracts translation "${i18n.language}" is not loaded`, reason);
+      // the English strings stand in for the file that did not come (SSD-900); without them the view stays empty
+      if (i18n.hasResourceBundle('en', CONTRACTS_NS)) show();
     });
     return () => {
       alive = false;
@@ -237,14 +242,17 @@ function LoadedScreen({
   // раньше следующего эффекта: «Контракт удалён» заменяет «Отменено» того же шага (SSD-808, G-13)
   useStepsHeard(said, announce);
   // FR-27: контракт исчез не кнопкой детали: «Контракт удалён» вместо объявления списка.
-  useEffect(() => {
-    if (deletedCount === 0) return;
+  // an effect event: a change of the language is not another deletion (SSD-900)
+  const deleted = useEffectEvent(() => {
     skipList.current = true;
     announce(t('announce.deleted'));
     // исчезновение - не возврат: список с начала
     if (rootRef.current !== null) rootRef.current.scrollTop = 0;
     focusNow({ k: 'first' });
-  }, [deletedCount, announce, t]);
+  });
+  useEffect(() => {
+    if (deletedCount > 0) deleted();
+  }, [deletedCount]);
 
   // Номер последнего объявления на момент входа: всё, что объявлено позже, вход не затирает (SSD-808, G-22).
   const place = `${selKey}|${phase}|${level}|${row?.key ?? ''}`;

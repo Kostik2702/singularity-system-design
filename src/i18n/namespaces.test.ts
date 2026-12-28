@@ -43,16 +43,23 @@ describe('пространство contracts', () => {
     await vi.waitFor(() => expect(title()).toBe('Контракты'));
   });
 
-  it('смена языка перерисовывает подписчиков: после подгрузки приходит ещё один languageChanged', async () => {
+  it('смена языка ждёт пакет: подписчики перерисовываются один раз', async () => {
     await mod.ensureContractsNamespace();
     const seen: string[] = [];
     mod.i18n.on('languageChanged', (lng) => seen.push(lng));
     await mod.setLanguage('ru');
-    await vi.waitFor(() => expect(seen).toEqual(['ru', 'ru']));
     await mod.setLanguage('en');
-    // en уже загружен: повторной смены нет, и цикла тоже
     await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(seen).toEqual(['ru', 'ru', 'en']);
+    expect(seen).toEqual(['ru', 'en']);
+  });
+
+  it('смена в обход setLanguage: после подгрузки приходит ещё один languageChanged', async () => {
+    await mod.ensureContractsNamespace();
+    const seen: string[] = [];
+    mod.i18n.on('languageChanged', (lng) => seen.push(lng));
+    await mod.i18n.changeLanguage('ru');
+    await vi.waitFor(() => expect(seen).toEqual(['ru', 'ru']));
+    expect(title()).toBe('Контракты');
   });
 
   it('повторный вызов безопасен и не плодит слушателей', async () => {
@@ -61,6 +68,7 @@ describe('пространство contracts', () => {
     const seen: string[] = [];
     mod.i18n.on('languageChanged', (lng) => seen.push(lng));
     await mod.setLanguage('uk');
-    await vi.waitFor(() => expect(seen).toEqual(['uk', 'uk']));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(seen).toEqual(['uk']);
   });
 });

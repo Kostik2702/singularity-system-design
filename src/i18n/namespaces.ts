@@ -16,6 +16,8 @@ const LOADERS: Record<Language, () => Promise<{ default: object }>> = {
 
 const loading = new Map<Language, Promise<boolean>>();
 let followingLanguage = false;
+// Смена через `setLanguage`: файл уже дождались или он отказал, второй раз слушатель его не читает.
+let settled = false;
 
 /** Загружает пакет языка; `true`, если пакет добавлен этим вызовом, `false`, если уже был. */
 function load(lng: Language): Promise<boolean> {
@@ -37,26 +39,58 @@ function currentLanguage(): Language {
   return isLanguage(i18next.language) ? i18next.language : FALLBACK;
 }
 
+function refused(lng: Language, reason: unknown): void {
+  console.error(`Contracts translation "${lng}" is not loaded`, reason);
+}
+
+/**
+ * Чего ждать перед сменой на этот язык: `null` - ничего (строки контрактов никто не просил или они уже
+ * есть), иначе обещание прихода файла. Не отклоняется: отказ - одна запись в консоль.
+ */
+export function contractsWait(lng: Language): Promise<void> | null {
+  if (!followingLanguage || i18next.hasResourceBundle(lng, CONTRACTS_NS)) return null;
+  return load(lng).then(
+    () => undefined,
+    (reason: unknown) => refused(lng, reason),
+  );
+}
+
+/** Смена языка, перед которой всё нужное уже дождались (`contractsWait`). */
+export function changeSettled(lng: Language): ReturnType<typeof i18next.changeLanguage> {
+  settled = true;
+  try {
+    return i18next.changeLanguage(lng);
+  } finally {
+    settled = false;
+  }
+}
+
 function followLanguage(): void {
   if (followingLanguage) return;
   followingLanguage = true;
   i18next.on('languageChanged', (lng: string) => {
-    if (!isLanguage(lng)) return;
-    void load(lng).then((added) => {
-      // Подгруженный пакет сам не перерисовывает экран; повторная смена на тот же язык - перерисовывает.
-      // Только если пакет добавлен: иначе повторная смена вызвала бы этот обработчик снова.
-      if (added && i18next.language === lng) void i18next.changeLanguage(lng);
-    });
+    if (settled || !isLanguage(lng)) return;
+    void load(lng).then(
+      (added) => {
+        // Подгруженный пакет сам не перерисовывает экран; повторная смена на тот же язык - перерисовывает.
+        // Только если пакет добавлен: иначе повторная смена вызвала бы этот обработчик снова.
+        if (added && i18next.language === lng) void i18next.changeLanguage(lng);
+      },
+      (reason: unknown) => refused(lng, reason),
+    );
   });
 }
 
 /**
  * Загружает пространство `contracts` для текущего языка и запасного (en) и держит его в ногу с языком:
- * при каждой смене языка подгружается новый пакет. Вызывается вместе с чанком вида контрактов,
- * до первого показа строк. Повторный вызов безопасен.
+ * `setLanguage` ждёт новый пакет до смены, после `i18next.changeLanguage` он подгружается следом.
+ * Отклоняется, когда кончились обе загрузки: к этому мигу видно, есть ли английские строки. Вызывается вместе
+ * с чанком вида контрактов, до первого показа строк. Повторный вызов безопасен.
  */
 export async function ensureContractsNamespace(): Promise<void> {
   followLanguage();
   const lng = currentLanguage();
-  await Promise.all([load(FALLBACK), load(lng)]);
+  for (const result of await Promise.allSettled([load(FALLBACK), load(lng)])) {
+    if (result.status === 'rejected') throw result.reason;
+  }
 }
