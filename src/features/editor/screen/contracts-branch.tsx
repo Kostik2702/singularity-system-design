@@ -225,7 +225,7 @@ function ContractsFrame({
       }
       alerts={<FrameAlerts model={model} session={session} />}
       center={
-        <div inert={busy} className="flex min-h-0 flex-1 flex-col">
+        <div inert={busy} className="flex min-h-28 flex-1 flex-col">
           {parts.content}
         </div>
       }

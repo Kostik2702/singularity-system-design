@@ -4,7 +4,13 @@ import { createEditorStore, EditorProvider } from '../../../editor';
 import { initI18n } from '../../../i18n';
 import { blankSchema } from '../../../model/fixtures';
 import { ProjectOpError } from '../../app-context';
-import { FrameAlerts, LostSchemaBar, ProjectBars, SharedFilesProvider } from './frame-alerts';
+import {
+  FrameAlerts,
+  LostSchemaBar,
+  ProjectBars,
+  SharedFilesProvider,
+  WarningBar,
+} from './frame-alerts';
 import type { Notice } from './errors';
 import type { EditorSession, Session } from './use-editor-session';
 
@@ -264,5 +270,113 @@ describe('the bar of the sheet limit (SSD-910)', () => {
     expect(texts[1]).toContain(text(1));
     expect(texts[2]).toBe('lost');
     expect(texts[4]).toContain('Could not save the diagram.');
+  });
+});
+
+describe('the area of the yellow bars (SSD-914)', () => {
+  const shared = [{ file: 'schemas/x.json', kept: 'X', removed: ['Y'] }];
+  const area = () => screen.getByTestId('warning-bars');
+  // jsdom has no layout: the area starts at 100 px, every bar in it at 400 px
+  const layout = () => {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element,
+    ) {
+      return { top: this.getAttribute('data-testid') === 'warning-bars' ? 100 : 400 } as DOMRect;
+    });
+    Object.defineProperty(area(), 'scrollTop', { configurable: true, writable: true, value: 0 });
+  };
+  const aside = (path: string): Notice => ({ kind: 'contractsAside', path });
+  const session = {
+    store: createEditorStore(blankSchema({ id: 's', name: 'S' })),
+    persistence: { status: 'saved', lastError: null, subscribe: () => () => {} },
+  } as unknown as Session;
+  const tree = (notice: Notice | null, lost: string | null = null) => (
+    <SharedFilesProvider initial={shared}>
+      <LostSchemaBar
+        value={lost === null ? null : <WarningBar onDismiss={vi.fn()}>{lost}</WarningBar>}
+      >
+        <FrameAlerts
+          model={{ notice, report: vi.fn() } as unknown as EditorSession}
+          session={session}
+        />
+      </LostSchemaBar>
+    </SharedFilesProvider>
+  );
+  afterEach(() => vi.restoreAllMocks());
+
+  it('holds every yellow bar, at most 31.7vh with its own scroll, and says nothing itself', () => {
+    render(tree(aside('/p/a.bak.json'), 'lost'));
+    expect(screen.getAllByRole('status')).toHaveLength(3);
+    for (const bar of screen.getAllByRole('status')) expect(area().contains(bar)).toBe(true);
+    expect(area().className).toBe(
+      'max-h-[31.7vh] scroll-py-1.5 overflow-y-auto overscroll-contain',
+    );
+    expect(area().getAttributeNames().sort()).toEqual(['class', 'data-testid']);
+  });
+
+  it('leaves the red bars outside and below, a long word of theirs wrapped', () => {
+    const failing = {
+      store: session.store,
+      persistence: { status: 'error', lastError: new Error('x'), subscribe: () => () => {} },
+    } as unknown as Session;
+    const model = { notice: { kind: 'viewFailed' }, report: vi.fn() } as unknown as EditorSession;
+    render(<FrameAlerts model={model} session={failing} />);
+    const red = screen.getAllByRole('alert');
+    expect(red).toHaveLength(2);
+    for (const bar of red) {
+      expect(area().contains(bar)).toBe(false);
+      expect(area().compareDocumentPosition(bar)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(bar.className).toContain('[overflow-wrap:anywhere]');
+    }
+  });
+
+  it('empty without yellow bars', () => {
+    render(<ProjectBars />);
+    expect(area().childElementCount).toBe(0);
+  });
+
+  it('a bar that appears later brings the area to its start, the focus stays', () => {
+    const view = render(
+      <>
+        {tree(null)}
+        <button type="button">sheet</button>
+      </>,
+    );
+    layout();
+    screen.getByText('sheet').focus();
+    view.rerender(
+      <>
+        {tree(null, 'lost')}
+        <button type="button">sheet</button>
+      </>,
+    );
+    expect(area().scrollTop).toBe(300);
+    expect(document.activeElement?.textContent).toBe('sheet');
+  });
+
+  it('the bars of the first show do not scroll it', () => {
+    const scrolled = vi.spyOn(Element.prototype, 'scrollTop', 'set');
+    render(tree(aside('/p/a.bak.json'), 'lost'));
+    expect(scrolled).not.toHaveBeenCalled();
+  });
+
+  it('with the focus inside the area it does not scroll', () => {
+    const view = render(tree(null));
+    layout();
+    screen.getByRole('button', { name: 'Dismiss' }).focus();
+    view.rerender(tree(null, 'lost'));
+    expect(area().scrollTop).toBe(0);
+  });
+
+  it('a new message in the place of the old one scrolls to it, the same one does not', () => {
+    const first = aside('/p/a.bak.json');
+    const view = render(tree(first));
+    layout();
+    view.rerender(tree(first));
+    expect(area().scrollTop).toBe(0);
+    const bar = screen.getAllByRole('status')[1];
+    view.rerender(tree({ kind: 'contractsStartedOver', path: '/p/b.bak.json' }));
+    expect(screen.getAllByRole('status')[1]).toBe(bar);
+    expect(area().scrollTop).toBe(300);
   });
 });

@@ -1,11 +1,14 @@
 import {
   createContext,
+  useCallback,
   useContext,
+  useLayoutEffect,
   useReducer,
   useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
+  type RefObject,
 } from 'react';
 import { useBeyondLimit } from '../../../canvas';
 import type { EditorStore } from '../../../editor';
@@ -15,7 +18,7 @@ import { Notice } from '../../../ui/components/notice';
 import { errorReason } from '../../app-context';
 import { screenOf } from '../left-panel';
 import { AlertBar } from './alert-bar';
-import { noticeText, saveErrorText } from './errors';
+import { noticeText, saveErrorText, type Notice as ScreenNotice } from './errors';
 import type { EditorSession, Session } from './use-editor-session';
 
 /**
@@ -36,6 +39,44 @@ function focusAfterBar() {
   }
 }
 
+/** Told by a bar that has just appeared, or has got a new message; nothing to do outside the area. */
+const ShowBar = createContext<(bar: HTMLElement) => void>(() => {});
+
+function useShowNewBar(bar: RefObject<HTMLDivElement | null>, message?: ScreenNotice) {
+  const show = useContext(ShowBar);
+  useLayoutEffect(() => {
+    if (bar.current) show(bar.current);
+  }, [show, bar, message]);
+}
+
+/**
+ * The yellow bars, with a scroll of their own: the sheet and the red bars below stay on the screen (SSD-914).
+ * 31.7vh, not a third: the edge then cuts a line of text more often, which shows that there is more (G-7). The
+ * scroll padding keeps the focus ring of a close button that Tab scrolled to inside the box.
+ */
+function BarArea({ children }: { children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  // FR-6: the area goes to the start of the new bar, but not from under the focus (G-9). Not `scrollIntoView`:
+  // that one moves the page too. The bars that are there from the start run their effect before React sets the
+  // ref of the box, so they do not scroll it.
+  const show = useCallback((bar: HTMLElement) => {
+    const area = box.current;
+    if (!area || area.contains(document.activeElement)) return;
+    area.scrollTop += bar.getBoundingClientRect().top - area.getBoundingClientRect().top;
+  }, []);
+  return (
+    <ShowBar value={show}>
+      <div
+        ref={box}
+        data-testid="warning-bars"
+        className="max-h-[31.7vh] scroll-py-1.5 overflow-y-auto overscroll-contain"
+      >
+        {children}
+      </div>
+    </ShowBar>
+  );
+}
+
 /** A warning bar with long names wrapped. Gone with the focus inside it, closed or not, it hands the focus on. */
 export function WarningBar({
   children,
@@ -48,6 +89,7 @@ export function WarningBar({
 }) {
   const { t } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
+  useShowNewBar(ref);
   return (
     <div
       ref={(el) => {
@@ -139,22 +181,44 @@ function SheetLimitBar({ store }: { store: EditorStore }) {
 }
 
 /**
- * The bars that stand above every other message, with a schema open or not. A new one is a line here, top to
- * bottom: shared file, links of Note, extra records, sheet limit, lost schema (SSD-835, SSD-186, SSD-198).
+ * The bars that stand above every other message, with a schema open or not, all yellow and in one area. A new one
+ * is a line here, top to bottom: shared file, links of Note, extra records, sheet limit, lost schema (SSD-835,
+ * SSD-186, SSD-198); `children` stand last.
  */
-export function ProjectBars({ store }: { store?: EditorStore }) {
+export function ProjectBars({ store, children }: { store?: EditorStore; children?: ReactNode }) {
+  const lost = useContext(LostSchemaBar);
   return (
-    <>
+    <BarArea>
       <SharedFileBars />
       {store ? <SheetLimitBar store={store} /> : null}
-      {useContext(LostSchemaBar)}
-    </>
+      {lost}
+      {children}
+    </BarArea>
+  );
+}
+
+/** The one-time message about the copy of the contracts file (С-21); a new one can take the place of the old. */
+function CopyBar({ notice, onDismiss }: { notice: ScreenNotice; onDismiss(): void }) {
+  const { t } = useTranslation();
+  const ref = useRef<HTMLDivElement>(null);
+  useShowNewBar(ref, notice);
+  return (
+    <div ref={ref}>
+      <Notice
+        view="bar"
+        tone="warning"
+        onDismiss={onDismiss}
+        dismissLabel={t('editor.screen.dismiss')}
+      >
+        {noticeText(t, notice)}
+      </Notice>
+    </div>
   );
 }
 
 /**
- * The bars above the centre, the same in both views: the notice of the screen, the one-time message about the
- * copy of the contracts file (С-21: a warning, not an error) and the failed write (С-04, С-05).
+ * The bars above the centre, the same in both views: the yellow area, then the red bars, which do not scroll: the
+ * notice of the screen and the failed write (С-04, С-05).
  */
 export function FrameAlerts({ model, session }: { model: EditorSession; session: Session }) {
   const { t } = useTranslation();
@@ -171,19 +235,15 @@ export function FrameAlerts({ model, session }: { model: EditorSession; session:
     const reason = errorReason(t, shownError);
     saveText = `${t('contracts.saveFailed')}${reason === '' ? '' : ` ${reason}`}`;
   }
+  // a warning, not an error: it stands with the other yellow bars
+  const copy =
+    notice?.kind === 'contractsAside' || notice?.kind === 'contractsStartedOver' ? notice : null;
   return (
     <>
-      <ProjectBars store={session.store} />
-      {notice?.kind === 'contractsAside' || notice?.kind === 'contractsStartedOver' ? (
-        <Notice
-          view="bar"
-          tone="warning"
-          onDismiss={() => report(null)}
-          dismissLabel={t('editor.screen.dismiss')}
-        >
-          {noticeText(t, notice)}
-        </Notice>
-      ) : notice ? (
+      <ProjectBars store={session.store}>
+        {copy ? <CopyBar notice={copy} onDismiss={() => report(null)} /> : null}
+      </ProjectBars>
+      {notice && !copy ? (
         <AlertBar message={noticeText(t, notice)} onDismiss={() => report(null)} />
       ) : null}
       {saveState === 'error' ? <AlertBar message={saveText} /> : null}

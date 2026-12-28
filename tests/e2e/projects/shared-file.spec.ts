@@ -246,6 +246,21 @@ async function reachable(page: Page, button: Locator): Promise<void> {
   });
 }
 
+/** Turns the wheel over the bars until the button is inside their area: two bars of long names are higher (SSD-914). */
+async function bring(page: Page, button: Locator): Promise<void> {
+  const area = tid(page, 'warning-bars');
+  const a = (await area.boundingBox())!;
+  await page.mouse.move(a.x + 100, a.y + a.height / 2);
+  await expect
+    .poll(async () => {
+      const b = (await button.boundingBox())!;
+      const off = Math.round(b.y < a.y ? b.y - a.y : Math.max(0, b.y + b.height - a.y - a.height));
+      if (off !== 0) await page.mouse.wheel(0, off);
+      return off;
+    })
+    .toBe(0);
+}
+
 for (const theme of THEMES)
   for (const [lang, view] of [
     ['ru', 'schema'],
@@ -263,11 +278,15 @@ for (const theme of THEMES)
       await page.setViewportSize({ width: 960, height: 600 });
       await expect(bars(page)).toHaveCount(2);
       await info.attach('bars.png', { body: await page.screenshot(), contentType: 'image/png' });
-      for (const file of ['f0.json', 'f1.json']) await reachable(page, closer(page, file, lang));
+      for (const file of ['f0.json', 'f1.json']) {
+        await bring(page, closer(page, file, lang));
+        await reachable(page, closer(page, file, lang));
+      }
       const { blocking } = await axeScan(page);
       expect(blocking.length, describeViolations(blocking)).toBe(0);
       await closer(page, 'f1.json', lang).click();
       await expect(bars(page)).toHaveCount(1);
+      await bring(page, closer(page, 'f0.json', lang));
       await reachable(page, closer(page, 'f0.json', lang));
       await closer(page, 'f0.json', lang).click();
       await expect(bars(page)).toHaveCount(0);
