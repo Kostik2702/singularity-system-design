@@ -61,8 +61,14 @@ export function projectErrorText(
   // whatever the storage said of the file: there is nothing to check, the schema was removed (SSD-835)
   if (error.removed) return t('errors.schemaRemoved');
   switch (error.code) {
-    case 'corrupt':
-      return reservedText(t, error) ?? t('errors.fileCorrupted', { path });
+    case 'corrupt': {
+      // a file that holds something else is not one to delete, whatever else is wrong with it (SSD-790)
+      const { holds } = error;
+      if (holds === undefined) return reservedText(t, error) ?? t('errors.fileCorrupted', { path });
+      if (holds.name === '') return t('errors.schemaFileNotThis', { path });
+      const key = holds.listed ? 'errors.schemaFileForeign' : 'errors.schemaFileOutsider';
+      return t(key, { path, owner: holds.name });
+    }
     case 'newer_version':
       return t('errors.fileTooNew', { path });
     case 'manifest_unreadable':

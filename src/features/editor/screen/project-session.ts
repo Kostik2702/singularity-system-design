@@ -1482,8 +1482,14 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
             headFor(() => state.session?.schemaId !== id);
           const before = state.project.manifest.schemas;
           const index = before.findIndex((e) => e.id === id);
+          let kept: Notice | null = null;
           const result = await queue.change(
-            (current) => deleteSchema(storage, current, id),
+            (current) =>
+              deleteSchema(storage, current, id, {
+                onKept: (file) => {
+                  kept = { kind: 'deletedFileKept', name: before[index]!.name, ...file };
+                },
+              }),
             (value) => value,
           );
           if (!result.ok) {
@@ -1491,12 +1497,20 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
             return failOperation('delete', result.error);
           }
           deleted.add(id);
+          // the message about a file kept for this one asks to give it back to a schema that is no more (G-16)
+          if (state.notice?.kind === 'deletedFileKept' && state.notice.ownerId === id)
+            setState({ notice: null });
+          // told last: the refusal of a neighbour, often the owner itself, must not take its place (G-10)
+          const tellKept = (): OperationResult => {
+            if (kept !== null) setState({ notice: kept });
+            return { ok: true };
+          };
           // the reversal of a deleted schema matters to nothing
           if (state.session?.schemaId === id) dropReversal();
           await bringContracts(result);
           // the awaited first schema counts as open: its neighbour takes its place
           if (state.session?.schemaId !== id && !(state.loading && id === firstId))
-            return { ok: true };
+            return tellKept();
           // the next schema that is left, else the nearest previous one; a lost one is passed over (FR-14)
           const near = [...before.slice(index + 1), ...before.slice(0, index).reverse()];
           const left = new Set(state.project.manifest.schemas.map((e) => e.id));
@@ -1508,7 +1522,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
             if (opened || !state.removed.has(next)) break;
           }
           if (!opened) install(null);
-          return { ok: true };
+          return tellKept();
         },
         undefined,
         // deleting the open one takes what is in hand with it: the sheet closes at once

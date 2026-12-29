@@ -867,7 +867,8 @@ describe('loadSchema and saveSchema', () => {
 
     const result = await loadSchema(storage, reopened, 'sch_copy0001');
 
-    expect(result).toEqual({ ok: false, error: { code: 'corrupt', path: copy } });
+    const holds = { name: created.schema.name, listed: true };
+    expect(result).toEqual({ ok: false, error: { code: 'corrupt', path: copy, holds } });
     expect(await storage.readText(original)).toBe(before);
     expect(await storage.readText(copy)).toBe(copyBefore);
     expect(unwrap(await loadSchema(storage, reopened, created.schema.id)).id).toBe(

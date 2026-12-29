@@ -1,8 +1,10 @@
 // SSD-777 (tester, T-full), S-20 / AC-19: the schema files of A and B were swapped outside the application, the user
-// opens A, reads that the file is damaged and deletes it. A leaves the list, B stays, no error of the deletion is shown,
-// and the content of B that lies under the name of A is whole on the disk. The control: the same clicks on a project
+// opens A, reads that another diagram lies in the file (SSD-790) and deletes A anyway. A leaves the list, B stays, no
+// error of the deletion is shown, a warning says that the file was kept, and the content of B under the name of A is
+// whole on the disk. The control: the same clicks on a project
 // whose files are in place do remove the file. Expectations come from the ticket and the texts of the interface.
 import { expect, test, type Page } from '@playwright/test';
+import { say } from '../../storage/foreign-file/texts';
 import { rows, tid } from './support';
 
 const SNAPSHOT_KEY = 'ssd.web-storage.v1';
@@ -110,12 +112,24 @@ async function deleteOrders(page: Page): Promise<void> {
   await expect(page.getByText('Не удалось удалить схему')).toHaveCount(0);
 }
 
-test('S-20 a "damaged" schema is deleted, the content of the live one stays on the disk', async ({
+test('S-20 a schema whose file holds another one is deleted, the content of the live one stays on the disk', async ({
   page,
 }) => {
   await openShop(page, TEXT_B, TEXT_A);
-  await expect(page.getByText(/Файл повреждён\..*schemas\/a\.json/).first()).toBeVisible();
+  const path = `${DIR}/schemas/a.json`;
+  await expect(page.getByRole('alert')).toHaveText(
+    `Не удалось открыть схему «Заказы». ${say('schemaFileForeign', 'ru', { path, owner: 'Оплата' })}`,
+  );
+  await expect(page.getByText(/Файл повреждён|удалите\./)).toHaveCount(0);
   await deleteOrders(page);
+  const kept = say('deletedFileKept', 'ru', {
+    name: 'Заказы',
+    owner: 'Оплата',
+    path,
+    file: 'b.json',
+  });
+  await expect(tid(page, 'warning-bars').getByRole('status')).toHaveText(kept);
+  await expect(page.getByRole('alert')).toHaveCount(0);
   await expect.poll(() => onDisk(page)).toEqual({ 'a.json': TEXT_B, 'b.json': TEXT_A });
   // the same after a reload: the list comes from the disk, the opening of the project cleans nothing up
   await page.reload();
@@ -131,6 +145,7 @@ test('control: with the files in place the same clicks remove the file of the sc
   await openShop(page, TEXT_A, TEXT_B);
   await expect(tid(page, 'title-block')).toContainText('Заказы');
   await deleteOrders(page);
+  await expect(tid(page, 'warning-bars').getByRole('status')).toHaveCount(0);
   await expect.poll(async () => Object.keys(await onDisk(page))).toEqual(['b.json']);
   expect((await onDisk(page))['b.json']).toBe(TEXT_B);
   await expect(tid(page, 'title-block')).toContainText('Оплата');

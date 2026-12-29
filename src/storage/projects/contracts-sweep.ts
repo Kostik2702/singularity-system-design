@@ -176,6 +176,8 @@ interface OwnerKeys {
   readonly id: string;
   readonly schemaId: string;
   readonly newer: boolean;
+  /** `name`, of a file of a schema only (it has `nodes`): that of `project.json` is no name of a schema. */
+  readonly name: string;
 }
 
 /**
@@ -193,9 +195,10 @@ function keysOf(bytes: Uint8Array): OwnerKeys {
       id: text(json?.id),
       schemaId: text(json?.schemaId),
       newer: Number.isInteger(version) && (version as number) > SCHEMA_FORMAT_VERSION,
+      name: Array.isArray(json?.nodes) ? text(json.name) : '',
     };
   } catch {
-    return { id: '', schemaId: '', newer: false };
+    return { id: '', schemaId: '', newer: false, name: '' };
   }
 }
 
@@ -210,6 +213,20 @@ async function ownerKeysIn(adapter: StorageAdapter, path: string): Promise<Owner
 
 /** The key names an owner. U+FFFD stands for bytes that could not be decoded: such an id does not tell the owner. */
 const namesOwner = (key: string): boolean => key !== '' && !key.includes('\uFFFD');
+
+/**
+ * What lies at the place of the file of the schema `schemaId` in place of it, for the words of a refusal (SSD-790):
+ * another schema (`id`, and the `name` its file gives), or a contracts file (both empty: nobody to name, its own
+ * schema's too). `null`: the file is this schema's own or does not say whose it is.
+ */
+export function otherFileIn(
+  bytes: Uint8Array,
+  schemaId: string,
+): { id: string; name: string } | null {
+  const { id, schemaId: contractsOf, name } = keysOf(bytes);
+  if (namesOwner(id)) return id === schemaId ? null : { id, name };
+  return id === '' && namesOwner(contractsOf) ? { id: '', name: '' } : null;
+}
 
 /**
  * Whose the schema file is, asked by a write of the schema `schemaId` before it takes or touches the file: there is
@@ -283,6 +300,19 @@ export async function ownerOfCandidate(
 
 /** The stem a free name of `file` grows from: its file name without `.json`. */
 const stemOf = (file: string): string => (file.split('/').pop() ?? '').replace(/\.json$/i, '');
+
+/** How a message names the schema of `entry` (G-18): a blank name gives way to the stem of its file. */
+export const ownerTitle = ({ name, file }: { name: string; file: string }): string =>
+  name.trim() || stemOf(file);
+
+/**
+ * The name a message asks to give back to the file at `at`, `own` being where it belongs, both as `project.json` writes
+ * paths: the file name alone, or the whole of `own` when the two lie in different folders (G-17).
+ */
+export function nameToRestore(own: string, at: string): string {
+  const folder = (file: string) => file.slice(0, file.lastIndexOf('/') + 1);
+  return folder(own) === folder(at) ? own.slice(folder(own).length) : own;
+}
 
 /** The part of a file name that comes from the id; one edited by hand may be longer: the number still has to fit. */
 const ownPart = (id: string): string => slugify(id, 'schema').slice(0, 50).replace(/-$/, '');
@@ -432,7 +462,8 @@ function staysAfterDeletion(
  * user may have swapped or renamed the files by hand, or the contracts are of a schema of another branch. A failure
  * leaves the file. With `ownOnly` (the entry was gone
  * from `project.json` before this deletion, or the name is from the id) only a file with the deleted id inside goes: `id` of the schema file,
- * `schemaId` of the contracts file.
+ * `schemaId` of the contracts file. The value: the id of the schema of `remaining` whose schema file lies under the
+ * name of the deleted one and was left there, if it was read and is one.
  */
 export async function removeFilesOfDeleted(
   adapter: StorageAdapter,
@@ -440,7 +471,7 @@ export async function removeFilesOfDeleted(
   schemaFile: string,
   deletedId: string,
   ownOnly: boolean,
-): Promise<void> {
+): Promise<string | undefined> {
   const { schemas } = remaining.manifest;
   const held = heldBySchema(schemas);
   const sameFile = sameFileAsLive(adapter, remaining.dir, schemas);
@@ -462,4 +493,7 @@ export async function removeFilesOfDeleted(
     if (stays) continue;
     await attempt(file.path, () => adapter.remove(file.path));
   }
+  // by `id`, the key of a schema file; a live one is left by either rule above
+  const inside = schema.keys?.id;
+  return inside !== undefined && liveIds.has(inside) ? inside : undefined;
 }

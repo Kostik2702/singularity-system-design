@@ -16,6 +16,7 @@ export { trackProjectWrite } from './write-queue';
 export type {
   ClockOptions,
   ContractsErrorCode,
+  KeptFile,
   OpenResult,
   Project,
   ProjectError,

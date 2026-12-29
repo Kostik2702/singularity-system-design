@@ -736,6 +736,25 @@ describe('ExportDialog and a schema file with a reserved word (SSD-201)', () => 
   );
 });
 
+describe('ExportDialog and a schema file that holds another diagram (SSD-790)', () => {
+  it.each(['markdown', 'svg'] as const)(
+    'says whose it is and writes nothing, %s',
+    async (format) => {
+      const { storage, project, user, dir } = await setup();
+      const [first, second] = project.manifest.schemas;
+      const path = storage.join(project.dir, second!.file);
+      await storage.writeText(path, await storage.readText(storage.join(project.dir, first!.file)));
+      await user.click(screen.getByRole('radio', { name: 'Whole project' }));
+      await user.click(screen.getByTestId(`export-format-${format}`));
+      await user.click(screen.getByTestId('export-run'));
+      expect((await screen.findByTestId('export-error')).textContent).toBe(
+        `Export failed. The file ${path} holds another diagram, “${first!.name}”. The diagram files seem to have been moved or copied outside the app. Do not delete this file: put the files back in place, for example from git, and try again.`,
+      );
+      expect(await storage.exists(dir)).toBe(false);
+    },
+  );
+});
+
 describe('ExportDialog and another project in the folder (SSD-904)', () => {
   const WARNING =
     'The project folder now holds a different project. Choose another folder for the export.';

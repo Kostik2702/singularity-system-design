@@ -318,6 +318,27 @@ describe('EditorScreen: the frame without a sheet (UX-07)', () => {
     expect(document.activeElement).toBe(screen.getByTestId('btn-back'));
   });
 
+  it('a kept file is told by a yellow bar with no schema open too (SSD-790)', async () => {
+    const user = userEvent.setup();
+    const { storage, project } = await open(['Alpha', 'Beta']);
+    const [a, b] = project.manifest.schemas.map((e) => storage.join(project.dir, e.file));
+    const [textA, textB] = [await storage.readText(a!), await storage.readText(b!)];
+    await storage.writeText(a!, textB);
+    await storage.writeText(b!, textA);
+
+    await user.click(screen.getAllByRole('button', { name: 'Delete diagram' })[0]!);
+    await user.click(screen.getByRole('button', { name: /^delete$/i }));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('editor-no-sheet').getAttribute('data-kind')).toBe('none-open'),
+    );
+    const bars = screen.getByTestId('warning-bars');
+    expect(bars.textContent).toContain('it holds the diagram “Beta”');
+    expect(screen.queryByText(/Could not open/)).toBeNull();
+    await user.click(within(bars).getByRole('button'));
+    expect(bars.textContent).toBe('');
+  });
+
   it('schemas exist but none could be opened: the bar stays', async () => {
     const storage = newStorage();
     const project = await makeProject(storage, ['Alpha']);

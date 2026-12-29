@@ -88,6 +88,11 @@ export interface ProjectError {
    * outside this window. Not so for one whose file alone is erased while `project.json` keeps the entry.
    */
   removed?: true;
+  /**
+   * For `corrupt` of a schema file that holds something else than this schema (SSD-790). `name`: the schema it is,
+   * empty when there is none to name; `listed`: the project has that schema.
+   */
+  holds?: { name: string; listed: boolean };
   /** For `io`: the code of the underlying `StorageError`. */
   storageCode?: StorageErrorCode;
   /**
@@ -137,6 +142,18 @@ export type ProjectResult<T> =
  * schema, absent when none (SSD-186).
  */
 export type ReadResult<T> = ProjectResult<T> & { orphanLayout?: number };
+
+/** A file of a deleted schema that was left because another schema of the project lies in it (SSD-790). */
+export interface KeptFile {
+  /** The schema inside. */
+  ownerId: string;
+  /** Its name, as `ownerTitle` gives it. */
+  owner: string;
+  /** Where the file lies. */
+  path: string;
+  /** The name to give it back, as `nameToRestore` gives it. */
+  file: string;
+}
 
 /** A schema file that several entries of `project.json` named: which schema stayed, which were left out (SSD-796). */
 export interface SharedFile {

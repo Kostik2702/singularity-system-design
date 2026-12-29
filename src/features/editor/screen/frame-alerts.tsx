@@ -245,8 +245,11 @@ export function ProjectBars({
   );
 }
 
-/** The one-time message about the copy of the contracts file (С-21); a new one can take the place of the old. */
-function CopyBar({ notice, onDismiss }: { notice: ScreenNotice; onDismiss(): void }) {
+/**
+ * A notice of the screen that is a warning, not an error: the one-time message about the copy of the contracts file
+ * (С-21) or about a kept file (SSD-790); a new one can take the place of the old.
+ */
+export function NoticeBar({ notice, onDismiss }: { notice: ScreenNotice; onDismiss(): void }) {
   const { t } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
   useShowNewBar(ref, notice);
@@ -284,14 +287,18 @@ export function FrameAlerts({ model, session }: { model: EditorSession; session:
     saveText = `${t('contracts.saveFailed')}${reason === '' ? '' : ` ${reason}`}`;
   }
   // a warning, not an error: it stands with the other yellow bars
-  const copy =
-    notice?.kind === 'contractsAside' || notice?.kind === 'contractsStartedOver' ? notice : null;
+  const warning =
+    notice?.kind === 'contractsAside' ||
+    notice?.kind === 'contractsStartedOver' ||
+    notice?.kind === 'deletedFileKept'
+      ? notice
+      : null;
   return (
     <>
       <ProjectBars store={session.store} opened={session.opened}>
-        {copy ? <CopyBar notice={copy} onDismiss={() => report(null)} /> : null}
+        {warning ? <NoticeBar notice={warning} onDismiss={() => report(null)} /> : null}
       </ProjectBars>
-      {notice && !copy ? (
+      {notice && !warning ? (
         <AlertBar message={noticeText(t, notice)} onDismiss={() => report(null)} />
       ) : null}
       {saveState === 'error' ? <AlertBar message={saveText} /> : null}

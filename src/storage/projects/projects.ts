@@ -6,8 +6,11 @@ import {
   freeFileFor,
   freeSchemaStem,
   heldBySchema,
+  nameToRestore,
   namedByOwnId,
+  otherFileIn,
   ownerOfCandidate,
+  ownerTitle,
   removeFilesOfDeleted,
   removeIfOwnedBy,
   schemaFileOwner,
@@ -31,7 +34,9 @@ import { attempt, fail, fromFormat, invalidName, ok, readParsed } from './result
 import { SCHEMAS_DIR, isSchemaPath, locate } from './schema-path';
 import type {
   ClockOptions,
+  KeptFile,
   Project,
+  ProjectError,
   ProjectListing,
   OpenResult,
   ProjectResult,
@@ -182,6 +187,28 @@ async function removeCreatedDir(adapter: StorageAdapter, dir: string): Promise<v
 }
 
 /**
+ * A `corrupt` refusal of the file of the schema `schemaId`, with what `content`, the very content refused, says about
+ * whose it is (SSD-790). The project has a schema that `memory` or `disk`, `project.json` as it lies now, has.
+ */
+function withHolder(
+  error: ProjectError,
+  content: Uint8Array,
+  schemaId: string,
+  memory: Project,
+  disk: Project['manifest'] | null,
+): ProjectError {
+  const other = error.code === 'corrupt' ? otherFileIn(content, schemaId) : null;
+  if (other === null) return error;
+  const entry = [...memory.manifest.schemas, ...(disk?.schemas ?? [])].find(
+    (e) => e.id === other.id,
+  );
+  const holds = entry
+    ? { name: ownerTitle(entry), listed: true }
+    : { name: other.name.trim(), listed: false };
+  return { ...error, holds };
+}
+
+/**
  * Reads and checks a schema file.
  *
  * Storage contract: the read waits for every write of this project that was started before this call (see
@@ -198,7 +225,11 @@ export async function loadSchema(
   const located = locate(adapter, project, schemaId);
   if (!located.ok) return located;
   await pending;
-  const read = await readParsed(adapter, located.value.path, parseSchemaFile);
+  let content: string | undefined;
+  const read = await readParsed(adapter, located.value.path, (text) => {
+    content = text;
+    return parseSchemaFile(text);
+  });
   // A save finds the entry by the id inside the file; a mismatch would make it overwrite another schema's file.
   const result =
     read.ok && read.value.id !== schemaId
@@ -207,11 +238,18 @@ export async function loadSchema(
   if (result.ok) return result;
   // a file of another project is not one to repair or delete: that the folder holds it is told instead (SSD-799)
   const disk = await readManifestOnDisk(adapter, project.dir, project.manifest.id);
-  if (!disk.ok) return disk.error.code === 'project_mismatch' ? disk : result;
-  if (disk.value === null) return result;
+  if (!disk.ok && disk.error.code === 'project_mismatch') return disk;
+  const manifest = disk.ok ? disk.value : null;
+  const told =
+    content === undefined
+      ? result
+      : fail(
+          withHolder(result.error, new TextEncoder().encode(content), schemaId, project, manifest),
+        );
+  if (manifest === null) return told;
   // one that was removed from the project is told as that, with every other that is lost (SSD-835)
-  const gone = await lostSchemas(adapter, project.dir, project.manifest, disk.value);
-  return withLost(result, gone, schemaId);
+  const gone = await lostSchemas(adapter, project.dir, project.manifest, manifest);
+  return withLost(told, gone, schemaId);
 }
 
 /**
@@ -392,7 +430,8 @@ export function renameSchema(
       if (another || held(file)) return told(gone());
     }
     // the errors of the schema file come before those of project.json
-    if (!parsed.ok) return told(fail(fromFormat(parsed, path)));
+    if (!parsed.ok)
+      return told(fail(withHolder(fromFormat(parsed, path), before, schemaId, project, disk)));
     if (!readable.ok) return readable;
     // the name of this schema never goes into the file of another; asked of the bytes read above
     const owner = parsed.data.id === schemaId ? null : schemaOwnerOf(before, schemaId);
@@ -440,13 +479,14 @@ export function renameSchema(
  * files are is said by the ids inside them, not by the name: a file of a schema that stays is not removed, nor are
  * contracts whose `schemaId` names another schema, nor a file that cannot be read (`removeFilesOfDeleted`). A file
  * left behind stays in the folder for good. When `project.json` has lost the entry already, or the file is named by
- * the id of the schema (`namedByOwnId`), only a file that says it is of this schema goes.
+ * the id of the schema (`namedByOwnId`), only a file that says it is of this schema goes. `onKept`: the file of the
+ * deleted schema was left because it holds another schema, one that `project.json` keeps under another file.
  */
 export function deleteSchema(
   adapter: StorageAdapter,
   project: Project,
   schemaId: string,
-  options?: ClockOptions,
+  options?: ClockOptions & { onKept?: (kept: KeptFile) => void },
 ): Promise<ProjectResult<Project>> {
   return enqueueWrite(adapter, project.dir, async () => {
     const located = locate(adapter, project, schemaId);
@@ -472,7 +512,19 @@ export function deleteSchema(
     );
     if (!saved.ok) return saved;
     const ownOnly = gone || namedByOwnId({ id: schemaId, file });
-    await removeFilesOfDeleted(adapter, saved.value, file, schemaId, ownOnly);
+    const inside = await removeFilesOfDeleted(adapter, saved.value, file, schemaId, ownOnly);
+    // one that stays in memory only has no record to give a name back to
+    const owner = saved.gone?.includes(inside ?? '')
+      ? undefined
+      : saved.value.manifest.schemas.find((e) => e.id === inside);
+    if (owner !== undefined)
+      options?.onKept?.({
+        ownerId: owner.id,
+        // the name the list shows from now on: the deletion has read `project.json` anew (G-18)
+        owner: ownerTitle(owner),
+        path: adapter.join(project.dir, file),
+        file: nameToRestore(owner.file, file),
+      });
     return saved;
   });
 }

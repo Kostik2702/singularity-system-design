@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next';
 import type { ContractsBlock, CorruptReason } from '../../../editor';
 import type { ModelError } from '../../../model/ops';
-import type { Project, ProjectError } from '../../../storage/projects';
+import type { KeptFile, Project, ProjectError } from '../../../storage/projects';
 import { errorReason, ProjectOpError, projectErrorText } from '../../app-context';
 
 // tests/storage imports the class from here
@@ -16,6 +16,8 @@ export type OpeningRemoval = 'noteEdgesDropped' | 'orphanLayout';
 /** A message for the user above the sheet; text is made at render time so a language switch applies. */
 export type Notice =
   | { kind: 'unsaved' }
+  /** The schema `name` is deleted, and its file was left: it holds another schema of the project (SSD-790). */
+  | ({ kind: 'deletedFileKept'; name: string } & KeptFile)
   | { kind: 'load'; name: string; error: ProjectError }
   | { kind: 'create' | 'rename' | 'delete'; error: ProjectError }
   | { kind: 'rejected'; error: ModelError }
@@ -49,6 +51,10 @@ export function noticeText(t: TFunction, notice: Notice): string {
     case 'rename':
     case 'delete':
       return `${t(`editor.screen.alerts.${notice.kind}`)} ${projectErrorText(t, notice.error, 'write')}`;
+    case 'deletedFileKept': {
+      const { name, path, owner, file } = notice;
+      return t('editor.screen.alerts.deletedFileKept', { name, path, owner, file });
+    }
     case 'contractsAside':
       return t('editor.screen.alerts.contractsAside', { path: notice.path });
     case 'contractsStartedOver':

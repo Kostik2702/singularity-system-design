@@ -11,7 +11,7 @@ import { TopBar } from '../top-bar';
 import { AlertBar } from './alert-bar';
 import { EditorLayout } from './editor-layout';
 import { noticeText } from './errors';
-import { LostSchemaBar, ProjectBars, SharedFilesProvider } from './frame-alerts';
+import { LostSchemaBar, NoticeBar, ProjectBars, SharedFilesProvider } from './frame-alerts';
 import { LeaveDialog } from './leave-dialog';
 import { NoSession } from './no-session';
 import { useSavedApart } from './saved-apart-host';
@@ -109,6 +109,9 @@ function LoadedEditorScreen({ project: initial, onBack }: { project: Project; on
     </LostSchemaBar>
   );
 
+  // yellow without a schema too; the other notices stay red here
+  const kept = model.notice?.kind === 'deletedFileKept' ? model.notice : null;
+
   // one `SessionView` with a schema open and without one: its left column stays the same (SSD-924)
   const schemas = model.project.manifest.schemas;
   return withLost(
@@ -129,8 +132,10 @@ function LoadedEditorScreen({ project: initial, onBack }: { project: Project; on
           }
           alerts={
             <>
-              <ProjectBars />
-              {model.notice ? (
+              <ProjectBars>
+                {kept ? <NoticeBar notice={kept} onDismiss={() => report(null)} /> : null}
+              </ProjectBars>
+              {model.notice && !kept ? (
                 <AlertBar message={noticeText(t, model.notice)} onDismiss={() => report(null)} />
               ) : null}
             </>
