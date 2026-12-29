@@ -763,7 +763,10 @@ const CREATE = [
   'readText project.json',
   'writeText project.json',
 ];
-const S7: Record<string, { act(page: Page): Promise<unknown>; open: string; list: string[] }> = {
+const S7: Record<
+  string,
+  { act(page: Page): Promise<unknown>; open: string; list: string[]; windowReads?: number }
+> = {
   '«+», имя, Enter': { act: async () => {}, open: Z, list: [X, Y, Z] },
   '«+», имя, щелчок по пустому листу': { act: async () => {}, open: Z, list: [X, Y, Z] },
   '«+», карандаш у A, Esc до конца создания': {
@@ -785,6 +788,8 @@ const S7: Record<string, { act(page: Page): Promise<unknown>; open: string; list
     },
     open: Z,
     list: [X, Y, Z],
+    // SSD-904: the window asks whose project lies in the folder; twice on the dev server (StrictMode)
+    windowReads: 2,
   },
 };
 for (const [name, row] of Object.entries(S7))
@@ -805,7 +810,8 @@ for (const [name, row] of Object.entries(S7))
     const journal = (await calls(page))
       .map((c) => c.replace('/projects/chat/', ''))
       .filter((c) => !c.includes('export') && !c.includes('settings'));
-    expect(journal).toEqual(CREATE);
+    const asked = Array<string>(row.windowReads ?? 0).fill('readText project.json');
+    expect(journal).toEqual([...CREATE.slice(0, 2), ...asked, ...CREATE.slice(2)]);
   });
 
 test('S-7: без «+»: имя, удаление и экспорт как прежде, фокус после удаления на соседней строке', async ({

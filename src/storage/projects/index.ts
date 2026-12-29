@@ -11,6 +11,7 @@ export {
   renameSchema,
   saveSchema,
 } from './projects';
+export { readManifestOnDisk } from './manifest';
 export { trackProjectWrite } from './write-queue';
 export type {
   ClockOptions,

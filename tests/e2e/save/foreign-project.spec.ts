@@ -4,23 +4,21 @@
 // is taken away whole and the window can be closed. The texts are those the owner approved on 27.12, typed by hand.
 import { expect, test, type Page } from '@playwright/test';
 import { clickEdge, enterContracts } from '../contracts/support/world';
+import { diskFiles, expectFakeComplete, requestClose } from '../platform/support';
 import {
-  APP_URL,
-  buildPage,
-  diskFiles,
-  expectFakeComplete,
-  fakeTauri,
-  requestClose,
-  serveBuilt,
-} from '../platform/support';
+  buildOnce,
+  DIR,
+  folder,
+  MANIFEST,
+  NEW,
+  OLD,
+  openOld,
+  swap,
+  type Fake,
+  type Lang,
+} from './foreign-support';
+import { answerPicker } from './foreign-picker';
 import { alerts, expectState, schemaItem, tid } from './support';
-
-const ROOT = '/home/user/Documents/singularity-system-design';
-const DIR = `${ROOT}/chat`;
-const SETTINGS_FILE = '/home/user/.config/com.singularity.systemdesign/settings.json';
-const MANIFEST = `${DIR}/project.json`;
-type Lang = 'ru' | 'en' | 'uk';
-type Files = Record<string, string>;
 
 const T: Record<Lang, Record<string, string>> = {
   ru: {
@@ -55,110 +53,17 @@ const T: Record<Lang, Record<string, string>> = {
   },
 };
 const LANGS = ['ru', 'en', 'uk'] as const;
+const OUT = '/home/user/out';
 /** The advice of the other errors and the inner code: none of it may be told about a living file. */
 const WRONG =
   /project_mismatch|Восстановите|удалите|доступна для записи|Restore|delete|writable|Відновіть|видаліть|доступна для запису/i;
 
-const project = (id: string, schemas: [string, string, string][]) =>
-  JSON.stringify({
-    formatVersion: 1,
-    id,
-    name: 'Chat',
-    createdAt: '2026-06-01T00:00:00.000Z',
-    updatedAt: '2026-06-02T00:00:00.000Z',
-    schemas: schemas.map(([sid, name, file]) => ({ id: sid, name, file })),
-  });
-const sheet = (id: string, name: string, node: string, contractCount = 0) =>
-  JSON.stringify({
-    formatVersion: 1,
-    id,
-    kind: 'architecture',
-    name,
-    nodes: [
-      { id: 'n_1', type: 'client', name: node },
-      { id: 'n_2', type: 'service', name: 'Billing' },
-    ],
-    edges: [
-      {
-        id: 'e_1',
-        type: 'http',
-        from: { node: 'n_1' },
-        to: { node: 'n_2' },
-        ...(contractCount > 0 ? { contractCount } : {}),
-      },
-    ],
-    layout: {
-      nodes: { n_1: { x: 120, y: 120 }, n_2: { x: 480, y: 120 } },
-      edges: { e_1: { waypoints: [] } },
-    },
-  });
-const contracts = (schemaId: string, path: string) =>
-  JSON.stringify({
-    formatVersion: 1,
-    schemaId,
-    edges: { e_1: [{ id: 'c_1', form: 'http', method: 'GET', path }] },
-  });
-const OLD: Files = {
-  [MANIFEST]: project('prj_old', [
-    ['sch_x', 'Xray', 'schemas/x.json'],
-    ['sch_z', 'Zulu', 'schemas/z.json'],
-  ]),
-  [`${DIR}/schemas/x.json`]: sheet('sch_x', 'Xray', 'Web App', 1),
-  [`${DIR}/schemas/x.contracts.json`]: contracts('sch_x', '/mine'),
-  [`${DIR}/schemas/z.json`]: sheet('sch_z', 'Zulu', 'Zed'),
-};
-const NEW: Files = {
-  [MANIFEST]: project('prj_new', [['sch_y', 'Yoke', 'schemas/x.json']]),
-  [`${DIR}/schemas/x.json`]: sheet('sch_y', 'Yoke', 'Yard', 1),
-  [`${DIR}/schemas/x.contracts.json`]: contracts('sch_y', '/theirs'),
-};
-
-type Fake = Window & {
-  __FAKE_TAURI__: { destroyed: number; put(path: string, text: string): void };
-  __TAURI_INTERNALS__: { invoke(cmd: string, args: unknown): Promise<unknown> };
-};
-let built = '';
 test.use({ colorScheme: 'light' });
 test.beforeAll(async () => {
   test.setTimeout(180_000);
-  built = await buildPage();
+  await buildOnce();
 });
 
-const folder = async (page: Page): Promise<Files> =>
-  Object.fromEntries(Object.entries(await diskFiles(page)).filter(([p]) => p.startsWith(DIR)));
-/** The folder goes away whole and one with these files takes its place; gives what lay there. */
-async function swap(page: Page, files: Files): Promise<Files> {
-  const was = await folder(page);
-  await page.evaluate(
-    async ([dir, all]) => {
-      const w = window as unknown as Fake;
-      await w.__TAURI_INTERNALS__.invoke('remove_entry', { path: dir });
-      for (const [path, text] of Object.entries(all)) w.__FAKE_TAURI__.put(path, text);
-    },
-    [DIR, files] as const,
-  );
-  expect(await folder(page)).toEqual(files);
-  return was;
-}
-/** The window with X of the old project open. */
-async function openOld(page: Page, language: Lang, autosave = true): Promise<void> {
-  await serveBuilt(page, built);
-  await fakeTauri(page);
-  const start: Files = {
-    ...OLD,
-    [SETTINGS_FILE]: JSON.stringify({ formatVersion: 1, language, autosave }),
-  };
-  await page.addInitScript((files) => {
-    const w = window as unknown as Fake;
-    for (const [path, text] of Object.entries(files)) w.__FAKE_TAURI__.put(path, text);
-  }, start);
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(APP_URL);
-  await tid(page, 'project-row').filter({ hasText: 'Chat' }).click();
-  await schemaItem(page, 'Xray').click();
-  await expect(tid(page, 'canvas-node').filter({ hasText: 'Web App' })).toBeVisible();
-  await expectState(page, 'saved');
-}
 async function moveNode(page: Page, name = 'Web App'): Promise<void> {
   await tid(page, 'canvas-node').filter({ hasText: name }).click();
   await page.keyboard.press('ArrowRight');
@@ -309,9 +214,19 @@ for (const lang of LANGS) {
     await expect(tid(page, 'contracts-view')).toContainText('/mine');
     await swap(page, NEW);
     const before = await diskFiles(page);
+    // SSD-904: the folder inside the other project is not offered; the person names one of their own
+    await answerPicker(page, OUT);
+    await tid(page, 'btn-export').first().click();
+    await expect(tid(page, 'export-foreign-warning')).toBeVisible();
+    await expect(tid(page, 'export-folder')).toBeEmpty();
+    await expect(tid(page, 'export-run')).toBeDisabled();
+    await tid(page, 'export-choose-folder').click();
+    await expect(tid(page, 'export-folder')).toHaveText(OUT);
+    await expect(tid(page, 'export-foreign-warning')).toHaveCount(0);
+    await tid(page, 'export-cancel').click();
     const run = async (scope: string) => {
       await tid(page, 'btn-export').first().click();
-      await expect(tid(page, 'export-folder')).not.toBeEmpty();
+      await expect(tid(page, 'export-folder')).toHaveText(OUT);
       await tid(page, 'export-scope').getByText(T[lang][scope]!, { exact: true }).click();
       await tid(page, 'export-format-markdown').click();
       await tid(page, 'export-run').click();
@@ -333,8 +248,9 @@ for (const lang of LANGS) {
     const [file, ...rest] = await added();
     expect(rest).toEqual([]);
     expect((await diskFiles(page))[file!]).toContain('/mine');
-    // the folder of the export is the choice of the person; what the other project has is as it was
-    expect(await folder(page)).toMatchObject(NEW);
+    expect(file!.startsWith(`${OUT}/`)).toBe(true);
+    // the other project has exactly what it had: nothing changed and nothing added
+    expect(await folder(page)).toEqual(NEW);
     await expectFakeComplete(page);
   });
 

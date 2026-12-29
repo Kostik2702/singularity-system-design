@@ -1,11 +1,25 @@
-import { useMemo, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from 'react';
 import { CONTRACTS_NS, useTranslation } from '../../i18n';
 import type { SchemaFile } from '../../model';
 import type { ContractsFile } from '../../model/contracts';
-import type { Project, ProjectResult } from '../../storage/projects';
+import {
+  pathKey,
+  readManifestOnDisk,
+  type Project,
+  type ProjectResult,
+} from '../../storage/projects';
 import { Button } from '../../ui/components/button';
 import { Dialog } from '../../ui/components/dialog';
 import { Icon } from '../../ui/components/icon';
+import { Notice } from '../../ui/components/notice';
 import { RadioCard } from '../../ui/components/radio-card';
 import { SegmentedControl } from '../../ui/components/segmented';
 import { errorReason, failedPathText, ProjectOpError, useAppContext } from '../app-context';
@@ -41,6 +55,15 @@ const lazySheetRenderer: SheetRenderer = {
   svg: async (job) => (await import('./sheet-image')).domSheetRenderer.svg(job),
 };
 
+/** The folder of the project or any in it: whole segments of the path, in any case and Unicode form. */
+const isInside = (folder: string, dir: string) =>
+  `${pathKey(folder)}/`.startsWith(`${pathKey(dir)}/`);
+
+// The key still held down after it pressed Export must not press the button that takes the focus.
+const ignoreRepeat = (event: KeyboardEvent) => {
+  if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault();
+};
+
 export function ExportDialog({
   open,
   onClose,
@@ -59,7 +82,44 @@ export function ExportDialog({
   const [files, setFiles] = useState<string[] | null>(null);
   const [error, setError] = useState<unknown>(null);
 
+  // Another project lies in the folder by now (SSD-799): found when the window opens and before a write.
+  const [foreign, setForeign] = useState(false);
+  // Picked in answer to the warning: the person's own choice, not checked again.
+  const [trusted, setTrusted] = useState<string>();
+  const chooseButton = useRef<HTMLButtonElement>(null);
+  const focusChoose = useRef(false);
+  const warningId = useId();
+
   const folder = chosen ?? storage.join(project.dir, 'export');
+  const doubtful = folder !== trusted && isInside(folder, project.dir);
+  const withheld = foreign && doubtful;
+
+  // Reads only: `openProject` would also remove the temporary files in another project's folder.
+  const holdsForeignProject = useCallback(async () => {
+    const read = await readManifestOnDisk(storage, project.dir, project.manifest.id);
+    return !read.ok && read.error.code === 'project_mismatch';
+  }, [storage, project.dir, project.manifest.id]);
+
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
+    // only raises the warning: a late answer cannot take away the one found by the click
+    void holdsForeignProject().then((found) => {
+      if (live && found) setForeign(true);
+    });
+    return () => {
+      live = false;
+      setForeign(false);
+    };
+  }, [open, holdsForeignProject]);
+
+  // the button can take the focus only once it is enabled again
+  useEffect(() => {
+    if (busy || !focusChoose.current) return;
+    focusChoose.current = false;
+    chooseButton.current?.focus();
+  }, [busy]);
+
   const labels = useMemo(
     () => ({
       nodes: t('export.markdown.nodes'),
@@ -77,6 +137,7 @@ export function ExportDialog({
       const picked = await platform.pickDirectory();
       if (picked !== null) {
         setChosen(picked);
+        if (withheld || trusted !== undefined) setTrusted(picked);
         setFiles(null);
         setError(null);
         // A failed write does not stop the export: the folder applies to this one, the user is told.
@@ -97,6 +158,11 @@ export function ExportDialog({
     setFiles(null);
     setError(null);
     try {
+      if (doubtful && (await holdsForeignProject())) {
+        focusChoose.current = true;
+        setForeign(true);
+        return;
+      }
       setFiles(
         await runExport({
           storage,
@@ -169,7 +235,7 @@ export function ExportDialog({
           </Button>
           <Button
             variant={files === null ? 'primary' : 'default'}
-            disabled={busy}
+            disabled={busy || withheld}
             onClick={() => void run()}
             data-testid="export-run"
           >
@@ -215,17 +281,27 @@ export function ExportDialog({
             className="flex items-center justify-between gap-2"
           >
             <span data-testid="export-folder" className="min-w-0 font-mono text-mono break-all">
-              {folder}
+              {withheld ? null : folder}
             </span>
             <Button
+              ref={chooseButton}
               className="shrink-0"
               disabled={busy}
+              aria-describedby={withheld ? warningId : undefined}
+              onKeyDown={ignoreRepeat}
               onClick={() => void chooseFolder()}
               data-testid="export-choose-folder"
             >
               {t('export.chooseFolder')}
             </Button>
           </div>
+          {withheld ? (
+            <div id={warningId} data-testid="export-foreign-warning">
+              <Notice view="inline" tone="warning">
+                {t('export.foreignProject')}
+              </Notice>
+            </div>
+          ) : null}
         </div>
         {unsaved ? (
           <p
