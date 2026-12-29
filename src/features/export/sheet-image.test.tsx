@@ -103,6 +103,11 @@ describe('the sheet follows the theme of the app', () => {
     expect(shot.args).toEqual([]);
   });
 
+  it('is left alone by the forced colours of the system', async () => {
+    await domSheetRenderer.png({ schema: sampleSchema(), stamp });
+    expect(captured[0]!.sheetClass.split(' ')).toContain('forced-color-adjust-none');
+  });
+
   it('keeps the grid and the title block on the sheet', async () => {
     await domSheetRenderer.png({ schema: sampleSchema(), stamp });
     expect(captured[0]!.hasGrid).toBe(true);

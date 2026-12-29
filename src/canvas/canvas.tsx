@@ -42,6 +42,19 @@ const DELETE_KEYS = ['Delete', 'Backspace'];
 const MULTI_SELECT_KEYS = ['Meta', 'Control', 'Shift'];
 const FIT_VIEW_OPTIONS = { maxZoom: FIT_VIEW_MAX_ZOOM };
 const PRO_OPTIONS = { hideAttribution: true };
+// In forced colours the system leaves the SVG colours of the sheet alone, so the tokens they are
+// read from turn into system colours, on the sheet only. The selection box has only a faint fill
+// there, so it gets an outline (the CSS reset wins over a border). `\_` keeps Tailwind from reading
+// the underscores of the class name as spaces.
+const FORCED_COLORS = [
+  'forced-colors:[--color-canvas:Canvas]',
+  'forced-colors:[--color-grid:GrayText]',
+  'forced-colors:[--color-edge:CanvasText]',
+  'forced-colors:[--color-accent:Highlight]',
+  'forced-colors:[--color-node:Canvas]',
+  String.raw`forced-colors:[&_.react-flow\_\_selection]:outline-1`,
+  String.raw`forced-colors:[&_.react-flow\_\_selection]:outline-[Highlight]`,
+].join(' ');
 // How long the view must hold still before the sheet counts as placed.
 const SETTLED_QUIET_MS = 64;
 const CONNECTION_LINE_STYLE = { stroke: 'var(--color-accent)', strokeWidth: EDGE_STROKE_SELECTED };
@@ -164,6 +177,8 @@ function Sheet({
     <SheetContextProvider handles={handles} sendWaypoints={sendWaypoints} labelLayer={labelLayer}>
       <ReactFlow
         data-testid="canvas"
+        // a picture of the sheet keeps the colours of the theme
+        className={handles ? FORCED_COLORS : undefined}
         aria-label={t('editor.canvas.label')}
         nodes={nodes}
         edges={edges}

@@ -66,6 +66,28 @@ function dropData(value: string) {
   };
 }
 
+describe('forced colours', () => {
+  const system = [
+    'forced-colors:[--color-canvas:Canvas]',
+    'forced-colors:[--color-grid:GrayText]',
+    'forced-colors:[--color-edge:CanvasText]',
+    'forced-colors:[--color-accent:Highlight]',
+    'forced-colors:[--color-node:Canvas]',
+    String.raw`forced-colors:[&_.react-flow\_\_selection]:outline-1`,
+    String.raw`forced-colors:[&_.react-flow\_\_selection]:outline-[Highlight]`,
+  ];
+
+  it('the sheet of the screen takes the system colours in that mode only', () => {
+    mount();
+    expect([...screen.getByTestId('canvas').classList]).toEqual(expect.arrayContaining(system));
+  });
+
+  it('the sheet of a picture keeps the colours of the theme', () => {
+    mount(undefined, { handles: false });
+    expect(screen.getByTestId('canvas').className).not.toContain('forced-colors');
+  });
+});
+
 describe('Canvas test contract', () => {
   it('puts data-testid="canvas" on the sheet and one canvas-node per schema node', () => {
     mount();

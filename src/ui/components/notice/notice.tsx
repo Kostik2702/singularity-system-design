@@ -64,7 +64,8 @@ const panelTone: Record<NoticeTone, { box: string; icon: string }> = {
  * Сообщение с тоном. bar - полоса во всю ширину с нижней рамкой (role="alert" у danger, у
  * остальных role="status"); inline - сообщение у поля, role не задаётся; panel - панель с
  * заголовком, текстом и слотом actions. Значок по тону: warning, warning, info, у neutral нет;
- * showIcon={false} его отключает. Слово шире сообщения переносится в любом виде.
+ * showIcon={false} его отключает. В режиме forced-colors у полосы danger вместо него круг с «!»
+ * (и при showIcon={false}) и черта слева. Слово шире сообщения переносится в любом виде.
  */
 export function Notice({
   tone = 'neutral',
@@ -80,16 +81,25 @@ export function Notice({
   const iconName = showIcon ? toneIcon[tone] : null;
   if (view === 'bar') {
     const t = barTone[tone];
+    const failed = tone === 'danger';
     return (
       <div
         role={tone === 'danger' ? 'alert' : 'status'}
         className={cx(
           `flex items-center gap-2 border-b ${t.border} bg-panel px-3 py-1.5 text-body [overflow-wrap:anywhere] ${t.text}`,
           actions ? 'flex-wrap' : undefined,
+          failed ? 'forced-colors:border-l-6' : undefined,
           className,
         )}
       >
-        {iconName ? <Icon name={iconName} size="xs" /> : null}
+        {iconName ? (
+          <Icon name={iconName} size="xs" className={failed ? 'forced-colors:hidden' : undefined} />
+        ) : null}
+        {/* In forced colours red and yellow look the same, so the red bar always gets its own mark:
+            `info` upside down reads as "!" in a circle. */}
+        {failed ? (
+          <Icon name="info" size="xs" className="hidden rotate-180 forced-colors:block" />
+        ) : null}
         <span className={cx('min-w-0 flex-1', actions ? 'basis-50' : undefined)}>{children}</span>
         {actions}
         {onDismiss ? (

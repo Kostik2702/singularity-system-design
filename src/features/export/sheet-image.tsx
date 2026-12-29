@@ -125,9 +125,10 @@ function ExportSheet({
   const size = frame ?? paneSize(job);
   return (
     <EditorProvider store={store}>
+      {/* The picture is read where there are no forced colours: the system must not repaint it. */}
       <div
         data-testid="export-sheet"
-        className="relative bg-canvas text-body text-text"
+        className="relative bg-canvas text-body text-text forced-color-adjust-none"
         style={{ width: size.width }}
       >
         <div className="relative" style={{ width: size.width, height: size.height }}>

@@ -21,7 +21,7 @@ describe('Notice bar', () => {
     }
   });
 
-  it('danger с showIcon=false: прежний DOM полосы - span с текстом и без значка', () => {
+  it('danger с showIcon=false: вне режима только span с текстом, значок ошибки скрыт', () => {
     render(
       <Notice view="bar" tone="danger" showIcon={false}>
         msg
@@ -29,11 +29,16 @@ describe('Notice bar', () => {
     );
     const bar = screen.getByRole('alert');
     expect(bar.className).toBe(
-      'flex items-center gap-2 border-b border-danger bg-panel px-3 py-1.5 text-body [overflow-wrap:anywhere] text-danger',
+      'flex items-center gap-2 border-b border-danger bg-panel px-3 py-1.5 text-body [overflow-wrap:anywhere] text-danger forced-colors:border-l-6',
     );
-    expect(bar.querySelector('svg')).toBeNull();
-    expect(bar.children).toHaveLength(1);
-    expect(bar.children[0]?.tagName).toBe('SPAN');
+    const [mark, text, ...rest] = [...bar.children];
+    expect(mark?.getAttribute('data-icon')).toBe('info');
+    expect(mark?.getAttribute('class')?.split(' ')).toEqual(
+      expect.arrayContaining(['hidden', 'rotate-180', 'forced-colors:block']),
+    );
+    expect(mark?.getAttribute('aria-hidden')).toBe('true');
+    expect(text?.tagName).toBe('SPAN');
+    expect(rest).toHaveLength(0);
   });
 
   it.each([
@@ -69,9 +74,34 @@ describe('Notice bar', () => {
           m
         </Notice>,
       );
-      expect(off.container.querySelector('svg'), `${view}/${tone} off`).toBeNull();
+      // the red bar keeps a mark that shows only in forced colours
+      const left = view === 'bar' && tone === 'danger' ? 'svg:not(.hidden)' : 'svg';
+      expect(off.container.querySelector(left), `${view}/${tone} off`).toBeNull();
       off.unmount();
     }
+  });
+
+  it('danger в режиме высокой контрастности: треугольник уступает место кругу с «!»', () => {
+    render(
+      <Notice view="bar" tone="danger">
+        m
+      </Notice>,
+    );
+    const [triangle, mark] = screen.getByRole('alert').querySelectorAll('svg');
+    expect(triangle?.getAttribute('data-icon')).toBe('warning');
+    expect(triangle?.classList).toContain('forced-colors:hidden');
+    expect(mark?.getAttribute('data-icon')).toBe('info');
+    expect(mark?.classList).toContain('forced-colors:block');
+  });
+
+  it.each(['warning', 'info', 'neutral'] as const)('%s: ни второго значка, ни черты', (tone) => {
+    render(
+      <Notice view="bar" tone={tone}>
+        m
+      </Notice>,
+    );
+    const bar = screen.getByRole('status');
+    expect(bar.outerHTML).not.toContain('forced-colors');
   });
 
   it('warning и info в полосе получают значок, neutral нет', () => {
