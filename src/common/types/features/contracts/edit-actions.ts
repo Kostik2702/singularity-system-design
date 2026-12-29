@@ -1,8 +1,13 @@
+import type { Dispatch, SetStateAction } from 'react';
+import type { EditorState, EditorStore } from '../../editor/store';
 import type { EdgeContractRef } from '../../model/contracts/contract';
+import type { ContractsFile } from '../../model/contracts/contracts-file';
 import type { QueueMessageGroup } from '../../model/contracts/queue';
+import type { AnnouncementAction } from './announcer';
 import type { ContractEditData, ContractEditCommands } from './edit-context';
 import type { ContractListRow } from './rows';
-import type { SliceEdge } from './slice';
+import type { ContractsSlice, SliceEdge } from './slice';
+import type { Translate } from './translate';
 
 export type QueueCopies = QueueMessageGroup['copies'];
 
@@ -24,4 +29,25 @@ export interface ContractEditActions {
 export interface JoinedContract {
   id: string;
   rev: number;
+}
+
+export type EditAnnounce = (text: string, action?: AnnouncementAction) => void;
+
+/**
+ * То, из чего действия правки берут одну отрисовку: стор, срез, перевод и объявления. Команды полей и кнопка отмены
+ * берут эти значения у последней фиксации.
+ */
+export interface EditActionsContext {
+  readonly store: EditorStore;
+  readonly slice: ContractsSlice;
+  readonly t: Translate;
+  readonly announce: EditAnnounce;
+  readonly historyHeld: (() => boolean) | undefined;
+  /** `historyHeld` последней фиксации, а не этой отрисовки. */
+  readonly isHistoryHeldNow: () => boolean | undefined;
+  readonly joined: JoinedContract | null;
+  readonly setJoined: Dispatch<SetStateAction<JoinedContract | null>>;
+  /** Документ и схема этой отрисовки: по ним посчитаны группы среза. */
+  readonly sliceDoc: ContractsFile | null;
+  readonly sliceSchema: EditorState['schema'];
 }

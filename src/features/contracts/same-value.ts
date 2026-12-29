@@ -3,35 +3,45 @@
  * (функции, элементы React, экземпляры классов) - по ссылке. Ложный «не равны» стоит лишней отрисовки, ложный
  * «равны» невозможен: сравнение останавливается на первом отличии и ничего не выделяет в памяти.
  */
-export function sameValue(a: unknown, b: unknown): boolean {
-  if (Object.is(a, b)) {
+export function sameValue(left: unknown, right: unknown): boolean {
+  if (Object.is(left, right)) {
     return true;
   }
 
-  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) {
+  if (!isObject(left) || !isObject(right)) {
     return false;
   }
 
-  if (Array.isArray(a)) {
-    if (!Array.isArray(b) || a.length !== b.length) {
+  if (Array.isArray(left)) {
+    return sameArray(left, right);
+  }
+
+  if (Array.isArray(right) || !isPlain(left) || !isPlain(right)) {
+    return false;
+  }
+
+  return sameRecord(left as Record<string, unknown>, right as Record<string, unknown>);
+}
+
+function isObject(value: unknown): value is object {
+  return typeof value === 'object' && value !== null;
+}
+
+function sameArray(left: readonly unknown[], right: object): boolean {
+  if (!Array.isArray(right) || left.length !== right.length) {
+    return false;
+  }
+
+  for (let i = 0; i < left.length; i += 1) {
+    if (!sameValue(left[i], right[i])) {
       return false;
     }
-
-    for (let i = 0; i < a.length; i += 1) {
-      if (!sameValue(a[i], b[i])) {
-        return false;
-      }
-    }
-
-    return true;
   }
 
-  if (Array.isArray(b) || !isPlain(a) || !isPlain(b)) {
-    return false;
-  }
+  return true;
+}
 
-  const left = a as Record<string, unknown>;
-  const right = b as Record<string, unknown>;
+function sameRecord(left: Record<string, unknown>, right: Record<string, unknown>): boolean {
   let count = 0;
 
   for (const key in left) {

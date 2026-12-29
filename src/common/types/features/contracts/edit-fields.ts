@@ -147,6 +147,21 @@ export interface FieldRowCache {
   cells: DataTableRow['cells'];
 }
 
+/** Строки блока полей: данные частей и то, что получает каждая ячейка. */
+export type FieldRowsInput = Pick<
+  FieldBlockViewProps,
+  'path' | 'fields' | 'deferred' | 'warnings' | 'commands'
+>;
+
+/** Ячейки одной строки блока полей. */
+export interface FieldCellsInput extends Pick<FieldCellProps, 'path' | 'commands'> {
+  field: FieldRowData;
+  index: number;
+  total: number;
+  deferred: boolean;
+  nameWarnings: readonly ContractWarning[];
+}
+
 export interface PartCardsProps {
   path: ContractPath;
   titleKey: string;

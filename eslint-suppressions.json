@@ -239,17 +239,6 @@
       "count": 1
     }
   },
-  "src/features/contracts/contract-detail.tsx": {
-    "complexity": {
-      "count": 3
-    },
-    "max-depth": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/features/contracts/contract-list.tsx": {
     "complexity": {
       "count": 1
@@ -274,57 +263,12 @@
       "count": 1
     }
   },
-  "src/features/contracts/edit-fields.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/features/contracts/edit-render-census.test.tsx": {
     "complexity": {
       "count": 1
     }
   },
   "src/features/contracts/focus.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/features/contracts/queue-fields.tsx": {
-    "complexity": {
-      "count": 2
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/features/contracts/rows.ts": {
-    "complexity": {
-      "count": 2
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/features/contracts/same-value.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "local/max-condition-parts": {
-      "count": 1
-    }
-  },
-  "src/features/contracts/slice.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "local/max-condition-parts": {
-      "count": 4
-    }
-  },
-  "src/features/contracts/use-edit-actions.ts": {
     "complexity": {
       "count": 1
     },

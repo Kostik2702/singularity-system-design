@@ -1,81 +1,177 @@
 import { useMemo, useSyncExternalStore } from 'react';
-import type { ContractsBlock, EditorStore } from '../../common/types/editor/store';
+import type { ContractsBlock, ContractsPhase, EditorStore } from '../../common/types/editor/store';
 import type {
   EdgeEndInfo,
   ContractsSlice,
   SliceEdge,
+  SliceQueue,
   ContractsPhaseKind,
   ContractsSliceCache,
 } from '../../common/types/features/contracts/slice';
-import type { QueueMessageGroup } from '../../common/types/model/contracts/queue';
+import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
+import type {
+  QueueCopy,
+  QueueKey,
+  QueueMessageGroup,
+} from '../../common/types/model/contracts/queue';
 import type { ContractSelection, SchemaGraph } from '../../common/types/model/contracts/selection';
+import { EDGE_END } from '../../common/constants/model/edge-end';
 import { CONTRACTS_PHASE } from '../../common/constants/editor/contracts-phase';
 import { CONTRACT_ENTRY_KIND } from '../../common/constants/model/contract-entry-kind';
-import { EDGE_END } from '../../common/constants/model/edge-end';
 import { contractsOf, queueEndOf, queueMessages } from '../../model/contracts';
 
 export const selectionKey = (selection: ContractSelection): string => JSON.stringify(selection);
 
 function endOf(graph: SchemaGraph, id: string): EdgeEndInfo {
-  const node = graph.nodes.find((n) => n.id === id);
+  const node = graph.nodes.find((candidate) => candidate.id === id);
 
   return { id, name: node?.name ?? '', type: node?.type ?? '' };
 }
 
-function sameEnd(a: EdgeEndInfo, b: EdgeEndInfo): boolean {
-  return a.id === b.id && a.name === b.name && a.type === b.type;
+function sameEnd(left: EdgeEndInfo, right: EdgeEndInfo): boolean {
+  return left.id === right.id && left.name === right.name && left.type === right.type;
 }
 
 function sameGroups(
-  a: readonly QueueMessageGroup[] | null,
-  b: readonly QueueMessageGroup[] | null,
+  left: readonly QueueMessageGroup[] | null,
+  right: readonly QueueMessageGroup[] | null,
 ): boolean {
-  if (a === null || b === null) {
-    return a === b;
+  if (left === null || right === null) {
+    return left === right;
+  }
+
+  return left.length === right.length && left.every((group, i) => sameGroup(group, right[i]!));
+}
+
+function sameGroup(left: QueueMessageGroup, right: QueueMessageGroup): boolean {
+  if (left.conflict !== right.conflict || !sameChannelAndName(left.key, right.key)) {
+    return false;
   }
 
   return (
-    a.length === b.length &&
-    a.every(
-      (g, i) =>
-        g.conflict === b[i]!.conflict &&
-        g.key.channel === b[i]!.key.channel &&
-        g.key.name === b[i]!.key.name &&
-        g.copies.length === b[i]!.copies.length &&
-        g.copies.every(
-          (c, j) =>
-            c.edgeId === b[i]!.copies[j]!.edgeId &&
-            c.contractId === b[i]!.copies[j]!.contractId &&
-            c.role === b[i]!.copies[j]!.role,
-        ),
-    )
+    left.copies.length === right.copies.length &&
+    left.copies.every((copy, i) => sameCopy(copy, right.copies[i]!))
   );
 }
 
-function sameSlice(a: ContractsSlice, b: ContractsSlice): boolean {
-  return (
-    a.graph.nodes === b.graph.nodes &&
-    a.graph.edges === b.graph.edges &&
-    a.edges.length === b.edges.length &&
-    a.edges.every((e, i) => {
-      const o = b.edges[i]!;
+function sameChannelAndName(left: QueueKey, right: QueueKey): boolean {
+  return left.channel === right.channel && left.name === right.name;
+}
 
-      return (
-        e.id === o.id &&
-        e.type === o.type &&
-        e.name === o.name &&
-        e.queueEnd === o.queueEnd &&
-        e.contracts === o.contracts &&
-        sameEnd(e.from, o.from) &&
-        sameEnd(e.to, o.to)
-      );
-    }) &&
-    (a.queue === null || b.queue === null
-      ? a.queue === b.queue
-      : a.queue.id === b.queue.id &&
-        a.queue.name === b.queue.name &&
-        sameGroups(a.queue.groups, b.queue.groups))
+function sameCopy(left: QueueCopy, right: QueueCopy): boolean {
+  return (
+    left.edgeId === right.edgeId && left.contractId === right.contractId && left.role === right.role
   );
+}
+
+function sameSlice(left: ContractsSlice, right: ContractsSlice): boolean {
+  if (left.graph.nodes !== right.graph.nodes || left.graph.edges !== right.graph.edges) {
+    return false;
+  }
+
+  return sameSliceEdges(left.edges, right.edges) && sameQueue(left.queue, right.queue);
+}
+
+function sameSliceEdges(left: readonly SliceEdge[], right: readonly SliceEdge[]): boolean {
+  return left.length === right.length && left.every((edge, i) => sameSliceEdge(edge, right[i]!));
+}
+
+function sameSliceEdge(left: SliceEdge, right: SliceEdge): boolean {
+  if (left.id !== right.id || left.type !== right.type || left.name !== right.name) {
+    return false;
+  }
+
+  if (left.queueEnd !== right.queueEnd || left.contracts !== right.contracts) {
+    return false;
+  }
+
+  return sameEnd(left.from, right.from) && sameEnd(left.to, right.to);
+}
+
+function sameQueue(left: SliceQueue | null, right: SliceQueue | null): boolean {
+  if (left === null || right === null) {
+    return left === right;
+  }
+
+  return left.id === right.id && left.name === right.name && sameGroups(left.groups, right.groups);
+}
+
+/** Связи выборки с концами и записями; связь, которой в схеме уже нет, пропускается. */
+function sliceEdgesOf(
+  graph: SchemaGraph,
+  doc: ContractsFile | null,
+  selection: ContractSelection,
+): SliceEdge[] {
+  const ids = selection.kind === CONTRACT_ENTRY_KIND.edge ? [selection.edgeId] : selection.edges;
+
+  return ids.flatMap((id): SliceEdge[] => {
+    const edge = graph.edges.find((candidate) => candidate.id === id);
+
+    if (edge === undefined) {
+      return [];
+    }
+
+    return [
+      {
+        id: edge.id,
+        type: edge.type,
+        name: edge.name ?? '',
+        from: endOf(graph, edge.from.node),
+        to: endOf(graph, edge.to.node),
+        queueEnd: queueEndOf(graph, edge),
+        contracts: doc === null ? null : contractsOf(doc, edge.id),
+      },
+    ];
+  });
+}
+
+/** Очередь выборки: у цепочки названа в ней, у связи это конец-очередь. */
+function queueIdOf(selection: ContractSelection, edges: readonly SliceEdge[]): string | null {
+  if (selection.kind === CONTRACT_ENTRY_KIND.chain) {
+    return selection.queueId;
+  }
+
+  const only = edges[0];
+
+  if (!only?.queueEnd) {
+    return null;
+  }
+
+  return (only.queueEnd === EDGE_END.from ? only.from : only.to).id;
+}
+
+function sliceQueue(graph: SchemaGraph, doc: ContractsFile | null, queueId: string): SliceQueue {
+  return {
+    id: queueId,
+    name: endOf(graph, queueId).name,
+    groups: doc === null ? null : queueMessages(graph, doc, queueId),
+  };
+}
+
+function buildSlice(
+  selection: ContractSelection,
+  { nodes, edges }: SchemaGraph,
+  phase: ContractsPhase,
+): ContractsSlice {
+  const graph: SchemaGraph = { nodes, edges };
+  const doc = phase.kind === CONTRACTS_PHASE.ready ? phase.doc : null;
+  const sliceEdges = sliceEdgesOf(graph, doc, selection);
+  const queueId = queueIdOf(selection, sliceEdges);
+
+  return {
+    selection,
+    edges: sliceEdges,
+    queue: queueId === null ? null : sliceQueue(graph, doc, queueId),
+    graph,
+  };
+}
+
+function hasSameSources(
+  cache: ContractsSliceCache,
+  schema: SchemaGraph,
+  phase: ContractsPhase,
+): boolean {
+  return cache.nodes === schema.nodes && cache.edges === schema.edges && cache.phase === phase;
 }
 
 /**
@@ -92,57 +188,11 @@ export function createContractsSliceSnapshot(
     const { schema, contracts: phase } = store.getState();
     const { nodes, edges } = schema;
 
-    if (last !== null && last.nodes === nodes && last.edges === edges && last.phase === phase) {
+    if (last !== null && hasSameSources(last, schema, phase)) {
       return last.slice;
     }
 
-    const graph: SchemaGraph = { nodes, edges };
-    const doc = phase.kind === CONTRACTS_PHASE.ready ? phase.doc : null;
-    const ids = selection.kind === CONTRACT_ENTRY_KIND.edge ? [selection.edgeId] : selection.edges;
-    const sliceEdges = ids.flatMap((id): SliceEdge[] => {
-      const edge = edges.find((e) => e.id === id);
-
-      if (edge === undefined) {
-        return [];
-      }
-
-      return [
-        {
-          id: edge.id,
-          type: edge.type,
-          name: edge.name ?? '',
-          from: endOf(graph, edge.from.node),
-          to: endOf(graph, edge.to.node),
-          queueEnd: queueEndOf(graph, edge),
-          contracts: doc === null ? null : contractsOf(doc, edge.id),
-        },
-      ];
-    });
-    let queueId: string | null = null;
-
-    if (selection.kind === CONTRACT_ENTRY_KIND.chain) {
-      queueId = selection.queueId;
-    } else {
-      const only = sliceEdges[0];
-
-      if (only?.queueEnd) {
-        queueId = (only.queueEnd === EDGE_END.from ? only.from : only.to).id;
-      }
-    }
-
-    const next: ContractsSlice = {
-      selection,
-      edges: sliceEdges,
-      queue:
-        queueId === null
-          ? null
-          : {
-              id: queueId,
-              name: endOf(graph, queueId).name,
-              groups: doc === null ? null : queueMessages(graph, doc, queueId),
-            },
-      graph,
-    };
+    const next = buildSlice(selection, schema, phase);
     const slice = last !== null && sameSlice(last.slice, next) ? last.slice : next;
 
     last = { nodes, edges, phase, slice };

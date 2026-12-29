@@ -1,5 +1,14 @@
 import type { ReactNode } from 'react';
-import type { DetailFieldsItem, DetailItem, DetailSection } from './detail-model';
+import type { Contract } from '../../model/contracts/contract';
+import type {
+  DetailCodesItem,
+  DetailExampleItem,
+  DetailFieldsItem,
+  DetailItem,
+  DetailOutcomeItem,
+  DetailSection,
+  DetailTextItem,
+} from './detail-model';
 import type { ContractListRow } from './rows';
 import type { EdgeEndInfo, SliceEdge } from './slice';
 import type { Translate } from './translate';
@@ -65,5 +74,69 @@ export interface ContractDetailProps {
   onOpenOnEdge?: readonly OpenOnEdgeAction[];
   /** Режим правки (ux.md §2.3): форма вместо ответственности и разделов чтения. */
   editor?: ReactNode;
+  t: Translate;
+}
+
+/** Занятые итоговые подписи и следующий номер для каждой повторяющейся. */
+export interface DetailCopyNumbering {
+  taken: Set<string>;
+  next: Map<string, number>;
+}
+
+export interface DetailExampleViewProps {
+  item: DetailExampleItem;
+  t: Translate;
+  names: DetailCopyNames;
+}
+
+export interface DetailTextViewProps {
+  item: DetailTextItem;
+  t: Translate;
+}
+
+export interface DetailCodesViewProps {
+  item: DetailCodesItem;
+  t: Translate;
+}
+
+export interface DetailOutcomeViewProps extends Omit<DetailItemViewProps, 'item'> {
+  item: DetailOutcomeItem;
+}
+
+export interface DetailHeaderProps {
+  row: ContractListRow;
+  edge: SliceEdge;
+  title: string;
+  contract: Contract | null;
+  editing: boolean;
+  t: Translate;
+}
+
+export interface DetailSchemeProps {
+  row: ContractListRow;
+  lanes: readonly ContractDetailLane[];
+  contract: Contract | null;
+  /** Заголовок блока JSON, у контракта без схемы. */
+  rawCaption: string;
+  /** Имя кнопки копирования этого блока; `null` - по заголовку. */
+  rawCopyName: string | null;
+  t: Translate;
+}
+
+export interface DetailWarningsProps {
+  row: ContractListRow;
+  editing: boolean;
+  t: Translate;
+}
+
+export interface DetailResponsibilityProps {
+  edge: SliceEdge;
+  contract: Contract | null;
+  editing: boolean;
+  t: Translate;
+}
+
+export interface ChainOpenProps {
+  actions: readonly OpenOnEdgeAction[] | undefined;
   t: Translate;
 }

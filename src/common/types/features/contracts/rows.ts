@@ -93,3 +93,9 @@ export interface TrimmedTags {
   shown: readonly ContractFlowTag[];
   hidden: number;
 }
+
+/** Описание записи-публикатора сообщения цепочки и подпись первой стрелки. */
+export interface PublisherText {
+  description: ContractDescription;
+  label: string;
+}
