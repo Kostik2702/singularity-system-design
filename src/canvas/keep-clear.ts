@@ -1,5 +1,5 @@
 import type { SheetRect } from '../common/types/canvas/geometry';
-import type { NodeCornerAt } from '../common/types/canvas/keep-clear';
+import type { NodeCornerAt, NodePlacing } from '../common/types/canvas/keep-clear';
 import type { Point } from '../common/types/canvas/point';
 import { nodeCornerAt } from './geometry';
 import { NODE_WIDTH, SHEET_LAST, SNAP_STEP } from './metrics';
@@ -43,7 +43,7 @@ export function keepClear(
     return base;
   }
 
-  return nearestBeside(stamp, base, height, room) ?? start;
+  return nearestBeside({ height, room }, stamp, base) ?? start;
 }
 
 /** Where the top-left corner of a node `height` high may be; no room when a side is past its opposite. */
@@ -66,12 +66,7 @@ function liesUnder(at: Point, height: number, stamp: SheetRect): boolean {
 }
 
 /** The corner beside a side of the stamp that is inside `room` and the least far from `base`. */
-function nearestBeside(
-  stamp: SheetRect,
-  base: Point,
-  height: number,
-  room: SheetRect,
-): Point | null {
+function nearestBeside({ height, room }: NodePlacing, stamp: SheetRect, base: Point): Point | null {
   const sides: Point[] = [
     { x: floorToGrid(stamp.left - SNAP_STEP - NODE_WIDTH), y: base.y },
     { x: base.x, y: floorToGrid(stamp.top - SNAP_STEP - height) },

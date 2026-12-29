@@ -29,12 +29,15 @@ export function laneShift({ index, count, reversed }: EdgeLane): number {
   return reversed ? -lane : lane;
 }
 
+/** The height of a name of one line, in spacing steps. */
+const LANE_LABEL_STEPS = 7;
+
 /**
  * The height a name of one line takes (12 px of text at 1.4 line height, 4 px of padding and a 1 px
  * frame on each side, to a multiple of the 4 px step); the names of one pair are this far apart at least,
  * on the height, whatever their width is. A name of several lines may still reach the next.
  */
-export const LANE_LABEL_PITCH = 7 * SPACING_STEP;
+export const LANE_LABEL_PITCH = LANE_LABEL_STEPS * SPACING_STEP;
 
 /**
  * The height a name of the measured `height` takes in the row of the names of a pair: its own height and
@@ -157,7 +160,7 @@ export function lanePath(
   const base = smoothStepCorners(source, target);
   const shift = laneShift(lane);
   const moved = shift === 0 ? null : offsetPolyline(base, shift);
-  const drawn = moved === null ? null : parallelPath(source, target, base, moved, cornerRadius);
+  const drawn = moved === null ? null : parallelPath({ source, target, base }, moved, cornerRadius);
   const middles = Array.from({ length: lane.count }, (_, index) => {
     const own = laneShift({ ...lane, index });
 

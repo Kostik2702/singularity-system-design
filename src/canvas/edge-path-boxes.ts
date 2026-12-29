@@ -28,10 +28,10 @@ export function boxBehind(a: PathAnchor): SheetRect {
 /** Whether the straight piece from `from` to `to` (on one horizontal or vertical line) goes through the inside of `box`. */
 export function crosses(box: SheetRect, from: Point, to: Point): boolean {
   if (from.y === to.y) {
-    return isBetween(from.y, box.top, box.bottom) && reachesInto(from.x, to.x, box.left, box.right);
+    return isBetween(from.y, box.top, box.bottom) && isReachingWidth(box, from, to);
   }
 
-  return isBetween(from.x, box.left, box.right) && reachesInto(from.y, to.y, box.top, box.bottom);
+  return isBetween(from.x, box.left, box.right) && isReachingHeight(box, from, to);
 }
 
 /** Whether `point` is inside `box`, not on its border. */
@@ -44,9 +44,14 @@ function isBetween(value: number, low: number, high: number): boolean {
   return low < value && value < high;
 }
 
-/** Whether the range `one`-`other` of an axis goes into the one from `low` to `high`, past its borders. */
-function reachesInto(one: number, other: number, low: number, high: number): boolean {
-  return Math.max(one, other) > low && Math.min(one, other) < high;
+/** Whether the x range of `from`-`to` goes into the one of `box`, past its borders. */
+function isReachingWidth(box: SheetRect, from: Point, to: Point): boolean {
+  return Math.max(from.x, to.x) > box.left && Math.min(from.x, to.x) < box.right;
+}
+
+/** Whether the y range of `from`-`to` goes into the one of `box`, past its borders. */
+function isReachingHeight(box: SheetRect, from: Point, to: Point): boolean {
+  return Math.max(from.y, to.y) > box.top && Math.min(from.y, to.y) < box.bottom;
 }
 
 /** The bodies of the two nodes, without the rings of the handles: the plain line may run along a node. */

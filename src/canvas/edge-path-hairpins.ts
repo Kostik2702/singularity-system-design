@@ -1,4 +1,8 @@
-import type { HairpinMoveCandidate } from '../common/types/canvas/edge-path';
+import type {
+  FirstHairpin,
+  HairpinMoveCandidate,
+  LineSurroundings,
+} from '../common/types/canvas/edge-path';
 import type { SheetRect } from '../common/types/canvas/geometry';
 import type { Point } from '../common/types/canvas/point';
 import { crosses } from './edge-path-boxes';
@@ -21,6 +25,7 @@ export function separated(
   bends: readonly Point[],
   boxes: readonly SheetRect[],
 ): Point[] {
+  const around: LineSurroundings = { bends, boxes };
   let line = points;
 
   for (let move = 0; move < MOST_MOVES; move++) {
@@ -31,7 +36,7 @@ export function separated(
       return line;
     }
 
-    const best = bestMove(line, pairs.length, first, bends, boxes);
+    const best = bestMove(around, line, { legs: first, count: pairs.length });
 
     if (best === null) {
       return line;
@@ -48,13 +53,11 @@ export function separated(
  * `null` when neither may be made.
  */
 function bestMove(
+  around: LineSurroundings,
   line: readonly Point[],
-  count: number,
-  legs: readonly [number, number],
-  bends: readonly Point[],
-  boxes: readonly SheetRect[],
+  { legs, count }: FirstHairpin,
 ): HairpinMoveCandidate | null {
-  const worse = flaws(line, bends, boxes);
+  const worse = flaws(around, line);
   let best: HairpinMoveCandidate | null = null;
 
   for (const [leg, other] of [
@@ -63,7 +66,7 @@ function bestMove(
   ] as const) {
     const moved = movedApart(line, leg, other);
 
-    if (moved === null || flaws(moved, bends, boxes).some((count, i) => count > worse[i]!)) {
+    if (moved === null || flaws(around, moved).some((found, i) => found > worse[i]!)) {
       continue;
     }
 
@@ -102,13 +105,18 @@ function isBetterMove(left: number, length: number, best: HairpinMoveCandidate |
   return left === best.left && length < best.length;
 }
 
-/** The axis across the legs `a`-`b` and `c`-`d` when both run level or both run upright; else `null`. */
-function acrossAxis(a: Point, b: Point, c: Point, d: Point): 'x' | 'y' | null {
-  if (a.y === b.y && c.y === d.y) {
+/** The axis across the legs that start in points `start` and `otherStart` when both run level or both run upright; else `null`. */
+function acrossAxis(points: readonly Point[], start: number, otherStart: number): 'x' | 'y' | null {
+  const from = points[start]!;
+  const to = points[start + 1]!;
+  const otherFrom = points[otherStart]!;
+  const otherTo = points[otherStart + 1]!;
+
+  if (from.y === to.y && otherFrom.y === otherTo.y) {
     return 'y';
   }
 
-  if (a.x === b.x && c.x === d.x) {
+  if (from.x === to.x && otherFrom.x === otherTo.x) {
     return 'x';
   }
 
@@ -131,7 +139,7 @@ export function hairpins(points: readonly Point[]): [number, number][] {
       const b = points[i + 1]!;
       const c = points[j]!;
       const d = points[j + 1]!;
-      const across = acrossAxis(a, b, c, d);
+      const across = acrossAxis(points, i, j);
 
       if (across === null) {
         continue;
@@ -161,7 +169,7 @@ export function hairpins(points: readonly Point[]): [number, number][] {
 function shifted(points: readonly Point[], k: number, to: number): Point[] | null {
   // the first and the last leg start and end on a handle, and the legs next to the moved one are
   // stretched or shortened: they stay, with their direction
-  if (k < 1 || k + 3 > points.length) {
+  if (k < 1 || k + 2 >= points.length) {
     return null;
   }
 
@@ -213,13 +221,11 @@ function crossings(points: readonly Point[]): number {
 
   for (let i = 1; i < points.length; i++) {
     for (let j = i + 2; j < points.length; j++) {
-      const a = points[i - 1]!;
-      const b = points[i]!;
-      const c = points[j - 1]!;
-      const d = points[j]!;
-      const [h0, h1, v0, v1] = a.y === b.y ? [a, b, c, d] : [c, d, a, b];
+      const isFirstLevel = points[i - 1]!.y === points[i]!.y;
+      const level = isFirstLevel ? i : j;
+      const upright = isFirstLevel ? j : i;
 
-      if (isCrossing(h0, h1, v0, v1)) {
+      if (isCrossing(points, level, upright)) {
         count++;
       }
     }
@@ -228,13 +234,12 @@ function crossings(points: readonly Point[]): number {
   return count;
 }
 
-/** Whether the level leg `levelFrom`-`levelTo` and the upright leg `uprightFrom`-`uprightTo` cross inside both of them. */
-function isCrossing(
-  levelFrom: Point,
-  levelTo: Point,
-  uprightFrom: Point,
-  uprightTo: Point,
-): boolean {
+/** Whether the level leg that ends in point `levelEnd` and the upright one that ends in `uprightEnd` cross inside both of them. */
+function isCrossing(points: readonly Point[], levelEnd: number, uprightEnd: number): boolean {
+  const levelFrom = points[levelEnd - 1]!;
+  const levelTo = points[levelEnd]!;
+  const uprightFrom = points[uprightEnd - 1]!;
+  const uprightTo = points[uprightEnd]!;
   const isLevelAndUpright = levelFrom.y === levelTo.y && uprightFrom.x === uprightTo.x;
 
   return (
@@ -254,11 +259,7 @@ function isStrictlyInRange(value: number, one: number, other: number): boolean {
  * legs go through a box, how many of the bends it does not pass, how often it touches itself and how
  * many times it crosses itself. `separated` compares the counts one by one, so the order does not matter.
  */
-function flaws(
-  points: readonly Point[],
-  bends: readonly Point[],
-  boxes: readonly SheetRect[],
-): number[] {
+function flaws({ bends, boxes }: LineSurroundings, points: readonly Point[]): number[] {
   return [
     runsOverItself(points) ? 1 : 0,
     points.filter((b, i) => i > 0 && boxes.some((box) => crosses(box, points[i - 1]!, b))).length,

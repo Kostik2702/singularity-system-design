@@ -1,4 +1,5 @@
 import type { Position } from '@xyflow/react';
+import type { SheetRect } from './geometry';
 import type { Point } from './point';
 
 /** A handle of a node: where the line starts or ends, and the side of the node it sits on. */
@@ -42,4 +43,32 @@ export interface HairpinMoveCandidate {
   line: Point[];
   left: number;
   length: number;
+}
+
+/** The two handles a line runs between. */
+export interface LineEnds {
+  source: PathAnchor;
+  target: PathAnchor;
+}
+
+/** A line to be drawn through the bends of an edge. */
+export interface BentLine extends LineEnds {
+  waypoints: readonly Point[];
+}
+
+/** The line an edge has alone, before it is moved into a lane. */
+export interface AloneLine extends LineEnds {
+  base: readonly Point[];
+}
+
+/** What a line has beside it: the bends it has to pass and the boxes no leg may go through. */
+export interface LineSurroundings {
+  bends: readonly Point[];
+  boxes: readonly SheetRect[];
+}
+
+/** The first hairpin of a line, by its two legs, and how many hairpins the line has. */
+export interface FirstHairpin {
+  legs: readonly [number, number];
+  count: number;
 }

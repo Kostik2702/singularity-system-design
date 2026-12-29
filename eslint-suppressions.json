@@ -618,9 +618,6 @@
     }
   },
   "src/canvas/edge-lanes-path.ts": {
-    "@typescript-eslint/no-magic-numbers": {
-      "count": 1
-    },
     "id-length": {
       "count": 3
     },
@@ -702,10 +699,7 @@
       "count": 6
     },
     "local/yes-no-function": {
-      "count": 4
-    },
-    "max-params": {
-      "count": 1
+      "count": 3
     }
   },
   "src/canvas/edge-path-direct.ts": {
@@ -720,9 +714,6 @@
     "@typescript-eslint/naming-convention": {
       "count": 1
     },
-    "@typescript-eslint/no-magic-numbers": {
-      "count": 8
-    },
     "id-length": {
       "count": 6
     },
@@ -734,43 +725,28 @@
     },
     "local/yes-no-function": {
       "count": 2
-    },
-    "max-params": {
-      "count": 1
     }
   },
   "src/canvas/edge-path-grid.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 6
-    },
-    "@typescript-eslint/no-magic-numbers": {
-      "count": 6
+      "count": 3
     },
     "local/max-comment-lines": {
       "count": 1
-    },
-    "max-params": {
-      "count": 2
     }
   },
   "src/canvas/edge-path-hairpins.ts": {
     "@typescript-eslint/naming-convention": {
       "count": 2
     },
-    "@typescript-eslint/no-magic-numbers": {
-      "count": 1
-    },
     "id-length": {
-      "count": 22
+      "count": 14
     },
     "local/max-comment-lines": {
       "count": 2
     },
     "local/yes-no-function": {
       "count": 1
-    },
-    "max-params": {
-      "count": 3
     }
   },
   "src/canvas/edge-path-legs.ts": {
@@ -784,35 +760,12 @@
       "count": 1
     },
     "local/yes-no-function": {
-      "count": 2
-    },
-    "max-params": {
-      "count": 2
+      "count": 1
     }
   },
   "src/canvas/edge-path-routed.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 3
-    },
-    "@typescript-eslint/no-magic-numbers": {
-      "count": 8
-    },
     "local/max-comment-lines": {
       "count": 2
-    },
-    "max-params": {
-      "count": 1
-    }
-  },
-  "src/canvas/edge-path-search.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 1
-    },
-    "@typescript-eslint/no-magic-numbers": {
-      "count": 16
-    },
-    "max-params": {
-      "count": 3
     }
   },
   "src/canvas/edge-path.test.ts": {
@@ -851,17 +804,11 @@
     "@typescript-eslint/naming-convention": {
       "count": 1
     },
-    "@typescript-eslint/no-magic-numbers": {
-      "count": 2
-    },
     "id-length": {
       "count": 4
     },
     "local/max-comment-lines": {
       "count": 3
-    },
-    "local/named-argument": {
-      "count": 12
     },
     "local/no-ticket-in-comment": {
       "count": 1
@@ -870,7 +817,7 @@
       "count": 1
     },
     "max-params": {
-      "count": 5
+      "count": 2
     }
   },
   "src/canvas/edge-style.test.ts": {
@@ -993,7 +940,7 @@
       "count": 1
     },
     "max-params": {
-      "count": 2
+      "count": 1
     }
   },
   "src/canvas/metrics.test.ts": {
@@ -1201,9 +1148,6 @@
   "src/canvas/waypoint-edit-pin.ts": {
     "local/max-comment-lines": {
       "count": 1
-    },
-    "max-params": {
-      "count": 2
     }
   },
   "src/canvas/waypoint-edit.test.ts": {
@@ -1246,7 +1190,7 @@
       "count": 1
     },
     "max-params": {
-      "count": 5
+      "count": 1
     }
   },
   "src/canvas/waypoint-ghosts.test.ts": {
@@ -1364,11 +1308,6 @@
   "src/common/types/canvas/flow-nodes.ts": {
     "max-params": {
       "count": 1
-    }
-  },
-  "src/common/types/canvas/route-search.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 2
     }
   },
   "src/common/types/canvas/sheet-context.ts": {

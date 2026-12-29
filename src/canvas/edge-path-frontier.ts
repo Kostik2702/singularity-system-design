@@ -1,5 +1,8 @@
 const EPSILON = 1e-6;
 
+/** The entries the arrays hold before they first grow. */
+const INITIAL_CAPACITY = 256;
+
 /**
  * The ways the search has reached and not yet followed, the cheapest first. What a way costs: `ahead`
  * (its length and the least it still has to go: the A* estimate), then corners, then `off` (how far the
@@ -11,15 +14,15 @@ const EPSILON = 1e-6;
 export class Frontier {
   private size = 0;
   private count = 0;
-  private heap = new Int32Array(256);
-  ahead = new Float64Array(256);
-  length = new Float64Array(256);
-  corners = new Float64Array(256);
-  off = new Float64Array(256);
-  late = new Float64Array(256);
-  state = new Int32Array(256);
+  private heap = new Int32Array(INITIAL_CAPACITY);
+  ahead = new Float64Array(INITIAL_CAPACITY);
+  length = new Float64Array(INITIAL_CAPACITY);
+  corners = new Float64Array(INITIAL_CAPACITY);
+  off = new Float64Array(INITIAL_CAPACITY);
+  late = new Float64Array(INITIAL_CAPACITY);
+  state = new Int32Array(INITIAL_CAPACITY);
   /** The state the way came from, -1 at the start. */
-  from = new Int32Array(256);
+  from = new Int32Array(INITIAL_CAPACITY);
 
   get empty(): boolean {
     return this.size === 0;
@@ -61,19 +64,23 @@ export class Frontier {
     this.from = more(this.from);
   }
 
-  push(
-    ahead: number,
-    length: number,
-    corners: number,
-    off: number,
-    late: number,
-    state: number,
-    from: number,
-  ): void {
+  /** The number of a new entry, the way to `state` that came from `from`; its costs are 0 until written. */
+  add(state: number, from: number): number {
     if (this.count === this.ahead.length) {
       this.grow();
     }
 
+    const id = this.count;
+
+    this.count++;
+    this.state[id] = state;
+    this.from[id] = from;
+
+    return id;
+  }
+
+  /** Puts the entry `id` into the queue; its costs have to be written by now. */
+  push(id: number): void {
     if (this.size === this.heap.length) {
       const heap = new Int32Array(this.heap.length * 2);
 
@@ -81,17 +88,10 @@ export class Frontier {
       this.heap = heap;
     }
 
-    const id = this.count++;
-
-    this.ahead[id] = ahead;
-    this.length[id] = length;
-    this.corners[id] = corners;
-    this.off[id] = off;
-    this.late[id] = late;
-    this.state[id] = state;
-    this.from[id] = from;
     const heap = this.heap;
-    let i = this.size++;
+    let i = this.size;
+
+    this.size++;
 
     while (i > 0) {
       const parent = (i - 1) >> 1;
@@ -111,7 +111,9 @@ export class Frontier {
   pop(): number {
     const heap = this.heap;
     const top = heap[0]!;
-    const last = heap[--this.size]!;
+
+    this.size--;
+    const last = heap[this.size]!;
     let i = 0;
 
     for (;;) {

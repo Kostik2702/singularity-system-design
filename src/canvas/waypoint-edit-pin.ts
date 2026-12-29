@@ -1,6 +1,10 @@
-import type { PathAnchor } from '../common/types/canvas/edge-path';
 import type { Point } from '../common/types/canvas/point';
-import type { LineSpot } from '../common/types/canvas/waypoint-edit';
+import type {
+  DrawnBentLine,
+  LineMarks,
+  LineSpot,
+  NearestLegPoint,
+} from '../common/types/canvas/waypoint-edit';
 import { samePoints } from '../model';
 import { orthogonalPath, polylineLength } from './edge-path';
 import { isOnLeg } from './edge-path-legs';
@@ -12,14 +16,9 @@ import { isOnLeg } from './edge-path-legs';
  * bend, each stretch between two of them is a straight piece of the line, so it is drawn as it was.
  * `null` when a bend is not on the line in the order of the list, or the line cannot be pinned.
  */
-export function pinned(
-  source: PathAnchor,
-  target: PathAnchor,
-  points: readonly Point[],
-  waypoints: readonly Point[],
-  leg: number,
-  clicked: Point,
-): Point[] | null {
+export function pinned(line: DrawnBentLine, spot: NearestLegPoint): Point[] | null {
+  const { source, target, points, waypoints } = line;
+  const { leg, point: clicked } = spot;
   const along = distancesAlong(points);
   const spots = bendSpots(points, along, waypoints);
 
@@ -32,6 +31,8 @@ export function pinned(
     point: clicked,
   });
 
+  const marks: LineMarks = { along, spots };
+
   for (let tries = 0; tries < points.length; tries++) {
     const bends = inOrderAlong(spots);
     const drawn = orthogonalPath(source, target, bends).points;
@@ -40,7 +41,7 @@ export function pinned(
       return bends;
     }
 
-    const corner = cornerToPin(points, drawn, along, spots);
+    const corner = cornerToPin(marks, points, drawn);
 
     if (corner === null) {
       return null;
@@ -111,10 +112,9 @@ function inOrderAlong(spots: readonly LineSpot[]): Point[] {
 
 /** The first corner from where `drawn` parts from the line on that is not a bend yet; `null` when none is left. */
 function cornerToPin(
+  { along, spots }: LineMarks,
   points: readonly Point[],
   drawn: readonly Point[],
-  along: readonly number[],
-  spots: readonly LineSpot[],
 ): number | null {
   let corner = 1;
 

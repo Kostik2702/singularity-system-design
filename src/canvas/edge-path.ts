@@ -1,4 +1,6 @@
 import type {
+  AloneLine,
+  BentLine,
   PathAnchor,
   OrthogonalPath,
   RouteSearchSpent,
@@ -6,7 +8,15 @@ import type {
 import type { Point } from '../common/types/canvas/point';
 import { goesThroughNode } from './edge-path-boxes';
 import { directRoute } from './edge-path-direct';
-import { heads, legLength, middle, OUT, runsOverItself, simplify } from './edge-path-legs';
+import {
+  HEADING_COUNT,
+  heads,
+  legLength,
+  middle,
+  OUT,
+  runsOverItself,
+  simplify,
+} from './edge-path-legs';
 import { hairpins } from './edge-path-hairpins';
 import { MORE_STEPS, MOST_LINE_STEPS, MOST_STEPS, routed } from './edge-path-routed';
 
@@ -51,22 +61,17 @@ export function orthogonalPath(
   const direct = directRoute(source, target, waypoints);
   const points = keepsRules(direct, source, target)
     ? direct
-    : reroutedLine(direct, source, target, waypoints);
+    : reroutedLine({ source, target, waypoints }, direct);
 
   return { path: toPath(points, cornerRadius), points, ...middle(points) };
 }
 
 /** The line looked for again when the plain one breaks a rule; the order of the tries is the order of preference. */
-function reroutedLine(
-  direct: Point[],
-  source: PathAnchor,
-  target: PathAnchor,
-  waypoints: readonly Point[],
-): Point[] {
+function reroutedLine(line: BentLine, direct: Point[]): Point[] {
   const spent: RouteSearchSpent = { exhausted: false, plain: null, total: 0 };
   const found =
-    routed(source, target, waypoints, true, false, spent, MOST_STEPS) ??
-    routed(source, target, waypoints, true, true, spent, MORE_STEPS);
+    routed(line, { isSolid: true, hasLanes: false, most: MOST_STEPS }, spent) ??
+    routed(line, { isSolid: true, hasLanes: true, most: MORE_STEPS }, spent);
 
   if (found !== null) {
     return found;
@@ -76,7 +81,7 @@ function reroutedLine(
     return spent.plain;
   }
 
-  return withoutRings(direct, source, target, waypoints, spent);
+  return withoutRings(line, direct, spent);
 }
 
 /**
@@ -86,14 +91,9 @@ function reroutedLine(
  * itself, as a line through a node is worse. Where there is no way at all, the line through the node
  * stays.
  */
-function withoutRings(
-  direct: Point[],
-  source: PathAnchor,
-  target: PathAnchor,
-  waypoints: readonly Point[],
-  spent: RouteSearchSpent,
-): Point[] {
-  const open = routed(source, target, waypoints, false, true, spent, MOST_STEPS) ?? direct;
+function withoutRings(line: BentLine, direct: Point[], spent: RouteSearchSpent): Point[] {
+  const { source, target } = line;
+  const open = routed(line, { isSolid: false, hasLanes: true, most: MOST_STEPS }, spent) ?? direct;
 
   if (!goesThroughNode(open, source, target)) {
     return open;
@@ -107,7 +107,8 @@ function withoutRings(
   }
 
   const round: RouteSearchSpent = { exhausted: false, plain: null, total: 0 };
-  const plain = routed(source, target, waypoints, true, false, round, left, true);
+  const bodiesOnly = { isSolid: true, isBodiesOnly: true };
+  const plain = routed(line, { ...bodiesOnly, hasLanes: false, most: left }, round);
 
   if (plain !== null) {
     return plain;
@@ -115,7 +116,7 @@ function withoutRings(
 
   const lanes =
     left > round.total
-      ? routed(source, target, waypoints, true, true, round, left - round.total, true)
+      ? routed(line, { ...bodiesOnly, hasLanes: true, most: left - round.total }, round)
       : null;
 
   return lanes ?? round.plain ?? open;
@@ -144,12 +145,11 @@ export function plainPath(
  * (SSD-380) where `base` had none; otherwise `null`, and the edge keeps `base`.
  */
 export function parallelPath(
-  source: PathAnchor,
-  target: PathAnchor,
-  base: readonly Point[],
+  alone: AloneLine,
   shifted: readonly Point[],
   cornerRadius = 0,
 ): OrthogonalPath | null {
+  const { source, target, base } = alone;
   const points = simplify(shifted);
   const was = ruleBreaks(base, source, target);
 
@@ -170,7 +170,7 @@ function ruleBreaks(points: readonly Point[], source: PathAnchor, target: PathAn
 
   return [
     heads(points[0]!, points[1]!, OUT[source.side]) ? 0 : 1,
-    heads(points[n - 2]!, points[n - 1]!, (OUT[target.side] + 2) % 4) ? 0 : 1,
+    heads(points[n - 2]!, points[n - 1]!, (OUT[target.side] + 2) % HEADING_COUNT) ? 0 : 1,
     goesThroughNode(points, source, target) ? 1 : 0,
     runsOverItself(points) ? 1 : 0,
     hairpins(points).length,
@@ -189,7 +189,7 @@ function keepsRules(points: readonly Point[], source: PathAnchor, target: PathAn
     return false;
   }
 
-  if (!heads(points[n - 2]!, points[n - 1]!, (OUT[target.side] + 2) % 4)) {
+  if (!heads(points[n - 2]!, points[n - 1]!, (OUT[target.side] + 2) % HEADING_COUNT)) {
     return false;
   }
 

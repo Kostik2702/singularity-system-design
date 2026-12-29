@@ -1,4 +1,6 @@
+import type { LineEnds } from './edge-path';
 import type { SheetRect } from './geometry';
+import type { Point } from './point';
 import type { SIDE } from '../../constants/canvas/side';
 
 /** What the lines of a route grid on one axis are made from. */
@@ -12,6 +14,12 @@ export interface RouteAxisSource {
   /** The borders of a box across the axis. */
   low: typeof SIDE.left | typeof SIDE.top;
   high: typeof SIDE.right | typeof SIDE.bottom;
+}
+
+/** What a route grid is laid through: the handles, the bends to pass and the two nodes. */
+export interface RouteGridInput extends LineEnds {
+  bends: readonly Point[];
+  boxes: readonly [SheetRect, SheetRect];
 }
 
 /** The lines of a route grid on one axis, and how far each is from the lines the route takes on its own. */

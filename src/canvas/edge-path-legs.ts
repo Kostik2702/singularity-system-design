@@ -4,6 +4,7 @@ import type { Point } from '../common/types/canvas/point';
 /** East, south, west, north: the number of a direction is the index into `DX` and `DY`; +2 is the opposite. */
 export const DX = [1, 0, -1, 0] as const;
 export const DY = [0, 1, 0, -1] as const;
+export const HEADING_COUNT = DX.length;
 export const OUT: Record<PathAnchor['side'], number> = { right: 0, bottom: 1, left: 2, top: 3 };
 
 /** Whether the leg from `a` to `b` heads in direction `d`. */
@@ -24,12 +25,7 @@ function isInRange(value: number, one: number, other: number): boolean {
 export function runsOverItself(points: readonly Point[]): boolean {
   for (let i = 1; i < points.length; i++) {
     for (let j = i + 1; j < points.length; j++) {
-      const from = points[i - 1]!;
-      const to = points[i]!;
-      const otherFrom = points[j - 1]!;
-      const otherTo = points[j]!;
-
-      if (isDrawnTwice(from, to, otherFrom, otherTo)) {
+      if (isDrawnTwice(points, i, j)) {
         return true;
       }
     }
@@ -38,21 +34,43 @@ export function runsOverItself(points: readonly Point[]): boolean {
   return false;
 }
 
-/** Whether the legs `from`-`to` and `otherFrom`-`otherTo` lie on one line and share a stretch of it. */
-function isDrawnTwice(from: Point, to: Point, otherFrom: Point, otherTo: Point): boolean {
+/** Whether the legs that end in points `end` and `otherEnd` lie on one line and share a stretch of it. */
+function isDrawnTwice(points: readonly Point[], end: number, otherEnd: number): boolean {
+  const from = points[end - 1]!;
+  const to = points[end]!;
+  const otherFrom = points[otherEnd - 1]!;
+  const otherTo = points[otherEnd]!;
   const horizontal = from.y === to.y && otherFrom.y === otherTo.y && from.y === otherFrom.y;
 
-  if (horizontal && haveCommonStretch(from.x, to.x, otherFrom.x, otherTo.x)) {
+  if (horizontal && hasCommonWidth(points, end, otherEnd)) {
     return true;
   }
 
   const vertical = from.x === to.x && otherFrom.x === otherTo.x && from.x === otherFrom.x;
 
-  return vertical && haveCommonStretch(from.y, to.y, otherFrom.y, otherTo.y);
+  return vertical && hasCommonHeight(points, end, otherEnd);
 }
 
-/** Whether the ranges `from`-`to` and `otherFrom`-`otherTo` of one axis have more than a point in common. */
-function haveCommonStretch(from: number, to: number, otherFrom: number, otherTo: number): boolean {
+/** Whether the x ranges of the legs that end in points `end` and `otherEnd` have more than a point in common. */
+function hasCommonWidth(points: readonly Point[], end: number, otherEnd: number): boolean {
+  const from = points[end - 1]!.x;
+  const to = points[end]!.x;
+  const otherFrom = points[otherEnd - 1]!.x;
+  const otherTo = points[otherEnd]!.x;
+
+  return (
+    Math.min(Math.max(from, to), Math.max(otherFrom, otherTo)) >
+    Math.max(Math.min(from, to), Math.min(otherFrom, otherTo))
+  );
+}
+
+/** Whether the y ranges of the legs that end in points `end` and `otherEnd` have more than a point in common. */
+function hasCommonHeight(points: readonly Point[], end: number, otherEnd: number): boolean {
+  const from = points[end - 1]!.y;
+  const to = points[end]!.y;
+  const otherFrom = points[otherEnd - 1]!.y;
+  const otherTo = points[otherEnd]!.y;
+
   return (
     Math.min(Math.max(from, to), Math.max(otherFrom, otherTo)) >
     Math.max(Math.min(from, to), Math.min(otherFrom, otherTo))

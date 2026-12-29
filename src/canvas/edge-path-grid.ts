@@ -1,15 +1,16 @@
-import type { PathAnchor } from '../common/types/canvas/edge-path';
 import type { SheetRect } from '../common/types/canvas/geometry';
 import type { Point } from '../common/types/canvas/point';
 import type {
   RouteAxisSource,
   RouteGrid,
   RouteGridAxis,
+  RouteGridInput,
   RouteGridLines,
 } from '../common/types/canvas/route-grid';
+import type { RouteAttempt } from '../common/types/canvas/route-search';
 import { SIDE } from '../common/constants/canvas/side';
 import { crosses } from './edge-path-boxes';
-import { DX, DY, OUT } from './edge-path-legs';
+import { DX, DY, HEADING_COUNT, OUT } from './edge-path-legs';
 import { HANDLE_SIZE, SNAP_STEP } from './metrics';
 
 /**
@@ -22,15 +23,9 @@ const STANDOFF = 2 * SNAP_STEP;
  * The grid of the lines through the handles and the bends, `STANDOFF` outside the `boxes` and halfway
  * between them, with what the searches on it need; `null` when both handles are at one vertex of it.
  */
-export function routeGrid(
-  source: PathAnchor,
-  target: PathAnchor,
-  bends: readonly Point[],
-  boxes: readonly [SheetRect, SheetRect],
-  solid: boolean,
-  lanes: boolean,
-  bodiesOnly: boolean,
-): RouteGrid | null {
+export function routeGrid(input: RouteGridInput, attempt: RouteAttempt): RouteGrid | null {
+  const { source, target, bends, boxes } = input;
+  const { isSolid, hasLanes, isBodiesOnly = false } = attempt;
   const acrossX: RouteAxisSource = {
     ends: [source.x, target.x],
     bends: bends.map((point) => point.x),
@@ -45,8 +40,8 @@ export function routeGrid(
     low: SIDE.top,
     high: SIDE.bottom,
   };
-  const { lines: xs, off: offX } = gridAxis(acrossX, lanes, bodiesOnly);
-  const { lines: ys, off: offY } = gridAxis(acrossY, lanes, bodiesOnly);
+  const { lines: xs, off: offX } = gridAxis(acrossX, hasLanes, isBodiesOnly);
+  const { lines: ys, off: offY } = gridAxis(acrossY, hasLanes, isBodiesOnly);
   const ny = ys.length;
   const total = xs.length * ny;
   const xIndex = new Map(xs.map((x, i) => [x, i]));
@@ -71,17 +66,17 @@ export function routeGrid(
     offX,
     offY,
     total,
-    states: (bends.length + 1) * total * 4,
-    startState: start * 4 + OUT[source.side],
+    states: (bends.length + 1) * total * HEADING_COUNT,
+    startState: start * HEADING_COUNT + OUT[source.side],
     start,
     goal,
     stops,
     aims,
     rest: restLengths(lines, aims),
     last: bends.length,
-    arrival: (OUT[target.side] + 2) % 4,
+    arrival: (OUT[target.side] + 2) % HEADING_COUNT,
     step,
-    open: openMoves(lines, step, solid ? boxes : null),
+    open: openMoves(lines, step, isSolid ? boxes : null),
     beyond: Math.max(...xs.map(Math.abs), ...ys.map(Math.abs)),
   };
 }
@@ -113,7 +108,8 @@ function gridAxis(axis: RouteAxisSource, lanes: boolean, bodiesOnly: boolean): R
   return { lines, off };
 }
 
-function ownLines({ ends, boxes, low, high }: RouteAxisSource, bodiesOnly: boolean): number[] {
+function ownLines(axis: RouteAxisSource, bodiesOnly: boolean): number[] {
+  const { ends, boxes, low, high } = axis;
   const narrow = bodiesOnly
     ? narrowGapLines([...ends, ...boxes.flatMap((box) => [box[low], box[high]])])
     : [];
@@ -121,7 +117,7 @@ function ownLines({ ends, boxes, low, high }: RouteAxisSource, bodiesOnly: boole
   return [
     ...ends,
     ...boxes.flatMap((box) => [box[low] - STANDOFF, box[high] + STANDOFF]),
-    ...between(boxes[0], boxes[1], low, high),
+    ...between(axis),
     ...narrow,
   ];
 }
@@ -144,12 +140,9 @@ function narrowGapLines(values: number[]): number[] {
 }
 
 /** The middle line of the gap between two boxes on one axis, when they do not overlap on it (it may be the border they share). */
-function between(
-  first: SheetRect,
-  second: SheetRect,
-  low: typeof SIDE.left | typeof SIDE.top,
-  high: typeof SIDE.right | typeof SIDE.bottom,
-): number[] {
+function between({ boxes, low, high }: RouteAxisSource): number[] {
+  const [first, second] = boxes;
+
   if (second[low] >= first[high]) {
     return [(first[high] + second[low]) / 2];
   }
@@ -174,13 +167,13 @@ function openMoves(
   const { xs, ny } = grid;
   const nx = xs.length;
   const total = nx * ny;
-  const open = new Uint8Array(total * 4);
+  const open = new Uint8Array(total * HEADING_COUNT);
 
   for (let vertex = 0; vertex < total; vertex++) {
     const ix = Math.floor(vertex / ny);
     const iy = vertex % ny;
 
-    for (let heading = 0; heading < 4; heading++) {
+    for (let heading = 0; heading < HEADING_COUNT; heading++) {
       const jx = ix + DX[heading]!;
       const jy = iy + DY[heading]!;
 
@@ -196,7 +189,7 @@ function openMoves(
         continue;
       }
 
-      open[vertex * 4 + heading] = 1;
+      open[vertex * HEADING_COUNT + heading] = 1;
     }
   }
 

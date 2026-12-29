@@ -1,6 +1,6 @@
-import type { PathAnchor } from '../common/types/canvas/edge-path';
+import type { BentLine, LineEnds, PathAnchor } from '../common/types/canvas/edge-path';
 import type { Point } from '../common/types/canvas/point';
-import type { NearestLegPoint } from '../common/types/canvas/waypoint-edit';
+import type { DrawnBentLine, NearestLegPoint } from '../common/types/canvas/waypoint-edit';
 import { samePoints } from '../model';
 import { orthogonalPath, polylineLength } from './edge-path';
 import { clampPoint, limitedMoves } from './sheet-limit';
@@ -51,7 +51,7 @@ export function nudgedWaypoint(p: Point, key: string, large: boolean): Point | n
  * `p` put into `list` where the line through `list` stays as it is; when `p` is on no such place of the
  * list (it is not on the line), where it lengthens the line least.
  */
-function placed(source: PathAnchor, target: PathAnchor, list: readonly Point[], p: Point): Point[] {
+function placed({ source, target }: LineEnds, list: readonly Point[], p: Point): Point[] {
   const copy = list.map(({ x, y }) => ({ x, y }));
   const before = orthogonalPath(source, target, copy).points;
   let chosen = 0;
@@ -131,17 +131,13 @@ export function insertedWaypoints(
   waypoints: readonly Point[],
   at: Point,
 ): Point[] | null {
-  const next = bendOnLine(source, target, waypoints, at);
+  const next = bendOnLine({ source, target, waypoints }, at);
 
   return next === null ? null : insideLimit(next, waypoints);
 }
 
-function bendOnLine(
-  source: PathAnchor,
-  target: PathAnchor,
-  waypoints: readonly Point[],
-  at: Point,
-): Point[] | null {
+function bendOnLine(line: BentLine, at: Point): Point[] | null {
+  const { source, target, waypoints } = line;
   const automatic = waypoints.length === 0;
   const corners = automatic ? smoothStepCorners(source, target).slice(1, -1) : [];
   const points = orthogonalPath(source, target, automatic ? corners : waypoints).points;
@@ -152,7 +148,7 @@ function bendOnLine(
   }
 
   if (!automatic) {
-    return bendOnBentLine(source, target, waypoints, points, best, at);
+    return bendOnBentLine({ source, target, waypoints, points }, best, at);
   }
 
   const alone = [best.point];
@@ -161,7 +157,7 @@ function bendOnLine(
     return alone;
   }
 
-  return placed(source, target, corners, best.point);
+  return placed(line, corners, best.point);
 }
 
 /** The point of a leg of the line nearest to `at`, snapped to the grid along the leg. */
@@ -204,35 +200,23 @@ function stepsApart(one: Point, other: Point): number {
 }
 
 /** The bends of a line that has some (`points` is the line drawn) with the point `best` among them. */
-function bendOnBentLine(
-  source: PathAnchor,
-  target: PathAnchor,
-  waypoints: readonly Point[],
-  points: readonly Point[],
-  { point, leg }: NearestLegPoint,
-  at: Point,
-): Point[] {
-  for (const spot of [point, ...freeLegEnds(points, waypoints, leg, at)]) {
-    const next = placed(source, target, waypoints, { x: spot.x, y: spot.y });
+function bendOnBentLine(line: DrawnBentLine, best: NearestLegPoint, at: Point): Point[] {
+  const { source, target, waypoints, points } = line;
+  const { point, leg } = best;
+
+  for (const spot of [point, ...freeLegEnds(line, leg, at)]) {
+    const next = placed(line, waypoints, { x: spot.x, y: spot.y });
 
     if (samePoints(orthogonalPath(source, target, next).points, points)) {
       return next;
     }
   }
 
-  return (
-    pinned(source, target, points, waypoints, leg, point) ??
-    placed(source, target, waypoints, point)
-  );
+  return pinned(line, best) ?? placed(line, waypoints, point);
 }
 
 /** The corners at the ends of the leg that are no handle and no bend yet, the one nearer `at` first. */
-function freeLegEnds(
-  points: readonly Point[],
-  waypoints: readonly Point[],
-  leg: number,
-  at: Point,
-): Point[] {
+function freeLegEnds({ points, waypoints }: DrawnBentLine, leg: number, at: Point): Point[] {
   return [points[leg - 1]!, points[leg]!]
     .filter((end) => end !== points[0] && end !== points[points.length - 1])
     .filter((end) => !waypoints.some((bend) => bend.x === end.x && bend.y === end.y))
