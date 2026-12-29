@@ -2,7 +2,7 @@
 import path from 'node:path';
 import { RuleTester } from 'eslint';
 import tseslint from 'typescript-eslint';
-import { describe, it } from 'vitest';
+import { describe, it, vi } from 'vitest';
 import { LINKED_COMMAND } from '../src/common/constants/editor/linked-command';
 import { CONTRACTS_PHASE } from '../src/common/constants/editor/contracts-phase';
 import { HISTORY_STEP } from '../src/common/constants/editor/history-step';
@@ -12,6 +12,11 @@ import rule from './no-literal-of-constant.js';
 
 RuleTester.describe = describe;
 RuleTester.it = it;
+
+// the first case builds the type program of the project, which takes seconds on a busy machine
+const TYPED_LINT_TIMEOUT = 60_000;
+
+vi.setConfig({ testTimeout: TYPED_LINT_TIMEOUT });
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 
