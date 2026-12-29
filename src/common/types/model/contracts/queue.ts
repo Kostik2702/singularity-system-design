@@ -1,6 +1,6 @@
 import type { RawRecord } from '../../shared/raw-record';
 import type { SchemaEdge } from '../schema/schema';
-import type { EdgeEndKey } from './contract';
+import type { EdgeContractRef, EdgeEndKey } from './contract';
 
 export type QueueRole = 'publishes' | 'reads';
 
@@ -26,7 +26,7 @@ export interface QueueMessageGroup {
   key: QueueKey;
   copies: readonly QueueCopy[];
   /** Копия-представитель: общее содержимое берётся из неё. */
-  sample: { edgeId: string; contractId: string };
+  sample: EdgeContractRef;
   /** Есть группа с тем же ключом и другим содержимым (FR-71). */
   conflict: boolean;
 }

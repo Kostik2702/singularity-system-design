@@ -22,3 +22,8 @@ export type EdgeEnd = z.output<typeof EdgeEndSchema>;
 export type SchemaEdge = z.output<typeof EdgeSchema>;
 
 export type SchemaFile = z.output<typeof SchemaFileSchema>;
+
+export interface DroppedNoteEdges {
+  schema: SchemaFile;
+  removed: number;
+}

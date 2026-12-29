@@ -22,3 +22,13 @@
  */
 export type StorageErrorCode =
   'not_found' | 'already_exists' | 'not_a_directory' | 'not_empty' | 'io';
+
+export interface StorageErrorDetails {
+  path?: string;
+  cause?: unknown;
+}
+
+/** What a failed command of the app may carry, before the code is compared. */
+export interface UncheckedCommandError {
+  code?: unknown;
+}

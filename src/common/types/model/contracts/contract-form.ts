@@ -1,6 +1,7 @@
 import type { z } from 'zod';
 import type { SchemaEdge } from '../schema/schema';
-import type { EdgeEndKey, MessageDirection, Contract } from './contract';
+import type { EdgeEndKey, MessageDirection, Contract, ContractFormKey } from './contract';
+import type { ContractPath } from './contract-path';
 
 export interface ContractCreateContext {
   edge: Pick<SchemaEdge, 'id' | 'type' | 'from' | 'to'>;
@@ -14,7 +15,7 @@ export type MissingContractPart = string; // ключ обязательной �
 export interface ContractWarning {
   code: string; // 'path_no_slash' | 'duplicate_field' | 'status_range' | 'duplicate_message' | 'queue_conflict' | …
   /** A number is the place of a repeat of a part id (part-step.ts). */
-  path: readonly (string | number | { id: string })[];
+  path: ContractPath;
   params?: Readonly<Record<string, string | number>>;
 }
 
@@ -29,9 +30,22 @@ export interface ContractFlowTag {
 /** Ход контракта для строки B и `Sequence` детали (4.2, К-03). Направления — относительно стрелки связи. */
 export interface ContractFlow {
   /** HTTP `POST /path`, gRPC `Метод(Запрос)`, WebSocket — начальное сообщение, Async `Имя @ канал`, Data `операция объект`, Generic — операция. */
-  request: { label: string; dir: MessageDirection; dashed: boolean; stream: boolean };
+  request: ContractFlowRequest;
   /** Не больше одной стрелки на направление; теги — по возрастанию кода, полный список (обрезку «+N» делает вид). */
-  arrows: readonly { dir: MessageDirection; stream: boolean; tags: readonly ContractFlowTag[] }[];
+  arrows: readonly ContractFlowArrow[];
+}
+
+export interface ContractFlowRequest {
+  label: string;
+  dir: MessageDirection;
+  dashed: boolean;
+  stream: boolean;
+}
+
+export interface ContractFlowArrow {
+  dir: MessageDirection;
+  stream: boolean;
+  tags: readonly ContractFlowTag[];
 }
 
 export interface ContractFormDef<C extends Contract> {
@@ -39,7 +53,7 @@ export interface ContractFormDef<C extends Contract> {
   schema: z.ZodType<C>;
   create(ctx: ContractCreateContext): C; // умолчания FR-28
   signature(c: C): string; // FR-12, глоссарий «Подпись»
-  outcomes(c: C): { ok: readonly string[]; errors: readonly string[] };
+  outcomes(c: C): ContractOutcomes;
   flow(c: C): ContractFlow; // строка B, Sequence; таблица «Шаги схемы» ux.md §2.2
   missing(c: C): readonly MissingContractPart[]; // FR-15
   /**
@@ -50,4 +64,15 @@ export interface ContractFormDef<C extends Contract> {
   examples(c: C): readonly string[]; // для FR-16
 }
 
-export type ContractFlowArrow = ContractFlow['arrows'][number];
+export interface ContractOutcomes {
+  ok: readonly string[];
+  errors: readonly string[];
+}
+
+/** The contract of one form. */
+export type ContractOfForm<K extends ContractFormKey> = Extract<Contract, Record<'form', K>>;
+
+/** The definition of every form, under the key of the form. */
+export type ContractFormTable = {
+  readonly [K in ContractFormKey]: ContractFormDef<ContractOfForm<K>>;
+};

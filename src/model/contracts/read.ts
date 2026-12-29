@@ -1,5 +1,8 @@
 import type { Contract } from '../../common/types/model/contracts/contract';
-import type { ContractRead } from '../../common/types/model/contracts/contract-read';
+import type {
+  ContractRead,
+  UncheckedContract,
+} from '../../common/types/model/contracts/contract-read';
 import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
 import { isExactNumber } from './exact-number';
 import { CONTRACT_FORMS, isFormKey } from './forms/registry';
@@ -39,7 +42,7 @@ const numberAsPart = (raw: Record<string, unknown>): boolean =>
   (raw['form'] === 'grpc' && (isExactNumber(raw['request']) || isExactNumber(raw['response'])));
 
 function readUncached(raw: object): ContractRead {
-  const form = (raw as { form?: unknown }).form;
+  const form = (raw as Pick<UncheckedContract, 'form'>).form;
 
   if (typeof form !== 'string') {
     return { known: false, raw, reason: 'invalid' };
@@ -62,7 +65,8 @@ export function readEdgeContracts(doc: ContractsFile, edgeId: string): readonly 
 
   return contractsOf(doc, edgeId).map((raw) => {
     const read = readContract(raw);
-    const id = (read.known ? read.contract : (read.raw as { id?: unknown } | null))?.id;
+    const id = (read.known ? read.contract : (read.raw as Pick<UncheckedContract, 'id'> | null))
+      ?.id;
 
     if (typeof id !== 'string' || id === '') {
       return read;

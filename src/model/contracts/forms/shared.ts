@@ -2,6 +2,7 @@ import type {
   ContractErrorEntry,
   ContractField,
   MessageDirection,
+  ContractErrorRow,
 } from '../../../common/types/model/contracts/contract';
 import type {
   ContractFlowArrow,
@@ -22,10 +23,8 @@ export const nonBlank = (values: readonly (string | undefined)[]): string[] =>
  * A row of an error list is shown by the detail and the export when the key of its form (`status` in gRPC, `code`
  * elsewhere) or the description is filled; the other key is not read (FR-95).
  */
-export const isFilledError = (
-  e: { code?: string; status?: string; description?: string },
-  key: 'code' | 'status',
-): boolean => !isBlank(e[key]) || !isBlank(e.description);
+export const isFilledError = (e: ContractErrorRow, key: 'code' | 'status'): boolean =>
+  !isBlank(e[key]) || !isBlank(e.description);
 
 /** Keys of the required parts that are blank. */
 export function missingOf(
@@ -80,7 +79,7 @@ export const tag = (text: string, tone: ContractFlowTone): ContractFlowTag => ({
  * An arrow with neither tags nor a stream mark is dropped; a stream arrow stays without tags (FR-52).
  */
 export function mergeArrows(
-  parts: readonly { dir: MessageDirection; stream: boolean; tags: readonly ContractFlowTag[] }[],
+  parts: readonly ContractFlowArrow[],
   requestDir: MessageDirection = 'forward',
 ): ContractFlowArrow[] {
   const out: ContractFlowArrow[] = [];

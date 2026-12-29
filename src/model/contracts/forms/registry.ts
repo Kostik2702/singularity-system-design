@@ -1,5 +1,8 @@
 import type { Contract, ContractFormKey } from '../../../common/types/model/contracts/contract';
-import type { ContractFormDef } from '../../../common/types/model/contracts/contract-form';
+import type {
+  ContractFormDef,
+  ContractFormTable,
+} from '../../../common/types/model/contracts/contract-form';
 import { asyncForm } from './async';
 import { dataForm } from './data';
 import { genericForm } from './generic';
@@ -8,9 +11,7 @@ import { httpForm } from './http';
 import { webSocketForm } from './websocket';
 
 /** One entry per form; a new form that is missing here is a type error. */
-export const CONTRACT_FORMS: {
-  readonly [K in ContractFormKey]: ContractFormDef<Extract<Contract, { form: K }>>;
-} = {
+export const CONTRACT_FORMS: ContractFormTable = {
   http: httpForm,
   websocket: webSocketForm,
   grpc: grpcForm,

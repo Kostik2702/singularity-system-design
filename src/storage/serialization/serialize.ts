@@ -2,7 +2,9 @@ import type { ContractFormKey } from '../../common/types/model/contracts/contrac
 import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
 import type { ProjectFile } from '../../common/types/model/schema/project-file';
 import type { SchemaFile } from '../../common/types/model/schema/schema';
-import type { JsonEmitter } from '../../common/types/storage/serialize';
+import type { JsonEmitter, GlobalWithScheduler } from '../../common/types/storage/serialize';
+import type { UncheckedContract } from '../../common/types/model/contracts/contract-read';
+import type { EncodeSlicedOptions } from '../../common/types/storage/encode-sliced';
 import {
   CONTRACTS_FILE_KEYS,
   CONTRACT_FORM_WRITE_KEYS,
@@ -144,7 +146,9 @@ const keyedBy =
 
 const idsOf = (items: unknown): string[] =>
   Array.isArray(items)
-    ? items.flatMap((item: { id?: unknown }) => (typeof item?.id === 'string' ? [item.id] : []))
+    ? items.flatMap((item: Pick<UncheckedContract, 'id'>) =>
+        typeof item?.id === 'string' ? [item.id] : [],
+      )
     : [];
 
 const position = record(POSITION_KEYS);
@@ -237,7 +241,7 @@ const formEmitters: Readonly<Record<ContractFormKey, JsonEmitter>> = {
 const contract: JsonEmitter = (value, depth) => {
   const form =
     typeof value === 'object' && value !== null && !Array.isArray(value)
-      ? (value as { form?: unknown }).form
+      ? (value as Pick<UncheckedContract, 'form'>).form
       : undefined;
   const emit =
     typeof form === 'string' && Object.hasOwn(formEmitters, form)
@@ -272,7 +276,7 @@ const EDGES_HERE = '\u0000edges\u0000';
 
 /** The next task of the page: `scheduler.yield` where there is one, a zero timeout elsewhere (WebKit of Tauri). */
 export function yieldToEventLoop(): Promise<void> {
-  const scheduler = (globalThis as { scheduler?: { yield?: () => Promise<void> } }).scheduler;
+  const scheduler = (globalThis as GlobalWithScheduler).scheduler;
 
   if (typeof scheduler?.yield === 'function') {
     return scheduler.yield();
@@ -288,7 +292,7 @@ export function yieldToEventLoop(): Promise<void> {
  */
 export async function serializeContractsSliced(
   doc: ContractsFile,
-  options: { sliceMs?: number; yieldToMain?: () => Promise<void> } = {},
+  options: Pick<EncodeSlicedOptions, 'sliceMs' | 'yieldToMain'> = {},
 ): Promise<string> {
   const { sliceMs = DEFAULT_SLICE_MS, yieldToMain = yieldToEventLoop } = options;
   const edges: unknown = doc.edges;

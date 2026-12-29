@@ -1,8 +1,10 @@
+import type { Position } from './schema/schema';
+
 export interface AddNodeArgs {
   id: string;
   type: string;
   name: string;
-  position: { x: number; y: number };
+  position: Pick<Position, 'x' | 'y'>;
 }
 
 /** Absent key = leave as is. `description: ''` (after trim) removes the description. `props` replaces the whole object. */

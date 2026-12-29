@@ -1,7 +1,10 @@
-import type { ChainItem } from '../../common/types/model/contracts/chain';
+import type { ChainMessages, SortableChainItem } from '../../common/types/model/contracts/chain';
 import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
 import type { QueueMember } from '../../common/types/model/contracts/queue';
-import type { ContractSelection, SchemaGraph } from '../../common/types/model/contracts/selection';
+import type {
+  SchemaGraph,
+  ChainContractSelection,
+} from '../../common/types/model/contracts/selection';
 import { compareCodePoints, isNamed, queueMembers, sameContent } from './queue';
 
 /**
@@ -15,8 +18,8 @@ import { compareCodePoints, isNamed, queueMembers, sameContent } from './queue';
 export function chainMessages(
   schema: SchemaGraph,
   contracts: ContractsFile,
-  chain: Extract<ContractSelection, { kind: 'chain' }>,
-): { items: readonly ChainItem[]; conflicts: number } {
+  chain: ChainContractSelection,
+): ChainMessages {
   const [firstId, secondId] = chain.edges;
   const members = queueMembers(schema, contracts, chain.queueId).filter(
     (m) => (m.copy.edgeId === firstId || m.copy.edgeId === secondId) && isNamed(m.name),
@@ -32,7 +35,7 @@ export function chainMessages(
     }
   }
 
-  const found: { item: ChainItem; name: string; channel: string; publisherOnFirst: boolean }[] = [];
+  const found: SortableChainItem[] = [];
 
   for (const pub of slot.values()) {
     if (pub.copy.role !== 'publishes') {

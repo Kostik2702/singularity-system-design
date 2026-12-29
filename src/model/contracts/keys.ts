@@ -69,7 +69,7 @@ export const CONTRACT_COMMON_KEYS = [
   'responsibility',
 ] as const;
 
-export const CONTRACT_FORM_WRITE_KEYS: { readonly [K in ContractFormKey]: readonly string[] } = {
+export const CONTRACT_FORM_WRITE_KEYS: Readonly<Record<ContractFormKey, readonly string[]>> = {
   http: [
     ...CONTRACT_COMMON_KEYS,
     'method',

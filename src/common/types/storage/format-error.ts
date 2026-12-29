@@ -13,5 +13,15 @@ export interface FormatError {
   reserved?: ModelIssue['reserved'];
 }
 
-export type FormatResult<T> =
-  { ok: true; data: T; warnings: ModelIssue[] } | { ok: false; errors: FormatError[] };
+export type FormatResult<T> = FormatSuccess<T> | FormatFailure;
+
+export interface FormatSuccess<T> {
+  ok: true;
+  data: T;
+  warnings: ModelIssue[];
+}
+
+export interface FormatFailure {
+  ok: false;
+  errors: FormatError[];
+}

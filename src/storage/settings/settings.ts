@@ -7,6 +7,7 @@ import type {
   SettingsLoadNote,
   SettingsWarning,
   SettingsReadState,
+  LoadedSettings,
 } from '../../common/types/storage/settings';
 import { StorageError } from '../errors';
 
@@ -94,10 +95,7 @@ function sameValue(a: unknown, b: unknown): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-function defaults(warnings: SettingsWarning[] = []): {
-  settings: Settings;
-  warnings: SettingsWarning[];
-} {
+function defaults(warnings: SettingsWarning[] = []): LoadedSettings {
   return { settings: { ...DEFAULT_SETTINGS }, warnings };
 }
 
@@ -244,10 +242,7 @@ async function readState(adapter: StorageAdapter, path: string): Promise<Setting
 }
 
 /** Reads settings; never writes. Any problem yields defaults (per key where possible) plus warnings. */
-export async function loadSettings(
-  adapter: StorageAdapter,
-  path: string,
-): Promise<{ settings: Settings; warnings: SettingsWarning[] }> {
+export async function loadSettings(adapter: StorageAdapter, path: string): Promise<LoadedSettings> {
   const state = await readState(adapter, path);
   let { note } = state;
 

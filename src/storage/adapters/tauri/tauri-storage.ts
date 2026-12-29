@@ -12,6 +12,7 @@ import type {
   StorageAdapter,
   StorageEntry,
 } from '../../../common/types/storage/adapter';
+import type { UncheckedCommandError } from '../../../common/types/storage/errors';
 import { compareCodeUnits, joinPath } from '../../adapter';
 import { StorageError } from '../../errors';
 import { SLICED_ABOVE_CHARS, encodeTextSliced, orderedByKey, pathKey } from '../encode-sliced';
@@ -168,7 +169,7 @@ function isNotEmpty(cause: unknown): boolean {
   return (
     typeof cause === 'object' &&
     cause !== null &&
-    (cause as { code?: unknown }).code === 'not_empty'
+    (cause as UncheckedCommandError).code === 'not_empty'
   );
 }
 

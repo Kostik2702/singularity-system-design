@@ -6,11 +6,7 @@ export function emptySchema({
   id,
   name,
   kind,
-}: {
-  id: string;
-  name: string;
-  kind: string;
-}): SchemaFile {
+}: Pick<SchemaFile, 'id' | 'name' | 'kind'>): SchemaFile {
   return {
     formatVersion: SCHEMA_FORMAT_VERSION,
     id,

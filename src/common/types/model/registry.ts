@@ -40,3 +40,10 @@ export interface EdgeTypeDef {
   readonly arrows: 'end' | 'both';
   readonly fields: readonly FieldDef[];
 }
+
+/** What a node type of the registry says about itself where it differs from most: all three are true by default. */
+export interface NodeTypeOptions {
+  semantic?: boolean;
+  takesEdges?: boolean;
+  tech?: boolean;
+}

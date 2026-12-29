@@ -15,6 +15,9 @@ import type {
   ContractsSaveResult,
   SetAsideOptions,
   SetAsideResult,
+  UnrecordedWritePlace,
+  AsideTarget,
+  SchemaStamp,
 } from '../../common/types/storage/contracts';
 import type { SchemaOwner } from '../../common/types/storage/contracts-sweep';
 import type { MovedFileRefusal } from '../../common/types/storage/manifest';
@@ -24,6 +27,7 @@ import type {
   ProjectError,
   ProjectResult,
 } from '../../common/types/storage/project';
+import type { ProjectSchemaEntry } from '../../common/types/model/schema/project-file';
 import { emptyContractsFile, holdsOrphans } from '../../model';
 import { parseContractsFile, serializeContracts, serializeContractsSliced } from '../serialization';
 import {
@@ -70,7 +74,10 @@ const notWritten = (
 });
 
 /** The schema whose file is this path. */
-function ownerOfPath(project: Project, file: string): { id: string; name: string } | undefined {
+function ownerOfPath(
+  project: Project,
+  file: string,
+): Pick<ProjectSchemaEntry, 'id' | 'name'> | undefined {
   const wanted = pathKey(file);
 
   return project.manifest.schemas.find((entry) => pathKey(entry.file) === wanted);
@@ -81,7 +88,7 @@ function twinOfContracts(
   project: Project,
   schemaId: string,
   file: string,
-): { id: string; name: string; file: string } | undefined {
+): Pick<ProjectSchemaEntry, 'id' | 'name' | 'file'> | undefined {
   const wanted = pathKey(file);
 
   return project.manifest.schemas.find(
@@ -212,7 +219,7 @@ async function placeWithDiskEntries(
   schemaId: string,
   inMemory: ContractsPlace,
   besideOwn = false,
-): Promise<ProjectResult<ContractsWritePlace & { unrecorded?: true }>> {
+): Promise<ProjectResult<UnrecordedWritePlace>> {
   const onDisk = await readManifestOnDisk(adapter, project.dir, project.manifest.id);
 
   if (!onDisk.ok) {
@@ -405,11 +412,7 @@ export async function loadContracts(
 const compactStamp = (iso: string): string => iso.replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
 
 /** Where the copies of the contracts file `file` lie (the folder of the file) and the stem of their names. */
-function asideTarget(
-  adapter: StorageAdapter,
-  project: Project,
-  file: string,
-): { dir: string; stem: string } {
+function asideTarget(adapter: StorageAdapter, project: Project, file: string): AsideTarget {
   const segments = file.split('/');
   const name = segments.pop()!;
 
@@ -525,7 +528,7 @@ async function stampSchema(
   options: ClockOptions | undefined,
   onMoved: MovedFileRefusal,
   trail: MoveTrail,
-): Promise<{ stamped: ProjectResult<Project>; written: boolean }> {
+): Promise<SchemaStamp> {
   const now = timestamp(options);
   const schemas = project.manifest.schemas.map((entry) =>
     entry.id === schemaId ? { ...entry, file: place.schemaFile, updatedAt: now } : entry,
@@ -570,7 +573,7 @@ async function stampSchema(
 
 const copyOf = (
   result: ContractsWriteResult<ContractsWriteValue>,
-): AsideMarks & { aside: string | null } => (result.ok ? result.value : result);
+): Pick<ContractsWriteValue, 'aside' | 'dropped' | 'other'> => (result.ok ? result.value : result);
 
 /**
  * A write of C in the write queue of the project, run once more when the file `project.json` names for the schema

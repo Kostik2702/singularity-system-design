@@ -4,6 +4,8 @@ import type {
   ModelErrorCode,
   ParseResult,
   ModelWarningCode,
+  ReservedKeyIssue,
+  PendingKeyWalk,
 } from '../../common/types/model/schema/parse-result';
 import type { ProjectFile } from '../../common/types/model/schema/project-file';
 import type { SchemaFile } from '../../common/types/model/schema/schema';
@@ -29,8 +31,8 @@ export function reservedKeyIssues(input: unknown): ModelIssue<ModelErrorCode>[] 
 }
 
 function reservedKeys(input: unknown) {
-  const found: { issue: ModelIssue<ModelErrorCode>; at: PropertyKey[] }[] = [];
-  const stack: { value: unknown; path: PropertyKey[] }[] = [{ value: input, path: [] }];
+  const found: ReservedKeyIssue[] = [];
+  const stack: PendingKeyWalk[] = [{ value: input, path: [] }];
 
   while (stack.length > 0) {
     const { value, path } = stack.pop()!;

@@ -1,4 +1,4 @@
-import type { SchemaFile } from '../../common/types/model/schema/schema';
+import type { SchemaFile, DroppedNoteEdges } from '../../common/types/model/schema/schema';
 import { getNodeType } from '../registry';
 
 /**
@@ -7,7 +7,7 @@ import { getNodeType } from '../registry';
  * the parser accepts such an edge, but the sheet cannot draw it. The type is read from the registry, so a
  * type the registry does not know is kept (it takes edges). With nothing to remove it returns the same object.
  */
-export function dropNoteEdges(schema: SchemaFile): { schema: SchemaFile; removed: number } {
+export function dropNoteEdges(schema: SchemaFile): DroppedNoteEdges {
   // a Set, not an object: an id like "__proto__" is an ordinary key there
   const closed = new Set(
     schema.nodes.filter((n) => !getNodeType(n.type).takesEdges).map((n) => n.id),

@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import type { HttpContract, HttpResponse } from '../../../common/types/model/contracts/contract';
+import type {
+  HttpContract,
+  HttpResponse,
+  CodedHttpResponse,
+} from '../../../common/types/model/contracts/contract';
 import type {
   ContractFormDef,
   ContractWarning,
@@ -36,13 +40,11 @@ export const byStatus = (responses: readonly HttpResponse[]): HttpResponse[] =>
     return a.status - b.status;
   });
 
-const coded = (c: HttpContract): (HttpResponse & { status: number })[] =>
-  byStatus(c.responses ?? []).filter(
-    (r): r is HttpResponse & { status: number } => r.status !== undefined,
-  );
+const coded = (c: HttpContract): CodedHttpResponse[] =>
+  byStatus(c.responses ?? []).filter((r): r is CodedHttpResponse => r.status !== undefined);
 
 /** The one border of the errors for the list, the detail and the export: a code from 400 on (FR-47). */
-export const isErrorResponse = (r: { status?: number }): boolean =>
+export const isErrorResponse = (r: Pick<HttpResponse, 'status'>): boolean =>
   r.status !== undefined && r.status >= 400;
 
 /** A response with nothing filled in is shown neither in the detail nor in the export. */

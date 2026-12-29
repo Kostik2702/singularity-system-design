@@ -15,5 +15,18 @@ export interface FileOwnerKeys {
  * none (`absent`), the id inside is this one (`own`, or `newer` when the file is of a newer format), it is that of
  * another schema (`foreign`, whether the project knows it or not), or the file does not say (`unknown`).
  */
-export type SchemaOwner =
-  { kind: 'absent' | 'own' | 'newer' | 'unknown' } | { kind: 'foreign'; id: string };
+export type SchemaOwner = PlainSchemaOwner | ForeignSchemaOwner;
+
+export interface PlainSchemaOwner {
+  kind: 'absent' | 'own' | 'newer' | 'unknown';
+}
+
+export interface ForeignSchemaOwner {
+  kind: 'foreign';
+  id: string;
+}
+
+export interface FreeSchemaFile {
+  file: string;
+  own: boolean;
+}

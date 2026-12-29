@@ -1,14 +1,15 @@
 import type { StorageAdapter } from '../../common/types/storage/adapter';
-import type { FormatResult } from '../../common/types/storage/format-error';
+import type { FormatResult, FormatFailure } from '../../common/types/storage/format-error';
 import type {
   ProjectError,
   ProjectResult,
   FileReadResult,
+  ProjectFailure,
 } from '../../common/types/storage/project';
 import { StorageError } from '../errors';
 
 export const ok = <T>(value: T): ProjectResult<T> => ({ ok: true, value });
-export const fail = (error: ProjectError): { ok: false; error: ProjectError } => ({
+export const fail = (error: ProjectError): ProjectFailure => ({
   ok: false,
   error,
 });
@@ -27,10 +28,7 @@ function fromStorage(error: unknown, path: string): ProjectError {
   return { code: 'io', path };
 }
 
-export function fromFormat<T>(
-  result: Extract<FormatResult<T>, { ok: false }>,
-  path: string,
-): ProjectError {
+export function fromFormat(result: FormatFailure, path: string): ProjectError {
   const newer = result.errors.some((error) => error.code === 'newer_version');
 
   return { code: newer ? 'newer_version' : 'corrupt', path, formatErrors: result.errors };

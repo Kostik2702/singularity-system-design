@@ -1,4 +1,7 @@
-import type { ContractPartAddress } from '../../common/types/model/contracts/contract-path';
+import type {
+  ContractPartAddress,
+  ContractPartStep,
+} from '../../common/types/model/contracts/contract-path';
 
 /** The address of every part, by the ids of the list in its order. */
 export function partAddresses(ids: readonly string[]): ContractPartAddress[] {
@@ -16,7 +19,7 @@ export function partAddresses(ids: readonly string[]): ContractPartAddress[] {
 }
 
 /** The step of a path that leads to the part at an address. */
-export const partStep = (address: ContractPartAddress): number | { id: string } =>
+export const partStep = (address: ContractPartAddress): number | ContractPartStep =>
   typeof address === 'number' ? address : { id: address };
 
 /**

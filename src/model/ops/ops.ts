@@ -5,7 +5,12 @@ import type {
   AddEdgeArgs,
   EdgePatch,
 } from '../../common/types/model/operation-args';
-import type { SchemaEdge, SchemaFile, SchemaNode } from '../../common/types/model/schema/schema';
+import type {
+  SchemaEdge,
+  SchemaFile,
+  SchemaNode,
+  Position,
+} from '../../common/types/model/schema/schema';
 import { isReservedId } from '../ids';
 import { edgeLayout, nodePosition } from '../layout';
 import { getNodeType } from '../registry';
@@ -64,7 +69,7 @@ function findEdge(draft: SchemaFile, id: string): SchemaEdge {
 
 /** Sets an optional text field; empty after trim means "no value", so the key is removed. */
 function setOptionalText(
-  target: { description?: string; name?: string },
+  target: Pick<NodePatch, 'description' | 'name'>,
   key: 'description' | 'name',
   value: string,
 ) {
@@ -163,7 +168,7 @@ export function moveNodes(draft: SchemaFile, moves: readonly NodeMove[]): void {
 export function setEdgeWaypoints(
   draft: SchemaFile,
   edgeId: string,
-  waypoints: readonly { x: number; y: number }[],
+  waypoints: readonly Pick<Position, 'x' | 'y'>[],
 ): void {
   findEdge(draft, edgeId);
 

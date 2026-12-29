@@ -1,5 +1,5 @@
 import { current, isDraft, type Draft } from 'immer';
-import type { Contract } from '../../common/types/model/contracts/contract';
+import type { EdgeContractRef } from '../../common/types/model/contracts/contract';
 import type {
   ContractPath,
   ContractPartAddress,
@@ -11,8 +11,20 @@ import type {
   FoundPart,
   PathWalk,
   PartListTarget,
+  PartListTargets,
+  AddContractArgs,
+  SetContractValueArgs,
+  DuplicateContractArgs,
+  MoveContractArgs,
+  ContractPartListArgs,
+  AddContractPartArgs,
+  RemoveContractPartArgs,
+  MoveContractPartArgs,
+  JoinQueueMessageArgs,
+  AttachQueueMessageArgs,
+  ReverseEdgeContractsArgs,
 } from '../../common/types/model/contracts/operations';
-import type { QueueCopy, QueueRole } from '../../common/types/model/contracts/queue';
+import type { QueueCopy } from '../../common/types/model/contracts/queue';
 import type { SchemaGraph } from '../../common/types/model/contracts/selection';
 import type { SchemaEdge } from '../../common/types/model/schema/schema';
 import type { RawRecord } from '../../common/types/shared/raw-record';
@@ -251,11 +263,7 @@ function assertRootPath(path: ContractPath): string {
 }
 
 /** Adds a contract to an edge: at the end, or right after `after` (a contract id). */
-export function addContract(
-  file: ContractsFile,
-  graph: SchemaGraph,
-  a: { edgeId: string; contract: Contract; after?: string },
-): void {
+export function addContract(file: ContractsFile, graph: SchemaGraph, a: AddContractArgs): void {
   const draft = file as ContractsDraft;
 
   assertEdge(graph, a.edgeId);
@@ -293,7 +301,7 @@ export function addContract(
 export function setContractValue(
   file: ContractsFile,
   graph: SchemaGraph,
-  a: { edgeId: string; contractId: string; path: ContractPath; value: unknown },
+  a: SetContractValueArgs,
 ): void {
   const draft = file as ContractsDraft;
 
@@ -370,11 +378,7 @@ export function setContractValue(
 }
 
 /** Removes the contract from the edge; the key of the edge goes with the last one. A message of a queue loses only this copy (FR-73). */
-export function removeContract(
-  file: ContractsFile,
-  graph: SchemaGraph,
-  a: { edgeId: string; contractId: string },
-): void {
+export function removeContract(file: ContractsFile, graph: SchemaGraph, a: EdgeContractRef): void {
   const draft = file as ContractsDraft;
 
   assertEdge(graph, a.edgeId);
@@ -395,13 +399,7 @@ export function removeContract(
 export function duplicateContract(
   file: ContractsFile,
   graph: SchemaGraph,
-  a: {
-    edgeId: string;
-    contractId: string;
-    newId: string;
-    titleSuffix: string;
-    queueNameSuffix: string;
-  },
+  a: DuplicateContractArgs,
 ): void {
   const draft = file as ContractsDraft;
   const edge = assertEdge(graph, a.edgeId);
@@ -441,11 +439,7 @@ export function duplicateContract(
 }
 
 /** Moves the contract to the index `to` of the list of its edge (FR-128). */
-export function moveContract(
-  file: ContractsFile,
-  graph: SchemaGraph,
-  a: { edgeId: string; contractId: string; to: number },
-): void {
+export function moveContract(file: ContractsFile, graph: SchemaGraph, a: MoveContractArgs): void {
   const draft = file as ContractsDraft;
 
   assertEdge(graph, a.edgeId);
@@ -480,8 +474,8 @@ function listTarget(r: FoundPart, path: ContractPath): PartListTarget {
 function partRoots(
   draft: ContractsDraft,
   graph: SchemaGraph,
-  a: { edgeId: string; contractId: string; path: ContractPath },
-): { own: PartListTarget; targets: PartListTarget[] } {
+  a: ContractPartListArgs,
+): PartListTargets {
   assertEdge(graph, a.edgeId);
   const top = assertRootPath(a.path);
   const roots = affectedRoots(draft, graph, a.edgeId, a.contractId, top);
@@ -525,7 +519,7 @@ function listAt(t: PartListTarget, at: number): unknown[] {
 export function addContractPart(
   file: ContractsFile,
   graph: SchemaGraph,
-  a: { edgeId: string; contractId: string; path: ContractPath; part: { id: string } },
+  a: AddContractPartArgs,
 ): void {
   const draft = file as ContractsDraft;
   const { targets } = partRoots(draft, graph, a);
@@ -563,7 +557,7 @@ export function addContractPart(
 export function removeContractPart(
   file: ContractsFile,
   graph: SchemaGraph,
-  a: { edgeId: string; contractId: string; path: ContractPath; partId: ContractPartAddress },
+  a: RemoveContractPartArgs,
 ): void {
   const draft = file as ContractsDraft;
   const { own, targets } = partRoots(draft, graph, a);
@@ -585,13 +579,7 @@ export function removeContractPart(
 export function moveContractPart(
   file: ContractsFile,
   graph: SchemaGraph,
-  a: {
-    edgeId: string;
-    contractId: string;
-    path: ContractPath;
-    partId: ContractPartAddress;
-    to: number;
-  },
+  a: MoveContractPartArgs,
 ): void {
   const draft = file as ContractsDraft;
   const { own, targets } = partRoots(draft, graph, a);
@@ -647,7 +635,7 @@ const hasNoContent = (raw: RawRecord): boolean => Object.values(sharedContent(ra
 export function joinQueueMessage(
   file: ContractsFile,
   graph: SchemaGraph,
-  a: { edgeId: string; contractId: string; path?: ContractPath; value?: unknown },
+  a: JoinQueueMessageArgs,
 ): void {
   const draft = file as ContractsDraft;
 
@@ -699,12 +687,7 @@ export function joinQueueMessage(
 export function attachQueueMessage(
   file: ContractsFile,
   graph: SchemaGraph,
-  a: {
-    edgeId: string;
-    newId: string;
-    source: { edgeId: string; contractId: string };
-    role: QueueRole;
-  },
+  a: AttachQueueMessageArgs,
 ): void {
   const draft = file as ContractsDraft;
   const edge = assertEdge(graph, a.edgeId);
@@ -814,7 +797,7 @@ function flipResponsibility(raw: RawRecord): void {
 export function reverseEdgeContracts(
   file: ContractsFile,
   graph: SchemaGraph,
-  a: { edgeId: string },
+  a: ReverseEdgeContractsArgs,
 ): void {
   const draft = file as ContractsDraft;
 

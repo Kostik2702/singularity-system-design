@@ -1,15 +1,17 @@
 import type { SchemaFile } from '../../common/types/model/schema/schema';
-import type { StorageAdapter } from '../../common/types/storage/adapter';
+import type { StorageAdapter, StorageEntry } from '../../common/types/storage/adapter';
 import type { MovedFileRefusal } from '../../common/types/storage/manifest';
 import type {
   ClockOptions,
-  KeptFile,
   Project,
   ProjectError,
   ProjectListing,
   ProjectOpenResult,
   ProjectResult,
   FileReadResult,
+  CreatedSchema,
+  DeleteSchemaOptions,
+  SaveSchemaOptions,
 } from '../../common/types/storage/project';
 import { ID_PREFIX, PROJECT_FORMAT_VERSION, emptySchema, newId } from '../../model';
 import { parseSchemaFile, serializeSchema } from '../serialization';
@@ -366,7 +368,7 @@ export function createSchema(
   project: Project,
   name: string,
   options?: ClockOptions,
-): Promise<ProjectResult<{ project: Project; schema: SchemaFile }>> {
+): Promise<ProjectResult<CreatedSchema>> {
   return enqueueWrite(adapter, project.dir, async () => {
     const title = cleanName(name);
 
@@ -407,7 +409,10 @@ export function createSchema(
     // a new schema takes no name whose contracts file is held by another schema or lies on disk (3.2.2), and none
     // that an entry of another window holds, whether its file is there or not
     const base = slugify(title, 'schema');
-    const freeFile = (names: readonly { name: string }[], disk: Project['manifest'] | null) => {
+    const freeFile = (
+      names: readonly Pick<StorageEntry, 'name'>[],
+      disk: Project['manifest'] | null,
+    ) => {
       const schemas = [...project.manifest.schemas, ...(disk?.schemas ?? [])];
 
       return `${SCHEMAS_DIR}/${freeSchemaStem(base, names, schemas)}${SCHEMA_EXTENSION}`;
@@ -651,7 +656,7 @@ export function deleteSchema(
   adapter: StorageAdapter,
   project: Project,
   schemaId: string,
-  options?: ClockOptions & { onKept?: (kept: KeptFile) => void },
+  options?: DeleteSchemaOptions,
 ): Promise<ProjectResult<Project>> {
   return enqueueWrite(adapter, project.dir, async () => {
     const located = locate(adapter, project, schemaId);
@@ -747,14 +752,7 @@ export async function saveSchema(
   adapter: StorageAdapter,
   project: Project,
   schema: SchemaFile,
-  /**
-   * `onlyGone` (SSD-835, G-44, G-53): the save of an unedited schema that the window holds as removed; only what the disk
-   * lacks is written. Its own file and its entry are there: nothing, and the value is the `project` given. Its own file
-   * without an entry: the entry alone, the schema is in `restored`, and a refusal carries no `schemaWritten`. Both
-   * answers, passed or failed, carry `sheetKept`: the file stays as it lay. A file that does not say whose it is is not
-   * its own (G-57): saved as without `onlyGone`.
-   */
-  options?: ClockOptions & { onlyGone?: boolean },
+  options?: SaveSchemaOptions,
 ): Promise<ProjectResult<Project>> {
   // Whether this save wrote a file of the schema, in the first run or in the repeat: said with every later failure.
   let wrote = false;

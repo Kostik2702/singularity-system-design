@@ -4,6 +4,9 @@ import type {
   StorageLogEntry,
   MemoryStorageOptions,
   SnapshotNode,
+  InjectedWriteFailure,
+  RefusedSnapshot,
+  RawSnapshot,
 } from '../../../common/types/storage/memory-storage';
 import { compareCodeUnits, joinPath } from '../../adapter';
 import { StorageError } from '../../errors';
@@ -42,7 +45,7 @@ export class MemoryStorage implements StorageAdapter {
   // Keyed by normalised path ('/a/b'); the root '/' is an implicit directory.
   private readonly nodes = new Map<string, StoredNode>();
   /** Pending injected write failure: any write, or only a path ending with `pathSuffix`. */
-  private failNext: { pathSuffix: string | undefined } | undefined;
+  private failNext: InjectedWriteFailure | undefined;
   /** `undefined` while the log is off: nothing is recorded and no memory grows. */
   private log: StorageLogEntry[] | undefined;
   private delayMs: number;
@@ -57,7 +60,7 @@ export class MemoryStorage implements StorageAdapter {
    * The estimate at which `setItem` last threw. While the estimate stays at or above it the store would refuse
    * again, so the state is not encoded at all (an encode of a multi-megabyte state is tens of ms per write).
    */
-  private refusedAtChars: { chars: number; cause: unknown } | undefined;
+  private refusedAtChars: RefusedSnapshot | undefined;
 
   constructor(options: MemoryStorageOptions = {}) {
     this.delayMs = options.delayMs ?? 0;
@@ -335,7 +338,7 @@ export class MemoryStorage implements StorageAdapter {
         return;
       }
 
-      const { version, nodes } = parsed as { version?: unknown; nodes?: unknown };
+      const { version, nodes } = parsed as RawSnapshot;
 
       if (version !== SNAPSHOT_VERSION || !Array.isArray(nodes)) {
         return;

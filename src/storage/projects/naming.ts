@@ -1,3 +1,5 @@
+import type { StorageEntry } from '../../common/types/storage/adapter';
+
 const MAX_LENGTH = 60;
 
 // Russian and Ukrainian. "г" is "g" and "и" is "i" for both languages: the letter alone does not tell them apart.
@@ -93,5 +95,5 @@ export function cleanName(name: string): string | null {
   return trimmed === '' ? null : trimmed;
 }
 
-export const lowerNames = (entries: readonly { name: string }[]): Set<string> =>
+export const lowerNames = (entries: readonly Pick<StorageEntry, 'name'>[]): Set<string> =>
   new Set(entries.map((entry) => entry.name.toLowerCase()));

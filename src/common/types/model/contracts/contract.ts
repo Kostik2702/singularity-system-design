@@ -19,12 +19,30 @@ export interface ContractErrorEntry {
   description?: string;
 }
 
+/** A row of an error list of any form: gRPC names its code `status`, the other forms `code`. */
+export interface ContractErrorRow {
+  code?: string;
+  status?: string;
+  description?: string;
+}
+
 export interface ContractCommon {
   id: string;
   form: string;
   title?: string;
   description?: string;
-  responsibility?: { from?: string; to?: string };
+  responsibility?: ContractResponsibility;
+}
+
+export interface ContractResponsibility {
+  from?: string;
+  to?: string;
+}
+
+/** One contract of one edge. */
+export interface EdgeContractRef {
+  edgeId: string;
+  contractId: string;
 }
 
 export interface HttpResponse {
@@ -34,6 +52,11 @@ export interface HttpResponse {
   headers?: ContractField[];
   body?: ContractField[];
   example?: string;
+}
+
+/** A response that has its code. */
+export interface CodedHttpResponse extends HttpResponse {
+  status: number;
 }
 
 export interface GrpcPart {
@@ -73,15 +96,26 @@ export interface GrpcContract extends ContractCommon {
   metadata?: ContractField[];
   request?: GrpcPart;
   response?: GrpcPart;
-  errors?: { id: string; status: string; description?: string }[];
+  errors?: GrpcErrorEntry[];
+}
+
+export interface GrpcErrorEntry {
+  id: string;
+  status: string;
+  description?: string;
 }
 
 export interface WebSocketContract extends ContractCommon {
   form: 'websocket';
   path?: string;
   message: WsMessage;
-  replies?: (WsMessage & { id: string; when?: string })[];
+  replies?: WsReply[];
   errors?: ContractErrorEntry[];
+}
+
+export interface WsReply extends WsMessage {
+  id: string;
+  when?: string;
 }
 
 export interface AsyncContract extends ContractCommon {

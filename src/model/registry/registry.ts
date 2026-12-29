@@ -6,6 +6,7 @@ import type {
   NodeIconName,
   NodeTypeDef,
   NodeTypeKey,
+  NodeTypeOptions,
 } from '../../common/types/model/registry';
 import { EDGE_TYPE_KEYS, NODE_TYPE_KEYS } from './types';
 
@@ -19,7 +20,7 @@ const node = (
   key: NodeTypeKey,
   label: string,
   colorToken: ColorTokenName,
-  opts: { semantic?: boolean; takesEdges?: boolean; tech?: boolean } = {},
+  opts: NodeTypeOptions = {},
 ): NodeTypeDef =>
   Object.freeze({
     key,

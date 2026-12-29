@@ -17,35 +17,7 @@ export interface ManifestChange {
    * come from the disk. An entry that is new or gone from the disk is written as `manifest` has it, unless `moved`
    * says otherwise.
    */
-  own?: {
-    id: string;
-    sets?: readonly ('name' | 'updatedAt')[];
-    /**
-     * The operation writes the schema file alone, one that exists: its path is taken only when another entry holds
-     * that very path, whoever holds its contracts path (G-54).
-     */
-    fileAlone?: true;
-  } & (
-    | { moved?: undefined; seen?: undefined }
-    | {
-        /**
-         * The `project.json` just read names another `file` for this entry than the copy does; or it has lost the
-         * entry that `seen` says it had, its path is not given to another (that is `onTaken`) and its file is gone or
-         * another's. Nothing is written.
-         */
-        moved: (wrote: string, named?: string) => ReturnType<MovedFileRefusal>;
-        /**
-         * The first read of `project.json` in this run of the operation had the entry: only then is the file of an
-         * entry lost since looked at (G-57).
-         */
-        seen: boolean;
-        /**
-         * Asked only when the entry is about to come back, whatever `seen` says: whether what the operation wrote
-         * beside the schema still lies there (FR-21). No is `moved`, and nothing is written.
-         */
-        stillThere?: () => Promise<boolean>;
-      }
-  );
+  own?: ManifestOwnEntry;
   /**
    * Told the `file` of the deleted entry as `project.json` has it, `null` when it has no such entry, before the write.
    * Not called without `project.json`.
@@ -56,4 +28,56 @@ export interface ManifestChange {
    * entry, or the refusal of the write (FR-16).
    */
   onTaken?: (disk: ProjectFile) => Promise<ProjectResult<string>>;
+}
+
+/** `ManifestChange.own`: a `moved` comes with `seen`, or neither is there. */
+export type ManifestOwnEntry = ManifestOwnEntryFields &
+  (ManifestOwnEntryUnwatched | ManifestOwnEntryWatched);
+
+export interface ManifestOwnEntryFields {
+  id: string;
+  sets?: readonly ('name' | 'updatedAt')[];
+  /**
+   * The operation writes the schema file alone, one that exists: its path is taken only when another entry holds
+   * that very path, whoever holds its contracts path (G-54).
+   */
+  fileAlone?: true;
+}
+
+export interface ManifestOwnEntryUnwatched {
+  moved?: undefined;
+  seen?: undefined;
+}
+
+export interface ManifestOwnEntryWatched {
+  /**
+   * The `project.json` just read names another `file` for this entry than the copy does; or it has lost the
+   * entry that `seen` says it had, its path is not given to another (that is `onTaken`) and its file is gone or
+   * another's. Nothing is written.
+   */
+  moved: (wrote: string, named?: string) => ReturnType<MovedFileRefusal>;
+  /**
+   * The first read of `project.json` in this run of the operation had the entry: only then is the file of an
+   * entry lost since looked at (G-57).
+   */
+  seen: boolean;
+  /**
+   * Asked only when the entry is about to come back, whatever `seen` says: whether what the operation wrote
+   * beside the schema still lies there (FR-21). No is `moved`, and nothing is written.
+   */
+  stillThere?: () => Promise<boolean>;
+}
+
+/** What `project.json` is to be and to stay after the merge of a copy with the file on disk. */
+export interface ManifestMerge {
+  written: ProjectFile;
+  kept: ProjectFile;
+  restored: string[];
+  gone: string[];
+}
+
+/** The result of an operation on the project and, when it was run once more, of the first run. */
+export interface RepeatedRun<R> {
+  result: R;
+  first?: R;
 }

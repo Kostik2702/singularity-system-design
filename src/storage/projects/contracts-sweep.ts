@@ -1,6 +1,11 @@
-import type { StorageAdapter } from '../../common/types/storage/adapter';
-import type { FileOwnerKeys, SchemaOwner } from '../../common/types/storage/contracts-sweep';
+import type { StorageAdapter, StorageEntry } from '../../common/types/storage/adapter';
+import type {
+  FileOwnerKeys,
+  SchemaOwner,
+  FreeSchemaFile,
+} from '../../common/types/storage/contracts-sweep';
 import type { Project, ProjectResult } from '../../common/types/storage/project';
+import type { ProjectSchemaEntry } from '../../common/types/model/schema/project-file';
 import { SCHEMA_FORMAT_VERSION } from '../../model';
 import { slugify, uniqueName } from './naming';
 import { attempt, fail, ok } from './result';
@@ -81,7 +86,9 @@ export const pathKey = (path: string): string => foldOnce(foldOnce(path));
  * contracts file of one of them (a schema file without `.json` and a file `X.json` share `X.contracts.json`).
  * Used by the deletion of a schema, the naming of a file and the write of `project.json`.
  */
-export function heldBySchema(schemas: readonly { file: string }[]): (path: string) => boolean {
+export function heldBySchema(
+  schemas: readonly Pick<ProjectSchemaEntry, 'file'>[],
+): (path: string) => boolean {
   const held = new Set<string>();
 
   for (const entry of schemas) {
@@ -98,7 +105,7 @@ export function heldBySchema(schemas: readonly { file: string }[]): (path: strin
  */
 function* stemsNotHeld(
   base: string,
-  schemas: readonly { file: string }[],
+  schemas: readonly Pick<ProjectSchemaEntry, 'file'>[],
   taken: readonly string[] = [],
 ): Generator<string, never> {
   const held = heldBySchema(schemas);
@@ -125,8 +132,8 @@ function* stemsNotHeld(
  */
 export function freeSchemaStem(
   base: string,
-  onDisk: readonly { name: string }[],
-  schemas: readonly { file: string }[],
+  onDisk: readonly Pick<StorageEntry, 'name'>[],
+  schemas: readonly Pick<ProjectSchemaEntry, 'file'>[],
 ): string {
   const taken = new Set(onDisk.map((entry) => pathKey(entry.name)));
   const stems = stemsNotHeld(base, schemas);
@@ -154,7 +161,7 @@ export function freeSchemaStem(
 function sameFileAsLive(
   adapter: StorageAdapter,
   dir: string,
-  schemas: readonly { file: string }[],
+  schemas: readonly Pick<ProjectSchemaEntry, 'file'>[],
 ): (path: string) => Promise<boolean> {
   const fileId = adapter.fileId?.bind(adapter);
 
@@ -245,7 +252,7 @@ const namesOwner = (key: string): boolean => key !== '' && !key.includes('\uFFFD
 export function otherFileIn(
   bytes: Uint8Array,
   schemaId: string,
-): { id: string; name: string } | null {
+): Pick<ProjectSchemaEntry, 'id' | 'name'> | null {
   const { id, schemaId: contractsOf, name } = keysOf(bytes);
 
   if (namesOwner(id)) {
@@ -345,7 +352,7 @@ export async function ownerOfCandidate(
 const stemOf = (file: string): string => (file.split('/').pop() ?? '').replace(/\.json$/i, '');
 
 /** How a message names the schema of `entry` (G-18): a blank name gives way to the stem of its file. */
-export const ownerTitle = ({ name, file }: { name: string; file: string }): string =>
+export const ownerTitle = ({ name, file }: Pick<ProjectSchemaEntry, 'name' | 'file'>): string =>
   name.trim() || stemOf(file);
 
 /**
@@ -362,7 +369,7 @@ export function nameToRestore(own: string, at: string): string {
 const ownPart = (id: string): string => slugify(id, 'schema').slice(0, 50).replace(/-$/, '');
 
 /** Whether `file` is named by the id of its schema (`fileByOwnId`): the name alone says nothing about what lies there. */
-export const namedByOwnId = ({ id, file }: { id: string; file: string }): boolean =>
+export const namedByOwnId = ({ id, file }: Pick<ProjectSchemaEntry, 'id' | 'file'>): boolean =>
   new RegExp(`-${ownPart(id)}(-\\d+)?$`, 'i').test(stemOf(file));
 
 /**
@@ -372,8 +379,8 @@ export const namedByOwnId = ({ id, file }: { id: string; file: string }): boolea
  * what gives way to keep the whole within 60 characters; its leading hyphens go, and an empty one is `schema`.
  */
 export function fileByOwnId(
-  { id, file }: { id: string; file: string },
-  schemas: readonly { file: string }[],
+  { id, file }: Pick<ProjectSchemaEntry, 'id' | 'file'>,
+  schemas: readonly Pick<ProjectSchemaEntry, 'file'>[],
 ): string {
   const own = ownPart(id);
   const base = stemOf(file).replace(/^-+/, '') || 'schema';
@@ -399,7 +406,7 @@ export async function nextFreeFile(
   adapter: StorageAdapter,
   dir: string,
   previous: string,
-  schemas: readonly { file: string }[],
+  schemas: readonly Pick<ProjectSchemaEntry, 'file'>[],
   schemaId: string,
 ): Promise<ProjectResult<string>> {
   const schemasDir = adapter.join(dir, SCHEMAS_DIR);
@@ -471,9 +478,9 @@ export async function freeFileFor(
   adapter: StorageAdapter,
   dir: string,
   previous: string,
-  schemas: readonly { file: string }[],
+  schemas: readonly Pick<ProjectSchemaEntry, 'file'>[],
   schemaId: string,
-): Promise<ProjectResult<{ file: string; own: boolean }>> {
+): Promise<ProjectResult<FreeSchemaFile>> {
   const owner = await ownerOfCandidate(adapter, dir, previous, schemaId);
 
   if (!owner.ok) {

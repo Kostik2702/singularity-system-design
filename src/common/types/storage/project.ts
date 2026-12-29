@@ -1,4 +1,5 @@
 import type { ProjectFile } from '../model/schema/project-file';
+import type { SchemaFile } from '../model/schema/schema';
 import type { StorageErrorCode } from './errors';
 import type { FormatError } from './format-error';
 
@@ -85,7 +86,7 @@ export interface ProjectError {
    * For `corrupt` of a schema file that holds something else than this schema (SSD-790). `name`: the schema it is,
    * empty when there is none to name; `listed`: the project has that schema.
    */
-  holds?: { name: string; listed: boolean };
+  holds?: MisplacedSchema;
   /** For `io`: the code of the underlying `StorageError`. */
   storageCode?: StorageErrorCode;
   /**
@@ -103,6 +104,12 @@ export interface ProjectError {
   clash?: 'contracts';
   /** For `contracts_path_conflict` with `clash: 'contracts'`: the schema file of that entry, as `project.json` writes it. */
   ownerFile?: string;
+}
+
+/** The schema that lies in a file in place of the one asked for. */
+export interface MisplacedSchema {
+  name: string;
+  listed: boolean;
 }
 
 /** What a write that passed tells beside its value: it speaks of this one call, so it is no part of `Project`. */
@@ -127,14 +134,27 @@ export interface WriteSigns {
   gone?: readonly string[];
 }
 
-export type ProjectResult<T> =
-  ({ ok: true; value: T } & WriteSigns) | { ok: false; error: ProjectError };
+export type ProjectResult<T> = ProjectSuccess<T> | ProjectFailure;
+
+export interface ProjectSuccess<T> extends WriteSigns {
+  ok: true;
+  value: T;
+}
+
+export interface ProjectFailure {
+  ok: false;
+  error: ProjectError;
+}
 
 /**
  * A file as it was read; `orphanLayout`: how many entries of `layout` without a node or an edge were left out of the
  * schema, absent when none (SSD-186).
  */
-export type FileReadResult<T> = ProjectResult<T> & { orphanLayout?: number };
+export type FileReadResult<T> = ProjectResult<T> & OrphanLayoutNote;
+
+export interface OrphanLayoutNote {
+  orphanLayout?: number;
+}
 
 /** A file of a deleted schema that was left because another schema of the project lies in it (SSD-790). */
 export interface KeptFile {
@@ -158,10 +178,19 @@ export interface SharedSchemaFile {
 }
 
 /** A project as it was read; `shared`: absent when no entry was left out. */
-export type ProjectOpenResult = ProjectResult<Project> & { shared?: readonly SharedSchemaFile[] };
+export type ProjectOpenResult = ProjectResult<Project> & SharedFilesNote;
+
+export interface SharedFilesNote {
+  shared?: readonly SharedSchemaFile[];
+}
 
 /** One folder of the projects root: a project, or the reason it could not be read. */
-export type ProjectListing = Project | { dir: string; error: ProjectError };
+export type ProjectListing = Project | UnreadableProject;
+
+export interface UnreadableProject {
+  dir: string;
+  error: ProjectError;
+}
 
 /** A project on disk: its folder and the parsed `project.json`. Operations return a new value, never mutate it. */
 export interface Project {
@@ -173,4 +202,24 @@ export interface Project {
 /** Time source for `updatedAt` / `createdAt`; tests pass a fixed one. */
 export interface ClockOptions {
   now?: () => Date;
+}
+
+export interface CreatedSchema {
+  project: Project;
+  schema: SchemaFile;
+}
+
+export interface DeleteSchemaOptions extends ClockOptions {
+  onKept?: (kept: KeptFile) => void;
+}
+
+export interface SaveSchemaOptions extends ClockOptions {
+  /**
+   * `onlyGone` (SSD-835, G-44, G-53): the save of an unedited schema that the window holds as removed; only what the disk
+   * lacks is written. Its own file and its entry are there: nothing, and the value is the `project` given. Its own file
+   * without an entry: the entry alone, the schema is in `restored`, and a refusal carries no `schemaWritten`. Both
+   * answers, passed or failed, carry `sheetKept`: the file stays as it lay. A file that does not say whose it is is not
+   * its own (G-57): saved as without `onlyGone`.
+   */
+  onlyGone?: boolean;
 }

@@ -1,8 +1,9 @@
 import type {
   ContractEntry,
   SchemaGraph,
-  ChainRefusal,
   ContractSelection,
+  ChainCheck,
+  SelectedElements,
 } from '../../common/types/model/contracts/selection';
 import type { SchemaEdge } from '../../common/types/model/schema/schema';
 import { contractCount } from './file';
@@ -17,11 +18,7 @@ const isQueueNode = (graph: SchemaGraph, id: string): boolean =>
  * a fixed order; `selfLoop` goes right after `notAsync`: a loop edge always trips an earlier reason as well
  * (it shares its node with the other edge), so at the end of the list it could never be named.
  */
-function chainOf(
-  graph: SchemaGraph,
-  first: SchemaEdge,
-  second: SchemaEdge,
-): { queueId: string } | { refusal: ChainRefusal } {
+function chainOf(graph: SchemaGraph, first: SchemaEdge, second: SchemaEdge): ChainCheck {
   if (first.type !== 'async' || second.type !== 'async') {
     return { refusal: 'notAsync' };
   }
@@ -62,10 +59,7 @@ function chainOf(
  * Whether the selection opens the contracts view (FR-03, FR-04, FR-75, FR-76). The contracts document is not
  * needed: the number comes from the index (FR-01, FR-124). An edge id the schema does not hold is no selection.
  */
-export function contractEntry(
-  schema: SchemaGraph,
-  selection: { nodes: readonly string[]; edges: readonly string[] },
-): ContractEntry {
+export function contractEntry(schema: SchemaGraph, selection: SelectedElements): ContractEntry {
   const edgeIds = [...new Set(selection.edges)];
 
   if (edgeIds.length === 0) {

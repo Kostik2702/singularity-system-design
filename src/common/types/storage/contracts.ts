@@ -1,5 +1,12 @@
 import type { ContractsFile } from '../model/contracts/contracts-file';
-import type { WriteSigns, ProjectError, ClockOptions, Project } from './project';
+import type {
+  ProjectError,
+  ClockOptions,
+  Project,
+  ProjectSuccess,
+  KeptFile,
+  ProjectResult,
+} from './project';
 
 /**
  * What lay on disk when the contracts were loaded (or after "Start over"); decides whether the first write needs a
@@ -12,10 +19,19 @@ import type { WriteSigns, ProjectError, ClockOptions, Project } from './project'
  * of this schema is not written whatever it says.
  */
 export type ContractsBase =
-  | { kind: 'ours'; file?: string }
-  | { kind: 'absent' }
-  | { kind: 'leftover'; ownerId: string }
-  | { kind: 'unsure'; untouched?: true; keep?: true; seen?: ContractsSeen };
+  OwnContractsBase | AbsentContracts | LeftoverContracts | UnsureContractsBase;
+
+export interface OwnContractsBase {
+  kind: 'ours';
+  file?: string;
+}
+
+export interface UnsureContractsBase {
+  kind: 'unsure';
+  untouched?: true;
+  keep?: true;
+  seen?: ContractsSeen;
+}
 
 /**
  * A text of the file of this schema that the window read or wrote, and whether it holds contracts of edges the session
@@ -27,22 +43,41 @@ export interface ContractsSeen {
 }
 
 export type ContractsLoad =
-  /** `text`: that of the file, given only when `loadContracts` is asked for it. */
-  | { kind: 'ours'; doc: ContractsFile; text?: string }
-  | { kind: 'absent' }
-  /**
-   * The file of a schema that is not in the project: read as absent. The first write replaces it after a copy
-   * (`saveContracts`).
-   */
-  | { kind: 'leftover'; ownerId: string }
-  /** The file of another live schema of the project: not touched. */
-  | { kind: 'foreign'; ownerId: string };
+  OwnContractsLoad | AbsentContracts | LeftoverContracts | ForeignContractsLoad;
+
+/** `text`: that of the file, given only when `loadContracts` is asked for it. */
+export interface OwnContractsLoad {
+  kind: 'ours';
+  doc: ContractsFile;
+  text?: string;
+}
+
+export interface AbsentContracts {
+  kind: 'absent';
+}
+
+/**
+ * The file of a schema that is not in the project: read as absent. The first write replaces it after a copy
+ * (`saveContracts`).
+ */
+export interface LeftoverContracts {
+  kind: 'leftover';
+  ownerId: string;
+}
+
+/** The file of another live schema of the project: not touched. */
+export interface ForeignContractsLoad {
+  kind: 'foreign';
+  ownerId: string;
+}
 
 /**
  * Whose a copied file is when it is not this schema's (SSD-968): `owner`, a schema of the project, gets it back under
  * the name `file`; `unknown`: there is nobody to name.
  */
-export type ForeignFileOwner = { owner: string; file: string } | 'unknown';
+export type ForeignFileOwner = NamedFileOwner | 'unknown';
+
+export type NamedFileOwner = Pick<KeptFile, 'owner' | 'file'>;
 
 /** What is said of a copy besides its path: both are of the very bytes that were copied. */
 export interface AsideMarks {
@@ -50,7 +85,7 @@ export interface AsideMarks {
   other?: ForeignFileOwner;
 }
 
-export type ContractsWriteResult<T> = ({ ok: true; value: T } & WriteSigns) | ContractsWriteFailure;
+export type ContractsWriteResult<T> = ProjectSuccess<T> | ContractsWriteFailure;
 
 /**
  * A write of the contracts that did not finish. `written`: the contracts file itself already lies on disk and only
@@ -89,11 +124,18 @@ export interface SetAsideOptions extends ContractsWriteOptions {
   file?: string;
 }
 
-export type ContractsWriteValue = AsideMarks & { project: Project; aside: string | null };
+export interface ContractsWriteValue extends AsideMarks {
+  project: Project;
+  aside: string | null;
+}
 
 export type ContractsSaveResult = ContractsWriteResult<ContractsWriteValue>;
 
-export type SetAsideResult = ContractsWriteResult<ContractsWriteValue & { doc: ContractsFile }>;
+export type SetAsideResult = ContractsWriteResult<SetAsideValue>;
+
+export interface SetAsideValue extends ContractsWriteValue {
+  doc: ContractsFile;
+}
 
 export interface ContractsPlace {
   /** Path of the contracts file relative to the project folder, '/' separated. */
@@ -111,6 +153,22 @@ export interface ContractsWritePlace extends ContractsPlace {
   seen: boolean;
 }
 
+/** `unrecorded`: `project.json` has no entry of the schema. */
+export interface UnrecordedWritePlace extends ContractsWritePlace {
+  unrecorded?: true;
+}
+
+/** The folder a copy of a contracts file goes to and the stem of its name. */
+export interface AsideTarget {
+  dir: string;
+  stem: string;
+}
+
+export interface SchemaStamp {
+  stamped: ProjectResult<Project>;
+  written: boolean;
+}
+
 /** What lay on disk: the bytes (what a copy is made of) and the text the adapters would give for them. */
 export interface DiskFile {
   bytes: Uint8Array;
@@ -119,5 +177,10 @@ export interface DiskFile {
 
 /** The last move noticed by one operation: the schema file named then (else the one written beside) and the text. */
 export interface MoveTrail {
-  move?: { file: string; text: string };
+  move?: NoticedMove;
+}
+
+export interface NoticedMove {
+  file: string;
+  text: string;
 }

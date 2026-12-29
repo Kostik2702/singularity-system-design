@@ -5,6 +5,8 @@ import type {
   ManifestRead,
   ManifestChange,
   MovedFileRefusal,
+  ManifestMerge,
+  RepeatedRun,
 } from '../../common/types/storage/manifest';
 import type {
   ClockOptions,
@@ -261,9 +263,7 @@ async function merge(
   disk: ProjectFile,
   removedId: string | undefined,
   { own, onTaken }: ManifestChange,
-): Promise<
-  ProjectResult<{ written: ProjectFile; kept: ProjectFile; restored: string[]; gone: string[] }>
-> {
+): Promise<ProjectResult<ManifestMerge>> {
   const others = disk.schemas.filter((entry) => entry.id !== removedId);
   const copy = manifest.schemas.find((entry) => entry.id === own?.id);
   const theirs = others.find((entry) => entry.id === own?.id);
@@ -309,7 +309,7 @@ async function merge(
   const kept = [...fromDisk];
   const gone: string[] = [];
   // every name in use: a free name for an entry that stays in memory is none of these
-  const named: { file: string }[] = [...disk.schemas, ...manifest.schemas];
+  const named: Pick<ProjectSchemaEntry, 'file'>[] = [...disk.schemas, ...manifest.schemas];
 
   if (mine !== undefined) {
     named.push(mine);
@@ -485,8 +485,8 @@ export async function repeatIfMoved<R>(
   schemaId: string,
   run: (moved: MovedFileRefusal) => Promise<R>,
   done: (result: R) => Project | null,
-): Promise<{ result: R; first?: R }> {
-  const left: { file?: string } = {};
+): Promise<RepeatedRun<R>> {
+  const left: Partial<Pick<ProjectSchemaEntry, 'file'>> = {};
   const refuse = () => fail({ code: 'io', path: manifestPath(adapter, dir) });
   const first = await run((wrote) => {
     left.file = wrote;

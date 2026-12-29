@@ -48,12 +48,17 @@ export type ScalarSettingsKey = Exclude<ValueSettingsKey, 'exportFolders'>;
  */
 export interface SettingsLoadNote {
   /** Known key -> value found in the file (`raw`) and the stand-in used in memory (`subst`). */
-  held: Record<string, { raw: unknown; subst: unknown }>;
+  held: Record<string, HeldSettingsValue>;
   /** `exportFolders` entries that were not strings; they stay in the file until the user sets that folder. */
   badFolders: Record<string, unknown>;
   /** The file could not be read at load; the next save looks at it again. */
   failed: boolean;
   owned: Set<string>;
+}
+
+export interface HeldSettingsValue {
+  raw: unknown;
+  subst: unknown;
 }
 
 export interface SettingsReadState {
@@ -63,3 +68,5 @@ export interface SettingsReadState {
   status: 'ok' | 'missing' | 'unreadable' | 'broken';
   note?: SettingsLoadNote;
 }
+
+export type LoadedSettings = Pick<SettingsReadState, 'settings' | 'warnings'>;

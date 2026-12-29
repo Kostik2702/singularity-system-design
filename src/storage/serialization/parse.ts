@@ -6,9 +6,13 @@ import type {
 } from '../../common/types/model/schema/parse-result';
 import type { ProjectFile } from '../../common/types/model/schema/project-file';
 import type { SchemaFile } from '../../common/types/model/schema/schema';
-import type { FormatError, FormatResult } from '../../common/types/storage/format-error';
+import type {
+  FormatError,
+  FormatResult,
+  FormatFailure,
+} from '../../common/types/storage/format-error';
 import type { MigrationTable, RawFile } from '../../common/types/storage/migrations';
-import type { IsOwnNumber } from '../../common/types/storage/parse';
+import type { IsOwnNumber, RawReadResult } from '../../common/types/storage/parse';
 import {
   CONTRACTS_FILE_KEYS,
   EXACT_NUMBER_KEY,
@@ -29,7 +33,7 @@ import {
   migrateToCurrent,
 } from '../migrations';
 
-const fail = (error: FormatError): { ok: false; errors: FormatError[] } => ({
+const fail = (error: FormatError): FormatFailure => ({
   ok: false,
   errors: [error],
 });
@@ -263,8 +267,7 @@ function readRaw(
   migrations: MigrationTable,
   target: number,
   exact: boolean,
-):
-  { ok: true; raw: RawFile; body: string; version: number } | { ok: false; errors: FormatError[] } {
+): RawReadResult {
   let json: unknown;
   const body = text.startsWith('\uFEFF') ? text.slice(1) : text;
 
