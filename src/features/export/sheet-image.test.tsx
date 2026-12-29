@@ -15,6 +15,9 @@ const captured: {
   sheetClass: string;
   hasGrid: boolean;
   hasStamp: boolean;
+  stampText: string;
+  spoken: string[];
+  hostLang: string | null;
 }[] = [];
 
 vi.mock('../../export/image', () => ({
@@ -25,10 +28,13 @@ vi.mock('../../export/image', () => ({
       hidden: handles.map((h) => h.style.visibility === 'hidden'),
       at: Date.now(),
       args: rest,
+      hostLang: sheet.parentElement?.getAttribute('lang') ?? null,
       inBody: sheet.parentElement !== null && document.body.contains(sheet),
       sheetClass: sheet.className,
       hasGrid: sheet.querySelector('[data-testid=rf__background]') !== null,
       hasStamp: sheet.querySelector('[data-testid=title-block]') !== null,
+      stampText: sheet.querySelector('[data-testid=title-block]')?.textContent ?? '',
+      spoken: [...sheet.querySelectorAll('[aria-label]')].map((e) => e.getAttribute('aria-label')!),
     });
     return new Uint8Array([1]);
   }),
@@ -288,5 +294,30 @@ describe('which sheet is framed tight', () => {
     expect(paneSize({ schema, stamp }).width).toBeGreaterThan(24000);
     // jsdom lays nothing out: the frame is the one of what it reports, far below the room of a quarter
     expect(await widthOfPicture(schema)).toBeLessThan(8192);
+  });
+});
+
+describe('the language of the sheet (SSD-964)', () => {
+  it('is that of the job for the stamp, the date and the spoken names', async () => {
+    await domSheetRenderer.png({ schema: schemaWith('service'), stamp, language: 'ru' });
+    const { stampText, spoken } = captured[0]!;
+    expect(stampText).toContain('Проект');
+    expect(stampText).toContain('1 из 1');
+    expect(stampText).toContain('янв');
+    expect(spoken).toContain('Узел Top');
+    expect(spoken).not.toContain('Node Top');
+  });
+
+  // the styles of the picture take `-webkit-locale` from the element the sheet lies in
+  it('is the `lang` of the element the sheet is drawn in; none without a job language', async () => {
+    await domSheetRenderer.png({ schema: sampleSchema(), stamp, language: 'ru' });
+    await domSheetRenderer.png({ schema: sampleSchema(), stamp });
+    expect(captured.map((c) => c.hostLang)).toEqual(['ru', null]);
+  });
+
+  it('is that of the interface when the job names none', async () => {
+    await domSheetRenderer.png({ schema: schemaWith('service'), stamp });
+    expect(captured[0]!.stampText).toContain('Project');
+    expect(captured[0]!.spoken).toContain('Node Top');
   });
 });

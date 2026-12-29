@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { Canvas, sheetBounds, type Viewport } from '../../canvas';
 import { createEditorStore, EditorProvider } from '../../editor';
 import { exportElementToPng, exportElementToSvg } from '../../export/image';
+import { i18n, I18nextProvider } from '../../i18n';
 import { STAMP_INSET, STAMP_WIDTH, TitleBlock } from '../sheet-stamp';
 import type { SheetJob, SheetRenderer } from './export-files';
 
@@ -174,6 +175,8 @@ async function drawn<T>(
   const host = document.createElement('div');
   host.setAttribute('aria-hidden', 'true');
   host.style.cssText = 'position:fixed;left:-100000px;top:0;pointer-events:none;';
+  // Else the styles of an SVG carry the `-webkit-locale` of the window.
+  if (job.language !== undefined) host.lang = job.language;
   document.body.append(host);
   const root = createRoot(host);
   let onSettled = () => {};
@@ -181,7 +184,17 @@ async function drawn<T>(
     onSettled = resolve;
   });
   try {
-    flushSync(() => root.render(<ExportSheet job={job} frame={frame} onSettled={onSettled} />));
+    const element = <ExportSheet job={job} frame={frame} onSettled={onSettled} />;
+    // A clone fixed on the language of the export: the stamp, its date and the spoken names stay in it.
+    const content =
+      job.language === undefined ? (
+        element
+      ) : (
+        <I18nextProvider i18n={i18n.cloneInstance({ lng: job.language })}>
+          {element}
+        </I18nextProvider>
+      );
+    flushSync(() => root.render(content));
     const sheet = host.querySelector<HTMLElement>('[data-testid=export-sheet]');
     if (sheet === null) throw new Error('The export sheet was not drawn');
     const stampRow = sheet.querySelector<HTMLElement>('[data-testid=export-sheet-stamp]');

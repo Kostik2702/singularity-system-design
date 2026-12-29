@@ -2,11 +2,11 @@ import { CONTRACTS_NS, i18n } from '../../i18n';
 import type { ContractsMarkdownLabels } from '../../export/contracts';
 
 /**
- * The labels of the section «Контракты» in the language of the interface (FR-109). The strings live in the
- * `contracts` namespace under `export.*`; the caller has loaded the namespace (`ensureContractsNamespace`).
+ * The labels of the section «Контракты» (FR-109) in `language`, without it in that of the interface. The strings
+ * live in the `contracts` namespace under `export.*`; the caller has loaded it (`ensureContractsNamespace`).
  */
-export function contractsMarkdownLabels(): ContractsMarkdownLabels {
-  const t = i18n.getFixedT(null, CONTRACTS_NS);
+export function contractsMarkdownLabels(language?: string): ContractsMarkdownLabels {
+  const t = i18n.getFixedT(language ?? null, CONTRACTS_NS);
   return {
     section: t('export.section'),
     untitled: t('export.untitled'),

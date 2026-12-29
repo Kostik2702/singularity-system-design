@@ -72,3 +72,22 @@ describe('пространство contracts', () => {
     expect(seen).toEqual(['uk']);
   });
 });
+
+describe('пространство contracts для языка выгрузки (SSD-964)', () => {
+  it('грузит названный язык и en, а не язык интерфейса', async () => {
+    await mod.setLanguage('uk');
+    await vi.waitFor(() => expect(mod.i18n.hasResourceBundle('uk', 'contracts')).toBe(true));
+    mod.i18n.removeResourceBundle('uk', 'contracts');
+    await mod.ensureContractsNamespace('ru');
+    expect(mod.i18n.hasResourceBundle('ru', 'contracts')).toBe(true);
+    expect(mod.i18n.hasResourceBundle('en', 'contracts')).toBe(true);
+    expect(mod.i18n.hasResourceBundle('uk', 'contracts')).toBe(false);
+  });
+
+  it('незнакомый язык - как без языка', async () => {
+    await mod.setLanguage('ru');
+    mod.i18n.removeResourceBundle('ru', 'contracts');
+    await mod.ensureContractsNamespace('de');
+    expect(mod.i18n.hasResourceBundle('ru', 'contracts')).toBe(true);
+  });
+});

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { sampleSchema } from '../../canvas/fixtures';
 import { exportSchemaMarkdown } from '../../export/markdown';
+import { ensureContractsNamespace, initI18n, setLanguage } from '../../i18n';
 import type { ProjectFile, SchemaEdge, SchemaFile } from '../../model';
 import { contractsFileOf, createProject, createSchema, saveSchema } from '../../storage/projects';
 import { MemoryStorage } from '../../storage/adapters/memory/memory-storage';
@@ -401,4 +402,95 @@ describe('a chunk of the contracts export that does not load (SSD-566)', () => {
     expect(written).toHaveLength(1);
     expect(await storage.readText(written[0]!)).toContain('## Contracts');
   });
+});
+
+describe('the language of the export (SSD-964)', () => {
+  afterEach(() => {
+    initI18n('en');
+  });
+
+  const doc = {
+    formatVersion: 1 as const,
+    schemaId: 'sch_1',
+    edges: { [sampleSchema().edges[0]!.id]: [{ id: 'c1', form: 'generic' as const, title: 'T' }] },
+  };
+
+  /** Exports the sample schema with a contract; the interface switches to `then` while it is read. */
+  async function markdownWith(language: string, then: 'en' | 'uk') {
+    const storage = new MemoryStorage();
+    const schema = sampleSchema();
+    schema.id = 'sch_1';
+    const written = await runExport({
+      storage,
+      project: { dir: '/p', manifest: manifest(['schemas/chat.json']) },
+      schema,
+      scope: 'currentDiagram',
+      format: 'markdown',
+      folder: '/out',
+      labels: LABELS,
+      language,
+      renderer,
+      readContracts: async () => {
+        await setLanguage(then);
+        return { ok: true, value: doc };
+      },
+    });
+    return storage.readText(written[0]!);
+  }
+
+  it.each([
+    ['en', 'uk', '## Contracts', '## Контракти'],
+    ['uk', 'en', '## Контракти', '## Contracts'],
+  ] as const)(
+    'the contracts of an export started in %s stay in it after a switch to %s',
+    async (language, then, expected, other) => {
+      // imported first: after a `resetModules` above its first import would run `initI18n` mid-export
+      await import('./contracts-labels');
+      initI18n(language);
+      // the strings of the language switched to are there, so the labels could be taken from them
+      await ensureContractsNamespace(then);
+      const text = await markdownWith(language, then);
+      expect(text).toContain(expected);
+      expect(text).not.toContain(other);
+    },
+  );
+
+  it.each(['png', 'svg'] as const)(
+    'every %s sheet of the project is asked for in it',
+    async (format) => {
+      const storage = new MemoryStorage();
+      const created = await createProject(storage, '/projects', 'Chat');
+      if (!created.ok) throw new Error('createProject');
+      let project = created.value;
+      let schema: SchemaFile | undefined;
+      for (const name of ['One', 'Two']) {
+        const added = await createSchema(storage, project, name);
+        if (!added.ok) throw new Error('createSchema');
+        project = added.value.project;
+        schema = added.value.schema;
+      }
+      const asked: (string | undefined)[] = [];
+      await runExport({
+        storage,
+        project,
+        schema: schema!,
+        scope: 'wholeProject',
+        format,
+        folder: '/out',
+        labels: LABELS,
+        language: 'ru',
+        renderer: {
+          png: async (job) => {
+            asked.push(job.language);
+            return new Uint8Array([1]);
+          },
+          svg: async (job) => {
+            asked.push(job.language);
+            return '<svg/>';
+          },
+        },
+      });
+      expect(asked).toEqual(['ru', 'ru']);
+    },
+  );
 });

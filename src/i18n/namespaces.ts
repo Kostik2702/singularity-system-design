@@ -82,14 +82,15 @@ function followLanguage(): void {
 }
 
 /**
- * Загружает пространство `contracts` для текущего языка и запасного (en) и держит его в ногу с языком:
+ * Загружает пространство `contracts` для языка `language` (без него - текущего) и запасного (en) и держит его
+ * в ногу с языком интерфейса:
  * `setLanguage` ждёт новый пакет до смены, после `i18next.changeLanguage` он подгружается следом.
  * Отклоняется, когда кончились обе загрузки: к этому мигу видно, есть ли английские строки. Вызывается вместе
  * с чанком вида контрактов, до первого показа строк. Повторный вызов безопасен.
  */
-export async function ensureContractsNamespace(): Promise<void> {
+export async function ensureContractsNamespace(language?: string): Promise<void> {
   followLanguage();
-  const lng = currentLanguage();
+  const lng = language !== undefined && isLanguage(language) ? language : currentLanguage();
   for (const result of await Promise.allSettled([load(FALLBACK), load(lng)])) {
     if (result.status === 'rejected') throw result.reason;
   }

@@ -72,7 +72,9 @@ export function ExportDialog({
   renderer = lazySheetRenderer,
   readContracts,
 }: ExportDialogProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  // Taken at render, like `labels`: by the click the interface may speak another language already.
+  const language = i18n.language;
   const { storage, platform, settings, updateSettings } = useAppContext();
   const [scope, setScope] = useState<ExportScope>('currentDiagram');
   const [format, setFormat] = useState<ExportFormat>('markdown');
@@ -172,6 +174,7 @@ export function ExportDialog({
           format,
           folder,
           labels,
+          language,
           renderer,
           readContracts,
         }),

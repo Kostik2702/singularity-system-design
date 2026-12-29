@@ -900,3 +900,15 @@ describe('ExportDialog and another project in the folder (SSD-904)', () => {
     expect(runButton().disabled).toBe(false);
   });
 });
+
+describe('ExportDialog and the language of the export (SSD-964)', () => {
+  it('asks for the sheet in the language of the window', async () => {
+    initI18n('uk');
+    const { renderer, calls } = recordingRenderer();
+    const { user } = await setup({ renderer });
+    await user.click(screen.getByTestId('export-format-svg'));
+    await user.click(screen.getByTestId('export-run'));
+    await screen.findByTestId('export-result');
+    expect(calls.map((call) => call.job.language)).toEqual(['uk']);
+  });
+});

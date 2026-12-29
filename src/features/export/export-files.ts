@@ -36,6 +36,8 @@ interface SheetStamp {
 export interface SheetJob {
   schema: SchemaFile;
   stamp: SheetStamp;
+  /** The language of the whole sheet; without it that of the interface. */
+  language?: string;
 }
 
 /** Draws one schema as a sheet with its stamp. Replaceable: the real one needs a browser. */
@@ -81,6 +83,8 @@ interface ExportRequest {
   format: ExportFormat;
   folder: string;
   labels: MarkdownLabels;
+  /** The language of `labels`, for all that is worded after the click; without it that of the interface. */
+  language?: string;
   renderer: SheetRenderer;
   /**
    * Markdown: the contracts of `schema` as the session lends them (`Session.contracts.readForExport`): the open
@@ -306,7 +310,7 @@ const hasContracts = (doc: ContractsFile): boolean =>
  * not the project. Nothing is written before every read has succeeded: a failed read leaves no file.
  */
 async function exportMarkdown(request: ExportRequest): Promise<string[]> {
-  const { storage, project, schema, scope, folder, labels, readContracts } = request;
+  const { storage, project, schema, scope, folder, labels, language, readContracts } = request;
   const texts: { name: string; text: string }[] = [];
   const nameOf = exportNames(request);
 
@@ -320,13 +324,13 @@ async function exportMarkdown(request: ExportRequest): Promise<string[]> {
         loaded = await Promise.all([
           import('../../export/contracts'),
           import('./contracts-labels'),
-          ensureContractsNamespace(),
+          ensureContractsNamespace(language),
         ]);
       } catch (cause) {
         // nothing is cached on a failure, so the next export tries the chunks again
         throw new ExportError('load', folder, cause);
       }
-      renderer = loaded[0].createContractsMarkdown(loaded[1].contractsMarkdownLabels());
+      renderer = loaded[0].createContractsMarkdown(loaded[1].contractsMarkdownLabels(language));
     }
     return renderer;
   };
@@ -385,7 +389,7 @@ async function exportMarkdown(request: ExportRequest): Promise<string[]> {
 /** Writes the files into `folder` (created if missing) and returns their full paths in writing order. */
 export async function runExport(request: ExportRequest): Promise<string[]> {
   if (request.format === 'markdown') return exportMarkdown(request);
-  const { storage, project, format, folder, renderer } = request;
+  const { storage, project, format, folder, language, renderer } = request;
   const items = await collectItems(request);
   const total = project.manifest.schemas.length;
   const nameOf = exportNames(request);
@@ -395,6 +399,7 @@ export async function runExport(request: ExportRequest): Promise<string[]> {
     const name = nameOf(entry);
     const job: SheetJob = {
       schema,
+      language,
       stamp: {
         projectName: project.manifest.name,
         index: index + 1,
