@@ -7,8 +7,8 @@ import type { EditorSession } from './editor-session';
 import type { Session } from './project-session';
 
 /**
- * The wait of a reversal for the contracts, one for the session: it lives above the views, so it outlasts the
- * sheet that started it. `isHeld` is the guard (current at the call); `pending` is what the screen draws.
+ * One per session, above the views, so it outlasts the sheet that started the wait. `isHeld` is
+ * current at the call; `pending` is what the screen draws.
  */
 export interface ReversalGate {
   pending: boolean;
@@ -18,15 +18,15 @@ export interface ReversalGate {
 
 export interface SessionCommandsInput {
   session: Session;
-  /** A switch of the sheet is under way: no history moves and no node is added meanwhile. */
+  /** A switch of the sheet is under way: no history moves and no node is added. */
   busy: boolean;
   report: EditorSession['report'];
   canvas: Pick<CanvasApi, 'screenToSheet'>;
-  /** The element whose middle is where a new node goes. */
+  /** A new node goes to the middle of this element. */
   sheetRef: RefObject<HTMLElement | null>;
   /** Measures the page and gives `cornerAt` for one added node (`useClearPlacement`). */
   measureCorner: () => NodeCornerAt;
-  /** The gate of the session; without one the hook keeps its own, which lasts only as long as the hook. */
+  /** Without it the hook keeps its own gate, which lasts only as long as the hook. */
   reversal?: ReversalGate;
 }
 

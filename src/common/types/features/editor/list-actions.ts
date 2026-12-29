@@ -10,7 +10,6 @@ export interface ListActionsOptions extends Pick<SchemaListProps, 'onDelete'> {
   readonly section: RefObject<HTMLElement | null>;
 }
 
-/** What the buttons of the list, its name field and the delete question do. */
 export interface ListActions {
   startRename(row: HeldSchemaRow): void;
   startDelete(row: HeldSchemaRow): void;

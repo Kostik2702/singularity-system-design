@@ -1,6 +1,6 @@
 export interface ContractMarkText {
   key: string;
-  /** Видимый текст; у «не заполнен» доступная подпись длиннее. */
+  /** The visible text; the accessible label of "not filled" is longer. */
   text: string;
   a11y: string;
   tone: 'faint' | 'warning';

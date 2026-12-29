@@ -6,7 +6,7 @@ export interface TypeChange extends Pick<InspectorProps, 'schema'> {
   node: SchemaNode;
   /** The edges of the node: they go with the change. */
   edges: readonly SchemaEdge[];
-  /** The picked type while the question is open; null - it is closed. */
+  /** null: the question is closed. */
   pendingType: string | null;
 }
 

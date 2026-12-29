@@ -6,7 +6,7 @@ export interface PickDialogProps {
   groups: readonly QueueMessageGroup[];
   queueName: string;
   t: Translate;
-  /** `null` - новое сообщение; иначе источник общего содержимого. */
+  /** `null`: a new message; else the source of the shared content. */
   onConfirm: (source: EdgeContractRef | null) => void;
   onClose: () => void;
 }

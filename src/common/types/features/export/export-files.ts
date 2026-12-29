@@ -13,10 +13,9 @@ export type ExportScope = ValueOf<typeof EXPORT_SCOPE>;
 
 export type ExportFormat = ValueOf<typeof EXPORT_FORMAT>;
 
-/** What the stamp of an exported sheet says. */
 export interface SheetStamp {
   projectName: string;
-  /** Position of the schema in the project, counted from 1. */
+  /** Counted from 1. */
   index: number;
   total: number;
   /** ISO timestamp. */
@@ -26,35 +25,36 @@ export interface SheetStamp {
 export interface SheetJob {
   schema: SchemaFile;
   stamp: SheetStamp;
-  /** The language of the whole sheet; without it that of the interface. */
+  /** Of the whole sheet; absent: the interface language. */
   language?: string;
 }
 
-/** Draws one schema as a sheet with its stamp. Replaceable: the real one needs a browser. */
+/** Replaceable: the real one needs a browser. */
 export interface SheetRenderer {
   png(job: SheetJob): Promise<Uint8Array>;
   svg(job: SheetJob): Promise<string>;
 }
 
-/** Why the contracts file of a schema could not be read for the export (3.6). */
 export type ContractsReadFailure = ValueOf<typeof CONTRACTS_READ_FAILURE>;
 
 export interface ExportRequest {
   storage: StorageAdapter;
   project: Project;
-  /** The sheet as it is in the editor now, saved or not. */
+  /** As in the editor now, saved or not. */
   schema: SchemaFile;
   scope: ExportScope;
   format: ExportFormat;
   folder: string;
   labels: MarkdownLabels;
-  /** The language of `labels`, for all that is worded after the click; without it that of the interface. */
+  /**
+   * The language of `labels`, for all that is worded after the click; absent: the interface
+   * language.
+   */
   language?: string;
   renderer: SheetRenderer;
   /**
-   * Markdown: the contracts of `schema` as the session lends them (`Session.contracts.readForExport`): the open
-   * document with its unsaved edits, else the file read around the store. Without it the schema is written
-   * without contracts; the other schemas of a whole-project export are always read from disk.
+   * For Markdown: the open document with unsaved edits, else a read around the store. Absent: no
+   * contracts. Other schemas of a project export are always read from disk.
    */
   readContracts?: () => Promise<ProjectResult<ContractsFile | null>>;
 }
@@ -80,10 +80,8 @@ export interface ExportPictureFile {
   write(path: string): Promise<void>;
 }
 
-/** The project an export reads and the storage it lies in. */
 export type ExportProject = Pick<ExportRequest, 'storage' | 'project'>;
 
-/** The contracts file being read, as its failure is told: the schema it belongs to and where it lies. */
 export interface ContractsReadTarget extends ExportProject {
   entry: ProjectSchemaEntry;
   schemaName: string;
@@ -94,7 +92,7 @@ export interface ExportErrorDetails {
   contracts?: ExportContractsFailure;
 }
 
-/** The file names a new one must miss, by `pathKey`: `given` are taken, `asked` are wanted by others. */
+/** Names are compared by `pathKey`: `given` are taken, `asked` are wanted by others. */
 export interface TakenNames {
   given: ReadonlySet<string>;
   /** Only for a suffixed name; without it `given`. */

@@ -3,7 +3,6 @@ import type { ChosenWayOut, LeaveAnswer, OperationOptions, Session } from './pro
 /** The way out itself; `isDiscarding`: the user gave up the unsaved changes. */
 export type DepartureStep<Result> = (isDiscarding: boolean) => Promise<Result> | Result;
 
-/** One way out of the open schema, from its call to the settling of its promise. */
 export interface SessionDeparture<Result> extends OperationOptions {
   go: DepartureStep<Result>;
   resolve: (done: Result | null) => void;
@@ -20,7 +19,6 @@ export interface QuietDeparture<Result> extends SessionDeparture<Result> {
   isAsked: boolean;
 }
 
-/** An answer to the question of the unsaved changes, with what was known when it was asked. */
 export interface LeaveReply<Result> {
   departure: SessionDeparture<Result>;
   answer: LeaveAnswer;
@@ -32,8 +30,10 @@ export interface LeaveReply<Result> {
 export interface AnsweredDeparture {
   way: ChosenWayOut;
   answer: LeaveAnswer;
-  /** `way` failed or was called off since it was chosen: it is not gone, only the changes are written. */
+  /**
+   * `way` failed or was called off since it was chosen: the screen does not leave, only the changes
+   * are written.
+   */
   isStopped: boolean;
-  /** Asks the same question once more. */
   askAgain: () => null;
 }

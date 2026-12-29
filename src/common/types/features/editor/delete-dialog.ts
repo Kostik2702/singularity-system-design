@@ -1,11 +1,11 @@
 import type { ProjectSchemaEntry } from '@/common/types/model/schema/project-file';
 
 export interface DeleteSchemaDialogProps {
-  /** Список, в котором вопрос называет место схемы: «N из M». */
+  /** The list in which the question names the place of the schema, as "N of M". */
   schemas: readonly ProjectSchemaEntry[];
-  /** О какой схеме спрашивают; null - вопрос закрыт. */
+  /** null: the question is closed. */
   schema: ProjectSchemaEntry | null;
   onConfirm(schema: ProjectSchemaEntry): void;
-  /** После любого ответа, после `onConfirm`. */
+  /** Called after any answer, after `onConfirm`. */
   onClose(): void;
 }

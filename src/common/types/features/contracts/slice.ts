@@ -17,7 +17,7 @@ export interface SliceEdge {
   from: EdgeEndInfo;
   to: EdgeEndInfo;
   queueEnd: EdgeEndKey | null;
-  /** Записи связи из документа контрактов; `null`, пока документ не в фазе ready. */
+  /** `null` until the document is `ready`. */
   contracts: readonly unknown[] | null;
 }
 
@@ -28,9 +28,8 @@ export interface SliceQueue {
 }
 
 /**
- * Срез выборки, который вид читает из стора (архитектура 2.2, 7.6): концы и тип связи - в любой фазе,
- * контракты и группы очереди - только при ready, иначе null (4.3, К-10). `graph` - узлы и связи схемы
- * (ссылки на массивы стора, не копии): по ним модель находит очередь и участников цепочки.
+ * Ends and type are there in any phase, contracts and queue groups only when `ready`, else null.
+ * `graph` (store arrays, not copies) is where the queue and a chain's participants are found.
  */
 export interface ContractsSlice {
   selection: ContractSelection;
@@ -41,7 +40,6 @@ export interface ContractsSlice {
 
 export type ContractsPhaseKind = ValueOf<typeof CONTRACTS_PHASE>;
 
-/** Последний построенный срез и части стора, из которых он построен. */
 export interface ContractsSliceCache {
   nodes: SchemaGraph['nodes'];
   edges: SchemaGraph['edges'];

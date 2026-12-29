@@ -8,9 +8,8 @@ export interface GridAxis {
   step: number;
 }
 
-/** What the search of a free cell in the rows of the view is told. */
 export interface RowSearch {
-  /** Where the first node goes: the rows are walked from it. */
+  /** The first node goes here: the rows are walked from it. */
   start: Point;
   typeKey: string;
   /** The visible part of the sheet. */

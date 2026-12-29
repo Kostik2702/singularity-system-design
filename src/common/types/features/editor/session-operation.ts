@@ -7,7 +7,6 @@ export interface AttemptOptions {
   isSchemaKept?: boolean;
 }
 
-/** One operation, from its start to its end. */
 export interface OperationRun {
   postpones: PostponingKind | undefined;
   /** Settles when the pointer that was down at its start is released. */
@@ -16,7 +15,6 @@ export interface OperationRun {
   thrown: CaughtError | null;
 }
 
-/** What a button that is down when an operation starts means for the screen. */
 export interface OperationPress {
   /** The press that began the operation is still down. */
   isPressed: boolean;

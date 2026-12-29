@@ -13,13 +13,15 @@ export interface ContractsBranchProps {
   onToggleAutosave(): void;
   selection: ContractSelection;
   onSelectionChange(next: ContractSelection): void;
-  /** FR-06: back to the schema. */
   onExit(): void;
-  /** True while a reversal waits for the contracts: the history stays still. Asked at the moment of the call. */
+  /**
+   * True while a reversal waits for the contracts, and the history stays still. Asked at the moment
+   * of the call.
+   */
   reversalHeld?(): boolean;
-  /** The same wait as a value, to draw the buttons of the history. */
+  /** The same wait as a value, to draw the history buttons. */
   reversalPending?: boolean;
-  /** One state of the export window for both views, held above them (SSD-949). */
+  /** One export window state for both views, held above them. */
   exportOpen?: boolean;
   onExportOpen?(open: boolean): void;
 }
@@ -40,7 +42,7 @@ export interface ContractsHistoryInput extends Pick<
   'reversalHeld' | 'onStep'
 > {
   store: EditorStore;
-  /** The edges of the selection: a step counts when it changes their contracts. */
+  /** A history step counts when it changes the contracts of these edges. */
   edges: readonly string[];
   isBusy: boolean;
 }

@@ -2,11 +2,16 @@ import type { EdgeContractRef } from '@/common/types/model/contracts/contract';
 
 export interface AnnouncementAction {
   label: string;
-  /** `false` - ничего не отменено: история удержана, экран занят или названный шаг уже не последний. */
+  /**
+   * `false`: nothing was undone, as the history is held, the screen is busy or the step is not the
+   * last.
+   */
   run: () => boolean;
-  /** Названный шаг всё ещё последний в истории; `false` - объявление убирается (SSD-808, G-1). */
+  /**
+   * `false` once the named step is no longer the last in the history: the announcement is removed.
+   */
   stands?: () => boolean;
-  /** Удалённый контракт, который вернёт действие: туда идёт фокус с исчезнувшей кнопки (G-12). */
+  /** The deleted contract the action brings back: the focus of the vanishing button moves there. */
   restores?: EdgeContractRef;
 }
 
@@ -14,23 +19,22 @@ export interface Announcement {
   id: number;
   text: string;
   action?: AnnouncementAction;
-  /** Только диктору: на экране не видно (SSD-808, G-6). */
+  /** For the screen reader only, not drawn on screen. */
   quiet?: boolean;
 }
 
-/** An announcement before it gets its number. */
 export type AnnouncementContent = Omit<Announcement, 'id'>;
 
 export interface Announcer {
   announcement: Announcement | null;
   announce: (text: string, action?: AnnouncementAction) => void;
-  /** Heard by the reader and not seen on screen. */
   announceQuietly: (text: string) => void;
   dismiss: () => void;
-  /** Номер последнего объявления: в отрисовке (`last`) и на момент вызова (`spoken`). */
+  /**
+   * `last` is the announcement number of this render, `spoken()` the one at the moment of the call.
+   */
   last: number;
   spoken: () => number;
 }
 
-/** A step of the history the reader is to hear about (FR-5). */
 export type HistoryStepNotice = Pick<Announcement, 'id' | 'text'>;

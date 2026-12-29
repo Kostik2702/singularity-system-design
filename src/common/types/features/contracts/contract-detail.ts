@@ -16,7 +16,6 @@ import type { Translate } from './translate';
 
 export type DetailCopyNames = ReadonlyMap<DetailItem, string>;
 
-/** Names of the ends of the edge for the sides of a message. */
 export interface EdgeEndNames {
   from: string;
   to: string;
@@ -27,13 +26,12 @@ export interface FieldsTableProps {
   t: Translate;
 }
 
-/** Подписи кнопок копирования: по примерам карточки и для сырого JSON. */
 export interface DetailCopyLabels {
   names: DetailCopyNames;
   raw: string | null;
 }
 
-/** `key: null` - сырой JSON. */
+/** `key: null` is the raw JSON. */
 export interface DetailCopyEntry {
   key: DetailItem | null;
   label: string;
@@ -50,7 +48,6 @@ export interface DetailSectionViewProps extends Omit<DetailItemViewProps, 'item'
   section: DetailSection;
 }
 
-/** Дорожка схемы детали: конец связи и ключ его роли. */
 export interface ContractDetailLane {
   end: EdgeEndInfo;
   role: string;
@@ -60,7 +57,6 @@ export interface LaneProps extends ContractDetailLane {
   t: Translate;
 }
 
-/** What the arrows of the scheme are drawn from. */
 export interface DetailArrows {
   lanes: readonly ContractDetailLane[];
   /** `null` - a record with no readable contract has no captions. */
@@ -77,16 +73,16 @@ export interface OpenOnEdgeAction {
 export interface ContractDetailProps {
   row: ContractListRow;
   edge: SliceEdge;
-  /** Дорожки схемы: стороны связи или участник - очередь - участник. */
+  /** The two sides of the edge, or participant, queue, participant. */
   lanes: readonly ContractDetailLane[];
-  /** Цепочка: переходы «Открыть на связи …» (FR-79). */
+  /** A chain only: the "Open on connection" buttons. */
   onOpenOnEdge?: readonly OpenOnEdgeAction[];
-  /** Режим правки (ux.md §2.3): форма вместо ответственности и разделов чтения. */
+  /** In edit mode this form replaces the responsibility and the read sections. */
   editor?: ReactNode;
   t: Translate;
 }
 
-/** Занятые итоговые подписи и следующий номер для каждой повторяющейся. */
+/** `taken` holds the final labels in use, `next` the next number of each repeated label. */
 export interface DetailCopyNumbering {
   taken: Set<string>;
   next: Map<string, number>;
@@ -127,9 +123,9 @@ export interface DetailSchemeProps {
   row: ContractListRow;
   lanes: readonly ContractDetailLane[];
   contract: Contract | null;
-  /** Заголовок блока JSON, у контракта без схемы. */
+  /** The title of the JSON block of a contract without a schema. */
   rawCaption: string;
-  /** Имя кнопки копирования этого блока; `null` - по заголовку. */
+  /** `null`: the copy button of this block is named by the title. */
   rawCopyName: string | null;
   t: Translate;
 }

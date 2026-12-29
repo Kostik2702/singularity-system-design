@@ -8,7 +8,7 @@ export interface ProjectsScreenProps {
 }
 
 export interface ProjectsEmptyProps {
-  /** The button that opened the window of a new project, `null` while it is closed. */
+  /** `null` while the window of a new project is closed. */
   openedBy: HTMLButtonElement | null;
   onOpen(button: HTMLButtonElement): void;
 }
@@ -23,7 +23,6 @@ export interface ProjectsListProps {
 export interface ProjectsFooterProps {
   /** Nothing is drawn while the list is being read; a failed reading is told of here. */
   listStatus: ProjectListState['status'];
-  /** The last change of the folder was not saved. */
   folderFailed: boolean;
   projectsRoot: string;
   onChangeFolder(): void;

@@ -5,12 +5,12 @@ import type { NOTICE_KIND } from '@/common/constants/features/notice-kind';
 import type { SCHEMA_OWNER } from '@/common/constants/storage/schema-owner';
 
 /**
- * What the opening of a schema took out of it. Told by bars of their own, never in `notice`, where any other action
- * or message would replace it (SSD-186).
+ * Told by bars of their own, never in `notice`, where any other action or message would replace
+ * them.
  */
 export type OpeningRemoval = typeof NOTICE_KIND.noteEdgesDropped | typeof NOTICE_KIND.orphanLayout;
 
-/** A message for the user above the sheet; text is made at render time so a language switch applies. */
+/** The text is made at render time, so a language switch applies. */
 export type EditorNotice =
   | UnsavedNotice
   | DeletedFileKeptNotice
@@ -27,7 +27,6 @@ export type EditorNotice =
   | ReverseNewerVersionNotice
   | ReverseUnknownFormNotice;
 
-/** A notice whose text needs no data. */
 export type PlainNotice =
   | UnsavedNotice
   | SettingsFailureNotice
@@ -35,21 +34,18 @@ export type PlainNotice =
   | ReverseNewerVersionNotice
   | ReverseUnknownFormNotice;
 
-/** A notice about the contracts file. */
 export type ContractsNotice =
   ContractsAsideNotice | ContractsStartedOverNotice | ReverseBlockedNotice;
 
-/** A notice about an edit of the sheet, or about what its opening left out. */
 export type EditNotice = RejectedEditNotice | OpeningRemovalNotice | DuplicateEdgeNotice;
 
-/** A notice about an operation on a schema of the project. */
 export type SchemaNotice = DeletedFileKeptNotice | LoadFailureNotice | OperationFailureNotice;
 
 export interface UnsavedNotice {
   kind: typeof NOTICE_KIND.unsaved;
 }
 
-/** The schema `name` is deleted, and its file was left: it holds another schema of the project (SSD-790). */
+/** The schema `name` is deleted, and its file was left: it holds another schema of the project. */
 export interface DeletedFileKeptNotice extends KeptFile {
   kind: typeof NOTICE_KIND.deletedFileKept;
   name: string;
@@ -93,8 +89,8 @@ export interface ViewFailedNotice {
 }
 
 /**
- * The contracts file appeared after it was read (С-21), or (`dropped`) held contracts of edges that are not in the
- * schema (SSD-893), or (`other`) was not a file of this schema (SSD-968): its copy lies at `path`. Shown once.
+ * The contracts file appeared after it was read, or held contracts of edges not in the schema
+ * (`dropped`), or was not a file of this schema (`other`): its copy is at `path`. Shown once.
  */
 export interface ContractsAsideNotice {
   kind: typeof NOTICE_KIND.contractsAside;
@@ -103,25 +99,23 @@ export interface ContractsAsideNotice {
   other?: ForeignFileOwner;
 }
 
-/** "Start over" of a corrupt or foreign file made its copy at `path` (С-21). Shown once. */
+/** "Start over" of a corrupt or foreign file made its copy at `path`. Shown once. */
 export interface ContractsStartedOverNotice {
   kind: typeof NOTICE_KIND.contractsStartedOver;
   path: string;
   other?: Exclude<ForeignFileOwner, typeof SCHEMA_OWNER.unknown>;
 }
 
-/** The reversal of an edge was refused: the contracts file at `path` could not be read (FR-138). */
+/** The reversal was refused: the contracts file at `path` could not be read. */
 export interface ReverseBlockedNotice {
   kind: typeof NOTICE_KIND.reverseBlocked;
   path: string;
 }
 
-/** The reversal was refused: the contracts file was written by a newer version of the app. */
 export interface ReverseNewerVersionNotice {
   kind: typeof NOTICE_KIND.reverseNewerVersion;
 }
 
-/** The reversal was refused: the edge has a contract of a form this version does not know. */
 export interface ReverseUnknownFormNotice {
   kind: typeof NOTICE_KIND.reverseUnknownForm;
 }

@@ -10,14 +10,14 @@ import type { EdgeEndInfo } from './slice';
 
 export interface ContractRowStep {
   key: string;
-  /** Индексы дорожек строки. */
+  /** Lane indexes of the row. */
   from: number;
   to: number;
-  /** Подпись над стрелкой (запрос); у стрелки исходов пусто. */
+  /** Above the request arrow; empty on outcome arrows. */
   label: string;
   dashed: boolean;
   stream: boolean;
-  /** Роль очереди на стрелке цепочки: к подписи добавляется «публикует» / «читает». */
+  /** On a chain arrow: "publishes" or "reads" is added to the label. */
   role: QueueRole | null;
   tags: readonly ContractFlowTag[];
 }
@@ -26,23 +26,26 @@ export interface ContractRowStep {
 export type ChainArrow = Pick<ContractRowStep, 'key' | 'from' | 'to' | 'label' | 'role'>;
 
 export interface ContractListRow {
-  /** Уникален в списке (в цепочке - по связи и контракту публикатора). */
+  /** Unique in the list; in a chain, by the connection and contract of the publisher. */
   key: string;
   contractId: string;
-  /** Позиция записи в массиве контрактов связи (у цепочки - публикатора). */
+  /** Index in the contracts array of the connection; in a chain, of the publisher's. */
   index: number;
   edgeId: string;
   read: ContractRead;
   description: ContractDescription;
   duplicateId: boolean;
-  /** FR-61: у связи есть другое сообщение с тем же именем, каналом и направлением. */
+  /** The connection has another message with the same name, channel and direction. */
   duplicateMessage: boolean;
-  /** Имена дорожек строки: две стороны или участник - очередь - участник. */
+  /** The two sides, or participant, queue, participant. */
   lanes: readonly EdgeEndInfo[];
   steps: readonly ContractRowStep[];
-  /** Для сообщения очереди: роль на этой связи. */
+  /** The role on this connection, for a queue message. */
   role: QueueRole | null;
-  /** Цепочка: копия-читатель на другой связи (переход «Открыть на связи», FR-79). `index` - только у повтора id. */
+  /**
+   * A chain: the reading copy on the other connection, for "Open on connection". `index` only for a
+   * repeated id.
+   */
   peer: ContractPeerCopy | null;
 }
 
@@ -61,9 +64,9 @@ export interface ContractListModel {
   kind: ValueOf<typeof CONTRACT_LIST_KIND>;
   lanes: readonly EdgeEndInfo[];
   groups: readonly ContractListGroup[];
-  /** Строки в порядке показа. */
+  /** In display order. */
   rows: readonly ContractListRow[];
-  /** Для цепочки: сообщения с тем же ключом и разным содержимым (FR-81). */
+  /** For a chain: messages with the same key and different content. */
   conflicts: number;
 }
 
@@ -77,27 +80,27 @@ export interface EdgeContractRecord {
 
 export interface ContractDetailModel {
   kind: ContractListModel['kind'];
-  /** Ключи всех строк выборки в порядке показа: положение открытой строки и соседи. */
+  /**
+   * All rows of the selection in display order: they give the position of the open row and its
+   * neighbours.
+   */
   keys: readonly string[];
-  /** Открытая строка; `undefined`, если её уже нет. */
+  /** The open row; `undefined` if it is gone. */
   row: ContractListRow | undefined;
 }
 
-/** Копия-читатель сообщения на другой связи цепочки. */
 export type ContractPeerCopy = Pick<QueueCopy, 'edgeId' | 'contractId' | 'index'>;
 
-/** Запись контракта до разбора: id в ней может не быть или быть не строкой. */
+/** A record before parsing: its id may be missing or not a string. */
 export interface UnreadContractRecord {
   id?: unknown;
 }
 
-/** Метки исходов после обрезки: показанные и число скрытых. */
 export interface TrimmedTags {
   shown: readonly ContractFlowTag[];
   hidden: number;
 }
 
-/** Описание записи-публикатора сообщения цепочки и подпись первой стрелки. */
 export interface PublisherText {
   description: ContractDescription;
   label: string;

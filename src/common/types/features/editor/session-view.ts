@@ -28,17 +28,17 @@ export interface SessionViewProps {
   onToggleAutosave(): void;
 }
 
-/** What stands above the key of the session, for the subtree below it. */
+/** Lives above the React key of the session, so it outlasts a session. */
 export interface SessionHost {
   /** How the palette of the column adds a type to the open sheet. */
   addRef: RefObject<((type: string) => void) | null>;
   exportOpen: boolean;
   onExportOpen(open: boolean): void;
-  /** The session `key` shows its contracts (no left column there); null: back on the sheet. */
+  /** The session `key` shows its contracts, so there is no left column; null: back on the sheet. */
   onContracts(key: number | null): void;
 }
 
-/** Which of the two views of the open schema is shown (architecture 3.4); not a step of the history (FR-87). */
+/** Not a step of the history. */
 export type EditorView = SchemaEditorView | ContractsEditorView;
 
 export interface SchemaEditorView {
@@ -53,13 +53,13 @@ export interface ContractsEditorView {
 export interface ViewSwitchState {
   view: EditorView;
   /**
-   * The sheet is still mounted, hidden, right after the contracts view was shown: taking it down is a long
-   * task (PERF500 ×4: 177 ms against the 120 ms of the entry, Р-01), and it goes to a task of its own.
+   * The hidden sheet stays mounted right after the view opens: taking it down is a long task that
+   * would delay the entry, so it gets a task of its own.
    */
   holdSheet: boolean;
-  /** The view of the sheet at the moment of the entry: `Canvas` gets it back when the sheet is drawn again (FR-06). */
+  /** Taken at the entry; `Canvas` gets it back when the sheet is drawn again. */
   returnViewport: Viewport | null;
-  /** Counts the returns to the schema: each one puts the focus on the contracts button (FR-119). */
+  /** Counts the returns to the schema: each one puts the focus on the contracts button. */
   returns: number;
 }
 
@@ -120,7 +120,6 @@ export interface SheetPaneProps extends SessionViewProps, SessionHost {
 
 export interface ContractsPaneProps extends SessionViewProps, SessionHost {
   view: EditorView;
-  /** The view failed to draw. */
   onFailed(): void;
   onSelectionChange(next: ContractSelection): void;
   onExit(): void;
@@ -155,7 +154,6 @@ export interface SheetLinksInput {
   sessionKey: number;
 }
 
-/** What the screen reads about the open sheet to draw around it. */
 export interface SheetFacts {
   nodeCount: number;
   edgeCount: number;

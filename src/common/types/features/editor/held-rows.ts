@@ -11,7 +11,7 @@ export interface HeldRows {
   setDeleting(row: HeldSchemaRow | null): void;
   closeName(id: string): void;
   renameSchema(id: string, name: string): Promise<boolean>;
-  /** The field or the question is closed: a row that only it held leaves, and its focus moves on. */
+  /** The field or question is closed: a row that only it held leaves, and its focus moves on. */
   release(row: HeldSchemaRow | null, section: HTMLElement | null): void;
 }
 

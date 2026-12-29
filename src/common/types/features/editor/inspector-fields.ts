@@ -6,7 +6,7 @@ export interface InspectorTextFieldProps {
   value: string;
   onCommit(value: string): void;
   testId?: string;
-  /** false: пустую строку не отправлять (название узла обязательно). */
+  /** False: an empty string is not sent, as a node title is required. */
   allowEmpty?: boolean;
 }
 

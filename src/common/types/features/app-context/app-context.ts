@@ -17,67 +17,64 @@ export interface SaveSettingsFailure {
 
 export interface AppPlatform {
   kind: ValueOf<typeof PLATFORM_KIND>;
-  /** Opens the native folder picker; null when the user cancels (always null in the browser). */
+  /** null when the user cancels; always null in the browser. */
   pickDirectory(): Promise<string | null>;
   /** Tauri: Documents/singularity-system-design. Browser: /projects. */
   defaultProjectsRoot: string;
 }
 
-/** Несохранённая работа экрана: то, что нужно защите закрытия окна. */
+/** What the close guard of the window asks a screen with unsaved work. */
 export interface UnsavedWork {
   /**
-   * True while something is not saved. The call also puts the drafts of a queue message with a single group
-   * into the document (FR-98); the drafts of a group of more than one stay with the field they are typed in.
+   * The call also puts the draft of a queue message with one group into the document. A draft of a
+   * group of more than one stays in its field.
    */
   hasUnsavedChanges(): boolean;
-  /** Error of the last failed write; null when the last write passed or nothing was written. */
+  /** null when the last write passed or nothing was written. */
   lastError(): Error | null;
   /**
-   * What a question says of the failed write: the error whose reason it shows, and whether the contracts alone
-   * failed. Null without an error. Optional: without it the question speaks of the schema and of `lastError`.
+   * The error whose reason a question shows, and whether the contracts alone failed; null without
+   * an error. Optional: without it the question speaks of the schema and of `lastError`.
    */
   failure?(): SaveFailure | null;
   /**
-   * True while the contracts file of a linked step is on disk and the schema file is not (С-27): the guard then
-   * never offers "Don't save". During a save it may be true for a moment: an answer is checked after the save
-   * has ended (`holdWrites`). Optional: work without linked steps does not declare it.
+   * True while the contracts file of a linked step is on disk and the schema file is not: the guard
+   * then never offers "Don't save". It may be true for a moment during a save, so check an answer
+   * after `holdWrites`.
    */
   linkedHalfSaved?(): boolean;
-  /** Ждёт идущие и отложенные записи; сам пишет только при включённом автосохранении. Не отклоняется. */
+  /**
+   * Waits for running and delayed writes; writes by itself only with autosave on. Never rejects.
+   */
   flush(): Promise<void>;
-  /** Пишет сейчас. Не отклоняется: результат — в hasUnsavedChanges(). */
+  /** Writes now. Never rejects: the result is in `hasUnsavedChanges()`. */
   save(): Promise<void>;
   /**
-   * For the answer "Don't save" (FR-8): from this call until `release` no new saving starts, by nobody; the
-   * saving under way goes on, its repeats included. `done` resolves when it has ended and never rejects; null
-   * when no write runs. Optional, as `onWritesEnd`: work that does not write by itself declares neither.
+   * For "Don't save": until `release` nobody starts a save; the running one goes on with its
+   * repeats. `done` never rejects, null when no write runs. Absent in work that does not write by
+   * itself.
    */
   holdWrites?(): WriteHold;
-  /**
-   * Calls `listener` each time a saving has ended, so that an open question can say what is on disk now.
-   * Returns the unsubscribe function.
-   */
+  /** Lets an open question say what is on disk now. Returns the unsubscribe function. */
   onWritesEnd?(listener: () => void): () => void;
   /**
-   * Error of the last failed screen operation (create / rename / delete a schema). A new object for each
-   * error (the close guard compares by identity); null before the first. Optional: work without such
-   * operations does not declare it.
+   * Of a create, rename or delete of a schema; null before the first. A new object for each error,
+   * as the close guard compares by identity.
    */
   operationError?(): Error | null;
   /**
-   * Called once the decision to close (or to leave) is final, before the window goes; never on a cancel.
-   * After it the work takes no more edits. Required: work that cannot freeze would let the document and
-   * the disk part.
+   * Called once the close or the leave is final, never on a cancel; the work takes no more edits.
+   * Required: without it the document and the disk would part.
    */
   freeze(): void;
-  /** Takes `freeze` back: the window was decided to close and did not (SSD-326). */
+  /** For a window that was decided to close and did not. */
   unfreeze(): void;
   /**
-   * The guard of the window starts to decide: a half-typed text that asks before it commits stays in its field
-   * until the answer (FR-98, SSD-587). Optional: work without such fields does not declare it.
+   * While the window guard asks, a half-typed text that confirms before it commits stays in its
+   * field.
    */
   holdDrafts?(): void;
-  /** Lets the drafts go after a "Cancel" (or a failed close); not called when the window goes. */
+  /** For a "Cancel" or a failed close; not called when the window goes. */
   releaseDrafts?(): void;
 }
 
@@ -91,17 +88,17 @@ export interface AppContextValue {
   storage: StorageAdapter;
   settings: Settings;
   /**
-   * Applies theme and language at once, then saves. A failed write neither throws nor rolls the applied
-   * values back: it comes back as `{ ok: false, error }` for the caller to show.
+   * Applies theme and language before it saves. A failed write neither throws nor rolls them back:
+   * it returns `{ ok: false, error }` for the caller to show.
    */
   updateSettings(patch: Partial<Settings>): Promise<SaveSettingsResult>;
   /** `settings.projectsRoot`, or `platform.defaultProjectsRoot` when that is null. */
   projectsRoot: string;
   platform: AppPlatform;
-  /** Opens the settings dialog (owned by src/app). Any screen may call it. */
+  /** Owned by src/app; any screen may call it. */
   openSettings(): void;
-  /** Problems found while loading the settings file (defaults were used for them). */
+  /** Problems of loading the settings file; defaults were used for them. */
   settingsWarnings: SettingsWarning[];
-  /** Экран с несохранённой работой регистрирует её; null — когда экран ушёл. */
+  /** null when the screen has gone. */
   setUnsavedWork(work: UnsavedWork | null): void;
 }

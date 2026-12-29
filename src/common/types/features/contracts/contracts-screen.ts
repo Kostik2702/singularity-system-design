@@ -23,14 +23,13 @@ export interface ContractsNav {
   key: string;
   level: ContractsLevel;
   rowKey: string | null;
-  /** Деталь открыта в режиме правки (FR-22). */
   editing: boolean;
 }
 
 export interface ContractsScreenFullProps extends ContractsScreenProps {
   /** True while the history must not move: "Undo" of an announcement does nothing then. */
   historyHeld?(): boolean;
-  /** A step of the history the reader is to hear about (FR-5); a new `id` is a new step. */
+  /** A new `id` is a new step. */
   step?: HistoryStepNotice | null;
   /** "Undo" of an announcement ran a step on these edges; the answer comes back as `step`. */
   onStep?(kind: ValueOf<typeof HISTORY_STEP>, edgeIds: readonly string[]): void;
@@ -38,13 +37,13 @@ export interface ContractsScreenFullProps extends ContractsScreenProps {
 
 export interface ContractEditBar {
   addLabel: string;
-  /** В пустом списке «Добавить» стоит в самом списке (FR-14). */
+  /** False in an empty list, which has an "Add" of its own. */
   showAdd: boolean;
   onAdd: () => void;
-  /** «Изменить» есть только у контракта известной формы (FR-95). */
+  /** Only a contract of a known form can be edited. */
   editable: boolean;
   hasRow: boolean;
-  /** Дублировать и удалить можно только контракт с id в файле (SSD-649). */
+  /** Only a contract with an id in the file can be duplicated and deleted. */
   hasId: boolean;
   editing: boolean;
   onToggle: () => void;
@@ -52,7 +51,7 @@ export interface ContractEditBar {
   onDelete: () => void;
 }
 
-/** Звено пути в верхней панели после проекта: текст или кнопка (`onActivate`). */
+/** A part of the top bar path after the project: a button with `onActivate`, else text. */
 export interface TrailItem {
   label: string;
   mono?: boolean;
@@ -61,52 +60,55 @@ export interface TrailItem {
 
 export interface ContractsFrameParts {
   trail: readonly TrailItem[];
-  /** Уровень вида: от него зависит, куда ведёт Esc (подсказка в строке состояния); из длины `trail` не выводится. */
+  /**
+   * Decides where Esc leads, for the hint of the status bar; the length of `trail` does not tell
+   * it.
+   */
   level: ValueOf<typeof CONTRACTS_LEVEL>;
   content: ReactNode;
-  /** Объявления диктору (FR-122): рамка кладёт узел в область `role="status"` строки состояния. */
+  /** Announcements for the screen reader: the frame puts them into the `role="status"` region. */
   status?: ReactNode;
 }
 
 export interface ContractsScreenProps {
   store: EditorStore;
   selection: ContractSelection;
-  /** FR-79: переход на другую выборку (связь цепочки). */
   onSelectionChange(next: ContractSelection): void;
-  /** FR-06: «К схеме» и Esc со списка. */
+  /** "Back to schema", and Esc from the list. */
   onExit(): void;
-  /** Действия панели блокировки (4.5); фича контрактов не импортирует features/editor. */
+  /** Passed from the editor: the contracts feature does not import features/editor. */
   onRetry(): void;
   /**
-   * `null` - не вышло; `copy` - путь копии файла или `null`, если копировать было нечего (CT-14).
-   * `refused` получает причину отказа до `null`, кроме неудачной записи (SSD-835).
+   * Null when it failed; `copy` is null when there was nothing to copy. `refused` gets the reason
+   * before the null, except for a failed write.
    */
   onStartOver(refused?: (error: ProjectError) => void): Promise<ContractsStartOverResult | null>;
   /**
-   * Имя схемы по записи проекта: им названы открытая схема и владелец файла в блокировках `foreign` и `conflict`.
-   * Нет записи: у открытой берётся название из документа, у владельца показывается id.
+   * Names the open schema and the owner of the file in `foreign` and `conflict` blocks. Without a
+   * record the open one takes its title from the document, and the owner shows its id.
    */
   schemaNameOf?(id: string): string | undefined;
   renderFrame(parts: ContractsFrameParts): ReactNode;
 }
 
-/** `copy` - путь копии прежнего файла контрактов; `null`, если копировать было нечего. */
+/**
+ * `copy` is the path of the copy of the former contracts file; null when there was nothing to copy.
+ */
 export interface ContractsStartOverResult {
   copy: string | null;
 }
 
-/** Текст фильтра списка и выборка, под которой его набрали. */
 export interface ContractListFilter {
   key: string;
   text: string;
 }
 
-/** Причина блокировки, при которой нажали «Повторить». */
+/** The block reason at which "Try again" was pressed. */
 export interface ContractsRetryOrigin {
   block: ContractsBlock | null;
 }
 
-/** Место среди соседей: номер и общее число. */
+/** `index` counts from 1. */
 export interface ListPosition {
   index: number;
   total: number;
@@ -123,7 +125,6 @@ export interface ActionRowProps {
   onNext: () => void;
 }
 
-/** What the view shows in this render: the level, the open row, the list and the text of its filter. */
 export interface ContractsScreenView {
   readonly selectedKey: string;
   /** The filter text typed under this selection. */
@@ -144,7 +145,6 @@ export interface ContractsScreenView {
   readonly setFilterState: Dispatch<SetStateAction<ContractListFilter>>;
 }
 
-/** The places of the list of one selection. */
 export type ContractSelectionPlaces = ContractListPlaces & Pick<ContractsNav, 'key'>;
 
 export interface ContractsViewFocus {
@@ -167,13 +167,11 @@ export interface ContractsScreenContextInput {
   readonly onSelectionChange: (next: ContractSelection) => void;
 }
 
-/** What the actions and the markup of the view take from one render. */
 export interface ContractsScreenContext extends ContractsScreenContextInput {
   readonly canEdit: boolean;
   readonly addLabel: string;
   /** `null` - there is no filter field, and the filter does not act. */
   readonly filter: string | null;
-  /** The list under the typed filter. */
   readonly visible: ContractListModel | null;
 }
 
@@ -189,7 +187,6 @@ export interface ContractsRetryState {
   readonly isRetrying: boolean;
 }
 
-/** What "Retry" and "Start over" of the panel work with. */
 export interface ContractsRetryContext {
   readonly t: Translate;
   readonly block: ContractsBlock | null;
@@ -243,7 +240,6 @@ export interface ContractsStatusInput {
   readonly onFocusLost: (lost: AnnouncementAction) => void;
 }
 
-/** A row of the list and the group it stands in. */
 export interface ContractRowInGroup {
   readonly row: ContractListRow;
   readonly group: ContractListGroup;
@@ -256,7 +252,6 @@ export interface PositionStepsProps {
   onNext: () => void;
 }
 
-/** What the two models of the slice say about the screen. */
 export type ContractsShown = Pick<
   ContractsScreenView,
   'isLoaded' | 'kind' | 'total' | 'row' | 'level'

@@ -11,15 +11,17 @@ export interface ExportDialogProps {
   open: boolean;
   onClose(): void;
   project: Project;
-  /** The sheet as it is in the editor now, saved or not. */
+  /** As in the editor now, saved or not. */
   schema: SchemaFile;
-  /** Draws a schema as a picture. Default: the real sheet drawn off screen; tests pass their own. */
+  /** Default: the real sheet drawn off screen; tests pass their own. */
   renderer?: SheetRenderer;
-  /** Markdown: the contracts of `schema` from the session (`Session.contracts.readForExport`); see `runExport`. */
+  /**
+   * For Markdown: the contracts of `schema` from the session (`Session.contracts.readForExport`),
+   * see `runExport`.
+   */
   readContracts?: () => Promise<ProjectResult<ContractsFile | null>>;
 }
 
-/** What was chosen in the window and how the last export ended. */
 export interface ExportState {
   scope: ExportScope;
   setScope(scope: ExportScope): void;

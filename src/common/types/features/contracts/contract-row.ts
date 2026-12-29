@@ -2,12 +2,15 @@ import type { ContractListRow, ContractRowStep } from './rows';
 import type { SliceEdge } from './slice';
 import type { Translate } from './translate';
 
-/** Действия строки списка в режиме правки: видны при наведении и фокусе внутри строки (ux.md §2.1). */
+/** Shown on hover and focus within the row, in edit mode. */
 export interface ContractRowActions {
-  /** `undefined` - у строки нет id в файле (null, не-объект), команда ничего бы не нашла: кнопок нет (SSD-649). */
+  /**
+   * `undefined` when the row has no id in the file (null, not an object): the command would find
+   * nothing, so there is no button.
+   */
   onDuplicate?: () => void;
   onDelete?: () => void;
-  /** `undefined` - двигать некуда. */
+  /** `undefined` when there is nowhere to move. */
   onUp?: () => void;
   onDown?: () => void;
 }
@@ -28,7 +31,7 @@ export interface ContractRowProps {
 
 export interface RowActionButtonsProps {
   actions: ContractRowActions;
-  /** The title of the row: it says which contract a button is about. */
+  /** The buttons are described by it: it says which contract they act on. */
   titleId: string;
   t: Translate;
 }

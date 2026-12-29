@@ -7,11 +7,10 @@ export interface SchemaRemoval {
   before: readonly ProjectSchemaEntry[];
   /** The place of the schema in `before`; -1 when the list did not show it. */
   index: number;
-  /** What is to be said about a file of the schema that was left. */
+  /** What to say about a file of the schema that was left. */
   kept: EditorNotice | null;
 }
 
-/** Where a neighbour of a deleted schema is looked for. */
 export interface NeighbourSearch {
   /** The ids to try, the nearest first. */
   order: Set<string>;

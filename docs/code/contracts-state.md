@@ -1,0 +1,68 @@
+# Contracts state
+
+What the contracts part of an open schema keeps and who changes it. The design (phases of the
+document, the view state, the session interface) is in
+[contracts/architecture.md](../contracts/architecture.md). This file holds what the types rely on and
+that document does not spell out.
+
+The types live in `src/common/types/features/editor/session-contracts.ts` and
+`session-contracts-context.ts`.
+
+## `SessionContracts.leave`
+
+Back to the schema. While the document is loading, the load is cancelled. When it is ready, it is
+released only if `persistence.contractsSettled()`: the store does not see a write that has not
+finished, and a release over it would leave the disk with a state that was undone since.
+
+A `leave` that finds the part unsettled arms the release for the moment it settles (the write ended
+well), unless the user entered again meanwhile. A write that failed leaves the document held and the
+arming standing. What the store itself refuses to release (a step of the contracts is left in the
+history) stays until the next `leave`.
+
+## `SessionContracts.startOver`
+
+"Start over" for a blocked phase. The copy of the present file and an empty one are written through
+the queue of the project, then the phase is `ready` with an empty document, outside the history.
+
+- The result is `{ copy }`: the path of the copy of the file that was there, `null` when there was
+  none.
+- `null` when it was refused (the session is gone, another start is running, the phase is not
+  blocked) or failed before the empty file was written. The phase and the disk are as they were.
+- A refusal because `project.json` is unreadable (`manifest_unreadable`) or belongs to another
+  project (`project_mismatch`) rejects with a `ProjectOpError` that carries it.
+- Every other refusal with words of its own (any but a failed write, `io`) is told to `refused`
+  before the `null`.
+- When only the stamp in `project.json` failed, the disk is already changed: the empty file and the
+  copy lie there. The start counts as done, and the next write of the project makes the stamp.
+
+## `SessionContracts.readForExport`
+
+The document of the store when it is `ready`, with its unsaved edits, as the schema. Else a read
+around the store. A file that is not usable is an error with its path:
+
+- `corrupt`, `newer_version`, `io`, `contracts_path_conflict`;
+- `schema_mismatch` for a file of another live schema (`schemaId` is its owner);
+- `not_found` for a file that is absent while the index promises contracts.
+
+No file and no promise gives `null`.
+
+## `SessionContracts.withContracts`
+
+The loader for a command from the schema view (the reversal of an edge). The load, the synchronous
+call of `run` and the release after it are described in the architecture. In addition:
+
+- a `blocked` phase is read again;
+- a `leave` while the loader waits does not cancel the load: only the load of the entry is cancelled;
+- the result is `null` when the session is gone or the load was dropped, when a "Start over" is
+  writing, or when the chunk of this part did not come. It is not an exception.
+
+## The write of the contracts part (`write`)
+
+The persistence writes the contracts through the queue of the project, with the base of the write.
+
+- `untouched`: the document has no edits of its own. An empty one is then not written at all.
+  Another one leaves a file that says the same as it is, and copies one that says otherwise.
+- `keep`: nothing at all is edited, and the sheet on the disk was left as it lay. Any file of this
+  schema is left as it is, and an empty document is not written either.
+- The write resolves with `schemaLost` when the file was written for a schema that has no record in
+  `project.json`. A refusal may carry `schemaLost` as well.

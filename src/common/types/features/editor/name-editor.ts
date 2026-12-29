@@ -4,17 +4,16 @@ import type { SchemaNameEditorProps } from './schema-list';
 /** The start and the end of the selection in the name field. */
 export type NameFieldSelection = [number | null, number | null];
 
-/** The field and what its effects know about it. */
 export interface NameFieldFocus {
   readonly ref: RefObject<HTMLInputElement | null>;
   readonly isMounted: RefObject<boolean>;
-  /** The latest press since the field is there was past it. */
+  /** The latest press since the field appeared was outside it. */
   readonly hasPressedPast: RefObject<boolean>;
   /** The selection to give back once the window over the field is closed. */
   setUnder(selection: NameFieldSelection): void;
 }
 
-/** What the handlers of the name field read, as of the render that made them. */
+/** Values of the render that made the handlers, not the latest ones. */
 export interface NameEditorContext
   extends
     Pick<SchemaNameEditorProps, 'unchanged' | 'otherNames' | 'onSubmit' | 'onCancel' | 'onLeaving'>,
@@ -27,7 +26,6 @@ export interface NameEditorContext
   setSentNames(names: readonly string[] | null): void;
 }
 
-/** What the name field draws, and what its handlers get. */
 export interface NameEditorState {
   readonly ref: RefObject<HTMLInputElement | null>;
   readonly context: NameEditorContext;

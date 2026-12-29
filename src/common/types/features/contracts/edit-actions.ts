@@ -13,16 +13,21 @@ import type { Translate } from './translate';
 export type QueueCopies = QueueMessageGroup['copies'];
 
 export interface ContractEditActions {
-  /** Данные полей правки для строки; `null`, если контракт читается не по своей форме. */
+  /** `null` when the contract cannot be read by its own form. */
   dataFor(row: ContractListRow, edge: SliceEdge): ContractEditData | null;
-  /** Команды правки контракта; ссылка стабильна, пока тот же контракт, и читает самые свежие замыкания экрана. */
+  /**
+   * The same reference while the contract is the same; the commands read the latest closures of the
+   * screen.
+   */
   commandsFor(edgeId: string, contractId: string): ContractEditCommands;
   addContract(edge: SliceEdge): string | null;
   addMessage(edge: SliceEdge, source: EdgeContractRef | null): string | null;
   duplicate(edge: SliceEdge, contractId: string): string | null;
   remove(edge: SliceEdge, contractId: string): boolean;
   move(edge: SliceEdge, contractId: string, to: number): void;
-  /** Другие сообщения очереди, описанные на других связях: для диалога выбора (FR-72), без имён участников. */
+  /**
+   * For the pick dialog: queue messages described on other connections, without participant names.
+   */
   pickable(edge: SliceEdge): readonly QueueMessageGroup[];
   clearJoined(): void;
 }
@@ -35,8 +40,8 @@ export interface JoinedContract {
 export type EditAnnounce = (text: string, action?: AnnouncementAction) => void;
 
 /**
- * То, из чего действия правки берут одну отрисовку: стор, срез, перевод и объявления. Команды полей и кнопка отмены
- * берут эти значения у последней фиксации.
+ * One render's values for the edit actions. Field commands and the undo button read those of the
+ * last commit.
  */
 export interface EditActionsContext {
   readonly store: EditorStore;
@@ -44,22 +49,20 @@ export interface EditActionsContext {
   readonly t: Translate;
   readonly announce: EditAnnounce;
   readonly historyHeld: (() => boolean) | undefined;
-  /** `historyHeld` последней фиксации, а не этой отрисовки. */
+  /** `historyHeld` of the last commit, not of this render. */
   readonly isHistoryHeldNow: () => boolean | undefined;
   readonly joined: JoinedContract | null;
   readonly setJoined: Dispatch<SetStateAction<JoinedContract | null>>;
-  /** Документ и схема этой отрисовки: по ним посчитаны группы среза. */
+  /** The document of this render: the groups of the slice were counted on it. */
   readonly sliceDoc: ContractsFile | null;
   readonly sliceSchema: EditorState['schema'];
 }
 
-/** The message a command is run over: its edge and its record. */
 export interface CountedMessage {
   edge: Pick<SliceEdge, 'id' | 'queueEnd'>;
   contractId: string;
 }
 
-/** The copies of a message before a command and after it. */
 export interface QueueCopiesChange {
   before: QueueCopies;
   after: QueueCopies;

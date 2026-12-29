@@ -6,7 +6,6 @@ import type { Translate } from './translate';
 
 export type BlockCode = ContractsBlock['code'];
 
-/** Кнопки панели блокировки для одной причины. */
 export interface BlockedPanelActions {
   retry: boolean;
   startOver: ValueOf<typeof START_OVER_COPY> | null;
@@ -15,11 +14,17 @@ export interface BlockedPanelActions {
 export interface BlockedPanelProps {
   block: ContractsBlock;
   schemaName: string;
-  /** Имя схемы-владельца для `foreign` и `conflict`; без имени у `foreign` свой текст, у `conflict` - id. */
+  /**
+   * For `foreign` and `conflict`. Without a name `foreign` has its own text and `conflict` shows
+   * the id.
+   */
   ownerName: string | undefined;
   retrying: boolean;
   startFailed: boolean;
-  /** Отказ «Начать заново» с причиной (не сбой записи): она вместо общей фразы о папке (SSD-715, SSD-835). */
+  /**
+   * Why "Start over" was refused, when not by a failed write: shown instead of the words about the
+   * folder.
+   */
   startRefusal?: ProjectError | null;
   t: Translate;
   onRetry: () => void;
@@ -27,7 +32,6 @@ export interface BlockedPanelProps {
   onExit: () => void;
 }
 
-/** The keys of the text and the title of the panel, and the values they take. */
 export interface BlockedTexts {
   key: string;
   titleKey: string;

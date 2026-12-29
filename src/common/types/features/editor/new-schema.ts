@@ -21,7 +21,7 @@ export interface NewSchemaOptions
   stopRenaming(): void;
 }
 
-/** What the "+" and the field of a new schema read, as of the render that made them. */
+/** Values of the render that made the handlers, not the latest ones. */
 export interface NewSchemaContext extends Pick<SchemaListProps, 'schemas' | 'onCreate'> {
   stopRenaming(): void;
   readonly sentOver: ReadonlySet<string> | null;

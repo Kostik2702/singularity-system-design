@@ -10,7 +10,9 @@ import type {
 } from '@/common/types/model/contracts/contract-form';
 import type { DETAIL_ITEM_KIND } from '@/common/constants/features/detail-item-kind';
 
-/** Часть детали как данные: порядок и состав разделов формы; без `switch` по форме - таблица `BUILDERS`. */
+/**
+ * A part of the detail as data. The `BUILDERS` table, not a `switch`, gives each form its sections.
+ */
 export type DetailItem =
   DetailFieldsItem | DetailExampleItem | DetailTextItem | DetailCodesItem | DetailOutcomeItem;
 
@@ -58,12 +60,12 @@ export interface DetailCodeRow {
 
 export interface DetailSection {
   key: string;
-  /** Ключ заголовка в пространстве `contracts`. */
+  /** A key of the `contracts` namespace, not a text. */
   title: string;
   items: readonly DetailItem[];
 }
 
-/** Подпись под стрелкой схемы (ux.md §2.2): `key` - обёртка текста в переводе, `null` - текст как есть. */
+/** `key` wraps the text in a translation; null shows the text as it is. */
 export interface StepCaption {
   key: string | null;
   text: string;
@@ -71,20 +73,18 @@ export interface StepCaption {
 
 export interface StepCaptions {
   request: StepCaption | null;
-  /** Подписи стрелок исходов по направлению относительно стрелки связи. */
+  /** `forward` and `backward` are relative to the arrow of the edge. */
   forward: StepCaption | null;
   backward: StepCaption | null;
 }
 
-/** Ошибка любой формы: у gRPC вместо `code` стоит `status`. */
+/** gRPC has `status` where the others have `code`. */
 export interface AnyContractErrorEntry extends ContractErrorEntry {
   status?: string;
 }
 
-/** Разделы детали по форме контракта. */
 export type DetailBuilders = { [K in ContractFormKey]: (c: ContractOfForm<K>) => DetailSection[] };
 
-/** Подписи под стрелками по форме контракта. */
 export type StepCaptionBuilders = {
   [K in ContractFormKey]: (c: ContractOfForm<K>) => StepCaptions;
 };

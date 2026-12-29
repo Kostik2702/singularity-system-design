@@ -4,29 +4,31 @@ import type { ContractPath } from '@/common/types/model/contracts/contract-path'
 import type { ValueOf } from '@/common/types/shared/value-of';
 import type { ContractEditCommands, ContractEditContext } from './edit-context';
 
-/** Что сделать с полем, вернув в него фокус после ответа на вопрос: выделить значение или встать в конец. */
+/**
+ * What to do with the field once the answered question returns the focus: select the value or put
+ * the caret at the end.
+ */
 export type CommitRefocus = ValueOf<typeof COMMIT_REFOCUS>;
 
-/** Поле имени или канала сообщения очереди: значения одной отрисовки и то, что живёт между ними. */
 export interface CommitFieldContext {
   readonly ctx: ContractEditContext;
   readonly path: ContractPath;
-  /** Значение в модели. */
+  /** The value in the model. */
   readonly current: string;
   readonly draft: string;
-  /** Открыт вопрос о переименовании. */
+  /** The rename question is open. */
   readonly asking: boolean;
   readonly groupSize: number;
   readonly setDraft: Dispatch<SetStateAction<string>>;
   readonly setAsking: Dispatch<SetStateAction<boolean>>;
   readonly inputRef: RefObject<HTMLInputElement | null>;
-  /** Последнее нажатие было с клавиатуры (Tab, Enter). */
+  /** The last press came from the keyboard (Tab, Enter). */
   readonly byKeyboardRef: RefObject<boolean>;
   readonly inQuestionRef: RefObject<boolean>;
   readonly refocusRef: RefObject<CommitRefocus | null>;
 }
 
-/** Набранное и не отданное модели: что нужно, когда поле уходит без blur. */
+/** Typed and not yet given to the model: what is needed when the field goes without blur. */
 export interface PendingCommit {
   path: ContractPath;
   draft: string;

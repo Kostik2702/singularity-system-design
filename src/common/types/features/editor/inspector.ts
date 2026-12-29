@@ -5,26 +5,25 @@ import type { ContractsEntryBlocked } from './contracts-entry';
 import type { InspectorSchema, InspectorEntry } from './inspector-view';
 
 export interface InspectorProps {
-  /** Только узлы и связи: панель не читает раскладку, и ей достаточно среза схемы. */
+  /** Only nodes and edges: the panel does not read the layout. */
   schema: InspectorSchema;
   selection: EditorSelection;
-  /** Патч содержит только изменённые поля; `props` приходит целиком (старые значения плюс правка). */
+  /** The patch holds only changed fields; `props` comes whole (old values plus the edit). */
   onUpdateNode(id: string, patch: NodePatch): void;
   onUpdateEdge(id: string, patch: EdgePatch): void;
-  /** Удаляет всё выделение: один узел, одну связь или несколько элементов. */
   onDelete(selection: EditorSelection): void;
   onSelect(selection: EditorSelection): void;
-  /** Возвращает связь к автомаршруту (один шаг истории); кнопка есть только у связи с изломами. */
+  /** One history step back to the automatic route; only an edge with bends has the button. */
   onResetBends?(id: string): void;
   /**
-   * Разворачивает связь (один шаг истории). Возвращает промис, пока читаются контракты; без обработчика кнопки нет.
+   * One history step. Returns a promise while the contracts are read; without a handler there is no
+   * button.
    */
   onReverseEdge?(id: string): Promise<void> | undefined;
-  /** A reversal waits for the contracts: the button of every edge is busy meanwhile. */
+  /** A reversal waits for the contracts: the button of every edge is busy. */
   reversePending?: boolean;
-  /** Whether and how the selection opens the contracts view; without it (or without `onOpenContracts`) the panel has no contracts entry. */
+  /** Without it or without `onOpenContracts` there is no contracts entry. */
   entry?: InspectorEntry;
-  /** The contracts of the open schema are blocked in this session: "!" on the entry. */
   contractsBlocked?: ContractsEntryBlocked;
   onOpenContracts?(selection: ContractSelection): void;
 }

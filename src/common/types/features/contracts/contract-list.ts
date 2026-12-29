@@ -7,7 +7,9 @@ import type { Translate } from './translate';
 export interface ContractListEmptyProps {
   title: string;
   text: string;
-  /** Фокус при входе - на заголовок; в режиме правки его берёт кнопка «Добавить» из `children`. */
+  /**
+   * On entry the focus goes to the title; in edit mode the "Add" button from `children` takes it.
+   */
   focusOnTitle?: boolean;
   children?: ReactNode;
 }
@@ -17,7 +19,7 @@ export interface EdgeButtonsProps {
   edges: readonly SliceEdge[];
   t: Translate;
   onOpenEdge: (edgeId: string) => void;
-  /** Под предупреждением цепочки - «Открыть на связи …» (FR-81). */
+  /** `openOnEdge` under the warning of a chain. */
   labelKey?: 'openEdge' | 'openOnEdge';
 }
 
@@ -37,13 +39,13 @@ export interface ContractGroupProps {
 export interface ContractListProps {
   model: ContractListModel;
   edges: readonly SliceEdge[];
-  /** The first connection of the selection: the texts of an empty list and the fallback of a group. */
+  /** Gives the texts of an empty list and the fallback of a group. */
   first: SliceEdge;
   queueName: string;
   t: Translate;
   onOpen: (row: ContractListRow) => void;
   onOpenEdge: (edgeId: string) => void;
-  /** Правка списка (не цепочка): действия строк, «Добавить» в пустом состоянии, фильтр, Delete на строке. */
+  /** Never of a chain: row actions, "Add" in the empty state, the filter, Delete on a row. */
   edit?: ContractListEditing;
 }
 
@@ -52,10 +54,10 @@ export interface ContractListEditing {
   onAdd: () => void;
   addLabel: string;
   onDeleteRow: (row: ContractListRow) => void;
-  /** `null` - поля фильтра нет: контрактов меньше двух (FR-129). */
+  /** `null`: no filter field, as there are fewer than two contracts. */
   filter: string | null;
   onFilter: (text: string) => void;
-  /** Строк до фильтра. */
+  /** Rows before the filter. */
   total: number;
 }
 

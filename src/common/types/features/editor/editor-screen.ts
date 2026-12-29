@@ -2,7 +2,6 @@ import type { Project, SharedSchemaFile, ProjectError } from '@/common/types/sto
 import type { LOAD_STATUS } from '@/common/constants/features/load-status';
 
 export interface EditorScreenProps {
-  /** Folder of the project to open. */
   dir: string;
   onBack(): void;
 }

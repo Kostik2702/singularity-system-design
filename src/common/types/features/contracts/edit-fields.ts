@@ -44,7 +44,7 @@ export interface FieldRowData {
   description: string;
 }
 
-/** Ячейки строки блока полей: каждая под `memo`, так что набор в одной строке не трогает остальные (NFR-06). */
+/** Each cell is memoized, so typing in one row does not redraw the others. */
 export interface FieldCellProps {
   path: ContractPath;
   at: ContractPartAddress;
@@ -76,7 +76,7 @@ export interface TextFieldProps {
   mono?: boolean;
   hideLabel?: boolean;
   numeric?: boolean;
-  /** Образец в пустом поле; значением не становится. */
+  /** A sample in an empty field; it never becomes the value. */
   placeholder?: string;
 }
 
@@ -144,19 +144,16 @@ export interface FieldBlockViewProps extends Pick<
   deferred: boolean;
 }
 
-/** Ячейки строки блока полей и входы, из которых они построены. */
 export interface FieldRowCache {
   inputs: unknown[];
   cells: DataTableRow['cells'];
 }
 
-/** Строки блока полей: данные частей и то, что получает каждая ячейка. */
 export type FieldRowsInput = Pick<
   FieldBlockViewProps,
   'path' | 'fields' | 'deferred' | 'warnings' | 'commands'
 >;
 
-/** Ячейки одной строки блока полей. */
 export interface FieldCellsInput extends Pick<FieldCellProps, 'path' | 'commands'> {
   field: FieldRowData;
   index: number;
@@ -174,7 +171,6 @@ export interface PartCardsProps {
   children: (at: (key: string) => ContractPath) => ReactNode;
 }
 
-/** A part of a list in a contract: the path of the list and the address of the part in it. */
 export interface ContractPartLocation {
   path: ContractPath;
   at: ContractPartAddress;
@@ -185,7 +181,7 @@ export interface RemovedPartLocation extends ContractPartLocation {
   place: number;
 }
 
-/** The table of a field block; with no rows there is no table. */
+/** With no rows there is no table. */
 export interface FieldTableProps {
   label: string;
   rows: DataTableRow[];

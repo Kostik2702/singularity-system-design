@@ -7,9 +7,9 @@ export interface EditorLayoutProps {
   alerts?: ReactNode;
   center: ReactNode;
   right?: ReactNode;
-  /** The right column does not take pointer or keys while a switch of the sheet is under way. */
+  /** The right column ignores pointer and keys while the sheet is being switched. */
   rightInert?: boolean;
-  /** The status bar and whatever hangs on the screen as a whole (dialogs). */
+  /** The status bar and what hangs on the whole screen, such as dialogs. */
   bottom?: ReactNode;
 }
 

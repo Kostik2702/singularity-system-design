@@ -6,40 +6,45 @@ import type {
 } from '@/common/types/storage/contracts';
 import type { AsideCopy, MadeCopy, SessionContractsOptions } from './session-contracts';
 
-/** What the contracts part of a session keeps between calls, beside what it was given. */
 export interface SessionContractsContext extends Readonly<SessionContractsOptions> {
-  /** What lay on disk when the document was loaded; `ours` after a write of it (3.2.5, item 3). */
+  /** What lay on disk when the document was loaded; `ours` after a write of it. */
   base: ContractsBase;
-  /** The contracts file the last load read, so the one a block speaks of: "Start over" is about it (G-51). */
+  /**
+   * The contracts file the last load read, so the one a block speaks of: "Start over" is about it.
+   */
   told: string | undefined;
-  /** The token of the load that may still settle; null when none runs or it was cancelled. */
+  /** Token of the load that may still settle; null when none runs or it was cancelled. */
   active: number | null;
   loading: Promise<void> | null;
   /** "Start over" is writing: nothing else starts a load meanwhile. */
   starting: boolean;
-  /** Between `enter` and `leave`: a document that arrives after the user went back is not installed. */
+  /**
+   * Between `enter` and `leave`: a document that arrives after the user went back is not installed.
+   */
   inView: boolean;
-  /** `withContracts` calls that wait for the load or are running: `leave` does not cancel a load they wait on. */
+  /**
+   * `withContracts` calls waiting for the load or running: `leave` does not cancel a load they wait
+   * on.
+   */
   loaders: number;
-  /** A `leave` found the document unsettled: release it as soon as the store says the part is settled. */
+  /** A `leave` found the document unsettled: release it once the store says the part is settled. */
   releaseWhenSettled: boolean;
   unwatch: (() => void) | null;
   /**
-   * The copy made by a write of C (or "Start over") that then failed before C itself was written: the repeat
-   * reuses it instead of making another (the owner's decision 2026-12-19); the message waits for the write that passes.
+   * The copy of a write or "Start over" that then failed: the repeat reuses it instead of making
+   * another, and the message waits for the write that passes.
    */
   pendingAside: AsideCopy | null;
   /**
-   * Null until the session sees contracts of an edge it does not have, in its file. From then on the last text of the
-   * file it read or wrote: the base after a write stays `unsure`, so every write looks at the file first (SSD-893).
+   * Null until the file is seen to hold contracts of an edge the session lacks; then the last text
+   * read or written. The base stays `unsure`, so every write looks at the file first.
    */
   watched: ContractsSeen | null;
 }
 
-/** What the writes of C ask and tell of the file, by the edges the session has had. */
 export type ContractsWriteWatch = Pick<ContractsWriteOptions, 'known' | 'onFile'>;
 
-/** What "Start over" left on disk: the copy its call made and the document that lies there now. */
+/** What "Start over" left on disk: the copy its call made and the document there now. */
 export interface LandedStartOver {
   made: MadeCopy;
   doc: ContractsFile;
