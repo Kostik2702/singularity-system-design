@@ -6,11 +6,9 @@ import { StorageError } from '@/storage/errors';
 import { checkWriteTarget } from './probe';
 
 /**
- * The write is done by our own Rust command, not by the fs plugin: it writes a hidden temporary file next
- * to the target, flushes it to the disk, renames it over the target and flushes the folder, so a power
- * loss leaves the old file or the new one (the plugin's write never flushes). It checks the path against
- * the fs scope itself and removes its temporary file on any error. The bytes travel as the raw request
- * body and the path as a header, like the plugin's own `write_file`.
+ * Our own Rust command, not the fs plugin: it renames a flushed temporary file over the target,
+ * so a power loss leaves the old file or the new one (the plugin's write never flushes).
+ * See docs/code/storage.md
  */
 export async function atomicWrite(path: string, bytes: Uint8Array): Promise<void> {
   await checkWriteTarget(path);
@@ -25,11 +23,8 @@ export async function atomicWrite(path: string, bytes: Uint8Array): Promise<void
 }
 
 /**
- * The removal is done by our own Rust command too: the window has no `fs:allow-remove`, because a deny entry of
- * that permission can only name a path, and the folder dialog puts any folder (and everything below it) into the
- * scope, `~/Documents` after an export included. The command refuses a root of the scope and whatever holds one
- * (the projects folder, the settings folder, a folder chosen in the dialog and their ancestors, in every spelling
- * and through links), and removes the rest: a file, a folder with everything in it, a link as a link.
+ * Our own command too: the window has no `fs:allow-remove`, as the folder dialog puts any folder
+ * into the scope. It refuses a root of the scope and whatever holds one. See docs/code/storage.md
  */
 export async function removeEntry(path: string): Promise<void> {
   await invoke(TAURI_COMMAND.removeEntry, { path });

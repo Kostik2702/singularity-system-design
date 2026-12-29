@@ -1,8 +1,6 @@
 /**
- * The part of the contracts storage that the operations on schemas and the writes of `project.json` need: the naming
- * of the files of a schema, whose a file is, and the removal of the files of a deleted schema. It stays in the first
- * load; reading and writing a contracts file (`../contracts`) is loaded with the first entry into the contracts view
- * (NFR-07).
+ * Naming, ownership and removal of schema files stay in the first load; reading and writing a
+ * contracts file (`../contracts`) comes with the first entry into the contracts view.
  */
 
 export { removeFilesOfDeleted } from './deletion';

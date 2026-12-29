@@ -7,7 +7,7 @@ import { CopyButton } from './copy-button';
 
 const FEEDBACK_MS = 2000;
 
-/** Запись в буфер; отказ (или отсутствие буфера) - false, не исключение. */
+/** A refusal, or no clipboard at all, is `false`, not a throw. */
 async function copyToClipboard(code: string): Promise<boolean> {
   try {
     if (!navigator.clipboard) {
@@ -22,7 +22,6 @@ async function copyToClipboard(code: string): Promise<boolean> {
   }
 }
 
-/** Отклик, что стоит на кнопке вместо «Копировать»; без отклика - `null`. */
 function feedbackText(feedback: CopyFeedback, copiedLabel?: string, copyFailedLabel?: string) {
   if (feedback === COPY_FEEDBACK.copied) {
     return copiedLabel;
@@ -35,10 +34,7 @@ function feedbackText(feedback: CopyFeedback, copiedLabel?: string, copyFailedLa
   return null;
 }
 
-/**
- * Пример кода: pre с подписью, меткой и кнопкой «Копировать». Высота ограничена (260px),
- * pre получает фокус (tabIndex=0), чтобы длинный пример прокручивался с клавиатуры.
- */
+/** The `pre` takes the focus, so that a long example, cut in height, scrolls from the keyboard. */
 export function CodeBlock({
   code,
   caption,
@@ -55,7 +51,7 @@ export function CodeBlock({
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const alive = useRef(true);
 
-  // Размонтирование гасит таймер и позднее решение промиса записи.
+  // an unmount stops the timer and ignores a write that settles late
   useEffect(() => {
     alive.current = true;
 

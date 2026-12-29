@@ -1,4 +1,3 @@
-// What becomes of the unsaved work of one close request, up to the window that goes or stays.
 import type {
   CloseGuardContext,
   CloseGuardState,
@@ -30,7 +29,6 @@ export function freezeForClose(context: CloseGuardContext, work: UnsavedWork | n
   context.frozenWork.add(work);
 }
 
-/** The usual question; asked again for as long as its answer leaves something unsaved. */
 export async function askAboutUnsaved(
   context: CloseGuardContext,
   departure: Departure,

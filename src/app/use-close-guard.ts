@@ -6,10 +6,6 @@ import type { UnsavedWorkRegistry } from '@/common/types/app/unsaved-work-regist
 import { DOM_EVENT } from '@/common/constants/shared/dom-event';
 import { createCloseGuard } from './close-guard';
 
-/**
- * Creates the close guard and hooks it to the window: Tauri's close request, or `beforeunload` in the
- * browser.
- */
 export function useCloseGuard(
   platform: Platform,
   { getWork, getDeparting }: Pick<UnsavedWorkRegistry, 'getWork' | 'getDeparting'>,

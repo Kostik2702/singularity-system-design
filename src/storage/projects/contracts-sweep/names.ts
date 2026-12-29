@@ -19,7 +19,7 @@ export function asideName(stem: string, stamp: string, n: number): string {
   return `${stem}.${stamp}${n === 1 ? '' : `-${n}`}${ASIDE_EXTENSION}`;
 }
 
-/** Whether `tailKey` (the part of `pathKey(name)` after `<stem>.`) is the stamp, the clash number and the extension. */
+/** `tailKey` is the part of `pathKey(name)` after `<stem>.`. */
 export function isAsideTailKey(tailKey: string): boolean {
   return ASIDE_TAIL.test(tailKey);
 }
@@ -58,30 +58,25 @@ function foldOnce(path: string): string {
 }
 
 /**
- * The key two paths are compared by: `foldOnce` applied twice. Once is not enough: `ẞ` (U+1E9E) is upper case already
- * and lower-cases to `ß`, which only the second pass turns into `ss`, as APFS does (`ẞ`, `ß` and `ss` are one name).
- * `A.contracts.json` and `a.contracts.json`, `café` typed as one code point or as two, are one file there too. The
- * fold also joins what APFS keeps apart (`ı` and `i`), and NTFS and ext4 fold less or not at all; that errs to the safe
- * side: deletion removes less, a new schema avoids more, and two live entries that fold together show up as
- * a `contracts_path_conflict` instead of losing a file.
+ * `foldOnce` twice: `ẞ` becomes `ss` only on the second pass. The fold also joins what APFS keeps
+ * apart, which errs to the safe side: deletion removes less. See docs/code/storage.md
  */
 export function pathKey(path: string): string {
   return foldOnce(foldOnce(path));
 }
 
-/** The stem a free name of `file` grows from: its file name without `.json`. */
 export function stemOf(file: string): string {
   return (file.split('/').pop() ?? '').replace(/\.json$/i, '');
 }
 
-/** How a message names the schema of `entry` (G-18): a blank name gives way to the stem of its file. */
+/** How a message names the schema of `entry`: a blank name gives way to the stem of its file. */
 export function ownerTitle({ name, file }: Pick<ProjectSchemaEntry, 'name' | 'file'>): string {
   return name.trim() || stemOf(file);
 }
 
 /**
- * The name a message asks to give back to the file at `at`, `own` being where it belongs, both as `project.json` writes
- * paths: the file name alone, or the whole of `own` when the two lie in different folders (G-17).
+ * The name a message asks to give back to the file at `at`, `own` being where it belongs: the file
+ * name alone, or the whole of `own` when the two lie in different folders.
  */
 export function nameToRestore(own: string, at: string): string {
   const folder = (file: string) => file.slice(0, file.lastIndexOf('/') + 1);

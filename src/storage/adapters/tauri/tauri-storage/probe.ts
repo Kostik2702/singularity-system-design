@@ -47,11 +47,9 @@ export async function kindOf(path: string): Promise<StorageEntryKind | null> {
 }
 
 /**
- * Kind of the nearest existing ancestor of `path` (not `path` itself); null when none exists. The window may
- * probe only the default projects folder and the settings folder with their parents ($DOCUMENT, $CONFIG); the
- * fs plugin rejects exists/stat for anything above them, the home folder included. On an account without
- * ~/Documents or ~/.config the climb reaches that edge, and the climb only diagnoses (a file in the way), so
- * it stops there instead of failing: the folder creation that follows is the real test.
+ * The window may probe only the default folders and their parents, so the climb can reach an edge.
+ * It only diagnoses, so it stops there: the folder creation that follows is the real test.
+ * See docs/code/storage.md
  */
 export async function nearestAncestorKind(path: string): Promise<StorageEntryKind | null> {
   let current = parentOf(path);

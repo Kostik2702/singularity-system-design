@@ -6,14 +6,13 @@ import type {
 import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
 import { pathKey, readManifestOnDisk } from '@/storage/projects';
 
-/** Where the export goes, and whether that folder is in question. */
 export function useExportFolder({
   open,
   project,
   storage,
   chosen,
 }: ExportFolderSource): ExportFolder {
-  // Another project lies in the folder by now (SSD-799): found when the window opens and before a write.
+  // Another project lies in the folder by now: found when the window opens and before a write.
   const [foreign, setForeign] = useState(false);
   // Picked in answer to the warning: the person's own choice, not checked again.
   const [trusted, setTrusted] = useState<string>();

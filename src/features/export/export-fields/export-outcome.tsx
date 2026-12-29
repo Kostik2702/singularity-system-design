@@ -3,7 +3,6 @@ import { useTranslation } from '@/i18n';
 import { exportFailureText } from '@/features/export/export-failure';
 import { ExportSuccess } from './export-success';
 
-/** What the last choice and the last export came to. */
 export function ExportOutcome({ unsaved, files, folder, error }: ExportOutcomeProps) {
   const { t } = useTranslation();
 

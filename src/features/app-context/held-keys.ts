@@ -3,15 +3,12 @@ import { KEYBOARD_KEY } from '@/common/constants/shared/keyboard-key';
 import { DOM_EVENT } from '@/common/constants/shared/dom-event';
 
 /**
- * Одно удержание Enter или пробела - одно действие (SSD-830, SSD-921): автоповтор действует только на элемент, который
- * был в фокусе, когда клавишу нажали. Элемент, а не `focusin`: переставляя строки, React сам возвращает фокус на ту же
- * кнопку. Слушатели стоят на документе в фазе перехвата: объявление, путь и всплывающие списки лежат вне вида, а чужой
- * автоповтор остановлен здесь и до React и Radix не доходит. Пробел у кнопки нажимает на отпускании: без повтора на
- * новом элементе там нет и щелчка.
+ * One press of Enter or space is one action: auto-repeat acts only on the element focused then.
+ * An element, not `focusin`: React gives the focus back by itself when it reorders rows.
+ * See docs/code/ui-components.md
  */
-let pressedOn: EventTarget | null = null; // `null`: начала нажатия правило не видело
+let pressedOn: EventTarget | null = null; // `null`: the guard did not see the press begin
 const down = new Set<string>();
-/** Сколько экранов держит правило: экран проекта и вид «Контракты». */
 let holders = 0;
 
 function onKey(event: KeyboardEvent): void {
@@ -35,7 +32,7 @@ function onKey(event: KeyboardEvent): void {
     pressedOn = event.target;
 
     if (!holders) {
-      // новое нажатие после ухода с экрана: отпускание страница не получила
+      // a new press after leaving the screen: the page never got the release
       return release();
     }
   } else if (!event.isComposing && event.target !== pressedOn) {
@@ -53,11 +50,11 @@ function release(): void {
   down.clear();
 }
 
-/** Правило действует, пока есть держатель, а после ухода последнего с зажатой клавишей - до отпускания. */
+/** Active while held; after the last holder leaves with a key down, until the release. */
 export function useHeldKeyGuard(): void {
   useLayoutEffect(() => {
     holders += 1;
-    // тот же слушатель второй раз не добавляется
+    // the same listener is not added twice
     document.addEventListener(DOM_EVENT.keydown, onKey, true);
     document.addEventListener(DOM_EVENT.keyup, onKey, true);
 

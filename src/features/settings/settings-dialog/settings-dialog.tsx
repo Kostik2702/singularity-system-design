@@ -26,7 +26,7 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
 
   const shownLanguage = shownLanguageOf(settings.language, i18n.resolvedLanguage);
 
-  // Значение уже применено контекстом; при сбое записи его не откатываем, только сообщаем.
+  // the context has applied the value already: a failed write is told, not rolled back
   const apply = async (patch: Partial<Settings>, failure: SettingsError) => {
     setError(null);
     const result = await updateSettings(patch);
@@ -133,7 +133,7 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
 }
 
 function shownLanguageOf(chosen: Settings['language'], resolved: string | undefined) {
-  // null = язык системы: показываем тот, что действует сейчас.
+  // `null` follows the system language: show the one in effect now
   const activeLanguage = isLanguage(resolved) ? resolved : detectLanguage();
 
   return chosen ?? activeLanguage;

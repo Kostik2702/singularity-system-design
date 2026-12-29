@@ -2,9 +2,8 @@ import type { EncodeSlicedOptions, KeyedTaskQueue } from '@/common/types/storage
 import { yieldToEventLoop } from '@/storage/serialization/serialize';
 
 /**
- * A text up to this many characters is encoded in one call: about 4 ms on Chromium, a few times that on WebKit,
- * and nothing to give back in between (NFR-21a, small files). A longer one, a 12 MB contracts file, took one task of
- * ~50 ms (NFR-21b), so it goes through `encodeTextSliced`.
+ * A text up to this many characters is encoded in one call (a few ms). A longer one would be one
+ * long task of the page (about 50 ms for 12 MB), so it goes through `encodeTextSliced`.
  */
 export const SLICED_ABOVE_CHARS = 1_048_576;
 

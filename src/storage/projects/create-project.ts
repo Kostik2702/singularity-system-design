@@ -7,7 +7,6 @@ import { cleanName, lowerNames, slugify, uniqueName } from './naming';
 import { attempt, fail, invalidName } from './result';
 import { SCHEMAS_DIR } from './schema-path';
 
-/** Creates `root` if missing, then a folder named after `name` (see `slugify`) holding `project.json` and `schemas/`. */
 export async function createProject(
   adapter: StorageAdapter,
   root: string,
@@ -74,10 +73,8 @@ export async function createProject(
 }
 
 /**
- * Cleanup after a failed `createProject`: `schemas/`, then the folder, each only if empty (`removeEmptyDir` is
- * atomic and refuses with `not_empty`), never the recursive `remove`: a `project.json` or a file that another
- * process wrote in the meantime keeps the folder. `schemas/` may be missing (a failed mkdir). Best effort: errors
- * are swallowed, so the caller's own error stays the one returned.
+ * Removes only empty folders, never with `remove`: a file another process wrote meanwhile keeps the
+ * folder. Best effort, so that the caller's own error stays the one returned.
  */
 async function removeCreatedDir(adapter: StorageAdapter, dir: string): Promise<void> {
   for (const path of [adapter.join(dir, SCHEMAS_DIR), dir]) {

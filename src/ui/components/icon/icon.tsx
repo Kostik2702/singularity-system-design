@@ -1,7 +1,7 @@
 import type { IconName, IconProps } from '@/common/types/ui/icon';
 import { cx } from '@/ui/components/styles';
 
-/** Сетка 16x16, линия 1.5, round-концы; каждый значок - список контуров. */
+/** A 16x16 grid, line 1.5, round caps; an icon is a list of paths. */
 const paths = {
   client: [
     'M3 3h10a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z',
@@ -69,12 +69,11 @@ const paths = {
 
 export type { paths };
 
-/** Имена всех значков в порядке тикета SSD-7. */
 export const iconNames = Object.keys(paths) as IconName[];
 
 const sizeClass = { xs: 'size-3', sm: 'size-4', md: 'size-5' } as const;
 
-/** Декоративный по умолчанию (aria-hidden); с aria-label становится role="img". */
+/** Decorative (`aria-hidden`) unless it has an `aria-label`: then it is `role="img"`. */
 export function Icon({ name, size = 'sm', className, ...rest }: IconProps) {
   const labelled = rest['aria-label'] !== undefined;
 

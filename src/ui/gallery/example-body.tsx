@@ -3,8 +3,8 @@ import type { GalleryExampleBodyProps } from '@/common/types/ui/gallery';
 import { Button } from '@/ui/components/button';
 
 /**
- * Пример с overlay (модальный Radix: прячет страницу от ассистивных технологий и блокирует
- * прокрутку) монтируется только по кнопке; остальные рисуются сразу.
+ * A modal Radix example hides the page from assistive technology and blocks scrolling, so it is
+ * mounted only by a button.
  */
 export function ExampleBody({ example, label }: GalleryExampleBodyProps) {
   const [shown, setShown] = useState(false);

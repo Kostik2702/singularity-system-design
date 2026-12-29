@@ -6,14 +6,13 @@ import { useTranslation } from '@/i18n';
 import { Button } from '@/ui/components/button';
 import { Dialog } from '@/ui/components/dialog';
 
-/** A held Enter or space does not press a button of the window of the refusal (G-10). */
+/** A held Enter or space does not press a button of the window of the refusal. */
 function ignoreRepeat(event: KeyboardEvent) {
   if (event.repeat && (event.key === KEYBOARD_KEY.enter || event.key === KEYBOARD_KEY.space)) {
     event.preventDefault();
   }
 }
 
-/** The window that stands there when the code does not come. */
 export function FailedWindow({ title, phase, retryRef, onRetry, onDismiss }: FailedWindowProps) {
   const { t } = useTranslation();
 

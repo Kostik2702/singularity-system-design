@@ -46,9 +46,9 @@ function insertEdges(skeleton: string, edgesText: string): string {
 }
 
 /**
- * The text of `serializeContracts`, byte for byte, with the main thread given back between the entries of `edges`
- * once a slice has run `sliceMs` (default 8 ms; 3.2.9). The document is immutable, so an edit made while this waits
- * does not reach the text: the writer compares the revision of the part after the write (К-08).
+ * The text of `serializeContracts`, byte for byte, yielding between the entries of `edges`. The
+ * document is immutable: an edit made meanwhile is not in the text, and the writer compares
+ * revisions after it.
  */
 export async function serializeContractsSliced(
   doc: ContractsFile,

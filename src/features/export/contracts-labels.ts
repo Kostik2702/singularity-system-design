@@ -3,8 +3,8 @@ import type { ContractsMarkdownLabels } from '@/common/types/export/contracts-la
 import { CONTRACTS_NS, i18n } from '@/i18n';
 
 /**
- * The labels of the section «Контракты» (FR-109) in `language`, without it in that of the interface. The strings
- * live in the `contracts` namespace under `export.*`; the caller has loaded it (`ensureContractsNamespace`).
+ * Without `language` the labels are in that of the interface. The strings live under `export.*` of
+ * the `contracts` namespace, which the caller has loaded (`ensureContractsNamespace`).
  */
 export function contractsMarkdownLabels(language?: string): ContractsMarkdownLabels {
   const t = i18n.getFixedT(language ?? null, CONTRACTS_NS);
@@ -35,7 +35,6 @@ function formLabels(t: TFunction<typeof CONTRACTS_NS>): ContractsMarkdownLabels[
   };
 }
 
-/** The head of a contract, the roles of its sides and the queue. */
 function sideLabels(t: TFunction<typeof CONTRACTS_NS>) {
   return {
     signature: t('export.signature'),
@@ -60,7 +59,6 @@ function sideLabels(t: TFunction<typeof CONTRACTS_NS>) {
   } satisfies Partial<ContractsMarkdownLabels>;
 }
 
-/** The columns of the tables. */
 function columnLabels(t: TFunction<typeof CONTRACTS_NS>) {
   return {
     fieldName: t('export.fieldName'),
@@ -74,7 +72,6 @@ function columnLabels(t: TFunction<typeof CONTRACTS_NS>) {
   } satisfies Partial<ContractsMarkdownLabels>;
 }
 
-/** The captions of the parts of the forms. */
 function partLabels(t: TFunction<typeof CONTRACTS_NS>) {
   return {
     example: t('export.example'),

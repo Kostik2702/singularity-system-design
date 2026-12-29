@@ -8,14 +8,8 @@ export function compareCodeUnits(a: string, b: string): number {
 }
 
 /**
- * Pure path join shared by implementations: empty parts are skipped, runs of
- * '/' collapse to one, a trailing '/' is dropped, and only the leading slashes
- * of the FIRST non-empty part are kept: one '/' makes the result absolute,
- * exactly two ('//server/share', a Windows network path with its backslashes
- * already turned into '/') are kept as two. Three or more are a plain POSIX
- * absolute path and give one; a bare '//' is the root '/'. Leading slashes of
- * later parts mean nothing. '.' and '..' are not interpreted. No parts, or only
- * empty ones, give ''.
+ * Pure path join: `.` and `..` are not interpreted. Only the first non-empty part can make the
+ * result absolute, and `//` there is kept for a Windows network path. See docs/code/storage.md
  */
 export function joinPath(...parts: string[]): string {
   const nonEmpty = parts.filter((part) => part !== '');

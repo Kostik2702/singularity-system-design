@@ -13,12 +13,8 @@ import { missingEntry } from './manifest-lost';
 import { ok } from './result';
 
 /**
- * The entries of `manifest`, the copy of the caller, and of `disk`, `project.json` as it lies now, as one list. The
- * order and the content are those of the disk; the fields `own` names are taken from the copy for that entry. After
- * them come the entries the disk does not have, in the order of `manifest`. `removedId` is the entry the caller
- * deletes, so it is not brought back. Every other key of the root is that of the disk, unknown ones included: the
- * operation owns `updatedAt` alone, taken from `manifest`. The root of a `disk` with another `id` is not taken: it is
- * another project. Without `disk` (no file) `manifest` itself is returned.
+ * The disk's entries, with the fields `own` names from the caller's copy, then those the disk
+ * lacks, without `removedId`. The root of another project is not taken. See docs/code/storage.md
  */
 export function mergeDiskEntries(
   manifest: ProjectFile,
@@ -50,15 +46,8 @@ export function mergeDiskEntries(
 }
 
 /**
- * `written` (what goes to `project.json`) and `kept` (the manifest the caller goes on with): the list of
- * `mergeDiskEntries`, where each entry the disk does not have is judged by its own file (`missingEntry`), and one
- * whose path the disk gives to another schema is not written. An entry that is not written stays in `kept`; when its
- * file is another's, under a free name, so it never shares a file with another entry. The own entry is judged before
- * all that. Another `file` on the disk is `own.moved` (FR-19). Gone from the disk: with its path given to another it
- * is `onTaken` (FR-16); else, when the first read saw it and its file is gone or another's by now, `own.moved` again;
- * else it is written, unless `own.stillThere` says no: `own.moved`. Both have the root `mergeDiskEntries` gives, so the
- * caller goes on with the root that is written. `restored`: the ids of the entries written that the disk did not have;
- * `gone`: of those that stay in `kept` alone, the lost ones.
+ * `written` goes to `project.json`, `kept` is what the caller goes on with. An entry the disk lost
+ * is judged by its own file and never shares a file with another. See docs/code/storage.md
  */
 export async function merge(
   { adapter, dir }: ProjectPlace,
@@ -114,7 +103,8 @@ async function settleOwnEntry(
   }
 
   if (own?.moved) {
-    // lost since the first read, and the file the operation wrote with it: no entry comes back without it (G-57)
+    // lost since the first read, and the file the operation wrote with it: no entry comes back
+    // without it
     let isGone = false;
 
     if (own.seen) {
@@ -202,7 +192,6 @@ function countContractsPath(
     : found;
 }
 
-/** `back` is written and kept; `gone` is kept alone; `foreign` is left to `keepUnderName`. */
 function settleEntry(run: EntryMerge, entry: ProjectSchemaEntry, state: MissingEntryState): void {
   if (state === MANIFEST_ENTRY_STATE.back) {
     run.claimed.add(entry.file);

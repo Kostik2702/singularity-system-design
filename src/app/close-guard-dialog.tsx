@@ -14,7 +14,6 @@ import { useTranslation } from '@/i18n';
 import { Button } from '@/ui/components/button';
 import { Dialog } from '@/ui/components/dialog';
 
-/** The text of the window, by the question that is open. */
 function closingDescription(t: TFunction, kind: CloseQuestion | undefined): string {
   if (kind === CLOSE_QUESTION.slow) {
     return t('closing.slowDescription');
@@ -27,7 +26,6 @@ function closingDescription(t: TFunction, kind: CloseQuestion | undefined): stri
   return t('closing.description');
 }
 
-/** The words of an error: of a failed operation its reason alone, else what failed, and why if known. */
 function closingError(kind: CloseQuestion | undefined, failed: string, reason: string): string {
   if (kind === CLOSE_QUESTION.operation) {
     return reason;
@@ -40,7 +38,6 @@ function closingError(kind: CloseQuestion | undefined, failed: string, reason: s
   return failed;
 }
 
-/** Why the last write or the operation failed, in words; empty without an error. */
 function reasonOf(t: TFunction, error: Error | null): string {
   return error ? errorReason(t, error) : '';
 }
@@ -53,7 +50,7 @@ function keepingAnswer(kind: CloseQuestion | undefined): CloseAnswer {
 // Both sets of buttons are plain functions, not components: React then keeps the same buttons, and the
 // focus on them, while one question replaces another.
 function usualActions(t: TFunction, guard: CloseGuard, state: CloseGuardState) {
-  // Half of a linked step is on disk (С-27): only "Cancel" and "Save" (the usual question only)
+  // half of a linked step is on disk: only "Cancel" and "Save", no "Don't save"
   const hasHalfSaved = state.linkedHalfSaved === true;
 
   return (
@@ -112,7 +109,6 @@ function questionActions(t: TFunction, guard: CloseGuard, kind: CloseQuestion) {
   );
 }
 
-/** The question when the window is asked to close with unsaved changes. */
 export function CloseGuardDialog({ guard }: CloseGuardDialogProps) {
   const { t } = useTranslation();
   const state = useSyncExternalStore(guard.subscribe, guard.getState);
@@ -121,12 +117,13 @@ export function CloseGuardDialog({ guard }: CloseGuardDialogProps) {
   const kind = state.kind;
   const description = closingDescription(t, kind);
   const hasHalfSaved = state.linkedHalfSaved === true;
-  // Beside the half of a reversal the contracts are said to be written: the words stay those of the diagram
+  // with half of a reversal the next line speaks of the contracts file, so this one keeps the
+  // diagram
   const failed = t(
     state.contractsRefused && !hasHalfSaved ? 'closing.failedContracts' : 'closing.failed',
   );
 
-  // Esc and a click outside: "Cancel", and while waiting for a write only "Keep waiting" (never closes)
+  // Esc and a click outside never close the window: they answer "Cancel" or "Keep waiting"
   function handleOpenChange(isOpen: boolean) {
     if (!isOpen) {
       guard.answer(keepingAnswer(kind));

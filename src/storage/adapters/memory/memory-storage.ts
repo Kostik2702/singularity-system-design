@@ -38,7 +38,6 @@ function isFailureDue(failure: InjectedWriteFailure | undefined, path: string): 
 export class MemoryStorage implements StorageAdapter {
   // Keyed by normalised path ('/a/b'); the root '/' is an implicit directory.
   private readonly nodes = new Map<string, StoredNode>();
-  /** Pending injected write failure: any write, or only a path ending with `pathSuffix`. */
   private failNext: InjectedWriteFailure | undefined;
   /** `undefined` while the log is off: nothing is recorded and no memory grows. */
   private log: StorageLogEntry[] | undefined;
@@ -124,7 +123,7 @@ export class MemoryStorage implements StorageAdapter {
     this.record(STORAGE_OP.writeText, path);
     await this.pause();
     await this.ordered(pathKey(path), async () => {
-      // a long text is encoded in slices (NFR-21b); a short one in the same turn as the commit
+      // a long text is encoded in slices; a short one in the same turn as the commit
       const bytes =
         text.length > SLICED_ABOVE_CHARS
           ? await encodeTextSliced(text)

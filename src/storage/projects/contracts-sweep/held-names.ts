@@ -7,9 +7,8 @@ import { CONTRACTS_SUFFIX, SCHEMA_EXTENSION, contractsFileOf, pathKey, stemOf } 
 const OWN_PART_LIMIT_CHARS = 50;
 
 /**
- * The one rule "this path is held by a live schema" (3.2.2): the path is the file of one of `schemas` or the
- * contracts file of one of them (a schema file without `.json` and a file `X.json` share `X.contracts.json`).
- * Used by the deletion of a schema, the naming of a file and the write of `project.json`.
+ * The one rule "this path is held by a live schema": it is the file or the contracts file of one of
+ * `schemas` (a schema file without `.json` and `X.json` share `X.contracts.json`).
  */
 export function heldBySchema(
   schemas: readonly Pick<ProjectSchemaEntry, 'file'>[],
@@ -25,8 +24,8 @@ export function heldBySchema(
 }
 
 /**
- * `base`, `base-2`, ... as long as no entry of `schemas` holds the name: not the schema file `schemas/<stem>.json`,
- * not its contracts file (3.2.2). `taken` are the stems not to offer. Never ends: the caller stops at its choice.
+ * `base`, `base-2`, ... while no entry of `schemas` holds the schema file or contracts file of the
+ * name. `taken` are the stems not to offer. Never ends: the caller stops at its choice.
  */
 export function* stemsNotHeld(
   base: string,
@@ -51,9 +50,9 @@ export function* stemsNotHeld(
 }
 
 /**
- * The stem of a new schema's file `schemas/<stem>.json`: free among the files on disk and the files of `schemas`,
- * and its contracts file `schemas/<stem>.contracts.json` is neither on disk nor held by a live schema (3.2.2), so the
- * new schema never meets the contracts file of another. `onDisk` are the entries of `schemas/`.
+ * The stem of a new schema's file: free on disk and among `schemas`, its contracts file too, so
+ * that the new schema never meets the contracts file of another. `onDisk` are the entries of
+ * `schemas/`.
  */
 export function freeSchemaStem(
   base: string,
@@ -86,10 +85,8 @@ export function namedByOwnId({ id, file }: Pick<ProjectSchemaEntry, 'id' | 'file
 }
 
 /**
- * A file for a schema that exists already, named without a look at the disk: the stem of `file` with the id of the
- * schema, `-2`, `-3`, ... after it while an entry of `schemas` holds the name. No entry holds it, but what lies under it
- * on disk was not looked at, so such an entry comes back only with its own file (`namedByOwnId`). The stem of `file` is
- * what gives way to keep the whole within 60 characters; its leading hyphens go, and an empty one is `schema`.
+ * A name from the id, taken without a look at the disk, so such an entry comes back only with its
+ * own file (`namedByOwnId`). See docs/code/storage.md
  */
 export function fileByOwnId(
   { id, file }: Pick<ProjectSchemaEntry, 'id' | 'file'>,

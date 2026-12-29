@@ -7,7 +7,6 @@ import { LOAD_STATUS } from '@/common/constants/features/load-status';
 import { listProjects } from '@/storage/projects';
 import { useAppContext } from '@/features/app-context';
 
-/** The projects of the current folder; `reload()` reads the folder again. */
 export function useProjectList(): ProjectListHandle {
   const { storage, projectsRoot } = useAppContext();
   const [list, setList] = useState<ProjectListState>({ status: LOAD_STATUS.loading });

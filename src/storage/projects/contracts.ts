@@ -15,11 +15,8 @@ export { saveContracts } from './contracts-save';
 export { setAsideContracts } from './contracts-set-aside';
 
 /**
- * Reads the contracts file of the schema.
- *
- * Waits for the writes of the project started before the call (as `loadSchema`). Outcomes: `ours`, `absent`,
- * `leftover` (file of a schema that is gone), `foreign` (file of another live schema). With `withText` the answer
- * `ours` carries the text of the file. Errors: `corrupt`, `newer_version`, `io`, `schema_not_found`, `unsafe_path`, `contracts_path_conflict`. Nothing is ever written.
+ * Waits for the writes of the project started before the call. Nothing is ever written.
+ * See docs/code/storage.md
  */
 export async function loadContracts(
   adapter: StorageAdapter,

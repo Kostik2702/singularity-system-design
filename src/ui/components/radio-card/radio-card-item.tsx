@@ -3,8 +3,8 @@ import { useId } from 'react';
 import type { RadioCardItemProps } from '@/common/types/ui/radio-card';
 import { focusRing } from '@/ui/components/styles';
 
-// Высокая контрастность (Windows): выбор виден по рамке 2 px и точке. Отступ на 1 px меньше, чтобы
-// содержимое не сдвинулось; тень вместо рамки система убирает.
+// Windows high contrast removes shadows, so the choice is a 2px border and a dot;
+// 1px less padding keeps the content in place.
 const forcedCard =
   'forced-colors:data-[state=checked]:border-2 forced-colors:data-[state=checked]:p-[calc(--spacing(3)-1px)] forced-colors:data-[state=checked]:enabled:border-[Highlight]! forced-colors:data-[state=checked]:outline-[Highlight] forced-colors:data-[state=checked]:disabled:border-[GrayText]! forced-colors:data-[state=checked]:disabled:opacity-100';
 const forcedCircle =
@@ -30,7 +30,7 @@ export function RadioCardItem({ option }: RadioCardItemProps) {
       >
         <RadixRadioGroup.Indicator className={`block size-2 rounded-full bg-accent ${forcedDot}`} />
       </span>
-      {/* min-w-0: иначе слово без пробелов раздвигает карточку */}
+      {/* `min-w-0`: else a word without spaces stretches the card */}
       <span className="flex min-w-0 flex-col gap-1 break-words">
         <span id={titleId} className="text-body font-semibold text-text">
           {option.title}

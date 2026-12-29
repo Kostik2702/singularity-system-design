@@ -6,7 +6,7 @@ function loadWindow() {
   return import('@/features/settings');
 }
 
-/** The code of the settings window comes with its first opening (SSD-920). */
+/** The code of the settings window comes with its first opening. */
 export function SettingsHost(props: SettingsDialogProps) {
   const { t } = useTranslation();
 

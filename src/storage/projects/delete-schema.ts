@@ -6,13 +6,8 @@ import { locate } from './schema-path';
 import { enqueueWrite } from './write-queue';
 
 /**
- * Drops the schema from `project.json`, then deletes its file and its contracts file. `project.json` goes first: a file
- * left behind (the removals are best effort and independent) is harmless, an entry without a file is not. Whose the two
- * files are is said by the ids inside them, not by the name: a file of a schema that stays is not removed, nor are
- * contracts whose `schemaId` names another schema, nor a file that cannot be read (`removeFilesOfDeleted`). A file
- * left behind stays in the folder for good. When `project.json` has lost the entry already, or the file is named by
- * the id of the schema (`namedByOwnId`), only a file that says it is of this schema goes. `onKept`: the file of the
- * deleted schema was left because it holds another schema, one that `project.json` keeps under another file.
+ * `project.json` goes first: a file left behind is harmless, an entry without a file is not. The
+ * ids inside the files, not their names, say whose they are. See docs/code/storage.md
  */
 export function deleteSchema(
   adapter: StorageAdapter,
@@ -66,7 +61,7 @@ export function deleteSchema(
     if (owner !== undefined) {
       options?.onKept?.({
         ownerId: owner.id,
-        // the name the list shows from now on: the deletion has read `project.json` anew (G-18)
+        // the name the list shows from now on: the deletion has read `project.json` anew
         owner: ownerTitle(owner),
         path: adapter.join(project.dir, file),
         file: nameToRestore(owner.file, file),

@@ -6,7 +6,6 @@ import { Button } from '@/ui/components/button';
 import { Notice } from '@/ui/components/notice';
 import { labelClass } from './label-class';
 
-/** The folder, the button that picks another one and the warning of a foreign project. */
 export function DestinationField({
   folder,
   withheld,

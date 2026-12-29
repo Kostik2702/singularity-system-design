@@ -25,6 +25,7 @@ function ancestorKeys(path: string): string[] {
   return keys;
 }
 
+/** The key of a path a file may be written at; throws `StorageError` for the root and a folder. */
 function writableKey(nodes: Map<string, StoredNode>, path: string): string {
   const key = pathKey(path);
 
@@ -159,7 +160,9 @@ export function makeDirs(nodes: Map<string, StoredNode>, dir: string): void {
   }
 }
 
-/** The key of an existing file or folder that may be removed. */
+/**
+ * The key of an existing file or folder that may be removed; throws `StorageError` for any other.
+ */
 export function removableKey(nodes: Map<string, StoredNode>, path: string): string {
   const key = pathKey(path);
 
@@ -186,7 +189,7 @@ function hasChildren(nodes: Map<string, StoredNode>, key: string): boolean {
   return false;
 }
 
-/** The key of an existing folder with nothing inside. */
+/** The key of an existing folder with nothing inside; throws `StorageError` for any other path. */
 export function emptyDirKey(nodes: Map<string, StoredNode>, path: string): string {
   const key = removableKey(nodes, path);
 

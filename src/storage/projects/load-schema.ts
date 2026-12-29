@@ -10,11 +10,8 @@ import { withHolder } from './schema-file';
 import { writesInProgress } from './write-queue';
 
 /**
- * Reads and checks a schema file.
- *
- * Storage contract: the read waits for every write of this project that was started before this call (see
- * `openProject`), so a session that opens right after another one closed sees what the closing one wrote.
- * A write started later is not waited for. Other projects are not waited for.
+ * Waits for every write of the project started before the call, so a session that opens right after
+ * another one closed sees what the closing one wrote. See docs/code/storage.md
  */
 export async function loadSchema(
   adapter: StorageAdapter,
@@ -46,7 +43,8 @@ export async function loadSchema(
     return result;
   }
 
-  // a file of another project is not one to repair or delete: that the folder holds it is told instead (SSD-799)
+  // a file of another project is not one to repair or delete: that the folder holds it is told
+  // instead
   const disk = await readManifestOnDisk(adapter, project.dir, project.manifest.id);
 
   if (!disk.ok && disk.error.code === PROJECT_ERROR.projectMismatch) {
@@ -66,7 +64,7 @@ export async function loadSchema(
     return told;
   }
 
-  // one that was removed from the project is told as that, with every other that is lost (SSD-835)
+  // one that was removed from the project is told as that, with every other that is lost
   const gone = await lostSchemas({ adapter, dir: project.dir }, project.manifest, manifest);
 
   return withLost(told, gone, schemaId);

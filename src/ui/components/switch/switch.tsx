@@ -26,14 +26,14 @@ const thumbSize: Record<SwitchSize, string> = {
 };
 
 /**
- * Подписи нет: имя даёт aria-label / aria-labelledby или внешний <label for>.
- * Остальные атрибуты (id, disabled, data-*, ref, className) попадают на кнопку role=switch.
+ * No caption: name it with `aria-label`, `aria-labelledby` or an outer `<label for>`.
+ * The other attributes go to the `role=switch` button.
  */
 export function Switch({ size = 'md', className, onKeyDown, ...rest }: SwitchProps) {
   function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
     onKeyDown?.(event);
 
-    // one held Enter toggles once (SSD-921); the space toggles on release by itself
+    // one held Enter toggles once; the space toggles on release by itself
     if (event.repeat && event.key === KEYBOARD_KEY.enter) {
       event.preventDefault();
     }

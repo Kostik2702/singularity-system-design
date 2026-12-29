@@ -8,14 +8,13 @@ import type { SheetRenderer } from '@/common/types/features/export/export-files'
 import { useTranslation } from '@/i18n';
 import { runExport } from './export-files';
 
-// `import()`: the drawing code (html-to-image and the sheet) comes with the first picture, not with the
-// start of the app (NFR-07, SSD-849). A load that fails is not kept here, the next export asks again.
+// `import()`: the drawing code (html-to-image and the sheet) comes with the first picture, not with
+// the start of the app. A load that fails is not kept here, the next export asks again.
 const lazySheetRenderer: SheetRenderer = {
   png: async (job) => (await import('./sheet-image')).domSheetRenderer.png(job),
   svg: async (job) => (await import('./sheet-image')).domSheetRenderer.svg(job),
 };
 
-/** What the buttons of the export window do. */
 export function useExportActions(source: ExportWindow): ExportActions {
   const { t } = useTranslation();
   const { busy } = source.state;
@@ -130,7 +129,6 @@ async function startExport(click: ExportClick): Promise<void> {
   }
 }
 
-/** Closes the window; what the last export said is dropped. */
 function dismiss({ props, state }: ExportClick): void {
   const { onClose } = props;
 

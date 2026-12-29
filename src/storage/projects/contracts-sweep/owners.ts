@@ -9,10 +9,9 @@ import { SCHEMA_FORMAT_VERSION } from '@/model';
 import { attempt, fail, ok } from '@/storage/projects/result';
 
 /**
- * Whose a file is, by the keys of the top level of its JSON, whatever else it holds (a newer `formatVersion`,
- * broken `edges`, a BOM). A schema file names its owner in `id`, a contracts file in `schemaId`. Both are `''` when
- * the file does not say (not JSON, not an object; no schema has an empty id). Plain `JSON.parse`: the parsers of the
- * two formats refuse files whose owner is plain to see, and that of the contracts file is not part of the first load.
+ * Whose a file is, by `id` (schema) or `schemaId` (contracts), `''` when it does not say. Plain
+ * `JSON.parse`: the format parsers refuse files whose owner is plain to see.
+ * See docs/code/storage.md
  */
 export function keysOf(bytes: Uint8Array): FileOwnerKeys {
   const text = (value: unknown): string => (typeof value === 'string' ? value : '');
@@ -50,9 +49,8 @@ export function namesOwner(key: string): boolean {
 }
 
 /**
- * What lies at the place of the file of the schema `schemaId` in place of it, for the words of a refusal (SSD-790):
- * another schema (`id`, and the `name` its file gives), or a contracts file (both empty: nobody to name, its own
- * schema's too). `null`: the file is this schema's own or does not say whose it is.
+ * What lies in place of the file of `schemaId`, for the words of a refusal: another schema, or a
+ * contracts file (both fields empty). `null`: the file is its own or does not say whose it is.
  */
 export function otherFileIn(
   bytes: Uint8Array,
@@ -67,7 +65,6 @@ export function otherFileIn(
   return id === '' && namesOwner(contractsOf) ? { id: '', name: '' } : null;
 }
 
-/** `SchemaOwner` of the bytes of a schema file that was read already. */
 export function schemaOwnerOf(bytes: Uint8Array, schemaId: string): SchemaOwner {
   const { id, newer } = keysOf(bytes);
 
@@ -94,9 +91,8 @@ export async function schemaFileOwner(
 }
 
 /**
- * Best effort: removes a file written before when it still says it is of the schema `schemaId` (`id` of a schema file,
- * `schemaId` of a contracts file). `true` when that file may still lie there: it could not be read or removed. A file
- * that is gone, at the read or at the removal, does not lie there (G-53).
+ * Best effort: removes a file written before when it still says it is of `schemaId`. `true` when
+ * that file may still lie there (not read or not removed). A file that is gone does not lie there.
  */
 export async function removeIfOwnedBy(
   adapter: StorageAdapter,
@@ -157,9 +153,8 @@ export function namesSchema(contracts: Uint8Array, schemaId: string): boolean {
 }
 
 /**
- * Whether `text`, the contracts file just written, still lies at `path`, asked before the entry of the schema comes back
- * to `project.json` (FR-21): no file, or one with another content, is no. A file that is there and cannot be read is
- * taken for the written one: it was written a moment ago.
+ * Whether `text`, the contracts file just written, still lies at `path`, asked before the entry
+ * comes back. A file that cannot be read is taken for the written one: it was written a moment ago.
  */
 export async function stillHolds(
   adapter: StorageAdapter,

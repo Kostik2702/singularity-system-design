@@ -26,22 +26,8 @@ import { onSchemaFile, withHolder, writeSchema } from './schema-file';
 import { isSchemaPath, locate } from './schema-path';
 
 /**
- * Changes the name in the schema file and in `project.json`; the file name stays. Same write order as `createSchema`.
- * The file is the one `project.json` names now. A schema whose entry is gone from it is renamed, and its entry comes
- * back, only when its file is still its own and no other schema holds the path (`schema_not_found` otherwise); that
- * file is read once more, after the lost ones, and judged by that read alone (SSD-944).
- * A file that holds another schema is not written (`schema_mismatch`), after the errors of the file itself and of
- * `project.json`.
- * A `project.json` that cannot be read is refused before the first write (`manifest_unreadable`): nothing is written.
- * A missing one is not refused: the write brings it back. When the `project.json` write fails (the file may also break
- * after that check), the schema file is put back to the exact bytes it had before (best effort) and the original
- * `project.json` error is returned, so the two names still agree; if the rollback fails too, the original error is
- * still the one returned. The bytes go back only into a file that holds the id of this schema at that moment, in a
- * format this build writes: one of another, of a newer format, one that does not say, cannot be read or is gone stays
- * as it is (FR-21). When the path is given to another schema between the two reads of `project.json`, the file is
- * removed if it still is of this schema and left alone otherwise. When the second read names another file for this
- * schema than the one written, or has lost the entry the first read had together with its file, the rename is repeated
- * from the start, after the same rollback (FR-19).
+ * The schema file first, then `project.json`. When the second write fails, the file gets its old
+ * bytes back, but only while it still holds this schema. See docs/code/storage.md
  */
 export function renameSchema(
   adapter: StorageAdapter,
@@ -96,7 +82,7 @@ async function followEntry(
   const disk = readable.ok ? readable.value : null;
   const entry = disk?.schemas.find((e) => e.id === schemaId);
   const isRemoved = disk !== null && entry === undefined;
-  // a refusal for a schema that was removed from the project says so (SSD-835)
+  // a refusal for a schema that was removed from the project says so
   const lost = isRemoved
     ? await lostSchemas({ adapter, dir: project.dir }, project.manifest, disk)
     : [];
@@ -111,7 +97,7 @@ async function followEntry(
 
     run.read = await attempt(run.path, () => adapter.readBytes(run.path));
   } else if (isRemoved) {
-    // the entry is gone: the file is judged by what it holds after the lost ones were read (SSD-944)
+    // the entry is gone: the file is judged by what it holds after the lost ones were read
     run.read = await attempt(run.path, () => adapter.readBytes(run.path));
     noteIfAway(lost, schemaId, run.read);
   }
@@ -227,7 +213,7 @@ async function writeName(
   // a file whose path was given away is not put back: it would replace the schema that has it now; nor is one
   // in a folder that holds another project by now
   if (!saved.ok && !taken && saved.error.code !== PROJECT_ERROR.projectMismatch) {
-    // the file may have changed hands since it was written: only one that still is this one's (FR-21)
+    // the file may have changed hands since it was written: only one that still is this one's
     const owner = await schemaFileOwner(adapter, path, schemaId);
 
     if (owner.ok && owner.value.kind === SCHEMA_OWNER.own) {

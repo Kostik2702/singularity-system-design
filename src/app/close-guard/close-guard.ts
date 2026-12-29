@@ -106,7 +106,6 @@ function handleBeforeUnload(context: CloseGuardContext, event: BeforeUnloadEvent
   event.returnValue = '';
 }
 
-/** The window stays after all: the frozen work and the held writes are let go. */
 function handleCloseFailed(context: CloseGuardContext): void {
   const frozen = [...context.frozenWork];
 
@@ -147,9 +146,8 @@ async function decideHeld(
 ): Promise<void> {
   const failedBefore = operationErrorOf(asked);
   // Queued writes first: closing between the two writes of a rename, or before the last settings
-  // write, loses work even when nothing is unsaved. Asked after the wait: the screen may have changed.
-  // Also with autosave off `flush` is called: it waits for the operations of the screen and the writes
-  // in flight, and writes by itself only when autosave is on.
+  // write, loses work. With autosave off `flush` still waits for operations and writes in flight.
+  // The screen may change during the wait, so the work is asked for after it.
   const waited = await patiently(context, flushAfterQueued(context), CLOSED);
 
   if (!waited.done) {
@@ -192,7 +190,6 @@ function operationErrorOf(work: UnsavedWork | null): Error | null {
   return work?.operationError?.() ?? null;
 }
 
-/** The writes queued by the app, then those of the screen that is there by then. */
 async function flushAfterQueued(context: CloseGuardContext): Promise<UnsavedWork | null> {
   await context.whenIdle?.();
   const current = context.getWork();

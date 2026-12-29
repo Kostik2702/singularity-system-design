@@ -15,7 +15,7 @@ import { PendingLayer } from './pending-layer';
 /** The code that came: a later opening, on any screen, neither reads nor waits. */
 const loaded = new WeakMap<() => Promise<unknown>, unknown>();
 
-/** A window other than the layer and the window of the refusal, which holds `retry`, is open (G-9). */
+/** A window other than the layer and the window of the refusal, which holds `retry`, is open. */
 function otherWindow(layer: Element | null, retry: Element | null) {
   return [...document.querySelectorAll('[role="dialog"]')].some(
     (el) => el !== layer && !el.contains(retry),
@@ -23,9 +23,9 @@ function otherWindow(layer: Element | null, retry: Element | null) {
 }
 
 /**
- * A window whose code is read at its first opening (SSD-920). While the code comes, a clear layer closes the page
- * to the mouse and the keys; if it does not come, a small window stands there with "Try again" and "Close". Once
- * the code is here the window stays mounted, `open` or not, so it keeps what was chosen in it.
+ * Its code is read at the first opening: a clear layer closes the page meanwhile, and a small
+ * window with "Try again" and "Close" stands there if the code does not come. Once here the window
+ * stays mounted, `open` or not, so it keeps what was chosen in it.
  */
 export function LazyWindow<M>({ open, onClose, title, load, children }: LazyWindowProps<M>) {
   const { t } = useTranslation();
@@ -117,7 +117,7 @@ function readWindowCode<M>(read: WindowCodeRead<M>): () => void {
   };
 }
 
-/** Shows the answer, unless another window is open by now: then the opening is cancelled (G-9). */
+/** Shows the answer, unless another window is open by now: then the opening is cancelled. */
 function showAnswer<M>(
   { setPhase, layer, retry, close }: WindowCodeRead<M>,
   next: LazyWindowAnswer,

@@ -6,7 +6,7 @@ import type {
 } from '@/common/types/ui/data-table';
 import { cx } from '@/ui/components/styles';
 
-/** Базовый отступ ячейки 10px (px-2.5); уровень вложенности добавляет по 16px (4 шага сетки). */
+/** 10px is `px-2.5`; each level of nesting adds 16px, four steps of the grid. */
 const BASE_STEPS = 2.5;
 const DEPTH_STEPS = 4;
 
@@ -22,12 +22,12 @@ function sameColumn(a: DataTableColumn, b: DataTableColumn | undefined): boolean
   return b !== undefined && sameHeading(a, b) && sameLook(a, b);
 }
 
-/** Столбцы приходят новым массивом на каждую отрисовку таблицы: равными считаются по содержимому. */
+/** Columns are a new array on every render of the table, so they are compared by content. */
 function sameColumns(a: DataTableColumn[], b: DataTableColumn[]): boolean {
   return a === b || (a.length === b.length && a.every((column, i) => sameColumn(column, b[i])));
 }
 
-/** Ячейки равны, когда те же узлы по ссылке: вызывающий отдаёт прежние элементы там, где данные не менялись. */
+/** Compared by reference: the caller keeps the same elements where the data is unchanged. */
 function sameCells(a: DataTableRow['cells'], b: DataTableRow['cells']): boolean {
   if (a === b) {
     return true;
@@ -42,7 +42,7 @@ function sameRow(a: DataTableRow, b: DataTableRow): boolean {
   return a.key === b.key && a.depth === b.depth && sameCells(a.cells, b.cells);
 }
 
-/** Строка таблицы: перерисовывается, только если изменились её данные или столбцы (нажатие в одной строке не трогает остальные). */
+/** Memoised so that a key press in one row does not redraw the others. */
 export const DataTableRowView = memo(
   function DataTableRowView({ row, columns }: DataTableRowViewProps) {
     return (

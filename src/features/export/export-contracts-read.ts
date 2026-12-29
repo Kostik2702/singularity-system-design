@@ -1,4 +1,3 @@
-// The contracts of a schema for the Markdown export: read, or refused with the reason.
 import type {
   ContractsReadFailure,
   ContractsReadTarget,
@@ -25,14 +24,14 @@ const READ_FAILURES: Partial<Record<ProjectError['code'], ContractsReadFailure>>
   [PROJECT_ERROR.contractsPathConflict]: CONTRACTS_READ_FAILURE.conflict,
 };
 
-/** Why a contracts read failed, in the words of the export error. */
 function readFailureOf(code: ProjectError['code']): ContractsReadFailure {
   return READ_FAILURES[code] ?? CONTRACTS_READ_FAILURE.io;
 }
 
 /**
- * The contracts of a schema that is not open, read from disk around any store (3.6): `null` when the schema
- * has none and the index promises none. The same outcomes as `Session.contracts.readForExport`.
+ * The contracts of a schema that is not open, read from disk around any store: `null` when the
+ * schema has none and the index promises none. The same outcomes as
+ * `Session.contracts.readForExport`.
  */
 export async function readContractsOf(
   { storage, project }: ExportProject,
@@ -75,7 +74,7 @@ async function contractsNamespaceOrFail(path: string): Promise<void> {
   }
 }
 
-/** The contracts of the schema, or the `ExportError` that says which file was not read and why (В-6). */
+/** The contracts of the schema, or the `ExportError` that says which file was not read and why. */
 export async function contractsOrFail(
   read: () => Promise<ProjectResult<ContractsFile | null>>,
   { storage, project, entry, schemaName }: ContractsReadTarget,

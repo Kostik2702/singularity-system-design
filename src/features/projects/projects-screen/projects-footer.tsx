@@ -4,7 +4,6 @@ import { useTranslation } from '@/i18n';
 import { Button } from '@/ui/components/button';
 import { alertClass } from '@/features/projects/styles';
 
-/** The projects folder under the list, and the way to change it. */
 export function ProjectsFooter({
   listStatus,
   folderFailed,

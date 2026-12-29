@@ -1,9 +1,7 @@
 /*
- * Единственный источник токенов дизайн-системы.
- * Тёмная тема - значения в @theme (она же по умолчанию, без атрибута data-theme).
- * Светлая - те же ключи в блоке [data-theme='light'] ниже.
- * Tailwind 4 строит из @theme утилиты (bg-canvas, h-control-sm, rounded-md, text-title ...),
- * а сами значения остаются CSS-переменными: var(--color-canvas).
+ * The only source of the design tokens. Dark is the default, in @theme; light repeats the keys in
+ * [data-theme='light'] below. Tailwind 4 makes utilities of @theme, and the values stay CSS
+ * variables.
  */
 @theme static {
   --color-*: initial;
@@ -12,7 +10,7 @@
   --text-*: initial;
   --font-*: initial;
 
-  /* Поверхности и линии */
+  /* Surfaces and lines */
   --color-canvas: #1a1d22;
   --color-panel: #22262d;
   --color-field: #2a2f37;
@@ -23,12 +21,12 @@
   --color-edge: #8d96a5;
   --color-scrim: #0b0d10;
 
-  /* Текст */
+  /* Text */
   --color-text: #e6e9ee;
   --color-muted: #a3abb8;
   --color-faint: #949dac;
 
-  /* Акцент, опасность и успех */
+  /* Accent, danger and success */
   --color-accent: #5b9dff;
   --color-accent-hover: #8dbbff;
   --color-on-accent: #0e1622;
@@ -38,12 +36,12 @@
   --color-success-text: #45c8b8;
   --color-warning: #e8b33a;
 
-  /* Заметка */
+  /* Note */
   --color-note-bg: #3a3626;
   --color-note-border: #6b6235;
   --color-note-text: #eadfa6;
 
-  /* Типы узлов */
+  /* Node types */
   --color-node-client: #b39dff;
   --color-node-service: #45c8b8;
   --color-node-database: #e8b33a;
@@ -52,7 +50,7 @@
   --color-node-gateway: #ff8a5b;
   --color-node-external: #a7aebb;
 
-  /* Размеры: шаг 4, отступы 4/8/12/16/24 = p-1, p-2, p-3, p-4, p-6 */
+  /* Sizes: a step of 4, spacing 4/8/12/16/24 = p-1, p-2, p-3, p-4, p-6 */
   --spacing: 4px;
   --spacing-control-xs: 24px;
   --spacing-control-sm: 30px;
@@ -64,7 +62,7 @@
   --radius-md: 6px;
   --radius-lg: 8px;
 
-  /* Текст: размер / начертание */
+  /* Text: size / weight */
   --text-display: 28px;
   --text-display--line-height: 1.2;
   --text-display--font-weight: 600;

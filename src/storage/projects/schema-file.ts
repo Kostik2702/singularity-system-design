@@ -29,7 +29,6 @@ export function onSchemaFile(
   });
 }
 
-/** Writes the text of a schema into `path`. */
 export function writeSchema(
   adapter: StorageAdapter,
   path: string,
@@ -39,9 +38,8 @@ export function writeSchema(
 }
 
 /**
- * A `corrupt` refusal of the file of the schema `schemaId`, with what `content`, the very content refused, says about
- * whose it is (SSD-790). The project has a schema that `manifest`, the copy of memory, or `disk`, `project.json` as it
- * lies now, has.
+ * A `corrupt` refusal of the file of `schemaId`, with what `content`, the very content refused,
+ * says about whose it is. The project's schemas are those of `manifest`, in memory, and of `disk`.
  */
 export function withHolder(
   error: ProjectError,

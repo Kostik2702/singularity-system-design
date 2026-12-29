@@ -2,17 +2,13 @@ import * as RadixRadioGroup from '@radix-ui/react-radio-group';
 import type { SegmentedControlProps } from '@/common/types/ui/segmented';
 import { cx, focusRing } from '@/ui/components/styles';
 
-// Высокая контрастность (Windows) убирает фон, которым показан выбор. Без `forced-color-adjust: none`
-// система кладёт под буквы подложку цвета окна, и на заливке их не видно. `!` сильнее правил наведения.
-// Недоступный выбранный: без заливки, рамка по краю (фокуса он не получает, outline свободен).
+// Windows high contrast removes the fill that shows the choice: without `forced-color-adjust: none`
+// the text gets a window-coloured backplate. `!` beats hover; a disabled choice has a border, no
+// fill.
 const forcedChosen =
   'forced-colors:data-[state=checked]:enabled:forced-color-adjust-none forced-colors:data-[state=checked]:enabled:bg-[Highlight]! forced-colors:data-[state=checked]:enabled:text-[HighlightText]! forced-colors:data-[state=checked]:enabled:outline-[Highlight] forced-colors:data-[state=checked]:disabled:opacity-100 forced-colors:data-[state=checked]:disabled:outline-1 forced-colors:data-[state=checked]:disabled:-outline-offset-1 forced-colors:data-[state=checked]:disabled:outline-[GrayText]';
 
-/**
- * Один из нескольких: radiogroup с radio-сегментами, стрелки двигают выбор.
- * Имя группы задаётся aria-label / aria-labelledby. data-preview-hover / data-preview-focus
- * на корне показывают состояния в галерее без мыши.
- */
+/** The group has no caption: name it with `aria-label` or `aria-labelledby`. */
 export function SegmentedControl<V extends string = string>({
   options,
   onValueChange,

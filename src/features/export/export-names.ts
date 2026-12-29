@@ -1,4 +1,3 @@
-// The names of the files of an export: one per schema, all different for the disk too.
 import type {
   ExportFormat,
   ExportItem,
@@ -12,7 +11,6 @@ import { pathKey } from '@/storage/projects';
 
 const EXTENSION: Record<ExportFormat, string> = { markdown: 'md', png: 'png', svg: 'svg' };
 
-/** The schema file name with the extension of the format: `schemas/overview.json` -> `overview.png`. */
 function exportFileName(entry: Pick<ProjectSchemaEntry, 'file'>, format: ExportFormat) {
   return `${schemaFileStem(entry)}.${EXTENSION[format]}`;
 }

@@ -3,7 +3,6 @@ import { useTranslation } from '@/i18n';
 import { alertClass } from '@/features/projects/styles';
 import { CreationFailure } from './creation-failure';
 
-/** What is said under the name field: the missing name, a name already taken, a failed creation. */
 export function CreateProjectMessages({
   nameMissing,
   errorId,

@@ -38,15 +38,8 @@ export function writeManifest(
 }
 
 /**
- * Writes `project.json` from `manifest`, the copy of the caller with its change made (`change`), and the
- * file as it lies on disk (`merge`): no write leaves two entries with one file. A `project.json` that cannot be read
- * or parsed is not overwritten: `manifest_unreadable`, nothing written; nor is that of another project
- * (`project_mismatch`). The root comes from that same read
- * (`mergeDiskEntries`); a missing file is written from `manifest` alone, root included: the one the caller opened or
- * last wrote. The project returned holds what was written and the entries that stay in memory only; `restored` beside it
- * names the schemas whose entries came back with this write, all of them when there was no file, and `gone` the lost
- * ones, also beside a failed write of the file. Between the re-read
- * and the write another writer can still get in; that window is not closed here.
+ * Writes `project.json` merged with the one on disk. An unreadable file, or one of another project,
+ * is not overwritten. A writer can still get in between re-read and write. See docs/code/storage.md
  */
 export async function writeChangedManifest(
   place: ProjectPlace,
@@ -117,12 +110,8 @@ function writeAnswer(
 }
 
 /**
- * FR-19: runs an operation on the schema `schemaId`; `run` hands `moved` to `writeChangedManifest`. When `project.json` names
- * another file for the schema than the one written, or has lost, with that file, the entry that the first read of the
- * run had, or when what was written is gone before a lost entry comes back (FR-22), the operation is run once more from
- * the start, and a second such answer is `io` on `project.json`. Only
- * after that run succeeds (`done` gives its project) is the file left behind removed, if it still is of this schema
- * (`key`) and is not the new one in another case. `first`: the run repeated.
+ * Runs the operation once more from the start when the schema's file or entry changed under it; the
+ * file left behind is removed only after that run succeeds. See docs/code/storage.md
  */
 export async function repeatIfMoved<Outcome>(
   { adapter, dir }: ProjectPlace,

@@ -2,13 +2,10 @@ import type { DataTableProps } from '@/common/types/ui/data-table';
 import { cx, focusRing } from '@/ui/components/styles';
 import { DataTableRowView } from './data-table-row';
 
-/**
- * Таблица с заголовками колонок в обёртке с горизонтальной прокруткой. Обёртка получает фокус
- * (tabIndex=0), чтобы прокручивать её с клавиатуры. Тексты приходят пропсами.
- */
+/** The scrolling wrapper takes the focus, so that the keyboard can scroll it. */
 export function DataTable({ label, columns, rows, className }: DataTableProps) {
   return (
-    // relative: скрытые подписи sr-only отсчитываются от обёртки, иначе они растягивают то, что вокруг таблицы.
+    // `relative`: hidden `sr-only` captions are placed by the wrapper, or they stretch its parent
     <div
       role="region"
       aria-label={label}

@@ -10,7 +10,7 @@ const modules = import.meta.glob<GalleryModule>('../components/*/*.gallery.tsx',
   eager: true,
 });
 
-// Устойчивый порядок: по алфавиту title, а не по порядку обхода файлов.
+// a stable order: by `title`, not by the order the files are walked in
 const galleries = Object.values(modules)
   .map((mod) => mod.default)
   .sort((a, b) => a.title.localeCompare(b.title));
@@ -26,7 +26,6 @@ function currentTheme(): ResolvedTheme {
     : THEME_MODE.dark;
 }
 
-/** Страница ?gallery: все примеры всех компонентов, сверху переключатель темы. */
 export default function Gallery() {
   const [theme, setTheme] = useState<ResolvedTheme>(currentTheme);
 

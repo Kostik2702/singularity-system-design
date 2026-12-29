@@ -48,9 +48,8 @@ export function paneSize({ schema }: SheetJob): SheetPaneSize {
 }
 
 /**
- * The tight frame of a sheet: what is drawn on it (`content`) at 100%, centred, with the margin round
- * it. The margin gives way, down to none, before the picture would be drawn smaller than 1:1; content
- * longer than that is not cut. The stamp's row lies below the pane and counts into its height.
+ * The margin gives way, down to none, before the picture would be drawn smaller than 1:1; longer
+ * content is not cut. The row of the stamp lies below the pane and counts into its height.
  */
 export function denseFrame(content: SheetRect, stampRow: number): SheetFrame {
   const left = Math.floor(content.left);
@@ -241,7 +240,6 @@ async function withSheet<T>(
   return 'frame' in first ? drawn(job, capture, first.frame) : first.picture;
 }
 
-/** The renderer the dialog uses in the app: html-to-image over a sheet drawn off screen. */
 export const domSheetRenderer: SheetRenderer = {
   png: (job) => withSheet(job, exportElementToPng),
   svg: (job) => withSheet(job, exportElementToSvg),

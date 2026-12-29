@@ -3,11 +3,8 @@ import { STORAGE_ENTRY_KIND } from '@/common/constants/storage/storage-entry-kin
 import { isTempFileName } from '@/storage/adapters/temp-file-name';
 
 /**
- * Deletes the temporary files an interrupted write left in `dir` (only names of our own template, only files).
- * Best effort: nothing here can fail the caller. The temporary file of a running write looks like a leftover, so the
- * caller runs this in the write queue of the project (`openProject`): no write of that queue runs meanwhile. A write
- * outside it (an export) or of another process or computer in progress right now loses its temporary file and fails
- * with an error (no silent loss); accepted for now.
+ * Best effort, only names of our own template. The temporary file of a running write looks the
+ * same, so the caller runs this in the project's write queue. See docs/code/storage.md
  */
 export async function removeLeftoverTempFiles(adapter: StorageAdapter, dir: string): Promise<void> {
   try {

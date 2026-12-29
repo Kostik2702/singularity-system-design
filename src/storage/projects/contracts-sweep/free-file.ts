@@ -9,10 +9,8 @@ import { CONTRACTS_SUFFIX, SCHEMA_EXTENSION, contractsFileOf, pathKey, stemOf } 
 import { contractsLeaveName, ownerOfCandidate } from './owners';
 
 /**
- * The first free name in `schemas/` after `previous` (`x-2.json`, `x-3.json`, ...) for a schema that exists already:
- * no entry of `schemas` holds it, and the file is the schema's own, or there is none and no contracts file of another
- * next to it. A file whose owner is another or cannot be told takes the name. A read failure of a schema file is the
- * error, and so is a file of this schema in a newer format: no further name is tried.
+ * The first free name after `previous` in `schemas/`: no entry holds it, and no file of another or
+ * unknown owner lies there. See docs/code/storage.md
  */
 export async function nextFreeFile(
   place: ProjectPlace,
@@ -62,11 +60,9 @@ export async function nextFreeFile(
 }
 
 /**
- * The file of a schema whose entry is gone from `project.json`, or whose path was given to another: `previous` while
- * it is free, else `nextFreeFile`. `own`: the answer is `previous` and the file there is the schema's own. `schemas`
- * are the other entries, of disk and of memory. `previous` is free when none of them holds that very path and the file
- * is the schema's own, or there is none, no entry holds its contracts path and no contracts file of another lies next
- * to it (G-54).
+ * The file of a schema whose entry is gone or whose path was given away: `previous` while it is
+ * free, else `nextFreeFile`. `own`: it is `previous`, with the schema's own file there.
+ * See docs/code/storage.md
  */
 export async function freeFileFor(
   place: ProjectPlace,

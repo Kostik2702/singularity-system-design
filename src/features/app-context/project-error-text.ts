@@ -83,7 +83,6 @@ const CODE_TEXT: Record<ProjectError['code'], ProjectCodeText | null> = {
   [PROJECT_ERROR.unsafePath]: null,
 };
 
-/** What the user is told is wrong with the file. */
 export function projectErrorText(
   t: TFunction,
   error: ProjectError,
@@ -95,7 +94,7 @@ export function projectErrorText(
     return listText(t, error);
   }
 
-  // whatever the storage said of the file: there is nothing to check, the schema was removed (SSD-835)
+  // whatever the storage said of the file: there is nothing to check, the schema was removed
   if (error.removed) {
     return t('errors.schemaRemoved');
   }
@@ -119,7 +118,7 @@ function listText(t: TFunction, { code }: ProjectError): string {
 }
 
 function corruptText(t: TFunction, error: ProjectError): string {
-  // a file that holds something else is not one to delete, whatever else is wrong with it (SSD-790)
+  // a file that holds something else is not one to delete, whatever else is wrong with it
   const { holds, path } = error;
 
   if (holds === undefined) {
@@ -161,7 +160,6 @@ function contractsConflictText(t: TFunction, error: ProjectError): string {
     : t('errors.contractsPathConflictNoOwner', { path });
 }
 
-/** The generic "could not read / write <path>" text. */
 export function failedPathText(
   t: TFunction,
   phase: typeof PROJECT_ERROR_PHASE.read | typeof PROJECT_ERROR_PHASE.write,

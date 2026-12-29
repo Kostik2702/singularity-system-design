@@ -49,18 +49,11 @@ const panelTone: Record<NoticeTone, NoticePanelClasses> = {
   neutral: { box: 'border-border bg-panel', icon: 'text-muted' },
 };
 
-/**
- * Сообщение с тоном. bar - полоса во всю ширину с нижней рамкой (role="alert" у danger, у
- * остальных role="status"); inline - сообщение у поля, role не задаётся; panel - панель с
- * заголовком, текстом и слотом actions. Значок по тону: warning, warning, info, у neutral нет;
- * showIcon={false} его отключает. В режиме forced-colors у полосы danger вместо него круг с «!»
- * (и при showIcon={false}) и черта слева. Слово шире сообщения переносится в любом виде.
- */
 export function Notice(props: NoticeProps) {
   const { tone = 'neutral', view = 'inline', showIcon = true } = props;
   const iconName = showIcon ? toneIcon[tone] : null;
 
-  // Виды рисуются функциями, а не компонентами: при смене вида React сохраняет узел.
+  // views are drawn by functions, not components: React keeps the node when the view changes
   if (view === 'bar') {
     return barNotice(props, tone, iconName);
   }

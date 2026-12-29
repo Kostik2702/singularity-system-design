@@ -37,7 +37,6 @@ function readJson(body: string): JsonTextResult {
   }
 }
 
-/** Root shape, then `formatVersion`. */
 function readEnvelope(root: unknown): EnvelopeResult {
   if (!isKeyedObject(root)) {
     return failure({
@@ -100,11 +99,9 @@ function migrationFailure(migrated: MigrateFailure): FormatFailure {
 }
 
 /**
- * Text -> raw object at the current format version. Order is fixed: JSON, root shape,
- * formatVersion, migrations; the model runs only after that, because it accepts version 1 only.
- * The contracts file (`isOwnNumber` null) keeps the numbers a JS number cannot hold: the checks here are still made
- * on the file as `JSON.parse` reads it, so their outcomes do not change, and what goes on to the model has the marks.
- * `body` is the text without its BOM, `version` the one the file has before the migrations.
+ * The order is fixed: JSON, root shape, `formatVersion`, migrations; the model runs only after
+ * that, as it accepts version 1 only. `version` is that before the migrations.
+ * See docs/code/storage.md
  */
 export function readRaw(text: string, format: RawFormat): RawReadResult {
   // Windows Notepad saves UTF-8 with a BOM; exactly one leading mark is dropped, anything else is invalid JSON.

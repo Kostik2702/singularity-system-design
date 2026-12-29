@@ -3,24 +3,19 @@ import type { TextareaProps } from '@/common/types/ui/textarea';
 import { cx, fieldClass } from '@/ui/components/styles';
 
 /**
- * Высоту задаёт невидимая копия текста (`::after` обёртки), поле лежит поверх неё: без `field-sizing`, которого нет в
- * WebKit старых macOS, и без чтения размеров. Типографика, отступы, рамка и переносы копии - как у самого поля; `w-0
- * min-w-full` не даёт копии раздвигать колонку таблицы, пробел в конце держит высоту пустой последней строки. Поле с
- * `overflow-hidden` отдаёт сетке нулевую ширину, поэтому `min-w-41`: 164px, собственная ширина однострочного поля, -
- * чтобы колонка таблицы в узком окне осталась прежней.
- * Само поле вынуто из потока, а на обёртке `contain: layout` - ради отклика: иначе набор пересчитывает таблицу и
- * дороже, чем в однострочном поле, на 3 мс. WebKit, не знающий `contain`, выглядит так же.
+ * A hidden copy of the text gives the height, as old WebKit has no `field-sizing`.
+ * `contain: layout` keeps typing fast, `min-w-41` keeps the table column as wide as before.
+ * See docs/code/ui-components.md
  */
 const growBox =
   "relative grid min-w-41 text-body [contain:layout] after:invisible after:min-h-control-md after:w-0 after:min-w-full after:border after:border-transparent after:px-2 after:py-[calc((var(--spacing-control-md)-2px-var(--text-body)*var(--text-body--line-height))/2)] after:break-words after:whitespace-pre-wrap after:content-[attr(data-copy)_'_']";
-/** Одна строка стоит по центру 32px, как в однострочном поле. */
+/** One line stands in the middle of 32px, as in a single-line field. */
 const growField =
   'absolute inset-0 h-full w-full resize-none overflow-hidden py-[calc((var(--spacing-control-md)-2px-var(--text-body)*var(--text-body--line-height))/2)]';
 
 /** Rows of a field that does not grow by itself. */
 const FIXED_ROWS = 3;
 
-/** Атрибуты data-preview-hover / data-preview-focus показывают состояния в галерее без мыши. */
 export function Textarea({
   label,
   hideLabel = false,
@@ -55,9 +50,8 @@ export function Textarea({
   );
 }
 
-/** The field over the hidden copy of its text that gives it the height. */
 function growingField(field: ReactElement, value: TextareaProps['value']) {
-  // `\r\n` из файла поле показывает одним переносом, копия должна так же
+  // the field shows `\r\n` from a file as one break, and the copy must do the same
   return (
     <div data-copy={String(value ?? '').replace(/\r\n?/g, '\n')} className={growBox}>
       {field}

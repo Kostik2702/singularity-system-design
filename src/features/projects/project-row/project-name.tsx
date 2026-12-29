@@ -2,7 +2,6 @@ import type { ProjectNameProps } from '@/common/types/features/projects/project-
 import { folderName } from '@/features/projects/same-names';
 import { FolderName } from './folder-name';
 
-/** The name of a project in its row; a name that occurs twice stands with its folder. */
 export function ProjectName({ name, dir, isRepeated }: ProjectNameProps) {
   if (isRepeated) {
     return (

@@ -6,9 +6,8 @@ import type {
 } from './contracts';
 
 /**
- * Reading and writing a contracts file, behind `import()` (NFR-07): the barrel of the storage must not import
- * `./contracts` statically, or its code would be part of the first load. All callers of the barrel come here,
- * the editor session included. Only the calls made before the code is loaded wait for it.
+ * Contracts code is behind `import()`: a static import of `./contracts` in the barrel of the
+ * storage would put it in the first load. See docs/code/storage.md
  */
 
 let loaded: ContractsModule | null = null;
@@ -33,8 +32,9 @@ function loadCode(): Promise<ContractsModule> {
 }
 
 /**
- * Once the code is loaded this is a plain call. An `import()` of a loaded module is still a task of its own in
- * the browser, and a frame fits between the click that asks for an export and its result (SSD-915).
+ * Once the code is loaded this is a plain call. An `import()` of a loaded module is still a task of
+ * its own in the browser, and a frame fits between the click that asks for an export and its
+ * result.
  */
 function withContracts<T>(run: (module: ContractsModule) => Promise<T>): Promise<T> {
   return loaded ? run(loaded) : loadCode().then(run);

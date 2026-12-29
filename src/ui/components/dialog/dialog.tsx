@@ -9,23 +9,24 @@ import type {
 } from '@/common/types/ui/dialog';
 import { DOM_EVENT } from '@/common/constants/shared/dom-event';
 
-/** Кнопку внутри окна, которая его закрывает, оборачивают так: <DialogClose asChild>. */
+/** A button inside the window that closes it is wrapped as `<DialogClose asChild>`. */
 export const DialogClose = RadixDialog.Close;
 
-// Слово шире окна переносится (break-words, не break-all: обычные слова не рвутся). Окно выше экрана
-// прокручивается целиком; shrink-0 не даёт колонке вместо этого сжимать своё содержимое.
+// `break-words`, not `break-all`: ordinary words do not break. A tall window scrolls as a whole,
+// and `shrink-0` keeps the column from shrinking its content instead.
 const panelClass =
   'flex max-w-full flex-col gap-3 overflow-y-auto rounded-lg border border-border bg-panel p-4 break-words text-text *:shrink-0';
 
 const sizeClass = { md: 'w-96', lg: 'w-150' } as const;
 
-// Отступ с таким же отрицательным полем - место под рамку фокуса внутри прокрутки без сдвига содержимого.
-// shrink! перебивает *:shrink-0 панели; min-h оставляет место на одну карточку.
+// the padding with an equal negative margin leaves room for the focus ring inside the scroll;
+// `shrink!` beats `*:shrink-0` of the panel, `min-h` leaves room for one card
 const scrollBodyClass = '-m-1 min-h-20 shrink! scroll-p-1 overflow-y-auto p-1';
 
 /**
- * Триггер списка (Radix Select), если фокус стоит на его пункте. Триггер ссылается на список через
- * aria-controls, но только пока список открыт, поэтому искать его надо в момент фокуса на пункте.
+ * The trigger of the `Select` whose item has the focus. It points at the list through
+ * `aria-controls` only while the list is open, so it is looked up at the moment the item is
+ * focused.
  */
 function selectTriggerOf(el: Element | null): Element | null {
   const listboxId = el?.closest('[role="listbox"]')?.id;
@@ -76,7 +77,7 @@ function portalWindow(
   { panel, content }: DialogWindowParts,
   focus: DialogFocus,
 ): ReactNode {
-  // Без описания Radix предупреждает об отсутствии Description; явный undefined это снимает.
+  // Radix warns about a missing Description unless `aria-describedby` is set to `undefined`
   const noDescription = description ? {} : { 'aria-describedby': undefined };
 
   return (
@@ -95,10 +96,10 @@ function portalWindow(
   );
 }
 
-/** Кнопка открытия окна без Trigger: запоминается при открытии и получает фокус обратно при закрытии. */
+/** For a window without `Trigger`: the opener is remembered and gets the focus back. */
 function useDialogFocus(hasTrigger: boolean): DialogFocus {
   const openerRef = useRef<Element | null>(null);
-  // Окно из пункта Select открывается, когда список уже закрыт, а фокус — на body: триггер запоминается заранее.
+  // a window opened from a `Select` item opens with the list closed and the focus on `body`
   const selectTriggerRef = useRef<Element | null>(null);
 
   useEffect(() => {
@@ -120,7 +121,7 @@ function useDialogFocus(hasTrigger: boolean): DialogFocus {
       openerRef.current =
         selectTriggerOf(active) ?? (active === document.body ? tracked : null) ?? active;
     },
-    // Без Trigger Radix возвращать фокус некуда (его triggerRef пуст) и фокус уходит на body.
+    // without `Trigger` the `triggerRef` of Radix is empty and the focus would go to `body`
     returnToOpener: (event) => {
       if (hasTrigger) {
         return;
@@ -158,9 +159,8 @@ function dialogContent(
   );
 }
 
-// Radix.Content всегда оборачивает содержимое в FocusScope с loop (Tab по кругу) и ставит
-// защитные элементы фокуса по краям body, даже при modal=false. Поэтому inline рисуется
-// обычным div с теми же ролью и подписями.
+// `Radix.Content` loops Tab and puts focus guards on `body` even with `modal={false}`, so the
+// inline window is a plain `div` with the same role and labels. See docs/code/ui-components.md
 function inlineWindow(
   { open, defaultOpen, description, 'data-testid': testId }: DialogProps,
   { panel, content, ids: { titleId, descriptionId } }: DialogWindowParts,

@@ -28,9 +28,9 @@ import { fail, ok } from './result';
 import { locate, requireEntry } from './schema-path';
 
 /**
- * Where the contracts file of the schema is. A path that is the file of a schema of `project.json`, or the contracts
- * file of another entry (`clash: 'contracts'`), is refused before anything is read or written (3.2.2): it is never
- * read as contracts and never overwritten.
+ * Where the contracts file of the schema is. A path that is the file of a schema, or the contracts
+ * file of another entry, is refused before any read or write: it is never read as contracts or
+ * overwritten.
  */
 export function placeOf(
   adapter: StorageAdapter,
@@ -75,13 +75,9 @@ export function placeOf(
 }
 
 /**
- * The place of C for a write, once `placeOf` passed on the manifest in memory. `project.json` may say otherwise by
- * now, so it is read and the place is worked out by it: the file of the schema is the one it names, and the paths it
- * gives to other schemas are refused. A schema that has no entry there keeps the file of memory. The schema file is
- * asked last, with or without `project.json` (`checkSchemaFile`). The project in memory is not changed here (`writeManifest` merges it). A `project.json` that
- * cannot be read or parsed is refused (`manifest_unreadable`), as `writeManifest` does: this is the place before C
- * and its copy are written. `besideOwn`: a schema whose file is not there, while its contracts file lies at the path,
- * is not refused but answered with `unrecorded` (G-26).
+ * The place for a write, by `project.json` as it lies now: the manifest in memory may be stale.
+ * An unreadable one is refused; merging it is left to `writeChangedManifest`.
+ * See docs/code/storage.md
  */
 export async function placeWithDiskEntries(
   query: PlaceQuery,
@@ -155,7 +151,7 @@ function refusedPlace(
     : refusal;
 }
 
-// a refusal the loss led to names every schema that is lost (SSD-835)
+// a refusal the loss led to names every schema that is lost
 async function toldOfLoss<R extends ProjectResult<unknown>>(
   { adapter, project }: PlaceQuery,
   disk: Project['manifest'],
@@ -195,12 +191,8 @@ async function askSheet(
 }
 
 /**
- * Whether the schema file `file` lets contracts of the schema be written: by one read of it, as a save of the schema
- * would be accepted, so that no half of a linked step lands on disk. The refusals: `io` (not read), `schema_mismatch`
- * (the file holds another schema, `schemaId`), `newer_version`, and `schema_not_found` when there is no file, or when
- * the entry is gone from `project.json` (`isGone`) and the file does not say whose it is (G-29). `schema_not_found`, and
- * with `isGone` `schema_mismatch` too, carry `schemaLost`: the schema is to be saved first. `read`: what the file
- * said, when it was asked already, so that it is read once.
+ * Judges by one read of the schema file, as a save of the schema would be accepted, so that no half
+ * of a linked step lands on disk. See docs/code/storage.md
  */
 async function checkSchemaFile(
   { adapter, project, schemaId }: SchemaInStorage,
@@ -234,8 +226,8 @@ async function checkSchemaFile(
 }
 
 /**
- * Whether the contracts of the schema lie at `path`: a file that parses and names it. A file of a newer version that
- * names it is refused (`newer_version`, С-09).
+ * Whether the contracts of the schema lie at `path`: a file that parses and names it. A file of a
+ * newer version that names it is refused (`newer_version`).
  */
 async function holdsOwnContracts(
   adapter: StorageAdapter,
@@ -263,7 +255,6 @@ async function holdsOwnContracts(
   return newer !== null && namesSchema(read.value.bytes, schemaId) ? fail(newer) : ok(false);
 }
 
-/** The schema whose file is this path. */
 function ownerOfPath(
   project: Project,
   file: string,

@@ -21,16 +21,8 @@ export { renameSchema } from './rename-schema';
 export { saveSchema } from './save-schema';
 
 /**
- * Reads `<dir>/project.json`, then clears leftover temporary files from `<dir>` and `<dir>/schemas`. No contracts file
- * is touched: one of a schema that is not in `project.json` may be of another branch of the project (SSD-804).
- *
- * Storage contract: the read waits for every write of this project that is queued, or told of by `trackProjectWrite`
- * (the whole final save of a screen that has closed), when this call is made, so it never returns what such a write
- * is about to replace. The read does not wait for a write that comes later. The cleanup of the temporary files goes
- * through the write queue of the project: it waits for the writes queued by then, also for those that came after
- * the call, and never runs together with one. Accepted risk: a write that does not use this queue (an export into
- * the project folder) or comes from another computer (a shared or synchronised folder) may lose its temporary file
- * and then fails with an error. Other projects are not waited for.
+ * Waits for the writes queued for the project, then clears leftover temporary files in the same
+ * queue. No contracts file is touched: it may be of another branch. See docs/code/storage.md
  */
 export async function openProject(
   adapter: StorageAdapter,
@@ -51,12 +43,8 @@ export async function openProject(
 }
 
 /**
- * One entry per folder of `root` that has a `project.json`; files and folders without one are skipped.
- * A project that cannot be read is an entry with `error`, the rest are unaffected. A missing `root` is the
- * first-run state and gives `[]`; any other failure to list `root` is an error.
- *
- * Order: projects by `manifest.updatedAt`, newest first (equal or unparsable dates by folder name); entries
- * with an `error` come last, by folder name.
+ * A project that cannot be read is an entry with `error`, listed last; the rest are newest first.
+ * A missing `root` is the first run and gives `[]`. See docs/code/storage.md
  */
 export async function listProjects(
   adapter: StorageAdapter,

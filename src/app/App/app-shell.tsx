@@ -69,7 +69,6 @@ export function AppShell({ result, leftOpen }: AppShellProps) {
     }
   }
 
-  // a window is open above the screen
   const isRecoveryOpen = crashedDir !== null || registry.leftover !== null;
   const isCovered = isRecoveryOpen || isSettingsOpen || isCloseAsked;
 

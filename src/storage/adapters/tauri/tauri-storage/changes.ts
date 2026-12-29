@@ -12,7 +12,7 @@ const encoder = new TextEncoder();
 
 export function writeTextTo(ordered: KeyedTaskQueue, path: string, text: string): Promise<void> {
   return queueChange(ordered, path, async () => {
-    // a long text is encoded in slices (NFR-21b); a short one in the same turn, as before
+    // a long text is encoded in slices; a short one in the same turn, as before
     const bytes =
       text.length > SLICED_ABOVE_CHARS ? await encodeTextSliced(text) : encoder.encode(text);
 

@@ -21,11 +21,8 @@ import { isSchemaPath, requireEntry } from './schema-path';
 import { enqueueWrite } from './write-queue';
 
 /**
- * A write of C in the write queue of the project, run once more when the file `project.json` names for the schema
- * changes under it, the entry goes with that file, or the contracts written are gone before their entry comes back
- * (`repeatIfMoved`, FR-22). The copy told is the first one made. A repeat that fails says `repeated`; after a move it
- * did not get past, `written` is what `holds` says of the contracts file of the last one noticed, nothing outside
- * `schemas/` being read.
+ * A write in the project's queue, run once more when the schema's file changes under it or what was
+ * written is gone before the entry comes back. See docs/code/storage.md
  */
 export function writeContracts<Value extends ContractsWriteValue>(
   { adapter, project, schemaId }: SchemaInStorage,
@@ -81,11 +78,8 @@ function copyOf(
 }
 
 /**
- * After a write of C: `updatedAt` of the schema's entry and of the project, as `saveSchema` does. When
- * `project.json` has given the path of the schema to another by now, the file just written is removed and the call is
- * refused (`contracts_path_conflict`, `schemaLost`). An entry that is gone comes back only while the file just written
- * (`text`) still lies there (`stillHolds`, FR-21); else it is `onMoved`, as for a path that changed. `written`: whether C
- * still lies on disk after a failure; false for both of the latter, the move noted in `trail` for `writeContracts`.
+ * Sets `updatedAt`. A path given to another schema by now removes the file just written; a lost
+ * entry comes back only while that file is there. See docs/code/storage.md
  */
 export async function stampSchema(
   { adapter, project, schemaId, options }: ContractsCall,
@@ -128,7 +122,7 @@ export async function stampSchema(
     },
   });
 
-  // another project came between the two reads: C is not taken for saved, whatever landed (SSD-799)
+  // another project came between the two reads: C is not taken for saved, whatever landed
   if (!stamped.ok && stamped.error.code === PROJECT_ERROR.projectMismatch) {
     written = false;
   }

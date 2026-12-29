@@ -1,4 +1,3 @@
-// The question of the window that closes: what it shows, how it is asked and answered.
 import type {
   CloseQuestion,
   CloseAnswer,
@@ -12,7 +11,6 @@ import type { UnsavedWork } from '@/common/types/features/app-context/app-contex
 import { CLOSE_QUESTION } from '@/common/constants/app/close-question';
 import { CLOSE_ANSWER } from '@/common/constants/app/close-answer';
 
-/** How long the window waits for the writes before it asks whether to close anyway, ms. */
 export const CLOSE_WAIT_LIMIT_MS = 5000;
 
 /** The answers each question accepts; others are ignored, so that a stray click cannot close the window. */
@@ -32,7 +30,6 @@ export function setState(context: CloseGuardContext, next: CloseGuardState): voi
   }
 }
 
-/** The usual question about unsaved changes. */
 export function usualState(failure: UnsavedFailure, hasHalfSaved: boolean): CloseGuardState {
   const state: CloseGuardState = { open: true, busy: false, error: failure?.error ?? null };
 
@@ -47,17 +44,15 @@ export function usualState(failure: UnsavedFailure, hasHalfSaved: boolean): Clos
   return state;
 }
 
-/** The usual question while its answer is being carried out. */
 export function busyState(hasHalfSaved: boolean): CloseGuardState {
   return { ...usualState(null, hasHalfSaved), busy: true };
 }
 
-/** A question other than the usual one. */
 export function questionState(kind: CloseQuestion, error: Error | null): CloseGuardState {
   return { open: true, busy: false, error, kind };
 }
 
-/** The failed write as the question tells it; work without `failure` speaks of the schema. */
+/** Work without `failure` speaks of the schema. */
 export function failureOf(work: UnsavedWork): UnsavedFailure {
   const error = work.lastError();
 
@@ -76,7 +71,6 @@ export function ask(context: CloseGuardContext, state: CloseGuardState): Promise
   });
 }
 
-/** Asks the usual question and keeps what it says true while it is open. */
 export function openUsualQuestion(
   context: CloseGuardContext,
   work: UnsavedWork,
@@ -87,7 +81,7 @@ export function openUsualQuestion(
   const answered = ask(context, usualState(failure, halfSaved));
   const question: UsualQuestion = { answered, unwatch: undefined, halfSaved };
 
-  // A save may run under the question (Ctrl+S, the timer): its end changes what the question says (FR-8)
+  // A save may run under the question (Ctrl+S, the timer): its end changes what the question says
   question.unwatch = work.onWritesEnd?.(() => {
     if (context.waiting === null) {
       return;

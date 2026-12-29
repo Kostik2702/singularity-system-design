@@ -7,7 +7,6 @@ const sizeClass: Record<TypeTileSize, TypeTileClasses> = {
   md: { box: 'size-control-md', radius: 'rounded-md' },
 };
 
-/** Значок типа узла на подложке: цвет типа и тот же цвет с альфой 15 %, как на макете. */
 export function TypeTile({ colorToken, icon, size }: TypeTileProps) {
   const { box, radius } = sizeClass[size];
 

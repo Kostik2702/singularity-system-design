@@ -122,7 +122,6 @@ export async function readState(adapter: StorageAdapter, path: string): Promise<
   return stateOfText(text, path);
 }
 
-/** What the text of a settings file holds: the settings, or the defaults with the reason they are used. */
 function stateOfText(text: string, path: string): SettingsReadState {
   let raw: unknown;
 

@@ -1,4 +1,4 @@
-/* Шрифты вшиты в сборку через @fontsource: латиница и кириллица (en, ru, uk), без сети. */
+/* Fonts are bundled through @fontsource (Latin and Cyrillic for en, ru, uk): no network. */
 @import '@fontsource/ibm-plex-sans/latin-400.css';
 @import '@fontsource/ibm-plex-sans/latin-600.css';
 @import '@fontsource/ibm-plex-sans/cyrillic-400.css';

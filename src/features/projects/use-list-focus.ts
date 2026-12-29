@@ -3,10 +3,9 @@ import type { ProjectListState } from '@/common/types/features/projects/project-
 import { LOAD_STATUS } from '@/common/constants/features/load-status';
 
 /**
- * Once per visit, when the list is known, and only a focus that is nowhere: the first row you can open
- * (the project you just left is on top), else a create button. Not `body`, so the keyboard starts from
- * content. A window above the screen puts this off until it is gone, and after it the question is
- * asked again: it may have had nowhere to return the focus to. Returns the ref of the content.
+ * Once per visit, a focus that is nowhere goes to the first row you can open, else a create button,
+ * so the keyboard starts from content. A window above the screen puts this off; after it the
+ * question is asked again, as the window may have had nowhere to return the focus to.
  */
 export function useListFocus(
   status: ProjectListState['status'],

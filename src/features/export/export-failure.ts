@@ -5,7 +5,6 @@ import { CONTRACTS_NS } from '@/i18n';
 import { errorReason, failedPathText, ProjectOpError } from '@/features/app-context';
 import { ExportError } from './export-files';
 
-/** What the window says of a failed export. */
 export function exportFailureText(t: TFunction, cause: unknown): string {
   if (!(cause instanceof ExportError)) {
     return t('export.result.failure');
@@ -29,8 +28,8 @@ export function exportFailureText(t: TFunction, cause: unknown): string {
     return `${t('export.result.failure')} ${cause.path}`;
   }
 
-  // another project in the folder (SSD-799), reserved words in a schema file (SSD-201) or a file that holds
-  // something else (SSD-790): the file is not damaged, the reason is told in its own words
+  // another project in the folder, reserved words in a schema file or a file that holds something
+  // else: the file is not damaged, the reason is told in its own words
   if (hasOwnReason(cause)) {
     return `${t('export.result.failure')} ${errorReason(t, cause.cause)}`;
   }

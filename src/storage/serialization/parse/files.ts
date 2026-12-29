@@ -47,7 +47,6 @@ function isLayoutNumber(path: readonly string[]): boolean {
   return group === 'edges' && field === 'waypoints' && path.length === BEND_COORDINATE_DEPTH;
 }
 
-/** `formatVersion`, `contractCount` of an edge, `x` and `y` of a node position and of a bend. */
 function isSchemaNumber(path: readonly string[]): boolean {
   const [section] = path;
 

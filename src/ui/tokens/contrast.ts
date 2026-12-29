@@ -1,4 +1,4 @@
-/** Формула контраста WCAG 2.x: https://www.w3.org/TR/WCAG21/#dfn-contrast-ratio */
+/** The WCAG 2.x contrast formula: https://www.w3.org/TR/WCAG21/#dfn-contrast-ratio */
 
 const EIGHT_BIT_MAX = 255;
 const SRGB_LINEAR_LIMIT = 0.03928;

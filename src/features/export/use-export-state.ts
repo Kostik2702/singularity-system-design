@@ -4,7 +4,6 @@ import type { ExportFormat, ExportScope } from '@/common/types/features/export/e
 import { EXPORT_SCOPE } from '@/common/constants/features/export-scope';
 import { EXPORT_FORMAT } from '@/common/constants/features/export-format';
 
-/** What was chosen in the export window and how the last export ended. */
 export function useExportState(savedFolder: string | undefined): ExportState {
   const [scope, setScope] = useState<ExportScope>(EXPORT_SCOPE.currentDiagram);
   const [format, setFormat] = useState<ExportFormat>(EXPORT_FORMAT.markdown);

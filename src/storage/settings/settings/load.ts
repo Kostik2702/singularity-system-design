@@ -4,7 +4,6 @@ import { SETTINGS_READ_STATUS } from '@/common/constants/storage/settings-read-s
 import { newNote, rememberNote } from './note';
 import { readState } from './read';
 
-/** Whether the next save has anything of the file to mind. */
 function hasSomethingHeld(note: SettingsLoadNote): boolean {
   return (
     note.failed || Object.keys(note.held).length > 0 || Object.keys(note.badFolders).length > 0

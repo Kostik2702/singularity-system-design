@@ -4,8 +4,8 @@ import type { KeyboardEvent } from 'react';
 const IME_KEY_CODE = 229;
 
 /**
- * Нажатие принадлежит составному вводу (IME), а не полю. Признаков два: WebKit шлёт завершающий Enter уже после
- * конца ввода, без `isComposing`, только с keyCode 229; так же проверяет Radix.
+ * Two signs of an IME, as Radix checks them: WebKit sends the closing Enter after the composition
+ * has ended, without `isComposing`, only with `keyCode` 229.
  */
 export function isComposingKey(event: KeyboardEvent): boolean {
   return event.nativeEvent.isComposing || event.keyCode === IME_KEY_CODE;

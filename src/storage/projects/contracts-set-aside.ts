@@ -24,19 +24,9 @@ import { isOtherSchema, notWritten, stampSchema, writeContracts } from './contra
 import { attempt } from './result';
 
 /**
- * "Start over": a copy of the present contracts file next to it (if there is one; name per 3.2.2, never over an
- * existing file), then an empty one. When the copy fails nothing on disk changes. A file of a newer version is
- * refused (`newer_version`): it is never replaced (С-09), not even after a copy. A `project.json` that cannot be read is
- * refused before the copy and the empty file (`manifest_unreadable`, `written: false`, `aside: null`). When only the stamp in
- * `project.json` fails, the result is a failure with `written: true` and the `aside`: the empty file and the copy
- * lie on disk, so "the disk is as it was" does not hold. A repeat after a failed empty file may pass the `aside`
- * back as `options.reuseAside`: the copy is not made twice (see `ContractsWriteOptions`).
- * The same refusals of the schema file as in `saveContracts` come before the copy. When `options.file` is not the file
- * the call is about to write, it is refused too: `schema_mismatch` when the one there is of another schema of the
- * project, `contracts_path_conflict` (without an owner) otherwise. Nothing is written. A file that moves while the
- * call runs is followed (the repeat of FR-19), not refused. The repeat, after a move or after the empty file was gone
- * before its entry came back (FR-22), refuses the file of another schema of the project wherever it lies, and takes the
- * copy of the first run for the same bytes instead of making a second (FR-24, G-40).
+ * "Start over": a copy of the contracts file, never over an existing one, then an empty file. A
+ * failed copy changes nothing; a file of a newer version is never replaced, not even after a copy.
+ * See docs/code/storage.md
  */
 export function setAsideContracts(
   adapter: StorageAdapter,
@@ -44,7 +34,8 @@ export function setAsideContracts(
   schemaId: string,
   options?: SetAsideOptions,
 ): Promise<SetAsideResult> {
-  // the repeat of FR-19 follows a file moved under the call: only the first run answers for what the user was told
+  // the repeat follows a file moved under the call: only the first run answers for what the user
+  // was told
   const start: ContractsStartOver = {
     adapter,
     project,
@@ -186,7 +177,9 @@ async function writeEmpty(
     : { ok: false, error: stamp.stamped.error, written: stamp.written, aside, ...why };
 }
 
-/** An `io` of a step that only reads is marked so: "check the folder is writable" is not said of it (FR-25). */
+/**
+ * An `io` of a step that only reads is marked so: "check the folder is writable" is not said of it.
+ */
 function unread(error: ProjectError): ProjectError {
   return error.code === PROJECT_ERROR.io ? { ...error, reading: true } : error;
 }

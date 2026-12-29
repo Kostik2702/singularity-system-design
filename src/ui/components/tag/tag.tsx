@@ -9,7 +9,6 @@ const toneClass: Record<TagTone, string> = {
   warning: 'border-warning/45 text-warning',
 };
 
-/** Короткая моно-метка с тоном: код ответа, метод, роль, тип содержимого. Не интерактивная. */
 export function Tag({ tone = 'neutral', wrap = false, className, ...rest }: TagProps) {
   return (
     <span
@@ -17,7 +16,7 @@ export function Tag({ tone = 'neutral', wrap = false, className, ...rest }: TagP
       data-tone={tone}
       className={cx(
         'inline-flex items-center rounded-sm border px-1.5 font-mono text-mono font-medium',
-        // строка переносимой метки 16px: в одну строку она той же высоты 18px, что и обычная
+        // a wrapped tag has 16px lines, so that on one line it is 18px high, as a plain one
         wrap
           ? 'min-h-4.5 max-w-full leading-4 wrap-anywhere'
           : 'h-4.5 shrink-0 leading-none whitespace-nowrap',

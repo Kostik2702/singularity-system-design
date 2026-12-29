@@ -2,7 +2,8 @@ import type { StorageEntry } from '@/common/types/storage/adapter';
 
 export const NAME_LIMIT_CHARS = 60;
 
-// Russian and Ukrainian. "г" is "g" and "и" is "i" for both languages: the letter alone does not tell them apart.
+// Russian and Ukrainian share letters, and a letter alone does not tell the language, so each has
+// one spelling for both: U+0433 is "g" and U+0438 is "i".
 const TRANSLITERATION: Readonly<Record<string, string>> = {
   а: 'a',
   б: 'b',
@@ -41,7 +42,7 @@ const TRANSLITERATION: Readonly<Record<string, string>> = {
   э: 'e',
   ю: 'yu',
   я: 'ya',
-  // Apostrophes sit inside words ("м'ясо"); dropping them keeps the word in one piece.
+  // Apostrophes sit inside Ukrainian words; dropping them keeps the word in one piece.
   "'": '',
   '’': '',
   ʼ: '',

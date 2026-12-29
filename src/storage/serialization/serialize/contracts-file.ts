@@ -11,9 +11,9 @@ import {
 import { isKeyedObject } from '@/storage/serialization/keyed-object';
 import { arrayOf, byCodeUnits, definedKeys, emitAny, emitMembers, record } from './emit';
 
-// Contracts file. Same emitter, driven by the key tuples of the model (CONTRACT_FORM_WRITE_KEYS, CONTRACT_PART_KEYS).
-// A contract that is not of a known form, or has a damaged part, is kept as `emitAny` writes it: nothing is dropped.
-// The emitters know nothing of the marks of exact numbers: the text they make is unmarked, here as above.
+// Same emitter, driven by the key tuples of the model. A contract of an unknown form or with a
+// damaged part is kept as `emitAny` writes it, nothing is dropped. The emitters know nothing of the
+// marks of exact numbers, so the whole text is unmarked at the end (`unmarkExactNumbers`).
 
 const fields = arrayOf(record(CONTRACT_PART_KEYS.field));
 const codes = arrayOf(record(CONTRACT_PART_KEYS.code));

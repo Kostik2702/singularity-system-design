@@ -2,7 +2,7 @@ import type { GalleryDefinition } from '@/common/types/ui/gallery';
 import { Button } from '@/ui/components/button';
 import { Tooltip } from './tooltip';
 
-// Подсказка рисуется на месте и сверху от кнопки: отступ резервирует для неё место.
+// the tooltip is drawn in place above the button: the padding keeps room for it
 const slot = 'px-10 pt-10';
 
 const gallery: GalleryDefinition = {

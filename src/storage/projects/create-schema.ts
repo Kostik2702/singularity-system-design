@@ -31,11 +31,8 @@ import { enqueueWrite } from './write-queue';
 const NEW_SCHEMA_KIND = 'architecture';
 
 /**
- * Adds an empty schema (kind `architecture`) at the end of the project's list. The schema file is written
- * first and `project.json` second, so a failure in between leaves an unreferenced file, never a dangling entry.
- * A `project.json` that cannot be read is refused before the first write (`manifest_unreadable`): nothing is created.
- * The name of the file is none that the project in memory or the one on disk gives to a schema. When `project.json`
- * has given it away by the time of its own write, the file moves to the next free name.
+ * The schema file first, `project.json` second: a failure in between leaves an unreferenced file,
+ * never a dangling entry. See docs/code/storage.md
  */
 export function createSchema(
   adapter: StorageAdapter,
@@ -151,8 +148,8 @@ async function moveNewSchema(
   return ok(other);
 }
 
-// a new schema takes no name whose contracts file is held by another schema or lies on disk (3.2.2), and none
-// that an entry of another window holds, whether its file is there or not
+// no name whose contracts file is held or lies on disk, and none that an entry of another window
+// holds, whether its file is there or not
 function freeSchemaFile(project: Project, base: string, { names, disk }: SchemasOnDisk): string {
   const schemas = [...project.manifest.schemas, ...(disk?.schemas ?? [])];
 

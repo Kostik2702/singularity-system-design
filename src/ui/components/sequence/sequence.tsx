@@ -4,7 +4,7 @@ import { cx } from '@/ui/components/styles';
 
 const GRID_CLASS = 'grid [grid-template-columns:var(--cols)]';
 
-/** Лишний столбец-промежуток между дорожками: ширина дорожки --lw, между ними резиновые столбцы. */
+/** A lane is `--lw` wide, and stretching columns stand between the lanes. */
 function columns(count: number): string {
   return `var(--lw) repeat(${Math.max(count - 1, 0)}, minmax(0, 1fr) var(--lw))`;
 }
@@ -17,7 +17,6 @@ const lineRight =
 const lineLeft =
   'after:left-[-1px] after:border-r-[8px] after:border-r-edge forced-colors:after:[clip-path:polygon(100%_0,0_50%,100%_100%)]';
 
-/** The heads of the lanes in the full mode, and behind the whole scheme their lifelines. */
 // not a component: the scheme is drawn on each key press of the editor, and its renders are counted
 function fullLanes(lanes: SequenceLane[]) {
   return (
@@ -47,8 +46,7 @@ function fullLanes(lanes: SequenceLane[]) {
 }
 
 /**
- * Схема взаимодействия на CSS-сетке (без SVG и React Flow): дорожки и стрелки-шаги с подписью.
- * Стороны и шаги приходят снаружи, домена здесь нет. Слияние и «+N» - забота вызывающего.
+ * A CSS grid, no SVG and no React Flow. It knows no domain: merging and "+N" are the caller's job.
  */
 export function Sequence({ lanes, steps, mode = 'full', label, className }: SequenceProps) {
   const full = mode === 'full';

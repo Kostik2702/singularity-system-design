@@ -51,7 +51,7 @@ export async function writeOverLying(
     const isSeenText = await sameText(seen.text, onDisk.text);
 
     if (isSeenText) {
-      // the very text the window judged before, a file of this schema: not parsed again (NFR-21б)
+      // the very text the window judged before, a file of this schema: not parsed again
       return copyThenWrite(saving, run, { onDisk, replaced: true, dropped: seen.dropped });
     }
   }
@@ -67,7 +67,7 @@ export async function writeDoc(
 ): Promise<ContractsSaveResult> {
   const { adapter, project, doc, options } = saving;
   const { path, unrecorded } = run.place;
-  // in slices: a large file is not one task of the page (NFR-21б)
+  // in slices: a large file is not one task of the page
   let text = '';
   const written = await attempt(path, async () => {
     text = await serializeContractsSliced(doc);
@@ -144,7 +144,7 @@ function refusalOfLying(
   return null;
 }
 
-// the window is told of the file, and whether it holds contracts of edges the session never had (SSD-893)
+// the window is told of the file, and whether it holds contracts of edges the session never had
 function tellOwnFile({ options }: ContractsSaving, text: string, own: ContractsFile): boolean {
   if (!options?.known) {
     return false;
@@ -157,7 +157,7 @@ function tellOwnFile({ options }: ContractsSaving, text: string, own: ContractsF
   return dropped;
 }
 
-// a base of a window without edits of its own (FR-3, G-53)
+// the base of a window with no edits of its own
 function specialBase(base: ContractsBase): UnsureContractsBase | undefined {
   return base.kind === CONTRACTS_OWNERSHIP.unsure && (base.untouched || base.keep)
     ? base
@@ -179,7 +179,7 @@ async function compareLying(
     replaced = lying === wanted;
   }
 
-  // it stays as it is, and the record is where it was looked for or is not the business of this write
+  // nothing is written when the entry is there, or when making it is not this write's business
   const stays = keep || run.place.seen || run.place.unrecorded;
 
   if (replaced && stays) {
@@ -221,7 +221,7 @@ async function copyThenWrite(
   return writeDoc(saving, run, { aside: copied.value, why });
 }
 
-/** `a === b`, a task per step: two texts of a large file compared at once are a long task of the page (NFR-21б). */
+/** `a === b`, a task per step: comparing two texts of a large file at once is a long task. */
 async function sameText(a: string | undefined, b: string): Promise<boolean> {
   if (a?.length !== b.length) {
     return false;

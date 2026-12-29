@@ -4,10 +4,7 @@ import type { SelectProps } from '@/common/types/ui/select';
 import { Icon } from '@/ui/components/icon';
 import { cx, labelledRowClass } from '@/ui/components/styles';
 
-/**
- * Остальные атрибуты (id, disabled, aria-*, data-*, ref, className) попадают на кнопку-триггер.
- * data-preview-hover / data-preview-focus показывают состояния в галерее без мыши.
- */
+/** The other attributes, `ref` and `className` go to the trigger button. */
 export function Select({
   label,
   hideLabel = false,

@@ -99,7 +99,6 @@ function isAsideOf(at: ProjectInStorage, file: string, path: string): boolean {
   return key.startsWith(prefix) && isAsideTailKey(key.slice(prefix.length));
 }
 
-/** Where the copies of the contracts file `file` lie (the folder of the file) and the stem of their names. */
 function asideTarget({ adapter, project }: ProjectInStorage, file: string): AsideTarget {
   const segments = file.split('/').slice(0, -1);
   const name = file.slice(file.lastIndexOf('/') + 1);

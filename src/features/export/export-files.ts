@@ -101,15 +101,14 @@ function folderWriter(storage: StorageAdapter, folder: string) {
   };
 }
 
-/** A document with no contract at all renders to the same bytes as no document (S-17.2). */
+/** A document with no contract at all renders to the same bytes as no document. */
 function hasContracts(doc: ContractsFile): boolean {
   return Object.values(doc.edges).some((list) => list.length > 0);
 }
 
 /**
- * Markdown, one schema at a time (3.6): the schema, then its contracts, the text is rendered, both are let go,
- * then the next one. A whole-project export holds one foreign schema with its contracts and the finished texts,
- * not the project. Nothing is written before every read has succeeded: a failed read leaves no file.
+ * One schema at a time, let go before the next: memory holds the finished texts, not the project.
+ * Nothing is written before every read has succeeded, so a failed read leaves no file.
  */
 async function exportMarkdown(request: ExportRequest): Promise<string[]> {
   const { storage, project, schema, scope, folder, labels, language, readContracts } = request;
@@ -231,13 +230,12 @@ export async function runExport(request: ExportRequest): Promise<string[]> {
   return out.written;
 }
 
-/** Gives the renderer of the contracts section, loading it with its strings at the first call. */
 function createLazyRenderer(
   folder: string,
   language: string | undefined,
 ): () => Promise<ContractsMarkdownRenderer> {
-  // Each `import()` is a task boundary and the export of a schema without contracts must not cross it (NFR-08):
-  // the renderer and its strings come only with a document that has something to render.
+  // Each `import()` is a task boundary, and the export of a schema without contracts must not cross
+  // it: the renderer and its strings come only with a document that has something to render.
   let renderer: ContractsMarkdownRenderer | undefined;
 
   return async () => {

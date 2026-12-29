@@ -12,12 +12,8 @@ import { contractsFileOf } from './names';
 import { namesOwner, ownerKeysIn } from './owners';
 
 /**
- * What the file system says about a file, asked after the keys have had their say: whether `path` is the same file
- * (one `fileId`) as the schema file or the contracts file of one of `schemas`. The keys of `pathKey` fold names less
- * than APFS does (`ᾷ` U+1FB7 and `Α` U+0342 U+0345 are one file there), so a file the keys call dead can be a live one.
- * Without `fileId` in the adapter, or with no id for the path (null: not there, no such id on this platform, a failed
- * check), the answer is no and the keys stand. The ids of the live entries are taken at the first path that has an id,
- * once for the lifetime of the returned function, so a pass with nothing to remove asks nothing.
+ * The keys of `pathKey` fold names less than APFS does, so a file they call dead can be a live one:
+ * the file system is asked by `fileId`. With no id the keys stand. See docs/code/storage.md
  */
 function sameFileAsLive(
   adapter: StorageAdapter,
@@ -70,10 +66,9 @@ function sameFileAsLive(
 }
 
 /**
- * Whether `file`, one of the two files under the name of a deleted schema, stays; `key` is the one that names its owner,
- * `other` is the second file, `liveIds` are the ids of the schemas still in the project, `deletedId` that of the deleted
- * one. `null` is a file that was not read: its path is held by a live schema, or the read failed. The first rule that
- * fits decides.
+ * Whether `file`, one of the two under the name of a deleted schema, stays; the first rule that
+ * fits wins. `key` names its owner, `other` is the second file, `null` a file not read (held, or
+ * failed).
  */
 function staysAfterDeletion(
   { keys: file, key, other }: FileUnderDeletedName,
@@ -110,15 +105,9 @@ function staysAfterDeletion(
 }
 
 /**
- * Best-effort removal of the schema file and the contracts file of a schema that was just deleted; `remaining` is
- * the project without it, `deletedId` its id. A path held by a schema still in the project (its file or its contracts
- * file), or one the file system takes for such a file (`sameFileAsLive`), is neither read nor removed. Both files are
- * read before the first removal, and the ids inside them, not the name, say whose they are (`staysAfterDeletion`): the
- * user may have swapped or renamed the files by hand, or the contracts are of a schema of another branch. A failure
- * leaves the file. With `isOwnOnly` (the entry was gone
- * from `project.json` before this deletion, or the name is from the id) only a file with the deleted id inside goes: `id` of the schema file,
- * `schemaId` of the contracts file. The value: the id of the schema of `remaining` whose schema file lies under the
- * name of the deleted one and was left there, if it was read and is one.
+ * Best-effort removal of the two files of a deleted schema. The ids inside them, not the names, say
+ * whose they are: the user may have swapped or renamed them by hand. A failure leaves the file.
+ * See docs/code/storage.md
  */
 export async function removeFilesOfDeleted(
   { adapter, project: remaining }: ProjectInStorage,

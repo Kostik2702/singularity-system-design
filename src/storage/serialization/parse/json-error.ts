@@ -153,7 +153,6 @@ function skipLiteral(scan: JsonScan): void {
   }
 }
 
-/** The key of a member and its colon. */
 function skipKey(scan: JsonScan): void {
   skipBlanks(scan);
 

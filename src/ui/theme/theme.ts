@@ -16,10 +16,7 @@ function setAttribute(theme: ResolvedTheme): void {
   document.documentElement.setAttribute(THEME_ATTRIBUTE, theme);
 }
 
-/**
- * Ставит тему атрибутом data-theme на <html>. 'system' следует настройке ОС
- * и обновляется при её смене, пока не вызван applyTheme с другим режимом.
- */
+/** 'system' keeps following the OS setting until `applyTheme` is called with another mode. */
 export function applyTheme(mode: ThemeMode): void {
   stopWatchingSystem?.();
   stopWatchingSystem = null;

@@ -90,9 +90,9 @@ async function leaveOwners(
 }
 
 /**
- * `project.json`, parsed: the one rule for the read that opens a project and the read before a write of it. Entries
- * with one file are the one damage it is read with (`leaveOwners`, SSD-796). `id`, that of the project the caller
- * holds, is compared first: of another project no schema file is read.
+ * The one rule for the read that opens a project and the read before a write of it. Entries with
+ * one file are the one damage accepted (`leaveOwners`). `id` is compared before any schema file is
+ * read.
  */
 async function parseManifest(
   place: ProjectPlace,
@@ -130,13 +130,8 @@ async function parseManifest(
 }
 
 /**
- * `project.json` as it lies on disk now, for a write that is about to replace it: the parsed file; `null` when there
- * is none (a new project, or one whose `project.json` was deleted: the write brings it back); or `manifest_unreadable`
- * (`reason`: `corrupt`, `newer_version` or `io`, `path` the file) when the file is there and cannot be read or parsed.
- * Such a file is never written over: it may hold what this copy does not, and the user can still repair it.
- *
- * `id` is that of the project the caller holds. A file with another one, compared as written, is `project_mismatch`:
- * another project lies in the folder by now, and nothing in it is to be written, created or removed (SSD-799).
+ * `project.json` as it lies now, `null` when there is none. An unreadable one is never written
+ * over: the user can repair it. Nor is one of another project. See docs/code/storage.md
  */
 export async function readManifestOnDisk(
   adapter: StorageAdapter,

@@ -8,7 +8,6 @@ export function nameKey(name: string): string {
   return name.trim().toLowerCase();
 }
 
-/** Keys (see `nameKey`) of the names that occur at least twice in `names`. */
 export function repeatedNameKeys(names: readonly string[]): Set<string> {
   const seen = new Set<string>();
   const repeated = new Set<string>();

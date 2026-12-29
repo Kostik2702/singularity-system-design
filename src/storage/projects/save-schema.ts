@@ -20,39 +20,9 @@ import { onSchemaFile } from './schema-file';
 import { isSchemaPath, locate } from './schema-path';
 
 /**
- * Writes the schema into its file, then sets `updatedAt` (the project's and this schema's entry's) and the schema's
- * name (taken from `schema.name`) in `project.json`. The schema must already be in the project. If the `project.json` write fails, the error is
- * returned and nothing is rolled back: the schema file already holds the new data (the user's data wins), while
- * `project.json` keeps the previous name and `updatedAt`. The schema file is the source of truth for the name;
- * the next successful save brings `project.json` back in line. A `project.json` that cannot be read (`corrupt`, `io`)
- * is that case: it is not overwritten, the schema file is written and the error is `manifest_unreadable`. A
- * `project.json` of a newer format (`newer_version`) is refused before the schema file: nothing is written.
- *
- * Every error that comes after this save wrote a file of the schema, in the first run or in the repeat, carries
- * `schemaWritten`: the disk may hold what was given. It is absent when nothing was written. Which path is named by the
- * end does not matter for it: a mark too many costs one more write, while a mark too few leaves an undone edit on the
- * disk under "saved". When `project.json` names another file than the one written, or has lost the entry with that
- * file, the error carries `schemaMoved` too: what was written is not in the file the project will open.
- *
- * The file is the one `project.json` names now. A schema whose entry is gone from it (deleted in another window) is
- * saved all the same, under its id and name, and its entry comes back: into its previous file while that is free,
- * else under the next free name (`freeFileFor`). So is a schema whose path is given to another between the two reads
- * of `project.json`; the file written there is then removed if it still is of this schema. When the second read names
- * another file for this schema than the one written, or has lost the entry the first read had together with its file,
- * the save is repeated from the start: into that file, or as for a schema gone from `project.json` (FR-19).
- *
- * A save of a schema whose entry is gone from `project.json` and whose file is not its own says so, passed or failed:
- * `lost` of the result, `schemaLost` of the error. So does one whose path was given to another between the two reads.
- * Each run of a repeated save answers for itself.
- *
- * A save that put the schema file where there was none answers as when the entry comes back, so that the contracts
- * follow, also when `project.json` had the entry all along or is not there: the schema is in `restored`, a failure
- * after the file carries `schemaLost`. `lost` of a passed save stays what it was.
- *
- * The file is read once before it is written. Under an entry that is there, or without `project.json`: a file that
- * holds another schema is refused (`schema_mismatch`; `manifest_unreadable` without `schemaWritten` when
- * `project.json` cannot be read), one of this schema in a newer format is `newer_version`, a read failure is `io`.
- * None of these writes anything. A file that is not there or does not say whose it is gets written.
+ * The schema file first, then `project.json`. A failure of the second rolls nothing back: the
+ * user's data wins, and the file is the truth for the name. `schemaWritten` marks such an error.
+ * See docs/code/storage.md
  */
 export async function saveSchema(
   adapter: StorageAdapter,
@@ -250,7 +220,7 @@ function failedAnswer(save: SchemaSave, error: ProjectError): ProjectResult<Proj
     failure.schemaLost = true;
   }
 
-  // removed from the project, not only its file erased: named beside the others that are lost (SSD-835)
+  // removed from the project, not only its file erased: named beside the others that are lost
   if (lost && !elsewhere) {
     failure.gone = [...new Set([...(error.gone ?? []), schema.id])];
   }

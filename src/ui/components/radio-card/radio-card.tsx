@@ -3,10 +3,6 @@ import type { RadioCardProps } from '@/common/types/ui/radio-card';
 import { cx } from '@/ui/components/styles';
 import { RadioCardItem } from './radio-card-item';
 
-/**
- * Вариант с заголовком и пояснением: radiogroup, каждая карточка - radio с именем из заголовка
- * и описанием из пояснения. Подписей нет, весь текст приходит снаружи.
- */
 export function RadioCard<V extends string = string>({
   options,
   onValueChange,

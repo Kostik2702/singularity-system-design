@@ -214,14 +214,6 @@
       "count": 4
     }
   },
-  "src/app/close-guard-dialog.tsx": {
-    "local/no-russian-comment": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
   "src/app/close-guard-linked.test.ts": {
     "local/function-declaration": {
       "count": 1
@@ -256,16 +248,8 @@
       "count": 6
     }
   },
-  "src/app/close-guard/close-guard.ts": {
-    "local/max-comment-lines": {
-      "count": 1
-    }
-  },
   "src/app/close-question.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
       "count": 1
     },
     "local/type-parameter-name": {
@@ -321,11 +305,6 @@
       "count": 1
     }
   },
-  "src/app/foreign-drop.ts": {
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
   "src/app/languages.test.ts": {
     "id-length": {
       "count": 1
@@ -344,11 +323,6 @@
       "count": 1
     },
     "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
-  "src/app/main.tsx": {
-    "local/no-russian-comment": {
       "count": 1
     }
   },
@@ -391,11 +365,6 @@
       "count": 6
     }
   },
-  "src/app/settings-host.tsx": {
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
   "src/app/system-menu.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 11
@@ -414,9 +383,6 @@
     }
   },
   "src/app/system-menu.ts": {
-    "local/no-ticket-in-comment": {
-      "count": 2
-    },
     "local/yes-no-function": {
       "count": 1
     }
@@ -2105,17 +2071,6 @@
       "count": 1
     }
   },
-  "src/features/app-context/held-keys.ts": {
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 6
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
   "src/features/app-context/lazy-window.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
@@ -2133,16 +2088,10 @@
   "src/features/app-context/lazy-window/failed-window.tsx": {
     "@typescript-eslint/naming-convention": {
       "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "src/features/app-context/lazy-window/lazy-window.tsx": {
     "@typescript-eslint/naming-convention": {
-      "count": 3
-    },
-    "local/no-ticket-in-comment": {
       "count": 3
     },
     "local/type-parameter-name": {
@@ -2164,11 +2113,6 @@
     },
     "max-params": {
       "count": 1
-    }
-  },
-  "src/features/app-context/project-error-text.ts": {
-    "local/no-ticket-in-comment": {
-      "count": 2
     }
   },
   "src/features/app-context/use-change-projects-folder.ts": {
@@ -3611,22 +3555,8 @@
       "count": 1
     }
   },
-  "src/features/export/contracts-labels.ts": {
-    "local/no-russian-comment": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
   "src/features/export/export-contracts-read.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
       "count": 1
     }
   },
@@ -3679,9 +3609,6 @@
   "src/features/export/export-failure.ts": {
     "id-length": {
       "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "src/features/export/export-files.test.ts": {
@@ -3707,9 +3634,6 @@
   "src/features/export/export-files.ts": {
     "@typescript-eslint/naming-convention": {
       "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
     }
   },
   "src/features/export/sheet-image.test.tsx": {
@@ -3731,17 +3655,9 @@
       "count": 2
     }
   },
-  "src/features/export/use-export-actions.ts": {
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
   "src/features/export/use-export-folder.ts": {
     "@typescript-eslint/naming-convention": {
       "count": 5
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "src/features/export/use-export-state.ts": {
@@ -3797,9 +3713,6 @@
   "src/features/projects/use-list-focus.ts": {
     "@typescript-eslint/naming-convention": {
       "count": 1
-    },
-    "local/max-comment-lines": {
-      "count": 1
     }
   },
   "src/features/projects/use-project-list.ts": {
@@ -3834,9 +3747,6 @@
   },
   "src/features/settings/settings-dialog/settings-dialog.tsx": {
     "@typescript-eslint/naming-convention": {
-      "count": 2
-    },
-    "local/no-russian-comment": {
       "count": 2
     }
   },
@@ -4523,9 +4433,6 @@
     },
     "id-length": {
       "count": 2
-    },
-    "local/max-comment-lines": {
-      "count": 1
     }
   },
   "src/storage/adapters/encode-sliced.test.ts": {
@@ -4534,11 +4441,6 @@
     },
     "no-return-assign": {
       "count": 2
-    }
-  },
-  "src/storage/adapters/encode-sliced.ts": {
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "src/storage/adapters/memory/memory-storage.boundary.test.ts": {
@@ -4563,11 +4465,6 @@
       "count": 1
     },
     "local/no-void-arrow": {
-      "count": 1
-    }
-  },
-  "src/storage/adapters/memory/memory-storage.ts": {
-    "local/no-ticket-in-comment": {
       "count": 1
     }
   },
@@ -4612,21 +4509,6 @@
       "count": 1
     }
   },
-  "src/storage/adapters/tauri/tauri-storage/changes.ts": {
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
-  "src/storage/adapters/tauri/tauri-storage/commands.ts": {
-    "local/max-comment-lines": {
-      "count": 2
-    }
-  },
-  "src/storage/adapters/tauri/tauri-storage/probe.ts": {
-    "local/max-comment-lines": {
-      "count": 1
-    }
-  },
   "src/storage/migrations/index.test.ts": {
     "id-length": {
       "count": 7
@@ -4637,12 +4519,6 @@
   },
   "src/storage/migrations/index.ts": {
     "id-length": {
-      "count": 1
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
       "count": 1
     },
     "max-params": {
@@ -4663,9 +4539,6 @@
     }
   },
   "src/storage/projects/contracts-lazy.ts": {
-    "local/no-ticket-in-comment": {
-      "count": 2
-    },
     "local/type-parameter-name": {
       "count": 1
     }
@@ -4677,24 +4550,7 @@
     "id-length": {
       "count": 1
     },
-    "local/max-comment-lines": {
-      "count": 2
-    },
-    "local/no-russian-comment": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 5
-    },
     "local/type-parameter-name": {
-      "count": 1
-    }
-  },
-  "src/storage/projects/contracts-read.ts": {
-    "local/no-russian-comment": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
       "count": 1
     }
   },
@@ -4705,12 +4561,6 @@
     "id-length": {
       "count": 2
     },
-    "local/no-russian-comment": {
-      "count": 3
-    },
-    "local/no-ticket-in-comment": {
-      "count": 5
-    },
     "local/yes-no-function": {
       "count": 1
     }
@@ -4719,30 +4569,12 @@
     "@typescript-eslint/naming-convention": {
       "count": 4
     },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
-    },
     "max-params": {
       "count": 1
     }
   },
   "src/storage/projects/contracts-set-aside.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 3
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
       "count": 3
     },
     "max-params": {
@@ -4787,18 +4619,7 @@
     "@typescript-eslint/naming-convention": {
       "count": 1
     },
-    "local/max-comment-lines": {
-      "count": 3
-    },
     "local/yes-no-function": {
-      "count": 1
-    }
-  },
-  "src/storage/projects/contracts-sweep/free-file.ts": {
-    "local/max-comment-lines": {
-      "count": 2
-    },
-    "local/no-ticket-in-comment": {
       "count": 1
     }
   },
@@ -4806,42 +4627,16 @@
     "id-length": {
       "count": 1
     },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 3
-    },
     "local/yes-no-function": {
-      "count": 1
-    }
-  },
-  "src/storage/projects/contracts-sweep/index.ts": {
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
       "count": 1
     }
   },
   "src/storage/projects/contracts-sweep/names.ts": {
     "id-length": {
       "count": 1
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
     }
   },
   "src/storage/projects/contracts-sweep/owners.ts": {
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 3
-    },
     "local/yes-no-function": {
       "count": 2
     }
@@ -4849,12 +4644,6 @@
   "src/storage/projects/contracts-write.ts": {
     "@typescript-eslint/naming-convention": {
       "count": 1
-    },
-    "local/max-comment-lines": {
-      "count": 2
-    },
-    "local/no-ticket-in-comment": {
-      "count": 3
     }
   },
   "src/storage/projects/contracts.test.ts": {
@@ -4890,9 +4679,6 @@
     "@typescript-eslint/naming-convention": {
       "count": 2
     },
-    "local/max-comment-lines": {
-      "count": 1
-    },
     "max-params": {
       "count": 1
     }
@@ -4906,20 +4692,11 @@
     }
   },
   "src/storage/projects/create-project.ts": {
-    "local/max-comment-lines": {
-      "count": 1
-    },
     "max-params": {
       "count": 1
     }
   },
   "src/storage/projects/create-schema.ts": {
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
     "max-params": {
       "count": 1
     }
@@ -4929,12 +4706,6 @@
       "count": 2
     },
     "id-length": {
-      "count": 1
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
       "count": 1
     },
     "max-params": {
@@ -4958,11 +4729,6 @@
       "count": 2
     }
   },
-  "src/storage/projects/leftovers.ts": {
-    "local/max-comment-lines": {
-      "count": 1
-    }
-  },
   "src/storage/projects/list-order.test.ts": {
     "id-length": {
       "count": 5
@@ -4975,14 +4741,6 @@
     },
     "local/no-ticket-in-comment": {
       "count": 1
-    }
-  },
-  "src/storage/projects/load-schema.ts": {
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
     }
   },
   "src/storage/projects/lost-removed.test.ts": {
@@ -5025,22 +4783,8 @@
     }
   },
   "src/storage/projects/manifest-merge.ts": {
-    "local/max-comment-lines": {
-      "count": 2
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
-    },
     "max-params": {
       "count": 1
-    }
-  },
-  "src/storage/projects/manifest-read.ts": {
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
     }
   },
   "src/storage/projects/manifest-unreadable.test.ts": {
@@ -5075,12 +4819,6 @@
     }
   },
   "src/storage/projects/manifest.ts": {
-    "local/max-comment-lines": {
-      "count": 2
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
     "max-params": {
       "count": 1
     }
@@ -5088,9 +4826,6 @@
   "src/storage/projects/naming.ts": {
     "id-length": {
       "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 2
     }
   },
   "src/storage/projects/orphan-layout.test.ts": {
@@ -5161,12 +4896,6 @@
     },
     "id-length": {
       "count": 4
-    },
-    "local/max-comment-lines": {
-      "count": 2
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "src/storage/projects/rename-schema.ts": {
@@ -5175,12 +4904,6 @@
     },
     "id-length": {
       "count": 2
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 4
     },
     "max-params": {
       "count": 1
@@ -5206,21 +4929,10 @@
     "id-length": {
       "count": 1
     },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
-    },
     "local/yes-no-function": {
       "count": 1
     },
     "max-params": {
-      "count": 1
-    }
-  },
-  "src/storage/projects/schema-file.ts": {
-    "local/no-ticket-in-comment": {
       "count": 1
     }
   },
@@ -5250,9 +4962,6 @@
     }
   },
   "src/storage/projects/write-queue.ts": {
-    "local/max-comment-lines": {
-      "count": 2
-    },
     "local/type-parameter-name": {
       "count": 2
     }
@@ -5294,11 +5003,6 @@
     },
     "local/function-declaration": {
       "count": 2
-    }
-  },
-  "src/storage/serialization/parse/read-raw.ts": {
-    "local/max-comment-lines": {
-      "count": 1
     }
   },
   "src/storage/serialization/serialize-contracts-sliced.test.ts": {
@@ -5344,14 +5048,6 @@
     },
     "local/type-parameter-name": {
       "count": 3
-    }
-  },
-  "src/storage/serialization/serialize/contracts-sliced.ts": {
-    "local/no-russian-comment": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "src/storage/serialization/test-support.ts": {
@@ -5428,11 +5124,6 @@
       "count": 1
     }
   },
-  "src/ui/components/code-block/code-block.tsx": {
-    "local/no-russian-comment": {
-      "count": 4
-    }
-  },
   "src/ui/components/color/color-tokens.test.ts": {
     "id-length": {
       "count": 1
@@ -5459,16 +5150,8 @@
     "id-length": {
       "count": 14
     },
-    "local/no-russian-comment": {
-      "count": 4
-    },
     "local/yes-no-function": {
       "count": 6
-    }
-  },
-  "src/ui/components/data-table/data-table.tsx": {
-    "local/no-russian-comment": {
-      "count": 2
     }
   },
   "src/ui/components/dialog/dialog-focus-return.test.tsx": {
@@ -5502,9 +5185,6 @@
   "src/ui/components/dialog/dialog.tsx": {
     "id-length": {
       "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 9
     }
   },
   "src/ui/components/icon-button/icon-button.test.tsx": {
@@ -5526,22 +5206,6 @@
     },
     "id-length": {
       "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 3
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
-  "src/ui/components/input/composing.ts": {
-    "local/no-russian-comment": {
-      "count": 1
-    }
-  },
-  "src/ui/components/input/input.tsx": {
-    "local/no-russian-comment": {
-      "count": 1
     }
   },
   "src/ui/components/list-item/list-item.test.tsx": {
@@ -5552,25 +5216,9 @@
       "count": 1
     }
   },
-  "src/ui/components/list-item/list-item.tsx": {
-    "local/no-russian-comment": {
-      "count": 2
-    }
-  },
   "src/ui/components/notice/notice.tsx": {
     "@typescript-eslint/naming-convention": {
       "count": 1
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 2
-    }
-  },
-  "src/ui/components/radio-card/radio-card-item.tsx": {
-    "local/no-russian-comment": {
-      "count": 2
     }
   },
   "src/ui/components/radio-card/radio-card.test.tsx": {
@@ -5588,9 +5236,6 @@
     }
   },
   "src/ui/components/radio-card/radio-card.tsx": {
-    "local/no-russian-comment": {
-      "count": 1
-    },
     "local/type-parameter-name": {
       "count": 1
     }
@@ -5604,9 +5249,6 @@
     }
   },
   "src/ui/components/segmented/segmented.tsx": {
-    "local/no-russian-comment": {
-      "count": 2
-    },
     "local/type-parameter-name": {
       "count": 1
     }
@@ -5628,11 +5270,6 @@
       "count": 1
     }
   },
-  "src/ui/components/select/select.tsx": {
-    "local/no-russian-comment": {
-      "count": 1
-    }
-  },
   "src/ui/components/sequence/sequence.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
@@ -5641,18 +5278,10 @@
   "src/ui/components/sequence/sequence.tsx": {
     "@typescript-eslint/naming-convention": {
       "count": 2
-    },
-    "local/no-russian-comment": {
-      "count": 2
     }
   },
   "src/ui/components/styles.test.ts": {
     "local/named-argument": {
-      "count": 4
-    }
-  },
-  "src/ui/components/styles.ts": {
-    "local/no-russian-comment": {
       "count": 4
     }
   },
@@ -5673,19 +5302,6 @@
       "count": 7
     }
   },
-  "src/ui/components/switch/switch.tsx": {
-    "local/no-russian-comment": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
-  "src/ui/components/tag/tag.gallery.tsx": {
-    "local/no-russian-comment": {
-      "count": 1
-    }
-  },
   "src/ui/components/tag/tag.test.tsx": {
     "id-length": {
       "count": 5
@@ -5697,28 +5313,10 @@
       "count": 1
     }
   },
-  "src/ui/components/tag/tag.tsx": {
-    "local/no-russian-comment": {
-      "count": 2
-    }
-  },
   "src/ui/components/textarea/textarea.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 4
     },
-    "local/no-russian-comment": {
-      "count": 1
-    }
-  },
-  "src/ui/components/textarea/textarea.tsx": {
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 4
-    }
-  },
-  "src/ui/components/tooltip/tooltip.gallery.tsx": {
     "local/no-russian-comment": {
       "count": 1
     }
@@ -5733,17 +5331,9 @@
       "count": 2
     }
   },
-  "src/ui/components/type-tile/type-tile.tsx": {
-    "local/no-russian-comment": {
-      "count": 1
-    }
-  },
   "src/ui/gallery/example-body.tsx": {
     "@typescript-eslint/naming-convention": {
       "count": 2
-    },
-    "local/no-russian-comment": {
-      "count": 1
     }
   },
   "src/ui/gallery/galleries.test.tsx": {
@@ -5756,9 +5346,6 @@
   },
   "src/ui/gallery/index.tsx": {
     "id-length": {
-      "count": 2
-    },
-    "local/no-russian-comment": {
       "count": 2
     }
   },
@@ -5774,9 +5361,6 @@
     }
   },
   "src/ui/theme/theme.ts": {
-    "local/no-russian-comment": {
-      "count": 1
-    },
     "local/yes-no-function": {
       "count": 1
     }
@@ -5784,16 +5368,10 @@
   "src/ui/tokens/contrast.ts": {
     "id-length": {
       "count": 9
-    },
-    "local/no-russian-comment": {
-      "count": 1
     }
   },
   "src/ui/tokens/read-tokens.ts": {
     "id-length": {
-      "count": 2
-    },
-    "local/no-russian-comment": {
       "count": 2
     }
   },

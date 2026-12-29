@@ -22,7 +22,9 @@ export async function readFileIfPresent(
   return ok({ bytes: read.value, text: new TextDecoder().decode(read.value) });
 }
 
-/** `newer_version` when the text is a file of a newer format: it is never replaced and never copied over (С-09). */
+/**
+ * `newer_version` when the text is a file of a newer format: it is never replaced or copied over.
+ */
 export function newerVersion(
   parsed: ReturnType<typeof parseContractsFile>,
   path: string,

@@ -9,7 +9,7 @@ import { selectView } from './select-view';
 import { installSystemMenuGuard } from './system-menu';
 import './styles.css';
 
-// Галерея дизайн-системы — страница разработки (`?gallery`): свой чанк, обычный запуск его не грузит.
+// a development page (`?gallery`): its own chunk, so that a normal start does not load it
 const Gallery = lazy(() => import('@/ui/gallery'));
 
 const root = document.getElementById('root');
