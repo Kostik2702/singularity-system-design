@@ -31,10 +31,21 @@ export interface PartPatches {
  * reversal of an edge with records in the contracts, the linked step. The contracts view undoes only the steps
  * whose edges it shows (FR-84), so a schema step never looks like its own, and a reversal is never its own (Q3).
  */
-export type HistoryScope =
-  | { kind: 'schema' }
-  | { kind: 'contracts'; edges: readonly string[] }
-  | { kind: 'reversal'; edges: readonly string[] };
+export type HistoryScope = SchemaHistoryScope | ContractsHistoryScope | ReversalHistoryScope;
+
+export interface SchemaHistoryScope {
+  kind: 'schema';
+}
+
+export interface ContractsHistoryScope {
+  kind: 'contracts';
+  edges: readonly string[];
+}
+
+export interface ReversalHistoryScope {
+  kind: 'reversal';
+  edges: readonly string[];
+}
 
 export interface HistoryOptions {
   /** Maximum number of undoable entries; the oldest is dropped first. */
@@ -114,4 +125,35 @@ export interface HistoryEntry {
   /** A drag gesture's entry: it stays open across `markSaved` and ignores the merge window. */
   gesture: boolean;
   time: number;
+}
+
+/** One call of `History.record`: the patches of a change that was already applied, and what it was. */
+export interface HistoryChange {
+  patches: PartPatches;
+  merge: MergePolicy | null;
+  time: number;
+  scope: HistoryScope;
+}
+
+/** Everything a history remembers between the calls. */
+export interface HistoryState extends HistoryOptions {
+  undoStack: HistoryEntry[];
+  redoStack: HistoryEntry[];
+  stampCounter: number;
+  entryCounter: number;
+  current: PartStamps;
+  // Stamps are never reused, so a saved state that was evicted by the limit or cut off by a new
+  // change can never equal `current` again: the part stays dirty until the next markSaved.
+  saved: PartStamps;
+  // the entry the next change may merge into; cleared by undo (and so redo needs no reset), reset
+  // and markSaved of a part it touches (markSaved keeps a drag gesture's entry)
+  mergeTarget: HistoryEntry | null;
+  // The linked (reversal) entries that are applied now, and the ones that were applied when each part was
+  // last saved. An entry is identified, not located: a position in the stacks would be lost with an entry the
+  // limit evicted or a new change cut off, and the disk still holds what it did.
+  applied: Set<number>;
+  savedApplied: Record<DocPart, Set<number>>;
+  // the file of the part is on disk but its record is not (`markLinkedWritten` with `recordFailed`): the part stays
+  // dirty until `markSaved`, whatever an undo or redo does to the position
+  unrecorded: Record<DocPart, boolean>;
 }

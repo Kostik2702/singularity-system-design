@@ -1,0 +1,1359 @@
+{
+  "scripts/inline-constants.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/app/App.tsx": {
+    "local/max-condition-parts": {
+      "count": 1
+    }
+  },
+  "src/app/close-guard-dialog.tsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/app/close-guard.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-depth": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "src/app/close-twice.test.tsx": {
+    "complexity": {
+      "count": 2
+    },
+    "max-depth": {
+      "count": 17
+    }
+  },
+  "src/app/system-menu.ts": {
+    "local/max-condition-parts": {
+      "count": 1
+    }
+  },
+  "src/canvas/canvas.test.tsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/canvas/connect.ts": {
+    "local/max-condition-parts": {
+      "count": 2
+    }
+  },
+  "src/canvas/edge-lanes.test.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "local/max-condition-parts": {
+      "count": 2
+    },
+    "max-depth": {
+      "count": 3
+    }
+  },
+  "src/canvas/edge-lanes.test.tsx": {
+    "local/max-condition-parts": {
+      "count": 1
+    }
+  },
+  "src/canvas/edge-lanes.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "local/max-condition-parts": {
+      "count": 2
+    }
+  },
+  "src/canvas/edge-path.test.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "local/max-condition-parts": {
+      "count": 8
+    },
+    "max-depth": {
+      "count": 19
+    }
+  },
+  "src/canvas/edge-path.ts": {
+    "complexity": {
+      "count": 7
+    },
+    "local/max-condition-parts": {
+      "count": 9
+    },
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "src/canvas/flow-edge.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "local/max-condition-parts": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/canvas/flow-edges.test.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/canvas/flow-edges.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "local/max-condition-parts": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "src/canvas/flow-nodes.ts": {
+    "local/max-condition-parts": {
+      "count": 1
+    }
+  },
+  "src/canvas/keep-clear.test.ts": {
+    "local/max-condition-parts": {
+      "count": 1
+    }
+  },
+  "src/canvas/keep-clear.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "local/max-condition-parts": {
+      "count": 2
+    }
+  },
+  "src/canvas/node-moves.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/canvas/palette-drop.test.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "local/max-condition-parts": {
+      "count": 4
+    }
+  },
+  "src/canvas/palette-drop.ts": {
+    "local/max-condition-parts": {
+      "count": 1
+    },
+    "max-depth": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/canvas/sheet-controller.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/canvas/waypoint-edit.test.ts": {
+    "local/max-condition-parts": {
+      "count": 2
+    },
+    "max-depth": {
+      "count": 4
+    }
+  },
+  "src/canvas/waypoint-edit.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "local/max-condition-parts": {
+      "count": 1
+    }
+  },
+  "src/canvas/waypoint-ghosts.tsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/canvas/waypoint-handles.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/editor/core/commands.ts": {
+    "complexity": {
+      "count": 2
+    }
+  },
+  "src/editor/core/contract-commands.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/editor/core/contract-values.test.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/editor/core/contract-values.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "local/max-condition-parts": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/editor/core/contracts-property.test.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "max-depth": {
+      "count": 9
+    }
+  },
+  "src/editor/core/history-patches.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "local/max-condition-parts": {
+      "count": 1
+    }
+  },
+  "src/editor/core/store.ts": {
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "src/editor/persistence/persistence.ts": {
+    "local/max-condition-parts": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/editor/persistence/scheduler.ts": {
+    "local/max-condition-parts": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/editor/persistence/writer.ts": {
+    "complexity": {
+      "count": 3
+    },
+    "local/max-condition-parts": {
+      "count": 5
+    },
+    "max-depth": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "src/export/contracts/render.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/export/image/normalize-svg.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/features/app-context/lazy-window.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "local/max-condition-parts": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/features/app-context/project-error-text.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/features/contracts/blocked-panel.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/features/contracts/contract-detail.tsx": {
+    "complexity": {
+      "count": 3
+    },
+    "max-depth": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/features/contracts/contract-list.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/features/contracts/contracts-screen.tsx": {
+    "complexity": {
+      "count": 2
+    },
+    "local/max-condition-parts": {
+      "count": 3
+    },
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "src/features/contracts/draft-flush.ts": {
+    "local/max-condition-parts": {
+      "count": 1
+    }
+  },
+  "src/features/contracts/edit-fields.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/features/contracts/edit-render-census.test.tsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/features/contracts/focus.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/features/contracts/queue-fields.tsx": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/features/contracts/rows.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/features/contracts/same-value.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "local/max-condition-parts": {
+      "count": 1
+    }
+  },
+  "src/features/contracts/slice.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "local/max-condition-parts": {
+      "count": 4
+    }
+  },
+  "src/features/contracts/use-edit-actions.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/features/editor/inspector/contracts-entry.tsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/features/editor/inspector/edge-panel.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/features/editor/inspector/inspector-view.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "local/max-condition-parts": {
+      "count": 4
+    }
+  },
+  "src/features/editor/inspector/inspector.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/features/editor/inspector/node-panel.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/features/editor/inspector/other-properties.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "src/features/editor/left-panel/schema-list.tsx": {
+    "complexity": {
+      "count": 2
+    },
+    "local/max-condition-parts": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "src/features/editor/screen/add-node.test.ts": {
+    "local/max-condition-parts": {
+      "count": 4
+    }
+  },
+  "src/features/editor/screen/add-node.ts": {
+    "local/max-condition-parts": {
+      "count": 1
+    },
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "src/features/editor/screen/contracts-branch.tsx": {
+    "local/max-condition-parts": {
+      "count": 1
+    }
+  },
+  "src/features/editor/screen/errors.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/features/editor/screen/frame-alerts.tsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/features/editor/screen/lazy-session-contracts.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/features/editor/screen/leave-dialog.tsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/features/editor/screen/project-session.ts": {
+    "complexity": {
+      "count": 8
+    },
+    "local/max-condition-parts": {
+      "count": 4
+    },
+    "max-lines-per-function": {
+      "count": 8
+    }
+  },
+  "src/features/editor/screen/saved-apart.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "local/max-condition-parts": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/features/editor/screen/session-contracts.test.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/features/editor/screen/session-contracts.ts": {
+    "complexity": {
+      "count": 3
+    },
+    "local/max-condition-parts": {
+      "count": 1
+    },
+    "max-depth": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "src/features/editor/screen/session-view.tsx": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "src/features/editor/screen/shortcuts.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/features/editor/screen/use-session-commands.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/features/editor/top-bar/top-bar.tsx": {
+    "local/max-condition-parts": {
+      "count": 1
+    }
+  },
+  "src/features/export/contracts-labels.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/features/export/export-dialog.test.tsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/features/export/export-dialog.tsx": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/features/export/export-files.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/features/projects/create-project-dialog.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/features/projects/projects-screen.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/features/settings/settings-dialog.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/model/contracts/exact-number.ts": {
+    "local/max-condition-parts": {
+      "count": 1
+    },
+    "max-depth": {
+      "count": 2
+    }
+  },
+  "src/model/contracts/forms/doc-schema.test.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-depth": {
+      "count": 8
+    }
+  },
+  "src/model/contracts/forms/http.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "local/max-condition-parts": {
+      "count": 1
+    }
+  },
+  "src/model/contracts/ops.property.test.ts": {
+    "complexity": {
+      "count": 4
+    },
+    "local/max-condition-parts": {
+      "count": 1
+    }
+  },
+  "src/model/contracts/ops.ts": {
+    "complexity": {
+      "count": 4
+    },
+    "local/max-condition-parts": {
+      "count": 3
+    },
+    "max-depth": {
+      "count": 3
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/model/contracts/queue.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "src/model/contracts/read.ts": {
+    "local/max-condition-parts": {
+      "count": 1
+    }
+  },
+  "src/model/contracts/required.test.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-depth": {
+      "count": 3
+    }
+  },
+  "src/model/schema/parse.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/storage/adapters/encode-sliced.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/storage/adapters/memory/memory-storage.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/storage/adapters/tauri/fake-plugin-fs.ts": {
+    "complexity": {
+      "count": 2
+    }
+  },
+  "src/storage/adapters/tauri/tauri-storage.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/storage/projects/contracts.ts": {
+    "complexity": {
+      "count": 3
+    },
+    "local/max-condition-parts": {
+      "count": 4
+    },
+    "max-depth": {
+      "count": 6
+    },
+    "max-lines-per-function": {
+      "count": 5
+    }
+  },
+  "src/storage/projects/manifest.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "local/max-condition-parts": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/storage/projects/projects.ts": {
+    "complexity": {
+      "count": 4
+    },
+    "max-lines-per-function": {
+      "count": 6
+    }
+  },
+  "src/storage/serialization/parse.ts": {
+    "complexity": {
+      "count": 3
+    },
+    "local/max-condition-parts": {
+      "count": 2
+    },
+    "max-depth": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 3
+    }
+  },
+  "src/storage/serialization/serialize.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/storage/serialization/test-support.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/storage/settings/settings.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "local/max-condition-parts": {
+      "count": 2
+    }
+  },
+  "src/ui/components/data-table/data-table-render.test.tsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/ui/components/data-table/data-table.tsx": {
+    "local/max-condition-parts": {
+      "count": 2
+    }
+  },
+  "src/ui/components/dialog/dialog.tsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/ui/components/notice/notice.tsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "tests/e2e/canvas/sheet-limit-add.spec.ts": {
+    "local/max-condition-parts": {
+      "count": 1
+    }
+  },
+  "tests/e2e/canvas/sheet-limit-place.spec.ts": {
+    "local/max-condition-parts": {
+      "count": 2
+    }
+  },
+  "tests/e2e/contracts/edit-queue-merge-explore.spec.ts": {
+    "local/max-condition-parts": {
+      "count": 1
+    }
+  },
+  "tests/e2e/contracts/nfr-lazy-session.spec.ts": {
+    "local/max-condition-parts": {
+      "count": 1
+    }
+  },
+  "tests/e2e/contracts/nfr-time-sheet.spec.ts": {
+    "local/max-condition-parts": {
+      "count": 1
+    }
+  },
+  "tests/e2e/contracts/pick-many.spec.ts": {
+    "local/max-condition-parts": {
+      "count": 2
+    }
+  },
+  "tests/e2e/contracts/ssd816-height.spec.ts": {
+    "local/max-condition-parts": {
+      "count": 1
+    }
+  },
+  "tests/e2e/contracts/ssd816-read.spec.ts": {
+    "local/max-condition-parts": {
+      "count": 1
+    }
+  },
+  "tests/e2e/contracts/ssd928-row-focus.spec.ts": {
+    "local/max-condition-parts": {
+      "count": 1
+    }
+  },
+  "tests/e2e/editor/add-node-rows.spec.ts": {
+    "local/max-condition-parts": {
+      "count": 1
+    }
+  },
+  "tests/e2e/editor/create-node-edge.spec.ts": {
+    "local/max-condition-parts": {
+      "count": 1
+    }
+  },
+  "tests/e2e/editor/drop-clear-of-stamp.spec.ts": {
+    "local/max-condition-parts": {
+      "count": 1
+    }
+  },
+  "tests/e2e/editor/edge-label-watch.spec.ts": {
+    "local/max-condition-parts": {
+      "count": 1
+    }
+  },
+  "tests/e2e/editor/edge-labels.spec.ts": {
+    "local/max-condition-parts": {
+      "count": 1
+    }
+  },
+  "tests/e2e/editor/edge-lanes.spec.ts": {
+    "local/max-condition-parts": {
+      "count": 1
+    }
+  },
+  "tests/e2e/editor/edge-route.spec.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "local/max-condition-parts": {
+      "count": 5
+    }
+  },
+  "tests/e2e/editor/inspector-a11y.spec.ts": {
+    "local/max-condition-parts": {
+      "count": 1
+    }
+  },
+  "tests/e2e/editor/long-names.spec.ts": {
+    "local/max-condition-parts": {
+      "count": 1
+    }
+  },
+  "tests/e2e/editor/performance.spec.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "local/max-condition-parts": {
+      "count": 2
+    }
+  },
+  "tests/e2e/editor/pseudo-lang.spec.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "local/max-condition-parts": {
+      "count": 2
+    }
+  },
+  "tests/e2e/editor/support.ts": {
+    "local/max-condition-parts": {
+      "count": 1
+    }
+  },
+  "tests/e2e/editor/waypoint-ghosts.spec.ts": {
+    "local/max-condition-parts": {
+      "count": 1
+    }
+  },
+  "tests/e2e/editor/waypoint-routing.spec.ts": {
+    "local/max-condition-parts": {
+      "count": 1
+    }
+  },
+  "tests/e2e/export/edge-waypoints-export.spec.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "tests/e2e/export/export-large-sheet.spec.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "tests/e2e/platform/language-pack.spec.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "tests/e2e/platform/page-restart.spec.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "local/max-condition-parts": {
+      "count": 1
+    }
+  },
+  "tests/e2e/platform/system-menu.spec.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "tests/e2e/projects/bars-area.spec.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "local/max-condition-parts": {
+      "count": 1
+    }
+  },
+  "tests/e2e/projects/hold-enter.spec.ts": {
+    "local/max-condition-parts": {
+      "count": 1
+    }
+  },
+  "tests/e2e/projects/list-focus.spec.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "local/max-condition-parts": {
+      "count": 1
+    }
+  },
+  "tests/e2e/projects/shared-file.spec.ts": {
+    "local/max-condition-parts": {
+      "count": 1
+    }
+  },
+  "tests/e2e/save/create-gesture.spec.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "tests/e2e/save/create-held.spec.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "local/max-condition-parts": {
+      "count": 1
+    }
+  },
+  "tests/e2e/save/orphan-layout.spec.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "tests/e2e/save/rename-gesture.spec.ts": {
+    "complexity": {
+      "count": 2
+    }
+  },
+  "tests/editor/contracts-history/ct-t3.test.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "local/max-condition-parts": {
+      "count": 2
+    },
+    "max-depth": {
+      "count": 6
+    }
+  },
+  "tests/editor/contracts-history/property.test.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "local/max-condition-parts": {
+      "count": 1
+    },
+    "max-depth": {
+      "count": 8
+    }
+  },
+  "tests/editor/contracts-history/return.test.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-depth": {
+      "count": 4
+    }
+  },
+  "tests/editor/contracts/add-contract-content.test.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-depth": {
+      "count": 2
+    }
+  },
+  "tests/editor/contracts/ssd812-json-only.test.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "tests/editor/contracts/ssd813-join.test.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-depth": {
+      "count": 2
+    }
+  },
+  "tests/editor/first-load/model.test.tsx": {
+    "complexity": {
+      "count": 5
+    },
+    "local/max-condition-parts": {
+      "count": 4
+    }
+  },
+  "tests/editor/first-load/support.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "tests/editor/held/random.test.ts": {
+    "complexity": {
+      "count": 5
+    },
+    "local/max-condition-parts": {
+      "count": 5
+    }
+  },
+  "tests/editor/orphan-layout/scenarios.test.tsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "tests/editor/reopen/random.test.ts": {
+    "complexity": {
+      "count": 3
+    }
+  },
+  "tests/editor/session-contracts/nfr23-perf500.test.ts": {
+    "local/max-condition-parts": {
+      "count": 1
+    }
+  },
+  "tests/editor/session-contracts/support.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "local/max-condition-parts": {
+      "count": 1
+    }
+  },
+  "tests/editor/stale-project/apart-answer.test.tsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "tests/editor/stale-project/apart-random.test.ts": {
+    "complexity": {
+      "count": 4
+    },
+    "local/max-condition-parts": {
+      "count": 3
+    },
+    "max-depth": {
+      "count": 2
+    }
+  },
+  "tests/editor/stale-project/apart-table.test.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "local/max-condition-parts": {
+      "count": 4
+    },
+    "max-depth": {
+      "count": 3
+    }
+  },
+  "tests/editor/stale-project/gone-room.tsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "tests/editor/stale-project/gone-session.test.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "tests/editor/stale-project/lost-random-session.test.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "tests/editor/stale-project/move-random.test.ts": {
+    "complexity": {
+      "count": 8
+    },
+    "local/max-condition-parts": {
+      "count": 23
+    },
+    "max-depth": {
+      "count": 7
+    }
+  },
+  "tests/editor/stale-project/orphan-more.test.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "tests/editor/stale-project/undone-table.test.ts": {
+    "complexity": {
+      "count": 2
+    }
+  },
+  "tests/editor/switch-begun/random.test.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-depth": {
+      "count": 13
+    }
+  },
+  "tests/editor/turn/journal.test.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "tests/editor/turn/random.test.ts": {
+    "complexity": {
+      "count": 8
+    },
+    "local/max-condition-parts": {
+      "count": 2
+    },
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "tests/export/ssd809-names.test.tsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "tests/features/contracts-detail/ssd833-empty-rows.test.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "local/max-condition-parts": {
+      "count": 1
+    },
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "tests/features/contracts-edit/ssd802-repeat-ids.test.tsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "tests/features/contracts-edit/ssd815-labels.test.tsx": {
+    "local/max-condition-parts": {
+      "count": 2
+    }
+  },
+  "tests/features/contracts-edit/ssd820-repeat-rows.test.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "local/max-condition-parts": {
+      "count": 1
+    },
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "tests/fixtures/performance/generate-contracts.test.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "tests/fixtures/performance/generate-contracts.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "tests/format/contracts-ops/ct05-ops.test.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "local/max-condition-parts": {
+      "count": 1
+    },
+    "max-depth": {
+      "count": 8
+    }
+  },
+  "tests/format/contracts-ops/ssd802-repeat-ids.test.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "tests/format/contracts/model-read-describe.test.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "tests/format/reserved-ids-fuzz.test.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "local/max-condition-parts": {
+      "count": 2
+    },
+    "max-depth": {
+      "count": 7
+    }
+  },
+  "tests/storage/contracts/ct06-bytes.test.ts": {
+    "local/max-condition-parts": {
+      "count": 1
+    }
+  },
+  "tests/storage/foreign-project/sweep.test.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "tests/storage/node-fs-adapter.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "tests/storage/remove-empty-dir-disk-race.test.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "local/max-condition-parts": {
+      "count": 1
+    }
+  },
+  "tests/storage/reverse-edge/support.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "tests/storage/ssd844-numbers.test.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "tests/storage/stale-project/gone-moments.test.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "tests/storage/stale-project/lost-random.test.ts": {
+    "complexity": {
+      "count": 3
+    },
+    "local/max-condition-parts": {
+      "count": 4
+    },
+    "max-depth": {
+      "count": 6
+    }
+  },
+  "tests/storage/stale-project/meddler.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "tests/storage/stale-project/own-name.test.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-depth": {
+      "count": 2
+    }
+  },
+  "tests/storage/stale-project/random.test.ts": {
+    "complexity": {
+      "count": 3
+    },
+    "local/max-condition-parts": {
+      "count": 1
+    },
+    "max-depth": {
+      "count": 3
+    }
+  },
+  "tests/storage/stale-project/table.test.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "local/max-condition-parts": {
+      "count": 1
+    }
+  },
+  "tests/storage/stale-project/twice.test.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "local/max-condition-parts": {
+      "count": 2
+    },
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "tests/storage/stale-project/written.test.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "tests/window/page-crash.mjs": {
+    "complexity": {
+      "count": 1
+    }
+  }
+}

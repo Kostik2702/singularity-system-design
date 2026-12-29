@@ -2,6 +2,7 @@ import js from '@eslint/js';
 import reactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
+import maxConditionParts from './eslint-rules/max-condition-parts.js';
 import noLiteralOfConstant from './eslint-rules/no-literal-of-constant.js';
 import { CONTRACT_COMMAND } from './src/common/constants/editor/contract-command.ts';
 import { LINKED_COMMAND } from './src/common/constants/editor/linked-command.ts';
@@ -9,6 +10,30 @@ import { SCHEMA_COMMAND } from './src/common/constants/editor/schema-command.ts'
 
 /** The maps of src/common/constants whose strings src/** takes from them and does not write again (SSD-995). */
 const CONSTANT_MAPS = { SCHEMA_COMMAND, CONTRACT_COMMAND, LINKED_COMMAND };
+
+/** The rules of this project: ESLint takes one object under one plugin name. */
+const LOCAL = {
+  rules: {
+    'max-condition-parts': maxConditionParts,
+    'no-literal-of-constant': noLiteralOfConstant,
+  },
+};
+
+/**
+ * Tests and their support are not held to the length of a function: a `describe` is a list of cases, and
+ * ESLint cannot exempt it by name. The other limits of size hold for them too (SSD-998).
+ */
+const ANY_LENGTH = [
+  'tests/**',
+  '**/*.test.*',
+  '**/test-support.*',
+  '**/*fixture*',
+  '**/vitest-setup.ts',
+  'src/storage/adapters/contract.ts',
+  'src/storage/adapters/tauri/fake-plugin-fs.ts',
+];
+
+const functionLength = (max) => ['error', { max, skipBlankLines: true, skipComments: true }];
 
 /** Tests and their support: their types stay next to them (SSD-1003). */
 const TYPES_STAY = [
@@ -154,6 +179,20 @@ export default tseslint.config(
     },
   },
   {
+    // a function is small enough to be read at once (SSD-998); what old code breaks is listed in
+    // eslint-suppressions.json, and that list only shrinks
+    plugins: { local: LOCAL },
+    rules: {
+      complexity: ['error', { max: 10 }],
+      'max-depth': ['error', 3],
+      'max-lines-per-function': functionLength(60),
+      'local/max-condition-parts': 'error',
+    },
+  },
+  // a component is mostly markup
+  { files: ['**/*.tsx'], rules: { 'max-lines-per-function': functionLength(100) } },
+  { files: ANY_LENGTH, rules: { 'max-lines-per-function': 'off' } },
+  {
     files: ['**/*.{ts,tsx}'],
     languageOptions: { globals: { ...globals.browser, ...globals.node } },
     plugins: { 'react-hooks': reactHooks },
@@ -184,7 +223,6 @@ export default tseslint.config(
   {
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['src/common/constants/**', 'src/**/*.test.{ts,tsx}'],
-    plugins: { local: { rules: { 'no-literal-of-constant': noLiteralOfConstant } } },
     rules: { 'local/no-literal-of-constant': ['error', CONSTANT_MAPS] },
   },
 );
