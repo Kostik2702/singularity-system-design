@@ -227,14 +227,18 @@ export interface WayOut {
   off?(): boolean;
 }
 
-export interface PostponedWayOut extends WayOut {
-  failed: number;
+/** A way out with `operations.failureCount` at its choice: a failure since then calls it off. */
+export interface ChosenWayOut extends WayOut {
+  failureCount: number;
+}
+
+export interface PostponedWayOut extends ChosenWayOut {
   run(): void;
 }
 
 export interface PressedOperation {
   presses: number;
-  failures: number;
+  failureCount: number;
 }
 
 export interface OpenHold {

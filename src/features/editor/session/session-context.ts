@@ -82,6 +82,13 @@ export function addListener(context: SessionContext, listener: () => void): () =
   };
 }
 
+/** The awaited first schema counts as open. */
+export function isCountedOpen(context: SessionContext, id: string): boolean {
+  return (
+    context.state.session?.schemaId === id || (context.state.loading && id === context.firstId)
+  );
+}
+
 /** The user has worked on the open schema since the running operation was asked for (SSD-876, SSD-878). */
 export function hasWorked(context: SessionContext): boolean {
   return context.operations.pressedControl || context.operations.editedSince();

@@ -2020,6 +2020,11 @@
       "count": 1
     }
   },
+  "src/common/types/features/editor/schema-opening.ts": {
+    "local/no-ticket-in-comment": {
+      "count": 1
+    }
+  },
   "src/common/types/features/editor/screen-notices.ts": {
     "@typescript-eslint/naming-convention": {
       "count": 1
@@ -5786,12 +5791,6 @@
   },
   "src/features/editor/session/awaited-schema.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 2
-    },
-    "id-length": {
-      "count": 1
-    },
-    "local/named-argument": {
       "count": 1
     },
     "local/no-ticket-in-comment": {
@@ -5801,42 +5800,30 @@
       "count": 1
     }
   },
-  "src/features/editor/session/departure.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 6
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "complexity": {
-      "count": 3
-    },
+  "src/features/editor/session/departure/depart.ts": {
     "local/max-comment-lines": {
-      "count": 3
-    },
-    "local/max-condition-parts": {
       "count": 1
-    },
-    "local/named-argument": {
-      "count": 2
-    },
-    "local/no-await-in-condition": {
-      "count": 6
     },
     "local/no-ticket-in-comment": {
-      "count": 10
-    },
-    "local/type-parameter-name": {
       "count": 3
+    }
+  },
+  "src/features/editor/session/departure/question.ts": {
+    "local/no-ticket-in-comment": {
+      "count": 2
+    }
+  },
+  "src/features/editor/session/departure/quiet.ts": {
+    "local/no-ticket-in-comment": {
+      "count": 2
+    }
+  },
+  "src/features/editor/session/departure/steps.ts": {
+    "local/max-comment-lines": {
+      "count": 2
     },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 4
-    },
-    "no-negated-condition": {
-      "count": 1
+    "local/no-ticket-in-comment": {
+      "count": 3
     }
   },
   "src/features/editor/session/first-schema-hold.ts": {
@@ -5853,12 +5840,6 @@
     "@typescript-eslint/naming-convention": {
       "count": 1
     },
-    "id-length": {
-      "count": 1
-    },
-    "local/no-condition-in-spread": {
-      "count": 2
-    },
     "local/no-russian-comment": {
       "count": 1
     },
@@ -5871,7 +5852,7 @@
   },
   "src/features/editor/session/lost-schemas.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 2
+      "count": 1
     },
     "local/no-ticket-in-comment": {
       "count": 1
@@ -5880,78 +5861,40 @@
       "count": 1
     }
   },
-  "src/features/editor/session/open-session.ts": {
+  "src/features/editor/session/open-session/make-session.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 4
-    },
-    "complexity": {
       "count": 1
-    },
-    "id-length": {
-      "count": 1
-    },
-    "local/max-ternary-lines": {
-      "count": 1
-    },
-    "local/named-argument": {
-      "count": 2
-    },
-    "local/no-await-in-condition": {
-      "count": 1
-    },
-    "local/no-condition-in-spread": {
-      "count": 3
     },
     "local/no-ticket-in-comment": {
-      "count": 6
-    },
-    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "src/features/editor/session/open-session/open.ts": {
+    "local/no-ticket-in-comment": {
       "count": 1
-    },
-    "max-params": {
-      "count": 1
+    }
+  },
+  "src/features/editor/session/open-session/replace.ts": {
+    "local/no-ticket-in-comment": {
+      "count": 2
     }
   },
   "src/features/editor/session/operations.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 7
-    },
-    "complexity": {
-      "count": 2
-    },
-    "eqeqeq": {
       "count": 1
     },
     "local/max-comment-lines": {
       "count": 1
     },
-    "local/named-argument": {
-      "count": 2
-    },
     "local/no-ticket-in-comment": {
       "count": 2
     },
-    "local/no-void-arrow": {
-      "count": 1
-    },
-    "local/type-parameter-name": {
-      "count": 1
-    },
     "local/yes-no-function": {
       "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 2
     }
   },
   "src/features/editor/session/pending-reversal.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 1
-    },
-    "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     },
     "local/no-ticket-in-comment": {
@@ -5962,77 +5905,46 @@
     }
   },
   "src/features/editor/session/pointer.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 2
-    },
-    "eqeqeq": {
-      "count": 1
-    },
     "local/function-declaration": {
-      "count": 5
+      "count": 3
     },
     "local/max-comment-lines": {
       "count": 1
     },
     "local/no-ticket-in-comment": {
       "count": 8
-    },
-    "local/no-void-arrow": {
-      "count": 1
-    },
-    "no-multi-assign": {
-      "count": 1
-    },
-    "no-return-assign": {
-      "count": 1
     }
   },
-  "src/features/editor/session/schema-actions.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 7
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "complexity": {
-      "count": 2
-    },
-    "id-length": {
-      "count": 4
-    },
+  "src/features/editor/session/schema-actions/create.ts": {
     "local/max-comment-lines": {
       "count": 1
     },
-    "local/max-condition-parts": {
-      "count": 1
-    },
-    "local/named-argument": {
-      "count": 7
-    },
-    "local/no-await-in-condition": {
-      "count": 1
-    },
     "local/no-ticket-in-comment": {
-      "count": 10
-    },
-    "local/no-void-arrow": {
+      "count": 3
+    }
+  },
+  "src/features/editor/session/schema-actions/leave.ts": {
+    "local/no-ticket-in-comment": {
+      "count": 3
+    }
+  },
+  "src/features/editor/session/schema-actions/remove.ts": {
+    "local/no-ticket-in-comment": {
+      "count": 3
+    }
+  },
+  "src/features/editor/session/schema-actions/select.ts": {
+    "local/no-ticket-in-comment": {
       "count": 1
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
+    }
+  },
+  "src/features/editor/session/schema-write-error.ts": {
+    "@typescript-eslint/naming-convention": {
+      "count": 5
     }
   },
   "src/features/editor/session/schema-write.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 3
-    },
-    "id-length": {
-      "count": 1
-    },
-    "local/no-error-assign": {
       "count": 1
     },
     "local/no-ticket-in-comment": {
@@ -6049,9 +5961,6 @@
   },
   "src/features/editor/session/unsaved-work.ts": {
     "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/named-argument": {
       "count": 1
     },
     "local/no-ticket-in-comment": {

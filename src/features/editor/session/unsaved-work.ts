@@ -36,7 +36,7 @@ export function createUnsavedWork(context: SessionContext): SessionUnsavedWork {
 
 function holdDrafts(context: SessionContext): void {
   // the close of the window is a way out: a second "+" is not opened under its question (SSD-905)
-  supersede(context, true);
+  supersede(context, { isClosing: true });
   setState(context, { closing: true });
   context.unsaved.flushDrafts?.(DRAFT_FLUSH_REQUEST.hold);
 }

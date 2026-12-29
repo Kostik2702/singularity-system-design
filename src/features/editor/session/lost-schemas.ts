@@ -1,44 +1,56 @@
-import type { SessionContext } from '../../../common/types/features/editor/session-context';
+import type {
+  LostSchemaSets,
+  SessionContext,
+} from '../../../common/types/features/editor/session-context';
 import type { ProjectSessionState } from '../../../common/types/features/editor/project-session';
-import type { ProjectResult } from '../../../common/types/storage/project';
+import type {
+  ProjectFailure,
+  ProjectResult,
+  ProjectSuccess,
+} from '../../../common/types/storage/project';
 import { setState } from './session-context';
 
-/** Takes in what an answer of the storage says of lost schemas; `wrote`: see `onAnswer` of the queue. */
+/** Takes in what an answer of the storage says of lost schemas; `hasWritten`: `wrote` of the queue's `onAnswer`. */
 export function learn(
   context: SessionContext,
   result: ProjectResult<unknown>,
-  wrote: boolean,
+  hasWritten: boolean,
 ): void {
-  const { lost, queue } = context;
-  let removed: ReadonlySet<string>;
-  let returned = context.state.returned;
-
   if (!result.ok) {
-    // a refusal only adds: the next write that passes judges every schema anew
-    if (result.error.gone === undefined) {
-      return;
-    }
+    learnRefusal(context, result);
+  } else if (hasWritten) {
+    learnWrite(context, result);
+  }
+}
 
-    removed = new Set([...context.state.removed, ...result.error.gone]);
-  } else if (wrote) {
-    removed = new Set(result.gone);
-    const back =
-      result.restored?.filter((id) => lost.unlisted.has(id) && id !== lost.savingId) ?? [];
-
-    returned = [...new Set([...returned, ...back])];
-    lost.unlisted.clear();
-  } else {
+export function learnRefusal(context: SessionContext, { error }: ProjectFailure): void {
+  // a refusal only adds: the next write that passes judges every schema anew
+  if (error.gone === undefined) {
     return;
   }
 
-  const known = new Set(queue.project().manifest.schemas.map((entry) => entry.id));
+  const removed = new Set([...context.state.removed, ...error.gone]);
 
-  returned = returned.filter((id) => known.has(id) && !removed.has(id));
+  tellLost(context, { removed, returned: context.state.returned });
+}
+
+function learnWrite(context: SessionContext, result: ProjectSuccess<unknown>): void {
+  const { lost } = context;
+  const back = result.restored?.filter((id) => lost.unlisted.has(id) && id !== lost.savingId) ?? [];
+  const returned = [...new Set([...context.state.returned, ...back])];
+
+  lost.unlisted.clear();
+  tellLost(context, { removed: new Set(result.gone), returned });
+}
+
+function tellLost(context: SessionContext, { removed, returned }: LostSchemaSets): void {
+  const known = new Set(context.queue.project().manifest.schemas.map((entry) => entry.id));
+  const told = returned.filter((id) => known.has(id) && !removed.has(id));
+
   // as before while there is nothing lost and nothing to tell: no change of the state for those
   setState(context, {
     removed: removed.size + context.state.removed.size > 0 ? removed : context.state.removed,
-    returned:
-      returned.length + context.state.returned.length > 0 ? returned : context.state.returned,
+    returned: told.length + context.state.returned.length > 0 ? told : context.state.returned,
   });
   settleLost(context, context.state.removed);
 }

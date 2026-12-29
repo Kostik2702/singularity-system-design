@@ -44,6 +44,9 @@ export interface LostSchemasContext {
   savingId: string | null;
 }
 
+/** The schemas known to be lost and those a write brought back, as the state tells them. */
+export type LostSchemaSets = Pick<ProjectSessionState, 'removed' | 'returned'>;
+
 export interface AwaitedSchemaContext {
   /** Whether the schema on its way has come; null: none is on its way (SSD-924). */
   arrived: (() => boolean) | null;
@@ -55,6 +58,16 @@ export interface AwaitedSchemaContext {
   beingOpened: string | null;
   /** Schemas this window has deleted: a second yes to the same question is done already (SSD-905). */
   deleted: Set<string>;
+}
+
+export interface AwaitingStop {
+  /** The chosen schema is passed over: nothing is missed. */
+  isSilent?: true;
+}
+
+export interface SupersedeOptions {
+  /** By the close of the window: what already holds goes on holding. */
+  isClosing?: true;
 }
 
 export interface PendingReversalContext {
@@ -85,6 +98,9 @@ export interface FirstSchemaHoldContext {
 /** The operations that may hold their end for a release of the pointer. */
 export type PostponingKind = typeof NOTICE_KIND.create | typeof NOTICE_KIND.rename;
 
+/** A change of a schema of the project, whose failure is told. */
+export type SchemaChangeKind = PostponingKind | typeof NOTICE_KIND.delete;
+
 export interface OperationsContext {
   /** The running select / create / rename / remove / leave; settles also when it failed. */
   running: Promise<unknown>;
@@ -94,7 +110,7 @@ export interface OperationsContext {
   failureCount: number;
   /**
    * The way out clicked while an operation ran: it goes after it and what was confirmed, unless a renaming or a
-   * deletion failed since it was chosen (`failed`: `failureCount` at that moment).
+   * deletion failed since it was chosen (`failureCount` of the way out: the one of that moment).
    */
   postponed: PostponedWayOut | null;
   /**

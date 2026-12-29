@@ -66,12 +66,21 @@ export function answerLeave(context: SessionContext, answer: LeaveAnswer): void 
 
 function questionWith(context: SessionContext, failure: Persistence['failure']): LeaveQuestion {
   const current = context.state.session;
-  const entry = context.state.project.manifest.schemas.find((e) => e.id === current?.schemaId);
-
-  return {
+  const entry = context.state.project.manifest.schemas.find(
+    (schema) => schema.id === current?.schemaId,
+  );
+  const question: LeaveQuestion = {
     name: entry?.name ?? current?.store.getState().schema.name ?? '',
     error: failure?.error ?? null,
-    ...(halfSaved(context) ? { linkedHalfSaved: true } : {}),
-    ...(failure?.contracts ? { contractsRefused: true } : {}),
   };
+
+  if (halfSaved(context)) {
+    question.linkedHalfSaved = true;
+  }
+
+  if (failure?.contracts) {
+    question.contractsRefused = true;
+  }
+
+  return question;
 }

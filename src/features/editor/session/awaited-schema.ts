@@ -1,11 +1,14 @@
-import type { SessionContext } from '../../../common/types/features/editor/session-context';
+import type {
+  AwaitingStop,
+  SessionContext,
+} from '../../../common/types/features/editor/session-context';
 import { setState } from './session-context';
 
 /**
  * The chosen schema that waits is off. The sign goes at once, unless one is being opened or the open one is still to
- * be deleted (SSD-959). `silent`: passed over, nothing is missed.
+ * be deleted (SSD-959). `isSilent`: passed over, nothing is missed.
  */
-export function stopAwaiting(context: SessionContext, silent?: true): void {
+export function stopAwaiting(context: SessionContext, { isSilent }: AwaitingStop = {}): void {
   const { awaited, firstId } = context;
 
   if (awaited.arrived === null) {
@@ -20,7 +23,7 @@ export function stopAwaiting(context: SessionContext, silent?: true): void {
     awaited.arrived = () => context.state.session?.schemaId === next;
   } else if ([...awaited.deleting].some((entry) => entry.id === open)) {
     awaited.arrived = () => context.state.session?.schemaId !== open;
-  } else if (silent) {
+  } else if (isSilent) {
     awaited.arrived = null;
     setState(context, { switching: false, missed: false });
   } else {
@@ -45,6 +48,19 @@ export function headFor(
   setState(context, { switching: true, missed: false });
 }
 
+export function headToSchema(context: SessionContext, to: string | undefined): void {
+  if (to !== undefined) {
+    headFor(context, () => context.state.session?.schemaId === to, to);
+  }
+}
+
+/** Nothing else was chosen since `id`: its end may still clear the choice. */
+export function isStillHeading(context: SessionContext, id: string | undefined): boolean {
+  const { heading } = context.awaited;
+
+  return heading === null || heading === id;
+}
+
 export function arrive(context: SessionContext): void {
   const { awaited } = context;
 
@@ -59,11 +75,20 @@ export function arrive(context: SessionContext): void {
   setState(context, { switching: false, missed });
 }
 
-/** Deleted here since it was chosen, or its row is still to go: passed over without a word (G-26). */
-export function passedOver(context: SessionContext, id: string): boolean {
+/** This window has deleted it, and the project does not list it again. */
+export function isAlreadyDeleted(context: SessionContext, id: string): boolean {
   const { awaited, queue } = context;
 
-  if (!awaited.deleted.has(id) || queue.project().manifest.schemas.some((e) => e.id === id)) {
+  return (
+    awaited.deleted.has(id) && !queue.project().manifest.schemas.some((schema) => schema.id === id)
+  );
+}
+
+/** Deleted here since it was chosen, or its row is still to go: passed over without a word (G-26). */
+export function passedOver(context: SessionContext, id: string): boolean {
+  const { awaited } = context;
+
+  if (!isAlreadyDeleted(context, id)) {
     return false;
   }
 
@@ -72,9 +97,9 @@ export function passedOver(context: SessionContext, id: string): boolean {
   }
 
   // not over a third one chosen meanwhile
-  if (awaited.heading === id || awaited.heading === null) {
+  if (isStillHeading(context, id)) {
     awaited.heading = null;
-    stopAwaiting(context, true);
+    stopAwaiting(context, { isSilent: true });
   }
 
   return true;

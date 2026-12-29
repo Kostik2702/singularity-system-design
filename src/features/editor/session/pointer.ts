@@ -1,3 +1,4 @@
+import type { ReleaseWait } from '../../../common/types/features/editor/release-wait';
 import { DOM_EVENT } from '../../../common/constants/shared/dom-event';
 
 /** How long a write waits for a pressed pointer to be released; a release that never comes must not hold the screen. */
@@ -34,7 +35,9 @@ export const pointer = {
 /** Presses that began something: a way out of the project chosen before one is off (SSD-949, FR-10). */
 let begun = 0;
 
-export const somethingBegun = () => void (begun += 1);
+export function somethingBegun(): void {
+  begun += 1;
+}
 
 export function countBegun(): number {
   return begun;
@@ -52,18 +55,23 @@ export const pressedSince = (presses: number): boolean =>
   pointer.pressed && (pointer.dragging || pointer.presses !== presses);
 
 /** A button pressed on the sheet is down: what it drags or connects is not in the document yet. */
-export const heldOnSheet = (): boolean =>
-  pointer.pressed && pointer.target?.closest?.('.react-flow') != null;
+export function isHeldOnSheet(): boolean {
+  return pointer.pressed && Boolean(pointer.target?.closest?.('.react-flow'));
+}
+
+export function isHeldOnHeader(): boolean {
+  return pointer.pressed && Boolean(pointer.target?.closest?.('[data-top-bar]'));
+}
 
 /**
  * Settles when the press that caused the running blur is released: at once if there is none, else at the
  * release, or after `POINTER_WAIT_MS` when the pointer did not move. A press that is left from an earlier
  * task (its release never came: a context menu took it) is not the cause of a write started by Enter, Tab or
- * any key: those never wait. `any`: the press under way, whenever it began. A native drag has no limit, nor has
- * `endless`: a move without a button ends it when the release got lost.
+ * any key: those never wait. `isAny`: the press under way, whenever it began. A native drag has no limit, nor has
+ * `isEndless`: a move without a button ends it when the release got lost.
  */
-export function pointerReleased(any = false, endless = false): Promise<void> {
-  if (!pointer.pressed || !(any || pointer.fresh)) {
+export function pointerReleased({ isAny, isEndless }: ReleaseWait = {}): Promise<void> {
+  if (!pointer.pressed || !(isAny || pointer.fresh)) {
     return Promise.resolve();
   }
 
@@ -84,7 +92,7 @@ export function pointerReleased(any = false, endless = false): Promise<void> {
 
     pointer.waiters.set(wake, timer);
 
-    if (pointer.dragging || endless) {
+    if (pointer.dragging || isEndless) {
       clearTimeout(timer);
     }
   });
@@ -93,7 +101,7 @@ export function pointerReleased(any = false, endless = false): Promise<void> {
 /** Waits out a drag under way and the presses made after the `presses`-th one (SSD-878). */
 export async function laterPressesReleased(presses: number): Promise<void> {
   while (pressedSince(presses)) {
-    await pointerReleased(true);
+    await pointerReleased({ isAny: true });
   }
 }
 
@@ -140,7 +148,8 @@ function handlePress(event: Event) {
   pointer.pressed = true;
   pointer.fresh = true;
   pointer.at = Date.now();
-  const press = (pointer.presses += 1);
+  pointer.presses += 1;
+  const press = pointer.presses;
 
   setTimeout(() => {
     if (pointer.presses === press) {

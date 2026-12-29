@@ -1,68 +1,76 @@
 import type { SessionContext } from '../../../common/types/features/editor/session-context';
+import type { PendingSchemaWrite } from '../../../common/types/features/editor/pending-schema-write';
 import type { SchemaFile } from '../../../common/types/model/schema/schema';
-import type { Project } from '../../../common/types/storage/project';
-import { PROJECT_ERROR } from '../../../common/constants/storage/project-error';
+import type { Project, ProjectResult } from '../../../common/types/storage/project';
 import { saveSchema } from '../../../storage/projects';
-import { ProjectOpError } from '../screen/errors';
 import { settleLost } from './lost-schemas';
+import { SchemaWriteError } from './schema-write-error';
 import { setState } from './session-context';
 
 export function writeSchema(context: SessionContext, schema: SchemaFile, onlyGone?: true) {
-  const { storage, queue, lost } = context;
-  // read before the answer is taken in (`learn`), which forgets it
-  let silent = false;
-  let given: Project | null = null;
+  const write: PendingSchemaWrite = { schema, options: { onlyGone }, isSilent: false, given: null };
 
-  return queue
+  return context.queue
     .change(
-      (current) => {
-        // A rename goes around the editor state, so the name in `project.json` is the current one.
-        const entry = current.manifest.schemas.find((e) => e.id === schema.id);
-        const named = entry === undefined ? schema : { ...schema, name: entry.name };
-
-        silent = lost.savingId === schema.id;
-        given = current;
-
-        return saveSchema(storage, current, named, { onlyGone });
-      },
+      (current) => sendSchema(context, write, current),
       (value) => value,
     )
-    .then((result) => {
-      // the writer reads the flags: the file is on disk (maybe not the one `project.json` names), the next cycle
-      // repeats it with the stamp
-      if (!result.ok) {
-        // the sheet is on disk and only its record is not: the write that brings that returns the schema
-        if (result.error.schemaWritten && result.error.gone?.includes(schema.id)) {
-          lost.unlisted.add(schema.id);
-        }
+    .then((result) => answerWriter(context, write, result));
+}
 
-        throw Object.assign(new ProjectOpError(result.error), {
-          schemaWritten: result.error.schemaWritten === true,
-          schemaMoved: result.error.schemaMoved === true,
-          schemaLost: result.error.schemaLost === true,
-          foreignProject: result.error.code === PROJECT_ERROR.projectMismatch,
-          sheetKept: result.error.sheetKept === true,
-        });
-      }
+function sendSchema(context: SessionContext, write: PendingSchemaWrite, current: Project) {
+  const { schema, options } = write;
+  // A rename goes around the editor state, so the name in `project.json` is the current one.
+  const entry = current.manifest.schemas.find((listed) => listed.id === schema.id);
+  const named = entry === undefined ? schema : { ...schema, name: entry.name };
 
-      const sheetKept = result.sheetKept === true;
+  // read before the answer is taken in (`learn`), which forgets it
+  write.isSilent = context.lost.savingId === schema.id;
+  write.given = current;
 
-      // found on disk (G-44): nothing is written, and it is not lost
-      if (result.value === given) {
-        const removed = new Set(context.state.removed);
+  return saveSchema(context.storage, current, named, options);
+}
 
-        removed.delete(schema.id);
-        setState(context, { removed });
-        settleLost(context, removed);
+function answerWriter(
+  context: SessionContext,
+  { schema, isSilent, given }: PendingSchemaWrite,
+  result: ProjectResult<Project>,
+) {
+  // the writer reads the flags: the file is on disk (maybe not the one `project.json` names), the next cycle
+  // repeats it with the stamp
+  if (!result.ok) {
+    // the sheet is on disk and only its record is not: the write that brings that returns the schema
+    if (result.error.schemaWritten && result.error.gone?.includes(schema.id)) {
+      context.lost.unlisted.add(schema.id);
+    }
 
-        return { sheetKept };
-      }
+    throw new SchemaWriteError(result.error);
+  }
 
-      // lost, and back with this very write
-      if (result.lost && !silent && !context.state.returned.includes(schema.id)) {
-        setState(context, { returned: [...context.state.returned, schema.id] });
-      }
+  const isSheetKept = result.sheetKept === true;
 
-      return { schemaReturned: result.restored?.includes(schema.id) === true, sheetKept };
-    });
+  // found on disk (G-44): nothing is written, and it is not lost
+  if (result.value === given) {
+    noteFound(context, schema.id);
+
+    return { sheetKept: isSheetKept };
+  }
+
+  // lost, and back with this very write
+  if (result.lost && !isSilent && !context.state.returned.includes(schema.id)) {
+    setState(context, { returned: [...context.state.returned, schema.id] });
+  }
+
+  return {
+    schemaReturned: result.restored?.includes(schema.id) === true,
+    sheetKept: isSheetKept,
+  };
+}
+
+function noteFound(context: SessionContext, schemaId: string): void {
+  const removed = new Set(context.state.removed);
+
+  removed.delete(schemaId);
+  setState(context, { removed });
+  settleLost(context, removed);
 }
