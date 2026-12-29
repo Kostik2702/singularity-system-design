@@ -4,7 +4,7 @@ import type {
   NeighbourSearch,
   SchemaRemoval,
 } from '../../../../common/types/features/editor/schema-removal';
-import type { ProjectSchemaEntry } from '../../../../common/types/model/schema/project-file';
+import type { DeleteSchemaOptions, Project } from '../../../../common/types/storage/project';
 import { NOTICE_KIND } from '../../../../common/constants/features/notice-kind';
 import { deleteSchema } from '../../../../storage/projects';
 import { headFor, isAlreadyDeleted } from '../awaited-schema';
@@ -110,33 +110,32 @@ function beginRemoval(context: SessionContext, id: string): SchemaRemoval {
   const before = context.state.project.manifest.schemas;
   const index = before.findIndex((schema) => schema.id === id);
 
-  return { id, before, index, deleted: before[index], kept: null };
+  return { id, before, index, kept: null };
 }
 
 function deleteListed(context: SessionContext, removal: SchemaRemoval) {
   const { storage, queue } = context;
 
   return queue.change(
-    (current) =>
-      deleteSchema(storage, current, removal.id, {
-        onKept: (file) => {
-          const name = listedName(removal.deleted);
-
-          removal.kept = { kind: NOTICE_KIND.deletedFileKept, name, ...file };
-        },
-      }),
+    (current) => deleteSchema(storage, current, removal.id, keptOptions(current, removal)),
     (value) => value,
   );
 }
 
-/** A schema that the list did not show has no name to tell: the deletion fails rather than guess one. */
-function listedName(entry: ProjectSchemaEntry | undefined): string {
+/** The name is read from the copy that is deleted from: the list on screen may no longer show it. */
+function keptOptions(current: Project, removal: SchemaRemoval): DeleteSchemaOptions {
+  const entry = current.manifest.schemas.find((schema) => schema.id === removal.id);
+
+  // the storage refuses a schema that this copy does not list, so there is no file to tell of
   if (entry === undefined) {
-    // the words of a read of `name` from a missing entry: the failure stays the one it was
-    throw new TypeError("Cannot read properties of undefined (reading 'name')");
+    return {};
   }
 
-  return entry.name;
+  return {
+    onKept: (file) => {
+      removal.kept = { kind: NOTICE_KIND.deletedFileKept, name: entry.name, ...file };
+    },
+  };
 }
 
 /** What goes with a deleted schema at once. */
