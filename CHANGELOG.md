@@ -23,6 +23,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Switching git branches no longer makes a diagram’s contracts disappear: opening the project leaves contracts files alone. Before a save would overwrite another diagram’s contracts file, that file is copied next to it as `<name>.contracts.<UTC time>.bak.json`; to bring its contracts back, rename the copy without the time and `.bak`.
 - Deleting a diagram keeps a contracts file whose `schemaId` names another diagram.
 - The Markdown spec gets a section with the contracts and queue messages.
+- The list of messages in “Add message” on a queue connection scrolls on its own, so the title and buttons stay in view.
 - Contracts work from the keyboard and with a screen reader, in English, Ukrainian and Russian.
 
 ### Changed
@@ -70,6 +71,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The “changes could not be saved” bar now goes away by itself once nothing is left unsaved.
 - A project list that finishes loading no longer takes the focus from an open window or a button, so a project name being typed is not lost and Enter does not open another project.
 - In Windows high contrast mode switches can be seen.
+- In Windows high contrast mode you can now see what is selected: the format in the export window, the open diagram, the selected node, the item in an open list and the node a new connection goes to. The sheet follows the system colours, a red error bar looks different from a yellow warning, and exported pictures keep the colours of the app theme. Not checked on real Windows.
+- When a diagram’s file holds another diagram (files moved or copied by hand, with git or by sync), opening, renaming and export now say so and ask you not to delete it, instead of calling the file damaged. Deleting a diagram whose file holds another one of the project keeps the file and tells you which name to give it back.
+- When another project takes the place of the open project's folder, export no longer offers a folder inside it: you have to choose another one.
+- The whole export comes out in one language, the one the export window was in when you pressed “Export”, even if you change the language while it runs.
 - A long name without spaces now wraps inside a window and in a red message above the sheet, where it used to make the page scroll sideways, and a window taller than the screen can be scrolled to its buttons.
 - Choosing another diagram, or deleting the open one, no longer throws away what you began in the meantime: a name field or delete question in the diagram list stays open, and an export window opens for the new diagram.
 - After you choose another diagram, Enter no longer takes you back to the projects: the keyboard focus stays on the chosen diagram.
