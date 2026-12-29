@@ -133,6 +133,8 @@ export interface EditorState {
   dispatch: (command: EditorCommand, options?: DispatchOptions) => DispatchResult;
   undo: () => void;
   redo: () => void;
+  /** The ids of the edges the schema has had in this session: a live set that only grows (3.2.7). */
+  knownEdges: () => ReadonlySet<string>;
   /** Ids absent from the schema are dropped. */
   select: (selection: EditorSelection) => void;
   /** unloaded | blocked → loading; returns the token of this load. In another phase nothing changes (the current token). */
@@ -513,6 +515,8 @@ export function createEditorStore(
       },
 
       linkedMark: () => history.linkedMark(),
+
+      knownEdges: () => knownEdgeIds,
 
       markLinkedWritten: (part, mark, recordFailed) => {
         history.markLinkedWritten(part, mark, recordFailed);

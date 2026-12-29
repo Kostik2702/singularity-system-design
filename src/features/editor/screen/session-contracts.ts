@@ -5,6 +5,7 @@ import {
   CONTRACTS_FILE_KEYS,
   contractCount,
   emptyContractsFile,
+  holdsOrphans,
   type ContractsFile,
 } from '../../../model/contracts';
 import type { StorageAdapter } from '../../../storage/adapter';
@@ -14,6 +15,7 @@ import {
   saveContracts,
   setAsideContracts,
   type ContractsBase,
+  type ContractsSeen,
   type Project,
   type ProjectError,
   type ProjectResult,
@@ -83,9 +85,10 @@ export interface SessionContractsOptions {
   isCurrent: () => boolean;
   /**
    * The path of the copy that was made: by the first write of C over a file that appeared (`appeared`), or by
-   * "Start over" of a corrupt or foreign file (`startedOver`) (С-21).
+   * "Start over" of a corrupt or foreign file (`startedOver`) (С-21). `dropped`: the copied file of this schema held
+   * contracts of edges that the schema never had in this session (SSD-893).
    */
-  onAside: (path: string, cause: 'appeared' | 'startedOver') => void;
+  onAside: (path: string, cause: 'appeared' | 'dropped' | 'startedOver') => void;
 }
 
 export interface SessionContractsParts {
@@ -133,7 +136,21 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
    * The copy made by a write of C (or "Start over") that then failed before C itself was written: the repeat
    * reuses it instead of making another (the owner's decision 2026-12-19); the message waits for the write that passes.
    */
-  let pendingAside: string | null = null;
+  let pendingAside: { path: string; dropped?: true } | null = null;
+  /**
+   * Null until the session sees contracts of an edge it does not have, in its file. From then on the last text of the
+   * file it read or wrote: the base after a write stays `unsure`, so every write looks at the file first (SSD-893).
+   */
+  let watched: ContractsSeen | null = null;
+  const onFile = (text: string | undefined, dropped: boolean): void => {
+    if (!dropped && watched === null) return;
+    watched = { text, dropped };
+    // the written text is in pieces (`serializeContractsSliced`): they are put together here, in a task of their own,
+    // not in the one of the next read, where a large file adds up to a long task (NFR-21б)
+    setTimeout(() => text?.charCodeAt(0));
+  };
+  /** What the writes ask and tell of the file, by the edges the session has had. */
+  const looking = () => ({ known: store.getState().knownEdges(), onFile });
 
   const fileOf = (project: Project): string => {
     const entry = project.manifest.schemas.find((e) => e.id === schemaId);
@@ -141,7 +158,8 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
   };
   const pathOf = (project: Project): string => storage.join(project.dir, fileOf(project));
   /** `ours` after a read or a write of C by `project`: with the file, so a write elsewhere reads first. */
-  const oursAt = (project: Project): ContractsBase => ({ kind: 'ours', file: fileOf(project) });
+  const oursAt = (project: Project): ContractsBase =>
+    watched === null ? { kind: 'ours', file: fileOf(project) } : { kind: 'unsure', seen: watched };
   const indexed = (): number =>
     store.getState().schema.edges.reduce((sum, edge) => sum + contractCount(edge), 0);
 
@@ -151,7 +169,7 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
       store.getState().settleContractsLoad(token, result);
     let result: Awaited<ReturnType<typeof loadContracts>>;
     try {
-      result = await loadContracts(storage, project, schemaId);
+      result = await loadContracts(storage, project, schemaId, true);
     } catch {
       // a phase left in `loading` could not be retried
       result = { ok: false, error: { code: 'io', path: pathOf(project) } };
@@ -167,6 +185,7 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
     const path = pathOf(project);
     switch (loaded.kind) {
       case 'ours':
+        onFile(loaded.text, holdsOrphans(loaded.doc, store.getState().knownEdges()));
         base = oursAt(project);
         settle({ kind: 'doc', doc: loaded.doc });
         return;
@@ -281,24 +300,26 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
       const result = await queue.change(
         async (current) => {
           const outcome = await setAsideContracts(storage, current, schemaId, {
-            reuseAside: pendingAside,
+            reuseAside: pendingAside?.path,
             file: told,
+            ...looking(),
           });
           if (!outcome.ok) seen.failure = outcome;
           return outcome;
         },
         (value) => value.project,
       );
-      let aside: string | null;
+      let made: { aside: string | null; dropped?: true };
       let doc: ContractsFile;
       if (result.ok) {
-        ({ aside, doc } = result.value);
+        made = result.value;
+        ({ doc } = result.value);
       } else if (seen.failure?.written) {
         // only the stamp failed: the disk holds the empty file and the copy, the phase follows the disk
-        ({ aside } = seen.failure);
+        made = seen.failure;
         doc = emptyContractsFile(schemaId);
       } else {
-        if (seen.failure?.aside) pendingAside = seen.failure.aside;
+        keepForLater(seen.failure);
         // an unreadable or foreign project.json is not "the folder is not writable": the screen tells the reason
         // (SSD-715, SSD-799)
         const code = seen.failure?.error.code;
@@ -312,20 +333,22 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
       // after a repeat the file is read before the next write (SSD-864)
       base = seen.failure?.repeated ? { kind: 'unsure' } : oursAt(queue.project());
       // the copy of a call that did not land is named now (FR-5)
-      const copy = aside ?? pendingAside;
-      pendingAside = null;
+      const copy = takeCopy(made);
       if (isCurrent()) {
         // a file that appeared after the read is copied also when the block was "not found"; the dialog of a
         // corrupt or foreign file does not name the copy, so its path is told here, once (С-21)
         if (copy !== null)
-          onAside(copy, phase.block.code === 'missing' ? 'appeared' : 'startedOver');
+          onAside(
+            copy.path,
+            copy.dropped ? 'dropped' : phase.block.code === 'missing' ? 'appeared' : 'startedOver',
+          );
         // the user went back meanwhile: the disk is right, the next entry reads it
         if (inView && store.getState().contracts.kind === 'blocked') {
           const token = store.getState().beginContractsLoad();
           store.getState().settleContractsLoad(token, { kind: 'doc', doc });
         }
       }
-      return { copy };
+      return { copy: copy?.path ?? null };
     } finally {
       starting = false;
     }
@@ -347,11 +370,20 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
       : { ok: true, value: null };
   };
 
-  /** Once C has landed: names the copy this write made, else the one no write has named yet (FR-5). */
-  const tellAside = (aside: string | null): void => {
-    const copy = aside ?? pendingAside;
+  /** The copy of a call that failed before C was written: it waits for the call that passes. */
+  const keepForLater = (made: { aside: string | null; dropped?: true } | undefined): void => {
+    if (made?.aside) pendingAside = { path: made.aside, dropped: made.dropped };
+  };
+  /** The copy to name: the one this call made, else the one no call has named yet (FR-5). */
+  const takeCopy = (made: { aside: string | null; dropped?: true }) => {
+    const copy = made.aside === null ? pendingAside : { path: made.aside, dropped: made.dropped };
     pendingAside = null;
-    if (copy !== null && isCurrent()) onAside(copy, 'appeared');
+    return copy;
+  };
+  /** Once C has landed. */
+  const tellAside = (made: { aside: string | null; dropped?: true }): void => {
+    const copy = takeCopy(made);
+    if (copy !== null && isCurrent()) onAside(copy.path, copy.dropped ? 'dropped' : 'appeared');
   };
 
   const write: SessionContractsParts['write'] = async (doc, untouched, keep) => {
@@ -363,7 +395,8 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
     const result = await queue.change(
       async (current) => {
         const outcome = await saveContracts(storage, current, schemaId, doc, from, {
-          reuseAside: pendingAside,
+          reuseAside: pendingAside?.path,
+          ...looking(),
         });
         if (!outcome.ok) seen.failure = outcome;
         return outcome;
@@ -375,7 +408,7 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
       // and the copy made before it is told now, because the repeat will not make one
       if (seen.failure?.written) {
         base = seen.failure.repeated ? { kind: 'unsure' } : oursAt(queue.project());
-        tellAside(seen.failure.aside);
+        tellAside(seen.failure);
       } else {
         // another writer had a hand in the files: the schema file is another's, its contracts path is given away
         // (G-43), or the refusal is that of a repeat. What lies at the path is read before every write until one passes
@@ -384,7 +417,9 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
         const meddled = code === 'schema_mismatch' || code === 'contracts_path_conflict';
         if ((meddled || seen.failure?.repeated) && base.kind !== 'unsure')
           base = { kind: 'unsure' };
-        if (seen.failure?.aside) pendingAside = seen.failure.aside;
+        // this very call saw the edges for the first time: the next write reads too
+        if (base.kind === 'ours' && watched !== null) base = oursAt(queue.project());
+        keepForLater(seen.failure);
       }
       // the writer reads the mark: the bytes of C are on disk, the stamp is repeated by the next cycle
       throw Object.assign(new ProjectOpError(result.error), {
@@ -394,7 +429,7 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
       });
     }
     base = oursAt(queue.project());
-    tellAside(result.value.aside);
+    tellAside(result.value);
     if (result.lost) return { schemaLost: true };
   };
 

@@ -20,10 +20,12 @@ import {
 } from '../../fixtures/contracts/states';
 import {
   blurField,
+  copiesOf,
   diskC,
   diskText,
   dragNode,
   editor,
+  keptBeside,
   rows,
   saved,
   sPathOf,
@@ -186,6 +188,38 @@ test('S-15.10 / С-10 удалённая связь: C не читан и не �
   await expect(editor(page)).toBeVisible();
   const after = await diskC(page, cPath, (f) => f.edges.e_auth_bill?.length === 1);
   expect(Object.keys(after.edges)).toEqual(['e_auth_bill']);
+  // прежний файл с контрактами удалённой связи лежит рядом, полоса называет его (SSD-893)
+  await keptBeside(page, cPath, c);
+});
+
+test('SSD-893, S-8 связь с контрактами удалена в приложении: без вопроса, один шаг, C не читан и не писан; «Отменить» возвращает её с контрактами', async ({
+  page,
+}) => {
+  const { cPath } = await openWorld(page, indexOnly());
+  const sPath = sPathOf(cPath);
+  const c = cText(await schemaIdOf(page, cPath), { e_web_auth: [TOKEN] });
+  await seed(page, cPath, c);
+  await reopenChat(page);
+  await setAutosave(page, true);
+  await startLog(page);
+  await selectEdge(page, 'Web App', 'Auth Service');
+  await tid(page, 'inspector-delete').click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await diskText(page, sPath, (t) => t !== null && !t.includes('e_web_auth'));
+  await saved(page);
+  await page.keyboard.press(UNDO);
+  await diskText(page, sPath, (t) => t !== null && t.includes('e_web_auth'));
+  await saved(page);
+  expect(touches(await takeLog(page), cPath)).toEqual([]);
+  // шаг был один: отменять больше нечего
+  await expect(tid(page, 'btn-undo').first()).toBeDisabled();
+  await selectEdge(page, 'Web App', 'Auth Service');
+  await enterContracts(page);
+  await expect(rows(page)).toHaveCount(1);
+  await expect(rows(page).first()).toContainText('Issue token');
+  expect(await fileText(page, cPath)).toBe(c);
+  expect(await copiesOf(page, cPath)).toEqual([]);
 });
 
 test('С-10 сироты от удаления в 0.1.0: ничего не видно (вид, счётчик, экспорт), уходят с первой записью C', async ({
@@ -222,4 +256,6 @@ test('С-10 сироты от удаления в 0.1.0: ничего не ви�
   const after = await diskC(page, cPath, (f) => f.edges.e_web_auth?.length === 2);
   expect(Object.keys(after.edges)).toEqual(['e_web_auth']);
   expect(after.edges.e_web_auth![0]!.id).toBe('c_token');
+  // а прежний файл с ними лежит рядом (SSD-893)
+  await keptBeside(page, cPath, c0);
 });

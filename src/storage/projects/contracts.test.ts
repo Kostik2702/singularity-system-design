@@ -2506,3 +2506,146 @@ describe('contracts of another schema are not replaced without a copy (SSD-804)'
     expect(await storage.readBytes(COPY)).toEqual(FOREIGN);
   });
 });
+
+describe('the contracts of edges the session never had (SSD-893)', () => {
+  const known = new Set(['e_1']);
+  const lost = { gone: [{ id: 'c_9', form: 'generic', operation: 'op' }] };
+  const unsure = { kind: 'unsure' } as const;
+
+  const world = async (extra: Record<string, unknown[]> = lost) => {
+    const fixture = await setup();
+    const there = textOf(docOf(fixture.schema.id, extra));
+    await put(fixture.storage, fixture.cPath, there);
+    fixture.storage.log.length = 0;
+    const found: [string, boolean][] = [];
+    const save = (
+      base: Parameters<typeof saveContracts>[4],
+      doc = docOf(fixture.schema.id),
+      options: Parameters<typeof saveContracts>[5] = {},
+    ) =>
+      saveContracts(fixture.storage, fixture.project, fixture.schema.id, doc, base, {
+        known,
+        onFile: (text, dropped) => found.push([text, dropped]),
+        ...at(T1),
+        ...options,
+      });
+    const copies = async () =>
+      (await names(fixture.storage)).filter((n) => n.endsWith('.bak.json'));
+    return { ...fixture, there, found, save, copies };
+  };
+
+  it('a file that holds them is copied byte for byte, then written; the answer says why', async () => {
+    const w = await world();
+    const value = unwrap(await w.save(unsure));
+    const copy = `${SCHEMAS}/orders.contracts.${STAMP}.bak.json`;
+    expect(value).toMatchObject({ aside: copy, dropped: true });
+    expect(await w.storage.readText(copy)).toBe(w.there);
+    const written = textOf(docOf(w.schema.id));
+    expect(await w.storage.readText(w.cPath)).toBe(written);
+    expect(w.found).toEqual([
+      [w.there, true],
+      [written, false],
+    ]);
+  });
+
+  it('an empty list of an unknown edge is nothing to lose: no copy', async () => {
+    const w = await world({ gone: [] });
+    const value = unwrap(await w.save(unsure));
+    expect(value.aside).toBeNull();
+    expect(value).not.toHaveProperty('dropped');
+    expect(await w.copies()).toEqual([]);
+  });
+
+  it('the very text the window saw is not parsed again: what it said then is what holds', async () => {
+    const w = await world();
+    const clean = unwrap(await w.save({ kind: 'unsure', seen: { text: w.there, dropped: false } }));
+    expect(clean.aside).toBeNull();
+    expect(await w.copies()).toEqual([]);
+    await put(w.storage, w.cPath, w.there);
+    const again = unwrap(await w.save({ kind: 'unsure', seen: { text: w.there, dropped: true } }));
+    expect(again).toMatchObject({ dropped: true });
+    expect(await w.copies()).toHaveLength(1);
+  });
+
+  it('another text than the one seen is parsed and judged', async () => {
+    const w = await world();
+    const value = unwrap(await w.save({ kind: 'unsure', seen: { text: 'other', dropped: false } }));
+    expect(value).toMatchObject({ dropped: true });
+    expect(await w.copies()).toHaveLength(1);
+  });
+
+  it('a text of the same length that differs far from its start is another text', async () => {
+    const big = { gone: [{ id: 'c_9', form: 'generic', operation: 'x'.repeat(3 << 20) }] };
+    const w = await world(big);
+    const near = `${w.there.slice(0, -2)} ${w.there.slice(-1)}`;
+    expect(near).toHaveLength(w.there.length);
+    const value = unwrap(await w.save({ kind: 'unsure', seen: { text: near, dropped: false } }));
+    expect(value).toMatchObject({ dropped: true });
+  });
+
+  it('a copy that fails leaves the file as it was and writes nothing', async () => {
+    const w = await world();
+    w.storage.failOn('writeBytes', (path) => path.endsWith('.bak.json'));
+    const result = await w.save(unsure);
+    expect(result).toMatchObject({ ok: false, written: false, aside: null });
+    expect(await w.storage.readText(w.cPath)).toBe(w.there);
+  });
+
+  it('a write that fails after the copy says why the copy was made', async () => {
+    const w = await world();
+    w.storage.failOn('writeText', (path) => path === w.cPath);
+    const result = await w.save(unsure);
+    expect(result).toMatchObject({ ok: false, written: false, dropped: true });
+    expect(result.ok ? null : result.aside).not.toBeNull();
+  });
+
+  it('a file that is left as it lay still tells what it holds, with no copy', async () => {
+    const w = await world();
+    const value = unwrap(await w.save({ kind: 'unsure', keep: true }));
+    expect(value.aside).toBeNull();
+    expect(value).not.toHaveProperty('dropped');
+    expect(w.found).toEqual([[w.there, true]]);
+    expect(await w.storage.readText(w.cPath)).toBe(w.there);
+  });
+
+  it('base `ours` of the same file reads nothing: nothing changes for a window that saw none', async () => {
+    const w = await world({});
+    unwrap(await w.save({ kind: 'ours' }));
+    expect(w.storage.log.filter((c) => c.path === w.cPath).map((c) => c.op)).toEqual(['writeText']);
+  });
+
+  it('a file that appeared over `absent` and holds them is copied for that reason', async () => {
+    const w = await world();
+    expect(unwrap(await w.save({ kind: 'absent' }))).toMatchObject({ dropped: true });
+  });
+
+  it('a schema whose file is gone: its own contracts are read and copied first (G-15)', async () => {
+    const w = await world();
+    await w.storage.remove(`${SCHEMAS}/orders.json`);
+    const value = unwrap(await w.save({ kind: 'ours' }));
+    expect(value).toMatchObject({ dropped: true });
+    expect(await w.copies()).toHaveLength(1);
+  });
+
+  it('"Start over" tells what the file it copied holds', async () => {
+    const w = await world();
+    const found: [string, boolean][] = [];
+    const value = unwrap(
+      await setAsideContracts(w.storage, w.project, w.schema.id, {
+        known,
+        onFile: (text, dropped) => found.push([text, dropped]),
+        ...at(T1),
+      }),
+    );
+    expect(value).toMatchObject({ dropped: true });
+    expect(found).toEqual([[w.there, true]]);
+  });
+
+  it('loadContracts gives the text of the file only when asked', async () => {
+    const w = await world();
+    const plain = unwrap(await loadContracts(w.storage, w.project, w.schema.id));
+    expect(plain).not.toHaveProperty('text');
+    const full = unwrap(await loadContracts(w.storage, w.project, w.schema.id, true));
+    expect(full).toMatchObject({ kind: 'ours', text: w.there });
+  });
+});

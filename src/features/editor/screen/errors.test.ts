@@ -353,6 +353,17 @@ describe('the one-time message about the copy of the contracts file (С-21)', ()
   );
 });
 
+describe('the message about contracts of edges that are not in the schema (SSD-893)', () => {
+  it.each(['en', 'ru', 'uk'] as const)('%s: a text of its own with the path', async (lang) => {
+    await setLanguage(lang);
+    const path = '/p/schemas/a.contracts.20261218T102030Z.bak.json';
+    const out = text({ kind: 'contractsAside', path, dropped: true });
+    expect(out).toContain(path);
+    expect(out).not.toMatch(/\{\{|editor\.screen/);
+    expect(out).not.toBe(text({ kind: 'contractsAside', path }));
+  });
+});
+
 describe('the one-time message about "Start over" of a corrupt or foreign file (С-21)', () => {
   it.each(['en', 'ru', 'uk'] as const)(
     '%s: the path of the copy, no raw key or placeholder',

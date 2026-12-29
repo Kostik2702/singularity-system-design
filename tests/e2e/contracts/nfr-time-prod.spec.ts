@@ -118,6 +118,75 @@ test('NFR-21б правка контракта на PERF500-C (prod): busy ок�
   );
 });
 
+// SSD-893, S-12: в файле контрактов лежит ещё и связь, которой в схеме нет. Каждый прогон - новый сеанс схемы: первая
+// запись кладёт копию, вторая смотрит в файл и копии не кладёт. Окно и пороги те же.
+test('SSD-893 S-12: первая и вторая запись EDGE200 с контрактами связи, которой нет в схеме (prod): p95 самой длинной задачи ≤ 50 мс, медиана busy ≤ 300 мс', async ({
+  page,
+}) => {
+  const placed = await putPair(page, 'EDGE200');
+  const doc = JSON.parse(placed.pair.contracts!) as { edges: Record<string, object[]> };
+  doc.edges.e_lying = [{ id: 'c_lying', form: 'http', method: 'GET', path: '/lying' }];
+  const text = `${JSON.stringify(doc, null, 2)}\n`;
+  const cdp = await openCdp(page);
+  const { stretch } = await calibrateClean(page, cdp, { label: 'SSD-893' });
+  const series = ['first', 'second'].map((name) => ({
+    name,
+    longest: [],
+    busy: [],
+    wall: [],
+    stretch,
+  }));
+  const name = placed.contractsPath.split('/').pop()!;
+  const bak = name.replace(/json$/, '<time>.bak.json');
+  const added = [[`readBytes ${name}`, 'list schemas', `writeBytes ${bak}`], [`readBytes ${name}`]];
+  for (let k = 0; k < WARMUP + RUNS_21B; k++) {
+    await page.evaluate(([path, body]) => window.__SSD_TEST__!.putFile(path!, body!), [
+      placed.contractsPath,
+      text,
+    ] as const);
+    await tid(page, 'btn-back').click();
+    await tid(page, 'project-row').filter({ hasText: 'Big' }).click();
+    await expect(tid(page, 'title-block')).toBeVisible();
+    await saved(page);
+    await page.locator('[data-testid=canvas-node][data-node-id="n_000"]').dispatchEvent('click');
+    await page.locator('[data-testid=inspector-edge-row][data-edge-id="e_000"]').click();
+    await tid(page, 'contracts-entry').click();
+    await rows(page).first().locator('[data-row-key]').click();
+    await page.getByRole('button', { name: 'Edit', exact: true }).click();
+    for (const [n, out] of (series as Runs[]).entries()) {
+      await takeLog(page);
+      await box(editor(page), 'Behavior').fill(`SSD-893 run ${k} ${n}`);
+      await expect(saveStatus(page)).toHaveAttribute('data-state', 'dirty');
+      const s = await measure(page, cdp, () => saved(page));
+      const log = (await takeLog(page)).map(
+        (e) =>
+          `${e.op} ${e.path
+            .split('/')
+            .pop()!
+            .replace(/\d{8}T\d{6}Z(-\d+)?/, '<time>')}`,
+      );
+      expect(log.filter((c) => /contracts|^list /.test(c))).toEqual([
+        ...added[n]!,
+        `writeText ${name}`,
+      ]);
+      if (k < WARMUP) continue;
+      out.longest.push(s.longest);
+      out.busy.push(s.busy);
+      out.wall.push(s.ms);
+    }
+  }
+  for (const out of series) {
+    printSummary(`EDGE200, an edge the diagram lacks, ${out.name} write`, out);
+    expect(out.longest).toHaveLength(RUNS_21B);
+    expect
+      .soft(p95(out.longest), `${out.name}: p95, мс`)
+      .toBeLessThanOrEqual(LIMIT.longest * stretch);
+    expect
+      .soft(median(out.busy), `${out.name}: busy, медиана, мс`)
+      .toBeLessThanOrEqual(LIMIT.busy * stretch);
+  }
+});
+
 test('NFR-21б замер HEAVY1 (500 контрактов на одной связи, prod): числа без порога, пишется только C', async ({
   page,
 }) => {

@@ -25,7 +25,7 @@ export {
   type ContractsFile,
 } from './file';
 export type { ContractPath } from './ops';
-export { dropOrphans } from './orphans';
+export { dropOrphans, holdsOrphans } from './orphans';
 export type { QueueCopy, QueueKey, QueueMessageGroup, QueueRole } from './queue';
 export type { PartKind } from './required';
 export {

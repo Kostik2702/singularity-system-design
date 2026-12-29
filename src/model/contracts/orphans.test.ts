@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { emptyContractsFile, type ContractsFile } from './file';
-import { dropOrphans } from './orphans';
+import { dropOrphans, holdsOrphans } from './orphans';
 
 const doc: ContractsFile = {
   ...emptyContractsFile('sch_1'),
@@ -31,5 +31,21 @@ describe('dropOrphans', () => {
 
   it('an empty set of known edges drops every record', () => {
     expect(dropOrphans(doc, new Set()).edges).toEqual({});
+  });
+});
+
+describe('holdsOrphans', () => {
+  it('true when an edge that is not known has contracts', () => {
+    expect(holdsOrphans(doc, new Set(['a', 'z']))).toBe(true);
+  });
+
+  it('false when every edge of the document is known, and for a document with no edges', () => {
+    expect(holdsOrphans(doc, new Set(['a', 'b', 'z']))).toBe(false);
+    expect(holdsOrphans(emptyContractsFile('sch_1'), new Set())).toBe(false);
+  });
+
+  it('an unknown edge with an empty list has nothing to lose', () => {
+    const bare: ContractsFile = { ...emptyContractsFile('sch_1'), edges: { gone: [] } };
+    expect(holdsOrphans(bare, new Set())).toBe(false);
   });
 });

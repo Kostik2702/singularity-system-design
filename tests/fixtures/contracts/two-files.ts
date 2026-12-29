@@ -109,3 +109,54 @@ export const blockOf = (scope: Locator, label: string): Locator =>
 export async function blurField(page: Page): Promise<void> {
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 }
+
+/**
+ * SSD-893: the copies beside the contracts file `cPath` (`<name>.contracts.<time>[-n].bak.json`), path and text. The
+ * application writes them, so they are in the snapshot of the storage.
+ */
+export async function copiesOf(
+  page: Page,
+  cPath: string,
+): Promise<{ path: string; text: string }[]> {
+  const all = await page.evaluate(() => {
+    const snap = JSON.parse(window.sessionStorage.getItem('ssd.web-storage.v1')!) as {
+      nodes: { path: string; data?: string }[];
+    };
+    return snap.nodes
+      .filter((n) => n.path.endsWith('.bak.json') && n.data !== undefined)
+      .map((n) => ({
+        path: n.path,
+        text: new TextDecoder().decode(Uint8Array.from(atob(n.data!), (c) => c.charCodeAt(0))),
+      }));
+  });
+  const stem = cPath.slice(0, -'.json'.length);
+  return all.filter(
+    (f) =>
+      f.path.startsWith(`${stem}.`) &&
+      /^\.\d{8}T\d{6}Z(-\d+)?\.bak\.json$/.test(f.path.slice(stem.length)),
+  );
+}
+
+/** SSD-893, the table of the ticket, typed by hand: the bar about a copy made for an edge the diagram lacks. */
+export const LYING_BAR = {
+  ru: (path: string) =>
+    `В файле контрактов были контракты связей, которых нет в открытой схеме. Прежний файл сохранён рядом как ${path}; записаны контракты из приложения.`,
+  en: (path: string) =>
+    `The contracts file had contracts of edges that are not in the open diagram. The previous file has been kept next to it as ${path}; the contracts from the app were saved.`,
+  uk: (path: string) =>
+    `У файлі контрактів були контракти зв’язків, яких немає у відкритій схемі. Попередній файл збережено поруч як ${path}; записано контракти із застосунку.`,
+} as const;
+/** One copy with the text `was`, and the bar with its full path; no red bar. */
+export async function keptBeside(
+  page: Page,
+  cPath: string,
+  was: string,
+  lng: keyof typeof LYING_BAR = 'en',
+): Promise<Locator> {
+  await expect.poll(async () => (await copiesOf(page, cPath)).map((c) => c.text)).toEqual([was]);
+  const [copy] = await copiesOf(page, cPath);
+  const bar = page.getByText(LYING_BAR[lng](copy!.path), { exact: true });
+  await expect(bar).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  return bar;
+}

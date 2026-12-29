@@ -1,4 +1,4 @@
-import { emptyContractsFile } from '../../model';
+import { emptyContractsFile, holdsOrphans } from '../../model';
 import type { ContractsFile } from '../../model';
 import type { StorageAdapter } from '../adapter';
 import { parseContractsFile, serializeContracts, serializeContractsSliced } from '../serialization';
@@ -37,7 +37,8 @@ export { contractsFileOf, isReservedContractsName };
  * What lay on disk when the contracts were loaded (or after "Start over"); decides whether the first write needs a
  * copy. `ours` with `file` (the contracts file, relative to the project folder, that was read or written last): a write
  * to another path reads what lies there first. Without `file` no read is made. `unsure`: a write was refused and what
- * lies there may be another's by now, so it is read by the rules of a write that moved to another path (G-39).
+ * lies there may be another's by now, so it is read by the rules of a write that moved to another path (G-39); it is
+ * also the base of a window that saw contracts of edges it does not have, with `seen` (SSD-893).
  * With `untouched` (FR-3) the window has no edits of the contracts of its own: a file of this schema that says the same
  * is not written again, one that says otherwise is copied first. With `keep` (G-53, G-56) nothing is edited at all and the sheet on the disk is left, so a file
  * of this schema is not written whatever it says.
@@ -46,10 +47,20 @@ export type ContractsBase =
   | { kind: 'ours'; file?: string }
   | { kind: 'absent' }
   | { kind: 'leftover'; ownerId: string }
-  | { kind: 'unsure'; untouched?: true; keep?: true };
+  | { kind: 'unsure'; untouched?: true; keep?: true; seen?: ContractsSeen };
+
+/**
+ * A text of the file of this schema that the window read or wrote, and whether it holds contracts of edges the session
+ * never had. The same text on disk is not parsed again (NFR-21б).
+ */
+export interface ContractsSeen {
+  text?: string;
+  dropped: boolean;
+}
 
 export type ContractsLoad =
-  | { kind: 'ours'; doc: ContractsFile }
+  /** `text`: that of the file, given only when `loadContracts` is asked for it. */
+  | { kind: 'ours'; doc: ContractsFile; text?: string }
   | { kind: 'absent' }
   /**
    * The file of a schema that is not in the project: read as absent. The first write replaces it after a copy
@@ -62,14 +73,16 @@ export type ContractsLoad =
 /**
  * A write of the contracts that did not finish. `written`: the contracts file itself already lies on disk and only
  * the stamp in `project.json` failed, so the caller's base is `ours` and the file is not to be copied again.
- * `aside`: the path of the copy made before the failure, null when none was made. `repeated`: the call was run once more
- * (`writeContracts`) and failed, so another writer had a hand in the files while it ran.
+ * `aside`: the path of the copy made before the failure, null when none was made; `dropped`: the copied file held
+ * contracts of edges that are not in `known`. `repeated`: the call was run once more (`writeContracts`) and failed, so
+ * another writer had a hand in the files while it ran.
  */
 export interface ContractsWriteFailure {
   ok: false;
   error: ProjectError;
   written: boolean;
   aside: string | null;
+  dropped?: true;
   repeated?: true;
 }
 
@@ -80,9 +93,13 @@ export type ContractsWriteResult<T> = ({ ok: true; value: T } & WriteSigns) | Co
  * instead of making another copy of the same file, when it is a copy of the contracts file of this schema (in its
  * folder, named `<stem>.<stamp>[-n].bak.json`, case aside) and its bytes are the bytes of the file that lies there
  * now; a file that changed since, and any other path, gets a copy of its own, as before.
+ * `known`: the ids of the edges the session has had; contracts of another edge in a file that was read are copied
+ * before they are written over. `onFile`: told each text of the file of this schema the call read or wrote.
  */
 export interface ContractsWriteOptions extends ClockOptions {
   reuseAside?: string | null;
+  known?: ReadonlySet<string>;
+  onFile?: (text: string, dropped: boolean) => void;
 }
 
 /**
@@ -93,18 +110,20 @@ export interface SetAsideOptions extends ContractsWriteOptions {
   file?: string;
 }
 
-type Saved = ContractsWriteResult<{ project: Project; aside: string | null }>;
-type SetAside = ContractsWriteResult<{
-  project: Project;
-  aside: string | null;
-  doc: ContractsFile;
-}>;
+type Copied = { project: Project; aside: string | null; dropped?: true };
+type Saved = ContractsWriteResult<Copied>;
+type SetAside = ContractsWriteResult<Copied & { doc: ContractsFile }>;
 
-const notWritten = (error: ProjectError, aside: string | null = null): ContractsWriteFailure => ({
+const notWritten = (
+  error: ProjectError,
+  aside: string | null = null,
+  why?: { dropped: true },
+): ContractsWriteFailure => ({
   ok: false,
   error,
   written: false,
   aside,
+  ...why,
 });
 
 /** The schema whose file is this path. */
@@ -335,13 +354,14 @@ async function readFileIfPresent(
  * Reads the contracts file of the schema.
  *
  * Waits for the writes of the project started before the call (as `loadSchema`). Outcomes: `ours`, `absent`,
- * `leftover` (file of a schema that is gone), `foreign` (file of another live schema). Errors: `corrupt`,
- * `newer_version`, `io`, `schema_not_found`, `unsafe_path`, `contracts_path_conflict`. Nothing is ever written.
+ * `leftover` (file of a schema that is gone), `foreign` (file of another live schema). With `withText` the answer
+ * `ours` carries the text of the file. Errors: `corrupt`, `newer_version`, `io`, `schema_not_found`, `unsafe_path`, `contracts_path_conflict`. Nothing is ever written.
  */
 export async function loadContracts(
   adapter: StorageAdapter,
   project: Project,
   schemaId: string,
+  withText?: true,
 ): Promise<ProjectResult<ContractsLoad>> {
   // taken before the first await: a write queued after this call is not this read's business
   const pending = writesInProgress(adapter, project.dir);
@@ -355,7 +375,8 @@ export async function loadContracts(
   const parsed = parseContractsFile(text.value);
   if (!parsed.ok) return fail(fromFormat(parsed, place.value.path));
   const doc = parsed.data;
-  if (doc.schemaId === schemaId) return ok({ kind: 'ours', doc });
+  if (doc.schemaId === schemaId)
+    return ok({ kind: 'ours', doc, ...(withText && { text: text.value }) });
   const live = project.manifest.schemas.some((entry) => entry.id === doc.schemaId);
   return ok({ kind: live ? 'foreign' : 'leftover', ownerId: doc.schemaId });
 }
@@ -497,8 +518,8 @@ async function stampSchema(
   return { stamped, written };
 }
 
-const asideOf = (result: ContractsWriteResult<{ aside: string | null }>): string | null =>
-  result.ok ? result.value.aside : result.aside;
+const copyOf = (result: ContractsWriteResult<Copied>): { aside: string | null; dropped?: true } =>
+  result.ok ? result.value : result;
 
 /** The last move noticed by one operation: the schema file named then (else the one written beside) and the text. */
 type Trail = { move?: { file: string; text: string } };
@@ -510,7 +531,7 @@ type Trail = { move?: { file: string; text: string } };
  * did not get past, `written` is what `holds` says of the contracts file of the last one noticed, nothing outside
  * `schemas/` being read.
  */
-function writeContracts<T extends { project: Project; aside: string | null }>(
+function writeContracts<T extends Copied>(
   adapter: StorageAdapter,
   dir: string,
   schemaId: string,
@@ -528,8 +549,9 @@ function writeContracts<T extends { project: Project; aside: string | null }>(
       (r) => (r.ok ? r.value.project : null),
     );
     if (first === undefined) return result;
-    const aside = asideOf(first) ?? asideOf(result);
-    if (result.ok) return { ...result, value: { ...result.value, aside } };
+    // the reason goes with the copy that is told
+    const { aside, dropped } = copyOf(first).aside === null ? copyOf(result) : copyOf(first);
+    if (result.ok) return { ...result, value: { ...result.value, aside, dropped } };
     const { move } = trail;
     // nothing is asked of a folder that holds another project by now
     const written =
@@ -541,7 +563,7 @@ function writeContracts<T extends { project: Project; aside: string | null }>(
             move.text,
           ))
         : result.written;
-    return { ...result, written, aside, repeated: true };
+    return { ...result, written, aside, dropped, repeated: true };
   });
 }
 
@@ -559,6 +581,20 @@ function newerVersion(
 const isOtherSchema = (place: WritePlace, ownerId: string, schemaId: string): boolean =>
   ownerId !== schemaId && place.live.some((entry) => entry.id === ownerId);
 
+/** The size of one step of `sameText`, in UTF-16 units. */
+const COMPARED_AT_ONCE = 1 << 20;
+
+/** `a === b`, a task per step: two texts of a large file compared at once are a long task of the page (NFR-21б). */
+async function sameText(a: string | undefined, b: string): Promise<boolean> {
+  if (a?.length !== b.length) return false;
+  for (let at = 0; at < b.length; at += COMPARED_AT_ONCE) {
+    // a text of one step is compared at once: nothing of its write changes, its timers included
+    if (b.length > COMPARED_AT_ONCE) await new Promise<void>((resolve) => setTimeout(resolve));
+    if (a.slice(at, at + COMPARED_AT_ONCE) !== b.slice(at, at + COMPARED_AT_ONCE)) return false;
+  }
+  return true;
+}
+
 /**
  * Writes the contracts file of the schema, then `updatedAt` of the schema and of the project in `project.json`.
  * All under the project's write queue. The contracts path is checked first (`contracts_path_conflict`), then the
@@ -567,10 +603,13 @@ const isOtherSchema = (place: WritePlace, ownerId: string, schemaId: string): bo
  * (`placeWithDiskEntries`; the project in memory is not changed). A `project.json` that cannot be read is refused there
  * (`manifest_unreadable`, `written: false`, `aside: null`): no copy, no write; so is a schema whose file would not
  * be written by a save of it (`checkSchemaFile`). With base `ours` that names another file than this one, with base
- * `unsure`, and on the repeat with base `ours` (FR-24), what lies here is read: none or a file of this schema is written
- * over, a file of another schema of the project is refused (`schema_mismatch`, no copy), anything else is copied first.
- * On the repeat that refusal holds for every base. No file but one of this schema that the window worked with (base
- * `ours` or `unsure`) is replaced without a copy (SSD-804). With `untouched` (FR-3) a file of this schema that differs
+ * `unsure`, on the repeat with base `ours` (FR-24) and for a schema whose file is not there, what lies here is read:
+ * none or a file of this schema is written over, a file of another schema of the project is refused (`schema_mismatch`,
+ * no copy), anything else is copied first. On the repeat that refusal holds for every base. Whatever the base, a file
+ * of this schema that was read and holds contracts of an edge outside `options.known` is copied before it is written
+ * over, and the answer says `dropped` next to `aside` (SSD-893); the text `seen` of the base is not parsed again. No
+ * file but one of this schema that the window worked with (base `ours` or `unsure`) is replaced without a copy
+ * (SSD-804). With `untouched` (FR-3) a file of this schema that differs
  * from `doc` is copied first, and one that says the same as `doc` is left as it is when `project.json` has the entry: nothing is
  * written. With `keep` any file of this schema is left so, without a copy; with no entry the answer is
  * `lost`, so that the schema brings its record back (G-53). A schema whose file is not there is not taken for saved: refused (`schema_not_found`, `schemaLost`), with or
@@ -617,38 +656,53 @@ export function saveContracts(
     const { file, path, unrecorded } = place.value;
 
     let aside: string | null = null;
+    // why that copy was made: it held contracts of edges the session never had (SSD-893)
+    let why: { dropped: true } | undefined;
     // the contracts were read from, or written to, another file than the one this write goes to
     const moved = base.kind === 'ours' && base.file !== undefined && base.file !== file;
-    // what lies there is not taken for what this window knows: moved, refused before (G-39), or a repeat (FR-24)
-    const doubted = moved || again || base.kind === 'unsure';
+    // what lies there is not taken for what this window knows: moved, refused before (G-39), a repeat (FR-24), or a
+    // schema whose file is gone
+    const doubted = moved || again || unrecorded === true || base.kind === 'unsure';
     if (base.kind !== 'ours' || doubted) {
       const current = await readFileIfPresent(adapter, path);
       if (!current.ok) return notWritten(current.error);
       const onDisk = current.value;
       if (onDisk !== null) {
-        const parsed = parseContractsFile(onDisk.text);
-        const newer = newerVersion(parsed, path);
-        if (newer !== null) return notWritten(newer);
-        if (doubted && parsed.ok && isOtherSchema(place.value, parsed.data.schemaId, schemaId))
-          return notWritten({ code: 'schema_mismatch', path, schemaId: parsed.data.schemaId });
-        let replaced =
-          parsed.ok &&
-          parsed.data.schemaId === schemaId &&
-          (base.kind === 'ours' || base.kind === 'unsure');
-        if (replaced && parsed.ok && base.kind === 'unsure' && (base.untouched || base.keep)) {
-          const { keep } = base;
-          replaced =
-            keep === true ||
-            (await serializeContractsSliced(parsed.data)) === (await serializeContractsSliced(doc));
-          // it stays as it is, and the record is where it was looked for or is not the business of this write
-          if (replaced && (keep || place.value.seen || unrecorded)) {
-            const value = { project, aside: null };
-            return unrecorded || !place.value.seen
-              ? { ok: true, value, lost: true }
-              : { ok: true, value };
+        const special = base.kind === 'unsure' && (base.untouched || base.keep);
+        const seen = base.kind === 'unsure' && !special ? base.seen : undefined;
+        let replaced = true;
+        let dropped = false;
+        if (seen && (await sameText(seen.text, onDisk.text))) {
+          // the very text the window judged before, a file of this schema: not parsed again (NFR-21б)
+          dropped = seen.dropped;
+        } else {
+          const parsed = parseContractsFile(onDisk.text);
+          const newer = newerVersion(parsed, path);
+          if (newer !== null) return notWritten(newer);
+          if (doubted && parsed.ok && isOtherSchema(place.value, parsed.data.schemaId, schemaId))
+            return notWritten({ code: 'schema_mismatch', path, schemaId: parsed.data.schemaId });
+          const own = parsed.ok && parsed.data.schemaId === schemaId;
+          replaced = own && (base.kind === 'ours' || base.kind === 'unsure');
+          if (parsed.ok && own && options?.known) {
+            dropped = holdsOrphans(parsed.data, options.known);
+            options.onFile?.(onDisk.text, dropped);
+          }
+          if (replaced && parsed.ok && base.kind === 'unsure' && special) {
+            const { keep } = base;
+            replaced =
+              keep === true ||
+              (await serializeContractsSliced(parsed.data)) ===
+                (await serializeContractsSliced(doc));
+            // it stays as it is, and the record is where it was looked for or is not the business of this write
+            if (replaced && (keep || place.value.seen || unrecorded)) {
+              const value = { project, aside: null };
+              return unrecorded || !place.value.seen
+                ? { ok: true, value, lost: true }
+                : { ok: true, value };
+            }
           }
         }
-        if (!replaced) {
+        if (!replaced || dropped) {
           const copied = await writeAside(adapter, project, file, onDisk.bytes, {
             ...options,
             reuseAside,
@@ -656,6 +710,7 @@ export function saveContracts(
           if (!copied.ok) return notWritten(copied.error);
           aside = copied.value;
           reuseAside = copied.value;
+          if (dropped) why = { dropped: true };
         }
       }
     }
@@ -666,8 +721,9 @@ export function saveContracts(
       text = await serializeContractsSliced(doc);
       await adapter.writeText(path, text);
     });
-    if (!written.ok) return notWritten(written.error, aside);
-    if (unrecorded) return { ok: true, value: { project, aside }, lost: true };
+    if (!written.ok) return notWritten(written.error, aside, why);
+    options?.onFile?.(text, false);
+    if (unrecorded) return { ok: true, value: { project, aside, ...why }, lost: true };
     const stamp = await stampSchema(
       adapter,
       project,
@@ -679,8 +735,8 @@ export function saveContracts(
       trail,
     );
     return stamp.stamped.ok
-      ? { ...stamp.stamped, value: { project: stamp.stamped.value, aside } }
-      : { ok: false, error: stamp.stamped.error, written: stamp.written, aside };
+      ? { ...stamp.stamped, value: { project: stamp.stamped.value, aside, ...why } }
+      : { ok: false, error: stamp.stamped.error, written: stamp.written, aside, ...why };
   };
   // a file that cannot be read counts as written here (a mark too many costs one write), not by "Start over"
   return writeContracts(adapter, project.dir, schemaId, stillHolds, write);
@@ -730,6 +786,7 @@ export function setAsideContracts(
     const current = await readFileIfPresent(adapter, path);
     if (!current.ok) return notWritten(unread(current.error));
     let aside: string | null = null;
+    let why: { dropped: true } | undefined;
     // the file the user was told about is not the one this write goes to
     const elsewhere = expected !== undefined && expected !== file;
     if (current.value !== null) {
@@ -743,6 +800,11 @@ export function setAsideContracts(
         isOtherSchema(place.value, parsed.data.schemaId, schemaId)
       )
         return notWritten({ code: 'schema_mismatch', path, schemaId: parsed.data.schemaId });
+      if (parsed.ok && parsed.data.schemaId === schemaId && options?.known) {
+        const dropped = holdsOrphans(parsed.data, options.known);
+        options.onFile?.(current.value.text, dropped);
+        if (dropped) why = { dropped: true };
+      }
     }
     if (elsewhere) return notWritten({ code: 'contracts_path_conflict', path });
     if (current.value !== null) {
@@ -758,7 +820,7 @@ export function setAsideContracts(
     const doc = emptyContractsFile(schemaId);
     const text = serializeContracts(doc);
     const written = await attempt(path, () => adapter.writeText(path, text));
-    if (!written.ok) return notWritten(written.error, aside);
+    if (!written.ok) return notWritten(written.error, aside, why);
     const stamp = await stampSchema(
       adapter,
       project,
@@ -770,8 +832,8 @@ export function setAsideContracts(
       trail,
     );
     return stamp.stamped.ok
-      ? { ...stamp.stamped, value: { project: stamp.stamped.value, aside, doc } }
-      : { ok: false, error: stamp.stamped.error, written: stamp.written, aside };
+      ? { ...stamp.stamped, value: { project: stamp.stamped.value, aside, doc, ...why } }
+      : { ok: false, error: stamp.stamped.error, written: stamp.written, aside, ...why };
   };
   const holds = (at: StorageAdapter, path: string, text: string): Promise<boolean> =>
     holdsBytes(at, path, new TextEncoder().encode(text));

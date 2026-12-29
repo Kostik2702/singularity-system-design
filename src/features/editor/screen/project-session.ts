@@ -807,7 +807,10 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
       isCurrent: () => state.session?.key === key,
       onAside: (path, cause) =>
         setState({
-          notice: { kind: cause === 'appeared' ? 'contractsAside' : 'contractsStartedOver', path },
+          notice:
+            cause === 'startedOver'
+              ? { kind: 'contractsStartedOver', path }
+              : { kind: 'contractsAside', path, ...(cause === 'dropped' && { dropped: true }) },
         }),
     });
     const persistence = createPersistence({

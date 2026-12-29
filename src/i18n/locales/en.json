@@ -158,6 +158,7 @@
         "duplicateEdge": "This edge already exists: {{from}} → {{to}}, type “{{type}}”. Change the type of the existing edge before adding a second one.",
         "duplicateEdgeRetyped": "Nodes {{from}} and {{to}} now have two identical edges of type “{{type}}”.",
         "contractsAside": "The contracts file appeared on disk after the contracts were read. It has been kept next to it as {{path}}; the contracts from the app were saved.",
+        "contractsAsideDropped": "The contracts file had contracts of edges that are not in the open diagram. The previous file has been kept next to it as {{path}}; the contracts from the app were saved.",
         "contractsStartedOver": "Contracts started over. The previous file has been kept next to it as {{path}}.",
         "reverseBlocked": "The edge was not reversed: the contracts file {{path}} could not be read. Open Contracts of this edge to see why.",
         "reverseNewerVersion": "The edge was not reversed: the contracts were written by a newer version of the app. Update the app.",

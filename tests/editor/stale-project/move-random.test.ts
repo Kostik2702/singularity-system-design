@@ -7,6 +7,8 @@
 // One save may say "saved" over other contracts: that of an unedited X that is gone, when it finds the sheet of X on the
 // disk (G-53, S-38 of SSD-835): what lies there stays. The model tells it by the events, not by what the window says.
 // SSD-944 narrowed five rules, each only by what the events show; every case let through is counted by `note('let: …')`.
+// SSD-893: every run goes once more with contracts of an edge that no sheet of X has: in the file when it is opened and in
+// a part of what the other program puts there. The window never replaces such a file that it looked at without a copy.
 // A failure is cut down to the shortest run. ACC_RUNS and ACC_SEED ask for more, ACC_ONLY for some runs by number.
 import { afterEach, expect, it, vi } from 'vitest';
 import { barStands } from '../../../src/features/editor/screen/project-session';
@@ -137,11 +139,22 @@ const json = <T>(content: string | null | undefined): T | null => {
 };
 /** The value whatever the order of its keys. */
 const flat = (value: unknown): string =>
-  JSON.stringify(value, (_key, v: unknown) =>
-    typeof v === 'object' && v !== null && !Array.isArray(v)
-      ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)))
-      : v,
+  JSON.stringify(value, (key, v: unknown) =>
+    key === LYING
+      ? undefined
+      : typeof v === 'object' && v !== null && !Array.isArray(v)
+        ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)))
+        : v,
   );
+/** SSD-893: contracts of an edge that no sheet of X has; the window never shows them, so `flat` passes them over. */
+const LYING = 'e_9';
+const hasLying = (content: string | null | undefined): boolean =>
+  (json<{ edges?: Record<string, unknown[]> }>(content)?.edges?.[LYING]?.length ?? 0) > 0;
+const withLying = (content: string, mark: string): string => {
+  const doc = JSON.parse(content) as { edges: Record<string, unknown[]> };
+  doc.edges[LYING] = [{ id: 'c_9', form: 'http', method: 'GET', path: `/${mark}` }];
+  return text(doc);
+};
 const entriesIn = (content: string | null) => json<{ schemas: RawEntry[] }>(content)?.schemas ?? [];
 type Sheet = {
   id: string;
@@ -154,6 +167,7 @@ async function run(
   steps: readonly Step[],
   autosave: boolean,
   counts: Counts,
+  lying: boolean,
 ): Promise<string | null> {
   const note = (key: string) => (counts[key] = (counts[key] ?? 0) + 1);
   vi.useFakeTimers();
@@ -161,13 +175,17 @@ async function run(
   const s: Stage = await edited({
     autosave,
     seeds: [X, Z, D],
-    wrap: (tap, w) => (st = new Meddler(tap, w.dir)),
+    wrap: (tap, w) => {
+      if (lying) void w.get(XC).then((c) => w.put(XC, withLying(c, 'load')));
+      return (st = new Meddler(tap, w.dir));
+    },
   });
   // `st.outside` acts past the window: with the tap under it only the calls of the window are numbered
   const { w } = s;
   const manifest = w.path('project.json');
   const ofZ = await w.get(OF_Z[1]);
-  const first = { S: await w.get(X.file), C: await w.get(XC) };
+  const mark = (content: string, tag: string) => (lying ? withLying(content, tag) : content);
+  const first = { S: await w.get(X.file), C: mark(await w.get(XC), 'first') };
   let n = 0;
   /** Contents this window did not write: each is put once. */
   const foreign = new Set<string>();
@@ -213,12 +231,12 @@ async function run(
         return w.put(S, first.S);
       case 'S returns, C changes':
         await w.put(S, first.S);
-        return put(C, mine(`theirs ${n}`));
+        return put(C, mark(mine(`theirs ${n}`), `t${n}`));
       case 'C returns':
         return w.put(C, first.C);
       case 'C changes':
       case 'the entry goes, C changes':
-        return put(C, mine(`theirs ${n}`));
+        return put(C, n % 2 ? mark(mine(`theirs ${n}`), `t${n}`) : mine(`theirs ${n}`));
       case 'the entry goes, C is of Z':
         return put(C, text(contractsOf(Z.id, `/z${n}`)));
       case 'the entry goes, C is of a gone schema':
@@ -368,12 +386,45 @@ async function run(
       await wait(Promise.resolve(s.open().persistence.underWay()));
   };
 
+  /**
+   * SSD-893: a file of X with contracts of an edge that no sheet has is not written over until its copy lies beside it.
+   * Let through: another program put the file there after the last look of the window at it (Р-23).
+   */
+  let judged = 0;
+  const judgeLying = async (): Promise<string | null> => {
+    const beside = await st.files();
+    const since = st.events.slice(judged);
+    judged = st.events.length;
+    for (const e of since) {
+      if (e.who !== 'window' || e.op !== 'writeText' || e.failed) continue;
+      if (!e.path.endsWith('.contracts.json') || !hasLying(e.before) || hasLying(e.after)) continue;
+      if (json<Doc>(e.before)?.schemaId !== X.id) continue;
+      if ([...beside].some(([p, c]) => p.endsWith('.bak.json') && c === e.before)) {
+        note('a lying edge, copied');
+        continue;
+      }
+      const look = st.events.findLast(
+        (x) =>
+          x.who === 'window' &&
+          x.path === e.path &&
+          x.op.startsWith('read') &&
+          !x.failed &&
+          x.at < e.at,
+      );
+      if (look?.after === e.before)
+        return `the contracts of an edge the sheet lacks are lost, seen by ${look.op}`;
+      note(UNSEEN);
+    }
+    return null;
+  };
   /** What one action did to files that are not its own, and how much it did. */
   const judgeEvents = async (
     from: number,
     settled: boolean,
     kind?: Kind,
   ): Promise<string | null> => {
+    const lost = await judgeLying();
+    if (lost !== null) return lost;
     const events = st.events.slice(from);
     const own = events.filter((e) => e.who === 'window');
     if (own.length > 160) return `${own.length} calls`;
@@ -581,8 +632,18 @@ async function run(
         put.at > wrote &&
         wrote > 0 &&
         !starts.some((at) => at >= wrote && at < put.at);
-      if (!raced && (put?.at ?? 0) < Math.max(back, last(ours)?.at ?? 0))
-        return 'saved, the contracts of the window are not beside X';
+      if (!raced && (put?.at ?? 0) < Math.max(back, last(ours)?.at ?? 0)) {
+        // SSD-976: the write was refused, for the contracts of another schema or of a newer format lay there, and "Undo"
+        // brought the window back to what it had written; it says "saved" and has written no contracts since
+        const look = json<Doc & { formatVersion: number }>(
+          ours.findLast((e) => e.op === 'readBytes' && e.at > wrote)?.after,
+        );
+        const refused = look?.schemaId === Z.id || look?.formatVersion === 99;
+        const written = ours.findLast((e) => e.op === 'writeText')?.after;
+        if (!refused || flat(json(written)) !== flat(doc))
+          return 'saved, the contracts of the window are not beside X';
+        note(REFUSED);
+      }
     } else if (doc !== null) note('saved, the contracts lie beside X');
     return null;
   };
@@ -867,9 +928,9 @@ async function run(
 }
 
 /** The same failure with as few steps and as little done to them as can be. */
-async function shorten(steps: Step[], autosave: boolean) {
+async function shorten(steps: Step[], autosave: boolean, lying: boolean) {
   let best = steps;
-  let why = (await run(best, autosave, {}))!;
+  let why = (await run(best, autosave, {}, lying))!;
   for (let changed = true; changed;) {
     changed = false;
     const tries: Step[][] = best.flatMap((step, i) => [
@@ -882,7 +943,7 @@ async function shorten(steps: Step[], autosave: boolean) {
       ...(step.between ? [best.with(i, { ...step, between: undefined })] : []),
     ]);
     for (const shorter of tries) {
-      const again = await run(shorter, autosave, {});
+      const again = await run(shorter, autosave, {}, lying);
       if (again === null) continue;
       [best, why, changed] = [shorter, again, true];
       break;
@@ -910,9 +971,22 @@ const REACHED: readonly (readonly [string, number, 'rare'?])[] = [
   ['saved, the contracts lie beside X', 200],
   ['unedited contracts wait', 1, 'rare'],
 ];
-it.each([false, true])(
-  `${RUNS} random runs keep every rule, the user acts meanwhile: %s`,
-  async (meanwhile) => {
+/** With contracts of an edge that no sheet has, on top of those above. */
+const REACHED_LYING: typeof REACHED = [['a lying edge, copied', 400]];
+/** SSD-976: "saved" over the file that a write was refused for, at the most in 400 runs. */
+const REFUSED = 'let: "Undo" after a refused write says "saved"';
+const REFUSED_AT_MOST = 2;
+/** SSD-973: the file with that edge came after the last read of an entry or of a write, so the window never saw it. */
+const UNSEEN = 'limit: a lying edge, not seen';
+const UNSEEN_AT_MOST = 16;
+it.each([
+  [false, false],
+  [true, false],
+  [false, true],
+  [true, true],
+])(
+  `${RUNS} random runs keep every rule, the user acts meanwhile: %s, contracts of an edge the sheet lacks: %s`,
+  async (meanwhile, lying) => {
     const rand = mulberry32(SEED);
     const randHands = mulberry32(SEED + 1);
     const randScenes = mulberry32(SEED + 2);
@@ -926,13 +1000,18 @@ it.each([false, true])(
         // near the start: a run may end with any way out
         steps.splice(Math.floor(randScenes() * 2), 0, ...drawScene(randScenes));
       if (ONLY !== undefined && !ONLY.includes(i)) continue;
-      if ((await run(steps, autosave, counts)) === null) continue;
-      failed.push(`run ${i}: ${await shorten(steps, autosave)}`);
+      if ((await run(steps, autosave, counts, lying)) === null) continue;
+      failed.push(`run ${i}: ${await shorten(steps, autosave, lying)}`);
     }
     expect(failed).toEqual([]);
     if (process.env.ACC_COUNTS) expect.fail(JSON.stringify(counts));
     if (ONLY !== undefined) return;
-    for (const [key, least, rare] of REACHED)
+    for (const [key, most] of [
+      [REFUSED, REFUSED_AT_MOST],
+      [UNSEEN, UNSEEN_AT_MOST],
+    ] as const)
+      expect(counts[key] ?? 0, key).toBeLessThanOrEqual(Math.ceil((most * RUNS) / 400));
+    for (const [key, least, rare] of lying ? [...REACHED, ...REACHED_LYING] : REACHED)
       expect(counts[key] ?? 0, key).toBeGreaterThanOrEqual(
         rare ? least : Math.floor((least * RUNS) / 400),
       );

@@ -17,6 +17,7 @@ import {
   blurField,
   diskC,
   editor,
+  keptBeside,
   rows,
   sPathOf,
   TOKEN,
@@ -69,6 +70,7 @@ test('С-08 / С-10 ключ constructor в edges — сирота: список
   const ghost = http('c_ghost', { title: 'Ghost call' });
   const raw = `{"formatVersion":1,"schemaId":"x","edges":{"e_web_auth":[${JSON.stringify(TOKEN)}],"constructor":[${JSON.stringify(ghost)}]}}`;
   const { cPath } = await openWorld(page, counted(raw));
+  const c0 = raw.replace('"schemaId":"x"', `"schemaId":"${await schemaIdOf(page, cPath)}"`);
   await enterAuth(page);
   await expect(rows(page)).toHaveCount(1);
   await expect(rows(page).first()).toContainText('Issue token');
@@ -79,5 +81,7 @@ test('С-08 / С-10 ключ constructor в edges — сирота: список
   await blurField(page);
   const after = await diskC(page, cPath, (f) => f.edges.e_web_auth?.length === 2);
   expect(Object.keys(after.edges)).toEqual(['e_web_auth']);
+  // контракты под этим ключом лежат в копии рядом (SSD-893)
+  await keptBeside(page, cPath, c0);
   expect(await prototypeClean(page)).toMatchObject({ proto: true, leaked: [], ctor: true });
 });

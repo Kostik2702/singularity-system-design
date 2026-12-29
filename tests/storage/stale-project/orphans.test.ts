@@ -1,0 +1,147 @@
+// @vitest-environment node
+// SSD-893 (tester): `saveContracts` over a file with contracts of an edge that the caller does not know (S-3, S-9, G-15,
+// G-16, G-17 of the ticket). X has the edge `e_1`; `e_9` lies in the file alone.
+import { expect, it } from 'vitest';
+import { contractsFileOf, saveContracts } from '../../../src/storage/projects';
+import type { ContractsBase } from '../../../src/storage/projects';
+import { X, Z, at, contractsOf, memoryWorld, text } from './support';
+import type { World } from './support';
+
+const XC = contractsFileOf(X.file);
+const KNOWN: ReadonlySet<string> = new Set(['e_1', 'e_2']);
+const list = (id: string, title = id) => [{ id, form: 'http', method: 'GET', path: '/p', title }];
+const lying = (edges: object = { e_9: list('c_9') }, more: object = {}) =>
+  text({
+    formatVersion: 1,
+    schemaId: X.id,
+    edges: { ...contractsOf(X.id).edges, ...edges },
+    ...more,
+  });
+const MINE = contractsOf(X.id, '/mine');
+const latin = (content: string) => Buffer.from(content, 'utf8').toString('latin1');
+
+async function write(
+  w: World,
+  base: ContractsBase,
+  known: ReadonlySet<string> | undefined = KNOWN,
+) {
+  const one = await w.open();
+  const told: [string, boolean][] = [];
+  const r = await saveContracts(one.st, one.project, X.id, MINE, base, {
+    ...at,
+    known,
+    onFile: (content, dropped) => told.push([content, dropped]),
+  });
+  const calls = one.st.log.map((c) => `${c.op} ${c.path.slice(w.dir.length + 1)}`);
+  const snap = await w.snap();
+  return {
+    r,
+    told,
+    reads: calls.filter((c) => c === `readBytes ${XC}` || c === `readText ${XC}`).length,
+    copies: Object.keys(snap)
+      .filter((n) => n.endsWith('.bak.json'))
+      .map((n) => snap[n]!),
+    file: snap[XC],
+  };
+}
+const OURS: ContractsBase = { kind: 'ours', file: XC };
+const DONE = latin(text(MINE));
+
+it('the window remembers a lying edge: the copy is the bytes on the disk, the answer names it and says why', async () => {
+  const w = await memoryWorld();
+  const there = `\uFEFF${lying({ e_9: list('ї') }, { 'x-team': 'a' }).replaceAll('\n', '\r\n')}`;
+  await w.put(XC, there);
+  const seen = { text: 'another text', dropped: false };
+  const { r, told, copies, file, reads } = await write(w, { kind: 'unsure', seen });
+  expect(r).toMatchObject({ ok: true, value: { dropped: true } });
+  expect(r.ok && r.value.aside).toMatch(/\/schemas\/x\.contracts\.20261225T100000Z\.bak\.json$/);
+  expect(copies).toEqual([latin(there)]);
+  expect(file).toBe(DONE);
+  expect(reads).toBe(1);
+  expect(told).toEqual([
+    [there.slice(1), true],
+    [text(MINE), false],
+  ]);
+});
+
+it.each<[string, object]>([
+  ['no lying edge', {}],
+  ['its list is empty', { e_9: [] }],
+  ['the edge is one the session has had', { e_2: list('c_2') }],
+])('the file is read, nothing to erase - %s: no copy', async (_what, edges) => {
+  const w = await memoryWorld();
+  await w.put(XC, lying(edges));
+  const { r, copies, file } = await write(w, { kind: 'unsure' });
+  expect(r).toMatchObject({ ok: true, value: { aside: null } });
+  expect(r.ok && r.value.dropped).toBeFalsy();
+  expect(copies).toEqual([]);
+  expect(file).toBe(DONE);
+});
+
+it('base `ours`: the file is not read, as before', async () => {
+  const w = await memoryWorld();
+  const { r, reads, copies } = await write(w, OURS);
+  expect(r.ok).toBe(true);
+  expect(reads).toBe(0);
+  expect(copies).toEqual([]);
+});
+
+it.each<[string, object, number]>([
+  ['with a lying edge: a copy', { e_9: list('c_9') }, 1],
+  ['without one: one read more and no copy', {}, 0],
+])('no record of the schema and no sheet (`unrecorded`), %s', async (_what, edges, copies) => {
+  const w = await memoryWorld();
+  const there = lying(edges);
+  await w.put(XC, there);
+  const one = await w.open();
+  await w.edit((all) => all.filter((e) => e.id !== X.id));
+  await w.remove(X.file);
+  one.st.log = [];
+  const r = await saveContracts(one.st, one.project, X.id, MINE, OURS, { ...at, known: KNOWN });
+  expect(r).toMatchObject({ ok: true, lost: true });
+  // the look that tells the contracts lie there without their sheet (G-26), and the one before the write (G-15)
+  expect(one.st.log.filter((c) => c.path.endsWith(XC) && c.op.startsWith('read'))).toHaveLength(2);
+  const snap = await w.snap();
+  const made = Object.keys(snap).filter((n) => n.endsWith('.bak.json'));
+  expect(made.map((n) => snap[n])).toEqual(Array(copies).fill(latin(there)));
+  expect(snap[XC]).toBe(DONE);
+});
+
+it.each([
+  ['a newer format', lying({ e_9: list('c_9') }, { formatVersion: 99 }), 'newer_version'],
+  ['another schema of the project', text(contractsOf(Z.id)), 'schema_mismatch'],
+])(
+  'the window remembers a lying edge and %s lies there: refused, the file is whole',
+  async (_w, there, code) => {
+    const w = await memoryWorld();
+    await w.put(XC, there);
+    const seen = { text: lying(), dropped: true };
+    const { r, copies, file } = await write(w, { kind: 'unsure', seen });
+    expect(r).toMatchObject({ ok: false, written: false, error: { code } });
+    expect(copies).toEqual([]);
+    expect(file).toBe(latin(there));
+  },
+);
+
+it('a large file of the same length that differs at its very end is judged anew', async () => {
+  const w = await memoryWorld();
+  // more than one piece of the comparison, and the edges differ in the last one
+  const big = {
+    e_1: Array.from({ length: 12_000 }, (_x, i) => list(`c_${i}`, 't'.repeat(60))[0]!),
+  };
+  const [known, other] = [
+    lying({ ...big, e_2: list('last') }),
+    lying({ ...big, e_9: list('last') }),
+  ];
+  expect(other).toHaveLength(known.length);
+  expect(known.length).toBeGreaterThan(1 << 20);
+  expect(other.lastIndexOf('"e_9"')).toBeGreaterThan(1 << 20);
+  await w.put(XC, other);
+  const { copies, file } = await write(w, {
+    kind: 'unsure',
+    seen: { text: known, dropped: false },
+  });
+  expect(copies).toHaveLength(1);
+  expect(copies[0] === latin(other)).toBe(true);
+  expect(file).toBe(DONE);
+});

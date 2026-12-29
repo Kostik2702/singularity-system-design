@@ -1847,3 +1847,97 @@ describe('the save of a removed schema with nothing edited only adds what the di
     expect(await copies(s)).toHaveLength(1);
   });
 });
+
+describe('the contracts of an edge that is not in the schema (SSD-893)', () => {
+  const edges = { e1: [http('c1')], gone: [http('g')] };
+  const entered = async (list: Record<string, unknown[]> = edges, autosave = false) => {
+    const w = await world({
+      autosave,
+      index: { e1: 1, e2: 0 },
+      c: ({ alpha }) => DOC(alpha, list),
+    });
+    const there = await w.storage.inner.readText(w.cPath);
+    await w.open().contracts.enter();
+    const copies = async () => (await w.fileNames()).filter((n) => n.endsWith('.bak.json'));
+    const save = async (title: string) => {
+      editTitle(w, title);
+      await w.open().persistence.save();
+    };
+    return { w, there, copies, save };
+  };
+  const path = (w: World, name: string) => w.storage.join(w.project.dir, 'schemas', name);
+  const reads = (w: World) =>
+    w.calls('readText', '.contracts.json').length + w.calls('readBytes', '.contracts.json').length;
+
+  it('the first write copies the file and tells it once; later writes read and copy nothing', async () => {
+    const { w, there, copies, save } = await entered();
+    await save('one');
+    const [copy] = await copies();
+    expect(await w.storage.readText(path(w, copy!))).toBe(there);
+    expect(w.session.getSnapshot().notice).toEqual({
+      kind: 'contractsAside',
+      path: path(w, copy!),
+      dropped: true,
+    });
+    expect(Object.keys(JSON.parse(await w.storage.inner.readText(w.cPath)).edges)).toEqual(['e1']);
+    w.session.report(null);
+    await save('two');
+    expect(await copies()).toHaveLength(1);
+    expect(w.session.getSnapshot().notice).toBeNull();
+    // the load, and one read before each of the two writes
+    expect(reads(w)).toBe(3);
+  });
+
+  it('the copy put back over the file is copied again before the next write', async () => {
+    const { w, there, copies, save } = await entered();
+    await save('one');
+    await w.storage.inner.writeText(w.cPath, there);
+    await save('two');
+    expect(await copies()).toHaveLength(2);
+    expect(w.session.getSnapshot().notice).toMatchObject({ dropped: true });
+  });
+
+  it('a copy that fails keeps the file; the repeat makes it', async () => {
+    const { w, there, copies, save } = await entered();
+    w.storage.failOn('writeBytes', (p) => p.endsWith('.bak.json'));
+    await save('one');
+    expect(await w.storage.inner.readText(w.cPath)).toBe(there);
+    expect(w.open().persistence.status).toBe('error');
+    await w.open().persistence.save();
+    expect(await copies()).toHaveLength(1);
+    expect(Object.keys(JSON.parse(await w.storage.inner.readText(w.cPath)).edges)).toEqual(['e1']);
+  });
+
+  it('a write that fails after the copy tells it, with its reason, when the repeat lands', async () => {
+    const { w, copies, save } = await entered();
+    w.storage.failOn('writeText', (p) => p === w.cPath);
+    await save('one');
+    expect(w.session.getSnapshot().notice).toBeNull();
+    await w.open().persistence.save();
+    expect(await copies()).toHaveLength(1);
+    expect(w.session.getSnapshot().notice).toMatchObject({ dropped: true });
+  });
+
+  it('nothing to lose: one read, one write per save, no copy', async () => {
+    const { w, copies, save } = await entered({ e1: [http('c1')], gone: [] });
+    await save('one');
+    await save('two');
+    expect(await copies()).toEqual([]);
+    expect(reads(w)).toBe(1);
+  });
+
+  it('an edge removed in this session is not one to copy, though the file is read', async () => {
+    const { w, copies, save } = await entered({
+      e1: [http('c1')],
+      e2: [http('c2')],
+      gone: [http('g')],
+    });
+    await save('one');
+    w.session.report(null);
+    w.open()
+      .store.getState()
+      .dispatch({ type: 'removeEdges', ids: ['e2'] });
+    await save('two');
+    expect(await copies()).toHaveLength(1);
+  });
+});
