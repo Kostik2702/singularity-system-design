@@ -16,6 +16,7 @@ jobs:
   checks:
     name: Checks
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       # Full history: tests may compare the tree with an earlier commit of this repository.
       - name: Checkout
@@ -59,6 +60,7 @@ jobs:
   e2e:
     name: End-to-end (${{ matrix.shard }}/8)
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -80,7 +82,7 @@ jobs:
         run: npm ci
 
       - name: Install Playwright browser
-        run: npx playwright install --with-deps chromium
+        run: bash scripts/ci-retry.sh 120 npx playwright install --with-deps chromium
 
       - name: End-to-end tests
         run: npm run test:e2e -- --project=chromium --shard=${{ matrix.shard }}/8 --reporter=line,blob
@@ -110,6 +112,7 @@ jobs:
     needs: e2e
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -158,6 +161,7 @@ jobs:
   measure:
     name: Measurements (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -180,7 +184,7 @@ jobs:
         run: npm ci
 
       - name: Install Playwright browser
-        run: npx playwright install --with-deps chromium
+        run: bash scripts/ci-retry.sh 120 npx playwright install --with-deps chromium
 
       - name: Measurements
         run: npm run test:e2e -- --project=measure --workers=1 --shard=${{ matrix.shard }}/3 --reporter=line,html
@@ -222,7 +226,7 @@ jobs:
         run: npm ci
 
       - name: Install Playwright browser
-        run: npx playwright install --with-deps chromium
+        run: bash scripts/ci-retry.sh 120 npx playwright install --with-deps chromium
 
       # The step limit is below the job limit: a hang ends as a failed step and the report is still uploaded.
       - name: Production thresholds
@@ -249,6 +253,7 @@ jobs:
   rust:
     name: Rust (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -273,8 +278,8 @@ jobs:
       - name: Install Linux system packages
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential curl wget file libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf xdg-utils dbus xvfb openbox wmctrl
+          bash scripts/ci-retry.sh 240 sudo sh -c 'apt-get update &&
+            apt-get install -y build-essential curl wget file libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf xdg-utils dbus xvfb openbox wmctrl'
 
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
