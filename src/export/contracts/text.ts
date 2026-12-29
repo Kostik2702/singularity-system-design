@@ -4,6 +4,9 @@
 const SPECIAL = /[\\`*_[\]<|]/g;
 const LINE_BREAK = /\r\n|[\r\u2028\u2029]/g;
 const TERMINAL = /[.!?…]$/;
+// The shortest run of backticks that opens a fenced block in Markdown.
+const MIN_FENCE_LENGTH = 3;
+const HEX_RADIX = 16;
 
 /** One line, escaped: specials and a character that would start a block at the beginning of the line. */
 export function escapeLine(line: string): string {
@@ -107,13 +110,24 @@ export function codeBlock(example: string): string[] | null {
     return null;
   }
 
-  const fence = '`'.repeat(Math.max(3, longestRun(body) + 1));
+  const fence = '`'.repeat(Math.max(MIN_FENCE_LENGTH, longestRun(body) + 1));
 
   return [`${fence}${isJson(body) ? 'json' : ''}`, body, fence];
 }
 
+/** The code point of the character in hex. */
+function codePointHex(character: string): string {
+  const code = character.codePointAt(0);
+
+  if (code === undefined) {
+    throw new Error('Contracts export: an empty match in an id');
+  }
+
+  return code.toString(HEX_RADIX);
+}
+
 const anchorPart = (id: string): string =>
-  id.replace(/[^A-Za-z0-9_-]/gu, (c) => `.${c.codePointAt(0)!.toString(16)}.`);
+  id.replace(/[^A-Za-z0-9_-]/gu, (character) => `.${codePointHex(character)}.`);
 
 /**
  * Anchor of a queue message group: the queue and the contract id of the group's first copy, so it does not shift

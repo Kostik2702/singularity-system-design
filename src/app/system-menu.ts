@@ -1,4 +1,5 @@
 import type { ValueOf } from '../common/types/shared/value-of';
+import type { Point } from '../common/types/canvas/point';
 import { TEXT_FIELD_STATE } from '../common/constants/app/text-field-state';
 import { DOM_EVENT } from '../common/constants/shared/dom-event';
 
@@ -72,12 +73,12 @@ function isOnSelectedText(x: number, y: number): boolean {
   const ranges = Array.from({ length: selection.rangeCount }, (_, i) => selection.getRangeAt(i));
 
   return Array.from(top.childNodes).some(
-    (node) => node instanceof Text && ranges.some((range) => isOnRange(node, range, x, y)),
+    (node) => node instanceof Text && ranges.some((range) => isOnRange(node, range, { x, y })),
   );
 }
 
 /** Whether the point is on the part of `node` that `range` covers. */
-function isOnRange(node: Text, range: Range, x: number, y: number): boolean {
+function isOnRange(node: Text, range: Range, { x, y }: Point): boolean {
   if (!range.intersectsNode(node)) {
     return false;
   }

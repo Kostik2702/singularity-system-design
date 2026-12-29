@@ -34,16 +34,26 @@ export function ExportDialog(props: ExportDialogProps) {
     destination,
   });
 
+  function handleOpenChange(isOpen: boolean) {
+    if (!isOpen && !busy) {
+      dismiss();
+    }
+  }
+
+  function handleRun() {
+    void run();
+  }
+
+  function handleChoose() {
+    void chooseFolder();
+  }
+
   return (
     <Dialog
       open={open}
       size="lg"
       data-testid="export-panel"
-      onOpenChange={(next) => {
-        if (!next && !busy) {
-          dismiss();
-        }
-      }}
+      onOpenChange={handleOpenChange}
       title={t('export.title')}
       actions={
         <>
@@ -58,7 +68,7 @@ export function ExportDialog(props: ExportDialogProps) {
           <Button
             variant={files === null ? 'primary' : 'default'}
             disabled={busy || withheld}
-            onClick={() => void run()}
+            onClick={handleRun}
             data-testid="export-run"
           >
             {t('export.run')}
@@ -75,7 +85,7 @@ export function ExportDialog(props: ExportDialogProps) {
           warningId={warningId}
           busy={busy}
           buttonRef={chooseButton}
-          onChoose={() => void chooseFolder()}
+          onChoose={handleChoose}
         />
         <ExportOutcome unsaved={state.unsaved} files={files} folder={folder} error={state.error} />
       </div>

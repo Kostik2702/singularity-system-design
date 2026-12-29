@@ -64,3 +64,17 @@ export interface QueueSectionSource {
   readonly samples: ReadonlyMap<QueueMessageGroup, unknown>;
   readonly anchors: ReadonlyMap<QueueMessageGroup, string>;
 }
+
+/** The schema whose section is written, with its contracts and the display names of its nodes. */
+export interface SectionSchema {
+  readonly schema: SchemaFile;
+  readonly doc: ContractsFile;
+  readonly names: ReadonlyMap<string, string>;
+}
+
+/** The records of one queue, while its messages are indexed. */
+export interface QueueGrouping {
+  readonly queueId: string;
+  /** The raw record of each copy of a message. */
+  readonly rawOf: ReadonlyMap<unknown, unknown>;
+}

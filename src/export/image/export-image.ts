@@ -12,7 +12,24 @@ const FRAME_WAIT_MS = 1000;
 
 const CANVAS_COLOR_VARIABLE = '--color-canvas';
 
-const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+// The bytes every PNG file starts with: a byte with the high bit set, "PNG", CR LF, DOS end of file, LF.
+const HIGH_BIT_BYTE = 0x89;
+const LETTER_P_BYTE = 0x50;
+const LETTER_N_BYTE = 0x4e;
+const LETTER_G_BYTE = 0x47;
+const CARRIAGE_RETURN_BYTE = 0x0d;
+const LINE_FEED_BYTE = 0x0a;
+const DOS_END_OF_FILE_BYTE = 0x1a;
+const PNG_SIGNATURE = [
+  HIGH_BIT_BYTE,
+  LETTER_P_BYTE,
+  LETTER_N_BYTE,
+  LETTER_G_BYTE,
+  CARRIAGE_RETURN_BYTE,
+  LINE_FEED_BYTE,
+  DOS_END_OF_FILE_BYTE,
+  LINE_FEED_BYTE,
+];
 
 function resolveBackground(element: HTMLElement, options?: ImageExportOptions): string | undefined {
   if (options?.backgroundColor) {
@@ -167,7 +184,11 @@ async function drawPng(svgUrl: string, backgroundColor: string | undefined): Pro
   await picture.decode();
   await waitForFrame();
   const canvas = document.createElement('canvas');
-  const context = canvas.getContext('2d')!;
+  const context = canvas.getContext('2d');
+
+  if (context === null) {
+    throw new Error('Image export: the browser gave no 2d context');
+  }
 
   canvas.width = picture.naturalWidth * PNG_PIXEL_RATIO;
   canvas.height = picture.naturalHeight * PNG_PIXEL_RATIO;

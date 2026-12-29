@@ -1,4 +1,3 @@
-import type { ContractsMarkdownLabels } from '../../common/types/export/contracts-labels';
 import type {
   MarkdownBlocks,
   MarkdownPartsContext,
@@ -34,7 +33,7 @@ function addMessage(
   blocks: MarkdownBlocks,
   group: QueueMessageGroup,
 ): void {
-  const { labels, schema, names, samples, anchors } = source;
+  const { labels, schema, samples, anchors } = source;
   const read = readContract(samples.get(group));
   const edgeType = schema.edges.find((e) => e.id === group.sample.edgeId)?.type ?? '';
   const d = describeContract(read, edgeType);
@@ -50,16 +49,15 @@ function addMessage(
     blocks.push([`**${labels.signature}:** ${codeSpan(d.signature)}`]);
   }
 
-  addParticipants(labels, blocks, group, names);
-  addMessageParts(source, blocks, read, group);
+  addParticipants(source, blocks, group);
+  append(blocks, messageParts(source, read, group));
 }
 
 /** Who publishes the message and who reads it; a role nobody has is left out. */
 function addParticipants(
-  labels: ContractsMarkdownLabels,
+  { labels, names }: QueueSectionSource,
   blocks: MarkdownBlocks,
   group: QueueMessageGroup,
-  names: ReadonlyMap<string, string>,
 ): void {
   const people = (role: QueueRole): string =>
     [
@@ -80,20 +78,17 @@ function addParticipants(
   }
 }
 
-function addMessageParts(
+function messageParts(
   { labels, schema, names }: QueueSectionSource,
-  blocks: MarkdownBlocks,
   read: ContractRead,
   group: QueueMessageGroup,
-): void {
+): MarkdownBlocks {
   if (!read.known) {
-    append(blocks, text(labels.description, rawCommonParts(read.raw).description));
-
-    return;
+    return text(labels.description, rawCommonParts(read.raw).description);
   }
 
   if (read.contract.form !== EDGE_TYPE.async) {
-    return;
+    return [];
   }
 
   const c = read.contract;
@@ -105,5 +100,5 @@ function addMessageParts(
       : { from: '', to: '' },
   };
 
-  append(blocks, text(labels.description, c.description), formParts(ctx, c));
+  return [...text(labels.description, c.description), ...formParts(ctx, c)];
 }

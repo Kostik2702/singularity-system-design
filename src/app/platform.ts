@@ -18,6 +18,9 @@ const toSlashes = (path: string): string => path.replaceAll('\\', '/');
 
 const WINDOWS_PATH = /^(?:[A-Za-z]:[\\/]|\\\\)/;
 
+// `recursive` and `directory` are the names of the dialog plugin, and its result type reads their values.
+const FOLDER_DIALOG = { directory: true, multiple: false, recursive: true } as const;
+
 /**
  * Opens the native folder picker; null when the user cancels. `recursive` makes the dialog plugin extend
  * the fs scope to the folder AND its subfolders (without it only the folder's direct children are
@@ -26,13 +29,17 @@ const WINDOWS_PATH = /^(?:[A-Za-z]:[\\/]|\\\\)/;
 export async function pickDirectory(options?: PickDirectoryOptions): Promise<string | null> {
   // Dynamic import: the web build must not pull Tauri in.
   const { open } = await import('@tauri-apps/plugin-dialog');
-  const picked = await open({
-    directory: true,
-    multiple: false,
-    recursive: true,
-    ...(options?.defaultPath === undefined ? {} : { defaultPath: options.defaultPath }),
-    ...(options?.title === undefined ? {} : { title: options.title }),
-  });
+  const dialog: typeof FOLDER_DIALOG & PickDirectoryOptions = { ...FOLDER_DIALOG };
+
+  if (options?.defaultPath !== undefined) {
+    dialog.defaultPath = options.defaultPath;
+  }
+
+  if (options?.title !== undefined) {
+    dialog.title = options.title;
+  }
+
+  const picked = await open(dialog);
 
   if (picked === null) {
     return null;

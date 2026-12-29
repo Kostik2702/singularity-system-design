@@ -1,5 +1,6 @@
 import type { ContractsMarkdownRenderer } from '../../common/types/export/contracts-render';
 import type {
+  ContractsReadTarget,
   ExportRequest,
   ExportItem,
   SheetJob,
@@ -46,7 +47,9 @@ async function collectItems(request: ExportRequest): Promise<ExportItem[]> {
     const loaded = await loadSchema(storage, project, entry.id);
 
     if (!loaded.ok) {
-      throw new ExportError(EXPORT_STAGE.read, loaded.error.path, new ProjectOpError(loaded.error));
+      throw new ExportError(EXPORT_STAGE.read, loaded.error.path, {
+        cause: new ProjectOpError(loaded.error),
+      });
     }
 
     items.push({ entry, schema: loaded.value, index });
@@ -63,7 +66,7 @@ function folderWriter(storage: StorageAdapter, folder: string) {
     try {
       await task();
     } catch (cause) {
-      throw new ExportError(EXPORT_STAGE.write, failingAt(), cause);
+      throw new ExportError(EXPORT_STAGE.write, failingAt(), { cause });
     }
   };
 
@@ -123,15 +126,13 @@ async function exportMarkdown(request: ExportRequest): Promise<string[]> {
     try {
       texts.push({ name, text: exportSchemaMarkdown(from, labels, contracts) });
     } catch (cause) {
-      throw new ExportError(EXPORT_STAGE.render, storage.join(folder, name), cause);
+      throw new ExportError(EXPORT_STAGE.render, storage.join(folder, name), { cause });
     }
   };
 
   const renderCurrent = async (entry: ProjectSchemaEntry) => {
-    const doc =
-      readContracts === undefined
-        ? null
-        : await contractsOrFail(readContracts, storage, project, entry, schema.name);
+    const target: ContractsReadTarget = { storage, project, entry, schemaName: schema.name };
+    const doc = readContracts === undefined ? null : await contractsOrFail(readContracts, target);
 
     await render(entry, schema, doc);
   };
@@ -148,20 +149,15 @@ async function exportMarkdown(request: ExportRequest): Promise<string[]> {
       const loaded = await loadSchema(storage, project, entry.id);
 
       if (!loaded.ok) {
-        throw new ExportError(
-          EXPORT_STAGE.read,
-          loaded.error.path,
-          new ProjectOpError(loaded.error),
-        );
+        throw new ExportError(EXPORT_STAGE.read, loaded.error.path, {
+          cause: new ProjectOpError(loaded.error),
+        });
       }
 
       const path = storage.join(project.dir, contractsFileOf(entry.file));
       const doc = await contractsOrFail(
-        () => readContractsOf(storage, project, loaded.value, path),
-        storage,
-        project,
-        entry,
-        entry.name.trim() || schemaFileStem(entry),
+        () => readContractsOf({ storage, project }, loaded.value, path),
+        { storage, project, entry, schemaName: entry.name.trim() || schemaFileStem(entry) },
       );
 
       await render(entry, loaded.value, doc);
@@ -219,7 +215,7 @@ export async function runExport(request: ExportRequest): Promise<string[]> {
         files.push({ name, write: (path) => storage.writeText(path, text) });
       }
     } catch (cause) {
-      throw new ExportError(EXPORT_STAGE.render, storage.join(folder, name), cause);
+      throw new ExportError(EXPORT_STAGE.render, storage.join(folder, name), { cause });
     }
   }
 
@@ -255,7 +251,7 @@ function createLazyRenderer(
         ]);
       } catch (cause) {
         // nothing is cached on a failure, so the next export tries the chunks again
-        throw new ExportError(EXPORT_STAGE.load, folder, cause);
+        throw new ExportError(EXPORT_STAGE.load, folder, { cause });
       }
 
       renderer = loaded[0].createContractsMarkdown(loaded[1].contractsMarkdownLabels(language));

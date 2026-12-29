@@ -7,15 +7,17 @@ import type { PageRestartDialogProps } from '../common/types/app/page-restart-di
 export function PageRestartDialog({ open, onBack, onOpen }: PageRestartDialogProps) {
   const { t } = useTranslation();
 
+  // Esc and a click outside: the same as "Back to projects"
+  function handleOpenChange(isOpen: boolean) {
+    if (!isOpen) {
+      onBack();
+    }
+  }
+
   return (
     <Dialog
       open={open}
-      // Esc and a click outside: the same as "Back to projects"
-      onOpenChange={(next) => {
-        if (!next) {
-          onBack();
-        }
-      }}
+      onOpenChange={handleOpenChange}
       title={t('app.restarted.title')}
       description={t('app.restarted.text')}
       actions={

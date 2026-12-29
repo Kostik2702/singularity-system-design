@@ -1,4 +1,7 @@
-import type { ExportContractsFailure } from '../../common/types/features/export/export-files';
+import type {
+  ExportContractsFailure,
+  ExportErrorDetails,
+} from '../../common/types/features/export/export-files';
 import type { ValueOf } from '../../common/types/shared/value-of';
 import type { EXPORT_STAGE } from '../../common/constants/features/export-stage';
 
@@ -12,12 +15,9 @@ export class ExportError extends Error {
   /** Only for `read`: the contracts file of this schema was not read; the dialog words it by reason and name. */
   readonly contracts?: ExportContractsFailure;
 
-  constructor(
-    kind: ValueOf<typeof EXPORT_STAGE>,
-    path: string,
-    cause?: unknown,
-    contracts?: ExportContractsFailure,
-  ) {
+  constructor(kind: ValueOf<typeof EXPORT_STAGE>, path: string, details: ExportErrorDetails = {}) {
+    const { cause, contracts } = details;
+
     super(`Export failed (${kind}): ${path}`, cause === undefined ? undefined : { cause });
     this.name = 'ExportError';
     this.kind = kind;

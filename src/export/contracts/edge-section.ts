@@ -78,7 +78,7 @@ function addRecord(
     return;
   }
 
-  records.list.push(messageLine(ctx.labels, read, edge, member));
+  records.list.push(messageLine(records, read, member));
   // A message that was not read is here only with a known id and direction, so its role is known.
   const own = responsibility(ctx, commonParts(read), (end) =>
     (end === EDGE_END.from) === (edge.from.node === member.copy.participantId)
@@ -177,11 +177,11 @@ function endRole(labels: ContractsMarkdownLabels, c: Contract, end: EdgeEndKey):
 
 /** The line of a queue message on its edge: the role and a link to the description in the queue subsection. */
 function messageLine(
-  labels: ContractsMarkdownLabels,
+  { edge, ctx }: EdgeRecords,
   read: ContractRead,
-  edge: SchemaEdge,
   member: MarkdownQueueMember,
 ): string {
+  const { labels } = ctx;
   const d = describeContract(read, edge.type);
   const shown = shownMessage(labels, read);
   const role = queueRoleLabel(labels, member.copy.role);

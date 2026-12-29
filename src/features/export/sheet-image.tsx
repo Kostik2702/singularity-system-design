@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { ReactElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { Canvas, sheetBounds } from '../../canvas';
@@ -158,11 +159,20 @@ export async function settle(settled: Promise<void>): Promise<void> {
   }
 }
 
+// A clone fixed on the language of the export: the stamp, its date and the spoken names stay in it.
+function inLanguage(element: ReactElement, language: string | undefined): ReactElement {
+  if (language === undefined) {
+    return element;
+  }
+
+  return <I18nextProvider i18n={i18n.cloneInstance({ lng: language })}>{element}</I18nextProvider>;
+}
+
 /** Draws the sheet off screen, hands its element to `take`, and removes everything again. */
 async function drawn<T>(
   job: SheetJob,
-  frame: SheetFrame | undefined,
   take: (sheet: HTMLElement, stampRow: number) => Promise<T>,
+  frame?: SheetFrame,
 ): Promise<T> {
   const host = document.createElement('div');
 
@@ -183,15 +193,7 @@ async function drawn<T>(
 
   try {
     const element = <ExportSheet job={job} frame={frame} onSettled={onSettled} />;
-    // A clone fixed on the language of the export: the stamp, its date and the spoken names stay in it.
-    const content =
-      job.language === undefined ? (
-        element
-      ) : (
-        <I18nextProvider i18n={i18n.cloneInstance({ lng: job.language })}>
-          {element}
-        </I18nextProvider>
-      );
+    const content = inLanguage(element, job.language);
 
     flushSync(() => root.render(content));
     const sheet = host.querySelector<HTMLElement>('[data-testid=export-sheet]');
@@ -224,7 +226,7 @@ async function withSheet<T>(
   job: SheetJob,
   capture: (sheet: HTMLElement) => Promise<T>,
 ): Promise<T> {
-  const first = await drawn(job, undefined, async (sheet, stampRow) => {
+  const first = await drawn(job, async (sheet, stampRow) => {
     const { width, height } = paneSize(job);
     const long = width > DENSE_ABOVE || height + stampRow > DENSE_ABOVE;
     const content = long ? drawnBox(sheet) : null;
@@ -236,7 +238,7 @@ async function withSheet<T>(
     return { frame: denseFrame(content, stampRow) };
   });
 
-  return 'frame' in first ? drawn(job, first.frame, capture) : first.picture;
+  return 'frame' in first ? drawn(job, capture, first.frame) : first.picture;
 }
 
 /** The renderer the dialog uses in the app: html-to-image over a sheet drawn off screen. */

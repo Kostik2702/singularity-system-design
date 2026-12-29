@@ -77,9 +77,20 @@ function propSentences(
 
 const displayName = (name: string, id: string): string => inline(name) || inline(id);
 
-function nodeLine(node: SchemaNode, showType: boolean, labels: MarkdownLabels): string {
+/** The line of a node: its name and type, then what is said of it. */
+function nodeLine(node: SchemaNode, labels: MarkdownLabels): string {
+  const head = `- **${displayName(node.name, node.id)}** (${inline(node.type)})`;
+
+  return describedLine(head, node, labels);
+}
+
+/** A note has no type to name. */
+function noteLine(node: SchemaNode, labels: MarkdownLabels): string {
+  return describedLine(`- **${displayName(node.name, node.id)}**`, node, labels);
+}
+
+function describedLine(head: string, node: SchemaNode, labels: MarkdownLabels): string {
   const def = getNodeType(node.type);
-  const head = `- **${displayName(node.name, node.id)}**${showType ? ` (${inline(node.type)})` : ''}`;
   const description = inline(node.description ?? '');
   const props = propSentences(node.props, def.fields, labels);
 
@@ -108,7 +119,9 @@ function edgeLine(
   const head = `- ${nodeName(edge.from.node)} ${arrow} ${nodeName(edge.to.node)}, ${inline(def.label)}`;
   const first = name ? `${head}: ${sentence(name)}` : `${head}.`;
 
-  return [first, ...(description ? [sentence(description)] : []), ...props].join(' ');
+  const sentences = description ? [first, sentence(description)] : [first];
+
+  return [...sentences, ...props].join(' ');
 }
 
 function section(heading: string, lines: readonly string[]): string[] {
@@ -141,9 +154,9 @@ export function exportSchemaMarkdown(
 
   const names = new Map(schema.nodes.map((n) => [n.id, displayName(n.name, n.id)] as const));
   const isNote = (n: SchemaNode): boolean => !getNodeType(n.type).semantic;
-  const nodes = schema.nodes.filter((n) => !isNote(n)).map((n) => nodeLine(n, true, labels));
+  const nodes = schema.nodes.filter((node) => !isNote(node)).map((node) => nodeLine(node, labels));
   const edges = schema.edges.map((e) => edgeLine(e, names, labels));
-  const notes = schema.nodes.filter(isNote).map((n) => nodeLine(n, false, labels));
+  const notes = schema.nodes.filter(isNote).map((node) => noteLine(node, labels));
 
   return join([
     [`# ${displayName(schema.name, schema.id)}`],

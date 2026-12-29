@@ -3,6 +3,7 @@ import type {
   ExportFormat,
   ExportItem,
   ExportRequest,
+  TakenNames,
 } from '../../common/types/features/export/export-files';
 import type { ProjectSchemaEntry } from '../../common/types/model/schema/project-file';
 import { EXPORT_FORMAT } from '../../common/constants/features/export-format';
@@ -26,8 +27,7 @@ export const INDEX_NAME = 'index.md';
 function freeName(
   entry: ProjectSchemaEntry,
   format: ExportFormat,
-  given: ReadonlySet<string>,
-  asked = given,
+  { given, asked = given }: TakenNames,
 ) {
   let name = exportFileName(entry, format);
 
@@ -35,11 +35,11 @@ function freeName(
     return name;
   }
 
-  let n = 1;
+  let suffix = 1;
 
   do {
-    n += 1;
-    name = `${schemaFileStem(entry)}-${n}.${EXTENSION[format]}`;
+    suffix += 1;
+    name = `${schemaFileStem(entry)}-${suffix}.${EXTENSION[format]}`;
   } while (asked.has(pathKey(name)) || given.has(pathKey(name)));
 
   return name;
@@ -56,7 +56,7 @@ function projectFileNames(entries: readonly ProjectSchemaEntry[], format: Export
   const names = new Map<ProjectSchemaEntry, string>();
 
   for (const entry of entries) {
-    const name = freeName(entry, format, given, asked);
+    const name = freeName(entry, format, { given, asked });
 
     given.add(pathKey(name));
     names.set(entry, name);
@@ -72,7 +72,8 @@ function projectFileNames(entries: readonly ProjectSchemaEntry[], format: Export
 export function exportNames({ project, format }: ExportRequest) {
   const { names, given } = projectFileNames(project.manifest.schemas, format);
 
-  return (entry: ProjectSchemaEntry): string => names.get(entry) ?? freeName(entry, format, given);
+  return (entry: ProjectSchemaEntry): string =>
+    names.get(entry) ?? freeName(entry, format, { given });
 }
 
 /**

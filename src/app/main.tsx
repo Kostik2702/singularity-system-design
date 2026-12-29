@@ -26,18 +26,20 @@ if (isTauri() && !import.meta.env.DEV) {
   installSystemMenuGuard();
 }
 
+function rootView() {
+  if (selectView(window.location.search) === APP_VIEW.gallery) {
+    return (
+      <Suspense fallback={null}>
+        <Gallery />
+      </Suspense>
+    );
+  }
+
+  return <App />;
+}
+
 // The page stays blank until the strings of the system language are here, so that English never flashes
 // first. `then`, not a top-level await: a chunk that imports from this one would wait for it forever.
 void setLanguage(detectLanguage(), STARTUP_LIMIT_MS).then(() => {
-  createRoot(root).render(
-    <StrictMode>
-      {selectView(window.location.search) === APP_VIEW.gallery ? (
-        <Suspense fallback={null}>
-          <Gallery />
-        </Suspense>
-      ) : (
-        <App />
-      )}
-    </StrictMode>,
-  );
+  createRoot(root).render(<StrictMode>{rootView()}</StrictMode>);
 });

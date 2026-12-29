@@ -2,6 +2,7 @@ import type {
   MarkdownBlocks,
   MarkdownPartsContext,
   MarkdownErrorRow,
+  WsMessageBlock,
 } from '../../common/types/export/contracts-parts';
 import type {
   AsyncContract,
@@ -16,7 +17,6 @@ import type {
   HttpResponse,
   MessageDirection,
   WebSocketContract,
-  WsMessage,
 } from '../../common/types/model/contracts/contract';
 import { MESSAGE_DIRECTION } from '../../common/constants/model/message-direction';
 import { EDGE_TYPE } from '../../common/constants/model/edge-type';
@@ -109,10 +109,11 @@ function http(ctx: MarkdownPartsContext, c: HttpContract): MarkdownBlocks {
   const l = ctx.labels;
   const response = (r: HttpResponse): MarkdownBlocks => {
     const status = r.status === undefined ? '' : ` ${r.status}`;
+    const description = r.description === undefined ? [] : paragraphs(r.description);
 
     return [
       caption(`${l.response}${status}`),
-      ...(r.description === undefined ? [] : paragraphs(r.description)),
+      ...description,
       ...fields(ctx, l.headers, r.headers),
       ...fields(ctx, l.responseBody, r.body),
       ...example(l.example, r.example),
@@ -147,7 +148,8 @@ function grpcPart(
     return [];
   }
 
-  const message = isBlank(part.message) ? [] : [[codeSpan(part.message!)]];
+  const message =
+    part.message === undefined || isBlank(part.message) ? [] : [[codeSpan(part.message)]];
   const body = [...message, ...table(ctx, part.fields), ...exampleOnly(part.example)];
 
   return body.length === 0 ? [] : [caption(heading), ...body];
@@ -178,20 +180,20 @@ const direction = (ctx: MarkdownPartsContext, dir: MessageDirection): string =>
 /** `when` is a key of a reply only: the caller passes it, the first message has none. */
 function wsMessage(
   ctx: MarkdownPartsContext,
-  heading: string,
-  m: WsMessage,
-  when?: string,
+  { heading, message, when }: WsMessageBlock,
 ): MarkdownBlocks {
-  const name = codeSpan(m.name);
+  const name = codeSpan(message.name);
   const head =
-    name === '' ? direction(ctx, m.direction) : `${name} — ${direction(ctx, m.direction)}`;
+    name === ''
+      ? direction(ctx, message.direction)
+      : `${name} — ${direction(ctx, message.direction)}`;
 
   return [
     caption(heading),
     [head],
     ...text(ctx.labels.when, when),
-    ...table(ctx, m.fields),
-    ...exampleOnly(m.example),
+    ...table(ctx, message.fields),
+    ...exampleOnly(message.example),
   ];
 }
 
@@ -200,8 +202,10 @@ function websocket(ctx: MarkdownPartsContext, c: WebSocketContract): MarkdownBlo
 
   return [
     ...code(l.path, c.path),
-    ...wsMessage(ctx, l.message, c.message),
-    ...(c.replies ?? []).flatMap((r) => wsMessage(ctx, l.reply, r, r.when)),
+    ...wsMessage(ctx, { heading: l.message, message: c.message }),
+    ...(c.replies ?? []).flatMap((reply) =>
+      wsMessage(ctx, { heading: l.reply, message: reply, when: reply.when }),
+    ),
     ...codeItems(ctx, c.errors),
   ];
 }

@@ -1,4 +1,4 @@
-import type { QueueIndex } from '../../common/types/export/contracts-render';
+import type { QueueGrouping, QueueIndex } from '../../common/types/export/contracts-render';
 import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
 import type { QueueMessageGroup } from '../../common/types/model/contracts/queue';
 import type { SchemaFile } from '../../common/types/model/schema/schema';
@@ -27,8 +27,10 @@ export function indexQueues(schema: SchemaFile, doc: ContractsFile): QueueIndex 
 
     index.byQueue.set(queueId, groups);
 
+    const grouping: QueueGrouping = { queueId, rawOf };
+
     for (const group of groups) {
-      indexGroup(index, queueId, group, rawOf);
+      indexGroup(index, grouping, group);
     }
   }
 
@@ -37,9 +39,8 @@ export function indexQueues(schema: SchemaFile, doc: ContractsFile): QueueIndex 
 
 function indexGroup(
   index: QueueIndex,
-  queueId: string,
+  { queueId, rawOf }: QueueGrouping,
   group: QueueMessageGroup,
-  rawOf: ReadonlyMap<unknown, unknown>,
 ): void {
   const anchor = takeAnchor(index.used, anchorId(queueId, group.sample.contractId));
 

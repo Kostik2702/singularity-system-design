@@ -5,6 +5,8 @@
 //  2. custom properties copied from the computed style come in a run-dependent order.
 // This module rewrites only those two things; everything else in the document is left as is.
 
+import type { AttributeGroups, MarkupGroups } from '../../common/types/export/normalize-svg';
+
 const GENERATED_CLASS_PREFIX = 'pseudo-';
 
 // `\d+` is the library's global counter, the four characters before it are the random part.
@@ -171,27 +173,24 @@ export function normalizeSvg(svg: string): string {
 
   const renameIfGenerated = (name: string): string => (generated.has(name) ? rename(name) : name);
 
-  return svg.replace(
-    MARKUP,
-    (markup: string, open?: string, body?: string, close?: string): string => {
-      if (open !== undefined && body !== undefined && close !== undefined) {
-        const selectors = body.replace(PSEUDO_SELECTOR, (_match, name: string) =>
-          generated.has(name) ? `.${rename(name)}` : `.${name}`,
-        );
-
-        return `${open}${selectors.replace(RULE_BLOCK, (_block, declarations: string) => `{${sortCustomProperties(declarations)}}`)}${close}`;
-      }
-
-      return markup.replace(
-        ATTRIBUTE,
-        (attribute: string, space: string, name: string, value: string) => {
-          if (name === 'class') {
-            return `${space}class="${value.replace(/[^\s]+/g, renameIfGenerated)}"`;
-          }
-
-          return name === 'style' ? `${space}style="${sortCustomProperties(value)}"` : attribute;
-        },
+  return svg.replace(MARKUP, (markup: string, ...[open, body, close]: MarkupGroups): string => {
+    if (open !== undefined && body !== undefined && close !== undefined) {
+      const selectors = body.replace(PSEUDO_SELECTOR, (_match, name: string) =>
+        generated.has(name) ? `.${rename(name)}` : `.${name}`,
       );
-    },
-  );
+
+      return `${open}${selectors.replace(RULE_BLOCK, (_block, declarations: string) => `{${sortCustomProperties(declarations)}}`)}${close}`;
+    }
+
+    return markup.replace(
+      ATTRIBUTE,
+      (attribute: string, ...[space, name, value]: AttributeGroups) => {
+        if (name === 'class') {
+          return `${space}class="${value.replace(/[^\s]+/g, renameIfGenerated)}"`;
+        }
+
+        return name === 'style' ? `${space}style="${sortCustomProperties(value)}"` : attribute;
+      },
+    );
+  });
 }

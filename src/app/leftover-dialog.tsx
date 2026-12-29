@@ -9,14 +9,16 @@ export function LeftoverDialog({ leftover, onClose }: LeftoverDialogProps) {
   const { t } = useTranslation();
   const reason = leftover === null ? '' : errorReason(t, leftover.error);
 
+  function handleOpenChange(isOpen: boolean) {
+    if (!isOpen) {
+      onClose();
+    }
+  }
+
   return (
     <Dialog
       open={leftover !== null}
-      onOpenChange={(next) => {
-        if (!next) {
-          onClose();
-        }
-      }}
+      onOpenChange={handleOpenChange}
       title={t('closing.leftTitle')}
       description={<span data-testid="left-unsaved-dialog">{t('closing.leftDescription')}</span>}
       actions={

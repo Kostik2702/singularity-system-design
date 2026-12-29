@@ -2,27 +2,23 @@ import type {
   CloseGuardContext,
   CloseGuardOptions,
   CloseGuard,
-  CloseGuardState,
-  Departure,
-  UnsavedFailure,
-} from '../common/types/app/close-guard';
-import type { CloseRequest } from '../common/types/app/platform';
-import type { UnsavedWork } from '../common/types/features/app-context/app-context';
-import { CLOSE_QUESTION } from '../common/constants/app/close-question';
-import { CLOSE_ANSWER } from '../common/constants/app/close-answer';
+} from '../../common/types/app/close-guard';
+import type { CloseRequest } from '../../common/types/app/platform';
+import type { UnsavedWork } from '../../common/types/features/app-context/app-context';
+import { CLOSE_QUESTION } from '../../common/constants/app/close-question';
+import { CLOSE_ANSWER } from '../../common/constants/app/close-answer';
 import {
   CLOSED,
   ask,
   failureOf,
-  isHalfSaved,
-  openUsualQuestion,
   patiently,
+  questionState,
   setState,
   takeAnswer,
-  usualState,
-} from './close-question';
+} from '../close-question';
+import { askAboutUnsaved, freezeForClose } from './departure';
 
-export { CLOSE_WAIT_LIMIT_MS } from './close-question';
+export { CLOSE_WAIT_LIMIT_MS } from '../close-question';
 
 /** The decision logic of closing the window; no React, no Tauri. */
 export function createCloseGuard(options: CloseGuardOptions): CloseGuard {
@@ -128,20 +124,6 @@ function handleCloseFailed(context: CloseGuardContext): void {
   }
 }
 
-/**
- * The window will close: no edit may reach the document after this point, or the document and the
- * disk part (the screen stays mounted until the window is gone). Called on every way out that does not
- * `preventDefault()`, before `decide` returns.
- */
-function freezeForClose(context: CloseGuardContext, work: UnsavedWork | null): void {
-  if (work === null) {
-    return;
-  }
-
-  work.freeze();
-  context.frozenWork.add(work);
-}
-
 async function decide(context: CloseGuardContext, request: CloseRequest): Promise<void> {
   const asked = context.getWork();
 
@@ -186,11 +168,7 @@ async function decideHeld(
   const failed = work === asked ? operationErrorOf(work) : null;
 
   if (failed !== null && failed !== failedBefore) {
-    const answer = await ask(
-      context,
-      { error: failed, contracts: false },
-      CLOSE_QUESTION.operation,
-    );
+    const answer = await ask(context, questionState(CLOSE_QUESTION.operation, failed));
 
     if (answer === CLOSE_ANSWER.cancel) {
       request.preventDefault();
@@ -222,86 +200,4 @@ async function flushAfterQueued(context: CloseGuardContext): Promise<UnsavedWork
   await current?.flush();
 
   return current;
-}
-
-/** The usual question; asked again for as long as its answer leaves something unsaved. */
-async function askAboutUnsaved(
-  context: CloseGuardContext,
-  departure: Departure,
-  failure: UnsavedFailure,
-): Promise<void> {
-  const question = openUsualQuestion(context, departure.work, failure);
-  const answer = await question.answered;
-
-  // Read after the wait: a write that ends while the question is open changes what is half saved.
-  const { unwatch, halfSaved } = question;
-
-  unwatch?.();
-
-  if (answer === CLOSE_ANSWER.cancel) {
-    departure.request.preventDefault();
-
-    return;
-  }
-
-  const busy = usualState(null, halfSaved, true);
-
-  if (answer === CLOSE_ANSWER.discard) {
-    return discardChanges(context, departure, busy);
-  }
-
-  return saveAndClose(context, departure, busy);
-}
-
-async function discardChanges(
-  context: CloseGuardContext,
-  departure: Departure,
-  busy: CloseGuardState,
-): Promise<void> {
-  const { work } = departure;
-  // No new write from here on; the one under way is waited for, and the disk is looked at after it
-  const hold = work.holdWrites?.();
-
-  if (hold !== undefined) {
-    context.releases.add(hold.release);
-  }
-
-  if (hold?.done) {
-    setState(context, busy);
-
-    if (!(await patiently(context, hold.done, busy)).done) {
-      freezeForClose(context, work);
-
-      return;
-    }
-  }
-
-  if (!isHalfSaved(work)) {
-    freezeForClose(context, work);
-
-    return;
-  }
-
-  // half of a linked step is on disk now: asked again, without "Don't save"
-  hold?.release();
-
-  return askAboutUnsaved(context, departure, failureOf(work));
-}
-
-async function saveAndClose(
-  context: CloseGuardContext,
-  departure: Departure,
-  busy: CloseGuardState,
-): Promise<void> {
-  const { work } = departure;
-
-  setState(context, busy);
-
-  if (!(await patiently(context, work.save(), busy)).done || !work.hasUnsavedChanges()) {
-    freezeForClose(context, work);
-
-    return;
-  }
-
-  return askAboutUnsaved(context, departure, failureOf(work));
 }

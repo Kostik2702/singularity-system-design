@@ -32,19 +32,29 @@ export function setState(context: CloseGuardContext, next: CloseGuardState): voi
   }
 }
 
-/** The usual question about unsaved changes, or (with `busy`) the wait for its answer to be done. */
-export function usualState(
-  failure: UnsavedFailure,
-  halfSaved: boolean,
-  busy = false,
-): CloseGuardState {
-  return {
-    open: true,
-    busy,
-    error: failure?.error ?? null,
-    ...(halfSaved ? { linkedHalfSaved: true as const } : {}),
-    ...(failure?.contracts ? { contractsRefused: true as const } : {}),
-  };
+/** The usual question about unsaved changes. */
+export function usualState(failure: UnsavedFailure, hasHalfSaved: boolean): CloseGuardState {
+  const state: CloseGuardState = { open: true, busy: false, error: failure?.error ?? null };
+
+  if (hasHalfSaved) {
+    state.linkedHalfSaved = true;
+  }
+
+  if (failure?.contracts) {
+    state.contractsRefused = true;
+  }
+
+  return state;
+}
+
+/** The usual question while its answer is being carried out. */
+export function busyState(hasHalfSaved: boolean): CloseGuardState {
+  return { ...usualState(null, hasHalfSaved), busy: true };
+}
+
+/** A question other than the usual one. */
+export function questionState(kind: CloseQuestion, error: Error | null): CloseGuardState {
+  return { open: true, busy: false, error, kind };
 }
 
 /** The failed write as the question tells it; work without `failure` speaks of the schema. */
@@ -58,18 +68,8 @@ export function isHalfSaved(work: UnsavedWork): boolean {
   return work.linkedHalfSaved?.() === true;
 }
 
-export function ask(
-  context: CloseGuardContext,
-  failure: UnsavedFailure,
-  kind?: CloseQuestion,
-  linkedHalfSaved = false,
-): Promise<CloseAnswer> {
-  setState(
-    context,
-    kind === undefined
-      ? usualState(failure, linkedHalfSaved)
-      : { open: true, busy: false, error: failure?.error ?? null, kind },
-  );
+export function ask(context: CloseGuardContext, state: CloseGuardState): Promise<CloseAnswer> {
+  setState(context, state);
 
   return new Promise((resolve) => {
     context.waiting = resolve;
@@ -84,7 +84,7 @@ export function openUsualQuestion(
 ): UsualQuestion {
   // Read at each question: a failed save may leave half of a linked step, or the retry may finish it
   const halfSaved = isHalfSaved(work);
-  const answered = ask(context, failure, undefined, halfSaved);
+  const answered = ask(context, usualState(failure, halfSaved));
   const question: UsualQuestion = { answered, unwatch: undefined, halfSaved };
 
   // A save may run under the question (Ctrl+S, the timer): its end changes what the question says (FR-8)
@@ -149,7 +149,8 @@ export async function patiently<T>(
     }
 
     // The wait may end while the question is open: then the question is moot.
-    const answer = await Promise.race([ask(context, null, CLOSE_QUESTION.slow), outcome]);
+    const question = ask(context, questionState(CLOSE_QUESTION.slow, null));
+    const answer = await Promise.race([question, outcome]);
 
     context.waiting = null;
     setState(context, idle);

@@ -98,11 +98,15 @@ async function startExport(click: ExportClick): Promise<void> {
   setError(null);
 
   try {
-    if (doubtful && (await holdsForeignProject())) {
-      focusChoose.current = true;
-      setForeign(true);
+    if (doubtful) {
+      const isForeign = await holdsForeignProject();
 
-      return;
+      if (isForeign) {
+        focusChoose.current = true;
+        setForeign(true);
+
+        return;
+      }
     }
 
     setFiles(

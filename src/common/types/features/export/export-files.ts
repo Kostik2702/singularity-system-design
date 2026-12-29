@@ -79,3 +79,24 @@ export interface ExportPictureFile {
   name: string;
   write(path: string): Promise<void>;
 }
+
+/** The project an export reads and the storage it lies in. */
+export type ExportProject = Pick<ExportRequest, 'storage' | 'project'>;
+
+/** The contracts file being read, as its failure is told: the schema it belongs to and where it lies. */
+export interface ContractsReadTarget extends ExportProject {
+  entry: ProjectSchemaEntry;
+  schemaName: string;
+}
+
+export interface ExportErrorDetails {
+  cause?: unknown;
+  contracts?: ExportContractsFailure;
+}
+
+/** The file names a new one must miss, by `pathKey`: `given` are taken, `asked` are wanted by others. */
+export interface TakenNames {
+  given: ReadonlySet<string>;
+  /** Only for a suffixed name; without it `given`. */
+  asked?: ReadonlySet<string>;
+}
