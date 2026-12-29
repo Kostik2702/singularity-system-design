@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { initI18n } from '../../../i18n';
@@ -63,6 +63,15 @@ function show() {
 
 const field = () => document.querySelector<HTMLInputElement>('input')!;
 
+function selectInNextTick(input: HTMLInputElement) {
+  return new Promise<void>((resolve) => {
+    setTimeout(() => {
+      input.select();
+      resolve();
+    }, 0);
+  });
+}
+
 type World = ReturnType<typeof show>;
 const newField = (world: World) => world.user.click(screen.getByTestId('create-schema'));
 const renameField = (world: World) =>
@@ -87,11 +96,13 @@ describe('a window that comes up over a name field (SSD-905, G-39)', () => {
 
     act(() => world.window(false));
     // Radix may select the whole text of the element it gives the focus back to
-    setTimeout(() => field().select(), 0);
-    await settle();
+    await act(() => selectInNextTick(field()));
 
-    expect(document.activeElement).toBe(field());
-    expect([field().value, field().selectionStart, field().selectionEnd]).toEqual(['New', 1, 1]);
+    // the caret comes back a few ticks later: wait for it, not for a span of time
+    await waitFor(() => {
+      expect(document.activeElement).toBe(field());
+      expect([field().value, field().selectionStart, field().selectionEnd]).toEqual(['New', 1, 1]);
+    });
     await world.user.keyboard('{Enter}');
     expect(world.onCreate.mock.calls.length + world.onRename.mock.calls.length).toBe(1);
   });
