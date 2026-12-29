@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { CONTRACTS_FORMAT_VERSION } from '../file';
 import { AsyncContractSchema } from './async';
 import { DataContractSchema } from './data';
@@ -17,8 +17,8 @@ const ContractUnionSchema = z.discriminatedUnion('form', [
 ]);
 
 /** Документный вариант файла контрактов для JSON Schema: оболочка заменена полным объединением форм. */
-export const ContractDocSchema: z.ZodType = z.looseObject({
+export const ContractDocSchema: z.ZodMiniType = z.looseObject({
   formatVersion: z.literal(CONTRACTS_FORMAT_VERSION),
-  schemaId: z.string().min(1),
+  schemaId: z.string().check(z.minLength(1)),
   edges: z.record(z.string(), z.array(ContractUnionSchema)),
 });

@@ -1,7 +1,7 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import type { DataContract } from '../../../common/types/model/contracts/contract';
 import type { ContractFormDef } from '../../../common/types/model/contracts/contract-form';
-import { CodeItemSchema, commonShape, FieldSchema } from './parts';
+import { CodeItemSchema, commonShape, OptionalText, OptionalFields } from './parts';
 import {
   blocksWarnings,
   errorCodes,
@@ -17,13 +17,13 @@ export const DataContractSchema = z.looseObject({
   ...commonShape('data'),
   operation: z.string(),
   object: z.string(),
-  condition: z.array(FieldSchema).optional(),
-  conditionText: z.string().optional(),
-  data: z.array(FieldSchema).optional(),
-  result: z.array(FieldSchema).optional(),
-  example: z.string().optional(),
-  errors: z.array(CodeItemSchema).optional(),
-  consistency: z.string().optional(),
+  condition: OptionalFields,
+  conditionText: OptionalText,
+  data: OptionalFields,
+  result: OptionalFields,
+  example: OptionalText,
+  errors: z.optional(z.array(CodeItemSchema)),
+  consistency: OptionalText,
 });
 
 /** `write orders`: the kind of operation and the object. */

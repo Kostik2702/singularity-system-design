@@ -1,18 +1,24 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import type { AsyncContract } from '../../../common/types/model/contracts/contract';
 import type { ContractFormDef } from '../../../common/types/model/contracts/contract-form';
-import { CodeItemSchema, commonShape, DirectionSchema, FieldSchema } from './parts';
+import {
+  CodeItemSchema,
+  commonShape,
+  DirectionSchema,
+  OptionalText,
+  OptionalFields,
+} from './parts';
 import { blocksWarnings, missingOf, nonBlank } from './shared';
 
 export const AsyncContractSchema = z.looseObject({
   ...commonShape('async'),
   name: z.string(),
-  channel: z.string().optional(),
+  channel: OptionalText,
   direction: DirectionSchema,
-  headers: z.array(FieldSchema).optional(),
-  payload: z.array(FieldSchema).optional(),
-  example: z.string().optional(),
-  errors: z.array(CodeItemSchema).optional(),
+  headers: OptionalFields,
+  payload: OptionalFields,
+  example: OptionalText,
+  errors: z.optional(z.array(CodeItemSchema)),
 });
 
 /** `Name @ channel`, or the name alone when there is no channel. */

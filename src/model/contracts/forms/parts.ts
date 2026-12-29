@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 // Side effect first: format.ts sets `z.config({ jitless: true })`, which must run before the first schema is built
 // (the window's CSP forbids eval), also when the heavy entry point is the first thing that loads.
 import '../../schema/format';
@@ -8,64 +8,68 @@ import { CONTRACT_COMMON_KEYS } from '../keys';
 // Enumerations of the forms (HTTP method, gRPC call and status, data operation) and field types are plain
 // strings: a value from a newer version must not turn the whole contract into an "unknown form" (3.1).
 
-const Id = z.string().min(1);
+const Id = z.string().check(z.minLength(1));
+
+export const OptionalText = z.optional(z.string());
 
 export const FieldSchema = z.looseObject({
   id: Id,
   name: z.string(),
   type: z.string(),
-  required: z.boolean().optional(),
-  description: z.string().optional(),
+  required: z.optional(z.boolean()),
+  description: OptionalText,
 });
+
+export const OptionalFields = z.optional(z.array(FieldSchema));
 
 export const CodeItemSchema = z.looseObject({
   id: Id,
-  code: z.string().optional(),
-  description: z.string().optional(),
+  code: OptionalText,
+  description: OptionalText,
 });
 
 export const DirectionSchema = z.enum(['forward', 'backward']);
 
 export const ResponsibilitySchema = z.looseObject({
-  from: z.string().optional(),
-  to: z.string().optional(),
+  from: OptionalText,
+  to: OptionalText,
 });
 
 export const HttpResponseSchema = z.looseObject({
   id: Id,
-  status: z.number().optional(),
-  description: z.string().optional(),
-  headers: z.array(FieldSchema).optional(),
-  body: z.array(FieldSchema).optional(),
-  example: z.string().optional(),
+  status: z.optional(z.number()),
+  description: OptionalText,
+  headers: OptionalFields,
+  body: OptionalFields,
+  example: OptionalText,
 });
 
 export const GrpcPartSchema = z.looseObject({
-  message: z.string().optional(),
-  fields: z.array(FieldSchema).optional(),
-  example: z.string().optional(),
+  message: OptionalText,
+  fields: OptionalFields,
+  example: OptionalText,
 });
 
 export const GrpcErrorSchema = z.looseObject({
   id: Id,
   status: z.string(),
-  description: z.string().optional(),
+  description: OptionalText,
 });
 
 export const WsMessageSchema = z.looseObject({
   name: z.string(),
   direction: DirectionSchema,
-  fields: z.array(FieldSchema).optional(),
-  example: z.string().optional(),
+  fields: OptionalFields,
+  example: OptionalText,
 });
 
 export const WsReplySchema = z.looseObject({
   id: Id,
   name: z.string(),
   direction: DirectionSchema,
-  when: z.string().optional(),
-  fields: z.array(FieldSchema).optional(),
-  example: z.string().optional(),
+  when: OptionalText,
+  fields: OptionalFields,
+  example: OptionalText,
 });
 
 /** Common keys of a contract, in write order (CONTRACT_COMMON_KEYS); the form's own keys follow them. */
@@ -73,8 +77,8 @@ export function commonShape<F extends string>(form: F) {
   return {
     id: Id,
     form: z.literal(form),
-    title: z.string().optional(),
-    description: z.string().optional(),
-    responsibility: ResponsibilitySchema.optional(),
-  } satisfies Record<(typeof CONTRACT_COMMON_KEYS)[number], z.ZodType>;
+    title: OptionalText,
+    description: OptionalText,
+    responsibility: z.optional(ResponsibilitySchema),
+  } satisfies Record<(typeof CONTRACT_COMMON_KEYS)[number], z.ZodMiniType>;
 }

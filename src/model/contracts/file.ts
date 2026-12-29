@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
 import type { ParseResult } from '../../common/types/model/schema/parse-result';
 import type { SchemaEdge } from '../../common/types/model/schema/schema';
@@ -11,9 +11,9 @@ export const CONTRACTS_FORMAT_VERSION = 1;
 /** Write order of the known keys; unknown top-level keys survive and are written after them. */
 export const CONTRACTS_FILE_KEYS = ['formatVersion', 'schemaId', 'edges'] as const;
 
-export const ContractsFileSchema: z.ZodType<ContractsFile> = z.looseObject({
+export const ContractsFileSchema: z.ZodMiniType<ContractsFile> = z.looseObject({
   formatVersion: z.literal(CONTRACTS_FORMAT_VERSION),
-  schemaId: z.string().min(1),
+  schemaId: z.string().check(z.minLength(1)),
   edges: z.record(z.string(), ContractEnvelopeSchema),
 });
 

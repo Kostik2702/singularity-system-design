@@ -1,7 +1,7 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import type { GenericContract } from '../../../common/types/model/contracts/contract';
 import type { ContractFormDef } from '../../../common/types/model/contracts/contract-form';
-import { CodeItemSchema, commonShape, FieldSchema } from './parts';
+import { CodeItemSchema, commonShape, OptionalText, OptionalFields } from './parts';
 import {
   blocksWarnings,
   errorCodes,
@@ -16,11 +16,11 @@ import {
 export const GenericContractSchema = z.looseObject({
   ...commonShape('generic'),
   operation: z.string(),
-  input: z.array(FieldSchema).optional(),
-  inputExample: z.string().optional(),
-  output: z.array(FieldSchema).optional(),
-  outputExample: z.string().optional(),
-  errors: z.array(CodeItemSchema).optional(),
+  input: OptionalFields,
+  inputExample: OptionalText,
+  output: OptionalFields,
+  outputExample: OptionalText,
+  errors: z.optional(z.array(CodeItemSchema)),
 });
 
 export const genericForm: ContractFormDef<GenericContract> = {

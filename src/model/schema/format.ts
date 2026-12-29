@@ -1,8 +1,11 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
+import en from 'zod/v4/locales/en.js';
 
 // The window's CSP forbids eval; zod's JIT object parser probes `new Function` on first use, and a strict CSP
-// reports that caught probe as a violation. Must run before the first schema below is built.
-z.config({ jitless: true });
+// reports that caught probe as a violation. Objects of `zod/mini` do not use that parser; `jitless` stays as a
+// guard and must run before the first schema below is built.
+// The mini build has no texts of its own ("Invalid input" for everything), so the English ones are set here too.
+z.config({ jitless: true, ...en() });
 
 /** Format version of schema files. Moves independently of the project file version. */
 export const SCHEMA_FORMAT_VERSION = 1;
@@ -11,7 +14,8 @@ export const PROJECT_FORMAT_VERSION = 1;
 
 // Every object is "loose": unknown keys survive parsing at every level (forward compatibility).
 
-const Id = z.string().min(1);
+const Id = z.string().check(z.minLength(1));
+const OptionalText = z.optional(z.string());
 
 export const PositionSchema = z.looseObject({ x: z.number(), y: z.number() });
 
@@ -22,19 +26,19 @@ export const LayoutSchema = z.looseObject({
   edges: z.record(z.string(), EdgeLayoutSchema),
 });
 
-const Props = z.record(z.string(), z.unknown());
+const OptionalProps = z.optional(z.record(z.string(), z.unknown()));
 
 export const NodeSchema = z.looseObject({
   id: Id,
   type: z.string(),
   name: z.string(),
-  description: z.string().optional(),
-  props: Props.optional(),
+  description: OptionalText,
+  props: OptionalProps,
 });
 
 export const EdgeEndSchema = z.looseObject({
   node: Id,
-  port: z.string().optional(),
+  port: OptionalText,
 });
 
 export const EdgeSchema = z.looseObject({
@@ -42,14 +46,16 @@ export const EdgeSchema = z.looseObject({
   type: z.string(),
   from: EdgeEndSchema,
   to: EdgeEndSchema,
-  name: z.string().optional(),
-  description: z.string().optional(),
-  props: Props.optional(),
+  name: OptionalText,
+  description: OptionalText,
+  props: OptionalProps,
   // Index of the edge's contracts (the contracts file keeps the truth). An invalid value reads as absent.
-  contractCount: z.int().min(1).optional().catch(undefined).meta({
-    description:
-      'Number of contracts of the edge, an integer >= 1; written only when there are any. An index of the contracts file. Any other value is read as absent.',
-  }),
+  contractCount: z.catch(z.optional(z.int().check(z.minimum(1))), undefined).check(
+    z.meta({
+      description:
+        'Number of contracts of the edge, an integer >= 1; written only when there are any. An index of the contracts file. Any other value is read as absent.',
+    }),
+  ),
 });
 
 export const SchemaFileSchema = z.looseObject({
@@ -64,10 +70,10 @@ export const SchemaFileSchema = z.looseObject({
 
 export const ProjectSchemaEntrySchema = z.looseObject({
   id: Id,
-  file: z.string().min(1),
+  file: z.string().check(z.minLength(1)),
   name: z.string(),
   /** ISO timestamp of the last save or rename of this schema; absent in projects written before it existed. */
-  updatedAt: z.string().optional(),
+  updatedAt: OptionalText,
 });
 
 export const ProjectFileSchema = z.looseObject({

@@ -1,6 +1,6 @@
 import { produce } from 'immer';
 import { describe, expect, it } from 'vitest';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import type { ContractFormKey } from '../../common/types/model/contracts/contract';
 import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
 import type { ContractPartKind } from '../../common/types/model/contracts/required';
@@ -26,7 +26,7 @@ import {
   requirementOf,
 } from './required';
 
-const SCHEMAS: Record<ContractFormKey, z.ZodType> = {
+const SCHEMAS: Record<ContractFormKey, z.ZodMiniType> = {
   http: HttpContractSchema,
   websocket: WebSocketContractSchema,
   grpc: GrpcContractSchema,
@@ -38,23 +38,26 @@ const SCHEMAS: Record<ContractFormKey, z.ZodType> = {
 type Step = string | { id: string };
 interface Obj {
   path: Step[];
-  shape: Record<string, z.ZodType>;
+  shape: Record<string, z.ZodMiniType>;
 }
 
+// the mini schemas have no `isOptional` method
+const isOptional = (schema: z.ZodMiniType): boolean => schema.safeParse(undefined).success;
+
 /** Every object of a form schema with the path to it (an item of a list is a `{ id }` step). */
-function objectsOf(schema: z.ZodType, path: Step[] = [], out: Obj[] = []): Obj[] {
+function objectsOf(schema: z.ZodMiniType, path: Step[] = [], out: Obj[] = []): Obj[] {
   let s = schema;
 
-  while (s instanceof z.ZodOptional) {
-    s = s.unwrap() as z.ZodType;
+  while (s instanceof z.ZodMiniOptional) {
+    s = s.def.innerType as z.ZodMiniType;
   }
 
-  if (s instanceof z.ZodArray) {
-    return objectsOf(s.element as z.ZodType, [...path, { id: 'x' }], out);
+  if (s instanceof z.ZodMiniArray) {
+    return objectsOf(s.def.element as z.ZodMiniType, [...path, { id: 'x' }], out);
   }
 
-  if (s instanceof z.ZodObject) {
-    const shape = s.shape as Record<string, z.ZodType>;
+  if (s instanceof z.ZodMiniObject) {
+    const shape = s.shape as Record<string, z.ZodMiniType>;
 
     out.push({ path, shape });
 
@@ -75,7 +78,7 @@ describe('the required keys equal the Zod schemas of the forms', () => {
   it.each(CONTRACT_FORM_KEYS)('%s: the required keys of the contract', (form) => {
     const root = objectsOf(SCHEMAS[form]).find((o) => o.path.length === 0)!;
     const required = Object.entries(root.shape)
-      .filter(([key, value]) => key !== 'id' && key !== 'form' && !value.isOptional())
+      .filter(([key, value]) => key !== 'id' && key !== 'form' && !isOptional(value))
       .map(([key]) => key);
 
     expect([...REQUIRED_CONTRACT_KEYS[form]].sort()).toEqual(required.sort());
@@ -93,7 +96,7 @@ describe('the required keys equal the Zod schemas of the forms', () => {
             continue;
           }
 
-          const expected = !value.isOptional();
+          const expected = !isOptional(value);
 
           if (expected) {
             required += 1;
@@ -131,7 +134,7 @@ describe('the required keys equal the Zod schemas of the forms', () => {
     const note = (kind: ContractPartKind, keys: string[]) => reached.set(kind, keys.sort());
     const required = (o: Obj) =>
       Object.entries(o.shape)
-        .filter(([key, value]) => key !== 'id' && !value.isOptional())
+        .filter(([key, value]) => key !== 'id' && !isOptional(value))
         .map(([key]) => key);
     const at = (form: ContractFormKey, ...path: Step[]) =>
       objectsOf(SCHEMAS[form]).find((o) => JSON.stringify(o.path) === JSON.stringify(path))!;
@@ -323,42 +326,42 @@ describe('clearing a required key through setContractValue keeps the contract re
 });
 
 /** A full instance of a schema: every key, every list with one item, `x` as the id of every object. */
-function sampleOf(schema: z.ZodType): unknown {
+function sampleOf(schema: z.ZodMiniType): unknown {
   let s = schema;
 
-  while (s instanceof z.ZodOptional) {
-    s = s.unwrap() as z.ZodType;
+  while (s instanceof z.ZodMiniOptional) {
+    s = s.def.innerType as z.ZodMiniType;
   }
 
-  if (s instanceof z.ZodObject) {
-    const shape = s.shape as Record<string, z.ZodType>;
+  if (s instanceof z.ZodMiniObject) {
+    const shape = s.shape as Record<string, z.ZodMiniType>;
 
     return Object.fromEntries(
       Object.entries(shape).map(([key, value]) => [key, key === 'id' ? 'x' : sampleOf(value)]),
     );
   }
 
-  if (s instanceof z.ZodArray) {
-    return [sampleOf(s.element as z.ZodType)];
+  if (s instanceof z.ZodMiniArray) {
+    return [sampleOf(s.def.element as z.ZodMiniType)];
   }
 
-  if (s instanceof z.ZodLiteral) {
-    return [...s.values][0];
+  if (s instanceof z.ZodMiniLiteral) {
+    return s.def.values[0];
   }
 
-  if (s instanceof z.ZodEnum) {
+  if (s instanceof z.ZodMiniEnum) {
     return s.options[0];
   }
 
-  if (s instanceof z.ZodString) {
+  if (s instanceof z.ZodMiniString) {
     return 'v';
   }
 
-  if (s instanceof z.ZodNumber) {
+  if (s instanceof z.ZodMiniNumber) {
     return 1;
   }
 
-  if (s instanceof z.ZodBoolean) {
+  if (s instanceof z.ZodMiniBoolean) {
     return true;
   }
 
@@ -402,7 +405,7 @@ describe('an accepted clearing keeps the contract readable, for every key of eve
             );
 
           // refused exactly when the key is required and its Zod type takes no empty text
-          if (!schema.isOptional() && !schema.safeParse('').success) {
+          if (!isOptional(schema) && !schema.safeParse('').success) {
             try {
               call();
               expect.unreachable(where);

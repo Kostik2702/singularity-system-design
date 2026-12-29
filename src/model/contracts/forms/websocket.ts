@@ -1,19 +1,19 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import type {
   MessageDirection,
   WebSocketContract,
 } from '../../../common/types/model/contracts/contract';
 import type { ContractFormDef } from '../../../common/types/model/contracts/contract-form';
 import { partAddresses, partStep } from '../part-step';
-import { CodeItemSchema, commonShape, WsMessageSchema, WsReplySchema } from './parts';
+import { CodeItemSchema, commonShape, WsMessageSchema, WsReplySchema, OptionalText } from './parts';
 import { blocksWarnings, errorCodes, mergeArrows, missingOf, nonBlank, tag } from './shared';
 
 export const WebSocketContractSchema = z.looseObject({
   ...commonShape('websocket'),
-  path: z.string().optional(),
+  path: OptionalText,
   message: WsMessageSchema,
-  replies: z.array(WsReplySchema).optional(),
-  errors: z.array(CodeItemSchema).optional(),
+  replies: z.optional(z.array(WsReplySchema)),
+  errors: z.optional(z.array(CodeItemSchema)),
 });
 
 const opposite = (dir: MessageDirection): MessageDirection =>

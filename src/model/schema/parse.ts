@@ -1,4 +1,4 @@
-import type { z } from 'zod';
+import type * as z from 'zod/mini';
 import type {
   ModelIssue,
   ModelErrorCode,
@@ -93,7 +93,7 @@ export function formatPath(path: readonly PropertyKey[]): string {
   return out;
 }
 
-export function structuralErrors(error: z.ZodError): ModelIssue<ModelErrorCode>[] {
+export function structuralErrors(error: z.core.$ZodError): ModelIssue<ModelErrorCode>[] {
   return error.issues.map((i) => ({
     code: 'invalid_shape',
     path: formatPath(i.path),

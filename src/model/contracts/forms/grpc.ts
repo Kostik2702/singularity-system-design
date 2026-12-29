@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import type { GrpcContract } from '../../../common/types/model/contracts/contract';
 import type {
   ContractFormDef,
@@ -6,7 +6,7 @@ import type {
 } from '../../../common/types/model/contracts/contract-form';
 import { GRPC_STATUSES } from '../keys';
 import { partAddresses, partStep } from '../part-step';
-import { commonShape, FieldSchema, GrpcErrorSchema, GrpcPartSchema } from './parts';
+import { commonShape, GrpcErrorSchema, GrpcPartSchema, OptionalFields } from './parts';
 import { blocksWarnings, mergeArrows, missingOf, nonBlank, tag } from './shared';
 
 export const GrpcContractSchema = z.looseObject({
@@ -14,10 +14,10 @@ export const GrpcContractSchema = z.looseObject({
   service: z.string(),
   method: z.string(),
   call: z.string(),
-  metadata: z.array(FieldSchema).optional(),
-  request: GrpcPartSchema.optional(),
-  response: GrpcPartSchema.optional(),
-  errors: z.array(GrpcErrorSchema).optional(),
+  metadata: OptionalFields,
+  request: z.optional(GrpcPartSchema),
+  response: z.optional(GrpcPartSchema),
+  errors: z.optional(z.array(GrpcErrorSchema)),
 });
 
 /** `Service.Method`; a call kind other than unary follows it (FR-12), unless there is nothing to name yet. */

@@ -1,4 +1,4 @@
-import type { z } from 'zod';
+import type * as z from 'zod/mini';
 import type { SchemaEdge } from '../schema/schema';
 import type { EdgeEndKey, MessageDirection, Contract, ContractFormKey } from './contract';
 import type { ContractPath } from './contract-path';
@@ -50,7 +50,7 @@ export interface ContractFlowArrow {
 
 export interface ContractFormDef<C extends Contract> {
   key: C['form'];
-  schema: z.ZodType<C>;
+  schema: z.ZodMiniType<C>;
   create(ctx: ContractCreateContext): C; // умолчания FR-28
   signature(c: C): string; // FR-12, глоссарий «Подпись»
   outcomes(c: C): ContractOutcomes;

@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import type {
   HttpContract,
   HttpResponse,
@@ -11,20 +11,20 @@ import type {
   ContractFlowTone,
 } from '../../../common/types/model/contracts/contract-form';
 import { partAddresses, partStep } from '../part-step';
-import { commonShape, FieldSchema, HttpResponseSchema } from './parts';
+import { commonShape, HttpResponseSchema, OptionalText, OptionalFields } from './parts';
 import { blocksWarnings, isBlank, mergeArrows, missingOf, nonBlank, tag } from './shared';
 
 export const HttpContractSchema = z.looseObject({
   ...commonShape('http'),
   method: z.string(),
   path: z.string(),
-  pathParams: z.array(FieldSchema).optional(),
-  query: z.array(FieldSchema).optional(),
-  headers: z.array(FieldSchema).optional(),
-  contentType: z.string().optional(),
-  body: z.array(FieldSchema).optional(),
-  example: z.string().optional(),
-  responses: z.array(HttpResponseSchema).optional(),
+  pathParams: OptionalFields,
+  query: OptionalFields,
+  headers: OptionalFields,
+  contentType: OptionalText,
+  body: OptionalFields,
+  example: OptionalText,
+  responses: z.optional(z.array(HttpResponseSchema)),
 });
 
 /**
