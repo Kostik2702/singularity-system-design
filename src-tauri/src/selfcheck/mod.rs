@@ -343,7 +343,7 @@ mod tests {
   fn main_script_bytes_are_pinned() {
     assert_eq!(
       sha256_hex(SCRIPT.as_bytes()),
-      "b94a528f5e8cf51780690b417fc45d2181a94e2a7ea1013c490e19b1018115ca"
+      "54e1b2b7ded304d6329a5d6ec0052a1c2fa858572501710e7a20e34d199f43b0"
     );
   }
 
