@@ -18,6 +18,12 @@ export function screenOf(el: Element): () => boolean {
   return () => root.isConnected && root.hasChildNodes();
 }
 
+export function isFocusFree(): boolean {
+  const active = document.activeElement;
+
+  return active === null || active === document.body;
+}
+
 /** Фокус на первую из строк `ids`, что есть на экране, или на «+», если таких нет. Ищется в документе. */
 export function focusRow(ids: readonly string[]) {
   const rows = [...document.querySelectorAll<HTMLElement>('[data-testid="schema-item"]')];

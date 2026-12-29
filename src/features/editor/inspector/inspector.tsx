@@ -1,12 +1,11 @@
+import { INSPECTOR_MODE } from '../../../common/constants/features/inspector-mode';
 import type { InspectorProps } from '../../../common/types/features/editor/inspector';
 import { useTranslation } from '../../../i18n';
-import { Button } from '../../../ui/components/button';
-import { ContractsEntry } from './contracts-entry';
 import { EdgePanel } from './edge-panel';
+import { InspectorAside } from './inspector-aside';
+import { MultipleSelection } from './multiple-selection';
 import { NodePanel } from './node-panel';
 import { PanelIdContext } from './panel-parts';
-
-const panelClass = 'flex min-w-75 flex-1 flex-col gap-3.5 border-l border-border bg-panel p-3';
 
 export function Inspector({
   schema,
@@ -23,22 +22,14 @@ export function Inspector({
   onOpenContracts,
 }: InspectorProps) {
   const { t } = useTranslation();
-  const nodeCount = selection.nodes.length;
-  const edgeCount = selection.edges.length;
-  const count = nodeCount + edgeCount;
-  const nodes = t('count.nodes', { count: nodeCount });
-  const edges = t('count.edges', { count: edgeCount });
-  const node = count === 1 ? schema.nodes.find((n) => n.id === selection.nodes[0]) : undefined;
-  const edge = count === 1 ? schema.edges.find((e) => e.id === selection.edges[0]) : undefined;
+  const count = selection.nodes.length + selection.edges.length;
+  const isSingle = count === 1;
+  const node = isSingle ? schema.nodes.find((found) => found.id === selection.nodes[0]) : undefined;
+  const edge = isSingle ? schema.edges.find((found) => found.id === selection.edges[0]) : undefined;
 
   if (node) {
     return (
-      <aside
-        aria-label={t('editor.inspector.label')}
-        className={panelClass}
-        data-testid="inspector"
-        data-mode="node"
-      >
+      <InspectorAside mode={INSPECTOR_MODE.node}>
         {/* key: черновик поля не переходит на другой узел */}
         <PanelIdContext value={node.id}>
           <NodePanel
@@ -50,18 +41,13 @@ export function Inspector({
             onSelect={onSelect}
           />
         </PanelIdContext>
-      </aside>
+      </InspectorAside>
     );
   }
 
   if (edge) {
     return (
-      <aside
-        aria-label={t('editor.inspector.label')}
-        className={panelClass}
-        data-testid="inspector"
-        data-mode="edge"
-      >
+      <InspectorAside mode={INSPECTOR_MODE.edge}>
         <PanelIdContext value={edge.id}>
           <EdgePanel
             key={edge.id}
@@ -78,56 +64,28 @@ export function Inspector({
             onOpenContracts={onOpenContracts}
           />
         </PanelIdContext>
-      </aside>
+      </InspectorAside>
     );
   }
 
   if (count > 1) {
     return (
-      <aside
-        aria-label={t('editor.inspector.label')}
-        className={panelClass}
-        data-testid="inspector"
-        data-mode="multiple"
-      >
-        <p data-testid="inspector-count" className="text-title text-text">
-          {t(
-            nodeCount > 0 && edgeCount > 0
-              ? 'editor.inspector.selectedBreakdown'
-              : 'editor.inspector.selectedOnly',
-            {
-              nodes: nodes,
-              edges: edges,
-              items: nodeCount > 0 ? nodes : edges,
-            },
-          )}
-        </p>
-        {entry !== undefined && onOpenContracts !== undefined ? (
-          <ContractsEntry entry={entry} blocked={contractsBlocked} onOpen={onOpenContracts} />
-        ) : null}
-        <div className="flex-1" />
-        <div className="flex justify-end border-t border-border pt-3">
-          <Button
-            variant="danger"
-            data-testid="inspector-delete"
-            onClick={() => onDelete(selection)}
-          >
-            {t('editor.inspector.deleteSelected')}
-          </Button>
-        </div>
-      </aside>
+      <InspectorAside mode={INSPECTOR_MODE.multiple}>
+        <MultipleSelection
+          selection={selection}
+          entry={entry}
+          contractsBlocked={contractsBlocked}
+          onOpenContracts={onOpenContracts}
+          onDelete={onDelete}
+        />
+      </InspectorAside>
     );
   }
 
   return (
-    <aside
-      aria-label={t('editor.inspector.label')}
-      className={panelClass}
-      data-testid="inspector"
-      data-mode="empty"
-    >
+    <InspectorAside mode={INSPECTOR_MODE.empty}>
       <h2 className="text-title text-text">{t('editor.inspector.nothingSelected')}</h2>
       <p className="text-caption text-faint">{t('editor.inspector.selectHint')}</p>
-    </aside>
+    </InspectorAside>
   );
 }

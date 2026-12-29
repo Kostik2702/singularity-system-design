@@ -12,14 +12,24 @@ export function DeleteSchemaDialog({
 }: DeleteSchemaDialogProps) {
   const { t } = useTranslation();
 
+  function handleOpenChange(isOpen: boolean) {
+    if (!isOpen) {
+      onClose();
+    }
+  }
+
+  function handleConfirm() {
+    if (schema) {
+      onConfirm(schema);
+    }
+
+    onClose();
+  }
+
   return (
     <Dialog
       open={schema !== null}
-      onOpenChange={(open) => {
-        if (!open) {
-          onClose();
-        }
-      }}
+      onOpenChange={handleOpenChange}
       title={t('editor.left.deleteDiagram')}
       description={t('editor.left.deleteDiagramConfirm', {
         name: schema?.name ?? '',
@@ -31,16 +41,7 @@ export function DeleteSchemaDialog({
           <DialogClose asChild>
             <Button>{t('common.cancel')}</Button>
           </DialogClose>
-          <Button
-            variant="danger"
-            onClick={() => {
-              if (schema) {
-                onConfirm(schema);
-              }
-
-              onClose();
-            }}
-          >
+          <Button variant="danger" onClick={handleConfirm}>
             {t('common.delete')}
           </Button>
         </>

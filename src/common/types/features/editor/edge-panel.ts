@@ -13,3 +13,11 @@ export interface EdgePanelProps extends Pick<
   reversePending?: boolean;
   blocked?: ContractsEntryBlocked;
 }
+
+export interface ReverseEdgeProps extends Pick<
+  EdgePanelProps,
+  'edge' | 'onReverseEdge' | 'reversePending'
+> {
+  /** The id of the words that say why a self-loop cannot be reversed. */
+  hintId: string;
+}

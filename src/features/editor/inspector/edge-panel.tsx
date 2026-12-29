@@ -4,10 +4,11 @@ import { EDGE_TYPES, getEdgeType } from '../../../model/registry';
 import { Button } from '../../../ui/components/button';
 import { Icon } from '../../../ui/components/icon';
 import { Select } from '../../../ui/components/select';
-import { ContractsEntry } from './contracts-entry';
+import { ContractsSlot } from './contracts-slot';
 import { AreaField, TextField, TypeFields, typeOptions } from './fields';
 import { otherEdgeProperties } from './other-properties';
 import { EndButton, Footer, Header, OtherProperties } from './panel-parts';
+import { ReverseEdge } from './reverse-edge';
 import type { EdgePanelProps } from '../../../common/types/features/editor/edge-panel';
 
 export function EdgePanel({
@@ -24,16 +25,8 @@ export function EdgePanel({
   onOpenContracts,
 }: EdgePanelProps) {
   const { t } = useTranslation();
-  const def = getEdgeType(edge.type);
-  const loop = edge.from.node === edge.to.node;
+  const definition = getEdgeType(edge.type);
   const loopHintId = useId();
-  const reverse = () => {
-    if (loop || reversePending) {
-      return;
-    }
-
-    void onReverseEdge?.(edge.id);
-  };
 
   return (
     <>
@@ -46,9 +39,7 @@ export function EdgePanel({
         title={edge.name ?? t('editor.inspector.edgeUnnamed')}
         caption={t('editor.inspector.selectedEdge')}
       />
-      {entry !== undefined && onOpenContracts !== undefined ? (
-        <ContractsEntry entry={entry} blocked={blocked} onOpen={onOpenContracts} />
-      ) : null}
+      <ContractsSlot entry={entry} blocked={blocked} onOpen={onOpenContracts} />
       <Select
         label={t('editor.inspector.type')}
         data-testid="inspector-type"
@@ -69,14 +60,14 @@ export function EdgePanel({
         onCommit={(description) => onUpdateEdge(edge.id, { description })}
       />
       <TypeFields
-        fields={def.fields}
+        fields={definition.fields}
         props={edge.props}
         onChange={(props) => onUpdateEdge(edge.id, { props })}
       />
       <OtherProperties
         items={otherEdgeProperties(
           edge,
-          def.fields.map((f) => f.key),
+          definition.fields.map((field) => field.key),
         )}
       />
       <EndButton
@@ -93,29 +84,12 @@ export function EdgePanel({
         nodeId={edge.to.node}
         onSelect={onSelect}
       />
-      {onReverseEdge ? (
-        <>
-          {/* aria-disabled and not disabled: a button that cannot act still takes the focus and is read out */}
-          <Button
-            data-testid="inspector-reverse"
-            aria-disabled={loop || reversePending ? true : undefined}
-            aria-busy={reversePending ? true : undefined}
-            aria-describedby={loop ? loopHintId : undefined}
-            onClick={reverse}
-          >
-            {t('editor.inspector.reverseEdge')}
-          </Button>
-          {loop ? (
-            <p
-              id={loopHintId}
-              data-testid="inspector-reverse-loop"
-              className="text-caption text-muted"
-            >
-              {t('editor.inspector.reverseLoop')}
-            </p>
-          ) : null}
-        </>
-      ) : null}
+      <ReverseEdge
+        edge={edge}
+        hintId={loopHintId}
+        onReverseEdge={onReverseEdge}
+        reversePending={reversePending}
+      />
       {schema.bends === true && onResetBends ? (
         <Button data-testid="inspector-reset-bends" onClick={() => onResetBends(edge.id)}>
           {t('editor.inspector.resetBends')}

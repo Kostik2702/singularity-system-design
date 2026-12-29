@@ -27,23 +27,25 @@ function otherProperties(
 
   for (const [key, value] of Object.entries(item)) {
     if (key === 'props') {
-      const props = value;
-
-      if (props === null || typeof props !== 'object' || Array.isArray(props)) {
-        continue;
-      }
-
-      for (const [k, v] of Object.entries(props)) {
-        if (!fieldKeys.includes(k)) {
-          out.push({ origin: PROPERTY_ORIGIN.props, key: k, text: textOf(v) });
-        }
-      }
+      addUndeclaredProps(out, value, fieldKeys);
     } else if (!knownKeys.has(key)) {
       out.push({ origin: PROPERTY_ORIGIN.item, key, text: textOf(value) });
     }
   }
 
   return out;
+}
+
+function addUndeclaredProps(out: OtherProperty[], props: unknown, fieldKeys: readonly string[]) {
+  if (props === null || typeof props !== 'object' || Array.isArray(props)) {
+    return;
+  }
+
+  for (const [key, value] of Object.entries(props)) {
+    if (!fieldKeys.includes(key)) {
+      out.push({ origin: PROPERTY_ORIGIN.props, key, text: textOf(value) });
+    }
+  }
 }
 
 export const otherNodeProperties = (node: Record<string, unknown>, fieldKeys: readonly string[]) =>
