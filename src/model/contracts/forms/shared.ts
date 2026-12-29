@@ -13,7 +13,7 @@ import type {
 } from '../../../common/types/model/contracts/contract-form';
 import { MESSAGE_DIRECTION } from '../../../common/constants/model/message-direction';
 import { CONTRACT_WARNING } from '../../../common/constants/model/contract-warning';
-import { partAddresses, partStep } from '../part-step';
+import { partsWithSteps } from '../part-step';
 
 export const isBlank = (s: string | undefined): boolean => s === undefined || s.trim() === '';
 
@@ -27,6 +27,21 @@ export const nonBlank = (values: readonly (string | undefined)[]): string[] =>
  */
 export const isFilledError = (e: ContractErrorRow, key: 'code' | 'status'): boolean =>
   !isBlank(e[key]) || !isBlank(e.description);
+
+export function repeatedValues<Value>(values: readonly Value[]): ReadonlySet<Value> {
+  const seen = new Set<Value>();
+  const repeated = new Set<Value>();
+
+  for (const value of values) {
+    if (seen.has(value)) {
+      repeated.add(value);
+    } else {
+      seen.add(value);
+    }
+  }
+
+  return repeated;
+}
 
 /** Keys of the required parts that are blank. */
 export function missingOf(
@@ -115,26 +130,16 @@ export function fieldWarnings(
     return [];
   }
 
-  const counts = new Map<string, number>();
-
-  for (const f of block) {
-    const name = f.name.trim();
-
-    if (name !== '') {
-      counts.set(name, (counts.get(name) ?? 0) + 1);
-    }
-  }
-
+  const repeated = repeatedValues(nonBlank(block.map((field) => field.name.trim())));
   const out: ContractWarning[] = [];
-  const addresses = partAddresses(block.map((f) => f.id));
 
-  for (const [i, f] of block.entries()) {
-    const name = f.name.trim();
-    const path = [...base, partStep(addresses[i]!), 'name'];
+  for (const { part: field, step } of partsWithSteps(block)) {
+    const name = field.name.trim();
+    const path = [...base, step, 'name'];
 
     if (name === '') {
       out.push({ code: CONTRACT_WARNING.fieldNoName, path });
-    } else if (counts.get(name)! > 1) {
+    } else if (repeated.has(name)) {
       out.push({ code: CONTRACT_WARNING.duplicateField, path, params: { name } });
     }
   }

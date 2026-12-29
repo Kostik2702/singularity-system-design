@@ -1,7 +1,9 @@
 import { customAlphabet } from 'nanoid';
 import { RESERVED_ID } from '../common/constants/model/reserved-id';
 
-const generate = customAlphabet('0123456789abcdefghijklmnopqrstuvwxyz', 8);
+const ID_LENGTH_CHARS = 8;
+
+const generate = customAlphabet('0123456789abcdefghijklmnopqrstuvwxyz', ID_LENGTH_CHARS);
 
 /**
  * Prefixes of generated ids, one per kind of thing that gets an id. Part of the format's look

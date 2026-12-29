@@ -41,7 +41,17 @@ const NONE: readonly unknown[] = Object.freeze([]);
 
 /** Контракты связи как в файле; у связи без записи — общий пустой список. */
 export function contractsOf(doc: ContractsFile, edgeId: string): readonly unknown[] {
-  return Object.hasOwn(doc.edges, edgeId) ? doc.edges[edgeId]! : NONE;
+  return Object.hasOwn(doc.edges, edgeId) ? requireList(doc, edgeId) : NONE;
+}
+
+function requireList(doc: ContractsFile, edgeId: string): readonly unknown[] {
+  const list = doc.edges[edgeId];
+
+  if (list === undefined) {
+    throw new Error(`The entry of edge "${edgeId}" holds no list of contracts`);
+  }
+
+  return list;
 }
 
 /** Индекс из файла схемы (раздел 3.2.4): безопасное целое ≥ 1, как в схеме; любое другое значение — 0. */

@@ -32,7 +32,7 @@ export interface FoundPathWalk {
 export interface MissingPathWalk {
   found: false;
   holder: RawRecord;
-  creates: string[];
+  creates: [string, ...string[]];
 }
 
 /** Where a part operation writes: the list at the end of the path of one contract. */

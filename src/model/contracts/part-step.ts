@@ -1,26 +1,38 @@
 import type {
   ContractPartAddress,
   ContractPartStep,
+  IdentifiedPart,
+  PartWithStep,
 } from '../../common/types/model/contracts/contract-path';
 
 /** The address of every part, by the ids of the list in its order. */
 export function partAddresses(ids: readonly string[]): ContractPartAddress[] {
   const seen = new Set<string>();
 
-  return ids.map((id, place) => {
-    if (seen.has(id)) {
-      return place;
-    }
+  return ids.map((id, place) => addressOf(seen, id, place));
+}
 
-    seen.add(id);
+function addressOf(seen: Set<string>, id: string, place: number): ContractPartAddress {
+  if (seen.has(id)) {
+    return place;
+  }
 
-    return id;
-  });
+  seen.add(id);
+
+  return id;
 }
 
 /** The step of a path that leads to the part at an address. */
 export const partStep = (address: ContractPartAddress): number | ContractPartStep =>
   typeof address === 'number' ? address : { id: address };
+
+export function partsWithSteps<Part extends IdentifiedPart>(
+  parts: readonly Part[],
+): PartWithStep<Part>[] {
+  const seen = new Set<string>();
+
+  return parts.map((part, place) => ({ part, step: partStep(addressOf(seen, part.id, place)) }));
+}
 
 /**
  * A key of a row on screen for every part: the number of the repeat and the id, so a moved row keeps its key. The

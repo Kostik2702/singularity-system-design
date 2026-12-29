@@ -24,7 +24,7 @@ function targets(): object[] {
 }
 
 const TARGETS = targets();
-const INITIAL = TARGETS.map((t) => new Set(Reflect.ownKeys(t)));
+const INITIAL = TARGETS.map((target) => ({ target, keys: new Set(Reflect.ownKeys(target)) }));
 
 /** One string per target: its own keys, sorted. */
 export function globalsSnapshot(): string[] {
@@ -33,11 +33,11 @@ export function globalsSnapshot(): string[] {
 
 /** Removes every key a red run added, so one failure does not infect the next test. */
 export function cleanGlobals(): void {
-  TARGETS.forEach((t, i) => {
-    for (const k of Reflect.ownKeys(t)) {
-      if (!INITIAL[i]!.has(k)) {
-        delete (t as Record<PropertyKey, unknown>)[k];
+  for (const { target, keys } of INITIAL) {
+    for (const key of Reflect.ownKeys(target)) {
+      if (!keys.has(key)) {
+        delete (target as Record<PropertyKey, unknown>)[key];
       }
     }
-  });
+  }
 }

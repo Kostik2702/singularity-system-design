@@ -38,8 +38,8 @@ function reservedKeys(input: unknown) {
   const found: ReservedKeyIssue[] = [];
   const stack: PendingKeyWalk[] = [{ value: input, path: [] }];
 
-  while (stack.length > 0) {
-    const { value, path } = stack.pop()!;
+  for (let next = stack.pop(); next !== undefined; next = stack.pop()) {
+    const { value, path } = next;
 
     if (typeof value !== 'object' || value === null) {
       continue;
@@ -47,9 +47,8 @@ function reservedKeys(input: unknown) {
 
     const keys = Object.keys(value);
 
-    // Pushed in reverse so that issues come out in document order.
-    for (let i = keys.length - 1; i >= 0; i--) {
-      const key = keys[i]!;
+    // Taken from the end so that issues come out in document order.
+    for (let key = keys.pop(); key !== undefined; key = keys.pop()) {
       const child = Array.isArray(value) ? Number(key) : key;
 
       stack.push({ value: (value as Record<string, unknown>)[key], path: [...path, child] });

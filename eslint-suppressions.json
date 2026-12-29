@@ -2128,9 +2128,6 @@
     }
   },
   "src/common/types/ui/icon-button.ts": {
-    "@typescript-eslint/no-magic-numbers": {
-      "count": 2
-    },
     "local/no-russian-comment": {
       "count": 2
     }
@@ -6007,14 +6004,6 @@
       "count": 1
     }
   },
-  "src/model/contracts/counts.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
-    "id-length": {
-      "count": 1
-    }
-  },
   "src/model/contracts/describe.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 5
@@ -6060,9 +6049,6 @@
     }
   },
   "src/model/contracts/exact-number.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
-    },
     "id-length": {
       "count": 1
     },
@@ -6085,9 +6071,6 @@
     }
   },
   "src/model/contracts/file.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "id-length": {
       "count": 2
     },
@@ -6171,11 +6154,8 @@
     }
   },
   "src/model/contracts/forms/grpc.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
     "id-length": {
-      "count": 18
+      "count": 15
     },
     "local/function-declaration": {
       "count": 5
@@ -6185,12 +6165,6 @@
     }
   },
   "src/model/contracts/forms/http.ts": {
-    "@typescript-eslint/no-magic-numbers": {
-      "count": 5
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 5
-    },
     "id-length": {
       "count": 16
     },
@@ -6229,11 +6203,8 @@
     "@typescript-eslint/naming-convention": {
       "count": 1
     },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
     "id-length": {
-      "count": 13
+      "count": 10
     },
     "local/function-declaration": {
       "count": 8
@@ -6243,17 +6214,11 @@
     }
   },
   "src/model/contracts/forms/websocket.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "id-length": {
-      "count": 13
+      "count": 10
     },
     "local/function-declaration": {
       "count": 2
-    },
-    "local/max-ternary-lines": {
-      "count": 1
     }
   },
   "src/model/contracts/index.test.ts": {
@@ -6290,9 +6255,6 @@
     }
   },
   "src/model/contracts/ops-lookup.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "local/no-russian-comment": {
       "count": 1
     },
@@ -6301,16 +6263,8 @@
     }
   },
   "src/model/contracts/ops-parts.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "local/no-ticket-in-comment": {
       "count": 2
-    }
-  },
-  "src/model/contracts/ops-path.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
     }
   },
   "src/model/contracts/ops-queue.ts": {
@@ -6484,14 +6438,8 @@
     }
   },
   "src/model/contracts/queue.ts": {
-    "@typescript-eslint/no-magic-numbers": {
-      "count": 2
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 5
-    },
     "id-length": {
-      "count": 18
+      "count": 11
     },
     "local/function-declaration": {
       "count": 1
@@ -6561,9 +6509,6 @@
     }
   },
   "src/model/contracts/required.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "local/function-declaration": {
       "count": 2
     },
@@ -6595,11 +6540,8 @@
     "@typescript-eslint/naming-convention": {
       "count": 1
     },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 6
-    },
     "id-length": {
-      "count": 8
+      "count": 6
     },
     "local/function-declaration": {
       "count": 1
@@ -6619,9 +6561,6 @@
     }
   },
   "src/model/ids.ts": {
-    "@typescript-eslint/no-magic-numbers": {
-      "count": 1
-    },
     "local/max-comment-lines": {
       "count": 1
     }
@@ -6651,11 +6590,8 @@
     }
   },
   "src/model/ops/ops.prototype-keys.globals.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "id-length": {
-      "count": 4
+      "count": 3
     }
   },
   "src/model/ops/ops.prototype-keys.test.ts": {
@@ -6689,17 +6625,6 @@
       "count": 1
     }
   },
-  "src/model/ops/ops.ts": {
-    "id-length": {
-      "count": 17
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "max-lines": {
-      "count": 1
-    }
-  },
   "src/model/registry/registry.test.ts": {
     "id-length": {
       "count": 13
@@ -6712,14 +6637,8 @@
     "id-length": {
       "count": 2
     },
-    "local/function-declaration": {
-      "count": 2
-    },
     "local/no-russian-comment": {
       "count": 6
-    },
-    "max-params": {
-      "count": 2
     }
   },
   "src/model/registry/types.ts": {
@@ -6798,9 +6717,6 @@
   "src/model/schema/parse.ts": {
     "@typescript-eslint/naming-convention": {
       "count": 1
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
     },
     "id-length": {
       "count": 3

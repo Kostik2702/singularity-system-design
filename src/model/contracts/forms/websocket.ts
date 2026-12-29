@@ -2,12 +2,16 @@ import * as z from 'zod/mini';
 import type {
   MessageDirection,
   WebSocketContract,
+  WsReply,
 } from '../../../common/types/model/contracts/contract';
-import type { ContractFormDef } from '../../../common/types/model/contracts/contract-form';
+import type {
+  ContractFlowArrow,
+  ContractFormDef,
+} from '../../../common/types/model/contracts/contract-form';
 import { EDGE_TYPE } from '../../../common/constants/model/edge-type';
 import { MESSAGE_DIRECTION } from '../../../common/constants/model/message-direction';
 import { CONTRACT_FLOW_TONE } from '../../../common/constants/model/contract-flow-tone';
-import { partAddresses, partStep } from '../part-step';
+import { partsWithSteps } from '../part-step';
 import { CodeItemSchema, commonShape, WsMessageSchema, WsReplySchema, OptionalText } from './parts';
 import { blocksWarnings, errorCodes, mergeArrows, missingOf, nonBlank, tag } from './shared';
 
@@ -25,6 +29,17 @@ const opposite = (dir: MessageDirection): MessageDirection =>
 const replyNames = (c: WebSocketContract): string[] =>
   nonBlank((c.replies ?? []).map((r) => r.name.trim()));
 
+/** A reply without a name draws no arrow. */
+function replyArrows(reply: WsReply): ContractFlowArrow[] {
+  const name = reply.name.trim();
+
+  if (name === '') {
+    return [];
+  }
+
+  return [{ dir: reply.direction, stream: false, tags: [tag(name, CONTRACT_FLOW_TONE.success)] }];
+}
+
 export const webSocketForm: ContractFormDef<WebSocketContract> = {
   key: EDGE_TYPE.websocket,
   schema: WebSocketContractSchema,
@@ -37,17 +52,7 @@ export const webSocketForm: ContractFormDef<WebSocketContract> = {
   outcomes: (c) => ({ ok: replyNames(c), errors: errorCodes(c.errors) }),
   flow(c) {
     // Each reply goes its own way; errors go against the initial message (4.2).
-    const replies = (c.replies ?? []).flatMap((r) =>
-      r.name.trim() === ''
-        ? []
-        : [
-            {
-              dir: r.direction,
-              stream: false,
-              tags: [tag(r.name.trim(), CONTRACT_FLOW_TONE.success)],
-            },
-          ],
-    );
+    const replies = (c.replies ?? []).flatMap(replyArrows);
     const errors = errorCodes(c.errors).map((code) => tag(code, CONTRACT_FLOW_TONE.danger));
 
     return {
@@ -65,12 +70,11 @@ export const webSocketForm: ContractFormDef<WebSocketContract> = {
   },
   missing: (c) => missingOf([['message', c.message.name]]),
   warnings(c) {
-    const replies = c.replies ?? [];
-    const addresses = partAddresses(replies.map((r) => r.id));
+    const replies = partsWithSteps(c.replies ?? []);
 
     return blocksWarnings([
       [['message', 'fields'], c.message.fields],
-      ...replies.map((r, i) => [['replies', partStep(addresses[i]!), 'fields'], r.fields] as const),
+      ...replies.map(({ part, step }) => [['replies', step, 'fields'], part.fields] as const),
     ]);
   },
   examples: (c) => nonBlank([c.message.example, ...(c.replies ?? []).map((r) => r.example)]),

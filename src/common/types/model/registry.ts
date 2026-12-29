@@ -51,3 +51,9 @@ export interface NodeTypeOptions {
   takesEdges?: boolean;
   tech?: boolean;
 }
+
+export interface NodeTypeTraits extends NodeTypeOptions {
+  colorToken: ColorTokenName;
+}
+
+export type EdgeTypeLook = Partial<Pick<EdgeTypeDef, 'line' | 'arrows'>>;

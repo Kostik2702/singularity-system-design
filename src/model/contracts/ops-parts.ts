@@ -60,14 +60,17 @@ function appendPart(target: PartListTarget, part: AddedContractPart): void {
     return;
   }
 
+  const [first, ...rest] = target.creates;
   let holder = target.holder;
+  let key = first;
 
-  for (const key of target.creates.slice(0, -1)) {
+  for (const next of rest) {
     holder[key] = {};
     holder = holder[key] as RawRecord;
+    key = next;
   }
 
-  holder[target.creates[target.creates.length - 1]!] = [clone(part)];
+  holder[key] = [clone(part)];
 }
 
 /** Removes the part from the list at the path (FR-33): `partId` is its id, or its place for a repeat of an id. */

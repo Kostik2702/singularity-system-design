@@ -1,12 +1,12 @@
 import type {
-  ColorTokenName,
   EdgeTypeDef,
   EdgeTypeKey,
+  EdgeTypeLook,
   FieldDef,
   NodeIconName,
   NodeTypeDef,
   NodeTypeKey,
-  NodeTypeOptions,
+  NodeTypeTraits,
 } from '../../common/types/model/registry';
 import { FIELD_KIND } from '../../common/constants/model/field-kind';
 import { EDGE_LINE } from '../../common/constants/model/edge-line';
@@ -21,38 +21,34 @@ const TECH_FIELD: FieldDef = Object.freeze({
   kind: FIELD_KIND.text,
 });
 
-const node = (
-  key: NodeTypeKey,
-  label: string,
-  colorToken: ColorTokenName,
-  opts: NodeTypeOptions = {},
-): NodeTypeDef =>
-  Object.freeze({
+function node(key: NodeTypeKey, label: string, traits: NodeTypeTraits): NodeTypeDef {
+  return Object.freeze({
     key,
     label,
     icon: key satisfies NodeIconName,
-    colorToken,
-    semantic: opts.semantic ?? true,
-    takesEdges: opts.takesEdges ?? true,
-    fields: Object.freeze(opts.tech === false ? [] : [TECH_FIELD]),
+    colorToken: traits.colorToken,
+    semantic: traits.semantic ?? true,
+    takesEdges: traits.takesEdges ?? true,
+    fields: Object.freeze(traits.tech === false ? [] : [TECH_FIELD]),
   });
+}
 
-const edge = (
-  key: EdgeTypeKey,
-  label: string,
-  line: EdgeTypeDef['line'] = EDGE_LINE.solid,
-  arrows: EdgeTypeDef['arrows'] = EDGE_ARROWS.end,
-): EdgeTypeDef => Object.freeze({ key, label, line, arrows, fields: Object.freeze([]) });
+function edge(key: EdgeTypeKey, label: string, look: EdgeTypeLook = {}): EdgeTypeDef {
+  const { line = EDGE_LINE.solid, arrows = EDGE_ARROWS.end } = look;
+
+  return Object.freeze({ key, label, line, arrows, fields: Object.freeze([]) });
+}
 
 const NODE_DEFS: Readonly<Record<NodeTypeKey, NodeTypeDef>> = Object.freeze({
-  client: node(NODE_TYPE.client, 'Client', 'node-client'),
-  service: node(NODE_TYPE.service, 'Service', 'node-service'),
-  database: node(NODE_TYPE.database, 'Database', 'node-database'),
-  cache: node(NODE_TYPE.cache, 'Cache', 'node-cache'),
-  queue: node(NODE_TYPE.queue, 'Queue', 'node-queue'),
-  gateway: node(NODE_TYPE.gateway, 'Gateway', 'node-gateway'),
-  external: node(NODE_TYPE.external, 'External', 'node-external', { tech: false }),
-  note: node(NODE_TYPE.note, 'Note', 'note-border', {
+  client: node(NODE_TYPE.client, 'Client', { colorToken: 'node-client' }),
+  service: node(NODE_TYPE.service, 'Service', { colorToken: 'node-service' }),
+  database: node(NODE_TYPE.database, 'Database', { colorToken: 'node-database' }),
+  cache: node(NODE_TYPE.cache, 'Cache', { colorToken: 'node-cache' }),
+  queue: node(NODE_TYPE.queue, 'Queue', { colorToken: 'node-queue' }),
+  gateway: node(NODE_TYPE.gateway, 'Gateway', { colorToken: 'node-gateway' }),
+  external: node(NODE_TYPE.external, 'External', { colorToken: 'node-external', tech: false }),
+  note: node(NODE_TYPE.note, 'Note', {
+    colorToken: 'note-border',
     semantic: false,
     takesEdges: false,
     tech: false,
@@ -61,9 +57,9 @@ const NODE_DEFS: Readonly<Record<NodeTypeKey, NodeTypeDef>> = Object.freeze({
 
 const EDGE_DEFS: Readonly<Record<EdgeTypeKey, EdgeTypeDef>> = Object.freeze({
   http: edge(EDGE_TYPE.http, 'HTTP'),
-  websocket: edge(EDGE_TYPE.websocket, 'WebSocket', EDGE_LINE.solid, EDGE_ARROWS.both),
+  websocket: edge(EDGE_TYPE.websocket, 'WebSocket', { arrows: EDGE_ARROWS.both }),
   grpc: edge(EDGE_TYPE.grpc, 'gRPC'),
-  async: edge(EDGE_TYPE.async, 'Async', EDGE_LINE.dashed),
+  async: edge(EDGE_TYPE.async, 'Async', { line: EDGE_LINE.dashed }),
   data: edge(EDGE_TYPE.data, 'Data'),
   generic: edge(EDGE_TYPE.generic, 'Generic'),
 });

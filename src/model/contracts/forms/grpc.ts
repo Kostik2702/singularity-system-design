@@ -10,9 +10,9 @@ import { MESSAGE_DIRECTION } from '../../../common/constants/model/message-direc
 import { CONTRACT_FLOW_TONE } from '../../../common/constants/model/contract-flow-tone';
 import { CONTRACT_WARNING } from '../../../common/constants/model/contract-warning';
 import { GRPC_STATUSES } from '../keys';
-import { partAddresses, partStep } from '../part-step';
+import { partsWithSteps } from '../part-step';
 import { commonShape, GrpcErrorSchema, GrpcPartSchema, OptionalFields } from './parts';
-import { blocksWarnings, mergeArrows, missingOf, nonBlank, tag } from './shared';
+import { blocksWarnings, mergeArrows, missingOf, nonBlank, repeatedValues, tag } from './shared';
 
 export const GrpcContractSchema = z.looseObject({
   ...commonShape(EDGE_TYPE.grpc),
@@ -90,26 +90,16 @@ export const grpcForm: ContractFormDef<GrpcContract> = {
     ]),
   warnings(c) {
     const errors = c.errors ?? [];
-    const counts = new Map<string, number>();
-
-    for (const e of errors) {
-      const status = e.status.trim();
-
-      if (status !== '') {
-        counts.set(status, (counts.get(status) ?? 0) + 1);
-      }
-    }
-
+    const repeated = repeatedValues(nonBlank(errors.map((error) => error.status.trim())));
     const out: ContractWarning[] = [];
-    const addresses = partAddresses(errors.map((e) => e.id));
 
-    for (const [i, e] of errors.entries()) {
-      const status = e.status.trim();
+    for (const { part: error, step } of partsWithSteps(errors)) {
+      const status = error.status.trim();
 
-      if (counts.get(status)! > 1) {
+      if (repeated.has(status)) {
         out.push({
           code: CONTRACT_WARNING.duplicateStatus,
-          path: ['errors', partStep(addresses[i]!), 'status'],
+          path: ['errors', step, 'status'],
           params: { status },
         });
       }

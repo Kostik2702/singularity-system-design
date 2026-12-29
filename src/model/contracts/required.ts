@@ -116,14 +116,14 @@ export function requirementOf(
     return null;
   }
 
+  const last = parent.at(-1);
   let required: readonly string[];
   let notText: readonly string[];
 
-  if (parent.length === 0) {
+  if (last === undefined) {
     required = REQUIRED_CONTRACT_KEYS[form];
     notText = REQUIRED_NON_TEXT_CONTRACT_KEYS[form] ?? [];
   } else {
-    const last = parent[parent.length - 1]!;
     let kind: ContractPartKind | null = null;
 
     if (typeof last === 'string') {

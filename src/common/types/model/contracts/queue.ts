@@ -41,3 +41,6 @@ export interface QueueMember {
   channel: string;
   name: string;
 }
+
+/** The members that fall under one key; there is no empty bucket. */
+export type QueueBucket = [QueueMember, ...QueueMember[]];

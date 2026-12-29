@@ -79,23 +79,24 @@ export function contractEntry(schema: SchemaGraph, selection: SelectedElements):
     return { kind: CONTRACT_ENTRY_KIND.hint, reason: CONTRACT_ENTRY_REASON.tooMany };
   }
 
-  const found = edgeIds.map((id) => schema.edges.find((e) => e.id === id));
+  const found = edgeIds
+    .map((id) => schema.edges.find((candidate) => candidate.id === id))
+    .filter((edge) => edge !== undefined);
+  const [first, second] = found;
 
-  if (found.some((e) => e === undefined)) {
+  if (first === undefined || found.length < edgeIds.length) {
     return NONE;
   }
-
-  const [first, second] = found as SchemaEdge[];
 
   if (second === undefined) {
     return {
       kind: CONTRACT_ENTRY_KIND.edge,
-      selection: { kind: CONTRACT_ENTRY_KIND.edge, edgeId: first!.id },
-      count: contractCount(first!),
+      selection: { kind: CONTRACT_ENTRY_KIND.edge, edgeId: first.id },
+      count: contractCount(first),
     };
   }
 
-  const chain = chainOf(schema, first!, second);
+  const chain = chainOf(schema, first, second);
 
   if ('refusal' in chain) {
     return {
@@ -105,8 +106,8 @@ export function contractEntry(schema: SchemaGraph, selection: SelectedElements):
     };
   }
 
-  const firstIsEarlier = schema.edges.indexOf(first!) < schema.edges.indexOf(second);
-  const [early, late] = firstIsEarlier ? [first!, second] : [second, first!];
+  const firstIsEarlier = schema.edges.indexOf(first) < schema.edges.indexOf(second);
+  const [early, late] = firstIsEarlier ? [first, second] : [second, first];
 
   return {
     kind: CONTRACT_ENTRY_KIND.chain,

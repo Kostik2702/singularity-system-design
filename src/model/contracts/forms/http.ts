@@ -4,7 +4,7 @@ import type {
   HttpResponse,
   CodedHttpResponse,
 } from '../../../common/types/model/contracts/contract';
-import type { ContractPathStep } from '../../../common/types/model/contracts/required';
+import type { PartWithStep } from '../../../common/types/model/contracts/contract-path';
 import type {
   ContractFormDef,
   ContractWarning,
@@ -16,9 +16,23 @@ import { CONTRACT_FLOW_TONE } from '../../../common/constants/model/contract-flo
 import { HTTP_METHOD } from '../../../common/constants/model/http-method';
 import { MESSAGE_DIRECTION } from '../../../common/constants/model/message-direction';
 import { CONTRACT_WARNING } from '../../../common/constants/model/contract-warning';
-import { partAddresses, partStep } from '../part-step';
+import { partsWithSteps } from '../part-step';
 import { commonShape, HttpResponseSchema, OptionalText, OptionalFields } from './parts';
-import { blocksWarnings, isBlank, mergeArrows, missingOf, nonBlank, tag } from './shared';
+import {
+  blocksWarnings,
+  isBlank,
+  mergeArrows,
+  missingOf,
+  nonBlank,
+  repeatedValues,
+  tag,
+} from './shared';
+
+const MIN_STATUS_CODE = 100;
+const FIRST_SUCCESS_STATUS_CODE = 200;
+const FIRST_REDIRECT_STATUS_CODE = 300;
+const FIRST_ERROR_STATUS_CODE = 400;
+const MAX_STATUS_CODE = 599;
 
 export const HttpContractSchema = z.looseObject({
   ...commonShape(EDGE_TYPE.http),
@@ -51,7 +65,7 @@ const coded = (c: HttpContract): CodedHttpResponse[] =>
 
 /** The one border of the errors for the list, the detail and the export: a code from 400 on (FR-47). */
 export const isErrorResponse = (r: Pick<HttpResponse, 'status'>): boolean =>
-  r.status !== undefined && r.status >= 400;
+  r.status !== undefined && r.status >= FIRST_ERROR_STATUS_CODE;
 
 /** A response with nothing filled in is shown neither in the detail nor in the export. */
 export function isFilledResponse(response: HttpResponse): boolean {
@@ -72,11 +86,13 @@ export const toneOf = (status: number): ContractFlowTone => {
     return CONTRACT_FLOW_TONE.danger;
   }
 
-  return status >= 200 && status < 300 ? CONTRACT_FLOW_TONE.success : CONTRACT_FLOW_TONE.neutral;
+  const isSuccess = status >= FIRST_SUCCESS_STATUS_CODE && status < FIRST_REDIRECT_STATUS_CODE;
+
+  return isSuccess ? CONTRACT_FLOW_TONE.success : CONTRACT_FLOW_TONE.neutral;
 };
 
 const validStatus = (status: number): boolean =>
-  Number.isInteger(status) && status >= 100 && status <= 599;
+  Number.isInteger(status) && status >= MIN_STATUS_CODE && status <= MAX_STATUS_CODE;
 
 const signature = (c: HttpContract): string => nonBlank([c.method.trim(), c.path.trim()]).join(' ');
 
@@ -112,20 +128,19 @@ export const httpForm: ContractFormDef<HttpContract> = {
       ['path', c.path],
     ]),
   warnings(contract) {
-    const responses = contract.responses ?? [];
-    const steps = partAddresses(responses.map((response) => response.id)).map(partStep);
+    const responses = partsWithSteps(contract.responses ?? []);
 
     return [
       ...pathWarnings(contract),
-      ...statusWarnings(responses, steps),
+      ...statusWarnings(responses),
       ...blocksWarnings([
         [['pathParams'], contract.pathParams],
         [['query'], contract.query],
         [['headers'], contract.headers],
         [['body'], contract.body],
-        ...responses.flatMap((response, i) => [
-          [['responses', steps[i]!, 'headers'], response.headers] as const,
-          [['responses', steps[i]!, 'body'], response.body] as const,
+        ...responses.flatMap(({ part, step }) => [
+          [['responses', step, 'headers'], part.headers] as const,
+          [['responses', step, 'body'], part.body] as const,
         ]),
       ]),
     ];
@@ -145,8 +160,8 @@ function pathWarnings(contract: HttpContract): ContractWarning[] {
   const declared = new Set((contract.pathParams ?? []).map((param) => param.name.trim()));
   const seen = new Set<string>();
 
-  for (const [, name] of contract.path.matchAll(/\{([^{}]+)\}/g)) {
-    const param = name!.trim();
+  for (const match of contract.path.matchAll(/\{[^{}]+\}/g)) {
+    const param = match[0].slice(1, -1).trim();
 
     if (param === '' || declared.has(param) || seen.has(param)) {
       continue;
@@ -163,20 +178,17 @@ function pathWarnings(contract: HttpContract): ContractWarning[] {
   return warnings;
 }
 
-/** A code outside 100…599 and a code that several responses have; `steps` name the responses in the paths. */
-function statusWarnings(
-  responses: readonly HttpResponse[],
-  steps: readonly ContractPathStep[],
-): ContractWarning[] {
+/** A code outside 100…599 and a code that several responses have. */
+function statusWarnings(responses: readonly PartWithStep<HttpResponse>[]): ContractWarning[] {
   const warnings: ContractWarning[] = [];
-  const statusCounts = countStatuses(responses);
+  const repeated = repeatedValues(responses.map(({ part }) => part.status));
 
-  for (const [i, response] of responses.entries()) {
+  for (const { part: response, step } of responses) {
     if (response.status === undefined) {
       continue;
     }
 
-    const at = ['responses', steps[i]!, 'status'];
+    const at = ['responses', step, 'status'];
 
     if (!validStatus(response.status)) {
       warnings.push({
@@ -186,7 +198,7 @@ function statusWarnings(
       });
     }
 
-    if (statusCounts.get(response.status)! > 1) {
+    if (repeated.has(response.status)) {
       warnings.push({
         code: CONTRACT_WARNING.duplicateStatus,
         path: at,
@@ -196,16 +208,4 @@ function statusWarnings(
   }
 
   return warnings;
-}
-
-function countStatuses(responses: readonly HttpResponse[]): Map<number, number> {
-  const counts = new Map<number, number>();
-
-  for (const response of responses) {
-    if (response.status !== undefined) {
-      counts.set(response.status, (counts.get(response.status) ?? 0) + 1);
-    }
-  }
-
-  return counts;
 }

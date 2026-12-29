@@ -1,3 +1,4 @@
+import type { MarkSearchEntry } from '../../common/types/model/contracts/exact-number';
 import type { RawRecord } from '../../common/types/shared/raw-record';
 import { formatPath } from '../schema/parse';
 
@@ -14,7 +15,7 @@ export const isExactNumber = (value: unknown): boolean =>
 
 /** Digits of a JSON number without the zeros at both ends; loops, not a regexp, over the zeros: it stays linear. */
 function significant(token: string): string {
-  const digits = token.split(/e/i)[0]!.replace(/\D/g, '');
+  const digits = token.replace(/e.*/i, '').replace(/\D/g, '');
   let from = 0;
   let to = digits.length;
 
@@ -63,8 +64,7 @@ export function markExactNumbers(json: string): string {
     if (code === QUOTE_CODE) {
       i = closingQuote(json, i);
     } else if (code === MINUS_CODE || (code >= ZERO_CODE && code <= NINE_CODE)) {
-      NUMBER.lastIndex = i;
-      const token = NUMBER.exec(json)![0];
+      const token = requireNumberToken(json, i);
 
       if (!keptByNumber(token)) {
         marked += `${json.slice(done, i)}{"\\u0000n":"${token}"}`;
@@ -76,6 +76,19 @@ export function markExactNumbers(json: string): string {
   }
 
   return done === 0 ? json : marked + json.slice(done);
+}
+
+/** The text of the number that starts at `from`. */
+function requireNumberToken(json: string, from: number): string {
+  NUMBER.lastIndex = from;
+
+  const token = NUMBER.exec(json)?.[0];
+
+  if (token === undefined) {
+    throw new Error(`No JSON number at position ${from}`);
+  }
+
+  return token;
 }
 
 /** Index of the quote that closes the string opened at `open`: what a backslash escapes is stepped over. */
@@ -97,15 +110,17 @@ function closingQuote(json: string, open: number): number {
  */
 export function ownMarkPath(input: unknown): string | null {
   // an entry knows the one it came from and its own key: the path is put together for a mark alone
-  const queue: [value: unknown, from: number, key: PropertyKey][] = [[input, 0, '']];
+  const queue: MarkSearchEntry[] = [{ value: input, parent: null, key: '' }];
 
   // the queue grows while it is walked
-  for (const [place, [value]] of queue.entries()) {
+  for (const entry of queue) {
+    const { value } = entry;
+
     if (isExactNumber(value)) {
       const path: PropertyKey[] = [];
 
-      for (let at = place; at > 0; at = queue[at]![1]) {
-        path.push(queue[at]![2]);
+      for (let at = entry; at.parent !== null; at = at.parent) {
+        path.push(at.key);
       }
 
       return formatPath(path.reverse());
@@ -116,7 +131,7 @@ export function ownMarkPath(input: unknown): string | null {
     }
 
     for (const [key, child] of Object.entries(value)) {
-      queue.push([child, place, Array.isArray(value) ? Number(key) : key]);
+      queue.push({ value: child, parent: entry, key: Array.isArray(value) ? Number(key) : key });
     }
   }
 

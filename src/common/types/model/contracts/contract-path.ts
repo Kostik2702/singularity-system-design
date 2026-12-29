@@ -13,3 +13,13 @@ export interface ContractPartStep {
 
 /** The id of a part, or its place in the list when an earlier part has the same id. */
 export type ContractPartAddress = string | number;
+
+export interface IdentifiedPart {
+  id: string;
+}
+
+export interface PartWithStep<Part> {
+  part: Part;
+  /** The step of a path that leads to the part. */
+  step: number | ContractPartStep;
+}

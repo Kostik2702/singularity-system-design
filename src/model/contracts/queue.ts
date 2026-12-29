@@ -1,5 +1,6 @@
 import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
 import type {
+  QueueBucket,
   QueueMember,
   QueueCopy,
   QueueMessageGroup,
@@ -32,24 +33,29 @@ export {
   queueMembers,
 } from './queue-member';
 
-/** Code point order (FR-78); `<` on strings compares UTF-16 units, which differs for characters above U+FFFF. */
-export function compareCodePoints(a: string, b: string): number {
-  let i = 0;
-  let j = 0;
+const LAST_BMP_CODE_POINT = 0xffff;
 
-  while (i < a.length && j < b.length) {
-    const x = a.codePointAt(i)!;
-    const y = b.codePointAt(j)!;
+/** Code point order (FR-78); `<` on strings compares UTF-16 units, which differs for characters above U+FFFF. */
+export function compareCodePoints(left: string, right: string): number {
+  const shorter = Math.min(left.length, right.length);
+  let i = 0;
+
+  while (i < shorter) {
+    const x = left.codePointAt(i);
+    const y = right.codePointAt(i);
+
+    if (x === undefined || y === undefined) {
+      break;
+    }
 
     if (x !== y) {
       return x < y ? -1 : 1;
     }
 
-    i += x > 0xffff ? 2 : 1;
-    j += y > 0xffff ? 2 : 1;
+    i += x > LAST_BMP_CODE_POINT ? 2 : 1;
   }
 
-  return Math.sign(a.length - i - (b.length - j));
+  return Math.sign(left.length - right.length);
 }
 
 /** The connections a message is on: two records of one edge are one connection. */
@@ -65,7 +71,7 @@ export function groupMembers(
   queueId: string,
   members: readonly QueueMember[],
 ): QueueMessageGroup[] {
-  const byKey = new Map<string, QueueMember[]>();
+  const byKey = new Map<string, QueueBucket>();
 
   for (const [i, m] of members.entries()) {
     const k = isNamed(m.name) ? JSON.stringify([m.channel, m.name]) : JSON.stringify(['', i]);
@@ -81,7 +87,7 @@ export function groupMembers(
   const groups: QueueMessageGroup[] = [];
 
   for (const bucket of byKey.values()) {
-    const parts = new Map<string, QueueMember[]>();
+    const parts = new Map<string, QueueBucket>();
 
     for (const m of bucket) {
       const c = bucket.length === 1 ? '' : canonical(sharedContent(m.raw));
@@ -95,7 +101,7 @@ export function groupMembers(
     }
 
     for (const part of parts.values()) {
-      const first = part[0]!;
+      const [first] = part;
 
       groups.push({
         key: { queueId, channel: first.channel, name: first.name },
@@ -106,14 +112,11 @@ export function groupMembers(
     }
   }
 
-  const order = new Map(members.map((m, i) => [m.copy, i]));
-  const at = (g: QueueMessageGroup): number => order.get(g.copies[0]!)!;
-
+  // the sort is stable, and the groups of one name and channel are made in the order of their first copies
   return groups.sort(
-    (a, b) =>
-      compareCodePoints(a.key.name, b.key.name) ||
-      compareCodePoints(a.key.channel, b.key.channel) ||
-      at(a) - at(b),
+    (left, right) =>
+      compareCodePoints(left.key.name, right.key.name) ||
+      compareCodePoints(left.key.channel, right.key.channel),
   );
 }
 

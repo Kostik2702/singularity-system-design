@@ -54,9 +54,7 @@ export function walk(root: RawRecord, rootLink: ParentLink, steps: ContractPath)
   let node: unknown = root;
   let link = rootLink;
 
-  for (let i = 0; i < steps.length; i++) {
-    const step = steps[i]!;
-
+  for (const [i, step] of steps.entries()) {
     if (typeof step === 'string') {
       const holder = assertKeyHolder(node, step);
 

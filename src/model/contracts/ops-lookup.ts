@@ -87,10 +87,20 @@ export function findCopy(doc: ContractsDraft, copy: QueueCopy): FoundPart {
     return findContract(doc, copy.edgeId, copy.contractId);
   }
 
-  const list = listOf(doc, copy.edgeId)!;
+  const list = requireList(doc, copy.edgeId);
   const index = copy.index;
 
   return { list, index, raw: list[index] as RawRecord, link: { container: list, key: index } };
+}
+
+function requireList(doc: ContractsDraft, edgeId: string): unknown[] {
+  const list = listOf(doc, edgeId);
+
+  if (list === undefined) {
+    throw new Error(`Edge "${edgeId}" of a queue copy has no contracts`);
+  }
+
+  return list;
 }
 
 /** Roots to write to: the contract itself, or every copy of its group when the key is shared content (Р-03). */
