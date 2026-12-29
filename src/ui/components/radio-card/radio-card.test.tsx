@@ -131,6 +131,14 @@ describe('RadioCard', () => {
     expect(picked).toEqual(['svg']);
   });
 
+  it('колонка текста сжимается и переносит слово без пробелов', () => {
+    render(<Controlled />);
+    const column = screen.getByText('PNG').parentElement!.className.split(' ');
+    expect(column).toContain('min-w-0');
+    expect(column).toContain('break-words');
+    expect(column).not.toContain('break-all');
+  });
+
   it('в покое рамка цвета элементов ввода', () => {
     render(<RadioCard aria-label="Format" options={options} />);
     const classes = screen.getAllByRole('radio')[0]!.className.split(' ');

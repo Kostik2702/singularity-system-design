@@ -39,6 +39,7 @@ export function PickDialog({
       title={t('queue.pickTitle')}
       description={t('queue.pickText', { queue: queueName })}
       data-testid="pick-message-dialog"
+      scrollBody={groups.length > 0}
       actions={
         <>
           <DialogClose asChild>

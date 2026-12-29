@@ -46,7 +46,8 @@ function Card({ option }: { option: RadioCardOption }) {
       >
         <RadixRadioGroup.Indicator className={`block size-2 rounded-full bg-accent ${forcedDot}`} />
       </span>
-      <span className="flex flex-col gap-1">
+      {/* min-w-0: иначе слово без пробелов раздвигает карточку */}
+      <span className="flex min-w-0 flex-col gap-1 break-words">
         <span id={titleId} className="text-body font-semibold text-text">
           {option.title}
         </span>

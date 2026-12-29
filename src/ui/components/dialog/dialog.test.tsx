@@ -363,3 +363,52 @@ describe('Dialog: длинное слово и высокое окно', () => {
     expect(cls).toContain('*:shrink-0');
   });
 });
+
+describe('Dialog: прокручивается только тело', () => {
+  const props = {
+    open: true,
+    title: 'T',
+    description: 'D',
+    actions: <button type="button">OK</button>,
+  } as const;
+  const classes = (el: Element) => el.className.split(' ');
+
+  it.each([false, true])('без признака тело лежит прямо в панели (inline=%s)', (inline) => {
+    render(
+      <Dialog {...props} inline={inline}>
+        <p>body</p>
+      </Dialog>,
+    );
+    const panel = screen.getByRole('dialog');
+    expect(screen.getByText('body').parentElement).toBe(panel);
+    expect(classes(panel)).toContain('max-h-full');
+    expect(classes(panel)).not.toContain('scroll-p-1');
+  });
+
+  it.each([false, true])('с признаком прокручивается обёртка тела (inline=%s)', (inline) => {
+    render(
+      <Dialog {...props} inline={inline} scrollBody>
+        <p>body</p>
+      </Dialog>,
+    );
+    const panel = screen.getByRole('dialog');
+    const body = screen.getByText('body').parentElement!;
+    expect(body.parentElement).toBe(panel);
+    expect(classes(body)).toEqual(
+      expect.arrayContaining(['overflow-y-auto', 'shrink!', 'min-h-20', '-m-1', 'p-1']),
+    );
+    // Заголовок, пояснение и кнопки остаются вне прокрутки, низкое окно прокручивается целиком
+    expect(body.contains(screen.getByText('T'))).toBe(false);
+    expect(body.contains(screen.getByText('D'))).toBe(false);
+    expect(body.contains(screen.getByRole('button', { name: 'OK' }))).toBe(false);
+    expect(classes(panel)).toContain('overflow-y-auto');
+    expect(classes(panel)).not.toContain('max-h-full');
+    // Рамка фокуса не срезается и тогда, когда прокручивается всё окно
+    expect(classes(panel)).toContain('scroll-p-1');
+  });
+
+  it('с признаком без тела пустой обёртки нет', () => {
+    render(<Dialog inline open title="T" scrollBody />);
+    expect(screen.getByRole('dialog').querySelector('div')).toBeNull();
+  });
+});

@@ -12,6 +12,12 @@ export type DialogProps = {
   description?: ReactNode;
   /** Тело окна. */
   children?: ReactNode;
+  /**
+   * Длинный список: прокручивается только тело, заголовок и кнопки на месте, окно не встаёт вплотную
+   * к краям экрана. В низком окне, где телу не остаётся места, прокручивается всё окно.
+   * Тело короче 80 px этим признаком не помечают: под ним осталось бы пустое место.
+   */
+  scrollBody?: boolean;
   /** Кнопки внизу справа; закрывающая кнопка оборачивается в DialogClose. */
   actions?: ReactNode;
   /**
@@ -31,9 +37,13 @@ export const DialogClose = RadixDialog.Close;
 // Слово шире окна переносится (break-words, не break-all: обычные слова не рвутся). Окно выше экрана
 // прокручивается целиком; shrink-0 не даёт колонке вместо этого сжимать своё содержимое.
 const panelClass =
-  'flex max-h-full max-w-full flex-col gap-3 overflow-y-auto rounded-lg border border-border bg-panel p-4 break-words text-text *:shrink-0';
+  'flex max-w-full flex-col gap-3 overflow-y-auto rounded-lg border border-border bg-panel p-4 break-words text-text *:shrink-0';
 
 const sizeClass = { md: 'w-96', lg: 'w-150' } as const;
+
+// Отступ с таким же отрицательным полем - место под рамку фокуса внутри прокрутки без сдвига содержимого.
+// shrink! перебивает *:shrink-0 панели; min-h оставляет место на одну карточку.
+const scrollBodyClass = '-m-1 min-h-20 shrink! scroll-p-1 overflow-y-auto p-1';
 
 /**
  * Триггер списка (Radix Select), если фокус стоит на его пункте. Триггер ссылается на список через
@@ -57,12 +67,13 @@ export function Dialog({
   title,
   description,
   children,
+  scrollBody = false,
   actions,
   inline = false,
   size = 'md',
   'data-testid': testId,
 }: DialogProps) {
-  const panel = `${sizeClass[size]} ${panelClass}`;
+  const panel = `${sizeClass[size]} ${panelClass} ${scrollBody ? 'max-h-[calc(100%-60px)] scroll-p-1' : 'max-h-full'}`;
   const titleId = useId();
   const descriptionId = useId();
   const openerRef = useRef<Element | null>(null);
@@ -87,7 +98,7 @@ export function Dialog({
           {description}
         </RadixDialog.Description>
       ) : null}
-      {children}
+      {scrollBody && children ? <div className={scrollBodyClass}>{children}</div> : children}
       {actions ? <div className="flex justify-end gap-2">{actions}</div> : null}
     </>
   );
