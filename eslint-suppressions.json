@@ -452,39 +452,6 @@
       "count": 1
     }
   },
-  "src/storage/projects/contracts.ts": {
-    "complexity": {
-      "count": 3
-    },
-    "local/max-condition-parts": {
-      "count": 4
-    },
-    "max-depth": {
-      "count": 6
-    },
-    "max-lines-per-function": {
-      "count": 5
-    }
-  },
-  "src/storage/projects/manifest.ts": {
-    "complexity": {
-      "count": 2
-    },
-    "local/max-condition-parts": {
-      "count": 2
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/storage/projects/projects.ts": {
-    "complexity": {
-      "count": 4
-    },
-    "max-lines-per-function": {
-      "count": 6
-    }
-  },
   "src/storage/serialization/parse.ts": {
     "complexity": {
       "count": 3

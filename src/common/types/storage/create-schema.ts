@@ -1,0 +1,18 @@
+import type { SchemaFile } from '../model/schema/schema';
+import type { StorageAdapter } from './adapter';
+import type { ClockOptions, Project } from './project';
+
+/** What one call of `createSchema` is given. */
+export interface SchemaCreation {
+  readonly adapter: StorageAdapter;
+  readonly project: Project;
+  readonly name: string;
+  readonly options: ClockOptions | undefined;
+}
+
+/** The file of a new schema as it was written first: `base` is the stem its name is made from. */
+export interface NewSchemaFile {
+  base: string;
+  schema: SchemaFile;
+  path: string;
+}
