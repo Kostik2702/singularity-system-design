@@ -4,7 +4,7 @@ import { useTranslation } from '@/i18n';
 import { noticeText } from '@/features/editor/screen/errors';
 import { StoreBar } from './store-bar';
 
-/** What the opening of a schema left out, top to bottom: the loss of content above that of places (SSD-186). */
+/** Top to bottom: the loss of content stands above the loss of places. */
 const openingBars: readonly OpeningBar[] = [
   { kind: NOTICE_KIND.noteEdgesDropped, closed: new WeakSet() },
   { kind: NOTICE_KIND.orphanLayout, closed: new WeakSet() },

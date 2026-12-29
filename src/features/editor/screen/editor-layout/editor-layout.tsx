@@ -4,7 +4,6 @@ import type { EditorLayoutProps } from '@/common/types/features/editor/editor-la
 import { FrameSlotsContext } from './frame-slots-context';
 import { RightColumn } from './right-column';
 
-/** The frame of the editor screen, the same with a sheet open and without one. */
 export function EditorLayout({
   top,
   left,

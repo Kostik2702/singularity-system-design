@@ -11,9 +11,8 @@ import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
 import { contractsFileOf } from '@/storage/projects';
 
 /**
- * `createSessionContracts` behind `import()` (NFR-07): the code of the contracts part of a session (and the
- * storage code it uses) comes with the first `enter`, `startOver`, `readForExport` or write of C, and not
- * with the editor. Nothing of C is read or written before that, as before (NFR-23).
+ * Keeps the contracts code of a session out of the first load: it comes with the first `enter`,
+ * `startOver`, `readForExport` or contracts write. See docs/code/editing-session.md.
  */
 export function createLazySessionContracts(
   options: SessionContractsOptions,
@@ -74,16 +73,13 @@ function enterWhenLoaded(context: LazySessionContractsContext): Promise<void> {
 
 function leaveIfLoaded(context: LazySessionContractsContext): void {
   context.wanted = false;
-  // not loaded: no phase of C was ever begun, there is nothing to cancel or release
+  // not loaded: no phase of the contracts was ever begun, there is nothing to cancel or release
   context.loaded?.contracts.leave();
 }
 
 /**
- * Runs `run` on the session part. Once the code is loaded this is a plain call: an operation that starts in
- * the same task as another one is queued in the project queue in the order it started, as before the split
- * (the order of the writes of the queue is part of its contract). `write` and `startOver` need the loaded
- * code only after `enter` has brought it (a phase `ready` or `blocked` exists only then), so the branch that
- * waits for the code is for a caller that never entered.
+ * A plain call once the code is loaded: operations of one task must enter the project queue in the
+ * order they started. Only a caller that never entered waits for the code.
  */
 function withParts<T>(
   context: LazySessionContractsContext,
@@ -93,9 +89,8 @@ function withParts<T>(
 }
 
 /**
- * The loader of a command from the schema view (`SessionContracts.withContracts`). Only a chunk that does
- * not come gives `null`: an exception of `run` or of the part is not swallowed, and there is no entry to
- * cancel, so a `leave` meanwhile changes nothing here.
+ * Only a chunk that does not come gives `null`: an exception of `run` is not swallowed. There is no
+ * entry to cancel, so a `leave` meanwhile changes nothing.
  */
 async function runWhenLoaded<T>(
   context: LazySessionContractsContext,
@@ -115,14 +110,14 @@ async function runWhenLoaded<T>(
 function readForExportWhenLoaded(
   context: LazySessionContractsContext,
 ): Promise<ProjectResult<ContractsFile | null>> {
-  // a chunk that does not come is an error of the read like any other, not an exception (Q1)
+  // a chunk that does not come is an error of the read like any other, not an exception
   return withParts(context, (parts) => parts.contracts.readForExport()).catch(() => ({
     ok: false as const,
     error: { code: PROJECT_ERROR.io, path: contractsPathOf(context.options) },
   }));
 }
 
-/** The path `session-contracts` names for an `io` block: the contracts file of the schema. */
+/** The same path as `session-contracts` names for an `io` block. */
 function contractsPathOf(options: SessionContractsOptions): string {
   const { storage, queue, schemaId } = options;
   const project = queue.project();

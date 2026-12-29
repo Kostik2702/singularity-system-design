@@ -9,7 +9,6 @@ import { markContractsUnsaved, writeContracts } from './write-contracts';
 import { writeSchema } from './write-schema';
 import { isAnyUnsaved, isContractsUnsaved, isSchemaUnsaved, says } from './writer-checks';
 
-/** `Writer.start`: one cycle, `inFlight` until it ends. */
 export function startCycle(
   context: WriterContext,
   afterWrite: (ok: boolean) => void,
@@ -53,11 +52,13 @@ async function runContractsAlone(context: WriterContext, cycle: WriteCycle): Pro
   return finishCycle(context, cycle);
 }
 
-// a linked step (a reversal) changed both parts: the schema goes only after the contracts of it are on disk
+// a linked step (a reversal) changed both parts: the schema goes only after the contracts of it are
+// on disk
 async function runLinked(context: WriterContext, cycle: WriteCycle): Promise<boolean> {
   await tryContracts(context, cycle);
 
-  // a contracts edit during the write leaves the disk stale: the next cycle writes the contracts again, then the schema
+  // a contracts edit during the write leaves the disk stale: the next cycle writes the contracts
+  // again, then the schema
   if (maySchemaFollow(context, cycle)) {
     const isSchemaWritten = await trySchema(context, cycle);
 
@@ -71,18 +72,19 @@ async function runLinked(context: WriterContext, cycle: WriteCycle): Promise<boo
 }
 
 async function runUnlinked(context: WriterContext, cycle: WriteCycle): Promise<boolean> {
-  // `start` is called when something is unsaved; a caller that insists on a clean store gets the schema written
+  // `start` is called when something is unsaved; a caller that insists on a clean store gets the
+  // schema written
   if (isSchemaUnsaved(context) || !isContractsUnsaved(context)) {
     await trySchema(context, cycle);
   }
 
-  // decided after the schema write: contracts edited during it go in the same cycle, unless a linked step appeared
-  // during it: that cycle began without it, and the next one writes the contracts first
+  // decided after the schema write: contracts edited during it go in the same cycle, unless a
+  // linked step appeared meanwhile: the next cycle writes the contracts first
   if (mayContractsFollow(context, cycle)) {
     await tryContracts(context, cycle);
   }
 
-  // G-26: the contracts were written beside a schema that has no record: it goes in this cycle
+  // the contracts were written beside a schema that has no record: it goes in this cycle
   if (isSchemaOwed(context, cycle)) {
     const isSchemaWritten = await trySchema(context, cycle);
 
@@ -119,7 +121,7 @@ async function trySchema(
   return failure === null;
 }
 
-/** The contracts, and the one pass "schema, then contracts" that their refusal for a lost schema asks for. */
+/** Makes one pass "schema, then contracts" when the contracts are refused for a lost schema. */
 async function tryContracts(context: WriterContext, cycle: WriteCycle): Promise<void> {
   const failure = await writeContracts(context);
 
@@ -146,7 +148,7 @@ function finishCycle(context: WriterContext, cycle: WriteCycle): boolean {
     context.demanded = null;
   }
 
-  // the contracts alone say nothing of a refused sheet: its reason stays while it is unsaved (FR-6)
+  // the contracts alone say nothing of a refused sheet: its reason stays while it is unsaved
   if (ok && !keepsSheetError(context, cycle)) {
     context.lastError = null;
     context.sheetFailure = null;
@@ -181,7 +183,6 @@ function isSchemaUntriedWithoutFailure(cycle: WriteCycle): boolean {
   return !cycle.schemaTried && cycle.failures.length === 0;
 }
 
-/** The write of the schema asked for the contracts to go beside it, and they are still unsaved. */
 function areBroughtContractsUnsaved(context: WriterContext): boolean {
   return context.brought && isContractsUnsaved(context);
 }

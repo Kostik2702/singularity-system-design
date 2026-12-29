@@ -8,7 +8,6 @@ import type { SchemaFile } from '@/common/types/model/schema/schema';
 import { DOC_PART } from '@/common/constants/model/doc-part';
 import { syncContractCounts } from '@/model/contracts/light';
 
-/** Writes the documents that changed and everything derived from the history position in one `set`. */
 export function publish(context: EditorStoreContext, next: ChangedDocuments): void {
   if (next.schema !== undefined) {
     learnEdges(context, next.schema);
@@ -28,9 +27,8 @@ export function publish(context: EditorStoreContext, next: ChangedDocuments): vo
 }
 
 /**
- * The known ids only grow, so an undo that brings an edge back finds its record in the contracts and an orphan of
- * an older session never does. They are topped up only when the array of edges is a new one: dragging a node does
- * not make one.
+ * The ids only grow: an undo that brings an edge back finds its contracts record, an orphan of an
+ * older session never does. Topped up only for a new array of edges, so a node drag costs nothing.
  */
 export function learnEdges(context: EditorStoreContext, schema: SchemaFile): void {
   if (schema.edges === context.seenEdges) {
@@ -44,7 +42,6 @@ export function learnEdges(context: EditorStoreContext, schema: SchemaFile): voi
   }
 }
 
-/** Everything derived from the history position. */
 export function positionsOf(history: History) {
   return {
     canUndo: history.canUndo,
@@ -61,7 +58,6 @@ export function positionsOf(history: History) {
   };
 }
 
-/** The state with no selection and no history; the schema and the epoch are added by the caller. */
 export function idleState(history: History) {
   return {
     selection: { nodes: [], edges: [] } as EditorSelection,
@@ -69,7 +65,7 @@ export function idleState(history: History) {
   };
 }
 
-/** Drops duplicates and ids missing from the schema. Returns `selection` itself when nothing changed. */
+/** Returns `selection` itself when nothing changed. */
 export function pruneSelection(selection: EditorSelection, schema: SchemaFile): EditorSelection {
   const nodeIds = new Set(schema.nodes.map((node) => node.id));
   const edgeIds = new Set(schema.edges.map((edge) => edge.id));
@@ -88,15 +84,14 @@ function hasSameIds(first: readonly string[], second: readonly string[]): boolea
   return first.length === second.length && first.every((id, i) => id === second[i]);
 }
 
-/** The index of the schema equal to the document, outside the history: the same object when it already is. */
+/** Outside the history. Returns the same object when the index already matches. */
 export function reconciled(base: SchemaFile, doc: ContractsFile): SchemaFile {
   return produce(base, (draft) => syncContractCounts(draft, doc));
 }
 
 /**
- * After an undo or redo while the document is held: the index of the edges the step returned or changed equals
- * the document (С-18), outside the history. The schema of the step carries the index of its time, the document
- * is what holds the truth.
+ * The schema of the step carries the index of its time, but the document holds the truth. So the
+ * index is put right outside the history.
  */
 export function reconciledReturned(
   before: SchemaFile,

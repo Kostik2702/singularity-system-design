@@ -48,7 +48,7 @@ export function sayIfUntold(context: SessionContext, end: ReversalEnd): void {
   }
 }
 
-/** A reversal was refused since `chosenAt`: it has ended, so `waitUntilSettled` cannot see it (SSD-822). */
+/** Such a reversal has ended, so `waitUntilSettled` cannot see it. */
 export function refusedSince(context: SessionContext, chosenAt: ReversalEnd | null): boolean {
   const { refusal } = context.reversal;
 

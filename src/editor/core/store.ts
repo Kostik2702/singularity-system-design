@@ -24,11 +24,11 @@ export { scopeIn, scopeOf } from './history-scope';
 
 enablePatches();
 
-/** Maximum number of undoable history entries; the oldest is dropped first. */
+/** The oldest entry is dropped first. */
 export const HISTORY_LIMIT = 200;
 /**
- * Edits of the same field no more than this (ms) apart share one history entry. Does not apply to the
- * events of one drag gesture (`DispatchOptions.gesture`), which merge whatever the pause.
+ * Does not apply to the events of one drag gesture (`DispatchOptions.gesture`): they merge whatever
+ * the pause.
  */
 export const MERGE_WINDOW_MS = 1000;
 
@@ -102,7 +102,7 @@ function markLinkedWritten(
   publishSaveFlags(context);
 }
 
-/** What a save changes of the state: the dirty flags, not the history position. */
+/** The history position stays. */
 function publishSaveFlags(context: EditorStoreContext): void {
   const { isDirty, schemaDirty, contractsDirty, linkedUnsaved, linkedHalfSaved } = positionsOf(
     context.history,

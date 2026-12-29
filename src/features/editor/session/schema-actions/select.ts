@@ -16,15 +16,16 @@ export function select(context: SessionContext, id: string): void {
     return;
   }
 
-  // A running create replaces the open schema: a click on the open one is a way out then, taken at the end.
-  // The awaited first schema counts as open: it is being read, a second read is not started.
+  // A running create replaces the open schema: a click on the open one is a way out then, taken at
+  // the end. The awaited first schema counts as open: a second read is not started.
   if (isCountedOpen(context, id) && !operations.following) {
     return;
   }
 
-  // a schema chosen is something begun: "to the projects" pressed before it is off (FR-10)
+  // a schema chosen is something begun: "to the projects" pressed before it is off
   somethingBegun();
-  // the old schema is gone from the editor after the switch: whatever must be saved is decided first
+  // the old schema is gone from the editor after the switch: whatever must be saved is decided
+  // first
   void depart(context, (isDiscarding) => openChosen(context, id, isDiscarding), {
     again: () => select(context, id),
     to: id,

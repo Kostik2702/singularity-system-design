@@ -4,9 +4,8 @@ import { SheetPane } from './sheet-pane';
 import { useViewSwitch } from './use-view-switch';
 
 /**
- * One session, two views. The sheet and its provider live only in the schema branch; the contracts branch
- * has none (FR-123). The state of the switch is the React state of the subtree of the session: a switch of
- * the schema starts again from the schema view (FR-09).
+ * The sheet and its provider live only in the schema branch. The state of the switch belongs to the
+ * subtree of the session, so another schema starts from the schema view.
  */
 export function ViewSwitch(props: SessionViewProps & SessionHost) {
   const { switchState, reversal, enter, exit, select, reportFailure } = useViewSwitch(props);

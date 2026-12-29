@@ -5,10 +5,7 @@ import { Notice } from '@/ui/components/notice';
 import { noticeText } from '@/features/editor/screen/errors';
 import { useShowNewBar } from './show-bar';
 
-/**
- * A notice of the screen that is a warning, not an error: the one-time message about the copy of the contracts file
- * (С-21) or about a kept file (SSD-790); a new one can take the place of the old.
- */
+/** A warning, not an error. A new one can take the place of the old. */
 export function NoticeBar({ notice, onDismiss }: NoticeBarProps) {
   const { t } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);

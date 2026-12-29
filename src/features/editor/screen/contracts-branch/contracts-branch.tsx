@@ -7,22 +7,19 @@ import { ContractsScreen } from './lazy-screen';
 import { useDraftFlusher } from './use-draft-flusher';
 import { useStepAnnouncement } from './use-step-announcement';
 
-/** The frame while the screen of the contracts is not there yet. */
 function pendingParts(): ContractsFrameParts {
   return {
     trail: [],
     level: CONTRACTS_LEVEL.list,
-    // the same empty busy region as the screen gives before its namespace is loaded; the feature cannot be imported here statically
+    // the same empty busy region as the screen gives before its namespace is loaded; the feature
+    // cannot be imported here statically
     content: (
       <div data-testid="contracts-pending" aria-busy="true" className="min-h-0 flex-1 bg-canvas" />
     ),
   };
 }
 
-/**
- * The contracts view inside the frame of the editor: the path, the bars, the status line without zoom and
- * the export. The sheet is not here: this branch has no canvas and no provider of it (FR-123).
- */
+/** No canvas and no provider of it in this branch: the sheet is not here. */
 export function ContractsBranch(props: ContractsBranchProps) {
   const { model, session, selection, onSelectionChange, onExit } = props;
   const { store, contracts } = session;

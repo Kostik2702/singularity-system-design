@@ -30,7 +30,7 @@ export function Inspector({
   if (node) {
     return (
       <InspectorAside mode={INSPECTOR_MODE.node}>
-        {/* key: черновик поля не переходит на другой узел */}
+        {/* key: the draft of a field does not pass to another node */}
         <PanelIdContext value={node.id}>
           <NodePanel
             key={node.id}

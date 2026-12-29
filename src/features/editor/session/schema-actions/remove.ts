@@ -32,7 +32,7 @@ export function removeInTurn(context: SessionContext, id: string): Promise<Schem
   return done;
 }
 
-/** `end`: this deletion is over; told before its failure calls the choice off. */
+/** `end` is told before a failure calls the choice off. */
 async function remove(
   context: SessionContext,
   id: string,
@@ -79,7 +79,7 @@ async function runRemoval(
     return tellKept(context, removal);
   }
 
-  // the next schema that is left, else the nearest previous one; a lost one is passed over (FR-14)
+  // the next schema that is left, else the nearest previous one; a lost one is passed over
   const { order, left } = searchNeighbours(context, removal);
   let isOpened = false;
 
@@ -119,7 +119,9 @@ function deleteListed(context: SessionContext, removal: SchemaRemoval) {
   );
 }
 
-/** The name is read from the copy that is deleted from: the list on screen may no longer show it. */
+/**
+ * The name is read from the copy that is deleted from: the list on screen may no longer show it.
+ */
 function keptOptions(current: Project, removal: SchemaRemoval): DeleteSchemaOptions {
   const entry = current.manifest.schemas.find((schema) => schema.id === removal.id);
 
@@ -135,11 +137,10 @@ function keptOptions(current: Project, removal: SchemaRemoval): DeleteSchemaOpti
   };
 }
 
-/** What goes with a deleted schema at once. */
 function noteDeleted(context: SessionContext, id: string): void {
   context.awaited.deleted.add(id);
 
-  // the message about a file kept for this one asks to give it back to a schema that is no more (G-16)
+  // the message about a file kept for this one asks to give it back to a schema that is no more
   if (
     context.state.notice?.kind === NOTICE_KIND.deletedFileKept &&
     context.state.notice.ownerId === id
@@ -153,7 +154,7 @@ function noteDeleted(context: SessionContext, id: string): void {
   }
 }
 
-// told last: the refusal of a neighbour, often the owner itself, must not take its place (G-10)
+// told last: the refusal of a neighbour, often the owner itself, must not take its place
 function tellKept(context: SessionContext, { kept }: SchemaRemoval): SchemaOperationResult {
   if (kept !== null) {
     setState(context, { notice: kept });

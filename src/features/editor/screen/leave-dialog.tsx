@@ -18,13 +18,13 @@ function failureText(t: TFunction, question: LeaveQuestion): string {
   return reason ? `${failed} ${reason}` : failed;
 }
 
-/** The question before a schema with changes that would be lost is left: the same three answers as when the window closes. */
+/** The same three answers as when the window closes. */
 export function LeaveDialog({ question, onAnswer }: LeaveDialogProps) {
   const { t } = useTranslation();
-  // Half of a linked step is on disk (С-27): leaving without saving would keep the halves apart
+  // Half of a linked step is on disk: leaving without saving would keep the halves apart
   const isHalfSaved = question?.linkedHalfSaved === true;
 
-  // Esc and a click outside: "Cancel"
+  // Esc and a click outside mean "Cancel"
   function handleOpenChange(isOpen: boolean) {
     if (!isOpen) {
       onAnswer(LEAVE_ANSWER.cancel);

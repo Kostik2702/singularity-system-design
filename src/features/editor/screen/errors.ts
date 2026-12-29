@@ -155,14 +155,13 @@ export function noticeText(t: TFunction, notice: EditorNotice): string {
   return schemaNoticeText(t, notice);
 }
 
-/** The text for a failed write of the schema (status `error` of the persistence). */
 export function saveErrorText(t: TFunction, error: Error | null): string {
   const reason = errorReason(t, error);
 
   return `${t('editor.screen.alerts.save')}${reason === '' ? '' : ` ${reason}`}`;
 }
 
-/** The reason of a damaged file as data for the panel to translate; the engine's `message` never goes into it. */
+/** The panel translates the reason; the `message` of the engine never goes into it. */
 function corruptReasonOf(
   first: NonNullable<ProjectError['formatErrors']>[number],
 ): ContractsCorruptReason | undefined {
@@ -200,7 +199,8 @@ function conflictBlockOf(error: ProjectError, project: Project): ContractsBlock 
     path: error.path,
     ownerId: error.ownerId ?? owner?.id ?? error.ownerName ?? '',
   } as const;
-  // a shared contracts file gets its own text, which names the schema file of the owner; none found - the old text
+  // a shared contracts file gets its own text, which names the schema file of the owner; with none
+  // found, the old text
   const ownerFile = error.ownerFile ?? owner?.file;
 
   return error.clash === DOC_PART.contracts && ownerFile !== undefined
@@ -219,9 +219,8 @@ function ioBlockOf(error: ProjectError): ContractsBlock {
 }
 
 /**
- * The reason the contracts view is blocked for a failed `loadContracts` (3.2.9, К-17). `schema_not_found` and
- * `unsafe_path` are `io` with the code in `detail`; so is every other failure that is not a format one.
- * `project` is the one the read was made with: it names the schema that holds the path of a `conflict`.
+ * `schema_not_found`, `unsafe_path` and every other non-format failure are `io` with the code in
+ * `detail`. Pass the `project` of the read: it names who holds the path of a `conflict`.
  */
 export function contractsBlockOf(error: ProjectError, project: Project): ContractsBlock {
   if (error.code === PROJECT_ERROR.contractsPathConflict) {

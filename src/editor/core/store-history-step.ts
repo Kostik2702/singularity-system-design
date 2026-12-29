@@ -9,7 +9,6 @@ import type { ValueOf } from '@/common/types/shared/value-of';
 import { unpackPatches } from './history-patches';
 import { publish, reconciledReturned } from './store-state';
 
-/** Applies one side (`undo` or `redo`) of a history entry to the parts it touches. */
 export function applyHistoryStep(
   context: EditorStoreContext,
   entry: PartPatches | null,
@@ -44,8 +43,8 @@ function steppedContracts(
   change: ChangePatches,
   side: ValueOf<typeof HISTORY_STEP>,
 ): ReadyContractsPhase {
-  // A step of the contracts exists only while the document is held: `releaseContracts` refuses then.
-  // The history has moved already, so a step that cannot be applied must not pass unnoticed.
+  // A step of the contracts exists only while the document is held. The history has moved already,
+  // so a step that cannot be applied must not pass unnoticed.
   if (phase.kind !== CONTRACTS_PHASE.ready) {
     throw new Error(
       `A history step of the contracts cannot be applied: the contracts are ${phase.kind}`,

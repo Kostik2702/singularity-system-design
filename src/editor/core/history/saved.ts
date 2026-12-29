@@ -46,7 +46,7 @@ function hasPartPatches(entry: HistoryEntry, part: DocPart): boolean {
   return entry.patches[part] !== undefined;
 }
 
-/** Entries (undo + redo) that touch the part. */
+/** Counts both the undo and the redo entries. */
 export function countSteps(state: HistoryState, part: DocPart): number {
   const undoable = state.undoStack.filter((entry) => hasPartPatches(entry, part));
   const redoable = state.redoStack.filter((entry) => hasPartPatches(entry, part));
@@ -54,7 +54,6 @@ export function countSteps(state: HistoryState, part: DocPart): number {
   return undoable.length + redoable.length;
 }
 
-/** Whether some reversal step is applied in one of the two states and not in the other. */
 export function hasDifferentSteps(
   first: ReadonlySet<number>,
   second: ReadonlySet<number>,

@@ -4,7 +4,6 @@ import type { HistoryPatch, NodeCoordinate } from '@/common/types/editor/history
 /** `['layout', 'nodes', id, axis]` */
 const COORDINATE_PATH_LENGTH = 4;
 
-/** A `replace` of one coordinate of a node's layout entry, or null for any other patch. */
 function coordinate(patch: Patch): NodeCoordinate | null {
   const { op, path, value } = patch;
 
@@ -25,7 +24,6 @@ function coordinate(patch: Patch): NodeCoordinate | null {
   return { id, axis, value };
 }
 
-/** Packs the position replacements of `patches`; every other patch is kept as it is, in its place. */
 export function packPatches(patches: readonly Patch[]): HistoryPatch[] {
   const packed: HistoryPatch[] = [];
   let rows: [string, number | null, number | null][] | null = null;
@@ -46,7 +44,8 @@ export function packPatches(patches: readonly Patch[]): HistoryPatch[] {
 
     const last = rows.at(-1);
 
-    // only an `x` leaves a row without its `y`, so such a last row was made by the patch just before
+    // only an `x` leaves a row without its `y`, so such a last row was made by the patch just
+    // before
     if (at.axis === 'y' && last?.[0] === at.id && last[2] === null) {
       last[2] = at.value;
     } else {
@@ -57,7 +56,6 @@ export function packPatches(patches: readonly Patch[]): HistoryPatch[] {
   return packed;
 }
 
-/** The patches `packPatches` was made from. */
 export function unpackPatches(packed: readonly HistoryPatch[]): Patch[] {
   const patches: Patch[] = [];
 

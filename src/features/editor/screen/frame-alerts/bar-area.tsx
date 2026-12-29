@@ -3,15 +3,13 @@ import type { WarningBarProps } from '@/common/types/features/editor/frame-alert
 import { ShowBar } from './show-bar';
 
 /**
- * The yellow bars, with a scroll of their own: the sheet and the red bars below stay on the screen (SSD-914).
- * 31.7vh, not a third: the edge then cuts a line of text more often, which shows that there is more (G-7). The
- * scroll padding keeps the focus ring of a close button that Tab scrolled to inside the box.
+ * Scrolls by itself, so the sheet and the red bars stay on screen. 31.7vh cuts a line of text more
+ * often than a third, showing there is more. Scroll padding keeps the focus ring inside.
  */
 export function BarArea({ children }: Pick<WarningBarProps, 'children'>) {
   const box = useRef<HTMLDivElement>(null);
-  // FR-6: the area goes to the start of the new bar, but not from under the focus (G-9). Not `scrollIntoView`:
-  // that one moves the page too. The bars that are there from the start run their effect before React sets the
-  // ref of the box, so they do not scroll it.
+  // The area scrolls to a new bar, but not from under the focus. No `scrollIntoView`: it moves the
+  // page too. Initial bars run their effect before the box has its ref, so they do not scroll.
   const show = useCallback((bar: HTMLElement) => {
     const area = box.current;
 

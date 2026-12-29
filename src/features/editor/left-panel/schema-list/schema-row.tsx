@@ -11,7 +11,8 @@ const actionsClass = 'absolute top-1 right-1 flex gap-1';
 // the row of actions shows on hover and focus, and stays shown on the active row
 const actionsHidden = 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100';
 
-// High contrast: the buttons lie on the Highlight of the open row, and their own colours would be lost on it.
+// High contrast: the buttons lie on the Highlight of the open row, and their own colours would be
+// lost on it.
 const actionOnFill =
   'forced-colors:forced-color-adjust-none forced-colors:bg-transparent! forced-colors:text-[HighlightText]! forced-colors:border-[HighlightText]! forced-colors:outline-[HighlightText]';
 
@@ -19,7 +20,7 @@ export function SchemaRow(props: SchemaRowProps) {
   const { schema, isActive, isHidden, onSelect, onRename, onDelete, onGone } = props;
   const { t } = useTranslation();
 
-  // cleanup зовётся до удаления узла: фокус ещё в нём
+  // the cleanup runs before the node is removed: the focus is still in it
   function watchRemoval(element: HTMLDivElement | null) {
     return () => {
       if (element?.contains(document.activeElement)) {

@@ -6,7 +6,7 @@ import type { ProjectSessionState } from '@/common/types/features/editor/project
 import type { ProjectFailure, ProjectResult, ProjectSuccess } from '@/common/types/storage/project';
 import { setState } from './session-context';
 
-/** Takes in what an answer of the storage says of lost schemas; `hasWritten`: `wrote` of the queue's `onAnswer`. */
+/** `hasWritten` is `wrote` of the queue's `onAnswer`. */
 export function learn(
   context: SessionContext,
   result: ProjectResult<unknown>,
@@ -43,7 +43,7 @@ function tellLost(context: SessionContext, { removed, returned }: LostSchemaSets
   const known = new Set(context.queue.project().manifest.schemas.map((entry) => entry.id));
   const told = returned.filter((id) => known.has(id) && !removed.has(id));
 
-  // as before while there is nothing lost and nothing to tell: no change of the state for those
+  // no change of the state while nothing was lost and nothing is to be told
   setState(context, {
     removed: removed.size + context.state.removed.size > 0 ? removed : context.state.removed,
     returned: told.length + context.state.returned.length > 0 ? told : context.state.returned,
@@ -51,7 +51,6 @@ function tellLost(context: SessionContext, { removed, returned }: LostSchemaSets
   settleLost(context, context.state.removed);
 }
 
-/** Forgets what was said about a schema that is not lost any more. */
 export function settleLost(context: SessionContext, removed: ReadonlySet<string>): void {
   const { lost } = context;
 
@@ -64,10 +63,7 @@ export function settleLost(context: SessionContext, removed: ReadonlySet<string>
   }
 }
 
-/**
- * The bar of the lost open schema stands: with autosave on and unsaved edits it does not, the write brings the
- * window (G-37).
- */
+/** With autosave on and unsaved edits there is no bar: the write brings the window. */
 export function barStands(
   { removed, hushed, session }: ProjectSessionState,
   autosave: boolean,

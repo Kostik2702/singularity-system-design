@@ -4,9 +4,8 @@ import type { ProjectSessionOptions } from '@/common/types/features/editor/proje
 import { createProjectSession } from './project-session';
 
 /**
- * Holds the project and the open schema: the React side of `createProjectSession`. The controller is made
- * once per mount, from the `storage` and `initial` of the first render; `getAutosave` and `onLeave` are
- * read as they are at the moment of the call.
+ * The controller takes `storage` and `initial` of the first render only; `getAutosave` and
+ * `onLeave` are read at the moment of the call.
  */
 export function useEditorSession({
   storage,

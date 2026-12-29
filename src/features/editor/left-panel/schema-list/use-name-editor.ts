@@ -11,13 +11,13 @@ export function useNameEditor(props: SchemaNameEditorProps): NameEditorState {
   const { initial, unchanged, otherNames, onSubmit, onCancel, onLeaving } = props;
   const [value, setValue] = useState(initial);
   const [isInvalid, setInvalid] = useState(false);
-  // The names as they were on submit, null while nothing is being written: the list gets the new schema
-  // before the write answers, and the field must not report it as a duplicate of itself.
+  // The names at submit, `null` when nothing is being written. The list gets the new schema before
+  // the write answers, and the field must not report it as a duplicate of itself.
   const [sentNames, setSentNames] = useState<readonly string[] | null>(null);
   const isPending = sentNames !== null;
   const errorId = useId();
   const duplicateId = useId();
-  // Refs, не состояние: Enter и затем blur при размонтировании приходят в одном такте.
+  // Refs, not state: Enter and then blur on unmount come in the same task.
   const isRunning = useRef(false);
   const isClosed = useRef(false);
   const focus = useNameFocus(isPending);

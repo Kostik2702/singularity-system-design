@@ -2,12 +2,11 @@ import type { JsonPlace, JsonWalk } from '@/common/types/editor/json-walk';
 import { MODEL_OP_ERROR } from '@/common/constants/model/model-op-error';
 import { ModelError } from '@/model/ops';
 
-/** The deepest nesting a command takes: the copy of the model and the writer of the file are recursive. */
+/** The copy of the model and the writer of the file are recursive. */
 const MAX_DEPTH = 200;
 
 /**
- * The whole of `value` is data of JSON, so the document can be copied, written and read back. `undefined` itself
- * passes: it clears a key. A text, a number or a flag is judged without a walk. Throws `invalid_path`.
+ * So that the document can be copied, written and read back. `undefined` passes: it clears a key.
  */
 export function assertJson(value: unknown, key: string, top: string | null = key): void {
   if (value === undefined) {
@@ -28,7 +27,7 @@ export function assertJson(value: unknown, key: string, top: string | null = key
   }
 }
 
-/** The verdict of a check of a value from outside: a revoked or a throwing proxy makes it throw, which is a "no". */
+/** A revoked or a throwing proxy makes the check throw, which is a "no". */
 export function holds(check: () => boolean): boolean {
   try {
     return check();
@@ -37,7 +36,7 @@ export function holds(check: () => boolean): boolean {
   }
 }
 
-/** A plain object: its prototype is `Object.prototype` or none, and it inherits no enumerable key (the file keeps only own keys). */
+/** No inherited enumerable key: the file keeps only own keys. */
 export function isPlainObject(value: unknown): value is Record<string, unknown> {
   return holds(() => {
     if (typeof value !== 'object' || value === null || Array.isArray(value)) {
@@ -60,7 +59,6 @@ export function isPlainObject(value: unknown): value is Record<string, unknown> 
   });
 }
 
-/** The key a refusal stopped at, and the key of the contract or of the command it is under. */
 function named(key: string, top: string | null): string {
   return top === null || top === key ? `The key "${key}"` : `The key "${key}" in "${top}"`;
 }
@@ -79,10 +77,7 @@ function tooDeep({ key, top }: JsonPlace): ModelError {
   );
 }
 
-/**
- * The levels of objects and lists in `value`, which stands at `place`. A getter is refused by its descriptor and
- * never called.
- */
+/** A getter is refused by its descriptor and never called. */
 function jsonHeight(walk: JsonWalk, value: unknown, place: JsonPlace): number {
   if (typeof value !== 'object' || value === null) {
     return scalarHeight(value, place);
@@ -97,7 +92,6 @@ function jsonHeight(walk: JsonWalk, value: unknown, place: JsonPlace): number {
   return height;
 }
 
-/** A value with nothing inside has no levels; one that JSON does not hold is refused. */
 function scalarHeight(value: unknown, place: JsonPlace): number {
   const isWord = value === null || typeof value === 'string' || typeof value === 'boolean';
 
@@ -108,7 +102,6 @@ function scalarHeight(value: unknown, place: JsonPlace): number {
   throw notJson(place);
 }
 
-/** The height of an object or a list met for the first time: one level above the highest of its members. */
 function walkMembers(walk: JsonWalk, value: object, place: JsonPlace): number {
   assertCanEnter(walk, value, place);
   const names = memberNames(value, place);
@@ -141,7 +134,7 @@ function walkMembers(walk: JsonWalk, value: object, place: JsonPlace): number {
   return height;
 }
 
-/** Refuses a cycle, a level past the limit and the key `__proto__`, before anything of the object is read. */
+/** Refuses before anything of the object is read. */
 function assertCanEnter(walk: JsonWalk, value: object, place: JsonPlace): void {
   if (walk.open.has(value)) {
     throw notJson(place);
@@ -156,7 +149,6 @@ function assertCanEnter(walk: JsonWalk, value: object, place: JsonPlace): void {
   }
 }
 
-/** The own keys of a plain object or of a list; anything else is refused. */
 function memberNames(value: object, place: JsonPlace): string[] {
   const isList = Array.isArray(value);
 
@@ -178,11 +170,11 @@ function memberPlace({ top, depth }: JsonPlace, key: string): JsonPlace {
   return { key, top: top ?? key, depth: depth + 1 };
 }
 
-/** The value of an own key, read by its descriptor. */
 function dataOf(holder: object, name: string, place: JsonPlace): unknown {
   const property = Object.getOwnPropertyDescriptor(holder, name);
 
-  // a proxy that lists a key it does not hold: `assertJson` words the throw as data that JSON does not hold
+  // a proxy that lists a key it does not hold: `assertJson` words the throw as data that JSON does
+  // not hold
   if (property === undefined) {
     throw new Error(`No own key "${name}"`);
   }

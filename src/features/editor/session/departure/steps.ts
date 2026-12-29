@@ -23,7 +23,7 @@ export function markOpening(context: SessionContext, to: string | undefined): vo
   context.awaited.beingOpened = to ?? null;
 }
 
-/** The way out to `target` stops here; a schema chosen meanwhile stays on its way. */
+/** A schema chosen meanwhile stays on its way. */
 export function stopDeparting(context: SessionContext, target: string | undefined): null {
   const { awaited } = context;
 
@@ -38,10 +38,8 @@ export function stopDeparting(context: SessionContext, target: string | undefine
 }
 
 /**
- * A button held on the sheet: what is being dragged or connected reaches the document at the release only, so a
- * way out decides what to save after it, however long it is held (SSD-952). The sheet stays live for that.
- * A creation and a renaming wait by their own rules (`operations.pointerHeld`). True: it waited, so a write or a
- * reversal may have been started meanwhile.
+ * What is dragged or connected reaches the document only at the release, so a way out waits for it,
+ * with the sheet live. `true`: it waited, so a write or a reversal may have started.
  */
 export async function waitForGesture(context: SessionContext): Promise<boolean> {
   if (context.operations.postponing || !isHeldOnSheet()) {
@@ -69,7 +67,7 @@ export async function whileDeparting<Result>(
   }
 }
 
-/** Waits for the reversal and for the save under way until neither is left; false: the way out stops. */
+/** `false`: the way out stops. */
 export async function waitUntilSettled(
   context: SessionContext,
   current: Session | null,
@@ -86,7 +84,7 @@ export async function waitUntilSettled(
         return false;
       }
 
-      // the reversal that was waited for is not an edit made during the creation (SSD-876)
+      // the reversal that was waited for is not an edit made during the creation
       context.operations.editedSince = watchEdits(context);
     } else if (underWay === null) {
       return true;
@@ -97,10 +95,8 @@ export async function waitUntilSettled(
 }
 
 /**
- * The way out after "Don't save" (FR-8). From the answer until the end of `go` no new save of this schema
- * starts, neither by the way out nor by the timer; a save under way is waited for and the disk is looked at
- * after it: with half of a linked step there `halfway` runs instead of `go`. When the way out did not happen
- * (the other schema was not opened or created), the schema stays, unsaved and saved as usual again.
+ * After "Don't save": no new save of this schema starts, by the way out or the timer, until `go`
+ * ends. With half of a linked step on disk `halfway` runs instead.
  */
 export async function discardThen<Result>(
   context: SessionContext,
@@ -130,7 +126,7 @@ export async function discardThen<Result>(
   }
 }
 
-/** Writes the unsaved changes of the session; false when some are left. */
+/** `false` when some changes are left. */
 export async function saveUnsaved(current: Session | null): Promise<boolean> {
   if (current === null) {
     return true;

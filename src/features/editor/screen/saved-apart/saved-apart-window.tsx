@@ -5,10 +5,7 @@ import { SavedApartDialog } from './saved-apart-dialog';
 import { useDeleteAnswer } from './use-delete-answer';
 import { useWindowAndQuestion } from './use-window-and-question';
 
-/**
- * The window "Diagram saved separately" for the oldest schema of `returned`, one at a time (FR-11), and the delete
- * question that its "Delete diagram" asks (FR-18).
- */
+/** One schema of `returned` at a time, the oldest first. */
 export function SavedApartWindow({ model, lacksContracts }: SavedApartWindowProps) {
   const { shown, setShown, asking, setAsking, asked } = useWindowAndQuestion({
     model,

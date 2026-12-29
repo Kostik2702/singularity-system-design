@@ -1,6 +1,8 @@
 import { useLayoutEffect, type RefObject } from 'react';
 
-/** `inert` takes the focus off only at the next frame: a key before it would still reach the node. */
+/**
+ * `inert` takes the focus off only at the next frame: a key before it would still reach the node.
+ */
 export function useBlurWhenBusy(sheetRef: RefObject<HTMLElement | null>, isBusy: boolean) {
   useLayoutEffect(() => {
     if (isBusy && sheetRef.current?.contains(document.activeElement)) {

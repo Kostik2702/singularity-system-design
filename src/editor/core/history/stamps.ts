@@ -10,7 +10,6 @@ export function nextStamp(state: HistoryState): number {
   return state.stampCounter;
 }
 
-/** New stamps for the states that the change puts its parts in. */
 export function stampParts(state: HistoryState, patches: PartPatches): Partial<PartStamps> {
   const stamps: Partial<PartStamps> = {};
 
@@ -23,7 +22,7 @@ export function stampParts(state: HistoryState, patches: PartPatches): Partial<P
   return stamps;
 }
 
-/** `stamps` holds a stamp for each part its change touches and for no other: the rest keep theirs. */
+/** A part the change does not touch keeps its stamp. */
 export function setCurrentStamps(state: HistoryState, stamps: Partial<PartStamps>): void {
   Object.assign(state.current, stamps);
 }

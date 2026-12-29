@@ -1,8 +1,8 @@
 import { useEffect, useRef, useSyncExternalStore, type RefObject } from 'react';
 import { isOverlayOpen } from '@/canvas';
 
-// Один наблюдатель на все поля: getSnapshot зовётся на каждом рендере каждого поля, обход
-// документа в нём стоил бы десятки querySelector на один знак ввода.
+// One observer for all fields: `getSnapshot` runs on every render of every field, and walking the
+// document there would cost dozens of `querySelector` per typed character.
 const listeners = new Set<() => void>();
 let observer: MutationObserver | null = null;
 let open = false;
@@ -47,9 +47,8 @@ function subscribe(listener: () => void): () => void {
 }
 
 /**
- * Реактивная обёртка над isOverlayOpen: окно открыто - true. Поля инспектора на это время
- * readOnly, иначе Ctrl/Cmd+Z в пустом поле окна откатывал бы поле за окном (стек нативных
- * правок общий на документ). readOnly сохраняет фокус и черновик, в отличие от disabled.
+ * Fields are readOnly under a window: native undo is shared by the document, so Ctrl/Cmd+Z in an
+ * empty field of the window would undo a field behind it. readOnly keeps focus and draft.
  */
 export function useOverlayOpen(): boolean {
   return useSyncExternalStore(
@@ -60,9 +59,8 @@ export function useOverlayOpen(): boolean {
 }
 
 /**
- * Поле, оставшееся в фокусе под окном, теряет его при открытии окна: blur идёт тем же путём, что
- * обычный уход из поля (onBlur поля), а значение в модель уже ушло с последним вводом, поэтому
- * повторной правки не будет. Если окно само забрало фокус (автофокус), поле не трогаем.
+ * A focused field blurs when a window opens. Its value is already in the model, so nothing is
+ * edited twice. A window that took the focus itself (autofocus) is left alone.
  */
 export function useBlurOnOverlayOpen<T extends HTMLElement>(): RefObject<T | null> {
   const ref = useRef<T | null>(null);

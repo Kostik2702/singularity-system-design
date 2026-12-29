@@ -6,7 +6,10 @@ import type { ContractsEntryBlocked } from '@/common/types/features/editor/contr
 import type { InspectorPaneProps } from '@/common/types/features/editor/session-view';
 import { Inspector, useInspectorView } from '@/features/editor/inspector';
 
-/** ux.md 2.5: "!" in `danger`, in `warning` for a file of a newer version; the number is back once the phase is not `blocked`. */
+/**
+ * "!" is red, amber for a file of a newer version; the number is back once the phase is not
+ * `blocked`.
+ */
 function blockedOf(state: EditorState): ContractsEntryBlocked {
   if (state.contracts.kind !== CONTRACTS_PHASE.blocked) {
     return null;
@@ -16,8 +19,7 @@ function blockedOf(state: EditorState): ContractsEntryBlocked {
 }
 
 /**
- * The inspector follows the selection and what it shows about it, not every edit of the sheet. The
- * handlers it gets must stay the same between draws of the screen, or the memo here would be for nothing.
+ * The handlers it gets must stay the same between draws of the screen, or this memo is for nothing.
  */
 export const InspectorPane = memo(function InspectorPane({ store, ...props }: InspectorPaneProps) {
   const { schema, selection, entry } = useInspectorView(store);

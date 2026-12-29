@@ -137,10 +137,8 @@ function dispatchContract(
 }
 
 /**
- * A step of both documents: the schema first, then the contracts over the new schema, both computed before
- * either is published, so a refusal of either leaves everything as it was. The index is not read: the
- * contracts that are not `ready` are refused whatever the edge's `contractCount` says (Q5). An edge with
- * no records in the document is a step of the schema alone.
+ * Both halves are computed before either is published, so a refusal leaves everything as it was.
+ * The index is not read: contracts that are not `ready` are refused whatever `contractCount` says.
  */
 function dispatchLinked(context: EditorStoreContext, command: LinkedCommand): DispatchResult {
   const { schema: baseSchema, contracts: phase } = context.get();
@@ -199,7 +197,6 @@ function dispatchLinked(context: EditorStoreContext, command: LinkedCommand): Di
   return { ok: true };
 }
 
-/** A refusal of the model is the answer of `dispatch`; any other error goes on to the caller. */
 function refusalOf(error: unknown): DispatchRefused {
   if (error instanceof ModelError) {
     return { ok: false, error };
@@ -208,7 +205,6 @@ function refusalOf(error: unknown): DispatchRefused {
   throw error;
 }
 
-/** The answer to a command that needs the document while it is not `ready`. */
 function unloadedRefusal(): DispatchRefused {
   return {
     ok: false,
@@ -216,7 +212,6 @@ function unloadedRefusal(): DispatchRefused {
   };
 }
 
-/** The history keeps the patches of the schema packed. */
 function packedChange(undo: Patch[], redo: Patch[]): ChangePatches {
   return { undo: packPatches(undo), redo: packPatches(redo) };
 }

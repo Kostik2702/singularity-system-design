@@ -16,8 +16,8 @@ export function createProjectWriteQueue(options: ProjectWriteQueueOptions): Proj
       () => undefined,
       () => undefined,
     );
-    // The task reaches the storage a moment later, and a screen that opens the same project in that
-    // moment (the retry after a crash of the sheet) has to wait for it: the storage queue cannot know yet.
+    // The task reaches the storage a moment later. A screen that opens the same project in that
+    // moment (retry after a sheet crash) has to wait for it, and the storage cannot know yet.
     trackProjectWrite(storage, project.dir, run);
 
     return run;

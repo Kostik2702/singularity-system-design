@@ -22,7 +22,7 @@ export function describeTypeChange(t: TFunction, change: TypeChange): string {
   });
 }
 
-// The index of the schema carries the number per edge: the document of the contracts is not loaded here (NFR-07)
+// The index of the schema has the number per edge: the contracts document is not loaded here.
 function totalContracts(edges: TypeChange['edges']): number {
   let total = 0;
 
@@ -33,7 +33,7 @@ function totalContracts(edges: TypeChange['edges']): number {
   return total;
 }
 
-// Contracts of an edge to a queue are messages (ux.md:90); one other kind among them makes them contracts
+// Contracts of an edge to a queue are messages; one other kind among them makes them contracts
 function hasOnlyMessages({ schema, node, edges }: TypeChange): boolean {
   return edges.every((edge) => {
     if ((edge.contractCount ?? 0) === 0) {

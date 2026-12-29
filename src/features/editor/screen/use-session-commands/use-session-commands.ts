@@ -12,8 +12,8 @@ import { useInspectorCommands } from './use-inspector-commands';
 import { useReverseEdge } from './use-reverse-edge';
 
 /**
- * What the buttons, the palette, the inspector and the keys of the screen do to the open sheet.
- * Everything that goes to the inspector keeps its identity between draws, or its memo is for nothing.
+ * Everything that goes to the inspector keeps its identity between draws, or its memo is for
+ * nothing.
  */
 export function useSessionCommands(input: SessionCommandsInput) {
   const { session, busy, report, canvas, sheetRef, measureCorner, reversal } = input;
@@ -41,7 +41,7 @@ export function useSessionCommands(input: SessionCommandsInput) {
   }
 
   // A reversal that waits for the contracts keeps the history still, as a switch of the sheet does.
-  // Whether the step was made, so that the caller does not announce one that was not.
+  // Returns whether the step was made, so the caller does not announce one that was not.
   function takeStep(step: HistoryStep) {
     if (busy || isHeld()) {
       return false;

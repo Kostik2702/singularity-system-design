@@ -2,10 +2,7 @@ import type { Project } from '@/common/types/storage/project';
 import { contractsFileOf, loadSchema } from '@/storage/projects';
 import type { useAppContext } from '@/features/app-context';
 
-/**
- * The links of the schema have contracts and no contracts file lies beside its file. Never rejects: a file
- * that cannot be looked for gives no second phrase.
- */
+/** Never rejects: a file that cannot be looked for gives no second phrase. */
 export async function lacksContracts(
   storage: ReturnType<typeof useAppContext>['storage'],
   project: Project,

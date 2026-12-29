@@ -13,7 +13,7 @@ import type {
   SetEdgeWaypointsCommand,
 } from '@/common/types/editor/schema-commands';
 
-// What each command type merges by: a command that is not listed does not compile.
+// A command type that is not listed does not compile.
 const MERGE_BY_TYPE: MergePolicyTable = {
   [SCHEMA_COMMAND.updateNode]: (command) => mergingField('node', command.id, command.patch),
   [SCHEMA_COMMAND.updateEdge]: (command) => mergingField('edge', command.id, command.patch),
@@ -41,12 +41,8 @@ const MERGE_BY_TYPE: MergePolicyTable = {
 };
 
 /**
- * Two consecutive commands may share one history entry only if their keys are equal:
- * same field of the same element, the same set of nodes moved from the keyboard, the waypoints
- * of the same edge within one drag gesture, or the same bend of an edge moved by the arrow keys.
- * `gesture` marks the events of one drag: its entry stays open however long the pause between two
- * events is, so the merge window of the history does not apply to it. null = never merges (a mouse
- * move, add/remove, multi-field patches, waypoints with neither a gesture nor an arrow bend).
+ * Two commands in a row share a history entry only if their keys are equal. A `gesture` entry stays
+ * open however long the pause between two events of the drag is. `null` never merges.
  */
 export function mergePolicy(
   command: EditorCommand,
@@ -73,7 +69,6 @@ function neverMerging(): null {
   return null;
 }
 
-/** The only patch key that carries a value, or null when there are none or several. */
 function singleField(patch: object): string | null {
   const keys = Object.entries(patch)
     .filter(([, value]) => value !== undefined)
@@ -118,7 +113,6 @@ function merging(key: readonly unknown[]): MergePolicy {
   return { key: JSON.stringify(key), gesture: false };
 }
 
-/** The key of the events of one drag: its entry stays open however long the pause between them. */
 function mergingGesture(key: readonly unknown[]): MergePolicy {
   return { key: JSON.stringify(key), gesture: true };
 }

@@ -13,7 +13,7 @@ import { Footer, Header, NodeIcon, OtherProperties } from './panel-parts';
 export function NodePanel({ schema, node, onUpdateNode, onDelete, onSelect }: NodePanelProps) {
   const { t } = useTranslation();
   const definition = getNodeType(node.type);
-  // The type the user picked while the question about its edges is open; the select keeps showing node.type
+  // While the question about the edges is open, the select keeps showing `node.type`.
   const [pendingType, setPendingType] = useState<string | null>(null);
   const nodeEdges = linksOf(schema.edges, node.id);
 

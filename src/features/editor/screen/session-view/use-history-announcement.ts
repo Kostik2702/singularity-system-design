@@ -10,7 +10,6 @@ import { edgesLabel } from '@/features/editor/screen/edges-label';
 
 const ANNOUNCEMENT_MS = 6000;
 
-/** What a step that changed contracts says: by what it changed, then by which way it went. */
 const ANNOUNCEMENT_KEYS = {
   reversal: { undo: 'contracts.reverseUndone', redo: 'contracts.reverseRedone' },
   contracts: { undo: 'contracts.undone', redo: 'contracts.redone' },
@@ -19,12 +18,13 @@ const ANNOUNCEMENT_KEYS = {
 export function useHistoryAnnouncement({ store, commands, t }: HistoryAnnouncementInput) {
   const [announcement, setAnnouncement] = useState<Pick<Announcement, 'id' | 'text'> | null>(null);
 
-  // FR-85: the schema view undoes any step; one that changed contracts says so
+  // the schema view undoes any step; one that changed contracts says so
   const stepWithMessage = (step: HistoryStep) => {
     const state = store.getState();
     const scope = step === HISTORY_STEP.undo ? state.undoScope : state.redoScope;
 
-    // no step (the sheet is being switched, a reversal waits for the contracts): nothing to announce
+    // no step (the sheet is being switched, a reversal waits for the contracts): nothing to
+    // announce
     if (!commands[step]()) {
       return;
     }
@@ -33,7 +33,8 @@ export function useHistoryAnnouncement({ store, commands, t }: HistoryAnnounceme
       return;
     }
 
-    // after the step: a reversal reads as the edge now is, "back to A → B" after an undo, "now B → A" after a redo
+    // after the step: a reversal reads as the edge now is, "back to A → B" after an undo, "now B →
+    // A" after a redo
     const label = edgesLabel(store.getState().schema, scope.edges);
     const key = ANNOUNCEMENT_KEYS[scope.kind][step];
 

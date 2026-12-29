@@ -3,7 +3,7 @@ import type { DeleteAnswerInput } from '@/common/types/features/editor/saved-apa
 import { focusRow, neighbours, screenOf } from '@/features/editor/left-panel';
 import { afterTwoTicks } from './after-two-ticks';
 
-/** After the question gave the focus back. Not once the screen is gone. */
+/** Runs after the question gave the focus back, and not once the screen is gone. */
 function focusLater(isAlive: () => boolean, focus: () => void) {
   afterTwoTicks(() => {
     if (isAlive()) {
@@ -12,7 +12,6 @@ function focusLater(isAlive: () => boolean, focus: () => void) {
   });
 }
 
-/** Whether the screen that holds `anchor` still stands, asked later. */
 function screenOfAnchor(anchor: RefObject<HTMLElement | null>): () => boolean {
   const node = anchor.current;
 
@@ -23,16 +22,16 @@ function screenOfAnchor(anchor: RefObject<HTMLElement | null>): () => boolean {
   return screenOf(node);
 }
 
-/** What the answers of the delete question do, and where the focus goes after them. */
 export function useDeleteAnswer({ model, asking, setAsking }: DeleteAnswerInput) {
-  /** The delete under way, asked by the question: `closeQuestion` comes right after `confirm`. */
+  /** `closeQuestion` comes right after `confirm` and needs the delete under way. */
   const removing = useRef<Promise<boolean> | null>(null);
   /** A node of this screen, for `screenOf`. */
   const anchor = useRef<HTMLSpanElement>(null);
   const confirm = (id: string) => {
     // asked now: a delete of the open schema draws the screen anew
     const isAlive = screenOfAnchor(anchor);
-    // the row of the window that was there may be gone with the schema: as after a delete from the list
+    // the row of the window that was there may be gone with the schema: as after a delete from the
+    // list
     const rows = neighbours(model.project.manifest.schemas, id);
 
     removing.current = model.remove(id).then((result) => {

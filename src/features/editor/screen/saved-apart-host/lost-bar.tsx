@@ -6,7 +6,6 @@ import { useAppContext } from '@/features/app-context';
 import { WarningBar } from '@/features/editor/screen/frame-alerts';
 import { barStands } from '@/features/editor/screen/project-session';
 
-/** The yellow bar of the open schema that is lost and has nothing to save. */
 export function LostBar({ model, session }: SavedApartLostBarProps) {
   const { t } = useTranslation();
   const { settings } = useAppContext();

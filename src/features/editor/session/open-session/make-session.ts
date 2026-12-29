@@ -21,7 +21,9 @@ import { trackReversal } from '@/features/editor/session/pending-reversal';
 import { writeSchema } from '@/features/editor/session/schema-write';
 import { setState } from '@/features/editor/session/session-context';
 
-/** The commands a key of the sheet sends although the sheet is inert: React Flow listens on the document. */
+/**
+ * A key of the sheet sends these although the sheet is inert: React Flow listens on the document.
+ */
 const REMOVALS: ReadonlySet<string> = new Set([
   SCHEMA_COMMAND.removeNodes,
   SCHEMA_COMMAND.removeEdges,
@@ -38,8 +40,8 @@ export function makeSession(
 
   sessions.keyCounter += 1;
   const key = sessions.keyCounter;
-  // `persistence` needs the write of the contracts, and the contracts need `persistence.contractsSettled`
-  // (read at the time of a `leave`, long after `persistence` is made)
+  // `persistence` needs the contracts write, and the contracts need `persistence.contractsSettled`
+  // (read at a `leave`, long after `persistence` is made)
   const parts = createLazySessionContracts({
     storage,
     queue,
@@ -54,12 +56,12 @@ export function makeSession(
     saveSchema: (written, onlyGone) => writeSchema(context, written, onlyGone),
     saveContracts: parts.write,
     getAutosave: () => !sessions.discarded.has(key) && context.callbacks.getAutosave(),
-    // "Save" of the header and of the keys is the button of the bar while nothing is edited (G-45)
+    // "Save" of the header and of the keys is the button of the bar while nothing is edited
     gone: () => isBarSave(context, store, schema.id),
   });
 
-  // The notice "unsaved" holds only while something is unsaved (SSD-903). The state is followed, not the end of a
-  // write: an undo down to what is written writes nothing. `dispose` of the persistence drops the listener.
+  // The "unsaved" notice holds only while something is unsaved. Follows the state, not the end of a
+  // write: an undo to what is written writes nothing. `dispose` drops the listener.
   persistence.subscribe(() => dropUnsavedNotice(context, persistence));
   const { contracts } = parts;
 
@@ -104,7 +106,7 @@ function asideNotice(
   return aside;
 }
 
-/** True: this save is the button of the bar of a lost schema, and it is noted as such. */
+/** Also notes the save as made by the button of the bar of a lost schema. */
 function isBarSave(context: SessionContext, store: EditorStore, schemaId: string): boolean {
   const { schemaDirty, contractsDirty } = store.getState();
 
@@ -126,7 +128,10 @@ function dropUnsavedNotice(context: SessionContext, persistence: Persistence): v
   }
 }
 
-/** The one place where commands enter the document: every handle, the palette and the keys go through these three. */
+/**
+ * The one place where commands enter the document: every handle, the palette and the keys go
+ * through these three.
+ */
 function freezable(context: SessionContext, store: EditorStore): EditorStore {
   const { sessions } = context;
   const { dispatch, undo, redo } = store.getState();
@@ -152,7 +157,9 @@ function freezable(context: SessionContext, store: EditorStore): EditorStore {
   return store;
 }
 
-/** A key of the sheet removes while a way out is under way and the sheet is shown as unavailable. */
+/**
+ * A key of the sheet removes while a way out is under way and the sheet is shown as unavailable.
+ */
 function isRemovalWhileDeparting(context: SessionContext, type: string): boolean {
   return context.sessions.departing && !context.state.unlocked && REMOVALS.has(type);
 }

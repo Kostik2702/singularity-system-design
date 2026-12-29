@@ -90,7 +90,9 @@ export function releaseContracts(context: EditorStoreContext): boolean {
   return true;
 }
 
-/** No file while the index of the schema promises contracts (С-07), or null when it promises none. */
+/**
+ * No file while the index of the schema promises contracts is a failure; with no promise it is not.
+ */
 function missingBlock(schema: SchemaFile, path: string): ContractsBlock | null {
   let expected = 0;
 

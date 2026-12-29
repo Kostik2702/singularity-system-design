@@ -10,7 +10,7 @@ import type { ReverseEdgeContext } from '@/common/types/features/editor/session-
 import { duplicateOfEdge } from '@/canvas';
 import { ModelError } from '@/model/ops';
 
-/** Why the reversal of the edge `id` did not happen, as a notice; null when it did. A refusal changes nothing. */
+/** `null` when the reversal happened. A refusal changes nothing. */
 function reversalRefusal(
   dispatch: EditorState['dispatch'],
   phase: ContractsPhase,
@@ -66,7 +66,8 @@ function reverseAfterRead(context: ReverseEdgeContext, id: string): Promise<void
         return done;
       }
 
-      // no result: the chunk of the contracts did not come, or the session is gone and the notice would be a stranger's
+      // no result: the chunk of the contracts did not come, or the session is gone and the notice
+      // would be a stranger's
       if (isMounted.current) {
         report(lost);
       }
@@ -93,10 +94,8 @@ function isReadNeeded(phase: ContractsPhase): boolean {
 }
 
 /**
- * The reversal of an edge (FR-138). The store does not believe the index: whatever the edge says, a phase of the
- * contracts that is not `ready` is read first (3.5); except a file of a newer version, which is refused at once:
- * reading it again would give the same answer. Settled at once (undefined) when nothing is to be read, else
- * a promise for the time of the read.
+ * Contracts not `ready` are read first, whatever the edge says, except a newer-version file: it
+ * would read the same. `undefined` when nothing is read, else a promise.
  */
 export function startReversal(context: ReverseEdgeContext, id: string): Promise<void> | undefined {
   if (context.isHeld()) {

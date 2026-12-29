@@ -14,7 +14,6 @@ import {
   isWorkAtStake,
 } from './steps';
 
-/** Starts the operation that leaves without a question, unless it finds that one is needed. */
 export function leaveQuietly<Result>(
   context: SessionContext,
   departure: QuietDeparture<Result>,
@@ -58,7 +57,7 @@ async function runQuietWay<Result>(
     await operations.pointerHeld;
     await laterPressesReleased(operations.pressesAtCreate);
 
-    // the click of that press may have saved the schema or switched the autosave on: decided anew (FR-7)
+    // the click of that press may have saved the schema or switched the autosave on: decided anew
     const isSettled = await waitUntilSettled(context, current);
 
     if (!isSettled) {
@@ -82,7 +81,7 @@ function isCreationAtStake<Result>(
   return postpones !== undefined && isWorkAtStake(context, current);
 }
 
-/** Asks from inside the operation; a creation that leaves nothing behind goes on instead. */
+/** A creation that leaves nothing behind goes on instead of asking. */
 async function askAfter<Result>(
   context: SessionContext,
   departure: QuietDeparture<Result>,
@@ -103,7 +102,7 @@ async function askAfter<Result>(
     }
   }
 
-  // a way out that was called off asks nothing (G-30)
+  // a way out that was called off asks nothing
   if (off?.()) {
     return null;
   }

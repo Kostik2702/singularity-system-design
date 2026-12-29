@@ -8,9 +8,9 @@ import { focusRow, neighbours, screenOf } from '@/features/editor/left-panel/foc
 
 export async function deleteSchema({ entry, rows, section, onDelete }: SchemaDeletion) {
   const ids = neighbours(rows, entry.id);
-  // до записи: после неё экрана может уже не быть
+  // before the write: after it the screen may be gone
   const isScreenAlive = section.current && screenOf(section.current);
-  // a row or a type of the palette pressed while the deletion runs: the focus is theirs (SSD-949, FR-7)
+  // a row or a type of the palette pressed while the deletion runs: the focus is theirs
   let hasPressed = false;
 
   function notePress() {
@@ -25,20 +25,20 @@ export async function deleteSchema({ entry, rows, section, onDelete }: SchemaDel
 
   document.removeEventListener(DOM_EVENT.pointerdown, notePress, true);
 
-  // после такта: удаление открытой схемы открывает другую, и экран рисуется заново вместе со списком
-  // (кнопка проекта новой шапки берёт фокус первой, это — после неё)
+  // A task later: deleting the open schema opens another one and draws the screen anew with the
+  // list. The project button of the new header takes the focus first.
   if (ok) {
     setTimeout(() => focusAfterDeletion({ section, hasPressed, isScreenAlive, ids }), 0);
   }
 }
 
 function focusAfterDeletion({ section, hasPressed, isScreenAlive, ids }: FocusAfterDeletion) {
-  // not out of a name field or a window begun meanwhile (SSD-905)
+  // not out of a name field or a window begun meanwhile
   if (isOverlayOpen() || document.activeElement?.matches('input, textarea')) {
     return;
   }
 
-  // nor from where the keys went meanwhile in this column (SSD-949)
+  // nor from where the keys went meanwhile in this column
   if (hasPressed || section.current?.parentElement?.contains(document.activeElement)) {
     return;
   }

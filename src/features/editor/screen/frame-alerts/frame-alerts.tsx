@@ -18,10 +18,7 @@ function warningOf(notice: EditorNotice | null): EditorNotice | null {
   return isWarning ? notice : null;
 }
 
-/**
- * The bars above the centre, the same in both views: the yellow area, then the red bars, which do not scroll: the
- * notice of the screen and the failed write (С-04, С-05).
- */
+/** The red bars do not scroll, unlike the yellow area above them. */
 export function FrameAlerts({ model, session }: FrameAlertsProps) {
   const { t } = useTranslation();
   const { notice, report } = model;

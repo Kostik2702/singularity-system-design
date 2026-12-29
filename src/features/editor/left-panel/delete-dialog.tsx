@@ -3,7 +3,7 @@ import { Button } from '@/ui/components/button';
 import { Dialog, DialogClose } from '@/ui/components/dialog';
 import type { DeleteSchemaDialogProps } from '@/common/types/features/editor/delete-dialog';
 
-/** Вопрос об удалении схемы; отдельно от списка: его открывают и вне его (SSD-835). */
+/** Apart from the list: it is opened outside of it too. */
 export function DeleteSchemaDialog({
   schemas,
   schema,

@@ -7,7 +7,7 @@ import type { EdgePatch, NodePatch } from '@/common/types/model/operation-args';
 import { duplicateOfEdge } from '@/canvas';
 import { deleteSelection } from '@/editor';
 
-/** What the inspector does to the open sheet; each handler keeps its identity between draws. */
+/** Each handler keeps its identity between draws. */
 export function useInspectorCommands({ store, send, report }: InspectorCommandsInput) {
   const updateNode = useCallback(
     (id: string, patch: NodePatch) => {

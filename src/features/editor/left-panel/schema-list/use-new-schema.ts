@@ -11,8 +11,8 @@ import { useSchemaHolds } from './use-schema-holds';
 export function useNewSchema(options: NewSchemaOptions): NewSchema {
   const { schemas, onCreate, hasHeldRow, stopRenaming, holdFirst, holdOpen } = options;
   const [isCreating, setCreating] = useState(false);
-  // The rows there were when the new name was sent. A later one is not drawn while the field is there: it would
-  // move the palette below under a pressed pointer (SSD-878).
+  // The rows at the time the new name was sent. A later row is not drawn while the field is there:
+  // it would move the palette below under a pressed pointer.
   const [sentOver, setSentOver] = useState<ReadonlySet<string> | null>(null);
   // "+" pressed on a field that is about to leave opens a new one in its place
   const isLeaving = useRef(false);
@@ -60,7 +60,7 @@ function pressPlus(context: NewSchemaContext, clickCount: number) {
   context.stopRenaming();
 
   if (context.sentOver !== null) {
-    // the second click of a double one is not a second "+" (G-35)
+    // the second click of a double one is not a second "+"
     if (clickCount <= 1) {
       context.nextAsk.askNext(true);
     }

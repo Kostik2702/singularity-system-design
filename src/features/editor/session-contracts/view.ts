@@ -28,7 +28,8 @@ export function leaveView(context: SessionContractsContext): void {
   const { kind } = store.getState().contracts;
 
   if (kind === CONTRACTS_PHASE.loading) {
-    // the load is also the one of a loader that joined it: it ends and the loader decides what to release
+    // the load is also the one of a loader that joined it: it ends and the loader decides what to
+    // release
     if (context.loaders > 0) {
       return;
     }
@@ -41,7 +42,6 @@ export function leaveView(context: SessionContractsContext): void {
   }
 }
 
-/** The loader of `SessionContracts.withContracts`. */
 export async function runWithContracts<T>(
   context: SessionContractsContext,
   run: (phase: ContractsPhase) => T,
@@ -82,7 +82,6 @@ export async function runWithContracts<T>(
   }
 }
 
-/** A `ready` document with no loader left and the view not entered. */
 function isDocumentUnused(context: SessionContractsContext): boolean {
   const { store, isCurrent } = context;
 
@@ -93,7 +92,6 @@ function isDocumentUnused(context: SessionContractsContext): boolean {
   return isCurrent() && store.getState().contracts.kind === CONTRACTS_PHASE.ready;
 }
 
-/** Releases a `ready` document now, or as soon as its part is settled. */
 function releaseOrArm(context: SessionContractsContext): void {
   const { store, contractsSettled } = context;
 
@@ -106,8 +104,8 @@ function releaseOrArm(context: SessionContractsContext): void {
 
 function armRelease(context: SessionContractsContext): void {
   context.releaseWhenSettled = true;
-  // Asked from a microtask, not inside the notification: the writer marks the part saved in that very
-  // `set`, and a release nested in it would hand the listeners that follow a state that is already old.
+  // Released from a microtask: the writer marks the part saved in that very `set`, and a release
+  // nested in it would hand later listeners an old state.
   context.unwatch ??= context.store.subscribe(() =>
     queueMicrotask(() => releaseIfSettled(context)),
   );
@@ -121,7 +119,7 @@ function disarmRelease(context: SessionContractsContext): void {
   context.unwatch = null;
 }
 
-/** The part may have just settled; asked after the writer finished its own bookkeeping of the write. */
+/** Asked after the writer finished its own bookkeeping of the write. */
 function releaseIfSettled(context: SessionContractsContext): void {
   if (!context.releaseWhenSettled) {
     return;
@@ -140,7 +138,8 @@ function releaseIfSettled(context: SessionContractsContext): void {
     return;
   }
 
-  // refused when a step of the contracts is left: held until the next `leave`, as at an ordinary one
+  // refused when a step of the contracts is left: held until the next `leave`, as at an ordinary
+  // one
   store.getState().releaseContracts();
   disarmRelease(context);
 }

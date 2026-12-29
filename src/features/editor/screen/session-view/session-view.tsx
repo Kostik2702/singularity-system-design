@@ -8,8 +8,8 @@ import { useKeptFocus } from './use-kept-focus';
 import { ViewSwitch } from './view-switch';
 
 /**
- * The editor. The key makes every opening start from a clean subtree; the left column and the wish to export stand
- * above it, so what is begun there outlives a change of the schema (SSD-924). `children`: shown with no schema open.
+ * The key starts every opening from a clean subtree. The left column and the wish to export stand
+ * above it, so what is begun there outlives a change of the schema.
  */
 export function SessionView({ session, children, ...props }: MaybeSessionViewProps) {
   const { model } = props;

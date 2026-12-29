@@ -14,7 +14,6 @@ export function says(answer: unknown, sign: SaveSign): boolean {
   );
 }
 
-/** Nothing is edited since `demand`. */
 export function isUnedited(
   context: WriterContext,
   { schemaRev, contractsRev }: Pick<PersistableState, 'schemaRev' | 'contractsRev'>,

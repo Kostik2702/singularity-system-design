@@ -23,7 +23,6 @@ export function fits(kind: ContractValueKind, value: unknown): boolean {
   }
 }
 
-/** The check of the contents of the key at the path in a contract of the form, or undefined for a key that has none. */
 export function contentAt(path: ContractPath, form?: string): ContractValueCheck | undefined {
   const key = keyOf(path);
 
@@ -72,8 +71,8 @@ function listOf(item: ContractValueCheck): ContractValueCheck {
 }
 
 /**
- * An object of the forms: the keys it names are checked, a key it does not name is let through (the objects of the
- * format are loose: the keys of a newer version survive). A key that is not in `optional` must be there.
+ * A key the shape does not name is let through: the objects of the format are loose, so the keys of
+ * a newer version survive.
  */
 function shape(
   keys: Record<string, ContractValueCheck>,
@@ -106,9 +105,8 @@ const GRPC_ERRORS = listOf(
 const CODE_ITEM = shape({ id: isId, code: isText, description: isText }, ['code', 'description']);
 
 /**
- * The shape of the items of a list or of the fields of an object, by the key of the table. `errors` is a list of
- * code items in four forms and of gRPC errors, which also need a status, in one: the path does not say which, so
- * the form of the contract is passed (`GRPC_ERRORS`); without it an item without a status passes.
+ * `errors` holds code items in four forms and gRPC errors, which also need a status, in one. The
+ * path does not say which: without `GRPC_ERRORS` an item without a status passes.
  */
 const CONTENT: ReadonlyMap<string, ContractValueCheck> = new Map<string, ContractValueCheck>([
   ...FIELD_BLOCKS.map((block): [string, ContractValueCheck] => [block, FIELDS]),

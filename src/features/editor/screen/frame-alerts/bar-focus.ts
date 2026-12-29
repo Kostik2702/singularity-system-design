@@ -1,9 +1,6 @@
 import { screenOf } from '@/features/editor/left-panel';
 
-/**
- * G-29: where the focus goes from a closed bar, the first of these on the screen: the row of the open schema, the
- * back button of the contracts view, the first row, "+".
- */
+/** Where the focus goes from a closed bar: the first of these on the screen. */
 const AFTER_BAR = [
   '[data-testid="schema-item"][data-active="true"] button',
   '[data-testid="contracts-view"] [data-focus="back"]',

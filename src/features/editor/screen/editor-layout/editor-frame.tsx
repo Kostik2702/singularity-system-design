@@ -3,8 +3,8 @@ import type { EditorFrameProps } from '@/common/types/features/editor/editor-lay
 import { FrameSlotsContext } from './frame-slots-context';
 
 /**
- * The frame that outlives the open schema: `left` stands in it while the `EditorLayout` inside is built anew.
- * That one puts its top and bottom into the slots here, so the order in the document is the same as without the frame.
+ * The inner `EditorLayout` is built anew while `left` stays. It puts its top and bottom into the
+ * slots here, so the order in the document is the same as without the frame.
  */
 export function EditorFrame({ left, children }: EditorFrameProps) {
   const [top, setTop] = useState<HTMLElement | null>(null);
@@ -16,7 +16,9 @@ export function EditorFrame({ left, children }: EditorFrameProps) {
 
   return (
     <div className="flex h-screen flex-col bg-canvas text-body text-text">
-      {/* a change of the schema waits for a button pressed here (session/open-session.ts) */}
+      {/*
+        a change of the schema waits for a button pressed here (`open` in `session/open-session`)
+      */}
       <div ref={setTop} data-top-bar className="contents" />
       <div className="flex min-h-0 flex-1">
         {left}

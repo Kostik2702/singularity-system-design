@@ -13,7 +13,7 @@ import { createScheduler } from './scheduler';
 import { refreshStatus, waitUntilIdle, watchSaveEnd } from './status-watch';
 import { createWriter } from './writer';
 
-/** Quiet period after the LAST edit before the autosave writes, ms. */
+/** Counted from the LAST edit. */
 export const AUTOSAVE_DELAY_MS = 1000;
 
 export function createPersistence(options: PersistenceOptions): Persistence {
@@ -56,7 +56,8 @@ export function createPersistence(options: PersistenceOptions): Persistence {
 function createPersistenceContext(options: PersistenceOptions): PersistenceContext {
   const { getAutosave, store, saveSchema, saveContracts } = options;
   const writer = createWriter({ store, saveSchema, saveContracts });
-  // the arrows read `context` when they are called, and the scheduler calls none of them while it is made
+  // the arrows read `context` when they are called, and the scheduler calls none of them while it
+  // is made
   const context: PersistenceContext = {
     store,
     writer,
@@ -94,7 +95,6 @@ function isContractsChanged(state: PersistableState, prev: PersistableState): bo
   return contractsDoc(state) !== contractsDoc(prev) || state.contractsRev !== prev.contractsRev;
 }
 
-/** A part of the document moved: another reference or another revision. */
 function isDocumentChanged(state: PersistableState, prev: PersistableState): boolean {
   return isSchemaChanged(state, prev) || isContractsChanged(state, prev);
 }
@@ -118,8 +118,8 @@ function handleStoreChange(
     context.writer.forgetStale(DOC_PART.contracts);
   }
 
-  // a new reference with the same revision (a reconciliation, a sweep) restarts the quiet period too,
-  // but it writes nothing: the timer writes only when something is unsaved (`writer.unsaved`)
+  // a new reference with the same revision (a reconciliation, a sweep) restarts the quiet period
+  // too, but writes nothing: the timer writes only what `writer.unsaved` reports
   if (isDocumentChanged(state, prev)) {
     context.scheduler.schemaChanged();
   }
@@ -127,7 +127,6 @@ function handleStoreChange(
   refreshStatus(context);
 }
 
-/** `scheduler.settle`, counted among the running calls until it ends. */
 function settleSaving(
   context: PersistenceContext,
   mayStart: () => boolean,
@@ -214,8 +213,8 @@ async function bringContracts(context: PersistenceContext): Promise<boolean> {
   // with the cycle the autosave may have asked for meanwhile
   await waitUntilIdle(context);
 
-  // something is left and it is no edit of the sheet: the save repeats it and puts the schema back (FR-2). Asked
-  // before every write: a sheet edited meanwhile is not written unasked
+  // What is left is no edit of the sheet: the save repeats it and puts the schema back. Asked
+  // before every write: a sheet edited meanwhile is not written unasked.
   if (context.holds === 0) {
     await settleSaving(context, () => !context.store.getState().schemaDirty);
   }
@@ -261,7 +260,7 @@ function closePersistence(context: PersistenceContext): Promise<CloseResult> {
 }
 
 async function closeSession(context: PersistenceContext): Promise<CloseResult> {
-  // already disposed: the session is closed, there is nothing to write any more
+  // a disposed scheduler: the session is closed, there is nothing to write any more
   const mayWrite = !context.scheduler.disposed && context.holds === 0;
 
   detachSaving(context);

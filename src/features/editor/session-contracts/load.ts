@@ -13,10 +13,10 @@ import { loadContracts } from '@/storage/projects';
 import { contractsBlockOf } from '@/features/editor/screen/errors';
 import { fileOf, noteFileText, oursAt, pathOf } from './on-disk';
 
-/** The `withText` of `loadContracts`: the answer `ours` carries the text of the file. */
+/** With it the `ours` answer of `loadContracts` carries the text of the file. */
 const IS_TEXT_WANTED = true;
 
-/** Joins the load that runs or begins one; null when the document is there. */
+/** `null` when the document is there. */
 export function joinOrBeginLoad(context: SessionContractsContext): Promise<void> | null {
   const { kind } = context.store.getState().contracts;
 
@@ -27,7 +27,7 @@ export function joinOrBeginLoad(context: SessionContractsContext): Promise<void>
   return kind === CONTRACTS_PHASE.ready ? null : beginLoad(context);
 }
 
-/** The document of the store when it is `ready`, else a read around the store (`SessionContracts.readForExport`). */
+/** See `SessionContracts.readForExport` in docs/code/contracts-state.md. */
 export async function readForExport(
   context: SessionContractsContext,
 ): Promise<ProjectResult<ContractsFile | null>> {
@@ -95,7 +95,8 @@ async function readIntoStore(context: SessionContractsContext, token: number): P
     result = { ok: false, error: { code: PROJECT_ERROR.io, path: pathOf(context, project) } };
   }
 
-  // the session is gone, or the user went back and the load was cancelled: nothing of it reaches the store
+  // the session is gone, or the user went back and the load was cancelled: nothing of it reaches
+  // the store
   if (!isCurrent() || context.active !== token) {
     return;
   }
@@ -108,7 +109,7 @@ async function readIntoStore(context: SessionContractsContext, token: number): P
   store.getState().settleContractsLoad(token, settled);
 }
 
-/** What the store is told of a file that was read; the base of the next write is set by it. */
+/** Also sets the base of the next write. */
 function acceptFile(
   context: SessionContractsContext,
   project: Project,
@@ -132,7 +133,8 @@ function acceptFile(
         block: { code: CONTRACTS_READ_FAILURE.foreign, path, ownerId: loaded.ownerId },
       };
     case CONTRACTS_OWNERSHIP.leftover:
-      // the file of a schema that is not in the project is read as absent; the first write replaces it after a copy
+      // the file of a schema that is not in the project is read as absent; the first write replaces
+      // it after a copy
       context.base = loaded;
 
       return { kind: CONTRACTS_LOAD_RESULT.absent, path };
@@ -143,7 +145,6 @@ function acceptFile(
   }
 }
 
-/** How many contracts the index of the schema promises. */
 function countIndexedContracts(context: SessionContractsContext): number {
   const { edges } = context.store.getState().schema;
 

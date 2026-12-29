@@ -17,7 +17,6 @@ function emptyProjectContent(t: TFunction, onCreateFirst: NoSessionProps['onCrea
   );
 }
 
-/** The centre when there is no sheet: loading, a project that could not be read, no diagrams, or nothing chosen. */
 export function NoSession({
   kind,
   target = NO_SESSION_TARGET.schema,

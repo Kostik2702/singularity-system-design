@@ -4,7 +4,7 @@ import type { SheetFacts } from '@/common/types/features/editor/session-view';
 import type { Project } from '@/common/types/storage/project';
 import { useEditor } from '@/editor';
 
-/** Only what the screen itself shows: the schema and the selection are read where they are used. */
+/** The schema and the selection are read where they are used. */
 export function useSheetFacts(session: Session, project: Project): SheetFacts {
   const { persistence } = session;
   const sheetName = useEditor((state) => state.schema.name);

@@ -6,7 +6,7 @@ import type { HistoryStep } from '@/common/types/features/editor/session-view';
 import { useTranslation } from '@/i18n';
 import { edgesLabel } from '@/features/editor/screen/edges-label';
 
-// FR-5: undo and redo of this view are told to the reader by the screen, which owns the status line
+// undo and redo of this view are told to the reader by the screen, which owns the status line
 export function useStepAnnouncement(store: EditorStore) {
   const { t } = useTranslation();
   const [step, setStep] = useState<Pick<Announcement, 'id' | 'text'> | null>(null);

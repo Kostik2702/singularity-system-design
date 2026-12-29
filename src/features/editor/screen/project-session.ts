@@ -33,8 +33,8 @@ export {
 } from '@/features/editor/session/pointer';
 
 /**
- * Holds the project and the open schema, without React. Every change of the project goes through one queue
- * (`project-write-queue.ts`), and select / create / rename / remove / leave run one at a time.
+ * No React here. Every change of the project goes through one queue (`project-write-queue.ts`), and
+ * select, create, rename, remove and leave run one at a time.
  */
 export function createProjectSession(options: ProjectSessionOptions): ProjectSession {
   watchPointer();

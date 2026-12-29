@@ -29,7 +29,10 @@ function countedIn(
   return { count: contractCount(edge), isOfMessages: queueEndOf(schema, edge) !== null };
 }
 
-/** The number the status bar shows: the contracts of the selection, the messages of a queue or of a chain; null while there is nothing to count. */
+/**
+ * The contracts of the selection, or the messages of a queue or a chain; `null` while there is
+ * nothing to count.
+ */
 export function useSummary(selection: ContractSelection, isReady: boolean) {
   const { t } = useTranslation(CONTRACTS_NS, { useSuspense: false });
   const schema = useEditor((state) => state.schema);

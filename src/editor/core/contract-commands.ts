@@ -98,7 +98,6 @@ function addCheckedPart(
   addContractPart(draft, graph, command);
 }
 
-/** The name or the channel that comes with the message is judged as a value typed into it. */
 function joinCheckedMessage(
   draft: ContractsFile,
   graph: SchemaGraph,
@@ -111,7 +110,7 @@ function joinCheckedMessage(
   joinQueueMessage(draft, graph, command);
 }
 
-/** A contract is judged only for an edge of the schema: without one the model refuses with `not_found`. */
+/** Without an edge of the schema the model refuses with `not_found`. */
 function checkContract(graph: SchemaGraph, command: AddContractCommand): void {
   if (graph.edges.some((e) => e.id === command.edgeId)) {
     assertContract(command.contract, REQUIRED_CONTRACT_KEYS);
@@ -119,8 +118,7 @@ function checkContract(graph: SchemaGraph, command: AddContractCommand): void {
 }
 
 /**
- * The contract the command points into, or undefined when the schema has no such edge or the document no such
- * contract (a record stays in the document after its edge is removed). Own keys only: an edge named like a key
+ * A record stays in the document after its edge is removed. Own keys only: an edge named like a key
  * of `Object.prototype` is not found.
  */
 function commandContract(
@@ -140,8 +138,8 @@ function commandContract(
 }
 
 /**
- * The contents of a list or an object are judged by the form of the contract the path points into; a contract
- * that is not found keeps the check of the type alone, and the operation refuses with its own code.
+ * A contract that is not found keeps the check of the type alone, and the operation refuses with
+ * its own code.
  */
 function checkContractValue(
   draft: ContractsFile,
@@ -157,7 +155,6 @@ function checkContractValue(
   }
 }
 
-/** A new part and its path are judged only in a contract that is found, as the contents of a value are. */
 function checkContractPart(
   draft: ContractsFile,
   graph: SchemaGraph,
@@ -170,6 +167,7 @@ function checkContractPart(
   }
 }
 
-// Registration is the effect of loading this module: the contracts chunk of the session imports it first.
+// Registration is the effect of loading this module: the contracts chunk of the session imports it
+// first.
 registerContractCommands(applyContractCommandBody);
 registerContractReversal((draft, graph, edgeId) => reverseEdgeContracts(draft, graph, { edgeId }));

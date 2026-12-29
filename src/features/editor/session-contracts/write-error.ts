@@ -3,7 +3,7 @@ import type { ProjectError } from '@/common/types/storage/project';
 import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
 import { ProjectOpError } from '@/features/editor/screen/errors';
 
-/** A refused write of the contracts; the writer of the persistence reads the flags by name. */
+/** The writer of the persistence reads the flags by name. */
 export class ContractsWriteError extends ProjectOpError {
   readonly contractsWritten: boolean;
   readonly schemaLost: boolean;

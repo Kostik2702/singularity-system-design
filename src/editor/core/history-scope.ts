@@ -4,7 +4,7 @@ import type { HistoryScope } from '@/common/types/editor/history';
 import { DOC_PART } from '@/common/constants/model/doc-part';
 import { isContractCommand, isLinkedCommand } from './commands';
 
-/** The edges whose records the patches of the contracts document touch: its paths are `['edges', edgeId, …]`. */
+/** The paths of the contracts patches are `['edges', edgeId, …]`. */
 export function editedEdges(patches: readonly Patch[]): string[] {
   const edges = new Set<string>();
 
@@ -20,9 +20,8 @@ export function editedEdges(patches: readonly Patch[]): string[] {
 }
 
 /**
- * The scope of a step: the edges of the contracts patches for a contract command, the schema otherwise. A linked
- * command is a reversal when it changed the contracts too, and a step of the schema alone when the edge has no
- * records in the document (the edge it names is the only one a reversal touches).
+ * A linked command is a reversal when it changed the contracts too, and a step of the schema alone
+ * when its edge has no records in the document.
  */
 export function scopeOf(command: EditorCommand, contractsRedo: readonly Patch[]): HistoryScope {
   if (isContractCommand(command)) {
@@ -37,8 +36,8 @@ export function scopeOf(command: EditorCommand, contractsRedo: readonly Patch[])
 }
 
 /**
- * FR-84: the step may be undone in the contracts view of these edges (any one of them for a chain). A reversal
- * never is, for any edge: it is undone in the schema view only (Q3).
+ * Whether the contracts view of any of these edges may undo the step. A reversal never is: it is
+ * undone in the schema view only.
  */
 export function scopeIn(scope: HistoryScope | null, edgeIds: readonly string[]): boolean {
   return (

@@ -15,7 +15,6 @@ import { useSavedApart } from '@/features/editor/screen/saved-apart-host';
 import { SessionView } from '@/features/editor/screen/session-view';
 import { useEditorSession } from '@/features/editor/screen/use-editor-session';
 
-/** What stands in place of a sheet: the project is busy, it has no schema yet, or none is open. */
 function noSessionKind(isLoading: boolean, schemaCount: number) {
   if (isLoading) {
     return NO_SESSION_KIND.loading;
@@ -28,12 +27,12 @@ function noSessionKind(isLoading: boolean, schemaCount: number) {
   return NO_SESSION_KIND.noneOpen;
 }
 
-/** Assembles the panels, the sheet, the editor core and the saving around one project. */
 export function LoadedEditorScreen({ project: initial, onBack }: LoadedEditorScreenProps) {
   const { t } = useTranslation();
   const { storage, settings, updateSettings, setUnsavedWork, openSettings } = useAppContext();
 
-  // Read by the persistence when it decides; set at once on a toggle, before the settings re-render.
+  // Read by the persistence when it decides; set at once on a toggle, before the settings
+  // re-render.
   const autosave = useRef(settings.autosave);
 
   useEffect(() => {

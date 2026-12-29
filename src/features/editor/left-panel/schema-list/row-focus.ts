@@ -4,8 +4,8 @@ import { focusRow, isFocusFree, screenOf } from '@/features/editor/left-panel/fo
 const ROW_SELECTOR = '[data-schema-id]';
 
 /**
- * Строка `id` ушла из списка, а с ней фокус: он переходит на соседнюю, как после удаления (SSD-835, FR-10).
- * Ждёт два такта: окно вопроса возвращает фокус туда, откуда его взяло, только после первого.
+ * The row `id` has left the list with the focus: a neighbour takes it. Two tasks later, because the
+ * window of a question gives the focus back only after the first one.
  */
 export function passFocusOn(element: Element, id: string, ids: readonly string[]) {
   const isScreenAlive = screenOf(element);
@@ -20,7 +20,7 @@ function focusInsteadOf(isScreenAlive: () => boolean, id: string, ids: readonly 
     return;
   }
 
-  // не селектором: id в project.json - любая строка
+  // not a selector: an id in `project.json` is any string
   const rows = [...document.querySelectorAll<HTMLElement>(ROW_SELECTOR)];
 
   if (!rows.some((row) => row.dataset.schemaId === id)) {
@@ -30,8 +30,8 @@ function focusInsteadOf(isScreenAlive: () => boolean, id: string, ids: readonly 
 
 export function useChosenRow(activeId: string | null, onSelect: (id: string) => void) {
   const section = useRef<HTMLElement>(null);
-  // the row chosen here takes the focus on its screen when nothing holds it: a click in WebKit leaves it nowhere, and
-  // the project button of the new top bar, whose effect runs after this one, would take it (SSD-945)
+  // the chosen row takes the focus when nothing holds it: a click in WebKit leaves it nowhere, and
+  // the project button of the new header, whose effect runs after this one, would take it
   const chosen = useRef<string | null>(null);
 
   useEffect(() => {
@@ -55,7 +55,7 @@ export function useChosenRow(activeId: string | null, onSelect: (id: string) => 
 }
 
 function focusInPlace(section: HTMLElement | null, id: string) {
-  // not `focusRow`: the list keeps its scroll here (FR-8). By dataset, not a selector: an id is any string
+  // not `focusRow`: the list keeps its scroll here. By dataset, not a selector: an id is any string
   const found = section?.querySelectorAll<HTMLElement>(ROW_SELECTOR) ?? [];
   const row = [...found].find((element) => element.dataset.schemaId === id);
 

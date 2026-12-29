@@ -1,13 +1,16 @@
 import type { ProjectSchemaEntry } from '@/common/types/model/schema/project-file';
 
-/** Id схем рядом с `id` в порядке близости: следующие, затем предыдущие. */
+/** By closeness: the following rows first, then the previous ones. */
 export function neighbours(rows: readonly ProjectSchemaEntry[], id: string): string[] {
   const at = rows.findIndex((schema) => schema.id === id);
 
   return [...rows.slice(at + 1), ...rows.slice(0, at).reverse()].map((schema) => schema.id);
 }
 
-/** Зовут, пока `el` в документе; ответ, для таймера: есть ли ещё экран (корень приложения). */
+/**
+ * Call while `el` is in the document. The returned check says, for a timer, whether the screen (the
+ * application root) still stands.
+ */
 export function screenOf(el: Element): () => boolean {
   let root = el;
 
@@ -24,7 +27,7 @@ export function isFocusFree(): boolean {
   return active === null || active === document.body;
 }
 
-/** Фокус на первую из строк `ids`, что есть на экране, или на «+», если таких нет. Ищется в документе. */
+/** Searches the whole document; with none of `ids` on the screen, "+" takes the focus. */
 export function focusRow(ids: readonly string[]) {
   const rows = [...document.querySelectorAll<HTMLElement>('[data-testid="schema-item"]')];
   const row = ids.map((id) => rows.find((el) => el.dataset.schemaId === id)).find(Boolean);

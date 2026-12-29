@@ -4,7 +4,8 @@ import type {
 } from '@/common/types/features/editor/session-contracts';
 import type { SessionContractsContext } from '@/common/types/features/editor/session-contracts-context';
 import { CONTRACTS_OWNERSHIP } from '@/common/constants/storage/contracts-ownership';
-// First, so the contract commands of the store are registered before the document of this chunk can be `ready`.
+// First, so the contract commands of the store are registered before the document of this chunk can
+// be `ready`.
 import '@/editor/core/contract-commands';
 import { readForExport } from '@/features/editor/session-contracts/load';
 import { startContractsOver } from '@/features/editor/session-contracts/start-over';

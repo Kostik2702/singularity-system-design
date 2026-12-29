@@ -5,7 +5,7 @@ import { Notice } from '@/ui/components/notice';
 import { focusAfterBar, handOnFocus } from './bar-focus';
 import { useShowNewBar } from './show-bar';
 
-/** A warning bar. Gone with the focus inside it, closed or not, it hands the focus on. */
+/** A bar that goes away with the focus inside it, closed or not, hands the focus on. */
 export function WarningBar({ children, actions, onDismiss }: WarningBarProps) {
   const { t } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
@@ -15,7 +15,7 @@ export function WarningBar({ children, actions, onDismiss }: WarningBarProps) {
   function holdBar(node: HTMLDivElement | null) {
     ref.current = node;
 
-    // the cleanup runs before the node is taken out: the focus is still in it (G-46)
+    // the cleanup runs before the node is taken out: the focus is still in it
     return () => handOnFocus(node);
   }
 

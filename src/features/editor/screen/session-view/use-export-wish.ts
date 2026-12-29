@@ -3,19 +3,19 @@ import type { EditorSession } from '@/common/types/features/editor/editor-sessio
 import type { Session } from '@/common/types/features/editor/project-session';
 import { somethingBegun } from '@/features/editor/screen/project-session';
 
-/** Whether "Export" was pressed and its window is still wanted. */
 export function useExportWish(session: Session | null, model: EditorSession) {
   const { holdOpen } = model;
   const [isExportOpen, setExportOpen] = useState(false);
   const onExportOpen = useCallback((isOpen: boolean) => {
-    // "Export" begins something: a way out of the project chosen before it is off (SSD-949)
+    // "Export" begins something: a way out of the project chosen before it is off
     if (isOpen) {
       somethingBegun();
     }
 
     setExportOpen(isOpen);
   }, []);
-  // "Export" was pressed while another schema was on its way: it is of that one, and of none that did not come
+  // "Export" pressed while another schema was on its way is of that one, and of none that did not
+  // come
   const [isExportWaiting, setExportWaiting] = useState(false);
 
   if (model.switching) {
@@ -34,7 +34,7 @@ export function useExportWish(session: Session | null, model: EditorSession) {
     onExportOpen(false);
   }
 
-  // from the press, the loading of the window and its failure included (SSD-905)
+  // from the press, the loading of the window and its failure included
   useEffect(() => (isExportOpen ? holdOpen?.() : undefined), [isExportOpen, holdOpen]);
 
   return { isExportOpen, onExportOpen };

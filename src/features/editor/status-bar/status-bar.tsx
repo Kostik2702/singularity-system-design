@@ -15,7 +15,10 @@ const saveTextKey = {
   error: 'editor.status.saveError',
 } as const;
 
-/** With autosave on, a change waiting for its write is "saving", not "unsaved": the write starts by itself. */
+/**
+ * With autosave on, a change waiting for its write is "saving", not "unsaved": the write starts by
+ * itself.
+ */
 function saveKey(saveState: PersistenceStatus, autosave: boolean) {
   return saveTextKey[
     saveState === PERSISTENCE_STATUS.dirty && autosave ? PERSISTENCE_STATUS.saving : saveState

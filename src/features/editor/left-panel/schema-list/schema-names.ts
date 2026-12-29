@@ -1,4 +1,4 @@
-/** Как `nameKey` в features/projects/same-names.ts: регистр и краевые пробелы не считаются. */
+/** Case and outer spaces do not count, as in `nameKey` of `features/projects/same-names.ts`. */
 function nameKey(name: string) {
   return name.trim().toLowerCase();
 }
@@ -7,7 +7,7 @@ export function isNameTaken(name: string, names: readonly string[]): boolean {
   return names.some((other) => nameKey(other) === nameKey(name));
 }
 
-/** «Схема N»: N — число схем + 1, растёт, пока такое имя занято. */
+/** "Diagram N": N starts at the number of schemas + 1 and grows while the name is taken. */
 export function suggestedName(
   names: readonly string[],
   nameNumbered: (number: number) => string,

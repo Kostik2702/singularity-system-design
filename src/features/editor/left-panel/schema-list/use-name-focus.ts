@@ -11,9 +11,9 @@ export function useNameFocus(isPending: boolean): NameFieldFocus {
   const ref = useRef<HTMLInputElement>(null);
   const hasBeenPending = useRef(false);
   const isMounted = useRef(false);
-  // the latest press since the field is there was past it: only such a one confirms under a window
+  // under a window only a press confirms: one made past the field while the field is there
   const hasPressedPast = useRef(false);
-  // the selection of the field while a window that nobody pressed for has its focus (SSD-905, G-39)
+  // the selection of the field while a window that nobody pressed for has its focus
   const [under, setUnder] = useState<NameFieldSelection | null>(null);
 
   useEffect(() => {
@@ -51,8 +51,8 @@ export function useNameFocus(isPending: boolean): NameFieldFocus {
     };
   }, []);
 
-  // After a failed write the field is enabled again and gets the focus back. Not inside the commit (a
-  // focus event dispatched there re-enters React), and not from whatever took the focus meanwhile (a dialog).
+  // After a failed write the field gets the focus back. Not inside the commit (a focus event there
+  // re-enters React), and not from whatever took the focus meanwhile (a dialog).
   useEffect(() => {
     const shouldRetry = hasBeenPending.current && !isPending;
 
@@ -70,7 +70,7 @@ export function useNameFocus(isPending: boolean): NameFieldFocus {
   return { ref, isMounted, hasPressedPast, setUnder };
 }
 
-/** Calls `onClose` two ticks after it sees no window open; returns what stops the watch. */
+/** Returns what stops the watch. */
 function watchOverlayClose(onClose: () => void) {
   let timer: ReturnType<typeof setTimeout> | undefined;
 

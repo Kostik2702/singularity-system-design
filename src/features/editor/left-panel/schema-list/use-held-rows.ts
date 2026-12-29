@@ -8,7 +8,8 @@ import { passFocusOn } from './row-focus';
 export function useHeldRows({ schemas, onRename }: HeldRowsOptions): HeldRows {
   const [renaming, setRenaming] = useState<HeldSchemaRow | null>(null);
   const [deleting, setDeleting] = useState<HeldSchemaRow | null>(null);
-  // такая строка не уходит из-под рук, когда схему убрали из проекта (G-39)
+  // a row being renamed or deleted does not vanish from under the hands when its schema leaves the
+  // project
   const rows = withHeld(schemas, [renaming, deleting]);
 
   function closeName(id: string) {
@@ -26,7 +27,6 @@ export function useHeldRows({ schemas, onRename }: HeldRowsOptions): HeldRows {
     return ok;
   }
 
-  /** Поле или вопрос закрыты: строка, которую они одни держали, уходит. */
   function release(row: HeldSchemaRow | null, section: HTMLElement | null) {
     if (row === null || isListed(schemas, row)) {
       return;
@@ -44,7 +44,7 @@ function isListed(schemas: readonly ProjectSchemaEntry[], row: HeldSchemaRow): b
   return schemas.some((schema) => schema.id === row.entry.id);
 }
 
-/** The list itself while it has every held row; a missing one goes back to the place it had. */
+/** A missing held row goes back to the place it had. */
 function withHeld(
   schemas: readonly ProjectSchemaEntry[],
   held: readonly (HeldSchemaRow | null)[],

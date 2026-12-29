@@ -24,7 +24,7 @@ import {
   whileDeparting,
 } from './steps';
 
-/** Asks what happens to the unsaved changes; `failure`: why they are not written. */
+/** `failure`: why the changes are not written. */
 export function askBeforeLeaving<Result>(
   context: SessionContext,
   departure: SessionDeparture<Result>,
@@ -39,7 +39,7 @@ function takeReply<Result>(context: SessionContext, reply: LeaveReply<Result>): 
   const { operations, awaited } = context;
 
   if (reply.answer === LEAVE_ANSWER.cancel) {
-    // the way out chosen after the one asked about goes with it (G-25)
+    // the way out chosen after the one asked about goes with it
     operations.postponed = null;
     awaited.heading = null;
     stopAwaiting(context);
@@ -70,8 +70,8 @@ function carryOut<Result>(context: SessionContext, reply: LeaveReply<Result>): v
     return;
   }
 
-  // The same question once more, with the reason of the failure, when half of a linked step is
-  // on disk: the way out stays closed and the screen has no other notice for it
+  // Asked again, with the reason, when half of a linked step is on disk: the way out stays closed
+  // and the screen has no other notice for it
   let isAskedAgain = false;
   const askAgain = () => {
     isAskedAgain = true;
@@ -97,7 +97,7 @@ function carryOut<Result>(context: SessionContext, reply: LeaveReply<Result>): v
   }
 }
 
-/** The way out that the answer is for: the one asked about, or the one chosen since. */
+/** The one asked about, or the one chosen since. */
 function takeWayOut<Result>(
   context: SessionContext,
   { go, to, off, postpones }: SessionDeparture<Result>,
@@ -108,7 +108,7 @@ function takeWayOut<Result>(
 
   // a creation is confirmed itself: no way out takes its place, and no failure stops it
   if (!postpones) {
-    // one that was called off does not take the place of the one asked about (FR-10)
+    // one that was called off does not take the place of the one asked about
     if (!operations.postponed?.off?.()) {
       way = operations.postponed ?? way;
     }
@@ -156,7 +156,6 @@ async function runAnswer<Result>(
   return isStopped ? null : await goOn(false);
 }
 
-/** The write before the way out failed: the schema stays, and that is told or asked. */
 function keepUnsaved(context: SessionContext, askAgain: () => null): null {
   context.awaited.beingOpened = null;
   callOff(context);

@@ -1,7 +1,6 @@
 import type { SessionContext } from '@/common/types/features/editor/session-context';
 import { pointerReleased } from './pointer';
 
-/** Holds the opening of the first schema back (`ProjectSessionCommands.holdFirst`); returns the release. */
 export function holdFirst(context: SessionContext): () => void {
   const { firstHold } = context;
 

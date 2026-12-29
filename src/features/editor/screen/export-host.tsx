@@ -12,9 +12,8 @@ function loadWindow() {
 }
 
 /**
- * The export dialog takes the schema to write out. It is subscribed to the schema only while it is
- * open: a closed dialog is not drawn again for every edit of the sheet. Its code comes with its first
- * opening (SSD-920).
+ * Subscribed to the schema only while open, so a closed dialog is not drawn again for every edit.
+ * Its code comes with the first opening.
  */
 export function ExportHost({ open, store, schemaName, ...props }: ExportHostProps) {
   const schema = useSyncExternalStore(

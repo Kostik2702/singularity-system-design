@@ -1,7 +1,7 @@
 import type { SaveStatusContext } from '@/common/types/editor/persistence-context';
 import { deriveStatus } from './status';
 
-/** Waits until no write runs and no call of `save` / `flush` / `close` may start one more. */
+/** Waits also for the calls of `save` / `flush` / `close` that may still start a write. */
 export async function waitUntilIdle(context: SaveStatusContext): Promise<void> {
   for (;;) {
     if (context.writer.inFlight !== null) {
@@ -14,7 +14,7 @@ export async function waitUntilIdle(context: SaveStatusContext): Promise<void> {
   }
 }
 
-/** Tells the `onSaveEnd` listeners when the saving under way has ended; one watch at a time. */
+/** One watch at a time. */
 export function watchSaveEnd(context: SaveStatusContext): void {
   if (context.watchingEnd || context.writer.inFlight === null || context.endListeners.size === 0) {
     return;

@@ -14,9 +14,8 @@ function textOf(value: unknown): string {
 }
 
 /**
- * What the inspector has no field for: keys of the node or edge that the model does not know, and
- * keys of `props` that the type does not declare, in the order of the file. The known keys come
- * from the model's key tuples, so a new known field there leaves this list on its own.
+ * The known keys come from the key tuples of the model, so a new known field there leaves this list
+ * on its own.
  */
 function otherProperties(
   item: Record<string, unknown>,

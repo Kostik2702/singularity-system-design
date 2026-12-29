@@ -15,9 +15,8 @@ function noteIdOf({ isInvalid, isDuplicate, errorId, duplicateId }: NameNoteProp
 }
 
 /**
- * Строка ввода названия на месте: Enter и потеря фокуса с непустым текстом сохраняют, Escape отменяет,
- * пустое отклоняется Enter-ом и молча отменяется потерей фокуса. Пока идёт запись, поле неактивно;
- * не удалась — поле остаётся с текстом, повторный Enter повторяет.
+ * Enter and blur save, Escape cancels. An empty name is refused on Enter and dropped on blur. A
+ * failed write keeps the text, and Enter repeats it.
  */
 export function NameEditor(props: SchemaNameEditorProps) {
   const { t } = useTranslation();

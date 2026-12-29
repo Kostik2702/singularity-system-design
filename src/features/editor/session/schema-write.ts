@@ -36,10 +36,11 @@ function answerWriter(
   { schema, isSilent, given }: PendingSchemaWrite,
   result: ProjectResult<Project>,
 ) {
-  // the writer reads the flags: the file is on disk (maybe not the one `project.json` names), the next cycle
-  // repeats it with the stamp
+  // the writer reads the flags: the file is on disk (maybe not the one `project.json` names), the
+  // next cycle repeats it with the stamp
   if (!result.ok) {
-    // the sheet is on disk and only its record is not: the write that brings that returns the schema
+    // the sheet is on disk and only its record is not: the write that brings that returns the
+    // schema
     if (result.error.schemaWritten && result.error.gone?.includes(schema.id)) {
       context.lost.unlisted.add(schema.id);
     }
@@ -49,7 +50,7 @@ function answerWriter(
 
   const isSheetKept = result.sheetKept === true;
 
-  // found on disk (G-44): nothing is written, and it is not lost
+  // found on disk: nothing is written, and it is not lost
   if (result.value === given) {
     noteFound(context, schema.id);
 

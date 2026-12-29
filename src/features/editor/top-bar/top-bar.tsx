@@ -11,7 +11,6 @@ import { SchemaActions } from './schema-actions';
 import { TrailCrumb } from './trail-crumb';
 import { useBackButtonFocus } from './use-back-button-focus';
 
-/** The hidden heading: the open section of the contracts, else the schema, else the project alone. */
 function screenHeading(t: TFunction, names: ScreenHeadingNames): string {
   const { projectName, schemaName, trail } = names;
 
@@ -26,7 +25,6 @@ function screenHeading(t: TFunction, names: ScreenHeadingNames): string {
   return t('editor.screen.heading', { schema: schemaName, project: projectName });
 }
 
-/** What stands after the project button: nothing, the open schema, or the path of the contracts view. */
 function breadcrumbs(
   t: TFunction,
   schemaName: string | undefined,

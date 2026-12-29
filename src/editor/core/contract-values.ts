@@ -12,8 +12,8 @@ import { valueKindOf } from './contract-value-kinds';
 export { valueKindOf };
 
 /**
- * A key is not stepped to from a key that holds a list or a single value: when that key is not there yet, the
- * model would create an object in its place. Throws `invalid_path`.
+ * When a key that holds a list or a single value is not there yet, the model would create an object
+ * in its place.
  */
 function assertKeySteps(path: ContractPath): void {
   for (let i = 1; i < path.length; i += 1) {
@@ -33,10 +33,8 @@ function assertKeySteps(path: ContractPath): void {
 }
 
 /**
- * `addContractPart` takes only a path to a list among the keys of the table (a key outside it is not judged): the
- * model would create a list at a missing key of any kind. The part is a plain object in any list, and an item the
- * form reads in a list of the table: the rule is that of `assertContractValue`. The id of the part itself is the
- * model's to judge (`invalid_id`, `duplicate_id`), so a right one stands in for it here. Throws `invalid_path`.
+ * Lists of the table only: at a missing key of any kind the model would create a list. The id of
+ * the part is the model's to judge, so a right one stands in for it here.
  */
 export function assertContractPart(path: ContractPath, part: unknown, form?: string): void {
   assertKeySteps(path);
@@ -66,12 +64,9 @@ export function assertContractPart(path: ContractPath, part: unknown, form?: str
 }
 
 /**
- * `addContract` takes a whole contract: every required key of its form is there, and every key of the form that it
- * has holds a value of its kind, with contents the form reads. Nothing is cleared here, so `''` is no list, object
- * or direction. A key the form does not know is not judged (the forms are loose), nor is a contract of a newer
- * form (a text that names none of the forms); the id is the model's to judge. Every contract holds data of JSON
- * only, whatever its form. `required` are the required keys by
- * form, passed in: this file is not to import them (NFR-07). Throws `invalid_path`, the message names the key.
+ * Forms are loose: an unknown key or a contract of a newer form is not judged, the id is the
+ * model's. But every contract must hold JSON data only. `required` is passed in, so that this file
+ * does not import the forms.
  */
 export function assertContract(
   contract: unknown,
@@ -105,7 +100,6 @@ export function assertContract(
   }
 }
 
-/** A key of the form in a whole contract: a required one is there, and one that is there holds what the form reads. */
 function assertContractKey(
   { form, requiredKeys }: ContractFormRules,
   key: string,
@@ -133,13 +127,8 @@ function assertContractKey(
 }
 
 /**
- * `setContractValue` takes only a value of the type of its key (7.4): a text, a flag, a number, a direction, a
- * list or an object by the key; the items of a list and the fields of an object must be what the form reads (a
- * field block of fields, and so on), as the strict schema of the form reads them. `''` and `undefined` clear a
- * key and are the model's to judge. Throws `invalid_path`, as the model does for a path it cannot follow, so the
- * command is refused before anything is written. `form` is the form of the contract the path points into, when
- * it is known: the same key of two forms may hold different items. A path the keys cannot follow is refused too,
- * a blank value or not.
+ * `''` and `undefined` clear a key and are the model's to judge. Refuses before anything is
+ * written. The same key of two forms may hold different items, hence `form`.
  */
 export function assertContractValue(path: ContractPath, value: unknown, form?: string): void {
   assertKeySteps(path);
@@ -161,7 +150,7 @@ export function assertContractValue(path: ContractPath, value: unknown, form?: s
   }
 }
 
-/** Only the type of the value by its key, for a contract that is not found: the contents are the form's to judge. */
+/** For a contract that is not found: the contents are the form's to judge. */
 export function assertContractValueType(path: ContractPath, value: unknown): void {
   if (isBlank(value)) {
     return;
@@ -177,7 +166,6 @@ export function assertContractValueType(path: ContractPath, value: unknown): voi
   }
 }
 
-/** `''` and `undefined` clear a key: there is nothing to judge in them. */
 function isBlank(value: unknown): boolean {
   return value === undefined || value === '';
 }

@@ -1,8 +1,8 @@
 import { useState } from 'react';
 
 /**
- * Модель обрезает пробелы по краям при каждой правке, поэтому поле, целиком управляемое значением
- * из схемы, не дало бы набрать пробел. Пока поле в фокусе, показывается набранный текст.
+ * The model trims every edit, so a field fully controlled by the schema value could not take a
+ * space. While the field has the focus, the typed text is shown.
  */
 export function useDraft(value: string) {
   const [draft, setDraft] = useState<string | null>(null);

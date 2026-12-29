@@ -4,8 +4,8 @@ import type { SharedSchemaFile } from '@/common/types/storage/project';
 import { SharedFiles } from './shared-files-context';
 
 /**
- * Keeps what `openProject` told about shared schema files while the project is on the screen, whatever is open in
- * it: no other message replaces these bars, and a closed one does not come back (SSD-796).
+ * Lives as long as the project is on the screen: no other message replaces these bars, and a closed
+ * one does not come back.
  */
 export function SharedFilesProvider({ initial = [], children }: SharedFilesProviderProps) {
   const [files, setFiles] = useState(initial);

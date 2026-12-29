@@ -10,7 +10,7 @@ export function typeOptions(
     label: definition.label,
   }));
 
-  // Незнакомый тип остаётся в списке, чтобы выбор показывал его, а не пустое место.
+  // An unknown type stays in the list, so the select shows it and not an empty place.
   if (!definitions.some((definition) => definition.key === current)) {
     options.push({ value: current, label: current });
   }

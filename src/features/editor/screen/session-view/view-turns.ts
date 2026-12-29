@@ -9,7 +9,6 @@ import type { ContractSelection } from '@/common/types/model/contracts/selection
 import { selectionEdges } from '@/model';
 import { withViewCode } from './view-code';
 
-/** After the next paint, in a task of its own. */
 export function afterPaint(run: () => void): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const frame = requestAnimationFrame(() => {
@@ -31,7 +30,8 @@ export function leaveContracts(context: ViewExitContext) {
   }
 
   current.current = { kind: DOC_PART.schema };
-  // the document is let go before the sheet takes its memory back (3.4); the selection is the one the view had
+  // the document is let go before the sheet takes its memory back; the selection is the one the
+  // view had
   session.contracts.leave();
   session.store.getState().select({ nodes: [], edges: [...selectionEdges(left.selection)] });
   setState((previous) => ({
@@ -61,7 +61,6 @@ function showContracts(
   onContracts(session.key);
 }
 
-/** From the sheet to the contracts view, once the code of the view is there. */
 export function enterContracts(
   context: ViewEntryContext,
   selection: ContractSelection,
@@ -74,8 +73,8 @@ export function enterContracts(
   }
 
   isEntering.current = true;
-  // the read of the file goes on while the code of the view comes and the sheet goes
-  // a failed chunk of the session part fails `withViewCode` too, which reports it
+  // the read of the file goes on while the code of the view comes and the sheet goes. A failed
+  // chunk of the session part fails `withViewCode` too, which reports it
   session.contracts.enter().catch(() => undefined);
   withViewCode(
     () => showContracts(context, selection, viewport),

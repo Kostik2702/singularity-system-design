@@ -5,8 +5,8 @@ import type {
 } from '@/common/types/features/editor/view-boundary';
 
 /**
- * Around the contracts view (Р-07): a chunk that does not load or a view that fails to draw must not take
- * the editor down with it. What the user sees is the schema again, with a notice.
+ * A chunk that does not load or a view that fails to draw must not take the editor down: the user
+ * sees the schema again, with a notice.
  */
 export class ViewBoundary extends Component<ViewBoundaryProps, ViewBoundaryState> {
   override state = { failed: false };

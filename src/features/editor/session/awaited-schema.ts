@@ -2,8 +2,8 @@ import type { AwaitingStop, SessionContext } from '@/common/types/features/edito
 import { setState } from './session-context';
 
 /**
- * The chosen schema that waits is off. The sign goes at once, unless one is being opened or the open one is still to
- * be deleted (SSD-959). `isSilent`: passed over, nothing is missed.
+ * The sign goes at once, unless a schema is being opened or the open one is still to be deleted.
+ * `isSilent`: passed over, nothing is missed.
  */
 export function stopAwaiting(context: SessionContext, { isSilent }: AwaitingStop = {}): void {
   const { awaited, firstId } = context;
@@ -28,7 +28,7 @@ export function stopAwaiting(context: SessionContext, { isSilent }: AwaitingStop
   }
 }
 
-/** An operation failed: the ways out chosen before it are off, so their schema is chosen anew by a click (FR-4). */
+/** The ways out chosen before the failure are off: their schema is chosen anew by a click. */
 export function callOff(context: SessionContext): void {
   context.operations.failureCount += 1;
   context.awaited.heading = null;
@@ -51,7 +51,6 @@ export function headToSchema(context: SessionContext, to: string | undefined): v
   }
 }
 
-/** Nothing else was chosen since `id`: its end may still clear the choice. */
 export function isStillHeading(context: SessionContext, id: string | undefined): boolean {
   const { heading } = context.awaited;
 
@@ -72,7 +71,7 @@ export function arrive(context: SessionContext): void {
   setState(context, { switching: false, missed });
 }
 
-/** This window has deleted it, and the project does not list it again. */
+/** Deleted by this window, and the project does not list it again. */
 export function isAlreadyDeleted(context: SessionContext, id: string): boolean {
   const { awaited, queue } = context;
 
@@ -81,7 +80,7 @@ export function isAlreadyDeleted(context: SessionContext, id: string): boolean {
   );
 }
 
-/** Deleted here since it was chosen, or its row is still to go: passed over without a word (G-26). */
+/** Deleted here since it was chosen, or its row is still to go: passed over without a word. */
 export function passedOver(context: SessionContext, id: string): boolean {
   const { awaited } = context;
 

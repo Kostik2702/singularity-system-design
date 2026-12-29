@@ -8,7 +8,6 @@ import { supersede } from './operations';
 import { sayIfUntold } from './pending-reversal';
 import { setState } from './session-context';
 
-/** What the close guard of the window sees (`ProjectSessionCommands.unsavedWork`). */
 export function createUnsavedWork(context: SessionContext): SessionUnsavedWork {
   return {
     setDraftFlusher: (flush) => {
@@ -35,7 +34,7 @@ export function createUnsavedWork(context: SessionContext): SessionUnsavedWork {
 }
 
 function holdDrafts(context: SessionContext): void {
-  // the close of the window is a way out: a second "+" is not opened under its question (SSD-905)
+  // the close of the window is a way out: a second "+" is not opened under its question
   supersede(context, { isClosing: true });
   setState(context, { closing: true });
   context.unsaved.flushDrafts?.(DRAFT_FLUSH_REQUEST.hold);
@@ -74,13 +73,11 @@ async function flush(context: SessionContext): Promise<void> {
   const { operations, reversal, queue } = context;
 
   context.unsaved.flushDrafts?.(DRAFT_FLUSH_REQUEST.leave);
-  // A question about leaving must not wait for an answer here: the guard of the window asks its own.
-  // The second look is for a question the running operation opened (a quiet save that failed).
+  // A question about leaving must not wait here: the guard of the window asks its own. The second
+  // look is for a question the running operation opened (a quiet save that failed).
   answerLeave(context, LEAVE_ANSWER.cancel);
-  // The window must not close in the middle of an operation: a rename is two writes, and the
-  // schema file alone would bring the old name back. The operation first (it may still have to
-  // queue its writes), then the queue, then the writes of the session that is current by now.
-  // A way out that was postponed starts when the operation ends: wait for that one as well.
+  // A rename is two writes, so the close waits for the operation (with its postponed way out), then
+  // the queue, then the writes of the current session. See docs/code/editing-session.md.
   let waited: Promise<unknown>;
 
   // once more for a reversal started while a long write was waited for

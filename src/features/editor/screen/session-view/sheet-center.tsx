@@ -3,7 +3,6 @@ import { acceptsNodeDrag, Canvas, NODE_TYPE_MIME } from '@/canvas';
 import type { SheetCenterProps } from '@/common/types/features/editor/session-view';
 import { TitleBlock } from '@/features/sheet-stamp';
 
-/** The sheet with its title block, and the drop of a type of the palette around it. */
 export function SheetCenter(props: SheetCenterProps) {
   const { model, sheetRef, stampRef, isBusy } = props;
   const { onCommandRejected, initialViewport, facts } = props;
@@ -33,10 +32,10 @@ export function SheetCenter(props: SheetCenterProps) {
   }
 
   return (
-    // around the sheet, not on it: an inert sheet gets no drop. "copy" here only while a type would be kept
-    // for later; otherwise the sheet answers, or the guard of the window when it is closed (SSD-947)
+    // Around the sheet, not on it: an inert sheet gets no drop. "copy" only while a type would be
+    // kept for later; else the sheet or the guard of the closed window answers.
     <div
-      // the title block needs this much not to lie on the red bars (SSD-914)
+      // the title block needs this much not to lie on the red bars
       className="flex min-h-28 flex-1 flex-col"
       onDragOver={handleDragOver}
       onDropCapture={handleDrop}

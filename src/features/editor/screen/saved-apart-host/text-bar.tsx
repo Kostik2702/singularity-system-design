@@ -5,7 +5,7 @@ import { useAppContext } from '@/features/app-context';
 import { WarningBar } from '@/features/editor/screen/frame-alerts';
 import { lacksContracts } from './lacks-contracts';
 
-/** The code of the window did not come: its text stands as a bar. */
+/** Stands in when the code of the window did not come. */
 export function TextBar({ model, id }: SavedApartTextBarProps) {
   const { t } = useTranslation();
   const { storage } = useAppContext();

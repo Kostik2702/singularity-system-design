@@ -11,7 +11,8 @@ export function useSchemaHolds({
 
   useEffect(() => (isBusy ? holdFirst?.() : undefined), [isBusy, holdFirst]);
 
-  // "+" pressed while a schema is being created: its field opens after that, unless something else is chosen
+  // "+" pressed while a schema is being created: its field opens after that, unless something else
+  // is chosen
   const [hasAskedNext, setAskedNext] = useState(false);
   const isNextWanted = useRef(false);
   const askNext = useCallback((isWanted: boolean) => {

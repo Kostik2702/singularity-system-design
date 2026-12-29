@@ -20,7 +20,6 @@ import type { SchemaFile } from '@/common/types/model/schema/schema';
 import { ID_PREFIX, newId } from '@/model';
 import { isNodeTypeKey } from '@/model/registry';
 
-/** How many cells of the rows after the start are looked at before the diagonal. */
 const ROW_TRIES = 32;
 
 function upToGrid(value: number) {
@@ -39,10 +38,8 @@ function placesBetween(from: number, to: number, axis: GridAxis): number[] {
 }
 
 /**
- * The cells of the grid of rows that fills `view`: columns one node wide and a grid step apart, rows
- * one node high and a grid step apart, aligned so that `start` is a cell, and a node keeps `SNAP_STEP`
- * from the edges of the view. No cell is beyond the sheet's limit. Null when the view has no room for
- * even one node, or does not hold `start`.
+ * `null` when the view has no room for even one node, or does not hold `start`. See
+ * docs/code/editing-session.md.
  */
 function rowCells(start: Point, typeKey: string, view: SheetRect) {
   const columnStep = upToGrid(NODE_WIDTH + SNAP_STEP);
@@ -74,7 +71,6 @@ function isOverlapping(corner: Point, typeKey: string, node: PlacedNode): boolea
   );
 }
 
-/** The first free cell of the rows, from the cell of `start` on; null when the view holds none. */
 function freeRowCorner(search: RowSearch): Point | null {
   const { start, typeKey, view, nodes, clear } = search;
   const cells = rowCells(start, typeKey, view);
@@ -102,19 +98,8 @@ function freeRowCorner(search: RowSearch): Point | null {
 }
 
 /**
- * The command that adds a node from the palette or the keyboard: centred on `center` (the middle of
- * the visible part of the sheet, in sheet coordinates). `cornerAt` says where the corner of a node
- * centred on a point goes (it keeps the node out from under the stamp). An unknown type adds nothing.
- *
- * Where the node goes when that place is taken depends on `view`, the visible part of the sheet:
- * - with it, the places are the cells of a grid of rows that fills the view, taken left to right, then
- *   the next row down, from the cell at the centre on and round to the top of the view again, so that
- *   repeated Enter lays out rows instead of a diagonal. A cell the stamp pushes `cornerAt` off is
- *   just another taken place. When the rows have no free cell (a small view, a zoomed-in sheet, or
- *   rows full), the layout goes back to the diagonal below, so that nodes never pile on one point;
- * - without it (or when it holds no cell), `freeCorner` finds the place: diagonally from the centre,
- *   kept in view by `cornerAt`, then around it; over a node when the view has no room left, never
- *   exactly on one.
+ * A taken place gives way to another cell of the `view`, so repeated Enter lays out rows, else to a
+ * diagonal. An unknown type adds nothing. See docs/code/editing-session.md.
  */
 export function addNodeCommand(
   schema: SchemaFile,

@@ -26,7 +26,7 @@ export async function create(
 ): Promise<SchemaOperationResult> {
   const { operations, later } = context;
 
-  // not ahead of what runs or was confirmed, also in a tick between two of them (SSD-905)
+  // not ahead of what runs or was confirmed, also in a tick between two of them
   if (operations.following) {
     return { ok: false, error: null };
   }
@@ -64,10 +64,8 @@ async function runCreation(
     return failOperation(context, NOTICE_KIND.create, result.error);
   }
 
-  // The one place that decides what is open after a creation, and so where the kept types of the palette
-  // go. No new schema to open (a failure above, or the contracts of the open one not written: they are
-  // only in memory): they are handed to nobody and forgotten (SSD-878). An open one that stays anyway takes
-  // them, whatever its write said.
+  // The one place that decides what is open after a creation, so where the kept palette types go.
+  // With no new schema to open they are forgotten; an open one that stays takes them.
   let isFree = await bringContracts(context, result);
 
   if (isFree) {
@@ -92,13 +90,13 @@ async function runCreation(
   return { ok: true };
 }
 
-/** The open schema stays after the creation, so there is nothing of it to wait for. */
+/** An open schema that stays needs no wait. */
 function isOpenKept(context: SessionContext): boolean {
   return stays(context) || context.operations.unasked;
 }
 
 // the new one is to replace the open one, and a button is down: held on the sheet, however long ago
-// it was pressed (SSD-958), or pressed meanwhile
+// it was pressed, or pressed meanwhile
 function isUnderPress(context: SessionContext): boolean {
   return (
     !isOpenKept(context) && (isHeldOnSheet() || pressedSince(context.operations.pressesAtCreate))

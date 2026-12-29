@@ -12,7 +12,7 @@ import { SharedFilesProvider } from '@/features/editor/screen/frame-alerts';
 import { NoSession } from '@/features/editor/screen/no-session';
 import { LoadedEditorScreen } from './loaded-editor-screen';
 
-/** Opens the project from the disk on every mount: the schema list changes inside this screen. */
+/** Reads the disk on every mount: the schema list changes inside this screen. */
 export function EditorScreen({ dir, onBack }: EditorScreenProps) {
   const { t } = useTranslation();
   const { storage, openSettings } = useAppContext();

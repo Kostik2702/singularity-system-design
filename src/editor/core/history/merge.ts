@@ -9,7 +9,6 @@ import type {
 import { DOC_PART } from '@/common/constants/model/doc-part';
 import { PARTS } from './stamps';
 
-/** The step the change joins, or null when it starts a step of its own. */
 export function findMergeTarget(
   state: HistoryState,
   merge: MergePolicy | null,
@@ -28,7 +27,6 @@ export function findMergeTarget(
   return merge.gesture || isRecent ? state.mergeTarget : null;
 }
 
-/** The change joins the step: one undo takes back both. */
 export function continueStep(
   state: HistoryState,
   step: HistoryEntry,
@@ -58,7 +56,7 @@ export function continueStep(
   step.time = change.time;
 }
 
-/** A copy: a merge rewrites the lists of the entry, never the caller's object. */
+/** A merge rewrites the lists of the entry, never the object of the caller. */
 export function copyPatches({ undo, redo }: ChangePatches): ChangePatches {
   return { undo, redo };
 }

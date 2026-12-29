@@ -15,7 +15,7 @@ export function handleNameKeyDown(
 
   event.preventDefault();
 
-  // Автоповтор зажатой клавиши (и той, что закончила составной ввод) - не новое нажатие.
+  // Auto-repeat of a held key (also of the one that ended a composition) is not a new press.
   if (event.repeat) {
     return;
   }
@@ -32,7 +32,8 @@ export function handleNameBlur(editor: NameEditorContext, event: FocusEvent<HTML
     return;
   }
 
-  // a window that came over the field by itself or by a key confirms and cancels nothing; a press does
+  // a window that came over the field by itself or by a key confirms and cancels nothing; a press
+  // does
   if (isCoveredWithoutPress(editor.hasPressedPast)) {
     editor.setUnder([event.target.selectionStart, event.target.selectionEnd]);
 
@@ -82,7 +83,7 @@ function leaveField(editor: NameEditorContext) {
     return;
   }
 
-  // the field and its words leave the column: not while the palette below is pressed (SSD-878)
+  // the field and its words leave the column: not while the palette below is pressed
   editor.onLeaving?.();
   whenReleased(() => cancelIfAway(editor));
 }
@@ -108,8 +109,8 @@ async function submitName(editor: NameEditorContext, name: string) {
   }
 
   editor.isRunning.current = true;
-  // A disabled field that still holds the focus is blurred later, by whatever takes the focus (a dialog
-  // opened by the write), in the middle of a React commit; blur it here, in the handler, where it is safe.
+  // A disabled field that keeps the focus is blurred later by whatever takes it (a dialog opened by
+  // the write), in the middle of a React commit. Blur it here, where that is safe.
   editor.ref.current?.blur();
   editor.setSentNames(editor.otherNames);
   const ok = await editor.onSubmit(name).catch(() => false);

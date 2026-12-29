@@ -32,7 +32,7 @@ export function openFirst(context: SessionContext): void {
   );
 }
 
-/** Replaces the open schema with `opening.id`; false: the open one stays. */
+/** `false`: the open one stays. */
 export async function open(context: SessionContext, opening: SchemaOpening): Promise<boolean> {
   const { id, canReplace } = opening;
   const result = await loadSchema(context.storage, context.queue.project(), id);
@@ -46,7 +46,8 @@ export async function open(context: SessionContext, opening: SchemaOpening): Pro
 
   const cleaned = cleanSchema(result);
 
-  // the header is built anew with the next schema: not under a button pressed there, or its click is lost
+  // the header is built anew with the next schema: not under a button pressed there, or its click
+  // is lost
   do {
     if (isHeldOnHeader()) {
       await pointerReleased({ isAny: true });
@@ -67,7 +68,7 @@ export async function open(context: SessionContext, opening: SchemaOpening): Pro
   return true;
 }
 
-/** The read of the first schema: nothing of it is under a button of the header or asks whether it may come. */
+/** Nothing of this read is under a button of the header or asks whether it may come. */
 async function openFirstSchema(context: SessionContext, opening: SchemaOpening): Promise<void> {
   const { operations, firstHold } = context;
   const result = await loadSchema(context.storage, context.queue.project(), opening.id);
@@ -76,9 +77,8 @@ async function openFirstSchema(context: SessionContext, opening: SchemaOpening):
     learnRefusal(context, result);
   }
 
-  // after the running operation and the way out postponed behind it (SSD-382: not under a pressed pointer),
-  // and after whoever holds it back (not in `operations.running`: a way out and `flush` do not wait for a field).
-  // A failed read rebuilds nothing: it is told without that last wait.
+  // Waits for the running operation, the postponed way out (not under a pressed pointer) and
+  // whoever holds it back, who is not in `operations.running`. A failed read rebuilds nothing.
   let turn: FirstTurn;
 
   do {
@@ -104,7 +104,6 @@ async function openFirstSchema(context: SessionContext, opening: SchemaOpening):
   installCleaned(context, cleanSchema(result));
 }
 
-/** Something else was started or held back while the first schema waited: it waits again. */
 function isTurnTaken(
   { operations, firstHold }: SessionContext,
   turn: FirstTurn,
@@ -136,8 +135,8 @@ function tellLoadFailure(
   setState(context, { notice: { kind: NOTICE_KIND.load, name: listed?.name ?? id, error } });
 }
 
-// An old file edited by hand may hold an edge at a note. The cleaned schema is the opened state, not
-// an edit: no history entry, no dirty flag; the file is rewritten by the next ordinary save.
+// An old file edited by hand may hold an edge at a note. The cleaned schema is the opened state,
+// not an edit: no history, no dirty flag; the next ordinary save rewrites the file.
 function cleanSchema(result: ProjectSuccess<SchemaFile> & OrphanLayoutNote): CleanedSchema {
   const { schema, removed } = dropNoteEdges(result.value);
   const orphanLayout = result.orphanLayout ?? 0;

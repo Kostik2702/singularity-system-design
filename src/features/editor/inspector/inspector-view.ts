@@ -41,8 +41,8 @@ function isSameItems<Item>(first: readonly Item[], second: readonly Item[]): boo
 }
 
 /**
- * A node at the other end of a link shows as its name and type only, so the node of the previous
- * view stands in while both are the same: an edit of its description does not make a new view.
+ * The other end of a link shows only its name and type, so the previous node stands in while both
+ * are the same: an edit of its description makes no new view.
  */
 function endNode(real: SchemaNode, previous: InspectorSchema | undefined): SchemaNode {
   const old = previous?.nodes.find((node) => node.id === real.id);
@@ -50,11 +50,6 @@ function endNode(real: SchemaNode, previous: InspectorSchema | undefined): Schem
   return old !== undefined && old.name === real.name && old.type === real.type ? old : real;
 }
 
-/**
- * What the inspector draws for the selection: the selected node with its links and the nodes at their
- * other ends, the selected link with its two ends, or nothing for an empty or a multiple selection
- * (the summary there needs only the selection itself).
- */
 function sliceOf(
   schema: SchemaFile,
   selection: EditorSelection,
@@ -210,8 +205,8 @@ function isSameView(previous: InspectorView, next: InspectorView): boolean {
 }
 
 /**
- * The inspector's view of the editor state. Returns `previous` itself while nothing the inspector
- * shows has changed, so a caller that compares by reference sees no change for an edit elsewhere.
+ * Returns `previous` itself while nothing the inspector shows has changed, so a comparison by
+ * reference sees no change.
  */
 export function inspectorView(
   schema: SchemaFile,
@@ -239,7 +234,7 @@ function isSameDrawnParts(previous: SchemaFile, next: SchemaFile): boolean {
   );
 }
 
-/** A `getSnapshot` for `useSyncExternalStore`: the same object until the view of the store changes. */
+/** For `useSyncExternalStore`: the same object until the view of the store changes. */
 export function createInspectorSnapshot(store: EditorStore): () => InspectorView {
   let last: LastInspectorSnapshot | null = null;
 
@@ -250,7 +245,8 @@ export function createInspectorSnapshot(store: EditorStore): () => InspectorView
       return last.view;
     }
 
-    // an edit that left the nodes and links alone (a move: it writes the layout) changes nothing here
+    // an edit that left the nodes and links alone (a move writes only the layout) changes nothing
+    // here
     if (last !== null && last.selection === selection && isSameDrawnParts(last.schema, schema)) {
       last = { schema, selection, view: last.view };
 

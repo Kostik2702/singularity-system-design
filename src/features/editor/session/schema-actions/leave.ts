@@ -6,7 +6,7 @@ import { countBegun } from '@/features/editor/session/pointer';
 /** `at`: the count of what was begun when "to the projects" was pressed. */
 export function leaveAt(context: SessionContext, at: number): void {
   const { sessions } = context;
-  /** Something was begun since "to the projects" was pressed: the user stays (FR-10). */
+  /** Something begun since then keeps the user here. */
   const off = () => countBegun() !== at;
 
   void depart(
@@ -36,7 +36,7 @@ export function dispose(context: SessionContext): void {
 
   // the write is detached below: nothing can take the reversal, and the window must not wait for it
   context.reversal.drop();
-  // nothing confirmed starts after the screen: the project may be open again by then (SSD-905)
+  // nothing confirmed starts after the screen: the project may be open again by then
   operations.postponed = null;
   operations.answeredLater = null;
 
@@ -52,9 +52,8 @@ export function dispose(context: SessionContext): void {
 
   const closing = current.persistence.close();
 
-  // The contracts reach the storage queue only after the schema is written, so the storage is told of the whole
-  // final save in this very task: a project opened again right now waits for all of it (SSD-805). Never
-  // `operations.running`: the `loadSchema` inside it waits for the writes told here, and the open would not end.
+  // The storage is told of the whole final save in this task, so a reopened project waits for it.
+  // Never `operations.running`: its `loadSchema` waits for these writes and would not end.
   trackProjectWrite(storage, queue.project().dir, closing);
   void closing.then((result) => {
     if (!result.ok) {

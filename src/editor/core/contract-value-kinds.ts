@@ -2,7 +2,6 @@ import type { ContractValueKind } from '@/common/types/editor/contract-values';
 import type { ContractPath } from '@/common/types/model/contracts/contract-path';
 import { CONTRACT_VALUE_KIND } from '@/common/constants/editor/contract-value-kind';
 
-/** The blocks of fields: a list of `{ id, name, type, required?, description? }`. */
 export const FIELD_BLOCKS = [
   'pathParams',
   'query',
@@ -58,7 +57,10 @@ const TEXT_KEYS = [
   'errors.description',
 ] as const;
 
-/** Keys by their path without the steps of a list (an index or a part id); a key outside the table is not constrained. */
+/**
+ * Keys without the steps of a list (an index or a part id); a key outside the table is not
+ * constrained.
+ */
 const KINDS: ReadonlyMap<string, ContractValueKind> = new Map<string, ContractValueKind>([
   ...TEXT_KEYS.map((key): [string, ContractValueKind] => [key, CONTRACT_VALUE_KIND.text]),
   ...FIELD_BLOCKS.flatMap((block): [string, ContractValueKind][] => [
@@ -81,10 +83,7 @@ const KINDS: ReadonlyMap<string, ContractValueKind> = new Map<string, ContractVa
   ['response', CONTRACT_VALUE_KIND.object],
 ]);
 
-/**
- * The key of the table at the path (without the steps of a list), or null for a path that is no key. A name with a
- * dot is a key outside the table: no key of a step holds one, and joined it would read as two keys of the table.
- */
+/** A name with a dot is a key outside the table: joined, it would read as two keys of the table. */
 export function keyOf(path: ContractPath): string | null {
   if (typeof path[path.length - 1] !== 'string') {
     return null;
@@ -95,7 +94,6 @@ export function keyOf(path: ContractPath): string | null {
   return keys.some((key) => key.includes('.')) ? null : keys.join('.');
 }
 
-/** The kind of the value the key at the path holds, or null for a key the table does not know (or a path that is no key). */
 export function valueKindOf(path: ContractPath): ContractValueKind | null {
   const key = keyOf(path);
 

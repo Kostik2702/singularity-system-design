@@ -5,14 +5,13 @@ import { lacksContracts } from './lacks-contracts';
 import { LostBar } from './lost-bar';
 import { TextBar } from './text-bar';
 
-/** What stands in place of the code of the bar when it did not load. */
 const SAVED_APART_CODE = {
   failed: 'failed',
 } as const;
 
 /**
- * The window "saved separately" and the bar of the lost open schema. The bar is always here: its button
- * saves the schema whatever becomes of other code. The code of the window comes with the first loss.
+ * The bar is always here: its button saves the schema whatever becomes of other code. The code of
+ * the window comes with the first loss.
  */
 export function useSavedApart(model: EditorSession): SavedApartViews {
   const [code, setCode] = useState<

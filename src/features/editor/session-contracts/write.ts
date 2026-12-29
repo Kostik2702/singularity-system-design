@@ -15,7 +15,6 @@ import { keepForLater, tellAside } from './aside';
 import { oursAt, queueContractsWrite, watchOptionsOf } from './on-disk';
 import { ContractsWriteError } from './write-error';
 
-/** `SessionContractsParts.write`. */
 export async function writeContractsPart(
   context: SessionContractsContext,
   { doc, isUntouched, isKept }: ContractsPartWrite,
@@ -45,7 +44,7 @@ export async function writeContractsPart(
   if (!result.ok) {
     noteFailedWrite(context, result.error, seen.failure);
 
-    // the writer reads the mark: the bytes of C are on disk, the stamp is repeated by the next cycle
+    // the writer reads the mark: the contracts are on disk, the next cycle repeats the stamp
     throw new ContractsWriteError(result.error, seen.failure);
   }
 
@@ -57,7 +56,10 @@ export async function writeContractsPart(
   }
 }
 
-/** No contracts in it and no key this format does not know (G-30): such a document is not worth a file of its own. */
+/**
+ * Such a document is not worth a file of its own. A key this format does not know counts as
+ * content.
+ */
 function isBlank(doc: ContractsFile): boolean {
   return (
     Object.values(doc.edges).every((list) => list.length === 0) &&
@@ -65,14 +67,13 @@ function isBlank(doc: ContractsFile): boolean {
   );
 }
 
-/** What the next write is based on after a failed one, and what becomes of the copy it made. */
 function noteFailedWrite(
   context: SessionContractsContext,
   error: ProjectError,
   failure: ContractsWriteFailure | undefined,
 ): void {
-  // C was written and only the stamp in `project.json` failed: the file is ours, a repeat must not copy it,
-  // and the copy made before it is told now, because the repeat will not make one
+  // Written, only the stamp in `project.json` failed: the file is ours and a repeat must not copy
+  // it. The copy made earlier is told now, the repeat makes none.
   if (failure?.written) {
     context.base = failure.repeated
       ? { kind: CONTRACTS_OWNERSHIP.unsure }
@@ -86,15 +87,13 @@ function noteFailedWrite(
   keepForLater(context, failure);
 }
 
-/** C was not written: whether the next write reads the file first. */
 function reviseBaseAfterRefusal(
   context: SessionContractsContext,
   error: ProjectError,
   repeated: true | undefined,
 ): void {
-  // another writer had a hand in the files: the schema file is another's, its contracts path is given away
-  // (G-43), or the refusal is that of a repeat. What lies at the path is read before every write until one passes
-  // (G-39). After any other refusal the base stands, no new reads
+  // Another writer had a hand in the files (another owner of the schema file, its contracts path
+  // given away, or a repeat refused): read before every write until one passes.
   const { code } = error;
   const meddled =
     code === PROJECT_ERROR.schemaMismatch || code === PROJECT_ERROR.contractsPathConflict;

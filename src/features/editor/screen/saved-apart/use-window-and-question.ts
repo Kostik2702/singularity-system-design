@@ -7,7 +7,6 @@ import type {
 import { useAppContext } from '@/features/app-context';
 import { watchForWay } from './watch-for-way';
 
-/** What the window and its delete question are about now. */
 export function useWindowAndQuestion({ model, lacksContracts }: SavedApartWindowProps) {
   const { storage } = useAppContext();
   const [shown, setShown] = useState<SavedApartSchema | null>(null);

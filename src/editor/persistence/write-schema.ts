@@ -10,10 +10,10 @@ import { DOC_PART } from '@/common/constants/model/doc-part';
 import { markContractsUnsaved } from './write-contracts';
 import { asError, isUnedited, says } from './writer-checks';
 
-/** The `recordFailed` of `markLinkedWritten`: the file is on disk, its record is not. */
+/** The file is on disk, its record is not. */
 const IS_RECORD_FAILED = true;
 
-/** Writes the schema; the part is saved when its revision did not change during the write (К-08). */
+/** The part is saved only when its revision did not change during the write. */
 export async function writeSchema(
   context: WriterContext,
   options?: SchemaWriteOptions,
@@ -40,7 +40,7 @@ function prepareSchemaWrite(context: WriterContext, options?: SchemaWriteOptions
   const { schemaEpoch: epoch, schemaRev: rev } = before;
   const mark = before.linkedMark?.();
 
-  // nothing is edited any more: what is owed only adds what the disk lacks, as after `demand` (G-53)
+  // nothing is edited any more: what is owed only adds what the disk lacks, as after `demand`
   if (context.owed && hasNoEdits(before) && !isUnedited(context, before)) {
     context.demanded = { schema: rev, contracts: before.contractsRev };
   }
@@ -55,8 +55,8 @@ function hasNoEdits(state: PersistableState): boolean {
   return !state.schemaDirty && !state.contractsDirty;
 }
 
-// a repeat of what is owed never changes a sheet nobody edited, whatever the contracts hold (G-13); the pass of
-// the cycle that found the loss writes it as usual
+// a repeat of what is owed never changes a sheet nobody edited, whatever the contracts hold; the
+// pass of the cycle that found the loss writes it as usual
 function isRepeatOfOwed(
   context: WriterContext,
   before: PersistableState,
@@ -72,7 +72,8 @@ async function callSaveSchema(context: WriterContext, write: SchemaWrite): Promi
 }
 
 function noteSchemaFailure(context: WriterContext, error: unknown, write: SchemaWrite): Error {
-  // as for the contracts (`write-contracts.ts`): the part stays unsaved, also after an undo, and the next cycle writes it
+  // as in `write-contracts.ts`: the part stays unsaved, also after an undo, and the next cycle
+  // writes it
   const now = context.store.getState();
 
   noteDemandAfterFailure(context, error, write.onlyGone);
@@ -95,14 +96,13 @@ function noteDemandAfterFailure(context: WriterContext, error: unknown, onlyGone
   }
 }
 
-/** The file of the schema is on disk and only the stamp failed. */
 function markSchemaAfterFailure(
   context: WriterContext,
   { error, state }: RefusedSchemaWrite,
   mark: ReadonlySet<number> | undefined,
 ): void {
-  // `project.json` names another file: which steps of a reversal that one holds is not known, so they stay as
-  // they were, and only the part is marked unsaved. Else the written file is the named one
+  // `project.json` names another file: which reversal steps that one holds is not known, so they
+  // stay as they were and only the part is marked unsaved
   if (says(error, SAVE_SIGN.schemaMoved)) {
     context.staleSchema = true;
   } else if (mark !== undefined) {
@@ -127,7 +127,8 @@ function noteSchemaSuccess(context: WriterContext, answer: unknown, write: Schem
     markSchemaAfterSuccess(after, write);
   }
 
-  // with nothing edited the contracts file may be missing although the schema was found: it is looked for
+  // with nothing edited the contracts file may be missing although the schema was found: it is
+  // looked for
   if (sameEpoch && (write.onlyGone || says(answer, SAVE_SIGN.schemaReturned))) {
     markContractsUnsaved(context, write.mark);
   }

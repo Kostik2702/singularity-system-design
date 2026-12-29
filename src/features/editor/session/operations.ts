@@ -17,24 +17,14 @@ import { hand } from './later-nodes';
 import { isHeldOnSheet, pointer, pointerReleased } from './pointer';
 import { hasWorked, setState } from './session-context';
 
-/** The controls of the right column (`data-keeps-schema`): a press on one works on the open schema. */
+/**
+ * The controls of the right column (`data-keeps-schema`): a press on one works on the open schema.
+ */
 const CONTROL = 'button, input, textarea, select, label, [role=combobox]';
 
 /**
- * A way out (`select`, `leave`) asked while an operation runs waits for its end.
- * Only the last one waits: it is the latest intent of the user, and a second click on the same thing
- * must not run twice. It does not run when a rename or a deletion failed after it was chosen (the notice or
- * the question of the failure must stay in front of the user, and `select` would clear the notice); one chosen
- * after the failure runs as any click made over the notice. Nor does it run when the way out was decided
- * meanwhile (the window closes). While the question of the unsaved changes is open it is kept for the answer.
- * `postpones`: such an operation started with a pointer button down does not end before the release
- * (`pointerHeld`): the click of that press then comes while it still runs, and lands in the waiting slot.
- * `operations.running` covers the hold and the postponed way out that starts at the end.
- * What was confirmed during an operation runs after it (SSD-905, SSD-949), each started by the end of the
- * one before in the same tick, so `operations.running` covers them too; the way out goes after the last. Their start
- * keeps the notice of the one before.
- * `isSchemaKept`: the open schema stays open under it, so a sheet already held by a button stays live until the release
- * (SSD-958).
+ * One operation at a time. `postpones` outlives a pressed pointer; `isSchemaKept` leaves a sheet
+ * held by a button live until the release. See docs/code/editing-session.md.
  */
 async function exclusive(
   context: SessionContext,
@@ -57,10 +47,7 @@ async function exclusive(
   }
 }
 
-/**
- * `exclusive` for a task with a result. `null` when the task did not run: another operation was running.
- * Started in the same tick (`exclusive` takes the `busy` flag before its first wait).
- */
+/** `null` when another operation was running. `busy` is taken in the same tick. */
 export async function attempt<Result>(
   context: SessionContext,
   task: () => Promise<Result>,
@@ -79,7 +66,6 @@ export async function attempt<Result>(
   return result;
 }
 
-/** Everything that happens before the task starts, in the same tick. */
 function beginOperation(context: SessionContext, options: AttemptOptions): OperationRun {
   const { operations, later } = context;
   const { postpones, isSchemaKept = postpones !== undefined } = options;
@@ -90,7 +76,7 @@ function beginOperation(context: SessionContext, options: AttemptOptions): Opera
   operations.postponing = postpones !== undefined;
   operations.pointerHeld = operations.postponing ? pointerReleased() : Promise.resolve();
   const held = operations.pointerHeld;
-  // what the press that began it started goes on on a live screen (SSD-878)
+  // what the press that began it started goes on on a live screen
   const isPressed = operations.postponing && pointer.pressed && pointer.fresh;
 
   notePress(context, isPressed);
@@ -149,8 +135,8 @@ async function finishOperation(
 
   await run.held;
 
-  // The open schema takes every type kept during its renaming, however late it came (the write may end long
-  // before the release) and however the write ended.
+  // The open schema takes every type kept during its renaming, however late it came (the write may
+  // end long before the release) and however the write ended.
   if (run.postpones === NOTICE_KIND.rename) {
     hand(context);
   }
@@ -167,7 +153,6 @@ async function finishOperation(
   runNext(context);
 }
 
-/** What follows an operation: what was confirmed, else the answer to the question, else the way out. */
 function runNext(context: SessionContext): void {
   const { operations, sessions } = context;
   const step = operations.confirmed.shift();
@@ -201,12 +186,12 @@ function runNext(context: SessionContext): void {
   }
 }
 
-/** A failed create / rename / delete as seen by the caller; `null` (not done, no error) when it did not run. */
+/** `null` means it did not run: not done, and no error. */
 export function outcome(done: SchemaOperationResult | null): SchemaOperationResult {
   return done ?? { ok: false, error: null };
 }
 
-/** A failed create / rename / delete: the notice for the screen, and the record for the close guard; the result for the caller. */
+/** Also records the failure for the close guard. */
 export function failOperation(
   context: SessionContext,
   kind: SchemaChangeKind,
@@ -254,7 +239,6 @@ export function holdOpen(context: SessionContext, newer?: (closing?: true) => vo
   };
 }
 
-/** Runs a renaming or a deletion, after the operation under way if there is one. */
 export function inTurn(
   context: SessionContext,
   run: () => Promise<SchemaOperationResult>,

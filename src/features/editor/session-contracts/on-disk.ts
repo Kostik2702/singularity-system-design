@@ -22,7 +22,7 @@ export function pathOf(context: SessionContractsContext, project: Project): stri
   return context.storage.join(project.dir, fileOf(context, project));
 }
 
-/** `ours` after a read or a write of C by `project`: with the file, so a write elsewhere reads first. */
+/** With the file text, so a write made elsewhere is read first. */
 export function oursAt(context: SessionContractsContext, project: Project): ContractsBase {
   const { watched } = context;
 
@@ -31,7 +31,7 @@ export function oursAt(context: SessionContractsContext, project: Project): Cont
     : { kind: CONTRACTS_OWNERSHIP.unsure, seen: watched };
 }
 
-/** A text of the file that was read or written; `dropped`: it holds contracts of edges the session never had. */
+/** `dropped`: the file holds contracts of edges the session never had. */
 export function noteFileText(
   context: SessionContractsContext,
   text: string | undefined,
@@ -42,8 +42,8 @@ export function noteFileText(
   }
 
   context.watched = { text, dropped };
-  // the written text is in pieces (`serializeContractsSliced`): they are put together here, in a task of their own,
-  // not in the one of the next read, where a large file adds up to a long task (NFR-21б)
+  // The written text is in pieces (`serializeContractsSliced`): joined here in a task of its own,
+  // not in that of the next read, where a large file makes a long task.
   setTimeout(() => text?.charCodeAt(0));
 }
 
@@ -55,8 +55,8 @@ export function watchOptionsOf(context: SessionContractsContext): ContractsWrite
 }
 
 /**
- * `write` in its turn of the project queue. The queue hands back a plain `ProjectResult`: what the write knows
- * beyond the error is kept in `seen`.
+ * The queue hands back a plain `ProjectResult`: what the write knows beyond the error is kept in
+ * `seen`.
  */
 export function queueContractsWrite<T extends ContractsWriteValue>(
   context: SessionContractsContext,

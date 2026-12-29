@@ -1,7 +1,7 @@
 import type { SessionColumnProps } from '@/common/types/features/editor/session-view';
 import { LeftColumn } from '@/features/editor/screen/left-column';
 
-/** The left column of the session: it outlives a change of the schema. */
+/** The left column outlives a change of the schema. */
 export function SessionColumn(props: SessionColumnProps) {
   const { model, session, addRef, onBlurCapture, onFocusCapture } = props;
 

@@ -38,7 +38,7 @@ import {
 
 export { mergePolicy } from './merge-policy';
 
-// A record over the union: a new contract command that is not listed here does not compile (Р-04).
+// A record over the union: a new contract command that is not listed here does not compile.
 const CONTRACT_COMMAND_TYPES: Record<ContractCommand['type'], true> = {
   [CONTRACT_COMMAND.addContract]: true,
   [CONTRACT_COMMAND.setContractValue]: true,
@@ -73,7 +73,7 @@ const SCHEMA_APPLIERS: SchemaApplierTable = {
   [SCHEMA_COMMAND.setEdgeWaypoints]: replaceWaypoints,
 };
 
-/** Immer recipe body: runs the model operation on the draft. A ModelError leaves the draft untouched. */
+/** A `ModelError` leaves the draft untouched. */
 export function applyCommand(draft: SchemaFile, command: SchemaCommand): void {
   if (typeof command.type !== 'string' || !Object.hasOwn(SCHEMA_APPLIERS, command.type)) {
     throwUnhandled(command);
@@ -82,7 +82,10 @@ export function applyCommand(draft: SchemaFile, command: SchemaCommand): void {
   applyByType(draft, command.type, command);
 }
 
-/** The types rule this out, a command built past them does not: `{ type: 'toString' }` must not pass for one. */
+/**
+ * The types rule this out, a command built past them does not: `{ type: 'toString' }` must not
+ * pass.
+ */
 export function throwUnhandled(command: object): never {
   throw new Error(`Unhandled command ${JSON.stringify(command)}`);
 }
@@ -98,7 +101,7 @@ function applyByType<Type extends SchemaCommand['type']>(
 }
 
 function removeListedNodes(draft: SchemaFile, command: RemoveNodesCommand): void {
-  // `removeNodes` assigns a fresh (equal) array even for no ids, which Immer records as a patch
+  // `removeNodes` assigns a new array even for no ids, and Immer records that as a patch
   if (command.ids.length === 0) {
     return;
   }
@@ -119,15 +122,15 @@ function removeSelected(draft: SchemaFile, command: RemoveSelectionCommand): voi
     return;
   }
 
-  // Edges first: they are all checked while still in the schema, including the ones that go
-  // with a removed node anyway. Any failure throws out of the one recipe, so nothing is applied.
+  // Edges first, so all of them are checked while still in the schema. A failure throws out of the
+  // one recipe, so nothing is applied.
   removeEdges(draft, command.edges);
   removeNodes(draft, command.nodes);
 }
 
 function replaceWaypoints(draft: SchemaFile, command: SetEdgeWaypointsCommand): void {
-  // Equal points would still be recorded as a replaced array: no history entry, no dirty flag.
-  // An unknown edge goes to the model, which reports it.
+  // Equal points would still be recorded as a replaced array. An unknown edge goes to the model,
+  // which reports it.
   if (hasSameWaypoints(draft, command)) {
     return;
   }
@@ -145,16 +148,16 @@ function hasSameWaypoints(draft: SchemaFile, command: SetEdgeWaypointsCommand): 
 let contractApplier: ContractApplier | null = null;
 
 /**
- * The operations of the contracts model are not in the first load (NFR-07): the lazy chunk that makes the
- * document `ready` registers them when it is evaluated, so no command reaches an empty registry.
+ * The contract operations stay out of the first load: the lazy chunk that makes the document
+ * `ready` registers them, so no command meets an empty registry.
  */
 export function registerContractCommands(applier: ContractApplier): void {
   contractApplier = applier;
 }
 
 /**
- * Immer recipe body over the draft of the contracts document; the schema is read only. A ModelError
- * leaves the draft untouched (the operations check before the first write); an empty registry is one too.
+ * The schema is read only. A `ModelError` leaves the draft untouched: the operations check before
+ * the first write.
  */
 export function applyContractCommand(
   draft: ContractsFile,
@@ -177,15 +180,14 @@ export function registerContractReversal(applier: ContractReversalApplier): void
   contractReversal = applier;
 }
 
-/** The schema half of a linked step. A ModelError leaves the draft untouched. */
+/** A `ModelError` leaves the draft untouched. */
 export function applyLinkedSchema(draft: SchemaFile, command: LinkedCommand): void {
   reverseEdge(draft, command.id);
 }
 
 /**
- * The contracts half of a linked step, over the draft of the document and the schema AFTER the schema half. A
- * ModelError leaves the draft untouched (the operation checks every contract before the first write); an empty
- * registry is one too.
+ * Takes the schema AFTER the schema half. A `ModelError` leaves the draft untouched: every contract
+ * is checked before the first write.
  */
 export function applyContractReversal(
   draft: ContractsFile,
@@ -203,11 +205,8 @@ export function applyContractReversal(
 }
 
 /**
- * Delete / Backspace and the inspector's delete button. Edges of the removed nodes go with the nodes
- * in the model, so only the other selected edges are sent on their own (ids the schema does not
- * have are skipped). Nodes only and edges only keep their own `removeNodes` / `removeEdges`; a mix
- * of both is one `removeSelection`, so it is one history entry and one undo brings back the nodes
- * (with their edges) and the edges that were selected on their own.
+ * A mix of nodes and edges is one `removeSelection`, so one undo brings all of it back. Edges of
+ * removed nodes go with them in the model and are not sent on their own.
  */
 export function deleteSelection(
   schema: SchemaFile,

@@ -5,16 +5,16 @@ import { setState } from '@/features/editor/session/session-context';
 
 export function install(context: SessionContext, next: Session | null): void {
   context.state.session?.persistence.dispose();
-  // one patch: an opened schema (or none left after a delete) ends the wait for the first one for good.
-  // What a reversal said is about the schema left behind: not shown over another one.
+  // one patch: an opened schema (or none left after a delete) ends the wait for the first one for
+  // good. What a reversal said is about the schema left behind: not shown over another one.
   const notice = context.state.notice === context.reversal.notice ? null : context.state.notice;
 
   setState(context, { session: next, loading: false, notice });
 }
 
 /**
- * A create, rename or remove wrote `project.json` and may have brought the record of the open schema back: its loaded
- * contracts go beside it at once (FR-25, G-41). False: they are still not written, or the schema waits for a write.
+ * A write of `project.json` may have brought the record of the open schema back: its contracts go
+ * beside it at once. `false`: not written, or the schema waits for a write.
  */
 export async function bringContracts(
   context: SessionContext,
@@ -30,9 +30,8 @@ export async function bringContracts(
 }
 
 /**
- * A save asked for while the next schema was made or read (Ctrl+S on a lost one) ends before the open one is
- * closed. False: it was refused, and what it did not write is only in memory (SSD-946). After "Don't save"
- * (`isDiscarding`) its error holds nothing.
+ * A save asked for meanwhile (Ctrl+S on a lost schema) ends before the open one closes. `false`:
+ * refused, the edits are only in memory. After "Don't save" the error holds nothing.
  */
 export async function waitForSave(
   context: SessionContext,

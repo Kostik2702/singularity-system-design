@@ -7,8 +7,8 @@ import { ProjectOpError } from '@/features/editor/screen/errors';
 import { setState } from './session-context';
 
 /**
- * The contracts of a linked step are on disk and the schema is not (С-27): the session must not be discarded.
- * Not when the last failure says the folder holds another project: nothing there is left to keep (SSD-799).
+ * The session must not be discarded then. Not when the folder holds another project by the last
+ * failure: nothing there is left to keep.
  */
 export function halfSaved(context: SessionContext): boolean {
   const current = context.state.session;
@@ -34,7 +34,7 @@ export function askLeave(
 
   context.question.onAnswer = answered;
   setState(context, { leaveQuestion: questionWith(context, failure) });
-  // A save may run under the question (Ctrl+S, the timer): its end changes what the question says (FR-8)
+  // A save may run under the question (Ctrl+S, the timer): its end changes what the question says
   context.question.unwatchSaves =
     persistence?.onSaveEnd(() =>
       setState(context, { leaveQuestion: questionWith(context, persistence.failure) }),
@@ -49,8 +49,8 @@ export function answerLeave(context: SessionContext, answer: LeaveAnswer): void 
     return;
   }
 
-  // Not only a hidden button: a programmatic `discard` must not drop the session either; the question stays open.
-  // With the button shown, the disk is looked at after the save under way (`discardThen`).
+  // Not only a hidden button: a programmatic `discard` must not drop the session either. With the
+  // button shown, the disk is looked at after the save under way (`discardThen`).
   if (answer === LEAVE_ANSWER.discard && context.state.leaveQuestion?.linkedHalfSaved === true) {
     return;
   }

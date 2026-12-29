@@ -8,7 +8,7 @@ export function EditorProvider({ store, children }: EditorProviderProps) {
   return <EditorContext.Provider value={store}>{children}</EditorContext.Provider>;
 }
 
-/** Subscribes to a slice of the editor state. The selector must return a stable value (no fresh objects). */
+/** The selector must return a stable value: no fresh objects. */
 export function useEditor<T>(selector: (state: EditorState) => T): T {
   const store = useContext(EditorContext);
 

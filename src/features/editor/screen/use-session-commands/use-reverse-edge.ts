@@ -4,8 +4,8 @@ import { startReversal } from './reverse-edge';
 import { useReversalGate } from './use-reversal-gate';
 
 /**
- * The reversal waits for the contracts: the whole screen is busy with it, whichever edge is selected.
- * A result after the sheet is gone is not told.
+ * The whole screen is busy while the reversal waits, whichever edge is selected. A result after the
+ * sheet is gone is not told.
  */
 export function useReverseEdge({ session, report, reversal }: ReverseEdgeHookInput) {
   const { store } = session;

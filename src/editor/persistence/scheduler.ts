@@ -77,7 +77,6 @@ function startWrite(context: SaveSchedulerContext): void {
   onChange();
 }
 
-/** Something is unsaved and may be written unasked. */
 function wantsAutosave(context: SaveSchedulerContext): boolean {
   const { isDirty, getAutosave } = context;
 
@@ -86,7 +85,8 @@ function wantsAutosave(context: SaveSchedulerContext): boolean {
 
 function handleWriteEnd(context: SaveSchedulerContext, { isOk }: ScheduledWriteEnd): void {
   const { onChange } = context;
-  // decided after the writer recorded the outcome: after an undo during the write the store looks clean
+  // decided after the writer recorded the outcome: after an undo during the write the store looks
+  // clean
   const repeat = isOk && context.rerun && wantsAutosave(context);
 
   context.rerun = false;
@@ -109,12 +109,12 @@ function beginSchedule(context: SaveSchedulerContext): void {
 function restartQuietPeriod(context: SaveSchedulerContext): void {
   const { isDirty } = context;
 
-  // the timer is always armed and `getAutosave` is read when it fires, so a switch of the
-  // setting between the edit and the firing is honoured
+  // the timer is always armed and reads `getAutosave` when it fires, so a switch of the setting
+  // between the edit and the firing is honoured
   clearTimer(context);
 
-  // during a write the store may look clean (undo to the state before it): the timer still has
-  // to look at the result
+  // during a write the store may look clean (undo to the state before it): the timer still has to
+  // look at the result
   if (isDirty() || context.writer.inFlight !== null) {
     armTimer(context);
   }
@@ -123,7 +123,8 @@ function restartQuietPeriod(context: SaveSchedulerContext): void {
 function writeContractsAlone(context: SaveSchedulerContext): void {
   const { onChange } = context;
 
-  // the timer of the sheet stays armed, and what it asked for during the cycle stands also after a failure
+  // the timer of the sheet stays armed, and what it asked for during the cycle stands also after a
+  // failure
   context.writer.start(() => handleWriteEnd(context, { isOk: true }), { isContractsOnly: true });
   context.contractsRun = context.writer.inFlight;
   onChange();

@@ -9,13 +9,13 @@ import type {
 import type { Project, ProjectResult } from '@/common/types/storage/project';
 import { createProjectWriteQueue } from '@/features/editor/screen/project-write-queue';
 
-/** `learn` takes in every answer of the storage to a change of the project. */
 export function createSessionContext(
   options: ProjectSessionOptions,
   learn: (context: SessionContext, result: ProjectResult<unknown>, wrote: boolean) => void,
 ): SessionContext {
   const { storage, initial } = options;
-  // the arrows read `context` when they are called, and the queue calls neither of them while it is made
+  // the arrows read `context` when they are called, and the queue calls neither of them while it is
+  // made
   const context: SessionContext = {
     storage,
     firstId: initial.manifest.schemas[0]?.id,
@@ -82,19 +82,18 @@ export function addListener(context: SessionContext, listener: () => void): () =
   };
 }
 
-/** The awaited first schema counts as open. */
 export function isCountedOpen(context: SessionContext, id: string): boolean {
   return (
     context.state.session?.schemaId === id || (context.state.loading && id === context.firstId)
   );
 }
 
-/** The user has worked on the open schema since the running operation was asked for (SSD-876, SSD-878). */
+/** Counted since the running operation was asked for. */
 export function hasWorked(context: SessionContext): boolean {
   return context.operations.pressedControl || context.operations.editedSince();
 }
 
-/** `project` without the lost schemas; the open one stays while it is open (SSD-835). */
+/** The open one stays in the list while it is open, though lost. */
 function listed(project: Project, removed: ReadonlySet<string>, openId?: string): Project {
   const all = project.manifest.schemas;
   const schemas = all.filter((entry) => !removed.has(entry.id) || entry.id === openId);

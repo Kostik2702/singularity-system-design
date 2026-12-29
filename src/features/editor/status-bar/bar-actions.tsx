@@ -5,7 +5,6 @@ import { IconButton } from '@/ui/components/icon-button';
 
 const ZOOM_BUTTON_SIZE_PX = 24;
 
-/** The right end of the bar: the zoom of the sheet, or the way back from the contracts view. */
 export function BarActions(props: StatusBarContent) {
   const { t } = useTranslation();
 

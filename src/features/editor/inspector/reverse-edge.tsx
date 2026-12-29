@@ -21,7 +21,10 @@ export function ReverseEdge({ edge, hintId, onReverseEdge, reversePending }: Rev
 
   return (
     <>
-      {/* aria-disabled and not disabled: a button that cannot act still takes the focus and is read out */}
+      {/*
+        aria-disabled and not disabled: a button that cannot act still takes the focus and is read
+        out
+      */}
       <Button
         data-testid="inspector-reverse"
         aria-disabled={isInert ? true : undefined}
