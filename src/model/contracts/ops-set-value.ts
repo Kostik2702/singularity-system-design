@@ -20,11 +20,8 @@ import { assertRootPath, FORBIDDEN_KEYS, indexPath, invalidPath, walk } from './
 import { requirementOf } from './required';
 
 /**
- * Sets the value at a path inside a contract. `''` or `undefined` removes an optional key (А-06: the text is not
- * trimmed); a required key of the form or of a part (`required.ts`) keeps `''`, so the contract stays readable;
- * a required key that takes no text (a direction, the first message of a WebSocket) cannot be cleared: `invalid_path`.
- * The last step is a key, and not `id`; `form` of the contract is never written. A block or an object on the way
- * that does not exist yet is created. Shared content, name and channel of a queue message go to the whole group.
+ * `''` or `undefined` removes an optional key, the text is not trimmed; a required key keeps `''`, so the
+ * contract stays readable. See docs/code/model.md.
  */
 export function setContractValue(
   file: ContractsFile,
@@ -65,7 +62,7 @@ function assertSettableKey(path: ContractPath): string {
   return key;
 }
 
-/** What the value does to the key: an empty one removes it, unless the form or the part requires the key. */
+/** An empty value removes the key, unless the form or the part requires it. */
 function planValueChange(
   { form, parent, key }: ContractKeyPlace,
   value: unknown,
@@ -82,7 +79,7 @@ function planValueChange(
   return { key, isRemoval: isEmpty && !isRequired, value: isRequired ? '' : value };
 }
 
-/** Checks one copy and returns its write: nothing is written before every copy has passed. */
+/** Nothing is written before every copy has passed. */
 function planWrite(root: FoundPart, at: ContractPath, change: ContractValueChange): () => void {
   const walked = walk(root.raw, root.link, at);
 

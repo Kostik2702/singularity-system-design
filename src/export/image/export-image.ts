@@ -26,9 +26,8 @@ function resolveBackground(element: HTMLElement, options?: ImageExportOptions): 
   return value === '' ? undefined : value;
 }
 
-// html-to-image copies the resolved style, and the browser resolves a clamped box (`display: -webkit-box`
-// with `-webkit-line-clamp`) to `flow-root`: the clone keeps the clamp but not the box, and shows no
-// ellipsis. The library puts `fontEmbedCSS` into a <style> inside the picture, so the rule rides there.
+// html-to-image copies the resolved style, and a clamped box resolves to `flow-root`: the clone keeps the clamp
+// but shows no ellipsis. The library puts `fontEmbedCSS` into a <style> in the picture, so the rule rides there.
 const LINE_CLAMP_RULE =
   '[style*="-webkit-line-clamp: "]:not([style*="-webkit-line-clamp: none"]){display:-webkit-box!important}';
 
@@ -43,10 +42,8 @@ async function buildLibraryOptions(
   return { ...base, fontEmbedCSS: `${fonts}\n${LINE_CLAMP_RULE}` };
 }
 
-// html-to-image copies the computed style onto every HTML node it clones, but an <svg> is cloned whole
-// (cloneChildren returns early for it) and the stylesheet is not embedded in the picture. A shape inside a
-// <pattern> (the grid dots) is painted only by a stylesheet rule, so it would come out in the default
-// black. Its resolved paint is written inline for the length of the capture, then put back.
+// html-to-image clones an <svg> whole, without computed styles or the stylesheet: a shape in a <pattern> (the
+// grid dots) would come out black. Its resolved paint is inlined for the length of the capture.
 const PATTERN_SHAPES = 'pattern circle, pattern rect, pattern path, pattern line';
 const PAINT_PROPERTIES = ['fill', 'stroke'] as const;
 

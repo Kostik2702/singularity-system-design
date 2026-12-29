@@ -21,10 +21,10 @@ export const EDGE_TYPE_KEYS = [
   EDGE_TYPE.generic,
 ] as const;
 
-/** Имена значков; сами значки рисует слой ui. Имя равно ключу типа узла. */
+/** The ui layer draws the icons. The name equals the key of the node type. */
 export const ICON_NAMES = NODE_TYPE_KEYS;
 
-/** Имена цветовых токенов дизайн-системы без префикса `--color-`. */
+/** Without the `--color-` prefix. */
 export const COLOR_TOKEN_NAMES = [
   'node-client',
   'node-service',

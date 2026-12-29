@@ -8,7 +8,6 @@ import { edgeArrow, getEdgeType, getNodeType } from '@/model/registry';
 const SPECIAL = /[\\`*_[\]<|]/g;
 const TERMINAL = /[.!?…]$/;
 
-/** One line of Markdown-safe text: line breaks become spaces, specials are escaped. */
 function inline(text: string): string {
   // whole whitespace runs: a pattern with the break between two `\s*` rescans a run from each of its characters
   const flat = text.replace(/\s+/g, (run) => (/[\r\n\u2028\u2029]/.test(run) ? ' ' : run)).trim();
@@ -16,7 +15,6 @@ function inline(text: string): string {
   return flat.replace(SPECIAL, '\\$&').replace(/^#/, '\\#');
 }
 
-/** `text` closed with a period unless it already ends with terminal punctuation. */
 function sentence(text: string): string {
   return TERMINAL.test(text) ? text : `${text}.`;
 }
@@ -41,7 +39,7 @@ function stringifyValue(value: unknown): string {
   return unmarkExactNumbers(JSON.stringify(value));
 }
 
-/** Props sentences: registry fields first (captioned), then unknown keys as `key: value`, in file order. */
+/** Registry fields first (captioned), then unknown keys as `key: value`, in file order. */
 function propSentences(
   props: Readonly<Record<string, unknown>> | undefined,
   fields: readonly Pick<FieldDef, 'key'>[],
@@ -79,7 +77,6 @@ function displayName(name: string, id: string): string {
   return inline(name) || inline(id);
 }
 
-/** The line of a node: its name and type, then what is said of it. */
 function nodeLine(node: SchemaNode, labels: MarkdownLabels): string {
   const head = `- **${displayName(node.name, node.id)}** (${inline(node.type)})`;
 
@@ -138,10 +135,7 @@ function join(blocks: readonly (readonly string[])[]): string {
     .join('\n\n')}\n`;
 }
 
-/**
- * Markdown spec of one schema: title, nodes, edges, contracts, notes. Empty sections are skipped; without
- * `contracts`, or when no edge of the schema has any, the text is the same as before the contracts existed.
- */
+/** Without contracts (or with none on any edge) the text is the same as before contracts existed. */
 export function exportSchemaMarkdown(
   schema: SchemaFile,
   labels: MarkdownLabels,
@@ -169,7 +163,7 @@ export function exportSchemaMarkdown(
   ]);
 }
 
-/** The file name of the schema without folder and extension: `schemas/system-overview.json` -> `system-overview`. */
+/** `schemas/system-overview.json` -> `system-overview`. */
 export function schemaFileStem(entry: Pick<ProjectSchemaEntry, 'file'>): string {
   const base = entry.file.split(/[\\/]/).pop() ?? entry.file;
   const dot = base.lastIndexOf('.');
@@ -182,10 +176,7 @@ export function schemaMarkdownFileName(entry: Pick<ProjectSchemaEntry, 'file'>):
   return `${schemaFileStem(entry)}.md`;
 }
 
-/**
- * Markdown index of a project: its title and the schemas in manifest order, linked to their spec files.
- * `fileNameOf` gives the name a spec was written under, when it is not the one of the schema file.
- */
+/** `fileNameOf` gives the name a spec was written under, when it is not the one of the schema file. */
 export function exportProjectIndexMarkdown(
   project: ProjectFile,
   labels: MarkdownLabels,

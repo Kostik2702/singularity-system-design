@@ -10,10 +10,7 @@ import { layoutPosition } from './geometry';
 import { applySelectionChanges } from './selection-changes';
 import { limitedMoves } from './sheet-limit';
 
-/**
- * The reported places brought inside the sheet's limit, each counted from the place in the layout, which
- * is where the move began. A node reported where it began has not been moved, unless `hasMoved` says so.
- */
+/** Each place is counted from the layout, where the move began: a node reported there has not moved. */
 function limited(
   schema: SchemaFile,
   reported: ReadonlyMap<string, Point>,
@@ -36,21 +33,14 @@ function limited(
   return places;
 }
 
-/** Whether `place` is not the point `from`; a missing place is not it either. */
+/** A missing place is elsewhere too. */
 function isElsewhere(place: Point | undefined, from: Point): boolean {
   return place?.x !== from.x || place.y !== from.y;
 }
 
 /**
- * React Flow reports a drag as a stream of position changes with `dragging: true`, then one batch
- * with `dragging: false` that holds the final position of every dragged node. The stream stays in
- * the canvas; the final batch becomes exactly one `moveNodes` (none when nothing moved).
- *
- * An arrow key sends no stream: React Flow reports the new position at once as a batch with
- * `dragging: false` (`updateNodePositions(nodeUpdates)` in `useMoveSelectedNodes`). The end of a
- * mouse drag is the same kind of batch, so the two differ only in whether the stream came before:
- * a settled batch whose nodes were not being dragged is a key press, and its `moveNodes` is marked
- * `keyboard` so that a held key makes one history entry.
+ * A drag is a stream of `dragging: true` changes, then one final batch: one `moveNodes`. An arrow key sends
+ * that batch with no stream before it; it is marked `keyboard`, so a held key makes one history entry.
  */
 export function handleNodeChanges(changes: readonly NodeChange[], deps: NodeChangeDeps): void {
   applyToSelection(changes, deps);
@@ -77,7 +67,6 @@ function applyToSelection(changes: readonly NodeChange[], deps: NodeChangeDeps):
   }
 }
 
-/** The places of the batch: those of a drag under way apart from the settled ones. */
 function positionsOf(changes: readonly NodeChange[]): PositionReports {
   const streaming = new Map<string, Point>();
   const reported = new Map<string, Point>();
@@ -99,7 +88,6 @@ function showDragged(streaming: ReadonlyMap<string, Point>, deps: NodeChangeDeps
   deps.setDragged((previous) => new Map([...previous, ...shown]));
 }
 
-/** The end of a move: the command for what moved, and the canvas lets go of the nodes. */
 function settleMoves(
   reported: ReadonlyMap<string, Point>,
   wasDragged: ReadonlyMap<string, Point>,
@@ -133,7 +121,6 @@ function settleMoves(
   }
 }
 
-/** The nodes of the schema that ended away from where the layout has them. */
 function movesOf(schema: SchemaFile, settled: ReadonlyMap<string, Point>): NodeMove[] {
   const known = new Set(schema.nodes.map((node) => node.id));
 

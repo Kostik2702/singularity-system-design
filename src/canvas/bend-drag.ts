@@ -1,4 +1,4 @@
-/** The drags of bends that are on now: every move of one is in the store already, but the edit is not finished. */
+/** Bend drags going on now: their moves are in the store already, but the edit is not finished. */
 let drags = 0;
 const listeners = new Set<() => void>();
 

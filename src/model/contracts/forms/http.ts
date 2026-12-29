@@ -47,10 +47,7 @@ export const HttpContractSchema = z.looseObject({
   responses: z.optional(z.array(HttpResponseSchema)),
 });
 
-/**
- * A copy of the responses in the order they are shown: ascending by the code, equal codes in the order they were
- * added, those without a code last (FR-48). The contract keeps its own order.
- */
+/** Equal codes stay in the order they were added, those without a code go last; the contract keeps its own. */
 export function byStatus(responses: readonly HttpResponse[]): HttpResponse[] {
   return [...responses].sort((a, b) => {
     if (a.status === undefined || b.status === undefined) {
@@ -65,7 +62,7 @@ function coded(c: HttpContract): CodedHttpResponse[] {
   return byStatus(c.responses ?? []).filter((r): r is CodedHttpResponse => r.status !== undefined);
 }
 
-/** The one border of the errors for the list, the detail and the export: a code from 400 on (FR-47). */
+/** The one border of the errors for the list, the detail and the export. */
 export function isErrorResponse(r: Pick<HttpResponse, 'status'>): boolean {
   return r.status !== undefined && r.status >= FIRST_ERROR_STATUS_CODE;
 }
@@ -83,7 +80,6 @@ function hasAnyContent(response: HttpResponse): boolean {
   );
 }
 
-// Tone (ux.md §2.1): 2xx success, 1xx and 3xx neutral, an error danger.
 export function toneOf(status: number): ContractFlowTone {
   if (isErrorResponse({ status })) {
     return CONTRACT_FLOW_TONE.danger;
@@ -162,7 +158,7 @@ function pathWarnings(contract: HttpContract): ContractWarning[] {
     warnings.push({ code: CONTRACT_WARNING.pathNoSlash, path: ['path'] });
   }
 
-  // FR-45: `{id}` in the path that the block of path parameters does not describe.
+  // `{id}` in the path that the path parameters do not describe
   const declared = new Set((contract.pathParams ?? []).map((param) => param.name.trim()));
   const seen = new Set<string>();
 
@@ -184,7 +180,6 @@ function pathWarnings(contract: HttpContract): ContractWarning[] {
   return warnings;
 }
 
-/** A code outside 100…599 and a code that several responses have. */
 function statusWarnings(responses: readonly PartWithStep<HttpResponse>[]): ContractWarning[] {
   const warnings: ContractWarning[] = [];
   const repeated = repeatedValues(responses.map(({ part }) => part.status));

@@ -2,13 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ViewportMoveEvent } from '@/common/types/canvas/pan-hint';
 import { useTranslation } from '@/i18n';
 
-/** How long the hint stays over the sheet. */
 export const PAN_HINT_MS = 4000;
 
 /**
- * Whether the hint over the sheet shows. It comes once, right after the first pan with the mouse, and
- * never after a box selection (Shift+drag): whoever has found the box does not need to be told. The
- * state lives with the open sheet, nowhere else.
+ * Comes once, after the first pan with the mouse, and never after a box selection (Shift+drag): whoever
+ * found the box needs no hint. The state lives with the open sheet.
  */
 export function usePanHint() {
   const [visible, setVisible] = useState(false);

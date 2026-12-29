@@ -27,19 +27,11 @@ export { addContractPart, removeContractPart, moveContractPart } from './ops-par
 export { joinQueueMessage, attachQueueMessage } from './ops-queue';
 export { reverseEdgeContracts } from './ops-reverse';
 
-// Every operation is an Immer recipe body over the draft of the contracts document: `produce(doc, (d) => op(d, graph, args))`.
-// The schema (`graph`) is read only. All checks run before the first write, so a ModelError leaves the draft
-// untouched. A plain object works too (the tests of rejections use it). Ids come from the caller.
-//
-// A message of a queue exists as copies (3.1): a change of its shared content, of its name or of its channel is
-// written to every copy of the group found BEFORE the change (Р-03), inside the same recipe. The copies of a group
-// are equal in data, but the ids of their parts may differ (SSD-526): a part is found in the copy that is edited, by
-// its id or, for a repeat of an id (part-step.ts), by its place, and the other copies get the change at the same
-// position of the list.
-//
-// This file is the entry of the operations: those on whole contracts are here, the others in the ops-*.ts files.
+// Immer recipe bodies over the contracts document: all checks run before the first write, so a `ModelError`
+// leaves the draft untouched. A change of a queue message's shared content goes to all its copies.
+// The operations on whole contracts are here, the others in ops-*.ts. See docs/code/model.md.
 
-/** Adds a contract to an edge: at the end, or right after `after` (a contract id). */
+/** Adds at the end, or right after `after` (a contract id). */
 export function addContract(file: ContractsFile, graph: SchemaGraph, a: AddContractArgs): void {
   const draft = file as ContractsDraft;
 
@@ -71,7 +63,7 @@ export function addContract(file: ContractsFile, graph: SchemaGraph, a: AddContr
   }
 }
 
-/** Removes the contract from the edge; the key of the edge goes with the last one. A message of a queue loses only this copy (FR-73). */
+/** The key of the edge goes with the last contract. A message of a queue loses only this copy. */
 export function removeContract(file: ContractsFile, graph: SchemaGraph, a: EdgeContractRef): void {
   const draft = file as ContractsDraft;
 
@@ -86,9 +78,8 @@ export function removeContract(file: ContractsFile, graph: SchemaGraph, a: EdgeC
 }
 
 /**
- * A copy right after the source with a new id (FR-126). The title becomes `<title> <titleSuffix>` (no title, no
- * change; S-21.2); a message of a queue also gets `<name><queueNameSuffix>`, a new message of the queue (FR-127).
- * When the queue already has that name in the same channel, on any edge, a number follows: 2, 3, … (SSD-807).
+ * The title gets `titleSuffix`, a queue message name `queueNameSuffix`, as it becomes a new message; when
+ * the queue already has that name in the channel, a number follows: 2, 3, …
  */
 export function duplicateContract(
   file: ContractsFile,
@@ -132,7 +123,6 @@ export function duplicateContract(
   list.splice(index + 1, 0, copy);
 }
 
-/** Moves the contract to the index `to` of the list of its edge (FR-128). */
 export function moveContract(file: ContractsFile, graph: SchemaGraph, a: MoveContractArgs): void {
   const draft = file as ContractsDraft;
 

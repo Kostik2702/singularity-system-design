@@ -13,7 +13,6 @@ import { nodeIdAtRelease } from '@/canvas/connection-end';
 import { handleNodeChanges } from '@/canvas/node-moves';
 import { handleEdgeChanges } from '@/canvas/selection-changes';
 
-/** How the sheet answers React Flow's changes of nodes and edges and its connection drags. */
 export function useChangeHandlers(
   { deps, selectionDeps, getSchema, connectDeps }: ChangeWiring,
   { draggedRef, updateDragged, resync }: DragWiring,
@@ -46,9 +45,8 @@ export function useChangeHandlers(
     [connectDeps],
   );
 
-  // a drop on a point arrives in `onConnect`; only a drop on the body of a node is handled here, and
-  // the node is the one under the point where the drag ended, not `event.target` (a touch's target is
-  // where it began; a name of an edge may lie on the node)
+  // a drop on a point arrives in `onConnect`; only a drop on the body of a node is handled here, by the node
+  // under the release point, not `event.target` (a touch keeps where it began; an edge name may lie on it)
   const onConnectEnd = useCallback<OnConnectEnd>(
     (event, state) =>
       handleConnectionEnd(

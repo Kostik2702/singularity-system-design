@@ -14,7 +14,6 @@ import {
 } from './checks';
 import { removeEdges } from './edges';
 
-/** Checks in order: invalid_id, invalid_position, duplicate_id, empty_name. */
 export function addNode(draft: SchemaFile, args: AddNodeArgs): void {
   assertIdValid(args.id);
   assertFinitePosition(args.position.x, args.position.y);
@@ -25,10 +24,7 @@ export function addNode(draft: SchemaFile, args: AddNodeArgs): void {
   draft.layout.nodes[args.id] = { x: args.position.x, y: args.position.y };
 }
 
-/**
- * Checks: not_found, then empty_name. Unknown keys of the node are kept. A new type that takes no edges
- * (a note) removes every edge of the node, with their layout entries, in this same operation.
- */
+/** A new type that takes no edges (a note) removes every edge of the node in this same operation. */
 export function updateNode(draft: SchemaFile, id: string, patch: NodePatch): void {
   const node = findNode(draft, id);
   const name = patch.name === undefined ? undefined : trimmedName(patch.name, 'node');
@@ -62,10 +58,7 @@ export function updateNode(draft: SchemaFile, id: string, patch: NodePatch): voi
   }
 }
 
-/**
- * All-or-nothing. Checks per move, in list order: not_found, then invalid_position; the first failing move
- * decides the error. A repeated id is allowed, the last position wins.
- */
+/** All-or-nothing: the first failing move in list order decides the error. For a repeated id the last wins. */
 export function moveNodes(draft: SchemaFile, moves: readonly NodeMove[]): void {
   // one pass over the nodes instead of a search per move
   const known = new Set(draft.nodes.map((node) => node.id));
@@ -90,10 +83,7 @@ export function moveNodes(draft: SchemaFile, moves: readonly NodeMove[]): void {
   }
 }
 
-/**
- * All-or-nothing. Checks: not_found for any id. A repeated id is allowed and counts once.
- * Also removes the edges attached to the nodes and the layout entries of nodes and those edges.
- */
+/** All-or-nothing. The edges of the removed nodes and their layout entries go too. */
 export function removeNodes(draft: SchemaFile, ids: readonly string[]): void {
   for (const id of ids) {
     findNode(draft, id);

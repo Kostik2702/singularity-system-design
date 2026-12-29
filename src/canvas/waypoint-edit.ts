@@ -12,7 +12,6 @@ export function snapPoint(p: Point): Point {
   return { x: snapToGrid(p.x), y: snapToGrid(p.y) };
 }
 
-/** The bends with the one at `index` put at `to`; every other bend stays as it is. */
 export function movedWaypoint(waypoints: readonly Point[], index: number, to: Point): Point[] {
   return waypoints.map((p, i) => (i === index ? { x: to.x, y: to.y } : { x: p.x, y: p.y }));
 }
@@ -29,9 +28,8 @@ const ARROWS: Record<string, readonly [number, number]> = {
 };
 
 /**
- * Where an arrow key takes a bend: one grid step (`large`: `WAYPOINT_LARGE_STEP`) along the arrow,
- * snapped to the grid on that axis only, so that a bend that is off the grid on the other axis keeps
- * its line, and no further than the sheet's limit (`limitedMoves`). `null` for a key that is not an arrow.
+ * Snapped on the axis of the arrow only, so that a bend off the grid on the other axis keeps its line.
+ * `large` is `WAYPOINT_LARGE_STEP`; `null` for a key that is not an arrow.
  */
 export function nudgedWaypoint(p: Point, key: string, large: boolean): Point | null {
   const dir = ARROWS[key];
@@ -49,10 +47,7 @@ export function nudgedWaypoint(p: Point, key: string, large: boolean): Point | n
   return limitedMoves([{ from: p, to }])[0]!;
 }
 
-/**
- * `p` put into `list` where the line through `list` stays as it is; when `p` is on no such place of the
- * list (it is not on the line), where it lengthens the line least.
- */
+/** Where the line through `list` stays as it is; when `p` is not on it, where it lengthens the line least. */
 function placed({ source, target }: LineEnds, list: readonly Point[], p: Point): Point[] {
   const copy = list.map(({ x, y }) => ({ x, y }));
   const before = orthogonalPath(source, target, copy).points;
@@ -83,10 +78,7 @@ function placeOf({ x, y }: Point) {
   return `${x} ${y}`;
 }
 
-/**
- * The bends of `next` that are not among `had` brought inside the sheet's limit; those that come to the
- * place of another bend that way are left out. The bends the edge had stay where they are.
- */
+/** A new bend that lands on another one is left out; the bends the edge had stay where they are. */
 function insideLimit(next: readonly Point[], had: readonly Point[]): Point[] {
   const old = new Set(had.map(placeOf));
   const clamped = next.map((p) => (old.has(placeOf(p)) ? p : clampPoint(p)));
@@ -111,23 +103,8 @@ function insideLimit(next: readonly Point[], had: readonly Point[]): Point[] {
 }
 
 /**
- * The bends of an edge with one more, put where `at` (a point of the sheet, not snapped) meets the
- * line that is drawn: on the nearest leg, at its own height or column and snapped to the grid along
- * the leg, so the line keeps its shape. The new bend goes into the list where the line stays as it is.
- * `null` when the line has no leg (both ends in one place).
- *
- * A bend on the line can still make another line the one that is drawn (a shorter one that keeps the
- * rules of `orthogonalPath` through it, or the plain one when it keeps them). Then the bend goes to the
- * corner at an end of the leg, the one nearer the click first; and when that changes the line too, some
- * corners of the line become bends with the new one, as few as pin the line where it was (`pinned`),
- * the way the corners of the automatic route do below.
- *
- * An edge without bends is drawn by React Flow's own route (a Z through the middle, an L), which
- * `orthogonalPath` does not give for an empty list. The rule there: the point alone, when
- * `orthogonalPath` through it draws the same corners as the automatic route; otherwise the corners of
- * the automatic route become bends too, with the new one among them.
- *
- * Beyond the sheet's limit the new bends stand at it (`insideLimit`), and the line changes its shape.
+ * The new bend goes where the line keeps its shape, with corners of the line made bends too where the shape
+ * would change. Beyond the sheet's limit it does change. See docs/code/canvas-lines.md.
  */
 export function insertedWaypoints(
   source: PathAnchor,
@@ -164,7 +141,6 @@ function bendOnLine(line: BentLine, at: Point): Point[] | null {
   return placed(line, corners, best.point);
 }
 
-/** The point of a leg of the line nearest to `at`, snapped to the grid along the leg. */
 function nearestLegPoint(points: readonly Point[], at: Point): NearestLegPoint | null {
   let best: NearestLegPoint | null = null;
 
@@ -187,7 +163,6 @@ function nearestLegPoint(points: readonly Point[], at: Point): NearestLegPoint |
   return best;
 }
 
-/** The point of the leg from `start` to `end` at the height or column of `at`, snapped and kept on the leg. */
 function legPointAt(start: Point, end: Point, at: Point): Point {
   const horizontal = start.y === end.y;
   const along = horizontal ? at.x : at.y;
@@ -198,12 +173,10 @@ function legPointAt(start: Point, end: Point, at: Point): Point {
   return horizontal ? { x: clamped, y: start.y } : { x: start.x, y: clamped };
 }
 
-/** The length of the shortest right-angled way between two points. */
 function stepsApart(one: Point, other: Point): number {
   return Math.abs(one.x - other.x) + Math.abs(one.y - other.y);
 }
 
-/** The bends of a line that has some (`points` is the line drawn) with the point `best` among them. */
 function bendOnBentLine(line: DrawnBentLine, best: NearestLegPoint, at: Point): Point[] {
   const { source, target, waypoints, points } = line;
   const { point, leg } = best;
@@ -219,7 +192,7 @@ function bendOnBentLine(line: DrawnBentLine, best: NearestLegPoint, at: Point): 
   return pinned(line, best) ?? placed(line, waypoints, point);
 }
 
-/** The corners at the ends of the leg that are no handle and no bend yet, the one nearer `at` first. */
+/** The one nearer `at` first. */
 function freeLegEnds({ points, waypoints }: DrawnBentLine, leg: number, at: Point): Point[] {
   return [points[leg - 1]!, points[leg]!]
     .filter((end) => end !== points[0] && end !== points[points.length - 1])

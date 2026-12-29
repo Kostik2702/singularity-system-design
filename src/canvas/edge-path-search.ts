@@ -7,10 +7,10 @@ import { DX, DY, HEADING_COUNT } from './edge-path-legs';
 /** Three quarter turns one way are one the other way. */
 const OTHER_SIDE_TURN = 3;
 
-/** The quarter turns of the next step, from the direction it comes in: straight on, one side, the other. */
+/** Quarter turns from the direction the line comes in: straight on, one side, the other. */
 const TURNS = [0, 1, OTHER_SIDE_TURN] as const;
 
-/** The states of the cheapest way to the target, without the moves in `closed` ((passed * total + v) * 4 + d). */
+/** A state is `(passed * total + v) * 4 + d`; `closed` are the moves not to be made. */
 export function searchWay(run: RouteRun, closed: ReadonlySet<number>): number[] | null {
   const { grid, spent } = run;
   const { most } = run.attempt;
@@ -52,7 +52,7 @@ export function searchWay(run: RouteRun, closed: ReadonlySet<number>): number[] 
   return null;
 }
 
-/** Whether the state is at the target, entered from outside with every bend passed. */
+/** The target is entered from outside, with every bend passed. */
 function isArrival({ total, goal, arrival, last }: RouteGrid, state: number): boolean {
   const vertex = Math.floor(state / HEADING_COUNT) % total;
 
@@ -89,7 +89,7 @@ function pushMoves(search: GridSearch, item: number, state: number): void {
   }
 }
 
-/** The state the move from the vertex of `state` in direction `turnedTo` leads to; -1 when it is not to be made. */
+/** -1 when the move is not to be made. */
 function stateAfter(search: GridSearch, state: number, turnedTo: number): number {
   const { grid, closed, done } = search;
   const { total, last } = grid;
@@ -123,7 +123,6 @@ function stateAfter(search: GridSearch, state: number, turnedTo: number): number
   return done[nextState] === 1 ? -1 : nextState;
 }
 
-/** Puts the way of `item`, one step longer, into the queue with what it then costs. */
 function pushMove(search: GridSearch, item: number, nextState: number): void {
   const { grid, queue } = search;
   const { xs, ys, ny, total, beyond } = grid;

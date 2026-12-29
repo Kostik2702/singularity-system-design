@@ -10,11 +10,8 @@ import { orthogonalPath, polylineLength } from './edge-path';
 import { isOnLeg } from './edge-path-legs';
 
 /**
- * The bends of the line `points` with `clicked` (a point of its leg `leg`) among them, and as few of the
- * corners of the line made bends too as the line needs to be drawn as `points` again: each time the line
- * drawn through them parts from `points`, the corner where it parts becomes a bend. With every corner a
- * bend, each stretch between two of them is a straight piece of the line, so it is drawn as it was.
- * `null` when a bend is not on the line in the order of the list, or the line cannot be pinned.
+ * Adds the bend and as few corners of the line as it needs to be drawn as before. `null` when a bend is not
+ * on the line in order, or the line cannot be pinned. See docs/code/canvas-lines.md.
  */
 export function pinned(line: DrawnBentLine, spot: NearestLegPoint): Point[] | null {
   const { source, target, points, waypoints } = line;
@@ -53,7 +50,6 @@ export function pinned(line: DrawnBentLine, spot: NearestLegPoint): Point[] | nu
   return null;
 }
 
-/** How far along the line each of its points is. */
 function distancesAlong(points: readonly Point[]): number[] {
   const along = [0];
 
@@ -64,7 +60,7 @@ function distancesAlong(points: readonly Point[]): number[] {
   return along;
 }
 
-/** Where on the line each bend is; `null` when one is not on it, or not in the order of the list. */
+/** `null` when a bend is not on the line, or not in the order of the list. */
 function bendSpots(
   points: readonly Point[],
   along: readonly number[],
@@ -103,14 +99,12 @@ function bendSpots(
   return spots;
 }
 
-/** The bends at the spots, copied, in the order the line meets them. */
 function inOrderAlong(spots: readonly LineSpot[]): Point[] {
   return [...spots]
     .sort((one, other) => one.along - other.along)
     .map(({ point }) => ({ x: point.x, y: point.y }));
 }
 
-/** The first corner from where `drawn` parts from the line on that is not a bend yet; `null` when none is left. */
 function cornerToPin(
   { along, spots }: LineMarks,
   points: readonly Point[],

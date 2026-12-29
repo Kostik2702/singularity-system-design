@@ -4,9 +4,8 @@ import type { SchemaEdge, SchemaFile } from '@/common/types/model/schema/schema'
 import { contractsOf } from './file';
 
 /**
- * Recipe body over the draft of the schema: the index of an edge becomes the length of its list in the contracts
- * document; an edge without contracts has no index key at all. `edgeIds` absent means every edge. A value that
- * already equals the document is not written, so a reconciliation of a consistent pair makes no patch.
+ * An edge without contracts has no index key, `edgeIds` absent means every edge. An equal value is not
+ * written, so reconciling a consistent pair makes no patch.
  */
 export function syncContractCounts(
   draft: SchemaFile,
@@ -28,9 +27,8 @@ export function syncContractCounts(
   }
 }
 
-// A listed edge is looked up in a snapshot of the array: reading an id through the draft makes a proxy for every
-// edge of the schema, and one edited contract needs one. `current` of an untouched draft is its base (no copy);
-// after the recipe changed the list (insert, delete, reorder) it is the list as it stands, so indexes agree.
+// Reading an id through the draft makes a proxy for every edge, and one edited contract needs one, so the
+// edges are looked up in `current`: the list as it stands, so indexes agree (no copy for an untouched draft).
 function listedEdges(edges: SchemaEdge[], ids: ReadonlySet<string>): SchemaEdge[] {
   const snapshot = isDraft(edges) ? current(edges) : edges;
   const listed: SchemaEdge[] = [];

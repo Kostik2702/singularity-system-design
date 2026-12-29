@@ -1,7 +1,7 @@
 import type { EdgeChange, NodeChange } from '@xyflow/react';
 import type { SelectionDeps } from '@/common/types/canvas/selection-changes';
 
-/** Applies select / deselect changes to the selected ids (of nodes or of edges); returns `current` itself when nothing changed. */
+/** Returns `current` itself when nothing changed. */
 export function applySelectionChanges(
   current: readonly string[],
   changes: readonly (NodeChange | EdgeChange)[],
@@ -26,9 +26,8 @@ export function applySelectionChanges(
 }
 
 /**
- * Select / deselect of edges goes into the editor selection, the nodes stay as they are. A plain
- * click on an edge deselects the nodes in the same event, and a plain click on a node deselects the
- * edges: React Flow reports each half separately, `handleNodeChanges` and this one write their own.
+ * A click on an edge deselects the nodes in the same event, and the other way round: React Flow reports each
+ * half separately, so each handler writes its own.
  */
 export function handleEdgeChanges(changes: readonly EdgeChange[], deps: SelectionDeps): void {
   const selection = deps.getSelection();

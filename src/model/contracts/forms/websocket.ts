@@ -53,7 +53,7 @@ export const webSocketForm: ContractFormDef<WebSocketContract> = {
   signature: (c) => c.message.name.trim(),
   outcomes: (c) => ({ ok: replyNames(c), errors: errorCodes(c.errors) }),
   flow(c) {
-    // Each reply goes its own way; errors go against the initial message (4.2).
+    // Each reply goes its own way; errors go against the initial message.
     const replies = (c.replies ?? []).flatMap(replyArrows);
     const errors = errorCodes(c.errors).map((code) => tag(code, CONTRACT_FLOW_TONE.danger));
 

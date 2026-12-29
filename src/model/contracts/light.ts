@@ -1,8 +1,5 @@
-// Лёгкая точка входа контрактов для первой загрузки (NFR-07): типы, ключи, оболочка, формат файла, счётчики,
-// выборка. Операции, очередь, цепочка и обязательность (`./ops`, `./queue`, `./chain`, `./required`) — только
-// из `./index`, который берут ленивые части и тесты: без `sideEffects: false` сборщик кладёт в начальный
-// бандл всё, до чего есть статическое ребро, даже если значение никто не использует. Формы (Zod, чтение,
-// описание, ход flow) — только из `./forms` (FR-124).
+// Light entry point for the first load. Operations, queue, chain and forms are not exported here: without
+// `sideEffects: false` the bundler puts into the first bundle all that a static edge reaches, used or not.
 export { formOfEdgeType } from './common';
 export { syncContractCounts } from './counts';
 export { ContractEnvelopeSchema } from './envelope';

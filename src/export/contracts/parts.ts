@@ -80,10 +80,7 @@ function example(heading: string, value: string | undefined): MarkdownBlocks {
   return block === null ? [] : [caption(heading), block];
 }
 
-/**
- * Errors by code or by gRPC status: `key` is the one key of the form that marks an error.
- * The other key is unknown to the form and is never read (FR-95).
- */
+/** `key` is the one key of the form that marks an error; the other one is unknown to the form and never read. */
 function errors(
   ctx: MarkdownPartsContext,
   items: readonly MarkdownErrorRow[] | undefined,
@@ -257,7 +254,7 @@ function generic(ctx: MarkdownPartsContext, c: GenericContract): MarkdownBlocks 
   ];
 }
 
-/** The parts of the form, in the order of the form; empty parts are skipped (FR-104). */
+/** In the order of the form; empty parts are skipped. */
 export function formParts(ctx: MarkdownPartsContext, c: Contract): MarkdownBlocks {
   switch (c.form) {
     case EDGE_TYPE.http:

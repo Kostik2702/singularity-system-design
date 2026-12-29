@@ -1,15 +1,12 @@
 import * as z from 'zod/mini';
 import en from 'zod/v4/locales/en.js';
 
-// The window's CSP forbids eval; zod's JIT object parser probes `new Function` on first use, and a strict CSP
-// reports that caught probe as a violation. Objects of `zod/mini` do not use that parser; `jitless` stays as a
-// guard and must run before the first schema below is built.
-// The mini build has no texts of its own ("Invalid input" for everything), so the English ones are set here too.
+// The window's CSP forbids eval, and zod's JIT probes `new Function`: `jitless` guards it and must run before
+// the first schema below. The mini build has no error texts of its own, so the English ones are set too.
 z.config({ jitless: true, ...en() });
 
-/** Format version of schema files. Moves independently of the project file version. */
+/** Moves independently of the project file version. */
 export const SCHEMA_FORMAT_VERSION = 1;
-/** Format version of project.json. */
 export const PROJECT_FORMAT_VERSION = 1;
 
 // Every object is "loose": unknown keys survive parsing at every level (forward compatibility).
@@ -85,10 +82,8 @@ export const ProjectFileSchema = z.looseObject({
   schemas: z.array(ProjectSchemaEntrySchema),
 });
 
-// Known keys of every format object, in the order the serializer writes them (format.test.ts keeps each tuple
-// equal to `Object.keys(X.shape)`). Anything outside a tuple is an unknown key that survives parsing.
-// The write order of a `schemas` entry in project.json is NOT derived from PROJECT_SCHEMA_ENTRY_KEYS:
-// the serializer keeps its own list there, and `updatedAt` is written among the unknown keys.
+// Keys of every object in write order (format.test.ts keeps them equal to the shapes). A `schemas` entry of
+// project.json is not written by `PROJECT_SCHEMA_ENTRY_KEYS`: there `updatedAt` goes among the unknown keys.
 export const POSITION_KEYS = ['x', 'y'] as const;
 export const EDGE_LAYOUT_KEYS = ['waypoints'] as const;
 export const LAYOUT_KEYS = ['nodes', 'edges'] as const;

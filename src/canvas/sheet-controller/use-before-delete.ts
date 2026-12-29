@@ -7,10 +7,8 @@ import { handleDelete } from '@/canvas/delete';
 import { isOverlayOpen, isSheetUnavailable } from '@/canvas/delete-keys';
 
 /**
- * React Flow would remove the nodes itself; the editor owns the schema, so it is told instead.
- * It listens for the key on the document, so a window above the sheet and a sheet that is shown as
- * unavailable must be checked here. The key itself stays listened to: React Flow remembers a held
- * key, and one that stopped being listened to would delete on its repeat or stay stuck.
+ * The editor owns the schema, so it is told instead. The key is heard on the document, hence the checks here;
+ * it stays listened to, as React Flow remembers a held key and would delete on its repeat or stay stuck.
  */
 export function useBeforeDelete(
   deps: CommandDeps,

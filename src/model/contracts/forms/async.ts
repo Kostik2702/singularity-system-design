@@ -23,7 +23,6 @@ export const AsyncContractSchema = z.looseObject({
   errors: z.optional(z.array(CodeItemSchema)),
 });
 
-/** `Name @ channel`, or the name alone when there is no channel. */
 function signature(c: AsyncContract): string {
   const name = c.name.trim();
   const channel = c.channel?.trim() ?? '';

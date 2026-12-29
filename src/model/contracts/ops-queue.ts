@@ -36,12 +36,8 @@ import {
 import { queueNodeOf } from './queue-member';
 
 /**
- * FR-71: a message of a queue without content of its own takes the content of an existing message of the queue
- * with the same channel and name (the first copy that has any). Nothing is joined when the message has content of
- * its own (the warning stays, nothing is overwritten), when there is no such message, when the message has no name
- * (it is in no group), or when the contract is not a message of a queue. With `path` (the name or the channel) the
- * message is first changed as by `setContractValue`, in the same step (SSD-813), and every copy of the message it
- * has become takes the content, each with its own role and responsibility (FR-74); without it only this record does.
+ * A message without content of its own takes that of an existing one with its channel and name; own content
+ * is never overwritten. `path` (name or channel) is changed first, in one step. See docs/code/model.md.
  */
 export function joinQueueMessage(
   file: ContractsFile,
@@ -93,9 +89,8 @@ export function joinQueueMessage(
 }
 
 /**
- * FR-72: a new message on the edge with the content of an existing message of the same queue, written on the
- * edge `source.edgeId` (another edge of the queue). The role gives the direction by the arrow of the edge; the
- * responsibility is left empty (it is the participant's own).
+ * A new message on the edge with the content of one on another edge of the queue. The direction follows the
+ * arrow; the responsibility stays empty, it is the participant's own.
  */
 export function attachQueueMessage(
   file: ContractsFile,
@@ -134,7 +129,6 @@ export function attachQueueMessage(
   }
 }
 
-/** The message that a new one takes its content from: a named message of the queue `queueId`. */
 function findSourceMessage(
   draft: ContractsDraft,
   graph: SchemaGraph,
@@ -156,7 +150,7 @@ function findSourceMessage(
   return source;
 }
 
-/** Content that counts as nothing: no value, a blank text, an empty list or object (FR-71 «без собственного содержимого»). */
+/** What counts as no content of its own. */
 function isBlank(value: unknown): boolean {
   if (value === undefined || value === null) {
     return true;

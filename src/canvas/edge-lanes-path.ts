@@ -6,17 +6,14 @@ import { NODE_HEIGHT, SNAP_STEP, SPACING_STEP } from './metrics';
 import { smoothStepCorners } from './xyflow-adapter';
 
 /**
- * The farthest a line is moved off the middle of a side: the end must stay on the side of its node, and
- * the nodes are `NODE_HEIGHT` high on their left and right sides. A group of more than 5 edges does not
- * get farther apart: its outer lines share a lane.
+ * The end of a line must stay on the side of its node, `NODE_HEIGHT` high. In a group of more than 5 edges
+ * the outer lines share a lane.
  */
 const MOST_SHIFT = NODE_HEIGHT / 2 - SNAP_STEP / 2;
 
 /**
- * How far the line of the edge is moved off the one it would have alone, to its right hand as it runs
- * from source to target, in px; 0 for the middle of an odd group. A step between lanes is `SNAP_STEP`, so
- * a group of an even size is centred with half a step either way: the lines stay a grid step apart and
- * symmetric about the handle, which does not lie on a grid line itself (a node is `NODE_HEIGHT` high).
+ * To the right hand of a line running from source to target, in px. An even group is centred with half a step
+ * either way: the handle does not lie on a grid line. See docs/code/canvas-lines.md.
  */
 export function laneShift({ index, count, reversed }: EdgeLane): number {
   const lane = Math.max(-MOST_SHIFT, Math.min(MOST_SHIFT, (index - (count - 1) / 2) * SNAP_STEP));
@@ -29,30 +26,20 @@ export function laneShift({ index, count, reversed }: EdgeLane): number {
   return reversed ? -lane : lane;
 }
 
-/** The height of a name of one line, in spacing steps. */
 const LANE_LABEL_STEPS = 7;
 
 /**
- * The height a name of one line takes (12 px of text at 1.4 line height, 4 px of padding and a 1 px
- * frame on each side, to a multiple of the 4 px step); the names of one pair are this far apart at least,
- * on the height, whatever their width is. A name of several lines may still reach the next.
+ * A name of one line: 12 px text at 1.4 line height, 4 px padding and 1 px frame each side, rounded to the
+ * 4 px step. The names of one pair are at least this far apart; a name of several lines may reach the next.
  */
 export const LANE_LABEL_PITCH = LANE_LABEL_STEPS * SPACING_STEP;
 
-/**
- * The height a name of the measured `height` takes in the row of the names of a pair: its own height and
- * 1 px of air, and never less than a name of one line (`LANE_LABEL_PITCH`, which already holds that air).
- * Not measured (`undefined`, or 0 for a name not drawn yet) is taken for a name of one line.
- */
+/** 1 px of air on a measured name; a name not measured or not drawn yet counts as one line. */
 function labelSlot(height: number | undefined): number {
   return Math.max(LANE_LABEL_PITCH, height ? Math.ceil(height) + 1 : 0);
 }
 
-/**
- * The line `points` (right-angled, without a turn back) with each leg moved `shift` to its right hand: a
- * parallel of it, so that the corners stay corners and the two ends slide along the sides they are on.
- * `null` when a leg would shrink to nothing or turn inside out, or the line turns back on itself.
- */
+/** The corners stay corners. `null` when a leg would shrink or turn inside out, or the line turns back on itself. */
 export function offsetPolyline(points: readonly Point[], shift: number): Point[] | null {
   const n = points.length;
 
@@ -70,7 +57,7 @@ export function offsetPolyline(points: readonly Point[], shift: number): Point[]
   return out;
 }
 
-/** The direction of each leg of the line; `null` when a leg has no length or is not right-angled. */
+/** `null` when a leg has no length or is not right-angled. */
 function legHeadings(points: readonly Point[]): Point[] | null {
   const headings: Point[] = [];
 
@@ -88,7 +75,7 @@ function legHeadings(points: readonly Point[]): Point[] | null {
   return headings;
 }
 
-/** Every corner moved `shift` to the right hand of its two legs; `null` when the line turns back on itself. */
+/** `null` when the line turns back on itself. */
 function movedCorners(
   points: readonly Point[],
   headings: readonly Point[],
@@ -121,7 +108,6 @@ function areOpposite(one: Point, other: Point): boolean {
   return one.x === -other.x && one.y === -other.y;
 }
 
-/** Whether every leg of `moved` still runs the way of its heading: none has shrunk to nothing or turned inside out. */
 function keepsHeadings(moved: readonly Point[], headings: readonly Point[]): boolean {
   for (let i = 1; i < moved.length; i++) {
     const heading = headings[i - 1]!;
@@ -138,17 +124,8 @@ function keepsHeadings(moved: readonly Point[], headings: readonly Point[]): boo
 }
 
 /**
- * The line of an edge that has a lane, and where its name goes: the line React Flow's `smoothstep` draws
- * for the edge alone, moved by `laneShift` (`offsetPolyline`), the way `orthogonalPath` draws a line. A
- * line that cannot be moved (a leg too short, or it would break a rule of `orthogonalPath` that the line
- * kept alone, see `parallelPath`) stays where it was: the lane does without a line of its own.
- *
- * The names of the lines are put apart on the height: the middle of each line by length, from the top
- * down, is moved down as far as it takes for the two boxes to touch (the centres half of the one's
- * height plus half of the other's apart, `labelSlot`), the whole row then moved back so that it is
- * centred on where the names were. `heights` is the measured height of the name of each lane, by lane
- * index; a name not measured takes the place of one line. Every edge of the pair works out the names of
- * all of its lanes the same way, so the names do not depend on which of them is asked.
+ * A line that cannot be moved keeps the place it has alone. Every edge of the pair places the names of all
+ * lanes the same way, so they do not depend on which edge is asked. See docs/code/canvas-lines.md.
  */
 export function lanePath(
   source: PathAnchor,
@@ -176,10 +153,7 @@ export function lanePath(
   };
 }
 
-/**
- * The height of the name of each lane, by lane index, with the whole row already moved back by `drift`
- * (the mean move, rounded) so that it stays centred on where the names were; see `lanePath`.
- */
+/** `drift` is the mean move of the row: taking it off keeps the names centred where they were. */
 function spreadNames(
   middles: readonly Pick<OrthogonalPath, 'labelX' | 'labelY'>[],
   heights: readonly number[],

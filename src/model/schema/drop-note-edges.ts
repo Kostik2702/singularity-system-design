@@ -2,10 +2,8 @@ import type { SchemaFile, DroppedNoteEdges } from '@/common/types/model/schema/s
 import { getNodeType } from '@/model/registry';
 
 /**
- * Removes the edges that start or end at a node whose type takes no edges (a note), with their layout
- * entries; everything else, also the order of the remaining edges, stays. For an old file edited by hand:
- * the parser accepts such an edge, but the sheet cannot draw it. The type is read from the registry, so a
- * type the registry does not know is kept (it takes edges). With nothing to remove it returns the same object.
+ * For a file edited by hand: the parser accepts an edge of a note, but the sheet cannot draw it. An unknown
+ * type is kept. With nothing to remove it returns the same object.
  */
 export function dropNoteEdges(schema: SchemaFile): DroppedNoteEdges {
   // a Set, not an object: an id like "__proto__" is an ordinary key there

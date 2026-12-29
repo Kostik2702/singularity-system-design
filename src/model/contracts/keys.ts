@@ -40,7 +40,7 @@ export const GRPC_CALLS: readonly string[] = [
   GRPC_CALL.bidiStreaming,
 ];
 
-/** The 16 gRPC status codes without OK, in the order of their numeric codes (1…16). */
+/** Without OK, in the order of their numeric codes (1…16). */
 export const GRPC_STATUSES: readonly string[] = [
   'CANCELLED',
   'UNKNOWN',
@@ -68,8 +68,8 @@ export const DATA_OPERATIONS: readonly string[] = [
   DATA_OPERATION.delete,
 ];
 
-// Write order of a contract: the common keys, then the keys of the form; unknown keys go after them
-// by code units. Each tuple equals the key set of the Zod schema it describes (keys.test.ts).
+// Write order: the common keys, the keys of the form, then unknown ones by code units. Each tuple equals the
+// key set of its Zod schema (keys.test.ts).
 
 export const CONTRACT_COMMON_KEYS = [
   'id',

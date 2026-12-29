@@ -32,7 +32,7 @@ function createLabelHeights(): EdgeLabelHeights {
 // one set of heights per sheet: the sheet of the picture is drawn beside the one being edited, with the same ids
 const sheets = new WeakMap<object, EdgeLabelHeights>();
 
-/** The heights of the sheet that `owner` (an object that lives as long as the sheet does) stands for. */
+/** `owner` is an object that lives as long as the sheet does. */
 export function labelHeightsOf(owner: object): EdgeLabelHeights {
   let kept = sheets.get(owner);
 
@@ -52,10 +52,7 @@ function none() {
   return '';
 }
 
-/**
- * The heights of the names of `members` (see `EdgeLabelHeights.read`), drawn again when one of them changes.
- * Without `members` it is `''` and nothing is subscribed.
- */
+/** Without `members` it is `''` and nothing is subscribed. */
 export function useLabelHeights(
   heights: EdgeLabelHeights,
   members: readonly string[] | undefined,
@@ -66,7 +63,6 @@ export function useLabelHeights(
   );
 }
 
-/** The numbers of a string `useLabelHeights` gave. */
 export function parseHeights(read: string): number[] {
   return read === '' ? [] : read.split(',').map(Number);
 }

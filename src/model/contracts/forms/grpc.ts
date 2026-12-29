@@ -25,7 +25,7 @@ export const GrpcContractSchema = z.looseObject({
   errors: z.optional(z.array(GrpcErrorSchema)),
 });
 
-/** `Service.Method`; a call kind other than unary follows it (FR-12), unless there is nothing to name yet. */
+/** A call kind other than unary follows the name, unless there is nothing to name yet. */
 function signature(c: GrpcContract): string {
   const name = nonBlank([c.service.trim(), c.method.trim()]).join('.');
   const call = c.call.trim();
@@ -33,8 +33,6 @@ function signature(c: GrpcContract): string {
   return name === '' || call === '' || call === GRPC_CALL.unary ? name : `${name} · ${call}`;
 }
 
-// The client sends a stream in `client-streaming` and `bidi-streaming`, the provider in `server-streaming`
-// and `bidi-streaming` (FR-52).
 function clientStreams(c: GrpcContract) {
   return c.call === GRPC_CALL.clientStreaming || c.call === GRPC_CALL.bidiStreaming;
 }
@@ -43,7 +41,7 @@ function serverStreams(c: GrpcContract) {
   return c.call === GRPC_CALL.serverStreaming || c.call === GRPC_CALL.bidiStreaming;
 }
 
-/** Statuses in the order of their numeric codes; a status outside the known list goes after them. */
+/** A status outside the known list goes after them. */
 function statuses(c: GrpcContract): string[] {
   const rank = (s: string) => {
     const i = GRPC_STATUSES.indexOf(s);

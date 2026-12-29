@@ -7,23 +7,8 @@ import type {
 } from '@/common/types/canvas/waypoint-handles';
 
 /**
- * What a drag asks of the sheet, from the press on a handle until no button but the left one is down,
- * or until something is pressed after the drag.
- *
- * The other buttons are not the sheet's meanwhile: the middle one does not pan it, the secondary one
- * opens no menu, and a press made during the drag does nothing until it is up, which can be after the
- * drag (Windows opens its menu at that release).
- *
- * The pointer events that go past the handle are given to `stray`. Chromium drops the pointer capture
- * when another button is released, and no `setPointerCapture` takes it again before the next press:
- * from then on the events go to what is under the pointer.
- *
- * Heard on the sheet's own element in the capture phase: d3-zoom listens for `mousedown` inside it, and
- * React, on the root, comes too late.
- *
- * A press after the drag takes the listeners off before it gets to the sheet, whatever pointer it is of.
- * So does a press during the drag, which ends it: the first press of this pointer, or of another mouse
- * or pen (the releases of a pen can all be lost, and its next contact has a new id). Not of a finger.
+ * While a drag is on, the other buttons are not the sheet's. Heard in the capture phase: d3-zoom listens for
+ * `mousedown` inside the sheet, and React, on the root, comes too late. See docs/code/canvas-lines.md.
  */
 export function watchSheet(
   { sheet, handle }: SheetPress,

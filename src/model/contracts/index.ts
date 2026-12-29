@@ -1,6 +1,5 @@
-// Полная точка входа контрактов: лёгкая (`./light`) и всё, что нужно только лениво: операции, очередь,
-// цепочка, обязательность. Её берут вид контрактов, экспорт, ленивые чанки сессии и тесты; первая загрузка
-// (стор, хранилище, инспектор) берёт только `./light` (NFR-07). Формы — только из `./forms` (FR-124).
+// Full entry point: `./light` and what only lazy chunks need (the contracts view, the export, the session,
+// tests); the first load takes `./light` alone. The forms come only from `./forms`. See docs/code/model.md.
 export * from './light';
 export { chainMessages } from './chain';
 export {

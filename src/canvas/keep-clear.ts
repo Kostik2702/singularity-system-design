@@ -19,14 +19,8 @@ function ceilToGrid(value: number) {
 }
 
 /**
- * The top-left corner for a node of this type centred on `center`, moved to where it is neither
- * partly outside `view` (the visible part of the sheet) nor partly under `stamp` (what lies over it)
- * nor beyond the sheet's limit, and still on the grid. A node keeps `SNAP_STEP` from the edges of the
- * view and from the stamp. A corner that is already fine is the one `nodeCornerAt` gives; otherwise
- * it moves by the least: into the view first, then, if that lands it under the stamp, to the nearest
- * side of the stamp (left, right, above or below) that is inside the view. A view with no room for
- * the node inside the limit (or no side of the stamp with room) leaves the corner as `nodeCornerAt`
- * gives it, which may be beyond the limit.
+ * The new node must be seen: in `view`, off `stamp` (what lies over it), inside the sheet's limit and on the
+ * grid, moved by the least. With no room for that it stays at `nodeCornerAt`, even beyond the limit.
  */
 export function keepClear(
   center: Point,
@@ -54,7 +48,7 @@ export function keepClear(
   return nearestBeside({ height, room }, stamp, base) ?? start;
 }
 
-/** Where the top-left corner of a node `height` high may be; no room when a side is past its opposite. */
+/** A side past its opposite means no room. */
 function cornerRoom(view: SheetRect, height: number): SheetRect {
   // what is seen of the sheet ends at its limit: a corner brought back to it later could land under the stamp
   return {
@@ -65,7 +59,6 @@ function cornerRoom(view: SheetRect, height: number): SheetRect {
   };
 }
 
-/** Whether a node with its corner at `at` is under the stamp or closer to it than `SNAP_STEP`. */
 function liesUnder(at: Point, height: number, stamp: SheetRect): boolean {
   const meetsAcross = at.x < stamp.right + SNAP_STEP && at.x + NODE_WIDTH > stamp.left - SNAP_STEP;
   const meetsDown = at.y < stamp.bottom + SNAP_STEP && at.y + height > stamp.top - SNAP_STEP;
@@ -73,7 +66,6 @@ function liesUnder(at: Point, height: number, stamp: SheetRect): boolean {
   return meetsAcross && meetsDown;
 }
 
-/** The corner beside a side of the stamp that is inside `room` and the least far from `base`. */
 function nearestBeside({ height, room }: NodePlacing, stamp: SheetRect, base: Point): Point | null {
   const sides: Point[] = [
     { x: floorToGrid(stamp.left - SNAP_STEP - NODE_WIDTH), y: base.y },
@@ -116,10 +108,8 @@ function sheetRect(element: Element, toSheet: (screen: Point) => Point): SheetRe
 }
 
 /**
- * `keepClear` for the elements on the screen: `view` is the element that shows the sheet, `stamp` the
- * one that lies over it. `toSheet` turns a client point into a sheet point and must not snap it. Both
- * elements are measured here, once: the function returned is good for one action, however many places
- * it is asked about. No view (it is not drawn yet) gives `nodeCornerAt`.
+ * `toSheet` must not snap the point. Both elements are measured once, here: the returned function is good for
+ * one action. Without a view (not drawn yet) it gives `nodeCornerAt`.
  */
 export function placeClear(
   view: Element | null,

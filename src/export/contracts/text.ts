@@ -8,7 +8,7 @@ const TERMINAL = /[.!?…]$/;
 const MIN_FENCE_LENGTH = 3;
 const HEX_RADIX = 16;
 
-/** One line, escaped: specials and a character that would start a block at the beginning of the line. */
+/** Specials are escaped, also a character that would start a block at the beginning of the line. */
 export function escapeLine(line: string): string {
   return line
     .replace(SPECIAL, '\\$&')
@@ -16,25 +16,20 @@ export function escapeLine(line: string): string {
     .replace(/^(\d+)([.)])/, '$1\\$2');
 }
 
-/**
- * The text on one line: a whitespace run with a line break in it becomes one space, the ends are trimmed. Whole
- * runs are matched: a pattern with the break between two `\s*` rescans a run from each of its characters.
- */
+/** Whole whitespace runs are matched: a pattern with the break between two `\s*` rescans a run from each character. */
 function flatten(text: string): string {
   return text.replace(/\s+/g, (run) => (/[\r\n\u2028\u2029]/.test(run) ? ' ' : run)).trim();
 }
 
-/** One line of Markdown-safe text: line breaks become spaces, specials are escaped. */
 export function inline(text: string): string {
   return escapeLine(flatten(text));
 }
 
-/** `text` closed with a period unless it already ends with terminal punctuation. */
 export function sentence(text: string): string {
   return TERMINAL.test(text) ? text : `${text}.`;
 }
 
-/** Text of a table cell: `|` escaped, line breaks as `<br>` (a cell cannot hold a line break). */
+/** A cell cannot hold a line break, so it becomes `<br>`. */
 export function cell(text: string): string {
   return text
     .replace(LINE_BREAK, '\n')
@@ -44,7 +39,7 @@ export function cell(text: string): string {
     .join('<br>');
 }
 
-/** Paragraphs of a text, one block each; a line break inside a paragraph stays (a backslash at the line end). */
+/** A line break inside a paragraph stays, as a backslash at the line end. */
 export function paragraphs(text: string): string[][] {
   const blocks: string[][] = [];
 
@@ -76,7 +71,7 @@ function longestRun(text: string): number {
   return longest;
 }
 
-/** Inline code; empty for a blank text. The fence is longer than any run of backticks inside. */
+/** Empty for a blank text. The fence is longer than any run of backticks inside. */
 export function codeSpan(text: string): string {
   const flat = flatten(text);
 
@@ -100,7 +95,7 @@ function isJson(text: string): boolean {
   }
 }
 
-/** A fenced block of an example (FR-104): labelled `json` when it parses as JSON, a longer fence than any backtick run. */
+/** Labelled `json` when it parses as JSON; the fence is longer than any backtick run. */
 export function codeBlock(example: string): string[] | null {
   const body = example
     .replace(LINE_BREAK, '\n')
@@ -116,7 +111,6 @@ export function codeBlock(example: string): string[] | null {
   return [`${fence}${isJson(body) ? 'json' : ''}`, body, fence];
 }
 
-/** The code point of the character in hex. */
 function codePointHex(character: string): string {
   const code = character.codePointAt(0);
 
@@ -132,9 +126,8 @@ function anchorPart(id: string): string {
 }
 
 /**
- * Anchor of a queue message group: the queue and the contract id of the group's first copy, so it does not shift
- * when other groups of the queue merge, split or appear. Characters outside the safe set are written as
- * `.<hex>`: one id for the attribute and the link, always the same bytes.
+ * The queue and the contract id of the group's first copy, so it does not shift when other groups merge or
+ * split. Unsafe characters are written as `.<hex>`: one id for the attribute and the link.
  */
 export function anchorId(queueId: string, contractId: string): string {
   return `msg-${anchorPart(queueId)}-${anchorPart(contractId)}`;

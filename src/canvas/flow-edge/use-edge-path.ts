@@ -8,16 +8,12 @@ import { orthogonalPath, plainPath } from '@/canvas/edge-path';
 import { EDGE_CORNER_RADIUS } from '@/canvas/metrics';
 import { smoothStepCorners } from '@/canvas/xyflow-adapter';
 
-/**
- * The line of an edge: `line` is its SVG path, where its name goes and the corners of the polyline;
- * `onMoving` is told when a bend of it starts and stops being dragged.
- */
+/** `onMoving` is told when a bend of the line starts and stops being dragged. */
 export function useEdgePath(edge: ShapedEdge, { lane, nameHeights }: EdgeLineShape) {
   const { sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition } = edge;
   const bends = edge.data?.waypoints;
-  // A line that has to be looked for round the nodes takes up to a few ms, and a drag asks for one at every
-  // move. While a bend of this line (`isHandleMoving`) or a node at its end (`data.moving`) is being dragged,
-  // it is drawn plain, as it was drawn before there was a search; when the drag ends it is looked for once.
+  // A search round the nodes takes up to a few ms and a drag asks for one at every move, so while a bend
+  // of this line or a node at its end is dragged it is drawn plain, and looked for once when the drag ends.
   const [isHandleMoving, setIsHandleMoving] = useState(false);
   const isPlain = isHandleMoving || edge.data?.moving === true;
   const line = useMemo(() => {

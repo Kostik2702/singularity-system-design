@@ -12,14 +12,7 @@ import { useEdgePath } from './use-edge-path';
 import { useLabelSize } from './use-label-size';
 import { useParallelLane } from './use-parallel-lane';
 
-/**
- * An edge between two nodes: the path React Flow's `smoothstep` draws, or, when the layout has bends
- * for it, the right-angled line through them (`orthogonalPath`); its name is drawn apart from the line
- * by `EdgeLabel`. An edge without bends that shares its two nodes with other such edges, of any type
- * and either way, runs in a lane of its own beside them (`edge-lanes.ts`), and so does its name. The
- * selected edge shows a handle at each bend (`WaypointHandles`) and a ghost on each leg
- * (`WaypointGhosts`); a click on a ghost, or a double click on its line or its name, adds a bend there.
- */
+/** An edge between two nodes: automatic, through the bends of the layout, or in a lane. See docs/code/canvas-lines.md. */
 export function FlowEdge(props: EdgeProps<SchemaFlowEdge>) {
   const { id, data, selected = false, markerStart, markerEnd, style, interactionWidth } = props;
   const canShowHandles = useContext(HandlesContext);
@@ -72,7 +65,7 @@ export function FlowEdge(props: EdgeProps<SchemaFlowEdge>) {
   );
 }
 
-/** The box of the name on the sheet; null without a measured name. */
+/** Null without a measured name. */
 function labelBoxOf(size: LabelSize | null, x: number, y: number): EdgeLabelBox | null {
   return size === null ? null : { x, y, ...size };
 }

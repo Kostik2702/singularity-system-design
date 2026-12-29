@@ -2,19 +2,18 @@ import type { MarkSearchEntry } from '@/common/types/model/contracts/exact-numbe
 import type { RawRecord } from '@/common/types/shared/raw-record';
 import { formatPath } from '@/model/schema/parse';
 
-// A number of a project file that the app would write differently (`12345678901234567890`, `1e400`, `-0`) is read
-// as a mark: a plain object with its text, so that immer, history and structuredClone keep it. The NUL in the key can
-// only be spelled `\u0000` in JSON, and a file that has this key of its own is refused.
+// A number the app would write differently (`1e400`, `-0`) is read as a mark, a plain object that immer and
+// structuredClone keep. JSON spells its NUL only as `\u0000`; a file with such a key of its own is refused.
 const MARK = '\u0000n';
 
-/** The name of the key of a mark: it is no id either, ids are written as keys. */
+/** It is no id either: ids are written as keys. */
 export const EXACT_NUMBER_KEY: string = MARK;
 
 export function isExactNumber(value: unknown): boolean {
   return typeof value === 'object' && value !== null && Object.hasOwn(value, MARK);
 }
 
-/** Digits of a JSON number without the zeros at both ends; loops, not a regexp, over the zeros: it stays linear. */
+/** Loops, not a regexp, over the zeros: it stays linear. */
 function significant(token: string): string {
   const digits = token.replace(/e.*/i, '').replace(/\D/g, '');
   let from = 0;
@@ -32,8 +31,8 @@ function significant(token: string): string {
 }
 
 /**
- * Whether the app writes the same value back, the sign of zero included. `n` is the same for both texts, so equal
- * digits mean an equal power of ten too: another one would be another number.
+ * The sign of zero included. `n` is the same for both texts, so equal digits mean an equal power of ten
+ * too: another one would be another number.
  */
 function keptByNumber(token: string): boolean {
   const n = Number(token);
@@ -53,7 +52,7 @@ const ZERO_CODE = 48;
 const NINE_CODE = 57;
 const BACKSLASH_CODE = 92;
 
-/** `json`, which must be valid, with every number the app cannot keep turned into a mark; unchanged when none is. */
+/** `json` must be valid. */
 export function markExactNumbers(json: string): string {
   let marked = '';
   let done = 0;
@@ -79,7 +78,6 @@ export function markExactNumbers(json: string): string {
   return done === 0 ? json : marked + json.slice(done);
 }
 
-/** The text of the number that starts at `from`. */
 function requireNumberToken(json: string, from: number): string {
   NUMBER.lastIndex = from;
 
@@ -92,7 +90,6 @@ function requireNumberToken(json: string, from: number): string {
   return token;
 }
 
-/** Index of the quote that closes the string opened at `open`: what a backslash escapes is stepped over. */
 function closingQuote(json: string, open: number): number {
   let at = open + 1;
   let code = json.charCodeAt(at);
@@ -105,10 +102,7 @@ function closingQuote(json: string, open: number): number {
   return at;
 }
 
-/**
- * Path of an object that has the key of the mark, or null; asked of a file as it is written. The key is left out of
- * the path: it is never shown. Iterative: nesting depth is not ours to limit.
- */
+/** The key of the mark is left out of the path: it is never shown. Iterative: nesting depth is not ours to limit. */
 export function ownMarkPath(input: unknown): string | null {
   // an entry knows the one it came from and its own key: the path is put together for a mark alone
   const queue: MarkSearchEntry[] = [{ value: input, parent: null, key: '' }];
@@ -139,10 +133,7 @@ export function ownMarkPath(input: unknown): string | null {
   return null;
 }
 
-/**
- * Puts into `data` the marks that `marked` (the same file, read from the marked text) has at the same places, except
- * where the format has a number of its own. Walks `data`, so what the model dropped does not come back. Iterative.
- */
+/** Walks `data`, so what the model dropped does not come back; the format's own numbers stay. Iterative. */
 export function keepExactNumbers(
   data: object,
   marked: object,
@@ -174,7 +165,6 @@ function isObject(value: unknown): boolean {
   return typeof value === 'object' && value !== null;
 }
 
-/** JSON text, indented or on one line, every mark in it as its number. */
 export function unmarkExactNumbers(json: string): string {
   return json.includes('"\\u0000n"')
     ? json.replace(/\{\s*"\\u0000n":\s*"([^"]*)"\s*\}/g, '$1')

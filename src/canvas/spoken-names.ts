@@ -4,7 +4,6 @@ import type { SchemaEdge } from '@/common/types/model/schema/schema';
 import { i18n } from '@/i18n';
 import { ownName } from './edge-style';
 
-/** The spoken names in the language of `t`. */
 export function spokenNames(t: TFunction): SpokenNames {
   return {
     node: (name) => t('editor.canvas.node', { name }),
@@ -15,10 +14,9 @@ export function spokenNames(t: TFunction): SpokenNames {
   };
 }
 
-/** For callers that do not choose a language (the tests): the app's current one. */
+/** For callers that choose no language (the tests). */
 export const currentLanguage: SpokenNames = spokenNames(i18n.t);
 
-/** What is told of an edge: its own name, if it has one, and the names of its two ends. */
 export function spokenEdge(
   edge: SchemaEdge,
   source: string,

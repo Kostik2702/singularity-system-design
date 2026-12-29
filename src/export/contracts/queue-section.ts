@@ -9,7 +9,7 @@ import { formParts, text } from './parts';
 import { append, mark, nameOf, queueMarks, rawCommonParts } from './render-common';
 import { codeSpan, inline } from './text';
 
-/** The subsection of one queue: its messages, each described once. */
+/** Each message of the queue is described once. */
 export function queueSection(
   source: QueueSectionSource,
   queueId: string,
@@ -50,7 +50,7 @@ function addMessage(
   append(blocks, messageParts(source, read, group));
 }
 
-/** Who publishes the message and who reads it; a role nobody has is left out. */
+/** A role nobody has is left out. */
 function addParticipants(
   { labels, names }: QueueSectionSource,
   blocks: MarkdownBlocks,

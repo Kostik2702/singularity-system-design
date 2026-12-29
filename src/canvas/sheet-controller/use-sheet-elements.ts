@@ -6,11 +6,10 @@ import { createFlowEdges } from '@/canvas/flow-edges';
 import { createFlowNodes } from '@/canvas/flow-nodes';
 import { spokenNames } from '@/canvas/spoken-names';
 
-/** The nodes, the edges and the layer of names the sheet draws; `resync` hands nodes to it anew. */
+/** `resync` hands nodes to React Flow anew. */
 export function useSheetElements(t: TFunction, { schema, selection, dragged }: DrawnState) {
-  // The converters remember the objects they made for this sheet, and hand the same ones out while
-  // their inputs stay the same: React Flow redraws what it is given a new object for.
-  // `t` keeps its identity until the language changes, which is when the spoken names must be made anew
+  // The converters hand out the same objects while the inputs stay the same, so React Flow redraws only the
+  // new ones. `t` keeps its identity until the language changes, when the spoken names must be made anew.
   const spoken = useMemo(() => spokenNames(t), [t]);
   const flowNodes = useMemo(() => createFlowNodes(spoken), [spoken]);
   const flowEdges = useMemo(() => createFlowEdges(spoken), [spoken]);

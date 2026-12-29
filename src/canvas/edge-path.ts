@@ -23,34 +23,9 @@ import { MORE_STEPS, MOST_LINE_STEPS, MOST_STEPS, routed } from './edge-path-rou
 export { middle, polylineLength } from './edge-path-legs';
 
 /**
- * The line of an edge with manual bends: from the handle `source` through every point of `waypoints`
- * (absolute coordinates of the sheet, left where they are when a node moves) to the handle `target`,
- * in the order of the list, all of its segments horizontal or vertical. The line has to
- * - leave the source handle straight out of its side and enter the target handle straight into its
- *   side, from outside, so the arrow always points into the node;
- * - keep out of the body of either node (the node behind a handle is known from the handle: nodes have
- *   one size, `NODE_HANDLES`);
- * - never turn back on itself: no two legs run along one line in opposite directions, no stretch is
- *   drawn twice, so a bend beside the straight way between the nodes is a detour, not a dead-end branch.
- *
- * It is first drawn the plain way (`directRoute`), and that line stays whenever it keeps the rules, so a
- * line that has always been right is drawn as it always was. Only a line that breaks them is looked for
- * again (`routed`): the shortest that keeps them, then the one with fewest corners, along the lines
- * through the bends and the handles, `STANDOFF` beside the bends and outside the nodes and halfway
- * between the nodes; a bend may then lie on a straight run. When the searches run out of their steps
- * before they have a line that does not run over itself, the first way they found is drawn (it keeps
- * out of the nodes, but a stretch of it may be drawn twice): never a line through a node. A line with
- * no such way, because a handle ring is in the way (nodes closer than a ring, a bend inside a ring), is
- * looked for with only the bodies of the nodes in the way: it goes round both of them, with as many
- * corners as it takes, and keeps out of the bodies. Only a line with no way even then (a bend inside a
- * node, nodes on top of each other, a handle that faces into the other node) is drawn through the
- * node: first looked for with nothing in the way, and when there is still none, the plain line.
- *
- * With a `cornerRadius` above 0 every right-angled corner is rounded the way React Flow's smoothstep
- * rounds it: the leg before the corner stops `r` short of it, a quadratic curve runs through the corner
- * point, and the next leg starts `r` past it, where `r` is at most half of each of the two legs. A
- * point where the line turns back on itself stays a sharp corner. The label stays on the straight
- * polyline's middle (`points`), not on the rounded path.
+ * The line with manual bends: right angles only, straight out of the source and into the target, outside both
+ * nodes, never back over itself. The plain line stays while it keeps these rules.
+ * See docs/code/canvas-lines.md.
  */
 export function orthogonalPath(
   source: PathAnchor,
@@ -66,7 +41,7 @@ export function orthogonalPath(
   return { path: toPath(points, cornerRadius), points, ...middle(points) };
 }
 
-/** The line looked for again when the plain one breaks a rule; the order of the tries is the order of preference. */
+/** The order of the tries is the order of preference. */
 function reroutedLine(line: BentLine, direct: Point[]): Point[] {
   const spent: RouteSearchSpent = { exhausted: false, plain: null, total: 0 };
   const found =
@@ -85,11 +60,8 @@ function reroutedLine(line: BentLine, direct: Point[]): Point[] {
 }
 
 /**
- * The line for one that has no way round the nodes with their handle rings in the way: looked for with
- * nothing in the way. When that goes through the body of a node, it is looked for again with just the
- * bodies in the way, with the steps one line has left; the first way found stays when it runs over
- * itself, as a line through a node is worse. Where there is no way at all, the line through the node
- * stays.
+ * For a line with no way round the handle rings: it goes round just the bodies, even running over itself,
+ * as a line through a node is worse. See docs/code/canvas-lines.md.
  */
 function withoutRings(line: BentLine, direct: Point[], spent: RouteSearchSpent): Point[] {
   const { source, target } = line;
@@ -123,9 +95,8 @@ function withoutRings(line: BentLine, direct: Point[], spent: RouteSearchSpent):
 }
 
 /**
- * The line `orthogonalPath` starts from, with no search round the nodes and no check of the rules: what
- * the sheet drew through bends before there was a search. For a line whose ends or bends are moving
- * right now; it costs nothing, and it is not always the line `orthogonalPath` gives once they stop.
+ * No search and no check of the rules: for a line whose ends or bends are moving right now. It costs
+ * nothing, and it is not always the line `orthogonalPath` gives once they stop.
  */
 export function plainPath(
   source: PathAnchor,
@@ -138,12 +109,7 @@ export function plainPath(
   return { path: toPath(points, cornerRadius), points, ...middle(points) };
 }
 
-/**
- * The line `shifted`, a parallel of the line `base` an automatic edge has alone (edge-lanes-path.ts), drawn the
- * way `orthogonalPath` draws its lines. It is drawn only when it breaks no rule `base` kept: it leaves and
- * enters straight, keeps out of the bodies of the nodes, does not run over itself and has no hairpin
- * (SSD-380) where `base` had none; otherwise `null`, and the edge keeps `base`.
- */
+/** The moved line is drawn only when it breaks no rule `base` kept; `null` means the edge keeps `base`. */
 export function parallelPath(
   alone: AloneLine,
   shifted: readonly Point[],
@@ -160,7 +126,7 @@ export function parallelPath(
   return { path: toPath(points, cornerRadius), points, ...middle(points) };
 }
 
-/** How many times the line breaks each rule of `orthogonalPath`: leaving, entering, going through a node, running over itself, hairpins. */
+/** In order: leaving, entering, going through a node, running over itself, hairpins. */
 function ruleBreaks(points: readonly Point[], source: PathAnchor, target: PathAnchor): number[] {
   const n = points.length;
 
@@ -177,7 +143,6 @@ function ruleBreaks(points: readonly Point[], source: PathAnchor, target: PathAn
   ];
 }
 
-/** Whether the line leaves the source and enters the target straight and from outside, keeps out of the bodies of both nodes and never runs over itself. */
 function keepsRules(points: readonly Point[], source: PathAnchor, target: PathAnchor): boolean {
   const n = points.length;
 

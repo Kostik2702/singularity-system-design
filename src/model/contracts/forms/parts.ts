@@ -1,13 +1,12 @@
 import * as z from 'zod/mini';
 import { MESSAGE_DIRECTION } from '@/common/constants/model/message-direction';
-// Side effect first: format.ts sets `z.config({ jitless: true })`, which must run before the first schema is built
-// (the window's CSP forbids eval), also when the heavy entry point is the first thing that loads.
+// Side effect first: format.ts sets `z.config({ jitless: true })`, which must run before the first schema is
+// built (the window's CSP forbids eval), also when the heavy entry point is the first thing that loads.
 import '@/model/schema/format';
 import { CONTRACT_COMMON_KEYS } from '@/model/contracts/keys';
 
-// Every object is "loose", as in the whole format: keys of a newer version survive reading and writing.
-// Enumerations of the forms (HTTP method, gRPC call and status, data operation) and field types are plain
-// strings: a value from a newer version must not turn the whole contract into an "unknown form" (3.1).
+// Every object is "loose", as in the whole format. Enumerations and field types are plain strings: a value
+// from a newer version must not turn the whole contract into an "unknown form".
 
 const Id = z.string().check(z.minLength(1));
 
@@ -73,7 +72,7 @@ export const WsReplySchema = z.looseObject({
   example: OptionalText,
 });
 
-/** Common keys of a contract, in write order (CONTRACT_COMMON_KEYS); the form's own keys follow them. */
+/** Keys are in write order (`CONTRACT_COMMON_KEYS`); the form's own keys follow them. */
 export function commonShape<F extends string>(form: F) {
   return {
     id: Id,

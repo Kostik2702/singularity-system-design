@@ -4,11 +4,6 @@ import { EdgeLabel } from './edge-label';
 import { edgeColor } from './edge-style';
 import { selfLoopGeometry } from './geometry';
 
-/**
- * An edge from a node to itself. React Flow gives it the two connection points (right side to top
- * side, see `buildFlowEdge` in flow-edges.ts) and the same style and arrow options as to any other edge; its name is
- * drawn by `EdgeLabel`, over the middle of the upper stretch.
- */
 export function SelfLoopEdge({
   id,
   data,

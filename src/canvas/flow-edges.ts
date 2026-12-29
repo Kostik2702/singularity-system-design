@@ -24,22 +24,15 @@ import { EDGE_DASH, EDGE_STROKE, EDGE_STROKE_SELECTED } from './metrics';
 import { hasSameItems } from './same-items';
 import { currentLanguage, spokenEdge } from './spoken-names';
 
-/** The orthogonal edge, right angles with rounded corners, drawn as React Flow's `smoothstep` is (flow-edge/use-edge-path.ts). */
+/** Right angles with rounded corners, drawn as React Flow's `smoothstep` is. */
 export const FLOW_EDGE_TYPE = 'smoothstep';
 
-/** The edge of a node to itself: it has no other node to run to, so it is its own component (self-loop-edge.tsx). */
+/** A loop has no other node to run to, so it is its own component. */
 export const LOOP_EDGE_TYPE = 'selfLoop';
 
 /**
- * A converter of editor state to React Flow edges that remembers what it returned: an edge whose
- * inputs (type, name, ends, positions of the ends, selection) are the same as last
- * time comes back as the very same object, so React Flow redraws only the edges that changed. The
- * inputs are compared by value, not by the reference of the schema edge: an undo hands out copies
- * of untouched edges. Only the latest call is remembered, so removed edges are not kept. The layer of
- * names is not an input: it is not in the edge (`labelLayer`).
- * `dragged` holds positions of nodes that are being dragged right now, so the line follows the node.
- * The `waypoints` of the layout are read (copied, compared by value) and never changed: an edge that
- * has some is drawn through them (flow-edge/use-edge-path.ts), one that has none is as before.
+ * An edge with the same inputs comes back as the same object, so React Flow redraws only what changed.
+ * Inputs are compared by value: an undo hands out copies. See docs/code/canvas-lines.md.
  */
 export function createFlowEdges(spoken: SpokenNames = currentLanguage): FlowEdgesConverter {
   const context: FlowEdgesContext = { spoken, entries: new Map(), previous: [] };
@@ -125,7 +118,7 @@ function positionOf({ schema, dragged }: FlowEdgesPass, id: string): Point {
 }
 
 // The same bends keep their array when only the name or the selection made the object anew: the line
-// is looked for again when the array changes (flow-edge/use-edge-path.ts), and a rename or a click does not move it.
+// is looked for again when the array changes, and a rename or a click does not move it.
 function keptWaypoints(
   last: FlowEdgeCacheEntry | undefined,
   bends: readonly Point[] | undefined,
@@ -135,7 +128,6 @@ function keptWaypoints(
     : bends;
 }
 
-/** Whether the edge itself is the one the entry was made from, between the same names. */
 function isSameEdge(
   inputs: FlowEdgeInputs,
   edge: SchemaEdge,
@@ -168,7 +160,7 @@ function isLoop(edge: SchemaEdge): boolean {
   return edge.from.node === edge.to.node;
 }
 
-/** The bends of the edge's line, copied; `undefined` for none. A loop has no bends: its line is its own. */
+/** A loop has no bends: its line is its own. */
 function bendsOf(schema: SchemaFile, edge: SchemaEdge): readonly Point[] | undefined {
   if (isLoop(edge)) {
     return undefined;
@@ -257,7 +249,7 @@ function buildFlowEdge(
   };
 }
 
-/** Editor state -> React Flow edges, all of them made anew; the canvas uses `createFlowEdges`. */
+/** All edges made anew; the canvas uses `createFlowEdges`. */
 export function toFlowEdges(
   schema: SchemaFile,
   selectedIds: ReadonlySet<string>,

@@ -21,9 +21,8 @@ function positionOf(side: string): Position {
 }
 
 /**
- * The corners of the line React Flow draws for an edge without bends (flow-edge/use-edge-path.ts), ends included:
- * its own path with the rounding off, read back as points. This depends on how the library writes the
- * path (`M x y L x y ...`, plain decimals), which xyflow-adapter.test.ts pins.
+ * The corners of React Flow's own line, read back from its path with the rounding off. This depends on how
+ * the library writes the path (`M x y L x y ...`), which xyflow-adapter.test.ts pins.
  */
 export function smoothStepCorners(source: PathAnchor, target: PathAnchor): Point[] {
   const [path] = getSmoothStepPath({

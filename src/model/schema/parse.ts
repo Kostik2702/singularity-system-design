@@ -16,7 +16,7 @@ import { MODEL_WARNING } from '@/common/constants/model/model-warning';
 import { isReservedId } from '@/model/ids';
 import { ProjectFileSchema, SchemaFileSchema } from './format';
 
-// A "__proto__" layout key with no element is dropped by z.record unreported; see RESERVED_IDS.
+// A "__proto__" layout key with no element is dropped by z.record unreported; see `RESERVED_IDS`.
 
 function reservedIdIssue(path: string, id: string): ModelIssue<ModelErrorCode> {
   return {
@@ -26,12 +26,11 @@ function reservedIdIssue(path: string, id: string): ModelIssue<ModelErrorCode> {
   };
 }
 
-// Zod 4 drops a "__proto__" key from z.record and from the unknown fields of a looseObject, so the
-// key would vanish on open -> save. In the raw value after JSON.parse it is an ordinary own
-// property; the whole raw file is walked (own keys only, iteratively: nesting depth is not ours to limit).
+// Zod 4 drops a "__proto__" key from `z.record` and from a `looseObject`, so it would vanish on open -> save. The
+// whole raw file is walked: own keys only, iteratively, as nesting depth is not ours to limit.
 const RESERVED_KEY = '__proto__';
 
-/** Shared with the contracts file: its parser forbids the same key for the same reason. */
+/** The parser of the contracts file forbids the same key for the same reason. */
 export function reservedKeyIssues(input: unknown): ModelIssue<ModelErrorCode>[] {
   return reservedKeys(input).map(({ issue }) => issue);
 }
@@ -132,7 +131,7 @@ function withoutBadContractCount(file: SchemaFile): SchemaFile {
   };
 }
 
-/** Validates the structure only; integrity checks (unique ids, edge ends, layout) are in parseSchemaFile. */
+/** Validates the structure only; integrity checks (unique ids, edge ends, layout) are in `parseSchemaFile`. */
 export function parseSchemaFile(input: unknown): ParseResult<SchemaFile> {
   const keyIssues = reservedKeys(input).map(({ issue, at }) => inSection(issue, at, RESERVED_KEY));
   const parsed = SchemaFileSchema.safeParse(input);
@@ -170,7 +169,7 @@ export function parseSchemaFile(input: unknown): ParseResult<SchemaFile> {
   return { ok: true, data: { ...file, layout }, warnings };
 }
 
-/** Reserved ids and repeats: nodes and edges share one space of ids. */
+/** Nodes and edges share one space of ids. */
 function collectIdErrors(file: SchemaFile): ModelIssue<ModelErrorCode>[] {
   const errors: ModelIssue<ModelErrorCode>[] = [];
   const owners = new Map<string, string>();
@@ -221,7 +220,7 @@ function collectDanglingEdges(
   return errors;
 }
 
-/** The entries of one section of the layout that have their element; each of the others is a warning. */
+/** An entry without its element is a warning. */
 function keepKnownEntries<Value>(
   { name, entries, known }: LayoutSection<Value>,
   warnings: ModelIssue<ModelWarningCode>[],
@@ -243,7 +242,7 @@ function keepKnownEntries<Value>(
   return kept;
 }
 
-/** `sharedFiles`: entries that name one `file` pass; only for a caller that leaves but one of them (SSD-796). */
+/** `sharedFiles` lets entries name one `file`: only for a caller that leaves but one of them. */
 export function parseProjectFile(input: unknown, sharedFiles?: boolean): ParseResult<ProjectFile> {
   const keyIssues = reservedKeyIssues(input);
   const parsed = ProjectFileSchema.safeParse(input);

@@ -7,7 +7,7 @@ import { groupMembers, queueMembers } from '@/model/contracts';
 import { readContract } from '@/model/contracts/forms';
 import { anchorId } from './text';
 
-/** The messages of all queues: one group per message, its anchor and the records that are its copies. */
+/** One group per message, with its anchor and the records that are its copies. */
 export function indexQueues(schema: SchemaFile, doc: ContractsFile): QueueIndex {
   const queueIds = schema.nodes.filter((n) => n.type === NODE_TYPE.queue).map((n) => n.id);
   const index: QueueIndex = {

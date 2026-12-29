@@ -13,36 +13,23 @@ import { separated } from './edge-path-hairpins';
 import { HEADING_COUNT, simplify } from './edge-path-legs';
 import { searchWay } from './edge-path-search';
 
-/**
- * How many searches the way that does not run over itself may take, the first one and the ones after
- * it: on the small grid, where a way that is not found soon is mostly not there, and with the lanes.
- */
+/** On the small grid a way that is not found soon is mostly not there; with lanes it may take longer. */
 const FIRST_SEARCHES = 2;
 const MOST_SEARCHES = 16;
 
-/** How many times `MOST_STEPS` the steps for one line may come to. */
 const MOST_STEPS_PER_LINE = 3;
 
 /**
- * The states all the searches on one grid may take out of the queue together (a few ms). The grid with
- * lanes may take `MORE_STEPS`: a line that needs more than `MOST_STEPS` there (about 1 in 1000 with
- * three bends put anywhere) is found with the steps the grid without the nodes would have had; when it
- * is still not found, the way found first is drawn (`RouteSearchSpent`), and that grid is not looked at. So the
- * steps for one line never come to more than three times `MOST_STEPS`.
+ * States all the searches on one grid may take together (a few ms). About 1 line in 1000 with three bends
+ * needs more than `MOST_STEPS` on the grid with lanes. See docs/code/canvas-lines.md.
  */
 export const MOST_STEPS = 20000;
 export const MORE_STEPS = 2 * MOST_STEPS;
 export const MOST_LINE_STEPS = MOST_STEPS_PER_LINE * MOST_STEPS;
 
 /**
- * The cheapest line that keeps the rules of `orthogonalPath`, on the grid of the lines through the
- * handles and the bends, `STANDOFF` outside the nodes and halfway between the nodes; with `hasLanes`, also
- * `STANDOFF` beside the handles and the bends and twice `STANDOFF` outside the nodes, for a stretch
- * that has to come back past the way of another (the grid is about six times larger, so it is the
- * second try). A search over (point, heading, bends passed) that goes straight on or turns a right
- * angle, never back. It does not remember its own way, so a line that runs over a piece of the grid
- * twice is looked for again with that piece closed to one of the two stretches (`untangled`).
- * `null` when there is no such line. `isSolid`: the bodies of the two nodes are in the way.
+ * The search does not remember its own way, so a line that runs twice over a piece of the grid is searched
+ * again with that piece closed (`untangled`). `null` when there is no line. See docs/code/canvas-lines.md.
  */
 export function routed(
   line: BentLine,
@@ -89,7 +76,7 @@ export function routed(
   );
 }
 
-/** The bends the search has to pass: one on a handle or on the bend before it is no stop of its own. */
+/** A bend on a handle or on the bend before it is no stop of its own. */
 function bendsToPass(source: PathAnchor, target: PathAnchor, waypoints: readonly Point[]): Point[] {
   const bends: Point[] = [];
 
@@ -105,11 +92,7 @@ function bendsToPass(source: PathAnchor, target: PathAnchor, waypoints: readonly
   return bends;
 }
 
-/**
- * The cheapest way without the moves in `closed`. When it runs over a piece of the grid twice, the
- * pieces the first two stretches that share one run over again are closed to one of them, the later
- * first, then the earlier, and the way is looked for again; at most `FIRST_SEARCHES` or `MOST_SEARCHES` searches.
- */
+/** A way that runs twice over a piece of the grid is looked for again with that piece closed. */
 function untangled(run: RouteRun, closed: ReadonlySet<number>): number[] | null {
   const { isSolid, hasLanes } = run.attempt;
 
@@ -142,7 +125,7 @@ function untangled(run: RouteRun, closed: ReadonlySet<number>): number[] | null 
   return untangledWithClosed(run, closed, shared);
 }
 
-/** The search again, with the shared stretches closed for one of the two lines at a time, the later one first. */
+/** The later stretch is closed first, then the earlier. */
 function untangledWithClosed(
   run: RouteRun,
   closed: ReadonlySet<number>,
@@ -174,10 +157,7 @@ function lineOf(grid: RouteGrid, way: readonly number[]): Point[] {
   );
 }
 
-/**
- * The stretch that went along each piece of the grid first, and the moves of the first two stretches
- * found to share pieces; `null` when the way goes along no piece twice.
- */
+/** `null` when the way goes along no piece twice. */
 function sharedStretches(
   { total, step }: RouteGrid,
   way: readonly number[],

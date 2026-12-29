@@ -12,9 +12,7 @@ import { useSheetDeps } from './use-sheet-deps';
 import { useSheetElements } from './use-sheet-elements';
 
 /**
- * What the sheet draws and how it answers React Flow: the nodes and edges made from the editor's
- * state, the layer of names, and the handlers that turn gestures into editor commands. Every handler
- * keeps its identity while the schema changes (it reads the schema through `useLatest`): a new handler
+ * Every handler keeps its identity while the schema changes (it reads it through `useLatest`): a new handler
  * makes React Flow take the whole sheet in again.
  */
 export function useSheetController(
@@ -29,9 +27,8 @@ export function useSheetController(
   const select = useEditor((state) => state.select);
   const { screenToFlowPosition } = useReactFlow();
   const flow = useReactFlowStoreApi();
-  // React Flow keeps `fitView` queued until the first node is measured, so on an empty sheet it
-  // would fit the view around the first node dropped and move it away from the pointer. A sheet
-  // is built per opened schema, so the choice is made once, when it opens. A given view is kept as it is.
+  // React Flow keeps `fitView` queued until the first node is measured: on an empty sheet it would move the
+  // view away from the first node dropped. So the choice is made once, when the sheet opens.
   const [shouldFitOnOpen] = useState(
     () => schema.nodes.length > 0 && initialViewport === undefined,
   );

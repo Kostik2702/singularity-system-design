@@ -566,11 +566,6 @@
       "count": 1
     }
   },
-  "src/canvas/delete-keys.ts": {
-    "local/max-comment-lines": {
-      "count": 1
-    }
-  },
   "src/canvas/delete.test.ts": {
     "id-length": {
       "count": 2
@@ -581,17 +576,9 @@
       "count": 4
     }
   },
-  "src/canvas/edge-label.tsx": {
-    "local/max-comment-lines": {
-      "count": 1
-    }
-  },
   "src/canvas/edge-lanes-path.ts": {
     "id-length": {
       "count": 3
-    },
-    "local/max-comment-lines": {
-      "count": 2
     },
     "local/yes-no-function": {
       "count": 2
@@ -655,9 +642,6 @@
     },
     "id-length": {
       "count": 4
-    },
-    "local/max-comment-lines": {
-      "count": 2
     }
   },
   "src/canvas/edge-path-boxes.ts": {
@@ -671,9 +655,6 @@
   "src/canvas/edge-path-direct.ts": {
     "@typescript-eslint/naming-convention": {
       "count": 5
-    },
-    "local/max-comment-lines": {
-      "count": 1
     }
   },
   "src/canvas/edge-path-frontier.ts": {
@@ -682,9 +663,6 @@
     },
     "id-length": {
       "count": 6
-    },
-    "local/max-comment-lines": {
-      "count": 1
     },
     "local/type-parameter-name": {
       "count": 1
@@ -696,9 +674,6 @@
   "src/canvas/edge-path-grid.ts": {
     "@typescript-eslint/naming-convention": {
       "count": 3
-    },
-    "local/max-comment-lines": {
-      "count": 1
     }
   },
   "src/canvas/edge-path-hairpins.ts": {
@@ -707,9 +682,6 @@
     },
     "id-length": {
       "count": 14
-    },
-    "local/max-comment-lines": {
-      "count": 2
     },
     "local/yes-no-function": {
       "count": 1
@@ -724,11 +696,6 @@
     },
     "local/yes-no-function": {
       "count": 1
-    }
-  },
-  "src/canvas/edge-path-routed.ts": {
-    "local/max-comment-lines": {
-      "count": 2
     }
   },
   "src/canvas/edge-path.test.ts": {
@@ -770,12 +737,6 @@
     "id-length": {
       "count": 4
     },
-    "local/max-comment-lines": {
-      "count": 3
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
     "local/yes-no-function": {
       "count": 1
     },
@@ -794,11 +755,6 @@
       "count": 1
     }
   },
-  "src/canvas/edge-style.ts": {
-    "local/max-comment-lines": {
-      "count": 1
-    }
-  },
   "src/canvas/fixtures-dom.tsx": {
     "local/function-declaration": {
       "count": 1
@@ -812,11 +768,6 @@
       "count": 1
     },
     "local/type-parameter-name": {
-      "count": 1
-    }
-  },
-  "src/canvas/flow-edge/flow-edge.tsx": {
-    "local/max-comment-lines": {
       "count": 1
     }
   },
@@ -847,9 +798,6 @@
     "id-length": {
       "count": 2
     },
-    "local/max-comment-lines": {
-      "count": 1
-    },
     "local/yes-no-function": {
       "count": 1
     },
@@ -863,18 +811,12 @@
     }
   },
   "src/canvas/flow-nodes.ts": {
-    "local/max-comment-lines": {
-      "count": 1
-    },
     "max-params": {
       "count": 2
     }
   },
   "src/canvas/geometry.ts": {
     "id-length": {
-      "count": 1
-    },
-    "local/max-comment-lines": {
       "count": 1
     }
   },
@@ -891,9 +833,6 @@
   },
   "src/canvas/keep-clear.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 2
-    },
-    "local/max-comment-lines": {
       "count": 2
     },
     "local/yes-no-function": {
@@ -924,11 +863,6 @@
       "count": 1
     }
   },
-  "src/canvas/node-moves.ts": {
-    "local/max-comment-lines": {
-      "count": 1
-    }
-  },
   "src/canvas/palette-drop.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
@@ -951,9 +885,6 @@
   },
   "src/canvas/palette-drop.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 1
-    },
-    "local/max-comment-lines": {
       "count": 1
     },
     "local/yes-no-function": {
@@ -987,9 +918,6 @@
   "src/canvas/schema-node.tsx": {
     "@typescript-eslint/naming-convention": {
       "count": 3
-    },
-    "local/max-comment-lines": {
-      "count": 1
     }
   },
   "src/canvas/selection-changes.test.ts": {
@@ -1037,21 +965,6 @@
       "count": 8
     }
   },
-  "src/canvas/sheet-controller/focus-after-removal.ts": {
-    "local/max-comment-lines": {
-      "count": 1
-    }
-  },
-  "src/canvas/sheet-controller/sheet-controller.ts": {
-    "local/max-comment-lines": {
-      "count": 1
-    }
-  },
-  "src/canvas/sheet-controller/use-before-delete.ts": {
-    "local/max-comment-lines": {
-      "count": 1
-    }
-  },
   "src/canvas/sheet-limit.test.ts": {
     "local/function-declaration": {
       "count": 1
@@ -1081,21 +994,6 @@
   },
   "src/canvas/use-beyond-limit.test.tsx": {
     "max-params": {
-      "count": 1
-    }
-  },
-  "src/canvas/use-beyond-limit.ts": {
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
-  "src/canvas/use-clear-placement.ts": {
-    "local/max-comment-lines": {
-      "count": 1
-    }
-  },
-  "src/canvas/waypoint-edit-pin.ts": {
-    "local/max-comment-lines": {
       "count": 1
     }
   },
@@ -1132,9 +1030,6 @@
     "id-length": {
       "count": 8
     },
-    "local/max-comment-lines": {
-      "count": 1
-    },
     "max-params": {
       "count": 1
     }
@@ -1153,21 +1048,6 @@
     },
     "local/no-inline-handler": {
       "count": 4
-    }
-  },
-  "src/canvas/waypoint-ghosts.tsx": {
-    "local/max-comment-lines": {
-      "count": 1
-    }
-  },
-  "src/canvas/waypoint-handles/watch-sheet.ts": {
-    "local/max-comment-lines": {
-      "count": 1
-    }
-  },
-  "src/canvas/waypoint-handles/waypoint-handles.tsx": {
-    "local/max-comment-lines": {
-      "count": 1
     }
   },
   "src/canvas/xyflow-adapter.test.ts": {
@@ -2104,11 +1984,6 @@
       "count": 8
     }
   },
-  "src/export/contracts/index.ts": {
-    "local/no-russian-comment": {
-      "count": 1
-    }
-  },
   "src/export/contracts/labels.fixture.ts": {
     "local/no-ticket-in-comment": {
       "count": 1
@@ -2117,9 +1992,6 @@
   "src/export/contracts/parts.ts": {
     "id-length": {
       "count": 21
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
     }
   },
   "src/export/contracts/queue-index.ts": {
@@ -2138,9 +2010,6 @@
   "src/export/contracts/render-common.ts": {
     "id-length": {
       "count": 3
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "src/export/contracts/render.test.ts": {
@@ -2163,11 +2032,6 @@
       "count": 1
     }
   },
-  "src/export/contracts/text.ts": {
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
   "src/export/image/export-image.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 5
@@ -2186,9 +2050,6 @@
     }
   },
   "src/export/image/export-image.ts": {
-    "local/max-comment-lines": {
-      "count": 1
-    },
     "local/type-parameter-name": {
       "count": 1
     }
@@ -2201,12 +2062,6 @@
   "src/export/image/normalize-svg.ts": {
     "id-length": {
       "count": 2
-    },
-    "local/max-comment-lines": {
-      "count": 2
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "src/export/markdown/export-markdown.test.ts": {
@@ -4128,17 +3983,6 @@
     },
     "id-length": {
       "count": 9
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
-    }
-  },
-  "src/model/contracts/common.ts": {
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "src/model/contracts/counts.test.ts": {
@@ -4174,9 +4018,6 @@
       "count": 2
     },
     "id-length": {
-      "count": 2
-    },
-    "local/no-ticket-in-comment": {
       "count": 2
     },
     "local/yes-no-function": {
@@ -4221,12 +4062,6 @@
   "src/model/contracts/file.ts": {
     "id-length": {
       "count": 2
-    },
-    "local/no-russian-comment": {
-      "count": 3
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "src/model/contracts/forms/async.ts": {
@@ -4262,9 +4097,6 @@
   "src/model/contracts/forms/doc-schema.ts": {
     "id-length": {
       "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 1
     }
   },
   "src/model/contracts/forms/forms.test.ts": {
@@ -4298,27 +4130,13 @@
   "src/model/contracts/forms/grpc.ts": {
     "id-length": {
       "count": 15
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
     }
   },
   "src/model/contracts/forms/http.ts": {
     "id-length": {
       "count": 16
     },
-    "local/no-ticket-in-comment": {
-      "count": 4
-    },
     "local/yes-no-function": {
-      "count": 1
-    }
-  },
-  "src/model/contracts/forms/index.ts": {
-    "local/no-russian-comment": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
       "count": 1
     }
   },
@@ -4341,9 +4159,6 @@
     },
     "id-length": {
       "count": 10
-    },
-    "local/no-ticket-in-comment": {
-      "count": 4
     }
   },
   "src/model/contracts/forms/websocket.ts": {
@@ -4360,68 +4175,6 @@
     },
     "local/named-argument": {
       "count": 2
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
-  "src/model/contracts/index.ts": {
-    "local/no-russian-comment": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
-  "src/model/contracts/light.ts": {
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
-  "src/model/contracts/ops-lookup.ts": {
-    "local/no-russian-comment": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
-  "src/model/contracts/ops-parts.ts": {
-    "local/no-ticket-in-comment": {
-      "count": 2
-    }
-  },
-  "src/model/contracts/ops-queue.ts": {
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 3
-    }
-  },
-  "src/model/contracts/ops-reverse.ts": {
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
-  "src/model/contracts/ops-set-value.ts": {
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 1
     },
     "local/no-ticket-in-comment": {
       "count": 1
@@ -4512,40 +4265,14 @@
   "src/model/contracts/ops.ts": {
     "id-length": {
       "count": 8
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 4
     }
   },
   "src/model/contracts/orphans.ts": {
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
     "local/yes-no-function": {
       "count": 1
     }
   },
-  "src/model/contracts/part-step.ts": {
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
   "src/model/contracts/queue-member.ts": {
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 2
-    },
-    "local/no-ticket-in-comment": {
-      "count": 6
-    },
     "local/yes-no-function": {
       "count": 1
     }
@@ -4568,15 +4295,6 @@
     "id-length": {
       "count": 11
     },
-    "local/max-comment-lines": {
-      "count": 2
-    },
-    "local/no-russian-comment": {
-      "count": 2
-    },
-    "local/no-ticket-in-comment": {
-      "count": 4
-    },
     "max-params": {
       "count": 2
     }
@@ -4593,14 +4311,6 @@
     },
     "no-negated-condition": {
       "count": 1
-    }
-  },
-  "src/model/contracts/read.ts": {
-    "local/no-russian-comment": {
-      "count": 2
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
     }
   },
   "src/model/contracts/required.test.ts": {
@@ -4632,17 +4342,6 @@
       "count": 1
     }
   },
-  "src/model/contracts/required.ts": {
-    "local/max-comment-lines": {
-      "count": 2
-    },
-    "local/no-russian-comment": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
   "src/model/contracts/selection.test.ts": {
     "id-length": {
       "count": 3
@@ -4663,9 +4362,6 @@
     },
     "id-length": {
       "count": 6
-    },
-    "local/no-ticket-in-comment": {
-      "count": 3
     }
   },
   "src/model/fixtures.ts": {
@@ -4675,11 +4371,6 @@
   },
   "src/model/ids.test.ts": {
     "id-length": {
-      "count": 1
-    }
-  },
-  "src/model/ids.ts": {
-    "local/max-comment-lines": {
       "count": 1
     }
   },
@@ -4754,14 +4445,6 @@
   "src/model/registry/registry.ts": {
     "id-length": {
       "count": 2
-    },
-    "local/no-russian-comment": {
-      "count": 6
-    }
-  },
-  "src/model/registry/types.ts": {
-    "local/no-russian-comment": {
-      "count": 2
     }
   },
   "src/model/schema/drop-note-edges.registry.test.ts": {
@@ -4786,17 +4469,11 @@
   "src/model/schema/drop-note-edges.ts": {
     "id-length": {
       "count": 5
-    },
-    "local/max-comment-lines": {
-      "count": 1
     }
   },
   "src/model/schema/format.ts": {
     "id-length": {
       "count": 1
-    },
-    "local/max-comment-lines": {
-      "count": 2
     }
   },
   "src/model/schema/json-schema.test.ts": {
@@ -4838,9 +4515,6 @@
     },
     "id-length": {
       "count": 3
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "src/storage/adapter.ts": {

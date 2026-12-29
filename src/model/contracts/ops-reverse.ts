@@ -16,14 +16,8 @@ import { assertEdge, listOf } from './ops-lookup';
 const KNOWN_FORMS: ReadonlySet<string> = new Set(CONTRACT_FORM_KEYS);
 
 /**
- * FR-138 (3.5): every contract of the edge turns with the arrow: `responsibility.from` ↔ `to`; a WebSocket also
- * `message.direction` and `replies[].direction`; an Async message `direction`. Nothing else is written, so the
- * shared content of a queue message and the role of a copy (direction against the swapped ends) stay as they were.
- * An edge without contracts is not an error. Checks: not_found, invalid_id, then unknown_form: a contract of a form
- * the app does not know (FR-95), and an entry without a string `form` (not an object, no `form`), refuses the whole
- * step: its direction is unknown and the rest would turn the edge half way (Q2). A contract of a known form that
- * does not pass its schema is not refused: the keys that are there turn, the others are left, and a value that is
- * not a direction stays.
+ * Turns directions and responsibility with the arrow, not shared content. A contract of an unknown form
+ * refuses the whole step, or the edge would turn half way. See docs/code/model.md.
  */
 export function reverseEdgeContracts(
   file: ContractsFile,
@@ -48,7 +42,7 @@ export function reverseEdgeContracts(
   }
 }
 
-/** Every contract of the edge is looked at before the first one is turned. */
+/** All are checked before the first one is turned. */
 function assertKnownForms(list: readonly unknown[], edgeId: string): void {
   for (const contract of list) {
     const form = isRawRecord(contract) ? contract['form'] : undefined;
@@ -83,7 +77,7 @@ function turnWebSocketMessages(contract: RawRecord): void {
   }
 }
 
-/** forward ↔ backward; any other value (a damaged contract) stays as it is. */
+/** A value of a damaged contract stays as it is. */
 function flipDirection(holder: unknown): void {
   if (!isRawRecord(holder)) {
     return;
@@ -98,7 +92,7 @@ function flipDirection(holder: unknown): void {
   }
 }
 
-/** `from` ↔ `to` of the responsibility; a key that is not there stays not there (`{to}` becomes `{from}`). */
+/** A key that is not there stays not there: `{to}` becomes `{from}`. */
 function flipResponsibility(raw: RawRecord): void {
   const responsibility = raw['responsibility'];
 
@@ -122,7 +116,6 @@ function flipResponsibility(raw: RawRecord): void {
   }
 }
 
-/** The other side of the responsibility for `from` and `to`; any other key stays itself. */
 function oppositeSide(key: string): string {
   if (key === 'from') {
     return 'to';

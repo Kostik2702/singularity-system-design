@@ -1,9 +1,5 @@
-// html-to-image output differs between two runs over the same tree for two reasons, and the export
-// must be byte-stable (SSD-303):
-//  1. a ::before/::after of a node gets a class `u<4 random base36><counter>` (util.ts `uuid`), with a
-//     `<style>.<class>::before{...}</style>` child and the class appended to the node's class list;
-//  2. custom properties copied from the computed style come in a run-dependent order.
-// This module rewrites only those two things; everything else in the document is left as is.
+// The export must be byte-stable, but html-to-image gives ::before/::after random class names and copies
+// custom properties in a run-dependent order. This module rewrites only those two things.
 
 import type { AttributeGroups, MarkupGroups } from '@/common/types/export/normalize-svg';
 
@@ -44,7 +40,7 @@ function compareNames(a: string, b: string): number {
   return nameA > nameB ? 1 : 0;
 }
 
-/** The quote a character entity stands for; an entity that is not here stands for no character the split reads. */
+/** An entity that is not here stands for no character the split reads. */
 const QUOTE_ENTITIES: Record<string, string> = { '&quot;': '"', '&apos;': "'", '&#39;': "'" };
 
 /** Splits on `;` outside quotes and parentheses; `&quot;`-style entities count as the character they encode. */
@@ -87,7 +83,6 @@ function splitDeclarations(text: string): string[] {
   return parts.map((part) => part.trim()).filter((part) => part !== '');
 }
 
-/** The character entity that starts at `at`. */
 function entityAt(text: string, at: number): string | undefined {
   ENTITY.lastIndex = at;
 
@@ -102,7 +97,6 @@ function isQuoteMark(ch: string): boolean {
   return ch === '"' || ch === "'";
 }
 
-/** How deep in parentheses the text is after `ch`. */
 function depthAfter(ch: string, depth: number): number {
   if (ch === '(') {
     return depth + 1;
@@ -112,8 +106,8 @@ function depthAfter(ch: string, depth: number): number {
 }
 
 /**
- * Custom properties go last, sorted by name. Their position relative to ordinary declarations does not
- * matter to rendering (they only feed var() at computed-value time); the order among ordinary ones is kept.
+ * Custom properties go last, sorted by name: their place among ordinary declarations does not matter to
+ * rendering, as they only feed var(). The order among ordinary ones is kept.
  */
 function sortCustomProperties(declarations: string): string {
   if (!declarations.includes('--')) {
@@ -152,10 +146,8 @@ function collectGeneratedClasses(svg: string): Set<string> {
 }
 
 /**
- * Makes two exports of the same tree byte-equal: pseudo-element classes get stable names in order of
- * first appearance, and custom properties are written in a stable order. Only classes that the library
- * generated (a `.u…::before|after{` rule in a <style> element) are renamed, so application classes and
- * user text are never touched. Idempotent.
+ * Only classes the library generated (a `.u…::before|after{` rule in a <style>) are renamed, so application
+ * classes and user text are never touched. Idempotent.
  */
 export function normalizeSvg(svg: string): string {
   const generated = collectGeneratedClasses(svg);

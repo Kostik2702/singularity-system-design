@@ -12,23 +12,9 @@ import { handleDoubleClick, handleKeyDown } from './key-handlers';
 import { useBendDrag } from './use-bend-drag';
 
 /**
- * The handles of the bends of the selected edge, drawn in the edge's own SVG so that Tab reaches them
- * right after the edge. Each stands at its point of the layout. A drag moves one of them to the
- * pointer, snapped to the grid, and is one history entry (one `gesture`); the arrow keys move the
- * focused one a grid step (Shift: `WAYPOINT_LARGE_STEP`; presses in a row are one history entry,
- * `arrowBend`), Delete / Backspace or a double click remove it. The line is made again from the new
- * points by `orthogonalPath` (flow-edge/use-edge-path.ts), so it stays right-angled. The `nokey` class keeps React
- * Flow from reading Delete on a handle as "delete the selected edge".
- *
- * Every move of a drag goes to the store at once and nothing waits for the pointerup, so a drag that is
- * cut off (the window is closed, the screen is left) has already left its last position in the document,
- * where the final save finds it. The drag listens on the handle (the pointer is captured there) and, for
- * what goes past it, on the sheet (`watchSheet`). It lasts while the left button is down, whatever the
- * other buttons do: it ends at the first pointer event without it, at pointercancel, when the handle
- * goes away, or when a lost capture cannot be taken again. It also ends, at once and for good, when
- * anyone else changes the bends (a key, undo, the inspector), and at a press of another pointer on a
- * handle. A press on the sheet ends the drag of a mouse or a pen, if a mouse or a pen makes it; the drag
- * of a finger is not ended by a mouse press on the sheet, which is not listened to for a finger.
+ * In the edge's own SVG, so that Tab reaches the handles right after the edge. Every move of a drag goes to
+ * the store at once, so a drag that is cut off has left its last position in the document.
+ * See docs/code/canvas-lines.md.
  */
 export function WaypointHandles(props: WaypointHandlesProps) {
   const { edgeId, waypoints } = props;

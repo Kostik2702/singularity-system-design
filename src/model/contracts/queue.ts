@@ -34,7 +34,7 @@ export {
 
 const LAST_BMP_CODE_POINT = 0xffff;
 
-/** Code point order (FR-78); `<` on strings compares UTF-16 units, which differs for characters above U+FFFF. */
+/** `<` on strings compares UTF-16 units, which differs for characters above U+FFFF. */
 export function compareCodePoints(left: string, right: string): number {
   const shorter = Math.min(left.length, right.length);
   let i = 0;
@@ -57,16 +57,12 @@ export function compareCodePoints(left: string, right: string): number {
   return Math.sign(left.length - right.length);
 }
 
-/** The connections a message is on: two records of one edge are one connection. */
+/** Two records of one edge are one connection. */
 function linkCount(copies: readonly QueueCopy[]): number {
   return new Set(copies.map((c) => c.edgeId)).size;
 }
 
-/**
- * Groups of the members: one key, equal shared content. Content is compared only inside a key that repeats.
- * A member without a name is a group of one copy: its bucket is its own.
- * The copies of a group are the `copy` objects of the members.
- */
+/** Content is compared only inside a repeated key. A member without a name is a group of one copy. */
 export function groupMembers(
   queueId: string,
   members: readonly QueueMember[],
@@ -121,10 +117,8 @@ export function groupMembers(
 }
 
 /**
- * The messages of one queue as groups (FR-70, FR-71), sorted by name, then channel (code points), then by the
- * first copy. A group is the copies of one key with equal shared content; a key with several contents gives
- * several groups, all marked `conflict`. A message without a name is in no group with others: it stays a group
- * of its own copy (so it is not lost from the slice of its edge), whatever its channel and content.
+ * A key with several contents gives several groups, all marked `conflict`. A message without a name keeps a
+ * group of its own, so it is not lost from the slice of its edge.
  */
 export function queueMessages(
   schema: SchemaGraph,
@@ -134,10 +128,7 @@ export function queueMessages(
   return groupMembers(queueId, queueMembers(schema, contracts, queueId));
 }
 
-/**
- * The group of the record that `edgeId` and `contractId` name: the first record of the edge with this id, the one
- * the operations read and write. A repeat of the id is another record and never stands for it.
- */
+/** The first record of the edge with this id, the one the operations read and write, never a repeat. */
 export function groupOfRecord(
   groups: readonly QueueMessageGroup[],
   edgeId: string,
@@ -150,7 +141,7 @@ export function groupOfRecord(
   );
 }
 
-/** The group a copy belongs to, or null when the contract is not a message of a queue. Groups only its own key. */
+/** Null when the contract is not a message of a queue. */
 export function queueGroupOf(
   schema: SchemaGraph,
   contracts: ContractsFile,
@@ -185,7 +176,7 @@ export function queueGroupOf(
   return groupOfRecord(groupMembers(queueId, sameKey), edgeId, contractId) ?? null;
 }
 
-/** «Сообщение используется на N связях»: the connections of the group of the copy (FR-70); 0 for a contract that is no message of a queue. */
+/** 0 for a contract that is no message of a queue. */
 export function usageCount(
   schema: SchemaGraph,
   contracts: ContractsFile,
@@ -198,10 +189,8 @@ export function usageCount(
 }
 
 /**
- * FR-61: the Async messages of one edge that share name, channel and direction with another message of
- * the edge (both get the warning «Сообщение повторяется»). It is a warning of the edge, so `warnings(c)` of
- * one contract cannot raise it. A message without a name (blank too) is not counted: it is already «не заполнен».
- * The answer is the places of the records in the list of the edge: an id may repeat on an edge (SSD-820).
+ * A warning of the edge, so one contract cannot raise it. Unnamed messages are already "not filled in". The
+ * answer is places in the edge's list, as an id may repeat on an edge.
  */
 export function duplicateMessageIds(contracts: ContractsFile, edgeId: string): ReadonlySet<number> {
   const byKey = new Map<string, number[]>();

@@ -7,7 +7,7 @@ import type { Point } from '@/common/types/canvas/point';
 import type { WaypointCommandSender } from '@/common/types/canvas/sheet-context';
 import { insertedWaypoints } from '@/canvas/waypoint-edit';
 
-/** Adds a bend to an edge at a point of the sheet or where a mouse event fell; nothing without `send`. */
+/** Does nothing without `send`. */
 export function useBendAdding(edge: BendableEdge, send: WaypointCommandSender | null) {
   const { screenToFlowPosition } = useReactFlow();
   const addBendAt = (at: Point) => {

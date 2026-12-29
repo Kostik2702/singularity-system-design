@@ -64,17 +64,17 @@ const EDGE_DEFS: Readonly<Record<EdgeTypeKey, EdgeTypeDef>> = Object.freeze({
   generic: edge(EDGE_TYPE.generic, 'Generic'),
 });
 
-/** Описания узлов в порядке палитры. */
+/** In the order of the palette. */
 export const NODE_TYPES: readonly NodeTypeDef[] = Object.freeze(
   NODE_TYPE_KEYS.map((k) => NODE_DEFS[k]),
 );
 
-/** Описания связей в порядке списка. */
+/** In the order of the list. */
 export const EDGE_TYPES: readonly EdgeTypeDef[] = Object.freeze(
   EDGE_TYPE_KEYS.map((k) => EDGE_DEFS[k]),
 );
 
-// Собственные ключи, а не `key in obj`: constructor, toString, __proto__ - незнакомые.
+// Own keys, not `key in obj`: "constructor", "toString" and "__proto__" are unknown types.
 export function isNodeTypeKey(key: string): key is NodeTypeKey {
   return Object.hasOwn(NODE_DEFS, key);
 }
@@ -83,7 +83,7 @@ export function isEdgeTypeKey(key: string): key is EdgeTypeKey {
   return Object.hasOwn(EDGE_DEFS, key);
 }
 
-/** Описание типа узла; незнакомый ключ даёт обобщённое описание, не ошибку. */
+/** An unknown key gives the generic description, not an error. */
 export function getNodeType(key: string): NodeTypeDef {
   if (isNodeTypeKey(key)) {
     return NODE_DEFS[key];
@@ -102,12 +102,11 @@ export function getNodeType(key: string): NodeTypeDef {
   });
 }
 
-/** Стрелка связи в тексте: «↔» для двусторонних типов, «→» для остальных. */
 export function edgeArrow(key: string): '↔' | '→' {
   return getEdgeType(key).arrows === EDGE_ARROWS.both ? '↔' : '→';
 }
 
-/** Описание типа связи; незнакомый ключ даёт вид generic с label, равным ключу. */
+/** An unknown key gives the look of `generic` with the key as its label. */
 export function getEdgeType(key: string): EdgeTypeDef {
   if (isEdgeTypeKey(key)) {
     return EDGE_DEFS[key];

@@ -55,7 +55,7 @@ export function findEdge(draft: SchemaFile, id: string): SchemaEdge {
   return edge;
 }
 
-/** Sets an optional text field; empty after trim means "no value", so the key is removed. */
+/** A value empty after trim means no value: the key is removed. */
 export function setOptionalText(
   target: Pick<NodePatch, 'description' | 'name'>,
   key: 'description' | 'name',

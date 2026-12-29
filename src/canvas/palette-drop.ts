@@ -18,15 +18,15 @@ import { NODE_WIDTH, SHEET_LAST, SNAP_STEP } from './metrics';
 import { nodeHeight } from './node-look';
 import { clampPoint } from './sheet-limit';
 
-/** Drag-and-drop data type of the palette; the value is a node type key. */
+/** The value of the drag data is a node type key. */
 export const NODE_TYPE_MIME = 'application/x-ssd-node-type';
 
-/** True while a palette drag is over the canvas; other drags are not accepted. */
+/** Other drags are not accepted. */
 export function acceptsNodeDrag(event: Pick<DragEventLike, 'dataTransfer'>): boolean {
   return event.dataTransfer?.types.includes(NODE_TYPE_MIME) ?? false;
 }
 
-/** The command that adds a node of this type at `corner` (the top-left corner, as the layout stores it), named by its type. */
+/** `corner` is the top-left one, as the layout stores it; the node is named by its type. */
 export function newNodeCommand(id: string, typeKey: string, corner: Point): EditorCommand {
   return {
     type: SCHEMA_COMMAND.addNode,
@@ -34,7 +34,6 @@ export function newNodeCommand(id: string, typeKey: string, corner: Point): Edit
   };
 }
 
-/** The nodes of the schema that have a place on the sheet. */
 export function placedNodes(schema: SchemaFile): PlacedNode[] {
   return schema.nodes.flatMap((node) => {
     const position = nodePosition(schema, node.id);
@@ -61,24 +60,15 @@ function cornerKey({ x, y }: Point): string {
   return `${x},${y}`;
 }
 
-/** `cornerAt`, which is asked about the middle of a node, as the `clear` of `freeCorner`, which gives its corner. */
+/** `cornerAt` takes the middle of a node; `freeCorner` asks with its corner. */
 export function clearCorner(typeKey: string, cornerAt: NodeCornerAt) {
   return (corner: Point) =>
     cornerAt({ x: corner.x + NODE_WIDTH / 2, y: corner.y + nodeHeight(typeKey) / 2 }, typeKey);
 }
 
 /**
- * The corner for a new node of this type asked to go to `wanted`. `clear` gives the nearest place to a
- * corner that is in view and off the stamp (default: the corner itself). While there is such a place
- * free, the node is in view, off the stamp and not on the very corner of one of `nodes`; on that very
- * corner it never is. No place is beyond the sheet's limit.
- *
- * Searched in this order, in steps of `2 * SNAP_STEP`:
- * 1. down and to the right from `wanted`, for a place that covers no node;
- * 2. if that way reached the limit, from the first place to the side with more room, likewise;
- * 3. both ways again, for a place where no node stands exactly;
- * 4. the rings around the first place, then the same rings in steps of `SNAP_STEP`;
- * 5. the view is full: the rings without `clear`, so the node goes just past the edge of the view.
+ * The nearest corner to `wanted` that `clear` keeps in view and off the stamp, never on the very corner of
+ * another node and never beyond the sheet's limit. See docs/code/canvas-lines.md.
  */
 export function freeCorner(
   wanted: Point,
@@ -117,7 +107,8 @@ export function freeCorner(
     findOnWay(isTaken, inward) ??
     findAround(search, wide) ??
     findAround(search, { step: SNAP_STEP, toward, place }) ??
-    // there are fewer nodes than places on the sheet, so rings without an end find one
+    // the view is full: without `clear` the node goes just past its edge; there are fewer nodes than
+    // places on the sheet, so rings without an end find one
     findFarAround(search, { step: WAY_STEP, toward, place: clampPoint })
   );
 }
@@ -126,7 +117,7 @@ function placeOf(search: CornerSearch, corner: Point): Point {
   return clampPoint(search.clear(corner));
 }
 
-/** The place `shift` down and to the right of the wanted one; notes that the sheet's limit is reached. */
+/** Also notes that the sheet's limit is reached. */
 function stepOnward(search: CornerSearch, shift: number): Point {
   const { wanted } = search;
   const corner =
@@ -137,7 +128,6 @@ function stepOnward(search: CornerSearch, shift: number): Point {
   return corner;
 }
 
-/** The first corner of the way, `MAX_STEPS` steps long, that is not refused. */
 function findOnWay(
   isRefused: (corner: Point) => boolean,
   cornerAfter: (shift: number) => Point,
@@ -178,7 +168,6 @@ function findAround(search: CornerSearch, walk: RingWalk): Point | null {
   return null;
 }
 
-/** As `findAround`, over as many rings as it takes to find a free corner. */
 function findFarAround(search: CornerSearch, walk: RingWalk): Point {
   for (let ring = 1; ; ring++) {
     const corner = findOnRing(search, ring, walk);
@@ -189,7 +178,6 @@ function findFarAround(search: CornerSearch, walk: RingWalk): Point {
   }
 }
 
-/** The first corner on the border of one square that no node stands on exactly. */
 function findOnRing(search: CornerSearch, ring: number, walk: RingWalk): Point | null {
   const { first, occupied } = search;
   const { step, toward, place } = walk;
@@ -213,11 +201,7 @@ function findOnRing(search: CornerSearch, ring: number, walk: RingWalk): Point |
   return null;
 }
 
-/**
- * A palette drop creates one node centred on the drop point (canvas coordinates) and selects it; its
- * corner is snapped to the grid, `cornerAt` may move it off a place where the node would not be seen,
- * and it is moved on diagonally while it would cover another node.
- */
+/** The node is centred on the drop point, selected, and moved off a place where it would not be seen. */
 export function handleDrop(event: DragEventLike, deps: DropDeps): void {
   event.preventDefault();
   const key = event.dataTransfer?.getData(NODE_TYPE_MIME) ?? '';

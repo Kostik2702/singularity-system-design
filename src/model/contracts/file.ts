@@ -5,10 +5,10 @@ import type { SchemaEdge } from '@/common/types/model/schema/schema';
 import { reservedKeyIssues, structuralErrors } from '@/model/schema/parse';
 import { ContractEnvelopeSchema } from './envelope';
 
-/** Format version of the contracts file. Moves independently of the schema and project versions. */
+/** Moves independently of the schema and project versions. */
 export const CONTRACTS_FORMAT_VERSION = 1;
 
-/** Write order of the known keys; unknown top-level keys survive and are written after them. */
+/** Write order; unknown top-level keys survive and are written after them. */
 export const CONTRACTS_FILE_KEYS = ['formatVersion', 'schemaId', 'edges'] as const;
 
 export const ContractsFileSchema: z.ZodMiniType<ContractsFile> = z.looseObject({
@@ -17,7 +17,6 @@ export const ContractsFileSchema: z.ZodMiniType<ContractsFile> = z.looseObject({
   edges: z.record(z.string(), ContractEnvelopeSchema),
 });
 
-/** Разбор после JSON и миграций: оболочка + запрет ключа `__proto__` по всему файлу. */
 export function parseContractsFile(input: unknown): ParseResult<ContractsFile> {
   const keyIssues = reservedKeyIssues(input);
   const parsed = ContractsFileSchema.safeParse(input);
@@ -39,7 +38,7 @@ export function emptyContractsFile(schemaId: string): ContractsFile {
 
 const NONE: readonly unknown[] = Object.freeze([]);
 
-/** Контракты связи как в файле; у связи без записи — общий пустой список. */
+/** An edge without an entry gets the shared empty list. */
 export function contractsOf(doc: ContractsFile, edgeId: string): readonly unknown[] {
   return Object.hasOwn(doc.edges, edgeId) ? requireList(doc, edgeId) : NONE;
 }
@@ -54,7 +53,7 @@ function requireList(doc: ContractsFile, edgeId: string): readonly unknown[] {
   return list;
 }
 
-/** Индекс из файла схемы (раздел 3.2.4): безопасное целое ≥ 1, как в схеме; любое другое значение — 0. */
+/** The index in the schema file: a safe integer of 1 or more, as in the schema; anything else is 0. */
 export function contractCount(edge: SchemaEdge): number {
   const n: unknown = edge.contractCount;
 

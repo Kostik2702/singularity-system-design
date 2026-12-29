@@ -21,12 +21,11 @@ function lookOf(typeKey: string): NodeLook {
   return NODE_LOOK.standard;
 }
 
-/** Whether an edge may start or end at a node of this type; the model owns the rule (a note takes none). */
+/** The model owns the rule: a note takes none. */
 export function takesEdges(typeKey: string): boolean {
   return getNodeType(typeKey).takesEdges;
 }
 
-/** Height of the node of this type; a note is taller than the rest. */
 export function nodeHeight(typeKey: string): number {
   return lookOf(typeKey) === NODE_LOOK.note ? NOTE_HEIGHT : NODE_HEIGHT;
 }

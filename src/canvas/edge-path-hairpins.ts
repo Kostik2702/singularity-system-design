@@ -9,16 +9,12 @@ import { crosses } from './edge-path-boxes';
 import { isOnLeg, polylineLength, runsOverItself } from './edge-path-legs';
 import { SNAP_STEP } from './metrics';
 
-/** The most legs `separated` moves for one line; each move takes one hairpin away at least. */
+/** Each move takes one hairpin away at least. */
 const MOST_MOVES = 8;
 
 /**
- * The line without its hairpins (see `hairpins`): of the two legs of the first one, the leg that leaves
- * the fewest hairpins, then the shortest line, is moved sideways until it is a grid step from the other.
- * A line without a hairpin is returned as it is. A leg is moved only when the line then breaks nothing
- * that it did not break before (it does not run over itself, nor through the `boxes`, nor touch or cross
- * itself more, and passes every bend it passed), and when the line has then fewer hairpins; otherwise the line
- * stays as it was, a hairpin and all: P1 to P4 are worth more than the step.
+ * A leg is moved only when the line then has fewer hairpins and breaks nothing new: the rules of the line are
+ * worth more than the grid step. See docs/code/canvas-lines.md.
  */
 export function separated(
   points: Point[],
@@ -48,10 +44,7 @@ export function separated(
   return line;
 }
 
-/**
- * The better of the two moves that take the first hairpin of `line` (`legs`, one of its `count`) apart;
- * `null` when neither may be made.
- */
+/** `null` when neither move may be made. */
 function bestMove(
   around: LineSurroundings,
   line: readonly Point[],
@@ -86,7 +79,6 @@ function bestMove(
   return best;
 }
 
-/** The line with leg `leg` moved sideways until it is a grid step from leg `other`, on the side it is on. */
 function movedApart(line: readonly Point[], leg: number, other: number): Point[] | null {
   const start = line[leg]!;
   const vertical = start.x === line[leg + 1]!.x;
@@ -105,7 +97,6 @@ function isBetterMove(left: number, length: number, best: HairpinMoveCandidate |
   return left === best.left && length < best.length;
 }
 
-/** The axis across the legs that start in points `start` and `otherStart` when both run level or both run upright; else `null`. */
 function acrossAxis(points: readonly Point[], start: number, otherStart: number): 'x' | 'y' | null {
   const from = points[start]!;
   const to = points[start + 1]!;
@@ -124,11 +115,8 @@ function acrossAxis(points: readonly Point[], start: number, otherStart: number)
 }
 
 /**
- * The pairs of legs (by the index of their first point) that run side by side in opposite directions,
- * closer than a grid step, with a stretch of the way in common: the line goes out along one and comes
- * back along the other, a few px away. The search cannot see them: it draws its lines on grid lines that
- * lie 2 px apart where a bend, a node's frame and the middle of a gap are close together. Legs on one
- * line (no gap) are not these: `runsOverItself` has them.
+ * The search cannot see hairpins: its grid lines lie 2 px apart where a bend, a node's frame and the middle
+ * of a gap are close together. Legs on one line are not these, `runsOverItself` has them.
  */
 export function hairpins(points: readonly Point[]): [number, number][] {
   const found: [number, number][] = [];
@@ -165,7 +153,7 @@ export function hairpins(points: readonly Point[]): [number, number][] {
   return found;
 }
 
-/** The line with leg `k` (the one from point `k` to point `k + 1`) moved sideways onto `to`; `null` when that cannot be done. */
+/** `k` is the first point of the leg; `null` when it cannot be moved. */
 function shifted(points: readonly Point[], k: number, to: number): Point[] | null {
   // the first and the last leg start and end on a handle, and the legs next to the moved one are
   // stretched or shortened: they stay, with their direction
@@ -191,12 +179,11 @@ function shifted(points: readonly Point[], k: number, to: number): Point[] | nul
   return out;
 }
 
-/** Whether `point` lies on the line, at a corner or along a leg. */
 function lies(points: readonly Point[], point: Point): boolean {
   return points.some((to, i) => i > 0 && isOnLeg(points[i - 1]!, to, point));
 }
 
-/** How many corners of the line lie on a leg that does not end in them: the line touches itself there. */
+/** A corner on a leg that does not end in it: the line touches itself there. */
 function touches(points: readonly Point[]): number {
   let count = 0;
 
@@ -215,7 +202,7 @@ function touches(points: readonly Point[]): number {
   return count;
 }
 
-/** How many pairs of legs that do not follow one another cross at a point inside both of them. */
+/** Legs that follow one another are not counted. */
 function crossings(points: readonly Point[]): number {
   let count = 0;
 
@@ -234,7 +221,6 @@ function crossings(points: readonly Point[]): number {
   return count;
 }
 
-/** Whether the level leg that ends in point `levelEnd` and the upright one that ends in `uprightEnd` cross inside both of them. */
 function isCrossing(points: readonly Point[], levelEnd: number, uprightEnd: number): boolean {
   const levelFrom = points[levelEnd - 1]!;
   const levelTo = points[levelEnd]!;
@@ -249,16 +235,12 @@ function isCrossing(points: readonly Point[], levelEnd: number, uprightEnd: numb
   );
 }
 
-/** Whether `value` lies between `one` and `other`, neither included, whichever of them is the lower. */
+/** Neither end included. */
 function isStrictlyInRange(value: number, one: number, other: number): boolean {
   return value > Math.min(one, other) && value < Math.max(one, other);
 }
 
-/**
- * What a line has that is wrong with it besides hairpins: whether it runs over itself, how many of its
- * legs go through a box, how many of the bends it does not pass, how often it touches itself and how
- * many times it crosses itself. `separated` compares the counts one by one, so the order does not matter.
- */
+/** `separated` compares these counts one by one, so their order does not matter. */
 function flaws({ bends, boxes }: LineSurroundings, points: readonly Point[]): number[] {
   return [
     runsOverItself(points) ? 1 : 0,

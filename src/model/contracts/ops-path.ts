@@ -11,8 +11,6 @@ import { RESERVED_ID } from '@/common/constants/model/reserved-id';
 import { MODEL_OP_ERROR } from '@/common/constants/model/model-op-error';
 import { ModelError } from '@/model/ops/errors';
 
-// The paths of the operations of ops.ts: how a path leads from a contract to a value, and what stops it.
-
 export const FORBIDDEN_KEYS: ReadonlySet<string> = new Set([
   RESERVED_ID.proto,
   RESERVED_ID.constructor,
@@ -45,11 +43,7 @@ export function assertRootPath(path: ContractPath): string {
   return first;
 }
 
-/**
- * Follows `steps` from a contract. A key that does not exist yet ends the walk with the keys to create (all
- * the steps after it must be keys too). Anything that cannot be followed is `invalid_path`; a part id that is
- * not there is `part_not_found`.
- */
+/** A missing key ends the walk with the keys to create, so all the steps after it must be keys too. */
 export function walk(root: RawRecord, rootLink: ParentLink, steps: ContractPath): PathWalk {
   let node: unknown = root;
   let link = rootLink;
@@ -81,11 +75,7 @@ export function walk(root: RawRecord, rootLink: ParentLink, steps: ContractPath)
   return { found: true, node, link };
 }
 
-/**
- * The path with every part id turned into the index of the part in `own`, the copy that is edited. The copies of
- * a group have equal lists apart from the ids, so the indexes lead to the same part in each of them. Errors are
- * the ones of `walk`: an id that is not there is `part_not_found`, an id step outside a list is `invalid_path`.
- */
+/** The copies of a group have equal lists apart from the ids, so the indexes lead to the same part in each. */
 export function indexPath(own: FoundPart, path: ContractPath): (string | number)[] {
   const places: (string | number)[] = [];
 
@@ -96,7 +86,6 @@ export function indexPath(own: FoundPart, path: ContractPath): (string | number)
   return places;
 }
 
-/** The place of the part `partId` in the list that `before` leads to. */
 function findOwnPlace(own: FoundPart, before: ContractPath, partId: string): number {
   const walked = walk(own.raw, own.link, before);
 
@@ -119,7 +108,6 @@ function assertKeyHolder(node: unknown, key: string): RawRecord {
   return node;
 }
 
-/** The walk ends at a key that is not there: it and the steps after it are to be created. */
 function stopAtMissingKey(holder: RawRecord, key: string, rest: ContractPath): MissingPathWalk {
   for (const step of rest) {
     if (typeof step !== 'string' || FORBIDDEN_KEYS.has(step)) {

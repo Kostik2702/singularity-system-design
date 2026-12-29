@@ -17,10 +17,10 @@ import { getEdgeType } from '@/model/registry';
 import { NODE_WIDTH } from './metrics';
 import { nodeHeight, takesEdges } from './node-look';
 
-/** Type of an edge the sheet creates; the type is changed later, in the properties panel. */
+/** The type is changed later, in the properties panel. */
 const NEW_EDGE_TYPE = EDGE_TYPE.generic;
 
-/** An edge needs two nodes of the schema (the same one twice is fine), and neither of them may be a note. */
+/** A node may connect to itself; a note takes no edges. */
 export function canConnect(schema: SchemaFile, connection: ConnectionLike): boolean {
   return [connection.source, connection.target].every((id) => {
     const node = schema.nodes.find((n) => n.id === id);
@@ -30,9 +30,8 @@ export function canConnect(schema: SchemaFile, connection: ConnectionLike): bool
 }
 
 /**
- * A connection that would be the exact copy of an edge the sheet has (same nodes in the same
- * direction, same type) is not made; the notice carries what the user is told. It is a `ModelError` so
- * that it travels the way every other refusal does (`onRejected`); the notice is made from the class, not the code.
+ * An exact copy of an edge the sheet has is not made. It is a `ModelError` so that it travels the way every
+ * other refusal does (`onRejected`); the notice is made from the class, not from the code.
  */
 export class DuplicateEdgeError extends ModelError {
   readonly duplicate: DuplicateEdge;
@@ -63,7 +62,7 @@ function sameEdge(a: Pick<SchemaEdge, 'from' | 'to' | 'type'>, b: typeof a) {
   return a.from.node === b.from.node && a.to.node === b.to.node && a.type === b.type;
 }
 
-/** The text of the warning for the edge `id` when another edge of the schema is its exact copy; null when it has no twin. */
+/** Null when the edge has no exact copy among the others. */
 export function duplicateOfEdge(schema: SchemaFile, id: string): DuplicateEdge | null {
   const edge = schema.edges.find((e) => e.id === id);
 
@@ -76,7 +75,6 @@ export function duplicateOfEdge(schema: SchemaFile, id: string): DuplicateEdge |
     : null;
 }
 
-/** True while a connection drag is over `node`, and it is an end the drag may finish at. */
 export function isConnectTarget(node: ConnectTargetNode, drag: ConnectDrag): boolean {
   if (!takesEdges(node.typeKey)) {
     return false;
@@ -100,7 +98,6 @@ function isOverBody({ position, typeKey }: ConnectTargetNode, point: Point): boo
   return isInColumn && point.y >= position.y && point.y <= position.y + nodeHeight(typeKey);
 }
 
-/** A connection dragged between two points of the nodes (of one node too) is one `addEdge` of the generic type; one that cannot be an edge sends nothing, and the exact copy of an existing edge is refused with a `DuplicateEdgeError`. */
 export function handleConnect(connection: ConnectionLike, deps: ConnectDeps): void {
   const schema = deps.getSchema();
 
@@ -135,9 +132,8 @@ export function handleConnect(connection: ConnectionLike, deps: ConnectDeps): vo
 }
 
 /**
- * A drag released over the body of a node, away from every connection point, joins the two nodes
- * like a drop on a point does. A drop on a point is left to `onConnect`, so one drag is never two
- * edges; the node itself does not take its own body, and what `canConnect` refuses stays refused.
+ * A drop on a point is left to `onConnect`, so one drag is never two edges. The node itself does not take
+ * its own body.
  */
 export function handleConnectionEnd(end: ConnectionEnd, deps: ConnectDeps): void {
   if (end.onHandle || end.from === null) {

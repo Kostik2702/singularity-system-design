@@ -13,9 +13,8 @@ function parses(text: string): boolean {
   }
 }
 
-// The row of the list is described again on every keystroke of the form, while a big example does not change
-// with it: the verdict on a long text is kept by the text itself (a map compares strings by content), the
-// oldest one leaves first. A short text is parsed again, which costs less than keeping it.
+// The list row is described again on every key press while a big example does not change, so the verdict
+// on a long text is kept by the text. A short one is parsed again, which costs less than keeping it.
 const LONG_EXAMPLE = 1024;
 const KEPT_VERDICTS = 16;
 const verdicts = new Map<string, boolean>();
@@ -46,13 +45,10 @@ function nonBlankString(v: unknown): string | null {
   return typeof v === 'string' && v.trim() !== '' ? v : null;
 }
 
-/**
- * Pure: everything a row of the list needs, derived and never stored (FR-15, FR-16, FR-91, FR-95).
- * `edgeType` is the type of the edge the contract lives on; an unknown one means the generic form.
- */
+/** Derived, never stored. An unknown `edgeType` means the generic form. */
 export function describeContract(read: ContractRead, edgeType: string): ContractDescription {
   if (!read.known) {
-    // FR-95: a contract that cannot be read is shown by its name, read-only; the form key tells what it was.
+    // a contract that cannot be read is shown by its name, read-only; the form key tells what it was
     const raw =
       typeof read.raw === 'object' && read.raw !== null
         ? (read.raw as Record<string, unknown>)

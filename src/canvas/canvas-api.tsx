@@ -9,7 +9,7 @@ const PERCENT_PER_UNIT = 100;
 
 const CanvasContext = createContext(false);
 
-/** Shares the sheet's viewport with components outside it (the status bar shows the zoom). */
+/** Lets components outside the sheet (the status bar) read its viewport. */
 export function CanvasProvider({ children }: CanvasProviderProps) {
   return (
     <CanvasContext.Provider value={true}>
@@ -18,12 +18,12 @@ export function CanvasProvider({ children }: CanvasProviderProps) {
   );
 }
 
-/** True when a <CanvasProvider> is above; <Canvas> uses it to decide whether to bring its own. */
+/** `<Canvas>` uses it to decide whether to bring its own provider. */
 export function useHasCanvasProvider(): boolean {
   return useContext(CanvasContext);
 }
 
-/** Must be called below a <CanvasProvider>. */
+/** Must be called below a `<CanvasProvider>`. */
 export function useCanvasApi(): CanvasApi {
   const zoom = useViewportStore((state) => state.transform[2]);
   const flow = useReactFlow();

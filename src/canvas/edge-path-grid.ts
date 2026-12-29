@@ -13,16 +13,10 @@ import { crosses } from './edge-path-boxes';
 import { DX, DY, HEADING_COUNT, OUT } from './edge-path-legs';
 import { HANDLE_SIZE, SNAP_STEP } from './metrics';
 
-/**
- * How far outside a node and beside a bend the line may run on its way round them: 2 grid steps. It is
- * a line the route may turn on, not a leg the route must make.
- */
+/** 2 grid steps round a node and beside a bend: a line the route may turn on, not a leg it must make. */
 const STANDOFF = 2 * SNAP_STEP;
 
-/**
- * The grid of the lines through the handles and the bends, `STANDOFF` outside the `boxes` and halfway
- * between them, with what the searches on it need; `null` when both handles are at one vertex of it.
- */
+/** `null` when both handles are at one vertex of the grid. */
 export function routeGrid(input: RouteGridInput, attempt: RouteAttempt): RouteGrid | null {
   const { source, target, bends, boxes } = input;
   const { isSolid, hasLanes, isBodiesOnly = false } = attempt;
@@ -94,10 +88,8 @@ export function apart({ xs, ys, ny }: RouteGridLines, from: number, to: number):
 }
 
 /**
- * The lines of the grid across one axis; with `lanes`, also `STANDOFF` beside the handles and the bends
- * and twice `STANDOFF` outside the nodes. `off` is measured from the lines the route takes when nothing
- * but the nodes asks for another: a turn off them is worse than one on them, so that a bend put on a
- * straight run does not move the corners of the line.
+ * `off` is how far a line is from those the route takes when only the nodes ask: a turn off them is worse,
+ * so a bend put on a straight run does not move the corners. See docs/code/canvas-lines.md.
  */
 function gridAxis(axis: RouteAxisSource, lanes: boolean, bodiesOnly: boolean): RouteGridAxis {
   const own = ownLines(axis, bodiesOnly);
@@ -139,7 +131,7 @@ function narrowGapLines(values: number[]): number[] {
   );
 }
 
-/** The middle line of the gap between two boxes on one axis, when they do not overlap on it (it may be the border they share). */
+/** The two boxes may only share a border on the axis. */
 function between({ boxes, low, high }: RouteAxisSource): number[] {
   const [first, second] = boxes;
 
@@ -158,7 +150,7 @@ function sortedUnique(values: number[]): number[] {
   return [...new Set(values)].sort((one, other) => one - other);
 }
 
-/** `RouteGrid.open`; `walls` are the boxes no move may go through, `null` when nothing is in the way. */
+/** `walls` are the boxes no move may go through, `null` when nothing is in the way. */
 function openMoves(
   grid: RouteGridLines,
   step: RouteGrid['step'],
@@ -196,13 +188,12 @@ function openMoves(
   return open;
 }
 
-/** Whether there is no line number `i` among `count` of them. */
 function isOffLines(i: number, count: number): boolean {
   return i < 0 || i >= count;
 }
 
-// the least length left from a vertex, `passed` bends passed: to the next bend, then from bend to bend
-// and on to the target (A*: never more than the way really has to go)
+// A* estimate, `passed` bends passed: to the next bend, then from bend to bend and on to the target;
+// never more than the way really has to go
 function restLengths(grid: RouteGridLines, aims: readonly number[]): number[] {
   const rest = aims.map(() => 0);
 

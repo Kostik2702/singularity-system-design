@@ -34,7 +34,7 @@ import {
   walk,
 } from './ops-path';
 
-/** Adds a part (a field, a response, an error, a reply) at the end of the list at the path; a missing list is created. */
+/** A missing list is created. */
 export function addContractPart(
   file: ContractsFile,
   graph: SchemaGraph,
@@ -73,7 +73,7 @@ function appendPart(target: PartListTarget, part: AddedContractPart): void {
   holder[key] = [clone(part)];
 }
 
-/** Removes the part from the list at the path (FR-33): `partId` is its id, or its place for a repeat of an id. */
+/** `partId` is its id, or its place for a repeat of an id. */
 export function removeContractPart(
   file: ContractsFile,
   graph: SchemaGraph,
@@ -95,7 +95,7 @@ export function removeContractPart(
   }
 }
 
-/** Moves the part (named as for removal) to the index `to` of its list (FR-40). */
+/** The part is named as for removal. */
 export function moveContractPart(
   file: ContractsFile,
   graph: SchemaGraph,
@@ -125,7 +125,7 @@ export function moveContractPart(
   }
 }
 
-/** `own` is the list of the copy that is edited; `targets` are the lists of every copy of the group (own included). */
+/** `own` is the list of the copy that is edited; `targets` include it. */
 function partRoots(
   draft: ContractsDraft,
   graph: SchemaGraph,
@@ -159,8 +159,8 @@ function listTarget(root: FoundPart, path: ContractPath): PartListTarget {
 }
 
 /**
- * The position of a part in the list of the copy that is edited; the other copies of the group get the same one.
- * A string is always an id; anything else is the place of the part and has to be an item of the list.
+ * The other copies of the group get the same position. A string is always an id; anything else is the place
+ * of the part and has to be an item of the list.
  */
 function ownPartAt(own: PartListTarget, part: ContractPartAddress): number {
   if (typeof part !== 'string') {

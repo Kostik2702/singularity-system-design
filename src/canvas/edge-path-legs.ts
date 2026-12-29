@@ -1,28 +1,25 @@
 import type { OrthogonalPath, PathAnchor } from '@/common/types/canvas/edge-path';
 import type { Point } from '@/common/types/canvas/point';
 
-/** East, south, west, north: the number of a direction is the index into `DX` and `DY`; +2 is the opposite. */
+/** East, south, west, north: the number of a direction indexes `DX` and `DY`; +2 is the opposite. */
 export const DX = [1, 0, -1, 0] as const;
 export const DY = [0, 1, 0, -1] as const;
 export const HEADING_COUNT = DX.length;
 export const OUT: Record<PathAnchor['side'], number> = { right: 0, bottom: 1, left: 2, top: 3 };
 
-/** Whether the leg from `a` to `b` heads in direction `d`. */
 export function heads(a: Point, b: Point, d: number) {
   return Math.sign(b.x - a.x) === DX[d] && Math.sign(b.y - a.y) === DY[d];
 }
 
-/** Whether `point` lies on the horizontal or vertical leg from `from` to `to`. */
 export function isOnLeg(from: Point, to: Point, point: Point): boolean {
   return isInRange(point.x, from.x, to.x) && isInRange(point.y, from.y, to.y);
 }
 
-/** Whether `value` lies from `one` to `other`, both included, whichever of them is the lower. */
+/** Both ends included. */
 function isInRange(value: number, one: number, other: number): boolean {
   return value >= Math.min(one, other) && value <= Math.max(one, other);
 }
 
-/** Whether two legs of the line lie on one line and share a stretch. */
 export function runsOverItself(points: readonly Point[]): boolean {
   for (let i = 1; i < points.length; i++) {
     for (let j = i + 1; j < points.length; j++) {
@@ -35,7 +32,6 @@ export function runsOverItself(points: readonly Point[]): boolean {
   return false;
 }
 
-/** Whether the legs that end in points `end` and `otherEnd` lie on one line and share a stretch of it. */
 function isDrawnTwice(points: readonly Point[], end: number, otherEnd: number): boolean {
   const from = points[end - 1]!;
   const to = points[end]!;
@@ -52,7 +48,6 @@ function isDrawnTwice(points: readonly Point[], end: number, otherEnd: number): 
   return vertical && hasCommonHeight(points, end, otherEnd);
 }
 
-/** Whether the x ranges of the legs that end in points `end` and `otherEnd` have more than a point in common. */
 function hasCommonWidth(points: readonly Point[], end: number, otherEnd: number): boolean {
   const from = points[end - 1]!.x;
   const to = points[end]!.x;
@@ -65,7 +60,6 @@ function hasCommonWidth(points: readonly Point[], end: number, otherEnd: number)
   );
 }
 
-/** Whether the y ranges of the legs that end in points `end` and `otherEnd` have more than a point in common. */
 function hasCommonHeight(points: readonly Point[], end: number, otherEnd: number): boolean {
   const from = points[end - 1]!.y;
   const to = points[end]!.y;
@@ -78,7 +72,6 @@ function hasCommonHeight(points: readonly Point[], end: number, otherEnd: number
   );
 }
 
-/** Drops repeated points, then the points that sit on a straight run (same x or same y on both sides). */
 export function simplify(raw: readonly Point[]): Point[] {
   const distinct = withoutRepeats(raw);
   const out: Point[] = [];
@@ -119,7 +112,6 @@ function withoutRepeats(raw: readonly Point[]): Point[] {
   return distinct;
 }
 
-/** Whether the line goes on through `point` from `prev` to `next` the same way it came. */
 function isStraightThrough(prev: Point, point: Point, next: Point): boolean {
   const upright =
     prev.x === point.x && point.x === next.x && (point.y - prev.y) * (next.y - point.y) > 0;
@@ -129,7 +121,7 @@ function isStraightThrough(prev: Point, point: Point, next: Point): boolean {
   return upright || level;
 }
 
-/** The point halfway along the polyline by length. */
+/** Halfway by length. */
 export function middle(points: readonly Point[]): Pick<OrthogonalPath, 'labelX' | 'labelY'> {
   let rest = polylineLength(points) / 2;
 
@@ -155,7 +147,6 @@ export function middle(points: readonly Point[]): Pick<OrthogonalPath, 'labelX' 
   return { labelX: points[0]?.x ?? 0, labelY: points[0]?.y ?? 0 };
 }
 
-/** The length of the polyline through the points, its horizontal and vertical legs added up. */
 export function polylineLength(points: readonly Point[]): number {
   let total = 0;
 
@@ -166,7 +157,6 @@ export function polylineLength(points: readonly Point[]): number {
   return total;
 }
 
-/** The length of a horizontal or vertical leg. */
 export function legLength(a: Point | undefined, b: Point | undefined): number {
   return a === undefined || b === undefined ? 0 : Math.abs(b.x - a.x) + Math.abs(b.y - a.y);
 }

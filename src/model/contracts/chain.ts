@@ -6,12 +6,8 @@ import { QUEUE_ROLE } from '@/common/constants/model/queue-role';
 import { compareCodePoints, isNamed, queueMembers, sameContent } from './queue';
 
 /**
- * The messages of a chain (FR-77): those that one of the two edges publishes and the other one reads, matched
- * by channel and name. Messages without a name are not matched (they belong to no group). Messages present on one edge only, published by both or read by both, and the messages
- * of other edges of the queue are left out. A participant may publish and read through one edge, so one key
- * can give two items, one per direction. Sorted by name, then channel (code points), then by the publishing edge
- * (FR-78). `conflicts` counts the distinct keys that both edges have, in any roles, with different shared content
- * (FR-81, FR-71), so it may count messages that are not items.
+ * Messages one of the two edges publishes and the other reads, matched by channel and name. `conflicts` counts
+ * keys with different content in any roles, so it may count more than items. See docs/code/model.md.
  */
 export function chainMessages(
   schema: SchemaGraph,
@@ -22,7 +18,7 @@ export function chainMessages(
   const members = queueMembers(schema, contracts, chain.queueId).filter(
     (m) => (m.copy.edgeId === firstId || m.copy.edgeId === secondId) && isNamed(m.name),
   );
-  // The first copy of an edge, a role and a key stands for it: a repeat is FR-61, not a second item.
+  // The first copy of an edge, a role and a key stands for it: a repeat is a warning of the edge, not an item.
   const slot = new Map<string, QueueMember>();
 
   for (const m of members) {
@@ -69,7 +65,7 @@ export function chainMessages(
   return { items: found.map((f) => f.item), conflicts: countConflicts(slot.values(), firstId) };
 }
 
-/** The keys that have a copy on each of the two edges differing from one on the other edge (one per role). */
+/** One per role. */
 function countConflicts(members: Iterable<QueueMember>, firstId: string): number {
   // Nested maps: a joined string could not tell channel `a` + name `b:c` from channel `a:b` + name `c`.
   const byChannel = new Map<string, Map<string, [QueueMember[], QueueMember[]]>>();

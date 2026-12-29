@@ -20,9 +20,8 @@ function isQueueNode(graph: SchemaGraph, id: string): boolean {
 }
 
 /**
- * Two Async edges through one Queue (FR-75) or the first reason why not (FR-76). The reasons are checked in
- * a fixed order; `selfLoop` goes right after `notAsync`: a loop edge always trips an earlier reason as well
- * (it shares its node with the other edge), so at the end of the list it could never be named.
+ * The first reason why not, in a fixed order. `selfLoop` goes right after `notAsync`: a loop always trips an
+ * earlier reason too (it shares its node with the other edge), so at the end it could never be named.
  */
 function chainOf(graph: SchemaGraph, first: SchemaEdge, second: SchemaEdge): ChainCheck {
   if (first.type !== EDGE_TYPE.async || second.type !== EDGE_TYPE.async) {
@@ -61,10 +60,7 @@ function chainOf(graph: SchemaGraph, first: SchemaEdge, second: SchemaEdge): Cha
   return { queueId };
 }
 
-/**
- * Whether the selection opens the contracts view (FR-03, FR-04, FR-75, FR-76). The contracts document is not
- * needed: the number comes from the index (FR-01, FR-124). An edge id the schema does not hold is no selection.
- */
+/** The contracts document is not needed: the number comes from the index. An unknown edge id is no selection. */
 export function contractEntry(schema: SchemaGraph, selection: SelectedElements): ContractEntry {
   const edgeIds = [...new Set(selection.edges)];
 
@@ -120,7 +116,7 @@ export function contractEntry(schema: SchemaGraph, selection: SelectedElements):
   };
 }
 
-/** The edges the schema view selects on the way back (FR-06, FR-82): the edge, or both edges of a chain. */
+/** What the schema view selects on the way back. */
 export function selectionEdges(selection: ContractSelection): readonly string[] {
   return selection.kind === CONTRACT_ENTRY_KIND.edge ? [selection.edgeId] : [...selection.edges];
 }

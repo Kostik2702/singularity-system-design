@@ -17,18 +17,14 @@ import { nodeHeight } from './node-look';
 
 const ORIGIN: Point = { x: 0, y: 0 };
 
-/** Where the editor says the node is; a node without a layout entry sits at the origin. */
+/** A node without a layout entry sits at the origin. */
 export function layoutPosition(schema: SchemaFile, id: string): Point {
   return nodePosition(schema, id) ?? ORIGIN;
 }
 
 /**
- * The box of the nodes, widened evenly around its centre up to the farthest point of an edge with
- * bends on each axis: the canvas fits the view to the nodes only and centres them, so a line outside
- * the nodes stays in view only if the area grows symmetrically. The points are the bends and the
- * corners of the line the sheet draws through them (`orthogonalPath`), which goes round a node and
- * may leave the bends behind. A loop has no bends on the sheet, and a layout entry without an edge is
- * not drawn. A sheet without nodes has no bounds: 0 x 0.
+ * The canvas fits the view to the nodes and centres them, so the box grows evenly round its centre to reach
+ * the lines with bends. See docs/code/canvas-lines.md.
  */
 export function sheetBounds(schema: SchemaFile): SheetBounds {
   if (schema.nodes.length === 0) {
@@ -84,11 +80,7 @@ export function sheetBounds(schema: SchemaFile): SheetBounds {
   return { width: Math.max(maxX - minX, 2 * reachX), height: Math.max(maxY - minY, 2 * reachY) };
 }
 
-/**
- * The top-left corner a node of this type gets when it is centred on `center` (a note is taller than
- * the other nodes), snapped to the grid. The corner is snapped, not the centre, so that the errors
- * of the two do not add up.
- */
+/** The corner is snapped, not the centre, so that the errors of the two do not add up. */
 export function nodeCornerAt(center: Point, typeKey: string): Point {
   return {
     x: snapToGrid(center.x - NODE_WIDTH / 2),
@@ -96,16 +88,12 @@ export function nodeCornerAt(center: Point, typeKey: string): Point {
   };
 }
 
-/** Positions of nodes that are being dragged right now: none. The one empty map every converter and the sheet start from. */
+/** The one empty map every converter and the sheet start from. */
 export const NO_DRAG: ReadonlyMap<string, Point> = new Map();
 
 const HALF = HANDLE_SIZE / 2;
 
-/**
- * Where the four connection points of a node sit, in the node's own coordinates: centred on the
- * middle of each side. The node has a fixed size, so React Flow is told instead of measuring, and
- * an edge is drawn from the first frame (and in jsdom, which cannot measure).
- */
+/** React Flow is told instead of measuring: an edge is drawn from the first frame, and in jsdom. */
 export const NODE_HANDLES: NodeHandle[] = [
   { id: Position.Top, position: Position.Top, x: NODE_WIDTH / 2 - HALF, y: -HALF },
   { id: Position.Right, position: Position.Right, x: NODE_WIDTH - HALF, y: NODE_HEIGHT / 2 - HALF },
@@ -118,11 +106,7 @@ export const NODE_HANDLES: NodeHandle[] = [
   { id: Position.Left, position: Position.Left, x: -HALF, y: NODE_HEIGHT / 2 - HALF },
 ].map((handle) => ({ ...handle, type: 'source', width: HANDLE_SIZE, height: HANDLE_SIZE }));
 
-/**
- * Where the line of an edge meets the node whose top-left corner is `corner`: the middle of the outer
- * edge of its handle on `side`, as React Flow reads `NODE_HANDLES`. React Flow gives these points to the
- * edge it draws; this is the same point for code that has no React Flow (`sheetBounds`).
- */
+/** The point React Flow gives the edge it draws, for code that has no React Flow (`sheetBounds`). */
 export function handleAnchor(corner: Point, side: Position): PathAnchor {
   switch (side) {
     case Position.Right:
@@ -136,11 +120,7 @@ export function handleAnchor(corner: Point, side: Position): PathAnchor {
   }
 }
 
-/**
- * Which sides of the two nodes the line runs between. The file has no ports, so the side is not
- * stored: it is the pair of facing sides along the axis on which the nodes are further apart
- * (compared by the gap between them, not by the distance between their corners).
- */
+/** The file has no ports: the sides face each other along the axis with the wider gap between the nodes. */
 export function nearestSides(from: Point, to: Point): FacingSides {
   const dx = to.x - from.x;
   const dy = to.y - from.y;
@@ -156,11 +136,7 @@ export function nearestSides(from: Point, to: Point): FacingSides {
     : { source: Position.Top, target: Position.Bottom };
 }
 
-/**
- * The loop of a node on itself: it leaves the node at `start` (the middle of the right side), runs
- * `SELF_LOOP_REACH` out to the right, up and `SELF_LOOP_REACH` above the node, back to the left over
- * `end` (the middle of the top side) and comes down into it. The corners are rounded.
- */
+/** Out of the right side of the node (`start`), up over it and down into the top (`end`). */
 export function selfLoopGeometry(start: Point, end: Point): SelfLoopGeometry {
   const r = SELF_LOOP_RADIUS;
   const right = start.x + SELF_LOOP_REACH;

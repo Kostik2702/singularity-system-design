@@ -15,8 +15,8 @@ function settledCount(store: EditorStore): number {
 }
 
 /**
- * `countBeyondLimit` of the store's schema as of the last finished edit: while a bend is dragged the number
- * stands, or a bar that shows it would come or go and move the sheet from under the pointer (SSD-910).
+ * As of the last finished edit: a bar that showed the number would otherwise come or go while a bend is
+ * dragged and move the sheet from under the pointer.
  */
 export function useBeyondLimit(store: EditorStore): number {
   const subscribe = useCallback(

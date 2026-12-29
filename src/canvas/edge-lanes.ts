@@ -7,7 +7,7 @@ import type {
 
 export { LANE_LABEL_PITCH, lanePath, laneShift, offsetPolyline } from './edge-lanes-path';
 
-/** An edge the user has put bends in keeps its own line; a loop has no other node to run beside. */
+/** An edge with bends keeps its own line; a loop has no other node to run beside. */
 function isAutomatic(edge: EdgeLaneInput): boolean {
   return (
     edge.source !== edge.target &&
@@ -27,25 +27,21 @@ let seenEdges: readonly EdgeLaneInput[] | null = null;
 let seenLanes: ReadonlyMap<string, EdgeLane> = new Map();
 let seenMembers: ReadonlyMap<string, readonly string[]> = new Map();
 
-/** Lets go of what the lanes kept: the sheet that built it is gone, and the next one builds its own. */
+/** The kept sheet is gone, and the next one builds its own lanes. */
 export function releaseLaneCache(): void {
   seenEdges = null;
   seenLanes = new Map();
   seenMembers = new Map();
 }
 
-/** How many edges the kept lanes and groups hold; 0 once the cache is released. */
+/** 0 once the cache is released. */
 export function laneCacheSize(): number {
   return (seenEdges?.length ?? 0) + seenLanes.size + seenMembers.size;
 }
 
 /**
- * The lane of every edge that has company: the automatic edges between one pair of nodes (the pair is
- * not ordered), two or more of them. A single automatic edge has no lane and is drawn as it always was.
- * The lanes follow the ids, so they do not depend on the order of the list. The answer is kept: the same
- * list, or one that holds the same ids, ends and bends, gives the same map without a second look, and a
- * lane that did not change stays the same object, so that an edge outside a changed pair is not drawn
- * again.
+ * The answer is kept and an unchanged lane stays the same object, so that edges outside a changed pair are
+ * not drawn again. The lanes follow the ids, not the order of the list.
  */
 export function laneAssignments(edges: readonly EdgeLaneInput[]): ReadonlyMap<string, EdgeLane> {
   if (edges === seenEdges) {
@@ -79,7 +75,7 @@ export function laneAssignments(edges: readonly EdgeLaneInput[]): ReadonlyMap<st
   return lanes;
 }
 
-/** Whether two edges are the same for the lanes: the edges of the sheet are never changed in place. */
+/** The edges of the sheet are never changed in place. */
 function isSameForLanes(one: EdgeLaneInput, other: EdgeLaneInput): boolean {
   if (one === other) {
     return true;
@@ -91,7 +87,6 @@ function isSameForLanes(one: EdgeLaneInput, other: EdgeLaneInput): boolean {
   return isSameEdge && isAutomatic(one) === isAutomatic(other);
 }
 
-/** The automatic edges by their pair of nodes. */
 function groupByPair(edges: readonly EdgeLaneInput[]): Map<string, EdgeLaneInput[]> {
   const pairs = new Map<string, EdgeLaneInput[]>();
 
@@ -115,7 +110,6 @@ function groupByPair(edges: readonly EdgeLaneInput[]): Map<string, EdgeLaneInput
   return pairs;
 }
 
-/** Puts the edges of one pair into `lanes` and `members`, in the order of their ids. */
 function assignGroup(
   group: EdgeLaneInput[],
   lanes: Map<string, EdgeLane>,
@@ -137,7 +131,7 @@ function assignGroup(
   });
 }
 
-/** The lane the edge already has when it says the same as `lane`, so that the edge is not drawn again. */
+/** The same object keeps the edge from being drawn again. */
 function keptOrNew(id: string, lane: EdgeLane): EdgeLane {
   const kept = seenLanes.get(id);
   const isUnchanged =
@@ -146,11 +140,7 @@ function keptOrNew(id: string, lane: EdgeLane): EdgeLane {
   return isUnchanged ? kept : lane;
 }
 
-/**
- * The ids of the edges of the group the edge is in, in the order of their lanes (the edge's own `index`
- * is its place in the list), for an edge that has a lane. Call it after `laneAssignments` for the same
- * list of edges; the list of a group is the same object while the group does not change.
- */
+/** Call it after `laneAssignments` for the same edges; an unchanged group keeps the same list. */
 export function laneMembers(id: string): readonly string[] | undefined {
   return seenMembers.get(id);
 }
@@ -159,10 +149,8 @@ export function laneMembers(id: string): readonly string[] | undefined {
 const watches = new WeakMap<object, SubscribeToChanges>();
 
 /**
- * A `subscribe` for `useSyncExternalStore` that tells a reader only when the lanes of the sheet change.
- * An edge that subscribed to the store of the edges itself would be asked at every change of any edge,
- * and a drag changes them at every move, 700 times over; here one watch of the store asks once, and the
- * readers hear of it when the lanes (`laneAssignments`) are not the ones they had.
+ * A drag changes the edges at every move. An edge subscribed to their store would be asked each time, 700
+ * times over; here one watch asks once and tells the readers only when the lanes change.
  */
 export function laneWatch(source: EdgesSource): SubscribeToChanges {
   let kept = watches.get(source);

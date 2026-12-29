@@ -8,21 +8,13 @@ import type {
 import { useTranslation } from '@/i18n';
 import { HANDLE_SIZE, SNAP_STEP, SPACING_STEP, snapToGrid } from './metrics';
 
-/**
- * How near a ghost may come to the box of the name: the radius of its area of click (`HANDLE_SIZE`, the
- * transparent circle that counts as the ghost for the pointer) and a step of air, so that the area does
- * not take a click meant for the name.
- */
+/** The radius of the click area of a ghost and a step of air, so that it takes no click meant for the name. */
 const CLEARANCE = HANDLE_SIZE + SPACING_STEP;
-/** How near a ghost may come to either end of its leg. */
 const END_MARGIN = HANDLE_SIZE / 2;
 
 /**
- * Where the ghosts of bends stand on the line `points` (the corners of the polyline, the ends included):
- * one per leg, in the middle of it snapped to the grid along the leg, so a click puts the bend exactly
- * there. When the name lies over the middle, the ghost moves along the leg to the nearest free place of
- * the grid, to either side of the name; a leg with no such place (it is shorter than the name, or too
- * short to hold a ghost) has none.
+ * One per leg, snapped along it, so a click puts the bend exactly there. It moves aside of a name lying over
+ * the middle; a leg with no free place has none.
  */
 export function ghostPositions(points: readonly Point[], label: EdgeLabelBox | null): Point[] {
   const ghosts: Point[] = [];
@@ -42,7 +34,7 @@ export function ghostPositions(points: readonly Point[], label: EdgeLabelBox | n
   return ghosts;
 }
 
-/** The leg from `start` to `end`; null for one that is neither level nor upright. */
+/** Null for a leg that is neither level nor upright. */
 function legOf(start: Point, end: Point): GhostLeg | null {
   if (start.y === end.y) {
     return { isHorizontal: true, cross: start.y, from: start.x, to: end.x };
@@ -59,7 +51,7 @@ function pointOnLeg({ isHorizontal, cross }: GhostLeg, place: number): Point {
   return isHorizontal ? { x: place, y: cross } : { x: cross, y: place };
 }
 
-/** The coordinate along the leg where its ghost stands; undefined when the leg has no free place. */
+/** Undefined when the leg has no free place. */
 function placeOnLeg(leg: GhostLeg, label: EdgeLabelBox | null): number | undefined {
   const lowest = Math.min(leg.from, leg.to) + END_MARGIN;
   const highest = Math.max(leg.from, leg.to) - END_MARGIN;
@@ -77,7 +69,6 @@ function placeOnLeg(leg: GhostLeg, label: EdgeLabelBox | null): number | undefin
   return free[0];
 }
 
-/** The places to try: the middle of the leg and, where the name lies over the leg, one on each side of it. */
 function candidatesOf(leg: GhostLeg, halfway: number, label: EdgeLabelBox | null): number[] {
   const candidates = [snapToGrid(halfway)];
 
@@ -101,7 +92,6 @@ function candidatesOf(leg: GhostLeg, halfway: number, label: EdgeLabelBox | null
   return candidates;
 }
 
-/** Whether a ghost at `place` along the leg touches the box of the name (with the clearance). */
 function isUnderName(label: EdgeLabelBox, leg: GhostLeg, place: number): boolean {
   const x = leg.isHorizontal ? place : leg.cross;
   const y = leg.isHorizontal ? leg.cross : place;
@@ -112,10 +102,7 @@ function isUnderName(label: EdgeLabelBox, leg: GhostLeg, place: number): boolean
   );
 }
 
-/**
- * How long a click waits for the second click of a double click, which is a double click on the line
- * under the ghost and not two clicks on the ghost: one bend, at the point of the click.
- */
+/** A double click meant for the line under the ghost must make one bend, not two. */
 export const GHOST_CLICK_DELAY = 250;
 
 // a ghost that would lie in the area of a handle is left out: the handle is what the pointer must find there
@@ -147,9 +134,7 @@ function ghostKeys(ghosts: readonly Point[]): string[] {
 }
 
 /**
- * The hollow circles on the legs of the selected edge that say it bends: a click on one adds a bend
- * there. They are drawn in the edge's own SVG like the handles, are not reached by Tab, and are no
- * handles (their own test id), so the count of handles stays the count of bends.
+ * Not reached by Tab, and with their own test id, so that the count of handles stays the count of bends.
  */
 export function WaypointGhosts({
   edgeId,

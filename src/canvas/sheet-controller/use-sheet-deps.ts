@@ -8,7 +8,7 @@ import { ID_PREFIX, newId } from '@/model';
 import type { ModelError } from '@/model/ops';
 import { useLatest } from './use-latest';
 
-/** What the handlers of the sheet's gestures are given; each keeps its identity while the schema changes. */
+/** Each keeps its identity while the schema changes. */
 export function useSheetDeps(
   { schema, selection, dispatch, select }: SheetStore,
   onCommandRejected: (error: ModelError) => void,

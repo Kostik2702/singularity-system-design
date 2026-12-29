@@ -28,7 +28,7 @@ import {
 } from './render-common';
 import { codeSpan, inline, sentence } from './text';
 
-/** The subsection of one edge; nothing for an edge without contracts. */
+/** Nothing for an edge without contracts. */
 export function edgeSection(source: EdgeSectionSource, edge: SchemaEdge): MarkdownBlocks {
   const { labels, doc, names, members } = source;
   const raws = contractsOf(doc, edge.id);
@@ -43,7 +43,7 @@ export function edgeSection(source: EdgeSectionSource, edge: SchemaEdge): Markdo
   };
   const records: EdgeRecords = { edge, ctx, blocks: [edgeHeading(names, edge)], list: [] };
 
-  // Each record is read on its own: readEdgeContracts hides the content of a repeated id.
+  // Each record is read on its own: `readEdgeContracts` hides the content of a repeated id.
   raws.forEach((raw) => addRecord(records, raw, members.get(raw)));
   flushMessages(records);
 
@@ -59,7 +59,7 @@ function edgeHeading(names: ReadonlyMap<string, string>, edge: SchemaEdge): stri
   return [`### ${name ? `${head}: ${sentence(name)}` : `${head}.`}`];
 }
 
-/** A record of the edge: a whole contract, or the line of a queue message and the sides it speaks of. */
+/** A whole contract, or the line of a queue message and the sides it speaks of. */
 function addRecord(
   records: EdgeRecords,
   raw: unknown,
@@ -89,7 +89,6 @@ function addRecord(
   }
 }
 
-/** Ends the list of message lines that is being collected. */
 function flushMessages(records: EdgeRecords): void {
   if (records.list.length > 0) {
     records.blocks.push(records.list);
@@ -98,7 +97,6 @@ function flushMessages(records: EdgeRecords): void {
   records.list = [];
 }
 
-/** A contract of an edge: heading with marks, signature, sides, text parts and the parts of its form. */
 function contract(read: ContractRead, edge: SchemaEdge, ctx: MarkdownPartsContext): MarkdownBlocks {
   const { labels } = ctx;
   const d = describeContract(read, edge.type);
@@ -133,7 +131,6 @@ function signatureBlocks(labels: ContractsMarkdownLabels, d: ContractDescription
     : [];
 }
 
-/** The two sides of a contract with their roles. */
 function partyBlocks(
   ctx: MarkdownPartsContext,
   c: Contract,
@@ -172,7 +169,7 @@ function endRole(labels: ContractsMarkdownLabels, c: Contract, end: EdgeEndKey):
   return c.form === EDGE_TYPE.data ? labels.storage : labels.provider;
 }
 
-/** The line of a queue message on its edge: the role and a link to the description in the queue subsection. */
+/** The role and a link to the description in the queue subsection. */
 function messageLine(
   { edge, ctx }: EdgeRecords,
   read: ContractRead,
@@ -186,7 +183,6 @@ function messageLine(
   return `- ${role} [${shown}](#${member.anchor})${marks(labels, d, read.known ? read.contract.form : '')}`;
 }
 
-/** The name and the channel of a message; without a name it is the unnamed one. */
 function shownMessage(labels: ContractsMarkdownLabels, read: ContractRead): string {
   const unnamed = inline(labels.unnamedMessage);
 

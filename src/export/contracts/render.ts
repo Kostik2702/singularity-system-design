@@ -17,7 +17,7 @@ export function createContractsMarkdown(
   };
 }
 
-/** The edges in the order of the schema, then the queues; nothing when there is no contract to show. */
+/** Edges in the order of the schema, then queues; nothing when there is no contract to show. */
 function renderSection(
   labels: ContractsMarkdownLabels,
   { schema, doc, names }: SectionSchema,

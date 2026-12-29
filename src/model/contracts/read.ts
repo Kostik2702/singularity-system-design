@@ -8,15 +8,12 @@ import { CONTRACT_FORMS, isFormKey } from './forms/registry';
 import { contractsOf } from './file';
 
 /**
- * Записи документа на месте не меняются (правка стора даёт новые объекты), поэтому результат чтения живёт, пока жива сама запись: правка
- * одной записи большой связи перечитывает её одну, остальные берутся из кэша (NFR-06).
+ * Records of the document are never changed in place, so a result lives as long as its record: an edit of
+ * one record of a big edge reads that one again only.
  */
 const readCache = new WeakMap<object, ContractRead>();
 
-/**
- * Full check of one contract by its form. A contract of an unknown form and a damaged one come back as
- * the very object that was passed in, so the writer can put it back with the same values (FR-95).
- */
+/** An unknown or damaged contract comes back as the very object passed in, so it is written back unchanged. */
 export function readContract(raw: unknown): ContractRead {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
     return { known: false, raw, reason: CONTRACT_READ_ERROR.invalid };
@@ -65,7 +62,7 @@ function readUncached(raw: object): ContractRead {
     : { known: false, raw, reason: CONTRACT_READ_ERROR.invalid };
 }
 
-/** Все контракты связи; повтор id внутри связи — второй и далее `duplicate_id`. */
+/** A second and further repeat of an id inside the edge is `duplicate_id`. */
 export function readEdgeContracts(doc: ContractsFile, edgeId: string): readonly ContractRead[] {
   const seen = new Set<string>();
 

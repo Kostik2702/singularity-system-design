@@ -11,7 +11,6 @@ import { samePoints } from '@/model';
 import { holdBendDrag } from '@/canvas/bend-drag';
 import { endDrag } from './drag-handlers';
 
-/** The drag of a bend of one edge: its state, what ends it from outside, and what its handlers read. */
 export function useBendDrag({ edgeId, waypoints, send, onMoving }: WaypointHandlesProps) {
   const { screenToFlowPosition } = useReactFlow();
   const drag = useRef<WaypointDrag | null>(null);
@@ -60,7 +59,7 @@ export function useBendDrag({ edgeId, waypoints, send, onMoving }: WaypointHandl
   return context;
 }
 
-/** Ends the drag when the bends changed and the change is not one the drag has sent. */
+/** A change the drag has not sent itself ends it. */
 function endOnForeignChange(context: BendDragContext): void {
   const before = context.shown.current;
 

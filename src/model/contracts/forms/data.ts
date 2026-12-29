@@ -30,7 +30,6 @@ export const DataContractSchema = z.looseObject({
   consistency: OptionalText,
 });
 
-/** `write orders`: the kind of operation and the object. */
 function signature(c: DataContract): string {
   return nonBlank([c.operation.trim(), c.object.trim()]).join(' ');
 }

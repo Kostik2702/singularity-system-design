@@ -10,7 +10,7 @@ import { grpcForm } from './grpc';
 import { httpForm } from './http';
 import { webSocketForm } from './websocket';
 
-/** One entry per form; a new form that is missing here is a type error. */
+/** A new form that is missing here is a type error. */
 export const CONTRACT_FORMS: ContractFormTable = {
   http: httpForm,
   websocket: webSocketForm,
@@ -20,7 +20,7 @@ export const CONTRACT_FORMS: ContractFormTable = {
   generic: genericForm,
 };
 
-/** The definition of the form a contract of that form belongs to (a union cannot index the table itself). */
+/** A union cannot index the table itself. */
 export function formDefOf(c: Contract): ContractFormDef<Contract> {
   return CONTRACT_FORMS[c.form] as ContractFormDef<Contract>;
 }

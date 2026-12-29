@@ -1,4 +1,3 @@
-// What the sections of the edges and of the queues share: names, marks and the parts of any contract.
 import type { ContractsMarkdownLabels } from '@/common/types/export/contracts-labels';
 import type { MarkdownBlocks, MarkdownPartsContext } from '@/common/types/export/contracts-parts';
 import type { ContractCommonParts } from '@/common/types/export/contracts-render';
@@ -18,7 +17,7 @@ function stringOf(value: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
 
-/** A part of a wrong type is left out alone (SSD-806). */
+/** A part of a wrong type is left out alone. */
 export function rawCommonParts(raw: unknown): ContractCommonParts {
   if (!isRawRecord(raw)) {
     return {};
@@ -69,7 +68,7 @@ export function marks(
   return `${mismatch}${d.flags.incomplete ? mark(labels.incomplete) : ''}`;
 }
 
-/** The marks of a queue message: it has no mark of a form that does not match. */
+/** A queue message has no mark of a form that does not match. */
 export function queueMarks(labels: ContractsMarkdownLabels, d: ContractDescription): string {
   if (d.flags.unknownForm) {
     return mark(labels.unknownForm);

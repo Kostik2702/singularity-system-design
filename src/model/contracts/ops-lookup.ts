@@ -17,8 +17,6 @@ import { ModelError } from '@/model/ops/errors';
 import { isPlaceIn } from './ops-path';
 import { isOwnKey, queueGroupOf } from './queue';
 
-// What the operations of ops.ts find in the draft before they write, and the checks that they share.
-
 export function plain<Value>(value: Value): Value {
   return isDraft(value) ? (current(value as Draft<Value>) as Value) : value;
 }
@@ -82,7 +80,7 @@ export function assertIndex(to: unknown, length: number): asserts to is number {
   }
 }
 
-/** The record of a copy of a group: a repeat of an id is found by its place, any other record by the id. */
+/** A repeat of an id is found by its place, any other record by the id. */
 export function findCopy(doc: ContractsDraft, copy: QueueCopy): FoundPart {
   if (copy.index === undefined) {
     return findContract(doc, copy.edgeId, copy.contractId);
@@ -104,7 +102,7 @@ function requireList(doc: ContractsDraft, edgeId: string): unknown[] {
   return list;
 }
 
-/** Roots to write to: the contract itself, or every copy of its group when the key is shared content (Р-03). */
+/** The contract itself, or every copy of its group when the key is shared content. */
 export function affectedRoots(
   doc: ContractsDraft,
   graph: SchemaGraph,

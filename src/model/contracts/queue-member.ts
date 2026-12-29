@@ -12,12 +12,7 @@ import { QUEUE_ROLE } from '@/common/constants/model/queue-role';
 import { EDGE_TYPE } from '@/common/constants/model/edge-type';
 import { contractsOf } from './file';
 
-// What one message of a queue is: the queue end of its edge, its role, its shared content; queue.ts groups them.
-
-/**
- * Which end of the edge is the queue: exactly one end must be a node of type Queue (FR-62, FR-68).
- * The edge type does not matter: a message stays a member after the edge becomes HTTP (А-03).
- */
+/** Exactly one end must be a Queue node. The edge type does not matter: a message stays a member. */
 export function queueEndOf(schema: SchemaGraph, edge: SchemaEdge): EdgeEndKey | null {
   return endOf(
     (id) => schema.nodes.some((node) => node.id === id && node.type === NODE_TYPE.queue),
@@ -36,12 +31,11 @@ function endOf(isQueue: (id: string) => boolean, edge: SchemaEdge): EdgeEndKey |
   return isFromQueue ? EDGE_END.from : EDGE_END.to;
 }
 
-/** The node at the queue end of the edge. */
 export function queueNodeOf(edge: SchemaEdge, queueEnd: EdgeEndKey): string {
   return queueEnd === EDGE_END.from ? edge.from.node : edge.to.node;
 }
 
-/** The message goes to the queue end: it publishes; away from it: it reads (FR-68). */
+/** A message towards the queue end publishes, away from it reads. */
 export function queueRole(direction: MessageDirection, queueEnd: EdgeEndKey): QueueRole {
   const isTowardQueue = (direction === MESSAGE_DIRECTION.forward) === (queueEnd === EDGE_END.to);
 
@@ -54,7 +48,7 @@ export function directionFor(role: QueueRole, queueEnd: EdgeEndKey): MessageDire
   return isForward ? MESSAGE_DIRECTION.forward : MESSAGE_DIRECTION.backward;
 }
 
-/** Ключи сообщения, не входящие в общее содержимое (FR-70). */
+/** Keys that are not part of the shared content. */
 export const QUEUE_OWN_KEYS = [
   'id',
   'form',
@@ -72,10 +66,8 @@ export function isOwnKey(key: string): boolean {
 }
 
 /**
- * A text that does not depend on the order of the keys of objects; the order of arrays counts. The key `id` of
- * an item of an array (the id of a part) is left out: it names a part inside one copy and says nothing about the
- * data (SSD-526, owner decision). Everything else is compared as data: `required: false` is not a missing key,
- * an empty list is not a missing block, a text is exact.
+ * Key order does not count, array order does. The `id` of an array item (a part) is left out: it names it
+ * inside one copy only. All else is data: `required: false` is not a missing key.
  */
 export function canonical(value: unknown, isInArray = false): string {
   if (Array.isArray(value)) {
@@ -93,10 +85,7 @@ export function canonical(value: unknown, isInArray = false): string {
   return JSON.stringify(value) ?? 'undefined';
 }
 
-/**
- * The shared content of a message: every key but the own ones (FR-70). The copies of one group have equal content
- * apart from the ids of the parts, so the i-th part of one copy is the i-th part of every other.
- */
+/** The copies of a group differ only in part ids, so the i-th part of one is the i-th part of every other. */
 export function sharedContent(raw: RawRecord): RawRecord {
   return Object.fromEntries(Object.entries(raw).filter(([key]) => !OWN.has(key)));
 }
@@ -109,15 +98,12 @@ export function textOf(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
-/**
- * A message of a queue is shared by its name. Without one (empty, blank or absent) it is a message of the queue
- * (it shows in the slice of its edge, FR-69) but belongs to no group: it is edited on its own.
- */
+/** A message without a name belongs to the queue but to no group: it is edited on its own. */
 export function isNamed(name: string): boolean {
   return name.trim() !== '';
 }
 
-/** A raw contract that could be a message of a queue: `async` form, an id, a known direction. */
+/** A queue message needs the `async` form, an id and a known direction. */
 export function memberOf(
   edge: SchemaEdge,
   queueEnd: EdgeEndKey | null,
@@ -155,7 +141,7 @@ export function memberOf(
   };
 }
 
-/** The messages on the edges of one queue, in the order of the edges of the schema, then of the contracts. */
+/** In the order of the edges of the schema, then of the contracts. */
 export function queueMembers(
   schema: SchemaGraph,
   contracts: ContractsFile,
@@ -172,7 +158,7 @@ export function queueMembers(
   });
 }
 
-/** The end of the edge where the queue `queueId` is; null when the edge carries none of its messages. */
+/** Null when the edge carries none of the queue's messages. */
 function endAtQueue(
   edge: SchemaEdge,
   queueId: string,

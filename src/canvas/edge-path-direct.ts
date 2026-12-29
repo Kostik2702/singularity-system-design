@@ -4,16 +4,8 @@ import { SIDE } from '@/common/constants/canvas/side';
 import { simplify } from './edge-path-legs';
 
 /**
- * The plain line: two neighbouring points that share neither x nor y get a right angle between them,
- * and which way it turns is the rule:
- * - the first stretch (handle -> first bend) leaves the handle along its side: horizontal from a left
- *   or right handle, vertical from a top or bottom one;
- * - the last stretch (last bend -> handle) arrives along the side of the target handle: its last leg is
- *   horizontal into a left or right handle, vertical into a top or bottom one;
- * - a stretch between two bends turns first: its first leg is perpendicular to the leg before it;
- * - a stretch whose points already share an axis is a single straight leg.
- * Points that repeat, and points on a straight run between their neighbours, are dropped; a point where
- * the line turns back on itself stays. Without waypoints it is the two-leg or one-leg connection.
+ * Two neighbouring points that share neither x nor y get a right angle between them; which way it turns
+ * keeps the line straight out of the source and into the target. See docs/code/canvas-lines.md.
  */
 export function directRoute(
   source: PathAnchor,
@@ -65,7 +57,7 @@ function isHorizontalSide(side: PathAnchor['side']): boolean {
   return side === SIDE.left || side === SIDE.right;
 }
 
-/** Whether the straight leg from `a` to `b` is horizontal; a leg of no length leaves it `wasHorizontal`. */
+/** A leg of no length leaves it `wasHorizontal`. */
 function isLegHorizontal(from: Point, to: Point, wasHorizontal: boolean): boolean {
   if (from.y === to.y && from.x !== to.x) {
     return true;

@@ -18,14 +18,8 @@ export const FLOW_NODE_TYPE = 'schema';
 const NONE_RENEWED: ReadonlyMap<string, number> = new Map();
 
 /**
- * A converter of editor state to React Flow nodes that remembers what it returned: a node whose
- * inputs (name, type, position, selection) are the same as last time comes back as the very same
- * object, so React Flow, which compares nodes by reference, redraws only the nodes that changed.
- * The inputs are compared by value, not by the reference of the schema node: an undo hands out
- * copies of untouched nodes. Only the latest call is remembered, so removed nodes are not kept.
- * `dragged` holds positions of nodes that are being dragged right now; they live only in the canvas
- * until the drag ends. A node whose count in `renewed` went up comes back as a new object with nothing
- * else changed. When no node changed, the previous array itself is returned.
+ * A node with the same inputs comes back as the same object, and an unchanged list as the same array: React
+ * Flow compares by reference. An undo hands out copies. See docs/code/canvas-lines.md.
  */
 export function createFlowNodes(spoken: SpokenNames = currentLanguage): FlowNodesConverter {
   let entries = new Map<string, FlowNodeCacheEntry>();
@@ -95,7 +89,7 @@ function buildFlowNode(node: SchemaNode, view: FlowNodeView, spoken: SpokenNames
   };
 }
 
-/** Editor state -> React Flow nodes, all of them made anew; the canvas uses `createFlowNodes`. Exported for tests. */
+/** All nodes made anew, for tests; the canvas uses `createFlowNodes`. */
 export function toFlowNodes(
   schema: SchemaFile,
   selectedIds: ReadonlySet<string>,

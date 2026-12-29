@@ -1,7 +1,7 @@
 import { Background, BackgroundVariant, useViewportStore } from '@xyflow/react';
 import { DOT_GAP, DOT_RADIUS, DOTS_MIN_ZOOM } from '@/canvas/metrics';
 
-/** The dots are left out where they would crowd: below `DOTS_MIN_ZOOM` they are a haze under the nodes. */
+/** Below `DOTS_MIN_ZOOM` the dots would crowd into a haze under the nodes. */
 export function SheetBackground() {
   const isDotted = useViewportStore((state) => state.transform[2] >= DOTS_MIN_ZOOM);
 

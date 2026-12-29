@@ -19,15 +19,12 @@ export function isBlank(s: string | undefined): boolean {
   return s === undefined || s.trim() === '';
 }
 
-/** Texts that are not blank, as written (a free-text example keeps its whitespace, FR-29). */
+/** The texts stay as written: a free-text example keeps its whitespace. */
 export function nonBlank(values: readonly (string | undefined)[]): string[] {
   return values.filter((v): v is string => v !== undefined && v.trim() !== '');
 }
 
-/**
- * A row of an error list is shown by the detail and the export when the key of its form (`status` in gRPC, `code`
- * elsewhere) or the description is filled; the other key is not read (FR-95).
- */
+/** The key of the form is `status` in gRPC and `code` elsewhere; the other one is not read. */
 export function isFilledError(e: ContractErrorRow, key: 'code' | 'status'): boolean {
   return !isBlank(e[key]) || !isBlank(e.description);
 }
@@ -47,22 +44,17 @@ export function repeatedValues<Value>(values: readonly Value[]): ReadonlySet<Val
   return repeated;
 }
 
-/** Keys of the required parts that are blank. */
 export function missingOf(
   parts: readonly [MissingContractPart, string | undefined][],
 ): MissingContractPart[] {
   return parts.filter(([, value]) => isBlank(value)).map(([key]) => key);
 }
 
-/** Non-blank names of a field block, as written. */
 export function fieldNames(block: readonly ContractField[] | undefined): string[] {
   return nonBlank((block ?? []).map((f) => f.name.trim()));
 }
 
-/**
- * Order of codes: numbers (by value) first, then the rest by code units. The sort is stable,
- * so equal codes stay in the order they were added.
- */
+/** The sort is stable, so equal codes stay in the order they were added. */
 export function compareCodes(a: string, b: string): number {
   const na = /^\d+/.exec(a);
   const nb = /^\d+/.exec(b);
@@ -86,12 +78,11 @@ export function compareCodes(a: string, b: string): number {
   return a > b ? 1 : 0;
 }
 
-/** The first non-blank name of a field block: the one success tag of a row (the full list is for the detail). */
+/** A row has one success tag; the full list is for the detail. */
 export function firstFieldName(block: readonly ContractField[] | undefined): string[] {
   return fieldNames(block).slice(0, 1);
 }
 
-/** Codes of an error list, blank ones left out, ascending. */
 export function errorCodes(items: readonly ContractErrorEntry[] | undefined): string[] {
   return nonBlank((items ?? []).map((e) => e.code?.trim())).sort(compareCodes);
 }
@@ -100,10 +91,7 @@ export function tag(text: string, tone: ContractFlowTone): ContractFlowTag {
   return { text, tone };
 }
 
-/**
- * One arrow per direction, the direction of the request first; the stream mark is kept if any part has it.
- * An arrow with neither tags nor a stream mark is dropped; a stream arrow stays without tags (FR-52).
- */
+/** The direction of the request comes first. A stream arrow stays even without tags. */
 export function mergeArrows(
   parts: readonly ContractFlowArrow[],
   requestDir: MessageDirection = MESSAGE_DIRECTION.forward,
@@ -127,10 +115,7 @@ export function mergeArrows(
   return out;
 }
 
-/**
- * FR-39: two fields of one block with the same name (trimmed, case-sensitive) get "name repeats" on both
- * rows; a field with an empty name gets "field without a name".
- */
+/** Names are compared trimmed and case-sensitive. */
 export function fieldWarnings(
   block: readonly ContractField[] | undefined,
   base: ContractWarning['path'],
@@ -156,7 +141,7 @@ export function fieldWarnings(
   return out;
 }
 
-/** The same for several blocks: `[[path, block], …]`. */
+/** Each block is `[path, block]`. */
 export function blocksWarnings(
   blocks: readonly (readonly [ContractWarning['path'], readonly ContractField[] | undefined])[],
 ): ContractWarning[] {

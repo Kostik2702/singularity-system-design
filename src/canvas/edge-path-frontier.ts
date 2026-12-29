@@ -1,15 +1,10 @@
 const EPSILON = 1e-6;
 
-/** The entries the arrays hold before they first grow. */
 const INITIAL_CAPACITY = 256;
 
 /**
- * The ways the search has reached and not yet followed, the cheapest first. What a way costs: `ahead`
- * (its length and the least it still has to go: the A* estimate), then corners, then `off` (how far the
- * turns are from the lines the route would take on its own, `offX` and `offY`), then `late` (smaller the
- * farther along its heading each turn is made: of equal lines the one that goes on straight longer
- * wins; each turn adds a positive amount, so that the search stays exact). Kept in typed arrays: the
- * search pushes thousands of them.
+ * The ways reached and not yet followed, cheapest first: length plus the rest to go, then corners, `off`,
+ * `late`. Typed arrays, as a search pushes thousands of them. See docs/code/canvas-lines.md.
  */
 export class Frontier {
   private size = 0;
@@ -64,7 +59,7 @@ export class Frontier {
     this.from = more(this.from);
   }
 
-  /** The number of a new entry, the way to `state` that came from `from`; its costs are 0 until written. */
+  /** The number of a new entry; its costs are 0 until written. */
   add(state: number, from: number): number {
     if (this.count === this.ahead.length) {
       this.grow();
@@ -79,7 +74,7 @@ export class Frontier {
     return id;
   }
 
-  /** Puts the entry `id` into the queue; its costs have to be written by now. */
+  /** The costs of the entry have to be written by now. */
   push(id: number): void {
     if (this.size === this.heap.length) {
       const heap = new Int32Array(this.heap.length * 2);
@@ -107,7 +102,6 @@ export class Frontier {
     heap[i] = id;
   }
 
-  /** The cheapest entry, taken out of the queue. */
   pop(): number {
     const heap = this.heap;
     const top = heap[0]!;

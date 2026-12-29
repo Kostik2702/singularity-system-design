@@ -5,12 +5,8 @@ import { EDGE_LABEL_MAX_WIDTH, EDGE_LABEL_PADDING, EDGE_LABEL_RADIUS } from './m
 import { LabelLayerContext } from './sheet-context';
 
 /**
- * The name of an edge. React Flow draws every edge in an SVG of its own, so a name inside the edge
- * is covered by the line of any edge drawn after it or raised over it. Here it goes to the layer of
- * names, which lies over all the lines. A click on it bubbles through the edge component to the edge
- * (React events follow the component tree, not the DOM), so it selects the edge as a click on the
- * line does. Assistive technology reads the name from the `aria-label` of the edge, so the name here
- * is hidden from it, not read twice.
+ * React Flow draws each edge in its own SVG, so a later line would cover a name drawn inside an edge.
+ * See docs/code/canvas-lines.md.
  */
 export function EdgeLabel({
   edgeId,

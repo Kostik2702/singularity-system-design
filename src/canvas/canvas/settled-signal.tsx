@@ -3,13 +3,11 @@ import { useEffect, useRef } from 'react';
 import type { SettledSignalProps } from '@/common/types/canvas/canvas';
 import { useLatest } from '@/canvas/sheet-controller';
 
-// How long the view must hold still before the sheet counts as placed.
 const SETTLED_QUIET_MS = 64;
 
 /**
- * Says `onSettled` once the view has held still for `SETTLED_QUIET_MS`. App nodes come with `measured` set
- * (flow-nodes.ts), so `useNodesInitialized()` is true from the first render and the signal comes that long
- * after mount. The wait stays as a safety net for nodes without `measured`.
+ * App nodes come with `measured`, so `useNodesInitialized()` is true from the first render and `onSettled`
+ * comes `SETTLED_QUIET_MS` after mount. The wait stays as a safety net for nodes without `measured`.
  */
 export function SettledSignal({ empty, onSettled }: SettledSignalProps) {
   const [x, y, zoom] = useViewportStore((state) => state.transform);

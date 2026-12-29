@@ -12,11 +12,7 @@ import {
   setOptionalText,
 } from './checks';
 
-/**
- * All-or-nothing. Checks in order: not_found (edge), then invalid_position for the first bad point in list order
- * (x or y missing, not a number, NaN or infinite). Points are absolute canvas coordinates and are copied.
- * A non-empty list replaces `waypoints` and keeps unknown keys of the layout entry.
- */
+/** All-or-nothing. A non-empty list keeps the unknown keys of the layout entry. */
 export function setEdgeWaypoints(
   draft: SchemaFile,
   edgeId: string,
@@ -59,9 +55,8 @@ export function setEdgeWaypoints(
 }
 
 /**
- * Checks in order: invalid_id, duplicate_id, unknown_node (from, then to), note_edge (an end whose type takes
- * no edges: a note; after unknown_node, so a missing node is still reported as missing). Parallel edges are allowed,
- * and so is an edge from a node to itself (decision of 2026-12-06).
+ * `note_edge` is checked after `unknown_node`, so a missing node is still reported as missing. Parallel edges
+ * are allowed, and so is an edge from a node to itself.
  */
 export function addEdge(draft: SchemaFile, args: AddEdgeArgs): void {
   assertIdValid(args.id);
@@ -97,7 +92,7 @@ export function addEdge(draft: SchemaFile, args: AddEdgeArgs): void {
   draft.layout.edges[args.id] = { waypoints: [] };
 }
 
-/** Checks: not_found. Unknown keys of the edge are kept; the ends cannot be changed. */
+/** The ends cannot be changed. */
 export function updateEdge(draft: SchemaFile, id: string, patch: EdgePatch): void {
   const edge = findEdge(draft, id);
 
@@ -118,10 +113,7 @@ export function updateEdge(draft: SchemaFile, id: string, patch: EdgePatch): voi
   }
 }
 
-/**
- * Checks: not_found, then loop_edge (from.node === to.node). `from` and `to` swap whole, ports included; the bends of
- * `layout.edges[id]` go in the opposite order. Name, description, props, contractCount and unknown keys are not touched.
- */
+/** The ends swap whole, ports included, and the bends go in the opposite order. */
 export function reverseEdge(draft: SchemaFile, id: string): void {
   const edge = findEdge(draft, id);
 
@@ -144,7 +136,7 @@ export function reverseEdge(draft: SchemaFile, id: string): void {
   }
 }
 
-/** All-or-nothing. Checks: not_found for any id. A repeated id is allowed and counts once. */
+/** All-or-nothing. A repeated id counts once. */
 export function removeEdges(draft: SchemaFile, ids: readonly string[]): void {
   for (const id of ids) {
     findEdge(draft, id);

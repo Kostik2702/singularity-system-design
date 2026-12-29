@@ -5,9 +5,8 @@ import { SIDE } from '@/common/constants/canvas/side';
 import { HANDLE_SIZE, NODE_HEIGHT, NODE_WIDTH } from './metrics';
 
 /**
- * The node behind a handle, with the handle itself (React Flow puts the end of the line on the outer
- * edge of the handle, `NODE_HANDLES`): the border of this box passes through the handle, so the line
- * may start on it, but never goes inside.
+ * The node with its handle: React Flow ends the line on the outer edge of the handle. The line may start on
+ * the border of this box but never goes inside.
  */
 export function boxBehind(a: PathAnchor): SheetRect {
   const w = NODE_WIDTH + HANDLE_SIZE;
@@ -25,7 +24,7 @@ export function boxBehind(a: PathAnchor): SheetRect {
   }
 }
 
-/** Whether the straight piece from `from` to `to` (on one horizontal or vertical line) goes through the inside of `box`. */
+/** `from` and `to` are on one horizontal or vertical line. */
 export function crosses(box: SheetRect, from: Point, to: Point): boolean {
   if (from.y === to.y) {
     return isBetween(from.y, box.top, box.bottom) && isReachingWidth(box, from, to);
@@ -34,27 +33,24 @@ export function crosses(box: SheetRect, from: Point, to: Point): boolean {
   return isBetween(from.x, box.left, box.right) && isReachingHeight(box, from, to);
 }
 
-/** Whether `point` is inside `box`, not on its border. */
+/** The border is not inside. */
 export function inside(box: SheetRect, point: Point): boolean {
   return isBetween(point.x, box.left, box.right) && isBetween(point.y, box.top, box.bottom);
 }
 
-/** Whether `value` is past `low` and short of `high`. */
 function isBetween(value: number, low: number, high: number): boolean {
   return low < value && value < high;
 }
 
-/** Whether the x range of `from`-`to` goes into the one of `box`, past its borders. */
 function isReachingWidth(box: SheetRect, from: Point, to: Point): boolean {
   return Math.max(from.x, to.x) > box.left && Math.min(from.x, to.x) < box.right;
 }
 
-/** Whether the y range of `from`-`to` goes into the one of `box`, past its borders. */
 function isReachingHeight(box: SheetRect, from: Point, to: Point): boolean {
   return Math.max(from.y, to.y) > box.top && Math.min(from.y, to.y) < box.bottom;
 }
 
-/** The bodies of the two nodes, without the rings of the handles: the plain line may run along a node. */
+/** Without the rings of the handles: the plain line may run along a node. */
 export function bodiesOf(source: PathAnchor, target: PathAnchor): [SheetRect, SheetRect] {
   const half = HANDLE_SIZE / 2;
   const body = (a: PathAnchor): SheetRect => {
@@ -71,7 +67,6 @@ export function bodiesOf(source: PathAnchor, target: PathAnchor): [SheetRect, Sh
   return [body(source), body(target)];
 }
 
-/** Whether a leg of the line goes through the body of either node. */
 export function goesThroughNode(
   points: readonly Point[],
   source: PathAnchor,

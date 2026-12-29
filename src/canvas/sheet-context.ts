@@ -2,25 +2,20 @@ import { createContext, createElement } from 'react';
 import type { WaypointCommandSender, SheetContextProps } from '@/common/types/canvas/sheet-context';
 
 /**
- * False draws the connection points out of sight (the picture of the sheet). They keep their place
- * and size, not `display: none`: the lines end at the points, and a point without a box would
- * pull them to the corner of the page.
+ * False hides the connection points (the picture of the sheet) but keeps their size, not `display: none`:
+ * a line ends at its point, and a point without a box would pull it to the corner of the page.
  */
 export const HandlesContext = createContext(true);
 
-/** Set by the sheet; an edge drawn without it (outside a sheet) has no handles and no double-click to add one. */
+/** Without it (outside a sheet) an edge has no handles and no double click to add a bend. */
 export const WaypointCommandContext = createContext<WaypointCommandSender | null>(null);
 
-/**
- * The z-index of the layer of names (`labelLayer`), which the sheet works out from the selection. It
- * goes to the names through the context, past the edges: a name is the only one to read it, so when
- * the layer moves only the names are drawn again, not the edges that carry them.
- */
+/** Passed to the names past the edges: when the layer moves, only the names are drawn again. */
 export const LabelLayerContext = createContext(0);
 
 /**
- * The three contexts of the sheet, set together. They stay three: one object holding all of them would
- * be new whenever the layer moves, and the edges, which read the other two, would be drawn again.
+ * The three contexts stay three: one object of them all would be new whenever the layer moves, and the edges,
+ * which read the other two, would be drawn again.
  */
 export function SheetContextProvider({
   handles,

@@ -6,7 +6,7 @@ import { placeClear } from '@/canvas/keep-clear';
 import { acceptsNodeDrag, handleDrop } from '@/canvas/palette-drop';
 import { useLatest } from './use-latest';
 
-/** How the sheet takes a node dragged from the palette; `keepClearOf` lies over the sheet. */
+/** `keepClearOf` lies over the sheet. */
 export function useDropHandlers(
   { deps, getSchema, selectionDeps, screenToFlowPosition }: DropWiring,
   keepClearOf?: RefObject<Element | null>,
