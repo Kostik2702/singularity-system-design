@@ -4,6 +4,7 @@ import type {
   HttpResponse,
   CodedHttpResponse,
 } from '../../../common/types/model/contracts/contract';
+import type { ContractPathStep } from '../../../common/types/model/contracts/required';
 import type {
   ContractFormDef,
   ContractWarning,
@@ -53,12 +54,17 @@ export const isErrorResponse = (r: Pick<HttpResponse, 'status'>): boolean =>
   r.status !== undefined && r.status >= 400;
 
 /** A response with nothing filled in is shown neither in the detail nor in the export. */
-export const isFilledResponse = (r: HttpResponse): boolean =>
-  r.status !== undefined ||
-  !isBlank(r.description) ||
-  (r.headers?.length ?? 0) > 0 ||
-  (r.body?.length ?? 0) > 0 ||
-  !isBlank(r.example);
+export function isFilledResponse(response: HttpResponse): boolean {
+  return response.status !== undefined || !isBlank(response.description) || hasAnyContent(response);
+}
+
+function hasAnyContent(response: HttpResponse): boolean {
+  return (
+    (response.headers?.length ?? 0) > 0 ||
+    (response.body?.length ?? 0) > 0 ||
+    !isBlank(response.example)
+  );
+}
 
 // Tone (ux.md §2.1): 2xx success, 1xx and 3xx neutral, an error danger.
 export const toneOf = (status: number): ContractFlowTone => {
@@ -105,77 +111,101 @@ export const httpForm: ContractFormDef<HttpContract> = {
       ['method', c.method],
       ['path', c.path],
     ]),
-  warnings(c) {
-    const out: ContractWarning[] = [];
-    const path = c.path.trim();
-
-    if (path !== '' && !path.startsWith('/')) {
-      out.push({ code: CONTRACT_WARNING.pathNoSlash, path: ['path'] });
-    }
-
-    // FR-45: `{id}` in the path that the block of path parameters does not describe.
-    const declared = new Set((c.pathParams ?? []).map((p) => p.name.trim()));
-    const seen = new Set<string>();
-
-    for (const [, name] of c.path.matchAll(/\{([^{}]+)\}/g)) {
-      const param = name!.trim();
-
-      if (param === '' || declared.has(param) || seen.has(param)) {
-        continue;
-      }
-
-      seen.add(param);
-      out.push({
-        code: CONTRACT_WARNING.pathParamUndeclared,
-        path: ['path'],
-        params: { name: param },
-      });
-    }
-
-    const responses = c.responses ?? [];
-    const sameStatus = new Map<number, number>();
-
-    for (const r of responses) {
-      if (r.status !== undefined) {
-        sameStatus.set(r.status, (sameStatus.get(r.status) ?? 0) + 1);
-      }
-    }
-
-    const steps = partAddresses(responses.map((r) => r.id)).map(partStep);
-
-    for (const [i, r] of responses.entries()) {
-      if (r.status === undefined) {
-        continue;
-      }
-
-      const at = ['responses', steps[i]!, 'status'];
-
-      if (!validStatus(r.status)) {
-        out.push({ code: CONTRACT_WARNING.statusRange, path: at, params: { status: r.status } });
-      }
-
-      if (sameStatus.get(r.status)! > 1) {
-        out.push({
-          code: CONTRACT_WARNING.duplicateStatus,
-          path: at,
-          params: { status: r.status },
-        });
-      }
-    }
+  warnings(contract) {
+    const responses = contract.responses ?? [];
+    const steps = partAddresses(responses.map((response) => response.id)).map(partStep);
 
     return [
-      ...out,
+      ...pathWarnings(contract),
+      ...statusWarnings(responses, steps),
       ...blocksWarnings([
-        [['pathParams'], c.pathParams],
-        [['query'], c.query],
-        [['headers'], c.headers],
-        [['body'], c.body],
-        ...responses.flatMap((r, i) => [
-          [['responses', steps[i]!, 'headers'], r.headers] as const,
-          [['responses', steps[i]!, 'body'], r.body] as const,
+        [['pathParams'], contract.pathParams],
+        [['query'], contract.query],
+        [['headers'], contract.headers],
+        [['body'], contract.body],
+        ...responses.flatMap((response, i) => [
+          [['responses', steps[i]!, 'headers'], response.headers] as const,
+          [['responses', steps[i]!, 'body'], response.body] as const,
         ]),
       ]),
     ];
   },
   examples: (c) => nonBlank([c.example, ...(c.responses ?? []).map((r) => r.example)]),
 };
+
+function pathWarnings(contract: HttpContract): ContractWarning[] {
+  const warnings: ContractWarning[] = [];
+  const path = contract.path.trim();
+
+  if (path !== '' && !path.startsWith('/')) {
+    warnings.push({ code: CONTRACT_WARNING.pathNoSlash, path: ['path'] });
+  }
+
+  // FR-45: `{id}` in the path that the block of path parameters does not describe.
+  const declared = new Set((contract.pathParams ?? []).map((param) => param.name.trim()));
+  const seen = new Set<string>();
+
+  for (const [, name] of contract.path.matchAll(/\{([^{}]+)\}/g)) {
+    const param = name!.trim();
+
+    if (param === '' || declared.has(param) || seen.has(param)) {
+      continue;
+    }
+
+    seen.add(param);
+    warnings.push({
+      code: CONTRACT_WARNING.pathParamUndeclared,
+      path: ['path'],
+      params: { name: param },
+    });
+  }
+
+  return warnings;
+}
+
+/** A code outside 100…599 and a code that several responses have; `steps` name the responses in the paths. */
+function statusWarnings(
+  responses: readonly HttpResponse[],
+  steps: readonly ContractPathStep[],
+): ContractWarning[] {
+  const warnings: ContractWarning[] = [];
+  const statusCounts = countStatuses(responses);
+
+  for (const [i, response] of responses.entries()) {
+    if (response.status === undefined) {
+      continue;
+    }
+
+    const at = ['responses', steps[i]!, 'status'];
+
+    if (!validStatus(response.status)) {
+      warnings.push({
+        code: CONTRACT_WARNING.statusRange,
+        path: at,
+        params: { status: response.status },
+      });
+    }
+
+    if (statusCounts.get(response.status)! > 1) {
+      warnings.push({
+        code: CONTRACT_WARNING.duplicateStatus,
+        path: at,
+        params: { status: response.status },
+      });
+    }
+  }
+
+  return warnings;
+}
+
+function countStatuses(responses: readonly HttpResponse[]): Map<number, number> {
+  const counts = new Map<number, number>();
+
+  for (const response of responses) {
+    if (response.status !== undefined) {
+      counts.set(response.status, (counts.get(response.status) ?? 0) + 1);
+    }
+  }
+
+  return counts;
+}

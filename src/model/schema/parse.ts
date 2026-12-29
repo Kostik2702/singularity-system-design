@@ -7,6 +7,7 @@ import type {
   ReservedKeyIssue,
   PendingKeyWalk,
 } from '../../common/types/model/schema/parse-result';
+import type { LayoutSection } from '../../common/types/model/schema/layout-section';
 import type { ProjectFile } from '../../common/types/model/schema/project-file';
 import type { SchemaFile } from '../../common/types/model/schema/schema';
 import { MODEL_ERROR } from '../../common/constants/model/model-error';
@@ -140,8 +141,37 @@ export function parseSchemaFile(input: unknown): ParseResult<SchemaFile> {
   }
 
   const file = withoutBadContractCount(parsed.data);
+  const nodeIds = new Set(file.nodes.map((node) => node.id));
+  const errors: ModelIssue<ModelErrorCode>[] = [
+    ...keyIssues,
+    ...collectIdErrors(file),
+    ...collectDanglingEdges(file.edges, nodeIds),
+  ];
 
-  const errors: ModelIssue<ModelErrorCode>[] = [...keyIssues];
+  if (errors.length > 0) {
+    return { ok: false, errors };
+  }
+
+  const edgeIds = new Set(file.edges.map((edge) => edge.id));
+  const warnings: ModelIssue<ModelWarningCode>[] = [];
+  const layout = {
+    ...file.layout,
+    nodes: keepKnownEntries(
+      { name: 'nodes', entries: file.layout.nodes, known: nodeIds },
+      warnings,
+    ),
+    edges: keepKnownEntries(
+      { name: 'edges', entries: file.layout.edges, known: edgeIds },
+      warnings,
+    ),
+  };
+
+  return { ok: true, data: { ...file, layout }, warnings };
+}
+
+/** Reserved ids and repeats: nodes and edges share one space of ids. */
+function collectIdErrors(file: SchemaFile): ModelIssue<ModelErrorCode>[] {
+  const errors: ModelIssue<ModelErrorCode>[] = [];
   const owners = new Map<string, string>();
   const register = (id: string, section: 'nodes' | 'edges', i: number) => {
     const path = `${section}[${i}].id`;
@@ -163,54 +193,53 @@ export function parseSchemaFile(input: unknown): ParseResult<SchemaFile> {
     }
   };
 
-  file.nodes.forEach((n, i) => register(n.id, 'nodes', i));
-  file.edges.forEach((e, i) => register(e.id, 'edges', i));
+  file.nodes.forEach((node, i) => register(node.id, 'nodes', i));
+  file.edges.forEach((edge, i) => register(edge.id, 'edges', i));
 
-  const nodeIds = new Set(file.nodes.map((n) => n.id));
+  return errors;
+}
 
-  file.edges.forEach((e, i) => {
+function collectDanglingEdges(
+  edges: SchemaFile['edges'],
+  nodeIds: ReadonlySet<string>,
+): ModelIssue<ModelErrorCode>[] {
+  const errors: ModelIssue<ModelErrorCode>[] = [];
+
+  edges.forEach((edge, i) => {
     for (const end of [EDGE_END.from, EDGE_END.to] as const) {
-      if (!nodeIds.has(e[end].node)) {
+      if (!nodeIds.has(edge[end].node)) {
         errors.push({
           code: MODEL_ERROR.danglingEdge,
           path: `edges[${i}].${end}.node`,
-          message: `Edge end points to unknown node "${e[end].node}"`,
+          message: `Edge end points to unknown node "${edge[end].node}"`,
         });
       }
     }
   });
 
-  if (errors.length > 0) {
-    return { ok: false, errors };
+  return errors;
+}
+
+/** The entries of one section of the layout that have their element; each of the others is a warning. */
+function keepKnownEntries<Value>(
+  { name, entries, known }: LayoutSection<Value>,
+  warnings: ModelIssue<ModelWarningCode>[],
+): Record<string, Value> {
+  const kept: Record<string, Value> = {};
+
+  for (const [id, value] of Object.entries(entries)) {
+    if (known.has(id)) {
+      kept[id] = value;
+    } else {
+      warnings.push({
+        code: MODEL_WARNING.orphanLayout,
+        path: `layout.${name}.${id}`,
+        message: `Layout entry for unknown ${name === 'nodes' ? 'node' : 'edge'} "${id}" was dropped`,
+      });
+    }
   }
 
-  const edgeIds = new Set(file.edges.map((e) => e.id));
-  const warnings: ModelIssue<ModelWarningCode>[] = [];
-  const prune = <V>(entries: Record<string, V>, known: Set<string>, section: string) => {
-    const kept: Record<string, V> = {};
-
-    for (const [id, value] of Object.entries(entries)) {
-      if (known.has(id)) {
-        kept[id] = value;
-      } else {
-        warnings.push({
-          code: MODEL_WARNING.orphanLayout,
-          path: `layout.${section}.${id}`,
-          message: `Layout entry for unknown ${section === 'nodes' ? 'node' : 'edge'} "${id}" was dropped`,
-        });
-      }
-    }
-
-    return kept;
-  };
-
-  const layout = {
-    ...file.layout,
-    nodes: prune(file.layout.nodes, nodeIds, 'nodes'),
-    edges: prune(file.layout.edges, edgeIds, 'edges'),
-  };
-
-  return { ok: true, data: { ...file, layout }, warnings };
+  return kept;
 }
 
 /** `sharedFiles`: entries that name one `file` pass; only for a caller that leaves but one of them (SSD-796). */

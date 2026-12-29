@@ -352,28 +352,12 @@
       "count": 1
     }
   },
-  "src/model/contracts/exact-number.ts": {
-    "local/max-condition-parts": {
-      "count": 1
-    },
-    "max-depth": {
-      "count": 2
-    }
-  },
   "src/model/contracts/forms/doc-schema.test.ts": {
     "complexity": {
       "count": 1
     },
     "max-depth": {
       "count": 8
-    }
-  },
-  "src/model/contracts/forms/http.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "local/max-condition-parts": {
-      "count": 1
     }
   },
   "src/model/contracts/ops.property.test.ts": {
@@ -384,44 +368,12 @@
       "count": 1
     }
   },
-  "src/model/contracts/ops.ts": {
-    "complexity": {
-      "count": 4
-    },
-    "local/max-condition-parts": {
-      "count": 3
-    },
-    "max-depth": {
-      "count": 3
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/model/contracts/queue.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-depth": {
-      "count": 1
-    }
-  },
-  "src/model/contracts/read.ts": {
-    "local/max-condition-parts": {
-      "count": 1
-    }
-  },
   "src/model/contracts/required.test.ts": {
     "complexity": {
       "count": 1
     },
     "max-depth": {
       "count": 3
-    }
-  },
-  "src/model/schema/parse.ts": {
-    "max-lines-per-function": {
-      "count": 1
     }
   },
   "src/storage/adapters/encode-sliced.ts": {

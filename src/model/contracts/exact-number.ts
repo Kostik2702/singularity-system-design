@@ -45,6 +45,11 @@ function keptByNumber(token: string): boolean {
 }
 
 const NUMBER = /[-+.eE\d]+/y;
+const QUOTE_CODE = 34;
+const MINUS_CODE = 45;
+const ZERO_CODE = 48;
+const NINE_CODE = 57;
+const BACKSLASH_CODE = 92;
 
 /** `json`, which must be valid, with every number the app cannot keep turned into a mark; unchanged when none is. */
 export function markExactNumbers(json: string): string {
@@ -53,19 +58,11 @@ export function markExactNumbers(json: string): string {
 
   // by character codes: `json[i]` makes a string of each character, several times slower in JavaScriptCore
   for (let i = 0; i < json.length; i++) {
-    const c = json.charCodeAt(i);
+    const code = json.charCodeAt(i);
 
-    if (c === 34) {
-      // to the closing quote (34), stepping over what a backslash (92) escapes
-      let next;
-
-      while ((next = json.charCodeAt(++i)) !== 34) {
-        if (next === 92) {
-          i++;
-        }
-      }
-    } else if (c === 45 || (c >= 48 && c <= 57)) {
-      // a minus or a digit
+    if (code === QUOTE_CODE) {
+      i = closingQuote(json, i);
+    } else if (code === MINUS_CODE || (code >= ZERO_CODE && code <= NINE_CODE)) {
       NUMBER.lastIndex = i;
       const token = NUMBER.exec(json)![0];
 
@@ -79,6 +76,19 @@ export function markExactNumbers(json: string): string {
   }
 
   return done === 0 ? json : marked + json.slice(done);
+}
+
+/** Index of the quote that closes the string opened at `open`: what a backslash escapes is stepped over. */
+function closingQuote(json: string, open: number): number {
+  let at = open + 1;
+  let code = json.charCodeAt(at);
+
+  while (code !== QUOTE_CODE) {
+    at += code === BACKSLASH_CODE ? 2 : 1;
+    code = json.charCodeAt(at);
+  }
+
+  return at;
 }
 
 /**
@@ -124,22 +134,28 @@ export function keepExactNumbers(
 ): void {
   const stack: [RawRecord, RawRecord, string[]][] = [[data as RawRecord, marked as RawRecord, []]];
 
-  for (let top; (top = stack.pop());) {
+  let top = stack.pop();
+
+  while (top !== undefined) {
     const [to, from, at] = top;
 
     for (const key of Object.keys(to)) {
       const value = to[key];
       const mark = from[key];
 
-      if (typeof value === 'number') {
-        if (isExactNumber(mark) && !isOwnNumber([...at, key])) {
-          to[key] = mark;
-        }
-      } else if (typeof value === 'object' && value && typeof mark === 'object' && mark) {
+      if (isObject(value) && isObject(mark)) {
         stack.push([value as RawRecord, mark as RawRecord, [...at, key]]);
+      } else if (typeof value === 'number' && isExactNumber(mark) && !isOwnNumber([...at, key])) {
+        to[key] = mark;
       }
     }
+
+    top = stack.pop();
   }
+}
+
+function isObject(value: unknown): boolean {
+  return typeof value === 'object' && value !== null;
 }
 
 /** JSON text, indented or on one line, every mark in it as its number. */

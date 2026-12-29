@@ -1,69 +1,36 @@
-import type { EdgeEndKey, MessageDirection } from '../../common/types/model/contracts/contract';
 import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
 import type {
-  QueueRole,
   QueueMember,
   QueueCopy,
   QueueMessageGroup,
 } from '../../common/types/model/contracts/queue';
 import type { SchemaGraph } from '../../common/types/model/contracts/selection';
-import type { SchemaEdge } from '../../common/types/model/schema/schema';
-import type { RawRecord } from '../../common/types/shared/raw-record';
-import { NODE_TYPE } from '../../common/constants/model/node-type';
-import { EDGE_END } from '../../common/constants/model/edge-end';
-import { MESSAGE_DIRECTION } from '../../common/constants/model/message-direction';
-import { QUEUE_ROLE } from '../../common/constants/model/queue-role';
 import { EDGE_TYPE } from '../../common/constants/model/edge-type';
 import { contractsOf } from './file';
+import {
+  canonical,
+  isNamed,
+  isRecord,
+  queueEndOf,
+  queueMembers,
+  queueNodeOf,
+  sharedContent,
+  textOf,
+} from './queue-member';
 
-/**
- * Which end of the edge is the queue: exactly one end must be a node of type Queue (FR-62, FR-68).
- * The edge type does not matter: a message stays a member after the edge becomes HTTP (А-03).
- */
-export function queueEndOf(schema: SchemaGraph, edge: SchemaEdge): EdgeEndKey | null {
-  return endOf((id) => schema.nodes.some((n) => n.id === id && n.type === NODE_TYPE.queue), edge);
-}
-
-function endOf(isQueue: (id: string) => boolean, edge: SchemaEdge): EdgeEndKey | null {
-  const from = isQueue(edge.from.node);
-  const to = isQueue(edge.to.node);
-
-  if (from === to) {
-    return null;
-  }
-
-  return from ? EDGE_END.from : EDGE_END.to;
-}
-
-/** The message goes to the queue end: it publishes; away from it: it reads (FR-68). */
-export function queueRole(direction: MessageDirection, queueEnd: EdgeEndKey): QueueRole {
-  const towardQueue = (direction === MESSAGE_DIRECTION.forward) === (queueEnd === EDGE_END.to);
-
-  return towardQueue ? QUEUE_ROLE.publishes : QUEUE_ROLE.reads;
-}
-
-export function directionFor(role: QueueRole, queueEnd: EdgeEndKey): MessageDirection {
-  const forward = (role === QUEUE_ROLE.publishes) === (queueEnd === EDGE_END.to);
-
-  return forward ? MESSAGE_DIRECTION.forward : MESSAGE_DIRECTION.backward;
-}
-
-/** Ключи сообщения, не входящие в общее содержимое (FR-70). */
-export const QUEUE_OWN_KEYS = [
-  'id',
-  'form',
-  'direction',
-  'responsibility',
-  'channel',
-  'name',
-] as const;
-
-export const isRecord = (v: unknown): v is RawRecord =>
-  typeof v === 'object' && v !== null && !Array.isArray(v);
-
-const OWN: ReadonlySet<string> = new Set(QUEUE_OWN_KEYS);
-
-export const isOwnKey = (key: string): boolean => OWN.has(key);
+export {
+  queueEndOf,
+  queueRole,
+  directionFor,
+  QUEUE_OWN_KEYS,
+  isRecord,
+  isOwnKey,
+  sharedContent,
+  sameContent,
+  isNamed,
+  memberOf,
+  queueMembers,
+} from './queue-member';
 
 /** Code point order (FR-78); `<` on strings compares UTF-16 units, which differs for characters above U+FFFF. */
 export function compareCodePoints(a: string, b: string): number {
@@ -83,131 +50,6 @@ export function compareCodePoints(a: string, b: string): number {
   }
 
   return Math.sign(a.length - i - (b.length - j));
-}
-
-/**
- * A text that does not depend on the order of the keys of objects; the order of arrays counts. The key `id` of
- * an item of an array (the id of a part) is left out: it names a part inside one copy and says nothing about the
- * data (SSD-526, owner decision). Everything else is compared as data: `required: false` is not a missing key,
- * an empty list is not a missing block, a text is exact.
- */
-function canonical(value: unknown, inArray = false): string {
-  if (Array.isArray(value)) {
-    return `[${value.map((v) => canonical(v, true)).join(',')}]`;
-  }
-
-  if (isRecord(value)) {
-    const keys = Object.keys(value)
-      .filter((k) => value[k] !== undefined && !(inArray && k === 'id'))
-      .sort();
-
-    return `{${keys.map((k) => `${JSON.stringify(k)}:${canonical(value[k])}`).join(',')}}`;
-  }
-
-  return JSON.stringify(value) ?? 'undefined';
-}
-
-/**
- * The shared content of a message: every key but the own ones (FR-70). The copies of one group have equal content
- * apart from the ids of the parts, so the i-th part of one copy is the i-th part of every other.
- */
-export function sharedContent(raw: RawRecord): RawRecord {
-  return Object.fromEntries(Object.entries(raw).filter(([k]) => !OWN.has(k)));
-}
-
-export const sameContent = (a: RawRecord, b: RawRecord): boolean =>
-  canonical(sharedContent(a)) === canonical(sharedContent(b));
-
-const text = (v: unknown): string => (typeof v === 'string' ? v : '');
-
-/**
- * A message of a queue is shared by its name. Without one (empty, blank or absent) it is a message of the queue
- * (it shows in the slice of its edge, FR-69) but belongs to no group: it is edited on its own.
- */
-export const isNamed = (name: string): boolean => name.trim() !== '';
-
-/** A raw contract that could be a message of a queue: `async` form, an id, a known direction. */
-export function memberOf(
-  edge: SchemaEdge,
-  queueEnd: EdgeEndKey | null,
-  raw: unknown,
-): QueueMember | null {
-  if (queueEnd === null || !isRecord(raw) || raw['form'] !== EDGE_TYPE.async) {
-    return null;
-  }
-
-  const direction = raw['direction'];
-  const id = raw['id'];
-
-  if (typeof id !== 'string' || id === '') {
-    return null;
-  }
-
-  if (direction !== MESSAGE_DIRECTION.forward && direction !== MESSAGE_DIRECTION.backward) {
-    return null;
-  }
-
-  const other = queueEnd === EDGE_END.from ? edge.to.node : edge.from.node;
-
-  return {
-    edge,
-    queueEnd,
-    raw,
-    copy: {
-      edgeId: edge.id,
-      contractId: id,
-      participantId: other,
-      role: queueRole(direction, queueEnd),
-    },
-    channel: text(raw['channel']),
-    name: text(raw['name']),
-  };
-}
-
-/** The messages on the edges of one queue, in the order of the edges of the schema, then of the contracts. */
-export function queueMembers(
-  schema: SchemaGraph,
-  contracts: ContractsFile,
-  queueId: string,
-): QueueMember[] {
-  const queues = new Set(schema.nodes.filter((n) => n.type === NODE_TYPE.queue).map((n) => n.id));
-  const out: QueueMember[] = [];
-
-  for (const edge of schema.edges) {
-    if (edge.from.node !== queueId && edge.to.node !== queueId) {
-      continue;
-    }
-
-    const queueEnd = endOf((id) => queues.has(id), edge);
-
-    if (queueEnd === null) {
-      continue;
-    }
-
-    if ((queueEnd === EDGE_END.from ? edge.from.node : edge.to.node) !== queueId) {
-      continue;
-    }
-
-    const taken = new Set<unknown>();
-
-    for (const [index, raw] of contractsOf(contracts, edge.id).entries()) {
-      const member = memberOf(edge, queueEnd, raw);
-
-      if (member !== null) {
-        if (taken.has(member.copy.contractId)) {
-          member.copy.index = index;
-        }
-
-        out.push(member);
-      }
-
-      if (isRecord(raw)) {
-        taken.add(raw['id']);
-      }
-    }
-  }
-
-  return out;
 }
 
 /** The connections a message is on: two records of one edge are one connection. */
@@ -324,7 +166,7 @@ export function queueGroupOf(
     return null;
   }
 
-  const queueId = queueEnd === EDGE_END.from ? edge.from.node : edge.to.node;
+  const queueId = queueNodeOf(edge, queueEnd);
   const members = queueMembers(schema, contracts, queueId);
   const mine = members.find(
     ({ copy }) =>
@@ -368,11 +210,11 @@ export function duplicateMessageIds(contracts: ContractsFile, edgeId: string): R
 
     const id = raw['id'];
 
-    if (typeof id !== 'string' || id === '' || !isNamed(text(raw['name']))) {
+    if (typeof id !== 'string' || id === '' || !isNamed(textOf(raw['name']))) {
       continue;
     }
 
-    const k = JSON.stringify([text(raw['name']), text(raw['channel']), raw['direction']]);
+    const k = JSON.stringify([textOf(raw['name']), textOf(raw['channel']), raw['direction']]);
     const places = byKey.get(k);
 
     if (places === undefined) {

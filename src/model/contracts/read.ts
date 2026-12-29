@@ -39,10 +39,16 @@ export function readContract(raw: unknown): ContractRead {
 }
 
 // A part whose keys are all optional takes the mark of an exact number for an empty part: that is a damaged one too.
-const numberAsPart = (raw: Record<string, unknown>): boolean =>
-  isExactNumber(raw['responsibility']) ||
-  (raw['form'] === EDGE_TYPE.grpc &&
-    (isExactNumber(raw['request']) || isExactNumber(raw['response'])));
+function hasNumberAsPart(raw: Record<string, unknown>): boolean {
+  if (isExactNumber(raw['responsibility'])) {
+    return true;
+  }
+
+  return (
+    raw['form'] === EDGE_TYPE.grpc &&
+    (isExactNumber(raw['request']) || isExactNumber(raw['response']))
+  );
+}
 
 function readUncached(raw: object): ContractRead {
   const form = (raw as Pick<UncheckedContract, 'form'>).form;
@@ -57,7 +63,7 @@ function readUncached(raw: object): ContractRead {
 
   const parsed = CONTRACT_FORMS[form].schema.safeParse(raw);
 
-  return parsed.success && !numberAsPart(raw as Record<string, unknown>)
+  return parsed.success && !hasNumberAsPart(raw as Record<string, unknown>)
     ? { known: true, contract: parsed.data as Contract }
     : { known: false, raw, reason: CONTRACT_READ_ERROR.invalid };
 }
