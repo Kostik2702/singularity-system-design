@@ -9,6 +9,7 @@ export const DOM_EVENT = {
   pointerup: 'pointerup',
   pointercancel: 'pointercancel',
   mousedown: 'mousedown',
+  mouseup: 'mouseup',
   keyup: 'keyup',
   keydown: 'keydown',
   focusin: 'focusin',

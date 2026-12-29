@@ -307,17 +307,6 @@
       "count": 1
     }
   },
-  "src/features/editor/screen/project-session.ts": {
-    "complexity": {
-      "count": 8
-    },
-    "local/max-condition-parts": {
-      "count": 4
-    },
-    "max-lines-per-function": {
-      "count": 8
-    }
-  },
   "src/features/editor/screen/saved-apart.tsx": {
     "complexity": {
       "count": 1
@@ -349,6 +338,44 @@
   },
   "src/features/editor/screen/use-session-commands.ts": {
     "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/features/editor/session/departure.ts": {
+    "complexity": {
+      "count": 3
+    },
+    "local/max-condition-parts": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 4
+    }
+  },
+  "src/features/editor/session/open-session.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/features/editor/session/operations.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/features/editor/session/schema-actions.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "local/max-condition-parts": {
       "count": 1
     },
     "max-lines-per-function": {

@@ -16,7 +16,7 @@ export function EditorFrame({ left, children }: EditorFrameProps) {
 
   return (
     <div ref={setFrame} className="flex h-screen flex-col bg-canvas text-body text-text">
-      {/* a change of the schema waits for a button pressed here (project-session.ts) */}
+      {/* a change of the schema waits for a button pressed here (session/open-session.ts) */}
       <div data-top-bar className="contents" />
       <div className="flex min-h-0 flex-1">
         {left}
@@ -45,7 +45,7 @@ export function EditorLayout({
         {center}
       </main>
       {right === undefined ? null : (
-        // a press on a control of this column works on the open schema (project-session.ts)
+        // a press on a control of this column works on the open schema (session/operations.ts)
         <div data-keeps-schema inert={rightInert} className="flex min-w-75 flex-1 overflow-y-auto">
           {right}
         </div>
