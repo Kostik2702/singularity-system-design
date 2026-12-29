@@ -1,7 +1,8 @@
 import { act, cleanup } from '@testing-library/react';
 import type { ReactFlowProps } from '@xyflow/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { createEditorStore, type DispatchOptions, type EditorCommand } from '../editor';
+import { createEditorStore } from '../editor';
+import type { DispatchOptions, EditorCommand } from '../common/types/editor/editor-command';
 import { initI18n } from '../i18n';
 import { sampleSchema } from './fixtures';
 import { mountSheet } from './fixtures-dom';

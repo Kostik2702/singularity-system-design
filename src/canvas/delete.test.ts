@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createEditorStore, type EditorCommand } from '../editor';
+import { createEditorStore } from '../editor';
+import type { EditorCommand } from '../common/types/editor/editor-command';
 import { ModelError } from '../model/ops';
 import { handleDelete } from './delete';
 import { sampleSchema } from './fixtures';

@@ -15,11 +15,9 @@ import {
   type ContractsFile,
 } from '../../../src/model/contracts';
 import { ModelError } from '../../../src/model/ops';
-import {
-  applyCommand,
-  type ContractCommand,
-  type SchemaCommand,
-} from '../../../src/editor/core/commands';
+import { applyCommand } from '../../../src/editor/core/commands';
+import type { ContractCommand } from '../../../src/common/types/editor/contract-commands';
+import type { SchemaCommand } from '../../../src/common/types/editor/schema-commands';
 import {
   MERGE_WINDOW_MS,
   createEditorStore,

@@ -3,7 +3,7 @@
 // next to the file, then replaces the file, and the write fails when its temporary file is gone by then. Expectations
 // come from the scenarios S-1…S-14 and the rules FR-1…FR-7 of the ticket, never from the code under test.
 import { expect, vi } from 'vitest';
-import type { EditorCommand } from '../../../src/editor';
+import type { EditorCommand } from '../../../src/common/types/editor/editor-command';
 import { createProjectSession } from '../../../src/features/editor/screen/project-session';
 import type { ContractsFile, SchemaFile } from '../../../src/model';
 import type { StorageAdapter, StorageEntry } from '../../../src/storage/adapter';

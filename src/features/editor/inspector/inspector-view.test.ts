@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createEditorStore, type EditorSelection } from '../../../editor';
+import { createEditorStore } from '../../../editor';
+import type { EditorSelection } from '../../../common/types/editor/editor-selection';
 import type { SchemaFile } from '../../../model';
 import { createInspectorSnapshot, inspectorView } from './inspector-view';
 

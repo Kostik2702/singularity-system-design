@@ -4,7 +4,7 @@
 // no edit is gone without "Don't save" or the deletion of its schema; the wait never comes back; a deleted schema is not
 // opened; X is read once by itself and once for each ordinary opening; everything ends.
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
-import type { EditorCommand } from '../../../src/editor';
+import type { EditorCommand } from '../../../src/common/types/editor/editor-command';
 import type { OperationResult, Session } from '../../../src/features/editor/screen/project-session';
 import {
   createProjectSession,

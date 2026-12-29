@@ -6,7 +6,8 @@ import { describe, expect, it } from 'vitest';
 import type { SchemaFile } from '../../../src/model';
 import { setContractValue, type ContractsFile } from '../../../src/model/contracts';
 import { readContract } from '../../../src/model/contracts/read';
-import type { ContractCommand, EditorCommand } from '../../../src/editor/core/commands';
+import type { ContractCommand } from '../../../src/common/types/editor/contract-commands';
+import type { EditorCommand } from '../../../src/common/types/editor/editor-command';
 import { createEditorStore, type EditorStore } from '../../../src/editor/core/store';
 import { DEFAULT_COUNTS, doc, field, http, schema } from './support';
 

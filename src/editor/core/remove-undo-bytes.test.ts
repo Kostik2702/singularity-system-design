@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { SchemaFile } from '../../model';
 import { blankSchema } from '../../model/fixtures';
 import { serializeSchema } from '../../storage/serialization';
-import type { EditorCommand } from './commands';
+import type { EditorCommand } from '../../common/types/editor/editor-command';
 import { createEditorStore, type EditorStore } from './store';
 
 const schema = (): SchemaFile =>

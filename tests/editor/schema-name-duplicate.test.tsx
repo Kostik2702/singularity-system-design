@@ -4,7 +4,8 @@ import { act, cleanup, configure, render, screen, waitFor, within } from '@testi
 import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { App } from '../../src/app/App';
-import type { EditorCommand, EditorProvider, EditorStore } from '../../src/editor';
+import type { EditorProvider, EditorStore } from '../../src/editor';
+import type { EditorCommand } from '../../src/common/types/editor/editor-command';
 import {
   DEFAULT_PROJECTS_ROOT,
   SETTINGS_DIR,

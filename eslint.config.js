@@ -3,6 +3,42 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
+/** Code files whose types already live in src/common/types (SSD-993); SSD-994 widens the list to src/**. */
+const TYPES_MOVED = ['src/editor/core/commands.ts'];
+
+const noDeclarationsInCode = [
+  {
+    selector: 'TSTypeAliasDeclaration, TSInterfaceDeclaration',
+    message:
+      'Declare the type in src/common/types/<layer>/<entity>.ts and bring it here with `import type`.',
+  },
+  {
+    selector: 'TSTypeLiteral, TSMappedType',
+    message:
+      'No anonymous object type in code: give it a name in src/common/types/<layer>/<entity>.ts.',
+  },
+];
+
+const onlyNamedTypes = [
+  {
+    // the body of `type X = { … }` is the one place where an object type already has a name
+    selector:
+      ':matches(TSTypeLiteral, TSMappedType):not(TSTypeAliasDeclaration > :matches(TSTypeLiteral, TSMappedType))',
+    message:
+      'Anonymous object type: declare it as an interface of its own name and refer to it by that name.',
+  },
+  {
+    selector:
+      'Program > :not(ImportDeclaration, ExportNamedDeclaration[exportKind="type"], TSTypeAliasDeclaration, TSInterfaceDeclaration)',
+    message:
+      'src/common/types holds type and interface declarations only: move the code to the layer that runs it.',
+  },
+  {
+    selector: 'ImportDeclaration[importKind!="type"]',
+    message: 'src/common/types takes nothing at run time: write `import type`.',
+  },
+];
+
 export default tseslint.config(
   {
     ignores: [
@@ -25,5 +61,13 @@ export default tseslint.config(
     languageOptions: { globals: { ...globals.browser, ...globals.node } },
     plugins: { 'react-hooks': reactHooks },
     rules: reactHooks.configs.recommended.rules,
+  },
+  {
+    files: TYPES_MOVED,
+    rules: { 'no-restricted-syntax': ['error', ...noDeclarationsInCode] },
+  },
+  {
+    files: ['src/common/types/**'],
+    rules: { 'no-restricted-syntax': ['error', ...onlyNamedTypes] },
   },
 );

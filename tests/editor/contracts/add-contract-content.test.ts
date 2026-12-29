@@ -2,7 +2,7 @@
 // of the real store. The codes and the outcomes are typed from the requirements and the scenarios S-1…S-13 by hand;
 // what a form reads is asked of `readContract` (FR-2 names it as the measure).
 import { describe, expect, it } from 'vitest';
-import type { EditorCommand } from '../../../src/editor/core/commands';
+import type { EditorCommand } from '../../../src/common/types/editor/editor-command';
 import type { EditorStore } from '../../../src/editor/core/store';
 import { contractsSchema, msg, readyDoc, readyStore } from '../../../src/editor/core/test-support';
 import { emptyContractsFile, type Contract } from '../../../src/model/contracts';

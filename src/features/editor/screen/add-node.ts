@@ -13,7 +13,7 @@ import {
   type Point,
   type SheetRect,
 } from '../../../canvas';
-import type { EditorCommand } from '../../../editor';
+import type { EditorCommand } from '../../../common/types/editor/editor-command';
 import { ID_PREFIX, newId, type SchemaFile } from '../../../model';
 import { isNodeTypeKey } from '../../../model/registry';
 

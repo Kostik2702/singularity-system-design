@@ -18,7 +18,8 @@ import {
   type RefObject,
 } from 'react';
 import { useTranslation } from '../i18n';
-import { createCommandRunner, useEditor, type EditorSelection } from '../editor';
+import { createCommandRunner, useEditor } from '../editor';
+import type { EditorSelection } from '../common/types/editor/editor-selection';
 import { ID_PREFIX, newId } from '../model';
 import type { ModelError } from '../model/ops';
 import { canConnect, handleConnect, handleConnectionEnd } from './connect';

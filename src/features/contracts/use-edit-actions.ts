@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
-import type { ContractCommand, EditorStore } from '../../editor';
+import type { EditorStore } from '../../editor';
+import type { ContractCommand } from '../../common/types/editor/contract-commands';
 import { ID_PREFIX, formOfEdgeType, newId } from '../../model';
 import {
   contractsOf,

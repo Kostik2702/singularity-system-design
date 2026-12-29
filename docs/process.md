@@ -25,6 +25,7 @@ src/i18n/       переводы: en, ru, uk
 src/export/     экспорт в Markdown, PNG, SVG
 src/features/   экраны: projects, editor, settings, export
 src/app/        запуск, провайдеры, переходы между экранами
+src/common/types/  типы: папка на слой, файл на сущность
 src-tauri/      оболочка Tauri
 tests/          всё, что пишет тестер: format, storage, export, e2e, manual
 schema/         сгенерированная JSON Schema формата
@@ -39,6 +40,8 @@ schema/         сгенерированная JSON Schema формата
 - `canvas` импортирует `model`, `editor`, `ui`, `i18n`;
 - `features` импортирует всё, кроме `app`;
 - `app` импортирует всё.
+
+Типы `src/common/types/<слой>` подчиняются тем же правилам, что сам слой: берёт их тот, кому разрешён `<слой>`, а они берут чужое только через `import type`.
 
 Правило проверяется командой `npm run lint:deps`.
 

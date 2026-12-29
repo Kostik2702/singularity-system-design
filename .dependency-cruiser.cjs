@@ -3,17 +3,21 @@
  * Границы слоёв из docs/process.md §2. Все нарушения - error.
  * Каждый слой описан правилом "из src/<слой> нельзя в src/ вне разрешённого списка";
  * файлы в корне src (vite-env.d.ts) считаются внешними для любого слоя.
+ * Типы слоя лежат в src/common/types/<слой> и подчиняются тем же правилам, что и src/<слой>.
  */
+
+/** Код слоя и его типы. */
+const layerPath = (layer) => `^src/(common/types/)?${layer}/`;
 
 /** Правило: слой `layer` может импортировать из проекта только `allowed` (и себя). */
 const onlyLayers = (layer, allowed, exempt = []) => ({
   name: `layer-${layer}-allowed-imports`,
   severity: 'error',
-  comment: `src/${layer} импортирует из проекта только: ${allowed.join(', ') || 'ничего'} (docs/process.md §2)`,
-  from: { path: `^src/${layer}/` },
+  comment: `src/${layer} и src/common/types/${layer} импортируют из проекта только: ${allowed.join(', ') || 'ничего'} (docs/process.md §2)`,
+  from: { path: layerPath(layer) },
   to: {
     path: '^src/',
-    pathNot: [`^src/${layer}/`, ...allowed.map((a) => `^src/${a}/`), ...exempt],
+    pathNot: [layerPath(layer), ...allowed.map(layerPath), ...exempt],
   },
 });
 
@@ -72,11 +76,19 @@ module.exports = {
   forbidden: [
     onlyLayers('model', []),
     {
+      name: 'common-types-import-type-only',
+      severity: 'error',
+      comment:
+        'Типы не тянут код: из src/common/types всё берётся только через import type (docs/process.md §2).',
+      from: { path: '^src/common/types/' },
+      to: { dependencyTypesNot: ['type-only'] },
+    },
+    {
       name: 'model-no-ui-or-platform-packages',
       severity: 'error',
       comment:
         'src/model - чистый TypeScript: без react, react-dom, zustand, @xyflow/*, @radix-ui/*, i18next, react-i18next, @tauri-apps/*, html-to-image. zod, nanoid, immer разрешены.',
-      from: { path: '^src/model/' },
+      from: { path: layerPath('model') },
       to: {
         path: '(^|/)node_modules/(react|react-dom|zustand|@xyflow|@radix-ui|i18next|react-i18next|@tauri-apps|html-to-image)/',
       },
@@ -86,7 +98,7 @@ module.exports = {
       severity: 'error',
       comment:
         'src/storage и src/export не знают про интерфейс: без react, react-dom, @xyflow/*, @radix-ui/*, i18next, react-i18next. @tauri-apps/* в storage и html-to-image в export разрешены.',
-      from: { path: '^src/(storage|export)/' },
+      from: { path: layerPath('(storage|export)') },
       to: {
         path: '(^|/)node_modules/(react|react-dom|@xyflow|@radix-ui|i18next|react-i18next)/',
       },
@@ -187,8 +199,8 @@ module.exports = {
       name: 'layer-features-not-app',
       severity: 'error',
       comment: 'src/features импортирует всё, кроме src/app (docs/process.md §2)',
-      from: { path: '^src/features/' },
-      to: { path: '^src/app/' },
+      from: { path: layerPath('features') },
+      to: { path: layerPath('app') },
     },
     featureOnlyThroughIndex({
       name: 'feature-only-through-index',

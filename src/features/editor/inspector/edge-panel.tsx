@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import { useTranslation } from '../../../i18n';
-import type { EditorSelection } from '../../../editor';
+import type { EditorSelection } from '../../../common/types/editor/editor-selection';
 import type { ContractSelection } from '../../../model';
 import type { SchemaEdge } from '../../../model';
 import type { EdgePatch } from '../../../model/ops';

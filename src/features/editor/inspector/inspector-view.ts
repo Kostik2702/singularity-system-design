@@ -1,5 +1,6 @@
 import { useMemo, useSyncExternalStore } from 'react';
-import type { EditorSelection, EditorStore } from '../../../editor';
+import type { EditorStore } from '../../../editor';
+import type { EditorSelection } from '../../../common/types/editor/editor-selection';
 import {
   contractEntry,
   type ContractEntry,

@@ -3,7 +3,8 @@ import type { SchemaFile } from '../../model';
 import { abcSchema } from '../../model/fixtures';
 import { ModelError } from '../../model/ops';
 import { HISTORY_LIMIT, MERGE_WINDOW_MS, createEditorStore, type EditorStore } from './store';
-import { deleteSelection, type EditorCommand } from './commands';
+import { deleteSelection } from './commands';
+import type { EditorCommand } from '../../common/types/editor/editor-command';
 
 const base = abcSchema;
 

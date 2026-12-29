@@ -1,5 +1,5 @@
 import type { ModelError } from '../../model/ops';
-import type { DispatchOptions, EditorCommand } from './commands';
+import type { DispatchOptions, EditorCommand } from '../../common/types/editor/editor-command';
 import type { EditorState } from './store';
 
 /** Sends the command; false when the editor rejected it (and `onRejected` has been told). */

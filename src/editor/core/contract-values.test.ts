@@ -8,7 +8,7 @@ import {
 } from '../../model/contracts';
 import { CONTRACT_FORMS, readContract } from '../../model/contracts/forms';
 import { ModelError } from '../../model/ops';
-import type { EditorCommand } from './commands';
+import type { EditorCommand } from '../../common/types/editor/editor-command';
 import { assertContractValue, assertContractValueType, valueKindOf } from './contract-values';
 import type { EditorStore } from './store';
 import { field, http, msg, readyDoc, readyStore } from './test-support';

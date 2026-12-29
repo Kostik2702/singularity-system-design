@@ -17,13 +17,15 @@ import {
   isContractCommand,
   isLinkedCommand,
   mergePolicy,
-  type ContractCommand,
-  type DispatchOptions,
-  type EditorCommand,
-  type EditorSelection,
-  type LinkedCommand,
-  type SchemaCommand,
 } from './commands';
+import type { ContractCommand } from '../../common/types/editor/contract-commands';
+import type {
+  DispatchOptions,
+  EditorCommand,
+  LinkedCommand,
+} from '../../common/types/editor/editor-command';
+import type { EditorSelection } from '../../common/types/editor/editor-selection';
+import type { SchemaCommand } from '../../common/types/editor/schema-commands';
 import { createHistory, type DocPart, type HistoryScope, type PartPatches } from './history';
 import { packPatches, unpackPatches } from './history-patches';
 
@@ -36,8 +38,6 @@ export const HISTORY_LIMIT = 200;
  * events of one drag gesture (`DispatchOptions.gesture`), which merge whatever the pause.
  */
 export const MERGE_WINDOW_MS = 1000;
-
-export type { EditorSelection };
 
 export type DispatchResult = { ok: true } | { ok: false; error: ModelError };
 

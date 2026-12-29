@@ -5,16 +5,11 @@ import { blankSchema } from '../../model/fixtures';
 import { ModelError } from '../../model/ops';
 import './contract-commands';
 import { emptyContractsFile, type ContractsFile } from '../../model/contracts';
-import {
-  applyCommand,
-  applyContractCommand,
-  deleteSelection,
-  mergePolicy,
-  type ContractCommand,
-  type DeleteTarget,
-  type EditorCommand,
-  type SchemaCommand,
-} from './commands';
+import { applyCommand, applyContractCommand, deleteSelection, mergePolicy } from './commands';
+import type { ContractCommand } from '../../common/types/editor/contract-commands';
+import type { EditorCommand } from '../../common/types/editor/editor-command';
+import type { DeleteTarget } from '../../common/types/editor/editor-selection';
+import type { SchemaCommand } from '../../common/types/editor/schema-commands';
 
 enablePatches();
 

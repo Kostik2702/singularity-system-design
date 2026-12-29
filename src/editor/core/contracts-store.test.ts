@@ -3,7 +3,7 @@ import { abcSchema, blankSchema } from '../../model/fixtures';
 import { emptyContractsFile, type ContractPath, type ContractsFile } from '../../model/contracts';
 import { ModelError } from '../../model/ops';
 import type { PersistableStore } from '../persistence/persistable-store';
-import type { EditorCommand } from './commands';
+import type { EditorCommand } from '../../common/types/editor/editor-command';
 import { HISTORY_LIMIT, MERGE_WINDOW_MS, createEditorStore, scopeIn, scopeOf } from './store';
 import type { EditorStore } from './store';
 import type { HistoryScope } from './history';

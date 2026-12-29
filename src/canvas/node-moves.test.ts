@@ -1,12 +1,8 @@
 import type { EdgeChange, NodeChange } from '@xyflow/react';
 import { describe, expect, it, vi } from 'vitest';
-import {
-  MERGE_WINDOW_MS,
-  createEditorStore,
-  type EditorCommand,
-  type EditorSelection,
-  type EditorStore,
-} from '../editor';
+import { MERGE_WINDOW_MS, createEditorStore, type EditorStore } from '../editor';
+import type { EditorCommand } from '../common/types/editor/editor-command';
+import type { EditorSelection } from '../common/types/editor/editor-selection';
 import type { SchemaFile } from '../model';
 import { ModelError } from '../model/ops';
 import { sampleSchema } from './fixtures';

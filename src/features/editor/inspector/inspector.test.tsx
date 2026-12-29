@@ -1,7 +1,7 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { EditorSelection } from '../../../editor';
+import type { EditorSelection } from '../../../common/types/editor/editor-selection';
 import { initI18n } from '../../../i18n';
 import type { SchemaFile } from '../../../model';
 import { updateEdge, updateNode } from '../../../model/ops';

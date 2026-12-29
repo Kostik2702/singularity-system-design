@@ -1,4 +1,5 @@
-import { createCommandRunner, deleteSelection, type DeleteTarget } from '../editor';
+import { createCommandRunner, deleteSelection } from '../editor';
+import type { DeleteTarget } from '../common/types/editor/editor-selection';
 import type { SchemaFile } from '../model';
 import type { CommandDeps } from './command-deps';
 

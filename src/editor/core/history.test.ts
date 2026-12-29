@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { mergePolicy, type EditorCommand } from './commands';
+import { mergePolicy } from './commands';
+import type { EditorCommand } from '../../common/types/editor/editor-command';
 import { createHistory, type ChangePatches, type MergePolicy } from './history';
 import type { HistoryPatch } from './history-patches';
 import { createEditorStore } from './store';

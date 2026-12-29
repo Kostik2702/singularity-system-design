@@ -3,7 +3,7 @@
 import { produce } from 'immer';
 import { describe, expect, it } from 'vitest';
 import { createEditorStore } from '../../../src/editor/core/store';
-import type { EditorCommand } from '../../../src/editor/core/commands';
+import type { EditorCommand } from '../../../src/common/types/editor/editor-command';
 import { blankSchema } from '../../../src/model/fixtures';
 import {
   duplicateContract,

@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SchemaFile } from '../../src/model';
 import { createEditorStore, MERGE_WINDOW_MS } from '../../src/editor/core/store';
-import type { EditorCommand } from '../../src/editor/core/commands';
+import type { EditorCommand } from '../../src/common/types/editor/editor-command';
 
 const RESERVED = new Set(['__proto__', 'constructor', 'prototype']);
 const IDS = [

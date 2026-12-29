@@ -1,5 +1,5 @@
 import { createContext, createElement, type ReactNode } from 'react';
-import type { DispatchOptions, EditorCommand } from '../editor';
+import type { DispatchOptions, EditorCommand } from '../common/types/editor/editor-command';
 
 /**
  * False draws the connection points out of sight (the picture of the sheet). They keep their place

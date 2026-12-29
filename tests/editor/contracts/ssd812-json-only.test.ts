@@ -3,7 +3,7 @@
 // "data of JSON" is are typed from FR-1…FR-3 and G-1…G-12 by hand, not taken from the code under test.
 import { isDeepStrictEqual } from 'node:util';
 import { describe, expect, it, vi } from 'vitest';
-import type { EditorCommand } from '../../../src/editor/core/commands';
+import type { EditorCommand } from '../../../src/common/types/editor/editor-command';
 import type { EditorStore } from '../../../src/editor/core/store';
 import { msg, readyDoc, readyStore } from '../../../src/editor/core/test-support';
 import { emptyContractsFile, type Contract } from '../../../src/model/contracts';

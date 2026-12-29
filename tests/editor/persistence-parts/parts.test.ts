@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SchemaFile } from '../../../src/model';
 import { blankSchema } from '../../../src/model/fixtures';
 import type { ContractsFile } from '../../../src/model/contracts';
-import type { EditorCommand } from '../../../src/editor/core/commands';
+import type { EditorCommand } from '../../../src/common/types/editor/editor-command';
 import { createEditorStore, type EditorStore } from '../../../src/editor/core/store';
 import { AUTOSAVE_DELAY_MS, createPersistence } from '../../../src/editor/persistence';
 import { serializeContracts, serializeSchema } from '../../../src/storage/serialization';

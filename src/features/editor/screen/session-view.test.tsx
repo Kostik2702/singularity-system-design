@@ -1,6 +1,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { createEditorStore, type EditorCommand, type EditorSelection } from '../../../editor';
+import { createEditorStore } from '../../../editor';
+import type { EditorCommand } from '../../../common/types/editor/editor-command';
+import type { EditorSelection } from '../../../common/types/editor/editor-selection';
 import { AppContextProvider } from '../../app-context';
 import { fakeAppContext } from '../../app-context/test-support';
 import { initI18n } from '../../../i18n';

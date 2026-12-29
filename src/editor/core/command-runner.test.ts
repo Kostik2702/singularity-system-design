@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ModelError } from '../../model/ops';
 import { sampleSchema } from '../../model/fixtures';
 import { createCommandRunner } from './command-runner';
-import type { EditorCommand } from './commands';
+import type { EditorCommand } from '../../common/types/editor/editor-command';
 import { createEditorStore, type DispatchResult } from './store';
 
 const command: EditorCommand = { type: 'renameSchema', name: 'Renamed' };

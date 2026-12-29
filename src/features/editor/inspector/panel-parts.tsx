@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
 import { useTranslation } from '../../../i18n';
-import type { EditorSelection } from '../../../editor';
+import type { EditorSelection } from '../../../common/types/editor/editor-selection';
 import { getNodeType } from '../../../model/registry';
 import { Button } from '../../../ui/components/button';
 import { Icon } from '../../../ui/components/icon';

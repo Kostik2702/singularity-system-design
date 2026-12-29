@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from '../../../i18n';
-import type { EditorSelection } from '../../../editor';
+import type { EditorSelection } from '../../../common/types/editor/editor-selection';
 import type { SchemaEdge, SchemaNode } from '../../../model';
 import type { NodePatch } from '../../../model/ops';
 import { NODE_TYPES, getEdgeType, getNodeType } from '../../../model/registry';

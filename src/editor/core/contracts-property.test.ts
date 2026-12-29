@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { contractCount, type ContractsFile } from '../../model/contracts';
 import type { SchemaFile } from '../../model';
 import { serializeContracts, serializeSchema } from '../../storage/serialization';
-import type { EditorCommand } from './commands';
+import type { EditorCommand } from '../../common/types/editor/editor-command';
 import { MERGE_WINDOW_MS, createEditorStore, type EditorStore } from './store';
 import {
   clock,

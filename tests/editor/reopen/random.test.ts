@@ -5,7 +5,7 @@
 // a final save is about to replace, no temporary file of a running write is deleted, a final save that succeeded is on
 // the disk by then and one that failed is told of.
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
-import type { EditorCommand } from '../../../src/editor';
+import type { EditorCommand } from '../../../src/common/types/editor/editor-command';
 import type { Session } from '../../../src/features/editor/screen/project-session';
 import { createProjectSession } from '../../../src/features/editor/screen/project-session';
 import { StorageError } from '../../../src/storage/errors';

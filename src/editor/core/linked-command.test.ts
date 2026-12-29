@@ -4,7 +4,8 @@ import { blankSchema } from '../../model/fixtures';
 import type { SchemaFile } from '../../model';
 import { ModelError } from '../../model/ops';
 import type { ContractsFile } from '../../model/contracts';
-import { mergePolicy, type EditorCommand } from './commands';
+import { mergePolicy } from './commands';
+import type { EditorCommand } from '../../common/types/editor/editor-command';
 import { createEditorStore, scopeIn, scopeOf, type EditorStore } from './store';
 import {
   clock,

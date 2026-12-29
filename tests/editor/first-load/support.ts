@@ -2,7 +2,7 @@
 // React over a disk where any read or write may be kept. Expectations come from the scenarios S-1…S-18, the rules
 // FR-1…FR-7 and the decisions G-1…G-16 of the ticket, never from the code under test.
 import { expect, vi } from 'vitest';
-import type { EditorCommand } from '../../../src/editor';
+import type { EditorCommand } from '../../../src/common/types/editor/editor-command';
 import { createProjectSession } from '../../../src/features/editor/screen/project-session';
 import { StorageError } from '../../../src/storage/errors';
 import { createSchema, deleteSchema, openProject } from '../../../src/storage/projects';

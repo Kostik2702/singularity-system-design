@@ -11,9 +11,9 @@ import {
   deleteSelection,
   useEditor,
   type ContractsPhase,
-  type EditorSelection,
   type EditorState,
 } from '../../../editor';
+import type { EditorSelection } from '../../../common/types/editor/editor-selection';
 import { ModelError, type EdgePatch, type NodePatch } from '../../../model/ops';
 import { addNodeCommand } from './add-node';
 import type { Notice } from './errors';

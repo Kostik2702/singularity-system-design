@@ -1,7 +1,7 @@
 // SSD-802 (тестер, T-full): команды стора с местом части. Сценарии S-5, S-6, S-21 и соседство с SSD-791: место в пути
 // проходит проверку значения и пути так же, как id. Ожидания - из FR-6, FR-14 и правил SSD-791, посчитаны руками.
 import { describe, expect, it } from 'vitest';
-import type { EditorCommand } from '../../../src/editor/core/commands';
+import type { EditorCommand } from '../../../src/common/types/editor/editor-command';
 import type { EditorStore } from '../../../src/editor/core/store';
 import { msg, readyDoc, readyStore, written } from '../../../src/editor/core/test-support';
 import {

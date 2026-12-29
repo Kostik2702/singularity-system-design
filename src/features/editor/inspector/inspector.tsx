@@ -1,5 +1,5 @@
 import { useTranslation } from '../../../i18n';
-import type { EditorSelection } from '../../../editor';
+import type { EditorSelection } from '../../../common/types/editor/editor-selection';
 import type { ContractSelection } from '../../../model';
 import type { EdgePatch, NodePatch } from '../../../model/ops';
 import { Button } from '../../../ui/components/button';

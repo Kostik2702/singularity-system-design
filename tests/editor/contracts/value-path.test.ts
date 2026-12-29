@@ -2,7 +2,7 @@
 // list or a single value, whether that key is there or not. Every test goes through `dispatch` of the real store.
 // The codes and the results are typed from the requirements and the scenarios S-1…S-16 of SSD-766 by hand.
 import { describe, expect, it } from 'vitest';
-import type { EditorCommand } from '../../../src/editor/core/commands';
+import type { EditorCommand } from '../../../src/common/types/editor/editor-command';
 import type { EditorStore } from '../../../src/editor/core/store';
 import { contractsSchema, msg, readyDoc, readyStore } from '../../../src/editor/core/test-support';
 import { emptyContractsFile, type Contract, type ContractPath } from '../../../src/model/contracts';

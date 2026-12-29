@@ -1,11 +1,4 @@
-export {
-  deleteSelection,
-  type ContractCommand,
-  type DeleteTarget,
-  type DispatchOptions,
-  type EditorCommand,
-  type SchemaCommand,
-} from './core/commands';
+export { deleteSelection } from './core/commands';
 export { createCommandRunner } from './core/command-runner';
 export type { DocPart, HistoryScope, PartPatches } from './core/history';
 export {
@@ -17,7 +10,6 @@ export {
   type CorruptReason,
   type ContractsPhase,
   type DispatchResult,
-  type EditorSelection,
   type EditorState,
   type EditorStore,
 } from './core/store';

@@ -15,11 +15,8 @@ import {
   type ContractsFile,
   type SchemaGraph,
 } from '../../model/contracts';
-import {
-  registerContractCommands,
-  registerContractReversal,
-  type ContractCommand,
-} from './commands';
+import { registerContractCommands, registerContractReversal } from './commands';
+import type { ContractCommand } from '../../common/types/editor/contract-commands';
 import {
   assertContract,
   assertContractPart,

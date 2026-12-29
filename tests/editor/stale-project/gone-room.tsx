@@ -5,7 +5,8 @@ import userEvent from '@testing-library/user-event';
 import { expect, vi } from 'vitest';
 import { App } from '../../../src/app/App';
 import type { Platform } from '../../../src/app/platform';
-import type { EditorCommand, EditorProvider, EditorStore } from '../../../src/editor';
+import type { EditorProvider, EditorStore } from '../../../src/editor';
+import type { EditorCommand } from '../../../src/common/types/editor/editor-command';
 import {
   SETTINGS_DIR,
   SETTINGS_PATH,

@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import type { SchemaFile } from '../../../src/model';
 import { blankSchema } from '../../../src/model/fixtures';
 import type { ContractsFile } from '../../../src/model/contracts';
-import type { EditorCommand } from '../../../src/editor/core/commands';
+import type { EditorCommand } from '../../../src/common/types/editor/editor-command';
 import {
   HISTORY_LIMIT,
   MERGE_WINDOW_MS,

@@ -1,5 +1,5 @@
 import type { EdgeChange, NodeChange } from '@xyflow/react';
-import type { EditorSelection } from '../editor';
+import type { EditorSelection } from '../common/types/editor/editor-selection';
 
 /** Applies select / deselect changes to the selected ids (of nodes or of edges); returns `current` itself when nothing changed. */
 export function applySelectionChanges(

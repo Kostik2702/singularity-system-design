@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { EditorCommand } from '../editor';
+import type { EditorCommand } from '../common/types/editor/editor-command';
 import { ModelError } from '../model/ops';
 import {
   DuplicateEdgeError,

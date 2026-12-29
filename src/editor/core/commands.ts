@@ -1,11 +1,17 @@
-import { edgeWaypoints, samePoints, type SchemaFile } from '../../model';
 import type {
-  Contract,
-  ContractPath,
-  ContractsFile,
-  QueueRole,
-  SchemaGraph,
-} from '../../model/contracts/light';
+  ContractApplier,
+  ContractCommand,
+  ContractReversalApplier,
+} from '../../common/types/editor/contract-commands';
+import type {
+  DispatchOptions,
+  EditorCommand,
+  LinkedCommand,
+} from '../../common/types/editor/editor-command';
+import type { DeleteTarget } from '../../common/types/editor/editor-selection';
+import type { SchemaCommand } from '../../common/types/editor/schema-commands';
+import { edgeWaypoints, samePoints, type SchemaFile } from '../../model';
+import type { ContractsFile, SchemaGraph } from '../../model/contracts/light';
 import {
   addEdge,
   addNode,
@@ -18,101 +24,8 @@ import {
   updateEdge,
   updateNode,
   ModelError,
-  type AddEdgeArgs,
-  type AddNodeArgs,
-  type EdgePatch,
-  type NodeMove,
-  type NodePatch,
 } from '../../model/ops';
 import type { MergePolicy } from './history';
-
-/** One command per model operation; the fields repeat the operation's arguments after `draft`. */
-export type SchemaCommand =
-  | { type: 'addNode'; args: AddNodeArgs }
-  | { type: 'updateNode'; id: string; patch: NodePatch }
-  | { type: 'moveNodes'; moves: readonly NodeMove[] }
-  | { type: 'removeNodes'; ids: readonly string[] }
-  | { type: 'addEdge'; args: AddEdgeArgs }
-  | { type: 'updateEdge'; id: string; patch: EdgePatch }
-  | { type: 'removeEdges'; ids: readonly string[] }
-  | { type: 'removeSelection'; nodes: readonly string[]; edges: readonly string[] }
-  | { type: 'renameSchema'; name: string }
-  /** The whole new list of bend points of one edge; `[]` removes all of them. */
-  | { type: 'setEdgeWaypoints'; id: string; waypoints: ReturnType<typeof edgeWaypoints> };
-
-/**
- * One command per operation of the contracts model; the fields repeat the operation's arguments after
- * `draft` and `graph`. It changes the contracts document and, through `syncContractCounts`, the index of
- * the edges it touched; it is refused (`contracts_unavailable`) while the document is not `ready`.
- */
-export type ContractCommand =
-  | { type: 'addContract'; edgeId: string; contract: Contract; after?: string }
-  | {
-      type: 'setContractValue';
-      edgeId: string;
-      contractId: string;
-      path: ContractPath;
-      /** Of the type of the key at `path`; any other is refused (`invalid_path`). */
-      value: unknown;
-    }
-  | { type: 'removeContract'; edgeId: string; contractId: string }
-  | {
-      type: 'duplicateContract';
-      edgeId: string;
-      contractId: string;
-      newId: string;
-      titleSuffix: string;
-      queueNameSuffix: string;
-    }
-  | { type: 'moveContract'; edgeId: string; contractId: string; to: number }
-  | {
-      type: 'addContractPart';
-      edgeId: string;
-      contractId: string;
-      path: ContractPath;
-      part: { id: string };
-    }
-  | {
-      type: 'removeContractPart';
-      edgeId: string;
-      contractId: string;
-      path: ContractPath;
-      /** The id of the part, or its place in the list for a repeat of an id. */
-      partId: string | number;
-    }
-  | {
-      type: 'moveContractPart';
-      edgeId: string;
-      contractId: string;
-      path: ContractPath;
-      partId: string | number;
-      to: number;
-    }
-  | {
-      type: 'joinQueueMessage';
-      edgeId: string;
-      contractId: string;
-      /** The name or the channel, renamed in the same step; without it the message stays as it is named. */
-      path?: ContractPath;
-      value?: unknown;
-    }
-  | {
-      type: 'attachQueueMessage';
-      edgeId: string;
-      newId: string;
-      source: { edgeId: string; contractId: string };
-      role: QueueRole;
-    };
-
-/**
- * One command that changes the schema and the contracts in one step (the reversal of an edge, FR-138). Not a
- * `SchemaCommand`: those never touch the contracts document (CT-07). It never merges (`mergePolicy` is null).
- * It is refused (`contracts_unavailable`) while the document is not `ready`, whatever the index of the edge says;
- * an edge with no records in the document makes a step of the schema alone.
- */
-export type LinkedCommand = { type: 'reverseEdge'; id: string };
-
-export type EditorCommand = SchemaCommand | ContractCommand | LinkedCommand;
 
 // A record over the union: a new contract command that is not listed here does not compile (Р-04).
 const CONTRACT_COMMAND_TYPES: Record<ContractCommand['type'], true> = {
@@ -138,38 +51,6 @@ export function isLinkedCommand(command: EditorCommand): command is LinkedComman
 
 function unreachable(command: never): never {
   throw new Error(`Unhandled command ${JSON.stringify(command)}`);
-}
-
-/** How a command was issued; it is not part of the command and never reaches the saved schema. */
-export interface DispatchOptions {
-  /**
-   * A `moveNodes` that came from arrow keys: presses in a row on the same nodes share one history
-   * entry. A mouse drag leaves it out and stays one entry per gesture. Ignored by other commands,
-   * also by `setEdgeWaypoints`: the arrow keys on a bend handle say `arrowBend`.
-   */
-  keyboard?: boolean;
-  /**
-   * A `setEdgeWaypoints` made by an arrow key on a bend handle: the index of that bend (0 is the
-   * first one). Presses in a row on the same bend of the same edge share one history entry, within
-   * the merge window and until `markSaved`, like the arrow presses on nodes. Ignored with a
-   * `gesture`, and by other commands.
-   */
-  arrowBend?: number;
-  /**
-   * A `setEdgeWaypoints` that belongs to one handle drag. The canvas makes up a fresh id when the
-   * pointer goes down on a handle (any string, never reused by the next drag: a counter or a
-   * nanoid) and passes the same id with every `setEdgeWaypoints` until the pointer is released.
-   * Commands with the same gesture id on the same edge share one history entry, so one undo goes
-   * back to the waypoints from before the drag and one redo to where it ended. A new drag takes a
-   * new id and stays a separate entry, also on the same edge. Without it and without `arrowBend`
-   * every command is its own entry (adding or deleting a bend point by a click is one command and
-   * needs neither). The
-   * entry is closed by a new gesture id, another edge, any other command, undo and replaceSchema; a
-   * pause inside the drag does not close it (MERGE_WINDOW_MS does not apply to gestures), nor does
-   * markSaved, so an autosave in the middle of a drag leaves it one entry. Ignored by other
-   * commands.
-   */
-  gesture?: string;
 }
 
 /** Immer recipe body: runs the model operation on the draft. A ModelError leaves the draft untouched. */
@@ -216,8 +97,6 @@ export function applyCommand(draft: SchemaFile, command: SchemaCommand): void {
   }
 }
 
-/** The body of the contract commands: the chunk of the contracts registers it (`./contract-commands`). */
-type ContractApplier = (draft: ContractsFile, graph: SchemaGraph, command: ContractCommand) => void;
 let contractApplier: ContractApplier | null = null;
 
 /**
@@ -243,8 +122,6 @@ export function applyContractCommand(
   contractApplier(draft, graph, command);
 }
 
-/** The body of the contracts half of a linked step: the chunk of the contracts registers it too. */
-type ContractReversalApplier = (draft: ContractsFile, graph: SchemaGraph, edgeId: string) => void;
 let contractReversal: ContractReversalApplier | null = null;
 
 export function registerContractReversal(applier: ContractReversalApplier): void {
@@ -324,18 +201,6 @@ export function mergePolicy(
 
 function merging(key: readonly unknown[], gesture = false): MergePolicy {
   return { key: JSON.stringify(key), gesture };
-}
-
-/** The ids of the selected nodes and edges. */
-export interface EditorSelection {
-  nodes: string[];
-  edges: string[];
-}
-
-/** What a delete acts on: the ids that are selected. */
-export interface DeleteTarget {
-  nodes: readonly string[];
-  edges: readonly string[];
 }
 
 /**

@@ -1,4 +1,6 @@
-import { createCommandRunner, type EditorCommand, type EditorSelection } from '../editor';
+import { createCommandRunner } from '../editor';
+import type { EditorCommand } from '../common/types/editor/editor-command';
+import type { EditorSelection } from '../common/types/editor/editor-selection';
 import { nodePosition, type SchemaFile } from '../model';
 import { getNodeType, isNodeTypeKey } from '../model/registry';
 import type { CommandDeps } from './command-deps';

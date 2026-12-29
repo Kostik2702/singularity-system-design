@@ -4,7 +4,8 @@
 import { act, cleanup, fireEvent, renderHook, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createEditorStore, type ContractCommand, type EditorStore } from '../../../src/editor';
+import { createEditorStore, type EditorStore } from '../../../src/editor';
+import type { ContractCommand } from '../../../src/common/types/editor/contract-commands';
 import { createContractsSliceSnapshot } from '../../../src/features/contracts/slice';
 import { edge, mount, node, rowButton } from '../../../src/features/contracts/test-support';
 import { useEditActions } from '../../../src/features/contracts/use-edit-actions';

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { EditorCommand } from './commands';
+import type { EditorCommand } from '../../common/types/editor/editor-command';
 
 // The setup file of vitest fills the registry of the contract commands in the module graph of every test file.
 // Here the graph is loaded afresh, so that the registry is empty as it is in the first load of the app (NFR-07);
