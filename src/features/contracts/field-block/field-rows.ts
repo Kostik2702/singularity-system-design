@@ -6,7 +6,7 @@ import { sameValue } from '@/features/contracts/same-value';
 import { cellPath } from './cell-path';
 import { fieldCells } from './field-cells';
 
-/** Ячейки строки остаются теми же элементами, пока её входы те же по значению: таблица пропускает такую строку целиком. */
+/** A row with equal inputs keeps the same cell elements, so the table skips it as a whole. */
 export function fieldRows(
   { fields, deferred, warnings, path, commands }: FieldRowsInput,
   kept: RefObject<Map<string, FieldRowCache>>,
@@ -37,7 +37,6 @@ export function fieldRows(
   return rows;
 }
 
-/** The cells built last time, if nothing they were built from has changed. */
 function unchangedCells(hit: FieldRowCache | undefined, inputs: unknown[]) {
   if (hit === undefined || !sameValue(hit.inputs, inputs)) {
     return undefined;

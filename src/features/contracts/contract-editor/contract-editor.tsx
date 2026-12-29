@@ -6,7 +6,6 @@ import { useEditCommands } from '@/features/contracts/edit-context';
 import { CommonFields } from './common-fields';
 import { FORM_EDITORS } from './form-editors';
 
-/** Ключ части, которой не хватает, - ключ подписи в пространстве `contracts` (для заметки FR-35). */
 const MISSING_LABELS: Readonly<Record<ContractFormKey, Readonly<Record<string, string>>>> = {
   http: { method: 'form.method', path: 'form.path' },
   grpc: { service: 'form.service', method: 'form.rpcMethod' },
@@ -16,7 +15,6 @@ const MISSING_LABELS: Readonly<Record<ContractFormKey, Readonly<Record<string, s
   generic: { operation: 'form.operationName' },
 };
 
-/** Режим правки детали (ux.md §2.3): общие поля, ответственность сторон и разделы формы контракта. */
 export const ContractEditor = memo(function ContractEditor({ form, missing }: ContractEditorProps) {
   const { t } = useEditCommands();
   const Form = FORM_EDITORS[form];
@@ -36,7 +34,7 @@ export const ContractEditor = memo(function ContractEditor({ form, missing }: Co
   );
 }, isSameNote);
 
-// `missing` приходит новым массивом из описания на каждое нажатие; от его состава зависит только заметка вверху
+// The description builds a new `missing` array on every keystroke; only its contents change the note.
 function isSameNote(previous: ContractEditorProps, next: ContractEditorProps): boolean {
   return previous.form === next.form && previous.missing.join('\n') === next.missing.join('\n');
 }

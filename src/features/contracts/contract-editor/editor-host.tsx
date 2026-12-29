@@ -8,8 +8,8 @@ import {
 import { ContractEditor } from './contract-editor';
 
 /**
- * Контекст правки контракта: команды и перевод стабильны, пока тот же контракт и язык (NFR-06), данные - новые на
- * каждую правку; форма читает их только в оболочках полей, поэтому сама от нажатия не перерисовывается.
+ * Commands and `t` stay the same between keystrokes and only the data changes, so typing
+ * does not re-render the form. See docs/code/contracts-editing.md.
  */
 export function EditorHost({ data, commandsFor, t, form, missing }: EditorHostProps) {
   const edgeId = data.edge.id;
@@ -20,8 +20,8 @@ export function EditorHost({ data, commandsFor, t, form, missing }: EditorHostPr
   );
   const [source] = useState(() => createEditDataSource(data));
 
-  // новые данные видны читающим уже в этом проходе (поле ввода получает значение вместе с нажатием), подписчикам
-  // сообщается после коммита: перерисовываются только те, чей срез изменился
+  // Readers see the new data in this same pass, so an input gets its value with the keystroke.
+  // Subscribers are told after commit, and only those whose slice changed re-render.
   source.put(data);
   useLayoutEffect(() => {
     source.notify();

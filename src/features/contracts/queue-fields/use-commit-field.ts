@@ -15,7 +15,6 @@ import { draftsHeld, registerDraftFlusher } from '@/features/contracts/draft-flu
 import { useEdit } from '@/features/contracts/edit-context';
 import { getAt, str } from '@/features/contracts/edit-support';
 
-/** Черновик поля, вопрос о переименовании и перенос фокуса вокруг него (см. `CommitField`). */
 export function useCommitField(path: ContractPath) {
   const ctx = useEdit();
   const current = str(getAt(ctx.raw, path));
@@ -24,7 +23,7 @@ export function useCommitField(path: ContractPath) {
   const [asking, setAsking] = useState(false);
 
   if (current !== seen) {
-    // значение в модели изменилось (отмена, правка группы): черновик следует за ним, вопрос о нём снят
+    // The model value changed elsewhere (undo, group edit): the draft follows, the question closes.
     setSeen(current);
     setDraft(current);
     setAsking(false);
@@ -35,9 +34,9 @@ export function useCommitField(path: ContractPath) {
   const inputRef = useRef<HTMLInputElement>(null);
   const renameRef = useRef<HTMLButtonElement>(null);
   const byKeyboardRef = useRef(false);
-  // Фокус на кнопке вопроса. О снятии вопроса React как об уходе фокуса не сообщает: здесь остаётся true.
+  // React reports no blur when a focused question button unmounts, so this stays `true`.
   const inQuestionRef = useRef(false);
-  // Ответ на вопрос возвращает фокус в поле: «Вернуть» выделяет значение, «Переименовать» ставит курсор в конец.
+  // After an answer focus returns to the field: Revert selects the value, Rename puts the caret last.
   const refocusRef = useRef<CommitRefocus | null>(null);
   const field: CommitFieldContext = {
     ctx,
@@ -54,7 +53,7 @@ export function useCommitField(path: ContractPath) {
     refocusRef,
   };
 
-  // После отрисовки: в поле уже то значение, что останется в нём.
+  // Runs after every render: the field already holds the value that stays in it.
   useEffect(() => returnFocus(field));
   useEffect(() => {
     if (asking && byKeyboardRef.current) {
@@ -62,14 +61,15 @@ export function useCommitField(path: ContractPath) {
     }
   }, [asking]);
   useFlushOnLeave({ path, draft, current, groupSize, asking, fix: ctx.fixMessage, setAsking });
-  // Клик мимо при открытом вопросе - «Вернуть»; переход при этом выполняется. Не при вопросе о закрытии окна.
+  // A click or focus outside the question means Revert and still lands where it was aimed.
+  // `watchOutside` ignores the window close question.
   useEffect(() => {
     if (!asking) {
       return;
     }
 
     return watchOutside(boxRef, () => {
-      inQuestionRef.current = false; // фокус ставит сам щелчок
+      inQuestionRef.current = false; // the click itself places the focus
       setDraft(current);
       setAsking(false);
     });
@@ -79,7 +79,7 @@ export function useCommitField(path: ContractPath) {
 }
 
 function returnFocus({ asking, inputRef, inQuestionRef, refocusRef }: CommitFieldContext): void {
-  // Вопрос снят сменой значения, пока фокус стоял на его кнопке: дальше фокус в поле, как после ответа.
+  // A value change removed the question while its button had focus: focus the field, as after an answer.
   const how = refocusRef.current ?? (!asking && inQuestionRef.current ? COMMIT_REFOCUS.end : null);
 
   if (!asking) {
@@ -102,8 +102,8 @@ function returnFocus({ asking, inputRef, inQuestionRef, refocusRef }: CommitFiel
   }
 }
 
-// Поле исчезает или уходит без blur (смена выделения, размонтирование вида, Ctrl+S, закрытие окна): FR-98.
-// Одна связь - фиксация; больше - при переходе как «Вернуть» (черновик пропадает), при Ctrl+S - вопрос.
+// The field can go away without a blur: new selection, view unmount, Ctrl+S, window close.
+// One connection: commit. More: leaving drops the draft as Revert does, saving asks the question.
 function useFlushOnLeave(pending: PendingCommit): void {
   const latest = useRef(pending);
 
@@ -133,7 +133,6 @@ function flushPending(pending: PendingCommit, reason: DraftFlushReason): void {
   }
 }
 
-/** Зовёт `dismiss` на щелчок или фокус вне `box`; возвращает снятие подписки. */
 function watchOutside(box: RefObject<HTMLDivElement | null>, dismiss: () => void): () => void {
   const outside = (event: Event) => {
     if (draftsHeld()) {
@@ -156,20 +155,17 @@ function watchOutside(box: RefObject<HTMLDivElement | null>, dismiss: () => void
   };
 }
 
-/** Revert: the draft equals the model again, the focus stays where it is. */
 function revertDraft(field: CommitFieldContext): void {
   field.setDraft(field.current);
   field.setAsking(false);
   field.refocusRef.current = null;
 }
 
-/** Revert asked for by the user from the question: the focus returns to the field with the value selected. */
 export function revertDraftAndSelect(field: CommitFieldContext): void {
   revertDraft(field);
   field.refocusRef.current = COMMIT_REFOCUS.select;
 }
 
-/** «Переименовать». */
 export function applyDraft(field: CommitFieldContext): void {
   field.setAsking(false);
   field.refocusRef.current = COMMIT_REFOCUS.end;
@@ -179,7 +175,6 @@ export function applyDraft(field: CommitFieldContext): void {
   }
 }
 
-/** Набор закончен: у сообщения на нескольких связях сперва вопрос. */
 function commitDraft(field: CommitFieldContext): void {
   if (field.draft === field.current) {
     return;
@@ -202,7 +197,7 @@ export function handleFieldKeyDown(
   field: CommitFieldContext,
   event: KeyboardEvent<HTMLInputElement>,
 ): void {
-  // Нажатие составного ввода (IME) принадлежит вводу, а не полю.
+  // A key press of IME composition belongs to the input method, not to the field.
   if (isComposingKey(event)) {
     return;
   }
@@ -220,7 +215,7 @@ export function handleFieldKeyDown(
 function handleEnterKey(field: CommitFieldContext, event: KeyboardEvent<HTMLInputElement>): void {
   event.preventDefault();
 
-  // Автоповтор не отвечает на вопрос: человек, который держит Enter, его ещё не видел.
+  // Auto-repeat does not answer the question: a person holding Enter has not seen it yet.
   if (event.repeat) {
     return;
   }

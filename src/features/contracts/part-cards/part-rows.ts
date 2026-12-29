@@ -11,8 +11,8 @@ import { removeAndFocus } from '@/features/contracts/focus';
 import { requireAt } from '@/features/contracts/require-at';
 
 /**
- * Части списка по пути с адресом (`at`, part-step.ts) и ключом строки; повторы id считаются одним проходом по списку.
- * Контракт формы читается по своей схеме, так что `partsAt` ничего не выбрасывает и место в нём равно месту в списке.
+ * The contract passed its form schema, so `partsAt` drops nothing
+ * and a position here is the position in the stored list.
  */
 export function partRows(root: unknown, path: ContractPath) {
   const parts = partsAt(root, path);

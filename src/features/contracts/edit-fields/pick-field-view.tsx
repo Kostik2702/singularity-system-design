@@ -25,7 +25,7 @@ export const PickFieldView = memoByValue(function PickFieldView({
         options={[...options]}
         value={value}
         {...focusMarkOf(first)}
-        // фокус приходит на список и после «Удалить» (SSD-808): зажатый Enter не должен его раскрывать
+        // Focus also lands on the list after a delete, and a held Enter must not open it.
         onKeyDown={noEnterRepeat}
         onValueChange={(next) => commands.set(path, next)}
       />

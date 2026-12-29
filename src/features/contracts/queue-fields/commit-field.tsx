@@ -9,9 +9,8 @@ import { RenameQuestion } from './rename-question';
 import { handleFieldBlur, handleFieldKeyDown, useCommitField } from './use-commit-field';
 
 /**
- * Имя и канал сообщения очереди (ux.md §2.3, Н-2 вариант B): значение живёт в черновике поля и уходит в модель
- * одной командой при уходе с поля (Tab, Enter, клик мимо). У сообщения на нескольких связях под полем встаёт вопрос
- * «Переименовать сообщение на N связях?»: «Переименовать» (Enter) / «Вернуть» (Esc); уход с открытого вопроса - «Вернуть».
+ * A queue message name or channel is typed into a draft and written by one command on leaving.
+ * A message shared by several connections asks first. See docs/code/contracts-editing.md.
  */
 export function CommitField({
   path,

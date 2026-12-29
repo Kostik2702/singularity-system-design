@@ -3,7 +3,6 @@ import { Button } from '@/ui/components/button';
 import { Notice } from '@/ui/components/notice';
 import { applyDraft, handleQuestionKeyDown, revertDraftAndSelect } from './use-commit-field';
 
-/** Вопрос «Переименовать сообщение на N связях?» под полем. */
 export function RenameQuestion({ field, renameRef }: RenameQuestionProps) {
   const { ctx, groupSize, inQuestionRef } = field;
   const { t } = ctx;

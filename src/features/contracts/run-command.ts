@@ -13,14 +13,12 @@ import type { RawRecord } from '@/common/types/shared/raw-record';
 import { CONTRACTS_PHASE } from '@/common/constants/editor/contracts-phase';
 import { contractsOf, groupOfRecord, queueMessages, usageCount } from '@/model/contracts';
 
-/** Документ контрактов стора; `null`, пока он не в фазе ready. */
 export function readyDoc(store: EditorStore): ContractsFile | null {
   const phase = store.getState().contracts;
 
   return phase.kind === CONTRACTS_PHASE.ready ? phase.doc : null;
 }
 
-/** Команда стора; отказ объявляется общим текстом ошибки. */
 export function dispatchOrAnnounce(
   { store, t, announce }: EditActionsContext,
   command: ContractCommand,
@@ -34,7 +32,7 @@ export function dispatchOrAnnounce(
   return result.ok;
 }
 
-/** Команда над сообщением очереди; рост числа записей группы - слияние (SSD-532). */
+/** More records in the message group after the command means that messages merged. */
 export function runCounting(
   context: EditActionsContext,
   command: ContractCommand,
@@ -76,8 +74,8 @@ export function copiesNow(
   return copiesIn(queueMessages(store.getState().schema, doc, slice.queue.id), edgeId, contractId);
 }
 
-// Группы среза посчитаны по документу и схеме этой отрисовки. Пока оба те же, копии «до» берутся из них: один
-// `queueMessages` на команду. Между двумя командами одной отрисовки (черновик, затем «Удалить») - из стора (G-15).
+// The slice groups match this render's document and schema, so "before" needs no extra `queueMessages`.
+// A second command of the same render (a draft, then Delete) has to read the store.
 export function copiesBefore(
   context: EditActionsContext,
   edgeId: string,
@@ -90,13 +88,13 @@ export function copiesBefore(
     : copiesNow(context, edgeId, contractId);
 }
 
-/** Одна запись связи: повтор id различается местом. */
+/** Ids can repeat within a connection, so the index tells records apart. */
 function recordKey(copy: QueueCopies[number]) {
   return JSON.stringify([copy.edgeId, copy.contractId, copy.index]);
 }
 
-// Слияние - записей группы стало больше; в тексте - другие связи присоединившихся записей, но не меньше 1:
-// слияние внутри одной связи тоже объявляется (SSD-815, G-9).
+// The count names the other connections of the joined records and is never below 1:
+// a merge within one connection is announced too.
 export function announceMerged(
   context: EditActionsContext,
   { before, after }: QueueCopiesChange,
@@ -126,8 +124,8 @@ export function announceJoined(
   announce(t('queue.joined'));
 }
 
-// Названный объявлением шаг - последний, пока обе отметки документа те же, что сразу после действия (SSD-808, G-8).
-// `historyHeld` спрашивается у последней фиксации, а не у отрисовки, где было само действие.
+// The announced step is still the last one while both document revisions stay as they were.
+// `historyHeld` is asked of the latest commit, not of the render that made the action.
 export function undoAction(
   { store, t, isHistoryHeldNow }: EditActionsContext,
   restores?: AnnouncementAction['restores'],
@@ -157,7 +155,7 @@ export function undoAction(
   return action;
 }
 
-// Запись без имени и канала текстом: переименование её не меняет, меняет только подстановка описания.
+// Name and channel are left out: a rename keeps the rest, only a filled-in description changes it.
 export function contentOf(
   { store }: EditActionsContext,
   edgeId: string,

@@ -87,7 +87,6 @@ export const http = (id: string, extra: Record<string, unknown> = {}): Contract 
     ...extra,
   }) as Contract;
 
-/** Рамка теста: путь, область status и содержимое. */
 export const frame = ({ trail, content, status }: ContractsFrameParts): ReactNode => (
   <div>
     <nav aria-label="trail">{trail.map((t) => t.label).join(' / ')}</nav>
@@ -126,13 +125,13 @@ export function mount(
   return { ...view, ...props };
 }
 
-/** Кнопка-цель самой строки списка; действия строки (дубль, удаление, порядок) - соседние кнопки. */
+/** A row holds several buttons; this one is the row itself, its actions are siblings. */
 export const rowButton = (row: HTMLElement): HTMLElement =>
   row.querySelector<HTMLElement>('[data-row-key]')!;
 
 /**
- * Фокус на кнопку строки после монтирования: эффект начального фокуса экрана срабатывает
- * асинхронно и иначе мог бы перехватить фокус уже после focus() теста.
+ * The screen focuses a row on its own, asynchronously. Waiting for that first keeps it
+ * from taking the focus back after the `focus()` of a test.
  */
 export const focusRow = async (row: HTMLElement): Promise<void> => {
   await waitFor(() => {

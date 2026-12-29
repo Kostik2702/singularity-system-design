@@ -1,6 +1,6 @@
 import { useEffect, useRef, type RefObject } from 'react';
 
-/** FR-101: after «Добавить поле» the focus goes to the name of the new field, once it is rendered. */
+/** A new field is not rendered yet when it is added, so its name is focused after a later render. */
 export function useNewFieldFocus(root: RefObject<HTMLDivElement | null>): (id: string) => void {
   const pendingFocusRef = useRef<string | null>(null);
 

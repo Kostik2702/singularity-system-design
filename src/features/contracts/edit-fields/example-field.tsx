@@ -7,7 +7,7 @@ import { AreaField } from './area-field';
 
 const EXAMPLE_ROWS = 4;
 
-/** Пример: текст как введён; предупреждение «пример - не JSON» не блокирует (FR-16). */
+/** The example is stored as typed: the "not JSON" warning does not block. */
 export function ExampleField({ path, label }: Pick<FieldViewProps, 'path' | 'label'>) {
   const text = useEditSelect((data) => str(getAt(data.raw, path)));
   const { t } = useEditCommands();

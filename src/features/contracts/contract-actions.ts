@@ -35,7 +35,7 @@ export function addContract(context: EditActionsContext, edge: SliceEdge): strin
   return isAdded ? contract.id : null;
 }
 
-/** Без источника - новое сообщение, с ним - уже описанное на другой связи. */
+/** With a `null` source the message is new, otherwise another connection already describes it. */
 export function addMessage(
   context: EditActionsContext,
   edge: SliceEdge,
@@ -127,8 +127,8 @@ export function pickableMessages(
   edge: SliceEdge,
 ): readonly QueueMessageGroup[] {
   const { schema, contracts } = store.getState();
-  // Группы строятся по файлу без повторов id: «Добавить сообщение» копирует запись по `edgeId`+`contractId`,
-  // то есть первую с этим id, поэтому повтор в окне показал бы одно, а скопировал другое (SSD-680).
+  // "Add message" copies by `edgeId` and `contractId`, so it takes the first record with that id.
+  // Repeats are dropped first, or the dialog would show one record and copy another.
   const groups =
     slice.queue === null || contracts.kind !== CONTRACTS_PHASE.ready
       ? []

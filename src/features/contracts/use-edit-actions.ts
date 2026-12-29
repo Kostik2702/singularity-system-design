@@ -29,9 +29,8 @@ import { createEditCommands } from './edit-commands';
 import { linksOf, readyDoc } from './run-command';
 
 /**
- * Команды правки вида: каждое действие - команда стора; отказ команды - общий текст ошибки (поля дают значения
- * нужного типа сами, `invalid_path` из вида - ошибка программы). Слияние сообщений очереди (SSD-532) видно по
- * числу записей группы до и после команды.
+ * A refused command gets only a generic message: the fields send values of the right type,
+ * so `invalid_path` coming from this view is a bug.
  */
 export function useEditActions(
   store: EditorStore,
@@ -40,7 +39,7 @@ export function useEditActions(
   announce: EditAnnounce,
   historyHeld?: () => boolean,
 ): ContractEditActions {
-  // `rev` - отметка документа после присоединения: ниже неё шаг отменён и уведомления нет (SSD-813, G-9).
+  // `rev` is the document revision right after joining: below it the join is undone, so is the notice.
   const [joined, setJoined] = useState<JoinedContract | null>(null);
 
   if (joined !== null && store.getState().contractsRev < joined.rev) {
@@ -82,7 +81,6 @@ export function useEditActions(
   };
 }
 
-/** Данные полей правки для строки; `null`, если контракт читается не по своей форме. */
 function editDataFor(
   context: EditActionsContext,
   row: ContractListRow,
@@ -117,7 +115,6 @@ function hasDuplicateMessage(
   return doc !== null && duplicateMessageIds(doc, edgeId).has(index);
 }
 
-/** Очередь на конце связи глазами сообщения; `null`, если очереди у связи нет. */
 function queueInfo(
   context: EditActionsContext,
   edge: SliceEdge,
@@ -141,7 +138,7 @@ function queueInfo(
   };
 }
 
-/** Одна запись - одна связь: счёт по документу нужен только группе из нескольких записей. */
+/** One record is one connection: only a larger group needs a count over the whole document. */
 function groupSizeOf(
   context: EditActionsContext,
   group: QueueMessageGroup | null,

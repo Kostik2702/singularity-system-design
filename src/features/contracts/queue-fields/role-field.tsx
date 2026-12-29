@@ -5,7 +5,7 @@ import { directionFor, queueRole } from '@/model/contracts';
 import { SegmentedControl } from '@/ui/components/segmented';
 import { useEdit } from '@/features/contracts/edit-context';
 
-/** Роль участника на этой связи: «публикует» / «читает»; это направление сообщения, только этой связи (FR-68). */
+/** A role is stored as the message direction, so it belongs to this connection only. */
 export function RoleField() {
   const ctx = useEdit();
   const { t, queue } = ctx;

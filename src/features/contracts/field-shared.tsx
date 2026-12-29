@@ -9,8 +9,8 @@ import { pathKey } from './edit-support';
 import { sameValue } from './same-value';
 
 /**
- * `memo` с равенством по значению: пути, предупреждения и строки блока строятся заново на каждую отрисовку
- * родителя (разбор модели даёт новые объекты), а содержимое у них прежнее. Функции и команды - по ссылке.
+ * Compares by value: every parent render builds new paths, warnings and rows with the same
+ * content. Functions and commands are still compared by reference.
  */
 export function memoByValue<Props extends object>(Component: FunctionComponent<Props>) {
   return memo(Component, sameValue);
@@ -45,9 +45,9 @@ export function WarningNotices({ warnings, t }: WarningNoticesProps) {
 }
 
 /**
- * Зажатый Enter нажимает кнопку на каждом автоповторе. Кнопка «Удалить» может пережить удаление (следующая часть с тем
- * же id занимает ключ строки), поэтому автоповтор на ней ничего не делает: одно нажатие - не больше одной строки. То же
- * у «Добавить»: после удаления последней части фокус переходит на неё (SSD-808).
+ * A held Enter clicks on every auto-repeat. A Delete button can outlive its row (the next part
+ * with the same id reuses the row key), and focus moves to Add after the last delete.
+ * So one press acts only once.
  */
 export function noEnterRepeat(event: KeyboardEvent): void {
   if (event.repeat && event.key === KEYBOARD_KEY.enter) {
@@ -59,7 +59,6 @@ export function rawOptions(values: readonly string[]) {
   return values.map((value) => ({ value, label: value }));
 }
 
-/** The attribute by which the field that gets the focus is found. */
 export function focusMarkOf(isFirst: boolean): Partial<Record<'data-focus', string>> {
   return isFirst ? { 'data-focus': 'field' } : {};
 }

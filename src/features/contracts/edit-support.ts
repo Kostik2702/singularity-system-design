@@ -6,7 +6,6 @@ export function str(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
-/** Значение по пути контракта: ключ, индекс или часть по `{ id }`; нет пути - `undefined`. */
 export function getAt(root: unknown, path: ContractPath): unknown {
   let cur = root;
 
@@ -27,7 +26,7 @@ export function getAt(root: unknown, path: ContractPath): unknown {
   return cur;
 }
 
-/** Ключ пути для сравнения с путями предупреждений модели (`ContractWarning.path`). */
+/** Paths are arrays, so they are compared by this key, also with `ContractWarning.path`. */
 export function pathKey(path: ContractPath): string {
   return JSON.stringify(path);
 }
@@ -42,7 +41,6 @@ export function isJsonText(text: string): boolean {
   }
 }
 
-/** Части списка по пути: только записи-объекты с `id`. */
 export function partsAt(root: unknown, path: ContractPath): RawRecord[] {
   const list = getAt(root, path);
 

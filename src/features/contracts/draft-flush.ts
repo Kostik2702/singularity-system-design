@@ -10,8 +10,8 @@ const flushers = new Set<(reason: DraftFlushReason) => void>();
 let held = false;
 
 /**
- * Вопрос о закрытии окна забирает фокус у поля: без этого уход с поля открыл бы «Переименовать?», а клик по
- * «Отмена» вернул бы набранное (FR-98: набранное при группе больше 1 пропадает только вместе с закрытым окном).
+ * The window close question takes focus away. Without this hold, leaving the field would ask
+ * to rename, and the click on Cancel would then revert the draft.
  */
 export function draftsHeld(): boolean {
   return held;
@@ -48,8 +48,8 @@ function isSaveShortcut(event: KeyboardEvent): boolean {
 }
 
 /**
- * Ctrl/Cmd+S и закрытие страницы слушаются на окне в фазе перехвата: слушатель редактора (сохранение читает
- * модель) стоит на всплытии и видит уже зафиксированное имя.
+ * Listens in the capture phase: the editor's save listener reads the model on bubbling,
+ * so by then the typed name is already written.
  */
 export function useDraftFlushTriggers(): void {
   useEffect(() => {

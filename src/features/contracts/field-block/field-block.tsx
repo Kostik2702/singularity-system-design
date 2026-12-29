@@ -6,7 +6,6 @@ import { NO_WARNINGS } from '@/features/contracts/field-shared';
 import { partRows } from '@/features/contracts/part-cards';
 import { FieldBlockView } from './field-block-view';
 
-/** Блок полей: таблица правки с подписями колонок, скрытыми у ячеек, и «Добавить поле» (ux.md §2.3, п. 4). */
 export function FieldBlock({ path, label }: Pick<FieldViewProps, 'path' | 'label'>) {
   const own = pathKey(path).slice(0, -1);
   const commands = useEditCommands();

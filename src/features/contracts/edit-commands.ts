@@ -17,8 +17,8 @@ import {
   runCounting,
 } from './run-command';
 
-// Команды живут дольше одной отрисовки (поля держат их в ячейках под `memo` и в сбрасывателях черновиков),
-// поэтому берут контекст последней фиксации (`latest.current`), а не той отрисовки, в которой созданы.
+// Commands outlive a render (memoised cells and draft flushers hold them),
+// so they use the context of the latest commit (`latest.current`).
 export function createEditCommands(
   latest: RefObject<EditActionsContext>,
   edgeId: string,
@@ -50,7 +50,7 @@ function dispatchNow(
   runCounting(now, command, { edge: { id: edgeId, queueEnd }, contractId });
 }
 
-// Переименование и подстановка описания - одна команда и один шаг истории (SSD-813, FR-1).
+// A rename and a filled-in description are one command, hence one undo step.
 function fixMessage(
   now: EditActionsContext,
   ids: EdgeContractRef,

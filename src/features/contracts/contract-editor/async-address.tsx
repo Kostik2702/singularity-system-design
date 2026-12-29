@@ -4,7 +4,6 @@ import { TextField } from '@/features/contracts/edit-fields';
 import { CommitField, RoleField } from '@/features/contracts/queue-fields';
 import { Direction } from './direction-field';
 
-/** A queue message keeps the typed channel and name in a draft; on a link without a queue they are plain fields. */
 export function AsyncAddress({ isQueued }: AsyncAddressProps) {
   const { t } = useEditCommands();
 

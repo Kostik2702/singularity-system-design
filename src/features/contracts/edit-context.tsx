@@ -56,7 +56,7 @@ function useDataStore(): ContractEditDataStore {
   return store;
 }
 
-/** Все данные правки: перерисовка на каждую правку. Для полей с общим состоянием (очередь); остальным - `useEditSelect`. */
+/** Re-renders on every edit: for fields with shared state (queue). Others use `useEditSelect`. */
 export function useEditData(): ContractEditData {
   const store = useDataStore();
 
@@ -64,8 +64,8 @@ export function useEditData(): ContractEditData {
 }
 
 /**
- * Срез данных правки: компонент перерисовывается, только когда срез изменился по содержимому (`sameValue`).
- * Значение приходит в том же проходе, что и правка (поле ввода не теряет положение курсора).
+ * Re-renders only when the selected slice changes by `sameValue`.
+ * The value arrives in the same pass as the edit, so an input keeps its caret position.
  */
 export function useEditSelect<S>(select: (data: ContractEditData) => S): S {
   const store = useDataStore();
@@ -89,12 +89,11 @@ export function useEditSelect<S>(select: (data: ContractEditData) => S): S {
   return useSyncExternalStore(store.subscribe, snapshot);
 }
 
-/** Текущие данные для обработчиков событий: без подписки, перерисовки не вызывает. */
+/** No subscription, so no re-render: for event handlers. */
 export function useEditGet(): () => ContractEditData {
   return useDataStore().get;
 }
 
-/** Обе части сразу: для полей, которым нужны и данные, и команды (очередь). */
 export function useEdit(): ContractEditContext {
   return { ...useEditCommands(), ...useEditData() };
 }

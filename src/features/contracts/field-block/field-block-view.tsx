@@ -22,7 +22,7 @@ export const FieldBlockView = memoByValue(function FieldBlockView({
   commands,
 }: FieldBlockViewProps) {
   const { t } = commands;
-  // путь приходит новым массивом на каждую отрисовку родителя: ячейкам отдаём один и тот же, пока он тот же по значению
+  // The parent passes a new path array on every render; cells get the same one while its value holds.
   const pathJson = pathKey(blockPath);
   const path = useMemo(() => JSON.parse(pathJson) as ContractPath, [pathJson]);
   const root = useRef<HTMLDivElement>(null);

@@ -1,7 +1,7 @@
 /**
- * Равенство данных по содержимому без сериализации: массивы и простые объекты сравниваются поэлементно, всё остальное
- * (функции, элементы React, экземпляры классов) - по ссылке. Ложный «не равны» стоит лишней отрисовки, ложный
- * «равны» невозможен: сравнение останавливается на первом отличии и ничего не выделяет в памяти.
+ * Compares arrays and plain objects by content without serialising, everything else by reference.
+ * A false "differs" costs only an extra render, a false "equal" cannot happen.
+ * It stops at the first difference and allocates nothing.
  */
 export function sameValue(left: unknown, right: unknown): boolean {
   if (Object.is(left, right)) {

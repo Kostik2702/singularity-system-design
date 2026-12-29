@@ -1,6 +1,6 @@
 /**
- * Поля формы - оболочка и вид. Оболочка читает данные правки (они новые на каждое нажатие) и отдаёт виду значения;
- * вид под `memo` перерисовывается, только если изменилось его значение, предупреждение или команды.
+ * A field is a wrapper that reads the edit data and a memoised view that takes plain values,
+ * so typing re-renders only the changed field. See docs/code/contracts-editing.md.
  */
 export { AreaField } from './area-field';
 export { ExampleField } from './example-field';

@@ -13,7 +13,6 @@ function flushTextDraft(ref: RefObject<TextDraft>): void {
   now.commit(now.draft);
 }
 
-/** Отдаёт набранное модели и забывает черновик: перед командой, которая сдвигает список. */
 function settleTextDraft(ref: RefObject<TextDraft>, setDraft: (value: string) => void): void {
   const now = ref.current;
 
@@ -27,9 +26,9 @@ function settleTextDraft(ref: RefObject<TextDraft>, setDraft: (value: string) =>
 }
 
 /**
- * Черновики смонтированных полей. «Удалить», «Выше», «Ниже» до своей команды зовут `settleDrafts`: набранное уходит в
- * свою строку, пока поле ещё стоит на ней, и поле его забывает. После сдвига списка то же поле может показать соседа с
- * тем же значением: черновик остался бы на экране и ушёл бы в соседа или в удалённую строку.
+ * Delete, Up and Down call `settleDrafts` first, so each draft goes to its own row.
+ * After the shift a field may show a neighbour with the same value and keep the old draft,
+ * which would then be written to the neighbour or to the deleted row.
  */
 const draftSettlers = new Set<() => void>();
 
@@ -40,16 +39,15 @@ export function settleDrafts(): void {
 }
 
 /**
- * Текст поля контракта. Сообщение очереди (`deferred`): набранное живёт в черновике и уходит в модель одной командой
- * при уходе с поля, а при исчезновении поля и Ctrl+S - через черновые сбрасыватели (FR-98): совпадение содержимого
- * копий проверяется при уходе, не на каждое нажатие (FR-71, Д-06). Остальные контракты пишут на каждое нажатие.
+ * A queue message (`deferred`) is written once, on leaving the field: a merge with another message
+ * is checked then, not on every keystroke. See docs/code/contracts-editing.md.
  */
 export function useFieldText(value: string, deferred: boolean, commit: (text: string) => void) {
   const [draft, setDraft] = useState(value);
   const [seen, setSeen] = useState(value);
 
   if (value !== seen) {
-    // значение в модели изменилось не здесь (отмена, правка группы): черновик следует за ним
+    // The model value changed elsewhere (undo, group edit): the draft follows it.
     setSeen(value);
     setDraft(value);
   }
@@ -81,7 +79,6 @@ export function useFieldText(value: string, deferred: boolean, commit: (text: st
   };
 }
 
-/** Однострочное поле ячейки блока полей: текст по правилам `useFieldText`. */
 export function DraftInput({ value, deferred, onCommit, ...rest }: DraftInputProps) {
   const text = useFieldText(value, deferred, onCommit);
 

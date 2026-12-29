@@ -9,9 +9,8 @@ import { noEnterRepeat } from '@/features/contracts/field-shared';
 import { MoveButtons } from './move-buttons';
 import { moveRow, partRows, removeRow } from './part-rows';
 
-/** Повторяемые части (ответы, ошибки, ответные сообщения): карточки с рамкой, порядок, удаление, «Добавить» (ux.md §2.3, п. 5). */
 export function PartCards({ path, titleKey, deleteKey, addKey, make, children }: PartCardsProps) {
-  // карточки зависят только от состава списка: набор в поле части карточки не трогает
+  // Cards depend only on which parts the list has: typing in a part leaves them alone.
   const cards = useEditSelect((data) =>
     partRows(data.raw, path).map(({ at, key }) => ({ at, key })),
   );

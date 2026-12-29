@@ -4,8 +4,8 @@ import type { RawRecord } from '@/common/types/shared/raw-record';
 import { getAt, str } from '@/features/contracts/edit-support';
 
 /**
- * Обязательные текстовые поля формы по порядку: при входе в правку фокус получает первое пустое, без пустых первое
- * (ux.md §1.4; SSD-808, G-9). Списки и переключатели сюда не входят: список открылся бы от автоповтора Enter.
+ * Edit mode focuses the first empty one of these fields, or the first one when none is empty.
+ * Lists and toggles are left out: an auto-repeating Enter would open a list.
  */
 const REQUIRED_CONTROLS: Readonly<Record<ContractFormKey, readonly ContractPath[]>> = {
   http: [['path']],

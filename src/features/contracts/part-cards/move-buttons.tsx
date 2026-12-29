@@ -2,8 +2,8 @@ import type { MoveButtonsProps } from '@/common/types/features/contracts/edit-fi
 import { IconButton } from '@/ui/components/icon-button';
 
 /**
- * Кнопки порядка части: вверх, вниз (FR-40, Should). На краю не `disabled`, а `aria-disabled`: часть, дошедшая до
- * края, оставляет фокус на своей кнопке (SSD-808, G-5).
+ * At an end a button gets `aria-disabled`, not `disabled`:
+ * a part moved to the edge keeps focus on its button.
  */
 export function MoveButtons({ index, total, t, onMove }: MoveButtonsProps) {
   function handleUpClick() {

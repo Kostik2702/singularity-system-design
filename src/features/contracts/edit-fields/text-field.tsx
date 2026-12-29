@@ -4,7 +4,6 @@ import { getAt, pathKey, str } from '@/features/contracts/edit-support';
 import { warningsAt } from '@/features/contracts/field-shared';
 import { TextFieldView } from './text-field-view';
 
-/** Что стоит в поле: у числового только число, у остальных - строка значения. */
 function inputText(raw: unknown, isNumeric: boolean | undefined): string {
   if (!isNumeric) {
     return str(raw);
