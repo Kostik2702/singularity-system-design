@@ -306,11 +306,20 @@ test.describe('S-4: нажатие на листе ничего не измен�
       const at = how.includes('узлу')
         ? await centre(page, nodeByName(page, 'Alpha') as never)
         : await emptySpot(page);
-      const button = how.startsWith('правой')
-        ? 'right'
-        : how.startsWith('средней')
-          ? 'middle'
-          : 'left';
+
+      const mouseButton = (): 'left' | 'middle' | 'right' => {
+        if (how.startsWith('правой')) {
+          return 'right';
+        }
+
+        if (how.startsWith('средней')) {
+          return 'middle';
+        }
+
+        return 'left';
+      };
+      const button = mouseButton();
+
       await page.mouse.move(at.x, at.y);
       if (how.startsWith('рамка')) await page.keyboard.down('Shift');
       if (how.startsWith('Ctrl')) await page.keyboard.down('Control');

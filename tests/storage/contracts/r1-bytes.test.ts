@@ -24,13 +24,19 @@ const T1 = '2026-12-18T10:20:30.456Z';
 const STAMP = '20261218T102030Z';
 const at = (iso: string) => ({ now: () => new Date(iso) });
 const ascii = (s: string) => [...s].map((c) => c.charCodeAt(0));
+
 /** Comparable form of bytes: hex for short files, length + sha-256 for long ones (a diff of 256 KiB arrays stalls the reporter). */
-const hex = (b: number[] | null) =>
-  b === null
-    ? '(no file)'
-    : b.length <= 64
-      ? Buffer.from(b).toString('hex')
-      : `${b.length} bytes sha256 ${createHash('sha256').update(Buffer.from(b)).digest('hex')}`;
+const hex = (b: number[] | null) => {
+  if (b === null) {
+    return '(no file)';
+  }
+
+  if (b.length <= 64) {
+    return Buffer.from(b).toString('hex');
+  }
+
+  return `${b.length} bytes sha256 ${createHash('sha256').update(Buffer.from(b)).digest('hex')}`;
+};
 
 function ok<T>(r: { ok: true; value: T } | { ok: false; error: unknown }): T {
   if (!r.ok) throw new Error(`expected ok, got ${JSON.stringify(r.error)}`);
@@ -261,14 +267,20 @@ describe('R1-1 order: the copy is written before C is touched (disk)', () => {
   it('B10 setAsideContracts and saveContracts: first write to the copy, C after it', async () => {
     const w = await world('disk');
     const ops: string[] = [];
+
+    const targetOf = (path: unknown) => {
+      if (String(path).endsWith('.bak.json')) {
+        return 'BAK';
+      }
+
+      return path === w.cPath ? 'C' : 'other';
+    };
     const rec = new Proxy(w.st, {
       get(target, prop, recv) {
         const v = Reflect.get(target, prop, recv);
         if (typeof v !== 'function' || !/^(write|remove)/.test(String(prop))) return v;
         return (...args: unknown[]) => {
-          ops.push(
-            `${String(prop)} ${String(args[0]).endsWith('.bak.json') ? 'BAK' : args[0] === w.cPath ? 'C' : 'other'}`,
-          );
+          ops.push(`${String(prop)} ${targetOf(args[0])}`);
           return (v as (...a: unknown[]) => unknown).apply(target, args);
         };
       },

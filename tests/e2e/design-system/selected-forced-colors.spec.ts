@@ -364,13 +364,22 @@ for (const theme of THEMES) {
         await openExport(page, theme);
         const checked = what.startsWith('выбранн');
         const isCard = what.endsWith('карточка');
-        const target = isCard
-          ? tid(page, 'export-dialog')
+
+        const pickTarget = () => {
+          if (isCard) {
+            return tid(page, 'export-dialog')
               .locator(`[role=radio][aria-checked=${checked}][data-testid^=export-format]`)
-              .first()
-          : checked
-            ? chosenSegment(page)
-            : otherSegment(page);
+              .first();
+          }
+
+          if (checked) {
+            return chosenSegment(page);
+          }
+
+          return otherSegment(page);
+        };
+        const target = pickTarget();
+
         await away(page);
         const before = await styleOf(target);
         await page.evaluate(() => window.__SSD_TEST__!.setDelay(60_000));

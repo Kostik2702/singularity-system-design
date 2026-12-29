@@ -674,13 +674,17 @@ describe('the settle of a load changes nothing in the history (criterion 6; С-1
     const schema = contractsSchema();
     const wrong = {
       ...schema,
-      edges: schema.edges.map((e) =>
-        e.id === 'web'
-          ? { ...e, contractCount: 9 }
-          : e.id === 'in'
-            ? { ...e, contractCount: undefined }
-            : e,
-      ),
+      edges: schema.edges.map((e) => {
+        if (e.id === 'web') {
+          return { ...e, contractCount: 9 };
+        }
+
+        if (e.id === 'in') {
+          return { ...e, contractCount: undefined };
+        }
+
+        return e;
+      }),
     };
     const doc = { ...contractsDoc(), edges: { ...contractsDoc().edges, ghost: [http('g1')] } };
     const c = clock();

@@ -124,12 +124,20 @@ async function world(
   const cPath = storage.join(project.dir, contractsFileOf(project.manifest.schemas[0]!.file));
   const file = (edgesOfC: Edges): string =>
     serializeContracts({ formatVersion: 1, schemaId, edges: edgesOfC } as ContractsFile);
-  const given =
-    typeof options.c === 'function'
-      ? options.c(schemaId)
-      : options.c === undefined
-        ? file(e1Contracts())
-        : options.c;
+
+  const givenText = () => {
+    if (typeof options.c === 'function') {
+      return options.c(schemaId);
+    }
+
+    if (options.c === undefined) {
+      return file(e1Contracts());
+    }
+
+    return options.c;
+  };
+  const given = givenText();
+
   if (given !== null) await storage.writeText(cPath, given);
   return { storage, project, schemaId, cPath, file };
 }

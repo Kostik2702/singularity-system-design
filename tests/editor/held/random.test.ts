@@ -620,7 +620,20 @@ async function runDrawn(seed: number): Promise<void> {
   if (rand() < 0.3) add('edit');
   // a new link needs the sheet live at the release; a renaming closes it by its own rule (design-952.md, part 6)
   const link = rand() < 0.4;
-  trace.push(beside ? 'a press beside the sheet' : link ? 'a link in hand' : 'a node in hand');
+
+  const pressed = () => {
+    if (beside) {
+      return 'a press beside the sheet';
+    }
+
+    if (link) {
+      return 'a link in hand';
+    }
+
+    return 'a node in hand';
+  };
+
+  trace.push(pressed());
   await m.down(beside ? 'list' : 'node');
   if (beside) {
     drawn.beside += 1;

@@ -171,12 +171,20 @@ test.describe('S-1: поле с буквами переживает смену �
       await slow(page, 0);
       await page.keyboard.press(how);
       const list = (total === 1 ? [] : ALL).filter((n) => !name.startsWith('удаление') || n !== X);
-      const done =
-        how === 'Escape'
-          ? list
-          : what === null
-            ? [...list, 'aQbc']
-            : list.map((n) => (n === what ? 'aQbc' : n));
+
+      const expectedList = () => {
+        if (how === 'Escape') {
+          return list;
+        }
+
+        if (what === null) {
+          return [...list, 'aQbc'];
+        }
+
+        return list.map((n) => (n === what ? 'aQbc' : n));
+      };
+      const done = expectedList();
+
       await expect(field(page)).toHaveCount(0);
       await expect.poll(() => onDisk(page)).toEqual(done);
       await pause(page, 300);

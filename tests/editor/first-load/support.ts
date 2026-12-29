@@ -62,10 +62,20 @@ const noticeOf = (session: Controller): string | null => {
   const { notice, session: open } = session.getSnapshot();
   // the edges at a note are told by a bar of their own, kept with the opened schema (SSD-186)
   const count = open?.opened?.noteEdgesDropped ?? 0;
-  const told = [
-    count > 0 ? `dropped ${count}` : null,
-    notice === null ? null : notice.kind === 'load' ? `load ${notice.name}` : notice.kind,
-  ].filter((one) => one !== null);
+
+  const noticeWords = () => {
+    if (notice === null) {
+      return null;
+    }
+
+    if (notice.kind === 'load') {
+      return `load ${notice.name}`;
+    }
+
+    return notice.kind;
+  };
+  const told = [count > 0 ? `dropped ${count}` : null, noticeWords()].filter((one) => one !== null);
+
   return told.length === 0 ? null : told.join(' + ');
 };
 
@@ -96,7 +106,20 @@ export async function readingX({
     const made = ok(await createSchema(disk.inner, project, 'W'));
     Object.assign(w, made.project.manifest.schemas.at(-1));
   }
-  for (const gone of schemas === 'X' ? [Y] : schemas === 'none' ? [Y, X] : [])
+
+  const goneSchemas = () => {
+    if (schemas === 'X') {
+      return [Y];
+    }
+
+    if (schemas === 'none') {
+      return [Y, X];
+    }
+
+    return [];
+  };
+
+  for (const gone of goneSchemas())
     ok(await deleteSchema(disk.inner, ok(await openProject(disk.inner, DIR)), gone.id));
   await prepare?.(disk);
 

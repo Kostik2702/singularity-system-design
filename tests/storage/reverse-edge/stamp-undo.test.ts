@@ -263,7 +263,12 @@ describe('S-4: the disk holds what went to the write, not what the editor has wh
           was.s.edges.find((e) => e.id === id)!.from.node,
         JSON.stringify(now.c.edges[id]) !== JSON.stringify(was.c.edges[id]),
       ];
-      return flipped[0] !== flipped[1] ? 'half' : flipped[0] ? 'reversed' : 'straight';
+
+      if (flipped[0] !== flipped[1]) {
+        return 'half';
+      }
+
+      return flipped[0] ? 'reversed' : 'straight';
     };
     const disk = diskOf(w);
     const held = disk.hold('S');

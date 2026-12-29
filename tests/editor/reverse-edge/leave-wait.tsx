@@ -119,8 +119,20 @@ export async function stand(options: Options = {}) {
   for (const name of ['Alpha', 'Beta', 'Gamma']) {
     const made = unwrap(await createSchema(storage, project, name, { now: NOW }));
     ids[name.toLowerCase() as keyof typeof ids] = made.schema.id;
-    const edges =
-      name !== 'Alpha' ? [{ ...E1, contractCount: undefined }] : options.twin ? [E1, TWIN] : [E1];
+
+    const edgesOf = () => {
+      if (name !== 'Alpha') {
+        return [{ ...E1, contractCount: undefined }];
+      }
+
+      if (options.twin) {
+        return [E1, TWIN];
+      }
+
+      return [E1];
+    };
+    const edges = edgesOf();
+
     const schema = blankSchema({
       id: made.schema.id,
       name,
@@ -145,12 +157,20 @@ export async function stand(options: Options = {}) {
     gamma: fileOf(ids.gamma),
     manifest: at('project.json'),
   };
-  const given =
-    typeof options.contracts === 'function'
-      ? options.contracts(ids)
-      : options.contracts === undefined
-        ? contractsText(ids.alpha)
-        : options.contracts;
+
+  const givenText = () => {
+    if (typeof options.contracts === 'function') {
+      return options.contracts(ids);
+    }
+
+    if (options.contracts === undefined) {
+      return contractsText(ids.alpha);
+    }
+
+    return options.contracts;
+  };
+  const given = givenText();
+
   if (given !== null) await storage.inner.writeText(paths.contracts, given);
 
   const setting = { autosave: options.autosave ?? true };
@@ -215,7 +235,15 @@ export async function stand(options: Options = {}) {
       .then(() => (seen.settled = true));
     return {
       get state() {
-        return seen.settled ? (seen.prevented ? 'stays' : 'closed') : 'deciding';
+        if (!seen.settled) {
+          return 'deciding';
+        }
+
+        if (seen.prevented) {
+          return 'stays';
+        }
+
+        return 'closed';
       },
     };
   };

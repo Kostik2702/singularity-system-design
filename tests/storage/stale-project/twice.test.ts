@@ -20,14 +20,22 @@ const entriesIn = (snap: Snap): RawEntry[] =>
 
 const OPS = ['save', 'rename', 'contracts', 'start over'] as const;
 type OpName = (typeof OPS)[number];
-const run = (one: Window, op: OpName) =>
-  op === 'save'
-    ? one.save(X.id, 'edit')
-    : op === 'rename'
-      ? one.rename(X.id, 'New')
-      : op === 'contracts'
-        ? one.contracts(X.id, '/edit')
-        : one.startOver(X.id);
+
+const run = (one: Window, op: OpName) => {
+  if (op === 'save') {
+    return one.save(X.id, 'edit');
+  }
+
+  if (op === 'rename') {
+    return one.rename(X.id, 'New');
+  }
+
+  if (op === 'contracts') {
+    return one.contracts(X.id, '/edit');
+  }
+
+  return one.startOver(X.id);
+};
 
 /** What the operation writes into the contracts file. */
 const SENT: Partial<Record<OpName, string>> = {
@@ -85,9 +93,17 @@ const ACTS: Record<string, (w: World, n: number) => Promise<unknown>> = {
       else await w.put(b[i]!, one);
     }
     await w.edit((all) =>
-      all.map((e) =>
-        e.id === X.id ? { ...e, file: other.file } : e.id === Z.id ? { ...e, file: mine.file } : e,
-      ),
+      all.map((e) => {
+        if (e.id === X.id) {
+          return { ...e, file: other.file };
+        }
+
+        if (e.id === Z.id) {
+          return { ...e, file: mine.file };
+        }
+
+        return e;
+      }),
     );
   },
   'drops the entry of X': (w) => w.edit((all) => all.filter((e) => e.id !== X.id)),
@@ -117,9 +133,17 @@ const ACTS: Record<string, (w: World, n: number) => Promise<unknown>> = {
     const other = (await w.entries()).find((e) => e.id === Z.id)!;
     if (mine === undefined) return;
     await w.edit((all) =>
-      all.map((e) =>
-        e.id === X.id ? { ...e, file: other.file } : e.id === Z.id ? { ...e, file: mine.file } : e,
-      ),
+      all.map((e) => {
+        if (e.id === X.id) {
+          return { ...e, file: other.file };
+        }
+
+        if (e.id === Z.id) {
+          return { ...e, file: mine.file };
+        }
+
+        return e;
+      }),
     );
   },
   'returns the entry of X with its first file': async (w) => {

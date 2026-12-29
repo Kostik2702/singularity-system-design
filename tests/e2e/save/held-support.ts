@@ -229,6 +229,23 @@ export async function watch(page: Page): Promise<() => Promise<Frame[]>> {
         '[data-testid=schema-name-editor] input',
       );
       const win = document.querySelector('[role=dialog]');
+
+      const windowName = () => {
+        if (win === null) {
+          return '';
+        }
+
+        if (win.querySelector('[data-testid=export-dialog]')) {
+          return 'export';
+        }
+
+        return (
+          win.getAttribute('data-testid') ??
+          win.querySelector('[data-testid]')?.getAttribute('data-testid') ??
+          'window'
+        );
+      };
+
       seen.add(
         JSON.stringify({
           value: input?.value ?? null,
@@ -237,14 +254,7 @@ export async function watch(page: Page): Promise<() => Promise<Frame[]>> {
             document
               .querySelector<HTMLElement>('[data-testid=schema-item][data-active=true]')
               ?.innerText.trim() ?? '',
-          window:
-            win === null
-              ? ''
-              : win.querySelector('[data-testid=export-dialog]')
-                ? 'export'
-                : (win.getAttribute('data-testid') ??
-                  win.querySelector('[data-testid]')?.getAttribute('data-testid') ??
-                  'window'),
+          window: windowName(),
           top: Math.round(document.querySelector('aside')!.scrollTop),
         }),
       );

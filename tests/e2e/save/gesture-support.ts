@@ -199,12 +199,20 @@ export async function link(page: Page, to: 'точка' | 'тело' | 'пуст
     nodeByName(page, 'Alpha').locator('.react-flow__handle-right').first(),
   );
   const beta = nodeByName(page, 'Beta');
-  const at =
-    to === 'точка'
-      ? await centre(page, beta.locator('.react-flow__handle-left').first())
-      : to === 'тело'
-        ? await centre(page, beta)
-        : { x: from.x + 60, y: (await centre(page, beta)).y + 90 };
+
+  const dropPoint = async () => {
+    if (to === 'точка') {
+      return centre(page, beta.locator('.react-flow__handle-left').first());
+    }
+
+    if (to === 'тело') {
+      return centre(page, beta);
+    }
+
+    return { x: from.x + 60, y: (await centre(page, beta)).y + 90 };
+  };
+  const at = await dropPoint();
+
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
   await page.mouse.move((from.x + at.x) / 2, (from.y + at.y) / 2, { steps: 8 });

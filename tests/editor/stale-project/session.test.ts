@@ -362,9 +362,17 @@ const retitle = (s: Screen, value: string) =>
 const swapSchemas = async (w: World) => {
   await w.swap(A.file, B.file);
   await w.edit((all) =>
-    all.map((e) =>
-      e.id === A.id ? { ...e, file: B.file } : e.id === B.id ? { ...e, file: A.file } : e,
-    ),
+    all.map((e) => {
+      if (e.id === A.id) {
+        return { ...e, file: B.file };
+      }
+
+      if (e.id === B.id) {
+        return { ...e, file: A.file };
+      }
+
+      return e;
+    }),
   );
 };
 const copies = async (w: World) => (await w.names()).filter((n) => n.endsWith('.bak.json'));

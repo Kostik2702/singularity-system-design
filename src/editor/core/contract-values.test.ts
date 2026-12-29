@@ -536,17 +536,19 @@ describe('the table against the Zod forms of the contracts (no false refusal, no
     ],
   };
 
+  const childOf = (node: Record<string, unknown>, step: ContractPath[number]) => {
+    if (typeof step === 'string' || typeof step === 'number') {
+      return node[step];
+    }
+
+    return (node as unknown as { id: string }[]).find((item) => item.id === step.id);
+  };
+
   const place = (base: Record<string, unknown>, path: ContractPath, value: unknown) => {
     const doc = structuredClone(base);
     let node: Record<string, unknown> = doc;
     path.slice(0, -1).forEach((step) => {
-      node = (
-        typeof step === 'string'
-          ? node[step]
-          : typeof step === 'number'
-            ? node[step]
-            : (node as unknown as { id: string }[]).find((item) => item.id === step.id)
-      ) as Record<string, unknown>;
+      node = childOf(node, step) as Record<string, unknown>;
     });
     node[path[path.length - 1] as string] = value;
     return doc;
@@ -581,15 +583,23 @@ describe('the table against the Zod forms of the contracts (no false refusal, no
     for (const path of OTHER[form]) {
       const key = path[path.length - 1] as
         'responses' | 'replies' | 'errors' | 'message' | 'request' | 'response';
-      const values =
-        key === 'message'
-          ? OBJECTS.message
-          : key === 'request' || key === 'response'
-            ? OBJECTS.part
-            : [
-                ...(PARTS[key] as unknown[]).flatMap((item): unknown[][] => [[item], [item, item]]),
-                [],
-              ];
+
+      const valuesOf = () => {
+        if (key === 'message') {
+          return OBJECTS.message;
+        }
+
+        if (key === 'request' || key === 'response') {
+          return OBJECTS.part;
+        }
+
+        return [
+          ...(PARTS[key] as unknown[]).flatMap((item): unknown[][] => [[item], [item, item]]),
+          [],
+        ];
+      };
+      const values = valuesOf();
+
       for (const value of [...values, ...BAD_FIELDS.slice(0, 6)])
         cases.push(['other', form, path, value]);
     }

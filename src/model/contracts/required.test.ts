@@ -80,10 +80,21 @@ describe('the required keys equal the Zod schemas of the forms', () => {
           if (expected) required += 1;
           const where = `${form} ${JSON.stringify(path)} ${key}`;
           expect(isRequiredKey(form, path, key), where).toBe(expected);
+
           // required: a text when the type takes '' (the empty value), otherwise something that cannot be cleared
-          expect(requirementOf(form, path, key), where).toBe(
-            !expected ? null : value.safeParse('').success ? 'text' : 'other',
-          );
+          const requirement = () => {
+            if (!expected) {
+              return null;
+            }
+
+            if (value.safeParse('').success) {
+              return 'text';
+            }
+
+            return 'other';
+          };
+
+          expect(requirementOf(form, path, key), where).toBe(requirement());
         }
       }
       // controls: the walk found parts, and found required keys to agree about

@@ -348,13 +348,18 @@ function violations(
       const [c, d] = legs[j]!;
       const sameRow = a.y === b.y && c.y === d.y && a.y === c.y;
       const sameColumn = a.x === b.x && c.x === d.x && a.x === c.x;
-      const shared = sameRow
-        ? Math.min(Math.max(a.x, b.x), Math.max(c.x, d.x)) -
-          Math.max(Math.min(a.x, b.x), Math.min(c.x, d.x))
-        : sameColumn
-          ? Math.min(Math.max(a.y, b.y), Math.max(c.y, d.y)) -
-            Math.max(Math.min(a.y, b.y), Math.min(c.y, d.y))
-          : 0;
+      let shared = 0;
+
+      if (sameRow) {
+        shared =
+          Math.min(Math.max(a.x, b.x), Math.max(c.x, d.x)) -
+          Math.max(Math.min(a.x, b.x), Math.min(c.x, d.x));
+      } else if (sameColumn) {
+        shared =
+          Math.min(Math.max(a.y, b.y), Math.max(c.y, d.y)) -
+          Math.max(Math.min(a.y, b.y), Math.min(c.y, d.y));
+      }
+
       if (shared > 0) broken.push('P3: a stretch is drawn twice');
     }
   }
@@ -914,8 +919,19 @@ function plainLine(source: PathAnchor, target: PathAnchor, bends: readonly Point
     const a = stops[i - 1]!;
     const b = stops[i]!;
     if (a.x !== b.x && a.y !== b.y) {
-      const first =
-        i === stops.length - 1 ? !across(target.side) : i === 1 ? across(source.side) : !horizontal;
+      const firstTurn = () => {
+        if (i === stops.length - 1) {
+          return !across(target.side);
+        }
+
+        if (i === 1) {
+          return across(source.side);
+        }
+
+        return !horizontal;
+      };
+      const first = firstTurn();
+
       raw.push(first ? { x: b.x, y: a.y } : { x: a.x, y: b.y });
       horizontal = !first;
     } else if (a.x !== b.x) horizontal = true;
@@ -1051,7 +1067,14 @@ function hairpins(points: readonly Point[]): string[] {
     for (let j = i + 1; j < points.length; j++) {
       const [a, b, c, d] = [points[i - 1]!, points[i]!, points[j - 1]!, points[j]!];
       // `across` is the axis the two legs are spread on, `along` the one they run on
-      const across = a.y === b.y && c.y === d.y ? 'y' : a.x === b.x && c.x === d.x ? 'x' : null;
+      let across: 'x' | 'y' | null = null;
+
+      if (a.y === b.y && c.y === d.y) {
+        across = 'y';
+      } else if (a.x === b.x && c.x === d.x) {
+        across = 'x';
+      }
+
       if (across === null) continue;
       const along = across === 'y' ? 'x' : 'y';
       const gap = Math.abs(a[across] - c[across]);
@@ -1230,14 +1253,16 @@ describe('orthogonalPath does not go out and back along two legs closer than a g
    * right, left, lower and upper end.
    */
   const pastTheHandle = (side: Side, reach: number) => {
-    const turn = (p: Point): Point =>
-      side === 'left'
-        ? p
-        : side === 'right'
-          ? { x: -p.x, y: p.y }
-          : side === 'top'
-            ? { x: p.y, y: p.x }
-            : { x: p.y, y: -p.x };
+    const turn = (p: Point): Point => {
+      const turned: Record<Side, Point> = {
+        left: p,
+        right: { x: -p.x, y: p.y },
+        top: { x: p.y, y: p.x },
+        bottom: { x: p.y, y: -p.x },
+      };
+
+      return turned[side];
+    };
     const bends = pointsOf('4,-60 12,-20 4,60 -20,-60').map(turn);
     const from = turn({ x: 4, y: -100 });
     const to = turn({ x: reach, y: 0 });

@@ -44,6 +44,18 @@ const E = (id: string, from: string, to: string, type = 'async') => ({
 });
 const G = (nodes: unknown[], edges: unknown[]) => ({ nodes, edges }) as unknown as SchemaGraph;
 
+const byCodeUnits = (a: string, b: string) => {
+  if (a < b) {
+    return -1;
+  }
+
+  if (a > b) {
+    return 1;
+  }
+
+  return 0;
+};
+
 /** Canonical file text (3.2.3): edges by id in code-unit order; other keys keep their order. */
 function canon(doc: ContractsFile): string {
   const parts: string[] = [];
@@ -52,7 +64,7 @@ function canon(doc: ContractsFile): string {
       parts.push(`${JSON.stringify(k)}:${JSON.stringify(doc[k])}`);
       continue;
     }
-    const ids = Object.keys(doc.edges).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+    const ids = Object.keys(doc.edges).sort(byCodeUnits);
     parts.push(
       `"edges":{${ids.map((id) => `${JSON.stringify(id)}:${JSON.stringify(doc.edges[id])}`).join(',')}}`,
     );
@@ -247,7 +259,20 @@ describe('A contractEntry (FR-03, FR-04, FR-75, FR-76)', () => {
         stats.pairs++;
         const ref = docOrder(edges[i]!, edges[j]!);
         const got = contractEntry(gg, { nodes: [], edges: [edges[i]!.id, edges[j]!.id] });
-        const gotS = got.kind === 'chain' ? 'chain' : got.kind === 'hint' ? got.refusal! : got.kind;
+
+        const answerName = () => {
+          if (got.kind === 'chain') {
+            return 'chain';
+          }
+
+          if (got.kind === 'hint') {
+            return got.refusal!;
+          }
+
+          return got.kind;
+        };
+        const gotS = answerName();
+
         if ((ref === 'chain') !== (gotS === 'chain')) stats.kindMismatch++;
         if (ref === 'selfLoop') stats.docOrderSelfLoop++;
         if (gotS === 'selfLoop') stats.implSelfLoop++;
@@ -1074,12 +1099,18 @@ describe(
           if (r() < 0.3) m['responsibility'] = { from: pick(['r1', 'r2']) };
           return m;
         };
-        const mk = (): Raw =>
-          r() < 0.7
-            ? mkMsg()
-            : r() < 0.5
-              ? http(newId())
-              : { id: newId(), form: 'soap', blob: 'x' };
+
+        const mk = (): Raw => {
+          if (r() < 0.7) {
+            return mkMsg();
+          }
+
+          if (r() < 0.5) {
+            return http(newId());
+          }
+
+          return { id: newId(), form: 'soap', blob: 'x' };
+        };
         let doc = file(
           { a: [mkMsg(), mkMsg()], b: [mkMsg()], c: [mk()], orphan: [mk()], 'Юникод-𝒜': [mkMsg()] },
           { 'x-top': { keep: true } },
@@ -1149,17 +1180,24 @@ describe(
               break;
             case 'set': {
               const path = pick(paths);
+
+              const valueFor = () => {
+                if (path === paths[4]) {
+                  return pick(['forward', 'backward']);
+                }
+
+                if (r() < 0.2) {
+                  return pick(names);
+                }
+
+                return pick(texts);
+              };
               op = setContractValue as AnyOp;
               args = {
                 edgeId: e0,
                 contractId: c0,
                 path,
-                value:
-                  path === paths[4]
-                    ? pick(['forward', 'backward'])
-                    : r() < 0.2
-                      ? pick(names)
-                      : pick(texts),
+                value: valueFor(),
               };
               break;
             }

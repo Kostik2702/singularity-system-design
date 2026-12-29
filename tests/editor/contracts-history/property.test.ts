@@ -350,14 +350,20 @@ describe('P1 (Р-14, С-11) random sequences against an own model', { timeout: R
             ? ('doc' as const)
             : pick(['doc', 'doc', 'doc', 'absent', 'blocked'] as const);
           const block: ContractsBlock = { code: 'io', path: 'p' };
-          st.settleContractsLoad(
-            tk,
-            resKind === 'doc'
-              ? { kind: 'doc', doc: disk }
-              : resKind === 'absent'
-                ? { kind: 'absent', path: 'p' }
-                : { kind: 'blocked', block },
-          );
+
+          const settled = () => {
+            if (resKind === 'doc') {
+              return { kind: 'doc' as const, doc: disk };
+            }
+
+            if (resKind === 'absent') {
+              return { kind: 'absent' as const, path: 'p' };
+            }
+
+            return { kind: 'blocked' as const, block };
+          };
+
+          st.settleContractsLoad(tk, settled());
           if (phase === 'loading' && tk === token) {
             if (resKind === 'blocked') phase = 'blocked';
             else {

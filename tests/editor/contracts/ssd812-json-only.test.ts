@@ -372,7 +372,16 @@ describe('S-10 random commands give a document that is read back', () => {
         const inner = () => (bad === null ? good(0) : bad[1]());
         const wrapped = () => {
           const w = random(3);
-          return w === 0 ? inner() : w === 1 ? { k: inner() } : { k: [{ j: inner() }] };
+
+          if (w === 0) {
+            return inner();
+          }
+
+          if (w === 1) {
+            return { k: inner() };
+          }
+
+          return { k: [{ j: inner() }] };
         };
         parts += 1;
         const command = pick<() => EditorCommand>([

@@ -76,9 +76,17 @@ const unreadable = (one: Window, file: string) => {
 };
 const swapEntries = (w: World) =>
   w.edit((all) =>
-    all.map((e) =>
-      e.id === A.id ? { ...e, file: B.file } : e.id === B.id ? { ...e, file: A.file } : e,
-    ),
+    all.map((e) => {
+      if (e.id === A.id) {
+        return { ...e, file: B.file };
+      }
+
+      if (e.id === B.id) {
+        return { ...e, file: A.file };
+      }
+
+      return e;
+    }),
   );
 const lose = (w: World, id = X.id) => w.edit((all) => all.filter((e) => e.id !== id));
 

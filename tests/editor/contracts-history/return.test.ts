@@ -427,12 +427,14 @@ describe('R4 return item 2: walk throws outside ready, and only for a step of th
     it(`undo of a contract step with the contracts ${phase} throws; nothing is published`, () => {
       const store = loadedWith(doc());
       ok(store, set('web', 'h1', ['path'], '/z'));
-      const contracts =
-        phase === 'blocked'
-          ? { kind: 'blocked' as const, block: { kind: 'corrupt' } as never }
-          : phase === 'loading'
-            ? { kind: 'loading' as const, token: 1 }
-            : { kind: 'unloaded' as const };
+
+      const unready = {
+        blocked: { kind: 'blocked' as const, block: { kind: 'corrupt' } as never },
+        loading: { kind: 'loading' as const, token: 1 },
+        unloaded: { kind: 'unloaded' as const },
+      };
+      const contracts = unready[phase];
+
       store.setState({ contracts: contracts as never });
       const before = store.getState();
       expect(() => store.getState().undo()).toThrow(

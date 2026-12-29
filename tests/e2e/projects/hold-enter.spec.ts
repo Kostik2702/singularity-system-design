@@ -25,12 +25,18 @@ async function installProbe(page: Page): Promise<void> {
       backFocusedAt: null as number | null,
     };
     (window as unknown as { __probe: typeof probe }).__probe = probe;
-    const screen = () =>
-      document.querySelector('[data-testid="create-project"]')
-        ? 'projects'
-        : document.querySelector('[data-testid="btn-back"]')
-          ? 'editor'
-          : null;
+
+    const screen = () => {
+      if (document.querySelector('[data-testid="create-project"]')) {
+        return 'projects';
+      }
+
+      if (document.querySelector('[data-testid="btn-back"]')) {
+        return 'editor';
+      }
+
+      return null;
+    };
     const note = () => {
       const s = screen();
       if (s !== null && probe.screens[probe.screens.length - 1] !== s) probe.screens.push(s);

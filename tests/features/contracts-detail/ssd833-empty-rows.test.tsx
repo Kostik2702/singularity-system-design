@@ -70,10 +70,22 @@ const BASES: Record<Form | 'http', Raw> = {
 const FORMS: Form[] = ['grpc', 'websocket', 'async', 'data', 'generic'];
 /** Ключ кода формы: у gRPC это статус. */
 const keyOf = (form: Form) => (form === 'grpc' ? 'status' : 'code');
+
 /** Статус gRPC в файле обязателен, поэтому «не задан» у него - пустая строка. */
+const codeField = (form: Form, code?: string) => {
+  if (code !== undefined) {
+    return { [keyOf(form)]: code };
+  }
+
+  if (form === 'grpc') {
+    return { status: '' };
+  }
+
+  return {};
+};
 const row = (form: Form, id: string, code?: string, description?: string): Raw => ({
   id,
-  ...(code === undefined ? (form === 'grpc' ? { status: '' } : {}) : { [keyOf(form)]: code }),
+  ...codeField(form, code),
   ...(description === undefined ? {} : { description }),
 });
 
@@ -422,7 +434,20 @@ describe('SSD-833 S-6: деталь и экспорт показывают од�
 
       if (size > 0) {
         const hidden = size - filled.length;
-        totals[hidden === 0 ? 'none' : hidden === size ? 'all' : 'some']++;
+
+        const hiddenKind = () => {
+          if (hidden === 0) {
+            return 'none';
+          }
+
+          if (hidden === size) {
+            return 'all';
+          }
+
+          return 'some';
+        };
+
+        totals[hiddenKind()]++;
       }
     }
     // Контроль выборки: случаи, ради которых она нужна, в ней есть.

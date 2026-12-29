@@ -41,8 +41,17 @@ describe('S-4: the window over X, the queue goes on', () => {
     const refused = step.endsWith('refused');
     const w: Awaited<ReturnType<typeof screenWorld>> = await screenWorld(
       // the list is written in a second, a schema in three
-      () =>
-        /project\.json/.test(w.log.at(-1)!) ? 1000 : /writeText/.test(w.log.at(-1)!) ? 3000 : 10,
+      () => {
+        if (/project\.json/.test(w.log.at(-1)!)) {
+          return 1000;
+        }
+
+        if (/writeText/.test(w.log.at(-1)!)) {
+          return 3000;
+        }
+
+        return 10;
+      },
       ['X', 'Y', 'W', 'V'],
     );
     const [x, y, third, last] = at.rows().map((el) => el.dataset.schemaId!);

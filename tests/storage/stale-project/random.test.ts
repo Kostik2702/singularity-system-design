@@ -326,12 +326,15 @@ async function run(
         const loaded = await one.loadContracts(id!);
         if (!loaded.ok || loaded.value.kind === 'foreign') continue;
         const { value } = loaded;
-        base =
-          value.kind === 'ours'
-            ? one.ours(id!)
-            : value.kind === 'absent'
-              ? { kind: 'absent' }
-              : { kind: 'leftover', ownerId: value.ownerId };
+
+        if (value.kind === 'ours') {
+          base = one.ours(id!);
+        } else if (value.kind === 'absent') {
+          base = { kind: 'absent' };
+        } else {
+          base = { kind: 'leftover', ownerId: value.ownerId };
+        }
+
         known.set(id!, base);
       }
       r =

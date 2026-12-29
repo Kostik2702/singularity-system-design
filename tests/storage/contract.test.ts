@@ -120,13 +120,25 @@ describe.each(BACKENDS)('атомарность записи, $name', ({ create 
         for (let i = 0; i < 20; i += 1) await adapter.writeText(file, i % 2 === 0 ? b : a);
         done = true;
       })();
+
+      const versionOf = (text: string) => {
+        if (text === a) {
+          return 'A';
+        }
+
+        if (text === b) {
+          return 'B';
+        }
+
+        return 'MIXED';
+      };
       const seen = new Set<string>();
       let reads = 0;
       while (!done) {
         const text = await adapter.readText(file);
         reads += 1;
         expect(text.length).toBe(a.length);
-        seen.add(text === a ? 'A' : text === b ? 'B' : 'MIXED');
+        seen.add(versionOf(text));
       }
       await writer;
       expect(reads).toBeGreaterThan(0);

@@ -499,12 +499,20 @@ test.describe('S-26: закрытие ничего не меняет и возв
       const before = await placeOf(page, paths);
       await takeOut(page, paths);
       await nudge(page);
-      const target =
-        place === 'лист'
-          ? nodeByName(page, 'Order Service')
-          : place === 'строка схемы'
-            ? schemaItem(page, FIRST_SCHEMA).getByRole('button').first()
-            : saveButton(page);
+
+      const focusTarget = () => {
+        if (place === 'лист') {
+          return nodeByName(page, 'Order Service');
+        }
+
+        if (place === 'строка схемы') {
+          return schemaItem(page, FIRST_SCHEMA).getByRole('button').first();
+        }
+
+        return saveButton(page);
+      };
+      const target = focusTarget();
+
       if (place !== 'лист') await target.focus();
       const was = await focused(page);
       if (how === '«Оставить»') await page.keyboard.press('Enter');

@@ -136,11 +136,20 @@ describe('S-3 the parts of the final save fail apart', () => {
     // what the application asks of a screen that has gone, to show the window about the unsaved changes
     await watch(s.session.unsavedWork.flush(), 'flush').end();
     expect(s.session.unsavedWork.hasUnsavedChanges()).toBe(true);
-    const failed = what.startsWith('project.json')
-      ? 'project.json'
-      : what.endsWith('the contracts file')
-        ? 'x.contracts.json'
-        : 'x.json';
+
+    const failedFile = () => {
+      if (what.startsWith('project.json')) {
+        return 'project.json';
+      }
+
+      if (what.endsWith('the contracts file')) {
+        return 'x.contracts.json';
+      }
+
+      return 'x.json';
+    };
+    const failed = failedFile();
+
     expect(s.session.unsavedWork.lastError()).toMatchObject({
       projectError: { code: 'io', path: expect.stringMatching(new RegExp(`/${failed}$`)) },
     });

@@ -65,8 +65,18 @@ const nameOnDisk = async (w: World) =>
 /** The file named by the reason of a question. */
 const reasonPath = (error: Error | null | undefined) =>
   error instanceof ProjectOpError ? error.projectError.path : null;
-const fileOf = (w: World, point: Point) =>
-  point === 'C' ? w.cAbs : point === 'S' ? w.sAbs : w.mAbs;
+
+const fileOf = (w: World, point: Point) => {
+  if (point === 'C') {
+    return w.cAbs;
+  }
+
+  if (point === 'S') {
+    return w.sAbs;
+  }
+
+  return w.mAbs;
+};
 
 /** Only the timers of the app are fake: the files are real and need the real clock. */
 const fakeClock = () => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });

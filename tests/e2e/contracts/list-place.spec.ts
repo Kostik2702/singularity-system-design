@@ -190,11 +190,20 @@ for (const browser of BROWSERS) {
       page,
     }) => {
       await openList(page, total, browser);
-      const before = await (list === 'до середины'
-        ? toMiddle(page)
-        : list === 'до конца'
-          ? toEnd(page)
-          : look(page));
+
+      const scrollList = () => {
+        if (list === 'до середины') {
+          return toMiddle(page);
+        }
+
+        if (list === 'до конца') {
+          return toEnd(page);
+        }
+
+        return look(page);
+      };
+      const before = await scrollList();
+
       if (list === 'прокрутки нет') expect(before.scrollable).toBe(0);
       const id = {
         'в середине экрана': () => middle(before).id,

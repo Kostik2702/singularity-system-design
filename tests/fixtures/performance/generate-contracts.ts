@@ -19,6 +19,18 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+const byCodeUnits = (a: string, b: string) => {
+  if (a < b) {
+    return -1;
+  }
+
+  if (a > b) {
+    return 1;
+  }
+
+  return 0;
+};
+
 // Путь от файла модуля: под vitest с jsdom `new URL(x, import.meta.url)` разрешается от адреса документа (http:).
 const BIG_FILE = join(dirname(fileURLToPath(import.meta.url)), 'big-500-700.schema.json');
 
@@ -353,7 +365,7 @@ export function buildFixture(name: FixtureName, schemaId: string = DEFAULT_SCHEM
   const counts: Record<string, number> = {};
   let total = 0;
   // эталон уже упорядочен по id (e_000…e_699): порядок ключей edges совпадает с порядком записи продукта
-  for (const edge of [...sheet.edges].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))) {
+  for (const edge of [...sheet.edges].sort((a, b) => byCodeUnits(a.id, b.id))) {
     const n = spec.count(edge.id);
     if (n === 0) continue;
     const tail = edge.id.slice(2);

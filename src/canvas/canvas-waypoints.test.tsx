@@ -827,7 +827,14 @@ describe('Canvas bend handles: other buttons in the middle of a drag', () => {
     dragWithoutEnd(handle);
     for (let i = 1; i <= 10; i += 1) {
       const p = { x: 96 + 24 * i, y: 240 };
-      const buttons = i > 7 ? 5 : i > 3 ? 3 : 1;
+      let buttons = 1;
+
+      if (i > 7) {
+        buttons = 5;
+      } else if (i > 3) {
+        buttons = 3;
+      }
+
       move(handle, p, buttons);
       move(handle, p, 3, 2);
       move(handle, p, 1, 2);

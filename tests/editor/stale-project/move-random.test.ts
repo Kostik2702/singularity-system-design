@@ -88,7 +88,21 @@ const draw = (rand: () => number): Step => {
   const kind = pick(KINDS);
   const many = rand();
   const mid: Step['mid'] = [];
-  for (let i = 0; i < (many < 0.5 ? 0 : many < 0.85 ? 1 : 3); i += 1)
+
+  const countOf = () => {
+    if (many < 0.5) {
+      return 0;
+    }
+
+    if (many < 0.85) {
+      return 1;
+    }
+
+    return 3;
+  };
+  const count = countOf();
+
+  for (let i = 0; i < count; i += 1)
     mid.push({ n: 1 + Math.floor(rand() * 16), act: pick(OUTSIDE) });
   return {
     kind,
@@ -139,13 +153,17 @@ const json = <T>(content: string | null | undefined): T | null => {
 };
 /** The value whatever the order of its keys. */
 const flat = (value: unknown): string =>
-  JSON.stringify(value, (key, v: unknown) =>
-    key === LYING
-      ? undefined
-      : typeof v === 'object' && v !== null && !Array.isArray(v)
-        ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)))
-        : v,
-  );
+  JSON.stringify(value, (key, v: unknown) => {
+    if (key === LYING) {
+      return undefined;
+    }
+
+    if (typeof v !== 'object' || v === null || Array.isArray(v)) {
+      return v;
+    }
+
+    return Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)));
+  });
 /** SSD-893: contracts of an edge that no sheet of X has; the window never shows them, so `flat` passes them over. */
 const LYING = 'e_9';
 const hasLying = (content: string | null | undefined): boolean =>

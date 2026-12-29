@@ -104,13 +104,23 @@ const refuse = ({ tap }: Room, ...ends: string[]) => {
   tap.mend();
   for (const one of ends) tap.break('writeText', one);
 };
+
+const partOf = (path: string) => {
+  if (path.endsWith(XC)) {
+    return ['contracts'];
+  }
+
+  if (path.endsWith(X.file)) {
+    return ['sheet'];
+  }
+
+  return [];
+};
 const wrote = ({ tap }: Room, from: number): string[] =>
   tap.log
     .slice(from)
     .filter((one) => one.op === 'writeText')
-    .flatMap(({ path }) =>
-      path.endsWith(XC) ? ['contracts'] : path.endsWith(X.file) ? ['sheet'] : [],
-    );
+    .flatMap(({ path }) => partOf(path));
 /** `act` that ends with a refusal; gives the parts it asked to write. */
 async function refused(room: Room, run: () => Promise<unknown>): Promise<string[]> {
   const from = room.tap.log.length;

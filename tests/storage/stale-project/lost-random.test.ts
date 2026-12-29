@@ -70,7 +70,21 @@ const draw = (rand: () => number): Step => {
   const pick = <T>(all: readonly T[]): T => all[Math.floor(rand() * all.length)]!;
   const mid: Step['mid'] = [];
   const many = rand();
-  for (let i = 0; i < (many < 0.35 ? 0 : many < 0.7 ? 1 : 3); i += 1)
+
+  const countOf = () => {
+    if (many < 0.35) {
+      return 0;
+    }
+
+    if (many < 0.7) {
+      return 1;
+    }
+
+    return 3;
+  };
+  const count = countOf();
+
+  for (let i = 0; i < count; i += 1)
     mid.push({ n: 1 + Math.floor(rand() * 11), act: pick(OUTSIDE) });
   return {
     kind: pick(KINDS),

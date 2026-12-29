@@ -217,13 +217,25 @@ describe('S-5: the reasons to be off do not cancel each other', () => {
       const undo = id === 'btn-undo';
       const onStep = vi.fn();
       const onOther = vi.fn();
+
+      const hintProps = () => {
+        if (!hint) {
+          return {};
+        }
+
+        if (undo) {
+          return { undoHint: HINT };
+        }
+
+        return { redoHint: HINT };
+      };
       const props: TopBarProps = {
         projectName: 'Chat',
         schemaName: 'Alpha',
         canUndo: undo ? step : true,
         canRedo: undo ? true : step,
         historyHeld: waits,
-        ...(hint ? (undo ? { undoHint: HINT } : { redoHint: HINT }) : {}),
+        ...hintProps(),
         onUndo: undo ? onStep : onOther,
         onRedo: undo ? onOther : onStep,
         onSave: vi.fn(),

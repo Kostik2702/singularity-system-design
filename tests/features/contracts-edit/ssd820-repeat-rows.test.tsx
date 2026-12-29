@@ -529,11 +529,19 @@ function wantRow(edgeId: string, list: readonly unknown[], i: number): Want {
     isMessage(other) &&
     keyOfMessage(other) === keyOfMessage(raw) &&
     objectOf(other)['direction'] === raw['direction'];
+
+  const roleOf = () => {
+    if (!known || toward === undefined) {
+      return null;
+    }
+
+    return raw['direction'] === toward ? 'publishes' : 'reads';
+  };
+
   return {
     key: keyAt(edgeId, list, i),
     index: i,
-    role:
-      !known || toward === undefined ? null : raw['direction'] === toward ? 'publishes' : 'reads',
+    role: roleOf(),
     repeat: isRepeat(list, i),
     marked: isMessage(raw) && named(raw) && list.some(twin),
   };
@@ -588,8 +596,19 @@ function wantChain(lists: Lists, [a, b]: readonly [string, string]): Pair[] {
       });
     }
   }
+
   // имена и каналы здесь ASCII: порядок строк JS - порядок кодовых точек; при равных раньше публикация с первой связи
-  const cmp = (x: string, y: string) => (x < y ? -1 : x > y ? 1 : 0);
+  const cmp = (x: string, y: string) => {
+    if (x < y) {
+      return -1;
+    }
+
+    if (x > y) {
+      return 1;
+    }
+
+    return 0;
+  };
   return pairs
     .map((p, i) => ({ p, i }))
     .sort((x, y) => cmp(x.p.name, y.p.name) || cmp(x.p.channel, y.p.channel) || x.i - y.i)

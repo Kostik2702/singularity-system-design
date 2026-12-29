@@ -242,6 +242,19 @@ for (const kind of ['новой схемы', 'переименования'])
       expect(await names(page)).toEqual([A, X]);
       await tid(page, 'close-guard-cancel').click();
       await expect(field(page)).toBeFocused();
-      await expect(field(page)).toHaveValue(held ? 'Новое' : kind === 'новой схемы' ? Z : A);
+
+      const valueLeft = () => {
+        if (held) {
+          return 'Новое';
+        }
+
+        if (kind === 'новой схемы') {
+          return Z;
+        }
+
+        return A;
+      };
+
+      await expect(field(page)).toHaveValue(valueLeft());
       expect(await names(page)).toEqual([A, X]);
     });

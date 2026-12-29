@@ -70,7 +70,20 @@ function folderOf(w: World) {
     const stem = i === 0 && w.fileName ? w.fileName : `f${i}`;
     const file = `schemas/${stem}.json`;
     const long = i < (w.long ?? 0);
-    const name = i === 0 && w.openName ? w.openName : long ? WIDE : `Kept ${i}`;
+
+    const shownName = () => {
+      if (i === 0 && w.openName) {
+        return w.openName;
+      }
+
+      if (long) {
+        return WIDE;
+      }
+
+      return `Kept ${i}`;
+    };
+    const name = shownName();
+
     schemas.push(
       { id: `a${i}`, name: long ? WIDE : `Gone ${i}`, file },
       { id: `b${i}`, name, file },

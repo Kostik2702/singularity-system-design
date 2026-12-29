@@ -266,19 +266,27 @@ describe('S-11: the bar and the other messages stand side by side', () => {
     const { w, tap, user } = await enter({
       prepare: (disk) => disk.edit((all) => [...all, twin]),
     });
+
+    const kindsOf = (one: string) => {
+      if (one.includes('z.json')) {
+        return ['shared'];
+      }
+
+      if (/исчезнет, если уйти/.test(one)) {
+        return ['lost'];
+      }
+
+      if (one.includes('Не удалось сохранить схему.')) {
+        return ['save'];
+      }
+
+      return [];
+    };
     const said = () =>
       [...document.querySelectorAll<HTMLElement>('[role=status],[role=alert]')]
         .filter((one) => !one.closest('[hidden]'))
         .map((one) => one.textContent!)
-        .flatMap((one) =>
-          one.includes('z.json')
-            ? ['shared']
-            : /исчезнет, если уйти/.test(one)
-              ? ['lost']
-              : one.includes('Не удалось сохранить схему.')
-                ? ['save']
-                : [],
-        );
+        .flatMap(kindsOf);
     expect(said()).toEqual(['shared']);
     await takeOut(w, X);
     await rename(user, 'Оплата', 'Счета');
@@ -331,7 +339,16 @@ describe('S-12: «Сохранить схему» brings X back with no window',
     await settle();
     await recorded(w);
     expect(await placeOf(w, X.file)).toBe(x ?? store().schema.layout.nodes['n_1']!.x);
-    expect(await titleOf(w)).toBe(loaded ? (row.edit ? 'загружен' : '') : null);
+
+    const expectedTitle = () => {
+      if (!loaded) {
+        return null;
+      }
+
+      return row.edit ? 'загружен' : '';
+    };
+
+    expect(await titleOf(w)).toBe(expectedTitle());
     expect(seen.windows).toEqual([]);
     // the next loss is told as usual
     await takeOut(w, X);

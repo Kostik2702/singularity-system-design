@@ -103,7 +103,20 @@ export async function world(options: WorldOptions = {}) {
       JSON.stringify(project.manifest),
     );
   }
-  const given = options.c === undefined ? (conflict ? null : docOf(alphaId)) : options.c;
+
+  const givenC = () => {
+    if (options.c !== undefined) {
+      return options.c;
+    }
+
+    if (conflict) {
+      return null;
+    }
+
+    return docOf(alphaId);
+  };
+  const given = givenC();
+
   const c = typeof given === 'function' ? given({ alpha: alphaId, beta: betaId }) : given;
   if (c !== null) await storage.writeText(cPath, typeof c === 'string' ? c : serializeContracts(c));
 

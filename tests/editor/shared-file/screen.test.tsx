@@ -470,19 +470,27 @@ describe('the bar', () => {
     tap.break('writeText', 'project.json');
     move();
     await save(user, 'error');
+
+    const nameOfMessage = (one: string) => {
+      if (one === first) {
+        return 'x.json';
+      }
+
+      if (one === second) {
+        return 'a.json';
+      }
+
+      if (one.includes(NOTE)) {
+        return 'note';
+      }
+
+      return 'save';
+    };
     const order = () =>
       [...document.querySelectorAll('[role=status],[role=alert]')]
         .map((one) => one.textContent!)
         .filter((one) => /исправится|Note|Не удалось сохранить/.test(one))
-        .map((one) =>
-          one === first
-            ? 'x.json'
-            : one === second
-              ? 'a.json'
-              : one.includes(NOTE)
-                ? 'note'
-                : 'save',
-        );
+        .map(nameOfMessage);
     expect(order()).toEqual(['x.json', 'a.json', 'note', 'save']);
     await user.click(closerOf(SHARED));
     expect(order()).toEqual(['a.json', 'note', 'save']);

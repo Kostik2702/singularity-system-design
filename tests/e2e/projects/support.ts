@@ -162,12 +162,13 @@ export async function chooseLanguage(page: Page, lang: Lang): Promise<void> {
 }
 
 export async function chooseTheme(page: Page, lang: Lang, theme: Theme | 'system'): Promise<void> {
-  const label =
-    theme === 'dark'
-      ? TEXT[lang].themeDark
-      : theme === 'light'
-        ? TEXT[lang].themeLight
-        : TEXT[lang].themeSystem;
+  const labels: Record<Theme | 'system', string> = {
+    dark: TEXT[lang].themeDark,
+    light: TEXT[lang].themeLight,
+    system: TEXT[lang].themeSystem,
+  };
+  const label = labels[theme];
+
   await themeGroup(page).getByRole('radio', { name: label, exact: true }).click();
 }
 

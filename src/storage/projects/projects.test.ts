@@ -2076,12 +2076,19 @@ describe('project.json names another file by the second read of an operation (SS
       async (operation) => {
         const { storage, project, x, z, theirs } = await rolledBack();
 
-        const result =
-          operation === 'a save of Z'
-            ? await saveSchema(storage, project, z, at(T3))
-            : operation === 'a save of X'
-              ? await saveSchema(storage, project, x, at(T3))
-              : await renameSchema(storage, project, x.id, 'New', at(T3));
+        const run = () => {
+          if (operation === 'a save of Z') {
+            return saveSchema(storage, project, z, at(T3));
+          }
+
+          if (operation === 'a save of X') {
+            return saveSchema(storage, project, x, at(T3));
+          }
+
+          return renameSchema(storage, project, x.id, 'New', at(T3));
+        };
+
+        const result = await run();
 
         expect(result).toMatchObject({ ok: true });
         expect((await entries(storage)).find((e) => e.id === x.id)?.file).toBe('schemas/x.json');

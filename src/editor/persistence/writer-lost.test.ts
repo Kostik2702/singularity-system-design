@@ -373,15 +373,24 @@ describe('a loss found by the contracts is not undone with the edit (SSD-944)', 
       if (step.fail) throw Object.assign(new Error(call.split(' ')[0]), step.fail);
       return step.ok;
     };
+
+    const contractsWrite = (untouched?: boolean, keep?: boolean) => {
+      if (keep) {
+        return 'contracts keep';
+      }
+
+      if (untouched) {
+        return 'contracts untouched';
+      }
+
+      return 'contracts';
+    };
     const persistence = createPersistence({
       store,
       saveSchema: async (_schema, onlyGone) =>
         answer(onlyGone ? 'schema onlyGone' : 'schema', schema),
       saveContracts: async (_doc, untouched, keep) =>
-        answer(
-          keep ? 'contracts keep' : untouched ? 'contracts untouched' : 'contracts',
-          contracts,
-        ),
+        answer(contractsWrite(untouched, keep), contracts),
       getAutosave: () => false,
     });
     const save = async () => {

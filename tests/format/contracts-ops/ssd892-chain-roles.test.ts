@@ -19,22 +19,21 @@ const reversed = { nodes, edges: [...edges].reverse() } as unknown as SchemaGrap
 type Role = 'pub' | 'read';
 type M = [Role, string, string, (string | undefined)?, Raw?];
 let seq = 0;
-const rec = (edge: 'e1' | 'e2' | 'e3', [role, name, content, channel, extra]: M) => ({
-  id: `m${seq++}`,
-  form: 'async',
-  name,
-  direction:
-    edge === 'e1'
-      ? role === 'pub'
-        ? 'forward'
-        : 'backward'
-      : role === 'pub'
-        ? 'backward'
-        : 'forward',
-  description: content,
-  ...(channel === undefined ? {} : { channel }),
-  ...extra,
-});
+
+const rec = (edge: 'e1' | 'e2' | 'e3', [role, name, content, channel, extra]: M) => {
+  // on `e1` the publisher writes forward, on the other edges backward
+  const forwardRole: Role = edge === 'e1' ? 'pub' : 'read';
+
+  return {
+    id: `m${seq++}`,
+    form: 'async',
+    name,
+    direction: role === forwardRole ? 'forward' : 'backward',
+    description: content,
+    ...(channel === undefined ? {} : { channel }),
+    ...extra,
+  };
+};
 const run = (first: M[], second: M[], third: M[] = [], g: SchemaGraph = graph) =>
   chainMessages(
     g,

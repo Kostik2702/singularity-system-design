@@ -137,7 +137,16 @@ async function entersFromOutside(page: Page, box: Box, id?: string): Promise<str
   const cx = box.x + box.width / 2,
     cy = box.y + box.height / 2;
   const towards = dx * (cx - end.x) + dy * (cy - end.y) > 0;
-  return inside ? 'inside' : towards ? 'ok' : `away (d=${dx.toFixed(1)},${dy.toFixed(1)})`;
+
+  if (inside) {
+    return 'inside';
+  }
+
+  if (towards) {
+    return 'ok';
+  }
+
+  return `away (d=${dx.toFixed(1)},${dy.toFixed(1)})`;
 }
 
 async function dragHandle(page: Page, to: Pt): Promise<void> {

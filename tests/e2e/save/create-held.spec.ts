@@ -738,7 +738,20 @@ for (const [name, row] of Object.entries(S6))
     expect(await openName(page)).toBe(X);
     // запись по Ctrl+S идёт, пока есть что писать: и без «+» она забирает правку, сделанную при ней
     const taken = writing && !name.includes('откажет');
-    const state = taken ? 'saved' : writing ? 'error' : 'dirty';
+
+    const stateAfter = () => {
+      if (taken) {
+        return 'saved';
+      }
+
+      if (writing) {
+        return 'error';
+      }
+
+      return 'dirty';
+    };
+    const state = stateAfter();
+
     await expect(status(page)).toHaveAttribute('data-state', state);
     expect(await typesIn(page, X)).toEqual(taken ? [...TWO, 'queue'] : TWO);
     await page.keyboard.press('Escape');

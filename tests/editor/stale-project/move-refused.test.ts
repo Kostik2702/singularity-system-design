@@ -431,17 +431,23 @@ it.each<[Place, 'leave' | 'close']>([
 describe('S-26, S-36 contracts nobody changed here, and their file beside the record that comes back (FR-3, G-28)', () => {
   const NEWER = mine('later', { formatVersion: 99 });
   const Z_THERE = text(contractsOf(Z.id, '/put there'));
+
   /** The same contracts, the keys turned round and other indents. */
-  const turned = (value: unknown): unknown =>
-    Array.isArray(value)
-      ? value.map(turned)
-      : typeof value === 'object' && value !== null
-        ? Object.fromEntries(
-            Object.entries(value)
-              .reverse()
-              .map(([k, v]) => [k, turned(v)]),
-          )
-        : value;
+  const turned = (value: unknown): unknown => {
+    if (Array.isArray(value)) {
+      return value.map(turned);
+    }
+
+    if (typeof value !== 'object' || value === null) {
+      return value;
+    }
+
+    return Object.fromEntries(
+      Object.entries(value)
+        .reverse()
+        .map(([k, v]) => [k, turned(v)]),
+    );
+  };
   type Row = [string, string[], (now: string) => string | null, string, 'kept' | 'copied' | 'made'];
   it.each<Row>([
     ['erased', [], () => null, 'saved', 'made'],

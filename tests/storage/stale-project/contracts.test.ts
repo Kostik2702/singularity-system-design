@@ -214,9 +214,17 @@ it.each<[string, (w: World) => Promise<void>]>([
 const swapSchemas = async (w: World): Promise<void> => {
   await w.swap(A.file, B.file);
   await w.edit((all) =>
-    all.map((e) =>
-      e.id === A.id ? { ...e, file: B.file } : e.id === B.id ? { ...e, file: A.file } : e,
-    ),
+    all.map((e) => {
+      if (e.id === A.id) {
+        return { ...e, file: B.file };
+      }
+
+      if (e.id === B.id) {
+        return { ...e, file: A.file };
+      }
+
+      return e;
+    }),
   );
 };
 describe('S-50 the contracts of another schema at the corrected path are not replaced', () => {

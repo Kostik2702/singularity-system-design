@@ -69,15 +69,26 @@ const refuse = ({ tap }: Room, ...ends: string[]) => {
   for (const one of ends) tap.break('writeText', one);
 };
 const mend = ({ tap }: Room) => tap.mend();
+
+const partOf = (path: string) => {
+  if (path.endsWith(XC)) {
+    return ['contracts'];
+  }
+
+  if (path.endsWith(X.file)) {
+    return ['sheet'];
+  }
+
+  return [];
+};
+
 /** What was asked to be written since `from`, by the part. */
 const wrote = ({ tap }: Room, from = 0): string[] =>
   tap.log
     .slice(from)
     .filter((one) => one.op === 'writeText')
     .map(({ path }) => path)
-    .flatMap((path) =>
-      path.endsWith(XC) ? ['contracts'] : path.endsWith(X.file) ? ['sheet'] : [],
-    );
+    .flatMap(partOf);
 /** «Сохранить» of the view on the screen: the sheet stays hidden under the contracts. */
 const press = ({ user }: Room) =>
   user.click(screen.getAllByTestId('btn-save').find((one) => !one.closest('[hidden]'))!);

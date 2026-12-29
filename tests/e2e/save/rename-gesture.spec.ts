@@ -143,7 +143,20 @@ test.describe('FR-11: переименование нажатием мимо п�
         expect(await names()).toEqual([X, Y]);
       }
       await setDelay(page, 0);
-      const added = how === 'двойной' ? 2 : how === 'связь' ? 0 : 1;
+
+      const addedNodes = () => {
+        if (how === 'двойной') {
+          return 2;
+        }
+
+        if (how === 'связь') {
+          return 0;
+        }
+
+        return 1;
+      };
+      const added = addedNodes();
+
       const types = [...OF_X, ...Array<string>(added).fill('queue')];
       const links = how === 'связь' ? 1 : 0;
       await expect.poll(() => typesOn(page)).toEqual(types);
@@ -469,17 +482,20 @@ async function breakX(page: Page): Promise<() => Promise<void>> {
 
 test.describe('FR-7: вопрос есть, когда X закрывают и в ней есть что терять', () => {
   const WHERE = ['Сохранить', 'автосохранение', 'палитра', 'лист'] as const;
-  const point = async (page: Page, where: (typeof WHERE)[number]) =>
-    where === 'лист'
-      ? emptySpot(page)
-      : centre(
-          page,
-          where === 'Сохранить'
-            ? saveButton(page)
-            : where === 'автосохранение'
-              ? autosaveSwitch(page)
-              : key(page, 'queue'),
-        );
+
+  const point = async (page: Page, where: (typeof WHERE)[number]) => {
+    if (where === 'лист') {
+      return emptySpot(page);
+    }
+
+    const controls = {
+      Сохранить: () => saveButton(page),
+      автосохранение: () => autosaveSwitch(page),
+      палитра: () => key(page, 'queue'),
+    };
+
+    return centre(page, controls[where]());
+  };
   for (const where of WHERE)
     for (const write of ['быстрая', 'медленная', 'отказала'] as const)
       test(`X изменена, нажали на «${where}», запись X ${write}`, async ({ page }) => {

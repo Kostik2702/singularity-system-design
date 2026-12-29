@@ -26,17 +26,23 @@ const UNDO_ELSEWHERE = 'The next undo step is on the schema. Go back to the sche
 // видимая кнопка: лист со своей верхней панелью может оставаться в DOM скрытым
 const undoBtn = (page: Page) => page.locator('[data-testid=btn-undo]:visible');
 const token = (c: CFile): Rec | undefined => c.edges.e_web_auth?.find((x) => x.id === 'c_token');
+
 /** Равенство значений без учёта порядка ключей (файл пишет сериализатор приложения, предыстория — тест). */
-const norm = (v: unknown): unknown =>
-  Array.isArray(v)
-    ? v.map(norm)
-    : v !== null && typeof v === 'object'
-      ? Object.fromEntries(
-          Object.keys(v)
-            .sort()
-            .map((k) => [k, norm((v as Record<string, unknown>)[k])]),
-        )
-      : v;
+const norm = (v: unknown): unknown => {
+  if (Array.isArray(v)) {
+    return v.map(norm);
+  }
+
+  if (v === null || typeof v !== 'object') {
+    return v;
+  }
+
+  return Object.fromEntries(
+    Object.keys(v)
+      .sort()
+      .map((k) => [k, norm((v as Record<string, unknown>)[k])]),
+  );
+};
 const same = (a: unknown, b: unknown) => JSON.stringify(norm(a)) === JSON.stringify(norm(b));
 
 async function openTokenDetail(page: Page): Promise<string> {

@@ -312,11 +312,9 @@ test.describe('Экспорт: связь с изломами за предел�
 
       // где искать «пустоту» для контроля: на 300 px дальше от узлов, чем отрезок (или там, где был бы W1)
       const seg = c.seg ?? { axis: 'row' as const, at: 40, from: 371, to: 555 };
-      const away = seg.axis === 'row' ? (seg.at < c.H / 2 ? -1 : 1) : seg.at < c.W / 2 ? -1 : 1;
-      const ctl = Math.min(
-        Math.max(seg.at + away * 300, 10),
-        (seg.axis === 'row' ? c.H : c.W) - 10,
-      );
+      const span = seg.axis === 'row' ? c.H : c.W;
+      const away = seg.at < span / 2 ? -1 : 1;
+      const ctl = Math.min(Math.max(seg.at + away * 300, 10), span - 10);
 
       const pngScan = await scan(page, { png: png[0]!.bytes }, 2, {
         axis: seg.axis,

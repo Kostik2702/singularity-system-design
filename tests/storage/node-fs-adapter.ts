@@ -7,6 +7,18 @@ import { joinPath } from '../../src/storage/adapter';
 import type { StorageAdapter, StorageEntry } from '../../src/storage/adapter';
 import type { StorageErrorCode } from '../../src/storage/errors';
 
+const byName = (a: string, b: string) => {
+  if (a < b) {
+    return -1;
+  }
+
+  if (a > b) {
+    return 1;
+  }
+
+  return 0;
+};
+
 /** Бросается из onBeforeRename, чтобы изобразить смерть процесса: временный файл остаётся на диске. */
 export class SimulatedCrash extends Error {}
 
@@ -125,7 +137,7 @@ export class NodeFsAdapter implements StorageAdapter {
         name: entry.name,
         kind: entry.isDirectory() ? 'dir' : 'file',
       }))
-      .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+      .sort((a, b) => byName(a.name, b.name));
   }
 
   async mkdir(dir: string): Promise<void> {

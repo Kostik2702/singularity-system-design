@@ -395,9 +395,17 @@ describe('S-16 a path corrected in project.json by hand is not taken back', () =
     await w.swap(A.file, B.file);
     await w.swap('schemas/a.contracts.json', 'schemas/b.contracts.json');
     await w.edit((all) =>
-      all.map((e) =>
-        e.id === A.id ? { ...e, file: B.file } : e.id === B.id ? { ...e, file: A.file } : e,
-      ),
+      all.map((e) => {
+        if (e.id === A.id) {
+          return { ...e, file: B.file };
+        }
+
+        if (e.id === B.id) {
+          return { ...e, file: A.file };
+        }
+
+        return e;
+      }),
     );
   };
   it.each<[string, (w: World) => Promise<void>, (one: Window) => Promise<{ ok: boolean }>, string]>(

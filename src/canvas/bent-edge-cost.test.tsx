@@ -155,12 +155,19 @@ function oldRoute(source: PathAnchor, target: PathAnchor, bends: readonly Point[
     const a = stops[i - 1]!;
     const b = stops[i]!;
     if (a.x !== b.x && a.y !== b.y) {
-      const horizontalFirst =
-        i === stops.length - 1
-          ? !alongX(target.side)
-          : i === 1
-            ? alongX(source.side)
-            : !lastWasHorizontal;
+      const firstTurn = () => {
+        if (i === stops.length - 1) {
+          return !alongX(target.side);
+        }
+
+        if (i === 1) {
+          return alongX(source.side);
+        }
+
+        return !lastWasHorizontal;
+      };
+      const horizontalFirst = firstTurn();
+
       raw.push(horizontalFirst ? { x: b.x, y: a.y } : { x: a.x, y: b.y });
       lastWasHorizontal = !horizontalFirst;
     } else if (a.y === b.y && a.x !== b.x) lastWasHorizontal = true;

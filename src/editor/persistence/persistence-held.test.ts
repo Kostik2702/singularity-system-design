@@ -34,12 +34,24 @@ function setup({ doc = contractsDoc() as ContractsFile, autosave = false } = {})
     if (step.fail) throw Object.assign(new Error(entry), step.fail);
     return step.ok;
   };
+
+  const contractsWrite = (untouched?: boolean, keep?: boolean) => {
+    if (keep) {
+      return 'contracts keep';
+    }
+
+    if (untouched) {
+      return 'contracts untouched';
+    }
+
+    return 'contracts';
+  };
   const persistence = createPersistence({
     store,
     saveSchema: async (_schema, onlyGone) =>
       answer(onlyGone ? 'schema onlyGone' : 'schema', schema),
     saveContracts: async (_doc, untouched, keep) =>
-      answer(keep ? 'contracts keep' : untouched ? 'contracts untouched' : 'contracts', contracts),
+      answer(contractsWrite(untouched, keep), contracts),
     getAutosave: () => autosave,
     gone: () => gone,
   });
