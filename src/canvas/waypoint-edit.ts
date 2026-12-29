@@ -1,10 +1,11 @@
 import type { PathAnchor } from '../common/types/canvas/edge-path';
 import type { Point } from '../common/types/canvas/point';
-import type { LineSpot, NearestLegPoint } from '../common/types/canvas/waypoint-edit';
+import type { NearestLegPoint } from '../common/types/canvas/waypoint-edit';
 import { samePoints } from '../model';
 import { orthogonalPath, polylineLength } from './edge-path';
 import { clampPoint, limitedMoves } from './sheet-limit';
 import { SNAP_STEP, WAYPOINT_LARGE_STEP, snapToGrid } from './metrics';
+import { pinned } from './waypoint-edit-pin';
 import { smoothStepCorners } from './xyflow-adapter';
 
 export const snapPoint = (p: Point): Point => ({ x: snapToGrid(p.x), y: snapToGrid(p.y) });
@@ -76,101 +77,6 @@ function placed(source: PathAnchor, target: PathAnchor, list: readonly Point[], 
   return [...copy.slice(0, chosen), p, ...copy.slice(chosen)];
 }
 
-/** Whether `p` lies on the horizontal or vertical leg from `a` to `b`. */
-function onLeg(a: Point, b: Point, p: Point): boolean {
-  return (
-    p.x >= Math.min(a.x, b.x) &&
-    p.x <= Math.max(a.x, b.x) &&
-    p.y >= Math.min(a.y, b.y) &&
-    p.y <= Math.max(a.y, b.y)
-  );
-}
-
-/**
- * The bends of the line `points` with `p` (a point of its leg `leg`) among them, and as few of the
- * corners of the line made bends too as the line needs to be drawn as `points` again: each time the line
- * drawn through them parts from `points`, the corner where it parts becomes a bend. With every corner a
- * bend, each stretch between two of them is a straight piece of the line, so it is drawn as it was.
- * `null` when a bend is not on the line in the order of the list, or the line cannot be pinned.
- */
-function pinned(
-  source: PathAnchor,
-  target: PathAnchor,
-  points: readonly Point[],
-  waypoints: readonly Point[],
-  leg: number,
-  p: Point,
-): Point[] | null {
-  // how far along the line each of its points is
-  const along = [0];
-
-  for (let i = 1; i < points.length; i++) {
-    along.push(along[i - 1]! + polylineLength([points[i - 1]!, points[i]!]));
-  }
-
-  const spots: LineSpot[] = [];
-  let i = 1;
-  let passed = 0;
-
-  for (const w of waypoints) {
-    let found = -1;
-
-    for (; i < points.length; i++) {
-      const a = points[i - 1]!;
-
-      if (!onLeg(a, points[i]!, w)) {
-        continue;
-      }
-
-      const here = along[i - 1]! + polylineLength([a, w]);
-
-      if (here >= passed) {
-        found = here;
-        break;
-      }
-    }
-
-    if (found < 0) {
-      return null;
-    }
-
-    spots.push({ along: found, point: w });
-    passed = found;
-  }
-
-  spots.push({ along: along[leg - 1]! + polylineLength([points[leg - 1]!, p]), point: p });
-  const list = () =>
-    [...spots].sort((m, n) => m.along - n.along).map(({ point }) => ({ x: point.x, y: point.y }));
-
-  for (let tries = 0; tries < points.length; tries++) {
-    const bends = list();
-    const drawn = orthogonalPath(source, target, bends).points;
-
-    if (samePoints(drawn, points)) {
-      return bends;
-    }
-
-    let k = 1;
-
-    while (k < points.length - 1 && drawn[k]?.x === points[k]!.x && drawn[k]?.y === points[k]!.y) {
-      k++;
-    }
-
-    // the first corner from where the line parts on that is not a bend yet
-    while (k < points.length - 1 && spots.some((s) => s.along === along[k])) {
-      k++;
-    }
-
-    if (k >= points.length - 1) {
-      return null;
-    }
-
-    spots.push({ along: along[k]!, point: points[k]! });
-  }
-
-  return null;
-}
-
 const placeOf = ({ x, y }: Point) => `${x} ${y}`;
 
 /**
@@ -239,57 +145,14 @@ function bendOnLine(
   const automatic = waypoints.length === 0;
   const corners = automatic ? smoothStepCorners(source, target).slice(1, -1) : [];
   const points = orthogonalPath(source, target, automatic ? corners : waypoints).points;
-  let best: NearestLegPoint | null = null;
-
-  for (let i = 1; i < points.length; i++) {
-    const a = points[i - 1];
-    const b = points[i];
-
-    if (a === undefined || b === undefined) {
-      continue;
-    }
-
-    const horizontal = a.y === b.y;
-    const along = horizontal ? at.x : at.y;
-    const from = horizontal ? Math.min(a.x, b.x) : Math.min(a.y, b.y);
-    const to = horizontal ? Math.max(a.x, b.x) : Math.max(a.y, b.y);
-    const clamped = Math.min(to, Math.max(from, snapToGrid(along)));
-    const point = horizontal ? { x: clamped, y: a.y } : { x: a.x, y: clamped };
-    const distance = Math.abs(at.x - point.x) + Math.abs(at.y - point.y);
-
-    if (best === null || distance < best.distance) {
-      best = { distance, point, leg: i };
-    }
-  }
+  const best = nearestLegPoint(points, at);
 
   if (best === null) {
     return null;
   }
 
   if (!automatic) {
-    const { point, leg } = best;
-    const ends = [points[leg - 1]!, points[leg]!]
-      .filter((e) => e !== points[0] && e !== points[points.length - 1])
-      .filter((e) => !waypoints.some((w) => w.x === e.x && w.y === e.y))
-      .sort(
-        (m, n) =>
-          Math.abs(at.x - m.x) +
-          Math.abs(at.y - m.y) -
-          (Math.abs(at.x - n.x) + Math.abs(at.y - n.y)),
-      );
-
-    for (const spot of [point, ...ends]) {
-      const next = placed(source, target, waypoints, { x: spot.x, y: spot.y });
-
-      if (samePoints(orthogonalPath(source, target, next).points, points)) {
-        return next;
-      }
-    }
-
-    return (
-      pinned(source, target, points, waypoints, leg, point) ??
-      placed(source, target, waypoints, point)
-    );
+    return bendOnBentLine(source, target, waypoints, points, best, at);
   }
 
   const alone = [best.point];
@@ -299,4 +162,79 @@ function bendOnLine(
   }
 
   return placed(source, target, corners, best.point);
+}
+
+/** The point of a leg of the line nearest to `at`, snapped to the grid along the leg. */
+function nearestLegPoint(points: readonly Point[], at: Point): NearestLegPoint | null {
+  let best: NearestLegPoint | null = null;
+
+  for (let i = 1; i < points.length; i++) {
+    const from = points[i - 1];
+    const to = points[i];
+
+    if (from === undefined || to === undefined) {
+      continue;
+    }
+
+    const point = legPointAt(from, to, at);
+    const distance = stepsApart(at, point);
+
+    if (best === null || distance < best.distance) {
+      best = { distance, point, leg: i };
+    }
+  }
+
+  return best;
+}
+
+/** The point of the leg from `start` to `end` at the height or column of `at`, snapped and kept on the leg. */
+function legPointAt(start: Point, end: Point, at: Point): Point {
+  const horizontal = start.y === end.y;
+  const along = horizontal ? at.x : at.y;
+  const from = horizontal ? Math.min(start.x, end.x) : Math.min(start.y, end.y);
+  const to = horizontal ? Math.max(start.x, end.x) : Math.max(start.y, end.y);
+  const clamped = Math.min(to, Math.max(from, snapToGrid(along)));
+
+  return horizontal ? { x: clamped, y: start.y } : { x: start.x, y: clamped };
+}
+
+/** The length of the shortest right-angled way between two points. */
+function stepsApart(one: Point, other: Point): number {
+  return Math.abs(one.x - other.x) + Math.abs(one.y - other.y);
+}
+
+/** The bends of a line that has some (`points` is the line drawn) with the point `best` among them. */
+function bendOnBentLine(
+  source: PathAnchor,
+  target: PathAnchor,
+  waypoints: readonly Point[],
+  points: readonly Point[],
+  { point, leg }: NearestLegPoint,
+  at: Point,
+): Point[] {
+  for (const spot of [point, ...freeLegEnds(points, waypoints, leg, at)]) {
+    const next = placed(source, target, waypoints, { x: spot.x, y: spot.y });
+
+    if (samePoints(orthogonalPath(source, target, next).points, points)) {
+      return next;
+    }
+  }
+
+  return (
+    pinned(source, target, points, waypoints, leg, point) ??
+    placed(source, target, waypoints, point)
+  );
+}
+
+/** The corners at the ends of the leg that are no handle and no bend yet, the one nearer `at` first. */
+function freeLegEnds(
+  points: readonly Point[],
+  waypoints: readonly Point[],
+  leg: number,
+  at: Point,
+): Point[] {
+  return [points[leg - 1]!, points[leg]!]
+    .filter((end) => end !== points[0] && end !== points[points.length - 1])
+    .filter((end) => !waypoints.some((bend) => bend.x === end.x && bend.y === end.y))
+    .sort((one, other) => stepsApart(at, one) - stepsApart(at, other));
 }

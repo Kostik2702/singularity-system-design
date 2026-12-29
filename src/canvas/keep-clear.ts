@@ -28,35 +28,50 @@ export function keepClear(
 ): Point {
   const start = nodeCornerAt(center, typeKey);
   const height = nodeHeight(typeKey);
-  // what is seen of the sheet ends at its limit: a corner brought back to it later could land under the stamp
-  const minX = Math.max(ceilToGrid(view.left + SNAP_STEP), -SHEET_LAST);
-  const maxX = Math.min(floorToGrid(view.right - SNAP_STEP - NODE_WIDTH), SHEET_LAST);
-  const minY = Math.max(ceilToGrid(view.top + SNAP_STEP), -SHEET_LAST);
-  const maxY = Math.min(floorToGrid(view.bottom - SNAP_STEP - height), SHEET_LAST);
+  const room = cornerRoom(view, height);
 
-  if (minX > maxX || minY > maxY) {
+  if (room.left > room.right || room.top > room.bottom) {
     return start;
   }
 
   const base = {
-    x: Math.min(Math.max(start.x, minX), maxX),
-    y: Math.min(Math.max(start.y, minY), maxY),
+    x: Math.min(Math.max(start.x, room.left), room.right),
+    y: Math.min(Math.max(start.y, room.top), room.bottom),
   };
 
-  if (stamp === null) {
+  if (stamp === null || !liesUnder(base, height, stamp)) {
     return base;
   }
 
-  const hitsStamp = (at: Point) =>
-    at.x < stamp.right + SNAP_STEP &&
-    at.x + NODE_WIDTH > stamp.left - SNAP_STEP &&
-    at.y < stamp.bottom + SNAP_STEP &&
-    at.y + height > stamp.top - SNAP_STEP;
+  return nearestBeside(stamp, base, height, room) ?? start;
+}
 
-  if (!hitsStamp(base)) {
-    return base;
-  }
+/** Where the top-left corner of a node `height` high may be; no room when a side is past its opposite. */
+function cornerRoom(view: SheetRect, height: number): SheetRect {
+  // what is seen of the sheet ends at its limit: a corner brought back to it later could land under the stamp
+  return {
+    left: Math.max(ceilToGrid(view.left + SNAP_STEP), -SHEET_LAST),
+    right: Math.min(floorToGrid(view.right - SNAP_STEP - NODE_WIDTH), SHEET_LAST),
+    top: Math.max(ceilToGrid(view.top + SNAP_STEP), -SHEET_LAST),
+    bottom: Math.min(floorToGrid(view.bottom - SNAP_STEP - height), SHEET_LAST),
+  };
+}
 
+/** Whether a node with its corner at `at` is under the stamp or closer to it than `SNAP_STEP`. */
+function liesUnder(at: Point, height: number, stamp: SheetRect): boolean {
+  const meetsAcross = at.x < stamp.right + SNAP_STEP && at.x + NODE_WIDTH > stamp.left - SNAP_STEP;
+  const meetsDown = at.y < stamp.bottom + SNAP_STEP && at.y + height > stamp.top - SNAP_STEP;
+
+  return meetsAcross && meetsDown;
+}
+
+/** The corner beside a side of the stamp that is inside `room` and the least far from `base`. */
+function nearestBeside(
+  stamp: SheetRect,
+  base: Point,
+  height: number,
+  room: SheetRect,
+): Point | null {
   const sides: Point[] = [
     { x: floorToGrid(stamp.left - SNAP_STEP - NODE_WIDTH), y: base.y },
     { x: base.x, y: floorToGrid(stamp.top - SNAP_STEP - height) },
@@ -67,9 +82,7 @@ export function keepClear(
   let bestShift = Infinity;
 
   for (const side of sides) {
-    const inside = side.x >= minX && side.x <= maxX && side.y >= minY && side.y <= maxY;
-
-    if (!inside || hitsStamp(side)) {
+    if (!isInRoom(room, side) || liesUnder(side, height, stamp)) {
       continue;
     }
 
@@ -81,7 +94,14 @@ export function keepClear(
     }
   }
 
-  return best ?? start;
+  return best;
+}
+
+function isInRoom(room: SheetRect, at: Point): boolean {
+  const isAcross = at.x >= room.left && at.x <= room.right;
+  const isDown = at.y >= room.top && at.y <= room.bottom;
+
+  return isAcross && isDown;
 }
 
 function sheetRect(element: Element, toSheet: (screen: Point) => Point): SheetRect {

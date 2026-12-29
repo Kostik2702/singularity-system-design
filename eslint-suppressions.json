@@ -33,14 +33,6 @@
       "count": 1
     }
   },
-  "src/canvas/edge-lanes.ts": {
-    "complexity": {
-      "count": 2
-    },
-    "local/max-condition-parts": {
-      "count": 2
-    }
-  },
   "src/canvas/edge-path.test.ts": {
     "complexity": {
       "count": 2
@@ -50,17 +42,6 @@
     },
     "max-depth": {
       "count": 19
-    }
-  },
-  "src/canvas/edge-path.ts": {
-    "complexity": {
-      "count": 7
-    },
-    "local/max-condition-parts": {
-      "count": 9
-    },
-    "max-lines-per-function": {
-      "count": 2
     }
   },
   "src/canvas/flow-edge.tsx": {
@@ -100,14 +81,6 @@
       "count": 1
     }
   },
-  "src/canvas/keep-clear.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "local/max-condition-parts": {
-      "count": 2
-    }
-  },
   "src/canvas/node-moves.ts": {
     "complexity": {
       "count": 1
@@ -143,14 +116,6 @@
     },
     "max-depth": {
       "count": 4
-    }
-  },
-  "src/canvas/waypoint-edit.ts": {
-    "complexity": {
-      "count": 2
-    },
-    "local/max-condition-parts": {
-      "count": 1
     }
   },
   "src/canvas/waypoint-ghosts.tsx": {
