@@ -1,0 +1,104 @@
+// @vitest-environment node
+import { ruleTester } from './rule-tester.js';
+import rules from './selector-rules.js';
+
+const found = [{ messageId: 'found' }];
+
+function run(name: string, valid: string[], invalid: string[]) {
+  ruleTester.run(name, rules[name], {
+    valid,
+    invalid: invalid.map((code) => ({ code, errors: found })),
+  });
+}
+
+run(
+  'yes-no-function',
+  [
+    'function isReady(): boolean { return true; }',
+    'function has(key: string): boolean { return true; }',
+    'function ready() { return true; }',
+    'class Box { get isEmpty(): boolean { return true; } has(key: string): boolean { return true; } }',
+    'class Box { ready() { return true; } }',
+    'const box = { canFit(): boolean { return true; } };',
+    'const box = { [ready](): boolean { return true; } };',
+  ],
+  [
+    'function ready(): boolean { return true; }',
+    'function island(): boolean { return true; }',
+    'class Box { get empty(): boolean { return true; } }',
+    'class Box { cheaper(other: Box): boolean { return true; } }',
+    'abstract class Box { abstract ready(): boolean; }',
+    'const box = { ready(): boolean { return true; } };',
+    'const box = { get empty(): boolean { return true; } };',
+  ],
+);
+
+run(
+  'type-parameter-name',
+  ['function first<Value>(list: Value[]) {}', 'type Box<Content> = { content: Content };'],
+  ['function first<T>(list: T[]) {}', 'type Box<T> = { content: T };'],
+);
+
+run(
+  'no-void-arrow',
+  ['const run = items.map(() => { void save(); });', 'void save();'],
+  ['button.onclick = () => void save();'],
+);
+
+run(
+  'no-condition-in-spread',
+  ['const options = { url, ...base };', 'const list = [...(items ?? [])];'],
+  [
+    'const options = { url, ...(token && { token }) };',
+    'const options = { ...(token ? { token } : {}) };',
+    'const list = [...(isFull ? all : none)];',
+    'const view = <Input {...(isLocked && { disabled })} />;',
+  ],
+);
+
+run(
+  'no-inline-handler',
+  [
+    'const view = <Dialog onClose={handleClose} />;',
+    'const view = <Row onClick={() => remove(id)} />;',
+    'const view = <Row render={() => { return null; }} />;',
+    'const view = <List items={{ onToggle: () => toggle(id) }} />;',
+    'const view = <List items={{ render: () => { return null; } }} />;',
+    'const items = { onToggle: () => { toggle(id); } };',
+  ],
+  [
+    'const view = <Dialog onClose={() => { setDraft(null); }} />;',
+    'const view = <Dialog onClose={function close() { setDraft(null); }} />;',
+    'const view = <Row onClick={isLocked ? undefined : () => { remove(id); }} />;',
+    'const view = <Row onClick={(event) => event.detail < 2 && keep()} />;',
+    'const view = <Row onClick={() => (isOpen ? close() : open())} />;',
+    'const view = <List items={{ onToggle: () => { toggle(id); } }} />;',
+    'const view = <List items={[{ onToggle() { toggle(id); } }]} />;',
+  ],
+);
+
+run(
+  'function-declaration',
+  [
+    'function toLabel(node) { return node.title; }',
+    'function outer() { const inner = () => 1; return inner; }',
+    'export const handlers = { save: () => 1 };',
+  ],
+  [
+    'const toLabel = (node) => node.title;',
+    'export const toLabel = function (node) { return node.title; };',
+    'export default () => 1;',
+  ],
+);
+
+run(
+  'no-reduce',
+  ['const total = sum(rows);'],
+  ['rows.reduce(addRow, table);', 'rows.reduceRight(addRow, table);'],
+);
+
+run(
+  'no-error-assign',
+  ['const copy = Object.assign({}, source);', 'const failure = new SaveError(message, code);'],
+  ['const failure = Object.assign(new Error(message), { code });'],
+);

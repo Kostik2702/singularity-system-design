@@ -1,0 +1,71 @@
+// @vitest-environment node
+import rules from './comment-rules.js';
+import { ruleTester } from './rule-tester.js';
+
+const found = [{ messageId: 'found' }];
+
+function run(name: string, valid: string[], invalid: string[]) {
+  ruleTester.run(name, rules[name], {
+    valid,
+    invalid: invalid.map((code) => ({ code, errors: found })),
+  });
+}
+
+run(
+  'no-ticket-in-comment',
+  [
+    '// the server counts attempts from one',
+    "const id = 'SSD-1';",
+    '// text is UTF-8, the order is that of UTF-16',
+    '// contrast (WCAG 2.5.3) and the label',
+    '// decided 19.12.2026 by the owner (measured 19.12.2026)',
+    '// since (0.1.0) the file carries a version',
+  ],
+  [
+    '// SSD-1',
+    '/* FR-1 */',
+    '// NFR-06',
+    '// see G-5',
+    '// С-07',
+    '// К-03',
+    '/** Д-06: the name */',
+    '// S-09.1',
+    '// AC-1',
+    '// the answer of Q17',
+    '// UX-02 and CT-05',
+    '// the layout of ux.md §2.3',
+    '// the current one (3.2.7)',
+    '// never over a file (3.2.2, the safe side)',
+  ],
+);
+
+run(
+  'no-russian-comment',
+  ['// in English', "const title = 'Схема';"],
+  ['// по-русски', '/** Тело окна. */', '// the letter ё'],
+);
+
+run(
+  'max-comment-lines',
+  [
+    '// one\n// two\n// three',
+    '/**\n * one\n * two\n * three\n */',
+    '// one\n// two\n// three\n\n// four',
+    'a(); // one\nb(); // two\nc(); // three\nd(); // four',
+    '// one\n// two\n// three\nf(); // four',
+    '/// <reference types="vite/client" />\n// one\n// two\n// three',
+    '// @vitest-environment node\n// one\n// two\n// three',
+    '// one\n// two\n// three\n// eslint-disable-next-line no-console',
+    '// @ts-expect-error: why\n// one\n// two\n// three',
+    '// one\n// two\n// three\n/* @vite-ignore */',
+    '// prettier-ignore\n// one\n// two\n// three',
+  ],
+  [
+    '// one\n// two\n// three\n// four',
+    '// @vitest-environment node\n// one\n// two\n// three\n// four',
+    '// one\n// two\n// the eslint-disable above\n// four',
+    '/**\n * one\n * two\n * three\n * four\n */',
+    '/** one\n * two\n * three\n * four */',
+    '/*\n one\n\n three\n four\n*/',
+  ],
+);

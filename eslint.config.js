@@ -8,6 +8,7 @@ import tseslint from 'typescript-eslint';
 import maxConditionParts from './eslint-rules/max-condition-parts.js';
 import dependencyRules from './.dependency-cruiser.cjs';
 import noLiteralOfConstant from './eslint-rules/no-literal-of-constant.js';
+import { STYLE_RULES, styleConfig } from './eslint-rules/style-config.js';
 
 const CONSTANTS_DIR = path.join(import.meta.dirname, 'src/common/constants');
 
@@ -85,6 +86,7 @@ const PLAIN_STRING_PLACES = [
 /** The rules of this project: ESLint takes one object under one plugin name. */
 const LOCAL = {
   rules: {
+    ...STYLE_RULES,
     'max-condition-parts': maxConditionParts,
     'no-literal-of-constant': noLiteralOfConstant,
   },
@@ -294,4 +296,5 @@ export default tseslint.config(
       ],
     },
   },
+  ...styleConfig({ root: import.meta.dirname, testFiles: ANY_LENGTH }),
 );

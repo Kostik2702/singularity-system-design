@@ -1,0 +1,156 @@
+// @vitest-environment node
+// Every check is probed through the config of the project: that it is on, where, and under its own name.
+import path from 'node:path';
+import { ESLint } from 'eslint';
+import { describe, expect, it } from 'vitest';
+
+const root = path.resolve(import.meta.dirname, '..');
+const eslint = new ESLint({ cwd: root });
+
+// the files of the probes exist: the rules that need types read them as files of the project
+const CODE = 'src/app/App.tsx';
+const TEST = 'src/app/close-twice.test.tsx';
+const SCRIPT = 'scripts/check-index-size.mjs';
+
+const TYPED = 'declare const value: unknown;\n';
+const UNION = "declare const side: 'left' | 'right';\n";
+
+type Probe = [string, string, [string, string]];
+
+/** Rule, the file the probe pretends to be, then the code it reports and the code it passes. */
+const PROBES: Probe[] = [
+  ['max-params', CODE, ['function f(a, b, c, d) {}', 'function f(a, b, c) {}']],
+  ['local/named-argument', CODE, ['open(next, true);', "node.classList.toggle('a', true);"]],
+  ['@typescript-eslint/naming-convention', CODE, ['const owed = false;', 'const isOwed = false;']],
+  ...[
+    'expect(save).toHaveBeenCalledExactlyOnceWith(path, undefined);',
+    "screen.findByTestId('row', undefined);",
+    "vi.stubGlobal('matchMedia', undefined);",
+    'ts.preProcessFile(text, true);',
+  ].map((call): Probe => ['local/named-argument', CODE, ['open(next, true);', call]]),
+  [
+    '@typescript-eslint/naming-convention',
+    CODE,
+    ['function f(all: boolean) {}', 'interface Options { recursive?: boolean }'],
+  ],
+  [
+    '@typescript-eslint/naming-convention',
+    CODE,
+    ['interface Row { dirty?: boolean }', 'interface Row { disabled?: boolean; isDirty: boolean }'],
+  ],
+  [
+    'local/yes-no-function',
+    CODE,
+    ['function ready(): boolean { return true; }', 'function isReady(): boolean { return true; }'],
+  ],
+  ['id-length', CODE, ['const r = 1;', 'const x = { r: 1 };']],
+  ['local/type-parameter-name', CODE, ['function f<T>(a: T) {}', 'function f<Value>(a: Value) {}']],
+  ['@typescript-eslint/no-magic-numbers', CODE, ['setTimeout(save, 10);', 'const DELAY_MS = 10;']],
+  ['@typescript-eslint/no-magic-numbers', SCRIPT, ['send(10);', 'send(2);']],
+  ['no-multi-assign', CODE, ['let a; let b; a = b = 1;', 'let a; a = 1;']],
+  ['no-return-assign', CODE, ['function f(a) { return (a ??= 1); }', 'function f(a) { a ??= 1; }']],
+  ['no-cond-assign', CODE, ['let a; if ((a = next())) {}', 'let a; a = next(); if (a) {}']],
+  ['local/no-inner-assign', CODE, ['let a; (a = next()).x;', 'let a; a = next();']],
+  [
+    'local/no-await-in-condition',
+    CODE,
+    ['async function f() { if (await g()) {} }', 'async function f() { await g(); }'],
+  ],
+  ['local/no-void-arrow', CODE, ['run(() => void save());', 'run(() => { void save(); });']],
+  ['local/no-condition-in-spread', CODE, ['send({ ...(a && b) });', 'send({ ...a });']],
+  ['local/no-inline-handler', CODE, ['<a onClick={() => { go(); }} />;', '<a onClick={go} />;']],
+  [
+    'local/max-ternary-lines',
+    CODE,
+    ['const n = a\n  ? b\n  : {\n      c,\n      d,\n    };', 'const n = a ? b : c;'],
+  ],
+  [
+    'local/no-nested-ternary',
+    CODE,
+    ['const n = a ? b : c ?? (d ? e : f);', 'const n = a ? b : call(() => (d ? e : f));'],
+  ],
+  ['max-lines', CODE, ['\n'.repeat(301), '\n'.repeat(300)]],
+  ['local/one-component', CODE, ['function A1a() {}\nfunction B1b() {}', 'function Row() {}']],
+  ['local/function-declaration', CODE, ['const f = () => 1;', 'function f() {}']],
+  ['local/no-ticket-in-comment', CODE, ['// SSD-1', '// why']],
+  ['local/no-russian-comment', CODE, ['// почему', '// why']],
+  ['local/max-comment-lines', CODE, ['// a\n// b\n// c\n// d', '// a\n// b\n// c']],
+  ['@typescript-eslint/no-non-null-assertion', CODE, ['find()!.id;', 'find()?.id;']],
+  ['local/max-test-lines', TEST, [`it('a', () => {\n${'f();\n'.repeat(41)}});`, "it('a', f);"]],
+  [
+    'local/max-test-expects',
+    TEST,
+    [
+      `it('a', () => {\n${'expect(1).toBe(1);\n'.repeat(11)}});`,
+      "it('a', () => { expect(1).toBe(1); });",
+    ],
+  ],
+  ['eqeqeq', CODE, ['send(a == b);', 'send(a === b);']],
+  ['no-negated-condition', CODE, ['send(!a ? b : c);', 'send(a ? c : b);']],
+  ['local/no-reduce', CODE, ['rows.reduce(add, 0);', 'rows.map(add);']],
+  [
+    'local/no-error-assign',
+    CODE,
+    ["Object.assign(new Error('a'), { code });", "new SaveError('a');"],
+  ],
+  [
+    '@typescript-eslint/switch-exhaustiveness-check',
+    CODE,
+    [
+      `${UNION}switch (side) { case 'left': break; }`,
+      `${UNION}switch (side) { case 'left': break; case 'right': break; }`,
+    ],
+  ],
+  [
+    '@typescript-eslint/no-floating-promises',
+    CODE,
+    [`${TYPED}Promise.resolve(value);`, `${TYPED}void Promise.resolve(value);`],
+  ],
+];
+
+async function reportsOf(rule: string, file: string, code: string) {
+  const [result] = await eslint.lintText(code, { filePath: path.join(root, file) });
+  const fatal = result.messages.filter((message) => message.fatal);
+
+  expect(fatal).toEqual([]);
+
+  return result.messages.filter((message) => message.ruleId === rule).length;
+}
+
+describe('the style checks of the config', { timeout: 60_000 }, () => {
+  it.each(PROBES)('%s reports its case in %s', async (rule, file, [bad, good]) => {
+    expect(await reportsOf(rule, file, bad)).toBeGreaterThan(0);
+    expect(await reportsOf(rule, file, good)).toBe(0);
+  });
+
+  it.each(['edge-path', 'edge-lanes', 'waypoint-edit'])(
+    'frees %s from the ban of `!` and from nothing else',
+    async (name) => {
+      const file = `src/canvas/${name}.ts`;
+      const code = 'const owed = false;\nfind()!.id;';
+
+      expect(await reportsOf('@typescript-eslint/no-non-null-assertion', file, code)).toBe(0);
+      expect(await reportsOf('@typescript-eslint/naming-convention', file, code)).toBe(1);
+    },
+  );
+
+  // read from the config: the probe holds for a file that is not there yet
+  it.each([
+    ['src/canvas/edge-path-search.ts', 0],
+    ['src/canvas/edge-path.test.ts', 2],
+    ['src/canvas/flow-edge.tsx', 2],
+  ])('gives the ban of `!` in %s the severity %i', async (file, severity) => {
+    const config = await eslint.calculateConfigForFile(path.join(root, file));
+
+    expect(config.rules['@typescript-eslint/no-non-null-assertion'][0]).toBe(severity);
+  });
+
+  it.each([
+    ['@typescript-eslint/no-magic-numbers', TEST, 'send(10);'],
+    ['max-lines', TEST, '\n'.repeat(301)],
+    ['max-lines', 'src/common/types/app/platform.ts', '\n'.repeat(301)],
+    ['local/max-test-lines', CODE, `it('a', () => {\n${'f();\n'.repeat(41)}});`],
+  ])('leaves %s off in %s', async (rule, file, code) => {
+    expect(await reportsOf(rule, file, code)).toBe(0);
+  });
+});

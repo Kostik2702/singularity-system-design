@@ -1,0 +1,69 @@
+/** The checks that one selector describes: each is a rule of its own, so old code is counted apart. */
+const YES_NO = '/^(is|has|can|should)($|[A-Z])/';
+const RETURNS_BOOLEAN = 'returnType.typeAnnotation.type="TSBooleanKeyword"';
+
+const CHECKS = {
+  'yes-no-function': {
+    message: 'The name of a yes/no function asks a question: is, has, can or should.',
+    selector: [
+      `FunctionDeclaration[${RETURNS_BOOLEAN}]:not([id.name=${YES_NO}])`,
+      `:matches(MethodDefinition, TSAbstractMethodDefinition, Property[method=true], Property[kind="get"])[computed=false][value.${RETURNS_BOOLEAN}]:not([key.name=${YES_NO}])`,
+    ].join(', '),
+  },
+  'type-parameter-name': {
+    message: 'A type parameter is named with a whole word.',
+    selector: 'TSTypeParameter[name.name=/^.$/]',
+  },
+  'no-void-arrow': {
+    message: 'No `() => void act()`: use braces or a named function.',
+    selector: 'ArrowFunctionExpression > UnaryExpression[operator="void"].body',
+  },
+  'no-condition-in-spread': {
+    message: 'No condition inside `...`: add the field with an `if`.',
+    selector:
+      ':matches(SpreadElement, JSXSpreadAttribute) > :matches(ConditionalExpression, LogicalExpression[operator="&&"]).argument',
+  },
+  'no-inline-handler': {
+    message: 'Markup only names a handler: move the body above `return`.',
+    selector: [
+      ...[
+        'JSXAttribute[name.name=/^on[A-Z]/] > JSXExpressionContainer',
+        'JSXAttribute[name.name=/^on[A-Z]/] > JSXExpressionContainer > :matches(ConditionalExpression, LogicalExpression)',
+      ].map(
+        (holder) =>
+          `${holder} > :matches(FunctionExpression, ArrowFunctionExpression[body.type=/^(BlockStatement|LogicalExpression|ConditionalExpression)$/])`,
+      ),
+      // a handler handed over inside an object of a prop
+      'JSXExpressionContainer Property[key.name=/^on[A-Z]/] > :matches(FunctionExpression, ArrowFunctionExpression[body.type="BlockStatement"]).value',
+    ].join(', '),
+  },
+  'function-declaration': {
+    message: 'Declare a function of a file with `function`.',
+    selector: [
+      ':matches(Program, Program > ExportNamedDeclaration) > VariableDeclaration > VariableDeclarator > :matches(ArrowFunctionExpression, FunctionExpression).init',
+      'ExportDefaultDeclaration > ArrowFunctionExpression.declaration',
+    ].join(', '),
+  },
+  'no-reduce': {
+    message: 'Use a loop or a named function instead of `reduce`.',
+    selector: 'CallExpression[callee.property.name=/^reduce(Right)?$/]',
+  },
+  'no-error-assign': {
+    message: 'Declare the field in the error class instead of assigning it to the error.',
+    selector:
+      'CallExpression[callee.object.name="Object"][callee.property.name="assign"] > NewExpression.arguments[callee.name=/Error$/]',
+  },
+};
+
+function selectorRule({ message, selector }) {
+  return {
+    meta: { type: 'suggestion', schema: [], messages: { found: message } },
+    create(context) {
+      return { [selector]: (node) => context.report({ node, messageId: 'found' }) };
+    },
+  };
+}
+
+export default Object.fromEntries(
+  Object.entries(CHECKS).map(([name, check]) => [name, selectorRule(check)]),
+);

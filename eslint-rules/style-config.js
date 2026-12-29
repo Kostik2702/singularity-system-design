@@ -1,0 +1,188 @@
+/** The checks of the shared code style: which are on, where, and what old code and libraries force. */
+import path from 'node:path';
+import awaitInCondition from './await-in-condition.js';
+import commentRules from './comment-rules.js';
+import innerAssign from './inner-assign.js';
+import maxTernaryLines from './max-ternary-lines.js';
+import namedArgument from './named-argument.js';
+import nestedTernary from './nested-ternary.js';
+import oneComponent from './one-component.js';
+import selectorRules from './selector-rules.js';
+import testSizeRules from './test-size-rules.js';
+
+export const STYLE_RULES = {
+  ...selectorRules,
+  ...commentRules,
+  ...testSizeRules,
+  'named-argument': namedArgument,
+  'no-await-in-condition': awaitInCondition,
+  'no-nested-ternary': nestedTernary,
+  'no-inner-assign': innerAssign,
+  'max-ternary-lines': maxTernaryLines,
+  'one-component': oneComponent,
+};
+
+const MAX_PARAMETERS = 3;
+const MAX_FILE_LINES = 300;
+
+/** Calls of the browser, the language and libraries that take a bare value among their arguments. */
+const FOREIGN_CALLS = [
+  'addEventListener',
+  'removeEventListener',
+  'toggle',
+  'createElementNS',
+  'cloneNode',
+  'JSON.stringify',
+  // i18next, zod, vitest and its matchers
+  'addResourceBundle',
+  'z.catch',
+  'vi.stubEnv',
+  'toHaveBeenCalledWith',
+  'toHaveBeenLastCalledWith',
+  'toHaveBeenNthCalledWith',
+  'toHaveProperty',
+  'toHaveBeenCalledExactlyOnceWith',
+  // testing-library and the TypeScript compiler
+  'findByTestId',
+  'vi.stubGlobal',
+  'ts.preProcessFile',
+];
+
+/** Support of tests that the length limits of `eslint.config.js` do not name. */
+const MORE_TEST_SUPPORT = [
+  'src/storage/testing/**',
+  'src/**/fake-*.{ts,tsx}',
+  'src/**/fixtures/**',
+];
+
+/** Yes/no names somebody else chose: see the reason at each. */
+const FOREIGN_NAMES = [
+  // attributes of HTML and the props of Radix and React Flow that repeat them
+  'checked',
+  'disabled',
+  'open',
+  'readOnly',
+  'required',
+  'selected',
+  // a prop of the Radix dialog that the props of our dialog repeat
+  'defaultOpen',
+  // the option of `mkdir` and `remove` of the Tauri fs plugin, which its fake repeats
+  'recursive',
+  // the result of a call, as in `Response.ok`
+  'ok',
+];
+
+const PREFIXES = ['is', 'has', 'can', 'should', 'IS_', 'HAS_', 'CAN_', 'SHOULD_'];
+
+const NOT_FOREIGN = { regex: `^(${FOREIGN_NAMES.join('|')})$`, match: false };
+
+const YES_NO_NAME = {
+  types: ['boolean'],
+  format: ['PascalCase', 'UPPER_CASE'],
+  prefix: PREFIXES,
+  filter: NOT_FOREIGN,
+};
+
+const NAMING = [
+  { selector: ['variable', 'parameter'], ...YES_NO_NAME },
+  // a destructured name is the name of a field, which is checked where it is declared
+  {
+    selector: ['variable', 'parameter'],
+    modifiers: ['destructured'],
+    types: ['boolean'],
+    format: null,
+    filter: NOT_FOREIGN,
+  },
+  {
+    selector: ['classProperty', 'parameterProperty', 'typeProperty', 'accessor'],
+    ...YES_NO_NAME,
+  },
+];
+
+/** The loops of the line geometry read indexes computed on the line above. */
+const HOT_LOOP_FILES = [
+  'src/canvas/edge-path*.ts',
+  'src/canvas/edge-lanes*.ts',
+  'src/canvas/waypoint-edit*.ts',
+];
+
+const EVERY_FILE = {
+  files: ['**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'],
+  rules: {
+    'max-params': ['error', MAX_PARAMETERS],
+    'local/named-argument': ['error', { foreign: FOREIGN_CALLS }],
+    'local/yes-no-function': 'error',
+    'id-length': ['error', { min: 2, exceptions: ['i', 'x', 'y', 't', '_'], properties: 'never' }],
+    'local/type-parameter-name': 'error',
+    '@typescript-eslint/no-magic-numbers': [
+      'error',
+      {
+        ignore: [-1, 0, 1, 2],
+        enforceConst: true,
+        ignoreEnums: true,
+        ignoreNumericLiteralTypes: true,
+        ignoreReadonlyClassProperties: true,
+        ignoreTypeIndexes: true,
+      },
+    ],
+    'no-multi-assign': 'error',
+    'no-return-assign': ['error', 'always'],
+    'no-cond-assign': ['error', 'always'],
+    'local/no-inner-assign': 'error',
+    'local/no-await-in-condition': 'error',
+    'local/no-void-arrow': 'error',
+    'local/no-condition-in-spread': 'error',
+    'local/no-inline-handler': 'error',
+    'local/max-ternary-lines': 'error',
+    'local/no-nested-ternary': 'error',
+    // every line counts, blank ones and comments too: the reader scrolls through all of them
+    'max-lines': ['error', { max: MAX_FILE_LINES }],
+    'local/function-declaration': 'error',
+    'local/no-ticket-in-comment': 'error',
+    'local/no-russian-comment': 'error',
+    'local/max-comment-lines': 'error',
+    '@typescript-eslint/no-non-null-assertion': 'error',
+    eqeqeq: ['error', 'always'],
+    'no-negated-condition': 'error',
+    'local/no-reduce': 'error',
+    'local/no-error-assign': 'error',
+  },
+};
+
+function typedFiles(root) {
+  return {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/**/*.test.{ts,tsx}'],
+    languageOptions: {
+      parserOptions: { projectService: true, tsconfigRootDir: path.resolve(root) },
+    },
+    rules: {
+      '@typescript-eslint/naming-convention': ['error', ...NAMING],
+      '@typescript-eslint/switch-exhaustiveness-check': 'error',
+      '@typescript-eslint/no-floating-promises': 'error',
+    },
+  };
+}
+
+/** `testFiles` are tests and their support: they keep literal numbers and have no line limit. */
+export function styleConfig({ root, testFiles }) {
+  return [
+    EVERY_FILE,
+    typedFiles(root),
+    { files: ['**/*.{tsx,jsx}'], rules: { 'local/one-component': 'error' } },
+    {
+      files: ['**/*.{test,spec}.*'],
+      rules: { 'local/max-test-lines': 'error', 'local/max-test-expects': 'error' },
+    },
+    {
+      files: [...testFiles, ...MORE_TEST_SUPPORT],
+      rules: { '@typescript-eslint/no-magic-numbers': 'off', 'max-lines': 'off' },
+    },
+    { files: ['src/common/types/**', '**/*.d.ts'], rules: { 'max-lines': 'off' } },
+    {
+      files: HOT_LOOP_FILES,
+      ignores: ['**/*.test.ts'],
+      rules: { '@typescript-eslint/no-non-null-assertion': 'off' },
+    },
+  ];
+}
