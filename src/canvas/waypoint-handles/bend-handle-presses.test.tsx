@@ -71,6 +71,23 @@ describe('Canvas bend handles: a drag started while the one before still holds t
   });
 });
 
+describe('Canvas bend handles: a second drag after one that is over', () => {
+  it('follows the pointer that went past its handle to the sheet', () => {
+    const store = mountSelected();
+    const pane = document.querySelector('.react-flow__pane') as HTMLElement;
+    const mouse = { pointerId: MOUSE, pointerType: 'mouse', buttons: 1 };
+
+    fireEvent.pointerDown(handleAt(0), { ...mouse, button: 0, ...client(FIRST_BEND) });
+    fireEvent.pointerMove(handleAt(0), { ...mouse, ...client({ x: 120, y: 120 }) });
+    fireEvent.pointerUp(handleAt(0), { ...mouse, button: 0, buttons: 0 });
+    fireEvent.pointerDown(handleAt(1), { ...mouse, button: 0, ...client(SECOND_BEND) });
+
+    fireEvent.pointerMove(pane, { ...mouse, ...client({ x: 360, y: 240 }) });
+
+    expect(store.getState().schema.layout.edges['e_1']?.waypoints?.[1]).toEqual({ x: 360, y: 240 });
+  });
+});
+
 describe('Canvas bend handles: a click on a handle', () => {
   it('does not reach the edge under it, so the multi-select key does not unselect the edge', () => {
     const store = mountSelected();
