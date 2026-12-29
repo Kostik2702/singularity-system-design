@@ -85,6 +85,10 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
+    // a ternary inside a ternary is a riddle: the fork is written as `if` with early return or a map (SSD-1000)
+    rules: { 'no-nested-ternary': 'error' },
+  },
+  {
     files: ['**/*.{ts,tsx}'],
     languageOptions: { globals: { ...globals.browser, ...globals.node } },
     plugins: { 'react-hooks': reactHooks },

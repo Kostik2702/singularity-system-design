@@ -10,6 +10,7 @@ import {
   pathKey,
   removeIfOwnedBy,
   schemaFileOwner,
+  type SchemaOwner,
 } from './contracts-sweep';
 import { attempt, fail, fromFormat, ok } from './result';
 import { MANIFEST_FILE, isSchemaPath } from './schema-path';
@@ -29,6 +30,19 @@ export function manifestPath(adapter: StorageAdapter, dir: string): string {
 type Entry = ProjectFile['schemas'][number];
 
 type ManifestRead = ProjectResult<ProjectFile> & Pick<OpenResult, 'shared'>;
+
+/** The entry that keeps a file named by several, by what the file says of its owner; `undefined`: not told. */
+function keptEntry(owner: SchemaOwner, entries: readonly Entry[]): Entry | undefined {
+  if (owner.kind === 'own' || owner.kind === 'newer') {
+    return entries[0];
+  }
+
+  if (owner.kind === 'foreign') {
+    return entries.find((entry) => entry.id === owner.id);
+  }
+
+  return undefined;
+}
 
 /**
  * Of the entries that name one file, the one whose id lies in that file stays. When that cannot be told for some file
@@ -54,12 +68,7 @@ async function leaveOwners(
     const read = await schemaFileOwner(adapter, adapter.join(dir, file), first.id);
     if (!read.ok) return read;
     const owner = read.value;
-    const kept =
-      owner.kind === 'own' || owner.kind === 'newer'
-        ? first
-        : owner.kind === 'foreign'
-          ? entries.find((entry) => entry.id === owner.id)
-          : undefined;
+    const kept = keptEntry(owner, entries);
     if (kept === undefined) return fail(damaged);
     const others = entries.filter((entry) => entry !== kept);
     for (const entry of others) removed.add(entry);

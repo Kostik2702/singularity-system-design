@@ -41,6 +41,15 @@ const HIDDEN: CSSProperties = { visibility: 'hidden' };
 
 const join = (...classes: (string | false)[]) => classes.filter(Boolean).join(' ');
 
+/** The border says the state of the node: selected wins over the end a dragged connection may take. */
+function borderColour(selected: boolean | undefined, target: boolean): string {
+  if (selected) {
+    return SELECTED;
+  }
+
+  return target ? CONNECT_TARGET : 'border-border';
+}
+
 /** One node of the sheet: type icon on a tile in the type colour, name, type key in mono. */
 export function SchemaNode({
   id,
@@ -91,7 +100,7 @@ export function SchemaNode({
       title={data.name}
       className={join(
         BOX,
-        selected ? SELECTED : target ? CONNECT_TARGET : 'border-border',
+        borderColour(selected, target),
         border,
         'gap-2.5 rounded-lg',
         !target && 'bg-node',

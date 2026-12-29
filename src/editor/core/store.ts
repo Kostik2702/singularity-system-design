@@ -434,12 +434,17 @@ export function createEditorStore(
       ...idleState(),
       schemaEpoch: 0,
 
-      dispatch: (command, options) =>
-        isContractCommand(command)
-          ? dispatchContract(command, options)
-          : isLinkedCommand(command)
-            ? dispatchLinked(command)
-            : dispatchSchema(command, options),
+      dispatch: (command, options) => {
+        if (isContractCommand(command)) {
+          return dispatchContract(command, options);
+        }
+
+        if (isLinkedCommand(command)) {
+          return dispatchLinked(command);
+        }
+
+        return dispatchSchema(command, options);
+      },
 
       undo: () => walk(history.undo(), 'undo'),
 

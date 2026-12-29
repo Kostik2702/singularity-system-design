@@ -77,6 +77,15 @@ export function createContractsMarkdown(
     return `${mismatch}${d.flags.incomplete ? mark(labels.incomplete) : ''}`;
   }
 
+  /** The marks of a queue message: it has no mark of a form that does not match. */
+  function queueMarks(d: ContractDescription): string {
+    if (d.flags.unknownForm) {
+      return mark(labels.unknownForm);
+    }
+
+    return d.flags.incomplete ? mark(labels.incomplete) : '';
+  }
+
   const formName = (form: string): string =>
     (labels.forms as Readonly<Record<string, string | undefined>>)[form] ?? inline(form);
 
@@ -228,11 +237,7 @@ export function createContractsMarkdown(
       const d = describeContract(read, edgeType);
       const unnamed = group.key.name.trim() === '';
       const title = unnamed ? labels.unnamedMessage : (d.title ?? labels.untitled);
-      const flags = d.flags.unknownForm
-        ? mark(labels.unknownForm)
-        : d.flags.incomplete
-          ? mark(labels.incomplete)
-          : '';
+      const flags = queueMarks(d);
       const conflict = group.conflict ? mark(labels.conflict) : '';
       blocks.push([`#### <a id="${anchors.get(group)}"></a>${inline(title)}${flags}${conflict}`]);
       // The signature of a record that was not read is its form key, which is not printed.

@@ -103,6 +103,25 @@ export function Dialog({
     </>
   );
 
+  // Radix.Content всегда оборачивает содержимое в FocusScope с loop (Tab по кругу) и ставит
+  // защитные элементы фокуса по краям body, даже при modal=false. Поэтому inline рисуется
+  // обычным div с теми же ролью и подписями.
+  let inlineWindow: ReactNode = null;
+
+  if (inline && (open ?? defaultOpen)) {
+    inlineWindow = (
+      <div
+        role="dialog"
+        data-testid={testId}
+        aria-labelledby={titleId}
+        aria-describedby={description ? descriptionId : undefined}
+        className={`relative ${panel}`}
+      >
+        {content}
+      </div>
+    );
+  }
+
   return (
     <RadixDialog.Root
       open={open}
@@ -112,20 +131,7 @@ export function Dialog({
     >
       {trigger ? <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger> : null}
       {inline ? (
-        // Radix.Content всегда оборачивает содержимое в FocusScope с loop (Tab по кругу) и ставит
-        // защитные элементы фокуса по краям body, даже при modal=false. Поэтому inline рисуется
-        // обычным div с теми же ролью и подписями.
-        (open ?? defaultOpen) ? (
-          <div
-            role="dialog"
-            data-testid={testId}
-            aria-labelledby={titleId}
-            aria-describedby={description ? descriptionId : undefined}
-            className={`relative ${panel}`}
-          >
-            {content}
-          </div>
-        ) : null
+        inlineWindow
       ) : (
         <RadixDialog.Portal>
           <RadixDialog.Overlay className="fixed inset-0 z-40 bg-scrim/40" />

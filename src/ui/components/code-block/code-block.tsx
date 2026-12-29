@@ -40,6 +40,19 @@ async function copyToClipboard(code: string): Promise<boolean> {
   }
 }
 
+/** Отклик, что стоит на кнопке вместо «Копировать»; без отклика - `null`. */
+function feedbackText(feedback: Feedback, copiedLabel?: string, copyFailedLabel?: string) {
+  if (feedback === 'copied') {
+    return copiedLabel;
+  }
+
+  if (feedback === 'failed') {
+    return copyFailedLabel;
+  }
+
+  return null;
+}
+
 /**
  * Пример кода: pre с подписью, меткой и кнопкой «Копировать». Высота ограничена (260px),
  * pre получает фокус (tabIndex=0), чтобы длинный пример прокручивался с клавиатуры.
@@ -84,8 +97,7 @@ export function CodeBlock({
       if (text) show(ok ? 'copied' : 'failed');
     });
   };
-  const message =
-    feedback === 'copied' ? copiedLabel : feedback === 'failed' ? copyFailedLabel : null;
+  const message = feedbackText(feedback, copiedLabel, copyFailedLabel);
 
   return (
     <figure className={cx('m-0 overflow-hidden rounded-md border border-border', className)}>

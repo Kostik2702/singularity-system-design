@@ -57,7 +57,33 @@
   // `remove_entry` refusing a root of the scope or what holds one ("protected"). `o.via` demands one of them; `o.aclOnly` is for a call made with arguments that
   // fail AFTER the permission check (a window that does not exist, bad options), so any error but "not allowed" means
   // the permission was there.
-  const viaOf = (e) => (/protected path/i.test(e) ? 'protected' : /forbidden path/i.test(e) ? (/maybe it is not allowed/i.test(e) ? 'scope' : 'deny') : /traverse directory/i.test(e) ? 'scope' : /not allowed/i.test(e) ? 'acl' : 'other');
+  const viaOf = (e) => {
+    if (/protected path/i.test(e)) {
+      return 'protected';
+    }
+
+    if (/forbidden path/i.test(e)) {
+      return /maybe it is not allowed/i.test(e) ? 'scope' : 'deny';
+    }
+
+    if (/traverse directory/i.test(e)) {
+      return 'scope';
+    }
+
+    if (/not allowed/i.test(e)) {
+      return 'acl';
+    }
+
+    return 'other';
+  };
+
+  const outcomeOfError = (via, aclOnly) => {
+    if (via !== 'other') {
+      return 'denied';
+    }
+
+    return aclOnly ? 'allowed' : 'error';
+  };
   async function attempt(id, op, path, expect, fn, want, o = {}) {
     let outcome, error = null, value = null, via = null;
     try {
@@ -67,7 +93,7 @@
     } catch (e) {
       error = String(e && e.message ? e.message : e);
       via = viaOf(error);
-      outcome = via !== 'other' ? 'denied' : o.aclOnly ? 'allowed' : 'error';
+      outcome = outcomeOfError(via, o.aclOnly);
     }
     const ok = outcome === (expect === 'allow' ? 'allowed' : 'denied') && (want === undefined || value === want) && (o.via === undefined || via === o.via);
     results.push({ id, op, path, expect, outcome, via, ok, error, value });
@@ -80,11 +106,19 @@
 
   // The app's own startup must have created both folders (waits for the window's React boot).
   const present = async (p) => { for (let i = 0; i < 80; i++) { if (await fsCall('exists', { path: p })) return true; await sleep(250); } return false; };
+  const bootError = (found, before) => {
+    if (before) {
+      return 'existed before the app started';
+    }
+
+    return found ? null : 'not created within 20 s';
+  };
+
   // A persisted-scope run reuses the config folder (it holds the saved scope), so only there it may pre-exist.
   const reused = plan.extraMode === 'persisted';
   for (const [id, p, before] of [['boot-created-projects-root', plan.projectsRoot, plan.existedBeforeApp.projectsRoot], ['boot-created-config-dir', plan.configDir, plan.existedBeforeApp.configDir && !(reused)]]) {
     const found = await present(p);
-    results.push({ id, op: 'exists', path: p, expect: 'allow', outcome: found && !before ? 'allowed' : 'error', ok: found && !before, error: before ? 'existed before the app started' : (found ? null : 'not created within 20 s'), value: String(found) });
+    results.push({ id, op: 'exists', path: p, expect: 'allow', outcome: found && !before ? 'allowed' : 'error', ok: found && !before, error: bootError(found, before), value: String(found) });
   }
   let prepared = null;
   try { prepared = await I.invoke('ssd_selfcheck_prepare'); } catch (e) { results.push({ id: 'prepare', op: 'prepare', path: '', expect: 'allow', outcome: 'error', ok: false, error: String(e), value: null }); }

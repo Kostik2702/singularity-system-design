@@ -322,12 +322,13 @@ type InspectorPaneProps = Omit<
 };
 
 /** ux.md 2.5: "!" in `danger`, in `warning` for a file of a newer version; the number is back once the phase is not `blocked`. */
-const blockedOf = (state: EditorState): EntryBlocked =>
-  state.contracts.kind !== 'blocked'
-    ? null
-    : state.contracts.block.code === 'newer_version'
-      ? 'warning'
-      : 'danger';
+const blockedOf = (state: EditorState): EntryBlocked => {
+  if (state.contracts.kind !== 'blocked') {
+    return null;
+  }
+
+  return state.contracts.block.code === 'newer_version' ? 'warning' : 'danger';
+};
 
 /**
  * The inspector follows the selection and what it shows about it, not every edit of the sheet. The
@@ -348,6 +349,12 @@ const InspectorPane = memo(function InspectorPane({ store, ...props }: Inspector
 });
 
 const ANNOUNCEMENT_MS = 6000;
+
+/** What a step that changed contracts says: by what it changed, then by which way it went. */
+const ANNOUNCEMENT_KEYS = {
+  reversal: { undo: 'contracts.reverseUndone', redo: 'contracts.reverseRedone' },
+  contracts: { undo: 'contracts.undone', redo: 'contracts.redone' },
+} as const;
 
 interface SchemaBranchProps extends SessionViewProps, Kept {
   /** False while the branch is only kept for one more task under the contracts view: its keys are not its own then. */
@@ -424,14 +431,7 @@ function SchemaBranch({
     if (scope?.kind !== 'contracts' && scope?.kind !== 'reversal') return;
     // after the step: a reversal reads as the edge now is, "back to A → B" after an undo, "now B → A" after a redo
     const label = edgesLabel(store.getState().schema, scope.edges);
-    const key =
-      scope.kind === 'reversal'
-        ? step === 'undo'
-          ? 'contracts.reverseUndone'
-          : 'contracts.reverseRedone'
-        : step === 'undo'
-          ? 'contracts.undone'
-          : 'contracts.redone';
+    const key = ANNOUNCEMENT_KEYS[scope.kind][step];
     setAnnouncement((previous) => ({
       id: (previous?.id ?? 0) + 1,
       text: t(key, { edge: label }),

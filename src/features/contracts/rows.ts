@@ -307,14 +307,23 @@ function edgeEntries(slice: ContractsSlice, first: SliceEdge): EdgeEntry[] {
       .find((c) => c.edgeId === first.id && c.contractId === contractId && c.index === place);
     return copy?.role ?? null;
   };
+
+  // Связь с очередью говорит роль направлением записи, остальные - копией записи в срезе очереди.
+  const entryRole = (read: ContractRead, contractId: string, index: number): QueueRole | null => {
+    if (first.queueEnd !== null && read.known && read.contract.form === 'async') {
+      return queueRole(read.contract.direction, first.queueEnd);
+    }
+
+    if (!hasOwnId(read)) {
+      return null;
+    }
+
+    return roleOf(contractId, isDuplicateIdRead(read) ? index : undefined);
+  };
+
   return readEdge(first).map((read, index) => {
     const contractId = contractIdOf(read, index);
-    const role =
-      first.queueEnd !== null && read.known && read.contract.form === 'async'
-        ? queueRole(read.contract.direction, first.queueEnd)
-        : hasOwnId(read)
-          ? roleOf(contractId, isDuplicateIdRead(read) ? index : undefined)
-          : null;
+    const role = entryRole(read, contractId, index);
     return { read, index, key: rowKeyOf(first.id, read, index), contractId, role };
   });
 }

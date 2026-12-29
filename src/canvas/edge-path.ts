@@ -203,6 +203,8 @@ interface Box {
 /** East, south, west, north: the number of a direction is the index into `DX` and `DY`; +2 is the opposite. */
 const DX = [1, 0, -1, 0] as const;
 const DY = [0, 1, 0, -1] as const;
+/** The quarter turns of the next step, from the direction it comes in: straight on, one side, the other. */
+const TURNS = [0, 1, 3] as const;
 const OUT: Record<PathAnchor['side'], number> = { right: 0, bottom: 1, left: 2, top: 3 };
 
 /**
@@ -574,7 +576,7 @@ function routed(
       const late = queue.late[item]!;
       // straight on; a turn is made at once together with the first step after it, so it can never be a U-turn
       for (let turn = 0; turn < (v === start ? 1 : 3); turn++) {
-        const nd = (d + (turn === 0 ? 0 : turn === 1 ? 1 : 3)) % 4;
+        const nd = (d + TURNS[turn]!) % 4;
         if (open[v * 4 + nd] !== 1 || closed.has((passed * total + v) * 4 + nd)) continue;
         const next = v + step[nd]!;
         if (next === start) continue;
@@ -586,11 +588,17 @@ function routed(
         const further =
           length + Math.abs(xs[Math.floor(next / ny)]! - hx) + Math.abs(ys[next % ny]! - hy);
         const turned = turn !== 0;
+        let turnOff = 0;
+
+        if (turned) {
+          turnOff = d % 2 === 0 ? offX[Math.floor(v / ny)]! : offY[v % ny]!;
+        }
+
         queue.push(
           further + apart(next, aims[reached]!) + rest[reached]!,
           further,
           corners + (turned ? 1 : 0),
-          off + (turned ? (d % 2 === 0 ? offX[Math.floor(v / ny)]! : offY[v % ny]!) : 0),
+          off + turnOff,
           late + (turned ? beyond - DX[d]! * hx - DY[d]! * hy : 0),
           nextState,
           state,
@@ -665,6 +673,19 @@ function routed(
   );
 }
 
+/** The axis across the legs `a`-`b` and `c`-`d` when both run level or both run upright; else `null`. */
+function acrossAxis(a: Point, b: Point, c: Point, d: Point): 'x' | 'y' | null {
+  if (a.y === b.y && c.y === d.y) {
+    return 'y';
+  }
+
+  if (a.x === b.x && c.x === d.x) {
+    return 'x';
+  }
+
+  return null;
+}
+
 /**
  * The pairs of legs (by the index of their first point) that run side by side in opposite directions,
  * closer than a grid step, with a stretch of the way in common: the line goes out along one and comes
@@ -680,7 +701,7 @@ function hairpins(points: readonly Point[]): [number, number][] {
       const b = points[i + 1]!;
       const c = points[j]!;
       const d = points[j + 1]!;
-      const across = a.y === b.y && c.y === d.y ? 'y' : a.x === b.x && c.x === d.x ? 'x' : null;
+      const across = acrossAxis(a, b, c, d);
       if (across === null) continue;
       const along = across === 'y' ? 'x' : 'y';
       const gap = Math.abs(a[across] - c[across]);

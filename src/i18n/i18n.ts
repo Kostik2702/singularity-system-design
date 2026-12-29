@@ -38,15 +38,22 @@ const expired = new Set<Language>();
 // Номер последнего выбора языка: файл, пришедший после более позднего выбора, экран не меняет.
 let choice = 0;
 
+/** Теги языков системы по порядку предпочтений; вне браузера их нет. */
+function preferredTags(): readonly string[] {
+  if (typeof navigator === 'undefined') {
+    return [];
+  }
+
+  if (navigator.languages && navigator.languages.length > 0) {
+    return navigator.languages;
+  }
+
+  return [navigator.language];
+}
+
 /** Язык системы из navigator.languages (по порядку предпочтений), иначе en. */
 export function detectLanguage(): Language {
-  const preferred =
-    typeof navigator === 'undefined'
-      ? []
-      : navigator.languages && navigator.languages.length > 0
-        ? navigator.languages
-        : [navigator.language];
-  for (const tag of preferred) {
+  for (const tag of preferredTags()) {
     const base = tag?.toLowerCase().split(/[-_]/)[0] ?? '';
     if (isLanguage(base)) return base;
   }

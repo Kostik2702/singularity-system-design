@@ -1,9 +1,36 @@
+import type { TFunction } from 'i18next';
 import { useSyncExternalStore } from 'react';
 import { errorReason } from '../features/app-context';
 import { useTranslation } from '../i18n';
 import { Button } from '../ui/components/button';
 import { Dialog } from '../ui/components/dialog';
-import type { CloseGuard } from './close-guard';
+import type { CloseGuard, CloseQuestion } from './close-guard';
+
+/** The text of the window, by the question that is open. */
+function closingDescription(t: TFunction, kind: CloseQuestion | undefined): string {
+  if (kind === 'slow') {
+    return t('closing.slowDescription');
+  }
+
+  if (kind === 'operation') {
+    return t('closing.operationDescription');
+  }
+
+  return t('closing.description');
+}
+
+/** The words of an error: of a failed operation its reason alone, else what failed, and why if known. */
+function closingError(kind: CloseQuestion | undefined, failed: string, reason: string): string {
+  if (kind === 'operation') {
+    return reason;
+  }
+
+  if (reason) {
+    return `${failed} ${reason}`;
+  }
+
+  return failed;
+}
 
 /** The question when the window is asked to close with unsaved changes. */
 export function CloseGuardDialog({ guard }: { guard: CloseGuard }) {
@@ -12,12 +39,7 @@ export function CloseGuardDialog({ guard }: { guard: CloseGuard }) {
   // Made at render time so a language switch applies; the technical `message` is never shown
   const reason = state.error ? errorReason(t, state.error) : '';
   const kind = state.kind;
-  const description =
-    kind === 'slow'
-      ? t('closing.slowDescription')
-      : kind === 'operation'
-        ? t('closing.operationDescription')
-        : t('closing.description');
+  const description = closingDescription(t, kind);
   // Half of a linked step is on disk (С-27): only "Cancel" and "Save" (the usual question only)
   const halfSaved = state.linkedHalfSaved === true;
   // Beside the half of a reversal the contracts are said to be written: the words stay those of the diagram
@@ -96,7 +118,7 @@ export function CloseGuardDialog({ guard }: { guard: CloseGuard }) {
     >
       {state.error ? (
         <p role="alert" className="text-body text-danger">
-          {kind === 'operation' ? reason : reason ? `${failed} ${reason}` : failed}
+          {closingError(kind, failed, reason)}
         </p>
       ) : null}
     </Dialog>

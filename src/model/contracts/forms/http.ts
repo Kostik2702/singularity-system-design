@@ -48,8 +48,13 @@ export const isFilledResponse = (r: HttpResponse): boolean =>
   !isBlank(r.example);
 
 // Tone (ux.md §2.1): 2xx success, 1xx and 3xx neutral, an error danger.
-export const toneOf = (status: number): FlowTone =>
-  isErrorResponse({ status }) ? 'danger' : status >= 200 && status < 300 ? 'success' : 'neutral';
+export const toneOf = (status: number): FlowTone => {
+  if (isErrorResponse({ status })) {
+    return 'danger';
+  }
+
+  return status >= 200 && status < 300 ? 'success' : 'neutral';
+};
 
 const validStatus = (status: number): boolean =>
   Number.isInteger(status) && status >= 100 && status <= 599;

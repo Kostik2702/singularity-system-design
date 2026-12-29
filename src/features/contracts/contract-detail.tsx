@@ -19,6 +19,7 @@ import {
   type Item,
   type Section,
   type StepCaption,
+  type StepCaptions,
 } from './detail-model';
 import type { ListRow } from './rows';
 import { sameValue } from './same-value';
@@ -258,6 +259,32 @@ const Lane = memo(function Lane({ end, role, t }: { end: EndInfo; role: string; 
   );
 }, sameValue);
 
+/** Текст подписи под стрелкой: обёртка из перевода или сам текст; без подписи - `undefined`. */
+function captionText(caption: StepCaption | null | undefined, t: T): string | undefined {
+  if (caption == null) {
+    return undefined;
+  }
+
+  if (caption.key === null) {
+    return caption.text;
+  }
+
+  return t(caption.key, { fields: caption.text });
+}
+
+/** Подпись стрелки: у запроса своя, у исхода - по направлению относительно стрелки связи. */
+function captionOf(captions: StepCaptions | null, request: boolean, forward: boolean) {
+  if (request) {
+    return captions?.request;
+  }
+
+  if (forward) {
+    return captions?.forward;
+  }
+
+  return captions?.backward;
+}
+
 /** Деталь в режиме чтения (ux.md §2.2, вариант A): схема, ответственность, разделы формы; пустого не показывает (FR-23). */
 export function ContractDetail({
   row,
@@ -290,8 +317,6 @@ export function ContractDetail({
     head: <Lane end={l.end} role={l.role} t={t} />,
   }));
   const captions = contract === null ? null : stepCaptions(contract);
-  const captionText = (c: StepCaption | null | undefined): string | undefined =>
-    c == null ? undefined : c.key === null ? c.text : t(c.key, { fields: c.text });
   const steps: SequenceStep[] = row.steps.map((step) => {
     const from = lanes[step.from]!.end;
     const to = lanes[step.to]!.end;
@@ -300,14 +325,7 @@ export function ContractDetail({
       ? t(step.key === 'request' || forward ? 'flow.streamRequests' : 'flow.streamResponses')
       : undefined;
     const caption =
-      streamCaption ??
-      captionText(
-        step.key === 'request'
-          ? captions?.request
-          : forward
-            ? captions?.forward
-            : captions?.backward,
-      );
+      streamCaption ?? captionText(captionOf(captions, step.key === 'request', forward), t);
     return {
       key: step.key,
       from: step.from,

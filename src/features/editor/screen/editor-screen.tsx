@@ -29,6 +29,19 @@ type ProjectRead =
   | { status: 'ready'; project: Project; shared?: readonly SharedFile[] }
   | { status: 'failed'; error: ProjectError };
 
+/** What stands in place of a sheet: the project is busy, it has no schema yet, or none is open. */
+function noSessionKind(loading: boolean, schemaCount: number) {
+  if (loading) {
+    return 'loading';
+  }
+
+  if (schemaCount === 0) {
+    return 'empty';
+  }
+
+  return 'none-open';
+}
+
 /** Opens the project from the disk on every mount: the schema list changes inside this screen. */
 export function EditorScreen({ dir, onBack }: EditorScreenProps) {
   const { t } = useTranslation();
@@ -142,7 +155,7 @@ function LoadedEditorScreen({ project: initial, onBack }: { project: Project; on
           }
           center={
             <NoSession
-              kind={model.loading ? 'loading' : schemas.length === 0 ? 'empty' : 'none-open'}
+              kind={noSessionKind(model.loading, schemas.length)}
               onCreateFirst={() => model.create(t('editor.screen.firstDiagramName'))}
               onBack={model.leave}
             />

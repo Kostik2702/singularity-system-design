@@ -6,6 +6,7 @@ import {
   useState,
   type FocusEvent,
   type KeyboardEvent,
+  type ReactNode,
 } from 'react';
 import { isOverlayOpen } from '../../../canvas';
 import { useTranslation } from '../../../i18n';
@@ -238,6 +239,25 @@ function NameEditor({
     }
   };
 
+  let describedBy: string | undefined;
+  let nameNote: ReactNode = null;
+
+  if (invalid) {
+    describedBy = errorId;
+    nameNote = (
+      <p id={errorId} role="alert" className="text-caption text-danger">
+        {t('editor.left.nameRequired')}
+      </p>
+    );
+  } else if (duplicate) {
+    describedBy = duplicateId;
+    nameNote = (
+      <p id={duplicateId} role="status" className="text-caption text-muted">
+        {t('editor.left.nameDuplicate')}
+      </p>
+    );
+  }
+
   return (
     <div
       data-testid="schema-name-editor"
@@ -251,7 +271,7 @@ function NameEditor({
         value={value}
         disabled={pending}
         aria-invalid={invalid || undefined}
-        aria-describedby={invalid ? errorId : duplicate ? duplicateId : undefined}
+        aria-describedby={describedBy}
         onChange={(event) => {
           setValue(event.target.value);
           setInvalid(false);
@@ -259,15 +279,7 @@ function NameEditor({
         onKeyDown={onKeyDown}
         onBlur={onBlur}
       />
-      {invalid ? (
-        <p id={errorId} role="alert" className="text-caption text-danger">
-          {t('editor.left.nameRequired')}
-        </p>
-      ) : duplicate ? (
-        <p id={duplicateId} role="status" className="text-caption text-muted">
-          {t('editor.left.nameDuplicate')}
-        </p>
-      ) : null}
+      {nameNote}
     </div>
   );
 }

@@ -212,6 +212,15 @@ const TextFieldView = memoByValue(function TextFieldView({
   );
 });
 
+/** Что стоит в поле: у числового только число, у остальных - строка значения. */
+function inputText(raw: unknown, numeric: boolean | undefined): string {
+  if (!numeric) {
+    return str(raw);
+  }
+
+  return typeof raw === 'number' ? String(raw) : '';
+}
+
 export function TextField({
   path,
   label,
@@ -234,7 +243,7 @@ export function TextField({
     const at = getAt(d.raw, path);
     return {
       deferred: !numeric && d.queue !== null,
-      value: numeric ? (typeof at === 'number' ? String(at) : '') : str(at),
+      value: inputText(at, numeric),
       first: key === d.firstKey,
       warnings: warningsAt(d.warnings, path),
     };

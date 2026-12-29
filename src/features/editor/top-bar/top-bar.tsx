@@ -1,4 +1,5 @@
-import { Fragment, useEffect, useRef, type KeyboardEvent } from 'react';
+import type { TFunction } from 'i18next';
+import { Fragment, useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from '../../../i18n';
 import { Button } from '../../../ui/components/button';
 import { Icon } from '../../../ui/components/icon';
@@ -55,6 +56,79 @@ function historyButton(
   };
 }
 
+/** The hidden heading: the open section of the contracts, else the schema, else the project alone. */
+function screenHeading(
+  t: TFunction,
+  projectName: string,
+  schemaName: string | undefined,
+  trail: readonly TrailItem[],
+): string {
+  if (schemaName === undefined) {
+    return projectName;
+  }
+
+  if (trail.length > 1) {
+    return `${t('contracts.entryLabel')}: ${trail[1]?.label ?? ''}`;
+  }
+
+  return t('editor.screen.heading', { schema: schemaName, project: projectName });
+}
+
+/** What stands after the project button: nothing, the open schema, or the path of the contracts view. */
+function breadcrumbs(
+  t: TFunction,
+  schemaName: string | undefined,
+  trail: readonly TrailItem[],
+): ReactNode {
+  if (schemaName === undefined) {
+    return null;
+  }
+
+  if (trail.length === 0) {
+    return (
+      <>
+        <span aria-hidden="true" className="text-faint">
+          /
+        </span>
+        <span className="min-w-0 truncate font-semibold" title={schemaName}>
+          {schemaName}
+        </span>
+      </>
+    );
+  }
+
+  return (
+    <nav aria-label={t('contracts.entryLabel')} className="flex min-w-0 items-center gap-3">
+      {trail.map((item, i) => (
+        <Fragment key={i}>
+          <span aria-hidden="true" className="text-faint">
+            /
+          </span>
+          {item.onActivate === undefined ? (
+            <span
+              className={`min-w-0 truncate font-semibold${item.mono ? ' font-mono' : ''}`}
+              title={item.label}
+              aria-current={i === trail.length - 1 ? 'page' : undefined}
+            >
+              {item.label}
+            </span>
+          ) : (
+            <Button
+              variant="quiet"
+              className="min-w-0 shrink! font-semibold"
+              onClick={item.onActivate}
+            >
+              <span className="min-w-0 truncate" title={item.label}>
+                {item.label}
+              </span>
+            </Button>
+          )}
+        </Fragment>
+      ))}
+    </nav>
+  );
+}
+
 export function TopBar(props: TopBarProps) {
   const { projectName, onOpenSettings, onBack } = props;
   const backRef = useRef<HTMLButtonElement>(null);
@@ -80,16 +154,12 @@ export function TopBar(props: TopBarProps) {
   };
   const { t } = useTranslation();
   const trail = props.trail ?? [];
+  const crumbs = breadcrumbs(t, props.schemaName, trail);
+
   return (
     <header className="flex min-h-11 items-center gap-3 border-b border-border bg-panel px-3 py-1 text-body text-text">
       {projectName || props.schemaName !== undefined ? (
-        <h1 className="sr-only">
-          {props.schemaName === undefined
-            ? projectName
-            : trail.length > 1
-              ? `${t('contracts.entryLabel')}: ${trail[1]?.label ?? ''}`
-              : t('editor.screen.heading', { schema: props.schemaName, project: projectName })}
-        </h1>
+        <h1 className="sr-only">{screenHeading(t, projectName, props.schemaName, trail)}</h1>
       ) : null}
       <Tooltip content={t('common.backToProjects')}>
         <Button
@@ -108,45 +178,7 @@ export function TopBar(props: TopBarProps) {
           <span className="sr-only">{t('common.backToProjects')}</span>
         </Button>
       </Tooltip>
-      {props.schemaName === undefined ? null : trail.length === 0 ? (
-        <>
-          <span aria-hidden="true" className="text-faint">
-            /
-          </span>
-          <span className="min-w-0 truncate font-semibold" title={props.schemaName}>
-            {props.schemaName}
-          </span>
-        </>
-      ) : (
-        <nav aria-label={t('contracts.entryLabel')} className="flex min-w-0 items-center gap-3">
-          {trail.map((item, i) => (
-            <Fragment key={i}>
-              <span aria-hidden="true" className="text-faint">
-                /
-              </span>
-              {item.onActivate === undefined ? (
-                <span
-                  className={`min-w-0 truncate font-semibold${item.mono ? ' font-mono' : ''}`}
-                  title={item.label}
-                  aria-current={i === trail.length - 1 ? 'page' : undefined}
-                >
-                  {item.label}
-                </span>
-              ) : (
-                <Button
-                  variant="quiet"
-                  className="min-w-0 shrink! font-semibold"
-                  onClick={item.onActivate}
-                >
-                  <span className="min-w-0 truncate" title={item.label}>
-                    {item.label}
-                  </span>
-                </Button>
-              )}
-            </Fragment>
-          ))}
-        </nav>
-      )}
+      {crumbs}
       <div className="flex-1" />
       {props.schemaName === undefined ? null : (
         <>

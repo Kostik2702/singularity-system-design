@@ -40,7 +40,12 @@ export function compareCodes(a: string, b: string): number {
     if (diff !== 0) return diff;
   } else if (na) return -1;
   else if (nb) return 1;
-  return a < b ? -1 : a > b ? 1 : 0;
+
+  if (a < b) {
+    return -1;
+  }
+
+  return a > b ? 1 : 0;
 }
 
 /** The first non-blank name of a field block: the one success tag of a row (the full list is for the detail). */

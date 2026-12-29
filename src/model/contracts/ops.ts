@@ -563,6 +563,19 @@ function flipDirection(holder: unknown): void {
   else if (direction === 'backward') holder['direction'] = 'forward';
 }
 
+/** The other side of the responsibility for `from` and `to`; any other key stays itself. */
+function oppositeSide(key: string): string {
+  if (key === 'from') {
+    return 'to';
+  }
+
+  if (key === 'to') {
+    return 'from';
+  }
+
+  return key;
+}
+
 /** `from` ↔ `to` of the responsibility; a key that is not there stays not there (`{to}` becomes `{from}`). */
 function flipResponsibility(raw: Raw): void {
   const r = raw['responsibility'];
@@ -576,7 +589,7 @@ function flipResponsibility(raw: Raw): void {
   } else if (hasFrom || hasTo) {
     // Renamed in place: the other keys keep their order, so the second reversal gives the first text back.
     raw['responsibility'] = Object.fromEntries(
-      Object.entries(r).map(([k, v]) => [k === 'from' ? 'to' : k === 'to' ? 'from' : k, v]),
+      Object.entries(r).map(([k, v]) => [oppositeSide(k), v]),
     );
   }
 }

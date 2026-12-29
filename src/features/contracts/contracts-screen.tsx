@@ -54,6 +54,7 @@ import {
   useContractsSlice,
   usePhaseKind,
   useSchemaName,
+  type PhaseKind,
   type SliceEdge,
 } from './slice';
 import { StatusLine, useLostFocus, useStandingAction, useStepsHeard } from './status-line';
@@ -73,6 +74,34 @@ interface Nav {
 /** Список под набранным фильтром; один и для отрисовки, и для выбора строки после удаления. */
 const filtered = (model: ListModel, filter: string | null, untitled: string): ListModel =>
   filter !== null && filter.trim() !== '' ? filterModel(model, filter, untitled) : model;
+
+/** Куда встаёт фокус, когда вид открылся. */
+function initialFocus(phase: PhaseKind): Target {
+  if (phase === 'ready') {
+    return { k: 'first' };
+  }
+
+  if (phase === 'blocked') {
+    return { k: 'panel' };
+  }
+
+  return { k: 'back' };
+}
+
+/** Ключ строки на той связи, как у `rowKeyOf`: повтор id различается местом. */
+function rowKeyOnEdge(row: ListRow, edgeId: string): string {
+  if (edgeId === row.edgeId) {
+    return row.key;
+  }
+
+  const peer = row.peer;
+
+  if (peer?.index === undefined) {
+    return `${edgeId}/${peer?.contractId ?? ''}`;
+  }
+
+  return `${edgeId}#${peer.index}`;
+}
 
 function useNamespace(): boolean {
   const [ready, setReady] = useState(false);
@@ -195,9 +224,7 @@ function LoadedScreen({
     retryFrom !== null && phase !== 'ready' && !(phase === 'blocked' && block !== retryFrom.block);
 
   const rootRef = useRef<HTMLDivElement>(null);
-  const [focusReq, requestFocus] = useState<Target>({
-    k: phase === 'ready' ? 'first' : phase === 'blocked' ? 'panel' : 'back',
-  });
+  const [focusReq, requestFocus] = useState<Target>(initialFocus(phase));
   const focusNow = (target: Target) => {
     const root = rootRef.current;
     const el = root === null ? null : findTarget(root, target);
@@ -488,14 +515,7 @@ function LoadedScreen({
         kind === 'chain' && slice.queue !== null
           ? slice.edges.map((e) => {
               const other = e.from.id === slice.queue!.id ? e.to : e.from;
-              // Ключ строки на той связи, как у `rowKeyOf`: повтор id различается местом.
-              const peer = row.peer;
-              const target =
-                e.id === row.edgeId
-                  ? row.key
-                  : peer?.index === undefined
-                    ? `${e.id}/${peer?.contractId ?? ''}`
-                    : `${e.id}#${peer.index}`;
+              const target = rowKeyOnEdge(row, e.id);
               return {
                 key: e.id,
                 label: t('openOnEdge', {
@@ -661,6 +681,48 @@ interface EditBar {
   onDelete: () => void;
 }
 
+/** Действия правки справа в ряду: на списке «Добавить», на детали - действия открытой строки. */
+function editActions(level: Level, edit: EditBar | undefined, t: T): ReactNode {
+  if (edit === undefined) {
+    return null;
+  }
+
+  if (level === 'list') {
+    if (!edit.showAdd) {
+      return null;
+    }
+
+    return (
+      <Button variant="primary" data-focus="add" onClick={edit.onAdd}>
+        <Icon name="plus" size="sm" />
+        {edit.addLabel}
+      </Button>
+    );
+  }
+
+  if (!edit.hasRow) {
+    return null;
+  }
+
+  return (
+    <div className="flex items-center gap-2">
+      {edit.hasId ? (
+        <>
+          <Button onClick={edit.onDuplicate}>{t('duplicate')}</Button>
+          <Button variant="danger" onClick={edit.onDelete}>
+            {t('delete')}
+          </Button>
+        </>
+      ) : null}
+      {edit.editable ? (
+        <Button variant="primary" data-focus="edit" onClick={edit.onToggle}>
+          {t(edit.editing ? 'done' : 'edit')}
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
 function ActionRow({
   level,
   t,
@@ -680,6 +742,8 @@ function ActionRow({
   onPrev: () => void;
   onNext: () => void;
 }) {
+  const actions = editActions(level, edit, t);
+
   return (
     <div
       data-actions
@@ -711,30 +775,7 @@ function ActionRow({
       <div className="flex-1" />
       {readOnly ? <span className="text-caption text-muted">{t('chainEditHint')}</span> : null}
       {readOnly ? <Tag>{t('readOnly')}</Tag> : null}
-      {edit === undefined ? null : level === 'list' ? (
-        edit.showAdd ? (
-          <Button variant="primary" data-focus="add" onClick={edit.onAdd}>
-            <Icon name="plus" size="sm" />
-            {edit.addLabel}
-          </Button>
-        ) : null
-      ) : edit.hasRow ? (
-        <div className="flex items-center gap-2">
-          {edit.hasId ? (
-            <>
-              <Button onClick={edit.onDuplicate}>{t('duplicate')}</Button>
-              <Button variant="danger" onClick={edit.onDelete}>
-                {t('delete')}
-              </Button>
-            </>
-          ) : null}
-          {edit.editable ? (
-            <Button variant="primary" data-focus="edit" onClick={edit.onToggle}>
-              {t(edit.editing ? 'done' : 'edit')}
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
+      {actions}
     </div>
   );
 }

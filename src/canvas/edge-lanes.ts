@@ -29,7 +29,13 @@ const isAutomatic = (edge: LaneInput): boolean =>
   edge.source !== edge.target &&
   !(Array.isArray(edge.data?.waypoints) && edge.data.waypoints.length > 0);
 
-const before = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+const before = (a: string, b: string) => {
+  if (a < b) {
+    return -1;
+  }
+
+  return a > b ? 1 : 0;
+};
 
 let seenEdges: readonly LaneInput[] | null = null;
 let seenLanes: ReadonlyMap<string, Lane> = new Map();
@@ -179,8 +185,13 @@ const MOST_SHIFT = NODE_HEIGHT / 2 - SNAP_STEP / 2;
  */
 export function laneShift({ index, count, reversed }: Lane): number {
   const lane = Math.max(-MOST_SHIFT, Math.min(MOST_SHIFT, (index - (count - 1) / 2) * SNAP_STEP));
+
+  if (lane === 0) {
+    return 0;
+  }
+
   // the same lines are on the other hand of an edge that runs the other way
-  return lane === 0 ? 0 : reversed ? -lane : lane;
+  return reversed ? -lane : lane;
 }
 
 /**

@@ -37,6 +37,9 @@ function compareNames(a: string, b: string): number {
   return nameA > nameB ? 1 : 0;
 }
 
+/** The quote a character entity stands for; an entity that is not here stands for no character the split reads. */
+const QUOTE_ENTITIES: Record<string, string> = { '&quot;': '"', '&apos;': "'", '&#39;': "'" };
+
 /** Splits on `;` outside quotes and parentheses; `&quot;`-style entities count as the character they encode. */
 function splitDeclarations(text: string): string[] {
   const parts: string[] = [];
@@ -50,7 +53,7 @@ function splitDeclarations(text: string): string[] {
       const entity = ENTITY.exec(text)?.[0];
       if (entity !== undefined) {
         i += entity.length - 1;
-        ch = entity === '&quot;' ? '"' : entity === '&apos;' || entity === '&#39;' ? "'" : '';
+        ch = QUOTE_ENTITIES[entity] ?? '';
       }
     }
     if (quote !== '') {

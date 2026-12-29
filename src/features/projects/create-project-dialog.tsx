@@ -57,6 +57,19 @@ export function CreateProjectButton({
   );
 }
 
+/** The id of the text that describes the name field: the error wins over the hint. */
+function describingId(missing: boolean, errorId: string, duplicate: boolean, duplicateId: string) {
+  if (missing) {
+    return errorId;
+  }
+
+  if (duplicate) {
+    return duplicateId;
+  }
+
+  return undefined;
+}
+
 export function CreateProjectDialog({
   existingNames,
   onCreated,
@@ -154,7 +167,7 @@ export function CreateProjectDialog({
           value={name}
           autoFocus
           aria-invalid={nameMissing || undefined}
-          aria-describedby={nameMissing ? errorId : duplicate ? duplicateId : undefined}
+          aria-describedby={describingId(nameMissing, errorId, duplicate, duplicateId)}
           onChange={(event) => {
             setName(event.target.value);
             setCreateError(null);

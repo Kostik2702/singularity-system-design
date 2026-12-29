@@ -103,7 +103,13 @@ export async function listProjects(
   return ok(entries.sort(compareListings));
 }
 
-const byFolderName = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+const byFolderName = (a: string, b: string): number => {
+  if (a < b) {
+    return -1;
+  }
+
+  return a > b ? 1 : 0;
+};
 
 function updatedAtMs(listing: Project): number {
   const ms = Date.parse(listing.manifest.updatedAt);
@@ -114,7 +120,11 @@ function compareListings(a: ProjectListing, b: ProjectListing): number {
   const aBroken = 'error' in a;
   const bBroken = 'error' in b;
   if (aBroken || bBroken) {
-    return aBroken === bBroken ? byFolderName(a.dir, b.dir) : aBroken ? 1 : -1;
+    if (aBroken === bBroken) {
+      return byFolderName(a.dir, b.dir);
+    }
+
+    return aBroken ? 1 : -1;
   }
   const aMs = updatedAtMs(a);
   const bMs = updatedAtMs(b);
