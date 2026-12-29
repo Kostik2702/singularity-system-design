@@ -1,12 +1,11 @@
 import { Fragment } from 'react';
-import type { ContractRowActions } from '../../common/types/features/contracts/contract-row';
 import type {
-  ContractListGroup,
-  ContractListModel,
-  ContractListRow,
-} from '../../common/types/features/contracts/rows';
-import type { SliceEdge } from '../../common/types/features/contracts/slice';
-import type { Translate } from '../../common/types/features/contracts/translate';
+  ChainConflictsProps,
+  ContractGroupProps,
+  ContractListEmptyProps,
+  ContractListProps,
+  EdgeButtonsProps,
+} from '../../common/types/features/contracts/contract-list';
 import { formOfEdgeType } from '../../model';
 import { Button } from '../../ui/components/button';
 import { Icon } from '../../ui/components/icon';
@@ -37,18 +36,7 @@ function moveFocus(event: React.KeyboardEvent<HTMLElement>): void {
   next.focus();
 }
 
-function Empty({
-  title,
-  text,
-  focusOnTitle = true,
-  children,
-}: {
-  title: string;
-  text: string;
-  /** Фокус при входе - на заголовок; в режиме правки его берёт кнопка «Добавить» из `children`. */
-  focusOnTitle?: boolean;
-  children?: React.ReactNode;
-}) {
+function Empty({ title, text, focusOnTitle = true, children }: ContractListEmptyProps) {
   return (
     <div
       data-testid="contracts-empty"
@@ -71,20 +59,7 @@ function Empty({
 }
 
 /** Переходы на связи цепочки: пустая цепочка и FR-81 открывают ту же выборку одной связи. */
-function EdgeButtons({
-  model,
-  edges,
-  t,
-  onOpenEdge,
-  labelKey = 'openEdge',
-}: {
-  model: ContractListModel;
-  edges: readonly SliceEdge[];
-  t: Translate;
-  onOpenEdge: (edgeId: string) => void;
-  /** Под предупреждением цепочки - «Открыть на связи …» (FR-81). */
-  labelKey?: 'openEdge' | 'openOnEdge';
-}) {
+function EdgeButtons({ model, edges, t, onOpenEdge, labelKey = 'openEdge' }: EdgeButtonsProps) {
   const [a, q, b] = model.lanes;
   const [e1, e2] = edges;
 
@@ -105,10 +80,7 @@ function EdgeButtons({
 }
 
 /** FR-81: жёлтая строка о расхождении - под списком цепочки и под пояснением пустой. */
-function ChainConflicts({
-  count,
-  ...buttons
-}: { count: number } & React.ComponentProps<typeof EdgeButtons>) {
+function ChainConflicts({ count, ...buttons }: ChainConflictsProps) {
   return (
     <Notice view="inline" tone="warning">
       <div data-testid="contracts-chain-conflicts" className="flex flex-col gap-2">
@@ -119,21 +91,7 @@ function ChainConflicts({
   );
 }
 
-function Group({
-  group,
-  label,
-  edge,
-  t,
-  onOpen,
-  actionsOf,
-}: {
-  group: ContractListGroup;
-  label: string | null;
-  edge: SliceEdge;
-  t: Translate;
-  onOpen: (row: ContractListRow) => void;
-  actionsOf?: (row: ContractListRow, group: ContractListGroup) => ContractRowActions | undefined;
-}) {
+function Group({ group, label, edge, t, onOpen, actionsOf }: ContractGroupProps) {
   const list = (
     <ul aria-label={label ?? undefined} className="m-0 flex list-none flex-col gap-1 p-0">
       {group.rows.map((row) => (
@@ -173,26 +131,7 @@ export function ContractList({
   onOpen,
   onOpenEdge,
   edit,
-}: {
-  model: ContractListModel;
-  edges: readonly SliceEdge[];
-  queueName: string;
-  t: Translate;
-  onOpen: (row: ContractListRow) => void;
-  onOpenEdge: (edgeId: string) => void;
-  /** Правка списка (не цепочка): действия строк, «Добавить» в пустом состоянии, фильтр, Delete на строке. */
-  edit?: {
-    actionsOf: (row: ContractListRow, group: ContractListGroup) => ContractRowActions | undefined;
-    onAdd: () => void;
-    addLabel: string;
-    onDeleteRow: (row: ContractListRow) => void;
-    /** `null` - поля фильтра нет: контрактов меньше двух (FR-129). */
-    filter: string | null;
-    onFilter: (text: string) => void;
-    /** Строк до фильтра. */
-    total: number;
-  };
-}) {
+}: ContractListProps) {
   const first = edges[0]!;
   const count = model.rows.length;
 

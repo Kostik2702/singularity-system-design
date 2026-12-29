@@ -5,6 +5,7 @@ import type {
   ContractsSlice,
   SliceEdge,
   ContractsPhaseKind,
+  ContractsSliceCache,
 } from '../../common/types/features/contracts/slice';
 import type { QueueMessageGroup } from '../../common/types/model/contracts/queue';
 import type { ContractSelection, SchemaGraph } from '../../common/types/model/contracts/selection';
@@ -82,12 +83,7 @@ export function createContractsSliceSnapshot(
   store: EditorStore,
   selection: ContractSelection,
 ): () => ContractsSlice {
-  let last: {
-    nodes: SchemaGraph['nodes'];
-    edges: SchemaGraph['edges'];
-    phase: unknown;
-    slice: ContractsSlice;
-  } | null = null;
+  let last: ContractsSliceCache | null = null;
 
   return () => {
     const { schema, contracts: phase } = store.getState();

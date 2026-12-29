@@ -1,3 +1,4 @@
+import type { EdgeContractRef } from '../../common/types/model/contracts/contract';
 import { flushSync } from 'react-dom';
 import type { FocusTarget, ContractListPlaces } from '../../common/types/features/contracts/focus';
 import type { ContractListRow } from '../../common/types/features/contracts/rows';
@@ -25,7 +26,7 @@ export function escapeBelongsElsewhere(event: KeyboardEvent): boolean {
 /** Куда вернуть фокус с кнопки объявления в списке: на возвращённую строку, если она видна, иначе на первую (G-12). */
 export function backTarget(
   shown: readonly ContractListRow[],
-  restores?: { edgeId: string; contractId: string },
+  restores?: EdgeContractRef,
 ): FocusTarget {
   const row = shown.find(
     (r) => r.edgeId === restores?.edgeId && r.contractId === restores?.contractId,

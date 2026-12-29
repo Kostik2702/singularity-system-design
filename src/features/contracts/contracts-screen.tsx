@@ -16,16 +16,20 @@ import type {
   ContractEditBar,
   ContractsFrameParts,
   TrailItem,
+  ActionRowProps,
+  ContractListFilter,
+  ContractsRetryOrigin,
 } from '../../common/types/features/contracts/contracts-screen';
 import type { ContractListPlaces, FocusTarget } from '../../common/types/features/contracts/focus';
 import type {
   ContractListGroup,
   ContractListModel,
   ContractListRow,
+  UnreadContractRecord,
 } from '../../common/types/features/contracts/rows';
 import type { ContractsPhaseKind, SliceEdge } from '../../common/types/features/contracts/slice';
 import type { Translate } from '../../common/types/features/contracts/translate';
-import type { ContractFormKey } from '../../common/types/model/contracts/contract';
+import type { ContractFormKey, EdgeContractRef } from '../../common/types/model/contracts/contract';
 import type { ProjectError } from '../../common/types/storage/project';
 import { ProjectOpError } from '../app-context';
 import { CONTRACTS_NS, ensureContractsNamespace, i18n } from '../../i18n';
@@ -181,7 +185,7 @@ function LoadedScreen({
   useDraftFlushTriggers();
   const edit = useEditActions(store, slice, t, announce, historyHeld);
   const [picking, setPicking] = useState(false);
-  const [filterState, setFilterState] = useState<{ key: string; text: string }>({
+  const [filterState, setFilterState] = useState<ContractListFilter>({
     key: '',
     text: '',
   });
@@ -219,7 +223,7 @@ function LoadedScreen({
     setDeletedCount((n) => n + 1);
   }
 
-  const [retryFrom, setRetryFrom] = useState<{ block: ContractsBlock | null } | null>(null);
+  const [retryFrom, setRetryFrom] = useState<ContractsRetryOrigin | null>(null);
   const [startFailed, setStartFailed] = useState(false);
   const [startRefusal, setStartRefusal] = useState<ProjectError | null>(null);
   const [lastBlock, setLastBlock] = useState<ContractsBlock | null>(block);
@@ -242,7 +246,7 @@ function LoadedScreen({
   };
 
   // FR-24: где стоял список выборки перед уходом в деталь
-  const placesRef = useRef<(ContractListPlaces & { key: string }) | null>(null);
+  const placesRef = useRef<(ContractListPlaces & Pick<ContractsNav, 'key'>) | null>(null);
   const skipList = useRef(false);
   const handledBlock = useRef<ContractsBlock | null>(null);
   const prevPhase = useRef(phase);
@@ -433,7 +437,7 @@ function LoadedScreen({
     }
   };
 
-  const addMessage = (source: { edgeId: string; contractId: string } | null) => {
+  const addMessage = (source: EdgeContractRef | null) => {
     setPicking(false);
 
     if (first === undefined) {
@@ -514,7 +518,7 @@ function LoadedScreen({
     // Сосед без id (SSD-659) и повтор id (SSD-674) по contractId запись не находят (повтор нашёл бы первую): их позиция - index.
     const to = isAddressable(neighbour)
       ? edge.contracts?.findIndex(
-          (c) => (c as { id?: unknown } | null)?.id === neighbour.contractId,
+          (c) => (c as UnreadContractRecord | null)?.id === neighbour.contractId,
         )
       : neighbour.index;
 
@@ -867,25 +871,7 @@ function editActions(
   );
 }
 
-function ActionRow({
-  level,
-  t,
-  readOnly,
-  edit,
-  position,
-  onBack,
-  onPrev,
-  onNext,
-}: {
-  level: ContractsLevel;
-  t: Translate;
-  readOnly: boolean;
-  edit: ContractEditBar | undefined;
-  position: { index: number; total: number } | null;
-  onBack: () => void;
-  onPrev: () => void;
-  onNext: () => void;
-}) {
+function ActionRow({ level, t, readOnly, edit, position, onBack, onPrev, onNext }: ActionRowProps) {
   const actions = editActions(level, edit, t);
 
   return (

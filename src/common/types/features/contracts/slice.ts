@@ -19,6 +19,12 @@ export interface SliceEdge {
   contracts: readonly unknown[] | null;
 }
 
+export interface SliceQueue {
+  id: string;
+  name: string;
+  groups: readonly QueueMessageGroup[] | null;
+}
+
 /**
  * Срез выборки, который вид читает из стора (архитектура 2.2, 7.6): концы и тип связи - в любой фазе,
  * контракты и группы очереди - только при ready, иначе null (4.3, К-10). `graph` - узлы и связи схемы
@@ -27,8 +33,16 @@ export interface SliceEdge {
 export interface ContractsSlice {
   selection: ContractSelection;
   edges: readonly SliceEdge[];
-  queue: { id: string; name: string; groups: readonly QueueMessageGroup[] | null } | null;
+  queue: SliceQueue | null;
   graph: SchemaGraph;
 }
 
 export type ContractsPhaseKind = 'unloaded' | 'loading' | 'ready' | 'blocked';
+
+/** Последний построенный срез и части стора, из которых он построен. */
+export interface ContractsSliceCache {
+  nodes: SchemaGraph['nodes'];
+  edges: SchemaGraph['edges'];
+  phase: unknown;
+  slice: ContractsSlice;
+}

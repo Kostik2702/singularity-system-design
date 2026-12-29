@@ -6,11 +6,11 @@ import type { AnnouncementAction } from '../../common/types/features/contracts/a
 import type {
   QueueCopies,
   ContractEditActions,
+  JoinedContract,
 } from '../../common/types/features/contracts/edit-actions';
 import type { ContractEditCommands } from '../../common/types/features/contracts/edit-context';
-import type { ContractsSlice } from '../../common/types/features/contracts/slice';
+import type { ContractsSlice, SliceEdge } from '../../common/types/features/contracts/slice';
 import type { Translate } from '../../common/types/features/contracts/translate';
-import type { EdgeEndKey } from '../../common/types/model/contracts/contract';
 import type { QueueMessageGroup } from '../../common/types/model/contracts/queue';
 import type { RawRecord } from '../../common/types/shared/raw-record';
 import { ID_PREFIX, formOfEdgeType, newId } from '../../model';
@@ -42,7 +42,7 @@ export function useEditActions(
   historyHeld?: () => boolean,
 ): ContractEditActions {
   // `rev` - отметка документа после присоединения: ниже неё шаг отменён и уведомления нет (SSD-813, G-9).
-  const [joined, setJoined] = useState<{ id: string; rev: number } | null>(null);
+  const [joined, setJoined] = useState<JoinedContract | null>(null);
   const state = () => store.getState();
 
   if (joined !== null && state().contractsRev < joined.rev) {
@@ -138,7 +138,7 @@ export function useEditActions(
   /** Команда над сообщением очереди; рост числа записей группы - слияние (SSD-532). */
   const runCounting = (
     command: ContractCommand,
-    edge: { id: string; queueEnd: EdgeEndKey | null },
+    edge: Pick<SliceEdge, 'id' | 'queueEnd'>,
     contractId: string,
   ): boolean => {
     const counting = edge.queueEnd !== null;

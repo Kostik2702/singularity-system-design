@@ -1,3 +1,5 @@
+import type { EdgeContractRef } from '../../model/contracts/contract';
+
 export interface AnnouncementAction {
   label: string;
   /** `false` - ничего не отменено: история удержана, экран занят или названный шаг уже не последний. */
@@ -5,7 +7,7 @@ export interface AnnouncementAction {
   /** Названный шаг всё ещё последний в истории; `false` - объявление убирается (SSD-808, G-1). */
   stands?: () => boolean;
   /** Удалённый контракт, который вернёт действие: туда идёт фокус с исчезнувшей кнопки (G-12). */
-  restores?: { edgeId: string; contractId: string };
+  restores?: EdgeContractRef;
 }
 
 export interface Announcement {
@@ -15,3 +17,15 @@ export interface Announcement {
   /** Только диктору: на экране не видно (SSD-808, G-6). */
   quiet?: boolean;
 }
+
+export interface Announcer {
+  announcement: Announcement | null;
+  announce: (text: string, action?: AnnouncementAction, quiet?: boolean) => void;
+  dismiss: () => void;
+  /** Номер последнего объявления: в отрисовке (`last`) и на момент вызова (`spoken`). */
+  last: number;
+  spoken: () => number;
+}
+
+/** A step of the history the reader is to hear about (FR-5). */
+export type HistoryStepNotice = Pick<Announcement, 'id' | 'text'>;

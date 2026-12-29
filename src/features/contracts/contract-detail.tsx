@@ -1,7 +1,12 @@
 import { memo, type ReactNode } from 'react';
 import type {
-  DetailCopyNames,
-  EdgeEndNames,
+  ContractDetailProps,
+  DetailCopyEntry,
+  DetailCopyLabels,
+  DetailItemViewProps,
+  DetailSectionViewProps,
+  FieldsTableProps,
+  LaneProps,
 } from '../../common/types/features/contracts/contract-detail';
 import type {
   DetailItem,
@@ -9,8 +14,7 @@ import type {
   StepCaption,
   StepCaptions,
 } from '../../common/types/features/contracts/detail-model';
-import type { ContractListRow } from '../../common/types/features/contracts/rows';
-import type { EdgeEndInfo, SliceEdge } from '../../common/types/features/contracts/slice';
+import type { EdgeEndInfo } from '../../common/types/features/contracts/slice';
 import type { Translate } from '../../common/types/features/contracts/translate';
 import type { DataTableRow } from '../../common/types/ui/data-table';
 import type { SequenceLane, SequenceStep } from '../../common/types/ui/sequence';
@@ -39,7 +43,7 @@ const isJson = (text: string): boolean => {
   }
 };
 
-function FieldsTable({ item, t }: { item: Extract<DetailItem, { kind: 'fields' }>; t: Translate }) {
+function FieldsTable({ item, t }: FieldsTableProps) {
   // id части может повториться (файл правили руками или слили), а ключ строки - нет.
   const keys = partKeys(item.fields.map((f) => f.id));
   const rows: DataTableRow[] = item.fields.map((f, i) => {
@@ -92,8 +96,8 @@ function copyLabels(
   sections: readonly DetailSection[],
   raw: string | null,
   t: Translate,
-): { names: DetailCopyNames; raw: string | null } {
-  const entries: { key: DetailItem | null; label: string }[] = [];
+): DetailCopyLabels {
+  const entries: DetailCopyEntry[] = [];
 
   if (raw !== null) {
     entries.push({ key: null, label: raw });
@@ -166,17 +170,7 @@ function copyLabels(
   return { names, raw: rawName };
 }
 
-function ItemView({
-  item,
-  t,
-  names,
-  ends,
-}: {
-  item: DetailItem;
-  t: Translate;
-  names: DetailCopyNames;
-  ends: EdgeEndNames;
-}): ReactNode {
+function ItemView({ item, t, names, ends }: DetailItemViewProps): ReactNode {
   switch (item.kind) {
     case 'fields':
       return (
@@ -260,17 +254,7 @@ function ItemView({
   }
 }
 
-function SectionView({
-  section,
-  t,
-  names,
-  ends,
-}: {
-  section: DetailSection;
-  t: Translate;
-  names: DetailCopyNames;
-  ends: EdgeEndNames;
-}) {
+function SectionView({ section, t, names, ends }: DetailSectionViewProps) {
   return (
     <section data-section={section.key} className="flex flex-col gap-2">
       <h3 className="text-body font-semibold text-text">{t(section.title)}</h3>
@@ -281,15 +265,7 @@ function SectionView({
   );
 }
 
-const Lane = memo(function Lane({
-  end,
-  role,
-  t,
-}: {
-  end: EdgeEndInfo;
-  role: string;
-  t: Translate;
-}) {
+const Lane = memo(function Lane({ end, role, t }: LaneProps) {
   const def = getNodeType(end.type);
 
   return (
@@ -328,24 +304,7 @@ function captionOf(captions: StepCaptions | null, request: boolean, forward: boo
 }
 
 /** Деталь в режиме чтения (ux.md §2.2, вариант A): схема, ответственность, разделы формы; пустого не показывает (FR-23). */
-export function ContractDetail({
-  row,
-  edge,
-  lanes,
-  onOpenOnEdge,
-  editor,
-  t,
-}: {
-  row: ContractListRow;
-  edge: SliceEdge;
-  /** Дорожки схемы: стороны связи или участник - очередь - участник. */
-  lanes: readonly { end: EdgeEndInfo; role: string }[];
-  /** Цепочка: переходы «Открыть на связи …» (FR-79). */
-  onOpenOnEdge?: readonly { key: string; label: string; open: () => void }[];
-  /** Режим правки (ux.md §2.3): форма вместо ответственности и разделов чтения. */
-  editor?: ReactNode;
-  t: Translate;
-}) {
+export function ContractDetail({ row, edge, lanes, onOpenOnEdge, editor, t }: ContractDetailProps) {
   const { description } = row;
   const warningTexts = rowWarningTexts(row, t);
   const title = rowTitle(row, t);

@@ -1,5 +1,5 @@
 import { Fragment, memo } from 'react';
-import type { ContractMarkText } from '../../common/types/features/contracts/marks';
+import type { ContractMarkText, MarksProps } from '../../common/types/features/contracts/marks';
 import type { ContractListRow } from '../../common/types/features/contracts/rows';
 import type { SliceEdge } from '../../common/types/features/contracts/slice';
 import type { Translate } from '../../common/types/features/contracts/translate';
@@ -62,7 +62,7 @@ export function rowMarks(row: ContractListRow, edge: SliceEdge, t: Translate): C
   return out;
 }
 
-export const Marks = memo(function Marks({ marks }: { marks: readonly ContractMarkText[] }) {
+export const Marks = memo(function Marks({ marks }: MarksProps) {
   return (
     <>
       {marks.map((mark) => (

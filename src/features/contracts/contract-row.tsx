@@ -1,9 +1,13 @@
 import { Fragment, memo, useId } from 'react';
-import type { ContractRowActions } from '../../common/types/features/contracts/contract-row';
+import type {
+  ContractRowProps,
+  OutcomeTagsProps,
+} from '../../common/types/features/contracts/contract-row';
 import type { ContractListRow, ContractRowStep } from '../../common/types/features/contracts/rows';
 import type { SliceEdge } from '../../common/types/features/contracts/slice';
 import type { Translate } from '../../common/types/features/contracts/translate';
 import type { SequenceStep } from '../../common/types/ui/sequence';
+import type { EdgeEndNames } from '../../common/types/features/contracts/contract-detail';
 import { IconButton } from '../../ui/components/icon-button';
 import { Sequence } from '../../ui/components/sequence';
 import { Tag } from '../../ui/components/tag';
@@ -17,7 +21,7 @@ export function rowTitle(row: ContractListRow, t: Translate): string {
   return row.description.title ?? t('untitled');
 }
 
-const sidesText = (sides: { from: string; to: string }): string => `${sides.from} → ${sides.to}`;
+const sidesText = (sides: EdgeEndNames): string => `${sides.from} → ${sides.to}`;
 
 /**
  * Видимый текст строки в видимом порядке: заголовок, тексты отметок (с счётчиком предупреждений), стороны, затем стрелки (подпись с ролью
@@ -97,15 +101,7 @@ export function stepLabel(step: ContractRowStep, t: Translate): string {
 }
 
 /** Метки исходов одной стрелки: первые 6 и «+N» (ux.md §2.1); полный список - в доступном имени. */
-export const OutcomeTags = memo(function OutcomeTags({
-  step,
-  all,
-  t,
-}: {
-  step: ContractRowStep;
-  all?: boolean;
-  t: Translate;
-}) {
+export const OutcomeTags = memo(function OutcomeTags({ step, all, t }: OutcomeTagsProps) {
   const { shown, hidden } = all ? { shown: step.tags, hidden: 0 } : trimTags(step.tags);
 
   return (
@@ -145,19 +141,7 @@ export function sequenceSteps(row: ContractListRow, t: Translate, all: boolean):
   }));
 }
 
-export function ContractRow({
-  row,
-  edge,
-  t,
-  onOpen,
-  actions,
-}: {
-  row: ContractListRow;
-  edge: SliceEdge;
-  t: Translate;
-  onOpen: () => void;
-  actions?: ContractRowActions;
-}) {
+export function ContractRow({ row, edge, t, onOpen, actions }: ContractRowProps) {
   const title = rowTitle(row, t);
   const sides = rowSides(row);
   const titleId = useId();

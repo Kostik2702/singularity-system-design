@@ -4,26 +4,41 @@ import {
   useMemo,
   useRef,
   useState,
-  type ComponentProps,
   type FunctionComponent,
   type KeyboardEvent,
   type ReactNode,
+  type RefObject,
 } from 'react';
 import type { ContractEditCommandsContext } from '../../common/types/features/contracts/edit-context';
 import type {
   TextDraft,
   FieldViewProps,
-  SelectOptions,
-  FieldCellProps,
   FieldRowData,
+  ActionsCellProps,
+  AreaFieldProps,
+  AreaFieldViewProps,
+  DescriptionCellProps,
+  DraftInputProps,
+  FieldBlockViewProps,
+  FieldRowCache,
+  MoveButtonsProps,
+  NameCellProps,
+  PartCardsProps,
+  PickFieldProps,
+  PickFieldViewProps,
+  RequiredCellProps,
+  SegFieldProps,
+  SegFieldViewProps,
+  TextFieldProps,
+  TextFieldViewProps,
+  TypeCellProps,
+  WarningNoticesProps,
 } from '../../common/types/features/contracts/edit-fields';
-import type { Translate } from '../../common/types/features/contracts/translate';
 import type { ContractWarning } from '../../common/types/model/contracts/contract-form';
 import type {
   ContractPath,
   ContractPartAddress,
 } from '../../common/types/model/contracts/contract-path';
-import type { RawRecord } from '../../common/types/shared/raw-record';
 import type { DataTableRow } from '../../common/types/ui/data-table';
 import { FIELD_TYPES, ID_PREFIX, newId } from '../../model';
 import { partAddresses, partKeys, partStep } from '../../model/contracts';
@@ -64,7 +79,7 @@ const warningsAt = (warnings: readonly ContractWarning[], path: ContractPath) =>
   return warnings.filter((w) => pathKey(w.path as ContractPath) === key);
 };
 
-function WarningNotices({ warnings, t }: { warnings: readonly ContractWarning[]; t: Translate }) {
+function WarningNotices({ warnings, t }: WarningNoticesProps) {
   if (warnings.length === 0) {
     return null;
   }
@@ -81,14 +96,14 @@ function WarningNotices({ warnings, t }: { warnings: readonly ContractWarning[];
 }
 
 /** Проверки модели под своим полем: предупреждения, ничего не блокируют (FR-34, ОВ-16). */
-export function FieldWarnings({ path }: { path: ContractPath }): ReactNode {
+export function FieldWarnings({ path }: Pick<FieldViewProps, 'path'>): ReactNode {
   const warnings = useEditSelect((d) => warningsAt(d.warnings, path));
   const { t } = useEditCommands();
 
   return <WarningNotices warnings={warnings} t={t} />;
 }
 
-function flushTextDraft(ref: { current: TextDraft }): void {
+function flushTextDraft(ref: RefObject<TextDraft>): void {
   const now = ref.current;
 
   if (!now.deferred || now.draft === now.value) {
@@ -164,16 +179,7 @@ function useFieldText(value: string, deferred: boolean, commit: (text: string) =
 }
 
 /** Однострочное поле ячейки блока полей: текст по правилам `useFieldText`. */
-function DraftInput({
-  value,
-  deferred,
-  onCommit,
-  ...rest
-}: Omit<ComponentProps<typeof Input>, 'value' | 'onChange' | 'onBlur'> & {
-  value: string;
-  deferred: boolean;
-  onCommit: (text: string) => void;
-}) {
+function DraftInput({ value, deferred, onCommit, ...rest }: DraftInputProps) {
   const text = useFieldText(value, deferred, onCommit);
 
   return (
@@ -186,7 +192,7 @@ function DraftInput({
   );
 }
 
-const firstProps = (first: boolean): { 'data-focus'?: string } =>
+const firstProps = (first: boolean): Partial<Record<'data-focus', string>> =>
   first ? { 'data-focus': 'field' } : {};
 
 /**
@@ -206,13 +212,7 @@ const TextFieldView = memoByValue(function TextFieldView({
   first,
   warnings,
   commands,
-}: FieldViewProps & {
-  mono: boolean | undefined;
-  hideLabel: boolean | undefined;
-  numeric: boolean | undefined;
-  deferred: boolean;
-  placeholder: string | undefined;
-}) {
+}: TextFieldViewProps) {
   const field = useFieldText(value, deferred, (text) => commands.set(path, text));
 
   return (
@@ -252,22 +252,7 @@ function inputText(raw: unknown, numeric: boolean | undefined): string {
   return typeof raw === 'number' ? String(raw) : '';
 }
 
-export function TextField({
-  path,
-  label,
-  mono,
-  hideLabel,
-  numeric,
-  placeholder,
-}: {
-  path: ContractPath;
-  label: string;
-  mono?: boolean;
-  hideLabel?: boolean;
-  numeric?: boolean;
-  /** Образец в пустом поле; значением не становится. */
-  placeholder?: string;
-}) {
+export function TextField({ path, label, mono, hideLabel, numeric, placeholder }: TextFieldProps) {
   const key = pathKey(path);
   const commands = useEditCommands();
   const view = useEditSelect((d) => {
@@ -305,11 +290,7 @@ const AreaFieldView = memoByValue(function AreaFieldView({
   first,
   warnings,
   commands,
-}: FieldViewProps & {
-  mono: boolean | undefined;
-  rows: number | undefined;
-  deferred: boolean;
-}) {
+}: AreaFieldViewProps) {
   const field = useFieldText(value, deferred, (text) => commands.set(path, text));
 
   return (
@@ -328,17 +309,7 @@ const AreaFieldView = memoByValue(function AreaFieldView({
   );
 });
 
-export function AreaField({
-  path,
-  label,
-  mono,
-  rows,
-}: {
-  path: ContractPath;
-  label: string;
-  mono?: boolean;
-  rows?: number;
-}) {
+export function AreaField({ path, label, mono, rows }: AreaFieldProps) {
   const key = pathKey(path);
   const commands = useEditCommands();
   const view = useEditSelect((d) => ({
@@ -361,7 +332,7 @@ export function AreaField({
 }
 
 /** Пример: текст как введён; предупреждение «пример - не JSON» не блокирует (FR-16). */
-export function ExampleField({ path, label }: { path: ContractPath; label: string }) {
+export function ExampleField({ path, label }: Pick<FieldViewProps, 'path' | 'label'>) {
   const text = useEditSelect((d) => str(getAt(d.raw, path)));
   const { t } = useEditCommands();
   const notJson = useMemo(() => text.trim() !== '' && !isJsonText(text), [text]);
@@ -387,7 +358,7 @@ const PickFieldView = memoByValue(function PickFieldView({
   first,
   warnings,
   commands,
-}: FieldViewProps & { options: SelectOptions; hideLabel: boolean | undefined }) {
+}: PickFieldViewProps) {
   return (
     <div className="flex flex-col gap-1">
       <Select
@@ -405,17 +376,7 @@ const PickFieldView = memoByValue(function PickFieldView({
   );
 });
 
-export function PickField({
-  path,
-  label,
-  options,
-  hideLabel,
-}: {
-  path: ContractPath;
-  label: string;
-  options: SelectOptions;
-  hideLabel?: boolean;
-}) {
+export function PickField({ path, label, options, hideLabel }: PickFieldProps) {
   const key = pathKey(path);
   const commands = useEditCommands();
   const view = useEditSelect((d) => ({
@@ -443,7 +404,7 @@ const SegFieldView = memoByValue(function SegFieldView({
   value,
   first,
   commands,
-}: Omit<FieldViewProps, 'warnings'> & { options: SelectOptions }) {
+}: SegFieldViewProps) {
   return (
     <div role="group" aria-label={label} className="flex flex-col gap-1">
       <span aria-hidden="true" className="text-caption text-muted">
@@ -460,15 +421,7 @@ const SegFieldView = memoByValue(function SegFieldView({
   );
 });
 
-export function SegField({
-  path,
-  label,
-  options,
-}: {
-  path: ContractPath;
-  label: string;
-  options: SelectOptions;
-}) {
+export function SegField({ path, label, options }: SegFieldProps) {
   const key = pathKey(path);
   const commands = useEditCommands();
   const view = useEditSelect((d) => ({
@@ -530,17 +483,7 @@ function noEnterRepeat(event: KeyboardEvent): void {
  * Кнопки порядка части: вверх, вниз (FR-40, Should). На краю не `disabled`, а `aria-disabled`: часть, дошедшая до
  * края, оставляет фокус на своей кнопке (SSD-808, G-5).
  */
-function MoveButtons({
-  index,
-  total,
-  t,
-  onMove,
-}: {
-  index: number;
-  total: number;
-  t: Translate;
-  onMove: (to: number) => void;
-}) {
+function MoveButtons({ index, total, t, onMove }: MoveButtonsProps) {
   return (
     <>
       <IconButton
@@ -583,7 +526,7 @@ const NameCell = memoByValue(function NameCell({
   deferred,
   warnings,
   commands,
-}: FieldCellProps & { name: string; deferred: boolean; warnings: readonly ContractWarning[] }) {
+}: NameCellProps) {
   const { t } = commands;
 
   return (
@@ -602,12 +545,7 @@ const NameCell = memoByValue(function NameCell({
   );
 });
 
-const TypeCell = memoByValue(function TypeCell({
-  path,
-  at,
-  type,
-  commands,
-}: FieldCellProps & { type: string }) {
+const TypeCell = memoByValue(function TypeCell({ path, at, type, commands }: TypeCellProps) {
   return (
     <Select
       label={commands.t('field.type')}
@@ -624,7 +562,7 @@ const RequiredCell = memoByValue(function RequiredCell({
   at,
   required,
   commands,
-}: FieldCellProps & { required: boolean }) {
+}: RequiredCellProps) {
   return (
     <Switch
       size="sm"
@@ -642,7 +580,7 @@ const DescriptionCell = memoByValue(function DescriptionCell({
   description,
   deferred,
   commands,
-}: FieldCellProps & { description: string; deferred: boolean }) {
+}: DescriptionCellProps) {
   const text = useFieldText(description, deferred, (next) =>
     commands.set(cellPath(path, at, 'description'), next),
   );
@@ -666,7 +604,7 @@ const ActionsCell = memoByValue(function ActionsCell({
   index,
   total,
   commands,
-}: FieldCellProps & { name: string; index: number; total: number }) {
+}: ActionsCellProps) {
   const { t } = commands;
 
   return (
@@ -695,14 +633,7 @@ const FieldBlockView = memoByValue(function FieldBlockView({
   deferred,
   warnings,
   commands,
-}: {
-  path: ContractPath;
-  label: string;
-  fields: readonly FieldRowData[];
-  deferred: boolean;
-  warnings: readonly ContractWarning[];
-  commands: ContractEditCommandsContext;
-}) {
+}: FieldBlockViewProps) {
   const { t } = commands;
   // путь приходит новым массивом на каждую отрисовку родителя: ячейкам отдаём один и тот же, пока он тот же по значению
   const pathJson = pathKey(blockPath);
@@ -730,8 +661,8 @@ const FieldBlockView = memoByValue(function FieldBlockView({
     input.focus();
   });
   // Ячейки строки остаются теми же элементами, пока её входы те же по значению: таблица пропускает такую строку целиком.
-  const kept = useRef(new Map<string, { inputs: unknown[]; cells: DataTableRow['cells'] }>());
-  const nextKept = new Map<string, { inputs: unknown[]; cells: DataTableRow['cells'] }>();
+  const kept = useRef(new Map<string, FieldRowCache>());
+  const nextKept = new Map<string, FieldRowCache>();
   const rows: DataTableRow[] = fields.map((f, i) => {
     const nameWarnings = warningsAt(warnings, cellPath(path, f.at, 'name'));
     const inputs = [f, i, fields.length, deferred, nameWarnings, path, commands];
@@ -821,7 +752,7 @@ const FieldBlockView = memoByValue(function FieldBlockView({
 });
 
 /** Блок полей: таблица правки с подписями колонок, скрытыми у ячеек, и «Добавить поле» (ux.md §2.3, п. 4). */
-export function FieldBlock({ path, label }: { path: ContractPath; label: string }) {
+export function FieldBlock({ path, label }: Pick<FieldViewProps, 'path' | 'label'>) {
   const own = pathKey(path).slice(0, -1);
   const commands = useEditCommands();
   const view = useEditSelect((d) => ({
@@ -844,21 +775,7 @@ export function FieldBlock({ path, label }: { path: ContractPath; label: string 
 }
 
 /** Повторяемые части (ответы, ошибки, ответные сообщения): карточки с рамкой, порядок, удаление, «Добавить» (ux.md §2.3, п. 5). */
-export function PartCards({
-  path,
-  titleKey,
-  deleteKey,
-  addKey,
-  make,
-  children,
-}: {
-  path: ContractPath;
-  titleKey: string;
-  deleteKey: string;
-  addKey: string;
-  make: (existing: readonly RawRecord[]) => { id: string } & RawRecord;
-  children: (at: (key: string) => ContractPath) => ReactNode;
-}) {
+export function PartCards({ path, titleKey, deleteKey, addKey, make, children }: PartCardsProps) {
   // карточки зависят только от состава списка: набор в поле части карточки не трогает
   const cards = useEditSelect((d) => partRows(d.raw, path).map(({ at, key }) => ({ at, key })));
   const current = useEditGet();

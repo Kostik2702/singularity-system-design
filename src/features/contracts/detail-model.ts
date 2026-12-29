@@ -1,19 +1,24 @@
 import type {
   DetailItem,
-  ContractOf,
   DetailSection,
   StepCaption,
   StepCaptions,
+  AnyContractErrorEntry,
+  DetailBuilders,
+  FieldNameParts,
+  StepCaptionBuilders,
 } from '../../common/types/features/contracts/detail-model';
 import type { ContractListRow } from '../../common/types/features/contracts/rows';
 import type { Translate } from '../../common/types/features/contracts/translate';
 import type {
   Contract,
   ContractField,
-  ContractFormKey,
-  MessageDirection,
+  WsMessage,
 } from '../../common/types/model/contracts/contract';
-import type { ContractWarning } from '../../common/types/model/contracts/contract-form';
+import type {
+  ContractWarning,
+  ContractOfForm,
+} from '../../common/types/model/contracts/contract-form';
 import {
   byStatus,
   isErrorResponse,
@@ -36,12 +41,10 @@ const address = (label: string, value: string | undefined): DetailItem[] =>
   filled(value) ? [{ kind: 'text', label, text: value, mono: true, wrap: true }] : [];
 /** An error is marked by `status` in gRPC and by `code` elsewhere; the other key is not read (FR-95). */
 const codes = (
-  c: ContractOf<'grpc' | 'websocket' | 'async' | 'data' | 'generic'>,
+  c: ContractOfForm<'grpc' | 'websocket' | 'async' | 'data' | 'generic'>,
 ): DetailItem[] => {
   const key = c.form === 'grpc' ? 'status' : 'code';
-  const list:
-    readonly { id: string; code?: string; status?: string; description?: string }[] | undefined =
-    c.errors;
+  const list: readonly AnyContractErrorEntry[] | undefined = c.errors;
   const shown = (list ?? []).filter((e) => isFilledError(e, key));
 
   return shown.length > 0
@@ -61,7 +64,7 @@ const codes = (
 const section = (key: string, title: string, items: readonly DetailItem[]): DetailSection[] =>
   items.length > 0 ? [{ key, title, items }] : [];
 
-const BUILDERS: { [K in ContractFormKey]: (c: ContractOf<K>) => DetailSection[] } = {
+const BUILDERS: DetailBuilders = {
   http: (c) => {
     const responses = byStatus(c.responses ?? []).filter(isFilledResponse);
     const outcome = (r: (typeof responses)[number]): DetailItem => ({
@@ -110,11 +113,7 @@ const BUILDERS: { [K in ContractFormKey]: (c: ContractOf<K>) => DetailSection[] 
     ...section('errors', 'section.errors', codes(c)),
   ],
   websocket: (c) => {
-    const message = (
-      key: string,
-      m: { name: string; direction: MessageDirection; fields?: ContractField[]; example?: string },
-      when?: string,
-    ): DetailItem => ({
+    const message = (key: string, m: WsMessage, when?: string): DetailItem => ({
       kind: 'outcome',
       key,
       code: m.name,
@@ -181,7 +180,7 @@ const plain = (text: string): StepCaption | null => (text === '' ? null : { key:
 const NONE: StepCaptions = { request: null, forward: null, backward: null };
 
 /** Подписи под стрелками по форме: таблица, как `BUILDERS`; формы без подписей - `NONE`. */
-const CAPTIONS: { [K in ContractFormKey]: (c: ContractOf<K>) => StepCaptions } = {
+const CAPTIONS: StepCaptionBuilders = {
   http: (c) => ({ ...NONE, request: plain(namesOf(c.body)) }),
   grpc: () => NONE,
   websocket: (c) => {
@@ -218,7 +217,7 @@ export function detailSections(contract: Contract): DetailSection[] {
 }
 
 /** Вложенное имя `customer.id` / `items[].sku`: глубина и родительская часть (FR-38). */
-export function fieldName(name: string): { depth: number; parent: string; leaf: string } {
+export function fieldName(name: string): FieldNameParts {
   const at = name.lastIndexOf('.');
   const depth = name.split('.').length - 1;
 

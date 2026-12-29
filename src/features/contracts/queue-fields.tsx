@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { DraftFlushReason } from '../../common/types/features/contracts/draft-flush';
-import type { ContractPath } from '../../common/types/model/contracts/contract-path';
 import type { QueueRole } from '../../common/types/model/contracts/queue';
+import type { TextFieldProps } from '../../common/types/features/contracts/edit-fields';
 import { directionFor, queueRole } from '../../model/contracts';
 import { Button } from '../../ui/components/button';
 import { Input, isComposingKey } from '../../ui/components/input';
@@ -21,11 +21,7 @@ export function CommitField({
   path,
   label,
   mono,
-}: {
-  path: ContractPath;
-  label: string;
-  mono?: boolean;
-}) {
+}: Pick<TextFieldProps, 'path' | 'label' | 'mono'>) {
   const ctx = useEdit();
   const { t, queue } = ctx;
   const current = str(getAt(ctx.raw, path));

@@ -5,6 +5,7 @@ import type {
   ContractEditCommandsContext,
   ContractEditDataStore,
   ContractEditContext,
+  ContractEditSliceCache,
 } from '../../common/types/features/contracts/edit-context';
 import { sameValue } from './same-value';
 
@@ -68,7 +69,7 @@ export function useEditData(): ContractEditData {
  */
 export function useEditSelect<S>(select: (data: ContractEditData) => S): S {
   const store = useDataStore();
-  const last = useRef<{ data: ContractEditData; select: typeof select; value: S } | null>(null);
+  const last = useRef<ContractEditSliceCache<S> | null>(null);
   const snapshot = (): S => {
     const data = store.get();
     const prev = last.current;

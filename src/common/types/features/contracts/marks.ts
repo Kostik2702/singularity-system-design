@@ -6,3 +6,7 @@ export interface ContractMarkText {
   tone: 'faint' | 'warning';
   icon: 'incomplete' | 'warning' | null;
 }
+
+export interface MarksProps {
+  marks: readonly ContractMarkText[];
+}

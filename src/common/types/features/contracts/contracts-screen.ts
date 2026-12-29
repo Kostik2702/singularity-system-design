@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
-import type { EditorStore } from '../../editor/store';
+import type { ContractsBlock, EditorStore } from '../../editor/store';
 import type { ContractSelection } from '../../model/contracts/selection';
 import type { ProjectError } from '../../storage/project';
+import type { HistoryStepNotice } from './announcer';
+import type { Translate } from './translate';
 
 export type ContractsLevel = 'list' | 'detail';
 
@@ -13,14 +15,14 @@ export interface ContractsNav {
   editing: boolean;
 }
 
-export type ContractsScreenFullProps = ContractsScreenProps & {
+export interface ContractsScreenFullProps extends ContractsScreenProps {
   /** True while the history must not move: "Undo" of an announcement does nothing then. */
   historyHeld?(): boolean;
   /** A step of the history the reader is to hear about (FR-5); a new `id` is a new step. */
-  step?: { id: number; text: string } | null;
+  step?: HistoryStepNotice | null;
   /** "Undo" of an announcement ran a step on these edges; the answer comes back as `step`. */
   onStep?(kind: 'undo' | 'redo', edgeIds: readonly string[]): void;
-};
+}
 
 export interface ContractEditBar {
   addLabel: string;
@@ -67,11 +69,44 @@ export interface ContractsScreenProps {
    * `null` - не вышло; `copy` - путь копии файла или `null`, если копировать было нечего (CT-14).
    * `refused` получает причину отказа до `null`, кроме неудачной записи (SSD-835).
    */
-  onStartOver(refused?: (error: ProjectError) => void): Promise<{ copy: string | null } | null>;
+  onStartOver(refused?: (error: ProjectError) => void): Promise<ContractsStartOverResult | null>;
   /**
    * Имя схемы по записи проекта: им названы открытая схема и владелец файла в блокировках `foreign` и `conflict`.
    * Нет записи: у открытой берётся название из документа, у владельца показывается id.
    */
   schemaNameOf?(id: string): string | undefined;
   renderFrame(parts: ContractsFrameParts): ReactNode;
+}
+
+/** `copy` - путь копии прежнего файла контрактов; `null`, если копировать было нечего. */
+export interface ContractsStartOverResult {
+  copy: string | null;
+}
+
+/** Текст фильтра списка и выборка, под которой его набрали. */
+export interface ContractListFilter {
+  key: string;
+  text: string;
+}
+
+/** Причина блокировки, при которой нажали «Повторить». */
+export interface ContractsRetryOrigin {
+  block: ContractsBlock | null;
+}
+
+/** Место среди соседей: номер и общее число. */
+export interface ListPosition {
+  index: number;
+  total: number;
+}
+
+export interface ActionRowProps {
+  level: ContractsLevel;
+  t: Translate;
+  readOnly: boolean;
+  edit: ContractEditBar | undefined;
+  position: ListPosition | null;
+  onBack: () => void;
+  onPrev: () => void;
+  onNext: () => void;
 }

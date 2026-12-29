@@ -1,3 +1,4 @@
+import type { NewContractPart } from '../../editor/contract-commands';
 import type { EdgeEndKey } from '../../model/contracts/contract';
 import type { ContractWarning } from '../../model/contracts/contract-form';
 import type { ContractPath, ContractPartAddress } from '../../model/contracts/contract-path';
@@ -20,7 +21,7 @@ export interface QueueInfo {
 /** Команды правки одного контракта; команды уходят в стор через `run` экрана. */
 export interface ContractEditCommands {
   set(path: ContractPath, value: unknown): void;
-  addPart(path: ContractPath, part: { id: string } & RawRecord): void;
+  addPart(path: ContractPath, part: NewContractPart & RawRecord): void;
   removePart(path: ContractPath, partId: ContractPartAddress): void;
   movePart(path: ContractPath, partId: ContractPartAddress, to: number): void;
   /** Имя или канал сообщения очереди: одна команда, затем проверка совпадения (FR-71, Н-2 B). */
@@ -61,3 +62,10 @@ export interface ContractEditDataSource extends ContractEditDataStore {
 }
 
 export type ContractEditContext = ContractEditCommandsContext & ContractEditData;
+
+/** Последний взятый полем срез данных правки. */
+export interface ContractEditSliceCache<S> {
+  data: ContractEditData;
+  select: (data: ContractEditData) => S;
+  value: S;
+}

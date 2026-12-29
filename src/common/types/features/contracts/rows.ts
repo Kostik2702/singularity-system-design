@@ -1,7 +1,7 @@
 import type { ContractFlowTag } from '../../model/contracts/contract-form';
 import type { ContractRead } from '../../model/contracts/contract-read';
 import type { ContractDescription } from '../../model/contracts/description';
-import type { QueueRole } from '../../model/contracts/queue';
+import type { QueueCopy, QueueRole } from '../../model/contracts/queue';
 import type { EdgeEndInfo } from './slice';
 
 export interface ContractRowStep {
@@ -36,7 +36,7 @@ export interface ContractListRow {
   /** Для сообщения очереди: роль на этой связи. */
   role: QueueRole | null;
   /** Цепочка: копия-читатель на другой связи (переход «Открыть на связи», FR-79). `index` - только у повтора id. */
-  peer: { edgeId: string; contractId: string; index?: number } | null;
+  peer: ContractPeerCopy | null;
 }
 
 export type ContractGroupKey = 'all' | 'publishes' | 'reads' | 'other';
@@ -70,4 +70,18 @@ export interface ContractDetailModel {
   keys: readonly string[];
   /** Открытая строка; `undefined`, если её уже нет. */
   row: ContractListRow | undefined;
+}
+
+/** Копия-читатель сообщения на другой связи цепочки. */
+export type ContractPeerCopy = Pick<QueueCopy, 'edgeId' | 'contractId' | 'index'>;
+
+/** Запись контракта до разбора: id в ней может не быть или быть не строкой. */
+export interface UnreadContractRecord {
+  id?: unknown;
+}
+
+/** Метки исходов после обрезки: показанные и число скрытых. */
+export interface TrimmedTags {
+  shown: readonly ContractFlowTag[];
+  hidden: number;
 }

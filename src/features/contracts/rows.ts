@@ -5,6 +5,8 @@ import type {
   EdgeContractRecord,
   ContractListModel,
   ContractDetailModel,
+  TrimmedTags,
+  UnreadContractRecord,
 } from '../../common/types/features/contracts/rows';
 import type {
   ContractsSlice,
@@ -20,6 +22,7 @@ import type {
 import type { ContractRead } from '../../common/types/model/contracts/contract-read';
 import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
 import type { QueueRole } from '../../common/types/model/contracts/queue';
+import type { EdgeEndNames } from '../../common/types/features/contracts/contract-detail';
 import {
   chainMessages,
   duplicateMessageIds,
@@ -56,7 +59,7 @@ export function readEdge(edge: SliceEdge): readonly ContractRead[] {
 
 export function contractIdOf(read: ContractRead, index: number): string {
   const raw = read.known ? read.contract : read.raw;
-  const id = typeof raw === 'object' && raw !== null ? (raw as { id?: unknown }).id : undefined;
+  const id = typeof raw === 'object' && raw !== null ? (raw as UnreadContractRecord).id : undefined;
 
   return typeof id === 'string' && id !== '' ? id : `#${index}`;
 }
@@ -64,7 +67,7 @@ export function contractIdOf(read: ContractRead, index: number): string {
 /** У контракта есть собственный id в файле: по нему команды дублирования и удаления находят запись (SSD-649; null и не-объект - нет). */
 export function hasOwnId(read: ContractRead): boolean {
   const raw = read.known ? read.contract : read.raw;
-  const id = typeof raw === 'object' && raw !== null ? (raw as { id?: unknown }).id : undefined;
+  const id = typeof raw === 'object' && raw !== null ? (raw as UnreadContractRecord).id : undefined;
 
   return typeof id === 'string' && id !== '';
 }
@@ -139,7 +142,7 @@ export function flowSteps(flow: ContractFlow | null): ContractRowStep[] {
 const SIDES_FORMS: ReadonlySet<ContractFormKey> = new Set(['async', 'websocket']);
 
 /** Стороны запроса по направлению стрелки: «Orders → Payments»; `null` - у формы сторон нет, строка цепочки или имя узла пусто. */
-export function rowSides(row: ContractListRow): { from: string; to: string } | null {
+export function rowSides(row: ContractListRow): EdgeEndNames | null {
   const step = row.steps[0];
 
   if (!row.read.known || !SIDES_FORMS.has(row.read.contract.form) || step?.key !== 'request') {
@@ -152,10 +155,7 @@ export function rowSides(row: ContractListRow): { from: string; to: string } | n
   return from === '' || to === '' ? null : { from, to };
 }
 
-export function trimTags(tags: readonly ContractFlowTag[]): {
-  shown: readonly ContractFlowTag[];
-  hidden: number;
-} {
+export function trimTags(tags: readonly ContractFlowTag[]): TrimmedTags {
   return tags.length > MAX_TAGS
     ? { shown: tags.slice(0, MAX_TAGS), hidden: tags.length - MAX_TAGS }
     : { shown: tags, hidden: 0 };

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   Announcement,
   AnnouncementAction,
+  Announcer,
 } from '../../common/types/features/contracts/announcer';
 import { useTranslation } from '../../i18n';
 
@@ -12,14 +13,7 @@ export const ANNOUNCE_ACTION_MS = 6000;
  * Объявления диктору (FR-122): одно текущее сообщение; каждое событие заменяет предыдущее. Объявление с действием гаснет
  * через 6 с, любое - при смене языка: оно запомнено готовой строкой прежнего языка (SSD-900).
  */
-export function useAnnouncer(): {
-  announcement: Announcement | null;
-  announce: (text: string, action?: AnnouncementAction, quiet?: boolean) => void;
-  dismiss: () => void;
-  /** Номер последнего объявления: в отрисовке (`last`) и на момент вызова (`spoken`). */
-  last: number;
-  spoken: () => number;
-} {
+export function useAnnouncer(): Announcer {
   const [announcement, setAnnouncement] = useState<Announcement | null>(null);
   const [last, setLast] = useState(0);
   const { language } = useTranslation().i18n;

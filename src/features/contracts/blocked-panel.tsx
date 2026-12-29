@@ -1,18 +1,19 @@
 import { useState, type ReactNode } from 'react';
 import type { TFunction } from 'i18next';
-import type { ContractsBlock, ContractsCorruptReason } from '../../common/types/editor/store';
-import type { BlockCode } from '../../common/types/features/contracts/blocked-panel';
+import type { ContractsCorruptReason } from '../../common/types/editor/store';
+import type {
+  BlockCode,
+  BlockedPanelActions,
+  BlockedPanelProps,
+} from '../../common/types/features/contracts/blocked-panel';
 import type { Translate } from '../../common/types/features/contracts/translate';
-import type { ProjectError } from '../../common/types/storage/project';
 import { projectErrorText } from '../app-context';
 import { Button } from '../../ui/components/button';
 import { Dialog, DialogClose } from '../../ui/components/dialog';
 import { Notice } from '../../ui/components/notice';
 
 /** Кнопки панели по причине (ux.md §2.5): у `conflict` и `newer_version` нет «Начать заново». */
-export const BLOCK_ACTIONS: Readonly<
-  Record<BlockCode, { retry: boolean; startOver: 'copy' | 'plain' | null }>
-> = {
+export const BLOCK_ACTIONS: Readonly<Record<BlockCode, BlockedPanelActions>> = {
   missing: { retry: true, startOver: 'plain' },
   corrupt: { retry: true, startOver: 'copy' },
   foreign: { retry: false, startOver: 'copy' },
@@ -71,20 +72,7 @@ export function BlockedPanel({
   onRetry,
   onStartOver,
   onExit,
-}: {
-  block: ContractsBlock;
-  schemaName: string;
-  /** Имя схемы-владельца для `foreign` и `conflict`; без имени у `foreign` свой текст, у `conflict` - id. */
-  ownerName: string | undefined;
-  retrying: boolean;
-  startFailed: boolean;
-  /** Отказ «Начать заново» с причиной (не сбой записи): она вместо общей фразы о папке (SSD-715, SSD-835). */
-  startRefusal?: ProjectError | null;
-  t: Translate;
-  onRetry: () => void;
-  onStartOver: () => Promise<void>;
-  onExit: () => void;
-}) {
+}: BlockedPanelProps) {
   const [confirm, setConfirm] = useState(false);
   const actions = BLOCK_ACTIONS[block.code];
   const params: Record<string, unknown> = { path: SENTINEL };

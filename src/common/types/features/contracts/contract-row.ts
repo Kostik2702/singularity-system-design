@@ -1,3 +1,7 @@
+import type { ContractListRow, ContractRowStep } from './rows';
+import type { SliceEdge } from './slice';
+import type { Translate } from './translate';
+
 /** Действия строки списка в режиме правки: видны при наведении и фокусе внутри строки (ux.md §2.1). */
 export interface ContractRowActions {
   /** `undefined` - у строки нет id в файле (null, не-объект), команда ничего бы не нашла: кнопок нет (SSD-649). */
@@ -6,4 +10,18 @@ export interface ContractRowActions {
   /** `undefined` - двигать некуда. */
   onUp?: () => void;
   onDown?: () => void;
+}
+
+export interface OutcomeTagsProps {
+  step: ContractRowStep;
+  all?: boolean;
+  t: Translate;
+}
+
+export interface ContractRowProps {
+  row: ContractListRow;
+  edge: SliceEdge;
+  t: Translate;
+  onOpen: () => void;
+  actions?: ContractRowActions;
 }

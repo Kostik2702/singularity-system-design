@@ -2,26 +2,55 @@ import type {
   ContractField,
   MessageDirection,
   ContractFormKey,
-  Contract,
+  ContractErrorEntry,
 } from '../../model/contracts/contract';
-import type { ContractFlowTone } from '../../model/contracts/contract-form';
+import type { ContractFlowTone, ContractOfForm } from '../../model/contracts/contract-form';
 
 /** Часть детали как данные: порядок и состав разделов формы; без `switch` по форме - таблица `BUILDERS`. */
 export type DetailItem =
-  | { kind: 'fields'; label: string; fields: readonly ContractField[] }
-  | { kind: 'example'; caption: string; text: string }
-  | { kind: 'text'; label: string; text: string; mono?: boolean; wrap?: boolean }
-  | { kind: 'codes'; rows: readonly { key: string; code: string; description: string }[] }
-  | {
-      kind: 'outcome';
-      key: string;
-      code: string;
-      tone: ContractFlowTone;
-      /** A WebSocket message: which side of the edge sends it. */
-      direction?: MessageDirection;
-      description: string;
-      items: readonly DetailItem[];
-    };
+  DetailFieldsItem | DetailExampleItem | DetailTextItem | DetailCodesItem | DetailOutcomeItem;
+
+export interface DetailFieldsItem {
+  kind: 'fields';
+  label: string;
+  fields: readonly ContractField[];
+}
+
+export interface DetailExampleItem {
+  kind: 'example';
+  caption: string;
+  text: string;
+}
+
+export interface DetailTextItem {
+  kind: 'text';
+  label: string;
+  text: string;
+  mono?: boolean;
+  wrap?: boolean;
+}
+
+export interface DetailCodesItem {
+  kind: 'codes';
+  rows: readonly DetailCodeRow[];
+}
+
+export interface DetailOutcomeItem {
+  kind: 'outcome';
+  key: string;
+  code: string;
+  tone: ContractFlowTone;
+  /** A WebSocket message: which side of the edge sends it. */
+  direction?: MessageDirection;
+  description: string;
+  items: readonly DetailItem[];
+}
+
+export interface DetailCodeRow {
+  key: string;
+  code: string;
+  description: string;
+}
 
 export interface DetailSection {
   key: string;
@@ -29,8 +58,6 @@ export interface DetailSection {
   title: string;
   items: readonly DetailItem[];
 }
-
-export type ContractOf<K extends ContractFormKey> = Extract<Contract, { form: K }>;
 
 /** Подпись под стрелкой схемы (ux.md §2.2): `key` - обёртка текста в переводе, `null` - текст как есть. */
 export interface StepCaption {
@@ -43,4 +70,23 @@ export interface StepCaptions {
   /** Подписи стрелок исходов по направлению относительно стрелки связи. */
   forward: StepCaption | null;
   backward: StepCaption | null;
+}
+
+/** Ошибка любой формы: у gRPC вместо `code` стоит `status`. */
+export interface AnyContractErrorEntry extends ContractErrorEntry {
+  status?: string;
+}
+
+/** Разделы детали по форме контракта. */
+export type DetailBuilders = { [K in ContractFormKey]: (c: ContractOfForm<K>) => DetailSection[] };
+
+/** Подписи под стрелками по форме контракта. */
+export type StepCaptionBuilders = {
+  [K in ContractFormKey]: (c: ContractOfForm<K>) => StepCaptions;
+};
+
+export interface FieldNameParts {
+  depth: number;
+  parent: string;
+  leaf: string;
 }

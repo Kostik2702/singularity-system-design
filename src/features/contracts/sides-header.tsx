@@ -1,10 +1,14 @@
 import type { EdgeEndInfo, SliceEdge } from '../../common/types/features/contracts/slice';
-import type { Translate } from '../../common/types/features/contracts/translate';
+import type {
+  NodeCardProps,
+  SidesHeaderProps,
+  SidesLinkProps,
+} from '../../common/types/features/contracts/sides-header';
 import { getEdgeType, getNodeType } from '../../model/registry';
 import { TypeTile } from '../../ui/components/type-tile';
 import { rolesOf } from './roles';
 
-function NodeCard({ end, role, t }: { end: EdgeEndInfo; role: string; t: Translate }) {
+function NodeCard({ end, role, t }: NodeCardProps) {
   const def = getNodeType(end.type);
 
   return (
@@ -29,7 +33,7 @@ function NodeCard({ end, role, t }: { end: EdgeEndInfo; role: string; t: Transla
 const lineClass = (dashed: boolean, both: boolean) =>
   `relative h-0 w-full border-t-[1.5px] border-edge ${dashed ? 'border-dashed' : ''} after:absolute after:top-[-6px] after:right-[-1px] after:border-y-[5px] after:border-y-transparent after:border-l-[8px] after:border-l-edge forced-colors:after:[clip-path:polygon(0_0,100%_50%,0_100%)] after:content-[''] ${both ? "before:absolute before:top-[-6px] before:left-[-1px] before:border-y-[5px] before:border-y-transparent before:border-r-[8px] before:border-r-edge forced-colors:before:[clip-path:polygon(100%_0,0_50%,100%_100%)] before:content-['']" : ''}`;
 
-function Link({ edge, label }: { edge: SliceEdge; label: string }) {
+function Link({ edge, label }: SidesLinkProps) {
   const def = getEdgeType(edge.type);
 
   return (
@@ -41,15 +45,7 @@ function Link({ edge, label }: { edge: SliceEdge; label: string }) {
 }
 
 /** Шапка сторон (ux.md §1.1 п. 3): строится из схемы, без файла контрактов (К-10); цепочка - три карточки. */
-export function SidesHeader({
-  edges,
-  queue,
-  t,
-}: {
-  edges: readonly SliceEdge[];
-  queue: { id: string; name: string } | null;
-  t: Translate;
-}) {
+export function SidesHeader({ edges, queue, t }: SidesHeaderProps) {
   const first = edges[0];
 
   if (first === undefined) {

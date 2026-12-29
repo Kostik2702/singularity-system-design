@@ -1,14 +1,18 @@
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react';
 import type { EditorStore } from '../../common/types/editor/store';
 import type {
-  Announcement,
   AnnouncementAction,
+  HistoryStepNotice,
 } from '../../common/types/features/contracts/announcer';
+import type {
+  ActionButtonProps,
+  StatusLineProps,
+} from '../../common/types/features/contracts/status-line';
 import { Button } from '../../ui/components/button';
 
 /** FR-5: отмена и повтор вида контрактов - только диктору; новый `id` - новый шаг. */
 export function useStepsHeard(
-  said: { id: number; text: string } | null | undefined,
+  said: HistoryStepNotice | null | undefined,
   announce: (text: string, action?: AnnouncementAction, quiet?: boolean) => void,
 ): void {
   const heard = useRef(said?.id);
@@ -77,15 +81,7 @@ export function useLostFocus(
   }, []);
 }
 
-function ActionButton({
-  action,
-  onRun,
-  onFocusLost,
-}: {
-  action: AnnouncementAction;
-  onRun: (action: AnnouncementAction) => void;
-  onFocusLost: (action: AnnouncementAction) => void;
-}) {
+function ActionButton({ action, onRun, onFocusLost }: ActionButtonProps) {
   const ref = useRef<HTMLButtonElement>(null);
   const lost = useEffectEvent(() => onFocusLost(action));
 
@@ -108,15 +104,7 @@ function ActionButton({
 }
 
 /** Объявление в строке состояния; `quiet` - только диктору (SSD-808, G-6). */
-export function StatusLine({
-  announcement,
-  onRun,
-  onFocusLost,
-}: {
-  announcement: Announcement;
-  onRun: (action: AnnouncementAction) => void;
-  onFocusLost: (action: AnnouncementAction) => void;
-}) {
+export function StatusLine({ announcement, onRun, onFocusLost }: StatusLineProps) {
   return (
     <span
       data-testid="contracts-announcement"

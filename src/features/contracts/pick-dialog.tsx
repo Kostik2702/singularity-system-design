@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import type { Translate } from '../../common/types/features/contracts/translate';
-import type { QueueMessageGroup } from '../../common/types/model/contracts/queue';
+import type { PickDialogProps } from '../../common/types/features/contracts/pick-dialog';
 import { Button } from '../../ui/components/button';
 import { Dialog, DialogClose } from '../../ui/components/dialog';
 import { RadioCard } from '../../ui/components/radio-card';
@@ -11,20 +10,7 @@ const NEW = 'new';
  * «Добавить сообщение» на связи очереди (FR-72): новое или одно из сообщений очереди, описанных на других её связях.
  * Показываются имя и канал; участников и связей нет (S-12.9).
  */
-export function PickDialog({
-  groups,
-  queueName,
-  t,
-  onConfirm,
-  onClose,
-}: {
-  groups: readonly QueueMessageGroup[];
-  queueName: string;
-  t: Translate;
-  /** `null` - новое сообщение; иначе источник общего содержимого. */
-  onConfirm: (source: { edgeId: string; contractId: string } | null) => void;
-  onClose: () => void;
-}) {
+export function PickDialog({ groups, queueName, t, onConfirm, onClose }: PickDialogProps) {
   const [choice, setChoice] = useState<string>(NEW);
   const confirm = () => {
     const group = groups.find((_, i) => String(i) === choice);
