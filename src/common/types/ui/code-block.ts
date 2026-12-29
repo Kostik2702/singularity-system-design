@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import type { ValueOf } from '../shared/value-of';
+import type { COPY_FEEDBACK } from '../../constants/ui/copy-feedback';
 
 export interface CodeBlockProps {
   /** Текст примера; показывается как есть, без подсветки. */
@@ -22,4 +24,4 @@ export interface CodeBlockProps {
   className?: string;
 }
 
-export type CopyFeedback = 'copied' | 'failed' | null;
+export type CopyFeedback = ValueOf<typeof COPY_FEEDBACK> | null;

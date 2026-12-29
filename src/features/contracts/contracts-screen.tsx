@@ -31,6 +31,17 @@ import type { ContractsPhaseKind, SliceEdge } from '../../common/types/features/
 import type { Translate } from '../../common/types/features/contracts/translate';
 import type { ContractFormKey, EdgeContractRef } from '../../common/types/model/contracts/contract';
 import type { ProjectError } from '../../common/types/storage/project';
+import { CONTRACTS_PHASE } from '../../common/constants/editor/contracts-phase';
+import { FOCUS_TARGET } from '../../common/constants/features/focus-target';
+import { LANGUAGE } from '../../common/constants/shared/language';
+import { CONTRACTS_LEVEL } from '../../common/constants/features/contracts-level';
+import { KEYBOARD_KEY } from '../../common/constants/shared/keyboard-key';
+import { DOM_EVENT } from '../../common/constants/shared/dom-event';
+import { CONTRACT_LIST_KIND } from '../../common/constants/features/contract-list-kind';
+import { PROJECT_ERROR } from '../../common/constants/storage/project-error';
+import { CONTRACTS_READ_FAILURE } from '../../common/constants/editor/contracts-read-failure';
+import { CONTRACT_ROLE } from '../../common/constants/features/contract-role';
+import { HISTORY_STEP } from '../../common/constants/editor/history-step';
 import { ProjectOpError } from '../app-context';
 import { CONTRACTS_NS, ensureContractsNamespace, i18n } from '../../i18n';
 import { edgeArrow, getEdgeType } from '../../model/registry';
@@ -74,15 +85,15 @@ const filtered = (
 
 /** Куда встаёт фокус, когда вид открылся. */
 function initialFocus(phase: ContractsPhaseKind): FocusTarget {
-  if (phase === 'ready') {
-    return { k: 'first' };
+  if (phase === CONTRACTS_PHASE.ready) {
+    return { k: FOCUS_TARGET.first };
   }
 
-  if (phase === 'blocked') {
-    return { k: 'panel' };
+  if (phase === CONTRACTS_PHASE.blocked) {
+    return { k: FOCUS_TARGET.panel };
   }
 
-  return { k: 'back' };
+  return { k: FOCUS_TARGET.back };
 }
 
 /** Ключ строки на той связи, как у `rowKeyOf`: повтор id различается местом. */
@@ -115,7 +126,7 @@ function useNamespace(): boolean {
       console.error(`Contracts translation "${i18n.language}" is not loaded`, reason);
 
       // the English strings stand in for the file that did not come (SSD-900); without them the view stays empty
-      if (i18n.hasResourceBundle('en', CONTRACTS_NS)) {
+      if (i18n.hasResourceBundle(LANGUAGE.en, CONTRACTS_NS)) {
         show();
       }
     });
@@ -140,7 +151,7 @@ export function ContractsScreen(props: ContractsScreenFullProps): ReactElement {
       <>
         {props.renderFrame({
           trail: [],
-          level: 'list',
+          level: CONTRACTS_LEVEL.list,
           content: (
             <div
               data-testid="contracts-pending"
@@ -194,15 +205,17 @@ function LoadedScreen({
   const typed = filterState.key === selKey ? filterState.text : '';
   const [nav, setNav] = useState<ContractsNav>({
     key: selKey,
-    level: 'list',
+    level: CONTRACTS_LEVEL.list,
     rowKey: null,
     editing: false,
   });
   const current: ContractsNav =
-    nav.key === selKey ? nav : { key: selKey, level: 'list', rowKey: null, editing: false };
+    nav.key === selKey
+      ? nav
+      : { key: selKey, level: CONTRACTS_LEVEL.list, rowKey: null, editing: false };
   // Список строится на уровне списка, на детали - только открытая строка и порядок ключей: набор в поле большого
   // контракта не описывает заново сотни соседей (NFR-06).
-  const atList = current.level === 'list';
+  const atList = current.level === CONTRACTS_LEVEL.list;
   const listing = useMemo(() => (atList ? buildListModel(slice) : null), [slice, atList]);
   const detail = useMemo(
     () => (atList ? null : buildDetailModel(slice, current.rowKey ?? '')),
@@ -212,14 +225,17 @@ function LoadedScreen({
   const kind = listing?.kind ?? detail?.kind;
   const total = listing?.rows.length ?? detail?.keys.length ?? 0;
   const row = detail?.row;
-  const level: ContractsLevel = row === undefined ? 'list' : 'detail';
+  const level: ContractsLevel = row === undefined ? CONTRACTS_LEVEL.list : CONTRACTS_LEVEL.detail;
   const vanished =
-    current.level === 'detail' && phase === 'ready' && detail !== null && row === undefined;
+    current.level === CONTRACTS_LEVEL.detail &&
+    phase === CONTRACTS_PHASE.ready &&
+    detail !== null &&
+    row === undefined;
   const [deletedCount, setDeletedCount] = useState(0);
 
   if (vanished) {
     // FR-27: открытый контракт исчез; сброс уровня и сигнал объявлению - в самой отрисовке, до фиксации.
-    setNav({ key: selKey, level: 'list', rowKey: null, editing: false });
+    setNav({ key: selKey, level: CONTRACTS_LEVEL.list, rowKey: null, editing: false });
     setDeletedCount((n) => n + 1);
   }
 
@@ -233,7 +249,9 @@ function LoadedScreen({
   }
 
   const retrying =
-    retryFrom !== null && phase !== 'ready' && !(phase === 'blocked' && block !== retryFrom.block);
+    retryFrom !== null &&
+    phase !== CONTRACTS_PHASE.ready &&
+    !(phase === CONTRACTS_PHASE.blocked && block !== retryFrom.block);
 
   const rootRef = useRef<HTMLDivElement>(null);
   const [focusReq, requestFocus] = useState<FocusTarget>(initialFocus(phase));
@@ -254,29 +272,30 @@ function LoadedScreen({
   // FR-3: любой вход в правку просит первое обязательное поле, чтение - заголовок
   const open = (next: ContractsNav, from?: string) => {
     // переходы внутри детали место списка не меняют
-    if (level === 'list' && rootRef.current !== null) {
+    if (level === CONTRACTS_LEVEL.list && rootRef.current !== null) {
       placesRef.current = { key: selKey, ...listPlaces(rootRef.current, from) };
     }
 
     edit.clearJoined();
     setNav(next);
-    requestFocus({ k: next.editing ? 'field' : 'detail' });
+    requestFocus({ k: next.editing ? FOCUS_TARGET.field : FOCUS_TARGET.detail });
   };
 
   const toList = () => {
     edit.clearJoined();
-    const target: FocusTarget = row === undefined ? { k: 'first' } : { k: 'row', key: row.key };
+    const target: FocusTarget =
+      row === undefined ? { k: FOCUS_TARGET.first } : { k: FOCUS_TARGET.row, key: row.key };
 
     requestFocus({ ...target, returns: true });
-    setNav({ key: selKey, level: 'list', rowKey: null, editing: false });
+    setNav({ key: selKey, level: CONTRACTS_LEVEL.list, rowKey: null, editing: false });
   };
 
-  const back = () => (level === 'detail' ? toList() : onExit());
+  const back = () => (level === CONTRACTS_LEVEL.detail ? toList() : onExit());
   const backEvent = useEffectEvent(back);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || escapeBelongsElsewhere(event)) {
+      if (event.key !== KEYBOARD_KEY.escape || escapeBelongsElsewhere(event)) {
         return;
       }
 
@@ -284,9 +303,9 @@ function LoadedScreen({
       backEvent();
     };
 
-    document.addEventListener('keydown', onKey);
+    document.addEventListener(DOM_EVENT.keydown, onKey);
 
-    return () => document.removeEventListener('keydown', onKey);
+    return () => document.removeEventListener(DOM_EVENT.keydown, onKey);
   }, []);
 
   // раньше следующего эффекта: «Контракт удалён» заменяет «Отменено» того же шага (SSD-808, G-13)
@@ -302,7 +321,7 @@ function LoadedScreen({
       rootRef.current.scrollTop = 0;
     }
 
-    focusNow({ k: 'first' });
+    focusNow({ k: FOCUS_TARGET.first });
   });
 
   useEffect(() => {
@@ -320,7 +339,7 @@ function LoadedScreen({
   }
 
   const entered = useEffectEvent(() => {
-    if (phase !== 'ready' || !loaded) {
+    if (phase !== CONTRACTS_PHASE.ready || !loaded) {
       return;
     }
 
@@ -337,7 +356,11 @@ function LoadedScreen({
     if (row !== undefined) {
       announce(t('announce.detail', { title: rowTitle(row, t) }));
     } else {
-      announce(t(kind === 'edge' ? 'announce.list' : 'announce.listMessages', { count: total }));
+      announce(
+        t(kind === CONTRACT_LIST_KIND.edge ? 'announce.list' : 'announce.listMessages', {
+          count: total,
+        }),
+      );
     }
   });
 
@@ -359,23 +382,23 @@ function LoadedScreen({
     const untouched =
       active === null ||
       active === document.body ||
-      (active instanceof HTMLElement && active.dataset['focus'] === 'back') ||
+      (active instanceof HTMLElement && active.dataset['focus'] === FOCUS_TARGET.back) ||
       retryFrom !== null;
 
     if (!untouched) {
       return;
     }
 
-    if (phase === 'ready') {
-      focusNow({ k: 'first' });
-    } else if (phase === 'blocked') {
-      focusNow({ k: retryFrom !== null ? 'retry' : 'panel' });
+    if (phase === CONTRACTS_PHASE.ready) {
+      focusNow({ k: FOCUS_TARGET.first });
+    } else if (phase === CONTRACTS_PHASE.blocked) {
+      focusNow({ k: retryFrom !== null ? FOCUS_TARGET.retry : FOCUS_TARGET.panel });
     }
   }, [phase, retryFrom]);
 
   // «Повторить» кончилось той же или другой причиной (ux.md §2.5).
   useEffect(() => {
-    if (retryFrom === null || phase !== 'blocked' || block === retryFrom.block) {
+    if (retryFrom === null || phase !== CONTRACTS_PHASE.blocked || block === retryFrom.block) {
       return;
     }
 
@@ -385,7 +408,7 @@ function LoadedScreen({
 
     handledBlock.current = block;
     announce(t('announce.stillBlocked'));
-    focusNow({ k: 'retry' });
+    focusNow({ k: FOCUS_TARGET.retry });
   }, [phase, block, retryFrom, announce, t]);
 
   useStandingAction(store, announcement?.action, dismiss);
@@ -410,13 +433,19 @@ function LoadedScreen({
   const rowEdge = (r: ContractListRow) => slice.edges.find((e) => e.id === r.edgeId) ?? first;
 
   const openRow = (r: ContractListRow) =>
-    open({ key: selKey, level: 'detail', rowKey: r.key, editing: false }, r.key);
-  const openEdge = (edgeId: string) => onSelectionChange({ kind: 'edge', edgeId });
+    open({ key: selKey, level: CONTRACTS_LEVEL.detail, rowKey: r.key, editing: false }, r.key);
+  const openEdge = (edgeId: string) => onSelectionChange({ kind: CONTRACT_LIST_KIND.edge, edgeId });
 
-  const canEdit = phase === 'ready' && loaded && slice.selection.kind === 'edge';
+  const canEdit =
+    phase === CONTRACTS_PHASE.ready && loaded && slice.selection.kind === CONTRACT_LIST_KIND.edge;
   const addLabel = t(first?.queueEnd == null ? 'add' : 'addMessage');
   const openNew = (edgeId: string, contractId: string) => {
-    open({ key: selKey, level: 'detail', rowKey: `${edgeId}/${contractId}`, editing: true });
+    open({
+      key: selKey,
+      level: CONTRACTS_LEVEL.detail,
+      rowKey: `${edgeId}/${contractId}`,
+      editing: true,
+    });
   };
 
   const addNew = () => {
@@ -475,7 +504,7 @@ function LoadedScreen({
     // В список сразу, а не по исчезновению строки: при повторе id её ключ переходит ко второй записи (FR-2).
     skipList.current = true; // вход в список не затирает «Контракт удалён»
     requestFocus((target) => ({ ...target, returns: true })); // цель поставил `removeAt`
-    setNav({ key: selKey, level: 'list', rowKey: null, editing: false });
+    setNav({ key: selKey, level: CONTRACTS_LEVEL.list, rowKey: null, editing: false });
   };
 
   // Одно правило для списка и детали (SSD-800, SSD-808): место, а не ключ соседа, - у повтора id ключ меняется.
@@ -485,7 +514,7 @@ function LoadedScreen({
     const removed = edit.remove(rowEdge(r)!, r.contractId);
 
     if (removed) {
-      requestFocus({ k: 'rowAt', at, key: r.key });
+      requestFocus({ k: FOCUS_TARGET.rowAt, at, key: r.key });
     }
 
     return removed;
@@ -502,7 +531,12 @@ function LoadedScreen({
     // FR-126: деталь копии открывается в режиме правки и из строки списка, и из детали (в том числе из чтения);
     // копия контракта незнакомой формы правки не имеет.
     open(
-      { key: selKey, level: 'detail', rowKey: `${edge.id}/${id}`, editing: r.read.known },
+      {
+        key: selKey,
+        level: CONTRACTS_LEVEL.detail,
+        rowKey: `${edge.id}/${id}`,
+        editing: r.read.known,
+      },
       r.key,
     );
   };
@@ -551,8 +585,8 @@ function LoadedScreen({
   const visible = listing === null ? null : filtered(listing, filter, t('untitled'));
   // FR-6: объявление исчезло вместе с кнопкой, на которой стоял фокус (SSD-808, G-12)
   const onFocusLost = useLostFocus((lost) => {
-    if (level === 'detail') {
-      return focusNow({ k: 'detail' });
+    if (level === CONTRACTS_LEVEL.detail) {
+      return focusNow({ k: FOCUS_TARGET.detail });
     }
 
     focusNow(backTarget(visible?.rows ?? [], lost.restores));
@@ -574,7 +608,7 @@ function LoadedScreen({
     } catch (error) {
       // project.json is unreadable or of another project: the refusal's own text instead of "check the folder"
       // (SSD-715, SSD-799)
-      const told = ['manifest_unreadable', 'project_mismatch'];
+      const told: string[] = [PROJECT_ERROR.manifestUnreadable, PROJECT_ERROR.projectMismatch];
 
       if (!(error instanceof ProjectOpError) || !told.includes(error.projectError.code)) {
         throw error;
@@ -586,10 +620,10 @@ function LoadedScreen({
 
     if (done !== null) {
       announce(t('announce.startedOver'));
-      requestFocus({ k: 'first' });
+      requestFocus({ k: FOCUS_TARGET.first });
     } else {
       setStartFailed(true);
-      requestFocus({ k: 'startOver' });
+      requestFocus({ k: FOCUS_TARGET.startOver });
     }
   };
 
@@ -597,7 +631,9 @@ function LoadedScreen({
 
   if (first !== undefined) {
     const label =
-      slice.selection.kind === 'chain' && slice.edges[1] !== undefined && slice.queue !== null
+      slice.selection.kind === CONTRACT_LIST_KIND.chain &&
+      slice.edges[1] !== undefined &&
+      slice.queue !== null
         ? t('trail.chain', {
             a: (first.from.id === slice.queue.id ? first.to : first.from).name,
             b: (slice.edges[1].from.id === slice.queue.id ? slice.edges[1].to : slice.edges[1].from)
@@ -606,7 +642,7 @@ function LoadedScreen({
           })
         : edgeLabel(first);
 
-    trail.push(level === 'detail' ? { label, onActivate: toList } : { label });
+    trail.push(level === CONTRACTS_LEVEL.detail ? { label, onActivate: toList } : { label });
 
     if (row !== undefined) {
       trail.push({ label: rowTitle(row, t) });
@@ -618,7 +654,12 @@ function LoadedScreen({
     const nextKey = detail?.keys[index + delta];
 
     if (nextKey !== undefined) {
-      open({ key: selKey, level: 'detail', rowKey: nextKey, editing: current.editing });
+      open({
+        key: selKey,
+        level: CONTRACTS_LEVEL.detail,
+        rowKey: nextKey,
+        editing: current.editing,
+      });
     }
   };
 
@@ -627,13 +668,14 @@ function LoadedScreen({
   function bodyOf(): ReactNode {
     const shown = block ?? lastBlock;
 
-    if (phase === 'blocked' || (retrying && shown !== null)) {
+    if (phase === CONTRACTS_PHASE.blocked || (retrying && shown !== null)) {
       return shown === null ? null : (
         <BlockedPanel
           block={shown}
           schemaName={schemaName}
           ownerName={
-            shown.code === 'foreign' || shown.code === 'conflict'
+            shown.code === CONTRACTS_READ_FAILURE.foreign ||
+            shown.code === CONTRACTS_READ_FAILURE.conflict
               ? schemaNameOf?.(shown.ownerId)
               : undefined
           }
@@ -648,7 +690,7 @@ function LoadedScreen({
       );
     }
 
-    if (phase !== 'ready') {
+    if (phase !== CONTRACTS_PHASE.ready) {
       return <LoadingPlaceholder t={t} />;
     }
 
@@ -658,11 +700,14 @@ function LoadedScreen({
 
     if (row !== undefined) {
       const edge = rowEdge(row)!;
-      const roles = kind === 'chain' ? ['participant', 'queue', 'participant'] : [...rolesOf(edge)];
+      const roles =
+        kind === CONTRACT_LIST_KIND.chain
+          ? [CONTRACT_ROLE.participant, CONTRACT_ROLE.queue, CONTRACT_ROLE.participant]
+          : [...rolesOf(edge)];
       const peerEdge =
         row.peer === null ? null : slice.edges.find((e) => e.id === row.peer!.edgeId);
       const openOnEdge =
-        kind === 'chain' && slice.queue !== null
+        kind === CONTRACT_LIST_KIND.chain && slice.queue !== null
           ? slice.edges.map((e) => {
               const other = e.from.id === slice.queue!.id ? e.to : e.from;
               const target = rowKeyOnEdge(row, e.id);
@@ -675,12 +720,12 @@ function LoadedScreen({
                 }),
                 open: () => {
                   open({
-                    key: selectionKey({ kind: 'edge', edgeId: e.id }),
-                    level: 'detail',
+                    key: selectionKey({ kind: CONTRACT_LIST_KIND.edge, edgeId: e.id }),
+                    level: CONTRACTS_LEVEL.detail,
                     rowKey: target,
                     editing: false,
                   });
-                  onSelectionChange({ kind: 'edge', edgeId: e.id });
+                  onSelectionChange({ kind: CONTRACT_LIST_KIND.edge, edgeId: e.id });
                 },
               };
             })
@@ -693,7 +738,7 @@ function LoadedScreen({
         <ContractDetail
           row={row}
           edge={edge}
-          lanes={row.lanes.map((end, i) => ({ end, role: roles[i] ?? 'participant' }))}
+          lanes={row.lanes.map((end, i) => ({ end, role: roles[i] ?? CONTRACT_ROLE.participant }))}
           onOpenOnEdge={openOnEdge}
           {...(data === null
             ? {}
@@ -754,7 +799,7 @@ function LoadedScreen({
         <ActionRow
           level={level}
           t={t}
-          readOnly={slice.selection.kind === 'chain'}
+          readOnly={slice.selection.kind === CONTRACT_LIST_KIND.chain}
           edit={
             canEdit
               ? {
@@ -767,7 +812,7 @@ function LoadedScreen({
                   editing: current.editing,
                   onToggle: () => {
                     setNav({ ...current, editing: !current.editing });
-                    requestFocus({ k: current.editing ? 'detail' : 'field' });
+                    requestFocus({ k: current.editing ? FOCUS_TARGET.detail : FOCUS_TARGET.field });
                   },
                   onDuplicate: () => (row === undefined ? undefined : duplicateRow(row)),
                   onDelete: removeOpen,
@@ -779,9 +824,15 @@ function LoadedScreen({
           onPrev={() => step(-1)}
           onNext={() => step(1)}
         />
-        {level === 'list' ? <SidesHeader edges={slice.edges} queue={slice.queue} t={t} /> : null}
+        {level === CONTRACTS_LEVEL.list ? (
+          <SidesHeader edges={slice.edges} queue={slice.queue} t={t} />
+        ) : null}
         <div
-          aria-busy={phase === 'loading' || phase === 'unloaded' ? true : undefined}
+          aria-busy={
+            phase === CONTRACTS_PHASE.loading || phase === CONTRACTS_PHASE.unloaded
+              ? true
+              : undefined
+          }
           className="flex flex-col gap-3"
         >
           {body}
@@ -812,7 +863,7 @@ function LoadedScreen({
 
             // кнопка в объявлении объявляет отмену так же, как верхняя панель, и один раз (G-15)
             if (act.run() && undoScope !== null && 'edges' in undoScope) {
-              onStep?.('undo', undoScope.edges);
+              onStep?.(HISTORY_STEP.undo, undoScope.edges);
             }
 
             dismiss();
@@ -835,7 +886,7 @@ function editActions(
     return null;
   }
 
-  if (level === 'list') {
+  if (level === CONTRACTS_LEVEL.list) {
     if (!edit.showAdd) {
       return null;
     }
@@ -881,7 +932,7 @@ function ActionRow({ level, t, readOnly, edit, position, onBack, onPrev, onNext 
     >
       <Button variant="quiet" data-focus="back" onClick={onBack}>
         <Icon name="arrow-left" size="sm" />
-        {t(level === 'detail' ? 'backToList' : 'backToSchema')}
+        {t(level === CONTRACTS_LEVEL.detail ? 'backToList' : 'backToSchema')}
       </Button>
       {position === null ? null : (
         <div className="flex items-center gap-1">

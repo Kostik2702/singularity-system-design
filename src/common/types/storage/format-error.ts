@@ -1,6 +1,11 @@
 import type { ModelErrorCode, ModelIssue } from '../model/schema/parse-result';
+import type { FORMAT_ERROR } from '../../constants/storage/format-error';
 
-export type FormatErrorCode = ModelErrorCode | 'invalid_json' | 'newer_version' | 'missing_version';
+export type FormatErrorCode =
+  | ModelErrorCode
+  | typeof FORMAT_ERROR.invalidJson
+  | typeof FORMAT_ERROR.newerVersion
+  | typeof FORMAT_ERROR.missingVersion;
 
 export interface FormatError {
   code: FormatErrorCode;

@@ -5,6 +5,7 @@ import type {
 } from '../../common/types/features/app-context/app-context';
 import type { StorageAdapter } from '../../common/types/storage/adapter';
 import type { Settings } from '../../common/types/storage/settings';
+import { PLATFORM_KIND } from '../../common/constants/features/platform-kind';
 import { MemoryStorage } from '../../storage/adapters/memory/memory-storage';
 import { DEFAULT_SETTINGS } from '../../storage/settings';
 
@@ -53,7 +54,7 @@ export function fakeAppContext(overrides: Partial<AppContextValue> = {}): AppCon
     updateSettings: fakeUpdateSettings(),
     projectsRoot: FAKE_PROJECTS_ROOT,
     platform: {
-      kind: 'web',
+      kind: PLATFORM_KIND.web,
       pickDirectory: async () => null,
       defaultProjectsRoot: FAKE_PROJECTS_ROOT,
     },

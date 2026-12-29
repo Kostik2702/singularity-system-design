@@ -4,6 +4,10 @@ import type {
 } from '../../common/types/editor/contract-values';
 import type { ContractFormKey } from '../../common/types/model/contracts/contract';
 import type { ContractPath } from '../../common/types/model/contracts/contract-path';
+import { CONTRACT_VALUE_KIND } from '../../common/constants/editor/contract-value-kind';
+import { MESSAGE_DIRECTION } from '../../common/constants/model/message-direction';
+import { MODEL_OP_ERROR } from '../../common/constants/model/model-op-error';
+import { EDGE_TYPE } from '../../common/constants/model/edge-type';
 import { ModelError } from '../../model/ops';
 import { CONTRACT_FORM_WRITE_KEYS } from '../../model/contracts/light';
 
@@ -65,25 +69,25 @@ const TEXT_KEYS = [
 
 /** Keys by their path without the steps of a list (an index or a part id); a key outside the table is not constrained. */
 const KINDS: ReadonlyMap<string, ContractValueKind> = new Map<string, ContractValueKind>([
-  ...TEXT_KEYS.map((key): [string, ContractValueKind] => [key, 'text']),
+  ...TEXT_KEYS.map((key): [string, ContractValueKind] => [key, CONTRACT_VALUE_KIND.text]),
   ...FIELD_BLOCKS.flatMap((block): [string, ContractValueKind][] => [
-    [block, 'list'],
-    [`${block}.name`, 'text'],
-    [`${block}.type`, 'text'],
-    [`${block}.description`, 'text'],
-    [`${block}.required`, 'boolean'],
+    [block, CONTRACT_VALUE_KIND.list],
+    [`${block}.name`, CONTRACT_VALUE_KIND.text],
+    [`${block}.type`, CONTRACT_VALUE_KIND.text],
+    [`${block}.description`, CONTRACT_VALUE_KIND.text],
+    [`${block}.required`, CONTRACT_VALUE_KIND.boolean],
   ]),
-  ['responses.status', 'number'],
-  ['direction', 'direction'],
-  ['message.direction', 'direction'],
-  ['replies.direction', 'direction'],
-  ['responses', 'list'],
-  ['replies', 'list'],
-  ['errors', 'list'],
-  ['responsibility', 'object'],
-  ['message', 'object'],
-  ['request', 'object'],
-  ['response', 'object'],
+  ['responses.status', CONTRACT_VALUE_KIND.number],
+  ['direction', CONTRACT_VALUE_KIND.direction],
+  ['message.direction', CONTRACT_VALUE_KIND.direction],
+  ['replies.direction', CONTRACT_VALUE_KIND.direction],
+  ['responses', CONTRACT_VALUE_KIND.list],
+  ['replies', CONTRACT_VALUE_KIND.list],
+  ['errors', CONTRACT_VALUE_KIND.list],
+  ['responsibility', CONTRACT_VALUE_KIND.object],
+  ['message', CONTRACT_VALUE_KIND.object],
+  ['request', CONTRACT_VALUE_KIND.object],
+  ['response', CONTRACT_VALUE_KIND.object],
 ]);
 
 /**
@@ -140,17 +144,17 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> =>
 
 function fits(kind: ContractValueKind, value: unknown): boolean {
   switch (kind) {
-    case 'text':
+    case CONTRACT_VALUE_KIND.text:
       return typeof value === 'string';
-    case 'boolean':
+    case CONTRACT_VALUE_KIND.boolean:
       return typeof value === 'boolean';
-    case 'number':
+    case CONTRACT_VALUE_KIND.number:
       return typeof value === 'number' && Number.isFinite(value);
-    case 'direction':
-      return value === 'forward' || value === 'backward';
-    case 'list':
+    case CONTRACT_VALUE_KIND.direction:
+      return value === MESSAGE_DIRECTION.forward || value === MESSAGE_DIRECTION.backward;
+    case CONTRACT_VALUE_KIND.list:
       return holds(() => Array.isArray(value));
-    case 'object':
+    case CONTRACT_VALUE_KIND.object:
       return isPlainObject(value);
   }
 }
@@ -163,11 +167,11 @@ const named = (key: string, top: string | null): string =>
   top === null || top === key ? `The key "${key}"` : `The key "${key}" in "${top}"`;
 
 const notJson = (key: string, top: string | null): ModelError =>
-  new ModelError('invalid_path', `${named(key, top)} takes only data that JSON holds`);
+  new ModelError(MODEL_OP_ERROR.invalidPath, `${named(key, top)} takes only data that JSON holds`);
 
 const tooDeep = (key: string, top: string | null): ModelError =>
   new ModelError(
-    'invalid_path',
+    MODEL_OP_ERROR.invalidPath,
     `${named(key, top)} takes data nested no deeper than ${MAX_DEPTH} levels`,
   );
 
@@ -209,7 +213,7 @@ function jsonHeight(
     }
 
     if (Object.hasOwn(value, '__proto__')) {
-      throw new ModelError('invalid_path', 'The key "__proto__" is not allowed');
+      throw new ModelError(MODEL_OP_ERROR.invalidPath, 'The key "__proto__" is not allowed');
     }
 
     const isList = Array.isArray(value);
@@ -281,10 +285,10 @@ function assertJson(value: unknown, key: string, top: string | null = key): void
   }
 }
 
-const isText: ContractValueCheck = (value) => fits('text', value);
-const isFlag: ContractValueCheck = (value) => fits('boolean', value);
-const isNumber: ContractValueCheck = (value) => fits('number', value);
-const isDirection: ContractValueCheck = (value) => fits('direction', value);
+const isText: ContractValueCheck = (value) => fits(CONTRACT_VALUE_KIND.text, value);
+const isFlag: ContractValueCheck = (value) => fits(CONTRACT_VALUE_KIND.boolean, value);
+const isNumber: ContractValueCheck = (value) => fits(CONTRACT_VALUE_KIND.number, value);
+const isDirection: ContractValueCheck = (value) => fits(CONTRACT_VALUE_KIND.direction, value);
 const isId: ContractValueCheck = (value) => typeof value === 'string' && value !== '';
 /** Every index is visited, a hole too: the form reads a hole as `undefined`, which no item is. */
 const listOf =
@@ -390,7 +394,7 @@ function contentAt(path: ContractPath, form?: string): ContractValueCheck | unde
     return undefined;
   }
 
-  return key === 'errors' && form === 'grpc' ? GRPC_ERRORS : CONTENT.get(key);
+  return key === 'errors' && form === EDGE_TYPE.grpc ? GRPC_ERRORS : CONTENT.get(key);
 }
 
 /**
@@ -405,9 +409,9 @@ function assertKeySteps(path: ContractPath): void {
 
     const kind = valueKindOf(path.slice(0, i));
 
-    if (kind !== null && kind !== 'object') {
+    if (kind !== null && kind !== CONTRACT_VALUE_KIND.object) {
       throw new ModelError(
-        'invalid_path',
+        MODEL_OP_ERROR.invalidPath,
         `The key "${String(path[i - 1])}" holds no key "${String(path[i])}": its kind is "${kind}"`,
       );
     }
@@ -424,16 +428,16 @@ export function assertContractPart(path: ContractPath, part: unknown, form?: str
   assertKeySteps(path);
   const kind = valueKindOf(path);
 
-  if (kind !== null && kind !== 'list') {
+  if (kind !== null && kind !== CONTRACT_VALUE_KIND.list) {
     throw new ModelError(
-      'invalid_path',
+      MODEL_OP_ERROR.invalidPath,
       `The key "${String(path[path.length - 1])}" holds no parts: its kind is "${kind}"`,
     );
   }
 
   const key = String(path[path.length - 1]);
   const refused = () =>
-    new ModelError('invalid_path', `The key "${key}" takes a part that the form reads`);
+    new ModelError(MODEL_OP_ERROR.invalidPath, `The key "${key}" takes a part that the form reads`);
 
   if (!isPlainObject(part)) {
     throw refused();
@@ -460,7 +464,7 @@ export function assertContract(
   required: Readonly<Record<ContractFormKey, readonly string[]>>,
 ): void {
   if (!isPlainObject(contract)) {
-    throw new ModelError('invalid_path', 'A contract is a plain object');
+    throw new ModelError(MODEL_OP_ERROR.invalidPath, 'A contract is a plain object');
   }
 
   // a contract of a newer form too, and before any of its values is read
@@ -468,7 +472,7 @@ export function assertContract(
   const form = contract['form'];
 
   if (typeof form !== 'string') {
-    throw new ModelError('invalid_path', 'The key "form" of a contract takes a text');
+    throw new ModelError(MODEL_OP_ERROR.invalidPath, 'The key "form" of a contract takes a text');
   }
 
   if (!Object.hasOwn(CONTRACT_FORM_WRITE_KEYS, form)) {
@@ -490,7 +494,7 @@ export function assertContract(
       }
 
       throw new ModelError(
-        'invalid_path',
+        MODEL_OP_ERROR.invalidPath,
         `A contract of the form "${form}" needs the key "${key}"`,
       );
     }
@@ -499,7 +503,7 @@ export function assertContract(
 
     if (kind !== null && (!fits(kind, value) || contentAt([key], form)?.(value) === false)) {
       throw new ModelError(
-        'invalid_path',
+        MODEL_OP_ERROR.invalidPath,
         `The key "${key}" takes a value of the kind "${kind}" that the form reads`,
       );
     }
@@ -522,14 +526,18 @@ export function assertContractValue(path: ContractPath, value: unknown, form?: s
   assertContractValueType(path, value);
   const kind = valueKindOf(path);
 
-  if (value === undefined || value === '' || (kind !== 'list' && kind !== 'object')) {
+  if (
+    value === undefined ||
+    value === '' ||
+    (kind !== CONTRACT_VALUE_KIND.list && kind !== CONTRACT_VALUE_KIND.object)
+  ) {
     return;
   }
 
   if (contentAt(path, form)?.(value) === false) {
     throw new ModelError(
-      'invalid_path',
-      `The key "${String(path[path.length - 1])}" takes ${kind === 'list' ? 'items' : 'fields'} that the form reads`,
+      MODEL_OP_ERROR.invalidPath,
+      `The key "${String(path[path.length - 1])}" takes ${kind === CONTRACT_VALUE_KIND.list ? 'items' : 'fields'} that the form reads`,
     );
   }
 }
@@ -544,7 +552,7 @@ export function assertContractValueType(path: ContractPath, value: unknown): voi
 
   if (kind !== null && !fits(kind, value)) {
     throw new ModelError(
-      'invalid_path',
+      MODEL_OP_ERROR.invalidPath,
       `The key "${String(path[path.length - 1])}" takes a value of the kind "${kind}"`,
     );
   }

@@ -1,3 +1,5 @@
+import type { FOCUS_TARGET } from '../../../constants/features/focus-target';
+
 /** Куда положить фокус вида контрактов (FR-119): запрос выполняется один раз, по тому, что есть на экране. */
 export type FocusTarget = (
   ContractRowFocusTarget | ContractRowPlaceFocusTarget | ContractViewFocusTarget
@@ -5,18 +7,25 @@ export type FocusTarget = (
   ContractFocusReturn;
 
 export interface ContractRowFocusTarget {
-  k: 'row';
+  k: typeof FOCUS_TARGET.row;
   key: string;
 }
 
 export interface ContractRowPlaceFocusTarget {
-  k: 'rowAt';
+  k: typeof FOCUS_TARGET.rowAt;
   at: number;
   key: string;
 }
 
 export interface ContractViewFocusTarget {
-  k: 'first' | 'detail' | 'panel' | 'retry' | 'startOver' | 'back' | 'field';
+  k:
+    | typeof FOCUS_TARGET.first
+    | typeof FOCUS_TARGET.detail
+    | typeof FOCUS_TARGET.panel
+    | typeof FOCUS_TARGET.retry
+    | typeof FOCUS_TARGET.startOver
+    | typeof FOCUS_TARGET.back
+    | typeof FOCUS_TARGET.field;
 }
 
 export interface ContractFocusReturn {

@@ -5,6 +5,7 @@ import type {
   CreateProjectDialogProps,
 } from '../../common/types/features/projects/create-project-dialog';
 import type { ProjectError } from '../../common/types/storage/project';
+import { KEYBOARD_KEY } from '../../common/constants/shared/keyboard-key';
 import { Button } from '../../ui/components/button';
 import { Dialog, DialogClose } from '../../ui/components/dialog';
 import { Icon } from '../../ui/components/icon';
@@ -127,7 +128,7 @@ export function CreateProjectDialog({
   };
 
   const onNameKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key !== 'Enter' || isComposingKey(event)) {
+    if (event.key !== KEYBOARD_KEY.enter || isComposingKey(event)) {
       return;
     }
 

@@ -31,6 +31,8 @@ import type {
   NoticeBarProps,
   FrameAlertsProps,
 } from '../../../common/types/features/editor/frame-alerts';
+import { NOTICE_KIND } from '../../../common/constants/features/notice-kind';
+import { PERSISTENCE_STATUS } from '../../../common/constants/editor/persistence-status';
 
 /**
  * G-29: where the focus goes from a closed bar, the first of these on the screen: the row of the open schema, the
@@ -203,8 +205,8 @@ function StoreBar({ store, closed, children }: StoreBarProps) {
 
 /** What the opening of a schema left out, top to bottom: the loss of content above that of places (SSD-186). */
 const openingBars: readonly OpeningBar[] = [
-  { kind: 'noteEdgesDropped', closed: new WeakSet() },
-  { kind: 'orphanLayout', closed: new WeakSet() },
+  { kind: NOTICE_KIND.noteEdgesDropped, closed: new WeakSet() },
+  { kind: NOTICE_KIND.orphanLayout, closed: new WeakSet() },
 ];
 
 function OpeningBars({ store, opened }: OpeningBarsProps) {
@@ -306,9 +308,9 @@ export function FrameAlerts({ model, session }: FrameAlertsProps) {
 
   // a warning, not an error: it stands with the other yellow bars
   const warning =
-    notice?.kind === 'contractsAside' ||
-    notice?.kind === 'contractsStartedOver' ||
-    notice?.kind === 'deletedFileKept'
+    notice?.kind === NOTICE_KIND.contractsAside ||
+    notice?.kind === NOTICE_KIND.contractsStartedOver ||
+    notice?.kind === NOTICE_KIND.deletedFileKept
       ? notice
       : null;
 
@@ -320,7 +322,7 @@ export function FrameAlerts({ model, session }: FrameAlertsProps) {
       {notice && !warning ? (
         <AlertBar message={noticeText(t, notice)} onDismiss={() => report(null)} />
       ) : null}
-      {saveState === 'error' ? <AlertBar message={saveText} /> : null}
+      {saveState === PERSISTENCE_STATUS.error ? <AlertBar message={saveText} /> : null}
     </>
   );
 }

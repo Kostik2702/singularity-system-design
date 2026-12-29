@@ -1,3 +1,6 @@
+import type { ValueOf } from '../shared/value-of';
+import type { MIGRATION_ERROR } from '../../constants/storage/migration-error';
+
 export type RawFile = Record<string, unknown>;
 
 /** One step "version N -> N+1" over the raw parsed object. Must not depend on anything but its input. */
@@ -15,6 +18,6 @@ export interface MigrateSuccess {
 
 export interface MigrateFailure {
   ok: false;
-  code: 'newer_version' | 'missing_step';
+  code: ValueOf<typeof MIGRATION_ERROR>;
   message: string;
 }

@@ -9,16 +9,21 @@ import type {
   SettingsReadState,
   LoadedSettings,
 } from '../../common/types/storage/settings';
+import { LANGUAGE } from '../../common/constants/shared/language';
+import { THEME_MODE } from '../../common/constants/shared/theme-mode';
+import { STORAGE_ERROR } from '../../common/constants/storage/storage-error';
+import { SETTINGS_READ_STATUS } from '../../common/constants/storage/settings-read-status';
+import { SETTINGS_WARNING } from '../../common/constants/storage/settings-warning';
 import { StorageError } from '../errors';
 
-const LANGUAGE_VALUES = ['en', 'ru', 'uk'] as const;
-const THEME_VALUES = ['dark', 'light', 'system'] as const;
+const LANGUAGE_VALUES = [LANGUAGE.en, LANGUAGE.ru, LANGUAGE.uk] as const;
+const THEME_VALUES = [THEME_MODE.dark, THEME_MODE.light, THEME_MODE.system] as const;
 const SETTINGS_FORMAT_VERSION = 1;
 
 export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   formatVersion: SETTINGS_FORMAT_VERSION,
   language: null,
-  theme: 'dark',
+  theme: THEME_MODE.dark,
   autosave: true,
   projectsRoot: null,
 });
@@ -173,37 +178,50 @@ async function readState(adapter: StorageAdapter, path: string): Promise<Setting
   try {
     text = await adapter.readText(path);
   } catch (error) {
-    if (error instanceof StorageError && error.code === 'not_found') {
-      return { ...defaults(), status: 'missing' };
+    if (error instanceof StorageError && error.code === STORAGE_ERROR.notFound) {
+      return { ...defaults(), status: SETTINGS_READ_STATUS.missing };
     }
 
     const reason = error instanceof Error ? error.message : String(error);
 
     return {
       ...defaults([
-        { code: 'unreadable', message: `Cannot read settings file ${path}: ${reason}` },
+        {
+          code: SETTINGS_WARNING.unreadable,
+          message: `Cannot read settings file ${path}: ${reason}`,
+        },
       ]),
-      status: 'unreadable',
+      status: SETTINGS_READ_STATUS.unreadable,
     };
   }
 
+  return stateOfText(text, path);
+}
+
+/** What the text of a settings file holds: the settings, or the defaults with the reason they are used. */
+function stateOfText(text: string, path: string): SettingsReadState {
   let raw: unknown;
 
   try {
     raw = JSON.parse(text);
   } catch {
     return {
-      ...defaults([{ code: 'invalid_json', message: `Settings file ${path} is not valid JSON` }]),
-      status: 'broken',
+      ...defaults([
+        { code: SETTINGS_WARNING.invalidJson, message: `Settings file ${path} is not valid JSON` },
+      ]),
+      status: SETTINGS_READ_STATUS.broken,
     };
   }
 
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
     return {
       ...defaults([
-        { code: 'invalid_shape', message: `Settings file ${path} does not hold a JSON object` },
+        {
+          code: SETTINGS_WARNING.invalidShape,
+          message: `Settings file ${path} does not hold a JSON object`,
+        },
       ]),
-      status: 'broken',
+      status: SETTINGS_READ_STATUS.broken,
     };
   }
 
@@ -215,11 +233,11 @@ async function readState(adapter: StorageAdapter, path: string): Promise<Setting
     return {
       ...defaults([
         {
-          code: 'newer_version',
+          code: SETTINGS_WARNING.newerVersion,
           message: `Settings file ${path} has formatVersion ${version}, newer than ${SETTINGS_FORMAT_VERSION}`,
         },
       ]),
-      status: 'broken',
+      status: SETTINGS_READ_STATUS.broken,
     };
   }
 
@@ -227,7 +245,7 @@ async function readState(adapter: StorageAdapter, path: string): Promise<Setting
   const note = newNote();
   const invalid = (key: string): void => {
     warnings.push({
-      code: 'invalid_value',
+      code: SETTINGS_WARNING.invalidValue,
       path: key,
       message: `Invalid value for "${key}" in ${path}; the default is used`,
     });
@@ -238,7 +256,7 @@ async function readState(adapter: StorageAdapter, path: string): Promise<Setting
   const unknownEntries = Object.entries(record).filter(([key]) => !isKnownKey(key));
   const settings = { ...Object.fromEntries(unknownEntries), ...known } as Settings;
 
-  return { settings, warnings, status: 'ok', note };
+  return { settings, warnings, status: SETTINGS_READ_STATUS.ok, note };
 }
 
 /** Reads settings; never writes. Any problem yields defaults (per key where possible) plus warnings. */
@@ -246,7 +264,7 @@ export async function loadSettings(adapter: StorageAdapter, path: string): Promi
   const state = await readState(adapter, path);
   let { note } = state;
 
-  if (state.status === 'unreadable') {
+  if (state.status === SETTINGS_READ_STATUS.unreadable) {
     note = newNote(true);
   }
 
@@ -301,7 +319,7 @@ async function mergeWithFile(
 ): Promise<Settings> {
   const fresh = await readState(adapter, path);
 
-  if (fresh.status !== 'ok' || fresh.note === undefined) {
+  if (fresh.status !== SETTINGS_READ_STATUS.ok || fresh.note === undefined) {
     return settings;
   }
 

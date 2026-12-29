@@ -15,6 +15,8 @@ import type {
   SchemaNameEditorProps,
 } from '../../../common/types/features/editor/schema-list';
 import type { ProjectSchemaEntry } from '../../../common/types/model/schema/project-file';
+import { DOM_EVENT } from '../../../common/constants/shared/dom-event';
+import { KEYBOARD_KEY } from '../../../common/constants/shared/keyboard-key';
 import { useTranslation } from '../../../i18n';
 import { Icon } from '../../../ui/components/icon';
 import { IconButton } from '../../../ui/components/icon-button';
@@ -154,9 +156,9 @@ function NameEditor({
       pressedPast.current = event.target !== ref.current;
     };
 
-    document.addEventListener('pointerdown', press, true);
+    document.addEventListener(DOM_EVENT.pointerdown, press, true);
 
-    return () => document.removeEventListener('pointerdown', press, true);
+    return () => document.removeEventListener(DOM_EVENT.pointerdown, press, true);
   }, []);
 
   useEffect(() => {
@@ -221,7 +223,10 @@ function NameEditor({
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if ((event.key !== 'Escape' && event.key !== 'Enter') || isComposingKey(event)) {
+    if (
+      (event.key !== KEYBOARD_KEY.escape && event.key !== KEYBOARD_KEY.enter) ||
+      isComposingKey(event)
+    ) {
       return;
     }
 
@@ -232,7 +237,7 @@ function NameEditor({
       return;
     }
 
-    if (event.key === 'Escape') {
+    if (event.key === KEYBOARD_KEY.escape) {
       cancel();
     } else {
       const name = value.trim();
@@ -431,13 +436,13 @@ export function SchemaList({
       pressed = true;
     };
 
-    document.addEventListener('pointerdown', press, true);
+    document.addEventListener(DOM_EVENT.pointerdown, press, true);
     const ok = await Promise.resolve(onDelete(entry.id)).then(
       (result) => result !== false,
       () => false,
     );
 
-    document.removeEventListener('pointerdown', press, true);
+    document.removeEventListener(DOM_EVENT.pointerdown, press, true);
 
     // после такта: удаление открытой схемы открывает другую, и экран рисуется заново вместе со списком
     // (кнопка проекта новой шапки берёт фокус первой, это — после неё)

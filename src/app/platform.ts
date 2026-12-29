@@ -4,6 +4,7 @@ import type {
   PlatformLoader,
   PickDirectoryOptions,
 } from '../common/types/app/platform';
+import { PLATFORM_KIND } from '../common/constants/features/platform-kind';
 
 export const DEFAULT_FOLDER_NAME = 'singularity-system-design';
 export const WEB_PROJECTS_ROOT = '/projects';
@@ -76,7 +77,7 @@ async function createWebPlatform(): Promise<Platform> {
   };
 
   return {
-    kind: 'web',
+    kind: PLATFORM_KIND.web,
     storage,
     settingsPath: WEB_SETTINGS_PATH,
     defaultProjectsRoot: WEB_PROJECTS_ROOT,
@@ -113,7 +114,7 @@ async function loadTauriPlatform(): Promise<Platform> {
   let unrefused = 0;
 
   return {
-    kind: 'tauri',
+    kind: PLATFORM_KIND.tauri,
     storage,
     settingsPath: storage.join(toSlashes(configDir), 'settings.json'),
     defaultProjectsRoot: storage.join(toSlashes(documents), DEFAULT_FOLDER_NAME),

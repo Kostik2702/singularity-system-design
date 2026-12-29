@@ -5,25 +5,26 @@ import type {
   ContractErrorEntry,
 } from '../../model/contracts/contract';
 import type { ContractFlowTone, ContractOfForm } from '../../model/contracts/contract-form';
+import type { DETAIL_ITEM_KIND } from '../../../constants/features/detail-item-kind';
 
 /** Часть детали как данные: порядок и состав разделов формы; без `switch` по форме - таблица `BUILDERS`. */
 export type DetailItem =
   DetailFieldsItem | DetailExampleItem | DetailTextItem | DetailCodesItem | DetailOutcomeItem;
 
 export interface DetailFieldsItem {
-  kind: 'fields';
+  kind: typeof DETAIL_ITEM_KIND.fields;
   label: string;
   fields: readonly ContractField[];
 }
 
 export interface DetailExampleItem {
-  kind: 'example';
+  kind: typeof DETAIL_ITEM_KIND.example;
   caption: string;
   text: string;
 }
 
 export interface DetailTextItem {
-  kind: 'text';
+  kind: typeof DETAIL_ITEM_KIND.text;
   label: string;
   text: string;
   mono?: boolean;
@@ -31,12 +32,12 @@ export interface DetailTextItem {
 }
 
 export interface DetailCodesItem {
-  kind: 'codes';
+  kind: typeof DETAIL_ITEM_KIND.codes;
   rows: readonly DetailCodeRow[];
 }
 
 export interface DetailOutcomeItem {
-  kind: 'outcome';
+  kind: typeof DETAIL_ITEM_KIND.outcome;
   key: string;
   code: string;
   tone: ContractFlowTone;

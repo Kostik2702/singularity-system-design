@@ -4,15 +4,16 @@
  * Каждый слой описан правилом "из src/<слой> нельзя в src/ вне разрешённого списка";
  * файлы в корне src (vite-env.d.ts) считаются внешними для любого слоя.
  * Типы слоя лежат в src/common/types/<слой>, константы - в src/common/constants/<слой>: и те и другие
- * подчиняются тем же правилам, что и src/<слой>. Типы, общие для нескольких слоёв, лежат в src/common/types/shared:
- * их берёт любой слой, а сами они из проекта берут только друг друга.
+ * подчиняются тем же правилам, что и src/<слой>. Типы и константы, общие для нескольких слоёв, лежат в
+ * src/common/types/shared и src/common/constants/shared: их берёт любой слой, а сами они из проекта берут только
+ * друг друга.
  */
 
 /** Код слоя, его типы и константы. */
 const layerPath = (layer) => `^src/(common/(?:types|constants)/)?${layer}/`;
 
-/** Типы, общие для всех слоёв. */
-const SHARED_TYPES = '^src/common/types/shared/';
+/** Типы и константы, общие для всех слоёв. */
+const SHARED = '^src/common/(?:types|constants)/shared/';
 
 /** Правило: слой `layer` может импортировать из проекта только `allowed` (и себя). */
 const onlyLayers = (layer, allowed, exempt = []) => ({
@@ -22,7 +23,7 @@ const onlyLayers = (layer, allowed, exempt = []) => ({
   from: { path: layerPath(layer) },
   to: {
     path: '^src/',
-    pathNot: [layerPath(layer), SHARED_TYPES, ...allowed.map(layerPath), ...exempt],
+    pathNot: [layerPath(layer), SHARED, ...allowed.map(layerPath), ...exempt],
   },
 });
 
@@ -82,12 +83,12 @@ module.exports = {
   forbidden: [
     onlyLayers('model', []),
     {
-      name: 'common-types-shared-imports-nothing',
+      name: 'common-shared-imports-nothing',
       severity: 'error',
       comment:
-        'src/common/types/shared берут все слои, поэтому из проекта он берёт только себя (docs/process.md §2).',
-      from: { path: SHARED_TYPES },
-      to: { path: '^src/', pathNot: SHARED_TYPES },
+        'src/common/types/shared и src/common/constants/shared берут все слои, поэтому из проекта они берут только друг друга (docs/process.md §2).',
+      from: { path: SHARED },
+      to: { path: '^src/', pathNot: SHARED },
     },
     {
       name: 'common-types-import-type-only',

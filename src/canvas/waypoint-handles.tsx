@@ -3,6 +3,8 @@ import { SCHEMA_COMMAND } from '../common/constants/editor/schema-command';
 import type { Point } from '../common/types/canvas/point';
 import type { WaypointCommandSender } from '../common/types/canvas/sheet-context';
 import type { WaypointHandlesProps, WaypointDrag } from '../common/types/canvas/waypoint-handles';
+import { DOM_EVENT } from '../common/constants/shared/dom-event';
+import { KEYBOARD_KEY } from '../common/constants/shared/keyboard-key';
 import { holdBendDrag } from './bend-drag';
 import {
   useEffect,
@@ -67,7 +69,7 @@ function watchSheet(
     const pointer = event as globalThis.PointerEvent;
     const own = pointer.pointerId === pointerId;
 
-    if (pointer.type === 'pointerdown') {
+    if (pointer.type === DOM_EVENT.pointerdown) {
       // a finger (a palm by the pen) that comes down during the drag changes nothing
       if (!own && !over && pointer.pointerType === 'touch') {
         return;
@@ -93,12 +95,17 @@ function watchSheet(
     removeWhenFree();
   };
 
-  for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) {
+  for (const type of [
+    DOM_EVENT.pointerdown,
+    DOM_EVENT.pointermove,
+    DOM_EVENT.pointerup,
+    DOM_EVENT.pointercancel,
+  ]) {
     sheet.addEventListener(type, onPointer, options);
   }
 
   sheet.addEventListener(
-    'mousedown',
+    DOM_EVENT.mousedown,
     (event) => {
       if ((event as globalThis.MouseEvent).button === 0) {
         return;
@@ -109,7 +116,7 @@ function watchSheet(
     },
     options,
   );
-  sheet.addEventListener('contextmenu', (event) => event.preventDefault(), options);
+  sheet.addEventListener(DOM_EVENT.contextmenu, (event) => event.preventDefault(), options);
 
   return {
     remove,
@@ -253,11 +260,11 @@ export function WaypointHandles({ edgeId, waypoints, send, onMoving }: WaypointH
       sheet === null || event.pointerType === 'touch'
         ? null
         : watchSheet(sheet, handle, event, (stray) => {
-            if (stray.type === 'pointermove') {
+            if (stray.type === DOM_EVENT.pointermove) {
               onPointerMove(stray);
             }
             // the press can be of another pointer than the drag's
-            else if (stray.type === 'pointerdown') {
+            else if (stray.type === DOM_EVENT.pointerdown) {
               endDrag();
             } else {
               onPointerEnd(stray);
@@ -347,7 +354,7 @@ export function WaypointHandles({ edgeId, waypoints, send, onMoving }: WaypointH
       return;
     }
 
-    if (event.key === 'Delete' || event.key === 'Backspace') {
+    if (event.key === KEYBOARD_KEY.delete || event.key === KEYBOARD_KEY.backspace) {
       event.preventDefault();
       event.stopPropagation();
       remove(index, event.currentTarget);

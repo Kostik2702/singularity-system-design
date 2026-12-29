@@ -1,4 +1,5 @@
 import type { MigrationTable, RawFile, MigrateResult } from '../../common/types/storage/migrations';
+import { MIGRATION_ERROR } from '../../common/constants/storage/migration-error';
 import {
   CONTRACTS_FORMAT_VERSION,
   PROJECT_FORMAT_VERSION,
@@ -31,7 +32,7 @@ export function migrateToCurrent(
   if (version > target) {
     return {
       ok: false,
-      code: 'newer_version',
+      code: MIGRATION_ERROR.newerVersion,
       message: `File format version ${version} is newer than the supported version ${target}`,
     };
   }
@@ -44,7 +45,7 @@ export function migrateToCurrent(
     if (step === undefined) {
       return {
         ok: false,
-        code: 'missing_step',
+        code: MIGRATION_ERROR.missingStep,
         message: `No migration from format version ${v} to ${v + 1}`,
       };
     }

@@ -1,6 +1,7 @@
 import type { StorageAdapter } from '../../common/types/storage/adapter';
 import type { Project, ProjectResult } from '../../common/types/storage/project';
 import type { LocatedSchema } from '../../common/types/storage/schema-path';
+import { PROJECT_ERROR } from '../../common/constants/storage/project-error';
 import { fail, ok } from './result';
 
 export const SCHEMAS_DIR = 'schemas';
@@ -27,12 +28,12 @@ export function locate(
   const entry = project.manifest.schemas[index];
 
   if (entry === undefined) {
-    return fail({ code: 'schema_not_found', path: project.dir, schemaId });
+    return fail({ code: PROJECT_ERROR.schemaNotFound, path: project.dir, schemaId });
   }
 
   const path = adapter.join(project.dir, entry.file);
 
   return isSchemaPath(entry.file)
     ? ok({ path, index })
-    : fail({ code: 'unsafe_path', path, schemaId });
+    : fail({ code: PROJECT_ERROR.unsafePath, path, schemaId });
 }

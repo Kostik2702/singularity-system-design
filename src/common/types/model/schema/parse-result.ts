@@ -1,16 +1,14 @@
+import type { ValueOf } from '../../shared/value-of';
+import type { MODEL_ERROR } from '../../../constants/model/model-error';
+import type { MODEL_WARNING } from '../../../constants/model/model-warning';
+
 export type ModelIssueCode = ModelErrorCode | ModelWarningCode;
 
 /** Machine-readable kind of a problem, so callers need not parse `message`. */
-export type ModelErrorCode =
-  | 'invalid_shape'
-  | 'duplicate_id'
-  | 'duplicate_file'
-  | 'dangling_edge'
-  | 'reserved_id'
-  | 'reserved_key';
+export type ModelErrorCode = ValueOf<typeof MODEL_ERROR>;
 
 /** Codes of the problems that do not reject the file. */
-export type ModelWarningCode = 'orphan_layout';
+export type ModelWarningCode = typeof MODEL_WARNING.orphanLayout;
 
 /** A problem at a place in the file. `path` is human-readable, e.g. `nodes[1].name`, `edges[0].to.node`. */
 export interface ModelIssue<C extends ModelIssueCode = ModelIssueCode> {

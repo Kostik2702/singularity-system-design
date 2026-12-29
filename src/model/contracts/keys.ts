@@ -1,12 +1,16 @@
 import type { ContractFormKey } from '../../common/types/model/contracts/contract';
+import { EDGE_TYPE } from '../../common/constants/model/edge-type';
+import { HTTP_METHOD } from '../../common/constants/model/http-method';
+import { GRPC_CALL } from '../../common/constants/model/grpc-call';
+import { DATA_OPERATION } from '../../common/constants/model/data-operation';
 
 export const CONTRACT_FORM_KEYS: readonly ContractFormKey[] = [
-  'http',
-  'websocket',
-  'grpc',
-  'async',
-  'data',
-  'generic',
+  EDGE_TYPE.http,
+  EDGE_TYPE.websocket,
+  EDGE_TYPE.grpc,
+  EDGE_TYPE.async,
+  EDGE_TYPE.data,
+  EDGE_TYPE.generic,
 ];
 
 export const FIELD_TYPES = [
@@ -20,20 +24,20 @@ export const FIELD_TYPES = [
 ] as const;
 
 export const HTTP_METHODS: readonly string[] = [
-  'GET',
-  'POST',
-  'PUT',
-  'PATCH',
-  'DELETE',
-  'HEAD',
-  'OPTIONS',
+  HTTP_METHOD.GET,
+  HTTP_METHOD.POST,
+  HTTP_METHOD.PUT,
+  HTTP_METHOD.PATCH,
+  HTTP_METHOD.DELETE,
+  HTTP_METHOD.HEAD,
+  HTTP_METHOD.OPTIONS,
 ];
 
 export const GRPC_CALLS: readonly string[] = [
-  'unary',
-  'server-streaming',
-  'client-streaming',
-  'bidi-streaming',
+  GRPC_CALL.unary,
+  GRPC_CALL.serverStreaming,
+  GRPC_CALL.clientStreaming,
+  GRPC_CALL.bidiStreaming,
 ];
 
 /** The 16 gRPC status codes without OK, in the order of their numeric codes (1…16). */
@@ -56,7 +60,13 @@ export const GRPC_STATUSES: readonly string[] = [
   'UNAUTHENTICATED',
 ];
 
-export const DATA_OPERATIONS: readonly string[] = ['read', 'create', 'update', 'upsert', 'delete'];
+export const DATA_OPERATIONS: readonly string[] = [
+  DATA_OPERATION.read,
+  DATA_OPERATION.create,
+  DATA_OPERATION.update,
+  DATA_OPERATION.upsert,
+  DATA_OPERATION.delete,
+];
 
 // Write order of a contract: the common keys, then the keys of the form; unknown keys go after them
 // by code units. Each tuple equals the key set of the Zod schema it describes (keys.test.ts).

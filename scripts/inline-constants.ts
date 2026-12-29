@@ -267,6 +267,14 @@ function localNames(node: ESTree.Node): string[] {
     case 'ClassDeclaration':
     case 'ClassExpression':
       return node.id ? [node.id.name] : [];
+    default:
+      return statementNames(node);
+  }
+}
+
+/** The names that a block, a loop or a `catch` declares for its inside. */
+function statementNames(node: ESTree.Node): string[] {
+  switch (node.type) {
     case 'BlockStatement':
       return node.body.flatMap(declaredNames);
     case 'StaticBlock':

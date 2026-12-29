@@ -11,8 +11,9 @@ import type {
   PartPatches,
   PartStamps,
 } from '../../common/types/editor/history';
+import { DOC_PART } from '../../common/constants/model/doc-part';
 
-const PARTS: readonly DocPart[] = ['schema', 'contracts'];
+const PARTS: readonly DocPart[] = [DOC_PART.schema, DOC_PART.contracts];
 
 export function createHistory(options: HistoryOptions): History {
   const state = createHistoryState(options);
@@ -169,11 +170,11 @@ function copyPatches({ undo, redo }: ChangePatches): ChangePatches {
 }
 
 function mergeScope(a: HistoryScope, b: HistoryScope): HistoryScope {
-  if (a.kind !== 'contracts' || b.kind !== 'contracts') {
-    return a.kind === 'schema' ? a : b;
+  if (a.kind !== DOC_PART.contracts || b.kind !== DOC_PART.contracts) {
+    return a.kind === DOC_PART.schema ? a : b;
   }
 
-  return { kind: 'contracts', edges: [...new Set([...a.edges, ...b.edges])] };
+  return { kind: DOC_PART.contracts, edges: [...new Set([...a.edges, ...b.edges])] };
 }
 
 /** The change is a step of its own, the one that the next change may join. */
@@ -223,7 +224,7 @@ function pushStep(state: HistoryState, entry: HistoryEntry): void {
 
 /** A linked (reversal) entry that is applied now is remembered by its id. */
 function addIfReversal(state: HistoryState, entry: HistoryEntry): void {
-  if (entry.scope.kind === 'reversal') {
+  if (entry.scope.kind === DOC_PART.reversal) {
     state.applied.add(entry.id);
   }
 }

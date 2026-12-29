@@ -5,6 +5,9 @@ import type {
   NodePanelProps,
 } from '../../../common/types/features/editor/node-panel';
 import type { SchemaEdge } from '../../../common/types/model/schema/schema';
+import { EDGE_ARROWS } from '../../../common/constants/model/edge-arrows';
+import { NODE_EDGE_DIRECTION } from '../../../common/constants/features/node-edge-direction';
+import { NODE_TYPE } from '../../../common/constants/model/node-type';
 import { useTranslation } from '../../../i18n';
 import { NODE_TYPES, getEdgeType, getNodeType } from '../../../model/registry';
 import { Button } from '../../../ui/components/button';
@@ -16,11 +19,11 @@ import { otherNodeProperties } from './other-properties';
 import { Footer, Header, NodeIcon, OtherProperties } from './panel-parts';
 
 function directionOf(edge: SchemaEdge, nodeId: string): NodeEdgeDirection {
-  if (getEdgeType(edge.type).arrows === 'both') {
-    return 'both';
+  if (getEdgeType(edge.type).arrows === EDGE_ARROWS.both) {
+    return NODE_EDGE_DIRECTION.both;
   }
 
-  return edge.from.node === nodeId ? 'outgoing' : 'incoming';
+  return edge.from.node === nodeId ? NODE_EDGE_DIRECTION.outgoing : NODE_EDGE_DIRECTION.incoming;
 }
 
 function NodeEdges({ schema, node, onSelect }: NodeEdgesProps) {
@@ -79,7 +82,7 @@ export function NodePanel({ schema, node, onUpdateNode, onDelete, onSelect }: No
 
     const otherId = e.from.node === node.id ? e.to.node : e.from.node;
 
-    return schema.nodes.find((n) => n.id === otherId)?.type === 'queue';
+    return schema.nodes.find((n) => n.id === otherId)?.type === NODE_TYPE.queue;
   });
   const changeType = (type: string) => {
     if (edgeCount > 0 && !getNodeType(type).takesEdges) {

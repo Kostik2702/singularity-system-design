@@ -1,0 +1,21 @@
+/** The kinds of the notices of the editor screen. */
+export const NOTICE_KIND = {
+  unsaved: 'unsaved',
+  settings: 'settings',
+  deletedFileKept: 'deletedFileKept',
+  noteEdgesDropped: 'noteEdgesDropped',
+  orphanLayout: 'orphanLayout',
+  load: 'load',
+  create: 'create',
+  rename: 'rename',
+  delete: 'delete',
+  rejected: 'rejected',
+  duplicateEdge: 'duplicateEdge',
+  duplicateEdgeRetyped: 'duplicateEdgeRetyped',
+  viewFailed: 'viewFailed',
+  contractsAside: 'contractsAside',
+  contractsStartedOver: 'contractsStartedOver',
+  reverseBlocked: 'reverseBlocked',
+  reverseNewerVersion: 'reverseNewerVersion',
+  reverseUnknownForm: 'reverseUnknownForm',
+} as const;

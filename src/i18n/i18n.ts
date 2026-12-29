@@ -5,14 +5,16 @@ import type {
   TranslationModule,
   TranslationResources,
 } from '../common/types/i18n/languages';
+import { LANGUAGE } from '../common/constants/shared/language';
+import { I18N_NAMESPACE } from '../common/constants/i18n/i18n-namespace';
 import en from './locales/en.json';
 import { LANGUAGES, isLanguage } from './languages';
 import { changeSettled, contractsWait } from './namespaces';
 
-const FALLBACK = 'en' satisfies Language;
+const FALLBACK = LANGUAGE.en satisfies Language;
 const PSEUDO = 'qps';
 const PSEUDO_PROCESSOR = 'pseudo';
-const NS = 'translation';
+const NS = I18N_NAMESPACE.translation;
 
 /** Сколько запуск ждёт файл перевода, прежде чем показать экран без него. */
 export const STARTUP_LIMIT_MS = 3000;
@@ -21,7 +23,7 @@ export const STARTUP_LIMIT_MS = 3000;
 // Формы числительных ru/uk (_few, _many) в типы не входят, их сверяет тест локалей.
 declare module 'i18next' {
   interface CustomTypeOptions {
-    defaultNS: 'translation';
+    defaultNS: typeof I18N_NAMESPACE.translation;
     resources: TranslationResources;
   }
 }

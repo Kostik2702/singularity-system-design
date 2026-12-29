@@ -8,6 +8,11 @@ import type { EditorCommand, DispatchOptions } from './editor-command';
 import type { EditorSelection } from './editor-selection';
 import type { HistoryScope } from './history';
 import type { ReadyContractsPhase } from './ready-contracts-phase';
+import type { CONTRACTS_CORRUPT_REASON } from '../../constants/editor/contracts-corrupt-reason';
+import type { CONTRACTS_READ_FAILURE } from '../../constants/editor/contracts-read-failure';
+import type { DOC_PART } from '../../constants/model/doc-part';
+import type { CONTRACTS_PHASE } from '../../constants/editor/contracts-phase';
+import type { CONTRACTS_LOAD_RESULT } from '../../constants/editor/contracts-load-result';
 
 export type DispatchResult = DispatchAccepted | DispatchRefused;
 
@@ -24,12 +29,12 @@ export interface DispatchRefused {
 export type ContractsCorruptReason = ContractsInvalidJson | ContractsWrongShape;
 
 export interface ContractsInvalidJson {
-  kind: 'json';
+  kind: typeof CONTRACTS_CORRUPT_REASON.json;
   line: number;
 }
 
 export interface ContractsWrongShape {
-  kind: 'shape';
+  kind: typeof CONTRACTS_CORRUPT_REASON.shape;
   at: string;
 }
 
@@ -42,26 +47,26 @@ export type ContractsBlock =
   | ConflictingContractsBlock;
 
 export interface UnreadableContractsBlock {
-  code: 'newer_version' | 'io';
+  code: typeof CONTRACTS_READ_FAILURE.newerVersion | typeof CONTRACTS_READ_FAILURE.io;
   path: string;
   detail?: string;
 }
 
 /** `reason` is absent when the format error gives nothing the panel could name. */
 export interface CorruptContractsBlock {
-  code: 'corrupt';
+  code: typeof CONTRACTS_READ_FAILURE.corrupt;
   path: string;
   reason?: ContractsCorruptReason;
 }
 
 export interface ForeignContractsBlock {
-  code: 'foreign';
+  code: typeof CONTRACTS_READ_FAILURE.foreign;
   path: string;
   ownerId: string;
 }
 
 export interface MissingContractsBlock {
-  code: 'missing';
+  code: typeof CONTRACTS_READ_FAILURE.missing;
   path: string;
   expected: number;
 }
@@ -71,10 +76,10 @@ export interface MissingContractsBlock {
  * of that schema (two entries, one file): `ownerFile` is then always set - the schema file of the owner.
  */
 export interface ConflictingContractsBlock {
-  code: 'conflict';
+  code: typeof CONTRACTS_READ_FAILURE.conflict;
   path: string;
   ownerId: string;
-  clash?: 'contracts';
+  clash?: typeof DOC_PART.contracts;
   ownerFile?: string;
 }
 
@@ -83,15 +88,15 @@ export type ContractsPhase =
   UnloadedContractsPhase | LoadingContractsPhase | ReadyContractsPhase | BlockedContractsPhase;
 
 export interface UnloadedContractsPhase {
-  kind: 'unloaded';
+  kind: typeof CONTRACTS_PHASE.unloaded;
 }
 
 export interface LoadingContractsPhase {
-  kind: 'loading';
+  kind: typeof CONTRACTS_PHASE.loading;
 }
 
 export interface BlockedContractsPhase {
-  kind: 'blocked';
+  kind: typeof CONTRACTS_PHASE.blocked;
   block: ContractsBlock;
 }
 
@@ -100,12 +105,12 @@ export type ContractsLoadResult =
   LoadedContractsResult | AbsentContractsResult | BlockedContractsPhase;
 
 export interface LoadedContractsResult {
-  kind: 'doc';
+  kind: typeof CONTRACTS_LOAD_RESULT.doc;
   doc: ContractsFile;
 }
 
 export interface AbsentContractsResult {
-  kind: 'absent';
+  kind: typeof CONTRACTS_LOAD_RESULT.absent;
   path: string;
 }
 

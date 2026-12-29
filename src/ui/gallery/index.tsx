@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { GalleryModule, GalleryExampleBodyProps } from '../../common/types/ui/gallery';
 import type { ResolvedTheme } from '../../common/types/ui/theme';
+import { THEME_MODE } from '../../common/constants/shared/theme-mode';
 import { Button } from '../components/button';
 import { SegmentedControl } from '../components/segmented';
 import { applyTheme, THEME_ATTRIBUTE } from '../theme';
@@ -20,7 +21,9 @@ const themeOptions = [
 ];
 
 function currentTheme(): ResolvedTheme {
-  return document.documentElement.getAttribute(THEME_ATTRIBUTE) === 'light' ? 'light' : 'dark';
+  return document.documentElement.getAttribute(THEME_ATTRIBUTE) === 'light'
+    ? THEME_MODE.light
+    : THEME_MODE.dark;
 }
 
 /**

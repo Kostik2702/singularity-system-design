@@ -14,6 +14,13 @@ import type { ProjectSchemaEntry } from '../../common/types/model/schema/project
 import type { SchemaFile } from '../../common/types/model/schema/schema';
 import type { StorageAdapter } from '../../common/types/storage/adapter';
 import type { Project, ProjectError, ProjectResult } from '../../common/types/storage/project';
+import type { ValueOf } from '../../common/types/shared/value-of';
+import { EXPORT_STAGE } from '../../common/constants/features/export-stage';
+import { EXPORT_FORMAT } from '../../common/constants/features/export-format';
+import { EXPORT_SCOPE } from '../../common/constants/features/export-scope';
+import { PROJECT_ERROR } from '../../common/constants/storage/project-error';
+import { CONTRACTS_READ_FAILURE } from '../../common/constants/editor/contracts-read-failure';
+import { CONTRACTS_OWNERSHIP } from '../../common/constants/storage/contracts-ownership';
 import {
   exportProjectIndexMarkdown,
   exportSchemaMarkdown,
@@ -29,13 +36,13 @@ import { ProjectOpError } from '../app-context';
  * folder or a file in it; `render`: the picture or the text of a schema, `path` is its export file.
  */
 export class ExportError extends Error {
-  readonly kind: 'read' | 'write' | 'render' | 'load';
+  readonly kind: ValueOf<typeof EXPORT_STAGE>;
   readonly path: string;
   /** Only for `read`: the contracts file of this schema was not read; the dialog words it by reason and name. */
   readonly contracts?: ExportContractsFailure;
 
   constructor(
-    kind: 'read' | 'write' | 'render' | 'load',
+    kind: ValueOf<typeof EXPORT_STAGE>,
     path: string,
     cause?: unknown,
     contracts?: ExportContractsFailure,
@@ -94,7 +101,7 @@ function freeName(
  */
 function projectFileNames(entries: readonly ProjectSchemaEntry[], format: ExportFormat) {
   const asked = new Set(entries.map((entry) => pathKey(exportFileName(entry, format))));
-  const given = new Set(format === 'markdown' ? [pathKey(INDEX_NAME)] : []);
+  const given = new Set(format === EXPORT_FORMAT.markdown ? [pathKey(INDEX_NAME)] : []);
   const names = new Map<ProjectSchemaEntry, string>();
 
   for (const entry of entries) {
@@ -138,7 +145,7 @@ async function collectItems(request: ExportRequest): Promise<ExportItem[]> {
   const { storage, project, schema, scope } = request;
   const entries = project.manifest.schemas;
 
-  if (scope === 'currentDiagram') {
+  if (scope === EXPORT_SCOPE.currentDiagram) {
     return [{ ...entryOf(request), schema }];
   }
 
@@ -153,7 +160,7 @@ async function collectItems(request: ExportRequest): Promise<ExportItem[]> {
     const loaded = await loadSchema(storage, project, entry.id);
 
     if (!loaded.ok) {
-      throw new ExportError('read', loaded.error.path, new ProjectOpError(loaded.error));
+      throw new ExportError(EXPORT_STAGE.read, loaded.error.path, new ProjectOpError(loaded.error));
     }
 
     items.push({ entry, schema: loaded.value, index });
@@ -165,17 +172,17 @@ async function collectItems(request: ExportRequest): Promise<ExportItem[]> {
 /** Why a contracts read failed, in the words of the export error. */
 function readFailureOf(code: ProjectError['code']): ContractsReadFailure {
   switch (code) {
-    case 'not_found':
-      return 'missing';
-    case 'corrupt':
-    case 'newer_version':
+    case PROJECT_ERROR.notFound:
+      return CONTRACTS_READ_FAILURE.missing;
+    case PROJECT_ERROR.corrupt:
+    case PROJECT_ERROR.newerVersion:
       return code;
-    case 'schema_mismatch':
-      return 'foreign';
-    case 'contracts_path_conflict':
-      return 'conflict';
+    case PROJECT_ERROR.schemaMismatch:
+      return CONTRACTS_READ_FAILURE.foreign;
+    case PROJECT_ERROR.contractsPathConflict:
+      return CONTRACTS_READ_FAILURE.conflict;
     default:
-      return 'io';
+      return CONTRACTS_READ_FAILURE.io;
   }
 }
 
@@ -197,18 +204,23 @@ async function readContractsOf(
 
   const found = loaded.value;
 
-  if (found.kind === 'ours') {
+  if (found.kind === CONTRACTS_OWNERSHIP.ours) {
     return { ok: true, value: found.doc };
   }
 
-  if (found.kind === 'foreign') {
-    return { ok: false, error: { code: 'schema_mismatch', path, schemaId: found.ownerId } };
+  if (found.kind === CONTRACTS_OWNERSHIP.foreign) {
+    return {
+      ok: false,
+      error: { code: PROJECT_ERROR.schemaMismatch, path, schemaId: found.ownerId },
+    };
   }
 
   // absent, or the file of a deleted schema: no contracts, unless the schema says there should be some
   const promised = schema.edges.some((edge) => contractCount(edge) > 0);
 
-  return promised ? { ok: false, error: { code: 'not_found', path } } : { ok: true, value: null };
+  return promised
+    ? { ok: false, error: { code: PROJECT_ERROR.notFound, path } }
+    : { ok: true, value: null };
 }
 
 /** Loads the strings of the contracts view; a chunk that does not come is an `ExportError` of kind `load`. */
@@ -216,7 +228,7 @@ async function contractsNamespaceOrFail(path: string): Promise<void> {
   try {
     await ensureContractsNamespace();
   } catch (cause) {
-    throw new ExportError('load', path, cause);
+    throw new ExportError(EXPORT_STAGE.load, path, cause);
   }
 }
 
@@ -238,7 +250,10 @@ async function contractsOrFail(
 
     await contractsNamespaceOrFail(path);
 
-    throw new ExportError('read', path, cause, { reason: 'io', schemaName });
+    throw new ExportError(EXPORT_STAGE.read, path, cause, {
+      reason: CONTRACTS_READ_FAILURE.io,
+      schemaName,
+    });
   }
 
   if (result.ok) {
@@ -248,7 +263,7 @@ async function contractsOrFail(
   // the dialog words a failed read in the `contracts` namespace, which the export no longer loads up front
   await contractsNamespaceOrFail(result.error.path);
 
-  throw new ExportError('read', result.error.path, undefined, {
+  throw new ExportError(EXPORT_STAGE.read, result.error.path, undefined, {
     reason: readFailureOf(result.error.code),
     schemaName,
   });
@@ -262,7 +277,7 @@ function folderWriter(storage: StorageAdapter, folder: string) {
     try {
       await task();
     } catch (cause) {
-      throw new ExportError('write', failingAt(), cause);
+      throw new ExportError(EXPORT_STAGE.write, failingAt(), cause);
     }
   };
 
@@ -326,7 +341,7 @@ async function exportMarkdown(request: ExportRequest): Promise<string[]> {
         ]);
       } catch (cause) {
         // nothing is cached on a failure, so the next export tries the chunks again
-        throw new ExportError('load', folder, cause);
+        throw new ExportError(EXPORT_STAGE.load, folder, cause);
       }
 
       renderer = loaded[0].createContractsMarkdown(loaded[1].contractsMarkdownLabels(language));
@@ -344,7 +359,7 @@ async function exportMarkdown(request: ExportRequest): Promise<string[]> {
     try {
       texts.push({ name, text: exportSchemaMarkdown(from, labels, contracts) });
     } catch (cause) {
-      throw new ExportError('render', storage.join(folder, name), cause);
+      throw new ExportError(EXPORT_STAGE.render, storage.join(folder, name), cause);
     }
   };
 
@@ -357,7 +372,7 @@ async function exportMarkdown(request: ExportRequest): Promise<string[]> {
     await render(entry, schema, doc);
   };
 
-  if (scope === 'currentDiagram') {
+  if (scope === EXPORT_SCOPE.currentDiagram) {
     await renderCurrent(entryOf(request).entry);
   } else {
     for (const entry of project.manifest.schemas) {
@@ -369,7 +384,11 @@ async function exportMarkdown(request: ExportRequest): Promise<string[]> {
       const loaded = await loadSchema(storage, project, entry.id);
 
       if (!loaded.ok) {
-        throw new ExportError('read', loaded.error.path, new ProjectOpError(loaded.error));
+        throw new ExportError(
+          EXPORT_STAGE.read,
+          loaded.error.path,
+          new ProjectOpError(loaded.error),
+        );
       }
 
       const path = storage.join(project.dir, contractsFileOf(entry.file));
@@ -400,7 +419,7 @@ async function exportMarkdown(request: ExportRequest): Promise<string[]> {
 
 /** Writes the files into `folder` (created if missing) and returns their full paths in writing order. */
 export async function runExport(request: ExportRequest): Promise<string[]> {
-  if (request.format === 'markdown') {
+  if (request.format === EXPORT_FORMAT.markdown) {
     return exportMarkdown(request);
   }
 
@@ -426,7 +445,7 @@ export async function runExport(request: ExportRequest): Promise<string[]> {
 
     // Pictures are drawn one at a time before anything is written: a drawing failure leaves the folder alone.
     try {
-      if (format === 'png') {
+      if (format === EXPORT_FORMAT.png) {
         const bytes = await renderer.png(job);
 
         files.push({ name, write: (path) => storage.writeBytes(path, bytes) });
@@ -436,7 +455,7 @@ export async function runExport(request: ExportRequest): Promise<string[]> {
         files.push({ name, write: (path) => storage.writeText(path, text) });
       }
     } catch (cause) {
-      throw new ExportError('render', storage.join(folder, name), cause);
+      throw new ExportError(EXPORT_STAGE.render, storage.join(folder, name), cause);
     }
   }
 

@@ -6,6 +6,7 @@ import type { ContractSelection } from '../../model/contracts/selection';
 import type { EditorSession } from './editor-session';
 import type { Session } from './project-session';
 import type { ReversalGate } from './session-commands';
+import type { DOC_PART } from '../../../constants/model/doc-part';
 
 export interface SessionViewProps {
   model: EditorSession;
@@ -28,11 +29,11 @@ export interface SessionHost {
 export type EditorView = SchemaEditorView | ContractsEditorView;
 
 export interface SchemaEditorView {
-  kind: 'schema';
+  kind: typeof DOC_PART.schema;
 }
 
 export interface ContractsEditorView {
-  kind: 'contracts';
+  kind: typeof DOC_PART.contracts;
   selection: ContractSelection;
 }
 

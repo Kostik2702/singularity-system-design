@@ -1,4 +1,6 @@
 import type { SchemaFile } from '../common/types/model/schema/schema';
+import { NODE_TYPE } from '../common/constants/model/node-type';
+import { EDGE_TYPE } from '../common/constants/model/edge-type';
 
 /** An empty valid schema; `overrides` replace whole fields, so a test names only what it cares about. */
 export function blankSchema(overrides: Partial<SchemaFile> = {}): SchemaFile {
@@ -18,21 +20,21 @@ export function blankSchema(overrides: Partial<SchemaFile> = {}): SchemaFile {
 export function abcSchema(): SchemaFile {
   return blankSchema({
     nodes: [
-      { id: 'a', type: 'client', name: 'A' },
-      { id: 'b', type: 'service', name: 'B', description: 'desc', props: { tech: 'Go' } },
+      { id: 'a', type: NODE_TYPE.client, name: 'A' },
+      { id: 'b', type: NODE_TYPE.service, name: 'B', description: 'desc', props: { tech: 'Go' } },
       { id: 'c', type: 'db', name: 'C' },
     ],
     edges: [
-      { id: 'e1', type: 'http', from: { node: 'a' }, to: { node: 'b' } },
+      { id: 'e1', type: EDGE_TYPE.http, from: { node: 'a' }, to: { node: 'b' } },
       {
         id: 'e2',
-        type: 'http',
+        type: EDGE_TYPE.http,
         from: { node: 'b' },
         to: { node: 'c' },
         name: 'Q',
         description: 'd',
       },
-      { id: 'e3', type: 'http', from: { node: 'a' }, to: { node: 'c' } },
+      { id: 'e3', type: EDGE_TYPE.http, from: { node: 'a' }, to: { node: 'c' } },
     ],
     layout: {
       nodes: { a: { x: 1, y: 2 }, b: { x: 3, y: 4 }, c: { x: 5, y: 6 } },
@@ -45,12 +47,12 @@ export function abcSchema(): SchemaFile {
 export function sampleSchema(): SchemaFile {
   return blankSchema({
     nodes: [
-      { id: 'n_ui', type: 'client', name: 'Chat UI' },
-      { id: 'n_ext', type: 'external', name: 'Payments' },
-      { id: 'n_note', type: 'note', name: 'Remember the retries' },
+      { id: 'n_ui', type: NODE_TYPE.client, name: 'Chat UI' },
+      { id: 'n_ext', type: NODE_TYPE.external, name: 'Payments' },
+      { id: 'n_note', type: NODE_TYPE.note, name: 'Remember the retries' },
       { id: 'n_odd', type: 'teleporter', name: 'Mystery' },
     ],
-    edges: [{ id: 'e_1', type: 'http', from: { node: 'n_ui' }, to: { node: 'n_ext' } }],
+    edges: [{ id: 'e_1', type: EDGE_TYPE.http, from: { node: 'n_ui' }, to: { node: 'n_ext' } }],
     layout: {
       nodes: {
         n_ui: { x: 0, y: 0 },
@@ -63,7 +65,14 @@ export function sampleSchema(): SchemaFile {
   });
 }
 
-const BIG_TYPES = ['service', 'client', 'database', 'cache', 'queue', 'external'];
+const BIG_TYPES = [
+  NODE_TYPE.service,
+  NODE_TYPE.client,
+  NODE_TYPE.database,
+  NODE_TYPE.cache,
+  NODE_TYPE.queue,
+  NODE_TYPE.external,
+];
 
 /**
  * A big sheet: `nodeCount` nodes on a grid, `edgeCount` edges between them, one of them a loop
@@ -80,7 +89,7 @@ export function bigSchema(
   for (let i = 0; i < nodeCount; i++) {
     schema.nodes.push({
       id: idOf(i),
-      type: BIG_TYPES[i % BIG_TYPES.length] ?? 'service',
+      type: BIG_TYPES[i % BIG_TYPES.length] ?? NODE_TYPE.service,
       name: `Node ${i}`,
     });
     schema.layout.nodes[idOf(i)] = { x: (i % 25) * 240, y: Math.floor(i / 25) * 160 };
@@ -91,7 +100,7 @@ export function bigSchema(
 
     schema.edges.push({
       id: `e${j}`,
-      type: 'http',
+      type: EDGE_TYPE.http,
       from: { node: idOf(j % linked) },
       to: { node: idOf(to) },
     });

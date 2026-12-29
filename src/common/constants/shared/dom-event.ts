@@ -1,0 +1,21 @@
+/** The names of the DOM events that the code listens to and compares `event.type` with. */
+export const DOM_EVENT = {
+  dragover: 'dragover',
+  drop: 'drop',
+  contextmenu: 'contextmenu',
+  beforeunload: 'beforeunload',
+  pointerdown: 'pointerdown',
+  pointermove: 'pointermove',
+  pointerup: 'pointerup',
+  pointercancel: 'pointercancel',
+  mousedown: 'mousedown',
+  keyup: 'keyup',
+  keydown: 'keydown',
+  focusin: 'focusin',
+  dragstart: 'dragstart',
+  dragend: 'dragend',
+  beforeinput: 'beforeinput',
+  change: 'change',
+  wheel: 'wheel',
+  touchstart: 'touchstart',
+} as const;

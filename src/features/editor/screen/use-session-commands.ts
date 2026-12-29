@@ -12,6 +12,10 @@ import type {
 } from '../../../common/types/features/editor/session-commands';
 import type { EdgePatch, NodePatch } from '../../../common/types/model/operation-args';
 import type { EditorSelection } from '../../../common/types/editor/editor-selection';
+import { NOTICE_KIND } from '../../../common/constants/features/notice-kind';
+import { MODEL_OP_ERROR } from '../../../common/constants/model/model-op-error';
+import { CONTRACTS_PHASE } from '../../../common/constants/editor/contracts-phase';
+import { CONTRACTS_READ_FAILURE } from '../../../common/constants/editor/contracts-read-failure';
 import { createCommandRunner, deleteSelection, useEditor } from '../../../editor';
 import { ModelError } from '../../../model/ops';
 import { addNodeCommand } from './add-node';
@@ -48,8 +52,8 @@ export function useSessionCommands({
     (error: ModelError) =>
       report(
         error instanceof DuplicateEdgeError
-          ? { kind: 'duplicateEdge', ...error.duplicate }
-          : { kind: 'rejected', error },
+          ? { kind: NOTICE_KIND.duplicateEdge, ...error.duplicate }
+          : { kind: NOTICE_KIND.rejected, error },
       ),
     [report],
   );
@@ -137,7 +141,7 @@ export function useSessionCommands({
       const twin = duplicateOfEdge(store.getState().schema, id);
 
       if (twin !== null) {
-        report({ kind: 'duplicateEdgeRetyped', ...twin });
+        report({ kind: NOTICE_KIND.duplicateEdgeRetyped, ...twin });
       }
     },
     [send, store, report],
@@ -158,14 +162,15 @@ export function useSessionCommands({
         const refusal = reversalRefusal(store.getState().dispatch, phase, id);
         const twin = refusal === null ? duplicateOfEdge(store.getState().schema, id) : null;
         const notice: EditorNotice | null =
-          twin === null ? refusal : { kind: 'duplicateEdgeRetyped', ...twin };
+          twin === null ? refusal : { kind: NOTICE_KIND.duplicateEdgeRetyped, ...twin };
 
         if (notice !== null) {
           report(notice);
         }
 
         // an edge that is gone was removed by the user: nothing to keep them here for
-        const gone = refusal?.kind === 'rejected' && refusal.error.code === 'not_found';
+        const gone =
+          refusal?.kind === NOTICE_KIND.rejected && refusal.error.code === MODEL_OP_ERROR.notFound;
 
         return { notice, refused: refusal !== null && !gone, untold: false };
       };
@@ -173,8 +178,9 @@ export function useSessionCommands({
       const phase = store.getState().contracts;
 
       if (
-        phase.kind === 'ready' ||
-        (phase.kind === 'blocked' && phase.block.code === 'newer_version')
+        phase.kind === CONTRACTS_PHASE.ready ||
+        (phase.kind === CONTRACTS_PHASE.blocked &&
+          phase.block.code === CONTRACTS_READ_FAILURE.newerVersion)
       ) {
         step(phase);
 
@@ -183,8 +189,8 @@ export function useSessionCommands({
 
       hold(true);
       const lost: EditorNotice = {
-        kind: 'rejected',
-        error: new ModelError('contracts_unavailable', 'The contracts are not loaded'),
+        kind: NOTICE_KIND.rejected,
+        error: new ModelError(MODEL_OP_ERROR.contractsUnavailable, 'The contracts are not loaded'),
       };
       const read = session.contracts
         .withContracts(step)
@@ -244,10 +250,10 @@ function reversalRefusal(
   phase: ContractsPhase,
   id: string,
 ): EditorNotice | null {
-  if (phase.kind === 'blocked') {
-    return phase.block.code === 'newer_version'
-      ? { kind: 'reverseNewerVersion' }
-      : { kind: 'reverseBlocked', path: phase.block.path };
+  if (phase.kind === CONTRACTS_PHASE.blocked) {
+    return phase.block.code === CONTRACTS_READ_FAILURE.newerVersion
+      ? { kind: NOTICE_KIND.reverseNewerVersion }
+      : { kind: NOTICE_KIND.reverseBlocked, path: phase.block.path };
   }
 
   const result = dispatch({ type: LINKED_COMMAND.reverseEdge, id });
@@ -256,7 +262,7 @@ function reversalRefusal(
     return null;
   }
 
-  return result.error.code === 'unknown_form'
-    ? { kind: 'reverseUnknownForm' }
-    : { kind: 'rejected', error: result.error };
+  return result.error.code === MODEL_OP_ERROR.unknownForm
+    ? { kind: NOTICE_KIND.reverseUnknownForm }
+    : { kind: NOTICE_KIND.rejected, error: result.error };
 }

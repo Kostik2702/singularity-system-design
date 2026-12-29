@@ -28,6 +28,10 @@ import type {
   ProjectResult,
 } from '../../common/types/storage/project';
 import type { ProjectSchemaEntry } from '../../common/types/model/schema/project-file';
+import { SCHEMA_OWNER } from '../../common/constants/storage/schema-owner';
+import { PROJECT_ERROR } from '../../common/constants/storage/project-error';
+import { DOC_PART } from '../../common/constants/model/doc-part';
+import { CONTRACTS_OWNERSHIP } from '../../common/constants/storage/contracts-ownership';
 import { emptyContractsFile, holdsOrphans } from '../../model';
 import { parseContractsFile, serializeContracts, serializeContractsSliced } from '../serialization';
 import {
@@ -107,7 +111,7 @@ function otherFile(place: ContractsWritePlace, schemaId: string, bytes: Uint8Arr
   const entry = place.live.find((e) => e.id === ownerId);
 
   if (entry === undefined) {
-    return { other: 'unknown' };
+    return { other: SCHEMA_OWNER.unknown };
   }
 
   const file = nameToRestore(contractsFileOf(entry.file), place.file);
@@ -138,7 +142,7 @@ function placeOf(
 
   if (owner !== undefined) {
     return fail({
-      code: 'contracts_path_conflict',
+      code: PROJECT_ERROR.contractsPathConflict,
       path,
       ownerName: owner.name,
       ownerId: owner.id,
@@ -150,11 +154,11 @@ function placeOf(
 
   if (twin !== undefined) {
     return fail({
-      code: 'contracts_path_conflict',
+      code: PROJECT_ERROR.contractsPathConflict,
       path,
       ownerName: twin.name,
       ownerId: twin.id,
-      clash: 'contracts',
+      clash: DOC_PART.contracts,
       ownerFile: twin.file,
     });
   }
@@ -187,9 +191,9 @@ async function checkSchemaFile(
     return owner;
   }
 
-  if (owner.value.kind === 'foreign') {
+  if (owner.value.kind === SCHEMA_OWNER.foreign) {
     const refusal: ProjectError = {
-      code: 'schema_mismatch',
+      code: PROJECT_ERROR.schemaMismatch,
       path: adapter.join(project.dir, file),
       schemaId: owner.value.id,
     };
@@ -197,8 +201,11 @@ async function checkSchemaFile(
     return fail(gone ? lostBy(refusal) : refusal);
   }
 
-  if (owner.value.kind === 'absent' || (gone && owner.value.kind === 'unknown')) {
-    return fail(lostBy({ code: 'schema_not_found', path: project.dir, schemaId }));
+  if (
+    owner.value.kind === SCHEMA_OWNER.absent ||
+    (gone && owner.value.kind === SCHEMA_OWNER.unknown)
+  ) {
+    return fail(lostBy({ code: PROJECT_ERROR.schemaNotFound, path: project.dir, schemaId }));
   }
 
   return ok(undefined);
@@ -237,7 +244,7 @@ async function placeWithDiskEntries(
     const owner =
       read ?? (await ownerOfCandidate(adapter, project.dir, found.schemaFile, schemaId));
 
-    if (besideOwn && owner.ok && owner.value.kind === 'absent') {
+    if (besideOwn && owner.ok && owner.value.kind === SCHEMA_OWNER.absent) {
       const beside = await holdsOwnContracts(adapter, found.path, schemaId);
 
       if (!beside.ok) {
@@ -281,9 +288,9 @@ async function placeWithDiskEntries(
   );
 
   if (!place.ok) {
-    const lost = owner?.ok === true && owner.value.kind !== 'own';
+    const lost = owner?.ok === true && owner.value.kind !== SCHEMA_OWNER.own;
 
-    return lost && place.error.code === 'contracts_path_conflict'
+    return lost && place.error.code === PROJECT_ERROR.contractsPathConflict
       ? told(fail(lostBy(place.error)))
       : place;
   }
@@ -339,7 +346,7 @@ async function readIfPresent(
     return ok(read.value);
   }
 
-  return read.error.code === 'not_found' ? ok(null) : read;
+  return read.error.code === PROJECT_ERROR.notFound ? ok(null) : read;
 }
 
 /**
@@ -353,7 +360,7 @@ async function readFileIfPresent(
   const read = await attempt(path, () => adapter.readBytes(path));
 
   if (!read.ok) {
-    return read.error.code === 'not_found' ? ok(null) : read;
+    return read.error.code === PROJECT_ERROR.notFound ? ok(null) : read;
   }
 
   return ok({ bytes: read.value, text: new TextDecoder().decode(read.value) });
@@ -388,7 +395,7 @@ export async function loadContracts(
   }
 
   if (text.value === null) {
-    return ok({ kind: 'absent' });
+    return ok({ kind: CONTRACTS_OWNERSHIP.absent });
   }
 
   const parsed = parseContractsFile(text.value);
@@ -400,12 +407,15 @@ export async function loadContracts(
   const doc = parsed.data;
 
   if (doc.schemaId === schemaId) {
-    return ok({ kind: 'ours', doc, ...(withText && { text: text.value }) });
+    return ok({ kind: CONTRACTS_OWNERSHIP.ours, doc, ...(withText && { text: text.value }) });
   }
 
   const live = project.manifest.schemas.some((entry) => entry.id === doc.schemaId);
 
-  return ok({ kind: live ? 'foreign' : 'leftover', ownerId: doc.schemaId });
+  return ok({
+    kind: live ? CONTRACTS_OWNERSHIP.foreign : CONTRACTS_OWNERSHIP.leftover,
+    ownerId: doc.schemaId,
+  });
 }
 
 /** `20261218T102030Z` from an ISO instant. */
@@ -558,13 +568,15 @@ async function stampSchema(
       const clash = placeOf(adapter, { ...project, manifest }, schemaId);
 
       return fail(
-        lostBy(clash.ok ? { code: 'contracts_path_conflict', path: place.path } : clash.error),
+        lostBy(
+          clash.ok ? { code: PROJECT_ERROR.contractsPathConflict, path: place.path } : clash.error,
+        ),
       );
     },
   });
 
   // another project came between the two reads: C is not taken for saved, whatever landed (SSD-799)
-  if (!stamped.ok && stamped.error.code === 'project_mismatch') {
+  if (!stamped.ok && stamped.error.code === PROJECT_ERROR.projectMismatch) {
     written = false;
   }
 
@@ -614,7 +626,7 @@ function writeContracts<T extends ContractsWriteValue>(
     const { move } = trail;
     // nothing is asked of a folder that holds another project by now
     const written =
-      move && result.error.code !== 'project_mismatch'
+      move && result.error.code !== PROJECT_ERROR.projectMismatch
         ? isSchemaPath(move.file) &&
           (await holds(
             adapter,
@@ -638,7 +650,7 @@ function newerVersion(
 
   const error = fromFormat(parsed, path);
 
-  return error.code === 'newer_version' ? error : null;
+  return error.code === PROJECT_ERROR.newerVersion ? error : null;
 }
 
 /** Whether `ownerId` is another schema of the project: its contracts are not replaced from this one. */
@@ -728,7 +740,7 @@ export function saveContracts(
     // another schema's document under this schema's path would replace its contracts
     if (doc.schemaId !== schemaId) {
       return notWritten({
-        code: 'schema_mismatch',
+        code: PROJECT_ERROR.schemaMismatch,
         path: inMemory.value.path,
         schemaId: doc.schemaId,
       });
@@ -746,12 +758,14 @@ export function saveContracts(
     // of that copy: it held contracts of edges the session never had (SSD-893), or was not this schema's file
     let why: AsideMarks | undefined;
     // the contracts were read from, or written to, another file than the one this write goes to
-    const moved = base.kind === 'ours' && base.file !== undefined && base.file !== file;
+    const moved =
+      base.kind === CONTRACTS_OWNERSHIP.ours && base.file !== undefined && base.file !== file;
     // what lies there is not taken for what this window knows: moved, refused before (G-39), a repeat (FR-24), or a
     // schema whose file is gone
-    const doubted = moved || again || unrecorded === true || base.kind === 'unsure';
+    const doubted =
+      moved || again || unrecorded === true || base.kind === CONTRACTS_OWNERSHIP.unsure;
 
-    if (base.kind !== 'ours' || doubted) {
+    if (base.kind !== CONTRACTS_OWNERSHIP.ours || doubted) {
       const current = await readFileIfPresent(adapter, path);
 
       if (!current.ok) {
@@ -761,8 +775,8 @@ export function saveContracts(
       const onDisk = current.value;
 
       if (onDisk !== null) {
-        const special = base.kind === 'unsure' && (base.untouched || base.keep);
-        const seen = base.kind === 'unsure' && !special ? base.seen : undefined;
+        const special = base.kind === CONTRACTS_OWNERSHIP.unsure && (base.untouched || base.keep);
+        const seen = base.kind === CONTRACTS_OWNERSHIP.unsure && !special ? base.seen : undefined;
         let replaced = true;
         let dropped = false;
 
@@ -778,19 +792,25 @@ export function saveContracts(
           }
 
           if (doubted && parsed.ok && isOtherSchema(place.value, parsed.data.schemaId, schemaId)) {
-            return notWritten({ code: 'schema_mismatch', path, schemaId: parsed.data.schemaId });
+            return notWritten({
+              code: PROJECT_ERROR.schemaMismatch,
+              path,
+              schemaId: parsed.data.schemaId,
+            });
           }
 
           const own = parsed.ok && parsed.data.schemaId === schemaId;
 
-          replaced = own && (base.kind === 'ours' || base.kind === 'unsure');
+          replaced =
+            own &&
+            (base.kind === CONTRACTS_OWNERSHIP.ours || base.kind === CONTRACTS_OWNERSHIP.unsure);
 
           if (parsed.ok && own && options?.known) {
             dropped = holdsOrphans(parsed.data, options.known);
             options.onFile?.(onDisk.text, dropped);
           }
 
-          if (replaced && parsed.ok && base.kind === 'unsure' && special) {
+          if (replaced && parsed.ok && base.kind === CONTRACTS_OWNERSHIP.unsure && special) {
             const { keep } = base;
 
             replaced =
@@ -865,7 +885,7 @@ export function saveContracts(
 
 /** An `io` of a step that only reads is marked so: "check the folder is writable" is not said of it (FR-25). */
 const unread = (error: ProjectError): ProjectError =>
-  error.code === 'io' ? { ...error, reading: true } : error;
+  error.code === PROJECT_ERROR.io ? { ...error, reading: true } : error;
 
 /**
  * "Start over": a copy of the present contracts file next to it (if there is one; name per 3.2.2, never over an
@@ -942,7 +962,11 @@ export function setAsideContracts(
         parsed.ok &&
         isOtherSchema(place.value, parsed.data.schemaId, schemaId)
       ) {
-        return notWritten({ code: 'schema_mismatch', path, schemaId: parsed.data.schemaId });
+        return notWritten({
+          code: PROJECT_ERROR.schemaMismatch,
+          path,
+          schemaId: parsed.data.schemaId,
+        });
       }
 
       // remembered for the writes that follow; this start says nothing of it, it erases every contract
@@ -952,7 +976,7 @@ export function setAsideContracts(
     }
 
     if (elsewhere) {
-      return notWritten({ code: 'contracts_path_conflict', path });
+      return notWritten({ code: PROJECT_ERROR.contractsPathConflict, path });
     }
 
     if (current.value !== null) {

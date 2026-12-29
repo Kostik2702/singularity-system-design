@@ -1,6 +1,10 @@
 import type { TFunction } from 'i18next';
 import type { ProjectErrorPhase } from '../../common/types/features/app-context/project-error-text';
 import type { ProjectError } from '../../common/types/storage/project';
+import { MODEL_ERROR } from '../../common/constants/model/model-error';
+import { PROJECT_ERROR_PHASE } from '../../common/constants/features/project-error-phase';
+import { PROJECT_ERROR } from '../../common/constants/storage/project-error';
+import { DOC_PART } from '../../common/constants/model/doc-part';
 
 /** A failed project operation inside the persistence `save`; `lastError` of the persistence carries it. */
 export class ProjectOpError extends Error {
@@ -38,7 +42,7 @@ function reservedText(t: TFunction, { formatErrors, path }: ProjectError): strin
   const rank = (e: (typeof formatErrors)[number]) =>
     SECTION_ORDER.indexOf(e.reserved!.section) * 1e9 +
     e.reserved!.at * 2 +
-    (e.code === 'reserved_id' ? 0 : 1);
+    (e.code === MODEL_ERROR.reservedId ? 0 : 1);
   const first = [...formatErrors].sort((a, b) => rank(a) - rank(b))[0]?.reserved;
 
   if (!first) {
@@ -56,13 +60,15 @@ export function projectErrorText(
 ): string {
   const path = error.path;
 
-  if (phase === 'list') {
+  if (phase === PROJECT_ERROR_PHASE.list) {
     // io / not_found: the file may be intact, so it is never called damaged.
-    if (error.code === 'corrupt') {
+    if (error.code === PROJECT_ERROR.corrupt) {
       return t('projects.corrupted');
     }
 
-    return error.code === 'newer_version' ? t('projects.newerVersion') : t('projects.unreadable');
+    return error.code === PROJECT_ERROR.newerVersion
+      ? t('projects.newerVersion')
+      : t('projects.unreadable');
   }
 
   // whatever the storage said of the file: there is nothing to check, the schema was removed (SSD-835)
@@ -71,7 +77,7 @@ export function projectErrorText(
   }
 
   switch (error.code) {
-    case 'corrupt': {
+    case PROJECT_ERROR.corrupt: {
       // a file that holds something else is not one to delete, whatever else is wrong with it (SSD-790)
       const { holds } = error;
 
@@ -88,17 +94,17 @@ export function projectErrorText(
       return t(key, { path, owner: holds.name });
     }
 
-    case 'newer_version':
+    case PROJECT_ERROR.newerVersion:
       return t('errors.fileTooNew', { path });
-    case 'manifest_unreadable':
+    case PROJECT_ERROR.manifestUnreadable:
       // the file is named by the key, so a text that says "the file was not overwritten" never says "damaged"
       if (error.schemaWritten) {
         return t('errors.manifestSchemaSaved', { path });
       }
 
-      return t(MANIFEST_TEXT[error.reason ?? 'io'], { path });
-    case 'contracts_path_conflict':
-      if (error.clash === 'contracts' && error.ownerName && error.ownerFile) {
+      return t(MANIFEST_TEXT[error.reason ?? PROJECT_ERROR.io], { path });
+    case PROJECT_ERROR.contractsPathConflict:
+      if (error.clash === DOC_PART.contracts && error.ownerName && error.ownerFile) {
         return t('errors.contractsPathConflictContracts', {
           path,
           owner: error.ownerName,
@@ -110,9 +116,9 @@ export function projectErrorText(
       return error.ownerName
         ? t('errors.contractsPathConflict', { path, owner: error.ownerName })
         : t('errors.contractsPathConflictNoOwner', { path });
-    case 'schema_mismatch':
+    case PROJECT_ERROR.schemaMismatch:
       return t('errors.contractsSchemaMismatch', { path });
-    case 'project_mismatch':
+    case PROJECT_ERROR.projectMismatch:
       return t('errors.projectMismatch', { path });
     default:
       return failedPathText(t, phase, path);
@@ -120,11 +126,19 @@ export function projectErrorText(
 }
 
 /** The generic "could not read / write <path>" text. */
-export function failedPathText(t: TFunction, phase: 'read' | 'write', path: string): string {
-  return t(phase === 'read' ? 'errors.readFailed' : 'errors.writeFailed', { path });
+export function failedPathText(
+  t: TFunction,
+  phase: typeof PROJECT_ERROR_PHASE.read | typeof PROJECT_ERROR_PHASE.write,
+  path: string,
+): string {
+  return t(phase === PROJECT_ERROR_PHASE.read ? 'errors.readFailed' : 'errors.writeFailed', {
+    path,
+  });
 }
 
 /** Why the operation failed, in words; empty when the error carries no project failure. */
 export function errorReason(t: TFunction, error: unknown): string {
-  return error instanceof ProjectOpError ? projectErrorText(t, error.projectError, 'write') : '';
+  return error instanceof ProjectOpError
+    ? projectErrorText(t, error.projectError, PROJECT_ERROR_PHASE.write)
+    : '';
 }

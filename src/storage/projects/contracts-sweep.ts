@@ -6,6 +6,8 @@ import type {
 } from '../../common/types/storage/contracts-sweep';
 import type { Project, ProjectResult } from '../../common/types/storage/project';
 import type { ProjectSchemaEntry } from '../../common/types/model/schema/project-file';
+import { SCHEMA_OWNER } from '../../common/constants/storage/schema-owner';
+import { PROJECT_ERROR } from '../../common/constants/storage/project-error';
 import { SCHEMA_FORMAT_VERSION } from '../../model';
 import { slugify, uniqueName } from './naming';
 import { attempt, fail, ok } from './result';
@@ -267,10 +269,10 @@ export function schemaOwnerOf(bytes: Uint8Array, schemaId: string): SchemaOwner 
   const { id, newer } = keysOf(bytes);
 
   if (id === schemaId) {
-    return { kind: newer ? 'newer' : 'own' };
+    return { kind: newer ? SCHEMA_OWNER.newer : SCHEMA_OWNER.own };
   }
 
-  return namesOwner(id) ? { kind: 'foreign', id } : { kind: 'unknown' };
+  return namesOwner(id) ? { kind: SCHEMA_OWNER.foreign, id } : { kind: SCHEMA_OWNER.unknown };
 }
 
 /** `SchemaOwner` of the file at `path`; any failure to read it, but for a file that is not there, is the error. */
@@ -285,7 +287,7 @@ export async function schemaFileOwner(
     return ok(schemaOwnerOf(read.value, schemaId));
   }
 
-  return read.error.code === 'not_found' ? ok({ kind: 'absent' }) : read;
+  return read.error.code === PROJECT_ERROR.notFound ? ok({ kind: SCHEMA_OWNER.absent }) : read;
 }
 
 /**
@@ -302,7 +304,7 @@ export async function removeIfOwnedBy(
   const read = await attempt(path, () => adapter.readBytes(path));
 
   if (!read.ok) {
-    return read.error.code !== 'not_found';
+    return read.error.code !== PROJECT_ERROR.notFound;
   }
 
   if (keysOf(read.value)[key] !== schemaId) {
@@ -311,7 +313,7 @@ export async function removeIfOwnedBy(
 
   const removed = await attempt(path, () => adapter.remove(path));
 
-  return !removed.ok && removed.error.code !== 'not_found';
+  return !removed.ok && removed.error.code !== PROJECT_ERROR.notFound;
 }
 
 /**
@@ -325,7 +327,7 @@ async function contractsLeaveName(
   const read = await attempt(path, () => adapter.readBytes(path));
 
   if (!read.ok) {
-    return read.error.code === 'not_found';
+    return read.error.code === PROJECT_ERROR.notFound;
   }
 
   return keysOf(read.value).schemaId === schemaId;
@@ -341,8 +343,8 @@ export async function ownerOfCandidate(
   const path = adapter.join(dir, file);
   const owner = await schemaFileOwner(adapter, path, schemaId);
 
-  if (owner.ok && owner.value.kind === 'newer') {
-    return fail({ code: 'newer_version', path });
+  if (owner.ok && owner.value.kind === SCHEMA_OWNER.newer) {
+    return fail({ code: PROJECT_ERROR.newerVersion, path });
   }
 
   return owner;
@@ -431,7 +433,7 @@ export async function nextFreeFile(
         return owner;
       }
 
-      if (owner.value.kind === 'own') {
+      if (owner.value.kind === SCHEMA_OWNER.own) {
         return ok(file);
       }
     } else if (
@@ -461,7 +463,7 @@ export async function stillHolds(
   const read = await attempt(path, () => adapter.readBytes(path));
 
   if (!read.ok) {
-    return read.error.code !== 'not_found';
+    return read.error.code !== PROJECT_ERROR.notFound;
   }
 
   return new TextDecoder().decode(read.value) === text;
@@ -490,12 +492,12 @@ export async function freeFileFor(
   const held = heldBySchema(schemas);
 
   if (!held(previous)) {
-    if (owner.value.kind === 'own') {
+    if (owner.value.kind === SCHEMA_OWNER.own) {
       return ok({ file: previous, own: true });
     }
 
     if (
-      owner.value.kind === 'absent' &&
+      owner.value.kind === SCHEMA_OWNER.absent &&
       !held(contractsFileOf(previous)) &&
       (await contractsLeaveName(adapter, adapter.join(dir, contractsFileOf(previous)), schemaId))
     ) {

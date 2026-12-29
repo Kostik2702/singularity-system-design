@@ -1,4 +1,7 @@
-export type LabelledShortcut = 'undo' | 'redo' | 'save';
+import type { SHORTCUT_ACTION } from '../../../constants/features/shortcut-action';
+
+export type LabelledShortcut =
+  typeof SHORTCUT_ACTION.undo | typeof SHORTCUT_ACTION.redo | typeof SHORTCUT_ACTION.save;
 
 export interface NavigatorWithBrands extends Navigator {
   userAgentData?: UserAgentData;

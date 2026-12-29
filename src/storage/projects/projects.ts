@@ -13,6 +13,9 @@ import type {
   DeleteSchemaOptions,
   SaveSchemaOptions,
 } from '../../common/types/storage/project';
+import { PROJECT_ERROR } from '../../common/constants/storage/project-error';
+import { STORAGE_ENTRY_KIND } from '../../common/constants/storage/storage-entry-kind';
+import { SCHEMA_OWNER } from '../../common/constants/storage/schema-owner';
 import { ID_PREFIX, PROJECT_FORMAT_VERSION, emptySchema, newId } from '../../model';
 import { parseSchemaFile, serializeSchema } from '../serialization';
 import {
@@ -94,13 +97,13 @@ export async function listProjects(
   const listed = await attempt(root, () => adapter.list(root));
 
   if (!listed.ok) {
-    return listed.error.code === 'not_found' ? ok([]) : listed;
+    return listed.error.code === PROJECT_ERROR.notFound ? ok([]) : listed;
   }
 
   const entries: ProjectListing[] = [];
 
   for (const entry of listed.value) {
-    if (entry.kind !== 'dir') {
+    if (entry.kind !== STORAGE_ENTRY_KIND.dir) {
       continue;
     }
 
@@ -218,7 +221,7 @@ export async function createProject(
     schemas: [],
   });
   // refused for a `project.json` that was found there: the folder is another writer's, nothing of it is removed
-  const found = ['project_mismatch', 'manifest_unreadable'];
+  const found: string[] = [PROJECT_ERROR.projectMismatch, PROJECT_ERROR.manifestUnreadable];
 
   if (!written.ok && absent.value && !found.includes(written.error.code)) {
     await removeCreatedDir(adapter, dir);
@@ -254,7 +257,7 @@ function withHolder(
   memory: Project,
   disk: Project['manifest'] | null,
 ): ProjectError {
-  const other = error.code === 'corrupt' ? otherFileIn(content, schemaId) : null;
+  const other = error.code === PROJECT_ERROR.corrupt ? otherFileIn(content, schemaId) : null;
 
   if (other === null) {
     return error;
@@ -300,7 +303,7 @@ export async function loadSchema(
   // A save finds the entry by the id inside the file; a mismatch would make it overwrite another schema's file.
   const result =
     read.ok && read.value.id !== schemaId
-      ? fail({ code: 'corrupt', path: located.value.path })
+      ? fail({ code: PROJECT_ERROR.corrupt, path: located.value.path })
       : read;
 
   if (result.ok) {
@@ -310,7 +313,7 @@ export async function loadSchema(
   // a file of another project is not one to repair or delete: that the folder holds it is told instead (SSD-799)
   const disk = await readManifestOnDisk(adapter, project.dir, project.manifest.id);
 
-  if (!disk.ok && disk.error.code === 'project_mismatch') {
+  if (!disk.ok && disk.error.code === PROJECT_ERROR.projectMismatch) {
     return disk;
   }
 
@@ -385,7 +388,7 @@ export function createSchema(
     }
 
     if (!present.value) {
-      return fail({ code: 'not_found', path: manifest });
+      return fail({ code: PROJECT_ERROR.notFound, path: manifest });
     }
 
     // an unreadable project.json is refused before anything is created: no schemas/ folder, no orphan schema file
@@ -519,7 +522,7 @@ export function renameSchema(
 
     const { index } = located.value;
     const gone = (): ProjectResult<never> =>
-      fail({ code: 'schema_not_found', path: project.dir, schemaId });
+      fail({ code: PROJECT_ERROR.schemaNotFound, path: project.dir, schemaId });
 
     let { path } = located.value;
     let file = project.manifest.schemas[index]!.file;
@@ -528,7 +531,7 @@ export function renameSchema(
     const readable = await readManifestOnDisk(adapter, project.dir, project.manifest.id);
 
     // another project in the folder is told before anything its schema files could say
-    if (!readable.ok && readable.error.code === 'project_mismatch') {
+    if (!readable.ok && readable.error.code === PROJECT_ERROR.projectMismatch) {
       return readable;
     }
 
@@ -546,7 +549,7 @@ export function renameSchema(
       path = adapter.join(project.dir, file);
 
       if (!isSchemaPath(file)) {
-        return fail({ code: 'unsafe_path', path, schemaId });
+        return fail({ code: PROJECT_ERROR.unsafePath, path, schemaId });
       }
 
       read = await attempt(path, () => adapter.readBytes(path));
@@ -555,8 +558,8 @@ export function renameSchema(
       read = await attempt(path, () => adapter.readBytes(path));
       // gone or another's by now, though `lostSchemas` saw it in place: lost all the same
       const away = read.ok
-        ? schemaOwnerOf(read.value, schemaId).kind === 'foreign'
-        : read.error.code === 'not_found';
+        ? schemaOwnerOf(read.value, schemaId).kind === SCHEMA_OWNER.foreign
+        : read.error.code === PROJECT_ERROR.notFound;
 
       if (away && !lost.includes(schemaId)) {
         lost.push(schemaId);
@@ -575,7 +578,7 @@ export function renameSchema(
       const held = heldBySchema(disk.schemas);
       const another = parsed.ok
         ? parsed.data.id !== schemaId
-        : schemaOwnerOf(before, schemaId).kind === 'foreign';
+        : schemaOwnerOf(before, schemaId).kind === SCHEMA_OWNER.foreign;
 
       if (another || held(file)) {
         return told(gone());
@@ -594,8 +597,8 @@ export function renameSchema(
     // the name of this schema never goes into the file of another; asked of the bytes read above
     const owner = parsed.data.id === schemaId ? null : schemaOwnerOf(before, schemaId);
 
-    if (owner?.kind === 'foreign') {
-      return fail({ code: 'schema_mismatch', path, schemaId: owner.id });
+    if (owner?.kind === SCHEMA_OWNER.foreign) {
+      return fail({ code: PROJECT_ERROR.schemaMismatch, path, schemaId: owner.id });
     }
 
     const written = await writeSchema(adapter, path, { ...parsed.data, name: title });
@@ -628,11 +631,11 @@ export function renameSchema(
 
     // a file whose path was given away is not put back: it would replace the schema that has it now; nor is one
     // in a folder that holds another project by now
-    if (!saved.ok && !taken && saved.error.code !== 'project_mismatch') {
+    if (!saved.ok && !taken && saved.error.code !== PROJECT_ERROR.projectMismatch) {
       // the file may have changed hands since it was written: only one that still is this one's (FR-21)
       const owner = await schemaFileOwner(adapter, path, schemaId);
 
-      if (owner.ok && owner.value.kind === 'own') {
+      if (owner.ok && owner.value.kind === SCHEMA_OWNER.own) {
         await attempt(path, () => adapter.writeBytes(path, before));
       }
     }
@@ -783,7 +786,8 @@ export async function saveSchema(
 
     if (
       !before.ok &&
-      (before.error.code === 'project_mismatch' || before.error.reason === 'newer_version')
+      (before.error.code === PROJECT_ERROR.projectMismatch ||
+        before.error.reason === PROJECT_ERROR.newerVersion)
     ) {
       return before;
     }
@@ -794,7 +798,7 @@ export async function saveSchema(
 
     if (!isSchemaPath(known)) {
       return fail({
-        code: 'unsafe_path',
+        code: PROJECT_ERROR.unsafePath,
         path: adapter.join(project.dir, known),
         schemaId: schema.id,
       });
@@ -833,19 +837,19 @@ export async function saveSchema(
       }
 
       // with `project.json` unreadable that is the error told, and nothing is written for it either
-      if (owner.value.kind === 'foreign') {
+      if (owner.value.kind === SCHEMA_OWNER.foreign) {
         return before.ok
           ? fail({
-              code: 'schema_mismatch',
+              code: PROJECT_ERROR.schemaMismatch,
               path: adapter.join(project.dir, known),
               schemaId: owner.value.id,
             })
           : before;
       }
 
-      absent = owner.value.kind === 'absent';
+      absent = owner.value.kind === SCHEMA_OWNER.absent;
 
-      if (options?.onlyGone && owner.value.kind === 'own') {
+      if (options?.onlyGone && owner.value.kind === SCHEMA_OWNER.own) {
         kept = true;
 
         if (!before.ok) {
@@ -938,7 +942,7 @@ export async function saveSchema(
   }
 
   // in a folder of another project no schema counts as lost
-  const elsewhere = saved.error.code === 'project_mismatch';
+  const elsewhere = saved.error.code === PROJECT_ERROR.projectMismatch;
 
   return fail({
     ...saved.error,

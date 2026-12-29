@@ -1,3 +1,6 @@
+import type { ValueOf } from '../shared/value-of';
+import type { SETTINGS_WARNING } from '../../constants/storage/settings-warning';
+import type { SETTINGS_READ_STATUS } from '../../constants/storage/settings-read-status';
 import type {
   LANGUAGE_VALUES,
   THEME_VALUES,
@@ -23,8 +26,7 @@ export interface Settings {
   [unknownKey: string]: unknown;
 }
 
-export type SettingsWarningCode =
-  'unreadable' | 'invalid_json' | 'invalid_shape' | 'newer_version' | 'invalid_value';
+export type SettingsWarningCode = ValueOf<typeof SETTINGS_WARNING>;
 
 export interface SettingsWarning {
   code: SettingsWarningCode;
@@ -65,7 +67,7 @@ export interface SettingsReadState {
   settings: Settings;
   warnings: SettingsWarning[];
   /** ok: the file was understood (maybe per key); missing: not_found; unreadable: any other read error; broken: not usable content. */
-  status: 'ok' | 'missing' | 'unreadable' | 'broken';
+  status: ValueOf<typeof SETTINGS_READ_STATUS>;
   note?: SettingsLoadNote;
 }
 

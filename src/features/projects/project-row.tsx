@@ -2,6 +2,8 @@ import type {
   ProjectRowProps,
   FolderNameProps,
 } from '../../common/types/features/projects/project-row';
+import { PROJECT_ERROR_PHASE } from '../../common/constants/features/project-error-phase';
+import { DATE_STYLE } from '../../common/constants/i18n/date-style';
 import { focusRing } from '../../ui/components/styles';
 import { Icon } from '../../ui/components/icon';
 import { formatDate, useTranslation } from '../../i18n';
@@ -50,7 +52,7 @@ export function ProjectRow({ listing, repeated, onOpen }: ProjectRowProps) {
             {folderName(listing.dir)}
           </span>
           <span className="text-danger" data-testid="project-error">
-            {projectErrorText(t, listing.error, 'list')}
+            {projectErrorText(t, listing.error, PROJECT_ERROR_PHASE.list)}
           </span>
           <span
             className="truncate font-mono text-mono text-muted"
@@ -93,7 +95,12 @@ export function ProjectRow({ listing, repeated, onOpen }: ProjectRowProps) {
       </span>
       <span className="w-48 text-muted">
         {t('projects.modified', {
-          date: formatDate(manifest.updatedAt, i18n.language, 'medium', manifest.updatedAt),
+          date: formatDate(
+            manifest.updatedAt,
+            i18n.language,
+            DATE_STYLE.medium,
+            manifest.updatedAt,
+          ),
         })}
       </span>
     </button>

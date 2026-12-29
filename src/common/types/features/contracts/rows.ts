@@ -3,6 +3,10 @@ import type { ContractRead } from '../../model/contracts/contract-read';
 import type { ContractDescription } from '../../model/contracts/description';
 import type { QueueCopy, QueueRole } from '../../model/contracts/queue';
 import type { EdgeEndInfo } from './slice';
+import type { QUEUE_GROUP } from '../../../constants/features/queue-group';
+import type { QUEUE_ROLE } from '../../../constants/model/queue-role';
+import type { ValueOf } from '../../shared/value-of';
+import type { CONTRACT_LIST_KIND } from '../../../constants/features/contract-list-kind';
 
 export interface ContractRowStep {
   key: string;
@@ -39,7 +43,11 @@ export interface ContractListRow {
   peer: ContractPeerCopy | null;
 }
 
-export type ContractGroupKey = 'all' | 'publishes' | 'reads' | 'other';
+export type ContractGroupKey =
+  | typeof QUEUE_GROUP.all
+  | typeof QUEUE_ROLE.publishes
+  | typeof QUEUE_ROLE.reads
+  | typeof QUEUE_GROUP.other;
 
 export interface ContractListGroup {
   key: ContractGroupKey;
@@ -47,7 +55,7 @@ export interface ContractListGroup {
 }
 
 export interface ContractListModel {
-  kind: 'edge' | 'queue' | 'chain';
+  kind: ValueOf<typeof CONTRACT_LIST_KIND>;
   lanes: readonly EdgeEndInfo[];
   groups: readonly ContractListGroup[];
   /** Строки в порядке показа. */

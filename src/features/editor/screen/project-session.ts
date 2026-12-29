@@ -38,6 +38,13 @@ import { ProjectOpError } from './errors';
 import { createProjectWriteQueue } from './project-write-queue';
 import { createLazySessionContracts } from './lazy-session-contracts';
 import type { ProjectSchemaEntry } from '../../../common/types/model/schema/project-file';
+import { DOM_EVENT } from '../../../common/constants/shared/dom-event';
+import { PROJECT_ERROR } from '../../../common/constants/storage/project-error';
+import { CONTRACTS_ASIDE_CAUSE } from '../../../common/constants/features/contracts-aside-cause';
+import { NOTICE_KIND } from '../../../common/constants/features/notice-kind';
+import { PERSISTENCE_STATUS } from '../../../common/constants/editor/persistence-status';
+import { LEAVE_ANSWER } from '../../../common/constants/features/leave-answer';
+import { DRAFT_FLUSH_REQUEST } from '../../../common/constants/features/draft-flush-request';
 
 /**
  * The bar of the lost open schema stands: with autosave on and unsaved edits it does not, the write brings the
@@ -117,11 +124,11 @@ function watchPointer() {
 
   pointer.watching = true;
   const down = (event: Event) => {
-    if (event.type === 'pointerdown') {
+    if (event.type === DOM_EVENT.pointerdown) {
       pointer.id = (event as PointerEvent).pointerId;
     }
 
-    if (!pointer.pressed || event.type === 'pointerdown') {
+    if (!pointer.pressed || event.type === DOM_EVENT.pointerdown) {
       pointer.target = event.target as Element | null;
     }
 
@@ -156,13 +163,13 @@ function watchPointer() {
     }
   };
 
-  document.addEventListener('pointerdown', down, true);
-  document.addEventListener('mousedown', down, true);
-  document.addEventListener('pointerup', up, true);
+  document.addEventListener(DOM_EVENT.pointerdown, down, true);
+  document.addEventListener(DOM_EVENT.mousedown, down, true);
+  document.addEventListener(DOM_EVENT.pointerup, up, true);
   document.addEventListener('mouseup', up, true);
   // a native drag cancels its pointer at once and goes on: its end is `dragend` (SSD-878)
   document.addEventListener(
-    'pointercancel',
+    DOM_EVENT.pointercancel,
     () => {
       if (!pointer.dragging) {
         releasePointer();
@@ -171,7 +178,7 @@ function watchPointer() {
     true,
   );
   const dragged = (event: Event) => {
-    pointer.dragging = event.type === 'dragstart';
+    pointer.dragging = event.type === DOM_EVENT.dragstart;
 
     if (pointer.dragging) {
       // the button is down, whatever the limit said meanwhile, and the waits under way lose their limit
@@ -181,17 +188,17 @@ function watchPointer() {
       for (const limit of pointer.waiters.values()) {
         clearTimeout(limit);
       }
-    } else if (event.type === 'dragend' && pointer.presses === pointer.dragPress) {
+    } else if (event.type === DOM_EVENT.dragend && pointer.presses === pointer.dragPress) {
       released();
     }
   };
 
-  for (const type of ['dragstart', 'dragend', 'drop']) {
+  for (const type of [DOM_EVENT.dragstart, DOM_EVENT.dragend, DOM_EVENT.drop]) {
     document.addEventListener(type, dragged, true);
   }
 
   document.addEventListener(
-    'pointermove',
+    DOM_EVENT.pointermove,
     (event) => {
       // a move without a button: the end of a drag got lost, and its press with it
       if (!event.buttons && pointer.dragging) {
@@ -220,7 +227,7 @@ function watchPointer() {
   );
   // A key after the press means a blur that follows is the key's, not the press's (the timer 0 may be 13-30 ms away).
   document.addEventListener(
-    'keydown',
+    DOM_EVENT.keydown,
     () => {
       pointer.fresh = false;
       pointer.at = Date.now();
@@ -674,7 +681,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
             schemaWritten: result.error.schemaWritten === true,
             schemaMoved: result.error.schemaMoved === true,
             schemaLost: result.error.schemaLost === true,
-            foreignProject: result.error.code === 'project_mismatch',
+            foreignProject: result.error.code === PROJECT_ERROR.projectMismatch,
             sheetKept: result.error.sheetKept === true,
           });
         }
@@ -802,10 +809,14 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
       onAside: ({ path, dropped, other }, cause) =>
         setState({
           notice:
-            cause === 'startedOver'
-              ? { kind: 'contractsStartedOver', path, ...(typeof other === 'object' && { other }) }
+            cause === CONTRACTS_ASIDE_CAUSE.startedOver
+              ? {
+                  kind: NOTICE_KIND.contractsStartedOver,
+                  path,
+                  ...(typeof other === 'object' && { other }),
+                }
               : {
-                  kind: 'contractsAside',
+                  kind: NOTICE_KIND.contractsAside,
                   path,
                   ...(dropped && { dropped }),
                   ...(other && { other }),
@@ -834,7 +845,10 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
     // The notice "unsaved" holds only while something is unsaved (SSD-903). The state is followed, not the end of a
     // write: an undo down to what is written writes nothing. `dispose` of the persistence drops the listener.
     persistence.subscribe(() => {
-      if (persistence.status === 'saved' && state.notice?.kind === 'unsaved') {
+      if (
+        persistence.status === PERSISTENCE_STATUS.saved &&
+        state.notice?.kind === NOTICE_KIND.unsaved
+      ) {
         setState({ notice: null });
       }
     });
@@ -933,7 +947,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
 
       const name = queue.project().manifest.schemas.find((e) => e.id === id)?.name ?? id;
 
-      setState({ notice: { kind: 'load', name, error: result.error } });
+      setState({ notice: { kind: NOTICE_KIND.load, name, error: result.error } });
 
       return false;
     }
@@ -964,7 +978,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
 
   /** A failed create / rename / delete: the notice for the screen, and the record for the close guard; the result for the caller. */
   const failOperation = (
-    kind: 'create' | 'rename' | 'delete',
+    kind: typeof NOTICE_KIND.create | typeof NOTICE_KIND.rename | typeof NOTICE_KIND.delete,
     error: ProjectError,
   ): SchemaOperationResult => {
     operationFailure = new ProjectOpError(error);
@@ -991,7 +1005,8 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
 
     const failure = current.persistence.lastError;
     const foreign =
-      failure instanceof ProjectOpError && failure.projectError.code === 'project_mismatch';
+      failure instanceof ProjectOpError &&
+      failure.projectError.code === PROJECT_ERROR.projectMismatch;
 
     return !foreign && current.store.getState().linkedHalfSaved;
   };
@@ -1034,7 +1049,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
 
     // Not only a hidden button: a programmatic `discard` must not drop the session either; the question stays open.
     // With the button shown, the disk is looked at after the save under way (`discardThen`).
-    if (answer === 'discard' && state.leaveQuestion?.linkedHalfSaved === true) {
+    if (answer === LEAVE_ANSWER.discard && state.leaveQuestion?.linkedHalfSaved === true) {
       return;
     }
 
@@ -1062,7 +1077,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
    */
   const exclusive = async (
     task: () => Promise<void>,
-    postpones?: 'create' | 'rename',
+    postpones?: typeof NOTICE_KIND.create | typeof NOTICE_KIND.rename,
     keeps = postpones !== undefined,
   ) => {
     if (state.busy) {
@@ -1081,7 +1096,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
 
     kept = pressed && pointer.target?.closest?.(CONTROL)?.closest('[data-keeps-schema]') != null;
     begunByPress = pressed ? { presses: pointer.presses, failures } : null;
-    takesNodes = pressed || postpones === 'create';
+    takesNodes = pressed || postpones === NOTICE_KIND.create;
     editedSince = watchEdits();
     const inHand = keeps && !pressed && heldOnSheet();
     let finished = false;
@@ -1116,7 +1131,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
 
       // The open schema takes every type kept during its renaming, however late it came (the write may end long
       // before the release) and however the write ended.
-      if (postpones === 'rename') {
+      if (postpones === NOTICE_KIND.rename) {
         hand();
       }
 
@@ -1174,7 +1189,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
    */
   const attempt = async <T>(
     task: () => Promise<T>,
-    postpones?: 'create' | 'rename',
+    postpones?: typeof NOTICE_KIND.create | typeof NOTICE_KIND.rename,
     keeps?: boolean,
   ): Promise<T | null> => {
     let result = null as T | null;
@@ -1346,7 +1361,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
         const failedBefore = failures;
 
         askLeave(failure, (answer) => {
-          if (answer === 'cancel') {
+          if (answer === LEAVE_ANSWER.cancel) {
             // the way out chosen after the one asked about goes with it (G-25)
             postponed = null;
             heading = null;
@@ -1382,7 +1397,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
             const stopped = !postpones && (failures !== way.failed || way.off?.() === true);
 
             // the changes are given up only for the way out they were given up for
-            if (stopped && answer === 'discard') {
+            if (stopped && answer === LEAVE_ANSWER.discard) {
               resolve(null);
 
               return;
@@ -1398,7 +1413,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
               const held = await gestureEnds();
               const goOn = way.go as typeof go;
 
-              if (answer === 'discard') {
+              if (answer === LEAVE_ANSWER.discard) {
                 return await discardThen(goOn, askAgain);
               }
 
@@ -1414,7 +1429,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
                   return askAgain();
                 }
 
-                setState({ notice: { kind: 'unsaved' } });
+                setState({ notice: { kind: NOTICE_KIND.unsaved } });
 
                 return null;
               }
@@ -1538,14 +1553,14 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
       // the close of the window is a way out: a second "+" is not opened under its question (SSD-905)
       supersede(true);
       setState({ closing: true });
-      flushDrafts?.('hold');
+      flushDrafts?.(DRAFT_FLUSH_REQUEST.hold);
     },
     releaseDrafts: () => {
       setState({ closing: false });
-      flushDrafts?.('release');
+      flushDrafts?.(DRAFT_FLUSH_REQUEST.release);
     },
     hasUnsavedChanges: () => {
-      flushDrafts?.('leave');
+      flushDrafts?.(DRAFT_FLUSH_REQUEST.leave);
       const current = state.session;
 
       // a waiting reversal is unsaved work too: a browser tab cannot wait for it, it warns
@@ -1571,10 +1586,10 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
     },
     onWritesEnd: (listener) => state.session?.persistence.onSaveEnd(listener) ?? (() => {}),
     flush: async () => {
-      flushDrafts?.('leave');
+      flushDrafts?.(DRAFT_FLUSH_REQUEST.leave);
       // A question about leaving must not wait for an answer here: the guard of the window asks its own.
       // The second look is for a question the running operation opened (a quiet save that failed).
-      answerLeave('cancel');
+      answerLeave(LEAVE_ANSWER.cancel);
       // The window must not close in the middle of an operation: a rename is two writes, and the
       // schema file alone would bring the old name back. The operation first (it may still have to
       // queue its writes), then the queue, then the writes of the session that is current by now.
@@ -1586,7 +1601,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
         do {
           waited = operation;
           await waited;
-          answerLeave('cancel');
+          answerLeave(LEAVE_ANSWER.cancel);
 
           // after the operation: a delete of the open schema drops the reversal
           if (reversing !== null) {
@@ -1722,13 +1737,13 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
         );
 
         if (!result.ok) {
-          return failOperation('rename', result.error);
+          return failOperation(NOTICE_KIND.rename, result.error);
         }
 
         await bringContracts(result);
 
         return { ok: true };
-      }, 'rename'),
+      }, NOTICE_KIND.rename),
     );
   };
 
@@ -1753,7 +1768,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
             (current) =>
               deleteSchema(storage, current, id, {
                 onKept: (file) => {
-                  kept = { kind: 'deletedFileKept', name: before[index]!.name, ...file };
+                  kept = { kind: NOTICE_KIND.deletedFileKept, name: before[index]!.name, ...file };
                 },
               }),
             (value) => value,
@@ -1762,13 +1777,13 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
           if (!result.ok) {
             end();
 
-            return failOperation('delete', result.error);
+            return failOperation(NOTICE_KIND.delete, result.error);
           }
 
           deleted.add(id);
 
           // the message about a file kept for this one asks to give it back to a schema that is no more (G-16)
-          if (state.notice?.kind === 'deletedFileKept' && state.notice.ownerId === id) {
+          if (state.notice?.kind === NOTICE_KIND.deletedFileKept && state.notice.ownerId === id) {
             setState({ notice: null });
           }
 
@@ -1898,7 +1913,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
             await laterPressesReleased(pressesAtCreate);
 
             if (!result.ok) {
-              return failOperation('create', result.error);
+              return failOperation(NOTICE_KIND.create, result.error);
             }
 
             // The one place that decides what is open after a creation, and so where the kept types of the palette
@@ -1934,7 +1949,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
 
             return { ok: true };
           },
-          { postpones: 'create' },
+          { postpones: NOTICE_KIND.create },
         ),
       );
     },

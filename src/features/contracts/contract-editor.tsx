@@ -9,6 +9,8 @@ import type { ContractFormKey } from '../../common/types/model/contracts/contrac
 import type { ContractPath } from '../../common/types/model/contracts/contract-path';
 import type { RawRecord } from '../../common/types/shared/raw-record';
 import type { FieldViewProps } from '../../common/types/features/contracts/edit-fields';
+import { EDGE_END } from '../../common/constants/model/edge-end';
+import { MESSAGE_DIRECTION } from '../../common/constants/model/message-direction';
 import { DATA_OPERATIONS, GRPC_CALLS, GRPC_STATUSES, HTTP_METHODS } from '../../model';
 import { Notice } from '../../ui/components/notice';
 import {
@@ -68,8 +70,8 @@ function Common() {
     const [fromRole, toRole] = rolesOf(d.edge);
 
     return [
-      { node: d.edge.from.name, key: 'from', role: fromRole },
-      { node: d.edge.to.name, key: 'to', role: toRole },
+      { node: d.edge.from.name, key: EDGE_END.from, role: fromRole },
+      { node: d.edge.to.name, key: EDGE_END.to, role: toRole },
     ];
   });
   const { t } = useEditCommands();
@@ -129,8 +131,8 @@ function Direction({ path }: Pick<FieldViewProps, 'path'>) {
       path={path}
       label={t('form.direction')}
       options={[
-        { value: 'forward', label: `${names.from} → ${names.to}` },
-        { value: 'backward', label: `${names.to} → ${names.from}` },
+        { value: MESSAGE_DIRECTION.forward, label: `${names.from} → ${names.to}` },
+        { value: MESSAGE_DIRECTION.backward, label: `${names.to} → ${names.from}` },
       ]}
     />
   );
@@ -227,7 +229,9 @@ const FORM_EDITORS: Readonly<Record<ContractFormKey, (slots: ContractEditorSlots
   },
   websocket: function WebSocket({ common }: ContractEditorSlots) {
     const first = useEditSelect((d) =>
-      getAt(d.raw, ['message', 'direction']) === 'backward' ? 'forward' : 'backward',
+      getAt(d.raw, ['message', 'direction']) === MESSAGE_DIRECTION.backward
+        ? MESSAGE_DIRECTION.forward
+        : MESSAGE_DIRECTION.backward,
     );
     const { t } = useEditCommands();
 

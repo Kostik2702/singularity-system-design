@@ -5,6 +5,8 @@ import type { StorageAdapter } from '../../storage/adapter';
 import type { AsideMarks, ContractsWriteFailure } from '../../storage/contracts';
 import type { ProjectError, ProjectResult } from '../../storage/project';
 import type { ProjectWriteQueue } from './project-write-queue';
+import type { ValueOf } from '../../shared/value-of';
+import type { CONTRACTS_ASIDE_CAUSE } from '../../../constants/features/contracts-aside-cause';
 
 /** The contracts of the open schema as the session lends them to the screen: read only when asked for (NFR-23). */
 export interface SessionContracts {
@@ -79,7 +81,7 @@ export interface SessionContractsOptions {
    * (`startedOver`) (С-21). `dropped`: the copied file of this schema held contracts of edges that the schema never
    * had in this session (SSD-893). `other`: it was not a file of this schema (SSD-968).
    */
-  onAside: (copy: AsideCopy, cause: 'appeared' | 'startedOver') => void;
+  onAside: (copy: AsideCopy, cause: ValueOf<typeof CONTRACTS_ASIDE_CAUSE>) => void;
 }
 
 export interface SessionContractsParts {

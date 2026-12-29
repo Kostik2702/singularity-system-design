@@ -2,6 +2,12 @@ import type { EditorStore } from '../../common/types/editor/store';
 import type { Contract } from '../../common/types/model/contracts/contract';
 import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
 import type { SchemaEdge, SchemaFile, SchemaNode } from '../../common/types/model/schema/schema';
+import { EDGE_TYPE } from '../../common/constants/model/edge-type';
+import { HTTP_METHOD } from '../../common/constants/model/http-method';
+import { NODE_TYPE } from '../../common/constants/model/node-type';
+import { MESSAGE_DIRECTION } from '../../common/constants/model/message-direction';
+import { CONTRACTS_LOAD_RESULT } from '../../common/constants/editor/contracts-load-result';
+import { CONTRACTS_PHASE } from '../../common/constants/editor/contracts-phase';
 import { blankSchema } from '../../model/fixtures';
 import { emptyContractsFile } from '../../model/contracts';
 import { serializeContracts, serializeSchema } from '../../storage/serialization';
@@ -33,27 +39,27 @@ export const msg = (
   name: string,
   direction: string,
   extra: Record<string, unknown> = {},
-): Contract => ({ id, form: 'async', name, direction, ...extra }) as Contract;
+): Contract => ({ id, form: EDGE_TYPE.async, name, direction, ...extra }) as Contract;
 export const http = (id: string, extra: Record<string, unknown> = {}): Contract =>
-  ({ id, form: 'http', method: 'GET', path: '/x', ...extra }) as Contract;
+  ({ id, form: EDGE_TYPE.http, method: HTTP_METHOD.GET, path: '/x', ...extra }) as Contract;
 
 /** The queue `orders` with three edges (`out`, `in`, `pay`), another queue `audit`, and plain edges. */
 export function contractsSchema(): SchemaFile {
   return blankSchema({
     nodes: [
-      node('order', 'service'),
-      node('billing', 'service'),
-      node('pay', 'service'),
-      node('orders', 'queue'),
-      node('audit', 'queue'),
+      node('order', NODE_TYPE.service),
+      node('billing', NODE_TYPE.service),
+      node('pay', NODE_TYPE.service),
+      node('orders', NODE_TYPE.queue),
+      node('audit', NODE_TYPE.queue),
     ],
     edges: [
-      edge('out', 'async', 'order', 'orders', 1),
-      edge('in', 'async', 'orders', 'billing', 1),
-      edge('pay', 'http', 'pay', 'orders'),
-      edge('elsewhere', 'async', 'order', 'audit', 1),
-      edge('plain', 'async', 'order', 'billing'),
-      edge('web', 'http', 'order', 'billing', 2),
+      edge('out', EDGE_TYPE.async, 'order', 'orders', 1),
+      edge('in', EDGE_TYPE.async, 'orders', 'billing', 1),
+      edge('pay', EDGE_TYPE.http, 'pay', 'orders'),
+      edge('elsewhere', EDGE_TYPE.async, 'order', 'audit', 1),
+      edge('plain', EDGE_TYPE.async, 'order', 'billing'),
+      edge('web', EDGE_TYPE.http, 'order', 'billing', 2),
     ],
     layout: {
       nodes: {
@@ -75,15 +81,17 @@ export function contractsDoc(): ContractsFile {
   return {
     ...emptyContractsFile('sch_1'),
     edges: {
-      out: [msg('a', 'OrderCreated', 'forward', { channel: 'orders', ...shared })],
+      out: [msg('a', 'OrderCreated', MESSAGE_DIRECTION.forward, { channel: 'orders', ...shared })],
       in: [
-        msg('b', 'OrderCreated', 'forward', {
+        msg('b', 'OrderCreated', MESSAGE_DIRECTION.forward, {
           channel: 'orders',
           responsibility: { to: 'billing' },
           ...shared,
         }),
       ],
-      elsewhere: [msg('x', 'OrderCreated', 'forward', { channel: 'audit', ...shared })],
+      elsewhere: [
+        msg('x', 'OrderCreated', MESSAGE_DIRECTION.forward, { channel: 'audit', ...shared }),
+      ],
       web: [http('h1', { title: 'List' }), http('h2', { title: 'Get' })],
     },
   };
@@ -95,7 +103,7 @@ export function readyStore(doc: ContractsFile = contractsDoc(), schema = contrac
   const store = createEditorStore(schema, { now: c.now });
   const token = store.getState().beginContractsLoad();
 
-  store.getState().settleContractsLoad(token, { kind: 'doc', doc });
+  store.getState().settleContractsLoad(token, { kind: CONTRACTS_LOAD_RESULT.doc, doc });
 
   return { store, c };
 }
@@ -106,14 +114,14 @@ export function written(store: EditorStore): { schema: string; contracts: string
 
   return {
     schema: serializeSchema(schema),
-    contracts: contracts.kind === 'ready' ? serializeContracts(contracts.doc) : null,
+    contracts: contracts.kind === CONTRACTS_PHASE.ready ? serializeContracts(contracts.doc) : null,
   };
 }
 
 export function readyDoc(store: EditorStore): ContractsFile {
   const { contracts } = store.getState();
 
-  if (contracts.kind !== 'ready') {
+  if (contracts.kind !== CONTRACTS_PHASE.ready) {
     throw new Error(`The contracts are ${contracts.kind}`);
   }
 

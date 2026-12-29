@@ -13,6 +13,11 @@ import type {
   ExportScope,
   SheetRenderer,
 } from '../../common/types/features/export/export-files';
+import { EXPORT_SCOPE } from '../../common/constants/features/export-scope';
+import { EXPORT_FORMAT } from '../../common/constants/features/export-format';
+import { KEYBOARD_KEY } from '../../common/constants/shared/keyboard-key';
+import { PROJECT_ERROR } from '../../common/constants/storage/project-error';
+import { EXPORT_STAGE } from '../../common/constants/features/export-stage';
 import { CONTRACTS_NS, useTranslation } from '../../i18n';
 import { pathKey, readManifestOnDisk } from '../../storage/projects';
 import { Button } from '../../ui/components/button';
@@ -24,8 +29,8 @@ import { SegmentedControl } from '../../ui/components/segmented';
 import { errorReason, failedPathText, ProjectOpError, useAppContext } from '../app-context';
 import { ExportError, runExport } from './export-files';
 
-const SCOPES: ExportScope[] = ['currentDiagram', 'wholeProject'];
-const FORMATS: ExportFormat[] = ['markdown', 'png', 'svg'];
+const SCOPES: ExportScope[] = [EXPORT_SCOPE.currentDiagram, EXPORT_SCOPE.wholeProject];
+const FORMATS: ExportFormat[] = [EXPORT_FORMAT.markdown, EXPORT_FORMAT.png, EXPORT_FORMAT.svg];
 
 const labelClass = 'text-caption text-muted';
 
@@ -42,7 +47,7 @@ const isInside = (folder: string, dir: string) =>
 
 // The key still held down after it pressed Export must not press the button that takes the focus.
 const ignoreRepeat = (event: KeyboardEvent) => {
-  if (event.repeat && (event.key === 'Enter' || event.key === ' ')) {
+  if (event.repeat && (event.key === KEYBOARD_KEY.enter || event.key === KEYBOARD_KEY.space)) {
     event.preventDefault();
   }
 };
@@ -59,8 +64,8 @@ export function ExportDialog({
   // Taken at render, like `labels`: by the click the interface may speak another language already.
   const language = i18n.language;
   const { storage, platform, settings, updateSettings } = useAppContext();
-  const [scope, setScope] = useState<ExportScope>('currentDiagram');
-  const [format, setFormat] = useState<ExportFormat>('markdown');
+  const [scope, setScope] = useState<ExportScope>(EXPORT_SCOPE.currentDiagram);
+  const [format, setFormat] = useState<ExportFormat>(EXPORT_FORMAT.markdown);
   const [chosen, setChosen] = useState(() => settings.exportFolders?.[project.dir]);
   const [unsaved, setUnsaved] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -83,7 +88,7 @@ export function ExportDialog({
   const holdsForeignProject = useCallback(async () => {
     const read = await readManifestOnDisk(storage, project.dir, project.manifest.id);
 
-    return !read.ok && read.error.code === 'project_mismatch';
+    return !read.ok && read.error.code === PROJECT_ERROR.projectMismatch;
   }, [storage, project.dir, project.manifest.id]);
 
   useEffect(() => {
@@ -209,11 +214,11 @@ export function ExportDialog({
     }
 
     if (cause instanceof ExportError) {
-      if (cause.kind === 'load') {
+      if (cause.kind === EXPORT_STAGE.load) {
         return `${t('export.result.failure')} ${t('export.result.loadFailed')}`;
       }
 
-      if (cause.kind === 'render') {
+      if (cause.kind === EXPORT_STAGE.render) {
         return `${t('export.result.failure')} ${cause.path}`;
       }
 
@@ -222,7 +227,7 @@ export function ExportDialog({
       const refused = cause.cause instanceof ProjectOpError ? cause.cause.projectError : null;
 
       if (
-        refused?.code === 'project_mismatch' ||
+        refused?.code === PROJECT_ERROR.projectMismatch ||
         refused?.holds !== undefined ||
         refused?.formatErrors?.every((e) => e.reserved)
       ) {

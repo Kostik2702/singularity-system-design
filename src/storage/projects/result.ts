@@ -6,6 +6,10 @@ import type {
   FileReadResult,
   ProjectFailure,
 } from '../../common/types/storage/project';
+import { PROJECT_ERROR } from '../../common/constants/storage/project-error';
+import { STORAGE_ERROR } from '../../common/constants/storage/storage-error';
+import { FORMAT_ERROR } from '../../common/constants/storage/format-error';
+import { MODEL_WARNING } from '../../common/constants/model/model-warning';
 import { StorageError } from '../errors';
 
 export const ok = <T>(value: T): ProjectResult<T> => ({ ok: true, value });
@@ -14,24 +18,31 @@ export const fail = (error: ProjectError): ProjectFailure => ({
   error,
 });
 
-export const invalidName = (path: string): ProjectError => ({ code: 'invalid_name', path });
+export const invalidName = (path: string): ProjectError => ({
+  code: PROJECT_ERROR.invalidName,
+  path,
+});
 
 function fromStorage(error: unknown, path: string): ProjectError {
   if (error instanceof StorageError) {
     const at = error.path ?? path;
 
-    return error.code === 'not_found'
-      ? { code: 'not_found', path: at }
-      : { code: 'io', path: at, storageCode: error.code };
+    return error.code === STORAGE_ERROR.notFound
+      ? { code: PROJECT_ERROR.notFound, path: at }
+      : { code: PROJECT_ERROR.io, path: at, storageCode: error.code };
   }
 
-  return { code: 'io', path };
+  return { code: PROJECT_ERROR.io, path };
 }
 
 export function fromFormat(result: FormatFailure, path: string): ProjectError {
-  const newer = result.errors.some((error) => error.code === 'newer_version');
+  const newer = result.errors.some((error) => error.code === FORMAT_ERROR.newerVersion);
 
-  return { code: newer ? 'newer_version' : 'corrupt', path, formatErrors: result.errors };
+  return {
+    code: newer ? PROJECT_ERROR.newerVersion : PROJECT_ERROR.corrupt,
+    path,
+    formatErrors: result.errors,
+  };
 }
 
 /** Runs one storage step; a StorageError becomes a `ProjectError`. */
@@ -60,7 +71,9 @@ export async function readParsed<T>(
     return fail(fromFormat(parsed, path));
   }
 
-  const orphanLayout = parsed.warnings.filter((warning) => warning.code === 'orphan_layout').length;
+  const orphanLayout = parsed.warnings.filter(
+    (warning) => warning.code === MODEL_WARNING.orphanLayout,
+  ).length;
 
   return orphanLayout > 0 ? { ...ok(parsed.data), orphanLayout } : ok(parsed.data);
 }

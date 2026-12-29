@@ -2,6 +2,12 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { DraftFlushReason } from '../../common/types/features/contracts/draft-flush';
 import type { QueueRole } from '../../common/types/model/contracts/queue';
 import type { TextFieldProps } from '../../common/types/features/contracts/edit-fields';
+import type { ValueOf } from '../../common/types/shared/value-of';
+import { DRAFT_FLUSH_REQUEST } from '../../common/constants/features/draft-flush-request';
+import { DOM_EVENT } from '../../common/constants/shared/dom-event';
+import { KEYBOARD_KEY } from '../../common/constants/shared/keyboard-key';
+import { MESSAGE_DIRECTION } from '../../common/constants/model/message-direction';
+import { QUEUE_ROLE } from '../../common/constants/model/queue-role';
 import { directionFor, queueRole } from '../../model/contracts';
 import { Button } from '../../ui/components/button';
 import { Input, isComposingKey } from '../../ui/components/input';
@@ -11,6 +17,12 @@ import { useEdit } from './edit-context';
 import { FieldWarnings } from './edit-fields';
 import { draftsHeld, registerDraftFlusher } from './draft-flush';
 import { getAt, pathKey, str } from './edit-support';
+
+/** How the cursor comes back to a field. */
+const REFOCUS = {
+  select: 'select',
+  end: 'end',
+} as const;
 
 /**
  * Имя и канал сообщения очереди (ux.md §2.3, Н-2 вариант B): значение живёт в черновике поля и уходит в модель
@@ -45,17 +57,17 @@ export function CommitField({
   const inQuestion = useRef(false);
 
   // Ответ на вопрос возвращает фокус в поле: «Вернуть» выделяет значение, «Переименовать» ставит курсор в конец.
-  const refocus = useRef<'select' | 'end' | null>(null);
+  const refocus = useRef<ValueOf<typeof REFOCUS> | null>(null);
   const revert = (focus: boolean) => {
     setDraft(current);
     setAsking(false);
-    refocus.current = focus ? 'select' : null;
+    refocus.current = focus ? REFOCUS.select : null;
   };
 
   // После отрисовки: в поле уже то значение, что останется в нём.
   useEffect(() => {
     // Вопрос снят сменой значения, пока фокус стоял на его кнопке: дальше фокус в поле, как после ответа.
-    const how = refocus.current ?? (!asking && inQuestion.current ? 'end' : null);
+    const how = refocus.current ?? (!asking && inQuestion.current ? REFOCUS.end : null);
 
     if (!asking) {
       inQuestion.current = false;
@@ -70,7 +82,7 @@ export function CommitField({
     refocus.current = null;
     input.focus();
 
-    if (how === 'select') {
+    if (how === REFOCUS.select) {
       input.select();
     } else {
       input.setSelectionRange(input.value.length, input.value.length);
@@ -78,7 +90,7 @@ export function CommitField({
   });
   const apply = () => {
     setAsking(false);
-    refocus.current = 'end';
+    refocus.current = REFOCUS.end;
 
     if (draft !== current) {
       ctx.fixMessage(path, draft);
@@ -120,7 +132,7 @@ export function CommitField({
 
       if (now.groupSize <= 1) {
         now.fix(now.path, now.draft);
-      } else if (reason === 'save') {
+      } else if (reason === DRAFT_FLUSH_REQUEST.save) {
         setAsking(true);
       }
     };
@@ -129,7 +141,7 @@ export function CommitField({
 
     return () => {
       unregister();
-      flush('leave');
+      flush(DRAFT_FLUSH_REQUEST.leave);
     };
   }, []);
 
@@ -153,12 +165,12 @@ export function CommitField({
       setAsking(false);
     };
 
-    document.addEventListener('pointerdown', outside);
-    document.addEventListener('focusin', outside);
+    document.addEventListener(DOM_EVENT.pointerdown, outside);
+    document.addEventListener(DOM_EVENT.focusin, outside);
 
     return () => {
-      document.removeEventListener('pointerdown', outside);
-      document.removeEventListener('focusin', outside);
+      document.removeEventListener(DOM_EVENT.pointerdown, outside);
+      document.removeEventListener(DOM_EVENT.focusin, outside);
     };
   }, [asking, current]);
 
@@ -168,9 +180,9 @@ export function CommitField({
       return;
     }
 
-    byKeyboard.current = event.key === 'Tab' || event.key === 'Enter';
+    byKeyboard.current = event.key === KEYBOARD_KEY.tab || event.key === KEYBOARD_KEY.enter;
 
-    if (event.key === 'Enter') {
+    if (event.key === KEYBOARD_KEY.enter) {
       event.preventDefault();
 
       // Автоповтор не отвечает на вопрос: человек, который держит Enter, его ещё не видел.
@@ -187,7 +199,7 @@ export function CommitField({
       } else {
         ctx.fixMessage(path, draft);
       }
-    } else if (event.key === 'Escape' && (asking || draft !== current)) {
+    } else if (event.key === KEYBOARD_KEY.escape && (asking || draft !== current)) {
       event.preventDefault();
       revert(false);
     }
@@ -227,7 +239,7 @@ export function CommitField({
             inQuestion.current = false;
           }}
           onKeyDown={(e) => {
-            if (e.key !== 'Escape') {
+            if (e.key !== KEYBOARD_KEY.escape) {
               return;
             }
 
@@ -270,7 +282,10 @@ export function RoleField() {
     return null;
   }
 
-  const direction = ctx.raw['direction'] === 'backward' ? 'backward' : 'forward';
+  const direction =
+    ctx.raw['direction'] === MESSAGE_DIRECTION.backward
+      ? MESSAGE_DIRECTION.backward
+      : MESSAGE_DIRECTION.forward;
   const label = t('form.role', { node: queue.participant });
 
   return (
@@ -281,8 +296,8 @@ export function RoleField() {
       <SegmentedControl<QueueRole>
         aria-label={label}
         options={[
-          { value: 'publishes', label: t('role.publishes') },
-          { value: 'reads', label: t('role.reads') },
+          { value: QUEUE_ROLE.publishes, label: t('role.publishes') },
+          { value: QUEUE_ROLE.reads, label: t('role.reads') },
         ]}
         value={queueRole(direction, queue.end)}
         onValueChange={(role) => ctx.set(['direction'], directionFor(role, queue.end))}

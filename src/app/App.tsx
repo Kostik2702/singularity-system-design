@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import type { BootState, AppScreen, AppProps, AppShellProps } from '../common/types/app/app';
 import type { AppContextValue } from '../common/types/features/app-context/app-context';
+import { LOAD_STATUS } from '../common/constants/features/load-status';
+import { APP_SCREEN } from '../common/constants/app/app-screen';
 import { AppContextProvider } from '../features/app-context';
 import { EditorScreen } from '../features/editor';
 import { ProjectsScreen } from '../features/projects';
@@ -19,7 +21,7 @@ import { useUnsavedWorkRegistry } from './use-unsaved-work-registry';
 
 export function App({ platform = loadPlatform }: AppProps) {
   const [attempt, setAttempt] = useState(0);
-  const [state, setState] = useState<BootState>({ status: 'loading' });
+  const [state, setState] = useState<BootState>({ status: LOAD_STATUS.loading });
 
   useEffect(() => {
     let cancelled = false;
@@ -29,14 +31,14 @@ export function App({ platform = loadPlatform }: AppProps) {
         // Taken only by the run that reaches the screen: a failed start and StrictMode's cancelled
         // run leave the record for the next one.
         if (!cancelled) {
-          setState({ status: 'ready', result, crashedDir: takeOpenProject() });
+          setState({ status: LOAD_STATUS.ready, result, crashedDir: takeOpenProject() });
         }
       },
       (error: unknown) => {
         console.error('Startup failed', error);
 
         if (!cancelled) {
-          setState({ status: 'failed' });
+          setState({ status: LOAD_STATUS.failed });
         }
       },
     );
@@ -46,15 +48,15 @@ export function App({ platform = loadPlatform }: AppProps) {
     };
   }, [platform, attempt]);
 
-  if (state.status === 'loading') {
+  if (state.status === LOAD_STATUS.loading) {
     return <Loading />;
   }
 
-  if (state.status === 'failed') {
+  if (state.status === LOAD_STATUS.failed) {
     return (
       <ErrorPanel
         onRetry={() => {
-          setState({ status: 'loading' });
+          setState({ status: LOAD_STATUS.loading });
           setAttempt((n) => n + 1);
         }}
       />
@@ -76,7 +78,7 @@ function Loading() {
 
 function AppShell({ result, leftOpen }: AppShellProps) {
   const { platform } = result;
-  const [screen, setScreen] = useState<AppScreen>({ name: 'projects' });
+  const [screen, setScreen] = useState<AppScreen>({ name: APP_SCREEN.projects });
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [crashedDir, setCrashedDir] = useState(leftOpen);
 
@@ -107,17 +109,17 @@ function AppShell({ result, leftOpen }: AppShellProps) {
     [platform, settings, updateSettings, openSettings, result.warnings, setUnsavedWork],
   );
 
-  const toProjects = useCallback(() => setScreen({ name: 'projects' }), []);
+  const toProjects = useCallback(() => setScreen({ name: APP_SCREEN.projects }), []);
   // Recorded before the editor reads the disk: opening a project may itself crash the page.
   const openProject = useCallback((dir: string) => {
     rememberOpenProject(dir);
     setCrashedDir(null);
-    setScreen({ name: 'editor', dir });
+    setScreen({ name: APP_SCREEN.editor, dir });
   }, []);
 
   // Erased when the list is shown, not when leaving is asked for: until then the project is open.
   useEffect(() => {
-    if (screen.name === 'projects') {
+    if (screen.name === APP_SCREEN.projects) {
       forgetOpenProject();
     }
   }, [screen.name]);
@@ -125,7 +127,7 @@ function AppShell({ result, leftOpen }: AppShellProps) {
   return (
     <AppContextProvider value={value}>
       <ScreenBoundary key={screen.name} onBack={toProjects}>
-        {screen.name === 'projects' ? (
+        {screen.name === APP_SCREEN.projects ? (
           <ProjectsScreen
             onOpen={(project) => openProject(project.dir)}
             covered={

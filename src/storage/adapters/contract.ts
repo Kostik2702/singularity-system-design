@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { StorageAdapter } from '../../common/types/storage/adapter';
 import type { StorageErrorCode } from '../../common/types/storage/errors';
+import { STORAGE_ENTRY_KIND } from '../../common/constants/storage/storage-entry-kind';
+import { STORAGE_ERROR } from '../../common/constants/storage/storage-error';
 import { StorageError } from '../errors';
 
 export interface StorageContractContext {
@@ -70,11 +72,13 @@ export function describeStorageContract(name: string, factory: StorageContractFa
 
         await adapter.writeText(file, 'one');
         await adapter.writeText(file, 'two');
-        expect(await adapter.list(ctx.root)).toEqual([{ name: 'a.txt', kind: 'file' }]);
+        expect(await adapter.list(ctx.root)).toEqual([
+          { name: 'a.txt', kind: STORAGE_ENTRY_KIND.file },
+        ]);
       });
 
       it('fails with not_found when the parent directory is missing, and does not create it', async () => {
-        await expectCode(adapter.writeText(at('nodir', 'a.txt'), 'x'), 'not_found');
+        await expectCode(adapter.writeText(at('nodir', 'a.txt'), 'x'), STORAGE_ERROR.notFound);
         expect(await adapter.exists(at('nodir'))).toBe(false);
       });
 
@@ -82,7 +86,7 @@ export function describeStorageContract(name: string, factory: StorageContractFa
         const file = at('f');
 
         await adapter.writeText(file, 'keep');
-        await expectCode(adapter.writeText(at('f', 'a.txt'), 'x'), 'not_a_directory');
+        await expectCode(adapter.writeText(at('f', 'a.txt'), 'x'), STORAGE_ERROR.notADirectory);
         expect(await adapter.readText(file)).toBe('keep');
       });
 
@@ -91,19 +95,21 @@ export function describeStorageContract(name: string, factory: StorageContractFa
 
         await adapter.mkdir(dir);
         await adapter.writeText(at('d', 'inner.txt'), 'inner');
-        await expectCode(adapter.writeText(dir, 'x'), 'io');
-        expect(await adapter.list(dir)).toEqual([{ name: 'inner.txt', kind: 'file' }]);
+        await expectCode(adapter.writeText(dir, 'x'), STORAGE_ERROR.io);
+        expect(await adapter.list(dir)).toEqual([
+          { name: 'inner.txt', kind: STORAGE_ENTRY_KIND.file },
+        ]);
       });
 
       it('readText fails with not_found for a missing file', async () => {
-        await expectCode(adapter.readText(at('missing.txt')), 'not_found');
+        await expectCode(adapter.readText(at('missing.txt')), STORAGE_ERROR.notFound);
       });
 
       it('readText fails with io for a directory', async () => {
         const dir = at('d');
 
         await adapter.mkdir(dir);
-        await expectCode(adapter.readText(dir), 'io');
+        await expectCode(adapter.readText(dir), STORAGE_ERROR.io);
       });
     });
 
@@ -141,9 +147,9 @@ export function describeStorageContract(name: string, factory: StorageContractFa
       });
 
       it('fails with not_found for a missing file and with io for a directory', async () => {
-        await expectCode(adapter.readBytes(at('missing.bin')), 'not_found');
+        await expectCode(adapter.readBytes(at('missing.bin')), STORAGE_ERROR.notFound);
         await adapter.mkdir(at('d'));
-        await expectCode(adapter.readBytes(at('d')), 'io');
+        await expectCode(adapter.readBytes(at('d')), STORAGE_ERROR.io);
       });
     });
 
@@ -180,17 +186,19 @@ export function describeStorageContract(name: string, factory: StorageContractFa
 
       it('leaves no temporary files next to the target', async () => {
         await adapter.writeBytes(at('b.bin'), new Uint8Array([1]));
-        expect(await adapter.list(ctx.root)).toEqual([{ name: 'b.bin', kind: 'file' }]);
+        expect(await adapter.list(ctx.root)).toEqual([
+          { name: 'b.bin', kind: STORAGE_ENTRY_KIND.file },
+        ]);
       });
 
       it('fails with not_found when the parent is missing, not_a_directory when it is a file, io on a directory', async () => {
         const bytes = new Uint8Array([1]);
 
-        await expectCode(adapter.writeBytes(at('nodir', 'b.bin'), bytes), 'not_found');
+        await expectCode(adapter.writeBytes(at('nodir', 'b.bin'), bytes), STORAGE_ERROR.notFound);
         await adapter.writeText(at('f'), 'keep');
-        await expectCode(adapter.writeBytes(at('f', 'b.bin'), bytes), 'not_a_directory');
+        await expectCode(adapter.writeBytes(at('f', 'b.bin'), bytes), STORAGE_ERROR.notADirectory);
         await adapter.mkdir(at('d'));
-        await expectCode(adapter.writeBytes(at('d'), bytes), 'io');
+        await expectCode(adapter.writeBytes(at('d'), bytes), STORAGE_ERROR.io);
         expect(await adapter.readText(at('f'))).toBe('keep');
       });
     });
@@ -214,8 +222,10 @@ export function describeStorageContract(name: string, factory: StorageContractFa
     describe('mkdir', () => {
       it('creates nested directories recursively', async () => {
         await adapter.mkdir(at('a', 'b', 'c'));
-        expect(await adapter.list(at('a'))).toEqual([{ name: 'b', kind: 'dir' }]);
-        expect(await adapter.list(at('a', 'b'))).toEqual([{ name: 'c', kind: 'dir' }]);
+        expect(await adapter.list(at('a'))).toEqual([{ name: 'b', kind: STORAGE_ENTRY_KIND.dir }]);
+        expect(await adapter.list(at('a', 'b'))).toEqual([
+          { name: 'c', kind: STORAGE_ENTRY_KIND.dir },
+        ]);
       });
 
       it('is a no-op on an existing directory and keeps its content', async () => {
@@ -228,8 +238,8 @@ export function describeStorageContract(name: string, factory: StorageContractFa
         await adapter.mkdir(at('d', 'sub'));
         expect(await adapter.readText(at('d', 'f.txt'))).toBe('keep');
         expect(await adapter.list(dir)).toEqual([
-          { name: 'f.txt', kind: 'file' },
-          { name: 'sub', kind: 'dir' },
+          { name: 'f.txt', kind: STORAGE_ENTRY_KIND.file },
+          { name: 'sub', kind: STORAGE_ENTRY_KIND.dir },
         ]);
       });
 
@@ -237,13 +247,13 @@ export function describeStorageContract(name: string, factory: StorageContractFa
         const file = at('f');
 
         await adapter.writeText(file, 'keep');
-        await expectCode(adapter.mkdir(file), 'already_exists');
+        await expectCode(adapter.mkdir(file), STORAGE_ERROR.alreadyExists);
         expect(await adapter.readText(file)).toBe('keep');
       });
 
       it('fails with not_a_directory when an ancestor is a file, and creates nothing', async () => {
         await adapter.writeText(at('f'), 'keep');
-        await expectCode(adapter.mkdir(at('f', 'sub', 'deeper')), 'not_a_directory');
+        await expectCode(adapter.mkdir(at('f', 'sub', 'deeper')), STORAGE_ERROR.notADirectory);
         expect(await adapter.exists(at('f', 'sub'))).toBe(false);
       });
     });
@@ -254,8 +264,8 @@ export function describeStorageContract(name: string, factory: StorageContractFa
         await adapter.writeText(at('d', 'f.txt'), 'x');
         await adapter.writeText(at('d', 'inner', 'deep.txt'), 'x');
         expect(await adapter.list(at('d'))).toEqual([
-          { name: 'f.txt', kind: 'file' },
-          { name: 'inner', kind: 'dir' },
+          { name: 'f.txt', kind: STORAGE_ENTRY_KIND.file },
+          { name: 'inner', kind: STORAGE_ENTRY_KIND.dir },
         ]);
       });
 
@@ -277,14 +287,14 @@ export function describeStorageContract(name: string, factory: StorageContractFa
       });
 
       it('fails with not_found for a missing directory', async () => {
-        await expectCode(adapter.list(at('missing')), 'not_found');
+        await expectCode(adapter.list(at('missing')), STORAGE_ERROR.notFound);
       });
 
       it('fails with not_a_directory for a file', async () => {
         const file = at('f');
 
         await adapter.writeText(file, 'x');
-        await expectCode(adapter.list(file), 'not_a_directory');
+        await expectCode(adapter.list(file), STORAGE_ERROR.notADirectory);
       });
     });
 
@@ -326,7 +336,7 @@ export function describeStorageContract(name: string, factory: StorageContractFa
       });
 
       it('fails with not_found for a missing path', async () => {
-        await expectCode(adapter.remove(at('missing')), 'not_found');
+        await expectCode(adapter.remove(at('missing')), STORAGE_ERROR.notFound);
       });
     });
 
@@ -353,30 +363,32 @@ export function describeStorageContract(name: string, factory: StorageContractFa
       it('fails with not_empty for a directory with a file, and removes nothing', async () => {
         await adapter.mkdir(at('d'));
         await adapter.writeText(at('d', 'f.txt'), 'keep');
-        await expectCode(adapter.removeEmptyDir(at('d')), 'not_empty');
+        await expectCode(adapter.removeEmptyDir(at('d')), STORAGE_ERROR.notEmpty);
         expect(await adapter.readText(at('d', 'f.txt'))).toBe('keep');
       });
 
       it('fails with not_empty for a directory with only an empty subdirectory, and removes nothing', async () => {
         await adapter.mkdir(at('d', 'sub'));
-        await expectCode(adapter.removeEmptyDir(at('d')), 'not_empty');
-        expect(await adapter.list(at('d'))).toEqual([{ name: 'sub', kind: 'dir' }]);
+        await expectCode(adapter.removeEmptyDir(at('d')), STORAGE_ERROR.notEmpty);
+        expect(await adapter.list(at('d'))).toEqual([
+          { name: 'sub', kind: STORAGE_ENTRY_KIND.dir },
+        ]);
       });
 
       it('fails with not_a_directory for a file, and keeps the file', async () => {
         await adapter.writeText(at('f'), 'keep');
-        await expectCode(adapter.removeEmptyDir(at('f')), 'not_a_directory');
+        await expectCode(adapter.removeEmptyDir(at('f')), STORAGE_ERROR.notADirectory);
         expect(await adapter.readText(at('f'))).toBe('keep');
       });
 
       it('fails with not_found for a missing path', async () => {
-        await expectCode(adapter.removeEmptyDir(at('missing')), 'not_found');
+        await expectCode(adapter.removeEmptyDir(at('missing')), STORAGE_ERROR.notFound);
         expect(await adapter.list(ctx.root)).toEqual([]);
       });
 
       it('fails with not_found for a path below a file, and keeps the file', async () => {
         await adapter.writeText(at('f'), 'keep');
-        await expectCode(adapter.removeEmptyDir(at('f', 'x')), 'not_found');
+        await expectCode(adapter.removeEmptyDir(at('f', 'x')), STORAGE_ERROR.notFound);
         expect(await adapter.readText(at('f'))).toBe('keep');
       });
     });

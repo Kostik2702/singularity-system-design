@@ -23,6 +23,14 @@ import type { ContractRead } from '../../common/types/model/contracts/contract-r
 import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
 import type { QueueRole } from '../../common/types/model/contracts/queue';
 import type { EdgeEndNames } from '../../common/types/features/contracts/contract-detail';
+import { CONTRACT_READ_ERROR } from '../../common/constants/model/contract-read-error';
+import type { ValueOf } from '../../common/types/shared/value-of';
+import { MESSAGE_DIRECTION } from '../../common/constants/model/message-direction';
+import { EDGE_TYPE } from '../../common/constants/model/edge-type';
+import { QUEUE_ROLE } from '../../common/constants/model/queue-role';
+import { QUEUE_GROUP } from '../../common/constants/features/queue-group';
+import { CONTRACT_LIST_KIND } from '../../common/constants/features/contract-list-kind';
+import { NODE_TYPE } from '../../common/constants/model/node-type';
 import {
   chainMessages,
   duplicateMessageIds,
@@ -79,7 +87,7 @@ export function isAddressable(row: ContractListRow): boolean {
 
 /** Чтение - повтор id: вторая и далее запись связи с тем же id (`duplicate_id`, SSD-674). */
 export function isDuplicateIdRead(read: ContractRead): boolean {
-  return !read.known && read.reason === 'duplicate_id';
+  return !read.known && read.reason === CONTRACT_READ_ERROR.duplicateId;
 }
 
 /**
@@ -91,7 +99,7 @@ export function isDuplicateIdRead(read: ContractRead): boolean {
  * `связь/id`, что у первого; первое вхождение сохраняет `связь/id`, и переходы по `связь/id` открывают именно его.
  */
 export function rowKeyOf(edgeId: string, read: ContractRead, index: number): string {
-  const repeated = !read.known && read.reason === 'duplicate_id';
+  const repeated = !read.known && read.reason === CONTRACT_READ_ERROR.duplicateId;
 
   return hasOwnId(read) && !repeated
     ? `${edgeId}/${contractIdOf(read, index)}`
@@ -104,8 +112,8 @@ export function flowSteps(flow: ContractFlow | null): ContractRowStep[] {
     return [];
   }
 
-  const at = (dir: 'forward' | 'backward') =>
-    dir === 'forward' ? ([0, 1] as const) : ([1, 0] as const);
+  const at = (dir: ValueOf<typeof MESSAGE_DIRECTION>) =>
+    dir === MESSAGE_DIRECTION.forward ? ([0, 1] as const) : ([1, 0] as const);
   const [rf, rt] = at(flow.request.dir);
   const steps: ContractRowStep[] = [
     {
@@ -139,7 +147,7 @@ export function flowSteps(flow: ContractFlow | null): ContractRowStep[] {
 }
 
 /** Формы, у которых строка показывает «откуда → куда» текстом (S-09.1, S-09.2); у HTTP и gRPC стороны очевидны из схемы. */
-const SIDES_FORMS: ReadonlySet<ContractFormKey> = new Set(['async', 'websocket']);
+const SIDES_FORMS: ReadonlySet<ContractFormKey> = new Set([EDGE_TYPE.async, EDGE_TYPE.websocket]);
 
 /** Стороны запроса по направлению стрелки: «Orders → Payments»; `null` - у формы сторон нет, строка цепочки или имя узла пусто. */
 export function rowSides(row: ContractListRow): EdgeEndNames | null {
@@ -200,7 +208,7 @@ function edgeRow(
     edgeId: edge.id,
     read,
     description,
-    duplicateId: !read.known && read.reason === 'duplicate_id',
+    duplicateId: !read.known && read.reason === CONTRACT_READ_ERROR.duplicateId,
     duplicateMessage: duplicatesOf(edge).has(index),
     lanes: [edge.from, edge.to],
     steps: flowSteps(description.flow),
@@ -241,8 +249,8 @@ function chainRow(
     label = CONTRACT_FORMS.async.signature({
       ...item.key,
       id: item.publisher.contractId,
-      form: 'async',
-      direction: 'forward',
+      form: EDGE_TYPE.async,
+      direction: MESSAGE_DIRECTION.forward,
     });
     description = { ...description, title: description.title ?? label };
   }
@@ -273,11 +281,14 @@ function chainRow(
     edgeId: pubEdge.id,
     read,
     description,
-    duplicateId: !read.known && read.reason === 'duplicate_id',
+    duplicateId: !read.known && read.reason === CONTRACT_READ_ERROR.duplicateId,
     duplicateMessage: duplicatesOf(pubEdge).has(index),
     lanes,
-    steps: [step('publish', a, b, label, 'publishes'), step('read', b, c, '', 'reads')],
-    role: 'publishes',
+    steps: [
+      step('publish', a, b, label, QUEUE_ROLE.publishes),
+      step('read', b, c, '', QUEUE_ROLE.reads),
+    ],
+    role: QUEUE_ROLE.publishes,
     peer: {
       edgeId: item.reader.edgeId,
       contractId: item.reader.contractId,
@@ -291,7 +302,11 @@ export function participantOf(edge: SliceEdge, queueId: string): EdgeEndInfo {
   return edge.from.id === queueId ? edge.to : edge.from;
 }
 
-const GROUPS: readonly ContractGroupKey[] = ['publishes', 'reads', 'other'];
+const GROUPS: readonly ContractGroupKey[] = [
+  QUEUE_ROLE.publishes,
+  QUEUE_ROLE.reads,
+  QUEUE_GROUP.other,
+];
 
 /** Записи связи с ролью очереди, без описаний: чтение берётся из кэша записей, так что обход всей связи дёшев. */
 function edgeEntries(slice: ContractsSlice, first: SliceEdge): EdgeContractRecord[] {
@@ -306,7 +321,7 @@ function edgeEntries(slice: ContractsSlice, first: SliceEdge): EdgeContractRecor
 
   // Связь с очередью говорит роль направлением записи, остальные - копией записи в срезе очереди.
   const entryRole = (read: ContractRead, contractId: string, index: number): QueueRole | null => {
-    if (first.queueEnd !== null && read.known && read.contract.form === 'async') {
+    if (first.queueEnd !== null && read.known && read.contract.form === EDGE_TYPE.async) {
       return queueRole(read.contract.direction, first.queueEnd);
     }
 
@@ -333,7 +348,7 @@ export function buildListModel(slice: ContractsSlice): ContractListModel | null 
     return null;
   }
 
-  if (slice.selection.kind === 'chain') {
+  if (slice.selection.kind === CONTRACT_LIST_KIND.chain) {
     const second = slice.edges[1];
 
     if (second === undefined || slice.queue === null) {
@@ -343,7 +358,7 @@ export function buildListModel(slice: ContractsSlice): ContractListModel | null 
     const queueEnd: EdgeEndInfo = {
       id: slice.queue.id,
       name: slice.queue.name,
-      type: 'queue',
+      type: NODE_TYPE.queue,
     };
     const lanes = [participantOf(first, queueEnd.id), queueEnd, participantOf(second, queueEnd.id)];
     const doc: ContractsFile = {
@@ -353,7 +368,13 @@ export function buildListModel(slice: ContractsSlice): ContractListModel | null 
     const { items, conflicts } = chainMessages(slice.graph, doc, slice.selection);
     const rows = items.flatMap((item) => chainRow(slice, item, lanes) ?? []);
 
-    return { kind: 'chain', lanes, groups: [{ key: 'all', rows }], rows, conflicts };
+    return {
+      kind: CONTRACT_LIST_KIND.chain,
+      lanes,
+      groups: [{ key: QUEUE_GROUP.all, rows }],
+      rows,
+      conflicts,
+    };
   }
 
   const entries = edgeEntries(slice, first);
@@ -361,7 +382,13 @@ export function buildListModel(slice: ContractsSlice): ContractListModel | null 
   const lanes = [first.from, first.to];
 
   if (first.queueEnd === null) {
-    return { kind: 'edge', lanes, groups: [{ key: 'all', rows }], rows, conflicts: 0 };
+    return {
+      kind: CONTRACT_LIST_KIND.edge,
+      lanes,
+      groups: [{ key: QUEUE_GROUP.all, rows }],
+      rows,
+      conflicts: 0,
+    };
   }
 
   const groups = GROUPS.map((key) => ({
@@ -369,7 +396,13 @@ export function buildListModel(slice: ContractsSlice): ContractListModel | null 
     rows: rows.filter((r) => (r.role ?? 'other') === key),
   })).filter((g) => g.rows.length > 0);
 
-  return { kind: 'queue', lanes, groups, rows: groups.flatMap((g) => g.rows), conflicts: 0 };
+  return {
+    kind: CONTRACT_LIST_KIND.queue,
+    lanes,
+    groups,
+    rows: groups.flatMap((g) => g.rows),
+    conflicts: 0,
+  };
 }
 
 /**
@@ -386,7 +419,7 @@ export function buildDetailModel(
     return null;
   }
 
-  if (slice.selection.kind === 'chain') {
+  if (slice.selection.kind === CONTRACT_LIST_KIND.chain) {
     const model = buildListModel(slice);
 
     if (model === null) {
@@ -409,7 +442,7 @@ export function buildDetailModel(
   const hit = entries.find((e) => keyOf(e) === rowKey);
 
   return {
-    kind: first.queueEnd === null ? 'edge' : 'queue',
+    kind: first.queueEnd === null ? CONTRACT_LIST_KIND.edge : CONTRACT_LIST_KIND.queue,
     keys: shown.map(keyOf),
     row: hit === undefined ? undefined : edgeRow(first, hit.read, hit.index, hit.role),
   };

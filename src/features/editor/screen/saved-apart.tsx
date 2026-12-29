@@ -6,6 +6,7 @@ import type {
   SavedApartWindowProps,
   AskedSavedApartSchema,
 } from '../../../common/types/features/editor/saved-apart';
+import { PERSISTENCE_STATUS } from '../../../common/constants/editor/persistence-status';
 import { useTranslation } from '../../../i18n';
 import { Button } from '../../../ui/components/button';
 import { Dialog } from '../../../ui/components/dialog';
@@ -29,8 +30,8 @@ function hindered(model: EditorSession, id: string): boolean {
 
   return (
     // the write of this very schema goes on, or it failed: its contracts may still be on their way (G-54)
-    status === 'saving' ||
-    status === 'error' ||
+    status === PERSISTENCE_STATUS.saving ||
+    status === PERSISTENCE_STATUS.error ||
     model.busy ||
     model.closing ||
     !pointerIdle() ||

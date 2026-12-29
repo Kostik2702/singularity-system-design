@@ -1,16 +1,18 @@
 import type { StorageAdapter, StorageEntry } from '../../common/types/storage/adapter';
+import { STORAGE_OP } from '../../common/constants/storage/storage-op';
+import { STORAGE_ERROR } from '../../common/constants/storage/storage-error';
 import { StorageError } from '../errors';
 
 export type StorageOp =
-  | 'readText'
-  | 'readBytes'
-  | 'writeText'
-  | 'writeBytes'
-  | 'exists'
-  | 'list'
-  | 'mkdir'
-  | 'remove'
-  | 'removeEmptyDir';
+  | typeof STORAGE_OP.readText
+  | typeof STORAGE_OP.readBytes
+  | typeof STORAGE_OP.writeText
+  | typeof STORAGE_OP.writeBytes
+  | typeof STORAGE_OP.exists
+  | typeof STORAGE_OP.list
+  | typeof STORAGE_OP.mkdir
+  | typeof STORAGE_OP.remove
+  | typeof STORAGE_OP.removeEmptyDir;
 
 /** A string matches every path that starts with it; a function decides by itself. */
 export type PathMatch = string | ((path: string) => boolean);
@@ -90,44 +92,45 @@ export class ScriptedStorage<I extends StorageAdapter = StorageAdapter> implemen
     return {
       reached,
       release,
-      fail: (error) => reject(error ?? new StorageError('io', `Injected ${op} failure (held)`)),
+      fail: (error) =>
+        reject(error ?? new StorageError(STORAGE_ERROR.io, `Injected ${op} failure (held)`)),
     };
   }
 
   readText(path: string): Promise<string> {
-    return this.run('readText', path, () => this.inner.readText(path));
+    return this.run(STORAGE_OP.readText, path, () => this.inner.readText(path));
   }
 
   readBytes(path: string): Promise<Uint8Array> {
-    return this.run('readBytes', path, () => this.inner.readBytes(path));
+    return this.run(STORAGE_OP.readBytes, path, () => this.inner.readBytes(path));
   }
 
   writeText(path: string, text: string): Promise<void> {
-    return this.run('writeText', path, () => this.inner.writeText(path, text));
+    return this.run(STORAGE_OP.writeText, path, () => this.inner.writeText(path, text));
   }
 
   writeBytes(path: string, bytes: Uint8Array): Promise<void> {
-    return this.run('writeBytes', path, () => this.inner.writeBytes(path, bytes));
+    return this.run(STORAGE_OP.writeBytes, path, () => this.inner.writeBytes(path, bytes));
   }
 
   exists(path: string): Promise<boolean> {
-    return this.run('exists', path, () => this.inner.exists(path));
+    return this.run(STORAGE_OP.exists, path, () => this.inner.exists(path));
   }
 
   list(dir: string): Promise<StorageEntry[]> {
-    return this.run('list', dir, () => this.inner.list(dir));
+    return this.run(STORAGE_OP.list, dir, () => this.inner.list(dir));
   }
 
   mkdir(dir: string): Promise<void> {
-    return this.run('mkdir', dir, () => this.inner.mkdir(dir));
+    return this.run(STORAGE_OP.mkdir, dir, () => this.inner.mkdir(dir));
   }
 
   remove(path: string): Promise<void> {
-    return this.run('remove', path, () => this.inner.remove(path));
+    return this.run(STORAGE_OP.remove, path, () => this.inner.remove(path));
   }
 
   removeEmptyDir(path: string): Promise<void> {
-    return this.run('removeEmptyDir', path, () => this.inner.removeEmptyDir(path));
+    return this.run(STORAGE_OP.removeEmptyDir, path, () => this.inner.removeEmptyDir(path));
   }
 
   join(...parts: string[]): string {
@@ -148,7 +151,8 @@ export class ScriptedStorage<I extends StorageAdapter = StorageAdapter> implemen
       }
 
       return Promise.reject(
-        failure.error ?? new StorageError('io', `Injected ${op} failure: ${path}`, { path }),
+        failure.error ??
+          new StorageError(STORAGE_ERROR.io, `Injected ${op} failure: ${path}`, { path }),
       );
     }
 

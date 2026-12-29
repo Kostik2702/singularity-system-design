@@ -9,6 +9,11 @@ import type {
 import type { SchemaGraph } from '../../common/types/model/contracts/selection';
 import type { SchemaEdge } from '../../common/types/model/schema/schema';
 import type { RawRecord } from '../../common/types/shared/raw-record';
+import { NODE_TYPE } from '../../common/constants/model/node-type';
+import { EDGE_END } from '../../common/constants/model/edge-end';
+import { MESSAGE_DIRECTION } from '../../common/constants/model/message-direction';
+import { QUEUE_ROLE } from '../../common/constants/model/queue-role';
+import { EDGE_TYPE } from '../../common/constants/model/edge-type';
 import { contractsOf } from './file';
 
 /**
@@ -16,7 +21,7 @@ import { contractsOf } from './file';
  * The edge type does not matter: a message stays a member after the edge becomes HTTP (А-03).
  */
 export function queueEndOf(schema: SchemaGraph, edge: SchemaEdge): EdgeEndKey | null {
-  return endOf((id) => schema.nodes.some((n) => n.id === id && n.type === 'queue'), edge);
+  return endOf((id) => schema.nodes.some((n) => n.id === id && n.type === NODE_TYPE.queue), edge);
 }
 
 function endOf(isQueue: (id: string) => boolean, edge: SchemaEdge): EdgeEndKey | null {
@@ -27,20 +32,20 @@ function endOf(isQueue: (id: string) => boolean, edge: SchemaEdge): EdgeEndKey |
     return null;
   }
 
-  return from ? 'from' : 'to';
+  return from ? EDGE_END.from : EDGE_END.to;
 }
 
 /** The message goes to the queue end: it publishes; away from it: it reads (FR-68). */
 export function queueRole(direction: MessageDirection, queueEnd: EdgeEndKey): QueueRole {
-  const towardQueue = (direction === 'forward') === (queueEnd === 'to');
+  const towardQueue = (direction === MESSAGE_DIRECTION.forward) === (queueEnd === EDGE_END.to);
 
-  return towardQueue ? 'publishes' : 'reads';
+  return towardQueue ? QUEUE_ROLE.publishes : QUEUE_ROLE.reads;
 }
 
 export function directionFor(role: QueueRole, queueEnd: EdgeEndKey): MessageDirection {
-  const forward = (role === 'publishes') === (queueEnd === 'to');
+  const forward = (role === QUEUE_ROLE.publishes) === (queueEnd === EDGE_END.to);
 
-  return forward ? 'forward' : 'backward';
+  return forward ? MESSAGE_DIRECTION.forward : MESSAGE_DIRECTION.backward;
 }
 
 /** Ключи сообщения, не входящие в общее содержимое (FR-70). */
@@ -127,7 +132,7 @@ export function memberOf(
   queueEnd: EdgeEndKey | null,
   raw: unknown,
 ): QueueMember | null {
-  if (queueEnd === null || !isRecord(raw) || raw['form'] !== 'async') {
+  if (queueEnd === null || !isRecord(raw) || raw['form'] !== EDGE_TYPE.async) {
     return null;
   }
 
@@ -138,11 +143,11 @@ export function memberOf(
     return null;
   }
 
-  if (direction !== 'forward' && direction !== 'backward') {
+  if (direction !== MESSAGE_DIRECTION.forward && direction !== MESSAGE_DIRECTION.backward) {
     return null;
   }
 
-  const other = queueEnd === 'from' ? edge.to.node : edge.from.node;
+  const other = queueEnd === EDGE_END.from ? edge.to.node : edge.from.node;
 
   return {
     edge,
@@ -165,7 +170,7 @@ export function queueMembers(
   contracts: ContractsFile,
   queueId: string,
 ): QueueMember[] {
-  const queues = new Set(schema.nodes.filter((n) => n.type === 'queue').map((n) => n.id));
+  const queues = new Set(schema.nodes.filter((n) => n.type === NODE_TYPE.queue).map((n) => n.id));
   const out: QueueMember[] = [];
 
   for (const edge of schema.edges) {
@@ -179,7 +184,7 @@ export function queueMembers(
       continue;
     }
 
-    if ((queueEnd === 'from' ? edge.from.node : edge.to.node) !== queueId) {
+    if ((queueEnd === EDGE_END.from ? edge.from.node : edge.to.node) !== queueId) {
       continue;
     }
 
@@ -319,7 +324,7 @@ export function queueGroupOf(
     return null;
   }
 
-  const queueId = queueEnd === 'from' ? edge.from.node : edge.to.node;
+  const queueId = queueEnd === EDGE_END.from ? edge.from.node : edge.to.node;
   const members = queueMembers(schema, contracts, queueId);
   const mine = members.find(
     ({ copy }) =>
@@ -357,7 +362,7 @@ export function duplicateMessageIds(contracts: ContractsFile, edgeId: string): R
   const byKey = new Map<string, number[]>();
 
   for (const [index, raw] of contractsOf(contracts, edgeId).entries()) {
-    if (!isRecord(raw) || raw['form'] !== 'async') {
+    if (!isRecord(raw) || raw['form'] !== EDGE_TYPE.async) {
       continue;
     }
 

@@ -1,12 +1,13 @@
 import { getSmoothStepPath, Position } from '@xyflow/react';
 import type { PathAnchor } from '../common/types/canvas/edge-path';
 import type { Point } from '../common/types/canvas/point';
+import { SIDE } from '../common/constants/canvas/side';
 
 const POSITIONS: ReadonlyMap<string, Position> = new Map([
-  ['left', Position.Left],
-  ['right', Position.Right],
-  ['top', Position.Top],
-  ['bottom', Position.Bottom],
+  [SIDE.left, Position.Left],
+  [SIDE.right, Position.Right],
+  [SIDE.top, Position.Top],
+  [SIDE.bottom, Position.Bottom],
 ]);
 
 function positionOf(side: string): Position {

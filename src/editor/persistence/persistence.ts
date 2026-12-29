@@ -6,6 +6,9 @@ import type {
 } from '../../common/types/editor/persistence';
 import type { PersistenceContext } from '../../common/types/editor/persistence-context';
 import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
+import { PERSISTENCE_STATUS } from '../../common/constants/editor/persistence-status';
+import { CONTRACTS_PHASE } from '../../common/constants/editor/contracts-phase';
+import { DOC_PART } from '../../common/constants/model/doc-part';
 import { createScheduler } from './scheduler';
 import { refreshStatus, waitUntilIdle, watchSaveEnd } from './status-watch';
 import { createWriter } from './writer';
@@ -59,7 +62,7 @@ function createPersistenceContext(options: PersistenceOptions): PersistenceConte
     writer,
     getAutosave,
     gone: () => options.gone?.(),
-    status: 'saved',
+    status: PERSISTENCE_STATUS.saved,
     listeners: new Set(),
     endListeners: new Set(),
     settling: new Set(),
@@ -80,7 +83,7 @@ function createPersistenceContext(options: PersistenceOptions): PersistenceConte
 }
 
 function contractsDoc(state: PersistableState): ContractsFile | null {
-  return state.contracts.kind === 'ready' ? state.contracts.doc : null;
+  return state.contracts.kind === CONTRACTS_PHASE.ready ? state.contracts.doc : null;
 }
 
 function isSchemaChanged(state: PersistableState, prev: PersistableState): boolean {
@@ -107,12 +110,12 @@ function handleStoreChange(
 
   // the only change of the epoch is a replaced schema
   if (state.schemaEpoch !== prev.schemaEpoch) {
-    context.writer.forgetStale('schema');
+    context.writer.forgetStale(DOC_PART.schema);
   }
 
   // a contracts document that is not loaded has no disk state to compare with
-  if (state.contracts.kind !== 'ready') {
-    context.writer.forgetStale('contracts');
+  if (state.contracts.kind !== CONTRACTS_PHASE.ready) {
+    context.writer.forgetStale(DOC_PART.contracts);
   }
 
   // a new reference with the same revision (a reconciliation, a sweep) restarts the quiet period too,
@@ -192,7 +195,7 @@ async function bringContracts(context: PersistenceContext): Promise<boolean> {
     await context.writer.inFlight;
   }
 
-  const loaded = context.store.getState().contracts.kind === 'ready';
+  const loaded = context.store.getState().contracts.kind === CONTRACTS_PHASE.ready;
 
   if (context.scheduler.disposed || !loaded) {
     return true;

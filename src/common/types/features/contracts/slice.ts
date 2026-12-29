@@ -1,6 +1,8 @@
 import type { EdgeEndKey } from '../../model/contracts/contract';
 import type { QueueMessageGroup } from '../../model/contracts/queue';
 import type { ContractSelection, SchemaGraph } from '../../model/contracts/selection';
+import type { ValueOf } from '../../shared/value-of';
+import type { CONTRACTS_PHASE } from '../../../constants/editor/contracts-phase';
 
 export interface EdgeEndInfo {
   id: string;
@@ -37,7 +39,7 @@ export interface ContractsSlice {
   graph: SchemaGraph;
 }
 
-export type ContractsPhaseKind = 'unloaded' | 'loading' | 'ready' | 'blocked';
+export type ContractsPhaseKind = ValueOf<typeof CONTRACTS_PHASE>;
 
 /** Последний построенный срез и части стора, из которых он построен. */
 export interface ContractsSliceCache {

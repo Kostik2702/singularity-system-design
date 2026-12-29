@@ -9,6 +9,9 @@ import type {
 } from '../../common/types/features/contracts/slice';
 import type { QueueMessageGroup } from '../../common/types/model/contracts/queue';
 import type { ContractSelection, SchemaGraph } from '../../common/types/model/contracts/selection';
+import { CONTRACTS_PHASE } from '../../common/constants/editor/contracts-phase';
+import { CONTRACT_ENTRY_KIND } from '../../common/constants/model/contract-entry-kind';
+import { EDGE_END } from '../../common/constants/model/edge-end';
 import { contractsOf, queueEndOf, queueMessages } from '../../model/contracts';
 
 export const selectionKey = (selection: ContractSelection): string => JSON.stringify(selection);
@@ -94,8 +97,8 @@ export function createContractsSliceSnapshot(
     }
 
     const graph: SchemaGraph = { nodes, edges };
-    const doc = phase.kind === 'ready' ? phase.doc : null;
-    const ids = selection.kind === 'edge' ? [selection.edgeId] : selection.edges;
+    const doc = phase.kind === CONTRACTS_PHASE.ready ? phase.doc : null;
+    const ids = selection.kind === CONTRACT_ENTRY_KIND.edge ? [selection.edgeId] : selection.edges;
     const sliceEdges = ids.flatMap((id): SliceEdge[] => {
       const edge = edges.find((e) => e.id === id);
 
@@ -117,13 +120,13 @@ export function createContractsSliceSnapshot(
     });
     let queueId: string | null = null;
 
-    if (selection.kind === 'chain') {
+    if (selection.kind === CONTRACT_ENTRY_KIND.chain) {
       queueId = selection.queueId;
     } else {
       const only = sliceEdges[0];
 
       if (only?.queueEnd) {
-        queueId = (only.queueEnd === 'from' ? only.from : only.to).id;
+        queueId = (only.queueEnd === EDGE_END.from ? only.from : only.to).id;
       }
     }
 
@@ -171,7 +174,7 @@ export function useBlock(store: EditorStore): ContractsBlock | null {
   return useSyncExternalStore(store.subscribe, () => {
     const phase = store.getState().contracts;
 
-    return phase.kind === 'blocked' ? phase.block : null;
+    return phase.kind === CONTRACTS_PHASE.blocked ? phase.block : null;
   });
 }
 

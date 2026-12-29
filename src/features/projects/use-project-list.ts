@@ -3,13 +3,14 @@ import type {
   ProjectListState,
   ProjectListHandle,
 } from '../../common/types/features/projects/project-list';
+import { LOAD_STATUS } from '../../common/constants/features/load-status';
 import { listProjects } from '../../storage/projects';
 import { useAppContext } from '../app-context';
 
 /** The projects of the current folder; `reload()` reads the folder again. */
 export function useProjectList(): ProjectListHandle {
   const { storage, projectsRoot } = useAppContext();
-  const [list, setList] = useState<ProjectListState>({ status: 'loading' });
+  const [list, setList] = useState<ProjectListState>({ status: LOAD_STATUS.loading });
   const [reloads, setReloads] = useState(0);
 
   useEffect(() => {
@@ -22,8 +23,8 @@ export function useProjectList(): ProjectListHandle {
 
       setList(
         result.ok
-          ? { status: 'ready', listings: result.value }
-          : { status: 'failed', error: result.error },
+          ? { status: LOAD_STATUS.ready, listings: result.value }
+          : { status: LOAD_STATUS.failed, error: result.error },
       );
     });
 

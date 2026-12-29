@@ -4,6 +4,10 @@ import type {
   ProjectRead,
   LoadedEditorScreenProps,
 } from '../../../common/types/features/editor/editor-screen';
+import { NO_SESSION_KIND } from '../../../common/constants/features/no-session-kind';
+import { LOAD_STATUS } from '../../../common/constants/features/load-status';
+import { PROJECT_ERROR_PHASE } from '../../../common/constants/features/project-error-phase';
+import { NOTICE_KIND } from '../../../common/constants/features/notice-kind';
 import { useTranslation } from '../../../i18n';
 import { openProject } from '../../../storage/projects';
 import { projectErrorText, useAppContext, useHeldKeyGuard } from '../../app-context';
@@ -21,21 +25,21 @@ import { useEditorSession } from './use-editor-session';
 /** What stands in place of a sheet: the project is busy, it has no schema yet, or none is open. */
 function noSessionKind(loading: boolean, schemaCount: number) {
   if (loading) {
-    return 'loading';
+    return NO_SESSION_KIND.loading;
   }
 
   if (schemaCount === 0) {
-    return 'empty';
+    return NO_SESSION_KIND.empty;
   }
 
-  return 'none-open';
+  return NO_SESSION_KIND.noneOpen;
 }
 
 /** Opens the project from the disk on every mount: the schema list changes inside this screen. */
 export function EditorScreen({ dir, onBack }: EditorScreenProps) {
   const { t } = useTranslation();
   const { storage, openSettings } = useAppContext();
-  const [read, setRead] = useState<ProjectRead>({ status: 'loading' });
+  const [read, setRead] = useState<ProjectRead>({ status: LOAD_STATUS.loading });
 
   // the whole screen, its windows and lists: a held key acts only where it was pressed
   useHeldKeyGuard();
@@ -50,8 +54,8 @@ export function EditorScreen({ dir, onBack }: EditorScreenProps) {
 
       setRead(
         result.ok
-          ? { status: 'ready', project: result.value, shared: result.shared }
-          : { status: 'failed', error: result.error },
+          ? { status: LOAD_STATUS.ready, project: result.value, shared: result.shared }
+          : { status: LOAD_STATUS.failed, error: result.error },
       );
     });
 
@@ -60,7 +64,7 @@ export function EditorScreen({ dir, onBack }: EditorScreenProps) {
     };
   }, [storage, dir]);
 
-  if (read.status === 'ready') {
+  if (read.status === LOAD_STATUS.ready) {
     return (
       <SharedFilesProvider initial={read.shared}>
         <LoadedEditorScreen project={read.project} onBack={onBack} />
@@ -72,8 +76,8 @@ export function EditorScreen({ dir, onBack }: EditorScreenProps) {
     <EditorLayout
       top={<TopBar projectName="" onOpenSettings={openSettings} onBack={onBack} />}
       alerts={
-        read.status === 'failed' ? (
-          <AlertBar message={projectErrorText(t, read.error, 'read')} />
+        read.status === LOAD_STATUS.failed ? (
+          <AlertBar message={projectErrorText(t, read.error, PROJECT_ERROR_PHASE.read)} />
         ) : null
       }
       center={<NoSession kind={read.status} target="project" onBack={onBack} />}
@@ -117,7 +121,7 @@ function LoadedEditorScreen({ project: initial, onBack }: LoadedEditorScreenProp
     }
 
     if (!(await saved).ok) {
-      report({ kind: 'settings' });
+      report({ kind: NOTICE_KIND.settings });
     }
   }, [updateSettings, persistence, report]);
 
@@ -129,7 +133,7 @@ function LoadedEditorScreen({ project: initial, onBack }: LoadedEditorScreenProp
   );
 
   // yellow without a schema too; the other notices stay red here
-  const kept = model.notice?.kind === 'deletedFileKept' ? model.notice : null;
+  const kept = model.notice?.kind === NOTICE_KIND.deletedFileKept ? model.notice : null;
 
   // one `SessionView` with a schema open and without one: its left column stays the same (SSD-924)
   const schemas = model.project.manifest.schemas;

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { PickDialogProps } from '../../common/types/features/contracts/pick-dialog';
+import { I18N_NAMESPACE } from '../../common/constants/i18n/i18n-namespace';
 import { Button } from '../../ui/components/button';
 import { Dialog, DialogClose } from '../../ui/components/dialog';
 import { RadioCard } from '../../ui/components/radio-card';
@@ -33,7 +34,7 @@ export function PickDialog({ groups, queueName, t, onConfirm, onClose }: PickDia
       actions={
         <>
           <DialogClose asChild>
-            <Button>{t('common.cancel', { ns: 'translation' })}</Button>
+            <Button>{t('common.cancel', { ns: I18N_NAMESPACE.translation })}</Button>
           </DialogClose>
           <Button variant="primary" onClick={confirm}>
             {t('queue.pickConfirm')}

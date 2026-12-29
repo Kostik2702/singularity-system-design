@@ -2,6 +2,7 @@ import type {
   TitleBlockProps,
   StampCellProps,
 } from '../../common/types/features/sheet-stamp/title-block';
+import { DATE_STYLE } from '../../common/constants/i18n/date-style';
 import { formatDate, useTranslation } from '../../i18n';
 
 /** Width of the stamp in px: the `w-80` of `TitleBlock`. */
@@ -11,7 +12,7 @@ export const STAMP_INSET = 16;
 
 /** The date in the language of the interface; a value that is not a date shows a dash. */
 export function formatModified(iso: string, language: string): string {
-  return formatDate(iso, language, 'long', '—');
+  return formatDate(iso, language, DATE_STYLE.long, '—');
 }
 
 function Cell({ label, value, testId, className }: StampCellProps) {

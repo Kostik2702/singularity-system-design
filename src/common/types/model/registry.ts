@@ -1,3 +1,7 @@
+import type { FIELD_KIND } from '../../constants/model/field-kind';
+import type { ValueOf } from '../shared/value-of';
+import type { EDGE_LINE } from '../../constants/model/edge-line';
+import type { EDGE_ARROWS } from '../../constants/model/edge-arrows';
 import type {
   NODE_TYPE_KEYS,
   EDGE_TYPE_KEYS,
@@ -17,7 +21,7 @@ export interface FieldDef {
   readonly key: string;
   /** Ключ перевода подписи поля. */
   readonly labelKey: string;
-  readonly kind: 'text';
+  readonly kind: typeof FIELD_KIND.text;
 }
 
 export interface NodeTypeDef {
@@ -36,8 +40,8 @@ export interface NodeTypeDef {
 export interface EdgeTypeDef {
   readonly key: string;
   readonly label: string;
-  readonly line: 'solid' | 'dashed';
-  readonly arrows: 'end' | 'both';
+  readonly line: ValueOf<typeof EDGE_LINE>;
+  readonly arrows: ValueOf<typeof EDGE_ARROWS>;
   readonly fields: readonly FieldDef[];
 }
 

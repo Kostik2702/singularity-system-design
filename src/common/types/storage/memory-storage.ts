@@ -1,12 +1,15 @@
+import type { STORAGE_ENTRY_KIND } from '../../constants/storage/storage-entry-kind';
+import type { STORAGE_OP } from '../../constants/storage/storage-op';
+
 /** `encoded` is the base64 of `bytes`: filled by the first snapshot that needs it; a rewrite makes a new node. */
 export type StoredNode = StoredDirNode | StoredFileNode;
 
 export interface StoredDirNode {
-  kind: 'dir';
+  kind: typeof STORAGE_ENTRY_KIND.dir;
 }
 
 export interface StoredFileNode {
-  kind: 'file';
+  kind: typeof STORAGE_ENTRY_KIND.file;
   bytes: Uint8Array;
   encoded?: string;
 }
@@ -31,15 +34,15 @@ export interface SnapshotTarget {
 /** One storage operation of the log (`startLog` / `takeLog`). */
 export interface StorageLogEntry {
   op:
-    | 'readText'
-    | 'readBytes'
-    | 'writeText'
-    | 'writeBytes'
-    | 'exists'
-    | 'list'
-    | 'mkdir'
-    | 'remove'
-    | 'removeEmptyDir';
+    | typeof STORAGE_OP.readText
+    | typeof STORAGE_OP.readBytes
+    | typeof STORAGE_OP.writeText
+    | typeof STORAGE_OP.writeBytes
+    | typeof STORAGE_OP.exists
+    | typeof STORAGE_OP.list
+    | typeof STORAGE_OP.mkdir
+    | typeof STORAGE_OP.remove
+    | typeof STORAGE_OP.removeEmptyDir;
   path: string;
 }
 
@@ -47,12 +50,12 @@ export type SnapshotNode = SnapshotDirNode | SnapshotFileNode;
 
 export interface SnapshotDirNode {
   path: string;
-  kind: 'dir';
+  kind: typeof STORAGE_ENTRY_KIND.dir;
 }
 
 export interface SnapshotFileNode {
   path: string;
-  kind: 'file';
+  kind: typeof STORAGE_ENTRY_KIND.file;
   data: string;
 }
 

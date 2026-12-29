@@ -5,6 +5,7 @@ import type {
   SchemaGraph,
   ChainContractSelection,
 } from '../../common/types/model/contracts/selection';
+import { QUEUE_ROLE } from '../../common/constants/model/queue-role';
 import { compareCodePoints, isNamed, queueMembers, sameContent } from './queue';
 
 /**
@@ -38,12 +39,12 @@ export function chainMessages(
   const found: SortableChainItem[] = [];
 
   for (const pub of slot.values()) {
-    if (pub.copy.role !== 'publishes') {
+    if (pub.copy.role !== QUEUE_ROLE.publishes) {
       continue;
     }
 
     const otherEdge = pub.copy.edgeId === firstId ? secondId : firstId;
-    const reader = slot.get(JSON.stringify([otherEdge, 'reads', pub.channel, pub.name]));
+    const reader = slot.get(JSON.stringify([otherEdge, QUEUE_ROLE.reads, pub.channel, pub.name]));
 
     if (reader === undefined || pub.copy.edgeId === otherEdge) {
       continue;

@@ -1,6 +1,7 @@
 import { Handle, Position, useConnection, type NodeProps } from '@xyflow/react';
 import { useContext, type CSSProperties } from 'react';
 import type { SchemaFlowNode } from '../common/types/canvas/flow-nodes';
+import { NODE_LOOK } from '../common/constants/canvas/node-look';
 import { TypeTile } from '../ui/components/type-tile';
 import { isConnectTarget } from './connect';
 import { HandlesContext } from './sheet-context';
@@ -75,7 +76,7 @@ export function SchemaNode({
     'data-selected': selected ? 'true' : 'false',
   };
 
-  if (data.look === 'note') {
+  if (data.look === NODE_LOOK.note) {
     return (
       <div
         {...attributes}
@@ -93,7 +94,8 @@ export function SchemaNode({
 
   // the gaps of a dashed border show what is under it: without `bg-clip-padding` that is the node's own
   // fill, almost the colour of the line, and the dashes cannot be told from a solid border
-  const border = data.look === 'external' ? 'border-dashed bg-clip-padding' : 'border-solid';
+  const border =
+    data.look === NODE_LOOK.external ? 'border-dashed bg-clip-padding' : 'border-solid';
 
   return (
     <div

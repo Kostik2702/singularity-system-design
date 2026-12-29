@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { isOverlayOpen } from '../../../canvas';
 import type { ShortcutAction } from '../../../common/types/features/editor/shortcuts';
+import { SHORTCUT_ACTION } from '../../../common/constants/features/shortcut-action';
+import { DOM_EVENT } from '../../../common/constants/shared/dom-event';
 
 /** A field where the system owns the keys: its own undo and redo, text selection. */
 function isEditable(target: EventTarget | null): boolean {
@@ -36,25 +38,31 @@ function letterOf(event: KeyboardEvent): string | null {
  * The physical key first (a layout with other letters says something else in `key`); the sign as well,
  * for a layout that has it on another key (German `+`).
  */
-function zoomKeyOf(event: KeyboardEvent): 'zoomIn' | 'zoomOut' | 'zoomReset' | null {
+function zoomKeyOf(
+  event: KeyboardEvent,
+):
+  | typeof SHORTCUT_ACTION.zoomIn
+  | typeof SHORTCUT_ACTION.zoomOut
+  | typeof SHORTCUT_ACTION.zoomReset
+  | null {
   if (event.code === 'Equal' || event.code === 'NumpadAdd') {
-    return 'zoomIn';
+    return SHORTCUT_ACTION.zoomIn;
   }
 
   if (event.code === 'Minus' || event.code === 'NumpadSubtract') {
-    return 'zoomOut';
+    return SHORTCUT_ACTION.zoomOut;
   }
 
   if (event.code === 'Digit0' || event.code === 'Numpad0') {
-    return 'zoomReset';
+    return SHORTCUT_ACTION.zoomReset;
   }
 
   if (event.key === '+' || event.key === '=') {
-    return 'zoomIn';
+    return SHORTCUT_ACTION.zoomIn;
   }
 
   if (event.key === '-') {
-    return 'zoomOut';
+    return SHORTCUT_ACTION.zoomOut;
   }
 
   return null;
@@ -64,14 +72,20 @@ function zoomKeyOf(event: KeyboardEvent): 'zoomIn' | 'zoomOut' | 'zoomReset' | n
  * Ctrl/Cmd with =, +, − or 0: the keys of the page's own zoom, whatever the focus is on. Shift is part
  * of '+' on many layouts, but not of the others.
  */
-function zoomActionOf(event: KeyboardEvent): 'zoomIn' | 'zoomOut' | 'zoomReset' | null {
+function zoomActionOf(
+  event: KeyboardEvent,
+):
+  | typeof SHORTCUT_ACTION.zoomIn
+  | typeof SHORTCUT_ACTION.zoomOut
+  | typeof SHORTCUT_ACTION.zoomReset
+  | null {
   if (event.altKey || !(event.ctrlKey || event.metaKey)) {
     return null;
   }
 
   const zoom = zoomKeyOf(event);
 
-  if (zoom === 'zoomIn') {
+  if (zoom === SHORTCUT_ACTION.zoomIn) {
     return zoom;
   }
 
@@ -110,7 +124,7 @@ export function shortcutFor(event: KeyboardEvent): ShortcutAction | null {
   const letter = withCommandKey ? letterOf(event) : null;
 
   if (letter === 's') {
-    return event.shiftKey ? null : 'save';
+    return event.shiftKey ? null : SHORTCUT_ACTION.save;
   }
 
   const isFit = !withCommandKey && event.shiftKey && event.code === 'Digit1';
@@ -124,20 +138,20 @@ export function shortcutFor(event: KeyboardEvent): ShortcutAction | null {
   }
 
   if (isFit) {
-    return 'zoomFit';
+    return SHORTCUT_ACTION.zoomFit;
   }
 
   if (letter === 'z') {
-    return event.shiftKey ? 'redo' : 'undo';
+    return event.shiftKey ? SHORTCUT_ACTION.redo : SHORTCUT_ACTION.undo;
   }
 
   // Cmd+Y is not redo: it is Ctrl+Y that every platform knows
   if (letter === 'y') {
-    return event.ctrlKey && !event.metaKey && !event.shiftKey ? 'redo' : null;
+    return event.ctrlKey && !event.metaKey && !event.shiftKey ? SHORTCUT_ACTION.redo : null;
   }
 
   if (letter === 'a') {
-    return event.shiftKey ? null : 'selectAll';
+    return event.shiftKey ? null : SHORTCUT_ACTION.selectAll;
   }
 
   if (letter !== null) {
@@ -194,12 +208,12 @@ export function useEditorShortcuts(handlers: Partial<Record<ShortcutAction, () =
       }
     };
 
-    window.addEventListener('keydown', onKeyDown);
-    document.addEventListener('beforeinput', onBeforeInput, true);
+    window.addEventListener(DOM_EVENT.keydown, onKeyDown);
+    document.addEventListener(DOM_EVENT.beforeinput, onBeforeInput, true);
 
     return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      document.removeEventListener('beforeinput', onBeforeInput, true);
+      window.removeEventListener(DOM_EVENT.keydown, onKeyDown);
+      document.removeEventListener(DOM_EVENT.beforeinput, onBeforeInput, true);
     };
   }, []);
 }

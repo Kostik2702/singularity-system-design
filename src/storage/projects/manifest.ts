@@ -16,6 +16,10 @@ import type {
   ProjectResult,
   SharedSchemaFile,
 } from '../../common/types/storage/project';
+import { SCHEMA_OWNER } from '../../common/constants/storage/schema-owner';
+import { MODEL_ERROR } from '../../common/constants/model/model-error';
+import { PROJECT_ERROR } from '../../common/constants/storage/project-error';
+import type { ValueOf } from '../../common/types/shared/value-of';
 import { parseProjectFile, serializeProject } from '../serialization';
 import {
   contractsFileOf,
@@ -30,6 +34,13 @@ import {
 import { attempt, fail, fromFormat, ok } from './result';
 import { MANIFEST_FILE, isSchemaPath } from './schema-path';
 
+/** What became of an entry of the manifest. */
+const MANIFEST_ENTRY_STATE = {
+  back: 'back',
+  gone: 'gone',
+  foreign: 'foreign',
+} as const;
+
 export function manifestPath(adapter: StorageAdapter, dir: string): string {
   return adapter.join(dir, MANIFEST_FILE);
 }
@@ -39,11 +50,11 @@ function keptEntry(
   owner: SchemaOwner,
   entries: readonly ProjectSchemaEntry[],
 ): ProjectSchemaEntry | undefined {
-  if (owner.kind === 'own' || owner.kind === 'newer') {
+  if (owner.kind === SCHEMA_OWNER.own || owner.kind === SCHEMA_OWNER.newer) {
     return entries[0];
   }
 
-  if (owner.kind === 'foreign') {
+  if (owner.kind === SCHEMA_OWNER.foreign) {
     return entries.find((entry) => entry.id === owner.id);
   }
 
@@ -125,7 +136,7 @@ async function parseManifest(
   let parsed = parseProjectFile(text.value);
   let damaged: ProjectError | undefined;
 
-  if (!parsed.ok && parsed.errors.every((error) => error.code === 'duplicate_file')) {
+  if (!parsed.ok && parsed.errors.every((error) => error.code === MODEL_ERROR.duplicateFile)) {
     damaged = fromFormat(parsed, path);
     parsed = parseProjectFile(text.value, undefined, true);
   }
@@ -135,7 +146,7 @@ async function parseManifest(
   }
 
   if (id !== undefined && parsed.data.id !== id) {
-    return fail({ code: 'project_mismatch', path });
+    return fail({ code: PROJECT_ERROR.projectMismatch, path });
   }
 
   return damaged ? leaveOwners(adapter, dir, parsed.data, damaged) : ok(parsed.data);
@@ -164,12 +175,16 @@ export async function readManifestOnDisk(
 
   const { code } = read.error;
 
-  if (code === 'not_found') {
+  if (code === PROJECT_ERROR.notFound) {
     return ok(null);
   }
 
-  if (code === 'corrupt' || code === 'newer_version' || code === 'io') {
-    return fail({ code: 'manifest_unreadable', reason: code, path });
+  if (
+    code === PROJECT_ERROR.corrupt ||
+    code === PROJECT_ERROR.newerVersion ||
+    code === PROJECT_ERROR.io
+  ) {
+    return fail({ code: PROJECT_ERROR.manifestUnreadable, reason: code, path });
   }
 
   return read;
@@ -183,10 +198,10 @@ async function missingEntry(
   adapter: StorageAdapter,
   dir: string,
   entry: ProjectSchemaEntry,
-): Promise<'back' | 'gone' | 'foreign'> {
+): Promise<ValueOf<typeof MANIFEST_ENTRY_STATE>> {
   // nothing outside schemas/ is ever read
   if (!isSchemaPath(entry.file)) {
-    return 'back';
+    return MANIFEST_ENTRY_STATE.back;
   }
 
   const owner = await schemaFileOwner(adapter, adapter.join(dir, entry.file), entry.id);
@@ -194,18 +209,20 @@ async function missingEntry(
   const byId = namedByOwnId(entry);
 
   if (!owner.ok) {
-    return byId ? 'gone' : 'back';
+    return byId ? MANIFEST_ENTRY_STATE.gone : MANIFEST_ENTRY_STATE.back;
   }
 
-  if (owner.value.kind === 'absent') {
-    return 'gone';
+  if (owner.value.kind === SCHEMA_OWNER.absent) {
+    return MANIFEST_ENTRY_STATE.gone;
   }
 
-  if (byId && owner.value.kind === 'unknown') {
-    return 'foreign';
+  if (byId && owner.value.kind === SCHEMA_OWNER.unknown) {
+    return MANIFEST_ENTRY_STATE.foreign;
   }
 
-  return owner.value.kind === 'foreign' ? 'foreign' : 'back';
+  return owner.value.kind === MANIFEST_ENTRY_STATE.foreign
+    ? MANIFEST_ENTRY_STATE.foreign
+    : MANIFEST_ENTRY_STATE.back;
 }
 
 /**
@@ -295,7 +312,8 @@ async function merge(
       mine = { ...mine, file: file.value };
     } else if (own?.moved) {
       // lost since the first read, and the file the operation wrote with it: no entry comes back without it (G-57)
-      const gone = own.seen && (await missingEntry(adapter, dir, mine)) !== 'back';
+      const gone =
+        own.seen && (await missingEntry(adapter, dir, mine)) !== MANIFEST_ENTRY_STATE.back;
 
       if (gone || (own.stillThere && !(await own.stillThere()))) {
         return own.moved(mine.file);
@@ -324,23 +342,23 @@ async function merge(
 
     let state =
       held(entry.file) || claimed.has(entry.file)
-        ? 'foreign'
+        ? MANIFEST_ENTRY_STATE.foreign
         : await missingEntry(adapter, dir, entry);
 
-    if (state === 'gone' && contractsHeld(entry.file)) {
-      state = 'foreign';
+    if (state === MANIFEST_ENTRY_STATE.gone && contractsHeld(entry.file)) {
+      state = MANIFEST_ENTRY_STATE.foreign;
     }
 
-    if (state !== 'back') {
+    if (state !== MANIFEST_ENTRY_STATE.back) {
       gone.push(entry.id);
     }
 
-    if (state === 'back') {
+    if (state === MANIFEST_ENTRY_STATE.back) {
       claimed.add(entry.file);
       written.push(entry);
     }
 
-    if (state !== 'foreign') {
+    if (state !== MANIFEST_ENTRY_STATE.foreign) {
       kept.push(entry);
       continue;
     }
@@ -380,7 +398,10 @@ export async function lostSchemas(
       continue;
     }
 
-    if (held(entry.file) || (await missingEntry(adapter, dir, entry)) !== 'back') {
+    if (
+      held(entry.file) ||
+      (await missingEntry(adapter, dir, entry)) !== MANIFEST_ENTRY_STATE.back
+    ) {
       lost.push(entry.id);
     }
   }
@@ -438,7 +459,7 @@ export async function writeManifest(
     // the files of this entry are removed next: its path passes the check of `locate`
     if (removed !== undefined && !isSchemaPath(removed.file)) {
       return fail({
-        code: 'unsafe_path',
+        code: PROJECT_ERROR.unsafePath,
         path: adapter.join(dir, removed.file),
         schemaId: removed.id,
       });
@@ -487,7 +508,7 @@ export async function repeatIfMoved<R>(
   done: (result: R) => Project | null,
 ): Promise<RepeatedRun<R>> {
   const left: Partial<Pick<ProjectSchemaEntry, 'file'>> = {};
-  const refuse = () => fail({ code: 'io', path: manifestPath(adapter, dir) });
+  const refuse = () => fail({ code: PROJECT_ERROR.io, path: manifestPath(adapter, dir) });
   const first = await run((wrote) => {
     left.file = wrote;
 

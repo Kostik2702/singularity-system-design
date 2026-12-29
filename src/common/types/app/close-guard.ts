@@ -1,11 +1,14 @@
 import type { UnsavedWork } from '../features/app-context/app-context';
 import type { CloseRequest } from './platform';
+import type { ValueOf } from '../shared/value-of';
+import type { CLOSE_ANSWER } from '../../constants/app/close-answer';
+import type { CLOSE_QUESTION } from '../../constants/app/close-question';
 
 /** `wait` answers the question "the wait is long, close anyway?"; there `discard` means "close anyway". */
-export type CloseAnswer = 'save' | 'discard' | 'cancel' | 'wait';
+export type CloseAnswer = ValueOf<typeof CLOSE_ANSWER>;
 
 /** Which question is open: `slow` — the wait for the writes is long; `operation` — an operation failed. */
-export type CloseQuestion = 'slow' | 'operation';
+export type CloseQuestion = typeof CLOSE_QUESTION.slow | typeof CLOSE_QUESTION.operation;
 
 export interface CloseGuardState {
   open: boolean;

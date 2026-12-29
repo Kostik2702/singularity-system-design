@@ -3,6 +3,9 @@ import type {
   ContractPartKind,
   ContractPathStep,
 } from '../../common/types/model/contracts/required';
+import { EDGE_TYPE } from '../../common/constants/model/edge-type';
+import type { ValueOf } from '../../common/types/shared/value-of';
+import { REQUIREMENT } from '../../common/constants/model/requirement';
 import { CONTRACT_FORM_KEYS } from './keys';
 
 // The keys that a form (or one of its parts) cannot do without: a contract without one of them is read as
@@ -63,16 +66,16 @@ function itemKind(form: ContractFormKey, key: string): ContractPartKind | null {
     return 'field';
   }
 
-  if (key === 'responses' && form === 'http') {
+  if (key === 'responses' && form === EDGE_TYPE.http) {
     return 'httpResponse';
   }
 
-  if (key === 'replies' && form === 'websocket') {
+  if (key === 'replies' && form === EDGE_TYPE.websocket) {
     return 'wsReply';
   }
 
   if (key === 'errors') {
-    return form === 'grpc' ? 'grpcError' : 'code';
+    return form === EDGE_TYPE.grpc ? 'grpcError' : 'code';
   }
 
   return null;
@@ -84,11 +87,11 @@ function objectKind(form: ContractFormKey, key: string): ContractPartKind | null
     return 'responsibility';
   }
 
-  if (key === 'message' && form === 'websocket') {
+  if (key === 'message' && form === EDGE_TYPE.websocket) {
     return 'wsMessage';
   }
 
-  if ((key === 'request' || key === 'response') && form === 'grpc') {
+  if ((key === 'request' || key === 'response') && form === EDGE_TYPE.grpc) {
     return 'grpcPart';
   }
 
@@ -108,7 +111,7 @@ export function requirementOf(
   form: unknown,
   parent: readonly ContractPathStep[],
   key: string,
-): 'text' | 'other' | null {
+): ValueOf<typeof REQUIREMENT> | null {
   if (!isForm(form)) {
     return null;
   }
@@ -145,7 +148,7 @@ export function requirementOf(
     return null;
   }
 
-  return notText.includes(key) ? 'other' : 'text';
+  return notText.includes(key) ? REQUIREMENT.other : REQUIREMENT.text;
 }
 
 export const isRequiredKey = (

@@ -1,3 +1,6 @@
+import type { ValueOf } from '../shared/value-of';
+import type { STORAGE_ERROR } from '../../constants/storage/storage-error';
+
 /**
  * Situation -> code, binding for every StorageAdapter implementation
  * (checked by describeStorageContract):
@@ -20,8 +23,7 @@
  * directory (removes the whole subtree), exists on anything (never throws for
  * a missing path, including a path below a file).
  */
-export type StorageErrorCode =
-  'not_found' | 'already_exists' | 'not_a_directory' | 'not_empty' | 'io';
+export type StorageErrorCode = ValueOf<typeof STORAGE_ERROR>;
 
 export interface StorageErrorDetails {
   path?: string;

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CopyFeedback, CodeBlockProps } from '../../../common/types/ui/code-block';
+import { COPY_FEEDBACK } from '../../../common/constants/ui/copy-feedback';
 import { Button } from '../button';
 import { Tag } from '../tag';
 import { cx } from '../styles';
@@ -23,11 +24,11 @@ async function copyToClipboard(code: string): Promise<boolean> {
 
 /** Отклик, что стоит на кнопке вместо «Копировать»; без отклика - `null`. */
 function feedbackText(feedback: CopyFeedback, copiedLabel?: string, copyFailedLabel?: string) {
-  if (feedback === 'copied') {
+  if (feedback === COPY_FEEDBACK.copied) {
     return copiedLabel;
   }
 
-  if (feedback === 'failed') {
+  if (feedback === COPY_FEEDBACK.failed) {
     return copyFailedLabel;
   }
 
@@ -85,7 +86,7 @@ export function CodeBlock({
       const text = ok ? copiedLabel : copyFailedLabel;
 
       if (text) {
-        show(ok ? 'copied' : 'failed');
+        show(ok ? COPY_FEEDBACK.copied : COPY_FEEDBACK.failed);
       }
     });
   };

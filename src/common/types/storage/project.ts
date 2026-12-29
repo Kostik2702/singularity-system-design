@@ -2,6 +2,8 @@ import type { ProjectFile } from '../model/schema/project-file';
 import type { SchemaFile } from '../model/schema/schema';
 import type { StorageErrorCode } from './errors';
 import type { FormatError } from './format-error';
+import type { PROJECT_ERROR } from '../../constants/storage/project-error';
+import type { DOC_PART } from '../../constants/model/doc-part';
 
 /**
  * | code               | situation                                                                   |
@@ -31,17 +33,18 @@ import type { FormatError } from './format-error';
  * `schema_mismatch` too, for the schema file.
  */
 export type ProjectErrorCode =
-  | 'not_found'
-  | 'corrupt'
-  | 'newer_version'
-  | 'io'
-  | 'invalid_name'
-  | 'schema_not_found'
-  | 'unsafe_path'
-  | 'manifest_unreadable'
-  | 'project_mismatch';
+  | typeof PROJECT_ERROR.notFound
+  | typeof PROJECT_ERROR.corrupt
+  | typeof PROJECT_ERROR.newerVersion
+  | typeof PROJECT_ERROR.io
+  | typeof PROJECT_ERROR.invalidName
+  | typeof PROJECT_ERROR.schemaNotFound
+  | typeof PROJECT_ERROR.unsafePath
+  | typeof PROJECT_ERROR.manifestUnreadable
+  | typeof PROJECT_ERROR.projectMismatch;
 
-export type ContractsErrorCode = 'contracts_path_conflict' | 'schema_mismatch';
+export type ContractsErrorCode =
+  typeof PROJECT_ERROR.contractsPathConflict | typeof PROJECT_ERROR.schemaMismatch;
 
 export interface ProjectError {
   code: ProjectErrorCode | ContractsErrorCode;
@@ -50,7 +53,8 @@ export interface ProjectError {
   /** For `corrupt` and `newer_version`: what the format check reported. */
   formatErrors?: FormatError[];
   /** For `manifest_unreadable`: why `project.json` cannot be read (`path` is that file). */
-  reason?: 'corrupt' | 'newer_version' | 'io';
+  reason?:
+    typeof PROJECT_ERROR.corrupt | typeof PROJECT_ERROR.newerVersion | typeof PROJECT_ERROR.io;
   /**
    * From `saveSchema`, with any code: the failure came after this save wrote the file of the schema, so the disk may
    * hold what was given; mostly only the record in `project.json` is missing.
@@ -101,7 +105,7 @@ export interface ProjectError {
   /** For `contracts_path_conflict`: the id of that schema (names of schemas are not unique in a project). */
   ownerId?: string;
   /** For `contracts_path_conflict`: 'contracts' when the owner's own contracts file is this one (two entries, one C). */
-  clash?: 'contracts';
+  clash?: typeof DOC_PART.contracts;
   /** For `contracts_path_conflict` with `clash: 'contracts'`: the schema file of that entry, as `project.json` writes it. */
   ownerFile?: string;
 }

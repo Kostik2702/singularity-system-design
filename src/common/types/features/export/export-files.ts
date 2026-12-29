@@ -4,10 +4,14 @@ import type { ProjectSchemaEntry } from '../../model/schema/project-file';
 import type { SchemaFile } from '../../model/schema/schema';
 import type { StorageAdapter } from '../../storage/adapter';
 import type { Project, ProjectResult } from '../../storage/project';
+import type { ValueOf } from '../../shared/value-of';
+import type { EXPORT_SCOPE } from '../../../constants/features/export-scope';
+import type { EXPORT_FORMAT } from '../../../constants/features/export-format';
+import type { CONTRACTS_READ_FAILURE } from '../../../constants/editor/contracts-read-failure';
 
-export type ExportScope = 'currentDiagram' | 'wholeProject';
+export type ExportScope = ValueOf<typeof EXPORT_SCOPE>;
 
-export type ExportFormat = 'markdown' | 'png' | 'svg';
+export type ExportFormat = ValueOf<typeof EXPORT_FORMAT>;
 
 /** What the stamp of an exported sheet says. */
 export interface SheetStamp {
@@ -33,8 +37,7 @@ export interface SheetRenderer {
 }
 
 /** Why the contracts file of a schema could not be read for the export (3.6). */
-export type ContractsReadFailure =
-  'missing' | 'corrupt' | 'newer_version' | 'foreign' | 'io' | 'conflict';
+export type ContractsReadFailure = ValueOf<typeof CONTRACTS_READ_FAILURE>;
 
 export interface ExportRequest {
   storage: StorageAdapter;

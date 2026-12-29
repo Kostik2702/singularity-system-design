@@ -57,8 +57,15 @@ describe('the light entry point of contracts', () => {
   });
 
   it('stays inside the model and reaches what it needs (control: the walk finds files)', () => {
-    // the types of the model are a part of it: they live in src/common/types/model; shared is taken by every layer
-    const inside = [`${ROOT}/`, 'src/common/types/model/', 'src/common/types/shared/'];
+    // the types and the constants of the model are a part of it: they live in src/common/{types,constants}/model;
+    // shared is taken by every layer
+    const inside = [
+      `${ROOT}/`,
+      'src/common/types/model/',
+      'src/common/types/shared/',
+      'src/common/constants/model/',
+      'src/common/constants/shared/',
+    ];
 
     expect(graph.filter((f) => !inside.some((folder) => f.startsWith(folder)))).toEqual([]);
     expect(graph).toEqual(
@@ -69,6 +76,7 @@ describe('the light entry point of contracts', () => {
         `${ROOT}/schema/parse.ts`,
         // reached by `import type` alone: the walk follows the model into its types
         'src/common/types/model/contracts/contract.ts',
+        'src/common/constants/model/edge-type.ts',
       ]),
     );
   });

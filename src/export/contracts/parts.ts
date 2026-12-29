@@ -18,6 +18,8 @@ import type {
   WebSocketContract,
   WsMessage,
 } from '../../common/types/model/contracts/contract';
+import { MESSAGE_DIRECTION } from '../../common/constants/model/message-direction';
+import { EDGE_TYPE } from '../../common/constants/model/edge-type';
 import {
   byStatus,
   isErrorResponse,
@@ -169,7 +171,7 @@ function grpc(ctx: MarkdownPartsContext, c: GrpcContract): MarkdownBlocks {
 }
 
 const direction = (ctx: MarkdownPartsContext, dir: MessageDirection): string =>
-  dir === 'forward'
+  dir === MESSAGE_DIRECTION.forward
     ? `${ctx.endNames.from} → ${ctx.endNames.to}`
     : `${ctx.endNames.to} → ${ctx.endNames.from}`;
 
@@ -244,17 +246,17 @@ function generic(ctx: MarkdownPartsContext, c: GenericContract): MarkdownBlocks 
 /** The parts of the form, in the order of the form; empty parts are skipped (FR-104). */
 export function formParts(ctx: MarkdownPartsContext, c: Contract): MarkdownBlocks {
   switch (c.form) {
-    case 'http':
+    case EDGE_TYPE.http:
       return http(ctx, c);
-    case 'grpc':
+    case EDGE_TYPE.grpc:
       return grpc(ctx, c);
-    case 'websocket':
+    case EDGE_TYPE.websocket:
       return websocket(ctx, c);
-    case 'async':
+    case EDGE_TYPE.async:
       return asyncForm(ctx, c);
-    case 'data':
+    case EDGE_TYPE.data:
       return data(ctx, c);
-    case 'generic':
+    case EDGE_TYPE.generic:
       return generic(ctx, c);
   }
 }

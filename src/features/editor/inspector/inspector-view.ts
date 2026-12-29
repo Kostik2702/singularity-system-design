@@ -8,9 +8,10 @@ import type {
   LastInspectorSnapshot,
 } from '../../../common/types/features/editor/inspector-view';
 import type { SchemaFile, SchemaNode } from '../../../common/types/model/schema/schema';
+import { CONTRACT_ENTRY_KIND } from '../../../common/constants/model/contract-entry-kind';
 import { contractEntry } from '../../../model';
 
-const NO_ENTRY: InspectorEntry = { kind: 'none' };
+const NO_ENTRY: InspectorEntry = { kind: CONTRACT_ENTRY_KIND.none };
 
 const NOTHING: InspectorSchema = { nodes: [], edges: [] };
 
@@ -98,7 +99,7 @@ function entryOf(
   const found = contractEntry(schema, selection);
   let next: InspectorEntry;
 
-  if (found.kind !== 'chain') {
+  if (found.kind !== CONTRACT_ENTRY_KIND.chain) {
     next = found;
   } else {
     const name = (id: string) => schema.nodes.find((n) => n.id === id)?.name ?? id;
@@ -129,15 +130,19 @@ function sameEntry(a: InspectorEntry, b: InspectorEntry): boolean {
   }
 
   switch (b.kind) {
-    case 'none':
+    case CONTRACT_ENTRY_KIND.none:
       return true;
-    case 'hint':
-      return a.kind === 'hint' && a.reason === b.reason;
-    case 'edge':
-      return a.kind === 'edge' && a.selection.edgeId === b.selection.edgeId && a.count === b.count;
-    case 'chain':
+    case CONTRACT_ENTRY_KIND.hint:
+      return a.kind === CONTRACT_ENTRY_KIND.hint && a.reason === b.reason;
+    case CONTRACT_ENTRY_KIND.edge:
       return (
-        a.kind === 'chain' &&
+        a.kind === CONTRACT_ENTRY_KIND.edge &&
+        a.selection.edgeId === b.selection.edgeId &&
+        a.count === b.count
+      );
+    case CONTRACT_ENTRY_KIND.chain:
+      return (
+        a.kind === CONTRACT_ENTRY_KIND.chain &&
         a.selection.queueId === b.selection.queueId &&
         sameItems(a.selection.edges, b.selection.edges) &&
         a.names.a === b.names.a &&

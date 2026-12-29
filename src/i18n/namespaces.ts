@@ -1,11 +1,12 @@
 import i18next from 'i18next';
 import type { Language, TranslationModule } from '../common/types/i18n/languages';
+import { LANGUAGE } from '../common/constants/shared/language';
 import { isLanguage } from './languages';
 
 /** Пространство строк вида контрактов: не входит в начальный бандл, каждый язык - отдельный чанк. */
 export const CONTRACTS_NS = 'contracts';
 
-const FALLBACK: Language = 'en';
+const FALLBACK: Language = LANGUAGE.en;
 
 // Литералы в `import()` нужны сборщику: по ним он режет чанки.
 const LOADERS: Record<Language, () => Promise<TranslationModule>> = {

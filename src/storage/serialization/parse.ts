@@ -13,6 +13,9 @@ import type {
 } from '../../common/types/storage/format-error';
 import type { MigrationTable, RawFile } from '../../common/types/storage/migrations';
 import type { IsOwnNumber, RawReadResult } from '../../common/types/storage/parse';
+import { FORMAT_ERROR } from '../../common/constants/storage/format-error';
+import { MODEL_ERROR } from '../../common/constants/model/model-error';
+import { MIGRATION_ERROR } from '../../common/constants/storage/migration-error';
 import {
   CONTRACTS_FILE_KEYS,
   EXACT_NUMBER_KEY,
@@ -278,21 +281,25 @@ function readRaw(
     const offset = jsonErrorOffset(body);
 
     return fail({
-      code: 'invalid_json',
+      code: FORMAT_ERROR.invalidJson,
       ...(offset === null ? {} : { line: lineAt(body, offset) }),
       message: error instanceof Error ? error.message : 'Invalid JSON',
     });
   }
 
   if (typeof json !== 'object' || json === null || Array.isArray(json)) {
-    return fail({ code: 'invalid_shape', path: '', message: 'File root must be a JSON object' });
+    return fail({
+      code: MODEL_ERROR.invalidShape,
+      path: '',
+      message: 'File root must be a JSON object',
+    });
   }
 
   const root = json as RawFile;
 
   if (!Object.hasOwn(root, 'formatVersion')) {
     return fail({
-      code: 'missing_version',
+      code: FORMAT_ERROR.missingVersion,
       path: 'formatVersion',
       message: 'File has no "formatVersion"',
     });
@@ -302,7 +309,7 @@ function readRaw(
 
   if (typeof version !== 'number' || !Number.isInteger(version)) {
     return fail({
-      code: 'invalid_shape',
+      code: MODEL_ERROR.invalidShape,
       path: 'formatVersion',
       message: '"formatVersion" must be an integer',
     });
@@ -326,7 +333,10 @@ function readRaw(
 
   if (!migrated.ok) {
     return fail({
-      code: migrated.code === 'newer_version' ? 'newer_version' : 'invalid_shape',
+      code:
+        migrated.code === MIGRATION_ERROR.newerVersion
+          ? FORMAT_ERROR.newerVersion
+          : MODEL_ERROR.invalidShape,
       path: 'formatVersion',
       message: migrated.message,
     });
@@ -336,7 +346,7 @@ function readRaw(
   const own = body.includes('\\u0000') ? ownMarkPath(root) : null;
 
   if (own !== null) {
-    return fail({ code: 'reserved_key', path: own, message: 'Reserved key' });
+    return fail({ code: MODEL_ERROR.reservedKey, path: own, message: 'Reserved key' });
   }
 
   return { ok: true, raw: migrated.data, body, version };
@@ -418,7 +428,11 @@ export function parseSchemaFile(
     const at = read.data[list].findIndex((item) => item.id === EXACT_NUMBER_KEY);
 
     if (at >= 0) {
-      return fail({ code: 'reserved_key', path: `${list}[${at}].id`, message: 'Reserved key' });
+      return fail({
+        code: MODEL_ERROR.reservedKey,
+        path: `${list}[${at}].id`,
+        message: 'Reserved key',
+      });
     }
   }
 

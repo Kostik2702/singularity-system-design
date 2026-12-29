@@ -6,6 +6,13 @@ import type { ContractsFrameParts } from '../../common/types/features/contracts/
 import type { Contract } from '../../common/types/model/contracts/contract';
 import type { ContractSelection } from '../../common/types/model/contracts/selection';
 import type { SchemaEdge, SchemaNode } from '../../common/types/model/schema/schema';
+import { CONTRACTS_PHASE } from '../../common/constants/editor/contracts-phase';
+import { CONTRACTS_LOAD_RESULT } from '../../common/constants/editor/contracts-load-result';
+import { NODE_TYPE } from '../../common/constants/model/node-type';
+import { EDGE_TYPE } from '../../common/constants/model/edge-type';
+import { HTTP_METHOD } from '../../common/constants/model/http-method';
+import type { ValueOf } from '../../common/types/shared/value-of';
+import { LANGUAGE } from '../../common/constants/shared/language';
 import { createEditorStore } from '../../editor';
 import { initI18n } from '../../i18n';
 import { emptyContractsFile } from '../../model';
@@ -22,7 +29,11 @@ export const edge = (id: string, type: string, from: string, to: string): Schema
 export function newStore(
   nodes: SchemaNode[],
   edges: SchemaEdge[],
-  contracts: Record<string, Contract[]> | 'unloaded' | 'loading' | ContractsBlock,
+  contracts:
+    | Record<string, Contract[]>
+    | typeof CONTRACTS_PHASE.unloaded
+    | typeof CONTRACTS_PHASE.loading
+    | ContractsBlock,
 ): EditorStore {
   const store = createEditorStore({
     formatVersion: 1,
@@ -34,26 +45,27 @@ export function newStore(
     layout: { nodes: {}, edges: {} },
   });
 
-  if (contracts === 'unloaded') {
+  if (contracts === CONTRACTS_PHASE.unloaded) {
     return store;
   }
 
   const token = store.getState().beginContractsLoad();
 
-  if (contracts === 'loading') {
+  if (contracts === CONTRACTS_PHASE.loading) {
     return store;
   }
 
   if ('code' in contracts && typeof contracts.code === 'string') {
-    store
-      .getState()
-      .settleContractsLoad(token, { kind: 'blocked', block: contracts as ContractsBlock });
+    store.getState().settleContractsLoad(token, {
+      kind: CONTRACTS_LOAD_RESULT.blocked,
+      block: contracts as ContractsBlock,
+    });
 
     return store;
   }
 
   store.getState().settleContractsLoad(token, {
-    kind: 'doc',
+    kind: CONTRACTS_LOAD_RESULT.doc,
     doc: { ...emptyContractsFile('sch_1'), edges: contracts as Record<string, Contract[]> },
   });
 
@@ -62,12 +74,18 @@ export function newStore(
 
 export const webApi = () =>
   [
-    [node('web', 'client', 'Web App'), node('api', 'service', 'API')],
-    [edge('e1', 'http', 'web', 'api')],
+    [node('web', NODE_TYPE.client, 'Web App'), node('api', NODE_TYPE.service, 'API')],
+    [edge('e1', EDGE_TYPE.http, 'web', 'api')],
   ] as const;
 
 export const http = (id: string, extra: Record<string, unknown> = {}): Contract =>
-  ({ id, form: 'http', method: 'POST', path: '/oauth/token', ...extra }) as Contract;
+  ({
+    id,
+    form: EDGE_TYPE.http,
+    method: HTTP_METHOD.POST,
+    path: '/oauth/token',
+    ...extra,
+  }) as Contract;
 
 /** Рамка теста: путь, область status и содержимое. */
 export const frame = ({ trail, content, status }: ContractsFrameParts): ReactNode => (
@@ -87,10 +105,10 @@ export function mount(
     onStartOver: () => Promise<{ copy: string | null } | null>;
     schemaNameOf: (id: string) => string | undefined;
     onSelectionChange: (s: ContractSelection) => void;
-    lang: 'en' | 'ru' | 'uk';
+    lang: ValueOf<typeof LANGUAGE>;
   }> = {},
 ) {
-  const { lang = 'en', ...rest } = overrides;
+  const { lang = LANGUAGE.en, ...rest } = overrides;
 
   initI18n(lang);
   Element.prototype.scrollIntoView = vi.fn();

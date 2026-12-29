@@ -9,13 +9,16 @@ import type {
 } from '../../common/types/model/schema/parse-result';
 import type { ProjectFile } from '../../common/types/model/schema/project-file';
 import type { SchemaFile } from '../../common/types/model/schema/schema';
+import { MODEL_ERROR } from '../../common/constants/model/model-error';
+import { EDGE_END } from '../../common/constants/model/edge-end';
+import { MODEL_WARNING } from '../../common/constants/model/model-warning';
 import { isReservedId } from '../ids';
 import { ProjectFileSchema, SchemaFileSchema } from './format';
 
 // A "__proto__" layout key with no element is dropped by z.record unreported; see RESERVED_IDS.
 
 const reservedIdIssue = (path: string, id: string): ModelIssue<ModelErrorCode> => ({
-  code: 'reserved_id',
+  code: MODEL_ERROR.reservedId,
   path,
   message: `Id "${id}" is reserved`,
 });
@@ -54,7 +57,7 @@ function reservedKeys(input: unknown) {
     if (!Array.isArray(value) && Object.hasOwn(value, RESERVED_KEY)) {
       found.push({
         issue: {
-          code: 'reserved_key',
+          code: MODEL_ERROR.reservedKey,
           path: formatPath([...path, RESERVED_KEY]),
           message: `Key "${RESERVED_KEY}" is reserved`,
         },
@@ -95,7 +98,7 @@ export function formatPath(path: readonly PropertyKey[]): string {
 
 export function structuralErrors(error: z.core.$ZodError): ModelIssue<ModelErrorCode>[] {
   return error.issues.map((i) => ({
-    code: 'invalid_shape',
+    code: MODEL_ERROR.invalidShape,
     path: formatPath(i.path),
     message: i.message,
   }));
@@ -153,7 +156,7 @@ export function parseSchemaFile(input: unknown): ParseResult<SchemaFile> {
       owners.set(id, path);
     } else {
       errors.push({
-        code: 'duplicate_id',
+        code: MODEL_ERROR.duplicateId,
         path,
         message: `Duplicate id "${id}" (first used at ${first})`,
       });
@@ -166,10 +169,10 @@ export function parseSchemaFile(input: unknown): ParseResult<SchemaFile> {
   const nodeIds = new Set(file.nodes.map((n) => n.id));
 
   file.edges.forEach((e, i) => {
-    for (const end of ['from', 'to'] as const) {
+    for (const end of [EDGE_END.from, EDGE_END.to] as const) {
       if (!nodeIds.has(e[end].node)) {
         errors.push({
-          code: 'dangling_edge',
+          code: MODEL_ERROR.danglingEdge,
           path: `edges[${i}].${end}.node`,
           message: `Edge end points to unknown node "${e[end].node}"`,
         });
@@ -191,7 +194,7 @@ export function parseSchemaFile(input: unknown): ParseResult<SchemaFile> {
         kept[id] = value;
       } else {
         warnings.push({
-          code: 'orphan_layout',
+          code: MODEL_WARNING.orphanLayout,
           path: `layout.${section}.${id}`,
           message: `Layout entry for unknown ${section === 'nodes' ? 'node' : 'edge'} "${id}" was dropped`,
         });
@@ -234,7 +237,7 @@ export function parseProjectFile(input: unknown, sharedFiles?: boolean): ParseRe
         seen[key].set(entry[key], i);
       } else if (!sharedFiles || key === 'id') {
         errors.push({
-          code: key === 'id' ? 'duplicate_id' : 'duplicate_file',
+          code: key === 'id' ? MODEL_ERROR.duplicateId : MODEL_ERROR.duplicateFile,
           path: `schemas[${i}].${key}`,
           message: `Duplicate ${key} "${entry[key]}" (first used at schemas[${first}].${key})`,
         });

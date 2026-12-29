@@ -5,6 +5,8 @@ import type {
   SaveFailure,
   WriterContext,
 } from '../../common/types/editor/persistence-writer';
+import { SAVE_SIGN } from '../../common/constants/editor/save-sign';
+import { DOC_PART } from '../../common/constants/model/doc-part';
 import { startCycle } from './write-cycle';
 import { isAnyUnsaved, isContractsUnsaved, says } from './writer-checks';
 
@@ -68,7 +70,8 @@ function tellFailure(context: WriterContext): SaveFailure | null {
     return (context.told = null);
   }
 
-  const foreign = says(lastError, 'foreignProject') || says(sheetFailure, 'foreignProject');
+  const foreign =
+    says(lastError, SAVE_SIGN.foreignProject) || says(sheetFailure, SAVE_SIGN.foreignProject);
   const error = foreign ? lastError : (sheetFailure ?? lastError);
   const contracts = sheetFailure === null;
 
@@ -92,13 +95,13 @@ function holdContracts(context: WriterContext): void {
 }
 
 function forgetStale(context: WriterContext, part?: DocPart): void {
-  if (part !== 'contracts') {
+  if (part !== DOC_PART.contracts) {
     context.staleSchema = false;
     context.demanded = null;
     context.owed = false;
   }
 
-  if (part !== 'schema') {
+  if (part !== DOC_PART.schema) {
     context.staleContracts = false;
     context.untouchedRev = null;
     context.held = false;

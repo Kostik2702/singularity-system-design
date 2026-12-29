@@ -18,6 +18,13 @@ import type {
 } from '../../common/types/editor/editor-command';
 import type { EditorSelection } from '../../common/types/editor/editor-selection';
 import type { SchemaCommand } from '../../common/types/editor/schema-commands';
+import { DOC_PART } from '../../common/constants/model/doc-part';
+import { CONTRACTS_PHASE } from '../../common/constants/editor/contracts-phase';
+import { MODEL_OP_ERROR } from '../../common/constants/model/model-op-error';
+import type { ValueOf } from '../../common/types/shared/value-of';
+import { HISTORY_STEP } from '../../common/constants/editor/history-step';
+import { CONTRACTS_LOAD_RESULT } from '../../common/constants/editor/contracts-load-result';
+import { CONTRACTS_READ_FAILURE } from '../../common/constants/editor/contracts-read-failure';
 import {
   contractCount,
   dropOrphans,
@@ -69,14 +76,14 @@ function editedEdges(patches: readonly Patch[]): string[] {
  */
 export function scopeOf(command: EditorCommand, contractsRedo: readonly Patch[]): HistoryScope {
   if (isContractCommand(command)) {
-    return { kind: 'contracts', edges: editedEdges(contractsRedo) };
+    return { kind: DOC_PART.contracts, edges: editedEdges(contractsRedo) };
   }
 
   if (isLinkedCommand(command) && contractsRedo.length > 0) {
-    return { kind: 'reversal', edges: [command.id] };
+    return { kind: DOC_PART.reversal, edges: [command.id] };
   }
 
-  return { kind: 'schema' };
+  return { kind: DOC_PART.schema };
 }
 
 /**
@@ -85,7 +92,9 @@ export function scopeOf(command: EditorCommand, contractsRedo: readonly Patch[])
  */
 export function scopeIn(scope: HistoryScope | null, edgeIds: readonly string[]): boolean {
   return (
-    scope !== null && scope.kind === 'contracts' && scope.edges.some((id) => edgeIds.includes(id))
+    scope !== null &&
+    scope.kind === DOC_PART.contracts &&
+    scope.edges.some((id) => edgeIds.includes(id))
   );
 }
 
@@ -162,14 +171,14 @@ export function createEditorStore(
     canUndo: history.canUndo,
     canRedo: history.canRedo,
     isDirty: history.isDirty,
-    schemaDirty: history.isDirtyPart('schema'),
-    contractsDirty: history.isDirtyPart('contracts'),
-    linkedUnsaved: history.linkedSince('schema') || history.linkedSince('contracts'),
+    schemaDirty: history.isDirtyPart(DOC_PART.schema),
+    contractsDirty: history.isDirtyPart(DOC_PART.contracts),
+    linkedUnsaved: history.linkedSince(DOC_PART.schema) || history.linkedSince(DOC_PART.contracts),
     linkedHalfSaved: history.linkedHalfSaved(),
     undoScope: history.peekUndo(),
     redoScope: history.peekRedo(),
-    schemaRev: history.rev('schema'),
-    contractsRev: history.rev('contracts'),
+    schemaRev: history.rev(DOC_PART.schema),
+    contractsRev: history.rev(DOC_PART.contracts),
   });
 
   /** The state with no selection and no history; the schema and the epoch are added by the caller. */
@@ -242,10 +251,13 @@ export function createEditorStore(
     ): DispatchResult => {
       const { schema: baseSchema, contracts: phase } = get();
 
-      if (phase.kind !== 'ready') {
+      if (phase.kind !== CONTRACTS_PHASE.ready) {
         return {
           ok: false,
-          error: new ModelError('contracts_unavailable', 'The contracts are not loaded'),
+          error: new ModelError(
+            MODEL_OP_ERROR.contractsUnavailable,
+            'The contracts are not loaded',
+          ),
         };
       }
 
@@ -283,7 +295,7 @@ export function createEditorStore(
       history.record(parts, mergePolicy(command, options), now(), scope);
       publish({
         ...(redoSchema.length > 0 ? { schema: nextSchema } : {}),
-        contracts: { kind: 'ready', doc: nextDoc },
+        contracts: { kind: CONTRACTS_PHASE.ready, doc: nextDoc },
       });
 
       return { ok: true };
@@ -298,10 +310,13 @@ export function createEditorStore(
     const dispatchLinked = (command: LinkedCommand): DispatchResult => {
       const { schema: baseSchema, contracts: phase } = get();
 
-      if (phase.kind !== 'ready') {
+      if (phase.kind !== CONTRACTS_PHASE.ready) {
         return {
           ok: false,
-          error: new ModelError('contracts_unavailable', 'The contracts are not loaded'),
+          error: new ModelError(
+            MODEL_OP_ERROR.contractsUnavailable,
+            'The contracts are not loaded',
+          ),
         };
       }
 
@@ -344,14 +359,16 @@ export function createEditorStore(
       history.record(parts, null, now(), scopeOf(command, redoDoc));
       publish({
         ...(parts.schema === undefined ? {} : { schema: nextSchema }),
-        ...(parts.contracts === undefined ? {} : { contracts: { kind: 'ready', doc: nextDoc } }),
+        ...(parts.contracts === undefined
+          ? {}
+          : { contracts: { kind: CONTRACTS_PHASE.ready, doc: nextDoc } }),
       });
 
       return { ok: true };
     };
 
     /** Applies one side (`undo` or `redo`) of a history entry to the parts it touches. */
-    const walk = (entry: PartPatches | null, side: 'undo' | 'redo') => {
+    const walk = (entry: PartPatches | null, side: ValueOf<typeof HISTORY_STEP>) => {
       if (entry === null) {
         return;
       }
@@ -366,21 +383,21 @@ export function createEditorStore(
       // A step of the contracts exists only while the document is held: `releaseContracts` refuses then.
       // The history has moved already, so a step that cannot be applied must not pass unnoticed.
       if (entry.contracts !== undefined) {
-        if (phase.kind !== 'ready') {
+        if (phase.kind !== CONTRACTS_PHASE.ready) {
           throw new Error(
             `A history step of the contracts cannot be applied: the contracts are ${phase.kind}`,
           );
         }
 
         next.contracts = {
-          kind: 'ready',
+          kind: CONTRACTS_PHASE.ready,
           doc: applyPatches(phase.doc, unpackPatches(entry.contracts[side])),
         };
       }
 
       const held = next.contracts ?? phase;
 
-      if (next.schema !== undefined && held.kind === 'ready') {
+      if (next.schema !== undefined && held.kind === CONTRACTS_PHASE.ready) {
         next.schema = reconciledReturned(baseSchema, next.schema, held.doc);
       }
 
@@ -389,7 +406,7 @@ export function createEditorStore(
 
     return {
       schema,
-      contracts: { kind: 'unloaded' },
+      contracts: { kind: CONTRACTS_PHASE.unloaded },
       ...idleState(),
       schemaEpoch: 0,
 
@@ -405,9 +422,9 @@ export function createEditorStore(
         return dispatchSchema(command, options);
       },
 
-      undo: () => walk(history.undo(), 'undo'),
+      undo: () => walk(history.undo(), HISTORY_STEP.undo),
 
-      redo: () => walk(history.redo(), 'redo'),
+      redo: () => walk(history.redo(), HISTORY_STEP.redo),
 
       select: (selection) => {
         const state = get();
@@ -429,46 +446,46 @@ export function createEditorStore(
       beginContractsLoad: () => {
         const { contracts: phase } = get();
 
-        if (phase.kind !== 'unloaded' && phase.kind !== 'blocked') {
+        if (phase.kind !== CONTRACTS_PHASE.unloaded && phase.kind !== CONTRACTS_PHASE.blocked) {
           return loadToken;
         }
 
         loadToken += 1;
-        set({ contracts: { kind: 'loading' } });
+        set({ contracts: { kind: CONTRACTS_PHASE.loading } });
 
         return loadToken;
       },
 
       cancelContractsLoad: () => {
-        if (get().contracts.kind !== 'loading') {
+        if (get().contracts.kind !== CONTRACTS_PHASE.loading) {
           return;
         }
 
         loadToken += 1;
-        set({ contracts: { kind: 'unloaded' } });
+        set({ contracts: { kind: CONTRACTS_PHASE.unloaded } });
       },
 
       settleContractsLoad: (token, result) => {
         const state = get();
 
-        if (state.contracts.kind !== 'loading' || token !== loadToken) {
+        if (state.contracts.kind !== CONTRACTS_PHASE.loading || token !== loadToken) {
           return;
         }
 
-        if (result.kind === 'blocked') {
-          set({ contracts: { kind: 'blocked', block: result.block } });
+        if (result.kind === CONTRACTS_LOAD_RESULT.blocked) {
+          set({ contracts: { kind: CONTRACTS_PHASE.blocked, block: result.block } });
 
           return;
         }
 
-        if (result.kind === 'absent') {
+        if (result.kind === CONTRACTS_LOAD_RESULT.absent) {
           const expected = state.schema.edges.reduce((sum, edge) => sum + contractCount(edge), 0);
 
           if (expected > 0) {
             set({
               contracts: {
-                kind: 'blocked',
-                block: { code: 'missing', path: result.path, expected },
+                kind: CONTRACTS_PHASE.blocked,
+                block: { code: CONTRACTS_READ_FAILURE.missing, path: result.path, expected },
               },
             });
 
@@ -477,30 +494,36 @@ export function createEditorStore(
         }
 
         const doc =
-          result.kind === 'doc'
+          result.kind === CONTRACTS_LOAD_RESULT.doc
             ? dropOrphans(result.doc, knownEdgeIds)
             : emptyContractsFile(state.schema.id);
 
-        set({ contracts: { kind: 'ready', doc }, schema: reconciled(state.schema, doc) });
+        set({
+          contracts: { kind: CONTRACTS_PHASE.ready, doc },
+          schema: reconciled(state.schema, doc),
+        });
       },
 
       releaseContracts: () => {
         const { schema: current, contracts: phase } = get();
 
-        if (phase.kind !== 'ready') {
+        if (phase.kind !== CONTRACTS_PHASE.ready) {
           return true;
         }
 
-        if (history.steps('contracts') > 0 || history.isDirtyPart('contracts')) {
+        if (history.steps(DOC_PART.contracts) > 0 || history.isDirtyPart(DOC_PART.contracts)) {
           return false;
         }
 
-        set({ contracts: { kind: 'unloaded' }, schema: reconciled(current, phase.doc) });
+        set({
+          contracts: { kind: CONTRACTS_PHASE.unloaded },
+          schema: reconciled(current, phase.doc),
+        });
 
         return true;
       },
 
-      markSaved: (part = 'schema') => {
+      markSaved: (part = DOC_PART.schema) => {
         history.markSaved(part);
         const { isDirty, schemaDirty, contractsDirty, linkedUnsaved, linkedHalfSaved } =
           positions();
@@ -528,7 +551,10 @@ export function createEditorStore(
         loadToken += 1;
         set((state) => ({
           schema: nextSchema,
-          contracts: state.contracts.kind === 'unloaded' ? state.contracts : { kind: 'unloaded' },
+          contracts:
+            state.contracts.kind === CONTRACTS_PHASE.unloaded
+              ? state.contracts
+              : { kind: CONTRACTS_PHASE.unloaded },
           ...idleState(),
           schemaEpoch: state.schemaEpoch + 1,
         }));

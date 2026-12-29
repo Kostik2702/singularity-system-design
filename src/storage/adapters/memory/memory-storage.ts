@@ -8,6 +8,9 @@ import type {
   RefusedSnapshot,
   RawSnapshot,
 } from '../../../common/types/storage/memory-storage';
+import { STORAGE_ERROR } from '../../../common/constants/storage/storage-error';
+import { STORAGE_ENTRY_KIND } from '../../../common/constants/storage/storage-entry-kind';
+import { STORAGE_OP } from '../../../common/constants/storage/storage-op';
 import { compareCodeUnits, joinPath } from '../../adapter';
 import { StorageError } from '../../errors';
 import { SLICED_ABOVE_CHARS, encodeTextSliced, orderedByKey } from '../encode-sliced';
@@ -92,11 +95,11 @@ export class MemoryStorage implements StorageAdapter {
     const key = this.key(path);
 
     if (key === '/') {
-      throw new StorageError('io', 'Cannot write to the root', { path });
+      throw new StorageError(STORAGE_ERROR.io, 'Cannot write to the root', { path });
     }
 
-    if (this.nodes.get(key)?.kind === 'dir') {
-      throw new StorageError('io', `Is a directory: ${path}`, { path });
+    if (this.nodes.get(key)?.kind === STORAGE_ENTRY_KIND.dir) {
+      throw new StorageError(STORAGE_ERROR.io, `Is a directory: ${path}`, { path });
     }
 
     let ancestor = '';
@@ -105,16 +108,18 @@ export class MemoryStorage implements StorageAdapter {
       ancestor += `/${segment}`;
       const node = this.nodes.get(ancestor);
 
-      if (node?.kind === 'file') {
-        throw new StorageError('not_a_directory', `Not a directory: ${ancestor}`, { path });
+      if (node?.kind === STORAGE_ENTRY_KIND.file) {
+        throw new StorageError(STORAGE_ERROR.notADirectory, `Not a directory: ${ancestor}`, {
+          path,
+        });
       }
 
       if (node === undefined) {
-        this.nodes.set(ancestor, { kind: 'dir' });
+        this.nodes.set(ancestor, { kind: STORAGE_ENTRY_KIND.dir });
       }
     }
 
-    this.nodes.set(key, { kind: 'file', bytes: new TextEncoder().encode(text) });
+    this.nodes.set(key, { kind: STORAGE_ENTRY_KIND.file, bytes: new TextEncoder().encode(text) });
   }
 
   /** Test helper: starts recording the operations; until then nothing is recorded. */
@@ -139,41 +144,41 @@ export class MemoryStorage implements StorageAdapter {
    * by a microtask, so it is no proof that nothing was called before it.
    */
   async readText(path: string): Promise<string> {
-    this.record('readText', path);
+    this.record(STORAGE_OP.readText, path);
     await this.pause();
     await this.afterChanges(path);
     const node = this.nodes.get(this.key(path));
 
     if (node === undefined) {
-      throw new StorageError('not_found', `No such file: ${path}`, { path });
+      throw new StorageError(STORAGE_ERROR.notFound, `No such file: ${path}`, { path });
     }
 
-    if (node.kind === 'dir') {
-      throw new StorageError('io', `Is a directory: ${path}`, { path });
+    if (node.kind === STORAGE_ENTRY_KIND.dir) {
+      throw new StorageError(STORAGE_ERROR.io, `Is a directory: ${path}`, { path });
     }
 
     return new TextDecoder().decode(node.bytes);
   }
 
   async readBytes(path: string): Promise<Uint8Array> {
-    this.record('readBytes', path);
+    this.record(STORAGE_OP.readBytes, path);
     await this.pause();
     await this.afterChanges(path);
     const node = this.nodes.get(this.key(path));
 
     if (node === undefined) {
-      throw new StorageError('not_found', `No such file: ${path}`, { path });
+      throw new StorageError(STORAGE_ERROR.notFound, `No such file: ${path}`, { path });
     }
 
-    if (node.kind === 'dir') {
-      throw new StorageError('io', `Is a directory: ${path}`, { path });
+    if (node.kind === STORAGE_ENTRY_KIND.dir) {
+      throw new StorageError(STORAGE_ERROR.io, `Is a directory: ${path}`, { path });
     }
 
     return node.bytes.slice();
   }
 
   async writeText(path: string, text: string): Promise<void> {
-    this.record('writeText', path);
+    this.record(STORAGE_OP.writeText, path);
     await this.pause();
     await this.ordered(this.key(path), async () => {
       // a long text is encoded in slices (NFR-21b); a short one in the same turn as the commit
@@ -187,7 +192,7 @@ export class MemoryStorage implements StorageAdapter {
   }
 
   async writeBytes(path: string, bytes: Uint8Array): Promise<void> {
-    this.record('writeBytes', path);
+    this.record(STORAGE_OP.writeBytes, path);
     // Copied now: the caller may reuse its buffer while an earlier change of the path is still pending.
     const copy = bytes.slice();
 
@@ -199,7 +204,7 @@ export class MemoryStorage implements StorageAdapter {
 
   /** Same read guarantee as `readText`: it sees a change called before it, awaited or not. */
   async exists(path: string): Promise<boolean> {
-    this.record('exists', path);
+    this.record(STORAGE_OP.exists, path);
     await this.pause();
     await this.afterChanges(path);
     const key = this.key(path);
@@ -208,7 +213,7 @@ export class MemoryStorage implements StorageAdapter {
   }
 
   async list(dir: string): Promise<StorageEntry[]> {
-    this.record('list', dir);
+    this.record(STORAGE_OP.list, dir);
     await this.pause();
     await this.afterChanges(dir);
     const key = this.key(dir);
@@ -233,7 +238,7 @@ export class MemoryStorage implements StorageAdapter {
   }
 
   async mkdir(dir: string): Promise<void> {
-    this.record('mkdir', dir);
+    this.record(STORAGE_OP.mkdir, dir);
     await this.pause();
     await this.ordered(this.key(dir), async () => {
       const segments = segmentsOf(dir);
@@ -246,12 +251,12 @@ export class MemoryStorage implements StorageAdapter {
           const node = this.nodes.get(key);
 
           if (node === undefined) {
-            this.nodes.set(key, { kind: 'dir' });
-          } else if (node.kind === 'file') {
+            this.nodes.set(key, { kind: STORAGE_ENTRY_KIND.dir });
+          } else if (node.kind === STORAGE_ENTRY_KIND.file) {
             const isTarget = index === segments.length - 1;
 
             throw new StorageError(
-              isTarget ? 'already_exists' : 'not_a_directory',
+              isTarget ? STORAGE_ERROR.alreadyExists : STORAGE_ERROR.notADirectory,
               isTarget ? `A file already exists at ${dir}` : `Not a directory: ${key}`,
               { path: dir },
             );
@@ -262,17 +267,17 @@ export class MemoryStorage implements StorageAdapter {
   }
 
   async remove(path: string): Promise<void> {
-    this.record('remove', path);
+    this.record(STORAGE_OP.remove, path);
     await this.pause();
     await this.ordered(this.key(path), async () => {
       const key = this.key(path);
 
       if (key === '/') {
-        throw new StorageError('io', 'Cannot remove the root', { path });
+        throw new StorageError(STORAGE_ERROR.io, 'Cannot remove the root', { path });
       }
 
       if (!this.nodes.has(key)) {
-        throw new StorageError('not_found', `No such path: ${path}`, { path });
+        throw new StorageError(STORAGE_ERROR.notFound, `No such path: ${path}`, { path });
       }
 
       const prefix = `${key}/`;
@@ -288,31 +293,33 @@ export class MemoryStorage implements StorageAdapter {
   }
 
   async removeEmptyDir(path: string): Promise<void> {
-    this.record('removeEmptyDir', path);
+    this.record(STORAGE_OP.removeEmptyDir, path);
     await this.pause();
     await this.ordered(this.key(path), async () => {
       // No await from here to the delete: the emptiness is checked and the directory removed in one step.
       const key = this.key(path);
 
       if (key === '/') {
-        throw new StorageError('io', 'Cannot remove the root', { path });
+        throw new StorageError(STORAGE_ERROR.io, 'Cannot remove the root', { path });
       }
 
       const node = this.nodes.get(key);
 
       if (node === undefined) {
-        throw new StorageError('not_found', `No such path: ${path}`, { path });
+        throw new StorageError(STORAGE_ERROR.notFound, `No such path: ${path}`, { path });
       }
 
-      if (node.kind === 'file') {
-        throw new StorageError('not_a_directory', `Not a directory: ${path}`, { path });
+      if (node.kind === STORAGE_ENTRY_KIND.file) {
+        throw new StorageError(STORAGE_ERROR.notADirectory, `Not a directory: ${path}`, { path });
       }
 
       const prefix = `${key}/`;
 
       for (const nodeKey of this.nodes.keys()) {
         if (nodeKey.startsWith(prefix)) {
-          throw new StorageError('not_empty', `Directory is not empty: ${path}`, { path });
+          throw new StorageError(STORAGE_ERROR.notEmpty, `Directory is not empty: ${path}`, {
+            path,
+          });
         }
       }
 
@@ -351,11 +358,11 @@ export class MemoryStorage implements StorageAdapter {
           return;
         }
 
-        if (item.kind === 'dir') {
-          restored.set(item.path, { kind: 'dir' });
-        } else if (item.kind === 'file' && typeof item.data === 'string') {
+        if (item.kind === STORAGE_ENTRY_KIND.dir) {
+          restored.set(item.path, { kind: STORAGE_ENTRY_KIND.dir });
+        } else if (item.kind === STORAGE_ENTRY_KIND.file && typeof item.data === 'string') {
           restored.set(item.path, {
-            kind: 'file',
+            kind: STORAGE_ENTRY_KIND.file,
             bytes: fromBase64(item.data),
             encoded: item.data,
           });
@@ -412,11 +419,13 @@ export class MemoryStorage implements StorageAdapter {
     const estimate = this.estimateSnapshotChars();
 
     if (estimate > SNAPSHOT_MAX_CHARS) {
-      throw new StorageError('io', `Session snapshot is too large to save: ${path}`, { path });
+      throw new StorageError(STORAGE_ERROR.io, `Session snapshot is too large to save: ${path}`, {
+        path,
+      });
     }
 
     if (this.refusedAtChars !== undefined && estimate >= this.refusedAtChars.chars) {
-      throw new StorageError('io', `Session snapshot was not saved: ${path}`, {
+      throw new StorageError(STORAGE_ERROR.io, `Session snapshot was not saved: ${path}`, {
         path,
         cause: this.refusedAtChars.cause,
       });
@@ -425,11 +434,11 @@ export class MemoryStorage implements StorageAdapter {
     const nodes: SnapshotNode[] = [];
 
     for (const [nodePath, node] of this.nodes) {
-      if (node.kind === 'dir') {
-        nodes.push({ path: nodePath, kind: 'dir' });
+      if (node.kind === STORAGE_ENTRY_KIND.dir) {
+        nodes.push({ path: nodePath, kind: STORAGE_ENTRY_KIND.dir });
       } else {
         node.encoded ??= toBase64(node.bytes);
-        nodes.push({ path: nodePath, kind: 'file', data: node.encoded });
+        nodes.push({ path: nodePath, kind: STORAGE_ENTRY_KIND.file, data: node.encoded });
       }
     }
 
@@ -439,7 +448,10 @@ export class MemoryStorage implements StorageAdapter {
     } catch (cause) {
       this.refusedAtChars = { chars: estimate, cause };
 
-      throw new StorageError('io', `Session snapshot was not saved: ${path}`, { path, cause });
+      throw new StorageError(STORAGE_ERROR.io, `Session snapshot was not saved: ${path}`, {
+        path,
+        cause,
+      });
     }
   }
 
@@ -449,7 +461,7 @@ export class MemoryStorage implements StorageAdapter {
     for (const [path, node] of this.nodes) {
       chars += path.length + SNAPSHOT_NODE_CHARS;
 
-      if (node.kind === 'file') {
+      if (node.kind === STORAGE_ENTRY_KIND.file) {
         chars += Math.ceil(node.bytes.length / 3) * 4;
       }
     }
@@ -488,11 +500,11 @@ export class MemoryStorage implements StorageAdapter {
     const node = this.nodes.get(key);
 
     if (node === undefined) {
-      throw new StorageError('not_found', `No such directory: ${path}`, { path });
+      throw new StorageError(STORAGE_ERROR.notFound, `No such directory: ${path}`, { path });
     }
 
-    if (node.kind === 'file') {
-      throw new StorageError('not_a_directory', `Not a directory: ${path}`, { path });
+    if (node.kind === STORAGE_ENTRY_KIND.file) {
+      throw new StorageError(STORAGE_ERROR.notADirectory, `Not a directory: ${path}`, { path });
     }
   }
 
@@ -503,19 +515,19 @@ export class MemoryStorage implements StorageAdapter {
     ) {
       this.failNext = undefined;
 
-      throw new StorageError('io', `Injected write failure: ${path}`, { path });
+      throw new StorageError(STORAGE_ERROR.io, `Injected write failure: ${path}`, { path });
     }
 
     const key = this.key(path);
 
     if (key === '/') {
-      throw new StorageError('io', 'Cannot write to the root', { path });
+      throw new StorageError(STORAGE_ERROR.io, 'Cannot write to the root', { path });
     }
 
     const existing = this.nodes.get(key);
 
-    if (existing?.kind === 'dir') {
-      throw new StorageError('io', `Is a directory: ${path}`, { path });
+    if (existing?.kind === STORAGE_ENTRY_KIND.dir) {
+      throw new StorageError(STORAGE_ERROR.io, `Is a directory: ${path}`, { path });
     }
 
     const segments = segmentsOf(path);
@@ -526,14 +538,18 @@ export class MemoryStorage implements StorageAdapter {
       const node = this.nodes.get(ancestor);
 
       if (node === undefined) {
-        throw new StorageError('not_found', `Parent directory missing: ${path}`, { path });
+        throw new StorageError(STORAGE_ERROR.notFound, `Parent directory missing: ${path}`, {
+          path,
+        });
       }
 
-      if (node.kind === 'file') {
-        throw new StorageError('not_a_directory', `Not a directory: ${ancestor}`, { path });
+      if (node.kind === STORAGE_ENTRY_KIND.file) {
+        throw new StorageError(STORAGE_ERROR.notADirectory, `Not a directory: ${ancestor}`, {
+          path,
+        });
       }
     }
 
-    this.nodes.set(key, { kind: 'file', bytes });
+    this.nodes.set(key, { kind: STORAGE_ENTRY_KIND.file, bytes });
   }
 }

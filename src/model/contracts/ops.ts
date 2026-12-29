@@ -28,6 +28,12 @@ import type { QueueCopy } from '../../common/types/model/contracts/queue';
 import type { SchemaGraph } from '../../common/types/model/contracts/selection';
 import type { SchemaEdge } from '../../common/types/model/schema/schema';
 import type { RawRecord } from '../../common/types/shared/raw-record';
+import { RESERVED_ID } from '../../common/constants/model/reserved-id';
+import { MODEL_OP_ERROR } from '../../common/constants/model/model-op-error';
+import { REQUIREMENT } from '../../common/constants/model/requirement';
+import { EDGE_END } from '../../common/constants/model/edge-end';
+import { EDGE_TYPE } from '../../common/constants/model/edge-type';
+import { MESSAGE_DIRECTION } from '../../common/constants/model/message-direction';
 import { isReservedId } from '../ids';
 import { ModelError } from '../ops/errors';
 import {
@@ -55,7 +61,11 @@ import { requirementOf } from './required';
 // its id or, for a repeat of an id (part-step.ts), by its place, and the other copies get the change at the same
 // position of the list.
 
-const FORBIDDEN_KEYS: ReadonlySet<string> = new Set(['__proto__', 'constructor', 'prototype']);
+const FORBIDDEN_KEYS: ReadonlySet<string> = new Set([
+  RESERVED_ID.proto,
+  RESERVED_ID.constructor,
+  RESERVED_ID.prototype,
+]);
 
 const plain = <T>(value: T): T => (isDraft(value) ? (current(value as Draft<T>) as T) : value);
 
@@ -70,11 +80,11 @@ function assertEdge(graph: SchemaGraph, edgeId: string): SchemaEdge {
   const edge = graph.edges.find((e) => e.id === edgeId);
 
   if (edge === undefined) {
-    throw new ModelError('not_found', `Edge "${edgeId}" not found`);
+    throw new ModelError(MODEL_OP_ERROR.notFound, `Edge "${edgeId}" not found`);
   }
 
   if (isReservedId(edgeId)) {
-    throw new ModelError('invalid_id', `Id "${edgeId}" is not allowed`);
+    throw new ModelError(MODEL_OP_ERROR.invalidId, `Id "${edgeId}" is not allowed`);
   }
 
   return edge;
@@ -89,7 +99,7 @@ function findContract(doc: ContractsDraft, edgeId: string, contractId: string): 
 
   if (list === undefined || index < 0) {
     throw new ModelError(
-      'contract_not_found',
+      MODEL_OP_ERROR.contractNotFound,
       `Contract "${contractId}" not found on edge "${edgeId}"`,
     );
   }
@@ -99,21 +109,24 @@ function findContract(doc: ContractsDraft, edgeId: string, contractId: string): 
 
 function assertNewId(taken: readonly unknown[], id: unknown, what: string): void {
   if (typeof id !== 'string' || id === '' || isReservedId(id)) {
-    throw new ModelError('invalid_id', `Id of the ${what} is not allowed`);
+    throw new ModelError(MODEL_OP_ERROR.invalidId, `Id of the ${what} is not allowed`);
   }
 
   if (taken.some((c) => isRecord(c) && c['id'] === id)) {
-    throw new ModelError('duplicate_id', `Id "${id}" is already taken`);
+    throw new ModelError(MODEL_OP_ERROR.duplicateId, `Id "${id}" is already taken`);
   }
 }
 
 function assertIndex(to: unknown, length: number): asserts to is number {
   if (typeof to !== 'number' || !Number.isInteger(to) || to < 0 || to >= length) {
-    throw new ModelError('invalid_position', `Position ${String(to)} is outside 0…${length - 1}`);
+    throw new ModelError(
+      MODEL_OP_ERROR.invalidPosition,
+      `Position ${String(to)} is outside 0…${length - 1}`,
+    );
   }
 }
 
-const invalidPath = (why: string): ModelError => new ModelError('invalid_path', why);
+const invalidPath = (why: string): ModelError => new ModelError(MODEL_OP_ERROR.invalidPath, why);
 
 /**
  * Follows `steps` from a contract. A key that does not exist yet ends the walk with the keys to create (all
@@ -142,7 +155,7 @@ function walk(root: RawRecord, rootLink: ParentLink, steps: ContractPath): PathW
         for (const r of rest) {
           if (typeof r !== 'string' || FORBIDDEN_KEYS.has(r)) {
             throw typeof r === 'object'
-              ? new ModelError('part_not_found', `Part "${r.id}" is not there`)
+              ? new ModelError(MODEL_OP_ERROR.partNotFound, `Part "${r.id}" is not there`)
               : invalidPath('A missing block has no items to step into');
           }
         }
@@ -167,7 +180,7 @@ function walk(root: RawRecord, rootLink: ParentLink, steps: ContractPath): PathW
       const at = node.findIndex((p) => isRecord(p) && p['id'] === step.id);
 
       if (at < 0) {
-        throw new ModelError('part_not_found', `Part "${step.id}" is not there`);
+        throw new ModelError(MODEL_OP_ERROR.partNotFound, `Part "${step.id}" is not there`);
       }
 
       link = { container: node, key: at };
@@ -194,7 +207,7 @@ function indexPath(own: FoundPart, path: ContractPath): (string | number)[] {
       const w = walk(own.raw, own.link, out);
 
       if (!w.found) {
-        throw new ModelError('part_not_found', `Part "${step.id}" is not there`);
+        throw new ModelError(MODEL_OP_ERROR.partNotFound, `Part "${step.id}" is not there`);
       }
 
       if (!Array.isArray(w.node)) {
@@ -204,7 +217,7 @@ function indexPath(own: FoundPart, path: ContractPath): (string | number)[] {
       const at = partIndex(w.node, step.id);
 
       if (at < 0) {
-        throw new ModelError('part_not_found', `Part "${step.id}" is not there`);
+        throw new ModelError(MODEL_OP_ERROR.partNotFound, `Part "${step.id}" is not there`);
       }
 
       out.push(at);
@@ -276,7 +289,10 @@ export function addContract(file: ContractsFile, graph: SchemaGraph, a: AddContr
     const after = list?.findIndex((c) => isRecord(c) && c['id'] === a.after) ?? -1;
 
     if (after < 0) {
-      throw new ModelError('contract_not_found', `Contract "${a.after}" not found on the edge`);
+      throw new ModelError(
+        MODEL_OP_ERROR.contractNotFound,
+        `Contract "${a.after}" not found on the edge`,
+      );
     }
 
     at = after + 1;
@@ -322,11 +338,11 @@ export function setContractValue(
   const blank = a.value === undefined || a.value === '';
   const requirement = blank ? requirementOf(form, parent, key) : null;
 
-  if (requirement === 'other') {
+  if (requirement === REQUIREMENT.other) {
     throw invalidPath(`The required key "${key}" cannot be cleared`);
   }
 
-  const required = requirement === 'text';
+  const required = requirement === REQUIREMENT.text;
   const remove = blank && !required;
   const value = required ? '' : a.value;
   const at = indexPath(findContract(draft, a.edgeId, a.contractId), parent);
@@ -419,7 +435,7 @@ export function duplicateContract(
 
   // A message without a name is in no group: the copy needs no suffix to stay out of the group of the source.
   if (member !== null && isNamed(member.name)) {
-    const queueId = member.queueEnd === 'from' ? edge.from.node : edge.to.node;
+    const queueId = member.queueEnd === EDGE_END.from ? edge.from.node : edge.to.node;
     const taken = new Set(
       queueMembers(graph, plain(draft) as ContractsFile, queueId)
         .filter((m) => m.channel === member.channel)
@@ -501,7 +517,7 @@ function ownPartAt(own: PartListTarget, part: ContractPartAddress): number {
   const at = 'list' in own ? partIndex(own.list, part) : -1;
 
   if (at < 0) {
-    throw new ModelError('part_not_found', `Part "${part}" is not there`);
+    throw new ModelError(MODEL_OP_ERROR.partNotFound, `Part "${part}" is not there`);
   }
 
   return at;
@@ -656,7 +672,7 @@ export function joinQueueMessage(
     return;
   }
 
-  const queueId = mine.queueEnd === 'from' ? edge.from.node : edge.to.node;
+  const queueId = mine.queueEnd === EDGE_END.from ? edge.from.node : edge.to.node;
   const sameKey = queueMembers(graph, doc, queueId).filter(
     (m) => m.channel === mine.channel && m.name === mine.name,
   );
@@ -694,19 +710,23 @@ export function attachQueueMessage(
   const queueEnd = queueEndOf(graph, edge);
 
   if (queueEnd === null) {
-    throw new ModelError('not_found', `Edge "${a.edgeId}" does not have exactly one Queue end`);
+    throw new ModelError(
+      MODEL_OP_ERROR.notFound,
+      `Edge "${a.edgeId}" does not have exactly one Queue end`,
+    );
   }
 
-  const queueId = queueEnd === 'from' ? edge.from.node : edge.to.node;
+  const queueId = queueEnd === EDGE_END.from ? edge.from.node : edge.to.node;
   const sourceEdge = assertEdge(graph, a.source.edgeId);
   const found = findContract(draft, a.source.edgeId, a.source.contractId);
   const source = memberOf(sourceEdge, queueEndOf(graph, sourceEdge), plain(found.raw));
-  const sourceQueue = source?.queueEnd === 'from' ? sourceEdge.from.node : sourceEdge.to.node;
+  const sourceQueue =
+    source?.queueEnd === EDGE_END.from ? sourceEdge.from.node : sourceEdge.to.node;
 
   // A message without a name shares nothing with anyone: there is no message to attach to.
   if (source === null || sourceQueue !== queueId || !isNamed(source.name)) {
     throw new ModelError(
-      'contract_not_found',
+      MODEL_OP_ERROR.contractNotFound,
       `Contract "${a.source.contractId}" is not a message of the queue "${queueId}"`,
     );
   }
@@ -714,7 +734,7 @@ export function attachQueueMessage(
   const list = listOf(draft, a.edgeId);
 
   assertNewId(list ?? [], a.newId, 'message');
-  const created: RawRecord = { id: a.newId, form: 'async', name: source.name };
+  const created: RawRecord = { id: a.newId, form: EDGE_TYPE.async, name: source.name };
 
   if (typeof source.raw['channel'] === 'string') {
     created['channel'] = source.raw['channel'];
@@ -740,10 +760,10 @@ function flipDirection(holder: unknown): void {
 
   const direction = holder['direction'];
 
-  if (direction === 'forward') {
-    holder['direction'] = 'backward';
-  } else if (direction === 'backward') {
-    holder['direction'] = 'forward';
+  if (direction === MESSAGE_DIRECTION.forward) {
+    holder['direction'] = MESSAGE_DIRECTION.backward;
+  } else if (direction === MESSAGE_DIRECTION.backward) {
+    holder['direction'] = MESSAGE_DIRECTION.forward;
   }
 }
 
@@ -813,7 +833,7 @@ export function reverseEdgeContracts(
 
     if (typeof form !== 'string' || !KNOWN_FORMS.has(form)) {
       throw new ModelError(
-        'unknown_form',
+        MODEL_OP_ERROR.unknownForm,
         `A contract of the form ${JSON.stringify(form)} on edge "${a.edgeId}" cannot be reversed`,
       );
     }
@@ -826,9 +846,9 @@ export function reverseEdgeContracts(
 
     flipResponsibility(c);
 
-    if (c['form'] === 'async') {
+    if (c['form'] === EDGE_TYPE.async) {
       flipDirection(c);
-    } else if (c['form'] === 'websocket') {
+    } else if (c['form'] === EDGE_TYPE.websocket) {
       flipDirection(c['message']);
       const replies = c['replies'];
 

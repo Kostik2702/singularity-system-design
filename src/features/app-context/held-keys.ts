@@ -1,4 +1,6 @@
 import { useLayoutEffect } from 'react';
+import { KEYBOARD_KEY } from '../../common/constants/shared/keyboard-key';
+import { DOM_EVENT } from '../../common/constants/shared/dom-event';
 
 /**
  * Одно удержание Enter или пробела - одно действие (SSD-830, SSD-921): автоповтор действует только на элемент, который
@@ -15,11 +17,11 @@ let holders = 0;
 function onKey(event: KeyboardEvent): void {
   const { key } = event;
 
-  if (key !== 'Enter' && key !== ' ') {
+  if (key !== KEYBOARD_KEY.enter && key !== KEYBOARD_KEY.space) {
     return;
   }
 
-  if (event.type === 'keyup') {
+  if (event.type === DOM_EVENT.keyup) {
     down.delete(key);
 
     if (!holders && !down.size) {
@@ -45,8 +47,8 @@ function onKey(event: KeyboardEvent): void {
 }
 
 function release(): void {
-  document.removeEventListener('keydown', onKey, true);
-  document.removeEventListener('keyup', onKey, true);
+  document.removeEventListener(DOM_EVENT.keydown, onKey, true);
+  document.removeEventListener(DOM_EVENT.keyup, onKey, true);
   pressedOn = null;
   down.clear();
 }
@@ -56,8 +58,8 @@ export function useHeldKeyGuard(): void {
   useLayoutEffect(() => {
     holders += 1;
     // тот же слушатель второй раз не добавляется
-    document.addEventListener('keydown', onKey, true);
-    document.addEventListener('keyup', onKey, true);
+    document.addEventListener(DOM_EVENT.keydown, onKey, true);
+    document.addEventListener(DOM_EVENT.keyup, onKey, true);
 
     return () => {
       holders -= 1;

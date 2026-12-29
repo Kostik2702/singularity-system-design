@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ProjectsScreenProps } from '../../common/types/features/projects/projects-screen';
+import { LOAD_STATUS } from '../../common/constants/features/load-status';
 import { Button } from '../../ui/components/button';
 import { IconButton } from '../../ui/components/icon-button';
 import { useTranslation } from '../../i18n';
@@ -23,7 +24,7 @@ export function ProjectsScreen({ onOpen, covered = false }: ProjectsScreenProps)
   const windowOpen = covered || createdBy !== null;
 
   const names =
-    list.status === 'ready'
+    list.status === LOAD_STATUS.ready
       ? list.listings.flatMap((listing) => ('error' in listing ? [] : [listing.manifest.name]))
       : [];
   const repeated = repeatedNameKeys(names);
@@ -39,7 +40,7 @@ export function ProjectsScreen({ onOpen, covered = false }: ProjectsScreenProps)
       return;
     }
 
-    if (list.status === 'loading' || focused.current) {
+    if (list.status === LOAD_STATUS.loading || focused.current) {
       return;
     }
 
@@ -77,7 +78,7 @@ export function ProjectsScreen({ onOpen, covered = false }: ProjectsScreenProps)
     return () => clearTimeout(timer);
   }, [list.status, windowOpen]);
 
-  const isEmpty = list.status === 'ready' && list.listings.length === 0;
+  const isEmpty = list.status === LOAD_STATUS.ready && list.listings.length === 0;
 
   return (
     <div className="flex min-h-screen flex-col bg-canvas text-text">
@@ -99,7 +100,7 @@ export function ProjectsScreen({ onOpen, covered = false }: ProjectsScreenProps)
           />
         </div>
 
-        {list.status === 'loading' ? (
+        {list.status === LOAD_STATUS.loading ? (
           <p role="status" className="text-body text-muted">
             {t('projects.loading')}
           </p>
@@ -118,7 +119,7 @@ export function ProjectsScreen({ onOpen, covered = false }: ProjectsScreenProps)
             />
           </div>
         ) : null}
-        {list.status === 'ready' && list.listings.length > 0 ? (
+        {list.status === LOAD_STATUS.ready && list.listings.length > 0 ? (
           <ul
             data-testid="projects-list"
             className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-panel"
@@ -131,9 +132,9 @@ export function ProjectsScreen({ onOpen, covered = false }: ProjectsScreenProps)
           </ul>
         ) : null}
 
-        {list.status !== 'loading' ? (
+        {list.status !== LOAD_STATUS.loading ? (
           <footer className="flex flex-col gap-2 border-t border-border pt-4">
-            {list.status === 'failed' ? (
+            {list.status === LOAD_STATUS.failed ? (
               <p role="alert" className={alertClass}>
                 {t('errors.folderUnavailable', { path: projectsRoot })}
               </p>

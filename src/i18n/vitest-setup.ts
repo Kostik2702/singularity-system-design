@@ -3,9 +3,11 @@
 // tests print the export in Russian. A setup file runs before the test file, so the translations are
 // imported before a test can define a `window` that has no `location` (`tests/storage`).
 import i18next from 'i18next';
+import { LANGUAGE } from '../common/constants/shared/language';
+import { I18N_NAMESPACE } from '../common/constants/i18n/i18n-namespace';
 import './i18n';
 import ru from './locales/ru.json';
 import uk from './locales/uk.json';
 
-i18next.addResourceBundle('ru', 'translation', ru);
-i18next.addResourceBundle('uk', 'translation', uk);
+i18next.addResourceBundle(LANGUAGE.ru, I18N_NAMESPACE.translation, ru);
+i18next.addResourceBundle(LANGUAGE.uk, I18N_NAMESPACE.translation, uk);

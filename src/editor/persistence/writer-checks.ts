@@ -1,5 +1,6 @@
 import type { PersistableState } from '../../common/types/editor/persistable-store';
 import type { SaveSign, WriterContext } from '../../common/types/editor/persistence-writer';
+import { CONTRACTS_PHASE } from '../../common/constants/editor/contracts-phase';
 
 export function asError(error: unknown): Error {
   return error instanceof Error ? error : new Error(String(error));
@@ -29,7 +30,10 @@ export function isSchemaUnsaved(context: WriterContext): boolean {
 export function isContractsUnsaved(context: WriterContext): boolean {
   const state = context.store.getState();
 
-  return state.contracts.kind === 'ready' && (state.contractsDirty || context.staleContracts);
+  return (
+    state.contracts.kind === CONTRACTS_PHASE.ready &&
+    (state.contractsDirty || context.staleContracts)
+  );
 }
 
 export function isAnyUnsaved(context: WriterContext): boolean {

@@ -2,6 +2,8 @@ import type { EdgeContractRef } from '../../common/types/model/contracts/contrac
 import { flushSync } from 'react-dom';
 import type { FocusTarget, ContractListPlaces } from '../../common/types/features/contracts/focus';
 import type { ContractListRow } from '../../common/types/features/contracts/rows';
+import { FOCUS_TARGET } from '../../common/constants/features/focus-target';
+import { DOM_EVENT } from '../../common/constants/shared/dom-event';
 
 const FILTER_FIELD = '[data-focus="filter"]';
 
@@ -32,7 +34,7 @@ export function backTarget(
     (r) => r.edgeId === restores?.edgeId && r.contractId === restores?.contractId,
   );
 
-  return row === undefined ? { k: 'first' } : { k: 'row', key: row.key };
+  return row === undefined ? { k: FOCUS_TARGET.first } : { k: FOCUS_TARGET.row, key: row.key };
 }
 
 export function findTarget(root: HTMLElement, target: FocusTarget): HTMLElement | null {
@@ -41,14 +43,14 @@ export function findTarget(root: HTMLElement, target: FocusTarget): HTMLElement 
 
   switch (target.k) {
     // Строку скрыл фильтр: фокус в его поле, на чужой строке Delete удалил бы чужой контракт (SSD-800).
-    case 'row':
+    case FOCUS_TARGET.row:
       return rows.find((el) => el.dataset['rowKey'] === target.key) ?? one(FILTER_FIELD);
-    case 'rowAt':
+    case FOCUS_TARGET.rowAt:
       return rows[target.at] ?? rows.at(-1) ?? one(FILTER_FIELD) ?? one('[data-focus="empty"]');
-    case 'first':
+    case FOCUS_TARGET.first:
       return one('[data-row-key]') ?? one(FILTER_FIELD) ?? one('[data-focus="empty"]');
     // у контракта незнакомой формы правки и поля нет: заголовок (SSD-808, G-10)
-    case 'field':
+    case FOCUS_TARGET.field:
       return one('[data-focus="field"]') ?? one('[data-focus="detail"]');
     default:
       return one(`[data-focus="${target.k}"]`);
@@ -148,7 +150,12 @@ export function listPlaces(root: HTMLElement, left: string | undefined): Contrac
 const BY_PLACE = /^[^/]*#\d+$/;
 const SETTLE_FRAMES = 10;
 const STILL_FRAMES = 3;
-const BY_HAND = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
+const BY_HAND = [
+  DOM_EVENT.wheel,
+  DOM_EVENT.touchstart,
+  DOM_EVENT.pointerdown,
+  DOM_EVENT.keydown,
+] as const;
 
 /**
  * Возврат к списку: запомненная строка встаёт на своё место, а цель фокуса, которой не видно, сдвигает список ровно
@@ -168,7 +175,7 @@ export function returnToList(
   const rows = rowsOf(root);
   const shown = new Map(rows.map((row) => [row.dataset['rowKey'], row]));
   const now = ([key, , order]: ContractListPlaces['rows'][number]) => {
-    if (target.k === 'rowAt') {
+    if (target.k === FOCUS_TARGET.rowAt) {
       if (key === target.key) {
         return undefined;
       }
@@ -186,7 +193,9 @@ export function returnToList(
   // строке, с которой ушли, хватает и части на виду: она остаётся на своём месте
   // на месте удалённой стоит другая строка: она нужна целиком
   const partEnough =
-    target.k !== 'rowAt' && places?.left !== undefined && el?.dataset['rowKey'] === places.left;
+    target.k !== FOCUS_TARGET.rowAt &&
+    places?.left !== undefined &&
+    el?.dataset['rowKey'] === places.left;
   const apply = () => {
     if (anchor === undefined || held === undefined) {
       root.scrollTop = 0;

@@ -1,4 +1,5 @@
 import * as z from 'zod/mini';
+import { MESSAGE_DIRECTION } from '../../../common/constants/model/message-direction';
 // Side effect first: format.ts sets `z.config({ jitless: true })`, which must run before the first schema is built
 // (the window's CSP forbids eval), also when the heavy entry point is the first thing that loads.
 import '../../schema/format';
@@ -28,7 +29,7 @@ export const CodeItemSchema = z.looseObject({
   description: OptionalText,
 });
 
-export const DirectionSchema = z.enum(['forward', 'backward']);
+export const DirectionSchema = z.enum([MESSAGE_DIRECTION.forward, MESSAGE_DIRECTION.backward]);
 
 export const ResponsibilitySchema = z.looseObject({
   from: OptionalText,

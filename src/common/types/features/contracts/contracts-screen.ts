@@ -4,8 +4,11 @@ import type { ContractSelection } from '../../model/contracts/selection';
 import type { ProjectError } from '../../storage/project';
 import type { HistoryStepNotice } from './announcer';
 import type { Translate } from './translate';
+import type { ValueOf } from '../../shared/value-of';
+import type { CONTRACTS_LEVEL } from '../../../constants/features/contracts-level';
+import type { HISTORY_STEP } from '../../../constants/editor/history-step';
 
-export type ContractsLevel = 'list' | 'detail';
+export type ContractsLevel = ValueOf<typeof CONTRACTS_LEVEL>;
 
 export interface ContractsNav {
   key: string;
@@ -21,7 +24,7 @@ export interface ContractsScreenFullProps extends ContractsScreenProps {
   /** A step of the history the reader is to hear about (FR-5); a new `id` is a new step. */
   step?: HistoryStepNotice | null;
   /** "Undo" of an announcement ran a step on these edges; the answer comes back as `step`. */
-  onStep?(kind: 'undo' | 'redo', edgeIds: readonly string[]): void;
+  onStep?(kind: ValueOf<typeof HISTORY_STEP>, edgeIds: readonly string[]): void;
 }
 
 export interface ContractEditBar {
@@ -50,7 +53,7 @@ export interface TrailItem {
 export interface ContractsFrameParts {
   trail: readonly TrailItem[];
   /** Уровень вида: от него зависит, куда ведёт Esc (подсказка в строке состояния); из длины `trail` не выводится. */
-  level: 'list' | 'detail';
+  level: ValueOf<typeof CONTRACTS_LEVEL>;
   content: ReactNode;
   /** Объявления диктору (FR-122): рамка кладёт узел в область `role="status"` строки состояния. */
   status?: ReactNode;

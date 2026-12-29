@@ -1,3 +1,5 @@
+import type { SCHEMA_OWNER } from '../../constants/storage/schema-owner';
+
 /**
  * What a file says about its owner: `id` and `schemaId` of the top level of its JSON; `''` for one that is no string.
  * `newer`: its `formatVersion` is one this build does not support yet.
@@ -18,11 +20,15 @@ export interface FileOwnerKeys {
 export type SchemaOwner = PlainSchemaOwner | ForeignSchemaOwner;
 
 export interface PlainSchemaOwner {
-  kind: 'absent' | 'own' | 'newer' | 'unknown';
+  kind:
+    | typeof SCHEMA_OWNER.absent
+    | typeof SCHEMA_OWNER.own
+    | typeof SCHEMA_OWNER.newer
+    | typeof SCHEMA_OWNER.unknown;
 }
 
 export interface ForeignSchemaOwner {
-  kind: 'foreign';
+  kind: typeof SCHEMA_OWNER.foreign;
   id: string;
 }
 

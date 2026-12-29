@@ -1,4 +1,5 @@
 import type { LeaveDialogProps } from '../../../common/types/features/editor/leave-dialog';
+import { LEAVE_ANSWER } from '../../../common/constants/features/leave-answer';
 import { useTranslation } from '../../../i18n';
 import { Button } from '../../../ui/components/button';
 import { Dialog } from '../../../ui/components/dialog';
@@ -22,7 +23,7 @@ export function LeaveDialog({ question, onAnswer }: LeaveDialogProps) {
       // Esc and a click outside: "Cancel"
       onOpenChange={(next) => {
         if (!next) {
-          onAnswer('cancel');
+          onAnswer(LEAVE_ANSWER.cancel);
         }
       }}
       title={t('closing.leaveTitle')}
@@ -41,14 +42,18 @@ export function LeaveDialog({ question, onAnswer }: LeaveDialogProps) {
       data-testid="leave-dialog"
       actions={
         <>
-          <Button variant="quiet" data-testid="leave-cancel" onClick={() => onAnswer('cancel')}>
+          <Button
+            variant="quiet"
+            data-testid="leave-cancel"
+            onClick={() => onAnswer(LEAVE_ANSWER.cancel)}
+          >
             {t('closing.cancel')}
           </Button>
           {halfSaved ? null : (
             <Button
               variant="danger"
               data-testid="leave-discard"
-              onClick={() => onAnswer('discard')}
+              onClick={() => onAnswer(LEAVE_ANSWER.discard)}
             >
               {t('closing.discard')}
             </Button>
@@ -57,7 +62,7 @@ export function LeaveDialog({ question, onAnswer }: LeaveDialogProps) {
             variant="primary"
             data-testid="leave-save"
             autoFocus={halfSaved}
-            onClick={() => onAnswer('save')}
+            onClick={() => onAnswer(LEAVE_ANSWER.save)}
           >
             {t('closing.save')}
           </Button>

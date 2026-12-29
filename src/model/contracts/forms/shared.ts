@@ -11,6 +11,8 @@ import type {
   ContractFlowTone,
   MissingContractPart,
 } from '../../../common/types/model/contracts/contract-form';
+import { MESSAGE_DIRECTION } from '../../../common/constants/model/message-direction';
+import { CONTRACT_WARNING } from '../../../common/constants/model/contract-warning';
 import { partAddresses, partStep } from '../part-step';
 
 export const isBlank = (s: string | undefined): boolean => s === undefined || s.trim() === '';
@@ -80,11 +82,13 @@ export const tag = (text: string, tone: ContractFlowTone): ContractFlowTag => ({
  */
 export function mergeArrows(
   parts: readonly ContractFlowArrow[],
-  requestDir: MessageDirection = 'forward',
+  requestDir: MessageDirection = MESSAGE_DIRECTION.forward,
 ): ContractFlowArrow[] {
   const out: ContractFlowArrow[] = [];
   const dirs: MessageDirection[] =
-    requestDir === 'forward' ? ['forward', 'backward'] : ['backward', 'forward'];
+    requestDir === MESSAGE_DIRECTION.forward
+      ? [MESSAGE_DIRECTION.forward, MESSAGE_DIRECTION.backward]
+      : [MESSAGE_DIRECTION.backward, MESSAGE_DIRECTION.forward];
 
   for (const dir of dirs) {
     const same = parts.filter((p) => p.dir === dir);
@@ -129,9 +133,9 @@ export function fieldWarnings(
     const path = [...base, partStep(addresses[i]!), 'name'];
 
     if (name === '') {
-      out.push({ code: 'field_no_name', path });
+      out.push({ code: CONTRACT_WARNING.fieldNoName, path });
     } else if (counts.get(name)! > 1) {
-      out.push({ code: 'duplicate_field', path, params: { name } });
+      out.push({ code: CONTRACT_WARNING.duplicateField, path, params: { name } });
     }
   }
 

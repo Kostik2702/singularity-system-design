@@ -1,9 +1,14 @@
-export type ContractFormKey = 'http' | 'websocket' | 'grpc' | 'async' | 'data' | 'generic';
+import type { ValueOf } from '../../shared/value-of';
+import type { EDGE_TYPE } from '../../../constants/model/edge-type';
+import type { EDGE_END } from '../../../constants/model/edge-end';
+import type { MESSAGE_DIRECTION } from '../../../constants/model/message-direction';
 
-export type EdgeEndKey = 'from' | 'to';
+export type ContractFormKey = ValueOf<typeof EDGE_TYPE>;
+
+export type EdgeEndKey = ValueOf<typeof EDGE_END>;
 
 /** Относительно стрелки связи: forward = from → to. */
-export type MessageDirection = 'forward' | 'backward';
+export type MessageDirection = ValueOf<typeof MESSAGE_DIRECTION>;
 
 export interface ContractField {
   id: string;
@@ -76,7 +81,7 @@ export type Contract =
   HttpContract | GrpcContract | WebSocketContract | AsyncContract | DataContract | GenericContract;
 
 export interface HttpContract extends ContractCommon {
-  form: 'http';
+  form: typeof EDGE_TYPE.http;
   method: string;
   path: string;
   pathParams?: ContractField[];
@@ -89,7 +94,7 @@ export interface HttpContract extends ContractCommon {
 }
 
 export interface GrpcContract extends ContractCommon {
-  form: 'grpc';
+  form: typeof EDGE_TYPE.grpc;
   service: string;
   method: string;
   call: string;
@@ -106,7 +111,7 @@ export interface GrpcErrorEntry {
 }
 
 export interface WebSocketContract extends ContractCommon {
-  form: 'websocket';
+  form: typeof EDGE_TYPE.websocket;
   path?: string;
   message: WsMessage;
   replies?: WsReply[];
@@ -119,7 +124,7 @@ export interface WsReply extends WsMessage {
 }
 
 export interface AsyncContract extends ContractCommon {
-  form: 'async';
+  form: typeof EDGE_TYPE.async;
   name: string;
   channel?: string;
   direction: MessageDirection;
@@ -130,7 +135,7 @@ export interface AsyncContract extends ContractCommon {
 }
 
 export interface DataContract extends ContractCommon {
-  form: 'data';
+  form: typeof EDGE_TYPE.data;
   operation: string;
   object: string;
   condition?: ContractField[];
@@ -143,7 +148,7 @@ export interface DataContract extends ContractCommon {
 }
 
 export interface GenericContract extends ContractCommon {
-  form: 'generic';
+  form: typeof EDGE_TYPE.generic;
   operation: string;
   input?: ContractField[];
   inputExample?: string;

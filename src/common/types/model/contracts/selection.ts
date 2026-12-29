@@ -1,43 +1,46 @@
 import type { SchemaFile } from '../schema/schema';
+import type { CONTRACT_ENTRY_KIND } from '../../../constants/model/contract-entry-kind';
+import type { ValueOf } from '../../shared/value-of';
+import type { CHAIN_REFUSAL } from '../../../constants/model/chain-refusal';
+import type { CONTRACT_ENTRY_REASON } from '../../../constants/model/contract-entry-reason';
 
 export type ContractSelection = EdgeContractSelection | ChainContractSelection;
 
 export interface EdgeContractSelection {
-  kind: 'edge';
+  kind: typeof CONTRACT_ENTRY_KIND.edge;
   edgeId: string;
 }
 
 /** edges[0] стоит раньше в schema.edges (FR-78). */
 export interface ChainContractSelection {
-  kind: 'chain';
+  kind: typeof CONTRACT_ENTRY_KIND.chain;
   queueId: string;
   edges: readonly [string, string];
 }
 
-export type ChainRefusal =
-  'notAsync' | 'noCommonEnd' | 'commonNotQueue' | 'sameParticipant' | 'otherIsQueue' | 'selfLoop';
+export type ChainRefusal = ValueOf<typeof CHAIN_REFUSAL>;
 
 export type ContractEntry =
   NoContractEntry | HintContractEntry | EdgeContractEntry | ChainContractEntry;
 
 export interface NoContractEntry {
-  kind: 'none';
+  kind: typeof CONTRACT_ENTRY_KIND.none;
 }
 
 export interface HintContractEntry {
-  kind: 'hint';
-  reason: 'notChain' | 'tooMany' | 'mixed';
+  kind: typeof CONTRACT_ENTRY_KIND.hint;
+  reason: ValueOf<typeof CONTRACT_ENTRY_REASON>;
   refusal?: ChainRefusal;
 }
 
 export interface EdgeContractEntry {
-  kind: 'edge';
+  kind: typeof CONTRACT_ENTRY_KIND.edge;
   selection: EdgeContractSelection;
   count: number;
 }
 
 export interface ChainContractEntry {
-  kind: 'chain';
+  kind: typeof CONTRACT_ENTRY_KIND.chain;
   selection: ChainContractSelection;
 }
 

@@ -1,13 +1,15 @@
 import type { ContractsBlock } from '../../editor/store';
 import type { ProjectError } from '../../storage/project';
 import type { Translate } from './translate';
+import type { ValueOf } from '../../shared/value-of';
+import type { START_OVER_COPY } from '../../../constants/features/start-over-copy';
 
 export type BlockCode = ContractsBlock['code'];
 
 /** Кнопки панели блокировки для одной причины. */
 export interface BlockedPanelActions {
   retry: boolean;
-  startOver: 'copy' | 'plain' | null;
+  startOver: ValueOf<typeof START_OVER_COPY> | null;
 }
 
 export interface BlockedPanelProps {

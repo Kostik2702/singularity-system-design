@@ -40,6 +40,7 @@ import type {
   ContractPartAddress,
 } from '../../common/types/model/contracts/contract-path';
 import type { DataTableRow } from '../../common/types/ui/data-table';
+import { KEYBOARD_KEY } from '../../common/constants/shared/keyboard-key';
 import { FIELD_TYPES, ID_PREFIX, newId } from '../../model';
 import { partAddresses, partKeys, partStep } from '../../model/contracts';
 import { Button } from '../../ui/components/button';
@@ -474,7 +475,7 @@ function moveRow(
  * у «Добавить»: после удаления последней части фокус переходит на неё (SSD-808).
  */
 function noEnterRepeat(event: KeyboardEvent): void {
-  if (event.repeat && event.key === 'Enter') {
+  if (event.repeat && event.key === KEYBOARD_KEY.enter) {
     event.preventDefault();
   }
 }

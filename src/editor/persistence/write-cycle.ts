@@ -1,4 +1,5 @@
 import type { WriteCycle, WriterContext } from '../../common/types/editor/persistence-writer';
+import { SAVE_SIGN } from '../../common/constants/editor/save-sign';
 import { markContractsUnsaved, writeContracts } from './write-contracts';
 import { writeSchema } from './write-schema';
 import { isAnyUnsaved, isContractsUnsaved, isSchemaUnsaved, says } from './writer-checks';
@@ -102,7 +103,7 @@ async function trySchema(
   const failure = await writeSchema(context, found);
 
   cycle.schemaTried = true;
-  cycle.schemaGone = says(failure, 'schemaLost');
+  cycle.schemaGone = says(failure, SAVE_SIGN.schemaLost);
   recordFailure(context, cycle, failure);
   context.sheetFailure = failure;
 
@@ -171,7 +172,7 @@ function areBroughtContractsUnsaved(context: WriterContext): boolean {
 }
 
 function asksForPass(context: WriterContext, cycle: WriteCycle, failure: Error | null): boolean {
-  return says(failure, 'schemaLost') && !cycle.schemaTried && isAnyUnsaved(context);
+  return says(failure, SAVE_SIGN.schemaLost) && !cycle.schemaTried && isAnyUnsaved(context);
 }
 
 function keepsSheetError(context: WriterContext, cycle: WriteCycle): boolean {

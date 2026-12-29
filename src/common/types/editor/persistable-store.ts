@@ -1,6 +1,7 @@
 import type { SchemaFile } from '../model/schema/schema';
 import type { DocPart } from './doc-part';
 import type { ReadyContractsPhase } from './ready-contracts-phase';
+import type { CONTRACTS_PHASE } from '../../constants/editor/contracts-phase';
 
 /** What persistence reads from the store state. The core store provides it structurally. */
 export interface PersistableState {
@@ -42,7 +43,10 @@ export interface PersistableState {
 
 /** A phase without a document: there is nothing of it to write. */
 export interface UnwrittenContractsPhase {
-  kind: 'unloaded' | 'loading' | 'blocked';
+  kind:
+    | typeof CONTRACTS_PHASE.unloaded
+    | typeof CONTRACTS_PHASE.loading
+    | typeof CONTRACTS_PHASE.blocked;
 }
 
 /** What persistence needs of the store. */

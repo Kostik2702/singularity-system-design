@@ -327,9 +327,36 @@ describe('код вида: без выбора по форме, ключи пе�
     .filter((f) => /\.tsx?$/.test(f) && !/\.test\./.test(f) && f !== 'test-support.tsx')
     .map((f) => ({ f, text: readFileSync(join(dir, f), 'utf8') }));
 
+  // Ключ формы пишут строкой или константой `EDGE_TYPE`: проверки читают обе записи как строку.
+  const name = '(http|grpc|websocket|async|data|generic)';
+  const constant = new RegExp(
+    `(?:\\b\\w+\\.)?\\bEDGE_TYPE\\s*(?:\\??\\.\\s*${name}\\b|(?:\\?\\.)?\\[\\s*['"\\x60]${name}['"\\x60]\\s*\\])`,
+    'g',
+  );
+  const spelled = (text: string) => text.replace(constant, "'$1$2'");
+
+  it('нет выбора по форме: константа формы берётся только по имени формы', () => {
+    for (const { f, text } of sources) {
+      const code = spelled(
+        text.replace(/^import\s*\{[^}]*\bEDGE_TYPE\b(?!\s+as\b)[^}]*\}[^;]*;/gm, ''),
+      );
+
+      // деструктуризация, другое имя и ключ из переменной прячут форму от проверок ниже
+      expect(code, f).not.toMatch(/\bEDGE_TYPE\b/);
+      expect(code, f).not.toMatch(
+        new RegExp(
+          `\\b(const|let|var)\\s+\\w+(\\s*:[^=;]+)?\\s*=\\s*'${name}'(\\s+as const)?\\s*;`,
+        ),
+      );
+    }
+
+    // контроль: замена находит константу в коде вида
+    expect(sources.some(({ text }) => spelled(text) !== text)).toBe(true);
+  });
+
   it('нет выбора по форме: меток case с ключами форм нет', () => {
     for (const { f, text } of sources) {
-      expect(text, f).not.toMatch(/case ['"](http|grpc|websocket|async|data|generic)['"]/);
+      expect(spelled(text), f).not.toMatch(/case ['"](http|grpc|websocket|async|data|generic)['"]/);
     }
   });
 
@@ -345,7 +372,7 @@ describe('код вида: без выбора по форме, ключи пе�
     const found: Record<string, number> = {};
 
     for (const { f, text } of sources) {
-      for (const m of text.matchAll(comparison)) {
+      for (const m of spelled(text).matchAll(comparison)) {
         const id = `${f} ${m[1] ?? m[2]}`;
 
         found[id] = (found[id] ?? 0) + 1;

@@ -1,8 +1,10 @@
 import type { RawRecord } from '../../shared/raw-record';
 import type { SchemaEdge } from '../schema/schema';
 import type { EdgeContractRef, EdgeEndKey } from './contract';
+import type { ValueOf } from '../../shared/value-of';
+import type { QUEUE_ROLE } from '../../../constants/model/queue-role';
 
-export type QueueRole = 'publishes' | 'reads';
+export type QueueRole = ValueOf<typeof QUEUE_ROLE>;
 
 export interface QueueKey {
   queueId: string;

@@ -6,6 +6,10 @@ import type { ProjectError, Project } from '../../storage/project';
 import type { UnsavedWork } from '../app-context/app-context';
 import type { OpeningRemoval, EditorNotice } from './screen-notices';
 import type { SessionContracts } from './session-contracts';
+import type { DRAFT_FLUSH_REQUEST } from '../../../constants/features/draft-flush-request';
+import type { ValueOf } from '../../shared/value-of';
+import type { LEAVE_ANSWER } from '../../../constants/features/leave-answer';
+import type { NOTICE_KIND } from '../../../constants/features/notice-kind';
 
 /** One open schema: its own editor state (and so its own history) and its own saving. */
 export interface Session {
@@ -36,9 +40,12 @@ export interface ReversalEnd {
 
 /** The three answers of the question asked before the open schema is left with changes that would be lost. */
 /** What the window asks of the draft of the contracts view: put it in (`leave`), keep it in its field while the guard asks (`hold`), let go (`release`). */
-export type WindowDraftRequest = 'leave' | 'hold' | 'release';
+export type WindowDraftRequest =
+  | typeof DRAFT_FLUSH_REQUEST.leave
+  | typeof DRAFT_FLUSH_REQUEST.hold
+  | typeof DRAFT_FLUSH_REQUEST.release;
 
-export type LeaveAnswer = 'save' | 'discard' | 'cancel';
+export type LeaveAnswer = ValueOf<typeof LEAVE_ANSWER>;
 
 /** A type of the palette chosen while a schema was being created or renamed (SSD-878). */
 export interface LaterNode {
@@ -245,5 +252,5 @@ export interface CaughtError {
 
 export interface OperationOptions extends Pick<WayOut, 'to' | 'off'> {
   again?: () => void;
-  postpones?: 'create';
+  postpones?: typeof NOTICE_KIND.create;
 }

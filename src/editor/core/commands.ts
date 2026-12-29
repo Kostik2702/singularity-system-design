@@ -17,6 +17,7 @@ import type { SchemaCommand } from '../../common/types/editor/schema-commands';
 import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
 import type { SchemaGraph } from '../../common/types/model/contracts/selection';
 import type { SchemaFile } from '../../common/types/model/schema/schema';
+import { MODEL_OP_ERROR } from '../../common/constants/model/model-op-error';
 import { edgeWaypoints, samePoints } from '../../model';
 import {
   addEdge,
@@ -134,7 +135,10 @@ export function applyContractCommand(
   command: ContractCommand,
 ): void {
   if (contractApplier === null) {
-    throw new ModelError('contracts_unavailable', 'The contract commands are not loaded');
+    throw new ModelError(
+      MODEL_OP_ERROR.contractsUnavailable,
+      'The contract commands are not loaded',
+    );
   }
 
   contractApplier(draft, graph, command);
@@ -162,7 +166,10 @@ export function applyContractReversal(
   command: LinkedCommand,
 ): void {
   if (contractReversal === null) {
-    throw new ModelError('contracts_unavailable', 'The contract commands are not loaded');
+    throw new ModelError(
+      MODEL_OP_ERROR.contractsUnavailable,
+      'The contract commands are not loaded',
+    );
   }
 
   contractReversal(draft, graph, command.id);

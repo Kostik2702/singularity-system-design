@@ -1,6 +1,8 @@
 import type { SaveFailure } from '../../editor/persistence-writer';
 import type { StorageAdapter } from '../../storage/adapter';
 import type { Settings, SettingsWarning } from '../../storage/settings';
+import type { ValueOf } from '../../shared/value-of';
+import type { PLATFORM_KIND } from '../../../constants/features/platform-kind';
 
 export type SaveSettingsResult = SaveSettingsSuccess | SaveSettingsFailure;
 
@@ -14,7 +16,7 @@ export interface SaveSettingsFailure {
 }
 
 export interface AppPlatform {
-  kind: 'tauri' | 'web';
+  kind: ValueOf<typeof PLATFORM_KIND>;
   /** Opens the native folder picker; null when the user cancels (always null in the browser). */
   pickDirectory(): Promise<string | null>;
   /** Tauri: Documents/singularity-system-design. Browser: /projects. */

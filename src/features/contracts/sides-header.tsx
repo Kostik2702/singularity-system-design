@@ -4,6 +4,9 @@ import type {
   SidesHeaderProps,
   SidesLinkProps,
 } from '../../common/types/features/contracts/sides-header';
+import { EDGE_LINE } from '../../common/constants/model/edge-line';
+import { EDGE_ARROWS } from '../../common/constants/model/edge-arrows';
+import { NODE_TYPE } from '../../common/constants/model/node-type';
 import { getEdgeType, getNodeType } from '../../model/registry';
 import { TypeTile } from '../../ui/components/type-tile';
 import { rolesOf } from './roles';
@@ -39,7 +42,7 @@ function Link({ edge, label }: SidesLinkProps) {
   return (
     <div aria-hidden="true" className="flex min-w-16 flex-1 flex-col items-center gap-1 px-1">
       <span className="max-w-full truncate text-caption text-muted">{label}</span>
-      <span className={lineClass(def.line === 'dashed', def.arrows === 'both')} />
+      <span className={lineClass(def.line === EDGE_LINE.dashed, def.arrows === EDGE_ARROWS.both)} />
     </div>
   );
 }
@@ -56,7 +59,7 @@ export function SidesHeader({ edges, queue, t }: SidesHeaderProps) {
 
   if (second !== undefined && queue !== null) {
     const side = (e: SliceEdge) => (e.from.id === queue.id ? e.to : e.from);
-    const q: EdgeEndInfo = { id: queue.id, name: queue.name, type: 'queue' };
+    const q: EdgeEndInfo = { id: queue.id, name: queue.name, type: NODE_TYPE.queue };
 
     return (
       <div data-testid="contracts-sides" className="flex items-center gap-1">

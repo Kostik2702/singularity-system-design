@@ -1,4 +1,5 @@
 import type { ContractsEntryProps } from '../../../common/types/features/editor/contracts-entry';
+import { CONTRACT_ENTRY_KIND } from '../../../common/constants/model/contract-entry-kind';
 import { useTranslation } from '../../../i18n';
 import { Button } from '../../../ui/components/button';
 import { Icon } from '../../../ui/components/icon';
@@ -11,11 +12,11 @@ import { Tag } from '../../../ui/components/tag';
 export function ContractsEntry({ entry, blocked = null, onOpen }: ContractsEntryProps) {
   const { t } = useTranslation();
 
-  if (entry.kind === 'none') {
+  if (entry.kind === CONTRACT_ENTRY_KIND.none) {
     return null;
   }
 
-  if (entry.kind === 'hint') {
+  if (entry.kind === CONTRACT_ENTRY_KIND.hint) {
     return (
       <p
         data-testid="contracts-hint"
@@ -26,7 +27,7 @@ export function ContractsEntry({ entry, blocked = null, onOpen }: ContractsEntry
     );
   }
 
-  if (entry.kind === 'chain') {
+  if (entry.kind === CONTRACT_ENTRY_KIND.chain) {
     const { a, b, queue } = entry.names;
     const chainLabel =
       blocked === null

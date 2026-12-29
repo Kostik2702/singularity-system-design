@@ -4,13 +4,18 @@ import type {
   ContractFormDef,
   ContractWarning,
 } from '../../../common/types/model/contracts/contract-form';
+import { EDGE_TYPE } from '../../../common/constants/model/edge-type';
+import { GRPC_CALL } from '../../../common/constants/model/grpc-call';
+import { MESSAGE_DIRECTION } from '../../../common/constants/model/message-direction';
+import { CONTRACT_FLOW_TONE } from '../../../common/constants/model/contract-flow-tone';
+import { CONTRACT_WARNING } from '../../../common/constants/model/contract-warning';
 import { GRPC_STATUSES } from '../keys';
 import { partAddresses, partStep } from '../part-step';
 import { commonShape, GrpcErrorSchema, GrpcPartSchema, OptionalFields } from './parts';
 import { blocksWarnings, mergeArrows, missingOf, nonBlank, tag } from './shared';
 
 export const GrpcContractSchema = z.looseObject({
-  ...commonShape('grpc'),
+  ...commonShape(EDGE_TYPE.grpc),
   service: z.string(),
   method: z.string(),
   call: z.string(),
@@ -25,15 +30,15 @@ const signature = (c: GrpcContract): string => {
   const name = nonBlank([c.service.trim(), c.method.trim()]).join('.');
   const call = c.call.trim();
 
-  return name === '' || call === '' || call === 'unary' ? name : `${name} · ${call}`;
+  return name === '' || call === '' || call === GRPC_CALL.unary ? name : `${name} · ${call}`;
 };
 
 // The client sends a stream in `client-streaming` and `bidi-streaming`, the provider in `server-streaming`
 // and `bidi-streaming` (FR-52).
 const clientStreams = (c: GrpcContract) =>
-  c.call === 'client-streaming' || c.call === 'bidi-streaming';
+  c.call === GRPC_CALL.clientStreaming || c.call === GRPC_CALL.bidiStreaming;
 const serverStreams = (c: GrpcContract) =>
-  c.call === 'server-streaming' || c.call === 'bidi-streaming';
+  c.call === GRPC_CALL.serverStreaming || c.call === GRPC_CALL.bidiStreaming;
 
 /** Statuses in the order of their numeric codes; a status outside the known list goes after them. */
 const statuses = (c: GrpcContract): string[] => {
@@ -49,9 +54,15 @@ const statuses = (c: GrpcContract): string[] => {
 const responseName = (c: GrpcContract): string[] => nonBlank([c.response?.message?.trim()]);
 
 export const grpcForm: ContractFormDef<GrpcContract> = {
-  key: 'grpc',
+  key: EDGE_TYPE.grpc,
   schema: GrpcContractSchema,
-  create: (ctx) => ({ id: ctx.newId(), form: 'grpc', service: '', method: '', call: 'unary' }),
+  create: (ctx) => ({
+    id: ctx.newId(),
+    form: EDGE_TYPE.grpc,
+    service: '',
+    method: '',
+    call: GRPC_CALL.unary,
+  }),
   signature,
   outcomes: (c) => ({ ok: responseName(c), errors: statuses(c) }),
   flow(c) {
@@ -59,14 +70,14 @@ export const grpcForm: ContractFormDef<GrpcContract> = {
     const label = method === '' ? '' : `${method}(${c.request?.message?.trim() ?? ''})`;
 
     return {
-      request: { label, dir: 'forward', dashed: false, stream: clientStreams(c) },
+      request: { label, dir: MESSAGE_DIRECTION.forward, dashed: false, stream: clientStreams(c) },
       arrows: mergeArrows([
         {
-          dir: 'backward',
+          dir: MESSAGE_DIRECTION.backward,
           stream: serverStreams(c),
           tags: [
-            ...responseName(c).map((name) => tag(name, 'success')),
-            ...statuses(c).map((status) => tag(status, 'danger')),
+            ...responseName(c).map((name) => tag(name, CONTRACT_FLOW_TONE.success)),
+            ...statuses(c).map((status) => tag(status, CONTRACT_FLOW_TONE.danger)),
           ],
         },
       ]),
@@ -97,7 +108,7 @@ export const grpcForm: ContractFormDef<GrpcContract> = {
 
       if (counts.get(status)! > 1) {
         out.push({
-          code: 'duplicate_status',
+          code: CONTRACT_WARNING.duplicateStatus,
           path: ['errors', partStep(addresses[i]!), 'status'],
           params: { status },
         });

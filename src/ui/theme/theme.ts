@@ -1,4 +1,6 @@
 import type { ResolvedTheme, ThemeMode } from '../../common/types/ui/theme';
+import { THEME_MODE } from '../../common/constants/shared/theme-mode';
+import { DOM_EVENT } from '../../common/constants/shared/dom-event';
 
 export const THEME_ATTRIBUTE = 'data-theme';
 
@@ -22,20 +24,20 @@ export function applyTheme(mode: ThemeMode): void {
   stopWatchingSystem?.();
   stopWatchingSystem = null;
 
-  if (mode !== 'system') {
+  if (mode !== THEME_MODE.system) {
     setAttribute(mode);
 
     return;
   }
 
-  const apply = () => setAttribute(systemPrefersLight() ? 'light' : 'dark');
+  const apply = () => setAttribute(systemPrefersLight() ? THEME_MODE.light : THEME_MODE.dark);
 
   apply();
 
   if (typeof window.matchMedia === 'function') {
     const query = window.matchMedia(LIGHT_QUERY);
 
-    query.addEventListener('change', apply);
-    stopWatchingSystem = () => query.removeEventListener('change', apply);
+    query.addEventListener(DOM_EVENT.change, apply);
+    stopWatchingSystem = () => query.removeEventListener(DOM_EVENT.change, apply);
   }
 }

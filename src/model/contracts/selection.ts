@@ -6,12 +6,17 @@ import type {
   SelectedElements,
 } from '../../common/types/model/contracts/selection';
 import type { SchemaEdge } from '../../common/types/model/schema/schema';
+import { CONTRACT_ENTRY_KIND } from '../../common/constants/model/contract-entry-kind';
+import { NODE_TYPE } from '../../common/constants/model/node-type';
+import { EDGE_TYPE } from '../../common/constants/model/edge-type';
+import { CHAIN_REFUSAL } from '../../common/constants/model/chain-refusal';
+import { CONTRACT_ENTRY_REASON } from '../../common/constants/model/contract-entry-reason';
 import { contractCount } from './file';
 
-const NONE: ContractEntry = { kind: 'none' };
+const NONE: ContractEntry = { kind: CONTRACT_ENTRY_KIND.none };
 
 const isQueueNode = (graph: SchemaGraph, id: string): boolean =>
-  graph.nodes.some((n) => n.id === id && n.type === 'queue');
+  graph.nodes.some((n) => n.id === id && n.type === NODE_TYPE.queue);
 
 /**
  * Two Async edges through one Queue (FR-75) or the first reason why not (FR-76). The reasons are checked in
@@ -19,12 +24,12 @@ const isQueueNode = (graph: SchemaGraph, id: string): boolean =>
  * (it shares its node with the other edge), so at the end of the list it could never be named.
  */
 function chainOf(graph: SchemaGraph, first: SchemaEdge, second: SchemaEdge): ChainCheck {
-  if (first.type !== 'async' || second.type !== 'async') {
-    return { refusal: 'notAsync' };
+  if (first.type !== EDGE_TYPE.async || second.type !== EDGE_TYPE.async) {
+    return { refusal: CHAIN_REFUSAL.notAsync };
   }
 
   if (first.from.node === first.to.node || second.from.node === second.to.node) {
-    return { refusal: 'selfLoop' };
+    return { refusal: CHAIN_REFUSAL.selfLoop };
   }
 
   const shared = [first.from.node, first.to.node].filter(
@@ -32,24 +37,24 @@ function chainOf(graph: SchemaGraph, first: SchemaEdge, second: SchemaEdge): Cha
   );
 
   if (shared.length === 0) {
-    return { refusal: 'noCommonEnd' };
+    return { refusal: CHAIN_REFUSAL.noCommonEnd };
   }
 
   const queueId = shared.find((n) => isQueueNode(graph, n));
 
   if (queueId === undefined) {
-    return { refusal: 'commonNotQueue' };
+    return { refusal: CHAIN_REFUSAL.commonNotQueue };
   }
 
   const otherOf = (e: SchemaEdge): string => (e.from.node === queueId ? e.to.node : e.from.node);
   const [a, b] = [otherOf(first), otherOf(second)];
 
   if (a === b) {
-    return { refusal: 'sameParticipant' };
+    return { refusal: CHAIN_REFUSAL.sameParticipant };
   }
 
   if (isQueueNode(graph, a) || isQueueNode(graph, b)) {
-    return { refusal: 'otherIsQueue' };
+    return { refusal: CHAIN_REFUSAL.otherIsQueue };
   }
 
   return { queueId };
@@ -67,11 +72,11 @@ export function contractEntry(schema: SchemaGraph, selection: SelectedElements):
   }
 
   if (selection.nodes.length > 0) {
-    return { kind: 'hint', reason: 'mixed' };
+    return { kind: CONTRACT_ENTRY_KIND.hint, reason: CONTRACT_ENTRY_REASON.mixed };
   }
 
   if (edgeIds.length > 2) {
-    return { kind: 'hint', reason: 'tooMany' };
+    return { kind: CONTRACT_ENTRY_KIND.hint, reason: CONTRACT_ENTRY_REASON.tooMany };
   }
 
   const found = edgeIds.map((id) => schema.edges.find((e) => e.id === id));
@@ -84,8 +89,8 @@ export function contractEntry(schema: SchemaGraph, selection: SelectedElements):
 
   if (second === undefined) {
     return {
-      kind: 'edge',
-      selection: { kind: 'edge', edgeId: first!.id },
+      kind: CONTRACT_ENTRY_KIND.edge,
+      selection: { kind: CONTRACT_ENTRY_KIND.edge, edgeId: first!.id },
       count: contractCount(first!),
     };
   }
@@ -93,19 +98,27 @@ export function contractEntry(schema: SchemaGraph, selection: SelectedElements):
   const chain = chainOf(schema, first!, second);
 
   if ('refusal' in chain) {
-    return { kind: 'hint', reason: 'notChain', refusal: chain.refusal };
+    return {
+      kind: CONTRACT_ENTRY_KIND.hint,
+      reason: CONTRACT_ENTRY_REASON.notChain,
+      refusal: chain.refusal,
+    };
   }
 
   const firstIsEarlier = schema.edges.indexOf(first!) < schema.edges.indexOf(second);
   const [early, late] = firstIsEarlier ? [first!, second] : [second, first!];
 
   return {
-    kind: 'chain',
-    selection: { kind: 'chain', queueId: chain.queueId, edges: [early.id, late.id] },
+    kind: CONTRACT_ENTRY_KIND.chain,
+    selection: {
+      kind: CONTRACT_ENTRY_KIND.chain,
+      queueId: chain.queueId,
+      edges: [early.id, late.id],
+    },
   };
 }
 
 /** The edges the schema view selects on the way back (FR-06, FR-82): the edge, or both edges of a chain. */
 export function selectionEdges(selection: ContractSelection): readonly string[] {
-  return selection.kind === 'edge' ? [selection.edgeId] : [...selection.edges];
+  return selection.kind === CONTRACT_ENTRY_KIND.edge ? [selection.edgeId] : [...selection.edges];
 }

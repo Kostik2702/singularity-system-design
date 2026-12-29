@@ -1,5 +1,6 @@
 import type { DocPart } from './doc-part';
 import type { HistoryPatch } from './history-patches';
+import type { DOC_PART } from '../../constants/model/doc-part';
 
 /**
  * What decides whether a change may join the previous history entry: the entries merge only when
@@ -34,16 +35,16 @@ export interface PartPatches {
 export type HistoryScope = SchemaHistoryScope | ContractsHistoryScope | ReversalHistoryScope;
 
 export interface SchemaHistoryScope {
-  kind: 'schema';
+  kind: typeof DOC_PART.schema;
 }
 
 export interface ContractsHistoryScope {
-  kind: 'contracts';
+  kind: typeof DOC_PART.contracts;
   edges: readonly string[];
 }
 
 export interface ReversalHistoryScope {
-  kind: 'reversal';
+  kind: typeof DOC_PART.reversal;
   edges: readonly string[];
 }
 

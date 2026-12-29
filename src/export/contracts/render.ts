@@ -14,6 +14,11 @@ import type { ContractsFile } from '../../common/types/model/contracts/contracts
 import type { ContractDescription } from '../../common/types/model/contracts/description';
 import type { QueueMessageGroup, QueueRole } from '../../common/types/model/contracts/queue';
 import type { SchemaEdge, SchemaFile } from '../../common/types/model/schema/schema';
+import { EDGE_TYPE } from '../../common/constants/model/edge-type';
+import { EDGE_END } from '../../common/constants/model/edge-end';
+import { MESSAGE_DIRECTION } from '../../common/constants/model/message-direction';
+import { QUEUE_ROLE } from '../../common/constants/model/queue-role';
+import { NODE_TYPE } from '../../common/constants/model/node-type';
 import { contractsOf, groupMembers, queueMembers } from '../../model/contracts';
 import { describeContract, readContract } from '../../model/contracts/forms';
 import { edgeArrow, getEdgeType } from '../../model/registry';
@@ -80,19 +85,21 @@ export function createContractsMarkdown(
     (labels.forms as Readonly<Record<string, string | undefined>>)[form] ?? inline(form);
 
   function endRole(c: Contract, end: EdgeEndKey): string {
-    if (c.form === 'websocket') {
-      return end === 'from' ? labels.opensConnection : labels.acceptsConnection;
+    if (c.form === EDGE_TYPE.websocket) {
+      return end === EDGE_END.from ? labels.opensConnection : labels.acceptsConnection;
     }
 
-    if (c.form === 'async') {
-      return (c.direction === 'forward') === (end === 'from') ? labels.sender : labels.receiver;
+    if (c.form === EDGE_TYPE.async) {
+      return (c.direction === MESSAGE_DIRECTION.forward) === (end === EDGE_END.from)
+        ? labels.sender
+        : labels.receiver;
     }
 
-    if (end === 'from') {
+    if (end === EDGE_END.from) {
       return labels.initiator;
     }
 
-    return c.form === 'data' ? labels.storage : labels.provider;
+    return c.form === EDGE_TYPE.data ? labels.storage : labels.provider;
   }
 
   /** Without `roleOf` the head names the node only: the role of a contract that was not read is unknown. */
@@ -103,7 +110,7 @@ export function createContractsMarkdown(
   ): MarkdownBlocks {
     const out: MarkdownBlocks = [];
 
-    for (const end of ['from', 'to'] as const) {
+    for (const end of [EDGE_END.from, EDGE_END.to] as const) {
       const value = c.responsibility?.[end];
 
       if (value === undefined) {
@@ -151,15 +158,18 @@ export function createContractsMarkdown(
     // Only gRPC has stream marks: the request goes from `from`, the stream of responses comes back from `to`.
     const side = (end: EdgeEndKey): string => {
       const streams =
-        end === 'from'
+        end === EDGE_END.from
           ? d.flow?.request.stream
-          : d.flow?.arrows.some((a) => a.dir === 'backward' && a.stream);
-      const stream = end === 'from' ? labels.streamRequests : labels.streamResponses;
+          : d.flow?.arrows.some((a) => a.dir === MESSAGE_DIRECTION.backward && a.stream);
+      const stream = end === EDGE_END.from ? labels.streamRequests : labels.streamResponses;
 
       return `- ${ctx.endNames[end]} (${endRole(c, end)}${streams ? `, ${stream}` : ''})`;
     };
 
-    const parties: MarkdownBlocks = [caption(labels.parties), [side('from'), side('to')]];
+    const parties: MarkdownBlocks = [
+      caption(labels.parties),
+      [side(EDGE_END.from), side(EDGE_END.to)],
+    ];
 
     return [
       [heading],
@@ -176,7 +186,7 @@ export function createContractsMarkdown(
     const d = describeContract(read, edge.type);
     let shown = inline(labels.unnamedMessage);
 
-    if (read.known && read.contract.form === 'async') {
+    if (read.known && read.contract.form === EDGE_TYPE.async) {
       const name = codeSpan(read.contract.name);
       const channel = codeSpan(read.contract.channel ?? '');
 
@@ -185,13 +195,13 @@ export function createContractsMarkdown(
       }
     }
 
-    const role = member.copy.role === 'publishes' ? labels.publishes : labels.reads;
+    const role = member.copy.role === QUEUE_ROLE.publishes ? labels.publishes : labels.reads;
 
     return `- ${role} [${shown}](#${member.anchor})${marks(d, read.known ? read.contract.form : '')}`;
   }
 
   function queueRoleLabel(role: QueueRole): string {
-    return role === 'publishes' ? labels.publishes : labels.reads;
+    return role === QUEUE_ROLE.publishes ? labels.publishes : labels.reads;
   }
 
   function edgeSection(
@@ -239,7 +249,7 @@ export function createContractsMarkdown(
       list.push(messageLine(read, edge, member));
       // A message that was not read is here only with a known id and direction, so its role is known.
       const own = responsibility(ctx, commonParts(read), (end) =>
-        (end === 'from') === (edge.from.node === member.copy.participantId)
+        (end === EDGE_END.from) === (edge.from.node === member.copy.participantId)
           ? queueRoleLabel(member.copy.role)
           : labels.queueEnd,
       );
@@ -288,8 +298,8 @@ export function createContractsMarkdown(
         ].join(', ');
 
       for (const [role, heading] of [
-        ['publishes', labels.publishers],
-        ['reads', labels.readers],
+        [QUEUE_ROLE.publishes, labels.publishers],
+        [QUEUE_ROLE.reads, labels.readers],
       ] as const) {
         const list = people(role);
 
@@ -298,7 +308,7 @@ export function createContractsMarkdown(
         }
       }
 
-      if (read.known && read.contract.form === 'async') {
+      if (read.known && read.contract.form === EDGE_TYPE.async) {
         const c = read.contract;
         const edge = schema.edges.find((e) => e.id === group.sample.edgeId);
         const ctx: MarkdownPartsContext = {
@@ -319,7 +329,7 @@ export function createContractsMarkdown(
 
   return {
     render(schema, doc, names) {
-      const queueIds = schema.nodes.filter((n) => n.type === 'queue').map((n) => n.id);
+      const queueIds = schema.nodes.filter((n) => n.type === NODE_TYPE.queue).map((n) => n.id);
       // Keyed by the record itself, not by its id: an id may repeat on one edge.
       const members = new Map<unknown, MarkdownQueueMember>();
       const samples = new Map<QueueMessageGroup, unknown>();

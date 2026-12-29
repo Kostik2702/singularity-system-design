@@ -8,6 +8,8 @@ import type {
   ConnectDrag,
 } from '../common/types/canvas/connect';
 import type { SchemaEdge, SchemaFile } from '../common/types/model/schema/schema';
+import { EDGE_TYPE } from '../common/constants/model/edge-type';
+import { MODEL_OP_ERROR } from '../common/constants/model/model-op-error';
 import { createCommandRunner } from '../editor';
 import { ModelError } from '../model/ops';
 import { getEdgeType } from '../model/registry';
@@ -15,7 +17,7 @@ import { NODE_WIDTH } from './metrics';
 import { nodeHeight, takesEdges } from './node-look';
 
 /** Type of an edge the sheet creates; the type is changed later, in the properties panel. */
-const NEW_EDGE_TYPE = 'generic';
+const NEW_EDGE_TYPE = EDGE_TYPE.generic;
 
 /** An edge needs two nodes of the schema (the same one twice is fine), and neither of them may be a note. */
 export function canConnect(schema: SchemaFile, connection: ConnectionLike): boolean {
@@ -36,7 +38,7 @@ export class DuplicateEdgeError extends ModelError {
 
   constructor(duplicate: DuplicateEdge) {
     super(
-      'duplicate_edge',
+      MODEL_OP_ERROR.duplicateEdge,
       `the edge ${duplicate.from} -> ${duplicate.to} (${duplicate.type}) exists`,
     );
     this.name = 'DuplicateEdgeError';

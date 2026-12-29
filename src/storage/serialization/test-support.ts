@@ -1,5 +1,7 @@
 import type { ContractFormKey } from '../../common/types/model/contracts/contract';
 import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
+import { HTTP_METHOD } from '../../common/constants/model/http-method';
+import { EDGE_TYPE } from '../../common/constants/model/edge-type';
 import { CONTRACT_FORM_WRITE_KEYS } from '../../model';
 
 /** mulberry32: a small seeded generator, the same numbers on every run. */
@@ -26,7 +28,13 @@ const WORDS = [
   'invoice',
   'token',
 ] as const;
-const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const;
+const METHODS = [
+  HTTP_METHOD.GET,
+  HTTP_METHOD.POST,
+  HTTP_METHOD.PUT,
+  HTTP_METHOD.PATCH,
+  HTTP_METHOD.DELETE,
+] as const;
 
 /**
  * The shape of PERF500-C of S0 (docs/measurements/contracts-s0.md, section 2): 700 edges, 5 HTTP contracts
@@ -44,7 +52,7 @@ export function perf500C(): ContractsFile {
 
       return {
         id: `c_${e}_${k}`,
-        form: 'http',
+        form: EDGE_TYPE.http,
         title: `${pick(METHODS)} ${resource} ${token()}`,
         method: pick(METHODS),
         path: `/api/v1/${resource}/{id}/${pick(WORDS)}`,

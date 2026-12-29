@@ -2,6 +2,8 @@ import type * as z from 'zod/mini';
 import type { SchemaEdge } from '../schema/schema';
 import type { EdgeEndKey, MessageDirection, Contract, ContractFormKey } from './contract';
 import type { ContractPath } from './contract-path';
+import type { ValueOf } from '../../shared/value-of';
+import type { CONTRACT_FLOW_TONE } from '../../../constants/model/contract-flow-tone';
 
 export interface ContractCreateContext {
   edge: Pick<SchemaEdge, 'id' | 'type' | 'from' | 'to'>;
@@ -20,7 +22,7 @@ export interface ContractWarning {
 }
 
 /** Тон тега исхода (ux.md §2.1): success — успешный, neutral — HTTP 1xx/3xx, danger — ошибка. */
-export type ContractFlowTone = 'success' | 'neutral' | 'danger';
+export type ContractFlowTone = ValueOf<typeof CONTRACT_FLOW_TONE>;
 
 export interface ContractFlowTag {
   text: string;

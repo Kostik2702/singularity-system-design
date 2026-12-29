@@ -11,6 +11,7 @@ import type {
   SchemaNode,
   Position,
 } from '../../common/types/model/schema/schema';
+import { MODEL_OP_ERROR } from '../../common/constants/model/model-op-error';
 import { isReservedId } from '../ids';
 import { edgeLayout, nodePosition } from '../layout';
 import { getNodeType } from '../registry';
@@ -21,19 +22,22 @@ import { ModelError } from './errors';
 
 function assertIdValid(id: string): void {
   if (id === '' || isReservedId(id)) {
-    throw new ModelError('invalid_id', `Id "${id}" is not allowed`);
+    throw new ModelError(MODEL_OP_ERROR.invalidId, `Id "${id}" is not allowed`);
   }
 }
 
 function assertFinitePosition(x: number, y: number): void {
   if (!Number.isFinite(x) || !Number.isFinite(y)) {
-    throw new ModelError('invalid_position', `Position (${x}, ${y}) must be finite numbers`);
+    throw new ModelError(
+      MODEL_OP_ERROR.invalidPosition,
+      `Position (${x}, ${y}) must be finite numbers`,
+    );
   }
 }
 
 function assertIdFree(draft: SchemaFile, id: string): void {
   if (draft.nodes.some((n) => n.id === id) || draft.edges.some((e) => e.id === id)) {
-    throw new ModelError('duplicate_id', `Id "${id}" is already taken`);
+    throw new ModelError(MODEL_OP_ERROR.duplicateId, `Id "${id}" is already taken`);
   }
 }
 
@@ -41,7 +45,7 @@ function trimmedName(name: string, what: string): string {
   const trimmed = name.trim();
 
   if (trimmed === '') {
-    throw new ModelError('empty_name', `The ${what} name must not be empty`);
+    throw new ModelError(MODEL_OP_ERROR.emptyName, `The ${what} name must not be empty`);
   }
 
   return trimmed;
@@ -51,7 +55,7 @@ function findNode(draft: SchemaFile, id: string): SchemaNode {
   const node = draft.nodes.find((n) => n.id === id);
 
   if (node === undefined) {
-    throw new ModelError('not_found', `Node "${id}" not found`);
+    throw new ModelError(MODEL_OP_ERROR.notFound, `Node "${id}" not found`);
   }
 
   return node;
@@ -61,7 +65,7 @@ function findEdge(draft: SchemaFile, id: string): SchemaEdge {
   const edge = draft.edges.find((e) => e.id === id);
 
   if (edge === undefined) {
-    throw new ModelError('not_found', `Edge "${id}" not found`);
+    throw new ModelError(MODEL_OP_ERROR.notFound, `Edge "${id}" not found`);
   }
 
   return edge;
@@ -140,7 +144,7 @@ export function moveNodes(draft: SchemaFile, moves: readonly NodeMove[]): void {
 
   for (const m of moves) {
     if (!known.has(m.id)) {
-      throw new ModelError('not_found', `Node "${m.id}" not found`);
+      throw new ModelError(MODEL_OP_ERROR.notFound, `Node "${m.id}" not found`);
     }
 
     assertFinitePosition(m.x, m.y);
@@ -175,7 +179,7 @@ export function setEdgeWaypoints(
   for (const p of waypoints) {
     if (typeof p?.x !== 'number' || typeof p.y !== 'number') {
       throw new ModelError(
-        'invalid_position',
+        MODEL_OP_ERROR.invalidPosition,
         `Waypoint (${p?.x}, ${p?.y}) must be finite numbers`,
       );
     }
@@ -246,7 +250,10 @@ export function addEdge(draft: SchemaFile, args: AddEdgeArgs): void {
     const found = draft.nodes.find((n) => n.id === end);
 
     if (found === undefined) {
-      throw new ModelError('unknown_node', `Edge "${args.id}" points to unknown node "${end}"`);
+      throw new ModelError(
+        MODEL_OP_ERROR.unknownNode,
+        `Edge "${args.id}" points to unknown node "${end}"`,
+      );
     }
 
     return found;
@@ -255,7 +262,7 @@ export function addEdge(draft: SchemaFile, args: AddEdgeArgs): void {
   for (const end of ends) {
     if (!getNodeType(end.type).takesEdges) {
       throw new ModelError(
-        'note_edge',
+        MODEL_OP_ERROR.noteEdge,
         `Edge "${args.id}" cannot end at "${end.id}": its type takes no edges`,
       );
     }
@@ -299,7 +306,10 @@ export function reverseEdge(draft: SchemaFile, id: string): void {
   const edge = findEdge(draft, id);
 
   if (edge.from.node === edge.to.node) {
-    throw new ModelError('loop_edge', `Edge "${id}" starts and ends at "${edge.from.node}"`);
+    throw new ModelError(
+      MODEL_OP_ERROR.loopEdge,
+      `Edge "${id}" starts and ends at "${edge.from.node}"`,
+    );
   }
 
   const from = edge.from;

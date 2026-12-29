@@ -1,6 +1,8 @@
 import * as RadixTooltip from '@radix-ui/react-tooltip';
 import { useEffect } from 'react';
 import type { TooltipProps } from '../../../common/types/ui/tooltip';
+import { DOM_EVENT } from '../../../common/constants/shared/dom-event';
+import { KEYBOARD_KEY } from '../../../common/constants/shared/keyboard-key';
 
 /**
  * Focus opens a tooltip only when the keyboard walked there (Tab). A focus that something else put
@@ -15,9 +17,13 @@ function trackTab() {
   }
 
   tracking = true;
-  document.addEventListener('keydown', (e) => (tabbedIn = e.key === 'Tab'), true);
-  document.addEventListener('keyup', () => (tabbedIn = false), true);
-  document.addEventListener('pointerdown', () => (tabbedIn = false), true);
+  document.addEventListener(
+    DOM_EVENT.keydown,
+    (e) => (tabbedIn = e.key === KEYBOARD_KEY.tab),
+    true,
+  );
+  document.addEventListener(DOM_EVENT.keyup, () => (tabbedIn = false), true);
+  document.addEventListener(DOM_EVENT.pointerdown, () => (tabbedIn = false), true);
 }
 
 const contentClass =

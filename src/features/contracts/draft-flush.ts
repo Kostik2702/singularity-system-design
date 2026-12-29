@@ -3,6 +3,8 @@ import type {
   DraftFlushReason,
   DraftFlushRequest,
 } from '../../common/types/features/contracts/draft-flush';
+import { DRAFT_FLUSH_REQUEST } from '../../common/constants/features/draft-flush-request';
+import { DOM_EVENT } from '../../common/constants/shared/dom-event';
 
 const flushers = new Set<(reason: DraftFlushReason) => void>();
 let held = false;
@@ -24,8 +26,8 @@ export function registerDraftFlusher(flush: (reason: DraftFlushReason) => void):
 }
 
 export function flushContractDrafts(reason: DraftFlushRequest): void {
-  if (reason === 'hold' || reason === 'release') {
-    held = reason === 'hold';
+  if (reason === DRAFT_FLUSH_REQUEST.hold || reason === DRAFT_FLUSH_REQUEST.release) {
+    held = reason === DRAFT_FLUSH_REQUEST.hold;
 
     return;
   }
@@ -47,18 +49,18 @@ export function useDraftFlushTriggers(): void {
       }
 
       if (event.code === 'KeyS' || event.key.toLowerCase() === 's') {
-        flushContractDrafts('save');
+        flushContractDrafts(DRAFT_FLUSH_REQUEST.save);
       }
     };
 
-    const onBeforeUnload = () => flushContractDrafts('leave');
+    const onBeforeUnload = () => flushContractDrafts(DRAFT_FLUSH_REQUEST.leave);
 
-    window.addEventListener('keydown', onKeyDown, true);
-    window.addEventListener('beforeunload', onBeforeUnload, true);
+    window.addEventListener(DOM_EVENT.keydown, onKeyDown, true);
+    window.addEventListener(DOM_EVENT.beforeunload, onBeforeUnload, true);
 
     return () => {
-      window.removeEventListener('keydown', onKeyDown, true);
-      window.removeEventListener('beforeunload', onBeforeUnload, true);
+      window.removeEventListener(DOM_EVENT.keydown, onKeyDown, true);
+      window.removeEventListener(DOM_EVENT.beforeunload, onBeforeUnload, true);
     };
   }, []);
 }

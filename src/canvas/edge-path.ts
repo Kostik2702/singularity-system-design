@@ -7,9 +7,10 @@ import type {
 } from '../common/types/canvas/edge-path';
 import type { SheetRect } from '../common/types/canvas/geometry';
 import type { Point } from '../common/types/canvas/point';
+import { SIDE } from '../common/constants/canvas/side';
 import { HANDLE_SIZE, NODE_HEIGHT, NODE_WIDTH, SNAP_STEP } from './metrics';
 
-const isHorizontalSide = (side: PathAnchor['side']) => side === 'left' || side === 'right';
+const isHorizontalSide = (side: PathAnchor['side']) => side === SIDE.left || side === SIDE.right;
 
 /**
  * The line of an edge with manual bends: from the handle `source` through every point of `waypoints`
@@ -236,13 +237,13 @@ function boxBehind(a: PathAnchor): SheetRect {
   const h = NODE_HEIGHT + HANDLE_SIZE;
 
   switch (a.side) {
-    case 'right':
+    case SIDE.right:
       return { left: a.x - w, right: a.x, top: a.y - h / 2, bottom: a.y + h / 2 };
-    case 'left':
+    case SIDE.left:
       return { left: a.x, right: a.x + w, top: a.y - h / 2, bottom: a.y + h / 2 };
-    case 'top':
+    case SIDE.top:
       return { left: a.x - w / 2, right: a.x + w / 2, top: a.y, bottom: a.y + h };
-    case 'bottom':
+    case SIDE.bottom:
       return { left: a.x - w / 2, right: a.x + w / 2, top: a.y - h, bottom: a.y };
   }
 }
@@ -325,8 +326,8 @@ function goesThroughNode(
 const between = (
   a: SheetRect,
   b: SheetRect,
-  low: 'left' | 'top',
-  high: 'right' | 'bottom',
+  low: typeof SIDE.left | typeof SIDE.top,
+  high: typeof SIDE.right | typeof SIDE.bottom,
 ): number[] => {
   if (b[low] >= a[high]) {
     return [(a[high] + b[low]) / 2];
@@ -554,7 +555,7 @@ function routed(
     source.x,
     target.x,
     ...boxes.flatMap((b) => [b.left - STANDOFF, b.right + STANDOFF]),
-    ...between(boxes[0], boxes[1], 'left', 'right'),
+    ...between(boxes[0], boxes[1], SIDE.left, SIDE.right),
     ...narrow([source.x, target.x, ...boxes.flatMap((b) => [b.left, b.right])]),
   ];
   const laneX = [source.x, target.x, ...bends.map((p) => p.x)]
@@ -564,7 +565,7 @@ function routed(
     source.y,
     target.y,
     ...boxes.flatMap((b) => [b.top - STANDOFF, b.bottom + STANDOFF]),
-    ...between(boxes[0], boxes[1], 'top', 'bottom'),
+    ...between(boxes[0], boxes[1], SIDE.top, SIDE.bottom),
     ...narrow([source.y, target.y, ...boxes.flatMap((b) => [b.top, b.bottom])]),
   ];
   const laneY = [source.y, target.y, ...bends.map((p) => p.y)]

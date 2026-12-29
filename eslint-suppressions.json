@@ -1,9 +1,4 @@
 {
-  "scripts/inline-constants.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/app/App.tsx": {
     "local/max-condition-parts": {
       "count": 1
@@ -524,11 +519,6 @@
       "count": 1
     }
   },
-  "src/features/editor/top-bar/top-bar.tsx": {
-    "local/max-condition-parts": {
-      "count": 1
-    }
-  },
   "src/features/export/contracts-labels.ts": {
     "max-lines-per-function": {
       "count": 1
@@ -720,9 +710,6 @@
     }
   },
   "src/storage/settings/settings.ts": {
-    "complexity": {
-      "count": 1
-    },
     "local/max-condition-parts": {
       "count": 2
     }

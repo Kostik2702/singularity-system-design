@@ -1,6 +1,8 @@
 import * as z from 'zod/mini';
 import type { AsyncContract } from '../../../common/types/model/contracts/contract';
 import type { ContractFormDef } from '../../../common/types/model/contracts/contract-form';
+import { EDGE_TYPE } from '../../../common/constants/model/edge-type';
+import { MESSAGE_DIRECTION } from '../../../common/constants/model/message-direction';
 import {
   CodeItemSchema,
   commonShape,
@@ -11,7 +13,7 @@ import {
 import { blocksWarnings, missingOf, nonBlank } from './shared';
 
 export const AsyncContractSchema = z.looseObject({
-  ...commonShape('async'),
+  ...commonShape(EDGE_TYPE.async),
   name: z.string(),
   channel: OptionalText,
   direction: DirectionSchema,
@@ -30,9 +32,14 @@ const signature = (c: AsyncContract): string => {
 };
 
 export const asyncForm: ContractFormDef<AsyncContract> = {
-  key: 'async',
+  key: EDGE_TYPE.async,
   schema: AsyncContractSchema,
-  create: (ctx) => ({ id: ctx.newId(), form: 'async', name: '', direction: 'forward' }),
+  create: (ctx) => ({
+    id: ctx.newId(),
+    form: EDGE_TYPE.async,
+    name: '',
+    direction: MESSAGE_DIRECTION.forward,
+  }),
   signature,
   // A message has no outcomes in a row: processing errors live in the sections of the detail.
   outcomes: () => ({ ok: [], errors: [] }),

@@ -1,4 +1,5 @@
 import type { Project, SharedSchemaFile, ProjectError } from '../../storage/project';
+import type { LOAD_STATUS } from '../../../constants/features/load-status';
 
 export interface EditorScreenProps {
   /** Folder of the project to open. */
@@ -9,17 +10,17 @@ export interface EditorScreenProps {
 export type ProjectRead = ProjectReadLoading | ProjectReadReady | ProjectReadFailed;
 
 export interface ProjectReadLoading {
-  status: 'loading';
+  status: typeof LOAD_STATUS.loading;
 }
 
 export interface ProjectReadReady {
-  status: 'ready';
+  status: typeof LOAD_STATUS.ready;
   project: Project;
   shared?: readonly SharedSchemaFile[];
 }
 
 export interface ProjectReadFailed {
-  status: 'failed';
+  status: typeof LOAD_STATUS.failed;
   error: ProjectError;
 }
 

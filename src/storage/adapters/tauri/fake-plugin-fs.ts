@@ -1,4 +1,8 @@
 import { vi } from 'vitest';
+import { STORAGE_ENTRY_KIND } from '../../../common/constants/storage/storage-entry-kind';
+import { STORAGE_OP } from '../../../common/constants/storage/storage-op';
+import { STORAGE_ERROR } from '../../../common/constants/storage/storage-error';
+import { TAURI_COMMAND } from '../../../common/constants/storage/tauri-command';
 
 // An in-memory stand-in for @tauri-apps/plugin-fs. Assumptions about the real plugin, derived from its
 // index.d.ts and the Rust fs semantics it wraps (not verified on a real disk):
@@ -22,7 +26,9 @@ import { vi } from 'vitest';
 // `fs::remove_dir` does, and fails with the code `not_empty` if not); that it refuses the roots of the scope and what holds
 // them is proven by the Rust tests and by the window's self-check, there is no scope here.
 
-type Node = { kind: 'dir' } | { kind: 'file'; bytes: Uint8Array };
+type Node =
+  | { kind: typeof STORAGE_ENTRY_KIND.dir }
+  | { kind: typeof STORAGE_ENTRY_KIND.file; bytes: Uint8Array };
 
 const nodes = new Map<string, Node>();
 const failures: { fn: string; match: (path: string) => boolean; error: Error }[] = [];
@@ -50,7 +56,7 @@ function lookup(path: string): Node | undefined {
   const k = key(path);
 
   if (k === '/') {
-    return { kind: 'dir' };
+    return { kind: STORAGE_ENTRY_KIND.dir };
   }
 
   const parts = k.slice(1).split('/');
@@ -59,7 +65,7 @@ function lookup(path: string): Node | undefined {
   for (const part of parts.slice(0, -1)) {
     ancestor += `/${part}`;
 
-    if (nodes.get(ancestor)?.kind !== 'dir') {
+    if (nodes.get(ancestor)?.kind !== STORAGE_ENTRY_KIND.dir) {
       return undefined;
     }
   }
@@ -79,7 +85,7 @@ function requireParentDir(path: string): void {
       throw enoent(path);
     }
 
-    if (node.kind === 'file') {
+    if (node.kind === STORAGE_ENTRY_KIND.file) {
       throw new Error(`Not a directory (os error 20): ${path}`);
     }
   }
@@ -108,11 +114,11 @@ function put(path: string, bytes: Uint8Array, fn: string): void {
   checkInjected(fn, path);
   requireParentDir(path);
 
-  if (lookup(path)?.kind === 'dir') {
+  if (lookup(path)?.kind === STORAGE_ENTRY_KIND.dir) {
     throw new Error(`Is a directory (os error 21): ${path}`);
   }
 
-  nodes.set(key(path), { kind: 'file', bytes: bytes.slice() });
+  nodes.set(key(path), { kind: STORAGE_ENTRY_KIND.file, bytes: bytes.slice() });
 }
 
 const decoder = new TextDecoder();
@@ -120,7 +126,7 @@ const encoder = new TextEncoder();
 
 export const fsModule = {
   exists: vi.fn(async (path: string) => {
-    checkInjected('exists', path);
+    checkInjected(STORAGE_OP.exists, path);
 
     return lookup(path) !== undefined;
   }),
@@ -132,7 +138,11 @@ export const fsModule = {
       throw enoent(path);
     }
 
-    return { isFile: node.kind === 'file', isDirectory: node.kind === 'dir', isSymlink: false };
+    return {
+      isFile: node.kind === STORAGE_ENTRY_KIND.file,
+      isDirectory: node.kind === STORAGE_ENTRY_KIND.dir,
+      isSymlink: false,
+    };
   }),
   readDir: vi.fn(async (path: string) => {
     checkInjected('readDir', path);
@@ -142,7 +152,7 @@ export const fsModule = {
       throw enoent(path);
     }
 
-    if (node.kind === 'file') {
+    if (node.kind === STORAGE_ENTRY_KIND.file) {
       throw new Error(`Not a directory (os error 20): ${path}`);
     }
 
@@ -150,8 +160,8 @@ export const fsModule = {
     return children(path)
       .map(([name, child]) => ({
         name,
-        isDirectory: child.kind === 'dir',
-        isFile: child.kind === 'file',
+        isDirectory: child.kind === STORAGE_ENTRY_KIND.dir,
+        isFile: child.kind === STORAGE_ENTRY_KIND.file,
         isSymlink: false,
       }))
       .reverse();
@@ -164,7 +174,7 @@ export const fsModule = {
       throw enoent(path);
     }
 
-    if (node.kind === 'dir') {
+    if (node.kind === STORAGE_ENTRY_KIND.dir) {
       throw new Error(`Is a directory (os error 21): ${path}`);
     }
 
@@ -178,7 +188,7 @@ export const fsModule = {
       throw enoent(path);
     }
 
-    if (node.kind === 'dir') {
+    if (node.kind === STORAGE_ENTRY_KIND.dir) {
       throw new Error(`Is a directory (os error 21): ${path}`);
     }
 
@@ -191,7 +201,7 @@ export const fsModule = {
     put(path, data, 'writeFile');
   }),
   rename: vi.fn(async (from: string, to: string) => {
-    checkInjected('rename', from);
+    checkInjected(STORAGE_OP.rename, from);
     const node = lookup(from);
 
     if (node === undefined) {
@@ -200,7 +210,7 @@ export const fsModule = {
 
     requireParentDir(to);
 
-    if (lookup(to)?.kind === 'dir') {
+    if (lookup(to)?.kind === STORAGE_ENTRY_KIND.dir) {
       throw new Error(`Is a directory (os error 21): ${to}`);
     }
 
@@ -208,10 +218,10 @@ export const fsModule = {
     nodes.set(key(to), node);
   }),
   mkdir: vi.fn(async (path: string, options?: { recursive?: boolean }) => {
-    checkInjected('mkdir', path);
+    checkInjected(STORAGE_OP.mkdir, path);
     const existing = lookup(path);
 
-    if (existing?.kind === 'dir' && options?.recursive === true) {
+    if (existing?.kind === STORAGE_ENTRY_KIND.dir && options?.recursive === true) {
       return;
     }
 
@@ -226,7 +236,7 @@ export const fsModule = {
       current += `/${part}`;
       const node = nodes.get(current);
 
-      if (node?.kind === 'file') {
+      if (node?.kind === STORAGE_ENTRY_KIND.file) {
         throw new Error(`Not a directory (os error 20): ${path}`);
       }
 
@@ -235,19 +245,23 @@ export const fsModule = {
           throw enoent(path);
         }
 
-        nodes.set(current, { kind: 'dir' });
+        nodes.set(current, { kind: STORAGE_ENTRY_KIND.dir });
       }
     }
   }),
   remove: vi.fn(async (path: string, options?: { recursive?: boolean }) => {
-    checkInjected('remove', path);
+    checkInjected(STORAGE_OP.remove, path);
     const node = lookup(path);
 
     if (node === undefined) {
       throw enoent(path);
     }
 
-    if (node.kind === 'dir' && children(path).length > 0 && options?.recursive !== true) {
+    if (
+      node.kind === STORAGE_ENTRY_KIND.dir &&
+      children(path).length > 0 &&
+      options?.recursive !== true
+    ) {
       throw new Error(`Directory not empty (os error 39): ${path}`);
     }
 
@@ -269,12 +283,12 @@ function removeEmptyDir(path: string): void {
     throw enoent(path);
   }
 
-  if (node.kind !== 'dir') {
+  if (node.kind !== STORAGE_ENTRY_KIND.dir) {
     throw new Error(`Not a directory (os error 20): ${path}`);
   }
 
   if (children(path).length > 0) {
-    throw { code: 'not_empty', message: 'directory is not empty' };
+    throw { code: STORAGE_ERROR.notEmpty, message: 'directory is not empty' };
   }
 
   nodes.delete(key(path));
@@ -307,7 +321,7 @@ function misspellsEmptyOnly(keyName: string): boolean {
 export const ipc = {
   invoke: vi.fn(
     async (command: string, args?: unknown, options?: { headers?: Record<string, string> }) => {
-      if (command === 'remove_entry') {
+      if (command === TAURI_COMMAND.removeEntry) {
         const path = (args as { path?: unknown } | undefined)?.path;
 
         if (typeof path !== 'string') {
@@ -318,7 +332,7 @@ export const ipc = {
           throw 'emptyOnly must be spelled exactly emptyOnly';
         }
 
-        checkInjected('remove_entry', path);
+        checkInjected(TAURI_COMMAND.removeEntry, path);
 
         if ((args as { emptyOnly?: unknown }).emptyOnly === true) {
           removeEmptyDir(path);
@@ -329,7 +343,7 @@ export const ipc = {
         return;
       }
 
-      if (command !== 'write_file_atomic') {
+      if (command !== TAURI_COMMAND.writeFileAtomic) {
         throw new Error(`Command ${command} not found`);
       }
 
@@ -342,7 +356,7 @@ export const ipc = {
       put(
         decodeURIComponent(encodedPath),
         new Uint8Array(args.buffer, args.byteOffset, args.byteLength),
-        'write_file_atomic',
+        TAURI_COMMAND.writeFileAtomic,
       );
     },
   ),
@@ -357,7 +371,7 @@ export const fake = {
   reset(): void {
     nodes.clear();
     failures.length = 0;
-    nodes.set('/work', { kind: 'dir' });
+    nodes.set('/work', { kind: STORAGE_ENTRY_KIND.dir });
 
     for (const mock of Object.values(fsModule)) {
       mock.mockClear();

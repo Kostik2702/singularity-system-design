@@ -26,6 +26,12 @@ import { ExportHost } from './export-host';
 import { FrameAlerts } from './frame-alerts';
 import { useEditorShortcuts } from './shortcuts';
 import type { Announcement } from '../../../common/types/features/contracts/announcer';
+import { CONTRACTS_PHASE } from '../../../common/constants/editor/contracts-phase';
+import { CONTRACT_ENTRY_KIND } from '../../../common/constants/model/contract-entry-kind';
+import { DRAFT_FLUSH_REQUEST } from '../../../common/constants/features/draft-flush-request';
+import type { ValueOf } from '../../../common/types/shared/value-of';
+import { HISTORY_STEP } from '../../../common/constants/editor/history-step';
+import { CONTRACTS_LEVEL } from '../../../common/constants/features/contracts-level';
 
 // The one place where the editor takes the contracts feature: by `import()` only (FR-125, NFR-07).
 const ContractsScreen = lazy(() =>
@@ -39,14 +45,14 @@ function useSummary(selection: ContractSelection, ready: boolean) {
   const phase = useEditor((state) => state.contracts);
 
   return useMemo(() => {
-    if (phase.kind !== 'ready') {
+    if (phase.kind !== CONTRACTS_PHASE.ready) {
       return null;
     }
 
     let count: number;
     let messages: boolean;
 
-    if (selection.kind === 'chain') {
+    if (selection.kind === CONTRACT_ENTRY_KIND.chain) {
       count = chainMessages(schema, phase.doc, selection).items.length;
       messages = true;
     } else {
@@ -83,7 +89,7 @@ export function ContractsBranch(props: ContractsBranchProps) {
     // A chunk that failed to load leaves no flusher: there is no draft in a feature that never started.
     void import('../../contracts')
       .then((module) => {
-        release = () => module.flushContractDrafts('release');
+        release = () => module.flushContractDrafts(DRAFT_FLUSH_REQUEST.release);
 
         if (mounted) {
           unsavedWork.setDraftFlusher((request) => module.flushContractDrafts(request));
@@ -107,9 +113,11 @@ export function ContractsBranch(props: ContractsBranchProps) {
   const { t: tStep } = useTranslation();
   const [step, setStep] = useState<Pick<Announcement, 'id' | 'text'> | null>(null);
   const onStep = useCallback(
-    (kind: 'undo' | 'redo', edgeIds: readonly string[]) => {
+    (kind: ValueOf<typeof HISTORY_STEP>, edgeIds: readonly string[]) => {
       const edge = edgesLabel(store.getState().schema, edgeIds);
-      const text = tStep(kind === 'undo' ? 'contracts.undone' : 'contracts.redone', { edge });
+      const text = tStep(kind === HISTORY_STEP.undo ? 'contracts.undone' : 'contracts.redone', {
+        edge,
+      });
 
       setStep((previous) => ({ id: (previous?.id ?? 0) + 1, text }));
     },
@@ -127,7 +135,7 @@ export function ContractsBranch(props: ContractsBranchProps) {
           onStep={onStep}
           parts={{
             trail: [],
-            level: 'list',
+            level: CONTRACTS_LEVEL.list,
             // the same empty busy region as the screen gives before its namespace is loaded; the feature cannot be imported here statically
             content: (
               <div
@@ -187,15 +195,15 @@ function ContractsFrame({
   const name = entry?.name ?? schemaName;
   const summary = useSummary(selection, parts.trail.length > 0);
 
-  const take = (kind: 'undo' | 'redo') => {
+  const take = (kind: ValueOf<typeof HISTORY_STEP>) => {
     const state = store.getState();
 
     if (busy || reversalHeld?.()) {
       return;
     }
 
-    const scope = kind === 'undo' ? state.undoScope : state.redoScope;
-    const can = kind === 'undo' ? state.canUndo : state.canRedo;
+    const scope = kind === HISTORY_STEP.undo ? state.undoScope : state.redoScope;
+    const can = kind === HISTORY_STEP.undo ? state.canUndo : state.canRedo;
 
     // `edges` in the scope is for the compiler: `scopeIn` is true only for a step of the contracts
     if (!can || scope === null || !scopeIn(scope, edges) || !('edges' in scope)) {
@@ -206,8 +214,8 @@ function ContractsFrame({
     onStep(kind, scope.edges);
   };
 
-  const undo = () => take('undo');
-  const redo = () => take('redo');
+  const undo = () => take(HISTORY_STEP.undo);
+  const redo = () => take(HISTORY_STEP.redo);
   const save = () => void persistence.save();
 
   // the sheet's keys (zoom, select all) are not here: they are left to the system
@@ -247,7 +255,9 @@ function ContractsFrame({
             onToggleAutosave={onToggleAutosave}
             summary={summary}
             escHint={t(
-              parts.level === 'detail' ? 'contracts.escHint.detail' : 'contracts.escHint.list',
+              parts.level === CONTRACTS_LEVEL.detail
+                ? 'contracts.escHint.detail'
+                : 'contracts.escHint.list',
             )}
             announcement={parts.status}
           />

@@ -4,6 +4,7 @@ import type {
   SettingsError,
 } from '../../common/types/features/settings/settings-dialog';
 import type { Settings, SettingsTheme } from '../../common/types/storage/settings';
+import { THEME_MODE } from '../../common/constants/shared/theme-mode';
 import { Dialog, DialogClose } from '../../ui/components/dialog';
 import { Button } from '../../ui/components/button';
 import { Select } from '../../ui/components/select';
@@ -14,7 +15,7 @@ import { LANGUAGES, LANGUAGE_NAMES, detectLanguage, isLanguage, useTranslation }
 import { useAppContext } from '../app-context';
 import { useChangeProjectsFolder } from '../app-context/use-change-projects-folder';
 
-const THEMES: SettingsTheme[] = ['dark', 'light', 'system'];
+const THEMES: SettingsTheme[] = [THEME_MODE.dark, THEME_MODE.light, THEME_MODE.system];
 
 export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
   const { t, i18n } = useTranslation();

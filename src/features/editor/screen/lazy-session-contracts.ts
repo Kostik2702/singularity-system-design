@@ -6,6 +6,7 @@ import type {
 } from '../../../common/types/features/editor/session-contracts';
 import type { ContractsFile } from '../../../common/types/model/contracts/contracts-file';
 import type { ProjectResult } from '../../../common/types/storage/project';
+import { PROJECT_ERROR } from '../../../common/constants/storage/project-error';
 import { contractsFileOf } from '../../../storage/projects';
 
 /**
@@ -102,7 +103,7 @@ export function createLazySessionContracts(
     readForExport: (): Promise<ProjectResult<ContractsFile | null>> =>
       withParts((parts) => parts.contracts.readForExport()).catch(() => ({
         ok: false as const,
-        error: { code: 'io' as const, path: contractsPath() },
+        error: { code: PROJECT_ERROR.io, path: contractsPath() },
       })),
     withContracts,
   };

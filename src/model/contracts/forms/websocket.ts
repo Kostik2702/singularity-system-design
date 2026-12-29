@@ -4,12 +4,15 @@ import type {
   WebSocketContract,
 } from '../../../common/types/model/contracts/contract';
 import type { ContractFormDef } from '../../../common/types/model/contracts/contract-form';
+import { EDGE_TYPE } from '../../../common/constants/model/edge-type';
+import { MESSAGE_DIRECTION } from '../../../common/constants/model/message-direction';
+import { CONTRACT_FLOW_TONE } from '../../../common/constants/model/contract-flow-tone';
 import { partAddresses, partStep } from '../part-step';
 import { CodeItemSchema, commonShape, WsMessageSchema, WsReplySchema, OptionalText } from './parts';
 import { blocksWarnings, errorCodes, mergeArrows, missingOf, nonBlank, tag } from './shared';
 
 export const WebSocketContractSchema = z.looseObject({
-  ...commonShape('websocket'),
+  ...commonShape(EDGE_TYPE.websocket),
   path: OptionalText,
   message: WsMessageSchema,
   replies: z.optional(z.array(WsReplySchema)),
@@ -17,18 +20,18 @@ export const WebSocketContractSchema = z.looseObject({
 });
 
 const opposite = (dir: MessageDirection): MessageDirection =>
-  dir === 'forward' ? 'backward' : 'forward';
+  dir === MESSAGE_DIRECTION.forward ? MESSAGE_DIRECTION.backward : MESSAGE_DIRECTION.forward;
 
 const replyNames = (c: WebSocketContract): string[] =>
   nonBlank((c.replies ?? []).map((r) => r.name.trim()));
 
 export const webSocketForm: ContractFormDef<WebSocketContract> = {
-  key: 'websocket',
+  key: EDGE_TYPE.websocket,
   schema: WebSocketContractSchema,
   create: (ctx) => ({
     id: ctx.newId(),
-    form: 'websocket',
-    message: { name: '', direction: 'forward' },
+    form: EDGE_TYPE.websocket,
+    message: { name: '', direction: MESSAGE_DIRECTION.forward },
   }),
   signature: (c) => c.message.name.trim(),
   outcomes: (c) => ({ ok: replyNames(c), errors: errorCodes(c.errors) }),
@@ -37,9 +40,15 @@ export const webSocketForm: ContractFormDef<WebSocketContract> = {
     const replies = (c.replies ?? []).flatMap((r) =>
       r.name.trim() === ''
         ? []
-        : [{ dir: r.direction, stream: false, tags: [tag(r.name.trim(), 'success')] }],
+        : [
+            {
+              dir: r.direction,
+              stream: false,
+              tags: [tag(r.name.trim(), CONTRACT_FLOW_TONE.success)],
+            },
+          ],
     );
-    const errors = errorCodes(c.errors).map((code) => tag(code, 'danger'));
+    const errors = errorCodes(c.errors).map((code) => tag(code, CONTRACT_FLOW_TONE.danger));
 
     return {
       request: {

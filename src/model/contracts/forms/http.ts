@@ -10,12 +10,17 @@ import type {
   ContractFlowTag,
   ContractFlowTone,
 } from '../../../common/types/model/contracts/contract-form';
+import { EDGE_TYPE } from '../../../common/constants/model/edge-type';
+import { CONTRACT_FLOW_TONE } from '../../../common/constants/model/contract-flow-tone';
+import { HTTP_METHOD } from '../../../common/constants/model/http-method';
+import { MESSAGE_DIRECTION } from '../../../common/constants/model/message-direction';
+import { CONTRACT_WARNING } from '../../../common/constants/model/contract-warning';
 import { partAddresses, partStep } from '../part-step';
 import { commonShape, HttpResponseSchema, OptionalText, OptionalFields } from './parts';
 import { blocksWarnings, isBlank, mergeArrows, missingOf, nonBlank, tag } from './shared';
 
 export const HttpContractSchema = z.looseObject({
-  ...commonShape('http'),
+  ...commonShape(EDGE_TYPE.http),
   method: z.string(),
   path: z.string(),
   pathParams: OptionalFields,
@@ -58,10 +63,10 @@ export const isFilledResponse = (r: HttpResponse): boolean =>
 // Tone (ux.md §2.1): 2xx success, 1xx and 3xx neutral, an error danger.
 export const toneOf = (status: number): ContractFlowTone => {
   if (isErrorResponse({ status })) {
-    return 'danger';
+    return CONTRACT_FLOW_TONE.danger;
   }
 
-  return status >= 200 && status < 300 ? 'success' : 'neutral';
+  return status >= 200 && status < 300 ? CONTRACT_FLOW_TONE.success : CONTRACT_FLOW_TONE.neutral;
 };
 
 const validStatus = (status: number): boolean =>
@@ -70,9 +75,9 @@ const validStatus = (status: number): boolean =>
 const signature = (c: HttpContract): string => nonBlank([c.method.trim(), c.path.trim()]).join(' ');
 
 export const httpForm: ContractFormDef<HttpContract> = {
-  key: 'http',
+  key: EDGE_TYPE.http,
   schema: HttpContractSchema,
-  create: (ctx) => ({ id: ctx.newId(), form: 'http', method: 'GET', path: '' }),
+  create: (ctx) => ({ id: ctx.newId(), form: EDGE_TYPE.http, method: HTTP_METHOD.GET, path: '' }),
   signature,
   outcomes(c) {
     const responses = coded(c);
@@ -86,8 +91,13 @@ export const httpForm: ContractFormDef<HttpContract> = {
     const tags: ContractFlowTag[] = coded(c).map((r) => tag(String(r.status), toneOf(r.status)));
 
     return {
-      request: { label: signature(c), dir: 'forward', dashed: false, stream: false },
-      arrows: mergeArrows([{ dir: 'backward', stream: false, tags }]),
+      request: {
+        label: signature(c),
+        dir: MESSAGE_DIRECTION.forward,
+        dashed: false,
+        stream: false,
+      },
+      arrows: mergeArrows([{ dir: MESSAGE_DIRECTION.backward, stream: false, tags }]),
     };
   },
   missing: (c) =>
@@ -100,7 +110,7 @@ export const httpForm: ContractFormDef<HttpContract> = {
     const path = c.path.trim();
 
     if (path !== '' && !path.startsWith('/')) {
-      out.push({ code: 'path_no_slash', path: ['path'] });
+      out.push({ code: CONTRACT_WARNING.pathNoSlash, path: ['path'] });
     }
 
     // FR-45: `{id}` in the path that the block of path parameters does not describe.
@@ -115,7 +125,11 @@ export const httpForm: ContractFormDef<HttpContract> = {
       }
 
       seen.add(param);
-      out.push({ code: 'path_param_undeclared', path: ['path'], params: { name: param } });
+      out.push({
+        code: CONTRACT_WARNING.pathParamUndeclared,
+        path: ['path'],
+        params: { name: param },
+      });
     }
 
     const responses = c.responses ?? [];
@@ -137,11 +151,15 @@ export const httpForm: ContractFormDef<HttpContract> = {
       const at = ['responses', steps[i]!, 'status'];
 
       if (!validStatus(r.status)) {
-        out.push({ code: 'status_range', path: at, params: { status: r.status } });
+        out.push({ code: CONTRACT_WARNING.statusRange, path: at, params: { status: r.status } });
       }
 
       if (sameStatus.get(r.status)! > 1) {
-        out.push({ code: 'duplicate_status', path: at, params: { status: r.status } });
+        out.push({
+          code: CONTRACT_WARNING.duplicateStatus,
+          path: at,
+          params: { status: r.status },
+        });
       }
     }
 

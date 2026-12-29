@@ -8,12 +8,17 @@ import type {
   NodeTypeKey,
   NodeTypeOptions,
 } from '../../common/types/model/registry';
+import { FIELD_KIND } from '../../common/constants/model/field-kind';
+import { EDGE_LINE } from '../../common/constants/model/edge-line';
+import { EDGE_ARROWS } from '../../common/constants/model/edge-arrows';
+import { NODE_TYPE } from '../../common/constants/model/node-type';
+import { EDGE_TYPE } from '../../common/constants/model/edge-type';
 import { EDGE_TYPE_KEYS, NODE_TYPE_KEYS } from './types';
 
 const TECH_FIELD: FieldDef = Object.freeze({
   key: 'tech',
   labelKey: 'registry.field.tech',
-  kind: 'text',
+  kind: FIELD_KIND.text,
 });
 
 const node = (
@@ -35,28 +40,32 @@ const node = (
 const edge = (
   key: EdgeTypeKey,
   label: string,
-  line: EdgeTypeDef['line'] = 'solid',
-  arrows: EdgeTypeDef['arrows'] = 'end',
+  line: EdgeTypeDef['line'] = EDGE_LINE.solid,
+  arrows: EdgeTypeDef['arrows'] = EDGE_ARROWS.end,
 ): EdgeTypeDef => Object.freeze({ key, label, line, arrows, fields: Object.freeze([]) });
 
 const NODE_DEFS: Readonly<Record<NodeTypeKey, NodeTypeDef>> = Object.freeze({
-  client: node('client', 'Client', 'node-client'),
-  service: node('service', 'Service', 'node-service'),
-  database: node('database', 'Database', 'node-database'),
-  cache: node('cache', 'Cache', 'node-cache'),
-  queue: node('queue', 'Queue', 'node-queue'),
-  gateway: node('gateway', 'Gateway', 'node-gateway'),
-  external: node('external', 'External', 'node-external', { tech: false }),
-  note: node('note', 'Note', 'note-border', { semantic: false, takesEdges: false, tech: false }),
+  client: node(NODE_TYPE.client, 'Client', 'node-client'),
+  service: node(NODE_TYPE.service, 'Service', 'node-service'),
+  database: node(NODE_TYPE.database, 'Database', 'node-database'),
+  cache: node(NODE_TYPE.cache, 'Cache', 'node-cache'),
+  queue: node(NODE_TYPE.queue, 'Queue', 'node-queue'),
+  gateway: node(NODE_TYPE.gateway, 'Gateway', 'node-gateway'),
+  external: node(NODE_TYPE.external, 'External', 'node-external', { tech: false }),
+  note: node(NODE_TYPE.note, 'Note', 'note-border', {
+    semantic: false,
+    takesEdges: false,
+    tech: false,
+  }),
 });
 
 const EDGE_DEFS: Readonly<Record<EdgeTypeKey, EdgeTypeDef>> = Object.freeze({
-  http: edge('http', 'HTTP'),
-  websocket: edge('websocket', 'WebSocket', 'solid', 'both'),
-  grpc: edge('grpc', 'gRPC'),
-  async: edge('async', 'Async', 'dashed'),
-  data: edge('data', 'Data'),
-  generic: edge('generic', 'Generic'),
+  http: edge(EDGE_TYPE.http, 'HTTP'),
+  websocket: edge(EDGE_TYPE.websocket, 'WebSocket', EDGE_LINE.solid, EDGE_ARROWS.both),
+  grpc: edge(EDGE_TYPE.grpc, 'gRPC'),
+  async: edge(EDGE_TYPE.async, 'Async', EDGE_LINE.dashed),
+  data: edge(EDGE_TYPE.data, 'Data'),
+  generic: edge(EDGE_TYPE.generic, 'Generic'),
 });
 
 /** Описания узлов в порядке палитры. */
@@ -99,7 +108,7 @@ export function getNodeType(key: string): NodeTypeDef {
 
 /** Стрелка связи в тексте: «↔» для двусторонних типов, «→» для остальных. */
 export function edgeArrow(key: string): '↔' | '→' {
-  return getEdgeType(key).arrows === 'both' ? '↔' : '→';
+  return getEdgeType(key).arrows === EDGE_ARROWS.both ? '↔' : '→';
 }
 
 /** Описание типа связи; незнакомый ключ даёт вид generic с label, равным ключу. */

@@ -1,15 +1,15 @@
 import type { TFunction } from 'i18next';
-import { Fragment, useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import type { TrailItem } from '../../../common/types/features/contracts/contracts-screen';
 import type { TopBarProps } from '../../../common/types/features/editor/top-bar';
+import { SHORTCUT_ACTION } from '../../../common/constants/features/shortcut-action';
 import { useTranslation } from '../../../i18n';
 import { Button } from '../../../ui/components/button';
 import { Icon } from '../../../ui/components/icon';
 import { IconButton } from '../../../ui/components/icon-button';
 import { Tooltip } from '../../../ui/components/tooltip';
 import { ariaKeyShortcuts, withShortcut } from '../screen/shortcut-label';
-
-const AUTOFOCUS_GRACE_MS = 400;
+import { useBackButtonFocus } from './use-back-button-focus';
 
 /**
  * What the undo or the redo button gets from the state of the history. Off for any reason (no step, a hint of
@@ -105,30 +105,7 @@ function breadcrumbs(
 
 export function TopBar(props: TopBarProps) {
   const { projectName, onOpenSettings, onBack } = props;
-  const backRef = useRef<HTMLButtonElement>(null);
-  const focusedAt = useRef(0);
-
-  // A screen swap removes the focused element; the project button takes the focus over from `body`.
-  useEffect(() => {
-    const active = document.activeElement;
-
-    if (active === null || active === document.body) {
-      backRef.current?.focus();
-      focusedAt.current = Date.now();
-    }
-  }, []);
-  // The Enter that opened the project (a double press, a repeat) must not fall through to the button
-  // that has just taken the focus and send the user straight back; a click and a later key still work.
-  // An auto-repeat of that held Enter outlives the grace window (the repeat delay is ~0.5 s), so a
-  // repeating keydown is swallowed regardless of time.
-  const swallowEarlyKey = (event: KeyboardEvent<HTMLButtonElement>) => {
-    if (
-      (event.key === 'Enter' || event.key === ' ') &&
-      (event.repeat || Date.now() - focusedAt.current < AUTOFOCUS_GRACE_MS)
-    ) {
-      event.preventDefault();
-    }
-  };
+  const { backRef, swallowEarlyKey } = useBackButtonFocus();
 
   const { t } = useTranslation();
   const trail = props.trail ?? [];
@@ -160,28 +137,32 @@ export function TopBar(props: TopBarProps) {
       <div className="flex-1" />
       {props.schemaName === undefined ? null : (
         <>
-          <Tooltip content={props.undoHint ?? withShortcut(t('editor.topBar.undo'), 'undo')}>
+          <Tooltip
+            content={props.undoHint ?? withShortcut(t('editor.topBar.undo'), SHORTCUT_ACTION.undo)}
+          >
             <IconButton
               icon="undo"
               aria-label={t('editor.topBar.undo')}
-              aria-keyshortcuts={ariaKeyShortcuts('undo')}
+              aria-keyshortcuts={ariaKeyShortcuts(SHORTCUT_ACTION.undo)}
               data-testid="btn-undo"
               {...historyButton(props.canUndo, props.undoHint, props.historyHeld, props.onUndo)}
             />
           </Tooltip>
-          <Tooltip content={props.redoHint ?? withShortcut(t('editor.topBar.redo'), 'redo')}>
+          <Tooltip
+            content={props.redoHint ?? withShortcut(t('editor.topBar.redo'), SHORTCUT_ACTION.redo)}
+          >
             <IconButton
               icon="redo"
               aria-label={t('editor.topBar.redo')}
-              aria-keyshortcuts={ariaKeyShortcuts('redo')}
+              aria-keyshortcuts={ariaKeyShortcuts(SHORTCUT_ACTION.redo)}
               data-testid="btn-redo"
               {...historyButton(props.canRedo, props.redoHint, props.historyHeld, props.onRedo)}
             />
           </Tooltip>
-          <Tooltip content={withShortcut(t('common.save'), 'save')}>
+          <Tooltip content={withShortcut(t('common.save'), SHORTCUT_ACTION.save)}>
             <Button
               data-testid="btn-save"
-              aria-keyshortcuts={ariaKeyShortcuts('save')}
+              aria-keyshortcuts={ariaKeyShortcuts(SHORTCUT_ACTION.save)}
               onClick={props.onSave}
             >
               <Icon name="save" />

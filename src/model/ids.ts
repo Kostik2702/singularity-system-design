@@ -1,4 +1,5 @@
 import { customAlphabet } from 'nanoid';
+import { RESERVED_ID } from '../common/constants/model/reserved-id';
 
 const generate = customAlphabet('0123456789abcdefghijklmnopqrstuvwxyz', 8);
 
@@ -20,7 +21,11 @@ export const ID_PREFIX = {
 // "constructor" and "prototype" are reserved too: Immer's applyPatches refuses a patch whose path passes
 // through them, so undo/redo of a layout edit under such an id would fail. Reserved for the whole format:
 // the file parser rejects them, and the operations refuse to create them.
-export const RESERVED_IDS: ReadonlySet<string> = new Set(['__proto__', 'constructor', 'prototype']);
+export const RESERVED_IDS: ReadonlySet<string> = new Set([
+  RESERVED_ID.proto,
+  RESERVED_ID.constructor,
+  RESERVED_ID.prototype,
+]);
 
 export function isReservedId(id: string): boolean {
   return RESERVED_IDS.has(id);

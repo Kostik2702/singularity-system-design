@@ -13,6 +13,9 @@ import type {
   StorageEntry,
 } from '../../../common/types/storage/adapter';
 import type { UncheckedCommandError } from '../../../common/types/storage/errors';
+import { STORAGE_ERROR } from '../../../common/constants/storage/storage-error';
+import { STORAGE_ENTRY_KIND } from '../../../common/constants/storage/storage-entry-kind';
+import { TAURI_COMMAND } from '../../../common/constants/storage/tauri-command';
 import { compareCodeUnits, joinPath } from '../../adapter';
 import { StorageError } from '../../errors';
 import { SLICED_ABOVE_CHARS, encodeTextSliced, orderedByKey, pathKey } from '../encode-sliced';
@@ -47,7 +50,7 @@ async function kindOf(path: string): Promise<StorageEntryKind | null> {
   try {
     present = await fsExists(path);
   } catch (cause) {
-    throw new StorageError('io', `Cannot check ${path}`, { path, cause });
+    throw new StorageError(STORAGE_ERROR.io, `Cannot check ${path}`, { path, cause });
   }
 
   if (!present) {
@@ -57,9 +60,9 @@ async function kindOf(path: string): Promise<StorageEntryKind | null> {
   try {
     const info = await stat(path);
 
-    return info.isDirectory ? 'dir' : 'file';
+    return info.isDirectory ? STORAGE_ENTRY_KIND.dir : STORAGE_ENTRY_KIND.file;
   } catch (cause) {
-    throw new StorageError('io', `Cannot stat ${path}`, { path, cause });
+    throw new StorageError(STORAGE_ERROR.io, `Cannot stat ${path}`, { path, cause });
   }
 }
 
@@ -106,7 +109,7 @@ async function wrapIo<T>(path: string, what: string, action: () => Promise<T>): 
       throw cause;
     }
 
-    throw new StorageError('io', `${what} failed: ${path}`, { path, cause });
+    throw new StorageError(STORAGE_ERROR.io, `${what} failed: ${path}`, { path, cause });
   }
 }
 
@@ -116,23 +119,25 @@ async function checkWriteTarget(path: string): Promise<void> {
   if (parent !== '') {
     const parentKind = await kindOf(parent);
 
-    if (parentKind === 'file') {
-      throw new StorageError('not_a_directory', `Not a directory: ${parent}`, { path });
+    if (parentKind === STORAGE_ENTRY_KIND.file) {
+      throw new StorageError(STORAGE_ERROR.notADirectory, `Not a directory: ${parent}`, { path });
     }
 
     if (parentKind === null) {
       const ancestor = await nearestAncestorKind(parent);
 
-      if (ancestor === 'file') {
-        throw new StorageError('not_a_directory', `An ancestor is a file: ${path}`, { path });
+      if (ancestor === STORAGE_ENTRY_KIND.file) {
+        throw new StorageError(STORAGE_ERROR.notADirectory, `An ancestor is a file: ${path}`, {
+          path,
+        });
       }
 
-      throw new StorageError('not_found', `Parent directory missing: ${path}`, { path });
+      throw new StorageError(STORAGE_ERROR.notFound, `Parent directory missing: ${path}`, { path });
     }
   }
 
-  if ((await kindOf(path)) === 'dir') {
-    throw new StorageError('io', `Is a directory: ${path}`, { path });
+  if ((await kindOf(path)) === STORAGE_ENTRY_KIND.dir) {
+    throw new StorageError(STORAGE_ERROR.io, `Is a directory: ${path}`, { path });
   }
 }
 
@@ -147,9 +152,11 @@ async function atomicWrite(path: string, bytes: Uint8Array): Promise<void> {
   await checkWriteTarget(path);
 
   try {
-    await invoke('write_file_atomic', bytes, { headers: { path: encodeURIComponent(path) } });
+    await invoke(TAURI_COMMAND.writeFileAtomic, bytes, {
+      headers: { path: encodeURIComponent(path) },
+    });
   } catch (cause) {
-    throw new StorageError('io', `Write failed: ${path}`, { path, cause });
+    throw new StorageError(STORAGE_ERROR.io, `Write failed: ${path}`, { path, cause });
   }
 }
 
@@ -161,7 +168,7 @@ async function atomicWrite(path: string, bytes: Uint8Array): Promise<void> {
  * and through links), and removes the rest: a file, a folder with everything in it, a link as a link.
  */
 async function removeEntry(path: string): Promise<void> {
-  await invoke('remove_entry', { path });
+  await invoke(TAURI_COMMAND.removeEntry, { path });
 }
 
 /** The command tells a full folder by the `code` of its error (`CommandError::NotEmpty`), never by its words. */
@@ -169,7 +176,7 @@ function isNotEmpty(cause: unknown): boolean {
   return (
     typeof cause === 'object' &&
     cause !== null &&
-    (cause as UncheckedCommandError).code === 'not_empty'
+    (cause as UncheckedCommandError).code === STORAGE_ERROR.notEmpty
   );
 }
 
@@ -179,10 +186,13 @@ function isNotEmpty(cause: unknown): boolean {
  */
 async function removeEmptyEntry(path: string): Promise<void> {
   try {
-    await invoke('remove_entry', { path, emptyOnly: true });
+    await invoke(TAURI_COMMAND.removeEntry, { path, emptyOnly: true });
   } catch (cause) {
     if (isNotEmpty(cause)) {
-      throw new StorageError('not_empty', `Directory is not empty: ${path}`, { path, cause });
+      throw new StorageError(STORAGE_ERROR.notEmpty, `Directory is not empty: ${path}`, {
+        path,
+        cause,
+      });
     }
 
     throw cause;
@@ -211,11 +221,11 @@ export function createTauriStorage(): StorageAdapter {
       const kind = await kindOf(path);
 
       if (kind === null) {
-        throw new StorageError('not_found', `No such file: ${path}`, { path });
+        throw new StorageError(STORAGE_ERROR.notFound, `No such file: ${path}`, { path });
       }
 
-      if (kind === 'dir') {
-        throw new StorageError('io', `Is a directory: ${path}`, { path });
+      if (kind === STORAGE_ENTRY_KIND.dir) {
+        throw new StorageError(STORAGE_ERROR.io, `Is a directory: ${path}`, { path });
       }
 
       return wrapIo(path, 'Read', () => readTextFile(path));
@@ -226,11 +236,11 @@ export function createTauriStorage(): StorageAdapter {
       const kind = await kindOf(path);
 
       if (kind === null) {
-        throw new StorageError('not_found', `No such file: ${path}`, { path });
+        throw new StorageError(STORAGE_ERROR.notFound, `No such file: ${path}`, { path });
       }
 
-      if (kind === 'dir') {
-        throw new StorageError('io', `Is a directory: ${path}`, { path });
+      if (kind === STORAGE_ENTRY_KIND.dir) {
+        throw new StorageError(STORAGE_ERROR.io, `Is a directory: ${path}`, { path });
       }
 
       return wrapIo(path, 'Read', () => readFile(path));
@@ -269,17 +279,19 @@ export function createTauriStorage(): StorageAdapter {
       const kind = await kindOf(dir);
 
       if (kind === null) {
-        throw new StorageError('not_found', `No such directory: ${dir}`, { path: dir });
+        throw new StorageError(STORAGE_ERROR.notFound, `No such directory: ${dir}`, { path: dir });
       }
 
-      if (kind === 'file') {
-        throw new StorageError('not_a_directory', `Not a directory: ${dir}`, { path: dir });
+      if (kind === STORAGE_ENTRY_KIND.file) {
+        throw new StorageError(STORAGE_ERROR.notADirectory, `Not a directory: ${dir}`, {
+          path: dir,
+        });
       }
 
       const entries = await wrapIo(dir, 'List', () => readDir(dir));
       const result: StorageEntry[] = entries.map((entry) => ({
         name: entry.name,
-        kind: entry.isDirectory ? 'dir' : 'file',
+        kind: entry.isDirectory ? STORAGE_ENTRY_KIND.dir : STORAGE_ENTRY_KIND.file,
       }));
 
       return result.sort((a, b) => compareCodeUnits(a.name, b.name));
@@ -289,18 +301,20 @@ export function createTauriStorage(): StorageAdapter {
       return changing(dir, async () => {
         const kind = await kindOf(dir);
 
-        if (kind === 'dir') {
+        if (kind === STORAGE_ENTRY_KIND.dir) {
           return;
         }
 
-        if (kind === 'file') {
-          throw new StorageError('already_exists', `A file already exists at ${dir}`, {
+        if (kind === STORAGE_ENTRY_KIND.file) {
+          throw new StorageError(STORAGE_ERROR.alreadyExists, `A file already exists at ${dir}`, {
             path: dir,
           });
         }
 
-        if ((await nearestAncestorKind(dir)) === 'file') {
-          throw new StorageError('not_a_directory', `An ancestor is a file: ${dir}`, { path: dir });
+        if ((await nearestAncestorKind(dir)) === STORAGE_ENTRY_KIND.file) {
+          throw new StorageError(STORAGE_ERROR.notADirectory, `An ancestor is a file: ${dir}`, {
+            path: dir,
+          });
         }
 
         await wrapIo(dir, 'Mkdir', () => fsMkdir(dir, { recursive: true }));
@@ -312,7 +326,7 @@ export function createTauriStorage(): StorageAdapter {
         const kind = await kindOf(path);
 
         if (kind === null) {
-          throw new StorageError('not_found', `No such path: ${path}`, { path });
+          throw new StorageError(STORAGE_ERROR.notFound, `No such path: ${path}`, { path });
         }
 
         await wrapIo(path, 'Remove', () => removeEntry(path));
@@ -326,11 +340,11 @@ export function createTauriStorage(): StorageAdapter {
       const kind = await kindOf(path);
 
       if (kind === null) {
-        throw new StorageError('not_found', `No such path: ${path}`, { path });
+        throw new StorageError(STORAGE_ERROR.notFound, `No such path: ${path}`, { path });
       }
 
-      if (kind === 'file') {
-        throw new StorageError('not_a_directory', `Not a directory: ${path}`, { path });
+      if (kind === STORAGE_ENTRY_KIND.file) {
+        throw new StorageError(STORAGE_ERROR.notADirectory, `Not a directory: ${path}`, { path });
       }
 
       await wrapIo(path, 'Remove', () => removeEmptyEntry(path));

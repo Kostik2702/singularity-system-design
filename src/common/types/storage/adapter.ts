@@ -1,4 +1,7 @@
-export type StorageEntryKind = 'file' | 'dir';
+import type { ValueOf } from '../shared/value-of';
+import type { STORAGE_ENTRY_KIND } from '../../constants/storage/storage-entry-kind';
+
+export type StorageEntryKind = ValueOf<typeof STORAGE_ENTRY_KIND>;
 
 export interface StorageEntry {
   name: string;

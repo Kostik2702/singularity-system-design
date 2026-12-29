@@ -12,6 +12,7 @@ import {
 } from '@xyflow/react';
 import { useEffect, useRef } from 'react';
 import type { CanvasProps, SettledSignalProps } from '../common/types/canvas/canvas';
+import { KEYBOARD_KEY } from '../common/constants/shared/keyboard-key';
 import { useTranslation } from '../i18n';
 import type { ModelError } from '../model/ops';
 import { CanvasProvider, useHasCanvasProvider } from './canvas-api';
@@ -38,7 +39,7 @@ import { SheetContextProvider } from './sheet-context';
 const NODE_TYPES: NodeTypes = { [FLOW_NODE_TYPE]: SchemaNode };
 const EDGE_TYPES: EdgeTypes = { [FLOW_EDGE_TYPE]: FlowEdge, [LOOP_EDGE_TYPE]: SelfLoopEdge };
 const SNAP_GRID: [number, number] = [SNAP_STEP, SNAP_STEP];
-const DELETE_KEYS = ['Delete', 'Backspace'];
+const DELETE_KEYS = [KEYBOARD_KEY.delete, KEYBOARD_KEY.backspace];
 // Shift adds to the selection like Cmd/Ctrl does; it is also the key of the box, which needs a drag
 const MULTI_SELECT_KEYS = ['Meta', 'Control', 'Shift'];
 const FIT_VIEW_OPTIONS = { maxZoom: FIT_VIEW_MAX_ZOOM };

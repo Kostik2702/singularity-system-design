@@ -4,6 +4,8 @@ import type {
   UncheckedContract,
 } from '../../common/types/model/contracts/contract-read';
 import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
+import { CONTRACT_READ_ERROR } from '../../common/constants/model/contract-read-error';
+import { EDGE_TYPE } from '../../common/constants/model/edge-type';
 import { isExactNumber } from './exact-number';
 import { CONTRACT_FORMS, isFormKey } from './forms/registry';
 import { contractsOf } from './file';
@@ -20,7 +22,7 @@ const readCache = new WeakMap<object, ContractRead>();
  */
 export function readContract(raw: unknown): ContractRead {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
-    return { known: false, raw, reason: 'invalid' };
+    return { known: false, raw, reason: CONTRACT_READ_ERROR.invalid };
   }
 
   const cached = readCache.get(raw);
@@ -39,24 +41,25 @@ export function readContract(raw: unknown): ContractRead {
 // A part whose keys are all optional takes the mark of an exact number for an empty part: that is a damaged one too.
 const numberAsPart = (raw: Record<string, unknown>): boolean =>
   isExactNumber(raw['responsibility']) ||
-  (raw['form'] === 'grpc' && (isExactNumber(raw['request']) || isExactNumber(raw['response'])));
+  (raw['form'] === EDGE_TYPE.grpc &&
+    (isExactNumber(raw['request']) || isExactNumber(raw['response'])));
 
 function readUncached(raw: object): ContractRead {
   const form = (raw as Pick<UncheckedContract, 'form'>).form;
 
   if (typeof form !== 'string') {
-    return { known: false, raw, reason: 'invalid' };
+    return { known: false, raw, reason: CONTRACT_READ_ERROR.invalid };
   }
 
   if (!isFormKey(form)) {
-    return { known: false, raw, reason: 'unknown_form' };
+    return { known: false, raw, reason: CONTRACT_READ_ERROR.unknownForm };
   }
 
   const parsed = CONTRACT_FORMS[form].schema.safeParse(raw);
 
   return parsed.success && !numberAsPart(raw as Record<string, unknown>)
     ? { known: true, contract: parsed.data as Contract }
-    : { known: false, raw, reason: 'invalid' };
+    : { known: false, raw, reason: CONTRACT_READ_ERROR.invalid };
 }
 
 /** Все контракты связи; повтор id внутри связи — второй и далее `duplicate_id`. */
@@ -73,7 +76,7 @@ export function readEdgeContracts(doc: ContractsFile, edgeId: string): readonly 
     }
 
     if (seen.has(id)) {
-      return { known: false, raw, reason: 'duplicate_id' };
+      return { known: false, raw, reason: CONTRACT_READ_ERROR.duplicateId };
     }
 
     seen.add(id);

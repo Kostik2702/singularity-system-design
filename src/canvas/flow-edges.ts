@@ -8,6 +8,8 @@ import type {
 import type { Point } from '../common/types/canvas/point';
 import type { SpokenNames } from '../common/types/canvas/spoken-names';
 import type { SchemaEdge, SchemaFile } from '../common/types/model/schema/schema';
+import { EDGE_LINE } from '../common/constants/model/edge-line';
+import { EDGE_ARROWS } from '../common/constants/model/edge-arrows';
 import { edgeWaypoints, samePoints } from '../model';
 import { getEdgeType } from '../model/registry';
 import { edgeColor, edgeLabel } from './edge-style';
@@ -181,10 +183,10 @@ function buildFlowEdge(
     style: {
       stroke: color,
       strokeWidth: selected ? EDGE_STROKE_SELECTED : EDGE_STROKE,
-      strokeDasharray: line === 'dashed' ? EDGE_DASH : undefined,
+      strokeDasharray: line === EDGE_LINE.dashed ? EDGE_DASH : undefined,
     },
     markerEnd: marker,
-    markerStart: arrows === 'both' ? marker : undefined,
+    markerStart: arrows === EDGE_ARROWS.both ? marker : undefined,
     // the name is drawn by `EdgeLabel`, not inside the edge; the library's own text is English and spells out ids.
     // Spoken: the kind of object, its own name (not the type's, which is no name), and the two ends.
     ariaLabel: spokenEdge(edge, sourceName, targetName, spoken),

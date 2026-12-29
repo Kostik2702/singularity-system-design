@@ -1,5 +1,6 @@
 import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
+import { APP_VIEW } from '../common/constants/app/app-view';
 import { detectLanguage, setLanguage, STARTUP_LIMIT_MS } from '../i18n';
 import { App } from './App';
 import { installForeignDropGuard } from './foreign-drop';
@@ -30,7 +31,7 @@ if (isTauri() && !import.meta.env.DEV) {
 void setLanguage(detectLanguage(), STARTUP_LIMIT_MS).then(() => {
   createRoot(root).render(
     <StrictMode>
-      {selectView(window.location.search) === 'gallery' ? (
+      {selectView(window.location.search) === APP_VIEW.gallery ? (
         <Suspense fallback={null}>
           <Gallery />
         </Suspense>

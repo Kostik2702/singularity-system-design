@@ -1,6 +1,8 @@
 import type { TFunction } from 'i18next';
 import { useSyncExternalStore } from 'react';
 import type { CloseGuardDialogProps, CloseQuestion } from '../common/types/app/close-guard';
+import { CLOSE_QUESTION } from '../common/constants/app/close-question';
+import { CLOSE_ANSWER } from '../common/constants/app/close-answer';
 import { errorReason } from '../features/app-context';
 import { useTranslation } from '../i18n';
 import { Button } from '../ui/components/button';
@@ -8,11 +10,11 @@ import { Dialog } from '../ui/components/dialog';
 
 /** The text of the window, by the question that is open. */
 function closingDescription(t: TFunction, kind: CloseQuestion | undefined): string {
-  if (kind === 'slow') {
+  if (kind === CLOSE_QUESTION.slow) {
     return t('closing.slowDescription');
   }
 
-  if (kind === 'operation') {
+  if (kind === CLOSE_QUESTION.operation) {
     return t('closing.operationDescription');
   }
 
@@ -21,7 +23,7 @@ function closingDescription(t: TFunction, kind: CloseQuestion | undefined): stri
 
 /** The words of an error: of a failed operation its reason alone, else what failed, and why if known. */
 function closingError(kind: CloseQuestion | undefined, failed: string, reason: string): string {
-  if (kind === 'operation') {
+  if (kind === CLOSE_QUESTION.operation) {
     return reason;
   }
 
@@ -53,7 +55,7 @@ export function CloseGuardDialog({ guard }: CloseGuardDialogProps) {
       // Esc and a click outside: "Cancel", and while waiting for a write only "Keep waiting" (never closes)
       onOpenChange={(next) => {
         if (!next) {
-          guard.answer(kind === 'slow' ? 'wait' : 'cancel');
+          guard.answer(kind === CLOSE_QUESTION.slow ? CLOSE_ANSWER.wait : CLOSE_ANSWER.cancel);
         }
       }}
       title={t('closing.title')}
@@ -75,7 +77,7 @@ export function CloseGuardDialog({ guard }: CloseGuardDialogProps) {
               variant="quiet"
               data-testid="close-guard-cancel"
               disabled={state.busy}
-              onClick={() => guard.answer('cancel')}
+              onClick={() => guard.answer(CLOSE_ANSWER.cancel)}
             >
               {t('closing.cancel')}
             </Button>
@@ -84,7 +86,7 @@ export function CloseGuardDialog({ guard }: CloseGuardDialogProps) {
                 variant="danger"
                 data-testid="close-guard-discard"
                 disabled={state.busy}
-                onClick={() => guard.answer('discard')}
+                onClick={() => guard.answer(CLOSE_ANSWER.discard)}
               >
                 {t('closing.discard')}
               </Button>
@@ -94,7 +96,7 @@ export function CloseGuardDialog({ guard }: CloseGuardDialogProps) {
               data-testid="close-guard-save"
               autoFocus={halfSaved}
               disabled={state.busy}
-              onClick={() => guard.answer('save')}
+              onClick={() => guard.answer(CLOSE_ANSWER.save)}
             >
               {state.busy ? t('closing.saving') : t('closing.save')}
             </Button>
@@ -103,15 +105,17 @@ export function CloseGuardDialog({ guard }: CloseGuardDialogProps) {
           <>
             <Button
               variant="quiet"
-              data-testid={kind === 'slow' ? 'close-guard-wait' : 'close-guard-cancel'}
-              onClick={() => guard.answer(kind === 'slow' ? 'wait' : 'cancel')}
+              data-testid={kind === CLOSE_QUESTION.slow ? 'close-guard-wait' : 'close-guard-cancel'}
+              onClick={() =>
+                guard.answer(kind === CLOSE_QUESTION.slow ? CLOSE_ANSWER.wait : CLOSE_ANSWER.cancel)
+              }
             >
-              {kind === 'slow' ? t('closing.keepWaiting') : t('closing.cancel')}
+              {kind === CLOSE_QUESTION.slow ? t('closing.keepWaiting') : t('closing.cancel')}
             </Button>
             <Button
               variant="danger"
               data-testid="close-guard-close-anyway"
-              onClick={() => guard.answer('discard')}
+              onClick={() => guard.answer(CLOSE_ANSWER.discard)}
             >
               {t('closing.closeAnyway')}
             </Button>

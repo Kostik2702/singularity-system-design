@@ -1,4 +1,5 @@
 import type { OtherProperty } from '../../../common/types/features/editor/other-properties';
+import { PROPERTY_ORIGIN } from '../../../common/constants/features/property-origin';
 import { EDGE_KEYS, NODE_KEYS, unmarkExactNumbers } from '../../../model';
 
 const KNOWN_NODE_KEYS: ReadonlySet<string> = new Set(NODE_KEYS);
@@ -34,11 +35,11 @@ function otherProperties(
 
       for (const [k, v] of Object.entries(props)) {
         if (!fieldKeys.includes(k)) {
-          out.push({ origin: 'props', key: k, text: textOf(v) });
+          out.push({ origin: PROPERTY_ORIGIN.props, key: k, text: textOf(v) });
         }
       }
     } else if (!knownKeys.has(key)) {
-      out.push({ origin: 'item', key, text: textOf(value) });
+      out.push({ origin: PROPERTY_ORIGIN.item, key, text: textOf(value) });
     }
   }
 

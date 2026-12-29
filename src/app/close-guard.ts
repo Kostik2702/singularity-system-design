@@ -9,15 +9,17 @@ import type {
 } from '../common/types/app/close-guard';
 import type { CloseRequest } from '../common/types/app/platform';
 import type { UnsavedWork } from '../common/types/features/app-context/app-context';
+import { CLOSE_QUESTION } from '../common/constants/app/close-question';
+import { CLOSE_ANSWER } from '../common/constants/app/close-answer';
 
 /** How long the window waits for the writes before it asks whether to close anyway, ms. */
 export const CLOSE_WAIT_LIMIT_MS = 5000;
 
 /** The answers each question accepts; others are ignored, so that a stray click cannot close the window. */
-const ACCEPTED: Record<CloseQuestion | 'unsaved', readonly CloseAnswer[]> = {
-  unsaved: ['save', 'discard', 'cancel'],
-  slow: ['discard', 'wait'],
-  operation: ['discard', 'cancel'],
+const ACCEPTED: Record<CloseQuestion | typeof CLOSE_QUESTION.unsaved, readonly CloseAnswer[]> = {
+  unsaved: [CLOSE_ANSWER.save, CLOSE_ANSWER.discard, CLOSE_ANSWER.cancel],
+  slow: [CLOSE_ANSWER.discard, CLOSE_ANSWER.wait],
+  operation: [CLOSE_ANSWER.discard, CLOSE_ANSWER.cancel],
 };
 
 const CLOSED: CloseGuardState = { open: false, busy: false, error: null };
@@ -89,8 +91,8 @@ export function createCloseGuard({
 
     for (;;) {
       let timer: ReturnType<typeof setTimeout> | undefined;
-      const limit = new Promise<'slow'>((resolve) => {
-        timer = setTimeout(() => resolve('slow'), CLOSE_WAIT_LIMIT_MS);
+      const limit = new Promise<typeof CLOSE_QUESTION.slow>((resolve) => {
+        timer = setTimeout(() => resolve(CLOSE_QUESTION.slow), CLOSE_WAIT_LIMIT_MS);
       });
       let first;
 
@@ -100,12 +102,12 @@ export function createCloseGuard({
         clearTimeout(timer);
       }
 
-      if (first !== 'slow') {
+      if (first !== CLOSE_QUESTION.slow) {
         return first;
       }
 
       // The wait may end while the question is open: then the question is moot.
-      const answer = await Promise.race([ask(null, 'slow'), outcome]);
+      const answer = await Promise.race([ask(null, CLOSE_QUESTION.slow), outcome]);
 
       waiting = null;
       set(idle);
@@ -114,7 +116,7 @@ export function createCloseGuard({
         return answer;
       }
 
-      if (answer === 'discard') {
+      if (answer === CLOSE_ANSWER.discard) {
         return { done: false };
       }
     }
@@ -184,9 +186,9 @@ export function createCloseGuard({
     const failed = work === asked ? (work.operationError?.() ?? null) : null;
 
     if (failed !== null && failed !== failedBefore) {
-      const answer = await ask({ error: failed, contracts: false }, 'operation');
+      const answer = await ask({ error: failed, contracts: false }, CLOSE_QUESTION.operation);
 
-      if (answer === 'cancel') {
+      if (answer === CLOSE_ANSWER.cancel) {
         request.preventDefault();
 
         return;
@@ -218,7 +220,7 @@ export function createCloseGuard({
 
       unwatch?.();
 
-      if (answer === 'cancel') {
+      if (answer === CLOSE_ANSWER.cancel) {
         request.preventDefault();
 
         return;
@@ -226,7 +228,7 @@ export function createCloseGuard({
 
       const busy = usual(null, halfSaved, true);
 
-      if (answer === 'discard') {
+      if (answer === CLOSE_ANSWER.discard) {
         // No new write from here on; the one under way is waited for, and the disk is looked at after it
         const hold = work.holdWrites?.();
 
@@ -280,12 +282,12 @@ export function createCloseGuard({
         return;
       }
 
-      if (!ACCEPTED[state.kind ?? 'unsaved'].includes(answer)) {
+      if (!ACCEPTED[state.kind ?? CLOSE_QUESTION.unsaved].includes(answer)) {
         return;
       }
 
       // The window must not go while half of a linked step is on disk, however the answer came
-      if (answer === 'discard' && state.linkedHalfSaved) {
+      if (answer === CLOSE_ANSWER.discard && state.linkedHalfSaved) {
         return;
       }
 

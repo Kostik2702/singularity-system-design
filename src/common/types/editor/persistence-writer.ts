@@ -2,6 +2,7 @@ import type { ContractsFile } from '../model/contracts/contracts-file';
 import type { SchemaFile } from '../model/schema/schema';
 import type { DocPart } from './doc-part';
 import type { PersistableStore } from './persistable-store';
+import type { SAVE_SIGN } from '../../constants/editor/save-sign';
 
 export interface WriterOptions {
   store: PersistableStore;
@@ -80,17 +81,17 @@ export interface PartsWriter extends Writer {
 
 /** What a save says beside its outcome: on the value it resolved with, or on the error it rejected with. */
 export type SaveSign =
-  | 'schemaWritten'
-  | 'schemaMoved'
-  | 'contractsWritten'
+  | typeof SAVE_SIGN.schemaWritten
+  | typeof SAVE_SIGN.schemaMoved
+  | typeof SAVE_SIGN.contractsWritten
   /** The write of an unedited schema left its file as it lay. */
-  | 'sheetKept'
+  | typeof SAVE_SIGN.sheetKept
   /** The schema is gone from the project, or its file is: an error of either part, or a success of the contracts. */
-  | 'schemaLost'
+  | typeof SAVE_SIGN.schemaLost
   /** The folder holds another project: an error of either part. */
-  | 'foreignProject'
+  | typeof SAVE_SIGN.foreignProject
   /** The write of the schema brought its record back into `project.json`, or put its file where there was none. */
-  | 'schemaReturned';
+  | typeof SAVE_SIGN.schemaReturned;
 
 export interface DemandedSave {
   schema: number;

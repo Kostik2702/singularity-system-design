@@ -6,6 +6,9 @@ import type {
   ContractListProps,
   EdgeButtonsProps,
 } from '../../common/types/features/contracts/contract-list';
+import { KEYBOARD_KEY } from '../../common/constants/shared/keyboard-key';
+import { CONTRACT_LIST_KIND } from '../../common/constants/features/contract-list-kind';
+import { QUEUE_GROUP } from '../../common/constants/features/queue-group';
 import { formOfEdgeType } from '../../model';
 import { Button } from '../../ui/components/button';
 import { Icon } from '../../ui/components/icon';
@@ -15,7 +18,7 @@ import { ContractRow } from './contract-row';
 
 /** ↑ / ↓ на строке переходят к соседней строке (FR-118, Should). */
 function moveFocus(event: React.KeyboardEvent<HTMLElement>): void {
-  if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') {
+  if (event.key !== KEYBOARD_KEY.arrowUp && event.key !== KEYBOARD_KEY.arrowDown) {
     return;
   }
 
@@ -26,7 +29,7 @@ function moveFocus(event: React.KeyboardEvent<HTMLElement>): void {
   }
 
   const rows = [...event.currentTarget.querySelectorAll<HTMLElement>('[data-row-key]')];
-  const next = rows[rows.indexOf(target) + (event.key === 'ArrowDown' ? 1 : -1)];
+  const next = rows[rows.indexOf(target) + (event.key === KEYBOARD_KEY.arrowDown ? 1 : -1)];
 
   if (next === undefined) {
     return;
@@ -136,7 +139,7 @@ export function ContractList({
   const count = model.rows.length;
 
   if (count === 0 && (edit === undefined || edit.total === 0)) {
-    if (model.kind === 'chain') {
+    if (model.kind === CONTRACT_LIST_KIND.chain) {
       const buttons = { model, edges, t, onOpenEdge };
       const differs = model.conflicts > 0;
 
@@ -166,7 +169,7 @@ export function ContractList({
     );
   }
 
-  const messages = model.kind !== 'edge';
+  const messages = model.kind !== CONTRACT_LIST_KIND.edge;
   const heading = t(messages ? 'messageCount' : 'count', { count });
   const lanes = model.lanes;
   const names = (
@@ -185,7 +188,10 @@ export function ContractList({
       onKeyDown={(event) => {
         moveFocus(event);
 
-        if (edit === undefined || (event.key !== 'Delete' && event.key !== 'Backspace')) {
+        if (
+          edit === undefined ||
+          (event.key !== KEYBOARD_KEY.delete && event.key !== KEYBOARD_KEY.backspace)
+        ) {
           return;
         }
 
@@ -222,12 +228,12 @@ export function ContractList({
         />
       ) : null}
       {count === 0 ? <p className="text-body text-muted">{t('filter.empty')}</p> : null}
-      {model.kind === 'queue' ? (
+      {model.kind === CONTRACT_LIST_KIND.queue ? (
         <p className="text-caption text-muted">
           {t('otherParticipantsHidden', { queue: queueName })}
         </p>
       ) : null}
-      {model.kind === 'chain' ? (
+      {model.kind === CONTRACT_LIST_KIND.chain ? (
         <p className="text-caption text-muted">{t('chainOnlyShared')}</p>
       ) : null}
       {names}
@@ -235,7 +241,11 @@ export function ContractList({
         <Fragment key={group.key}>
           <Group
             group={group}
-            label={model.kind === 'queue' && group.key !== 'other' ? t(`group.${group.key}`) : null}
+            label={
+              model.kind === CONTRACT_LIST_KIND.queue && group.key !== QUEUE_GROUP.other
+                ? t(`group.${group.key}`)
+                : null
+            }
             edge={edges.find((e) => e.id === group.rows[0]?.edgeId) ?? first}
             t={t}
             onOpen={onOpen}
@@ -243,7 +253,7 @@ export function ContractList({
           />
         </Fragment>
       ))}
-      {model.kind === 'chain' && model.conflicts > 0 ? (
+      {model.kind === CONTRACT_LIST_KIND.chain && model.conflicts > 0 ? (
         <ChainConflicts
           count={model.conflicts}
           model={model}

@@ -1,10 +1,12 @@
 import type { NodeIconName, ColorTokenName } from '../model/registry';
+import type { ValueOf } from '../shared/value-of';
+import type { NODE_LOOK } from '../../constants/canvas/node-look';
 
 /**
  * How the node is drawn. `unknown` is a type key the registry does not know: it is drawn with the
  * registry's generic description and a solid border, so only `external` has the dashed one.
  */
-export type NodeLook = 'standard' | 'external' | 'note' | 'unknown';
+export type NodeLook = ValueOf<typeof NODE_LOOK>;
 
 export interface SchemaNodeData extends Record<string, unknown> {
   name: string;

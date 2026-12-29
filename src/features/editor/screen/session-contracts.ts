@@ -11,6 +11,12 @@ import type {
 import type { ContractsFile } from '../../../common/types/model/contracts/contracts-file';
 import type { ContractsBase, ContractsSeen } from '../../../common/types/storage/contracts';
 import type { Project, ProjectResult } from '../../../common/types/storage/project';
+import { CONTRACTS_OWNERSHIP } from '../../../common/constants/storage/contracts-ownership';
+import { PROJECT_ERROR } from '../../../common/constants/storage/project-error';
+import { CONTRACTS_LOAD_RESULT } from '../../../common/constants/editor/contracts-load-result';
+import { CONTRACTS_READ_FAILURE } from '../../../common/constants/editor/contracts-read-failure';
+import { CONTRACTS_PHASE } from '../../../common/constants/editor/contracts-phase';
+import { CONTRACTS_ASIDE_CAUSE } from '../../../common/constants/features/contracts-aside-cause';
 import '../../../editor/core/contract-commands';
 import {
   CONTRACTS_FILE_KEYS,
@@ -35,7 +41,7 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
   const { storage, queue, store, schemaId, contractsSettled, isCurrent, onAside } = options;
 
   /** What lay on disk when the document was loaded; `ours` after a write of it (3.2.5, item 3). */
-  let base: ContractsBase = { kind: 'ours' };
+  let base: ContractsBase = { kind: CONTRACTS_OWNERSHIP.ours };
   /** The contracts file the last load read, so the one a block speaks of: "Start over" is about it (G-51). */
   let told: string | undefined;
   /** The token of the load that may still settle; null when none runs or it was cancelled. */
@@ -83,7 +89,9 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
   const pathOf = (project: Project): string => storage.join(project.dir, fileOf(project));
   /** `ours` after a read or a write of C by `project`: with the file, so a write elsewhere reads first. */
   const oursAt = (project: Project): ContractsBase =>
-    watched === null ? { kind: 'ours', file: fileOf(project) } : { kind: 'unsure', seen: watched };
+    watched === null
+      ? { kind: CONTRACTS_OWNERSHIP.ours, file: fileOf(project) }
+      : { kind: CONTRACTS_OWNERSHIP.unsure, seen: watched };
   const indexed = (): number =>
     store.getState().schema.edges.reduce((sum, edge) => sum + contractCount(edge), 0);
 
@@ -97,7 +105,7 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
       result = await loadContracts(storage, project, schemaId, true);
     } catch {
       // a phase left in `loading` could not be retried
-      result = { ok: false, error: { code: 'io', path: pathOf(project) } };
+      result = { ok: false, error: { code: PROJECT_ERROR.io, path: pathOf(project) } };
     }
 
     // the session is gone, or the user went back and the load was cancelled: nothing of it reaches the store
@@ -108,7 +116,10 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
     told = fileOf(project);
 
     if (!result.ok) {
-      settle({ kind: 'blocked', block: contractsBlockOf(result.error, project) });
+      settle({
+        kind: CONTRACTS_LOAD_RESULT.blocked,
+        block: contractsBlockOf(result.error, project),
+      });
 
       return;
     }
@@ -117,25 +128,28 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
     const path = pathOf(project);
 
     switch (loaded.kind) {
-      case 'ours':
+      case CONTRACTS_OWNERSHIP.ours:
         onFile(loaded.text, holdsOrphans(loaded.doc, store.getState().knownEdges()));
         base = oursAt(project);
-        settle({ kind: 'doc', doc: loaded.doc });
+        settle({ kind: CONTRACTS_LOAD_RESULT.doc, doc: loaded.doc });
 
         return;
-      case 'foreign':
-        settle({ kind: 'blocked', block: { code: 'foreign', path, ownerId: loaded.ownerId } });
+      case CONTRACTS_OWNERSHIP.foreign:
+        settle({
+          kind: CONTRACTS_LOAD_RESULT.blocked,
+          block: { code: CONTRACTS_READ_FAILURE.foreign, path, ownerId: loaded.ownerId },
+        });
 
         return;
-      case 'leftover':
+      case CONTRACTS_OWNERSHIP.leftover:
         // the file of a schema that is not in the project is read as absent; the first write replaces it after a copy
         base = loaded;
-        settle({ kind: 'absent', path });
+        settle({ kind: CONTRACTS_LOAD_RESULT.absent, path });
 
         return;
-      case 'absent':
-        base = { kind: 'absent' };
-        settle({ kind: 'absent', path });
+      case CONTRACTS_OWNERSHIP.absent:
+        base = { kind: CONTRACTS_OWNERSHIP.absent };
+        settle({ kind: CONTRACTS_LOAD_RESULT.absent, path });
 
         return;
     }
@@ -174,7 +188,7 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
 
     const { kind } = store.getState().contracts;
 
-    if (!isCurrent() || kind !== 'ready') {
+    if (!isCurrent() || kind !== CONTRACTS_PHASE.ready) {
       disarm();
 
       return;
@@ -206,11 +220,11 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
 
     const { kind } = store.getState().contracts;
 
-    if (kind === 'loading') {
+    if (kind === CONTRACTS_PHASE.loading) {
       return loading ?? Promise.resolve();
     }
 
-    if (kind === 'ready') {
+    if (kind === CONTRACTS_PHASE.ready) {
       return Promise.resolve();
     }
 
@@ -226,7 +240,7 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
 
     const { kind } = store.getState().contracts;
 
-    if (kind === 'loading') {
+    if (kind === CONTRACTS_PHASE.loading) {
       // the load is also the one of a loader that joined it: it ends and the loader decides what to release
       if (loaders > 0) {
         return;
@@ -235,7 +249,7 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
       active = null;
       loading = null;
       store.getState().cancelContractsLoad();
-    } else if (kind === 'ready') {
+    } else if (kind === CONTRACTS_PHASE.ready) {
       if (contractsSettled()) {
         store.getState().releaseContracts();
       } else {
@@ -254,9 +268,9 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
     try {
       const { kind } = store.getState().contracts;
 
-      if (kind === 'loading') {
+      if (kind === CONTRACTS_PHASE.loading) {
         await (loading ?? Promise.resolve());
-      } else if (kind !== 'ready') {
+      } else if (kind !== CONTRACTS_PHASE.ready) {
         await begin();
       }
 
@@ -267,7 +281,7 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
 
       const phase = store.getState().contracts;
 
-      if (phase.kind !== 'ready' && phase.kind !== 'blocked') {
+      if (phase.kind !== CONTRACTS_PHASE.ready && phase.kind !== CONTRACTS_PHASE.blocked) {
         return null;
       }
 
@@ -275,7 +289,12 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
     } finally {
       loaders -= 1;
 
-      if (loaders === 0 && !inView && isCurrent() && store.getState().contracts.kind === 'ready') {
+      if (
+        loaders === 0 &&
+        !inView &&
+        isCurrent() &&
+        store.getState().contracts.kind === CONTRACTS_PHASE.ready
+      ) {
         if (contractsSettled()) {
           store.getState().releaseContracts();
         } else {
@@ -292,7 +311,7 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
 
     const phase = store.getState().contracts;
 
-    if (phase.kind !== 'blocked') {
+    if (phase.kind !== CONTRACTS_PHASE.blocked) {
       return null;
     }
 
@@ -333,14 +352,14 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
         // (SSD-715, SSD-799)
         const code = seen.failure?.error.code;
 
-        if (code === 'manifest_unreadable' || code === 'project_mismatch') {
+        if (code === PROJECT_ERROR.manifestUnreadable || code === PROJECT_ERROR.projectMismatch) {
           throw new ProjectOpError(seen.failure!.error);
         }
 
         // the panel's own words are about a folder that is not writable: only a failed write is that (G-41)
         const error = seen.failure?.error;
 
-        if (error && (error.code !== 'io' || error.reading)) {
+        if (error && (error.code !== PROJECT_ERROR.io || error.reading)) {
           refused?.(error);
         }
 
@@ -348,7 +367,9 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
       }
 
       // after a repeat the file is read before the next write (SSD-864)
-      base = seen.failure?.repeated ? { kind: 'unsure' } : oursAt(queue.project());
+      base = seen.failure?.repeated
+        ? { kind: CONTRACTS_OWNERSHIP.unsure }
+        : oursAt(queue.project());
       // the copy of a call that did not land is named now (FR-5)
       const copy = takeCopy(made);
 
@@ -358,20 +379,21 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
         if (copy !== null) {
           // a known owner is named whatever the panel was; `dropped` is the reason of an earlier write's copy
           const appeared =
-            copy.dropped || (phase.block.code === 'missing' && typeof copy.other !== 'object');
+            copy.dropped ||
+            (phase.block.code === CONTRACTS_READ_FAILURE.missing && typeof copy.other !== 'object');
 
           if (appeared) {
-            onAside({ path: copy.path, dropped: copy.dropped }, 'appeared');
+            onAside({ path: copy.path, dropped: copy.dropped }, CONTRACTS_ASIDE_CAUSE.appeared);
           } else {
-            onAside(copy, 'startedOver');
+            onAside(copy, CONTRACTS_ASIDE_CAUSE.startedOver);
           }
         }
 
         // the user went back meanwhile: the disk is right, the next entry reads it
-        if (inView && store.getState().contracts.kind === 'blocked') {
+        if (inView && store.getState().contracts.kind === CONTRACTS_PHASE.blocked) {
           const token = store.getState().beginContractsLoad();
 
-          store.getState().settleContractsLoad(token, { kind: 'doc', doc });
+          store.getState().settleContractsLoad(token, { kind: CONTRACTS_LOAD_RESULT.doc, doc });
         }
       }
 
@@ -384,7 +406,7 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
   const readForExport = async (): Promise<ProjectResult<ContractsFile | null>> => {
     const phase = store.getState().contracts;
 
-    if (phase.kind === 'ready') {
+    if (phase.kind === CONTRACTS_PHASE.ready) {
       return { ok: true, value: phase.doc };
     }
 
@@ -398,16 +420,19 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
     const loaded = result.value;
     const path = pathOf(project);
 
-    if (loaded.kind === 'ours') {
+    if (loaded.kind === CONTRACTS_OWNERSHIP.ours) {
       return { ok: true, value: loaded.doc };
     }
 
-    if (loaded.kind === 'foreign') {
-      return { ok: false, error: { code: 'schema_mismatch', path, schemaId: loaded.ownerId } };
+    if (loaded.kind === CONTRACTS_OWNERSHIP.foreign) {
+      return {
+        ok: false,
+        error: { code: PROJECT_ERROR.schemaMismatch, path, schemaId: loaded.ownerId },
+      };
     }
 
     return indexed() > 0
-      ? { ok: false, error: { code: 'not_found', path } }
+      ? { ok: false, error: { code: PROJECT_ERROR.notFound, path } }
       : { ok: true, value: null };
   };
 
@@ -435,7 +460,7 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
     const copy = takeCopy(made);
 
     if (copy !== null && isCurrent()) {
-      onAside(copy, 'appeared');
+      onAside(copy, CONTRACTS_ASIDE_CAUSE.appeared);
     }
   };
 
@@ -445,11 +470,11 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
     }
 
     if (untouched) {
-      base = { kind: 'unsure', untouched };
+      base = { kind: CONTRACTS_OWNERSHIP.unsure, untouched };
     }
 
     // of this call only: left in `base`, `keep` would keep a later edit off the disk
-    const from: ContractsBase = keep ? { kind: 'unsure', keep } : base;
+    const from: ContractsBase = keep ? { kind: CONTRACTS_OWNERSHIP.unsure, keep } : base;
     const seen: SeenWriteFailure = {};
     const result = await queue.change(
       async (current) => {
@@ -471,21 +496,24 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
       // C was written and only the stamp in `project.json` failed: the file is ours, a repeat must not copy it,
       // and the copy made before it is told now, because the repeat will not make one
       if (seen.failure?.written) {
-        base = seen.failure.repeated ? { kind: 'unsure' } : oursAt(queue.project());
+        base = seen.failure.repeated
+          ? { kind: CONTRACTS_OWNERSHIP.unsure }
+          : oursAt(queue.project());
         tellAside(seen.failure);
       } else {
         // another writer had a hand in the files: the schema file is another's, its contracts path is given away
         // (G-43), or the refusal is that of a repeat. What lies at the path is read before every write until one passes
         // (G-39). After any other refusal the base stands, no new reads
         const { code } = result.error;
-        const meddled = code === 'schema_mismatch' || code === 'contracts_path_conflict';
+        const meddled =
+          code === PROJECT_ERROR.schemaMismatch || code === PROJECT_ERROR.contractsPathConflict;
 
-        if ((meddled || seen.failure?.repeated) && base.kind !== 'unsure') {
-          base = { kind: 'unsure' };
+        if ((meddled || seen.failure?.repeated) && base.kind !== CONTRACTS_OWNERSHIP.unsure) {
+          base = { kind: CONTRACTS_OWNERSHIP.unsure };
         }
 
         // this very call saw the edges for the first time: the next write reads too
-        if (base.kind === 'ours' && watched !== null) {
+        if (base.kind === CONTRACTS_OWNERSHIP.ours && watched !== null) {
           base = oursAt(queue.project());
         }
 
@@ -496,7 +524,7 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
       throw Object.assign(new ProjectOpError(result.error), {
         contractsWritten: seen.failure?.written === true,
         schemaLost: result.error.schemaLost === true,
-        foreignProject: result.error.code === 'project_mismatch',
+        foreignProject: result.error.code === PROJECT_ERROR.projectMismatch,
       });
     }
 

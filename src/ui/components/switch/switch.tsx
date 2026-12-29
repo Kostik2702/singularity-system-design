@@ -1,5 +1,6 @@
 import * as RadixSwitch from '@radix-ui/react-switch';
 import type { SwitchSize, SwitchProps } from '../../../common/types/ui/switch';
+import { KEYBOARD_KEY } from '../../../common/constants/shared/keyboard-key';
 import { cx, focusRing } from '../styles';
 
 const trackSize: Record<SwitchSize, string> = { md: 'h-5 w-9', sm: 'h-4 w-7.5' };
@@ -35,7 +36,7 @@ export function Switch({ size = 'md', className, onKeyDown, ...rest }: SwitchPro
         onKeyDown?.(event);
 
         // one held Enter toggles once (SSD-921); the space toggles on release by itself
-        if (event.repeat && event.key === 'Enter') {
+        if (event.repeat && event.key === KEYBOARD_KEY.enter) {
           event.preventDefault();
         }
       }}

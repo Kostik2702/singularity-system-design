@@ -1,5 +1,7 @@
 import type { StorageAdapter } from '../storage/adapter';
 import type { StorageLogEntry } from '../storage/memory-storage';
+import type { ValueOf } from '../shared/value-of';
+import type { PLATFORM_KIND } from '../../constants/features/platform-kind';
 
 /** The part of a window close request the app answers: `preventDefault()` keeps the window open. */
 export interface CloseRequest {
@@ -14,7 +16,7 @@ export type CloseRequestHandler = (request: CloseRequest) => Promise<void>;
  * `PlatformLoader`, so tests run the whole startup without a real Tauri.
  */
 export interface Platform {
-  kind: 'tauri' | 'web';
+  kind: ValueOf<typeof PLATFORM_KIND>;
   storage: StorageAdapter;
   /** Full path of the settings file in `storage`. */
   settingsPath: string;

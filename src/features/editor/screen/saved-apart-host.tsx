@@ -12,6 +12,11 @@ import type {
   SavedApartViews,
 } from '../../../common/types/features/editor/saved-apart';
 
+/** What stands in place of the code of the bar when it did not load. */
+const SAVED_APART_CODE = {
+  failed: 'failed',
+} as const;
+
 /**
  * FR-19: the links of the schema have contracts and no contracts file lies beside its file. Never rejects: a file
  * that cannot be looked for gives no second phrase.
@@ -91,14 +96,16 @@ function LostBar({ model }: SavedApartBarProps) {
  * saves the schema whatever becomes of other code. The code of the window comes with the first loss (G-42).
  */
 export function useSavedApart(model: EditorSession): SavedApartViews {
-  const [code, setCode] = useState<typeof import('./saved-apart') | 'failed' | null>(null);
+  const [code, setCode] = useState<
+    typeof import('./saved-apart') | typeof SAVED_APART_CODE.failed | null
+  >(null);
   const lost = model.session !== null && model.removed.has(model.session.schemaId);
   const told = model.returned.length > 0;
   const needed = lost || told;
 
   useEffect(() => {
     if (needed && code === null) {
-      void import('./saved-apart').then(setCode, () => setCode('failed'));
+      void import('./saved-apart').then(setCode, () => setCode(SAVED_APART_CODE.failed));
     }
   }, [needed, code]);
 
@@ -107,11 +114,11 @@ export function useSavedApart(model: EditorSession): SavedApartViews {
     bar: (
       <>
         {lost ? <LostBar model={model} /> : null}
-        {code === 'failed' && told ? <TextBar model={model} /> : null}
+        {code === SAVED_APART_CODE.failed && told ? <TextBar model={model} /> : null}
       </>
     ),
     window:
-      code !== null && code !== 'failed' ? (
+      code !== null && code !== SAVED_APART_CODE.failed ? (
         <code.SavedApartWindow model={model} lacksContracts={lacksContracts} />
       ) : null,
   };

@@ -1,6 +1,7 @@
 import type { DragEvent, KeyboardEvent } from 'react';
 import { NODE_TYPE_MIME } from '../../../canvas';
 import type { PaletteProps } from '../../../common/types/features/editor/palette';
+import { KEYBOARD_KEY } from '../../../common/constants/shared/keyboard-key';
 import { useTranslation } from '../../../i18n';
 import { NODE_TYPES } from '../../../model/registry';
 import { TypeTile } from '../../../ui/components/type-tile';
@@ -14,7 +15,7 @@ export function Palette({ onAdd }: PaletteProps) {
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, type: string) => {
-    if (event.key !== 'Enter') {
+    if (event.key !== KEYBOARD_KEY.enter) {
       return;
     }
 

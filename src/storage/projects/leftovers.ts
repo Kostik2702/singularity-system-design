@@ -1,4 +1,5 @@
 import type { StorageAdapter } from '../../common/types/storage/adapter';
+import { STORAGE_ENTRY_KIND } from '../../common/constants/storage/storage-entry-kind';
 import { isTempFileName } from '../adapters/temp-file-name';
 
 /**
@@ -11,7 +12,7 @@ import { isTempFileName } from '../adapters/temp-file-name';
 export async function removeLeftoverTempFiles(adapter: StorageAdapter, dir: string): Promise<void> {
   try {
     for (const entry of await adapter.list(dir)) {
-      if (entry.kind !== 'file' || !isTempFileName(entry.name)) {
+      if (entry.kind !== STORAGE_ENTRY_KIND.file || !isTempFileName(entry.name)) {
         continue;
       }
 

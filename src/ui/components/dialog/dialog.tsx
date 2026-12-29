@@ -2,6 +2,7 @@ import * as RadixDialog from '@radix-ui/react-dialog';
 import { useEffect, useId, useRef } from 'react';
 import type { ReactNode } from 'react';
 import type { DialogProps } from '../../../common/types/ui/dialog';
+import { DOM_EVENT } from '../../../common/constants/shared/dom-event';
 
 /** Кнопку внутри окна, которая его закрывает, оборачивают так: <DialogClose asChild>. */
 export const DialogClose = RadixDialog.Close;
@@ -61,9 +62,9 @@ export function Dialog({
       selectTriggerRef.current = selectTriggerOf(e.target as Element | null);
     };
 
-    document.addEventListener('focusin', onFocusIn);
+    document.addEventListener(DOM_EVENT.focusin, onFocusIn);
 
-    return () => document.removeEventListener('focusin', onFocusIn);
+    return () => document.removeEventListener(DOM_EVENT.focusin, onFocusIn);
   }, []);
   // Без описания Radix предупреждает об отсутствии Description; явный undefined это снимает.
   const noDescription = description ? {} : { 'aria-describedby': undefined };

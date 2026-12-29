@@ -13,6 +13,10 @@ import type { ContractsSlice, SliceEdge } from '../../common/types/features/cont
 import type { Translate } from '../../common/types/features/contracts/translate';
 import type { QueueMessageGroup } from '../../common/types/model/contracts/queue';
 import type { RawRecord } from '../../common/types/shared/raw-record';
+import { CONTRACTS_PHASE } from '../../common/constants/editor/contracts-phase';
+import { EDGE_TYPE } from '../../common/constants/model/edge-type';
+import { EDGE_END } from '../../common/constants/model/edge-end';
+import { MESSAGE_DIRECTION } from '../../common/constants/model/message-direction';
 import { ID_PREFIX, formOfEdgeType, newId } from '../../model';
 import {
   contractsOf,
@@ -67,7 +71,7 @@ export function useEditActions(
   const docOf = () => {
     const phase = state().contracts;
 
-    return phase.kind === 'ready' ? phase.doc : null;
+    return phase.kind === CONTRACTS_PHASE.ready ? phase.doc : null;
   };
 
   const copiesNow = (edgeId: string, contractId: string): QueueCopies => {
@@ -258,11 +262,11 @@ export function useEditActions(
       const raw = row.read.contract as unknown as RawRecord;
       const contractId = row.contractId;
       const group =
-        edge.queueEnd === null || raw['form'] !== 'async'
+        edge.queueEnd === null || raw['form'] !== EDGE_TYPE.async
           ? null
           : (groupOfRecord(slice.queue?.groups ?? [], edge.id, contractId) ?? null);
       const end = edge.queueEnd;
-      const participant = end === 'from' ? edge.to : edge.from;
+      const participant = end === EDGE_END.from ? edge.to : edge.from;
 
       return {
         edge,
@@ -271,9 +275,9 @@ export function useEditActions(
         warnings: row.description.warnings,
         firstKey: firstControlKey(row.read.contract.form, raw),
         duplicateMessage:
-          raw['form'] === 'async' && (duplicatePlaces(edge.id)?.has(row.index) ?? false),
+          raw['form'] === EDGE_TYPE.async && (duplicatePlaces(edge.id)?.has(row.index) ?? false),
         queue:
-          end === null || raw['form'] !== 'async'
+          end === null || raw['form'] !== EDGE_TYPE.async
             ? null
             : {
                 end,
@@ -313,7 +317,7 @@ export function useEditActions(
       }
 
       const id = newId(ID_PREFIX.contract);
-      const role = queueRole('forward', edge.queueEnd);
+      const role = queueRole(MESSAGE_DIRECTION.forward, edge.queueEnd);
 
       return run({
         type: CONTRACT_COMMAND.attachQueueMessage,
@@ -359,7 +363,7 @@ export function useEditActions(
       // Группы строятся по файлу без повторов id: «Добавить сообщение» копирует запись по `edgeId`+`contractId`,
       // то есть первую с этим id, поэтому повтор в окне показал бы одно, а скопировал другое (SSD-680).
       const groups =
-        slice.queue === null || contracts.kind !== 'ready'
+        slice.queue === null || contracts.kind !== CONTRACTS_PHASE.ready
           ? []
           : queueMessages(
               schema,

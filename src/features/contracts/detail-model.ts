@@ -19,6 +19,12 @@ import type {
   ContractWarning,
   ContractOfForm,
 } from '../../common/types/model/contracts/contract-form';
+import { DETAIL_ITEM_KIND } from '../../common/constants/features/detail-item-kind';
+import { EDGE_TYPE } from '../../common/constants/model/edge-type';
+import { CONTRACT_FLOW_TONE } from '../../common/constants/model/contract-flow-tone';
+import type { ValueOf } from '../../common/types/shared/value-of';
+import { MESSAGE_DIRECTION } from '../../common/constants/model/message-direction';
+import { CONTRACT_WARNING } from '../../common/constants/model/contract-warning';
 import {
   byStatus,
   isErrorResponse,
@@ -31,26 +37,36 @@ const filled = (text: string | undefined): text is string =>
   text !== undefined && text.trim() !== '';
 
 const fields = (label: string, list: readonly ContractField[] | undefined): DetailItem[] =>
-  list !== undefined && list.length > 0 ? [{ kind: 'fields', label, fields: list }] : [];
+  list !== undefined && list.length > 0
+    ? [{ kind: DETAIL_ITEM_KIND.fields, label, fields: list }]
+    : [];
 const example = (caption: string, text: string | undefined): DetailItem[] =>
-  filled(text) ? [{ kind: 'example', caption, text }] : [];
+  filled(text) ? [{ kind: DETAIL_ITEM_KIND.example, caption, text }] : [];
 const text = (label: string, value: string | undefined, mono = false): DetailItem[] =>
-  filled(value) ? [{ kind: 'text', label, text: value, mono }] : [];
+  filled(value) ? [{ kind: DETAIL_ITEM_KIND.text, label, text: value, mono }] : [];
 /** An address in a tag: it has no spaces to break at, so a long one breaks inside the tag. */
 const address = (label: string, value: string | undefined): DetailItem[] =>
-  filled(value) ? [{ kind: 'text', label, text: value, mono: true, wrap: true }] : [];
+  filled(value)
+    ? [{ kind: DETAIL_ITEM_KIND.text, label, text: value, mono: true, wrap: true }]
+    : [];
 /** An error is marked by `status` in gRPC and by `code` elsewhere; the other key is not read (FR-95). */
 const codes = (
-  c: ContractOfForm<'grpc' | 'websocket' | 'async' | 'data' | 'generic'>,
+  c: ContractOfForm<
+    | typeof EDGE_TYPE.grpc
+    | typeof EDGE_TYPE.websocket
+    | typeof EDGE_TYPE.async
+    | typeof EDGE_TYPE.data
+    | typeof EDGE_TYPE.generic
+  >,
 ): DetailItem[] => {
-  const key = c.form === 'grpc' ? 'status' : 'code';
+  const key = c.form === EDGE_TYPE.grpc ? 'status' : 'code';
   const list: readonly AnyContractErrorEntry[] | undefined = c.errors;
   const shown = (list ?? []).filter((e) => isFilledError(e, key));
 
   return shown.length > 0
     ? [
         {
-          kind: 'codes',
+          kind: DETAIL_ITEM_KIND.codes,
           rows: shown.map((e) => ({
             key: e.id,
             code: e[key] ?? '',
@@ -68,10 +84,10 @@ const BUILDERS: DetailBuilders = {
   http: (c) => {
     const responses = byStatus(c.responses ?? []).filter(isFilledResponse);
     const outcome = (r: (typeof responses)[number]): DetailItem => ({
-      kind: 'outcome',
+      kind: DETAIL_ITEM_KIND.outcome,
       key: r.id,
       code: r.status === undefined ? '' : String(r.status),
-      tone: r.status === undefined ? 'neutral' : toneOf(r.status),
+      tone: r.status === undefined ? CONTRACT_FLOW_TONE.neutral : toneOf(r.status),
       description: r.description ?? '',
       items: [
         ...fields('block.headers', r.headers),
@@ -114,10 +130,10 @@ const BUILDERS: DetailBuilders = {
   ],
   websocket: (c) => {
     const message = (key: string, m: WsMessage, when?: string): DetailItem => ({
-      kind: 'outcome',
+      kind: DETAIL_ITEM_KIND.outcome,
       key,
       code: m.name,
-      tone: 'neutral',
+      tone: CONTRACT_FLOW_TONE.neutral,
       direction: m.direction,
       description: when ?? '',
       items: [...fields('block.fields', m.fields), ...example('example.message', m.example)],
@@ -184,7 +200,7 @@ const CAPTIONS: StepCaptionBuilders = {
   http: (c) => ({ ...NONE, request: plain(namesOf(c.body)) }),
   grpc: () => NONE,
   websocket: (c) => {
-    const when = (dir: 'forward' | 'backward') =>
+    const when = (dir: ValueOf<typeof MESSAGE_DIRECTION>) =>
       plain(
         (c.replies ?? [])
           .filter((r) => r.direction === dir && filled(r.when))
@@ -192,7 +208,11 @@ const CAPTIONS: StepCaptionBuilders = {
           .join('; '),
       );
 
-    return { request: null, forward: when('forward'), backward: when('backward') };
+    return {
+      request: null,
+      forward: when(MESSAGE_DIRECTION.forward),
+      backward: when(MESSAGE_DIRECTION.backward),
+    };
   },
   async: () => NONE,
   data: (c) => {
@@ -239,7 +259,7 @@ const WARN_KEYS: Readonly<Record<string, string>> = {
 export function warningText(w: ContractWarning, t: Translate): string {
   // Повтор кода у ответов HTTP подписан «Код», у ошибок gRPC - «Статус»: текст по пути предупреждения.
   const base =
-    w.code === 'duplicate_status' && w.path[0] === 'responses'
+    w.code === CONTRACT_WARNING.duplicateStatus && w.path[0] === 'responses'
       ? 'warn.duplicateCode'
       : WARN_KEYS[w.code];
 
@@ -249,7 +269,9 @@ export function warningText(w: ContractWarning, t: Translate): string {
 
   const name = typeof w.params?.['name'] === 'string' ? w.params['name'] : null;
 
-  return w.code === 'duplicate_field' && name !== null ? `${t(base)}: ${name}` : t(base, w.params);
+  return w.code === CONTRACT_WARNING.duplicateField && name !== null
+    ? `${t(base)}: ${name}`
+    : t(base, w.params);
 }
 
 /** Тексты предупреждений контракта для строки и детали: проверки формы и повтор сообщения (FR-61); `queue_conflict` не входит (ux.md §2.4). */

@@ -1,9 +1,16 @@
 import type { NoSessionProps } from '../../../common/types/features/editor/no-session';
+import { NO_SESSION_TARGET } from '../../../common/constants/features/no-session-target';
+import { NO_SESSION_KIND } from '../../../common/constants/features/no-session-kind';
 import { useTranslation } from '../../../i18n';
 import { Button } from '../../../ui/components/button';
 
 /** The centre when there is no sheet: loading, a project that could not be read, no diagrams, or nothing chosen. */
-export function NoSession({ kind, target = 'schema', onCreateFirst, onBack }: NoSessionProps) {
+export function NoSession({
+  kind,
+  target = NO_SESSION_TARGET.schema,
+  onCreateFirst,
+  onBack,
+}: NoSessionProps) {
   const { t } = useTranslation();
 
   return (
@@ -12,12 +19,16 @@ export function NoSession({ kind, target = 'schema', onCreateFirst, onBack }: No
       data-kind={kind}
       className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center"
     >
-      {kind === 'loading' ? (
+      {kind === NO_SESSION_KIND.loading ? (
         <p role="status" className="text-body text-muted">
-          {t(target === 'project' ? 'editor.screen.loadingProject' : 'editor.screen.loading')}
+          {t(
+            target === NO_SESSION_TARGET.project
+              ? 'editor.screen.loadingProject'
+              : 'editor.screen.loading',
+          )}
         </p>
       ) : null}
-      {kind === 'empty' ? (
+      {kind === NO_SESSION_KIND.empty ? (
         <>
           <h2 className="text-title text-text">{t('editor.screen.emptyTitle')}</h2>
           <p className="text-body text-muted">{t('editor.screen.emptyHint')}</p>
@@ -26,7 +37,7 @@ export function NoSession({ kind, target = 'schema', onCreateFirst, onBack }: No
           </Button>
         </>
       ) : null}
-      {kind === 'none-open' ? (
+      {kind === NO_SESSION_KIND.noneOpen ? (
         <p className="text-body text-muted">{t('editor.screen.noneOpen')}</p>
       ) : null}
       <Button variant="quiet" data-testid="no-session-back" onClick={onBack}>

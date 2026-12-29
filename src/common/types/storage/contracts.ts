@@ -7,6 +7,8 @@ import type {
   KeptFile,
   ProjectResult,
 } from './project';
+import type { CONTRACTS_OWNERSHIP } from '../../constants/storage/contracts-ownership';
+import type { SCHEMA_OWNER } from '../../constants/storage/schema-owner';
 
 /**
  * What lay on disk when the contracts were loaded (or after "Start over"); decides whether the first write needs a
@@ -22,12 +24,12 @@ export type ContractsBase =
   OwnContractsBase | AbsentContracts | LeftoverContracts | UnsureContractsBase;
 
 export interface OwnContractsBase {
-  kind: 'ours';
+  kind: typeof CONTRACTS_OWNERSHIP.ours;
   file?: string;
 }
 
 export interface UnsureContractsBase {
-  kind: 'unsure';
+  kind: typeof CONTRACTS_OWNERSHIP.unsure;
   untouched?: true;
   keep?: true;
   seen?: ContractsSeen;
@@ -47,13 +49,13 @@ export type ContractsLoad =
 
 /** `text`: that of the file, given only when `loadContracts` is asked for it. */
 export interface OwnContractsLoad {
-  kind: 'ours';
+  kind: typeof CONTRACTS_OWNERSHIP.ours;
   doc: ContractsFile;
   text?: string;
 }
 
 export interface AbsentContracts {
-  kind: 'absent';
+  kind: typeof CONTRACTS_OWNERSHIP.absent;
 }
 
 /**
@@ -61,13 +63,13 @@ export interface AbsentContracts {
  * (`saveContracts`).
  */
 export interface LeftoverContracts {
-  kind: 'leftover';
+  kind: typeof CONTRACTS_OWNERSHIP.leftover;
   ownerId: string;
 }
 
 /** The file of another live schema of the project: not touched. */
 export interface ForeignContractsLoad {
-  kind: 'foreign';
+  kind: typeof CONTRACTS_OWNERSHIP.foreign;
   ownerId: string;
 }
 
@@ -75,7 +77,7 @@ export interface ForeignContractsLoad {
  * Whose a copied file is when it is not this schema's (SSD-968): `owner`, a schema of the project, gets it back under
  * the name `file`; `unknown`: there is nobody to name.
  */
-export type ForeignFileOwner = NamedFileOwner | 'unknown';
+export type ForeignFileOwner = NamedFileOwner | typeof SCHEMA_OWNER.unknown;
 
 export type NamedFileOwner = Pick<KeptFile, 'owner' | 'file'>;
 

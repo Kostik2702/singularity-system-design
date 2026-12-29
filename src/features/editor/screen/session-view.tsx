@@ -48,6 +48,12 @@ import { useEditorShortcuts } from './shortcuts';
 import { useReversalGate, useSessionCommands } from './use-session-commands';
 import { ViewBoundary } from './view-boundary';
 import type { Announcement } from '../../../common/types/features/contracts/announcer';
+import { DOC_PART } from '../../../common/constants/model/doc-part';
+import { NOTICE_KIND } from '../../../common/constants/features/notice-kind';
+import { CONTRACTS_PHASE } from '../../../common/constants/editor/contracts-phase';
+import { CONTRACTS_READ_FAILURE } from '../../../common/constants/editor/contracts-read-failure';
+import type { ValueOf } from '../../../common/types/shared/value-of';
+import { HISTORY_STEP } from '../../../common/constants/editor/history-step';
 
 // The code of the contracts view (frame, strings, view itself) is loaded at the first entry (FR-125).
 const ContractsBranch = lazy(() =>
@@ -199,7 +205,7 @@ const loadContractsView = () =>
 function ViewSwitch(props: SessionViewProps & SessionHost) {
   const { model, session, onContracts } = props;
   const [state, setState] = useState<ViewSwitchState>({
-    view: { kind: 'schema' },
+    view: { kind: DOC_PART.schema },
     holdSheet: false,
     returnViewport: null,
     returns: 0,
@@ -221,21 +227,26 @@ function ViewSwitch(props: SessionViewProps & SessionHost) {
   const exit = useCallback(() => {
     const was = current.current;
 
-    if (was.kind !== 'contracts') {
+    if (was.kind !== DOC_PART.contracts) {
       return;
     }
 
-    current.current = { kind: 'schema' };
+    current.current = { kind: DOC_PART.schema };
     // the document is let go before the sheet takes its memory back (3.4); the selection is the one the view had
     session.contracts.leave();
     session.store.getState().select({ nodes: [], edges: [...selectionEdges(was.selection)] });
-    setState((s) => ({ ...s, view: { kind: 'schema' }, holdSheet: false, returns: s.returns + 1 }));
+    setState((s) => ({
+      ...s,
+      view: { kind: DOC_PART.schema },
+      holdSheet: false,
+      returns: s.returns + 1,
+    }));
     onContracts(null);
   }, [session, onContracts]);
 
   const enter = useCallback(
     (selection: ContractSelection, viewport: Viewport) => {
-      if (entering.current || current.current.kind === 'contracts') {
+      if (entering.current || current.current.kind === DOC_PART.contracts) {
         return;
       }
 
@@ -245,10 +256,10 @@ function ViewSwitch(props: SessionViewProps & SessionHost) {
       session.contracts.enter().catch(() => undefined);
       const show = () => {
         entering.current = false;
-        current.current = { kind: 'contracts', selection };
+        current.current = { kind: DOC_PART.contracts, selection };
         setState((s) => ({
           ...s,
-          view: { kind: 'contracts', selection },
+          view: { kind: DOC_PART.contracts, selection },
           holdSheet: true,
           returnViewport: viewport,
         }));
@@ -266,7 +277,7 @@ function ViewSwitch(props: SessionViewProps & SessionHost) {
           () => {
             entering.current = false;
             session.contracts.leave();
-            model.report({ kind: 'viewFailed' });
+            model.report({ kind: NOTICE_KIND.viewFailed });
           },
         );
       }
@@ -275,26 +286,26 @@ function ViewSwitch(props: SessionViewProps & SessionHost) {
   );
 
   const select = useCallback((next: ContractSelection) => {
-    current.current = { kind: 'contracts', selection: next };
-    setState((s) => ({ ...s, view: { kind: 'contracts', selection: next } }));
+    current.current = { kind: DOC_PART.contracts, selection: next };
+    setState((s) => ({ ...s, view: { kind: DOC_PART.contracts, selection: next } }));
   }, []);
 
   const failed = useCallback(() => {
     exit();
-    model.report({ kind: 'viewFailed' });
+    model.report({ kind: NOTICE_KIND.viewFailed });
   }, [exit, model]);
 
   return (
     <>
-      {view.kind === 'schema' || state.holdSheet ? (
+      {view.kind === DOC_PART.schema || state.holdSheet ? (
         <div
-          hidden={view.kind !== 'schema'}
-          className={view.kind === 'schema' ? 'contents' : undefined}
+          hidden={view.kind !== DOC_PART.schema}
+          className={view.kind === DOC_PART.schema ? 'contents' : undefined}
         >
           <CanvasProvider>
             <SchemaBranch
               {...props}
-              active={view.kind === 'schema'}
+              active={view.kind === DOC_PART.schema}
               initialViewport={state.returnViewport ?? undefined}
               returns={state.returns}
               onEnterContracts={enter}
@@ -303,7 +314,7 @@ function ViewSwitch(props: SessionViewProps & SessionHost) {
           </CanvasProvider>
         </div>
       ) : null}
-      {view.kind === 'contracts' ? (
+      {view.kind === DOC_PART.contracts ? (
         <ViewBoundary onError={failed}>
           <Suspense fallback={null}>
             <ContractsBranch
@@ -323,11 +334,11 @@ function ViewSwitch(props: SessionViewProps & SessionHost) {
 
 /** ux.md 2.5: "!" in `danger`, in `warning` for a file of a newer version; the number is back once the phase is not `blocked`. */
 const blockedOf = (state: EditorState): ContractsEntryBlocked => {
-  if (state.contracts.kind !== 'blocked') {
+  if (state.contracts.kind !== CONTRACTS_PHASE.blocked) {
     return null;
   }
 
-  return state.contracts.block.code === 'newer_version' ? 'warning' : 'danger';
+  return state.contracts.block.code === CONTRACTS_READ_FAILURE.newerVersion ? 'warning' : 'danger';
 };
 
 /**
@@ -419,16 +430,16 @@ function SchemaBranch({
   }, [store, busy]);
 
   // FR-85: the schema view undoes any step; one that changed contracts says so
-  const stepWithMessage = (step: 'undo' | 'redo') => {
+  const stepWithMessage = (step: ValueOf<typeof HISTORY_STEP>) => {
     const state = store.getState();
-    const scope = step === 'undo' ? state.undoScope : state.redoScope;
+    const scope = step === HISTORY_STEP.undo ? state.undoScope : state.redoScope;
 
     // no step (the sheet is being switched, a reversal waits for the contracts): nothing to announce
     if (!commands[step]()) {
       return;
     }
 
-    if (scope?.kind !== 'contracts' && scope?.kind !== 'reversal') {
+    if (scope?.kind !== DOC_PART.contracts && scope?.kind !== DOC_PART.reversal) {
       return;
     }
 
@@ -455,8 +466,8 @@ function SchemaBranch({
   useEditorShortcuts(
     active
       ? {
-          undo: () => stepWithMessage('undo'),
-          redo: () => stepWithMessage('redo'),
+          undo: () => stepWithMessage(HISTORY_STEP.undo),
+          redo: () => stepWithMessage(HISTORY_STEP.redo),
           save: commands.save,
           selectAll,
           zoomIn: canvas.zoomIn,
@@ -525,8 +536,8 @@ function SchemaBranch({
             canUndo={canUndo}
             canRedo={canRedo}
             historyHeld={reversal.pending}
-            onUndo={() => stepWithMessage('undo')}
-            onRedo={() => stepWithMessage('redo')}
+            onUndo={() => stepWithMessage(HISTORY_STEP.undo)}
+            onRedo={() => stepWithMessage(HISTORY_STEP.redo)}
             onSave={commands.save}
             onExport={() => onExportOpen(true)}
             onOpenSettings={openSettings}

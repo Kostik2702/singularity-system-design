@@ -18,6 +18,8 @@ import type { EdgeEndInfo } from '../../common/types/features/contracts/slice';
 import type { Translate } from '../../common/types/features/contracts/translate';
 import type { DataTableRow } from '../../common/types/ui/data-table';
 import type { SequenceLane, SequenceStep } from '../../common/types/ui/sequence';
+import { DETAIL_ITEM_KIND } from '../../common/constants/features/detail-item-kind';
+import { MESSAGE_DIRECTION } from '../../common/constants/model/message-direction';
 import { partKeys, unmarkExactNumbers } from '../../model/contracts';
 import { getNodeType } from '../../model/registry';
 import { Button } from '../../ui/components/button';
@@ -105,16 +107,16 @@ function copyLabels(
 
   for (const section of sections) {
     for (const item of section.items) {
-      if (item.kind === 'example') {
+      if (item.kind === DETAIL_ITEM_KIND.example) {
         entries.push({ key: item, label: t(item.caption) });
       }
 
-      if (item.kind !== 'outcome') {
+      if (item.kind !== DETAIL_ITEM_KIND.outcome) {
         continue;
       }
 
       for (const inner of item.items) {
-        if (inner.kind !== 'example') {
+        if (inner.kind !== DETAIL_ITEM_KIND.example) {
           continue;
         }
 
@@ -172,14 +174,14 @@ function copyLabels(
 
 function ItemView({ item, t, names, ends }: DetailItemViewProps): ReactNode {
   switch (item.kind) {
-    case 'fields':
+    case DETAIL_ITEM_KIND.fields:
       return (
         <div className="flex flex-col gap-1">
           <h4 className="text-caption font-semibold text-muted">{t(item.label)}</h4>
           <FieldsTable item={item} t={t} />
         </div>
       );
-    case 'example':
+    case DETAIL_ITEM_KIND.example:
       return (
         <div className="flex flex-col gap-1">
           <CodeBlock
@@ -200,7 +202,7 @@ function ItemView({ item, t, names, ends }: DetailItemViewProps): ReactNode {
           )}
         </div>
       );
-    case 'text':
+    case DETAIL_ITEM_KIND.text:
       return (
         <p className="m-0 text-body">
           <span className="text-caption text-faint">{t(item.label)}: </span>
@@ -211,7 +213,7 @@ function ItemView({ item, t, names, ends }: DetailItemViewProps): ReactNode {
           )}
         </p>
       );
-    case 'codes': {
+    case DETAIL_ITEM_KIND.codes: {
       const keys = partKeys(item.rows.map((r) => r.key));
 
       return (
@@ -232,14 +234,14 @@ function ItemView({ item, t, names, ends }: DetailItemViewProps): ReactNode {
       );
     }
 
-    case 'outcome':
+    case DETAIL_ITEM_KIND.outcome:
       return (
         <div className="flex flex-col gap-2 rounded-md border border-border p-2.5">
           <div className="flex items-center gap-2">
             {item.code.trim() === '' ? null : <Tag tone={item.tone}>{item.code}</Tag>}
             {item.direction === undefined ? null : (
               <span className="text-body text-muted">
-                {item.direction === 'forward'
+                {item.direction === MESSAGE_DIRECTION.forward
                   ? `${ends.from} → ${ends.to}`
                   : `${ends.to} → ${ends.from}`}
               </span>

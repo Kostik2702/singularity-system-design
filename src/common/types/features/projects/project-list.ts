@@ -1,18 +1,19 @@
 import type { ProjectListing, ProjectError } from '../../storage/project';
+import type { LOAD_STATUS } from '../../../constants/features/load-status';
 
 export type ProjectListState = ProjectListLoading | ProjectListReady | ProjectListFailed;
 
 export interface ProjectListLoading {
-  status: 'loading';
+  status: typeof LOAD_STATUS.loading;
 }
 
 export interface ProjectListReady {
-  status: 'ready';
+  status: typeof LOAD_STATUS.ready;
   listings: ProjectListing[];
 }
 
 export interface ProjectListFailed {
-  status: 'failed';
+  status: typeof LOAD_STATUS.failed;
   error: ProjectError;
 }
 
