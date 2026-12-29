@@ -56,12 +56,11 @@ function splitDeclarations(text: string): string[] {
     let ch = text.charAt(i);
 
     if (ch === '&') {
-      ENTITY.lastIndex = i;
-      const entity = ENTITY.exec(text)?.[0];
+      const entity = entityAt(text, i);
 
       if (entity !== undefined) {
         i += entity.length - 1;
-        ch = QUOTE_ENTITIES[entity] ?? '';
+        ch = charOfEntity(entity);
       }
     }
 
@@ -71,21 +70,43 @@ function splitDeclarations(text: string): string[] {
       } else if (ch === quote) {
         quote = '';
       }
-    } else if (ch === '"' || ch === "'") {
+    } else if (isQuoteMark(ch)) {
       quote = ch;
-    } else if (ch === '(') {
-      depth += 1;
-    } else if (ch === ')') {
-      depth = Math.max(0, depth - 1);
     } else if (ch === ';' && depth === 0) {
       parts.push(text.slice(start, i));
       start = i + 1;
+    } else {
+      depth = depthAfter(ch, depth);
     }
   }
 
   parts.push(text.slice(start));
 
   return parts.map((part) => part.trim()).filter((part) => part !== '');
+}
+
+/** The character entity that starts at `at`. */
+function entityAt(text: string, at: number): string | undefined {
+  ENTITY.lastIndex = at;
+
+  return ENTITY.exec(text)?.[0];
+}
+
+function charOfEntity(entity: string): string {
+  return QUOTE_ENTITIES[entity] ?? '';
+}
+
+function isQuoteMark(ch: string): boolean {
+  return ch === '"' || ch === "'";
+}
+
+/** How deep in parentheses the text is after `ch`. */
+function depthAfter(ch: string, depth: number): number {
+  if (ch === '(') {
+    return depth + 1;
+  }
+
+  return ch === ')' ? Math.max(0, depth - 1) : depth;
 }
 
 /**

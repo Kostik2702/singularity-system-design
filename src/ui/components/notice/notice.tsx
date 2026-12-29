@@ -53,66 +53,82 @@ const panelTone: Record<NoticeTone, NoticePanelClasses> = {
  * showIcon={false} его отключает. В режиме forced-colors у полосы danger вместо него круг с «!»
  * (и при showIcon={false}) и черта слева. Слово шире сообщения переносится в любом виде.
  */
-export function Notice({
-  tone = 'neutral',
-  view = 'inline',
-  children,
-  title,
-  actions,
-  onDismiss,
-  dismissLabel,
-  showIcon = true,
-  className,
-}: NoticeProps) {
+export function Notice(props: NoticeProps) {
+  const { tone = 'neutral', view = 'inline', showIcon = true } = props;
   const iconName = showIcon ? toneIcon[tone] : null;
 
+  // Виды рисуются функциями, а не компонентами: при смене вида React сохраняет узел.
   if (view === 'bar') {
-    const t = barTone[tone];
-    const failed = tone === 'danger';
-
-    return (
-      <div
-        role={tone === 'danger' ? 'alert' : 'status'}
-        className={cx(
-          `flex items-center gap-2 border-b ${t.border} bg-panel px-3 py-1.5 text-body [overflow-wrap:anywhere] ${t.text}`,
-          actions ? 'flex-wrap' : undefined,
-          failed ? 'forced-colors:border-l-6' : undefined,
-          className,
-        )}
-      >
-        {iconName ? (
-          <Icon name={iconName} size="xs" className={failed ? 'forced-colors:hidden' : undefined} />
-        ) : null}
-        {/* In forced colours red and yellow look the same, so the red bar always gets its own mark:
-            `info` upside down reads as "!" in a circle. */}
-        {failed ? (
-          <Icon name="info" size="xs" className="hidden rotate-180 forced-colors:block" />
-        ) : null}
-        <span className={cx('min-w-0 flex-1', actions ? 'basis-50' : undefined)}>{children}</span>
-        {actions}
-        {onDismiss ? (
-          <IconButton icon="close" size={24} aria-label={dismissLabel ?? ''} onClick={onDismiss} />
-        ) : null}
-      </div>
-    );
+    return barNotice(props, tone, iconName);
   }
 
   if (view === 'inline') {
-    return (
-      <div
-        className={cx(
-          `flex items-start gap-2 rounded-md border px-2.5 py-2 text-caption ${inlineTone[tone]}`,
-          className,
-        )}
-      >
-        {iconName ? (
-          <Icon name={iconName} className={tone === 'info' ? 'text-accent' : undefined} />
-        ) : null}
-        <span className="min-w-0 [overflow-wrap:anywhere]">{children}</span>
-      </div>
-    );
+    return inlineNotice(props, tone, iconName);
   }
 
+  return panelNotice(props, tone, iconName);
+}
+
+function barNotice(
+  { children, actions, onDismiss, dismissLabel, className }: NoticeProps,
+  tone: NoticeTone,
+  iconName: IconName | null,
+) {
+  const t = barTone[tone];
+  const failed = tone === 'danger';
+
+  return (
+    <div
+      role={tone === 'danger' ? 'alert' : 'status'}
+      className={cx(
+        `flex items-center gap-2 border-b ${t.border} bg-panel px-3 py-1.5 text-body [overflow-wrap:anywhere] ${t.text}`,
+        actions ? 'flex-wrap' : undefined,
+        failed ? 'forced-colors:border-l-6' : undefined,
+        className,
+      )}
+    >
+      {iconName ? (
+        <Icon name={iconName} size="xs" className={failed ? 'forced-colors:hidden' : undefined} />
+      ) : null}
+      {/* In forced colours red and yellow look the same, so the red bar always gets its own mark:
+          `info` upside down reads as "!" in a circle. */}
+      {failed ? (
+        <Icon name="info" size="xs" className="hidden rotate-180 forced-colors:block" />
+      ) : null}
+      <span className={cx('min-w-0 flex-1', actions ? 'basis-50' : undefined)}>{children}</span>
+      {actions}
+      {onDismiss ? (
+        <IconButton icon="close" size={24} aria-label={dismissLabel ?? ''} onClick={onDismiss} />
+      ) : null}
+    </div>
+  );
+}
+
+function inlineNotice(
+  { children, className }: NoticeProps,
+  tone: NoticeTone,
+  iconName: IconName | null,
+) {
+  return (
+    <div
+      className={cx(
+        `flex items-start gap-2 rounded-md border px-2.5 py-2 text-caption ${inlineTone[tone]}`,
+        className,
+      )}
+    >
+      {iconName ? (
+        <Icon name={iconName} className={tone === 'info' ? 'text-accent' : undefined} />
+      ) : null}
+      <span className="min-w-0 [overflow-wrap:anywhere]">{children}</span>
+    </div>
+  );
+}
+
+function panelNotice(
+  { children, title, actions, className }: NoticeProps,
+  tone: NoticeTone,
+  iconName: IconName | null,
+) {
   return (
     <div
       className={cx(

@@ -1,4 +1,4 @@
-import type { Project } from '../../storage/project';
+import type { Project, ProjectError } from '../../storage/project';
 
 export interface CreateProjectDialogProps {
   /** Names of the projects that were read; a name equal to one of them (`nameKey`) gets a warning. */
@@ -17,4 +17,19 @@ export interface CreateProjectButtonProps {
   testId?: string;
   openedBy: HTMLButtonElement | null;
   onOpen(button: HTMLButtonElement): void;
+}
+
+export interface CreateProjectMessagesProps {
+  nameMissing: boolean;
+  errorId: string;
+  duplicate: boolean;
+  duplicateId: string;
+  createError: ProjectError | null;
+  projectsRoot: string;
+}
+
+export interface CreateProjectActionsProps {
+  disabled: boolean;
+  creating: boolean;
+  onCreate(): void;
 }

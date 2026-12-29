@@ -28,3 +28,15 @@ export interface DialogProps {
   /** Маркер для тестов: попадает на саму панель окна. */
   'data-testid'?: string;
 }
+
+/** Что окно без Trigger делает с фокусом при открытии и закрытии. */
+export interface DialogFocus {
+  rememberOpener(): void;
+  returnToOpener(event: Event): void;
+}
+
+/** id заголовка и описания окна, на которые оно ссылается. */
+export interface DialogIds {
+  titleId: string;
+  descriptionId: string;
+}

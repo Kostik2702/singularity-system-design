@@ -124,16 +124,15 @@ function AppShell({ result, leftOpen }: AppShellProps) {
     }
   }, [screen.name]);
 
+  // a window is open above the screen
+  const isRecoveryOpen = crashedDir !== null || registry.leftover !== null;
+  const isCovered = isRecoveryOpen || settingsOpen || closeAsked;
+
   return (
     <AppContextProvider value={value}>
       <ScreenBoundary key={screen.name} onBack={toProjects}>
         {screen.name === APP_SCREEN.projects ? (
-          <ProjectsScreen
-            onOpen={(project) => openProject(project.dir)}
-            covered={
-              crashedDir !== null || registry.leftover !== null || settingsOpen || closeAsked
-            }
-          />
+          <ProjectsScreen onOpen={(project) => openProject(project.dir)} covered={isCovered} />
         ) : (
           <EditorScreen dir={screen.dir} onBack={toProjects} />
         )}

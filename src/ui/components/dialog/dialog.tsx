@@ -1,7 +1,7 @@
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { useEffect, useId, useRef } from 'react';
 import type { ReactNode } from 'react';
-import type { DialogProps } from '../../../common/types/ui/dialog';
+import type { DialogFocus, DialogIds, DialogProps } from '../../../common/types/ui/dialog';
 import { DOM_EVENT } from '../../../common/constants/shared/dom-event';
 
 /** Кнопку внутри окна, которая его закрывает, оборачивают так: <DialogClose asChild>. */
@@ -36,23 +36,57 @@ function selectTriggerOf(el: Element | null): Element | null {
   );
 }
 
-export function Dialog({
-  open,
-  defaultOpen,
-  onOpenChange,
-  trigger,
-  title,
-  description,
-  children,
-  scrollBody = false,
-  actions,
-  inline = false,
-  size = 'md',
-  'data-testid': testId,
-}: DialogProps) {
+export function Dialog(props: DialogProps) {
+  const {
+    open,
+    defaultOpen,
+    onOpenChange,
+    trigger,
+    description,
+    inline = false,
+    size = 'md',
+    scrollBody = false,
+    'data-testid': testId,
+  } = props;
   const panel = `${sizeClass[size]} ${panelClass} ${scrollBody ? 'max-h-[calc(100%-60px)] scroll-p-1' : 'max-h-full'}`;
   const titleId = useId();
   const descriptionId = useId();
+  const focus = useDialogFocus(Boolean(trigger));
+  // Без описания Radix предупреждает об отсутствии Description; явный undefined это снимает.
+  const noDescription = description ? {} : { 'aria-describedby': undefined };
+  const ids: DialogIds = { titleId, descriptionId };
+  const content = dialogContent(props, ids);
+
+  return (
+    <RadixDialog.Root
+      open={open}
+      defaultOpen={defaultOpen}
+      onOpenChange={onOpenChange}
+      modal={!inline}
+    >
+      {trigger ? <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger> : null}
+      {inline ? (
+        inlineWindow(props, panel, content, ids)
+      ) : (
+        <RadixDialog.Portal>
+          <RadixDialog.Overlay className="fixed inset-0 z-40 bg-scrim/40" />
+          <RadixDialog.Content
+            {...noDescription}
+            data-testid={testId}
+            onOpenAutoFocus={focus.rememberOpener}
+            onCloseAutoFocus={focus.returnToOpener}
+            className={`fixed top-1/2 left-1/2 z-50 -translate-x-1/2 -translate-y-1/2 ${panel}`}
+          >
+            {content}
+          </RadixDialog.Content>
+        </RadixDialog.Portal>
+      )}
+    </RadixDialog.Root>
+  );
+}
+
+/** Кнопка открытия окна без Trigger: запоминается при открытии и получает фокус обратно при закрытии. */
+function useDialogFocus(hasTrigger: boolean): DialogFocus {
   const openerRef = useRef<Element | null>(null);
   // Окно из пункта Select открывается, когда список уже закрыт, а фокус — на body: триггер запоминается заранее.
   const selectTriggerRef = useRef<Element | null>(null);
@@ -66,9 +100,39 @@ export function Dialog({
 
     return () => document.removeEventListener(DOM_EVENT.focusin, onFocusIn);
   }, []);
-  // Без описания Radix предупреждает об отсутствии Description; явный undefined это снимает.
-  const noDescription = description ? {} : { 'aria-describedby': undefined };
-  const content = (
+
+  return {
+    rememberOpener: () => {
+      const active = document.activeElement;
+      const tracked = selectTriggerRef.current;
+
+      selectTriggerRef.current = null;
+      openerRef.current =
+        selectTriggerOf(active) ?? (active === document.body ? tracked : null) ?? active;
+    },
+    // Без Trigger Radix возвращать фокус некуда (его triggerRef пуст) и фокус уходит на body.
+    returnToOpener: (event) => {
+      if (hasTrigger) {
+        return;
+      }
+
+      event.preventDefault();
+      const opener = openerRef.current;
+
+      openerRef.current = null;
+
+      if (opener instanceof HTMLElement && opener.isConnected) {
+        opener.focus();
+      }
+    },
+  };
+}
+
+function dialogContent(
+  { title, description, children, scrollBody, actions }: DialogProps,
+  { titleId, descriptionId }: DialogIds,
+): ReactNode {
+  return (
     <>
       <RadixDialog.Title id={titleId} className="text-title text-text">
         {title}
@@ -82,71 +146,30 @@ export function Dialog({
       {actions ? <div className="flex justify-end gap-2">{actions}</div> : null}
     </>
   );
+}
 
-  // Radix.Content всегда оборачивает содержимое в FocusScope с loop (Tab по кругу) и ставит
-  // защитные элементы фокуса по краям body, даже при modal=false. Поэтому inline рисуется
-  // обычным div с теми же ролью и подписями.
-  let inlineWindow: ReactNode = null;
-
-  if (inline && (open ?? defaultOpen)) {
-    inlineWindow = (
-      <div
-        role="dialog"
-        data-testid={testId}
-        aria-labelledby={titleId}
-        aria-describedby={description ? descriptionId : undefined}
-        className={`relative ${panel}`}
-      >
-        {content}
-      </div>
-    );
+// Radix.Content всегда оборачивает содержимое в FocusScope с loop (Tab по кругу) и ставит
+// защитные элементы фокуса по краям body, даже при modal=false. Поэтому inline рисуется
+// обычным div с теми же ролью и подписями.
+function inlineWindow(
+  { open, defaultOpen, description, 'data-testid': testId }: DialogProps,
+  panel: string,
+  content: ReactNode,
+  { titleId, descriptionId }: DialogIds,
+): ReactNode {
+  if (!(open ?? defaultOpen)) {
+    return null;
   }
 
   return (
-    <RadixDialog.Root
-      open={open}
-      defaultOpen={defaultOpen}
-      onOpenChange={onOpenChange}
-      modal={!inline}
+    <div
+      role="dialog"
+      data-testid={testId}
+      aria-labelledby={titleId}
+      aria-describedby={description ? descriptionId : undefined}
+      className={`relative ${panel}`}
     >
-      {trigger ? <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger> : null}
-      {inline ? (
-        inlineWindow
-      ) : (
-        <RadixDialog.Portal>
-          <RadixDialog.Overlay className="fixed inset-0 z-40 bg-scrim/40" />
-          <RadixDialog.Content
-            {...noDescription}
-            data-testid={testId}
-            // Без Trigger Radix возвращать фокус некуда (его triggerRef пуст) и фокус уходит на body.
-            onOpenAutoFocus={() => {
-              const active = document.activeElement;
-              const tracked = selectTriggerRef.current;
-
-              selectTriggerRef.current = null;
-              openerRef.current =
-                selectTriggerOf(active) ?? (active === document.body ? tracked : null) ?? active;
-            }}
-            onCloseAutoFocus={(event) => {
-              if (trigger) {
-                return;
-              }
-
-              event.preventDefault();
-              const opener = openerRef.current;
-
-              openerRef.current = null;
-
-              if (opener instanceof HTMLElement && opener.isConnected) {
-                opener.focus();
-              }
-            }}
-            className={`fixed top-1/2 left-1/2 z-50 -translate-x-1/2 -translate-y-1/2 ${panel}`}
-          >
-            {content}
-          </RadixDialog.Content>
-        </RadixDialog.Portal>
-      )}
-    </RadixDialog.Root>
+      {content}
+    </div>
   );
 }

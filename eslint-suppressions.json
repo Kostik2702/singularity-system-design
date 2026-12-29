@@ -1,36 +1,10 @@
 {
-  "src/app/App.tsx": {
-    "local/max-condition-parts": {
-      "count": 1
-    }
-  },
-  "src/app/close-guard-dialog.tsx": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "src/app/close-guard.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-depth": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 2
-    }
-  },
   "src/app/close-twice.test.tsx": {
     "complexity": {
       "count": 2
     },
     "max-depth": {
       "count": 17
-    }
-  },
-  "src/app/system-menu.ts": {
-    "local/max-condition-parts": {
-      "count": 1
     }
   },
   "src/canvas/canvas.test.tsx": {
@@ -200,35 +174,6 @@
     },
     "max-depth": {
       "count": 9
-    }
-  },
-  "src/export/contracts/render.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/export/image/normalize-svg.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "src/features/app-context/lazy-window.tsx": {
-    "complexity": {
-      "count": 1
-    },
-    "local/max-condition-parts": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/features/app-context/project-error-text.ts": {
-    "complexity": {
-      "count": 1
     }
   },
   "src/features/contracts/blocked-panel.tsx": {
@@ -410,44 +355,8 @@
       "count": 1
     }
   },
-  "src/features/export/contracts-labels.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/features/export/export-dialog.test.tsx": {
     "complexity": {
-      "count": 1
-    }
-  },
-  "src/features/export/export-dialog.tsx": {
-    "complexity": {
-      "count": 2
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/features/export/export-files.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/features/projects/create-project-dialog.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/features/projects/projects-screen.tsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/features/settings/settings-dialog.tsx": {
-    "max-lines-per-function": {
       "count": 1
     }
   },
@@ -606,21 +515,6 @@
     }
   },
   "src/ui/components/data-table/data-table-render.test.tsx": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "src/ui/components/data-table/data-table.tsx": {
-    "local/max-condition-parts": {
-      "count": 2
-    }
-  },
-  "src/ui/components/dialog/dialog.tsx": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "src/ui/components/notice/notice.tsx": {
     "complexity": {
       "count": 1
     }

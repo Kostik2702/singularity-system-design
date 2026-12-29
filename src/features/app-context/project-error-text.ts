@@ -61,14 +61,7 @@ export function projectErrorText(
   const path = error.path;
 
   if (phase === PROJECT_ERROR_PHASE.list) {
-    // io / not_found: the file may be intact, so it is never called damaged.
-    if (error.code === PROJECT_ERROR.corrupt) {
-      return t('projects.corrupted');
-    }
-
-    return error.code === PROJECT_ERROR.newerVersion
-      ? t('projects.newerVersion')
-      : t('projects.unreadable');
+    return listText(t, error);
   }
 
   // whatever the storage said of the file: there is nothing to check, the schema was removed (SSD-835)
@@ -77,45 +70,14 @@ export function projectErrorText(
   }
 
   switch (error.code) {
-    case PROJECT_ERROR.corrupt: {
-      // a file that holds something else is not one to delete, whatever else is wrong with it (SSD-790)
-      const { holds } = error;
-
-      if (holds === undefined) {
-        return reservedText(t, error) ?? t('errors.fileCorrupted', { path });
-      }
-
-      if (holds.name === '') {
-        return t('errors.schemaFileNotThis', { path });
-      }
-
-      const key = holds.listed ? 'errors.schemaFileForeign' : 'errors.schemaFileOutsider';
-
-      return t(key, { path, owner: holds.name });
-    }
-
+    case PROJECT_ERROR.corrupt:
+      return corruptText(t, error);
     case PROJECT_ERROR.newerVersion:
       return t('errors.fileTooNew', { path });
     case PROJECT_ERROR.manifestUnreadable:
-      // the file is named by the key, so a text that says "the file was not overwritten" never says "damaged"
-      if (error.schemaWritten) {
-        return t('errors.manifestSchemaSaved', { path });
-      }
-
-      return t(MANIFEST_TEXT[error.reason ?? PROJECT_ERROR.io], { path });
+      return manifestText(t, error);
     case PROJECT_ERROR.contractsPathConflict:
-      if (error.clash === DOC_PART.contracts && error.ownerName && error.ownerFile) {
-        return t('errors.contractsPathConflictContracts', {
-          path,
-          owner: error.ownerName,
-          // the file name without the folder, as the blocked panel shows it
-          file: error.ownerFile.split('/').pop(),
-        });
-      }
-
-      return error.ownerName
-        ? t('errors.contractsPathConflict', { path, owner: error.ownerName })
-        : t('errors.contractsPathConflictNoOwner', { path });
+      return contractsConflictText(t, error);
     case PROJECT_ERROR.schemaMismatch:
       return t('errors.contractsSchemaMismatch', { path });
     case PROJECT_ERROR.projectMismatch:
@@ -123,6 +85,61 @@ export function projectErrorText(
     default:
       return failedPathText(t, phase, path);
   }
+}
+
+/** The short word of the project list. */
+function listText(t: TFunction, { code }: ProjectError): string {
+  // io / not_found: the file may be intact, so it is never called damaged.
+  if (code === PROJECT_ERROR.corrupt) {
+    return t('projects.corrupted');
+  }
+
+  return code === PROJECT_ERROR.newerVersion
+    ? t('projects.newerVersion')
+    : t('projects.unreadable');
+}
+
+function corruptText(t: TFunction, error: ProjectError): string {
+  // a file that holds something else is not one to delete, whatever else is wrong with it (SSD-790)
+  const { holds, path } = error;
+
+  if (holds === undefined) {
+    return reservedText(t, error) ?? t('errors.fileCorrupted', { path });
+  }
+
+  if (holds.name === '') {
+    return t('errors.schemaFileNotThis', { path });
+  }
+
+  const key = holds.listed ? 'errors.schemaFileForeign' : 'errors.schemaFileOutsider';
+
+  return t(key, { path, owner: holds.name });
+}
+
+function manifestText(t: TFunction, { schemaWritten, reason, path }: ProjectError): string {
+  // the file is named by the key, so a text that says "the file was not overwritten" never says "damaged"
+  if (schemaWritten) {
+    return t('errors.manifestSchemaSaved', { path });
+  }
+
+  return t(MANIFEST_TEXT[reason ?? PROJECT_ERROR.io], { path });
+}
+
+function contractsConflictText(t: TFunction, error: ProjectError): string {
+  const { clash, ownerName, ownerFile, path } = error;
+
+  if (clash === DOC_PART.contracts && ownerName && ownerFile) {
+    return t('errors.contractsPathConflictContracts', {
+      path,
+      owner: ownerName,
+      // the file name without the folder, as the blocked panel shows it
+      file: ownerFile.split('/').pop(),
+    });
+  }
+
+  return ownerName
+    ? t('errors.contractsPathConflict', { path, owner: ownerName })
+    : t('errors.contractsPathConflictNoOwner', { path });
 }
 
 /** The generic "could not read / write <path>" text. */

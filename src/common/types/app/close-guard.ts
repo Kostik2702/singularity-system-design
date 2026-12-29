@@ -72,3 +72,34 @@ export interface FinishedWait<T> {
 export interface AbandonedWait {
   done: false;
 }
+
+/** What lives between the close requests of one window. */
+export interface CloseGuardContext {
+  readonly getWork: CloseGuardOptions['getWork'];
+  readonly getAutosave: CloseGuardOptions['getAutosave'];
+  readonly whenIdle: CloseGuardOptions['whenIdle'];
+  state: CloseGuardState;
+  deciding: boolean;
+  /** Takes the answer to the open question; null while none is open. */
+  waiting: ((answer: CloseAnswer) => void) | null;
+  /** The work frozen by a decision to close, until the window is gone or the close fails. */
+  readonly frozenWork: Set<UnsavedWork>;
+  /** The holds of the writes taken by "Don't save", for the same time. */
+  readonly releases: Set<() => void>;
+  readonly listeners: Set<() => void>;
+}
+
+/** One close request that found unsaved changes, and the work they are in. */
+export interface Departure {
+  readonly request: CloseRequest;
+  readonly work: UnsavedWork;
+}
+
+/** The usual question while it is open. */
+export interface UsualQuestion {
+  readonly answered: Promise<CloseAnswer>;
+  /** Stops following the writes; absent when the work does not tell of them. */
+  unwatch: (() => void) | undefined;
+  /** What the question says now of half of a linked step on disk. */
+  halfSaved: boolean;
+}

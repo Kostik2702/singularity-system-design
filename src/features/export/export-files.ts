@@ -1,11 +1,8 @@
 import type { ContractsMarkdownRenderer } from '../../common/types/export/contracts-render';
 import type {
-  ContractsReadFailure,
-  ExportFormat,
   ExportRequest,
   ExportItem,
   SheetJob,
-  ExportContractsFailure,
   ExportTextFile,
   ExportPictureFile,
 } from '../../common/types/features/export/export-files';
@@ -13,133 +10,22 @@ import type { ContractsFile } from '../../common/types/model/contracts/contracts
 import type { ProjectSchemaEntry } from '../../common/types/model/schema/project-file';
 import type { SchemaFile } from '../../common/types/model/schema/schema';
 import type { StorageAdapter } from '../../common/types/storage/adapter';
-import type { Project, ProjectError, ProjectResult } from '../../common/types/storage/project';
-import type { ValueOf } from '../../common/types/shared/value-of';
+import { EXPORT_SCOPE } from '../../common/constants/features/export-scope';
 import { EXPORT_STAGE } from '../../common/constants/features/export-stage';
 import { EXPORT_FORMAT } from '../../common/constants/features/export-format';
-import { EXPORT_SCOPE } from '../../common/constants/features/export-scope';
-import { PROJECT_ERROR } from '../../common/constants/storage/project-error';
-import { CONTRACTS_READ_FAILURE } from '../../common/constants/editor/contracts-read-failure';
-import { CONTRACTS_OWNERSHIP } from '../../common/constants/storage/contracts-ownership';
 import {
   exportProjectIndexMarkdown,
   exportSchemaMarkdown,
   schemaFileStem,
 } from '../../export/markdown';
 import { ensureContractsNamespace } from '../../i18n';
-import { contractCount } from '../../model/contracts/light';
-import { contractsFileOf, loadContracts, loadSchema, pathKey } from '../../storage/projects';
+import { contractsFileOf, loadSchema } from '../../storage/projects';
 import { ProjectOpError } from '../app-context';
+import { contractsOrFail, readContractsOf } from './export-contracts-read';
+import { ExportError } from './export-error';
+import { INDEX_NAME, entryOf, exportNames } from './export-names';
 
-/**
- * `read`: a schema file of the project, or (with `contracts`) the contracts file of a schema; `write`: the export
- * folder or a file in it; `render`: the picture or the text of a schema, `path` is its export file.
- */
-export class ExportError extends Error {
-  readonly kind: ValueOf<typeof EXPORT_STAGE>;
-  readonly path: string;
-  /** Only for `read`: the contracts file of this schema was not read; the dialog words it by reason and name. */
-  readonly contracts?: ExportContractsFailure;
-
-  constructor(
-    kind: ValueOf<typeof EXPORT_STAGE>,
-    path: string,
-    cause?: unknown,
-    contracts?: ExportContractsFailure,
-  ) {
-    super(`Export failed (${kind}): ${path}`, cause === undefined ? undefined : { cause });
-    this.name = 'ExportError';
-    this.kind = kind;
-    this.path = path;
-
-    if (contracts !== undefined) {
-      this.contracts = contracts;
-    }
-  }
-}
-
-const EXTENSION: Record<ExportFormat, string> = { markdown: 'md', png: 'png', svg: 'svg' };
-
-/** The schema file name with the extension of the format: `schemas/overview.json` -> `overview.png`. */
-function exportFileName(entry: Pick<ProjectSchemaEntry, 'file'>, format: ExportFormat) {
-  return `${schemaFileStem(entry)}.${EXTENSION[format]}`;
-}
-
-/** The file of a whole-project Markdown export that lists the schemas; no schema gets this name. */
-const INDEX_NAME = 'index.md';
-
-/**
- * The name of the file of `entry`, else the first of `-2`, `-3`, ... that is not in `given` (`pathKey`). A suffixed
- * name also skips `asked`, the names other schemas ask for.
- */
-function freeName(
-  entry: ProjectSchemaEntry,
-  format: ExportFormat,
-  given: ReadonlySet<string>,
-  asked = given,
-) {
-  let name = exportFileName(entry, format);
-
-  if (!given.has(pathKey(name))) {
-    return name;
-  }
-
-  let n = 1;
-
-  do {
-    n += 1;
-    name = `${schemaFileStem(entry)}-${n}.${EXTENSION[format]}`;
-  } while (asked.has(pathKey(name)) || given.has(pathKey(name)));
-
-  return name;
-}
-
-/**
- * The file names of the schemas of the list, all different for the disk too (`pathKey`), and `given`, every name
- * taken by them or by the Markdown index. In project order: the first schema of a name keeps it, the next ones
- * get `-2`, `-3`, ... skipping every name some schema asks for.
- */
-function projectFileNames(entries: readonly ProjectSchemaEntry[], format: ExportFormat) {
-  const asked = new Set(entries.map((entry) => pathKey(exportFileName(entry, format))));
-  const given = new Set(format === EXPORT_FORMAT.markdown ? [pathKey(INDEX_NAME)] : []);
-  const names = new Map<ProjectSchemaEntry, string>();
-
-  for (const entry of entries) {
-    const name = freeName(entry, format, given, asked);
-
-    given.add(pathKey(name));
-    names.set(entry, name);
-  }
-
-  return { names, given };
-}
-
-/**
- * The names of this export, one per schema. A schema of the list has the same name whether it is exported alone or
- * with the project; one outside the list takes no name of the list and not the one of the index.
- */
-function exportNames({ project, format }: ExportRequest) {
-  const { names, given } = projectFileNames(project.manifest.schemas, format);
-
-  return (entry: ProjectSchemaEntry): string => names.get(entry) ?? freeName(entry, format, given);
-}
-
-/**
- * The entry of the schema in the manifest; a schema outside it gets the entry its id would give, and `exportNames`
- * keeps its file off the names that are taken.
- */
-function entryOf(request: ExportRequest): Omit<ExportItem, 'schema'> {
-  const { project, schema } = request;
-  const index = project.manifest.schemas.findIndex((entry) => entry.id === schema.id);
-  const entry = project.manifest.schemas[index] ?? {
-    id: schema.id,
-    name: schema.name,
-    file: `schemas/${schema.id}.json`,
-    updatedAt: project.manifest.updatedAt,
-  };
-
-  return { entry, index: Math.max(index, 0) };
-}
+export { ExportError } from './export-error';
 
 async function collectItems(request: ExportRequest): Promise<ExportItem[]> {
   const { storage, project, schema, scope } = request;
@@ -167,106 +53,6 @@ async function collectItems(request: ExportRequest): Promise<ExportItem[]> {
   }
 
   return items;
-}
-
-/** Why a contracts read failed, in the words of the export error. */
-function readFailureOf(code: ProjectError['code']): ContractsReadFailure {
-  switch (code) {
-    case PROJECT_ERROR.notFound:
-      return CONTRACTS_READ_FAILURE.missing;
-    case PROJECT_ERROR.corrupt:
-    case PROJECT_ERROR.newerVersion:
-      return code;
-    case PROJECT_ERROR.schemaMismatch:
-      return CONTRACTS_READ_FAILURE.foreign;
-    case PROJECT_ERROR.contractsPathConflict:
-      return CONTRACTS_READ_FAILURE.conflict;
-    default:
-      return CONTRACTS_READ_FAILURE.io;
-  }
-}
-
-/**
- * The contracts of a schema that is not open, read from disk around any store (3.6): `null` when the schema
- * has none and the index promises none. The same outcomes as `Session.contracts.readForExport`.
- */
-async function readContractsOf(
-  storage: StorageAdapter,
-  project: Project,
-  schema: SchemaFile,
-  path: string,
-): Promise<ProjectResult<ContractsFile | null>> {
-  const loaded = await loadContracts(storage, project, schema.id);
-
-  if (!loaded.ok) {
-    return loaded;
-  }
-
-  const found = loaded.value;
-
-  if (found.kind === CONTRACTS_OWNERSHIP.ours) {
-    return { ok: true, value: found.doc };
-  }
-
-  if (found.kind === CONTRACTS_OWNERSHIP.foreign) {
-    return {
-      ok: false,
-      error: { code: PROJECT_ERROR.schemaMismatch, path, schemaId: found.ownerId },
-    };
-  }
-
-  // absent, or the file of a deleted schema: no contracts, unless the schema says there should be some
-  const promised = schema.edges.some((edge) => contractCount(edge) > 0);
-
-  return promised
-    ? { ok: false, error: { code: PROJECT_ERROR.notFound, path } }
-    : { ok: true, value: null };
-}
-
-/** Loads the strings of the contracts view; a chunk that does not come is an `ExportError` of kind `load`. */
-async function contractsNamespaceOrFail(path: string): Promise<void> {
-  try {
-    await ensureContractsNamespace();
-  } catch (cause) {
-    throw new ExportError(EXPORT_STAGE.load, path, cause);
-  }
-}
-
-/** The contracts of the schema, or the `ExportError` that says which file was not read and why (В-6). */
-async function contractsOrFail(
-  read: () => Promise<ProjectResult<ContractsFile | null>>,
-  storage: StorageAdapter,
-  project: Project,
-  entry: ProjectSchemaEntry,
-  schemaName: string,
-): Promise<ContractsFile | null> {
-  let result: ProjectResult<ContractsFile | null>;
-
-  try {
-    result = await read();
-  } catch (cause) {
-    // a chunk of the storage that does not come is an error of the read, like any other
-    const path = storage.join(project.dir, contractsFileOf(entry.file));
-
-    await contractsNamespaceOrFail(path);
-
-    throw new ExportError(EXPORT_STAGE.read, path, cause, {
-      reason: CONTRACTS_READ_FAILURE.io,
-      schemaName,
-    });
-  }
-
-  if (result.ok) {
-    return result.value;
-  }
-
-  // the dialog words a failed read in the `contracts` namespace, which the export no longer loads up front
-  await contractsNamespaceOrFail(result.error.path);
-
-  throw new ExportError(EXPORT_STAGE.read, result.error.path, undefined, {
-    reason: readFailureOf(result.error.code),
-    schemaName,
-  });
 }
 
 /** Writes files into `folder`, creating it before the first one; keeps the full paths in writing order. */
@@ -326,29 +112,7 @@ async function exportMarkdown(request: ExportRequest): Promise<string[]> {
   const texts: ExportTextFile[] = [];
   const nameOf = exportNames(request);
 
-  // Each `import()` is a task boundary and the export of a schema without contracts must not cross it (NFR-08):
-  // the renderer and its strings come only with a document that has something to render.
-  let renderer: ContractsMarkdownRenderer | undefined;
-  const rendererOnce = async (): Promise<ContractsMarkdownRenderer> => {
-    if (renderer === undefined) {
-      let loaded;
-
-      try {
-        loaded = await Promise.all([
-          import('../../export/contracts'),
-          import('./contracts-labels'),
-          ensureContractsNamespace(language),
-        ]);
-      } catch (cause) {
-        // nothing is cached on a failure, so the next export tries the chunks again
-        throw new ExportError(EXPORT_STAGE.load, folder, cause);
-      }
-
-      renderer = loaded[0].createContractsMarkdown(loaded[1].contractsMarkdownLabels(language));
-    }
-
-    return renderer;
-  };
+  const rendererOnce = createLazyRenderer(folder, language);
 
   const render = async (entry: ProjectSchemaEntry, from: SchemaFile, doc: ContractsFile | null) => {
     const name = nameOf(entry);
@@ -468,4 +232,35 @@ export async function runExport(request: ExportRequest): Promise<string[]> {
   }
 
   return out.written;
+}
+
+/** Gives the renderer of the contracts section, loading it with its strings at the first call. */
+function createLazyRenderer(
+  folder: string,
+  language: string | undefined,
+): () => Promise<ContractsMarkdownRenderer> {
+  // Each `import()` is a task boundary and the export of a schema without contracts must not cross it (NFR-08):
+  // the renderer and its strings come only with a document that has something to render.
+  let renderer: ContractsMarkdownRenderer | undefined;
+
+  return async () => {
+    if (renderer === undefined) {
+      let loaded;
+
+      try {
+        loaded = await Promise.all([
+          import('../../export/contracts'),
+          import('./contracts-labels'),
+          ensureContractsNamespace(language),
+        ]);
+      } catch (cause) {
+        // nothing is cached on a failure, so the next export tries the chunks again
+        throw new ExportError(EXPORT_STAGE.load, folder, cause);
+      }
+
+      renderer = loaded[0].createContractsMarkdown(loaded[1].contractsMarkdownLabels(language));
+    }
+
+    return renderer;
+  };
 }

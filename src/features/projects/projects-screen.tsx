@@ -1,5 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
-import type { ProjectsScreenProps } from '../../common/types/features/projects/projects-screen';
+import { useState } from 'react';
+import type {
+  ProjectsFooterProps,
+  ProjectsScreenProps,
+} from '../../common/types/features/projects/projects-screen';
 import { LOAD_STATUS } from '../../common/constants/features/load-status';
 import { Button } from '../../ui/components/button';
 import { IconButton } from '../../ui/components/icon-button';
@@ -10,6 +13,7 @@ import { CreateProjectButton, CreateProjectDialog } from './create-project-dialo
 import { ProjectRow } from './project-row';
 import { repeatedNameKeys } from './same-names';
 import { alertClass } from './styles';
+import { useListFocus } from './use-list-focus';
 import { useProjectList } from './use-project-list';
 
 export function ProjectsScreen({ onOpen, covered = false }: ProjectsScreenProps) {
@@ -18,8 +22,6 @@ export function ProjectsScreen({ onOpen, covered = false }: ProjectsScreenProps)
   const { list } = useProjectList();
   const { change: changeFolder, failed: folderFailed } = useChangeProjectsFolder();
 
-  const mainRef = useRef<HTMLElement>(null);
-  const focused = useRef(false);
   const [createdBy, setCreatedBy] = useState<HTMLButtonElement | null>(null);
   const windowOpen = covered || createdBy !== null;
 
@@ -29,54 +31,7 @@ export function ProjectsScreen({ onOpen, covered = false }: ProjectsScreenProps)
       : [];
   const repeated = repeatedNameKeys(names);
 
-  // Once per visit, when the list is known, and only a focus that is nowhere: the first row you can open
-  // (the project you just left is on top), else a create button. Not `body`, so the keyboard starts from
-  // content. A window above the screen puts this off until it is gone, and after it the question is
-  // asked again: it may have had nowhere to return the focus to.
-  useEffect(() => {
-    if (windowOpen) {
-      focused.current = false;
-
-      return;
-    }
-
-    if (list.status === LOAD_STATUS.loading || focused.current) {
-      return;
-    }
-
-    const place = () => {
-      focused.current = true;
-      const active = document.activeElement;
-
-      if (active !== null && active !== document.body) {
-        return;
-      }
-
-      const main = mainRef.current;
-      const target =
-        main?.querySelector<HTMLElement>('[data-testid="project-row"]:not(:disabled)') ??
-        main?.querySelector<HTMLElement>('[data-testid="create-project-empty"]') ??
-        main?.querySelector<HTMLElement>('[data-testid="create-project"]');
-
-      // A long list scrolled by hand stays where it is: in WebKit this also runs after a window opened by
-      // a click, which gave its button no focus.
-      target?.focus({ preventScroll: true });
-    };
-
-    if (document.querySelector('[role="dialog"]') === null) {
-      place();
-
-      return;
-    }
-
-    // A closing window is still here with the focus in it, and returns the focus in a zero timer of its
-    // own. Two timers in a row come after that one, whichever was set first.
-    let timer = setTimeout(() => {
-      timer = setTimeout(place);
-    });
-
-    return () => clearTimeout(timer);
-  }, [list.status, windowOpen]);
+  const mainRef = useListFocus(list.status, windowOpen);
 
   const isEmpty = list.status === LOAD_STATUS.ready && list.listings.length === 0;
 
@@ -133,36 +88,55 @@ export function ProjectsScreen({ onOpen, covered = false }: ProjectsScreenProps)
         ) : null}
 
         {list.status !== LOAD_STATUS.loading ? (
-          <footer className="flex flex-col gap-2 border-t border-border pt-4">
-            {list.status === LOAD_STATUS.failed ? (
-              <p role="alert" className={alertClass}>
-                {t('errors.folderUnavailable', { path: projectsRoot })}
-              </p>
-            ) : null}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex min-w-0 flex-col gap-0.5">
-                <span className="text-caption text-muted">{t('projects.folder')}</span>
-                <span
-                  className="truncate font-mono text-mono"
-                  data-testid="projects-root"
-                  title={projectsRoot}
-                >
-                  {projectsRoot}
-                </span>
-              </div>
-              <Button onClick={() => void changeFolder()}>{t('common.changeFolder')}</Button>
-            </div>
-            <p className="text-caption text-muted" data-testid="projects-folder-note">
-              {t('projects.folderNote')}
-            </p>
-            {folderFailed ? (
-              <p role="alert" className={alertClass}>
-                {t('common.changeFolderFailed')}
-              </p>
-            ) : null}
-          </footer>
+          <ProjectsFooter
+            listFailed={list.status === LOAD_STATUS.failed}
+            folderFailed={folderFailed}
+            projectsRoot={projectsRoot}
+            onChangeFolder={() => void changeFolder()}
+          />
         ) : null}
       </main>
     </div>
+  );
+}
+
+/** The projects folder under the list, and the way to change it. */
+function ProjectsFooter({
+  listFailed,
+  folderFailed,
+  projectsRoot,
+  onChangeFolder,
+}: ProjectsFooterProps) {
+  const { t } = useTranslation();
+
+  return (
+    <footer className="flex flex-col gap-2 border-t border-border pt-4">
+      {listFailed ? (
+        <p role="alert" className={alertClass}>
+          {t('errors.folderUnavailable', { path: projectsRoot })}
+        </p>
+      ) : null}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <span className="text-caption text-muted">{t('projects.folder')}</span>
+          <span
+            className="truncate font-mono text-mono"
+            data-testid="projects-root"
+            title={projectsRoot}
+          >
+            {projectsRoot}
+          </span>
+        </div>
+        <Button onClick={onChangeFolder}>{t('common.changeFolder')}</Button>
+      </div>
+      <p className="text-caption text-muted" data-testid="projects-folder-note">
+        {t('projects.folderNote')}
+      </p>
+      {folderFailed ? (
+        <p role="alert" className={alertClass}>
+          {t('common.changeFolderFailed')}
+        </p>
+      ) : null}
+    </footer>
   );
 }

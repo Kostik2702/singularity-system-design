@@ -91,9 +91,14 @@ function isOnRange(node: Text, range: Range, x: number, y: number): boolean {
     return false;
   }
 
-  return Array.from(part.getClientRects()).some(
-    (rect) => x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom,
-  );
+  return Array.from(part.getClientRects()).some((rect) => isInside(rect, x, y));
+}
+
+/** The edges count as inside. */
+function isInside(rect: DOMRect, x: number, y: number): boolean {
+  const isWithinWidth = x >= rect.left && x <= rect.right;
+
+  return isWithinWidth && y >= rect.top && y <= rect.bottom;
 }
 
 function blockSystemMenu(event: MouseEvent): void {

@@ -1,7 +1,9 @@
 import type { Contract } from '../model/contracts/contract';
 import type { ContractsFile } from '../model/contracts/contracts-file';
 import type { QueueMessageGroup, QueueCopy } from '../model/contracts/queue';
-import type { SchemaFile } from '../model/schema/schema';
+import type { SchemaEdge, SchemaFile } from '../model/schema/schema';
+import type { ContractsMarkdownLabels } from './contracts-labels';
+import type { MarkdownBlocks, MarkdownPartsContext } from './contracts-parts';
 
 /** Renders the section «Контракты» of a schema spec (FR-102…FR-107). */
 export interface ContractsMarkdownRenderer {
@@ -26,3 +28,39 @@ export interface MarkdownQueueMember {
 
 /** What a contract of any form has; the parts of a record that was not read are found in the raw value. */
 export type ContractCommonParts = Pick<Contract, 'description' | 'responsibility'>;
+
+/** The queue messages of a schema, as the sections of the edges and of the queues read them. */
+export interface QueueIndex {
+  /** Keyed by the record itself, not by its id. */
+  readonly members: Map<unknown, MarkdownQueueMember>;
+  /** The record that the parts of a message are taken from. */
+  readonly samples: Map<QueueMessageGroup, unknown>;
+  /** The anchors taken so far, in document order. */
+  readonly used: Set<string>;
+  readonly anchors: Map<QueueMessageGroup, string>;
+  readonly byQueue: Map<string, readonly QueueMessageGroup[]>;
+}
+
+export interface EdgeSectionSource {
+  readonly labels: ContractsMarkdownLabels;
+  readonly doc: ContractsFile;
+  readonly names: ReadonlyMap<string, string>;
+  readonly members: ReadonlyMap<unknown, MarkdownQueueMember>;
+}
+
+/** The records of one edge while its subsection is written. */
+export interface EdgeRecords {
+  readonly edge: SchemaEdge;
+  readonly ctx: MarkdownPartsContext;
+  readonly blocks: MarkdownBlocks;
+  /** The message lines that go into one list. */
+  list: string[];
+}
+
+export interface QueueSectionSource {
+  readonly labels: ContractsMarkdownLabels;
+  readonly schema: SchemaFile;
+  readonly names: ReadonlyMap<string, string>;
+  readonly samples: ReadonlyMap<QueueMessageGroup, unknown>;
+  readonly anchors: ReadonlyMap<QueueMessageGroup, string>;
+}

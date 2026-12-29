@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type {
+  ProjectsFolderRowProps,
   SettingsDialogProps,
   SettingsError,
 } from '../../common/types/features/settings/settings-dialog';
@@ -108,20 +109,7 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
             <p className="text-caption text-muted">{t('settings.autosave.hint')}</p>
           </div>
         </div>
-        <div className={`${labelledRowClass} items-center`}>
-          <span className="text-caption text-muted">{t('settings.projectsFolder')}</span>
-          <div className="flex items-center justify-between gap-3">
-            <code
-              className="min-w-0 break-all font-mono text-caption"
-              data-testid="settings-projects-folder"
-            >
-              {projectsRoot}
-            </code>
-            <Button data-testid="settings-change-folder" onClick={() => void changeFolder()}>
-              {t('common.changeFolder')}
-            </Button>
-          </div>
-        </div>
+        <ProjectsFolderRow projectsRoot={projectsRoot} onChange={() => void changeFolder()} />
         {error ? (
           <p role="alert" className="text-body text-danger" data-testid="settings-error">
             {t(error)}
@@ -129,5 +117,26 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
         ) : null}
       </div>
     </Dialog>
+  );
+}
+
+function ProjectsFolderRow({ projectsRoot, onChange }: ProjectsFolderRowProps) {
+  const { t } = useTranslation();
+
+  return (
+    <div className={`${labelledRowClass} items-center`}>
+      <span className="text-caption text-muted">{t('settings.projectsFolder')}</span>
+      <div className="flex items-center justify-between gap-3">
+        <code
+          className="min-w-0 break-all font-mono text-caption"
+          data-testid="settings-projects-folder"
+        >
+          {projectsRoot}
+        </code>
+        <Button data-testid="settings-change-folder" onClick={onChange}>
+          {t('common.changeFolder')}
+        </Button>
+      </div>
+    </div>
   );
 }

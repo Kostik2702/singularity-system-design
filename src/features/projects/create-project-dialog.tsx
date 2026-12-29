@@ -1,8 +1,10 @@
 import { useId, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import type {
+  CreateProjectActionsProps,
   CreateProjectButtonProps,
   CreateProjectDialogProps,
+  CreateProjectMessagesProps,
 } from '../../common/types/features/projects/create-project-dialog';
 import type { ProjectError } from '../../common/types/storage/project';
 import { KEYBOARD_KEY } from '../../common/constants/shared/keyboard-key';
@@ -65,9 +67,7 @@ export function CreateProjectDialog({
 }: CreateProjectDialogProps) {
   const { t } = useTranslation();
   const { storage, projectsRoot } = useAppContext();
-  const [ownOpenedBy, setOwnOpenedBy] = useState<HTMLButtonElement | null>(null);
-  const opener = openedBy === undefined ? ownOpenedBy : openedBy;
-  const setOpener = onOpenedByChange ?? setOwnOpenedBy;
+  const [opener, setOpener] = useOpener(openedBy, onOpenedByChange);
   const [name, setName] = useState('');
   const [createError, setCreateError] = useState<ProjectError | null>(null);
   const [nameMissing, setNameMissing] = useState(false);
@@ -127,21 +127,6 @@ export function CreateProjectDialog({
     onCreated(result.value);
   };
 
-  const onNameKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key !== KEYBOARD_KEY.enter || isComposingKey(event)) {
-      return;
-    }
-
-    event.preventDefault();
-
-    // The repeats of a held Enter (also of the one that ended a composition) are not a new press.
-    if (event.repeat) {
-      return;
-    }
-
-    void submit();
-  };
-
   return (
     <>
       <CreateProjectButton openedBy={opener} onOpen={setOpener} />
@@ -154,19 +139,11 @@ export function CreateProjectDialog({
         }}
         title={t('projects.createProject')}
         actions={
-          <>
-            <DialogClose asChild>
-              <Button variant="quiet">{t('common.cancel')}</Button>
-            </DialogClose>
-            <Button
-              variant="primary"
-              disabled={!canCreate || creating}
-              aria-busy={creating || undefined}
-              onClick={() => void submit()}
-            >
-              {t('common.create')}
-            </Button>
-          </>
+          <CreateProjectActions
+            disabled={!canCreate || creating}
+            creating={creating}
+            onCreate={() => void submit()}
+          />
         }
       >
         <Input
@@ -180,30 +157,99 @@ export function CreateProjectDialog({
             setCreateError(null);
             setNameMissing(false);
           }}
-          onKeyDown={onNameKeyDown}
+          onKeyDown={(event) => submitOnEnter(event, submit)}
         />
-        {nameMissing ? (
-          <p id={errorId} role="alert" className={alertClass}>
-            {t('projects.create.nameRequired')}
-          </p>
-        ) : null}
-        {duplicate ? (
-          <p id={duplicateId} role="status" className="text-body text-muted">
-            {t('projects.create.duplicate')}
-          </p>
-        ) : null}
-        {createError ? (
-          <p role="alert" className={alertClass}>
-            {t('projects.createFailed')} {t('errors.folderHint')}
-            <span
-              className="mt-1 block truncate font-mono text-mono"
-              data-testid="create-error-path"
-            >
-              {t('projects.folder')}: {projectsRoot}
-            </span>
-          </p>
-        ) : null}
+        <CreateProjectMessages
+          nameMissing={nameMissing}
+          errorId={errorId}
+          duplicate={duplicate}
+          duplicateId={duplicateId}
+          createError={createError}
+          projectsRoot={projectsRoot}
+        />
       </Dialog>
+    </>
+  );
+}
+
+/** The button that opened the window: kept by the screen when it has more than one, else here. */
+function useOpener(
+  openedBy: CreateProjectDialogProps['openedBy'],
+  onOpenedByChange: CreateProjectDialogProps['onOpenedByChange'],
+) {
+  const [ownOpenedBy, setOwnOpenedBy] = useState<HTMLButtonElement | null>(null);
+  const opener = openedBy === undefined ? ownOpenedBy : openedBy;
+  const setOpener = onOpenedByChange ?? setOwnOpenedBy;
+
+  return [opener, setOpener] as const;
+}
+
+function CreateProjectActions({ disabled, creating, onCreate }: CreateProjectActionsProps) {
+  const { t } = useTranslation();
+
+  return (
+    <>
+      <DialogClose asChild>
+        <Button variant="quiet">{t('common.cancel')}</Button>
+      </DialogClose>
+      <Button
+        variant="primary"
+        disabled={disabled}
+        aria-busy={creating || undefined}
+        onClick={onCreate}
+      >
+        {t('common.create')}
+      </Button>
+    </>
+  );
+}
+
+function submitOnEnter(event: KeyboardEvent<HTMLInputElement>, submit: () => Promise<void>): void {
+  if (event.key !== KEYBOARD_KEY.enter || isComposingKey(event)) {
+    return;
+  }
+
+  event.preventDefault();
+
+  // The repeats of a held Enter (also of the one that ended a composition) are not a new press.
+  if (event.repeat) {
+    return;
+  }
+
+  void submit();
+}
+
+/** What is said under the name field: the missing name, a name already taken, a failed creation. */
+function CreateProjectMessages({
+  nameMissing,
+  errorId,
+  duplicate,
+  duplicateId,
+  createError,
+  projectsRoot,
+}: CreateProjectMessagesProps) {
+  const { t } = useTranslation();
+
+  return (
+    <>
+      {nameMissing ? (
+        <p id={errorId} role="alert" className={alertClass}>
+          {t('projects.create.nameRequired')}
+        </p>
+      ) : null}
+      {duplicate ? (
+        <p id={duplicateId} role="status" className="text-body text-muted">
+          {t('projects.create.duplicate')}
+        </p>
+      ) : null}
+      {createError ? (
+        <p role="alert" className={alertClass}>
+          {t('projects.createFailed')} {t('errors.folderHint')}
+          <span className="mt-1 block truncate font-mono text-mono" data-testid="create-error-path">
+            {t('projects.folder')}: {projectsRoot}
+          </span>
+        </p>
+      ) : null}
     </>
   );
 }

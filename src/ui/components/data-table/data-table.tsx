@@ -11,13 +11,14 @@ import { cx, focusRing } from '../styles';
 const BASE_STEPS = 2.5;
 const DEPTH_STEPS = 4;
 
+const sameHeading = (a: DataTableColumn, b: DataTableColumn): boolean =>
+  a.key === b.key && a.header === b.header && a.headerHidden === b.headerHidden;
+
+const sameLook = (a: DataTableColumn, b: DataTableColumn): boolean =>
+  a.width === b.width && a.mono === b.mono && a.muted === b.muted;
+
 const sameColumn = (a: DataTableColumn, b: DataTableColumn): boolean =>
-  a.key === b.key &&
-  a.header === b.header &&
-  a.headerHidden === b.headerHidden &&
-  a.width === b.width &&
-  a.mono === b.mono &&
-  a.muted === b.muted;
+  sameHeading(a, b) && sameLook(a, b);
 
 /** Столбцы приходят новым массивом на каждую отрисовку таблицы: равными считаются по содержимому. */
 const sameColumns = (a: DataTableColumn[], b: DataTableColumn[]): boolean =>
@@ -33,6 +34,9 @@ const sameCells = (a: DataTableRow['cells'], b: DataTableRow['cells']): boolean 
 
   return keys.length === Object.keys(b).length && keys.every((key) => Object.is(a[key], b[key]));
 };
+
+const sameRow = (a: DataTableRow, b: DataTableRow): boolean =>
+  a.key === b.key && a.depth === b.depth && sameCells(a.cells, b.cells);
 
 /** Строка таблицы: перерисовывается, только если изменились её данные или столбцы (нажатие в одной строке не трогает остальные). */
 const DataTableRowView = memo(
@@ -61,11 +65,7 @@ const DataTableRowView = memo(
       </tr>
     );
   },
-  (a, b) =>
-    a.row.key === b.row.key &&
-    a.row.depth === b.row.depth &&
-    sameCells(a.row.cells, b.row.cells) &&
-    sameColumns(a.columns, b.columns),
+  (a, b) => sameRow(a.row, b.row) && sameColumns(a.columns, b.columns),
 );
 
 /**

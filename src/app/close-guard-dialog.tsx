@@ -34,12 +34,17 @@ function closingError(kind: CloseQuestion | undefined, failed: string, reason: s
   return failed;
 }
 
+/** Why the last write or the operation failed, in words; empty without an error. */
+function reasonOf(t: TFunction, error: Error | null): string {
+  return error ? errorReason(t, error) : '';
+}
+
 /** The question when the window is asked to close with unsaved changes. */
 export function CloseGuardDialog({ guard }: CloseGuardDialogProps) {
   const { t } = useTranslation();
   const state = useSyncExternalStore(guard.subscribe, guard.getState);
   // Made at render time so a language switch applies; the technical `message` is never shown
-  const reason = state.error ? errorReason(t, state.error) : '';
+  const reason = reasonOf(t, state.error);
   const kind = state.kind;
   const description = closingDescription(t, kind);
   // Half of a linked step is on disk (С-27): only "Cancel" and "Save" (the usual question only)
