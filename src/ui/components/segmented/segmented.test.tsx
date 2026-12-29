@@ -128,3 +128,34 @@ describe('SegmentedControl', () => {
     expect(classes).not.toContain('border-border');
   });
 });
+
+describe('SegmentedControl: высокая контрастность', () => {
+  const forced = (el: Element) => [...el.classList].filter((c) => c.startsWith('forced-colors:'));
+
+  it('выбранный отрезок залит Highlight, фокус той же системной краской', () => {
+    render(<Controlled />);
+    expect(forced(screen.getByRole('radio', { name: 'Alpha' }))).toEqual(
+      expect.arrayContaining([
+        'forced-colors:data-[state=checked]:enabled:forced-color-adjust-none',
+        'forced-colors:data-[state=checked]:enabled:bg-[Highlight]!',
+        'forced-colors:data-[state=checked]:enabled:text-[HighlightText]!',
+        'forced-colors:data-[state=checked]:enabled:outline-[Highlight]',
+      ]),
+    );
+  });
+
+  it('недоступный выбранный - рамка GrayText по краю без полупрозрачности, заливка только у доступного', () => {
+    render(<Controlled />);
+    const classes = forced(screen.getByRole('radio', { name: 'Alpha' }));
+    expect(classes).toEqual(
+      expect.arrayContaining([
+        'forced-colors:data-[state=checked]:disabled:opacity-100',
+        'forced-colors:data-[state=checked]:disabled:outline-1',
+        'forced-colors:data-[state=checked]:disabled:-outline-offset-1',
+        'forced-colors:data-[state=checked]:disabled:outline-[GrayText]',
+      ]),
+    );
+    // every rule of this mode is bound to the chosen segment: the others keep their look
+    expect(classes.filter((c) => !c.startsWith('forced-colors:data-[state=checked]:'))).toEqual([]);
+  });
+});

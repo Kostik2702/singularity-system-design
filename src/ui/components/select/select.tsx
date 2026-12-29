@@ -94,10 +94,12 @@ export function Select({
                   key={option.value}
                   value={option.value}
                   disabled={option.disabled}
-                  className="flex h-control-sm cursor-pointer items-center gap-2 rounded-sm px-2 text-body outline-none data-disabled:cursor-not-allowed data-disabled:opacity-50 data-highlighted:bg-field"
+                  // high contrast: the fill shows where the keys are; without `forced-color-adjust: none` the text
+                  // gets a window-coloured backplate, and the check mark stays in the colour of the theme
+                  className="group flex h-control-sm cursor-pointer items-center gap-2 rounded-sm px-2 text-body outline-none data-disabled:cursor-not-allowed data-disabled:opacity-50 data-highlighted:bg-field forced-colors:data-highlighted:forced-color-adjust-none forced-colors:data-highlighted:bg-[Highlight] forced-colors:data-highlighted:text-[HighlightText]"
                 >
                   <RadixSelect.ItemText>{option.label}</RadixSelect.ItemText>
-                  <RadixSelect.ItemIndicator className="ml-auto text-accent">
+                  <RadixSelect.ItemIndicator className="ml-auto text-accent forced-colors:group-data-highlighted:text-[HighlightText]">
                     <Icon name="check" />
                   </RadixSelect.ItemIndicator>
                 </RadixSelect.Item>

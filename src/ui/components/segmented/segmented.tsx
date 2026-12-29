@@ -19,6 +19,12 @@ export type SegmentedControlProps<V extends string = string> = Omit<
   onValueChange?: (value: V) => void;
 };
 
+// Высокая контрастность (Windows) убирает фон, которым показан выбор. Без `forced-color-adjust: none`
+// система кладёт под буквы подложку цвета окна, и на заливке их не видно. `!` сильнее правил наведения.
+// Недоступный выбранный: без заливки, рамка по краю (фокуса он не получает, outline свободен).
+const forcedChosen =
+  'forced-colors:data-[state=checked]:enabled:forced-color-adjust-none forced-colors:data-[state=checked]:enabled:bg-[Highlight]! forced-colors:data-[state=checked]:enabled:text-[HighlightText]! forced-colors:data-[state=checked]:enabled:outline-[Highlight] forced-colors:data-[state=checked]:disabled:opacity-100 forced-colors:data-[state=checked]:disabled:outline-1 forced-colors:data-[state=checked]:disabled:-outline-offset-1 forced-colors:data-[state=checked]:disabled:outline-[GrayText]';
+
 /**
  * Один из нескольких: radiogroup с radio-сегментами, стрелки двигают выбор.
  * Имя группы задаётся aria-label / aria-labelledby. data-preview-hover / data-preview-focus
@@ -49,7 +55,7 @@ export function SegmentedControl<V extends string = string>({
           value={option.value}
           disabled={option.disabled}
           data-testid={option['data-testid']}
-          className={`inline-flex h-control-xs cursor-pointer items-center justify-center rounded-sm px-3 text-body text-muted enabled:hover:text-text data-[state=checked]:bg-accent data-[state=checked]:font-semibold data-[state=checked]:text-on-accent data-[state=checked]:enabled:hover:text-on-accent disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`}
+          className={`inline-flex h-control-xs cursor-pointer items-center justify-center rounded-sm px-3 text-body text-muted enabled:hover:text-text data-[state=checked]:bg-accent data-[state=checked]:font-semibold data-[state=checked]:text-on-accent data-[state=checked]:enabled:hover:text-on-accent disabled:cursor-not-allowed disabled:opacity-50 ${forcedChosen} ${focusRing}`}
         >
           {option.label}
         </RadixRadioGroup.Item>

@@ -169,3 +169,22 @@ describe('Select layout', () => {
     expect(classes).not.toContain('border-border');
   });
 });
+
+describe('Select: высокая контрастность', () => {
+  const forced = (el: Element) => [...el.classList].filter((c) => c.startsWith('forced-colors:'));
+
+  it('пункт под клавиатурой или мышью залит Highlight, галочка на нём HighlightText', () => {
+    render(
+      <Select label="Type" options={[{ value: 'a', label: 'Alpha' }]} value="a" defaultOpen />,
+    );
+    const item = screen.getByRole('option', { name: 'Alpha' });
+    expect(forced(item)).toEqual([
+      'forced-colors:data-highlighted:forced-color-adjust-none',
+      'forced-colors:data-highlighted:bg-[Highlight]',
+      'forced-colors:data-highlighted:text-[HighlightText]',
+    ]);
+    expect(forced(item.lastElementChild!)).toEqual([
+      'forced-colors:group-data-highlighted:text-[HighlightText]',
+    ]);
+  });
+});

@@ -276,6 +276,10 @@ const actionsClass = 'absolute top-1 right-1 flex gap-1';
 // the row of actions shows on hover and focus, and stays shown on the active row
 const actionsHidden = 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100';
 
+// High contrast: the buttons lie on the Highlight of the open row, and their own colours would be lost on it.
+const actionOnFill =
+  'forced-colors:forced-color-adjust-none forced-colors:bg-transparent! forced-colors:text-[HighlightText]! forced-colors:border-[HighlightText]! forced-colors:outline-[HighlightText]';
+
 export function SchemaList({
   schemas,
   activeId,
@@ -447,7 +451,10 @@ export function SchemaList({
                 }}
                 className={active ? 'pr-14' : 'group-focus-within:pr-14 group-hover:pr-14'}
               >
-                <Icon name="sheet" className={active ? 'text-accent' : undefined} />
+                <Icon
+                  name="sheet"
+                  className={active ? 'text-accent forced-colors:text-[HighlightText]' : undefined}
+                />
                 <span className="truncate" title={schema.name}>
                   {schema.name}
                 </span>
@@ -456,6 +463,7 @@ export function SchemaList({
                 <IconButton
                   icon="edit"
                   size={24}
+                  className={active ? actionOnFill : undefined}
                   aria-label={t('editor.left.rename')}
                   onClick={() => {
                     somethingBegun();
@@ -467,6 +475,7 @@ export function SchemaList({
                 <IconButton
                   icon="trash"
                   size={24}
+                  className={active ? actionOnFill : undefined}
                   aria-label={t('editor.left.deleteDiagram')}
                   onClick={() => {
                     somethingBegun();

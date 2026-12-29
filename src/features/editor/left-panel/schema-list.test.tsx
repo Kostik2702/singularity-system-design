@@ -919,3 +919,27 @@ describe('SchemaList: экран снят (SSD-835)', () => {
     vi.useRealTimers();
   });
 });
+
+describe('SchemaList: высокая контрастность', () => {
+  const forced = (el: Element) => [...el.classList].filter((c) => c.startsWith('forced-colors:'));
+
+  it('значок и кнопки открытой строки - HighlightText, у остальных строк правил режима нет', () => {
+    setup('sch_a');
+    const [open, other] = [row(0), row(1)];
+    expect(forced(open.querySelector('button svg')!)).toEqual([
+      'forced-colors:text-[HighlightText]',
+    ]);
+    for (const name of ['Переименовать', 'Удалить схему']) {
+      expect(forced(within(open).getByRole('button', { name }))).toEqual(
+        expect.arrayContaining([
+          'forced-colors:forced-color-adjust-none',
+          'forced-colors:bg-transparent!',
+          'forced-colors:text-[HighlightText]!',
+          'forced-colors:border-[HighlightText]!',
+          'forced-colors:outline-[HighlightText]',
+        ]),
+      );
+    }
+    for (const el of other.querySelectorAll('button, svg')) expect(forced(el)).toEqual([]);
+  });
+});

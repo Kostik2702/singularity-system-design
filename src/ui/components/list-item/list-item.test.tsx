@@ -104,3 +104,23 @@ describe('ListItem', () => {
       expect(auto.classList.contains(token), token).toBe(true);
   });
 });
+
+describe('ListItem: высокая контрастность', () => {
+  const forced = (el: Element) => [...el.classList].filter((c) => c.startsWith('forced-colors:'));
+
+  it('выбранный залит Highlight, обычный без правил режима', () => {
+    render(
+      <>
+        <ListItem selected>Chosen</ListItem>
+        <ListItem>Plain</ListItem>
+      </>,
+    );
+    expect(forced(screen.getByRole('button', { name: 'Chosen' }))).toEqual([
+      'forced-colors:enabled:forced-color-adjust-none',
+      'forced-colors:enabled:bg-[Highlight]!',
+      'forced-colors:enabled:text-[HighlightText]!',
+      'forced-colors:enabled:outline-[Highlight]',
+    ]);
+    expect(forced(screen.getByRole('button', { name: 'Plain' }))).toEqual([]);
+  });
+});

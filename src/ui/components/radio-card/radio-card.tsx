@@ -20,6 +20,14 @@ export type RadioCardProps<V extends string = string> = Omit<
   onValueChange?: (value: V) => void;
 };
 
+// Высокая контрастность (Windows): выбор виден по рамке 2 px и точке. Отступ на 1 px меньше, чтобы
+// содержимое не сдвинулось; тень вместо рамки система убирает.
+const forcedCard =
+  'forced-colors:data-[state=checked]:border-2 forced-colors:data-[state=checked]:p-[calc(--spacing(3)-1px)] forced-colors:data-[state=checked]:enabled:border-[Highlight]! forced-colors:data-[state=checked]:outline-[Highlight] forced-colors:data-[state=checked]:disabled:border-[GrayText]! forced-colors:data-[state=checked]:disabled:opacity-100';
+const forcedCircle =
+  'forced-colors:group-data-[state=checked]:group-enabled:border-[Highlight] forced-colors:group-data-[state=checked]:group-disabled:border-[GrayText]';
+const forcedDot = 'forced-colors:bg-[Highlight] forced-colors:group-disabled:bg-[GrayText]';
+
 function Card({ option }: { option: RadioCardOption }) {
   const id = useId();
   const titleId = `${id}-title`;
@@ -31,10 +39,12 @@ function Card({ option }: { option: RadioCardOption }) {
       data-testid={option['data-testid']}
       aria-labelledby={titleId}
       aria-describedby={option.description ? descriptionId : undefined}
-      className={`group flex w-full cursor-pointer items-start gap-3 rounded-md border border-control bg-field p-3 text-left enabled:hover:border-edge data-[state=checked]:border-accent data-[state=checked]:enabled:hover:border-accent-hover disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`}
+      className={`group flex w-full cursor-pointer items-start gap-3 rounded-md border border-control bg-field p-3 text-left enabled:hover:border-edge data-[state=checked]:border-accent data-[state=checked]:enabled:hover:border-accent-hover disabled:cursor-not-allowed disabled:opacity-50 ${forcedCard} ${focusRing}`}
     >
-      <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border border-edge group-data-[state=checked]:border-accent">
-        <RadixRadioGroup.Indicator className="block size-2 rounded-full bg-accent" />
+      <span
+        className={`mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border border-edge group-data-[state=checked]:border-accent ${forcedCircle}`}
+      >
+        <RadixRadioGroup.Indicator className={`block size-2 rounded-full bg-accent ${forcedDot}`} />
       </span>
       <span className="flex flex-col gap-1">
         <span id={titleId} className="text-body font-semibold text-text">

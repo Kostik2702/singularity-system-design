@@ -1,4 +1,4 @@
-import { cleanup, screen } from '@testing-library/react';
+import { act, cleanup, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { createEditorStore } from '../editor';
 import { initI18n } from '../i18n';
@@ -48,5 +48,50 @@ describe('SchemaNode: a long name', () => {
       .getAllByTestId('canvas-node')
       .find((el) => el.getAttribute('data-node-id') === 'n_note') as HTMLElement;
     expect(note.getAttribute('title')).toBe('Remember the retries');
+  });
+});
+
+describe('SchemaNode: high contrast', () => {
+  const forced = (el: Element) => [...el.classList].filter((c) => c.startsWith('forced-colors:'));
+
+  const node = (id: string) =>
+    screen.getAllByTestId('canvas-node').find((el) => el.getAttribute('data-node-id') === id)!;
+  function mountSelected(ids: string[]) {
+    const store = createEditorStore(sampleSchema());
+    mountSheet(store);
+    act(() => store.getState().select({ nodes: ids, edges: [] }));
+  }
+
+  it('fills the selected node with Highlight and drops the ring of the theme', () => {
+    mountSelected(['n_ui', 'n_note']);
+    for (const id of ['n_ui', 'n_note']) {
+      expect(forced(node(id))).toEqual(
+        expect.arrayContaining([
+          'forced-colors:forced-color-adjust-none',
+          'forced-colors:bg-[Highlight]',
+          'forced-colors:text-[HighlightText]',
+          'forced-colors:border-[Highlight]',
+          'forced-colors:shadow-none',
+          'forced-colors:*:first:text-[HighlightText]!',
+          'forced-colors:*:first:bg-transparent!',
+        ]),
+      );
+    }
+    expect(forced(node('n_ui').querySelector('.text-faint')!)).toEqual([
+      'forced-colors:group-data-[selected=true]:text-[HighlightText]',
+    ]);
+  });
+
+  it('gives every node the system focus colour and system connection points, unselected ones no fill', () => {
+    mountSelected([]);
+    const box = node('n_ui');
+    expect(forced(box)).toEqual(['forced-colors:outline-[Highlight]!']);
+    for (const handle of box.querySelectorAll('.react-flow__handle')) {
+      expect(forced(handle)).toEqual([
+        'forced-colors:bg-[Canvas]!',
+        'forced-colors:border-[CanvasText]!',
+      ]);
+    }
+    expect(box.querySelectorAll('.react-flow__handle')).toHaveLength(4);
   });
 });

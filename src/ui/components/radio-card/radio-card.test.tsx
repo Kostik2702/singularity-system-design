@@ -138,3 +138,46 @@ describe('RadioCard', () => {
     expect(classes).not.toContain('border-border');
   });
 });
+
+describe('RadioCard: высокая контрастность', () => {
+  const forced = (el: Element) => [...el.classList].filter((c) => c.startsWith('forced-colors:'));
+
+  it('у выбранной рамка 2 px с отступом на 1 px меньше, кружок и точка Highlight', () => {
+    render(<Controlled />);
+    const card = screen.getByRole('radio', { name: 'PNG' });
+    expect(forced(card)).toEqual(
+      expect.arrayContaining([
+        'forced-colors:data-[state=checked]:border-2',
+        'forced-colors:data-[state=checked]:p-[calc(--spacing(3)-1px)]',
+        'forced-colors:data-[state=checked]:enabled:border-[Highlight]!',
+        'forced-colors:data-[state=checked]:outline-[Highlight]',
+      ]),
+    );
+    const circle = card.firstElementChild!;
+    expect(forced(circle)).toContain(
+      'forced-colors:group-data-[state=checked]:group-enabled:border-[Highlight]',
+    );
+    expect(forced(circle.firstElementChild!)).toContain('forced-colors:bg-[Highlight]');
+  });
+
+  it('у недоступной выбранной рамка, кружок и точка GrayText; невыбранной правила не касаются', () => {
+    render(<Controlled />);
+    const card = screen.getByRole('radio', { name: 'PNG' });
+    expect(forced(card)).toEqual(
+      expect.arrayContaining([
+        'forced-colors:data-[state=checked]:disabled:border-[GrayText]!',
+        'forced-colors:data-[state=checked]:disabled:opacity-100',
+      ]),
+    );
+    expect(
+      forced(card).filter((c) => !c.startsWith('forced-colors:data-[state=checked]:')),
+    ).toEqual([]);
+    const circle = card.firstElementChild!;
+    expect(forced(circle)).toContain(
+      'forced-colors:group-data-[state=checked]:group-disabled:border-[GrayText]',
+    );
+    expect(forced(circle.firstElementChild!)).toContain(
+      'forced-colors:group-disabled:bg-[GrayText]',
+    );
+  });
+});

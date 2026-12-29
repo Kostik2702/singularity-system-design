@@ -14,6 +14,11 @@ const normalClass =
 const selectedClass =
   'bg-accent/15 font-semibold text-text enabled:hover:bg-accent/20 data-preview-hover:bg-accent/20';
 
+// Высокая контрастность (Windows): заливка выбранного. Без `forced-color-adjust: none` под буквами подложка
+// цвета окна; `!` сильнее правил наведения. Всё внутри остаётся в цветах темы и красится само.
+const forcedSelected =
+  'forced-colors:enabled:forced-color-adjust-none forced-colors:enabled:bg-[Highlight]! forced-colors:enabled:text-[HighlightText]! forced-colors:enabled:outline-[Highlight]';
+
 /**
  * Выбранный элемент отмечен aria-current="true": это текущий элемент набора. aria-selected
  * допустим только у ролей option / tab / row и т. п., а здесь обычная кнопка.
@@ -31,7 +36,7 @@ export function ListItem({
       aria-current={selected ? 'true' : undefined}
       {...rest}
       className={cx(
-        `flex ${sizeClass[size]} w-full cursor-pointer items-center gap-2 rounded-md px-2 text-left text-body disabled:cursor-not-allowed disabled:opacity-50 ${selected ? selectedClass : normalClass} ${focusRing}`,
+        `flex ${sizeClass[size]} w-full cursor-pointer items-center gap-2 rounded-md px-2 text-left text-body disabled:cursor-not-allowed disabled:opacity-50 ${selected ? `${selectedClass} ${forcedSelected}` : normalClass} ${focusRing}`,
         className,
       )}
     />
